@@ -80,6 +80,9 @@ version = "0.1.0"
 dependencies = [
  "montacut-core",
  "montacut-ir",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -88,6 +91,9 @@ version = "0.1.0"
 dependencies = [
  "montacut-core",
  "montacut-ir",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

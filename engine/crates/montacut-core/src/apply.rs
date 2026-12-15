@@ -175,6 +175,9 @@ pub fn apply_bundles_on_clone(
                         let mut d = empty_detail();
                         d.asset_id = Some(a.asset_id.clone());
                         d.at_time = Some(b.tl_range.start);
+                        d.affected_ranges = vec![b.tl_range];
+                        d.suggested_resolutions =
+                            vec![format!("RELINK_ASSET:{}", a.status.as_str().to_uppercase())];
                         return Ok(ApplySimOutcome::Rejected {
                             impact_plan: pre_impact,
                             diagnostics: vec![make_diagnostic(

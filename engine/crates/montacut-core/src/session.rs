@@ -9,15 +9,19 @@ use crate::command::{
 };
 use crate::diff::DiffEngine;
 use crate::history::{
-    CoreFourStates, HistoryFrame, IdempotentReceipt, PersistedEntryKind, PersistedLogEntry,
-    SessionStateSnapshot, build_undo_payload,
+    CoreFourStates, FourStateHashes, HistoryFrame, IdempotentReceipt, PersistedEntryKind,
+    PersistedLogEntry, SessionStateSnapshot, build_undo_payload, four_state_hashes,
 };
 use crate::impact::{ImpactPlan, compute_apply_impact, frames_t, to_frame};
 use crate::manual::{ManualSimOutcome, execute_manual_on_clone};
+use crate::relink::{
+    MediaScanEntry, RelinkCandidate, RelinkError, RelinkReport, VirtualMediaCatalog,
+    relink_asset as relink_project_asset, scan_virtual_media_status,
+};
 use montacut_ir::canon::state_hash;
 use montacut_ir::framemap::frame_map_hash;
 use montacut_ir::model::{
-    ActionKind, ApplyRequest, BranchStatus, CandidateBranch, ConflictCode, Decision,
+    ActionKind, ApplyRequest, AssetStatus, BranchStatus, CandidateBranch, ConflictCode, Decision,
     DiagnosticEnvelope, EditIntent, Id, Project, RejectionEntry, RevisionRecord, SnapshotMeta,
     UndoPayload,
 };
@@ -146,6 +150,63 @@ impl Session {
 
     pub fn frame_map_hash(&self) -> Result<String, CoreError> {
         Ok(frame_map_hash(&self.project)?)
+    }
+
+    pub fn four_state_hashes(&self) -> Result<FourStateHashes, CoreError> {
+        four_state_hashes(&self.project)
+    }
+
+    /// Scans `ActiveValid` assets against `catalog` and updates `AssetStatus`
+    /// (`Offline` / `HashMismatch` / `Online`) in `project` and history frames
+    /// without changing `pool_status`, hashes, locks, or `rev`/`audit_seq`.
+    pub fn sync_virtual_media_status(
+        &mut self,
+        catalog: &VirtualMediaCatalog,
+    ) -> Result<Vec<MediaScanEntry>, CoreError> {
+        let report = scan_virtual_media_status(&mut self.project, catalog)?;
+        for entry in &report {
+            self.propagate_asset_runtime_binding(&entry.asset_id, None, entry.new_status);
+        }
+        Ok(report)
+    }
+
+    /// Validates and applies a virtual/real media relink to `asset_id`,
+    /// preserving `LockTable`, `CPS`, `state_hash`, `frame_map_hash`, and `pool_status`.
+    pub fn relink_asset(
+        &mut self,
+        asset_id: &str,
+        candidate: &RelinkCandidate,
+    ) -> Result<RelinkReport, RelinkError> {
+        let report = relink_project_asset(&mut self.project, asset_id, candidate)?;
+        self.propagate_asset_runtime_binding(
+            asset_id,
+            Some(&report.new_rel_path),
+            AssetStatus::Online,
+        );
+        Ok(report)
+    }
+
+    fn propagate_asset_runtime_binding(
+        &mut self,
+        asset_id: &str,
+        new_rel_path: Option<&str>,
+        status: AssetStatus,
+    ) {
+        for frame in self.undo_stack.iter_mut().chain(self.redo_stack.iter_mut()) {
+            for asset in frame
+                .before
+                .assets
+                .iter_mut()
+                .chain(frame.after.assets.iter_mut())
+            {
+                if asset.asset_id == asset_id {
+                    if let Some(p) = new_rel_path {
+                        asset.rel_path = p.to_string();
+                    }
+                    asset.status = status;
+                }
+            }
+        }
     }
 
     pub fn export_snapshot_meta(&self) -> Result<SnapshotMeta, CoreError> {
@@ -786,31 +847,110 @@ impl Session {
         Ok(Some(out))
     }
 
-    /// Replays a U04 persisted log entry when `entry.audit_seq > self.project.audit_seq`.
+    /// Replays a U04 persisted log entry with strict `audit_seq` continuity verification.
+    /// Revising entries (`Manual`/`Apply`/`Undo`/`Redo`) with `entry.audit_seq <= self.project.audit_seq`
+    /// are skipped idempotently; gaps (`entry.audit_seq != self.project.audit_seq + 1`) fail closed.
     pub fn replay_log_entry(&mut self, entry: &PersistedLogEntry) -> Result<(), CoreError> {
-        if entry.audit_seq <= self.project.audit_seq {
-            return Ok(());
-        }
         match &entry.kind {
-            PersistedEntryKind::Manual(cmd) => match self.execute_manual(cmd.clone())? {
-                CommandOutcome::Committed { .. } => Ok(()),
-                other => Err(CoreError::InvalidOperation(format!(
-                    "replay manual entry audit_seq {} did not commit: {:?}",
-                    entry.audit_seq, other
-                ))),
-            },
+            PersistedEntryKind::RegisterBranch(branch) => {
+                if entry.audit_seq < self.project.audit_seq {
+                    return Ok(());
+                }
+                if entry.audit_seq != self.project.audit_seq {
+                    return Err(CoreError::InvalidOperation(format!(
+                        "replay RegisterBranch audit_seq continuity violation: expected {}, got {}",
+                        self.project.audit_seq, entry.audit_seq
+                    )));
+                }
+                self.register_branch(branch.clone());
+                Ok(())
+            }
+            PersistedEntryKind::RelinkAsset {
+                asset_id,
+                new_rel_path,
+                content_sha256,
+                verified_duration,
+            } => {
+                if entry.audit_seq < self.project.audit_seq {
+                    return Ok(());
+                }
+                if entry.audit_seq != self.project.audit_seq {
+                    return Err(CoreError::InvalidOperation(format!(
+                        "replay RelinkAsset audit_seq continuity violation: expected {}, got {}",
+                        self.project.audit_seq, entry.audit_seq
+                    )));
+                }
+                let (media_kind, stream_timebase) = self
+                    .project
+                    .assets
+                    .iter()
+                    .find(|a| a.asset_id == *asset_id)
+                    .map(|a| (a.media_kind, a.stream_timebase))
+                    .ok_or_else(|| CoreError::UnknownReference(format!("asset {asset_id}")))?;
+                let candidate = RelinkCandidate {
+                    new_rel_path: new_rel_path.clone(),
+                    actual_sha256: content_sha256.clone(),
+                    media_kind,
+                    stream_timebase,
+                    duration: *verified_duration,
+                };
+                self.relink_asset(asset_id, &candidate)
+                    .map_err(|e| CoreError::InvalidOperation(e.to_string()))?;
+                Ok(())
+            }
+            PersistedEntryKind::Manual(cmd) => {
+                if entry.audit_seq <= self.project.audit_seq {
+                    return Ok(());
+                }
+                if entry.audit_seq != self.project.audit_seq + 1 {
+                    return Err(CoreError::InvalidOperation(format!(
+                        "replay audit_seq continuity violation: expected {}, got {}",
+                        self.project.audit_seq + 1,
+                        entry.audit_seq
+                    )));
+                }
+                match self.execute_manual(cmd.clone())? {
+                    CommandOutcome::Committed { .. } => Ok(()),
+                    other => Err(CoreError::InvalidOperation(format!(
+                        "replay manual entry audit_seq {} did not commit: {:?}",
+                        entry.audit_seq, other
+                    ))),
+                }
+            }
             PersistedEntryKind::Apply {
                 intent,
                 branch,
                 request,
-            } => match self.apply_bundles(intent, branch, request)? {
-                CommandOutcome::Committed { .. } => Ok(()),
-                other => Err(CoreError::InvalidOperation(format!(
-                    "replay apply entry audit_seq {} did not commit: {:?}",
-                    entry.audit_seq, other
-                ))),
-            },
+            } => {
+                if entry.audit_seq <= self.project.audit_seq {
+                    return Ok(());
+                }
+                if entry.audit_seq != self.project.audit_seq + 1 {
+                    return Err(CoreError::InvalidOperation(format!(
+                        "replay audit_seq continuity violation: expected {}, got {}",
+                        self.project.audit_seq + 1,
+                        entry.audit_seq
+                    )));
+                }
+                match self.apply_bundles(intent, branch, request)? {
+                    CommandOutcome::Committed { .. } => Ok(()),
+                    other => Err(CoreError::InvalidOperation(format!(
+                        "replay apply entry audit_seq {} did not commit: {:?}",
+                        entry.audit_seq, other
+                    ))),
+                }
+            }
             PersistedEntryKind::Undo => {
+                if entry.audit_seq <= self.project.audit_seq {
+                    return Ok(());
+                }
+                if entry.audit_seq != self.project.audit_seq + 1 {
+                    return Err(CoreError::InvalidOperation(format!(
+                        "replay audit_seq continuity violation: expected {}, got {}",
+                        self.project.audit_seq + 1,
+                        entry.audit_seq
+                    )));
+                }
                 self.undo()?.ok_or_else(|| {
                     CoreError::InvalidOperation(format!(
                         "replay undo at audit_seq {} had empty undo stack",
@@ -820,6 +960,16 @@ impl Session {
                 Ok(())
             }
             PersistedEntryKind::Redo => {
+                if entry.audit_seq <= self.project.audit_seq {
+                    return Ok(());
+                }
+                if entry.audit_seq != self.project.audit_seq + 1 {
+                    return Err(CoreError::InvalidOperation(format!(
+                        "replay audit_seq continuity violation: expected {}, got {}",
+                        self.project.audit_seq + 1,
+                        entry.audit_seq
+                    )));
+                }
                 self.redo()?.ok_or_else(|| {
                     CoreError::InvalidOperation(format!(
                         "replay redo at audit_seq {} had empty redo stack",
@@ -829,5 +979,48 @@ impl Session {
                 Ok(())
             }
         }
+    }
+
+    /// Replays `entry` unconditionally (assuming prefix entries have already been skipped by `log_seq`),
+    /// and verifies post-replay `rev`, `state_hash`, `frame_map_hash`, and `validate_project`.
+    pub fn replay_log_entry_verified(
+        &mut self,
+        entry: &PersistedLogEntry,
+        expected_rev: i64,
+        expected_state_hash: &str,
+        expected_frame_map_hash: &str,
+    ) -> Result<(), CoreError> {
+        self.replay_log_entry(entry)?;
+        if self.project.current_rev != expected_rev {
+            return Err(CoreError::InvalidOperation(format!(
+                "post-replay rev mismatch at audit_seq {}: expected {}, got {}",
+                entry.audit_seq, expected_rev, self.project.current_rev
+            )));
+        }
+        let actual_sh = self.state_hash()?;
+        if actual_sh != expected_state_hash {
+            return Err(CoreError::InvalidOperation(format!(
+                "post-replay state_hash mismatch at audit_seq {}: expected {}, got {}",
+                entry.audit_seq, expected_state_hash, actual_sh
+            )));
+        }
+        let actual_fm = self.frame_map_hash()?;
+        if actual_fm != expected_frame_map_hash {
+            return Err(CoreError::InvalidOperation(format!(
+                "post-replay frame_map_hash mismatch at audit_seq {}: expected {}, got {}",
+                entry.audit_seq, expected_frame_map_hash, actual_fm
+            )));
+        }
+        let structural: Vec<_> = montacut_ir::validate::validate_project(&self.project)
+            .into_iter()
+            .filter(|v| v.kind != montacut_ir::validate::ViolationKind::AssetOffline)
+            .collect();
+        if !structural.is_empty() {
+            return Err(CoreError::InvalidOperation(format!(
+                "post-replay validate_project failed at audit_seq {}: {:?}",
+                entry.audit_seq, structural
+            )));
+        }
+        Ok(())
     }
 }

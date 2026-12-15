@@ -1,13 +1,16 @@
 //! In-memory `HistoryFrame`, `UndoPayload` builder, and serializable snapshot/log types for U04.
 
 use crate::command::{CommandOutcome, CoreError, ManualCommand};
-use montacut_ir::canon::{hash_value, to_value};
+use montacut_ir::canon::{canonical_text, hash_value, state_hash, to_value};
+use montacut_ir::framemap::frame_map_hash;
 use montacut_ir::model::{
     ApplyRequest, BranchStatus, CandidateBranch, CumulativeProtectedSet, EditIntent, Id, LockEntry,
     MediaAsset, Project, RevisionRecord, TimelineState, UndoOp, UndoOpKind, UndoPayload,
     UndoTarget,
 };
+use montacut_ir::time::RationalTime;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The four hashed core states of `Project` (plus `assets` so `PromoteAsset` is cleanly reversible).
@@ -71,6 +74,50 @@ pub enum PersistedEntryKind {
     },
     Undo,
     Redo,
+    RegisterBranch(CandidateBranch),
+    RelinkAsset {
+        asset_id: Id,
+        new_rel_path: String,
+        content_sha256: String,
+        verified_duration: RationalTime,
+    },
+}
+
+/// Individual hashes for the 4 core states plus combined `state_hash` and `frame_map_hash`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FourStateHashes {
+    pub timeline_state_hash: String,
+    pub lock_table_hash: String,
+    pub cumulative_protected_set_hash: String,
+    pub active_branch_pointer_hash: String,
+    pub state_hash: String,
+    pub frame_map_hash: String,
+}
+
+/// Computes individual hashes for the 4 core states plus `state_hash` and `frame_map_hash`.
+pub fn four_state_hashes(p: &Project) -> Result<FourStateHashes, CoreError> {
+    let timeline_state_hash = hash_value(&to_value(&p.timeline)?)?;
+    let lock_table_hash = hash_value(&to_value(&p.lock_table)?)?;
+    let cumulative_protected_set_hash = hash_value(&to_value(&p.cumulative_protected_set)?)?;
+    let active_branch_pointer_hash =
+        hash_value(&serde_json::json!({ "active_branch_id": p.active_branch_id }))?;
+    Ok(FourStateHashes {
+        timeline_state_hash,
+        lock_table_hash,
+        cumulative_protected_set_hash,
+        active_branch_pointer_hash,
+        state_hash: state_hash(p)?,
+        frame_map_hash: frame_map_hash(p)?,
+    })
+}
+
+/// Computes exact canonical SHA-256 over a `SessionStateSnapshot` (preserving stack order).
+pub fn session_snapshot_hash(snap: &SessionStateSnapshot) -> Result<String, CoreError> {
+    let val = to_value(snap)?;
+    let txt = canonical_text(&val)?;
+    let digest = Sha256::digest(txt.as_bytes());
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    Ok(format!("sha256:{hex}"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

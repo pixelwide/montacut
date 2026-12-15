@@ -303,7 +303,8 @@ impl DiffEngine {
         confirmed_flash_ranges: &[TimeRange],
     ) -> Result<DiffReport, DiffError> {
         let fps = after.timeline.sequence.fps;
-        let mut mismatches = collect_mismatches_outside_allowed(before, after, allowed_ranges)?;
+        let (mut mismatches, outside_allowed_range_frame_diffs) =
+            collect_mismatches_outside_allowed(before, after, allowed_ranges)?;
 
         // Check cumulative protected set invariant
         let edited_locks: BTreeSet<&str> = directly_edited_lock_ids
@@ -398,11 +399,6 @@ impl DiffEngine {
         let diff_ops = compute_diff_ops(before, after, allowed_ranges)?;
 
         // Compute remaining 13 invariants dynamically
-        let outside_allowed_range_frame_diffs = mismatches
-            .iter()
-            .filter(|m| m.attribute == "frame_output")
-            .count() as i64;
-
         let gap_frames_introduced = (count_video_primary_gap_frames(after)?
             - count_video_primary_gap_frames(before)?)
         .max(0);
@@ -597,7 +593,7 @@ pub fn find_first_mismatch_against_expected(
     expected: &Project,
     actual: &Project,
 ) -> Result<Option<FirstMismatch>, DiffError> {
-    let mut mismatches = collect_mismatches_outside_allowed(expected, actual, &[])?;
+    let (mut mismatches, _) = collect_mismatches_outside_allowed(expected, actual, &[])?;
     sort_mismatches(&mut mismatches);
     Ok(mismatches.into_iter().next())
 }
@@ -691,15 +687,73 @@ fn is_frame_in_allowed(
     Ok(false)
 }
 
+fn clip_render_state_at(
+    c: &Clip,
+    frame: i64,
+    fps: montacut_ir::time::Fps,
+) -> Result<FrameRenderState, DiffError> {
+    let t = frames_t(frame, fps);
+    let off = t.sub(&c.tl_range.start)?;
+    let src_t = c.src_range.start.add(&off.scale(c.speed)?)?;
+    let src_sec = src_t.seconds()?;
+    Ok(FrameRenderState {
+        asset_id: c.asset_id.clone(),
+        src_num: src_sec.n,
+        src_den: src_sec.d,
+        speed: c.speed,
+        freeze_pad_frames: c.freeze_pad_frames,
+        audio_muted: c.audio_link.muted,
+        gain_milli_db: c.audio_link.gain_milli_db,
+    })
+}
+
+fn clip_static_props_eq(a: &Clip, b: &Clip) -> bool {
+    a.asset_id == b.asset_id
+        && a.speed == b.speed
+        && a.freeze_pad_frames == b.freeze_pad_frames
+        && a.audio_link.muted == b.audio_link.muted
+        && a.audio_link.gain_milli_db == b.audio_link.gain_milli_db
+}
+
+fn try_allowed_frame_intervals(
+    allowed_ranges: &[TimeRange],
+    fps: montacut_ir::time::Fps,
+    max_f: i64,
+) -> Option<Vec<(i64, i64)>> {
+    let mut out = Vec::with_capacity(allowed_ranges.len());
+    for r in allowed_ranges {
+        let s = to_frame(&r.start, fps).ok()?.clamp(0, max_f);
+        let e = to_frame(&r.end, fps).ok()?.clamp(0, max_f);
+        if s < e {
+            out.push((s, e));
+        }
+    }
+    Some(out)
+}
+
+fn segment_is_allowed(s: i64, e: i64, allowed_intervals: &[(i64, i64)]) -> bool {
+    allowed_intervals
+        .iter()
+        .any(|&(as_f, ae_f)| as_f <= s && e <= ae_f)
+}
+
 fn collect_mismatches_outside_allowed(
     before: &Project,
     after: &Project,
     allowed_ranges: &[TimeRange],
-) -> Result<Vec<FirstMismatch>, DiffError> {
+) -> Result<(Vec<FirstMismatch>, i64), DiffError> {
     let fps = after.timeline.sequence.fps;
+    let same_fps = before.timeline.sequence.fps == fps;
     let max_f =
         effective_sequence_duration_frames(before)?.max(effective_sequence_duration_frames(after)?);
     let mut mismatches = Vec::new();
+    let mut frame_diffs = 0i64;
+
+    let allowed_intervals = if same_fps {
+        try_allowed_frame_intervals(allowed_ranges, fps, max_f)
+    } else {
+        None
+    };
 
     let mut track_ids: BTreeSet<Id> = BTreeSet::new();
     for t in &before.timeline.tracks {
@@ -709,9 +763,55 @@ fn collect_mismatches_outside_allowed(
         track_ids.insert(t.track_id.clone());
     }
 
+    // Pre-index tracks, clips, and subtitles by track_id in a single pass.
+    let before_tracks: BTreeMap<&str, &montacut_ir::model::Track> = before
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| (t.track_id.as_str(), t))
+        .collect();
+    let after_tracks: BTreeMap<&str, &montacut_ir::model::Track> = after
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| (t.track_id.as_str(), t))
+        .collect();
+
+    let mut before_clips_by_track: BTreeMap<&str, Vec<&Clip>> = BTreeMap::new();
+    for c in &before.timeline.clips {
+        before_clips_by_track
+            .entry(c.track_id.as_str())
+            .or_default()
+            .push(c);
+    }
+    let mut after_clips_by_track: BTreeMap<&str, Vec<&Clip>> = BTreeMap::new();
+    for c in &after.timeline.clips {
+        after_clips_by_track
+            .entry(c.track_id.as_str())
+            .or_default()
+            .push(c);
+    }
+
+    let mut before_subs_by_track: BTreeMap<&str, Vec<&montacut_ir::model::Subtitle>> =
+        BTreeMap::new();
+    for s in &before.timeline.subtitles {
+        before_subs_by_track
+            .entry(s.track_id.as_str())
+            .or_default()
+            .push(s);
+    }
+    let mut after_subs_by_track: BTreeMap<&str, Vec<&montacut_ir::model::Subtitle>> =
+        BTreeMap::new();
+    for s in &after.timeline.subtitles {
+        after_subs_by_track
+            .entry(s.track_id.as_str())
+            .or_default()
+            .push(s);
+    }
+
     for tid in track_ids {
-        let bt = before.timeline.tracks.iter().find(|t| t.track_id == tid);
-        let at = after.timeline.tracks.iter().find(|t| t.track_id == tid);
+        let bt = before_tracks.get(tid.as_str()).copied();
+        let at = after_tracks.get(tid.as_str()).copied();
         if bt.map(|t| (t.kind, t.muted, t.export_enabled))
             != at.map(|t| (t.kind, t.muted, t.export_enabled))
         {
@@ -724,7 +824,26 @@ fn collect_mismatches_outside_allowed(
             });
         }
         let kind = at.or(bt).map(|t| t.kind).unwrap_or(TrackKind::VideoPrimary);
+
         if kind == TrackKind::Subtitle {
+            let b_subs = before_subs_by_track
+                .get(tid.as_str())
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+            let a_subs = after_subs_by_track
+                .get(tid.as_str())
+                .map(Vec::as_slice)
+                .unwrap_or(&[]);
+
+            if let Some(ref allowed_iv) = allowed_intervals
+                && let Some(sub_mismatches) =
+                    sweep_subtitle_track(&tid, b_subs, a_subs, allowed_iv, fps, max_f)?
+            {
+                mismatches.extend(sub_mismatches);
+                continue;
+            }
+
+            // Fallback per-frame check when boundaries are non-integer frames.
             for f in 0..max_f {
                 let ft = TimeRange {
                     start: frames_t(f, fps),
@@ -733,22 +852,14 @@ fn collect_mismatches_outside_allowed(
                 if is_frame_in_allowed(&ft, allowed_ranges)? {
                     continue;
                 }
-                let bs: Vec<_> = before
-                    .timeline
-                    .subtitles
+                let bs: Vec<_> = b_subs
                     .iter()
-                    .filter(|s| {
-                        s.track_id == tid && s.tl_range.contains(&ft.start).unwrap_or(false)
-                    })
+                    .filter(|s| s.tl_range.contains(&ft.start).unwrap_or(false))
                     .map(|s| (&s.text, &s.language))
                     .collect();
-                let as_v: Vec<_> = after
-                    .timeline
-                    .subtitles
+                let as_v: Vec<_> = a_subs
                     .iter()
-                    .filter(|s| {
-                        s.track_id == tid && s.tl_range.contains(&ft.start).unwrap_or(false)
-                    })
+                    .filter(|s| s.tl_range.contains(&ft.start).unwrap_or(false))
                     .map(|s| (&s.text, &s.language))
                     .collect();
                 if bs != as_v {
@@ -764,6 +875,25 @@ fn collect_mismatches_outside_allowed(
             continue;
         }
 
+        let b_clips = before_clips_by_track
+            .get(tid.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let a_clips = after_clips_by_track
+            .get(tid.as_str())
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+
+        if let Some(ref allowed_iv) = allowed_intervals
+            && let Some((track_mm, track_diffs)) =
+                sweep_clip_track(&tid, b_clips, a_clips, allowed_iv, fps, max_f)?
+        {
+            mismatches.extend(track_mm);
+            frame_diffs += track_diffs;
+            continue;
+        }
+
+        // Fallback per-frame check when fps differs or boundaries are non-integer frames.
         for f in 0..max_f {
             let ft = TimeRange {
                 start: frames_t(f, fps),
@@ -783,6 +913,7 @@ fn collect_mismatches_outside_allowed(
                 sample_audio_frame(after, &tid, f)?
             };
             if b_state != a_state {
+                frame_diffs += 1;
                 mismatches.push(FirstMismatch {
                     at_time: ft.start,
                     track_id: tid.clone(),
@@ -794,7 +925,245 @@ fn collect_mismatches_outside_allowed(
         }
     }
 
-    Ok(mismatches)
+    Ok((mismatches, frame_diffs))
+}
+
+fn sweep_subtitle_track(
+    tid: &str,
+    b_subs: &[&montacut_ir::model::Subtitle],
+    a_subs: &[&montacut_ir::model::Subtitle],
+    allowed_iv: &[(i64, i64)],
+    fps: montacut_ir::time::Fps,
+    max_f: i64,
+) -> Result<Option<Vec<FirstMismatch>>, DiffError> {
+    let mut pts = Vec::with_capacity(2 + (allowed_iv.len() + b_subs.len() + a_subs.len()) * 2);
+    pts.push(0);
+    pts.push(max_f);
+    for &(s, e) in allowed_iv {
+        pts.push(s);
+        pts.push(e);
+    }
+
+    let mut b_ranges = Vec::with_capacity(b_subs.len());
+    for s in b_subs {
+        let Ok(sf) = to_frame(&s.tl_range.start, fps) else {
+            return Ok(None);
+        };
+        let Ok(ef) = to_frame(&s.tl_range.end, fps) else {
+            return Ok(None);
+        };
+        let cs = sf.clamp(0, max_f);
+        let ce = ef.clamp(0, max_f);
+        pts.push(cs);
+        pts.push(ce);
+        b_ranges.push((sf, ef, s));
+    }
+
+    let mut a_ranges = Vec::with_capacity(a_subs.len());
+    for s in a_subs {
+        let Ok(sf) = to_frame(&s.tl_range.start, fps) else {
+            return Ok(None);
+        };
+        let Ok(ef) = to_frame(&s.tl_range.end, fps) else {
+            return Ok(None);
+        };
+        let cs = sf.clamp(0, max_f);
+        let ce = ef.clamp(0, max_f);
+        pts.push(cs);
+        pts.push(ce);
+        a_ranges.push((sf, ef, s));
+    }
+
+    pts.sort_unstable();
+    pts.dedup();
+
+    let mut out = Vec::new();
+    for w in pts.windows(2) {
+        let seg_s = w[0];
+        let seg_e = w[1];
+        if seg_s >= seg_e || segment_is_allowed(seg_s, seg_e, allowed_iv) {
+            continue;
+        }
+        let bs: Vec<_> = b_ranges
+            .iter()
+            .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
+            .map(|(_, _, s)| (&s.text, &s.language))
+            .collect();
+        let as_v: Vec<_> = a_ranges
+            .iter()
+            .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
+            .map(|(_, _, s)| (&s.text, &s.language))
+            .collect();
+        if bs != as_v {
+            out.push(FirstMismatch {
+                at_time: frames_t(seg_s, fps),
+                track_id: tid.to_string(),
+                attribute: "subtitle".into(),
+                expected: format!("{bs:?}"),
+                actual: format!("{as_v:?}"),
+            });
+        }
+    }
+    Ok(Some(out))
+}
+
+fn sweep_clip_track(
+    tid: &str,
+    b_clips: &[&Clip],
+    a_clips: &[&Clip],
+    allowed_iv: &[(i64, i64)],
+    fps: montacut_ir::time::Fps,
+    max_f: i64,
+) -> Result<Option<(Vec<FirstMismatch>, i64)>, DiffError> {
+    let mut pts = Vec::with_capacity(2 + (allowed_iv.len() + b_clips.len() + a_clips.len()) * 2);
+    pts.push(0);
+    pts.push(max_f);
+    for &(s, e) in allowed_iv {
+        pts.push(s);
+        pts.push(e);
+    }
+
+    // (frame, is_add, orig_idx) — removals (false) sort before additions (true) at equal frame,
+    // though we drain all events <= seg_s anyway.
+    let mut b_events: Vec<(i64, bool, usize)> = Vec::with_capacity(b_clips.len() * 2);
+    for (idx, c) in b_clips.iter().enumerate() {
+        let Ok(sf) = to_frame(&c.tl_range.start, fps) else {
+            return Ok(None);
+        };
+        let Ok(ef) = to_frame(&c.tl_range.end, fps) else {
+            return Ok(None);
+        };
+        let cs = sf.clamp(0, max_f);
+        let ce = ef.clamp(0, max_f);
+        pts.push(cs);
+        pts.push(ce);
+        if sf < ef {
+            b_events.push((sf, true, idx));
+            b_events.push((ef, false, idx));
+        }
+    }
+
+    let mut a_events: Vec<(i64, bool, usize)> = Vec::with_capacity(a_clips.len() * 2);
+    for (idx, c) in a_clips.iter().enumerate() {
+        let Ok(sf) = to_frame(&c.tl_range.start, fps) else {
+            return Ok(None);
+        };
+        let Ok(ef) = to_frame(&c.tl_range.end, fps) else {
+            return Ok(None);
+        };
+        let cs = sf.clamp(0, max_f);
+        let ce = ef.clamp(0, max_f);
+        pts.push(cs);
+        pts.push(ce);
+        if sf < ef {
+            a_events.push((sf, true, idx));
+            a_events.push((ef, false, idx));
+        }
+    }
+
+    pts.sort_unstable();
+    pts.dedup();
+    b_events.sort_unstable();
+    a_events.sort_unstable();
+
+    let mut active_b: BTreeSet<usize> = BTreeSet::new();
+    let mut active_a: BTreeSet<usize> = BTreeSet::new();
+    let mut b_ptr = 0usize;
+    let mut a_ptr = 0usize;
+
+    let mut mismatches = Vec::new();
+    let mut frame_diffs = 0i64;
+
+    for w in pts.windows(2) {
+        let seg_s = w[0];
+        let seg_e = w[1];
+        if seg_s >= seg_e {
+            continue;
+        }
+        while b_ptr < b_events.len() && b_events[b_ptr].0 <= seg_s {
+            let (_, is_add, idx) = b_events[b_ptr];
+            if is_add {
+                active_b.insert(idx);
+            } else {
+                active_b.remove(&idx);
+            }
+            b_ptr += 1;
+        }
+        while a_ptr < a_events.len() && a_events[a_ptr].0 <= seg_s {
+            let (_, is_add, idx) = a_events[a_ptr];
+            if is_add {
+                active_a.insert(idx);
+            } else {
+                active_a.remove(&idx);
+            }
+            a_ptr += 1;
+        }
+
+        if segment_is_allowed(seg_s, seg_e, allowed_iv) {
+            continue;
+        }
+
+        let bc_opt = active_b.iter().next().map(|&i| b_clips[i]);
+        let ac_opt = active_a.iter().next().map(|&i| a_clips[i]);
+
+        match (bc_opt, ac_opt) {
+            (None, None) => {}
+            (Some(bc), None) => {
+                frame_diffs += seg_e - seg_s;
+                let b_state = Some(clip_render_state_at(bc, seg_s, fps)?);
+                let a_state: Option<FrameRenderState> = None;
+                mismatches.push(FirstMismatch {
+                    at_time: frames_t(seg_s, fps),
+                    track_id: tid.to_string(),
+                    attribute: "frame_output".into(),
+                    expected: format!("{b_state:?}"),
+                    actual: format!("{a_state:?}"),
+                });
+            }
+            (None, Some(ac)) => {
+                frame_diffs += seg_e - seg_s;
+                let b_state: Option<FrameRenderState> = None;
+                let a_state = Some(clip_render_state_at(ac, seg_s, fps)?);
+                mismatches.push(FirstMismatch {
+                    at_time: frames_t(seg_s, fps),
+                    track_id: tid.to_string(),
+                    attribute: "frame_output".into(),
+                    expected: format!("{b_state:?}"),
+                    actual: format!("{a_state:?}"),
+                });
+            }
+            (Some(bc), Some(ac)) => {
+                if clip_static_props_eq(bc, ac) {
+                    // Static properties and speeds are equal -> compare source timestamp at seg_s once.
+                    let b_state = clip_render_state_at(bc, seg_s, fps)?;
+                    let a_state = clip_render_state_at(ac, seg_s, fps)?;
+                    if b_state != a_state {
+                        frame_diffs += seg_e - seg_s;
+                        mismatches.push(FirstMismatch {
+                            at_time: frames_t(seg_s, fps),
+                            track_id: tid.to_string(),
+                            attribute: "frame_output".into(),
+                            expected: format!("{:?}", Some(b_state)),
+                            actual: format!("{:?}", Some(a_state)),
+                        });
+                    }
+                } else {
+                    frame_diffs += seg_e - seg_s;
+                    let b_state = Some(clip_render_state_at(bc, seg_s, fps)?);
+                    let a_state = Some(clip_render_state_at(ac, seg_s, fps)?);
+                    mismatches.push(FirstMismatch {
+                        at_time: frames_t(seg_s, fps),
+                        track_id: tid.to_string(),
+                        attribute: "frame_output".into(),
+                        expected: format!("{b_state:?}"),
+                        actual: format!("{a_state:?}"),
+                    });
+                }
+            }
+        }
+    }
+
+    Ok(Some((mismatches, frame_diffs)))
 }
 
 fn compute_diff_ops(
@@ -812,21 +1181,46 @@ fn compute_diff_ops(
         track_ids.insert(t.track_id.clone());
     }
 
+    let mut before_by_track: BTreeMap<&str, Vec<&Clip>> = BTreeMap::new();
+    for c in &before.timeline.clips {
+        before_by_track
+            .entry(c.track_id.as_str())
+            .or_default()
+            .push(c);
+    }
+    let mut after_by_track: BTreeMap<&str, Vec<&Clip>> = BTreeMap::new();
+    for c in &after.timeline.clips {
+        after_by_track
+            .entry(c.track_id.as_str())
+            .or_default()
+            .push(c);
+    }
+
     for tid in track_ids {
-        let mut b_clips: Vec<&Clip> = before
-            .timeline
-            .clips
-            .iter()
-            .filter(|c| c.track_id == tid)
-            .collect();
-        let mut a_clips: Vec<&Clip> = after
-            .timeline
-            .clips
-            .iter()
-            .filter(|c| c.track_id == tid)
-            .collect();
+        let mut b_clips = before_by_track.remove(tid.as_str()).unwrap_or_default();
+        let mut a_clips = after_by_track.remove(tid.as_str()).unwrap_or_default();
         b_clips.sort_by_key(|c| to_frame(&c.tl_range.start, fps).unwrap_or(0));
         a_clips.sort_by_key(|c| to_frame(&c.tl_range.start, fps).unwrap_or(0));
+
+        let b_map: BTreeMap<&str, &Clip> =
+            b_clips.iter().map(|c| (c.clip_id.as_str(), *c)).collect();
+        let a_map: BTreeMap<&str, &Clip> =
+            a_clips.iter().map(|c| (c.clip_id.as_str(), *c)).collect();
+
+        let changed_before: Vec<&Clip> = b_clips
+            .iter()
+            .copied()
+            .filter(|bc| a_map.get(bc.clip_id.as_str()).is_none_or(|ac| *ac != *bc))
+            .collect();
+        let changed_after: Vec<&Clip> = a_clips
+            .iter()
+            .copied()
+            .filter(|ac| b_map.get(ac.clip_id.as_str()).is_none_or(|bc| *bc != *ac))
+            .collect();
+
+        if changed_before.is_empty() && changed_after.is_empty() {
+            continue;
+        }
 
         let b_bounds: BTreeSet<i64> = b_clips
             .iter()
@@ -856,34 +1250,6 @@ fn compute_diff_ops(
             .map(|f| frames_t(*f, fps))
             .collect();
 
-        let b_set: BTreeSet<&str> = b_clips.iter().map(|c| c.clip_id.as_str()).collect();
-        let a_set: BTreeSet<&str> = a_clips.iter().map(|c| c.clip_id.as_str()).collect();
-
-        let changed_before: Vec<&Clip> = b_clips
-            .iter()
-            .copied()
-            .filter(|bc| {
-                a_clips
-                    .iter()
-                    .find(|ac| ac.clip_id == bc.clip_id)
-                    .is_none_or(|ac| *ac != *bc)
-            })
-            .collect();
-        let changed_after: Vec<&Clip> = a_clips
-            .iter()
-            .copied()
-            .filter(|ac| {
-                b_clips
-                    .iter()
-                    .find(|bc| bc.clip_id == ac.clip_id)
-                    .is_none_or(|bc| *bc != *ac)
-            })
-            .collect();
-
-        if changed_before.is_empty() && changed_after.is_empty() {
-            continue;
-        }
-
         let mut min_s = i64::MAX;
         let mut max_e = i64::MIN;
         for c in changed_before.iter().chain(changed_after.iter()) {
@@ -906,16 +1272,15 @@ fn compute_diff_ops(
             DiffOpKind::SplitOnly
         } else if changed_before
             .iter()
-            .any(|bc| !a_set.contains(bc.clip_id.as_str()))
+            .any(|bc| !a_map.contains_key(bc.clip_id.as_str()))
             || changed_after
                 .iter()
-                .any(|ac| !b_set.contains(ac.clip_id.as_str()))
+                .any(|ac| !b_map.contains_key(ac.clip_id.as_str()))
         {
             DiffOpKind::ReplaceSegment
         } else if changed_before.iter().any(|bc| {
-            a_clips
-                .iter()
-                .find(|ac| ac.clip_id == bc.clip_id)
+            a_map
+                .get(bc.clip_id.as_str())
                 .is_some_and(|ac| ac.speed != bc.speed)
         }) {
             DiffOpKind::SpeedChange
@@ -1003,23 +1368,27 @@ fn count_video_primary_gap_frames(p: &Project) -> Result<i64, DiffError> {
 
 fn count_unapproved_overlap_frames(p: &Project) -> Result<i64, DiffError> {
     let fps = p.timeline.sequence.fps;
+    let mut by_track: BTreeMap<&str, Vec<(i64, i64, &Clip)>> = BTreeMap::new();
+    for c in &p.timeline.clips {
+        let sf = to_frame(&c.tl_range.start, fps)?;
+        let ef = to_frame(&c.tl_range.end, fps)?;
+        by_track
+            .entry(c.track_id.as_str())
+            .or_default()
+            .push((sf, ef, c));
+    }
+
     let mut overlap_frames = 0i64;
-    for t in &p.timeline.tracks {
-        let clips: Vec<&Clip> = p
-            .timeline
-            .clips
-            .iter()
-            .filter(|c| c.track_id == t.track_id)
-            .collect();
-        for (i, a) in clips.iter().enumerate() {
-            for b in clips.iter().skip(i + 1) {
+    for mut clips in by_track.into_values() {
+        clips.sort_by_key(|&(sf, ef, _)| (sf, ef));
+        for i in 0..clips.len() {
+            let (as_f, ae_f, a) = clips[i];
+            for &(bs_f, _be_f, b) in &clips[(i + 1)..] {
+                if bs_f >= ae_f {
+                    break;
+                }
                 if let Some(inter) = a.tl_range.intersect(&b.tl_range)? {
-                    let later =
-                        if a.tl_range.start.cmp_time(&b.tl_range.start)? == Ordering::Greater {
-                            *a
-                        } else {
-                            *b
-                        };
+                    let later = if bs_f > as_f { b } else { a };
                     let covered = later.transition_in.as_ref().is_some_and(|tr| {
                         tr.approved
                             && inter
@@ -1069,4 +1438,189 @@ fn check_master_audio_equal(before: &Project, after: &Project) -> bool {
     b_clips.sort_by(|x, y| x.clip_id.cmp(&y.clip_id));
     a_clips.sort_by(|x, y| x.clip_id.cmp(&y.clip_id));
     b_clips == a_clips
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn naive_collect_mismatches(
+        before: &Project,
+        after: &Project,
+        allowed_ranges: &[TimeRange],
+    ) -> Result<(Option<FirstMismatch>, i64, bool), DiffError> {
+        let fps = after.timeline.sequence.fps;
+        let max_f = effective_sequence_duration_frames(before)?
+            .max(effective_sequence_duration_frames(after)?);
+        let mut mismatches = Vec::new();
+        let mut track_ids: BTreeSet<Id> = BTreeSet::new();
+        for t in &before.timeline.tracks {
+            track_ids.insert(t.track_id.clone());
+        }
+        for t in &after.timeline.tracks {
+            track_ids.insert(t.track_id.clone());
+        }
+        for tid in track_ids {
+            let bt = before.timeline.tracks.iter().find(|t| t.track_id == tid);
+            let at = after.timeline.tracks.iter().find(|t| t.track_id == tid);
+            if bt.map(|t| (t.kind, t.muted, t.export_enabled))
+                != at.map(|t| (t.kind, t.muted, t.export_enabled))
+            {
+                mismatches.push(FirstMismatch {
+                    at_time: frames_t(0, fps),
+                    track_id: tid.clone(),
+                    attribute: "track_policy".into(),
+                    expected: format!("{:?}", bt.map(|t| (t.kind, t.muted, t.export_enabled))),
+                    actual: format!("{:?}", at.map(|t| (t.kind, t.muted, t.export_enabled))),
+                });
+            }
+            let kind = at.or(bt).map(|t| t.kind).unwrap_or(TrackKind::VideoPrimary);
+            if kind == TrackKind::Subtitle {
+                for f in 0..max_f {
+                    let ft = TimeRange {
+                        start: frames_t(f, fps),
+                        end: frames_t(f + 1, fps),
+                    };
+                    if is_frame_in_allowed(&ft, allowed_ranges)? {
+                        continue;
+                    }
+                    let bs: Vec<_> = before
+                        .timeline
+                        .subtitles
+                        .iter()
+                        .filter(|s| {
+                            s.track_id == tid && s.tl_range.contains(&ft.start).unwrap_or(false)
+                        })
+                        .map(|s| (&s.text, &s.language))
+                        .collect();
+                    let as_v: Vec<_> = after
+                        .timeline
+                        .subtitles
+                        .iter()
+                        .filter(|s| {
+                            s.track_id == tid && s.tl_range.contains(&ft.start).unwrap_or(false)
+                        })
+                        .map(|s| (&s.text, &s.language))
+                        .collect();
+                    if bs != as_v {
+                        mismatches.push(FirstMismatch {
+                            at_time: ft.start,
+                            track_id: tid.clone(),
+                            attribute: "subtitle".into(),
+                            expected: format!("{bs:?}"),
+                            actual: format!("{as_v:?}"),
+                        });
+                    }
+                }
+                continue;
+            }
+            for f in 0..max_f {
+                let ft = TimeRange {
+                    start: frames_t(f, fps),
+                    end: frames_t(f + 1, fps),
+                };
+                if is_frame_in_allowed(&ft, allowed_ranges)? {
+                    continue;
+                }
+                let b_state = if is_video_kind(kind) {
+                    sample_video_frame(before, &tid, f)?
+                } else {
+                    sample_audio_frame(before, &tid, f)?
+                };
+                let a_state = if is_video_kind(kind) {
+                    sample_video_frame(after, &tid, f)?
+                } else {
+                    sample_audio_frame(after, &tid, f)?
+                };
+                if b_state != a_state {
+                    mismatches.push(FirstMismatch {
+                        at_time: ft.start,
+                        track_id: tid.clone(),
+                        attribute: "frame_output".into(),
+                        expected: format!("{b_state:?}"),
+                        actual: format!("{a_state:?}"),
+                    });
+                }
+            }
+        }
+        let frame_diffs = mismatches
+            .iter()
+            .filter(|m| m.attribute == "frame_output")
+            .count() as i64;
+        let empty = mismatches.is_empty();
+        sort_mismatches(&mut mismatches);
+        Ok((mismatches.into_iter().next(), frame_diffs, empty))
+    }
+
+    fn load_fixture(rel: &str) -> Project {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .to_path_buf();
+        let text = std::fs::read_to_string(root.join(rel)).unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+
+    #[test]
+    fn sweep_diff_matches_naive_frame_scan_exactly() {
+        let v0 = load_fixture("fixtures/synthetic/exchange/mv_v0.project.json");
+        let v1 = load_fixture("fixtures/synthetic/exchange/mv_v1.project.json");
+        let v2 = load_fixture("fixtures/synthetic/exchange/mv_v2.project.json");
+        let shorts = load_fixture("fixtures/synthetic/exchange/shorts.project.json");
+        let fps = v0.timeline.sequence.fps;
+
+        let mut v1_mod = v1.clone();
+        v1_mod.timeline.clips[0].src_range.start = frames_t(1, fps);
+
+        let mut shorts_mod = shorts.clone();
+        if let Some(sub) = shorts_mod.timeline.subtitles.first_mut() {
+            sub.text.push('!');
+        }
+
+        let cases = [
+            (
+                &v0,
+                &v1,
+                vec![TimeRange {
+                    start: frames_t(300, fps),
+                    end: frames_t(420, fps),
+                }],
+            ),
+            (
+                &v1,
+                &v2,
+                vec![TimeRange {
+                    start: frames_t(840, fps),
+                    end: frames_t(900, fps),
+                }],
+            ),
+            (
+                &v0,
+                &v1_mod,
+                vec![TimeRange {
+                    start: frames_t(300, fps),
+                    end: frames_t(420, fps),
+                }],
+            ),
+            (&shorts, &shorts_mod, vec![]),
+        ];
+
+        for (b, a, allowed) in cases {
+            let (mut fast_mm, fast_diffs) =
+                collect_mismatches_outside_allowed(b, a, &allowed).unwrap();
+            let fast_empty = fast_mm.is_empty();
+            sort_mismatches(&mut fast_mm);
+            let fast_first = fast_mm.into_iter().next();
+            let (naive_first, naive_diffs, naive_empty) =
+                naive_collect_mismatches(b, a, &allowed).unwrap();
+            assert_eq!(fast_first, naive_first);
+            assert_eq!(fast_diffs, naive_diffs);
+            assert_eq!(fast_empty, naive_empty);
+        }
+    }
 }
