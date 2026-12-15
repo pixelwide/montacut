@@ -1,8 +1,8 @@
 # Montacut DEV-U11a 완료 보고 (세로 9:16 쇼츠 수동 편집 경로 · 자동 증거 · 스테이징)
 
-- 작성일: 2026-12-16 KST (DEV-U11a-FIX 컴파일 오류 수정 반영)
+- 작성일: 2026-12-16 KST (DEV-U11a-FIX / DEV-U11a-FIX2 수정 반영)
 - 작업 머신: 맥 1호기 (코드 작성·정적 확인·로컬 커밋 전용; 테스트·빌드·FFmpeg 렌더는 맥 2호기 `PENDING_MAC2_REVERIFY`)
-- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD` 직전) / U11a 초기 커밋 `53995a5` → `DEV-U11a-FIX` 수정 반영
+- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD` 직전) / U11a 초기 커밋 `53995a5` → `3b78f7c` (`DEV-U11a-FIX`) → `DEV-U11a-FIX2` 수정 반영
 - 실행 정본: `design-collab/DEV-U09U11-SPEC-NEON.md` (§2 U11 + §3.2 U11a/U11b 분할, `OPEN-R14-3/5/6`), 보완: `DEV-U09U11-SPEC-ASTRA.md`, `BOSS-DECISIONS.md`
 - 범위 준수: **U11a 전용** (합성 E2E + 스테이징 도구; `montacut-ir`, `montacut-cli`, `montacut-solver`, `Cargo.*`, `package*.json`, `scripts/test-all.sh`, `fixtures/`, `scripts/u07|u08|u09/`, `docs/U01..U09-DONE.md` 무수정).
 
@@ -79,6 +79,20 @@
   - `check_rejected_u11`의 `d.code` 참조를 `ordered_codes(&d.diagnostic)`로 수정.
   - `apply_committed`의 `diff_report.all_pass` 참조를 `diff_report_all_pass(&diff_report)`(15개 불변량 + `first_mismatch.is_none()`)로 수정.
   - `LOCK05-2-DIALOGUE-END` / `LOCK05-3-PAUSE-GAP`의 `ManualCommand::TrimEdge`에 `ripple: false` 추가.
+
+## 2-2. `DEV-U11a-FIX2` (2026-12-16 맥 2호기 `3b78f7c` 재검수 실패 2종 수정 내역, `PENDING_MAC2_REVERIFY`)
+
+- `engine/crates/montacut-core/src/diff.rs`:
+  - `sweep_diff_matches_naive_frame_scan_exactly` 실패 원인: `sweep_subtitle_track`은 `(&s.text, &s.language, &s.font_sha256)` 3튜플을 사용하고, `collect_mismatches_outside_allowed` 폴백 경로와 `naive_collect_mismatches`는 `(&s.text, &s.language)` 2튜플을 사용하여 `FirstMismatch.expected/actual` 형식이 불일치.
+  - 스타일 정보(`font_sha256`)가 diff 판정에서 누락되지 않도록 공용 헬퍼 `subtitle_diff_key` (`(&s.text, &s.language, s.font_sha256.as_deref())`)와 `check_subtitle_mismatch`를 추출하여 `collect_mismatches_outside_allowed` 폴백·`sweep_subtitle_track`·`naive_collect_mismatches` 세 경로가 모두 동일한 3튜플 생성 함수를 호출하도록 통일.
+  - `sweep_diff_matches_naive_frame_scan_exactly`에 `font_sha256`만 변경된 `shorts_font_mod` 케이스 및 `DiffEngine::diff` mismatch 단언을 추가하여 스타일 단독 변경도 mismatch로 포착됨을 검증.
+- `desktop/src/u11_harness.rs`:
+  - `store.commit_manual(&mut tracked_session, cmd, save_snapshot: bool)` 시그니처(`engine/crates/montacut-core/src/store.rs:613`)에 맞춰 `S1_FILL_916`·`S2_SUB_UPDATE` 호출의 세 번째 인자(`&str` → `false`, 이어서 `save_generation` 호출 패턴은 `u08_harness.rs`와 동일)를 수정.
+  - 반환된 `CommandOutcome`을 버리지 않고 공용 헬퍼 `verify_committed_outcome(outcome, "S1_FILL_916" | "S2_SUB_UPDATE")`로 `CommandOutcome::Committed` 및 `diff_report_all_pass(&diff_report)`(15개 불변량 + `first_mismatch.is_none()`) 검증을 수행하도록 강화.
+- 맥 1호기 정적 확인(테스트/빌드/렌더 미실행 → `PENDING_MAC2_REVERIFY` 유지):
+  - `rg`로 `diff.rs` 세 경로(`870`, `1022`, `1518`)가 모두 `check_subtitle_mismatch` → `subtitle_diff_key` 단일 함수를 호출함을 확인.
+  - `rg`로 `u11_harness.rs` 내 `commit_manual` 호출 전수(2건: `320`, `339`)가 `(&mut Session, ManualCommand, bool)` 시그니처와 일치함을 확인.
+  - `git diff --check` 종료 코드 `0`, 보호 파일 10종 SHA-256 불변 확인.
 
 ---
 

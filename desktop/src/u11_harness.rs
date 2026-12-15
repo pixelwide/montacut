@@ -218,8 +218,8 @@ fn diff_report_all_pass(diff: &DiffReport) -> bool {
         && inv.all_tracks_outside_allowed_hash_equal
 }
 
-fn apply_committed(session: &mut Session, cmd: ManualCommand, label: &str) -> Result<(), String> {
-    match session.execute_manual(cmd).map_err(|e| e.to_string())? {
+fn verify_committed_outcome(outcome: CommandOutcome, label: &str) -> Result<(), String> {
+    match outcome {
         CommandOutcome::Committed { diff_report, .. } => {
             if !diff_report_all_pass(&diff_report) {
                 return Err(format!(
@@ -231,6 +231,11 @@ fn apply_committed(session: &mut Session, cmd: ManualCommand, label: &str) -> Re
         }
         other => Err(format!("{label}: expected Committed, got {other:?}")),
     }
+}
+
+fn apply_committed(session: &mut Session, cmd: ManualCommand, label: &str) -> Result<(), String> {
+    let outcome = session.execute_manual(cmd).map_err(|e| e.to_string())?;
+    verify_committed_outcome(outcome, label)
 }
 
 pub fn run_shorts_s0_s2_and_negatives(
@@ -311,7 +316,7 @@ pub fn run_shorts_s0_s2_and_negatives(
     let base_hashes = tracked_session.four_state_hashes().map_err(|e| e.to_string())?;
 
     // Commit S1 via ProjectStore (single undo step: 9:16 Fill transform).
-    store
+    let s1_outcome = store
         .commit_manual(
             &mut tracked_session,
             ManualCommand::SetClipTransform {
@@ -323,13 +328,14 @@ pub fn run_shorts_s0_s2_and_negatives(
                     ..Transform::identity()
                 },
             },
-            "S1_FILL_916",
+            false,
         )
-        .map_err(|e| format!("store commit S1: {e}"))?;
+        .map_err(|e| format!("store commit S1 (S1_FILL_916): {e}"))?;
+    verify_committed_outcome(s1_outcome, "S1_FILL_916")?;
     let s1_hashes = tracked_session.four_state_hashes().map_err(|e| e.to_string())?;
 
     // Commit S2 via ProjectStore (single undo step: Korean subtitle timing/text update).
-    store
+    let s2_outcome = store
         .commit_manual(
             &mut tracked_session,
             ManualCommand::UpdateSubtitle {
@@ -337,9 +343,10 @@ pub fn run_shorts_s0_s2_and_negatives(
                 new_tl_range: fr30(365, 445),
                 new_text: "세 번째 줄까지\n한글 자막 세이프존\n실시간 확인 완료".into(),
             },
-            "S2_SUB_UPDATE",
+            false,
         )
-        .map_err(|e| format!("store commit S2: {e}"))?;
+        .map_err(|e| format!("store commit S2 (S2_SUB_UPDATE): {e}"))?;
+    verify_committed_outcome(s2_outcome, "S2_SUB_UPDATE")?;
     let s2_hashes = tracked_session.four_state_hashes().map_err(|e| e.to_string())?;
 
     let u1 = store

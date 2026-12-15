@@ -867,24 +867,19 @@ fn collect_mismatches_outside_allowed(
                 if is_frame_in_allowed(&ft, allowed_ranges)? {
                     continue;
                 }
-                let bs: Vec<_> = b_subs
-                    .iter()
-                    .filter(|s| s.tl_range.contains(&ft.start).unwrap_or(false))
-                    .map(|s| (&s.text, &s.language))
-                    .collect();
-                let as_v: Vec<_> = a_subs
-                    .iter()
-                    .filter(|s| s.tl_range.contains(&ft.start).unwrap_or(false))
-                    .map(|s| (&s.text, &s.language))
-                    .collect();
-                if bs != as_v {
-                    mismatches.push(FirstMismatch {
-                        at_time: ft.start,
-                        track_id: tid.clone(),
-                        attribute: "subtitle".into(),
-                        expected: format!("{bs:?}"),
-                        actual: format!("{as_v:?}"),
-                    });
+                if let Some(mm) = check_subtitle_mismatch(
+                    ft.start,
+                    &tid,
+                    b_subs
+                        .iter()
+                        .copied()
+                        .filter(|s| s.tl_range.contains(&ft.start).unwrap_or(false)),
+                    a_subs
+                        .iter()
+                        .copied()
+                        .filter(|s| s.tl_range.contains(&ft.start).unwrap_or(false)),
+                ) {
+                    mismatches.push(mm);
                 }
             }
             continue;
@@ -943,6 +938,31 @@ fn collect_mismatches_outside_allowed(
     Ok((mismatches, frame_diffs))
 }
 
+fn subtitle_diff_key(s: &montacut_ir::model::Subtitle) -> (&str, &str, Option<&str>) {
+    (&s.text, &s.language, s.font_sha256.as_deref())
+}
+
+fn check_subtitle_mismatch<'a>(
+    at_time: RationalTime,
+    track_id: &str,
+    b_subs: impl IntoIterator<Item = &'a montacut_ir::model::Subtitle>,
+    a_subs: impl IntoIterator<Item = &'a montacut_ir::model::Subtitle>,
+) -> Option<FirstMismatch> {
+    let bs: Vec<_> = b_subs.into_iter().map(subtitle_diff_key).collect();
+    let as_v: Vec<_> = a_subs.into_iter().map(subtitle_diff_key).collect();
+    if bs != as_v {
+        Some(FirstMismatch {
+            at_time,
+            track_id: track_id.to_string(),
+            attribute: "subtitle".into(),
+            expected: format!("{bs:?}"),
+            actual: format!("{as_v:?}"),
+        })
+    } else {
+        None
+    }
+}
+
 fn sweep_subtitle_track(
     tid: &str,
     b_subs: &[&montacut_ir::model::Subtitle],
@@ -999,24 +1019,19 @@ fn sweep_subtitle_track(
         if seg_s >= seg_e || segment_is_allowed(seg_s, seg_e, allowed_iv) {
             continue;
         }
-        let bs: Vec<_> = b_ranges
-            .iter()
-            .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
-            .map(|(_, _, s)| (&s.text, &s.language, &s.font_sha256))
-            .collect();
-        let as_v: Vec<_> = a_ranges
-            .iter()
-            .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
-            .map(|(_, _, s)| (&s.text, &s.language, &s.font_sha256))
-            .collect();
-        if bs != as_v {
-            out.push(FirstMismatch {
-                at_time: frames_t(seg_s, fps),
-                track_id: tid.to_string(),
-                attribute: "subtitle".into(),
-                expected: format!("{bs:?}"),
-                actual: format!("{as_v:?}"),
-            });
+        if let Some(mm) = check_subtitle_mismatch(
+            frames_t(seg_s, fps),
+            tid,
+            b_ranges
+                .iter()
+                .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
+                .map(|(_, _, s)| *s),
+            a_ranges
+                .iter()
+                .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
+                .map(|(_, _, s)| *s),
+        ) {
+            out.push(mm);
         }
     }
     Ok(Some(out))
@@ -1500,32 +1515,17 @@ mod tests {
                     if is_frame_in_allowed(&ft, allowed_ranges)? {
                         continue;
                     }
-                    let bs: Vec<_> = before
-                        .timeline
-                        .subtitles
-                        .iter()
-                        .filter(|s| {
+                    if let Some(mm) = check_subtitle_mismatch(
+                        ft.start,
+                        &tid,
+                        before.timeline.subtitles.iter().filter(|s| {
                             s.track_id == tid && s.tl_range.contains(&ft.start).unwrap_or(false)
-                        })
-                        .map(|s| (&s.text, &s.language))
-                        .collect();
-                    let as_v: Vec<_> = after
-                        .timeline
-                        .subtitles
-                        .iter()
-                        .filter(|s| {
+                        }),
+                        after.timeline.subtitles.iter().filter(|s| {
                             s.track_id == tid && s.tl_range.contains(&ft.start).unwrap_or(false)
-                        })
-                        .map(|s| (&s.text, &s.language))
-                        .collect();
-                    if bs != as_v {
-                        mismatches.push(FirstMismatch {
-                            at_time: ft.start,
-                            track_id: tid.clone(),
-                            attribute: "subtitle".into(),
-                            expected: format!("{bs:?}"),
-                            actual: format!("{as_v:?}"),
-                        });
+                        }),
+                    ) {
+                        mismatches.push(mm);
                     }
                 }
                 continue;
@@ -1597,6 +1597,11 @@ mod tests {
             sub.text.push('!');
         }
 
+        let mut shorts_font_mod = shorts.clone();
+        if let Some(sub) = shorts_font_mod.timeline.subtitles.first_mut() {
+            sub.font_sha256 = Some("sha256:test_font".into());
+        }
+
         let cases = [
             (
                 &v0,
@@ -1623,6 +1628,7 @@ mod tests {
                 }],
             ),
             (&shorts, &shorts_mod, vec![]),
+            (&shorts, &shorts_font_mod, vec![]),
         ];
 
         for (b, a, allowed) in cases {
@@ -1637,5 +1643,15 @@ mod tests {
             assert_eq!(fast_diffs, naive_diffs);
             assert_eq!(fast_empty, naive_empty);
         }
+
+        let font_diff = DiffEngine::diff(&shorts, &shorts_font_mod, &[], &[]).unwrap();
+        assert!(!font_diff.invariants_check.all_tracks_outside_allowed_hash_equal);
+        let mm = font_diff
+            .first_mismatch
+            .as_ref()
+            .expect("subtitle font_sha256 change must trigger mismatch");
+        assert_eq!(mm.attribute, "subtitle");
+        assert!(mm.expected.contains("None"));
+        assert!(mm.actual.contains("Some(\"sha256:test_font\")"));
     }
 }
