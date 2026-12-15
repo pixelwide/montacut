@@ -1,9 +1,14 @@
 # U10a 완료 보고 (후보 검토·부분 채택·충돌 복귀 코어/UI/백엔드 기반)
 
-- **기준 커밋(before)**: `e45143aa994febbcdcfe4a1de5fc0435a3d17d77`
+- **기준 커밋(before)**: `e45143aa994febbcdcfe4a1de5fc0435a3d17d77` (U10a 1차 커밋 `df732d37c9b561fea23830565dec969b6194744e` 후 `DEV-U10a-FIX` 반영)
 - **완료 커밋(after)**: `(본 문서와 함께 로컬 커밋; git log -1 HEAD 참조)`
 - **작업 기계**: `mac1-worker` (코드 작성·경량 정적 점검·로컬 커밋 전용; `cargo`/`scripts/test-all.sh`/`npm build`/`ffmpeg` 미실행)
-- **검증 기계**: `MUSE_PENDING_ON_MAC2` (`PENDING_MAC2_REVERIFY` — 맥 2호기 Muse 독립 검수 대기)
+- **검증 기계**: `MUSE_PENDING_ON_MAC2` (`PENDING_MAC2_REVERIFY` — 맥 2호기 Muse 독립 재검수 대기)
+
+### DEV-U10a-FIX (`df732d3` -> HEAD) 수정 내역
+맥 2호기 Muse 검수(`/Volumes/montacut-vol/work/test-u10a-df732d3.log`)에서 `NPM_EXIT:0`, `NPM_CHECK_EXIT:0`, `NPM_TEST_EXIT:0`, `NPM_BUILD_EXIT:0`, `test-all TEST_EXIT:0`이나 `DESKTOP_TEST_EXIT:101`, `DESKTOP_BUILD_EXIT:101`, `U10_EVIDENCE_EXIT:1`을 유발한 `desktop/src/u10_harness.rs` 컴파일 오류 2건을 정적 API 대조로 수정함(엔진 `montacut-ir` 무수정 유지):
+1. `desktop/src/u10_harness.rs:30-31` (`E0432`): `montacut_ir::canon::frame_map_hash` -> 실제 정의 위치인 `montacut_ir::framemap::frame_map_hash`로 import 경로 교체(`engine/crates/montacut-ir/src/framemap.rs:194`).
+2. `desktop/src/u10_harness.rs:371` (`E0505`): `pool.register_project_assets_with_roots(v0, Some(&proxy_dir), &[proxy_dir])` -> `&[proxy_dir.clone()]`로 소유권 이동 충돌 해소.
 
 ---
 
@@ -58,14 +63,15 @@
 
 ## 3. 자동 증거 및 정적 점검 결과
 
-### 3.1 맥 1호기(`mac1-worker`) 정적 점검 실측
+### 3.1 맥 1호기(`mac1-worker`) 정적 점검 실측 (`DEV-U10a-FIX`)
 - `shasum -a 256` (보호 파일 7종): **일치 (7/7)**.
 - `git diff --check`: **공백/충돌 오류 0건**.
 - `/opt/homebrew/bin/node --check scripts/u10/run_u10_evidence.mjs`: **구문 통과 (exit 0)**.
+- `engine/crates/**` 수정: **0건** (`montacut_ir::framemap::frame_map_hash`, `montacut_core`, `montacut_solver`, `desktop/src/{decoder,project_host,review_host,server,bin/montacut_desktop}.rs` 정적 대조 완료).
 - `git remote | wc -l`: **0** (push 미실행).
 
 ### 3.2 맥 2호기(`mac2-muse`) 검증 상태 — `PENDING_MAC2_REVERIFY` (`MUSE_PENDING_ON_MAC2`)
-아래 명령 순서(Neon §4.2)로 맥 2호기 Muse 독립 검수 실행 필요:
+아래 명령 순서(Neon §4.2)로 맥 2호기 Muse 독립 재검수 실행 필요:
 ```bash
 npm run check && npm test && npm run build
 bash scripts/test-all.sh

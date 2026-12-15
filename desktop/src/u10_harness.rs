@@ -27,8 +27,8 @@ use montacut_core::command::{ClipEdge, CommandOutcome, ManualCommand, SessionVie
 use montacut_core::diff::check_preserved_by_split;
 use montacut_core::session::Session;
 use montacut_core::store::ProjectStore;
-use montacut_ir::canon::{frame_map_hash, payload_hash, state_hash};
-use montacut_ir::framemap::video_source_frame;
+use montacut_ir::canon::{payload_hash, state_hash};
+use montacut_ir::framemap::{frame_map_hash, video_source_frame};
 use montacut_ir::model::{
     ApplyRequest, ApprovalSource, AutoLock, BranchStatus, CandidateBranch, ConflictCode,
     Decision, Dependency, DependencyKind, EditIntent, EditOp, LockCode, LockStrength, LockType,
@@ -368,7 +368,7 @@ fn build_synthetic_color_compositor(
     }
     let pool = Arc::new(ProxyDecoderPool::empty(false));
     if created > 0 {
-        pool.register_project_assets_with_roots(v0, Some(&proxy_dir), &[proxy_dir]);
+        pool.register_project_assets_with_roots(v0, Some(&proxy_dir), &[proxy_dir.clone()]);
     }
     CompositorContext::from_decoders(pool)
 }
