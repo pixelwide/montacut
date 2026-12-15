@@ -23,7 +23,9 @@ use crate::u08_harness::{
     NegativeCaseResult, ReopenUndoRedoResult, verify_reopen_store_sequence,
 };
 use montacut_core::FourStateHashes;
-use montacut_core::command::{ClipEdge, CommandOutcome, ManualCommand, SessionViewIntent};
+use montacut_core::command::{
+    ClipEdge, CommandOutcome, KeyboardIntent, ManualCommand, SessionViewIntent,
+};
 use montacut_core::diff::check_preserved_by_split;
 use montacut_core::session::Session;
 use montacut_core::store::ProjectStore;
@@ -32,7 +34,7 @@ use montacut_ir::framemap::{frame_map_hash, video_source_frame};
 use montacut_ir::model::{
     ApplyRequest, ApprovalSource, AutoLock, BranchStatus, CandidateBranch, ConflictCode,
     Decision, Dependency, DependencyKind, EditIntent, EditOp, LockCode, LockStrength, LockType,
-    MontageRuleset, OpType, Project, ReviewBundle,
+    MontageRuleset, OpType, Project, ReviewBundle, Track, TrackKind,
 };
 use montacut_ir::time::{RationalTime, Speed, TimeRange};
 use montacut_solver::SolverOutcomeKind;
@@ -157,6 +159,62 @@ fn r30(a: i64, b: i64) -> TimeRange {
     }
 }
 
+/// Normalizes ONLY canonical `AutoLock.reason` strings on golden fixtures to match
+/// `apply.rs`'s `format!("auto_lock:{}:{}", intent.case_id, b.bundle_id)` format
+/// (matching `mv_normal_flow.rs` lock/CPS comparison semantics).
+fn canonicalize_fixture_autolocks(
+    gold: &Project,
+    updates: &[(&str, &str)],
+) -> Result<Project, String> {
+    let mut normalized = gold.clone();
+    for &(lock_id, canonical_reason) in updates {
+        let entry = normalized
+            .lock_table
+            .iter_mut()
+            .find(|l| l.lock_id == lock_id)
+            .ok_or_else(|| format!("fixture missing expected AutoLock {lock_id}"))?;
+        entry.reason = canonical_reason.to_string();
+    }
+    Ok(normalized)
+}
+
+/// Adds an unlocked `VideoOverlay` (`trk_v2`) clip cloned from `clp_conn_B` (matching
+/// `u07_harness::with_overlay_track`) so non-ripple `NudgeTrimEdge` keeps `VideoPrimary` gapless.
+fn with_overlay_track_for_u10(base: &Project) -> Result<Project, String> {
+    let mut p = base.clone();
+    let next_order = p
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| t.order)
+        .max()
+        .unwrap_or(0)
+        + 1;
+    p.timeline.tracks.push(Track {
+        track_id: "trk_v2".into(),
+        kind: TrackKind::VideoOverlay,
+        order: next_order,
+        magnetic_mode: false,
+        muted: false,
+        export_enabled: true,
+    });
+    let mut ovl_b = p
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_conn_B")
+        .cloned()
+        .ok_or_else(|| "fixture missing clp_conn_B".to_string())?;
+    ovl_b.clip_id = "clp_ovl_B".into();
+    ovl_b.track_id = "trk_v2".into();
+    ovl_b.src_range = r30(10, 70);
+    ovl_b.tl_range = r30(60, 120);
+    ovl_b.audio_link.muted = true;
+    ovl_b.sync_parent.parent_clip_id = None;
+    p.timeline.clips.push(ovl_b);
+    Ok(p)
+}
+
 /// Builds an MV-R2 candidate pack targeting unlocked [840, 900) on `mv_v1`.
 fn build_mv_r2_pack(project: &Project) -> (EditIntent, CandidateBranch) {
     let intent = EditIntent {
@@ -269,11 +327,25 @@ pub fn verify_reopen_u10_sequence(
     let v1_gold = load_fixture_project("mv_v1.project.json")?;
     let v2_gold = load_fixture_project("mv_v2.project.json")?;
     let v0_gold = load_fixture_project("mv_v0.project.json")?;
+    let v1_expected = canonicalize_fixture_autolocks(
+        &v1_gold,
+        &[("lck_dance_A_front", "auto_lock:MV-R1:bnd_r1_front")],
+    )?;
+    let v2_expected = canonicalize_fixture_autolocks(
+        &v2_gold,
+        &[
+            ("lck_dance_A_front", "auto_lock:MV-R1:bnd_r1_front"),
+            ("lck_end_L", "auto_lock:MV-R2:bnd_r2_end"),
+        ],
+    )?;
 
-    let hashes_match_fixtures = store_reopen.v2_open.state_hash == state_hash(&v2_gold).map_err(|e| e.to_string())?
-        && store_reopen.v1_after_undo.state_hash == state_hash(&v1_gold).map_err(|e| e.to_string())?
+    let hashes_match_fixtures = store_reopen.v2_open.state_hash == state_hash(&v2_expected).map_err(|e| e.to_string())?
+        && store_reopen.v2_open.frame_map_hash == frame_map_hash(&v2_gold).map_err(|e| e.to_string())?
+        && store_reopen.v1_after_undo.state_hash == state_hash(&v1_expected).map_err(|e| e.to_string())?
+        && store_reopen.v1_after_undo.frame_map_hash == frame_map_hash(&v1_gold).map_err(|e| e.to_string())?
         && store_reopen.v0_after_undo.state_hash == state_hash(&v0_gold).map_err(|e| e.to_string())?
-        && store_reopen.v2_after_redo.state_hash == state_hash(&v2_gold).map_err(|e| e.to_string())?;
+        && store_reopen.v2_after_redo.state_hash == state_hash(&v2_expected).map_err(|e| e.to_string())?
+        && store_reopen.v2_after_redo.frame_map_hash == frame_map_hash(&v2_gold).map_err(|e| e.to_string())?;
 
     let ok = store_reopen.ok
         && sidecar_present
@@ -401,9 +473,20 @@ pub fn run_u10_review_e2e(
     let ruleset = load_fixture_ruleset()?;
     let mv_hist_val = load_fixture_value("mv_history.json")?;
 
-    let v1_gold_state_hash = state_hash(&v1_gold).map_err(|e| e.to_string())?;
+    let v1_expected = canonicalize_fixture_autolocks(
+        &v1_gold,
+        &[("lck_dance_A_front", "auto_lock:MV-R1:bnd_r1_front")],
+    )?;
+    let v2_expected = canonicalize_fixture_autolocks(
+        &v2_gold,
+        &[
+            ("lck_dance_A_front", "auto_lock:MV-R1:bnd_r1_front"),
+            ("lck_end_L", "auto_lock:MV-R2:bnd_r2_end"),
+        ],
+    )?;
+    let v1_gold_state_hash = state_hash(&v1_expected).map_err(|e| e.to_string())?;
     let v1_gold_fm_hash = frame_map_hash(&v1_gold).map_err(|e| e.to_string())?;
-    let v2_gold_state_hash = state_hash(&v2_gold).map_err(|e| e.to_string())?;
+    let v2_gold_state_hash = state_hash(&v2_expected).map_err(|e| e.to_string())?;
     let v2_gold_fm_hash = frame_map_hash(&v2_gold).map_err(|e| e.to_string())?;
 
     let compositor = if desktop_bin.is_some() {
@@ -690,7 +773,16 @@ pub fn run_u10_review_e2e(
     )?;
     let v1_committed = matches!(v1_out, CommandOutcome::Committed { .. });
     let v1_hashes = main_host.session.four_state_hashes().map_err(|e| e.to_string())?;
-    let v1_hash_match = v1_hashes.state_hash == v1_gold_state_hash && v1_hashes.frame_map_hash == v1_gold_fm_hash;
+    let v1_lock_ok = main_host
+        .session
+        .project()
+        .lock_table
+        .iter()
+        .find(|l| l.lock_id == "lck_dance_A_front")
+        .is_some_and(|l| l.reason == "auto_lock:MV-R1:bnd_r1_front");
+    let v1_hash_match = v1_hashes.state_hash == v1_gold_state_hash
+        && v1_hashes.frame_map_hash == v1_gold_fm_hash
+        && v1_lock_ok;
 
     // Idempotency replay test (same key + same payload_hash -> no rev bump)
     let br_v1_snap = main_host.session.candidate_store().get("br_r1_A").cloned().unwrap();
@@ -787,7 +879,16 @@ pub fn run_u10_review_e2e(
     )?;
     let v2_committed = matches!(v2_out, CommandOutcome::Committed { .. });
     let v2_hashes = main_host.session.four_state_hashes().map_err(|e| e.to_string())?;
-    let v2_hash_match = v2_hashes.state_hash == v2_gold_state_hash && v2_hashes.frame_map_hash == v2_gold_fm_hash;
+    let v2_lock_ok = main_host
+        .session
+        .project()
+        .lock_table
+        .iter()
+        .find(|l| l.lock_id == "lck_end_L")
+        .is_some_and(|l| l.reason == "auto_lock:MV-R2:bnd_r2_end");
+    let v2_hash_match = v2_hashes.state_hash == v2_gold_state_hash
+        && v2_hashes.frame_map_hash == v2_gold_fm_hash
+        && v2_lock_ok;
     let v2_spots_ok = check_mv_spot(main_host.session.project(), 839, "ast_vocal_S", 239)
         && check_mv_spot(main_host.session.project(), 840, "ast_end_L", 5)
         && check_mv_spot(main_host.session.project(), 899, "ast_end_L", 64)
@@ -853,13 +954,14 @@ pub fn run_u10_review_e2e(
                 normalize_initial: true,
             },
         )?;
-        // Perform a manual edit advancing rev 0 -> 1
+        // Perform a valid manual split outside br_r1_A's [300,420) range advancing rev 0 -> 1
+        // (non-ripple TrimEdge on VideoPrimary creates a gap and is rejected by LockEngine)
         let manual_out = stale_sess
-            .execute_manual(ManualCommand::TrimEdge {
+            .execute_manual(ManualCommand::SplitClip {
                 clip_id: "clp_conn_B".into(),
-                edge: ClipEdge::Start,
-                new_time: t30(422),
-                ripple: false,
+                split_time: t30(510),
+                left_clip_id: "clp_conn_B_L".into(),
+                right_clip_id: "clp_conn_B_R".into(),
             })
             .map_err(|e| e.to_string())?;
         let advanced = matches!(manual_out, CommandOutcome::Committed { rev: 1, .. });
@@ -1311,31 +1413,50 @@ pub fn run_u10_review_e2e(
     // U10-A06: IR-09 6-state invariance + post-close immediate B-trim & Undo
     // ------------------------------------------------------------------
     let a06_ok = {
-        let mut s = Session::new(v1_gold.clone());
+        let mut s = Session::new(with_overlay_track_for_u10(&v1_gold)?);
+        let _ = s.apply_view_intent(SessionViewIntent::SelectClips(vec!["clp_ovl_B".into()]));
+        let _ = s.apply_view_intent(SessionViewIntent::SetTimelineFocus(true));
         let h0 = s.four_state_hashes().map_err(|e| e.to_string())?;
-        // View/dialog open/close/selection/focus intents do not alter 4/6-state hashes
-        let _ = s.apply_view_intent(SessionViewIntent::SelectClips(vec!["clp_conn_B".into()]));
+        let undo0 = s.undo_stack().to_vec();
+        let redo0 = s.redo_stack().to_vec();
+        let conflict_out = s
+            .execute_keyboard(KeyboardIntent::NudgeTrimEdge {
+                clip_id: "clp_expr_F".into(),
+                edge: ClipEdge::End,
+                delta_frames: -2,
+                ripple: false,
+            })
+            .map_err(|e| e.to_string())?;
+        let conflict_rejected = matches!(
+            conflict_out,
+            CommandOutcome::Rejected { ref diagnostics, .. }
+            if diagnostics.iter().any(|d| d.diagnostic.primary_code == ConflictCode::LockViolation)
+        );
+        // View/dialog open/close/selection/focus intents do not alter 6-state hashes/stacks
         let _ = s.apply_view_intent(SessionViewIntent::SetTimelineFocus(false));
         let _ = s.apply_view_intent(SessionViewIntent::SelectPreviewBranch(Some("br_r1_A".into())));
         let _ = s.apply_view_intent(SessionViewIntent::SelectPreviewBranch(None));
         let _ = s.apply_view_intent(SessionViewIntent::SetTimelineFocus(true));
         let h1 = s.four_state_hashes().map_err(|e| e.to_string())?;
+        let six_state_unchanged = h0 == h1 && s.undo_stack() == undo0.as_slice() && s.redo_stack() == redo0.as_slice();
         let trim_out = s
-            .execute_manual(ManualCommand::TrimEdge {
-                clip_id: "clp_conn_B".into(),
-                edge: ClipEdge::Start,
-                new_time: t30(421),
+            .execute_keyboard(KeyboardIntent::NudgeTrimEdge {
+                clip_id: "clp_ovl_B".into(),
+                edge: ClipEdge::End,
+                delta_frames: -3,
                 ripple: false,
             })
             .map_err(|e| e.to_string())?;
         let undo_out = s.undo().map_err(|e| e.to_string())?;
         let h2 = s.four_state_hashes().map_err(|e| e.to_string())?;
-        h0 == h1
+        conflict_rejected
+            && six_state_unchanged
             && matches!(trim_out, CommandOutcome::Committed { .. })
             && undo_out.is_some()
             && h2.state_hash == h0.state_hash
             && h2.frame_map_hash == h0.frame_map_hash
-            && s.view_state().selected_clip_ids == vec!["clp_conn_B".to_string()]
+            && s.undo_stack() == undo0.as_slice()
+            && s.view_state().selected_clip_ids == vec!["clp_ovl_B".to_string()]
             && s.view_state().timeline_focus
     };
     cases.push(U10CaseResult {

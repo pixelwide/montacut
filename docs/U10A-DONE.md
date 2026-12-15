@@ -40,11 +40,11 @@
 |---|---|---|
 | `project.yaml` | 0 (무변경) | `f2a88d62973e94c69529a1bf04d633f77a83d54231d6a9bc460378c5bed18699` |
 | `scaffold.lock.json` | 0 (무변경) | `2408e73927f5585e15f59807c7276c43e2061a6b949a3bd94126fc79ed22afad` |
-| `scripts/test-all.sh` | 0 (무변경) | `73ac477883c34bb4d57653f78896605212ee0e028a895d629fa8f57aa8fc9be` |
+| `scripts/test-all.sh` | 0 (무변경) | `73ac477883c34bb4d57653f265917f0334bdfcb54e8ed9307a8609821d686488` |
 | `package.json` | 0 (무변경) | `6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648` |
 | `package-lock.json` | 0 (무변경) | `0542e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e` |
 | `engine/Cargo.toml` | 0 (무변경) | `a599690b2d0193505286c99c745da5b04d1a59efd5d64fa8f5f0410d897e9cec` |
-| `engine/Cargo.lock` | 0 (무변경) | `123d7796c2815bbb99ce0dbc8dda7245b2e8ec2abf7c23aa4994c123f0ce0ac` |
+| `engine/Cargo.lock` | 0 (무변경) | `123d7796c2815bbb99ce0dbc8dda7245b2e8ec2abf7c23aa4994c123f0ce80ac` |
 
 - `engine/crates/**` 수정: **0건**.
 - 외부 크레이트 추가: **0건**.
@@ -63,11 +63,16 @@
 
 ## 3. 자동 증거 및 정적 점검 결과
 
-### 3.1 맥 1호기(`mac1-worker`) 정적 점검 실측 (`DEV-U10a-FIX`)
-- `shasum -a 256` (보호 파일 7종): **일치 (7/7)**.
+### 3.1 맥 1호기(`mac1-worker`) 정적 점검 실측 (`DEV-U10a-FIX2`, 맥 2호기 `a9f0d35` 재검수 실패 수정)
+- `desktop/src/u10_harness.rs` 근본 원인 수정 (엔진·단언 완화 없음):
+  - `U10-A03` / `U10-A07`: `apply.rs:717`이 생성하는 정규 `AutoLock.reason` (`auto_lock:MV-R1:bnd_r1_front`, `auto_lock:MV-R2:bnd_r2_end`)과 수작업 픽스처 한글 사유 문자열 불일치 해소 (`canonicalize_fixture_autolocks`, `mv_normal_flow.rs:219` 규칙 일치) + `AutoLock.reason` 및 `frame_map_hash`·`v0` 대조 유지.
+  - `U10-A04`: `VideoPrimary` 비리플 `TrimEdge`(갭 금지 `GapOrDuration` 거부) 대신 Neon §2.3에 맞는 유효 수동 스플릿(`ManualCommand::SplitClip` on `clp_conn_B` @ `510f`)으로 개정 `0→1` 진행 후 `StaleRevision`·`recompare` 검증.
+  - `U10-A06`: `VideoPrimary` 비리플 트림 불가(`lock.rs:1053-1102`)·리플 차단(`lck_vocal_S`) 해소 — `u07_harness::with_overlay_track` 패턴의 `trk_v2`(`VideoOverlay`) `clp_ovl_B`를 추가해 `LockViolation` 충돌 거부 + 모달·뷰 토글 전후 6종 불변 확인 직후 `KeyboardIntent::NudgeTrimEdge` (`-3f`, 비리플) + `Undo` 왕복 검증.
+- `scripts/u10/run_u10_evidence.mjs` & `docs/U10A-DONE.md`: `scripts/test-all.sh` / `engine/Cargo.lock` 기대 SHA-256 오기 정정 (보호 파일 7종 자체 무수정).
+- `shasum -a 256` (보호 파일 7종) & `node -e` `PROTECTED_FILES_EXPECTED` 대조: **일치 (7/7)**.
 - `git diff --check`: **공백/충돌 오류 0건**.
 - `/opt/homebrew/bin/node --check scripts/u10/run_u10_evidence.mjs`: **구문 통과 (exit 0)**.
-- `engine/crates/**` 수정: **0건** (`montacut_ir::framemap::frame_map_hash`, `montacut_core`, `montacut_solver`, `desktop/src/{decoder,project_host,review_host,server,bin/montacut_desktop}.rs` 정적 대조 완료).
+- `engine/crates/**` 수정: **0건**.
 - `git remote | wc -l`: **0** (push 미실행).
 
 ### 3.2 맥 2호기(`mac2-muse`) 검증 상태 — `PENDING_MAC2_REVERIFY` (`MUSE_PENDING_ON_MAC2`)
