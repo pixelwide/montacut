@@ -1305,6 +1305,7 @@ pub fn run_u12_a03_m5_recovery(work_dir: &Path) -> Result<U12GateStatusEntry, St
         let hash_op1 = s.state_hash().map_err(|e| e.to_string())?;
 
         // Attach a persistent AI_GUARD lock to verify lock_table + cumulative_protected_set survival
+        let lock_created_at_rev = s.project().current_rev;
         let lock_res = store
             .commit_manual(
                 &mut s,
@@ -1324,7 +1325,7 @@ pub fn run_u12_a03_m5_recovery(work_dir: &Path) -> Result<U12GateStatusEntry, St
                             edge_times: vec![],
                         },
                         constraints: default_l03_constraints(),
-                        created_at_rev: s.project().current_rev,
+                        created_at_rev: lock_created_at_rev,
                         created_by: "ai_guard".into(),
                         reason: "M5 lock test".into(),
                     },
@@ -1968,6 +1969,7 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
 
     // Cumulative protected set monotonic growth V1 -> V2 -> V3
     let base_prot_count = mv_sess.project().cumulative_protected_set.protected_lock_id_set.len();
+    let cum_v2_created_at_rev = mv_sess.project().current_rev;
     let _ = store_mv
         .commit_manual(
             &mut mv_sess,
@@ -1987,7 +1989,7 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
                         edge_times: vec![],
                     },
                     constraints: default_l03_constraints(),
-                    created_at_rev: mv_sess.project().current_rev,
+                    created_at_rev: cum_v2_created_at_rev,
                     created_by: "ai_guard".into(),
                     reason: "cum v2".into(),
                 },
@@ -1997,6 +1999,7 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
         )
         .map_err(|e| e.to_string())?;
     let v2_prot_count = mv_sess.project().cumulative_protected_set.protected_lock_id_set.len();
+    let cum_v3_created_at_rev = mv_sess.project().current_rev;
     let _ = store_mv
         .commit_manual(
             &mut mv_sess,
@@ -2016,7 +2019,7 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
                         edge_times: vec![],
                     },
                     constraints: default_l03_constraints(),
-                    created_at_rev: mv_sess.project().current_rev,
+                    created_at_rev: cum_v3_created_at_rev,
                     created_by: "ai_guard".into(),
                     reason: "cum v3".into(),
                 },
