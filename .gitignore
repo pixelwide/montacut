@@ -27,3 +27,4 @@ dist-ssr
 
 engine/target/
 .montacut-cache/
+spike/u06-surface/dist-spike/
