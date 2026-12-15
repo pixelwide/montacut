@@ -1,11 +1,17 @@
 <script lang="ts">
-  import { exportHumanCheckPackage, sendWindowAction, toggleDetachedWindow } from '../../lib/editor/api';
+  import {
+    exportHumanCheckPackage,
+    exportU08HumanCheckPackage,
+    sendWindowAction,
+    toggleDetachedWindow,
+  } from '../../lib/editor/api';
   import { createImeGuardState, evaluateImeKeyGuard, onCompositionEnd, onCompositionStart } from '../../lib/editor/imeGuard';
   import type { FourStateHashes, PendingHumanCheckItem } from '../../lib/editor/types';
 
   interface Props {
     open: boolean;
     checks: PendingHumanCheckItem[];
+    u08Checks?: PendingHumanCheckItem[];
     hashes: FourStateHashes;
     sequenceKind: 'mv' | 'shorts';
     playheadFrame: number;
@@ -23,6 +29,7 @@
   let {
     open,
     checks,
+    u08Checks = [],
     hashes,
     sequenceKind,
     playheadFrame,
@@ -38,6 +45,7 @@
   }: Props = $props();
 
   const imeCheck = createImeGuardState();
+  let activeTab = $state<'u07' | 'u08'>('u07');
   let imeStatusText = $state('IDLE');
   let imeLeakCount = $state(0);
   let imeSample = $state('');
@@ -80,9 +88,22 @@
         notes,
         filename: 'human_check_package',
       });
-      exportStatus = `저장 완료 (${res.overall_status}): ${res.json_path}`;
+      exportStatus = `U07 저장 완료 (${res.overall_status}): ${res.json_path}`;
     } catch (err) {
       exportStatus = err instanceof Error ? err.message : '내보내기 실패';
+    }
+  }
+
+  async function exportU08Package() {
+    try {
+      const res = await exportU08HumanCheckPackage({
+        items: u08Checks,
+        notes,
+        filename: 'u08_human_check_package',
+      });
+      exportStatus = `U08 M-01~M-05 저장 완료 (${res.overall_status}): ${res.json_path}`;
+    } catch (err) {
+      exportStatus = err instanceof Error ? err.message : 'U08 내보내기 실패';
     }
   }
 </script>
@@ -94,20 +115,50 @@
         <h3>사람 판정 지원 패키지 (`PENDING_HUMAN_CHECK`) & 실창 확인 도우미</h3>
         <button type="button" class="close-btn" onclick={onClose}>닫기</button>
       </header>
+      <div class="tab-bar">
+        <button
+          type="button"
+          class:active={activeTab === 'u07'}
+          onclick={() => (activeTab = 'u07')}
+        >
+          U07 H-01 ~ H-04 ({checks.length})
+        </button>
+        <button
+          type="button"
+          class:active={activeTab === 'u08'}
+          onclick={() => (activeTab = 'u08')}
+          data-testid="u08-human-tab"
+        >
+          U08 M-01 ~ M-05 ({u08Checks.length})
+        </button>
+      </div>
       <p class="notice">
-        H-01 ~ H-04 항목은 자동화로 통과(PASS)를 대체·위장하지 않습니다. 아래 보조 도구를 사용해 실제 맥 실창에서 확인한 뒤 기록 양식을 저장하세요.
+        H-01 ~ H-04 및 M-01 ~ M-05 항목은 자동화로 통과(PASS)를 대체·위장하지 않습니다. 아래 보조 도구를 사용해 실제 맥 실창에서 확인한 뒤 기록 양식을 저장하세요.
       </p>
 
-      <ul class="check-list">
-        {#each checks as chk (chk.id)}
-          <li>
-            <div>
-              <strong>{chk.id}</strong> — {chk.title}
-            </div>
-            <span class="pending-badge">{chk.status}</span>
-          </li>
-        {/each}
-      </ul>
+      {#if activeTab === 'u07'}
+        <ul class="check-list">
+          {#each checks as chk (chk.id)}
+            <li>
+              <div>
+                <strong>{chk.id}</strong> — {chk.title}
+              </div>
+              <span class="pending-badge">{chk.status}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <ul class="check-list" data-testid="u08-check-list">
+          {#each u08Checks as chk (chk.id)}
+            <li>
+              <div>
+                <strong>{chk.id}</strong> — {chk.title}
+              </div>
+              <span class="pending-badge">{chk.status}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
 
       <div class="support-grid">
         <div class="support-card">
@@ -179,7 +230,10 @@
         ></textarea>
         <div class="btns">
           <button type="button" onclick={exportSupportPackage}>
-            확인 지원 패키지 저장 (PENDING_HUMAN_CHECK)
+            U07 H-01~04 저장 (PENDING_HUMAN_CHECK)
+          </button>
+          <button type="button" onclick={exportU08Package} data-testid="export-u08-human-btn">
+            U08 M-01~05 저장 (PENDING_HUMAN_CHECK)
           </button>
         </div>
         {#if exportStatus}
@@ -223,6 +277,24 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
+  }
+  .tab-bar {
+    display: flex;
+    gap: 8px;
+  }
+  .tab-bar button {
+    background: #1b2232;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .tab-bar button.active {
+    background: #2b3854;
+    border-color: #60a5fa;
+    color: #fff;
   }
   .drawer-head h3 {
     margin: 0;

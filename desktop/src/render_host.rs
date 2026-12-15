@@ -1,0 +1,1298 @@
+//! Desktop local output API helpers, pre-render gate enforcement, dual-mode verification,
+//! and preview-vs-output 0f cut boundary verification for DEV-U08.
+
+use crate::decoder::{CompositorContext, PreviewRenderFlags};
+use montacut_ir::model::{AssetRole, MediaKind, Project, TrackKind};
+use montacut_media::MediaError;
+use montacut_media::probe::hash_file_streaming;
+use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
+use montacut_media::render::{EncodePreset, RenderOptions, render_project_local, replay_recipe_local};
+use montacut_media::verify::{VerifyRenderConfig, VerifyRenderReport, verify_render_pair};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+use std::path::{Component, Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RenderJobPhase {
+    Idle,
+    Running,
+    Done,
+    Blocked,
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PreRenderDiagnosticDto {
+    pub code: String,
+    pub message: String,
+    pub severity: String,
+    pub clip_id: Option<String>,
+    pub asset_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CutSyncComparison {
+    pub boundary_frame: i64,
+    pub prev_mean_abs_rgb_diff: f64,
+    pub next_mean_abs_rgb_diff: f64,
+    pub cross_prev_to_next_diff: f64,
+    pub cross_next_to_prev_diff: f64,
+    pub detected_offset_frames: i64,
+    pub aligned_0f: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PreviewVsOutputReport {
+    pub checked_boundaries: usize,
+    pub max_offset_frames: i64,
+    pub all_zero_frame_aligned: bool,
+    pub boundaries: Vec<CutSyncComparison>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalRenderRequest {
+    pub compare_mode: Option<String>,
+    pub preset: Option<String>,
+    pub out_dir: Option<String>,
+    pub dual_verify: Option<bool>,
+    pub verify_replay: Option<bool>,
+    pub compare_preview: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VerifyPairRequest {
+    pub run_a_mp4: String,
+    pub run_a_wav: String,
+    pub run_b_mp4: String,
+    pub run_b_wav: String,
+    pub compare_mode: Option<String>,
+    pub master_wav: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalRenderResponse {
+    pub ok: bool,
+    pub blocked: bool,
+    pub compare_mode: String,
+    pub preset: String,
+    pub out_dir: String,
+    pub run_a_mp4: String,
+    pub run_a_wav: String,
+    pub run_b_mp4: Option<String>,
+    pub run_b_wav: Option<String>,
+    pub recipe_path: String,
+    pub recipe_hash: String,
+    pub mp4_sha256: String,
+    pub wav_sha256: String,
+    pub mp4_bytes_equal: Option<bool>,
+    pub wav_bytes_equal: Option<bool>,
+    pub decoded_video_framemd5_equal: Option<bool>,
+    pub decoded_audio_pcm_equal: Option<bool>,
+    pub master_pcm_max_abs_diff: Option<i32>,
+    pub nb_frames: Option<i64>,
+    pub wav_sample_count: Option<u64>,
+    pub replay_matches_run_a: Option<bool>,
+    pub preview_vs_output: Option<PreviewVsOutputReport>,
+    pub verify_report: Option<VerifyRenderReport>,
+    pub diagnostics: Vec<PreRenderDiagnosticDto>,
+    pub elapsed_ms: u64,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RenderJobStatusDto {
+    pub phase: RenderJobPhase,
+    pub started_ms: u64,
+    pub elapsed_ms: u64,
+    pub last_out_dir: Option<String>,
+    pub last_error: Option<String>,
+    pub last_response: Option<LocalRenderResponse>,
+}
+
+impl Default for RenderJobStatusDto {
+    fn default() -> Self {
+        Self {
+            phase: RenderJobPhase::Idle,
+            started_ms: 0,
+            elapsed_ms: 0,
+            last_out_dir: None,
+            last_error: None,
+            last_response: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct RenderJobState {
+    pub status: RenderJobStatusDto,
+    pub started_at: Option<Instant>,
+}
+
+impl Default for RenderJobState {
+    fn default() -> Self {
+        Self {
+            status: RenderJobStatusDto::default(),
+            started_at: None,
+        }
+    }
+}
+
+impl RenderJobState {
+    pub fn snapshot(&self) -> RenderJobStatusDto {
+        let mut dto = self.status.clone();
+        if dto.phase == RenderJobPhase::Running
+            && let Some(t0) = self.started_at
+        {
+            dto.elapsed_ms = t0.elapsed().as_millis() as u64;
+        }
+        dto
+    }
+}
+
+/// Explicitly resolves only the active exported `TrackKind::AudioMaster` WAV referencing `AssetRole::MasterAudio`.
+/// Guide tracks (`VocalGuide`, `MrGuide`) are never selected.
+pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) -> Option<PathBuf> {
+    let exported_master_tracks: BTreeSet<&str> = project
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| t.kind == TrackKind::AudioMaster && t.export_enabled && !t.muted)
+        .map(|t| t.track_id.as_str())
+        .collect();
+
+    if exported_master_tracks.is_empty() {
+        return None;
+    }
+
+    let mut asset_candidates: Vec<&montacut_ir::model::MediaAsset> = Vec::new();
+    for clip in &project.timeline.clips {
+        if !exported_master_tracks.contains(clip.track_id.as_str()) {
+            continue;
+        }
+        if let Some(asset) = project.assets.iter().find(|a| {
+            a.asset_id == clip.asset_id
+                && a.media_kind == MediaKind::Audio
+                && a.role == AssetRole::MasterAudio
+        }) {
+            asset_candidates.push(asset);
+        }
+    }
+
+    if asset_candidates.is_empty() {
+        for asset in &project.assets {
+            if asset.media_kind == MediaKind::Audio && asset.role == AssetRole::MasterAudio {
+                asset_candidates.push(asset);
+            }
+        }
+    }
+
+    for asset in asset_candidates {
+        if asset.rel_path.trim().is_empty() {
+            continue;
+        }
+        let direct = PathBuf::from(&asset.rel_path);
+        if direct.is_file() {
+            return Some(direct);
+        }
+        if let Some(root) = media_root {
+            let under_root = root.join(&asset.rel_path);
+            if under_root.is_file() {
+                return Some(under_root);
+            }
+        }
+    }
+    None
+}
+
+fn canonicalize_or_lexical(path: &Path) -> PathBuf {
+    if let Ok(c) = std::fs::canonicalize(path) {
+        return c;
+    }
+    if let Some(parent) = path.parent()
+        && let Some(name) = path.file_name()
+        && let Ok(c_parent) = std::fs::canonicalize(parent)
+    {
+        return c_parent.join(name);
+    }
+    path.to_path_buf()
+}
+
+fn has_parent_dir_traversal(path: &Path) -> bool {
+    path.components().any(|c| matches!(c, Component::ParentDir))
+}
+
+fn starts_with_normalized(path: &Path, root: &Path) -> bool {
+    let p_norm = canonicalize_or_lexical(path);
+    let r_norm = canonicalize_or_lexical(root);
+    p_norm.starts_with(&r_norm)
+}
+
+/// Resolves and validates `out_dir` so renders can only write under `allowed_roots` (e.g. `cache_dir` / `default_out_dir`)
+/// and can never traverse with `..` or write inside `media_root`.
+pub fn resolve_safe_out_dir(
+    requested: Option<&str>,
+    default_out_dir: &Path,
+    allowed_roots: &[PathBuf],
+    media_root: Option<&Path>,
+) -> Result<PathBuf, String> {
+    let candidate = match requested.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(raw) => {
+            let p = PathBuf::from(raw);
+            if has_parent_dir_traversal(&p) {
+                return Err(format!("invalid out_dir with parent traversal '..': {raw}"));
+            }
+            if p.is_absolute() {
+                p
+            } else {
+                default_out_dir.join(p)
+            }
+        }
+        None => default_out_dir.to_path_buf(),
+    };
+
+    if has_parent_dir_traversal(&candidate) {
+        return Err("resolved out_dir contains parent traversal '..'".to_string());
+    }
+
+    if let Some(mroot) = media_root
+        && starts_with_normalized(&candidate, mroot)
+        && !starts_with_normalized(&candidate, default_out_dir)
+        && !allowed_roots
+            .iter()
+            .any(|r| starts_with_normalized(&candidate, r))
+    {
+        return Err(format!(
+            "out_dir '{}' may not target media_root '{}'",
+            candidate.display(),
+            mroot.display()
+        ));
+    }
+    if let Some(mroot) = media_root
+        && starts_with_normalized(&candidate, mroot)
+        && canonicalize_or_lexical(mroot) != canonicalize_or_lexical(default_out_dir)
+        && !allowed_roots
+            .iter()
+            .any(|r| canonicalize_or_lexical(r) == canonicalize_or_lexical(mroot))
+    {
+        // Even if media_root shares an ancestor cache root, disallow direct subpaths of media_root
+        // unless media_root itself was passed intentionally as cache root.
+        return Err(format!(
+            "out_dir '{}' cannot overlap media_root '{}'",
+            candidate.display(),
+            mroot.display()
+        ));
+    }
+
+    let in_allowed = starts_with_normalized(&candidate, default_out_dir)
+        || allowed_roots
+            .iter()
+            .any(|root| starts_with_normalized(&candidate, root));
+    if !in_allowed {
+        return Err(format!(
+            "out_dir '{}' must live inside cache/render workspace ({})",
+            candidate.display(),
+            default_out_dir.display()
+        ));
+    }
+
+    Ok(candidate)
+}
+
+pub fn check_project_pre_render_diagnostics(
+    project: &Project,
+    media_root: &Path,
+) -> Vec<PreRenderDiagnosticDto> {
+    let recipe = match build_render_recipe(project) {
+        Ok(r) => r,
+        Err(e) => {
+            return vec![PreRenderDiagnosticDto {
+                code: "RECIPE_BUILD_ERROR".into(),
+                message: e.to_string(),
+                severity: "block".into(),
+                clip_id: None,
+                asset_id: None,
+            }];
+        }
+    };
+    match check_pre_render_gate(project, &recipe, media_root) {
+        Ok(()) => Vec::new(),
+        Err(MediaError::PreRenderBlocked(errs)) => errs
+            .into_iter()
+            .map(|e| {
+                let code = e.diagnostic.primary_code.as_str().to_string();
+                let message = if !e.detail.suggested_resolutions.is_empty() {
+                    format!("{code}: {}", e.detail.suggested_resolutions.join("; "))
+                } else {
+                    format!(
+                        "{code}{}",
+                        e.detail
+                            .asset_id
+                            .as_deref()
+                            .map(|a| format!(" (asset={a})"))
+                            .unwrap_or_default()
+                    )
+                };
+                PreRenderDiagnosticDto {
+                    code,
+                    message,
+                    severity: "block".into(),
+                    clip_id: e.detail.anchor_id.clone(),
+                    asset_id: e.detail.asset_id.clone(),
+                }
+            })
+            .collect(),
+        Err(e) => vec![PreRenderDiagnosticDto {
+            code: "PRE_RENDER_GATE_ERROR".into(),
+            message: e.to_string(),
+            severity: "block".into(),
+            clip_id: None,
+            asset_id: None,
+        }],
+    }
+}
+
+/// Collects sorted internal cut boundaries `(0 < c < total_frames)` on exported video tracks.
+pub fn collect_exported_cut_boundaries(project: &Project) -> Vec<i64> {
+    let exported_video_tracks: BTreeSet<&str> = project
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| {
+            matches!(
+                t.kind,
+                TrackKind::VideoPrimary | TrackKind::VideoOverlay
+            ) && t.export_enabled
+                && !t.muted
+        })
+        .map(|t| t.track_id.as_str())
+        .collect();
+
+    let total_frames = project.timeline.sequence.target_duration.num.max(0);
+    let mut boundaries = BTreeSet::new();
+    for clip in &project.timeline.clips {
+        if !exported_video_tracks.contains(clip.track_id.as_str()) {
+            continue;
+        }
+        let s = clip.tl_range.start.num;
+        let e = clip.tl_range.end.num;
+        if s > 0 && s < total_frames {
+            boundaries.insert(s);
+        }
+        if e > 0 && e < total_frames {
+            boundaries.insert(e);
+        }
+    }
+    boundaries.into_iter().collect()
+}
+
+fn decode_selected_mp4_frames_rgb24(
+    mp4_path: &Path,
+    width: u32,
+    height: u32,
+    frames_sorted: &[i64],
+) -> Result<Vec<(i64, Vec<u8>)>, String> {
+    if frames_sorted.is_empty() {
+        return Ok(Vec::new());
+    }
+    let expr = frames_sorted
+        .iter()
+        .map(|f| format!("eq(n\\,{f})"))
+        .collect::<Vec<_>>()
+        .join("+");
+    let vf = format!("select='{expr}',scale={width}:{height}:flags=bilinear");
+    let out = Command::new("ffmpeg")
+        .args([
+            "-v",
+            "error",
+            "-i",
+            &mp4_path.to_string_lossy(),
+            "-vf",
+            &vf,
+            "-vsync",
+            "0",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-",
+        ])
+        .output()
+        .map_err(|e| format!("spawn ffmpeg frame extract: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "ffmpeg frame extract failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    let frame_bytes = (width as usize) * (height as usize) * 3;
+    let expected = frame_bytes * frames_sorted.len();
+    if out.stdout.len() != expected {
+        return Err(format!(
+            "unexpected extracted rgb24 size: got {} bytes, expected {} ({} frames @ {}x{})",
+            out.stdout.len(),
+            expected,
+            frames_sorted.len(),
+            width,
+            height
+        ));
+    }
+    let mut res = Vec::with_capacity(frames_sorted.len());
+    for (idx, f) in frames_sorted.iter().enumerate() {
+        let start = idx * frame_bytes;
+        res.push((*f, out.stdout[start..start + frame_bytes].to_vec()));
+    }
+    Ok(res)
+}
+
+fn mean_abs_rgb_rgba_vs_rgb(rgba: &[u8], rgb: &[u8]) -> f64 {
+    let px = (rgb.len() / 3).min(rgba.len() / 4);
+    if px == 0 {
+        return 0.0;
+    }
+    let mut sum: u64 = 0;
+    for i in 0..px {
+        let r0 = rgba[i * 4] as i32;
+        let g0 = rgba[i * 4 + 1] as i32;
+        let b0 = rgba[i * 4 + 2] as i32;
+        let r1 = rgb[i * 3] as i32;
+        let g1 = rgb[i * 3 + 1] as i32;
+        let b1 = rgb[i * 3 + 2] as i32;
+        sum += ((r0 - r1).abs() + (g0 - g1).abs() + (b0 - b1).abs()) as u64;
+    }
+    (sum as f64) / ((px as f64) * 3.0)
+}
+
+/// Verifies preview compositor output (overlays disabled) vs final MP4 output at `[c-1, c]` for all cut boundaries `c`.
+pub fn compare_preview_vs_output_cuts(
+    project: &Project,
+    compositor: &CompositorContext,
+    mp4_path: &Path,
+) -> Result<PreviewVsOutputReport, String> {
+    let boundaries = collect_exported_cut_boundaries(project);
+    if boundaries.is_empty() {
+        return Ok(PreviewVsOutputReport {
+            checked_boundaries: 0,
+            max_offset_frames: 0,
+            all_zero_frame_aligned: true,
+            boundaries: Vec::new(),
+        });
+    }
+
+    let seq_w = project.timeline.sequence.width;
+    let seq_h = project.timeline.sequence.height;
+    let flags = PreviewRenderFlags {
+        sequential: false,
+        cache_override: Some(false),
+        show_safe_area: false,
+        show_timecode: false,
+        show_subtitles: false,
+        active_branch_badge: None,
+    };
+
+    let mut needed = BTreeSet::new();
+    for &b in &boundaries {
+        needed.insert((b - 1).max(0));
+        needed.insert(b);
+    }
+    let needed_vec: Vec<i64> = needed.into_iter().collect();
+    let decoded = decode_selected_mp4_frames_rgb24(mp4_path, seq_w, seq_h, &needed_vec)?;
+    let decoded_map: std::collections::BTreeMap<i64, Vec<u8>> = decoded.into_iter().collect();
+
+    let mut preview_map: std::collections::BTreeMap<i64, Vec<u8>> = std::collections::BTreeMap::new();
+    for f in &needed_vec {
+        let (img, _, _) = compositor.render_timeline_frame(project, *f, flags)?;
+        preview_map.insert(*f, img.data);
+    }
+
+    let mut items = Vec::with_capacity(boundaries.len());
+    let mut max_offset = 0i64;
+    let mut all_ok = true;
+
+    for b in boundaries {
+        let prev_f = (b - 1).max(0);
+        let p_prev = preview_map
+            .get(&prev_f)
+            .ok_or_else(|| format!("missing preview frame {prev_f}"))?;
+        let p_next = preview_map
+            .get(&b)
+            .ok_or_else(|| format!("missing preview frame {b}"))?;
+        let o_prev = decoded_map
+            .get(&prev_f)
+            .ok_or_else(|| format!("missing output frame {prev_f}"))?;
+        let o_next = decoded_map
+            .get(&b)
+            .ok_or_else(|| format!("missing output frame {b}"))?;
+
+        let prev_diff = mean_abs_rgb_rgba_vs_rgb(p_prev, o_prev);
+        let next_diff = mean_abs_rgb_rgba_vs_rgb(p_next, o_next);
+        let cross_p2n = mean_abs_rgb_rgba_vs_rgb(p_prev, o_next);
+        let cross_n2p = mean_abs_rgb_rgba_vs_rgb(p_next, o_prev);
+
+        // At 0f alignment, frame b must match frame b much better than frame b-1 (and b-1 better than b)
+        // whenever a cut boundary transitions distinct video content.
+        let identical_transition = (cross_p2n - next_diff).abs() < 0.25 && prev_diff < 12.0 && next_diff < 12.0;
+        let offset = if identical_transition || (prev_diff <= cross_p2n && next_diff <= cross_n2p) {
+            0
+        } else {
+            all_ok = false;
+            max_offset = max_offset.max(1);
+            1
+        };
+
+        items.push(CutSyncComparison {
+            boundary_frame: b,
+            prev_mean_abs_rgb_diff: (prev_diff * 100.0).round() / 100.0,
+            next_mean_abs_rgb_diff: (next_diff * 100.0).round() / 100.0,
+            cross_prev_to_next_diff: (cross_p2n * 100.0).round() / 100.0,
+            cross_next_to_prev_diff: (cross_n2p * 100.0).round() / 100.0,
+            detected_offset_frames: offset,
+            aligned_0f: offset == 0,
+        });
+    }
+
+    Ok(PreviewVsOutputReport {
+        checked_boundaries: items.len(),
+        max_offset_frames: max_offset,
+        all_zero_frame_aligned: all_ok,
+        boundaries: items,
+    })
+}
+
+pub fn execute_local_render(
+    project: &Project,
+    media_root: &Path,
+    compositor: &CompositorContext,
+    default_out_dir: &Path,
+    allowed_roots: &[PathBuf],
+    req: &LocalRenderRequest,
+) -> (u16, LocalRenderResponse) {
+    let t0 = Instant::now();
+    let mode = req
+        .compare_mode
+        .as_deref()
+        .map(CompareMode::parse)
+        .transpose();
+    let preset = req
+        .preset
+        .as_deref()
+        .map(EncodePreset::parse)
+        .transpose();
+
+    let (mode, preset) = match (mode, preset) {
+        (Ok(m), Ok(p)) => (
+            m.unwrap_or(CompareMode::SwBitExact),
+            p.unwrap_or(EncodePreset::Medium),
+        ),
+        (Err(e), _) | (_, Err(e)) => {
+            return (
+                400,
+                LocalRenderResponse {
+                    ok: false,
+                    blocked: false,
+                    compare_mode: req.compare_mode.clone().unwrap_or_else(|| "sw-bitexact".into()),
+                    preset: req.preset.clone().unwrap_or_else(|| "medium".into()),
+                    out_dir: default_out_dir.to_string_lossy().into_owned(),
+                    run_a_mp4: String::new(),
+                    run_a_wav: String::new(),
+                    run_b_mp4: None,
+                    run_b_wav: None,
+                    recipe_path: String::new(),
+                    recipe_hash: String::new(),
+                    mp4_sha256: String::new(),
+                    wav_sha256: String::new(),
+                    mp4_bytes_equal: None,
+                    wav_bytes_equal: None,
+                    decoded_video_framemd5_equal: None,
+                    decoded_audio_pcm_equal: None,
+                    master_pcm_max_abs_diff: None,
+                    nb_frames: None,
+                    wav_sample_count: None,
+                    replay_matches_run_a: None,
+                    preview_vs_output: None,
+                    verify_report: None,
+                    diagnostics: Vec::new(),
+                    elapsed_ms: t0.elapsed().as_millis() as u64,
+                    error: Some(e.to_string()),
+                },
+            );
+        }
+    };
+
+    let out_dir = match resolve_safe_out_dir(
+        req.out_dir.as_deref(),
+        default_out_dir,
+        allowed_roots,
+        Some(media_root),
+    ) {
+        Ok(d) => d,
+        Err(err) => {
+            return (
+                400,
+                LocalRenderResponse {
+                    ok: false,
+                    blocked: false,
+                    compare_mode: mode.as_str().into(),
+                    preset: preset.as_str().into(),
+                    out_dir: req.out_dir.clone().unwrap_or_default(),
+                    run_a_mp4: String::new(),
+                    run_a_wav: String::new(),
+                    run_b_mp4: None,
+                    run_b_wav: None,
+                    recipe_path: String::new(),
+                    recipe_hash: String::new(),
+                    mp4_sha256: String::new(),
+                    wav_sha256: String::new(),
+                    mp4_bytes_equal: None,
+                    wav_bytes_equal: None,
+                    decoded_video_framemd5_equal: None,
+                    decoded_audio_pcm_equal: None,
+                    master_pcm_max_abs_diff: None,
+                    nb_frames: None,
+                    wav_sample_count: None,
+                    replay_matches_run_a: None,
+                    preview_vs_output: None,
+                    verify_report: None,
+                    diagnostics: Vec::new(),
+                    elapsed_ms: t0.elapsed().as_millis() as u64,
+                    error: Some(err),
+                },
+            );
+        }
+    };
+
+    let gate_diags = check_project_pre_render_diagnostics(project, media_root);
+    let has_block = gate_diags.iter().any(|d| d.severity != "warning");
+    if has_block {
+        return (
+            409,
+            LocalRenderResponse {
+                ok: false,
+                blocked: true,
+                compare_mode: mode.as_str().into(),
+                preset: preset.as_str().into(),
+                out_dir: out_dir.to_string_lossy().into_owned(),
+                run_a_mp4: String::new(),
+                run_a_wav: String::new(),
+                run_b_mp4: None,
+                run_b_wav: None,
+                recipe_path: String::new(),
+                recipe_hash: String::new(),
+                mp4_sha256: String::new(),
+                wav_sha256: String::new(),
+                mp4_bytes_equal: None,
+                wav_bytes_equal: None,
+                decoded_video_framemd5_equal: None,
+                decoded_audio_pcm_equal: None,
+                master_pcm_max_abs_diff: None,
+                nb_frames: None,
+                wav_sample_count: None,
+                replay_matches_run_a: None,
+                preview_vs_output: None,
+                verify_report: None,
+                diagnostics: gate_diags,
+                elapsed_ms: t0.elapsed().as_millis() as u64,
+                error: Some("pre-render gate blocked output".into()),
+            },
+        );
+    }
+
+    if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        return (
+            500,
+            LocalRenderResponse {
+                ok: false,
+                blocked: false,
+                compare_mode: mode.as_str().into(),
+                preset: preset.as_str().into(),
+                out_dir: out_dir.to_string_lossy().into_owned(),
+                run_a_mp4: String::new(),
+                run_a_wav: String::new(),
+                run_b_mp4: None,
+                run_b_wav: None,
+                recipe_path: String::new(),
+                recipe_hash: String::new(),
+                mp4_sha256: String::new(),
+                wav_sha256: String::new(),
+                mp4_bytes_equal: None,
+                wav_bytes_equal: None,
+                decoded_video_framemd5_equal: None,
+                decoded_audio_pcm_equal: None,
+                master_pcm_max_abs_diff: None,
+                nb_frames: None,
+                wav_sample_count: None,
+                replay_matches_run_a: None,
+                preview_vs_output: None,
+                verify_report: None,
+                diagnostics: gate_diags,
+                elapsed_ms: t0.elapsed().as_millis() as u64,
+                error: Some(format!("create_dir_all: {e}")),
+            },
+        );
+    }
+
+    let recipe = match build_render_recipe(project) {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                409,
+                LocalRenderResponse {
+                    ok: false,
+                    blocked: true,
+                    compare_mode: mode.as_str().into(),
+                    preset: preset.as_str().into(),
+                    out_dir: out_dir.to_string_lossy().into_owned(),
+                    run_a_mp4: String::new(),
+                    run_a_wav: String::new(),
+                    run_b_mp4: None,
+                    run_b_wav: None,
+                    recipe_path: String::new(),
+                    recipe_hash: String::new(),
+                    mp4_sha256: String::new(),
+                    wav_sha256: String::new(),
+                    mp4_bytes_equal: None,
+                    wav_bytes_equal: None,
+                    decoded_video_framemd5_equal: None,
+                    decoded_audio_pcm_equal: None,
+                    master_pcm_max_abs_diff: None,
+                    nb_frames: None,
+                    wav_sample_count: None,
+                    replay_matches_run_a: None,
+                    preview_vs_output: None,
+                    verify_report: None,
+                    diagnostics: gate_diags,
+                    elapsed_ms: t0.elapsed().as_millis() as u64,
+                    error: Some(format!("build_render_recipe: {e}")),
+                },
+            );
+        }
+    };
+
+    let mode_tag = mode.as_str().replace('-', "_");
+    let recipe_path = out_dir.join(format!("{mode_tag}.recipe.json"));
+    if let Ok(bytes) = serde_json::to_vec_pretty(&recipe) {
+        let _ = std::fs::write(&recipe_path, bytes);
+    }
+
+    let run_a_mp4 = out_dir.join(format!("{mode_tag}_a.mp4"));
+    let run_a_wav = out_dir.join(format!("{mode_tag}_a.wav"));
+    let opts = RenderOptions {
+        compare_mode: mode,
+        preset,
+    };
+
+    let art_a = match render_project_local(
+        project,
+        media_root,
+        &run_a_mp4,
+        &run_a_wav,
+        Some(&recipe_path),
+        opts.clone(),
+    ) {
+        Ok(a) => a,
+        Err(e) => {
+            return (
+                500,
+                LocalRenderResponse {
+                    ok: false,
+                    blocked: false,
+                    compare_mode: mode.as_str().into(),
+                    preset: preset.as_str().into(),
+                    out_dir: out_dir.to_string_lossy().into_owned(),
+                    run_a_mp4: run_a_mp4.to_string_lossy().into_owned(),
+                    run_a_wav: run_a_wav.to_string_lossy().into_owned(),
+                    run_b_mp4: None,
+                    run_b_wav: None,
+                    recipe_path: recipe_path.to_string_lossy().into_owned(),
+                    recipe_hash: String::new(),
+                    mp4_sha256: String::new(),
+                    wav_sha256: String::new(),
+                    mp4_bytes_equal: None,
+                    wav_bytes_equal: None,
+                    decoded_video_framemd5_equal: None,
+                    decoded_audio_pcm_equal: None,
+                    master_pcm_max_abs_diff: None,
+                    nb_frames: None,
+                    wav_sample_count: None,
+                    replay_matches_run_a: None,
+                    preview_vs_output: None,
+                    verify_report: None,
+                    diagnostics: gate_diags,
+                    elapsed_ms: t0.elapsed().as_millis() as u64,
+                    error: Some(format!("render run A: {e}")),
+                },
+            );
+        }
+    };
+
+    let mut run_b_mp4_path: Option<PathBuf> = None;
+    let mut run_b_wav_path: Option<PathBuf> = None;
+    let mut verify_report: Option<VerifyRenderReport> = None;
+    let mut err_msg: Option<String> = None;
+
+    if req.dual_verify.unwrap_or(true) {
+        let rb_mp4 = out_dir.join(format!("{mode_tag}_b.mp4"));
+        let rb_wav = out_dir.join(format!("{mode_tag}_b.wav"));
+        match render_project_local(project, media_root, &rb_mp4, &rb_wav, None, opts.clone()) {
+            Ok(_) => {
+                run_b_mp4_path = Some(rb_mp4.clone());
+                run_b_wav_path = Some(rb_wav.clone());
+                let master_wav = resolve_master_audio_wav(project, Some(media_root));
+                match verify_render_pair(
+                    &run_a_mp4,
+                    &run_a_wav,
+                    &rb_mp4,
+                    &rb_wav,
+                    project,
+                    &recipe,
+                    media_root,
+                    &VerifyRenderConfig {
+                        mode: Some(mode),
+                        master_wav,
+                        forbidden_tones_hz: Vec::new(),
+                        check_synthetic_cuts: false,
+                    },
+                ) {
+                    Ok(rep) => {
+                        if !rep.passed {
+                            err_msg = Some(format!(
+                                "verify_render_pair failed: {:?}",
+                                rep.failure_reasons
+                            ));
+                        }
+                        verify_report = Some(rep);
+                    }
+                    Err(e) => {
+                        err_msg = Some(format!("verify_render_pair error: {e}"));
+                    }
+                }
+            }
+            Err(e) => {
+                err_msg = Some(format!("render run B: {e}"));
+            }
+        }
+    }
+
+    let mut replay_ok = None;
+    if req.verify_replay.unwrap_or(false) && err_msg.is_none() {
+        let rep_mp4 = out_dir.join(format!("{mode_tag}_replay.mp4"));
+        let rep_wav = out_dir.join(format!("{mode_tag}_replay.wav"));
+        match replay_recipe_local(project, &recipe, media_root, &rep_mp4, &rep_wav, opts) {
+            Ok(rep_art) => {
+                let matches = rep_art.wav_sha256 == art_a.wav_sha256
+                    && if mode == CompareMode::SwBitExact {
+                        rep_art.mp4_sha256 == art_a.mp4_sha256
+                    } else {
+                        true
+                    };
+                replay_ok = Some(matches);
+                if !matches {
+                    err_msg = Some("replay_recipe_local hash mismatch against Run A".into());
+                }
+            }
+            Err(e) => {
+                replay_ok = Some(false);
+                err_msg = Some(format!("replay_recipe_local failed: {e}"));
+            }
+        }
+    }
+
+    let preview_vs_output = if req.compare_preview.unwrap_or(true) && err_msg.is_none() {
+        match compare_preview_vs_output_cuts(project, compositor, &run_a_mp4) {
+            Ok(pvo) => {
+                if !pvo.all_zero_frame_aligned {
+                    err_msg = Some(format!(
+                        "preview vs output cut offset > 0f (max_offset={})",
+                        pvo.max_offset_frames
+                    ));
+                }
+                Some(pvo)
+            }
+            Err(e) => {
+                err_msg = Some(format!("compare_preview_vs_output_cuts: {e}"));
+                None
+            }
+        }
+    } else {
+        None
+    };
+
+    let ok = err_msg.is_none()
+        && verify_report.as_ref().is_none_or(|r| r.passed)
+        && preview_vs_output
+            .as_ref()
+            .is_none_or(|p| p.all_zero_frame_aligned)
+        && replay_ok.unwrap_or(true);
+
+    let status_code = if ok { 200 } else { 500 };
+    (
+        status_code,
+        LocalRenderResponse {
+            ok,
+            blocked: false,
+            compare_mode: mode.as_str().into(),
+            preset: preset.as_str().into(),
+            out_dir: out_dir.to_string_lossy().into_owned(),
+            run_a_mp4: art_a.out_mp4.to_string_lossy().into_owned(),
+            run_a_wav: art_a.out_wav.to_string_lossy().into_owned(),
+            run_b_mp4: run_b_mp4_path.map(|p| p.to_string_lossy().into_owned()),
+            run_b_wav: run_b_wav_path.map(|p| p.to_string_lossy().into_owned()),
+            recipe_path: recipe_path.to_string_lossy().into_owned(),
+            recipe_hash: art_a.recipe_hash,
+            mp4_sha256: art_a.mp4_sha256,
+            wav_sha256: art_a.wav_sha256,
+            mp4_bytes_equal: verify_report.as_ref().map(|r| r.mp4_bytes_equal),
+            wav_bytes_equal: verify_report.as_ref().map(|r| r.wav_bytes_equal),
+            decoded_video_framemd5_equal: verify_report
+                .as_ref()
+                .map(|r| r.decoded_video_framemd5_equal),
+            decoded_audio_pcm_equal: verify_report.as_ref().map(|r| r.decoded_audio_pcm_equal),
+            master_pcm_max_abs_diff: verify_report
+                .as_ref()
+                .and_then(|r| r.master_pcm_max_abs_diff),
+            nb_frames: verify_report
+                .as_ref()
+                .map(|r| r.run_a.video_stream_meta.nb_frames),
+            wav_sample_count: verify_report
+                .as_ref()
+                .map(|r| r.run_a.audio_stream_meta.wav_sample_count),
+            replay_matches_run_a: replay_ok,
+            preview_vs_output,
+            verify_report,
+            diagnostics: gate_diags,
+            elapsed_ms: t0.elapsed().as_millis() as u64,
+            error: err_msg,
+        },
+    )
+}
+
+pub fn execute_verify_pair(
+    project: &Project,
+    media_root: &Path,
+    default_out_dir: &Path,
+    allowed_roots: &[PathBuf],
+    req: &VerifyPairRequest,
+) -> Result<VerifyRenderReport, String> {
+    let mode = req
+        .compare_mode
+        .as_deref()
+        .map(CompareMode::parse)
+        .transpose()
+        .map_err(|e| e.to_string())?
+        .unwrap_or(CompareMode::SwBitExact);
+
+    let validate_file = |raw: &str, label: &str| -> Result<PathBuf, String> {
+        let p = PathBuf::from(raw.trim());
+        if has_parent_dir_traversal(&p) {
+            return Err(format!("{label} contains '..': {raw}"));
+        }
+        let in_allowed = starts_with_normalized(&p, default_out_dir)
+            || allowed_roots.iter().any(|r| starts_with_normalized(&p, r));
+        if !in_allowed {
+            return Err(format!(
+                "{label} '{}' must live inside cache/render workspace",
+                p.display()
+            ));
+        }
+        if !p.is_file() {
+            return Err(format!("{label} not found: {}", p.display()));
+        }
+        Ok(p)
+    };
+
+    let run_a_mp4 = validate_file(&req.run_a_mp4, "run_a_mp4")?;
+    let run_a_wav = validate_file(&req.run_a_wav, "run_a_wav")?;
+    let run_b_mp4 = validate_file(&req.run_b_mp4, "run_b_mp4")?;
+    let run_b_wav = validate_file(&req.run_b_wav, "run_b_wav")?;
+
+    let master_wav = match req.master_wav.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(m) => {
+            let p = PathBuf::from(m);
+            if has_parent_dir_traversal(&p) || !p.is_file() {
+                return Err(format!("invalid master_wav: {m}"));
+            }
+            Some(p)
+        }
+        None => resolve_master_audio_wav(project, Some(media_root)),
+    };
+
+    let recipe = build_render_recipe(project).map_err(|e| e.to_string())?;
+    verify_render_pair(
+        &run_a_mp4,
+        &run_a_wav,
+        &run_b_mp4,
+        &run_b_wav,
+        project,
+        &recipe,
+        media_root,
+        &VerifyRenderConfig {
+            mode: Some(mode),
+            master_wav,
+            forbidden_tones_hz: Vec::new(),
+            check_synthetic_cuts: false,
+        },
+    )
+    .map_err(|e| e.to_string())
+}
+
+pub fn sha256_of_file(path: &Path) -> Result<String, String> {
+    hash_file_streaming(path).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use montacut_ir::model::{
+        AssetStatus, Clip, ClipOrigin, CreatedBy, CumulativeProtectedSet, Markers, MediaAsset,
+        OutputPolicy, PoolStatus, SCHEMA_VERSION, Sequence, SequenceKind, TimelineState, Track,
+    };
+    use montacut_ir::time::{Fps, RationalTime, Speed, TimeRange};
+
+    fn test_project_for_audio_and_cuts() -> (Project, PathBuf) {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_render_host_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let media = base.join("media");
+        std::fs::create_dir_all(media.join("audio")).unwrap();
+        std::fs::write(media.join("audio/vocal_30s.wav"), b"VOCAL").unwrap();
+        std::fs::write(media.join("audio/mr_30s.wav"), b"MR").unwrap();
+        std::fs::write(media.join("audio/original_30s.wav"), b"MASTER").unwrap();
+
+        let fps24 = Fps { num: 24, den: 1 };
+        let fr = |a: i64, b: i64| TimeRange {
+            start: RationalTime::new(a, 24, 1),
+            end: RationalTime::new(b, 24, 1),
+        };
+        let mk_clip = |clip_id: &str,
+                       track_id: &str,
+                       asset_id: &str,
+                       role: AssetRole,
+                       src_range: TimeRange,
+                       tl_range: TimeRange,
+                       muted: bool| Clip {
+            clip_id: clip_id.into(),
+            track_id: track_id.into(),
+            asset_id: asset_id.into(),
+            role_hint: Some(role),
+            sub_role_hint: None,
+            src_range,
+            tl_range,
+            speed: Speed::ONE,
+            speed_approved: true,
+            freeze_pad_frames: 0,
+            freeze_pad_approved: false,
+            transform: montacut_ir::model::Transform::identity(),
+            audio_link: montacut_ir::model::AudioLink {
+                linked_audio_clip_id: None,
+                gain_milli_db: 0,
+                muted,
+                l_cut_offset: RationalTime::new(0, 24, 1),
+                audio_tail_range: None,
+            },
+            sync_parent: montacut_ir::model::SyncParent {
+                parent_clip_id: None,
+                offset: RationalTime::new(0, 24, 1),
+            },
+            transition_in: None,
+            transition_out: None,
+            speed_ramp: None,
+            origin: ClipOrigin {
+                created_by: CreatedBy::Human,
+                created_at_rev: 1,
+                split_from_clip_id: None,
+            },
+        };
+        let mk_audio_asset = |id: &str, rel: &str, role: AssetRole| MediaAsset {
+            asset_id: id.into(),
+            rel_path: rel.into(),
+            content_sha256: "0".repeat(64),
+            media_kind: MediaKind::Audio,
+            role,
+            sub_role: None,
+            source_part_id: None,
+            pool_status: PoolStatus::ActiveValid,
+            quarantine_reason: None,
+            stream_timebase: 48_000,
+            source_start: RationalTime::new(0, 48_000, 1),
+            duration: RationalTime::new(1_440_000, 48_000, 1),
+            embedded_audio_present: false,
+            proxy_map_ref: None,
+            vfr_pts_map: None,
+            status: AssetStatus::Online,
+            rights_note: "test".into(),
+        };
+
+        let proj = Project {
+            schema_version: SCHEMA_VERSION.into(),
+            project_id: "render-host-test".into(),
+            current_rev: 1,
+            audit_seq: 1,
+            active_branch_id: None,
+            assets: vec![
+                // Deliberately put vocal_guide first to ensure MasterAudio selection never picks first WAV
+                mk_audio_asset("vocal", "audio/vocal_30s.wav", AssetRole::VocalGuide),
+                mk_audio_asset("mr", "audio/mr_30s.wav", AssetRole::MrGuide),
+                mk_audio_asset("master", "audio/original_30s.wav", AssetRole::MasterAudio),
+            ],
+            segment_tags: Vec::new(),
+            timeline: TimelineState {
+                sequence: Sequence {
+                    sequence_id: "seq".into(),
+                    name: "seq".into(),
+                    kind: SequenceKind::Mv,
+                    width: 1344,
+                    height: 768,
+                    aspect_ratio: "7:4".into(),
+                    fps: fps24,
+                    audio_sample_rate: 48_000,
+                    color_space: "bt709".into(),
+                    target_duration: RationalTime::new(720, 24, 1),
+                    origin_binding: None,
+                    template_version: None,
+                    output_policy: OutputPolicy {
+                        allowed_audio_roles: vec![AssetRole::MasterAudio],
+                        embedded_audio_allowed: false,
+                    },
+                },
+                tracks: vec![
+                    Track {
+                        track_id: "trk_v1".into(),
+                        kind: TrackKind::VideoPrimary,
+                        order: 0,
+                        magnetic_mode: false,
+                        muted: false,
+                        export_enabled: true,
+                    },
+                    Track {
+                        track_id: "trk_a_vocal".into(),
+                        kind: TrackKind::AudioVocalGuide,
+                        order: 1,
+                        magnetic_mode: false,
+                        muted: false,
+                        export_enabled: true,
+                    },
+                    Track {
+                        track_id: "trk_a_master".into(),
+                        kind: TrackKind::AudioMaster,
+                        order: 2,
+                        magnetic_mode: false,
+                        muted: false,
+                        export_enabled: true,
+                    },
+                ],
+                clips: vec![
+                    mk_clip(
+                        "c_v1",
+                        "trk_v1",
+                        "v1",
+                        AssetRole::Singer1,
+                        fr(0, 64),
+                        fr(0, 64),
+                        true,
+                    ),
+                    mk_clip(
+                        "c_v2",
+                        "trk_v1",
+                        "v2",
+                        AssetRole::Dance,
+                        fr(0, 656),
+                        fr(64, 720),
+                        true,
+                    ),
+                    mk_clip(
+                        "c_master",
+                        "trk_a_master",
+                        "master",
+                        AssetRole::MasterAudio,
+                        TimeRange {
+                            start: RationalTime::new(0, 48_000, 1),
+                            end: RationalTime::new(1_440_000, 48_000, 1),
+                        },
+                        fr(0, 720),
+                        false,
+                    ),
+                ],
+                subtitles: Vec::new(),
+                markers: montacut_ir::model::Markers {
+                    beat_grid_status: montacut_ir::model::BeatGridStatus::PartialCuesOnly,
+                    beats: Vec::new(),
+                    song_sections: Vec::new(),
+                    vocal_sync_anchors: Vec::new(),
+                    dialogue_segments: Vec::new(),
+                    dialogue_pauses: Vec::new(),
+                    reversal_points: Vec::new(),
+                },
+            },
+            lock_table: Vec::new(),
+            cumulative_protected_set: montacut_ir::model::CumulativeProtectedSet {
+                as_of_rev: 1,
+                protected_lock_id_set: Vec::new(),
+                entries: Vec::new(),
+            },
+        };
+        (proj, base)
+    }
+
+    #[test]
+    fn resolve_master_audio_ignores_guides_and_picks_master_track() {
+        let (mut proj, base) = test_project_for_audio_and_cuts();
+        let media = base.join("media");
+        let resolved = resolve_master_audio_wav(&proj, Some(&media)).expect("master wav");
+        assert!(resolved.ends_with("audio/original_30s.wav"));
+
+        // Muting AudioMaster or disabling export rejects fallback to vocal/mr guide.
+        proj.timeline
+            .tracks
+            .iter_mut()
+            .find(|t| t.track_id == "trk_a_master")
+            .unwrap()
+            .muted = true;
+        assert!(resolve_master_audio_wav(&proj, Some(&media)).is_none());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn resolve_safe_out_dir_blocks_traversal_and_media_root() {
+        let base = std::env::temp_dir().join(format!("montacut_safedir_{}", std::process::id()));
+        let cache = base.join("cache");
+        let default_out = cache.join("renders/u08");
+        let media = base.join("media");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::create_dir_all(&media).unwrap();
+
+        assert!(resolve_safe_out_dir(
+            Some("../escape"),
+            &default_out,
+            std::slice::from_ref(&cache),
+            Some(&media)
+        )
+        .is_err());
+        assert!(resolve_safe_out_dir(
+            Some(&media.to_string_lossy()),
+            &default_out,
+            std::slice::from_ref(&cache),
+            Some(&media)
+        )
+        .is_err());
+        let ok = resolve_safe_out_dir(
+            Some(&cache.join("renders/custom").to_string_lossy()),
+            &default_out,
+            std::slice::from_ref(&cache),
+            Some(&media),
+        )
+        .unwrap();
+        assert_eq!(ok, cache.join("renders/custom"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn collect_exported_cut_boundaries_extracts_internal_cuts() {
+        let (proj, base) = test_project_for_audio_and_cuts();
+        assert_eq!(collect_exported_cut_boundaries(&proj), vec![64]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

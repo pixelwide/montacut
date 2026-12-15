@@ -310,3 +310,54 @@ export async function postHeartbeat(status: string): Promise<{ ok: boolean }> {
 export async function postAutorunDone(): Promise<{ ok: boolean }> {
   return postJson('/api/autorun_done', {});
 }
+
+export async function triggerLocalRender(
+  req: import('./types').LocalRenderRequest,
+): Promise<{ status: number; data: import('./types').LocalRenderResponse }> {
+  const res = await fetch('/api/render/local', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(req),
+  });
+  const data = (await res.json()) as import('./types').LocalRenderResponse;
+  return { status: res.status, data };
+}
+
+export async function fetchRenderStatus(): Promise<import('./types').RenderJobStatusDto> {
+  const res = await fetch('/api/render/status');
+  if (!res.ok) {
+    throw new Error(`/api/render/status failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function verifyRenderPair(params: {
+  run_a_mp4: string;
+  run_a_wav: string;
+  run_b_mp4: string;
+  run_b_wav: string;
+  compare_mode?: string;
+  master_wav?: string;
+}): Promise<unknown> {
+  return postJson('/api/render/verify', params);
+}
+
+export async function runU08ChorusE2e(params?: {
+  copy_root?: string;
+  out_dir?: string;
+}): Promise<import('./types').U08ChorusE2eReport> {
+  return postJson('/api/u08/run_chorus_e2e', params ?? {});
+}
+
+export async function exportU08HumanCheckPackage(params: {
+  items: PendingHumanCheckItem[];
+  notes?: string;
+  filename?: string;
+}): Promise<{
+  ok: boolean;
+  json_path: string;
+  markdown_path: string;
+  overall_status: string;
+}> {
+  return postJson('/api/u08/export_human_check', params);
+}

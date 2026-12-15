@@ -138,6 +138,24 @@ fn key_code_string(code: tao::keyboard::KeyCode) -> String {
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    // Separate-process reopen verification (`MV-X4-PROD`) or headless U08 CLI mode before GUI init.
+    if args.first().map(String::as_str) == Some("--verify-reopen-store") {
+        let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-store <store_dir>"));
+        let report_path = PathBuf::from(args.get(2).expect("--verify-reopen-store <store_dir> <report_json>"));
+        let rep = montacut_desktop::u08_harness::verify_reopen_store_sequence(&store_dir, true)
+            .unwrap_or_else(|e| {
+                eprintln!("[montacut_desktop] verify-reopen-store failed: {e}");
+                process::exit(1);
+            });
+        let ok = rep.ok;
+        let json = serde_json::to_vec_pretty(&rep).expect("serialize reopen report");
+        if let Some(p) = report_path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        std::fs::write(&report_path, json).expect("write reopen report");
+        process::exit(if ok { 0 } else { 1 });
+    }
+
     let mut surface_mode = "detached".to_string();
     let mut autorun = "none".to_string();
     let mut enable_scrub_cache = true;
@@ -152,6 +170,8 @@ fn main() {
     let mut manifest_dir: Option<PathBuf> = None;
     let mut keymap_file: Option<PathBuf> = None;
     let mut out_dir: Option<PathBuf> = None;
+    let mut u08_htp_copy: Option<PathBuf> = None;
+    let mut headless_u08 = false;
     let mut machine_tag = "unspecified".to_string();
     let mut cold_runs = 1u32;
     let mut warm_runs = 3u32;
@@ -202,6 +222,13 @@ fn main() {
             "--out-dir" => {
                 i += 1;
                 out_dir = Some(PathBuf::from(args.get(i).expect("--out-dir value")));
+            }
+            "--u08-htp-copy" => {
+                i += 1;
+                u08_htp_copy = Some(PathBuf::from(args.get(i).expect("--u08-htp-copy value")));
+            }
+            "--headless-u08" => {
+                headless_u08 = true;
             }
             "--machine-tag" => {
                 i += 1;
@@ -261,7 +288,36 @@ fn main() {
         cold_runs,
         warm_runs,
         measure_uncached_scrub,
+        u08_htp_copy,
     };
+
+    if headless_u08 && config.autorun == "u08_chorus_e2e" {
+        let copy_root = config
+            .u08_htp_copy
+            .clone()
+            .or_else(|| config.media_root.clone())
+            .expect("--u08-htp-copy or --media-root required for --headless-u08");
+        let run_out = config
+            .out_dir
+            .clone()
+            .unwrap_or_else(|| config.cache_dir.join("u08_out"));
+        let desktop_bin = env::current_exe().ok();
+        let rep = montacut_desktop::u08_harness::run_u08_chorus_e2e(
+            &copy_root,
+            &config.cache_dir,
+            &run_out,
+            desktop_bin.as_deref(),
+        )
+        .unwrap_or_else(|e| {
+            eprintln!("[montacut_desktop] headless u08_chorus_e2e failed: {e}");
+            process::exit(1);
+        });
+        println!(
+            "U08_CHORUS_E2E: ok={} a01_diff={} proxy={} sw_ok={} hw_ok={}",
+            rep.ok, rep.a01_diff_count, rep.a02_proxy_count, rep.sw_render.ok, rep.hw_render.ok
+        );
+        process::exit(if rep.ok { 0 } else { 1 });
+    }
 
     disable_macos_app_nap();
 

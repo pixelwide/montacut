@@ -331,6 +331,8 @@ export interface BootstrapResp {
   scrub_cache_enabled: boolean;
   keymap_raw: unknown;
   pending_human_checks: PendingHumanCheckItem[];
+  u08_human_checks?: PendingHumanCheckItem[];
+  render_status?: RenderJobStatusDto;
   autorun?: string;
   out_dir?: string;
   machine_tag?: string;
@@ -408,3 +410,92 @@ export interface SnapTarget {
 }
 
 export type ToolMode = 'select' | 'razor';
+
+export interface PreRenderDiagnosticDto {
+  code: string;
+  message: string;
+  severity: string;
+  clip_id: string | null;
+  asset_id: string | null;
+}
+
+export interface CutSyncComparison {
+  boundary_frame: number;
+  prev_mean_abs_rgb_diff: number;
+  next_mean_abs_rgb_diff: number;
+  cross_prev_to_next_diff: number;
+  cross_next_to_prev_diff: number;
+  detected_offset_frames: number;
+  aligned_0f: boolean;
+}
+
+export interface PreviewVsOutputReport {
+  checked_boundaries: number;
+  max_offset_frames: number;
+  all_zero_frame_aligned: boolean;
+  boundaries: CutSyncComparison[];
+}
+
+export interface LocalRenderRequest {
+  compare_mode?: 'sw-bitexact' | 'hw-decode-exact';
+  preset?: 'medium' | 'veryfast';
+  out_dir?: string;
+  dual_verify?: boolean;
+  verify_replay?: boolean;
+  compare_preview?: boolean;
+}
+
+export interface LocalRenderResponse {
+  ok: boolean;
+  blocked: boolean;
+  compare_mode: string;
+  preset: string;
+  out_dir: string;
+  run_a_mp4: string;
+  run_a_wav: string;
+  run_b_mp4: string | null;
+  run_b_wav: string | null;
+  recipe_path: string;
+  recipe_hash: string;
+  mp4_sha256: string;
+  wav_sha256: string;
+  mp4_bytes_equal: boolean | null;
+  wav_bytes_equal: boolean | null;
+  decoded_video_framemd5_equal: boolean | null;
+  decoded_audio_pcm_equal: boolean | null;
+  master_pcm_max_abs_diff: number | null;
+  nb_frames: number | null;
+  wav_sample_count: number | null;
+  replay_matches_run_a: boolean | null;
+  preview_vs_output: PreviewVsOutputReport | null;
+  verify_report: unknown;
+  diagnostics: PreRenderDiagnosticDto[];
+  elapsed_ms: number;
+  error: string | null;
+}
+
+export interface RenderJobStatusDto {
+  phase: 'idle' | 'running' | 'done' | 'blocked' | 'failed';
+  started_ms: number;
+  elapsed_ms: number;
+  last_out_dir: string | null;
+  last_error: string | null;
+  last_response: LocalRenderResponse | null;
+}
+
+export interface U08ChorusE2eReport {
+  ok: boolean;
+  copy_root: string;
+  cache_dir: string;
+  out_dir: string;
+  a01_file_count: number;
+  a01_diff_count: number;
+  a02_proxy_count: number;
+  a02_sample_proxy_dims: [number, number] | null;
+  a03_master_wav: string | null;
+  a03_rejected_muted_master: boolean;
+  edit_and_negatives: unknown;
+  sw_render: LocalRenderResponse;
+  hw_render: LocalRenderResponse;
+  human_checks: PendingHumanCheckItem[];
+}

@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 struct AudioState {
-    pcm_stereo: Arc<Vec<f32>>,
-    src_sample_rate: f64,
+    pcm_stereo: Mutex<Arc<Vec<f32>>>,
+    src_sample_rate_bits: AtomicU64,
     hw_sample_rate_bits: AtomicU64,
     playing: AtomicBool,
     muted: AtomicBool,
@@ -26,6 +26,10 @@ struct AudioState {
 const FP_SCALE: u64 = 1_048_576;
 
 impl AudioState {
+    fn src_sample_rate(&self) -> f64 {
+        f64::from_bits(self.src_sample_rate_bits.load(Ordering::Acquire)).max(8000.0)
+    }
+
     fn elapsed_audio_ms(&self) -> f64 {
         let speed = f64::from_bits(self.speed_scale_bits.load(Ordering::Acquire)).max(0.1);
         if self.using_hardware.load(Ordering::Acquire) {
@@ -42,7 +46,7 @@ impl AudioState {
             0.0
         } else {
             let frames = (self.played_frames_fp.load(Ordering::Acquire) as f64) / (FP_SCALE as f64);
-            (frames / self.src_sample_rate.max(8000.0)) * 1000.0
+            (frames / self.src_sample_rate()) * 1000.0
         }
     }
 }
@@ -71,8 +75,8 @@ impl CoreAudioPlayer {
             pcm_stereo
         };
         let state = Arc::new(AudioState {
-            pcm_stereo: safe_pcm,
-            src_sample_rate: (sample_rate.max(8000)) as f64,
+            pcm_stereo: Mutex::new(safe_pcm),
+            src_sample_rate_bits: AtomicU64::new((sample_rate.max(8000) as f64).to_bits()),
             hw_sample_rate_bits: AtomicU64::new((sample_rate.max(8000) as f64).to_bits()),
             playing: AtomicBool::new(false),
             muted: AtomicBool::new(false),
@@ -125,10 +129,8 @@ impl CoreAudioPlayer {
         state
             .hw_sample_rate_bits
             .store(hw_rate.to_bits(), Ordering::Release);
-        let base_ratio = (state.src_sample_rate / hw_rate).max(0.1);
         let cb_state = Arc::clone(state);
         type Args = render_callback::Args<data::NonInterleaved<f32>>;
-        let total_src_frames = (cb_state.pcm_stereo.len() / 2).max(1) as u64;
         let origin = Instant::now();
 
         unit.set_render_callback(move |args: Args| {
@@ -158,6 +160,19 @@ impl CoreAudioPlayer {
                 return Ok(());
             }
 
+            let Ok(guard) = cb_state.pcm_stereo.try_lock() else {
+                for ch in data.channels_mut() {
+                    for s in ch.iter_mut() {
+                        *s = 0.0;
+                    }
+                }
+                return Ok(());
+            };
+            let pcm = Arc::clone(&*guard);
+            drop(guard);
+
+            let total_src_frames = (pcm.len() / 2).max(1) as u64;
+            let base_ratio = (cb_state.src_sample_rate() / hw_rate).max(0.1);
             let speed =
                 f64::from_bits(cb_state.speed_scale_bits.load(Ordering::Acquire)).clamp(0.1, 8.0);
             let step_fp = (base_ratio * speed * (FP_SCALE as f64)).round() as u64;
@@ -173,9 +188,9 @@ impl CoreAudioPlayer {
                 for sample in ch.iter_mut() {
                     let src_f = ((f_fp / FP_SCALE) as usize) % (total_src_frames as usize).max(1);
                     *sample = if is_right {
-                        cb_state.pcm_stereo[src_f * 2 + 1] * gain
+                        pcm[src_f * 2 + 1] * gain
                     } else {
-                        cb_state.pcm_stereo[src_f * 2] * gain
+                        pcm[src_f * 2] * gain
                     };
                     f_fp = (f_fp + step_fp) % max_fp;
                 }
@@ -202,10 +217,53 @@ impl CoreAudioPlayer {
         Ok(unit)
     }
 
+    /// Replaces the backing stereo PCM buffer when a project or specimen changes.
+    pub fn replace_pcm(&self, sample_rate: u32, pcm_stereo: Arc<Vec<f32>>) {
+        self.stop();
+        let safe_pcm = if pcm_stereo.len() < 2 {
+            Arc::new(vec![0.0_f32; 48_000 * 2])
+        } else {
+            pcm_stereo
+        };
+        let safe_rate = (sample_rate.max(8000)) as f64;
+        self.state
+            .src_sample_rate_bits
+            .store(safe_rate.to_bits(), Ordering::Release);
+        if let Ok(mut guard) = self.state.pcm_stereo.lock() {
+            *guard = safe_pcm;
+        }
+        self.state.cursor_src_frames_fp.store(0, Ordering::Release);
+        self.state.played_frames_fp.store(0, Ordering::Release);
+        self.state.played_hw_frames.store(0, Ordering::Release);
+        self.state.last_cb_us.store(0, Ordering::Release);
+        self.state.prev_num_frames.store(0, Ordering::Release);
+        self.state.underruns.store(0, Ordering::Release);
+        if let Ok(mut guard) = self.state.start_instant.lock() {
+            *guard = None;
+        }
+    }
+
+    pub fn pcm_frame_count(&self) -> usize {
+        self.state
+            .pcm_stereo
+            .lock()
+            .map(|g| g.len() / 2)
+            .unwrap_or(0)
+    }
+
+    pub fn src_sample_rate(&self) -> u32 {
+        self.state.src_sample_rate().round() as u32
+    }
+
     pub fn seek_start_and_play(&self, start_timeline_frame: i64, fps: Fps, speed: f64, muted: bool) {
-        let total_src_frames = (self.state.pcm_stereo.len() / 2).max(1) as u64;
+        let total_src_frames = self
+            .state
+            .pcm_stereo
+            .lock()
+            .map(|g| (g.len() / 2).max(1) as u64)
+            .unwrap_or(1);
         let start_sec = frames_to_seconds(start_timeline_frame, fps);
-        let raw_frames = (start_sec * self.state.src_sample_rate).round() as u64;
+        let raw_frames = (start_sec * self.state.src_sample_rate()).round() as u64;
         let wrapped_frames = raw_frames % total_src_frames;
         self.state
             .cursor_src_frames_fp
@@ -235,5 +293,26 @@ impl CoreAudioPlayer {
 
     pub fn underruns(&self) -> u64 {
         self.state.underruns.load(Ordering::Acquire)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replace_pcm_updates_buffer_and_resets_cursor() {
+        let player = CoreAudioPlayer::silent_default();
+        assert_eq!(player.pcm_frame_count(), 48_000);
+        assert_eq!(player.src_sample_rate(), 48_000);
+
+        let new_pcm = Arc::new(vec![0.25_f32; 96_000 * 2]);
+        player.replace_pcm(44_100, new_pcm);
+
+        assert_eq!(player.pcm_frame_count(), 96_000);
+        assert_eq!(player.src_sample_rate(), 44_100);
+        assert_eq!(player.state.cursor_src_frames_fp.load(Ordering::Acquire), 0);
+        assert_eq!(player.state.played_frames_fp.load(Ordering::Acquire), 0);
+        assert!(!player.state.playing.load(Ordering::Acquire));
     }
 }

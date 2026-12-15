@@ -10,9 +10,11 @@
     controlPlayback,
     fetchBootstrap,
     loadSpecimen,
+    postAutorunDone,
     presentPreviewFrame,
     previewManualImpact,
     relinkAsset,
+    runU08ChorusE2e,
     saveKeymapDoc,
     saveProjectSnapshot,
     selectPreviewBranch,
@@ -47,6 +49,7 @@
     ToolMode,
   } from '../../lib/editor/types';
   import ConflictModal from './ConflictModal.svelte';
+  import ExportModal from './ExportModal.svelte';
   import HumanCheckDrawer from './HumanCheckDrawer.svelte';
   import InspectorPanel from './InspectorPanel.svelte';
   import KeymapSettingsModal from './KeymapSettingsModal.svelte';
@@ -86,6 +89,7 @@
   let keymapOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
   let keymapModalOpen = $state(false);
   let humanDrawerOpen = $state(false);
+  let exportModalOpen = $state(false);
 
   // IR-09 pre-modal restore snapshot
   let conflictState = $state<{
@@ -197,6 +201,20 @@
           await runUiParityAndUx20(loadedBoot, callbacks);
           if (boot) {
             await runUiLoad400_500(boot, callbacks);
+          }
+        })();
+      } else if (mode === 'u08_chorus_e2e') {
+        void (async () => {
+          statusBanner = 'U08 후렴 E2E 자동 검증 실행 중...';
+          try {
+            const rep = await runU08ChorusE2e();
+            statusBanner = rep.ok
+              ? `U08 Chorus E2E PASS (cuts=46, diff=${rep.a01_diff_count})`
+              : 'U08 Chorus E2E FAIL';
+          } catch (err) {
+            statusBanner = err instanceof Error ? err.message : 'U08 Chorus E2E 실패';
+          } finally {
+            await postAutorunDone();
           }
         })();
       }
@@ -812,6 +830,14 @@
           Redo
         </button>
         <button type="button" class="tbtn primary" onclick={handleSave}>저장 (Cmd+S)</button>
+        <button
+          type="button"
+          class="tbtn"
+          onclick={() => (exportModalOpen = true)}
+          data-testid="open-export-modal-btn"
+        >
+          로컬 출력
+        </button>
         <button type="button" class="tbtn" onclick={() => (keymapModalOpen = true)}>
           키맵: {PRESET_LABELS[activePreset]}
         </button>
@@ -982,9 +1008,26 @@
       }}
     />
 
+    <ExportModal
+      open={exportModalOpen}
+      preRenderGate={boot.pre_render_gate}
+      defaultOutDir={boot.out_dir ?? ''}
+      projectId={boot.project.project_id}
+      onClose={() => {
+        exportModalOpen = false;
+        timelineFocusEl?.focus();
+      }}
+      onRendered={(res) => {
+        statusBanner = res.ok
+          ? `로컬 출력 완료 (${res.compare_mode} · diff=${res.master_pcm_max_abs_diff ?? '-'})`
+          : `로컬 출력 차단/실패`;
+      }}
+    />
+
     <HumanCheckDrawer
       open={humanDrawerOpen}
       checks={boot.pending_human_checks}
+      u08Checks={boot.u08_human_checks ?? []}
       hashes={boot.hashes}
       sequenceKind={boot.project.timeline.sequence.kind}
       playheadFrame={playheadFrame}

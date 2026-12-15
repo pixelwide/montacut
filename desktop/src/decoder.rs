@@ -2,8 +2,10 @@ use crate::overlay::{OverlayOptions, RgbaImage, composite_canvas_frame};
 use crate::{
     PlaybackManifest, PoolAssetEntry, format_timecode, frames_to_seconds, project_canvas,
 };
-use montacut_ir::model::{MediaKind, Project};
+use montacut_ir::model::{MediaAsset, MediaKind, Project};
 use montacut_ir::time::Fps;
+use montacut_media::probe::probe_media_file;
+use montacut_media::proxy::ProxyMapSidecar;
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::{BufReader, Read};
@@ -273,9 +275,20 @@ impl ProxyDecoderPool {
     }
 
     /// Registers proxy/media video assets referenced in a `Project` so standalone `--project`
-    /// and `--store-dir` sessions decode without needing a U06 benchmark manifest.
+    /// and `--store-dir` sessions decode with true proxy dimensions instead of assuming sequence dims.
     pub fn register_project_assets(&self, project: &Project, media_root: Option<&Path>) {
+        self.register_project_assets_with_roots(project, media_root, &[]);
+    }
+
+    pub fn register_project_assets_with_roots(
+        &self,
+        project: &Project,
+        media_root: Option<&Path>,
+        extra_roots: &[PathBuf],
+    ) {
         let fps = project.timeline.sequence.fps;
+        let seq_w = project.timeline.sequence.width;
+        let seq_h = project.timeline.sequence.height;
         let Ok(mut specs) = self.specs.lock() else {
             return;
         };
@@ -289,39 +302,24 @@ impl ProxyDecoderPool {
             if specs.contains_key(&asset.asset_id) {
                 continue;
             }
-            let candidates = [asset.proxy_map_ref.as_deref(), Some(asset.rel_path.as_str())];
-            let resolved = candidates.into_iter().flatten().find_map(|rel| {
-                if rel.trim().is_empty() {
-                    return None;
-                }
-                let direct = PathBuf::from(rel);
-                if direct.exists() {
-                    return Some(direct);
-                }
-                if let Some(root) = media_root {
-                    let p = root.join(rel);
-                    if p.exists() {
-                        return Some(p);
-                    }
-                }
-                None
-            });
-            if let Some(path) = resolved {
-                let nb_frames = asset.duration.num.max(1);
-                specs.insert(
-                    asset.asset_id.clone(),
-                    ProxyFileSpec {
-                        asset_id: asset.asset_id.clone(),
-                        path,
-                        width: project.timeline.sequence.width,
-                        height: project.timeline.sequence.height,
-                        nb_frames,
-                        fps,
-                    },
-                );
+            if let Some(spec) =
+                resolve_video_spec_for_asset(asset, media_root, extra_roots, seq_w, seq_h, fps)
+            {
+                specs.insert(asset.asset_id.clone(), spec);
                 s2p.insert(asset.asset_id.clone(), asset.asset_id.clone());
             }
         }
+    }
+
+    pub fn spec_for(&self, asset_id: &str) -> Option<ProxyFileSpec> {
+        let specs = self.specs.lock().ok()?;
+        let target = self
+            .source_to_proxy
+            .lock()
+            .ok()
+            .and_then(|s2p| s2p.get(asset_id).cloned())
+            .unwrap_or_else(|| asset_id.to_string());
+        specs.get(&target).cloned()
     }
 
     pub fn set_scrub_cache_enabled(&self, enabled: bool) {
@@ -581,6 +579,13 @@ impl CompositorContext {
         }
     }
 
+    pub fn from_decoders(decoders: Arc<ProxyDecoderPool>) -> Self {
+        Self {
+            subtitle_tile: None,
+            decoders,
+        }
+    }
+
     pub fn load(
         u06_inputs_dir: &Path,
         manifest: &PlaybackManifest,
@@ -756,9 +761,244 @@ pub fn load_wav_pcm_f32_stereo(wav_path: &Path) -> Result<(u32, Vec<f32>), Strin
     Ok((sample_rate, out))
 }
 
+fn resolve_path_under_roots(rel: &str, media_root: Option<&Path>, extra_roots: &[PathBuf]) -> Option<PathBuf> {
+    if rel.trim().is_empty() {
+        return None;
+    }
+    let direct = PathBuf::from(rel);
+    if direct.exists() {
+        return Some(direct);
+    }
+    if let Some(root) = media_root {
+        let p = root.join(rel);
+        if p.exists() {
+            return Some(p);
+        }
+    }
+    for root in extra_roots {
+        let p = root.join(rel);
+        if p.exists() {
+            return Some(p);
+        }
+        let in_proxies = root.join("proxies").join(rel);
+        if in_proxies.exists() {
+            return Some(in_proxies);
+        }
+    }
+    None
+}
+
+fn load_proxy_sidecar_and_video(
+    sidecar_path: &Path,
+    asset_id: &str,
+    media_root: Option<&Path>,
+    extra_roots: &[PathBuf],
+) -> Option<ProxyFileSpec> {
+    let bytes = std::fs::read(sidecar_path).ok()?;
+    let sidecar: ProxyMapSidecar = serde_json::from_slice(&bytes).ok()?;
+    if sidecar.asset_id != asset_id {
+        return None;
+    }
+    let mut proxy_candidates: Vec<PathBuf> = Vec::new();
+    if let Some(parent) = sidecar_path.parent() {
+        proxy_candidates.push(parent.join(&sidecar.proxy_rel_path));
+        if let Some(fname) = Path::new(&sidecar.proxy_rel_path).file_name() {
+            proxy_candidates.push(parent.join(fname));
+        }
+        if let Some(grandparent) = parent.parent() {
+            proxy_candidates.push(grandparent.join(&sidecar.proxy_rel_path));
+        }
+    }
+    if let Some(root) = media_root {
+        proxy_candidates.push(root.join(&sidecar.proxy_rel_path));
+    }
+    for root in extra_roots {
+        proxy_candidates.push(root.join(&sidecar.proxy_rel_path));
+    }
+    proxy_candidates.push(PathBuf::from(&sidecar.proxy_rel_path));
+
+    let proxy_path = proxy_candidates.into_iter().find(|p| p.is_file())?;
+    Some(ProxyFileSpec {
+        asset_id: asset_id.to_string(),
+        path: proxy_path,
+        width: sidecar.width.max(2),
+        height: sidecar.height.max(2),
+        nb_frames: sidecar.nb_frames.max(1),
+        fps: sidecar.fps,
+    })
+}
+
+fn find_sidecar_in_roots(
+    asset_id: &str,
+    media_root: Option<&Path>,
+    extra_roots: &[PathBuf],
+) -> Option<ProxyFileSpec> {
+    let prefix = format!("{asset_id}_");
+    let exact = format!("{asset_id}.proxy_map.json");
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for root in extra_roots {
+        dirs.push(root.join("proxies"));
+        dirs.push(root.clone());
+    }
+    if let Some(root) = media_root {
+        dirs.push(root.join("proxies"));
+        dirs.push(root.to_path_buf());
+    }
+    for dir in dirs {
+        let exact_path = dir.join(&exact);
+        if exact_path.is_file()
+            && let Some(spec) =
+                load_proxy_sidecar_and_video(&exact_path, asset_id, media_root, extra_roots)
+        {
+            return Some(spec);
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if name.starts_with(&prefix)
+                && name.ends_with(".proxy_map.json")
+                && path.is_file()
+                && let Some(spec) =
+                    load_proxy_sidecar_and_video(&path, asset_id, media_root, extra_roots)
+            {
+                return Some(spec);
+            }
+        }
+    }
+    None
+}
+
+fn resolve_video_spec_for_asset(
+    asset: &MediaAsset,
+    media_root: Option<&Path>,
+    extra_roots: &[PathBuf],
+    seq_width: u32,
+    seq_height: u32,
+    seq_fps: Fps,
+) -> Option<ProxyFileSpec> {
+    if let Some(ref map_ref) = asset.proxy_map_ref
+        && let Some(resolved_ref) = resolve_path_under_roots(map_ref, media_root, extra_roots)
+    {
+        if resolved_ref
+            .file_name()
+            .and_then(|s| s.to_str())
+            .is_some_and(|n| n.ends_with(".proxy_map.json"))
+            && let Some(spec) =
+                load_proxy_sidecar_and_video(&resolved_ref, &asset.asset_id, media_root, extra_roots)
+        {
+            return Some(spec);
+        }
+        let sibling_sidecar = resolved_ref.with_extension("proxy_map.json");
+        if sibling_sidecar.is_file()
+            && let Some(spec) = load_proxy_sidecar_and_video(
+                &sibling_sidecar,
+                &asset.asset_id,
+                media_root,
+                extra_roots,
+            )
+        {
+            return Some(spec);
+        }
+    }
+
+    if let Some(spec) = find_sidecar_in_roots(&asset.asset_id, media_root, extra_roots) {
+        return Some(spec);
+    }
+
+    let fallback_path = asset
+        .proxy_map_ref
+        .as_deref()
+        .and_then(|r| resolve_path_under_roots(r, media_root, extra_roots))
+        .or_else(|| resolve_path_under_roots(&asset.rel_path, media_root, extra_roots))?;
+
+    let fallback_frames = asset.duration.num.max(1);
+    if let Ok(probe) = probe_media_file(&fallback_path)
+        && let Some(video) = probe.video
+    {
+        return Some(ProxyFileSpec {
+            asset_id: asset.asset_id.clone(),
+            path: fallback_path,
+            width: video.width.max(2),
+            height: video.height.max(2),
+            nb_frames: video.nb_frames.unwrap_or(fallback_frames).max(1),
+            fps: video.r_frame_rate,
+        });
+    }
+
+    Some(ProxyFileSpec {
+        asset_id: asset.asset_id.clone(),
+        path: fallback_path,
+        width: seq_width.max(2),
+        height: seq_height.max(2),
+        nb_frames: fallback_frames,
+        fps: seq_fps,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use montacut_ir::model::{
+        AssetRole, AssetStatus, BeatGridStatus, CumulativeProtectedSet, Markers, OutputPolicy,
+        PoolStatus, SCHEMA_VERSION, Sequence, SequenceKind, TimelineState,
+    };
+    use montacut_ir::time::RationalTime;
+
+    fn dummy_project(assets: Vec<MediaAsset>) -> Project {
+        let fps24 = Fps { num: 24, den: 1 };
+        Project {
+            schema_version: SCHEMA_VERSION.into(),
+            project_id: "decoder-test".into(),
+            current_rev: 1,
+            audit_seq: 1,
+            active_branch_id: None,
+            assets,
+            segment_tags: Vec::new(),
+            timeline: TimelineState {
+                sequence: Sequence {
+                    sequence_id: "seq".into(),
+                    name: "seq".into(),
+                    kind: SequenceKind::Mv,
+                    width: 1344,
+                    height: 768,
+                    aspect_ratio: "7:4".into(),
+                    fps: fps24,
+                    audio_sample_rate: 48_000,
+                    color_space: "bt709".into(),
+                    target_duration: RationalTime::new(720, 24, 1),
+                    origin_binding: None,
+                    template_version: None,
+                    output_policy: OutputPolicy {
+                        allowed_audio_roles: vec![AssetRole::MasterAudio],
+                        embedded_audio_allowed: false,
+                    },
+                },
+                tracks: Vec::new(),
+                clips: Vec::new(),
+                subtitles: Vec::new(),
+                markers: Markers {
+                    beat_grid_status: BeatGridStatus::PartialCuesOnly,
+                    beats: Vec::new(),
+                    song_sections: Vec::new(),
+                    vocal_sync_anchors: Vec::new(),
+                    dialogue_segments: Vec::new(),
+                    dialogue_pauses: Vec::new(),
+                    reversal_points: Vec::new(),
+                },
+            },
+            lock_table: Vec::new(),
+            cumulative_protected_set: CumulativeProtectedSet {
+                as_of_rev: 1,
+                protected_lock_id_set: Vec::new(),
+                entries: Vec::new(),
+            },
+        }
+    }
 
     #[test]
     fn lru_eviction_and_recency_promotion_bound_at_256() {
@@ -784,5 +1024,80 @@ mod tests {
         assert!(lru.map.contains_key(&("asset_a".into(), 0)));
         assert!(!lru.map.contains_key(&("asset_a".into(), 1)));
         assert!(lru.map.contains_key(&("asset_a".into(), 256)));
+    }
+
+    #[test]
+    fn register_project_assets_uses_proxy_map_sidecar_dimensions() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_decoder_proxy_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let cache = base.join("cache");
+        let proxies = cache.join("proxies");
+        let media = base.join("media");
+        std::fs::create_dir_all(&proxies).unwrap();
+        std::fs::create_dir_all(&media).unwrap();
+
+        let proxy_file = proxies.join("htp_s1_c10_abc123.mp4");
+        std::fs::write(&proxy_file, b"proxy").unwrap();
+        let sidecar = ProxyMapSidecar {
+            asset_id: "htp_s1_c10".into(),
+            source_sha256: "a".repeat(64),
+            proxy_sha256: "b".repeat(64),
+            proxy_rel_path: "proxies/htp_s1_c10_abc123.mp4".into(),
+            width: 640,
+            height: 366,
+            fps: Fps { num: 24, den: 1 },
+            nb_frames: 74,
+            vfr_to_cfr_mode: Some("cfr24".into()),
+        };
+        std::fs::write(
+            proxies.join("htp_s1_c10_abc123.proxy_map.json"),
+            serde_json::to_vec(&sidecar).unwrap(),
+        )
+        .unwrap();
+
+        let raw_file = media.join("raw_c11.mp4");
+        std::fs::write(&raw_file, b"raw").unwrap();
+
+        let mk_asset = |id: &str, rel: &str, dur: i64| MediaAsset {
+            asset_id: id.into(),
+            rel_path: rel.into(),
+            content_sha256: "0".repeat(64),
+            media_kind: MediaKind::Video,
+            role: AssetRole::Singer1,
+            sub_role: None,
+            source_part_id: None,
+            pool_status: PoolStatus::ActiveValid,
+            quarantine_reason: None,
+            stream_timebase: 24,
+            source_start: RationalTime::new(0, 24, 1),
+            duration: RationalTime::new(dur, 24, 1),
+            embedded_audio_present: true,
+            proxy_map_ref: None,
+            vfr_pts_map: None,
+            status: AssetStatus::Online,
+            rights_note: "test".into(),
+        };
+
+        let proj = dummy_project(vec![
+            mk_asset("htp_s1_c10", "missing_raw.mp4", 74),
+            mk_asset("htp_s1_c11", "raw_c11.mp4", 89),
+        ]);
+        let pool = ProxyDecoderPool::empty(false);
+        pool.register_project_assets_with_roots(&proj, Some(&media), &[cache]);
+
+        let spec_proxy = pool.spec_for("htp_s1_c10").expect("proxy spec");
+        assert_eq!((spec_proxy.width, spec_proxy.height), (640, 366));
+        assert_eq!(spec_proxy.nb_frames, 74);
+        assert_eq!(spec_proxy.path, proxy_file);
+
+        let spec_fallback = pool.spec_for("htp_s1_c11").expect("fallback spec");
+        assert_eq!((spec_fallback.width, spec_fallback.height), (1344, 768));
+        assert_eq!(spec_fallback.nb_frames, 89);
+        assert_eq!(spec_fallback.path, raw_file);
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

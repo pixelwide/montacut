@@ -1,0 +1,359 @@
+<script lang="ts">
+  import { fetchRenderStatus, triggerLocalRender } from '../../lib/editor/api';
+  import type {
+    LocalRenderResponse,
+    PreRenderStatusDto,
+    RenderJobStatusDto,
+  } from '../../lib/editor/types';
+
+  interface Props {
+    open: boolean;
+    preRenderGate: PreRenderStatusDto;
+    defaultOutDir?: string;
+    projectId: string;
+    onClose: () => void;
+    onRendered?: (resp: LocalRenderResponse) => void;
+  }
+
+  let {
+    open,
+    preRenderGate,
+    defaultOutDir = '',
+    projectId,
+    onClose,
+    onRendered,
+  }: Props = $props();
+
+  let compareMode = $state<'sw-bitexact' | 'hw-decode-exact'>('sw-bitexact');
+  let preset = $state<'medium' | 'veryfast'>('medium');
+  let outDir = $state('');
+  let dualVerify = $state(true);
+  let comparePreview = $state(true);
+  let verifyReplay = $state(true);
+
+  let running = $state(false);
+  let jobStatus = $state<RenderJobStatusDto | null>(null);
+  let result = $state<LocalRenderResponse | null>(null);
+  let httpStatus = $state<number | null>(null);
+  let errText = $state<string | null>(null);
+
+  $effect(() => {
+    if (open && !outDir && defaultOutDir) {
+      outDir = `${defaultOutDir.replace(/\/+$/, '')}/renders`;
+    }
+  });
+
+  async function runLocalRender() {
+    if (running || !preRenderGate.ok) return;
+    running = true;
+    errText = null;
+    result = null;
+    httpStatus = null;
+
+    const timer = setInterval(async () => {
+      try {
+        jobStatus = await fetchRenderStatus();
+      } catch {
+        // Ignore transient poll errors while render runs
+      }
+    }, 800);
+
+    try {
+      const { status, data } = await triggerLocalRender({
+        compare_mode: compareMode,
+        preset,
+        out_dir: outDir.trim() || undefined,
+        dual_verify: dualVerify,
+        compare_preview: comparePreview,
+        verify_replay: verifyReplay,
+      });
+      httpStatus = status;
+      result = data;
+      if (!data.ok) {
+        errText = data.error ?? (data.blocked ? 'Pre-Render Gate 차단됨 (0 bytes)' : '출력 실패');
+      } else {
+        onRendered?.(data);
+      }
+    } catch (err) {
+      errText = err instanceof Error ? err.message : '로컬 출력 요청 실패';
+    } finally {
+      clearInterval(timer);
+      try {
+        jobStatus = await fetchRenderStatus();
+      } catch {
+        // Ignore final poll error
+      }
+      running = false;
+    }
+  }
+</script>
+
+{#if open}
+  <div class="modal-backdrop" role="presentation">
+    <div class="export-modal" role="dialog" aria-modal="true" data-testid="export-modal">
+      <header class="modal-head">
+        <h3>로컬 출력 (Desktop Local Render & Dual Verify) · {projectId}</h3>
+        <button type="button" class="close-btn" onclick={onClose} disabled={running}>닫기</button>
+      </header>
+
+      <section class="gate-box" class:blocked={!preRenderGate.ok}>
+        <div class="gate-title">
+          Pre-Render Gate: <strong>{preRenderGate.ok ? 'PASS' : 'BLOCKED'}</strong> — {preRenderGate.note}
+        </div>
+        {#if preRenderGate.diagnostics.length > 0}
+          <ul class="diag-list">
+            {#each preRenderGate.diagnostics as d, idx (`diag-${idx}`)}
+              <li>
+                <code>{d.diagnostic.primary_code}</code>
+                {#if d.detail.asset_id}<span>(asset: {d.detail.asset_id})</span>{/if}
+                {#if d.detail.suggested_resolutions.length > 0}
+                  — {d.detail.suggested_resolutions.join('; ')}
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+
+      <div class="form-grid">
+        <label>
+          <span>비교 모드</span>
+          <select bind:value={compareMode} disabled={running}>
+            <option value="sw-bitexact">SwBitExact (MP4/WAV 비트 동일 + Decode)</option>
+            <option value="hw-decode-exact">HwDecodeExact (HW 인코드 + Decode Framemd5)</option>
+          </select>
+        </label>
+
+        <label>
+          <span>인코드 프리셋</span>
+          <select bind:value={preset} disabled={running}>
+            <option value="medium">medium (U05/U08 정본 기준)</option>
+            <option value="veryfast">veryfast</option>
+          </select>
+        </label>
+
+        <label class="full-span">
+          <span>출력 경로 (캐시/허용 작업 루트 하위만 허용)</span>
+          <input type="text" bind:value={outDir} disabled={running} placeholder="기본 renders 디렉터리 사용" />
+        </label>
+      </div>
+
+      <div class="checks-row">
+        <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> Run A/B 이중 검증 (verify_render_pair)</label>
+        <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> 프리뷰↔출력 0f 컷 경계 대조</label>
+        <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> 레시피 재실행 해시 검증</label>
+      </div>
+
+      <div class="actions-row">
+        <button
+          type="button"
+          class="run-btn"
+          disabled={!preRenderGate.ok || running}
+          onclick={runLocalRender}
+          data-testid="run-local-render-btn"
+        >
+          {running ? `출력·검증 실행 중... (${jobStatus?.elapsed_ms ?? 0}ms)` : '출력 실행'}
+        </button>
+        {#if !preRenderGate.ok}
+          <span class="block-hint">Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.</span>
+        {/if}
+      </div>
+
+      {#if errText}
+        <div class="error-box" role="alert">
+          HTTP {httpStatus ?? '-'}: {errText}
+          {#if result?.diagnostics && result.diagnostics.length > 0}
+            <ul>
+              {#each result.diagnostics as diag, i (`rdiag-${i}`)}
+                <li><code>{diag.code}</code> {diag.message}</li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
+
+      {#if result}
+        <section class="result-box" class:ok={result.ok}>
+          <div class="res-head">
+            <strong>{result.ok ? 'LOCAL RENDER VERIFIED' : 'LOCAL RENDER FAILED'}</strong>
+            <span>mode={result.compare_mode} · elapsed={result.elapsed_ms}ms</span>
+          </div>
+          <div class="res-grid">
+            <div><span>nb_frames:</span> <code>{result.nb_frames ?? '-'}</code></div>
+            <div><span>wav_sample_count:</span> <code>{result.wav_sample_count ?? '-'}</code></div>
+            <div><span>master_pcm_max_abs_diff:</span> <code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
+            <div><span>mp4_bytes_equal:</span> <code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
+            <div><span>wav_bytes_equal:</span> <code>{String(result.wav_bytes_equal ?? '-')}</code></div>
+            <div><span>framemd5_equal:</span> <code>{String(result.decoded_video_framemd5_equal ?? '-')}</code></div>
+            <div><span>audio_pcm_equal:</span> <code>{String(result.decoded_audio_pcm_equal ?? '-')}</code></div>
+            <div><span>replay_matches_run_a:</span> <code>{String(result.replay_matches_run_a ?? '-')}</code></div>
+            <div>
+              <span>preview_vs_output_0f:</span>
+              <code>
+                {result.preview_vs_output
+                  ? `${result.preview_vs_output.all_zero_frame_aligned} (max_offset=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})`
+                  : '-'}
+              </code>
+            </div>
+          </div>
+          <div class="paths-box">
+            <div><code>recipe_hash:</code> <code>{result.recipe_hash}</code></div>
+            <div><code>mp4_sha256:</code> <code>{result.mp4_sha256}</code></div>
+            <div><code>wav_sha256:</code> <code>{result.wav_sha256}</code></div>
+            <div><code>run_a_mp4:</code> <code>{result.run_a_mp4}</code></div>
+            <div><code>run_a_wav:</code> <code>{result.run_a_wav}</code></div>
+          </div>
+        </section>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+<style>
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(6, 9, 15, 0.76);
+    display: grid;
+    place-items: center;
+    z-index: 70;
+  }
+  .export-modal {
+    width: min(860px, 94vw);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #141925;
+    border: 1px solid #3b4c6b;
+    border-radius: 10px;
+    padding: 16px;
+    color: #e2e8f0;
+    display: grid;
+    gap: 12px;
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .modal-head h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+  .close-btn {
+    background: #232d40;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  .gate-box {
+    background: #11241c;
+    border: 1px solid #2e6b4e;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 12px;
+  }
+  .gate-box.blocked {
+    background: #2c1418;
+    border-color: #b91c1c;
+  }
+  .diag-list {
+    margin: 6px 0 0;
+    padding-left: 18px;
+  }
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    font-size: 12px;
+  }
+  .form-grid label {
+    display: grid;
+    gap: 4px;
+  }
+  .form-grid .full-span {
+    grid-column: span 2;
+  }
+  .form-grid select,
+  .form-grid input {
+    background: #0d111a;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .checks-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 12px;
+  }
+  .checks-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .actions-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .run-btn {
+    background: #1d4ed8;
+    color: #fff;
+    border: 1px solid #3b82f6;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .run-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .block-hint {
+    font-size: 12px;
+    color: #fca5a5;
+  }
+  .error-box {
+    background: #2c1418;
+    border: 1px solid #ef4444;
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 12px;
+    color: #fecaca;
+  }
+  .result-box {
+    background: #101622;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    padding: 10px;
+    display: grid;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .result-box.ok {
+    border-color: #22c55e;
+  }
+  .res-head {
+    display: flex;
+    justify-content: space-between;
+  }
+  .res-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .paths-box {
+    background: #0b0f18;
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 11px;
+    word-break: break-all;
+    display: grid;
+    gap: 3px;
+  }
+</style>

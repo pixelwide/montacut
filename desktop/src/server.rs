@@ -2,9 +2,18 @@ use crate::audio_out::CoreAudioPlayer;
 use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
 use crate::metal_preview::DetachedMetalSurface;
 use crate::project_host::{PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto};
+use crate::render_host::{
+    LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
+    VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_master_audio_wav,
+};
 use crate::u07_harness::{
     ParitySuiteReport, build_human_check_template, run_core_parity_suite,
 };
+use crate::u08_harness::{
+    U08ChorusE2eReport, U08HumanCheckItemDto, build_u08_human_check_template,
+    default_u08_human_checks, run_u08_chorus_e2e,
+};
+use montacut_media::verify::VerifyRenderReport;
 use crate::{CanvasSpec, PlaybackManifest, TelemetryRecord, fps_to_f64, project_canvas};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, Query, State};
@@ -51,6 +60,7 @@ pub struct HostRuntimeConfig {
     pub cold_runs: u32,
     pub warm_runs: u32,
     pub measure_uncached_scrub: bool,
+    pub u08_htp_copy: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -128,6 +138,40 @@ pub struct ServerState {
     pub detached_tx: broadcast::Sender<String>,
     pub start_instant: Instant,
     pub last_activity_ms: Arc<AtomicU64>,
+    pub render_job: Arc<Mutex<RenderJobState>>,
+}
+
+fn collect_extra_proxy_roots(config: &HostRuntimeConfig, media_root: Option<&Path>) -> Vec<PathBuf> {
+    let mut roots = vec![config.cache_dir.clone()];
+    if let Some(ref md) = config.manifest_dir {
+        roots.push(md.clone());
+    }
+    if let Some(ref hc) = config.u08_htp_copy {
+        roots.push(hc.clone());
+    }
+    if let Some(mr) = media_root {
+        roots.push(mr.to_path_buf());
+    }
+    if let Ok(u05) = std::env::var("MONTACUT_U05_CACHE")
+        && !u05.trim().is_empty()
+    {
+        roots.push(PathBuf::from(u05));
+    }
+    roots
+}
+
+fn swap_audio_player_for_project(
+    audio_player: &CoreAudioPlayer,
+    project: &Project,
+    media_root: Option<&Path>,
+) {
+    if let Some(wp) = resolve_master_audio_wav(project, media_root)
+        && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
+    {
+        audio_player.replace_pcm(sr, Arc::new(pcm));
+    } else {
+        audio_player.replace_pcm(48_000, Arc::new(vec![0.0_f32; 48_000 * 2]));
+    }
 }
 
 impl ServerState {
@@ -175,11 +219,19 @@ impl ServerState {
             Arc::new(CompositorContext::empty(config.enable_scrub_cache))
         };
 
-        compositor
-            .decoders
-            .register_project_assets(host.session.project(), host.media_root.as_deref());
+        let extra_roots = collect_extra_proxy_roots(&config, host.media_root.as_deref());
+        compositor.decoders.register_project_assets_with_roots(
+            host.session.project(),
+            host.media_root.as_deref(),
+            &extra_roots,
+        );
 
-        let audio_player = if let (Some(mdir), Some(m)) = (&config.manifest_dir, &manifest) {
+        let audio_player = if let Some(wp) =
+            resolve_master_audio_wav(host.session.project(), host.media_root.as_deref())
+            && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
+        {
+            Arc::new(CoreAudioPlayer::new(sr, Arc::new(pcm)))
+        } else if let (Some(mdir), Some(m)) = (&config.manifest_dir, &manifest) {
             let wav_path = mdir.join(&m.master_wav_60s_rel_path);
             if wav_path.exists() {
                 let (sr, pcm) = load_wav_pcm_f32_stereo(&wav_path)?;
@@ -188,27 +240,7 @@ impl ServerState {
                 Arc::new(CoreAudioPlayer::silent_default())
             }
         } else {
-            // Try first WAV audio asset in project if accessible
-            let wav_found = host.session.project().assets.iter().find_map(|a| {
-                if !a.rel_path.to_lowercase().ends_with(".wav") {
-                    return None;
-                }
-                let p = Path::new(&a.rel_path);
-                if p.exists() {
-                    return Some(p.to_path_buf());
-                }
-                host.media_root
-                    .as_ref()
-                    .map(|mr| mr.join(&a.rel_path))
-                    .filter(|cand| cand.exists())
-            });
-            if let Some(wp) = wav_found
-                && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
-            {
-                Arc::new(CoreAudioPlayer::new(sr, Arc::new(pcm)))
-            } else {
-                Arc::new(CoreAudioPlayer::silent_default())
-            }
+            Arc::new(CoreAudioPlayer::silent_default())
         };
 
         let _ = host.scan_media();
@@ -235,6 +267,7 @@ impl ServerState {
             detached_tx,
             start_instant: Instant::now(),
             last_activity_ms: Arc::new(AtomicU64::new(0)),
+            render_job: Arc::new(Mutex::new(RenderJobState::default())),
         }))
     }
 
@@ -330,6 +363,11 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/u07/write_artifact", post(api_u07_write_artifact))
         .route("/api/u07/capture_detached_png", post(api_u07_capture_detached_png))
         .route("/api/u07/export_human_check", post(api_u07_export_human_check))
+        .route("/api/render/local", post(api_render_local))
+        .route("/api/render/verify", post(api_render_verify))
+        .route("/api/render/status", get(api_render_status))
+        .route("/api/u08/run_chorus_e2e", post(api_u08_run_chorus_e2e))
+        .route("/api/u08/export_human_check", post(api_u08_export_human_check))
         .route("/api/heartbeat", post(api_heartbeat))
         .route("/api/autorun_done", post(api_autorun_done))
         .route("/ws/detached", get(ws_detached))
@@ -481,6 +519,8 @@ struct BootstrapResp {
     scrub_cache_enabled: bool,
     keymap_raw: Option<serde_json::Value>,
     pending_human_checks: Vec<PendingHumanCheckItem>,
+    u08_human_checks: Vec<U08HumanCheckItemDto>,
+    render_status: RenderJobStatusDto,
     autorun: String,
     out_dir: String,
     machine_tag: String,
@@ -544,6 +584,12 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         .clone()
         .unwrap_or_else(|| state.config.cache_dir.join("u07_out"));
 
+    let render_status = state
+        .render_job
+        .lock()
+        .map(|g| g.snapshot())
+        .unwrap_or_default();
+
     Ok(BootstrapResp {
         project,
         view_state,
@@ -562,6 +608,8 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         scrub_cache_enabled: state.compositor.decoders.scrub_cache_enabled(),
         keymap_raw,
         pending_human_checks: default_human_checks(),
+        u08_human_checks: default_u08_human_checks(),
+        render_status,
         autorun: state.config.autorun.clone(),
         out_dir: out_dir.display().to_string(),
         machine_tag: state.config.machine_tag.clone(),
@@ -597,10 +645,17 @@ async fn api_project_open(
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
         host.open_project_json_in_session(Path::new(&req.path), &state.config.cache_dir)
             .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-        state
-            .compositor
-            .decoders
-            .register_project_assets(host.session.project(), host.media_root.as_deref());
+        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+        state.compositor.decoders.register_project_assets_with_roots(
+            host.session.project(),
+            host.media_root.as_deref(),
+            &extra,
+        );
+        swap_audio_player_for_project(
+            &state.audio_player,
+            host.session.project(),
+            host.media_root.as_deref(),
+        );
     }
     build_bootstrap_payload(&state)
         .map(Json)
@@ -674,10 +729,17 @@ async fn api_load_specimen(
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
         host.load_project_value(project, &state.config.cache_dir)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-        state
-            .compositor
-            .decoders
-            .register_project_assets(host.session.project(), host.media_root.as_deref());
+        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+        state.compositor.decoders.register_project_assets_with_roots(
+            host.session.project(),
+            host.media_root.as_deref(),
+            &extra,
+        );
+        swap_audio_player_for_project(
+            &state.audio_player,
+            host.session.project(),
+            host.media_root.as_deref(),
+        );
     }
     build_bootstrap_payload(&state)
         .map(Json)
@@ -1657,10 +1719,17 @@ async fn api_project_reopen_store(
     let rep = host
         .reopen_store_from_disk()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    state
-        .compositor
-        .decoders
-        .register_project_assets(host.session.project(), host.media_root.as_deref());
+    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+    state.compositor.decoders.register_project_assets_with_roots(
+        host.session.project(),
+        host.media_root.as_deref(),
+        &extra,
+    );
+    swap_audio_player_for_project(
+        &state.audio_player,
+        host.session.project(),
+        host.media_root.as_deref(),
+    );
     Ok(Json(rep))
 }
 
@@ -1922,6 +1991,269 @@ async fn api_u07_export_human_check(
          | H-02 | 다해상도 실창 가독성 및 90% Safe Area 여백 확인 | PENDING_HUMAN_CHECK | |\n\
          | H-03 | 실제 편집 작업 중 키보드/마우스 조작감 및 60s A/V 체감 동기 | PENDING_HUMAN_CHECK | |\n\
          | H-04 | Shorts/MV 다화면 종횡비 크롭·레터박스 정책 확인 | PENDING_HUMAN_CHECK | |\n",
+        state.config.machine_tag,
+        if notes_str.is_empty() { "-" } else { &notes_str }
+    );
+    fs::write(&md_path, md)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(ExportHumanCheckResp {
+        ok: true,
+        json_path: json_path.display().to_string(),
+        markdown_path: md_path.display().to_string(),
+        overall_status: "PENDING_HUMAN_CHECK".to_string(),
+    }))
+}
+
+async fn api_render_status(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<RenderJobStatusDto>, (StatusCode, String)> {
+    state.touch_activity();
+    let job = state
+        .render_job
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "render_job lock".into()))?;
+    Ok(Json(job.snapshot()))
+}
+
+async fn api_render_local(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<LocalRenderRequest>,
+) -> (StatusCode, Json<LocalRenderResponse>) {
+    state.touch_activity();
+    let (project, media_root_opt) = match state.host.lock() {
+        Ok(g) => (g.session.project().clone(), g.media_root.clone()),
+        Err(_) => {
+            let err_resp = LocalRenderResponse {
+                ok: false,
+                blocked: false,
+                compare_mode: req.compare_mode.unwrap_or_else(|| "sw-bitexact".into()),
+                preset: req.preset.unwrap_or_else(|| "medium".into()),
+                out_dir: String::new(),
+                run_a_mp4: String::new(),
+                run_a_wav: String::new(),
+                run_b_mp4: None,
+                run_b_wav: None,
+                recipe_path: String::new(),
+                recipe_hash: String::new(),
+                mp4_sha256: String::new(),
+                wav_sha256: String::new(),
+                mp4_bytes_equal: None,
+                wav_bytes_equal: None,
+                decoded_video_framemd5_equal: None,
+                decoded_audio_pcm_equal: None,
+                master_pcm_max_abs_diff: None,
+                nb_frames: None,
+                wav_sample_count: None,
+                replay_matches_run_a: None,
+                preview_vs_output: None,
+                verify_report: None,
+                diagnostics: Vec::new(),
+                elapsed_ms: 0,
+                error: Some("host lock failed".into()),
+            };
+            return (StatusCode::INTERNAL_SERVER_ERROR, Json(err_resp));
+        }
+    };
+
+    let media_root = media_root_opt
+        .or_else(|| state.config.u08_htp_copy.clone())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let default_out_dir = server_out_dir(&state).join("renders");
+    let allowed_roots = vec![state.config.cache_dir.clone(), server_out_dir(&state)];
+
+    {
+        if let Ok(mut job) = state.render_job.lock() {
+            job.status.phase = RenderJobPhase::Running;
+            job.status.last_error = None;
+            job.status.elapsed_ms = 0;
+            job.started_at = Some(Instant::now());
+        }
+    }
+
+    let compositor = Arc::clone(&state.compositor);
+    let state_clone = Arc::clone(&state);
+    let res = tokio::task::spawn_blocking(move || {
+        execute_local_render(
+            &project,
+            &media_root,
+            &compositor,
+            &default_out_dir,
+            &allowed_roots,
+            &req,
+        )
+    })
+    .await;
+
+    let (code, resp) = match res {
+        Ok((c, r)) => (
+            StatusCode::from_u16(c).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            r,
+        ),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            LocalRenderResponse {
+                ok: false,
+                blocked: false,
+                compare_mode: "sw-bitexact".into(),
+                preset: "medium".into(),
+                out_dir: String::new(),
+                run_a_mp4: String::new(),
+                run_a_wav: String::new(),
+                run_b_mp4: None,
+                run_b_wav: None,
+                recipe_path: String::new(),
+                recipe_hash: String::new(),
+                mp4_sha256: String::new(),
+                wav_sha256: String::new(),
+                mp4_bytes_equal: None,
+                wav_bytes_equal: None,
+                decoded_video_framemd5_equal: None,
+                decoded_audio_pcm_equal: None,
+                master_pcm_max_abs_diff: None,
+                nb_frames: None,
+                wav_sample_count: None,
+                replay_matches_run_a: None,
+                preview_vs_output: None,
+                verify_report: None,
+                diagnostics: Vec::new(),
+                elapsed_ms: 0,
+                error: Some(format!("render task join failed: {e}")),
+            },
+        ),
+    };
+
+    if let Ok(mut job) = state_clone.render_job.lock() {
+        job.started_at = None;
+        job.status.elapsed_ms = resp.elapsed_ms;
+        job.status.last_out_dir = Some(resp.out_dir.clone());
+        job.status.last_error = resp.error.clone();
+        job.status.phase = if resp.ok {
+            RenderJobPhase::Done
+        } else if resp.blocked {
+            RenderJobPhase::Blocked
+        } else {
+            RenderJobPhase::Failed
+        };
+        job.status.last_response = Some(resp.clone());
+    }
+    state_clone.touch_activity();
+    (code, Json(resp))
+}
+
+async fn api_render_verify(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<VerifyPairRequest>,
+) -> Result<Json<VerifyRenderReport>, (StatusCode, String)> {
+    state.touch_activity();
+    let (project, media_root_opt) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (host.session.project().clone(), host.media_root.clone())
+    };
+    let media_root = media_root_opt
+        .or_else(|| state.config.u08_htp_copy.clone())
+        .unwrap_or_else(|| PathBuf::from("."));
+    let default_out_dir = server_out_dir(&state).join("renders");
+    let allowed_roots = vec![state.config.cache_dir.clone(), server_out_dir(&state)];
+
+    let report = tokio::task::spawn_blocking(move || {
+        execute_verify_pair(&project, &media_root, &default_out_dir, &allowed_roots, &req)
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+
+    Ok(Json(report))
+}
+
+#[derive(Deserialize, Default)]
+struct RunU08E2eReq {
+    copy_root: Option<String>,
+    out_dir: Option<String>,
+}
+
+async fn api_u08_run_chorus_e2e(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<RunU08E2eReq>>,
+) -> Result<Json<U08ChorusE2eReport>, (StatusCode, String)> {
+    state.touch_activity();
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let copy_root = req
+        .copy_root
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| state.config.u08_htp_copy.clone())
+        .or_else(|| state.config.media_root.clone())
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, "u08 copy_root not configured".into()))?;
+    let out_dir = req
+        .out_dir
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| server_out_dir(&state).join("u08"));
+    let cache_dir = state.config.cache_dir.clone();
+    let desktop_bin = std::env::current_exe().ok().filter(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.contains("montacut_desktop"))
+    });
+
+    let rep = tokio::task::spawn_blocking(move || {
+        run_u08_chorus_e2e(&copy_root, &cache_dir, &out_dir, desktop_bin.as_deref())
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    state.touch_activity();
+    Ok(Json(rep))
+}
+
+#[derive(Deserialize)]
+struct ExportU08HumanCheckReq {
+    #[serde(default)]
+    items: Vec<U08HumanCheckItemDto>,
+    notes: Option<String>,
+    filename: Option<String>,
+}
+
+async fn api_u08_export_human_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ExportU08HumanCheckReq>,
+) -> Result<Json<ExportHumanCheckResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let out_dir = server_out_dir(&state).join("summary");
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let base_name = req
+        .filename
+        .unwrap_or_else(|| "u08_human_check_package".to_string())
+        .replace(['/', '\\'], "_");
+    let json_path = out_dir.join(format!("{base_name}.json"));
+    let md_path = out_dir.join(format!("{base_name}.md"));
+
+    let payload =
+        build_u08_human_check_template(&state.config.machine_tag, &req.items, req.notes.as_deref());
+    let json_bytes = serde_json::to_vec_pretty(&payload)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    fs::write(&json_path, json_bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let notes_str = req.notes.unwrap_or_default();
+    let md = format!(
+        "# Montacut U08 Human Check Record (`PENDING_HUMAN_CHECK`)\n\n\
+         - machine_tag: `{}`\n\
+         - overall_status: `PENDING_HUMAN_CHECK` (automated check NEVER replaces human review)\n\
+         - notes: {}\n\n\
+         | ID | 항목 | 판정 (`PENDING_HUMAN_CHECK` / `PASS` / `FAIL`) | 확인자 메모 |\n\
+         |---|---|---|---|\n\
+         | M-01 | 46컷 풀 인제스트·640px 이하 프록시·서브롤/블라인드 격리·무단 리타임 없음 | PENDING_HUMAN_CHECK | |\n\
+         | M-02 | 비트/보컬 앵커 립싱크·가창 체감(후렴 30초, A01~A10) | PENDING_HUMAN_CHECK | |\n\
+         | M-03 | 2회 수정(V0→V1→V2)·재열기 Undo/Redo 조작감 및 컷 전환 자연스러움 | PENDING_HUMAN_CHECK | |\n\
+         | M-04 | ExportModal 실출력물(SwBitExact/HwDecodeExact) 시청·마스터 오디오 청취 | PENDING_HUMAN_CHECK | |\n\
+         | M-05 | 전곡 별지(docs/U08-FULL-SONG-LOG.md) Level 2 이관 및 원점/스토리지 확인 | PENDING_HUMAN_CHECK | |\n",
         state.config.machine_tag,
         if notes_str.is_empty() { "-" } else { &notes_str }
     );
