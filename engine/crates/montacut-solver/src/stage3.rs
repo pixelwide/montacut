@@ -687,7 +687,7 @@ fn build_slot_candidates(
     segs_by_role: &BTreeMap<AssetRole, Vec<&EligibleSegment>>,
     anchors_by_asset: &BTreeMap<&str, Vec<(&VocalSyncAnchor, i64, i64)>>,
     beat_frames: &BTreeSet<i64>,
-    avoid_choices: &BTreeSet<(i64, i64, String, i64)>,
+    avoid_choices: &BTreeSet<(i64, i64, &str, i64)>,
     fps: Fps,
     excluded_out: &mut Vec<RejectedCandidateTrace>,
 ) -> (Vec<SlotChoice>, Option<(ConflictCode, i64, Option<i64>, Option<i64>)>) {
@@ -703,11 +703,12 @@ fn build_slot_candidates(
     let orig_tl_s = to_frame(&orig_clip.tl_range.start, fps).unwrap_or(0);
     let orig_equiv_src_s = orig_src_s + (slot.start - orig_tl_s);
 
-    let mut candidates = Vec::new();
+    let mut scored: Vec<(i64, usize, i64)> = Vec::new();
+    let mut offsets: Vec<i64> = Vec::new();
     let mut best_shortage: Option<i64> = None;
     let mut sync_drift_err: Option<i64> = None;
 
-    for seg in role_segs {
+    for (seg_idx, seg) in role_segs.iter().enumerate() {
         if seg.duration_frames < dur {
             let short = dur - seg.duration_frames;
             best_shortage = Some(best_shortage.map_or(short, |prev| prev.min(short)));
@@ -729,30 +730,33 @@ fn build_slot_candidates(
         }
 
         let max_src_s = seg.src_end_frame - dur;
-        let mut offsets = BTreeSet::new();
-        offsets.insert(seg.src_start_frame);
+        offsets.clear();
+        offsets.push(seg.src_start_frame);
 
-        if let Some(ancs) = anchors_by_asset.get(seg.asset_id.as_str()) {
+        let asset_anchors = anchors_by_asset.get(seg.asset_id.as_str()).map(Vec::as_slice);
+        if let Some(ancs) = asset_anchors {
             for (_anc, src_f, song_f) in ancs {
                 if *song_f >= slot.start && *song_f < slot.end {
                     let aligned = *src_f - (*song_f - slot.start);
                     if aligned >= seg.src_start_frame && aligned <= max_src_s {
-                        offsets.insert(aligned);
+                        offsets.push(aligned);
                     }
                 }
             }
         }
         let slack = max_src_s - seg.src_start_frame;
         if slack >= 20 {
-            offsets.insert(seg.src_start_frame + (slack / 3).max(10));
+            offsets.push(seg.src_start_frame + (slack / 3).max(10));
         }
         if slack >= 40 {
-            offsets.insert(seg.src_start_frame + (slack * 2) / 3);
+            offsets.push(seg.src_start_frame + (slack * 2) / 3);
         } else if slack > 0 {
-            offsets.insert(max_src_s);
+            offsets.push(max_src_s);
         }
+        offsets.sort_unstable();
+        offsets.dedup();
 
-        for src_s in offsets {
+        for &src_s in &offsets {
             if let Some((drift, tol, anc_id)) =
                 check_anchor_drift(anchors_by_asset, &seg.asset_id, slot.start, slot.end, src_s)
             {
@@ -792,7 +796,7 @@ fn build_slot_candidates(
                     _ => 1_200,
                 };
             }
-            if let Some(ancs) = anchors_by_asset.get(seg.asset_id.as_str()) {
+            if let Some(ancs) = asset_anchors {
                 for (_anc, src_f, song_f) in ancs {
                     if *song_f >= slot.start && *song_f < slot.end {
                         let actual_tl = slot.start + (*src_f - src_s);
@@ -816,36 +820,37 @@ fn build_slot_candidates(
             }
 
             // Hypothesis B actively contrasts against Hypothesis A's choices
-            if avoid_choices.contains(&(
-                slot.start,
-                slot.end,
-                seg.asset_id.clone(),
-                src_s,
-            )) {
-                score -= 9_000;
-            } else if !avoid_choices.is_empty() {
-                score += 4_000;
+            if !avoid_choices.is_empty() {
+                if avoid_choices.contains(&(slot.start, slot.end, seg.asset_id.as_str(), src_s)) {
+                    score -= 9_000;
+                } else {
+                    score += 4_000;
+                }
             }
 
-            candidates.push(SlotChoice {
-                slot_start: slot.start,
-                slot_end: slot.end,
-                asset_id: seg.asset_id.clone(),
-                src_start: src_s,
-                src_end: src_s + dur,
-                score,
-            });
+            scored.push((score, seg_idx, src_s));
         }
     }
 
-    candidates.sort_by(|a, b| {
-        b.score
-            .cmp(&a.score)
-            .then_with(|| a.asset_id.cmp(&b.asset_id))
-            .then_with(|| a.src_start.cmp(&b.src_start))
+    scored.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| role_segs[a.1].asset_id.cmp(&role_segs[b.1].asset_id))
+            .then_with(|| a.2.cmp(&b.2))
     });
     // Keep bounded top candidates per slot for fast deterministic search
-    candidates.truncate(12);
+    scored.truncate(12);
+
+    let candidates: Vec<SlotChoice> = scored
+        .into_iter()
+        .map(|(score, seg_idx, src_s)| SlotChoice {
+            slot_start: slot.start,
+            slot_end: slot.end,
+            asset_id: role_segs[seg_idx].asset_id.clone(),
+            src_start: src_s,
+            src_end: src_s + dur,
+            score,
+        })
+        .collect();
 
     if candidates.is_empty() {
         if let Some(drift) = sync_drift_err {
@@ -1233,31 +1238,37 @@ pub fn verify_branch_on_clone(
     let inv_clean = all_15_invariants_clean(&diff_report.invariants_check)
         && diff_report.first_mismatch.is_none();
 
-    let mut individual_ok = true;
-    for b in &branch.bundles {
-        let single_sel = vec![b.bundle_id.clone()];
-        let single_ph = payload_hash(branch, &single_sel, &[])
-            .map_err(|e| SolverError::Core(format!("single payload_hash: {e}")))?;
-        let single_req = ApplyRequest {
-            request_id: format!("req_single_{}", b.bundle_id),
-            idempotency_key: format!("idem_single_{}", b.bundle_id),
-            project_id: before.project_id.clone(),
-            intent_id: intent.intent_id.clone(),
-            base_rev: before.current_rev,
-            branch_id: branch.branch_id.clone(),
-            selected_bundle_ids: single_sel,
-            explicit_flash_confirm_ranges: Vec::new(),
-            payload_hash: single_ph,
-            approval_source: ApprovalSource::CliHuman,
-        };
-        let s_out =
-            apply_bundles_on_clone(before, intent, branch, &single_req, before.current_rev + 1)
-                .map_err(|e| SolverError::Core(format!("single apply: {e}")))?;
-        if !matches!(s_out, ApplySimOutcome::Ready { .. }) {
-            individual_ok = false;
-            break;
+    let individual_ok = if branch.bundles.len() <= 1 {
+        // Full apply above already simulated the lone bundle identically on `before`.
+        true
+    } else {
+        let mut ok = true;
+        for b in &branch.bundles {
+            let single_sel = vec![b.bundle_id.clone()];
+            let single_ph = payload_hash(branch, &single_sel, &[])
+                .map_err(|e| SolverError::Core(format!("single payload_hash: {e}")))?;
+            let single_req = ApplyRequest {
+                request_id: format!("req_single_{}", b.bundle_id),
+                idempotency_key: format!("idem_single_{}", b.bundle_id),
+                project_id: before.project_id.clone(),
+                intent_id: intent.intent_id.clone(),
+                base_rev: before.current_rev,
+                branch_id: branch.branch_id.clone(),
+                selected_bundle_ids: single_sel,
+                explicit_flash_confirm_ranges: Vec::new(),
+                payload_hash: single_ph,
+                approval_source: ApprovalSource::CliHuman,
+            };
+            let s_out =
+                apply_bundles_on_clone(before, intent, branch, &single_req, before.current_rev + 1)
+                    .map_err(|e| SolverError::Core(format!("single apply: {e}")))?;
+            if !matches!(s_out, ApplySimOutcome::Ready { .. }) {
+                ok = false;
+                break;
+            }
         }
-    }
+        ok
+    };
 
     let fm_after =
         frame_map_hash(&after).map_err(|e| SolverError::Core(format!("frame_map_hash: {e}")))?;
@@ -1294,7 +1305,7 @@ fn solve_single_hypothesis<'a>(
     segs_by_role: &BTreeMap<AssetRole, Vec<&EligibleSegment>>,
     anchors_by_asset: &BTreeMap<&str, Vec<(&VocalSyncAnchor, i64, i64)>>,
     beat_frames: &BTreeSet<i64>,
-    avoid_choices: &BTreeSet<(i64, i64, String, i64)>,
+    avoid_choices: &BTreeSet<(i64, i64, &str, i64)>,
     forbidden_fm_hash: Option<&str>,
     fps: Fps,
     node_budget: usize,
@@ -1307,8 +1318,11 @@ fn solve_single_hypothesis<'a>(
         .allowed_properties
         .iter()
         .any(|p| p == "internal_cuts");
-    let before_fm_hash =
-        frame_map_hash(project).map_err(|e| SolverError::Core(format!("frame_map_hash: {e}")))?;
+    let before_fm_hash = if forbidden_fm_hash.is_none() {
+        Some(frame_map_hash(project).map_err(|e| SolverError::Core(format!("frame_map_hash: {e}")))?)
+    } else {
+        None
+    };
 
     let mut span_partition_choices: Vec<Vec<Vec<SlotChoice>>> = Vec::with_capacity(spans.len());
     let mut last_failure_diag: Option<DiagnosticEnvelope> = None;
@@ -1423,6 +1437,13 @@ fn solve_single_hypothesis<'a>(
         }
     }
 
+    let mut fallback_identity_branch: Option<(
+        CandidateBranch,
+        BranchVerificationSummary,
+        Vec<SlotChoice>,
+    )> = None;
+    let mut blocked_by_contrast_hash = false;
+
     for combo in candidate_combos {
         let mut assignments = Vec::with_capacity(spans.len());
         let mut flat_choices = Vec::new();
@@ -1447,26 +1468,40 @@ fn solve_single_hypothesis<'a>(
         if let Some(f_hash) = forbidden_fm_hash
             && ver.frame_map_hash == f_hash
         {
+            blocked_by_contrast_hash = true;
             continue;
         }
-        // Avoid trivial identity-only branch when alternative assets exist,
-        // or accept if it's a valid verified edit; note if forbidden_fm_hash is None and
-        // before_fm_hash == ver.frame_map_hash, try next combo first!
-        if forbidden_fm_hash.is_none() && ver.frame_map_hash == before_fm_hash {
+        // Prefer a branch that changes frame_map_hash when alternatives exist,
+        // but retain the first valid verified identity branch so single-feasible
+        // intents (e.g. IMP-20) still emit SingleSolution + blockers instead of NoSolution.
+        if let Some(ref b_hash) = before_fm_hash
+            && ver.frame_map_hash == *b_hash
+        {
+            if fallback_identity_branch.is_none() {
+                fallback_identity_branch = Some((branch, ver, flat_choices));
+            }
             continue;
         }
         return Ok(Ok((branch, ver, flat_choices)));
     }
 
-    // If all combos matched before_fm_hash (e.g. single source identical to existing timeline),
-    // allow returning the valid branch when forbidden_fm_hash is None only if no diff was needed?
-    // No: a candidate branch should differ from the current timeline or at least differ from A.
-    let diag = last_failure_diag.unwrap_or_else(|| {
+    if let Some(fallback) = fallback_identity_branch {
+        return Ok(Ok(fallback));
+    }
+
+    let diag = if blocked_by_contrast_hash {
         let mut d = empty_detail();
         d.at_time = intent.allowed_ranges.first().map(|r| r.start);
         d.suggested_resolutions = vec!["NO_CONTRASTING_VALID_CANDIDATE".into()];
         make_diag(ConflictCode::SourceShortage, vec![], None, d)
-    });
+    } else {
+        last_failure_diag.unwrap_or_else(|| {
+            let mut d = empty_detail();
+            d.at_time = intent.allowed_ranges.first().map(|r| r.start);
+            d.suggested_resolutions = vec!["NO_CONTRASTING_VALID_CANDIDATE".into()];
+            make_diag(ConflictCode::SourceShortage, vec![], None, d)
+        })
+    };
     Ok(Err(diag))
 }
 
@@ -1716,7 +1751,7 @@ pub fn solve_stage3(
     let plan_a = &plans[0];
     let plan_b = plans.get(1).unwrap_or(&plans[0]);
     let mut excluded_traces = Vec::new();
-    let empty_avoid = BTreeSet::new();
+    let empty_avoid: BTreeSet<(i64, i64, &str, i64)> = BTreeSet::new();
 
     let res_a = solve_single_hypothesis(
         project,
@@ -1751,9 +1786,9 @@ pub fn solve_stage3(
         }
     };
 
-    let avoid_set: BTreeSet<(i64, i64, String, i64)> = choices_a
+    let avoid_set: BTreeSet<(i64, i64, &str, i64)> = choices_a
         .iter()
-        .map(|c| (c.slot_start, c.slot_end, c.asset_id.clone(), c.src_start))
+        .map(|c| (c.slot_start, c.slot_end, c.asset_id.as_str(), c.src_start))
         .collect();
 
     let res_b = solve_single_hypothesis(

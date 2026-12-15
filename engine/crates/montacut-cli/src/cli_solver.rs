@@ -397,7 +397,24 @@ pub fn run_solve_bench(args: &[String]) -> Result<i32, String> {
         write_json_file(p, &report, pretty, "bench_report")?;
     }
     print_json_stdout(&report, pretty)?;
-    Ok(if report.overall_pass { 0 } else { 2 })
+    if !report.overall_pass {
+        eprintln!(
+            "solve-bench failed overall_pass: ruleset_only p95={}.{:03}ms (target={}ms, pass={}), full_search p95={}.{:03}ms (target={}ms, pass={}), feasible_runs={}/{}, distinct_branch_a_hashes={}",
+            report.ruleset_only.p95_ms_thousandths / 1_000,
+            report.ruleset_only.p95_ms_thousandths % 1_000,
+            report.ruleset_only.target_p95_ms,
+            report.ruleset_only.passed_target,
+            report.full_search.p95_ms_thousandths / 1_000,
+            report.full_search.p95_ms_thousandths % 1_000,
+            report.full_search.target_p95_ms,
+            report.full_search.passed_target,
+            report.feasible_runs,
+            repeat,
+            report.distinct_branch_a_hashes,
+        );
+        return Ok(2);
+    }
+    Ok(0)
 }
 
 pub fn run_solve_verify(args: &[String]) -> Result<i32, String> {

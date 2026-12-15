@@ -78,7 +78,13 @@ fn cli_solve_store_apply_verify_compare_and_bench_e2e() {
         ])
         .output()
         .unwrap();
-    assert!(init_out.status.success(), "store init failed");
+    assert!(
+        init_out.status.success(),
+        "store init failed (status={}): stderr={} | stdout={}",
+        init_out.status,
+        String::from_utf8_lossy(&init_out.stderr),
+        String::from_utf8_lossy(&init_out.stdout)
+    );
 
     let apply_out = Command::new(cli_bin())
         .args([
@@ -116,7 +122,13 @@ fn cli_solve_store_apply_verify_compare_and_bench_e2e() {
         ])
         .output()
         .unwrap();
-    assert!(ver_out.status.success(), "solve-verify failed");
+    assert!(
+        ver_out.status.success(),
+        "solve-verify failed (status={}): stderr={} | stdout={}",
+        ver_out.status,
+        String::from_utf8_lossy(&ver_out.stderr),
+        String::from_utf8_lossy(&ver_out.stdout)
+    );
     let ver_json: Value = serde_json::from_slice(&ver_out.stdout).unwrap();
     assert_eq!(ver_json["verified"], true);
     assert_eq!(ver_json["project_mutated"], false);
@@ -135,7 +147,13 @@ fn cli_solve_store_apply_verify_compare_and_bench_e2e() {
         ])
         .output()
         .unwrap();
-    assert!(cmp_out.status.success(), "solve-compare failed");
+    assert!(
+        cmp_out.status.success(),
+        "solve-compare failed (status={}): stderr={} | stdout={}",
+        cmp_out.status,
+        String::from_utf8_lossy(&cmp_out.stderr),
+        String::from_utf8_lossy(&cmp_out.stdout)
+    );
     let cmp_json: Value = serde_json::from_slice(&cmp_out.stdout).unwrap();
     assert!(cmp_json["baseline_comparison"].is_object());
 
@@ -156,8 +174,10 @@ fn cli_solve_store_apply_verify_compare_and_bench_e2e() {
         .unwrap();
     assert!(
         bench_out.status.success(),
-        "solve-bench failed: {}",
-        String::from_utf8_lossy(&bench_out.stderr)
+        "solve-bench failed (status={}): stderr={} | stdout={}",
+        bench_out.status,
+        String::from_utf8_lossy(&bench_out.stderr),
+        String::from_utf8_lossy(&bench_out.stdout)
     );
     let bench_json: Value = serde_json::from_slice(&bench_out.stdout).unwrap();
     assert_eq!(bench_json["asset_count"], 500);

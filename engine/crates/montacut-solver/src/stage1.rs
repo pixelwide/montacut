@@ -1,15 +1,17 @@
 //! Stage 1: Deterministic local beat/offset/tag preparation, PCM WAV onset extraction,
 //! and quarantine/minimum-tag qualification gate.
 
-use montacut_ir::canon::{canonical_normalized, sha256_hex, to_value};
+use montacut_ir::canon::state_hash;
 use montacut_ir::model::{
     AssetRole, AssetStatus, Beat, BeatGridStatus, BeatKind, Id, MarkerSource, MediaAsset,
     MediaKind, PoolStatus, Project, SegmentTag, Usability, VocalSyncAnchor,
 };
 use montacut_ir::time::{Fps, RationalTime, TimeRange};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 use crate::SolverError;
@@ -230,6 +232,19 @@ fn extract_beats_from_pcm_wav(
 
 /// Executes Stage 1 preparation on a clone of `project`, returning `Stage1Context`.
 /// The caller's `project` is never mutated.
+struct Sha256Writer(Sha256);
+
+impl Write for Sha256Writer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.update(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 pub fn prepare_stage1(
     project: &Project,
     master_wav_path: Option<&Path>,
@@ -541,21 +556,44 @@ pub fn prepare_stage1(
             .then_with(|| a.reason.cmp(&b.reason))
     });
 
-    // Compute canonical Stage 1 hash covering project state, tags, beats, assets, and eligible/excluded pools.
-    let proj_val = to_value(&prepared)
-        .map_err(|e| SolverError::Serialization(format!("canonical project value: {e}")))?;
-    let segs_val = serde_json::to_value(&eligible_segments)
-        .map_err(|e| SolverError::Serialization(e.to_string()))?;
-    let excl_val = serde_json::to_value(&excluded_sources)
-        .map_err(|e| SolverError::Serialization(e.to_string()))?;
-    let digest_input = serde_json::json!({
-        "project": proj_val,
-        "eligible_segments": segs_val,
-        "excluded_sources": excl_val,
-    });
-    let canon_text = canonical_normalized(&digest_input)
-        .map_err(|e| SolverError::Serialization(format!("canonical stage1: {e}")))?;
-    let stage1_sha256 = format!("sha256:{}", sha256_hex(canon_text.as_bytes()));
+    // Stream canonical Stage 1 hash directly into SHA-256 to avoid building/cloning ~50k Value nodes.
+    let state_digest = state_hash(&prepared)
+        .map_err(|e| SolverError::Serialization(format!("canonical state_hash: {e}")))?;
+    let mut sorted_assets: Vec<&MediaAsset> = prepared.assets.iter().collect();
+    sorted_assets.sort_by(|a, b| a.asset_id.as_bytes().cmp(b.asset_id.as_bytes()));
+    let mut sorted_tags: Vec<&SegmentTag> = prepared.segment_tags.iter().collect();
+    sorted_tags.sort_by(|a, b| a.tag_id.as_bytes().cmp(b.tag_id.as_bytes()));
+
+    #[derive(Serialize)]
+    struct Stage1HashView<'a> {
+        schema_version: &'a str,
+        project_id: &'a str,
+        current_rev: i64,
+        audit_seq: i64,
+        state_hash: &'a str,
+        assets: &'a [&'a MediaAsset],
+        segment_tags: &'a [&'a SegmentTag],
+        eligible_segments: &'a [EligibleSegment],
+        excluded_sources: &'a [ExcludedSourceRecord],
+    }
+
+    let view = Stage1HashView {
+        schema_version: &prepared.schema_version,
+        project_id: &prepared.project_id,
+        current_rev: prepared.current_rev,
+        audit_seq: prepared.audit_seq,
+        state_hash: &state_digest,
+        assets: &sorted_assets,
+        segment_tags: &sorted_tags,
+        eligible_segments: &eligible_segments,
+        excluded_sources: &excluded_sources,
+    };
+    let mut writer = Sha256Writer(Sha256::new());
+    serde_json::to_writer(&mut writer, &view)
+        .map_err(|e| SolverError::Serialization(format!("stream stage1 hash: {e}")))?;
+    let digest = writer.0.finalize();
+    let hex: String = digest.as_slice().iter().map(|b| format!("{b:02x}")).collect();
+    let stage1_sha256 = format!("sha256:{hex}");
 
     Ok(Stage1Context {
         prepared_project: prepared,

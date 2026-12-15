@@ -57,6 +57,18 @@
 
 (`PENDING_MAC2_REVERIFY`: 맥 2호기 재검증 전까지 빌드/테스트 통과 선언 금지)
 
+### 2-2. DEV-U09-FIX2 (솔버 IMP-20 / 디버그 solve-bench 지연·진단 수정)
+
+맥 2호기 검수(`test-u09fix-33ffdcc.log`)에서 확인된 테스트 실패 2건을 각각 근본 원인 추적 후 스펙/테스트 단언 완화 없이 수정하였다(상세 분석 및 커밋 해시는 `design-collab/DEV-U09-FIX2-DONE.md` 참조):
+- **실패 1 (`imp_20_single_feasible_solution_reports_blockers_without_fake_second_branch`)**:
+  - 원인: `engine/crates/montacut-solver/src/stage3.rs`의 `solve_single_hypothesis`가 가설 A(`forbidden_fm_hash == None`)에서 유일한 유효 후보가 기존 타임라인과 동일한 `frame_map_hash`(`ver.frame_map_hash == before_fm_hash`)를 생성하면 fallback 없이 폐기하고 `Err`를 반환해 `NoSolution`으로 빠졌다.
+  - 수정: 가설 A에서 비동일(`ver.frame_map_hash != before_fm_hash`) 분기를 우선 선택하되, 모든 유효 조합이 `before_fm_hash`와 일치하는 단일 해법 경우 첫 번째 검증된 유효 분기를 `fallback_identity_branch`로 유지·반환하도록 수정. 가설 B(`forbidden_fm_hash == Some(...)`)는 대조 해시 충돌(`blocked_by_contrast_hash`)을 명확히 보고해 `Stage3Outcome::SingleSolution` + `NO_CONTRASTING_VALID_CANDIDATE` blocker를 방출한다.
+- **실패 2 (`cli_solve_store_apply_verify_compare_and_bench_e2e` 내 `solve-bench` exit 2 + 빈 오류 메시지)**:
+  - 원인 (실패 1과 별개 원인): (a) `engine/crates/montacut-solver/src/stage1.rs`의 `stage1_sha256` 계산이 `to_value(&prepared)` + `canonical_normalized`로 ~53,000개 `serde_json::Value` 노드를 할당·복제·정규화했고 `stage3.rs`의 `build_slot_candidates`·`verify_branch_on_clone`가 다수의 `BTreeSet`/`String` 할당 및 단일 번들 중복 적용 검증을 수행하여, `cargo test --workspace` 디버그(`opt-level = 0`) 바이너리에서 `ruleset_only` p95(`<= 100ms`) 및/또는 `full_search` p95(`<= 500ms`) 목표를 초과함(`overall_pass == false`). (b) `montacut-cli`의 `run_solve_bench`가 `!report.overall_pass`일 때 `stderr` 없이 `Ok(2)`를 반환해 E2E 테스트 실패 메시지가 비어 나옴.
+  - 수정: `stage1.rs`에 스트리밍 `Sha256Writer`를 도입해 `state_hash(&prepared)` + ID 정렬된 `assets`/`segment_tags` + `eligible_segments`/`excluded_sources`를 `serde_json::to_writer`로 직접 해시하고, `stage3.rs` `build_slot_candidates`에서 재사용 오프셋 버퍼·상위 12개 선별 후 `asset_id` 지연 복제·`&str` 기반 `avoid_choices` 조회·단일 번들 중복 적용 생략을 적용. `engine/crates/montacut-cli/src/cli_solver.rs`는 `!report.overall_pass` 시 실패 수치 요약을 `stderr`로 출력하며 `engine/crates/montacut-cli/tests/cli_solver_e2e.rs`는 `status`/`stderr`/`stdout`을 모두 실패 메시지에 포함한다.
+
+(`PENDING_MAC2_REVERIFY`: 맥 2호기 재검증 전까지 빌드/테스트 통과 선언 금지)
+
 ---
 
 ## 3. 소유 경계 증명 (`U09 ∩ U11 = ∅`)
