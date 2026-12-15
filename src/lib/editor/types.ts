@@ -637,6 +637,83 @@ export interface EditIntentDto {
   requested_by: string;
 }
 
+export interface RulesetDiagnosticDto {
+  rule_id: string;
+  path: string;
+  message: string;
+}
+
+export interface ExcludedSourceRecordDto {
+  asset_id: string;
+  tag_id: string | null;
+  reason: string;
+  detail: string;
+}
+
+export interface ManualAlternativeDto {
+  action_code: string;
+  description: string;
+  target_ids: string[];
+}
+
+export interface RejectedCandidateTraceDto {
+  candidate_id: string;
+  hypothesis_id: string;
+  slot_tl_range: JsonTimeRange;
+  asset_id: string | null;
+  conflict_code: string;
+  violated_lock_ids: string[];
+  shortage_frames: number | null;
+  signed_drift_frames: number | null;
+  reason: string;
+}
+
+export interface NoSolutionReportDto {
+  project_mutated: boolean;
+  original_state_hash: string;
+  after_state_hash: string;
+  primary_diagnostics: DiagnosticEnvelope[];
+  excluded_candidates: RejectedCandidateTraceDto[];
+  manual_alternatives: ManualAlternativeDto[];
+}
+
+export interface BranchQualityMetricsDto {
+  label: string;
+  feasible: boolean;
+  lock_violation_count: number;
+  infeasible_slots: number;
+  vocal_anchors_total: number;
+  vocal_anchors_within_2f: number;
+  designated_beats_total: number;
+  designated_beats_within_1f: number;
+  unique_assets_used: number;
+  total_cuts: number;
+  consecutive_same_asset_repeats: number;
+  shot_diversity_permille: number;
+  frame_map_hash: string;
+  failure_reasons: string[];
+}
+
+export interface BaselineComparisonReportDto {
+  winner_summary: string;
+  ai_beats_baseline: boolean;
+  branch_a: BranchQualityMetricsDto | null;
+  branch_b: BranchQualityMetricsDto | null;
+  d_beat_role_only: BranchQualityMetricsDto;
+}
+
+export interface BranchVerificationSummaryDto {
+  branch_id: string;
+  hypothesis_label: string;
+  frame_map_hash: string;
+  state_hash_after: string;
+  all_15_invariants_clean: boolean;
+  individual_bundle_apply_ok: boolean;
+  bundle_count: number;
+  total_cuts: number;
+  diff_report: ReviewDiffReportDto;
+}
+
 export interface SolverSummaryDto {
   intent_id: string;
   solver_version: string;
@@ -646,11 +723,11 @@ export interface SolverSummaryDto {
   planner_fallback_used: boolean;
   branch_ids: string[];
   single_solution_blockers: string[];
-  branch_verifications: unknown[];
-  excluded_sources: unknown[];
-  ruleset_diagnostics: unknown[];
-  baseline_comparison: unknown | null;
-  no_solution: unknown | null;
+  branch_verifications: BranchVerificationSummaryDto[];
+  excluded_sources: ExcludedSourceRecordDto[];
+  ruleset_diagnostics: RulesetDiagnosticDto[];
+  baseline_comparison: BaselineComparisonReportDto | null;
+  no_solution: NoSolutionReportDto | null;
 }
 
 export interface ReviewStateDto {

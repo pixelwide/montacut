@@ -144,7 +144,11 @@
     boot = data;
     if (data.review_state) {
       reviewState = data.review_state;
-      if (data.review_state.branches.length > 0) {
+      if (
+        data.review_state.branches.length > 0 ||
+        data.review_state.solver_summary?.outcome === 'no_solution' ||
+        data.review_state.solver_summary?.outcome === 'ruleset_lint_failed'
+      ) {
         reviewPanelOpen = true;
       }
     }
@@ -158,6 +162,10 @@
     loadError = null;
     statusBanner = `로드 완료 · ${data.project.project_id} · rev=${data.project.current_rev}`;
     void presentAt(playheadFrame);
+    if (data.view_state.preview_branch_id && data.review_state) {
+      const sel = data.review_state.draft_selections[data.view_state.preview_branch_id] ?? [];
+      void refreshPreviewDiffSilently(data.view_state.preview_branch_id, sel);
+    }
   }
 
   function applyReviewStateSync(next: ReviewStateDto) {
@@ -180,6 +188,26 @@
       applyReviewStateSync(next);
     } catch {
       // Keep editor interactive even if sidecar query transiently fails
+    }
+  }
+
+  async function refreshPreviewDiffSilently(branchId: string, bundleIds: string[]) {
+    if (bundleIds.length === 0) {
+      if (boot?.view_state.preview_branch_id === branchId) {
+        reviewDiffResult = null;
+      }
+      return;
+    }
+    try {
+      const diff = await previewReviewDiff({
+        branch_id: branchId,
+        selected_bundle_ids: bundleIds,
+      });
+      if (boot?.view_state.preview_branch_id === branchId) {
+        reviewDiffResult = diff;
+      }
+    } catch {
+      // Non-fatal: timeline still renders bundle/lock/allowed overlays without diff ops
     }
   }
 
@@ -541,8 +569,18 @@
     if (res.view_state) {
       boot = { ...boot, view_state: res.view_state };
       statusBanner = `고정 A/B 전환: ${branchId ?? '원안'} (개정 변경 0 · playhead=${playheadFrame}f 유지)`;
+      if (!branchId) {
+        reviewDiffResult = null;
+      }
       await presentAt(playheadFrame);
       await refreshReviewStateSilently();
+      if (branchId && reviewState) {
+        const br = reviewState.branches.find((b) => b.branch_id === branchId);
+        const sel =
+          reviewState.draft_selections[branchId] ??
+          (br ? br.bundles.filter((b) => b.decision !== 'reject').map((b) => b.bundle_id) : []);
+        void refreshPreviewDiffSilently(branchId, sel);
+      }
     }
   }
 
@@ -555,6 +593,10 @@
       reviewPanelOpen = true;
       statusBanner = `Solver 완료 (${resp.outcome}) · 후보 ${resp.solver_summary.branch_ids.length}개`;
       await presentAt(playheadFrame);
+      if (resp.state.preview_branch_id) {
+        const sel = resp.state.draft_selections[resp.state.preview_branch_id] ?? [];
+        void refreshPreviewDiffSilently(resp.state.preview_branch_id, sel);
+      }
     } catch (err) {
       statusBanner = err instanceof Error ? err.message : '후보 생성 실패';
     } finally {
@@ -571,6 +613,10 @@
       reviewPanelOpen = true;
       statusBanner = `MV-R1 검토 팩 로드 완료 (개정 변경 0)`;
       await presentAt(playheadFrame);
+      if (st.preview_branch_id) {
+        const sel = st.draft_selections[st.preview_branch_id] ?? [];
+        void refreshPreviewDiffSilently(st.preview_branch_id, sel);
+      }
     } catch (err) {
       statusBanner = err instanceof Error ? err.message : 'MV-R1 팩 로드 실패';
     } finally {
@@ -590,6 +636,10 @@
       pendingApplyContext = null;
       statusBanner = `현재 개정 기준 재비교 완료 (${resp.outcome} · 후보 ${resp.solver_summary.branch_ids.length}개)`;
       await presentAt(playheadFrame);
+      if (resp.state.preview_branch_id) {
+        const sel = resp.state.draft_selections[resp.state.preview_branch_id] ?? [];
+        void refreshPreviewDiffSilently(resp.state.preview_branch_id, sel);
+      }
     } catch (err) {
       statusBanner = err instanceof Error ? err.message : '재비교 실패';
     } finally {
@@ -642,6 +692,7 @@
         conflictState = null;
         pendingApplyContext = null;
         confirmedFlashKeys = [];
+        reviewDiffResult = null;
         statusBanner = `후보 번들 적용 완료 rev=${resp.rev} (AI_GUARD 잠금 등록됨)`;
         await presentAt(playheadFrame);
       } else {
@@ -1036,7 +1087,7 @@
           onclick={() => (reviewPanelOpen = !reviewPanelOpen)}
           data-testid="toggle-review-panel-btn"
         >
-          후보 검토 (U10a{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''})
+          후보 검토 (U10{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''})
         </button>
         <button type="button" class="tbtn warn" onclick={() => (humanDrawerOpen = true)}>
           H-01~04 대기 · 시편
@@ -1202,6 +1253,10 @@
         {toolMode}
         {pxPerSec}
         {scrollPx}
+        {reviewState}
+        previewBranchId={boot.view_state.preview_branch_id}
+        selectedReviewBundleIds={activeReviewSelectionIds}
+        {reviewDiffResult}
         onSeek={seekTo}
         onSelectClips={async (ids) => {
           const res = await sendViewIntent({ intent: { SelectClips: ids } });
@@ -1300,6 +1355,7 @@
       open={humanDrawerOpen}
       checks={boot.pending_human_checks}
       u08Checks={boot.u08_human_checks ?? []}
+      u10Checks={boot.u10_human_checks ?? []}
       u11Checks={boot.u11_human_checks ?? []}
       hashes={boot.hashes}
       sequenceKind={boot.project.timeline.sequence.kind}

@@ -4,6 +4,8 @@
     isStaleBranch,
     missingDependencyPartners,
     selectBundleGroupWithCompanion,
+    summarizeBaselineComparison,
+    summarizeNoSolution,
     toggleBundleSelection,
   } from '../../lib/editor/u10Review';
   import type {
@@ -82,13 +84,20 @@
   );
 
   const solverOutcome = $derived(reviewState?.solver_summary?.outcome ?? null);
+  const noSolutionView = $derived(summarizeNoSolution(reviewState?.solver_summary));
+  const baselineView = $derived(
+    summarizeBaselineComparison(reviewState?.solver_summary?.baseline_comparison)
+  );
+  const singleSolutionBlockers = $derived(
+    reviewState?.solver_summary?.single_solution_blockers ?? []
+  );
 </script>
 
 {#if open}
   <section class="review-drawer" data-testid="candidate-review-panel">
     <header class="review-header">
       <div class="title-row">
-        <strong>후보 비교 · 부분 적용 검토 (U10a)</strong>
+        <strong>후보 비교 · 부분 적용 검토 (U10)</strong>
         {#if reviewState}
           <span class="pill">rev={reviewState.current_rev}</span>
           {#if reviewState.active_intent}
@@ -123,6 +132,118 @@
         <button type="button" class="rbtn" onclick={onClose}>접기</button>
       </div>
     </header>
+
+    {#if noSolutionView}
+      <div class="nosol-panel" data-testid="u10-no-solution-panel">
+        <div class="nosol-head">
+          <strong>
+            {noSolutionView.outcome === 'ruleset_lint_failed'
+              ? '규칙셋 검증 실패 (RulesetLintFailed)'
+              : '적합한 AI 후보 없음 (NoSolution)'}
+          </strong>
+          <span class="pill">
+            프로젝트 무변경 ({noSolutionView.projectMutated ? 'CHANGED' : '0 mutation'})
+          </span>
+          {#if noSolutionView.excludedSourcesCount > 0}
+            <span class="pill warn">제외 소스 {noSolutionView.excludedSourcesCount}건</span>
+          {/if}
+        </div>
+
+        {#if noSolutionView.primaryCodes.length > 0}
+          <div class="nosol-row">
+            <span>주요 사유 코드:</span>
+            <code>{noSolutionView.primaryCodes.join(', ')}</code>
+          </div>
+        {/if}
+
+        {#if noSolutionView.violatedLockIds.length > 0}
+          <div class="nosol-row">
+            <span>충돌 잠금:</span>
+            <code>{noSolutionView.violatedLockIds.join(', ')}</code>
+          </div>
+        {/if}
+
+        {#if noSolutionView.rulesetDiagnostics.length > 0}
+          <ul class="nosol-list">
+            {#each noSolutionView.rulesetDiagnostics as rd, idx (`rd:${idx}`)}
+              <li><code>{rd.rule_id}</code> ({rd.path}): {rd.message}</li>
+            {/each}
+          </ul>
+        {/if}
+
+        {#if noSolutionView.excludedCandidates.length > 0}
+          <ul class="nosol-list">
+            {#each noSolutionView.excludedCandidates.slice(0, 4) as ec (`ec:${ec.candidateId}`)}
+              <li>
+                <code>{ec.candidateId}</code> [{ec.startFrame}, {ec.endFrame}) ·
+                <strong>{ec.conflictCode}</strong>
+                {#if ec.shortageFrames !== null} (부족 {ec.shortageFrames}f){/if}
+                — {ec.reason}
+              </li>
+            {/each}
+          </ul>
+        {/if}
+
+        <div class="nosol-relax">
+          <strong>완화 제안 · 수동 대안:</strong>
+          <ul>
+            {#each noSolutionView.relaxationSuggestions as tip, idx (`tip:${idx}`)}
+              <li>{tip}</li>
+            {/each}
+            {#each noSolutionView.manualAlternatives as alt, idx (`alt:${idx}`)}
+              <li>
+                <code>{alt.action_code}</code> — {alt.description}
+                {#if alt.target_ids.length > 0} ({alt.target_ids.join(', ')}){/if}
+              </li>
+            {/each}
+          </ul>
+        </div>
+      </div>
+    {/if}
+
+    {#if solverOutcome === 'single_solution' && singleSolutionBlockers.length > 0}
+      <div class="single-sol-note" data-testid="u10-single-solution-blockers">
+        <strong>단일 해 사유 (B 비활성):</strong> {singleSolutionBlockers.join(' · ')}
+      </div>
+    {/if}
+
+    {#if baselineView}
+      <div class="baseline-card" data-testid="u10-baseline-comparison">
+        <div class="baseline-head">
+          <strong>기준안 대비 후보 비교 (BaselineComparison)</strong>
+          <span class="pill" class:ok-pill={baselineView.aiBeatsBaseline}>
+            {baselineView.aiBeatsBaseline ? 'AI 후보 우위' : '기준안 동등/우위'}
+          </span>
+          <span class="baseline-summary">{baselineView.winnerSummary}</span>
+        </div>
+        <table class="baseline-table">
+          <thead>
+            <tr>
+              <th>안</th>
+              <th>적합</th>
+              <th>잠금위반</th>
+              <th>보컬(&lt;=2f)</th>
+              <th>비트(&lt;=1f)</th>
+              <th>다양성</th>
+              <th>컷/연속반복</th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each baselineView.rows as row (row.key)}
+              <tr>
+                <td><strong>{row.roleLabel}</strong></td>
+                <td>{row.metrics.feasible ? 'PASS' : 'FAIL'}</td>
+                <td>{row.metrics.lock_violation_count}</td>
+                <td>{row.vocalRateLabel}</td>
+                <td>{row.beatRateLabel}</td>
+                <td>{row.diversityPctLabel}</td>
+                <td>{row.metrics.total_cuts} / {row.metrics.consecutive_same_asset_repeats}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
 
     {#if reviewState && reviewState.branches.length > 0}
       <div class="branch-tabs">
@@ -529,5 +650,77 @@
     font-size: 12px;
     color: #94a3b8;
     padding: 4px 0;
+  }
+  .nosol-panel,
+  .baseline-card {
+    background: #0b101b;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .nosol-panel {
+    border-color: #ef4444;
+    background: #1a0d12;
+  }
+  .nosol-head,
+  .baseline-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .nosol-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    color: #fecaca;
+  }
+  .nosol-list,
+  .nosol-relax ul {
+    margin: 2px 0 0 16px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: #cbd5e1;
+  }
+  .nosol-relax strong {
+    color: #fde68a;
+  }
+  .single-sol-note {
+    background: #2b1d07;
+    border: 1px solid #d97706;
+    border-radius: 5px;
+    padding: 5px 8px;
+    font-size: 11px;
+    color: #fde68a;
+  }
+  .pill.ok-pill {
+    background: #052e16;
+    color: #86efac;
+  }
+  .baseline-summary {
+    color: #94a3b8;
+    font-size: 11px;
+  }
+  .baseline-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .baseline-table th,
+  .baseline-table td {
+    text-align: left;
+    padding: 3px 6px;
+    border-bottom: 1px solid #1e293b;
+  }
+  .baseline-table th {
+    color: #94a3b8;
+    font-weight: 600;
   }
 </style>

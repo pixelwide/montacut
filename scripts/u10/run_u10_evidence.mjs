@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * DEV-U10a Automated Evidence Harness Orchestrator (Target: Mac 2 Muse)
+ * DEV-U10 Automated Evidence Harness Orchestrator (Target: Mac 2 Muse)
  *
  * Strictly executes inside isolated work/output directories, verifies protected file SHA-256
  * hashes, runs UI/Engine/Desktop tests + `montacut_desktop --headless-u10`, and emits
@@ -10,7 +10,7 @@
  *   node scripts/u10/run_u10_evidence.mjs \
  *     [--machine-tag mac2-muse] \
  *     [--out-dir /Volumes/montacut-vol/cache/montacut-runtime-cache/u10] \
- *     [--desktop-bin desktop/target/release/montacut_desktop] \
+ *     [--desktop-bin $CARGO_TARGET_DIR/release/montacut_desktop] \
  *     [--u10-htp-copy <optional-approved-htp-copy-dir>] \
  *     [--watchdog-secs 900]
  */
@@ -34,6 +34,20 @@ const PROTECTED_FILES_EXPECTED = {
   'engine/Cargo.toml': 'a599690b2d0193505286c99c745da5b04d1a59efd5d64fa8f5f0410d897e9cec',
   'engine/Cargo.lock': '123d7796c2815bbb99ce0dbc8dda7245b2e8ec2abf7c23aa4994c123f0ce80ac',
 };
+
+export function resolveDefaultDesktopBin({
+  desktopBin = '',
+  cargoTargetDir = process.env.CARGO_TARGET_DIR || '',
+  repoRoot = REPO_ROOT,
+} = {}) {
+  if (desktopBin && desktopBin.trim()) {
+    return path.resolve(repoRoot, desktopBin.trim());
+  }
+  if (cargoTargetDir && cargoTargetDir.trim()) {
+    return path.resolve(repoRoot, cargoTargetDir.trim(), 'release/montacut_desktop');
+  }
+  return path.join(repoRoot, 'desktop/target/release/montacut_desktop');
+}
 
 function parseArgs(argv) {
   const args = argv.slice(2);
@@ -205,9 +219,9 @@ function main() {
     );
   }
 
-  const resolvedBin = opts.desktopBin
-    ? path.resolve(REPO_ROOT, opts.desktopBin)
-    : path.join(REPO_ROOT, 'desktop/target/release/montacut_desktop');
+  const resolvedBin = resolveDefaultDesktopBin({
+    desktopBin: opts.desktopBin,
+  });
 
   let desktopReport = null;
   if (!opts.skipDesktop && fs.existsSync(resolvedBin)) {
@@ -303,15 +317,21 @@ function main() {
 
   const outPath = path.join(summaryDir, 'u10_evidence_summary.json');
   fs.writeFileSync(outPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8');
-  console.log(`\n=== U10a Evidence Summary written: ${outPath} (ok=${overallOk}) ===`);
+  console.log(`\n=== U10 Evidence Summary written: ${outPath} (ok=${overallOk}) ===`);
   if (!overallOk) {
     process.exit(1);
   }
 }
 
-try {
-  main();
-} catch (err) {
-  console.error(`run_u10_evidence failed: ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
+const isEntrypoint =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isEntrypoint) {
+  try {
+    main();
+  } catch (err) {
+    console.error(`run_u10_evidence failed: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  }
 }

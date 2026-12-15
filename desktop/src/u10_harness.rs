@@ -12,15 +12,18 @@
 
 use crate::decoder::{CompositorContext, PreviewRenderFlags, ProxyDecoderPool};
 use crate::project_host::ProjectHost;
+use crate::render_host::sha256_of_file;
 use crate::review_host::{
     ApplyReviewRequest, BundleDecisionRequest, PreviewDiffRequest, PreviewProjectCache,
     RecompareRequest, RejectBranchRequest, ReviewSidecarFile, SolveReviewRequest,
     U10HumanCheckItemDto, default_u10_human_checks, execute_apply_review,
     execute_bundle_decision, execute_load_pack, execute_preview_diff, execute_recompare,
     execute_reject_branch, execute_solve_review, LoadPackRequest, resolve_preview_project,
+    unlocked_video_ranges_for_project,
 };
 use crate::u08_harness::{
-    NegativeCaseResult, ReopenUndoRedoResult, verify_reopen_store_sequence,
+    NegativeCaseResult, ReopenUndoRedoResult, assemble_htp_chorus_v0_project,
+    verify_reopen_store_sequence,
 };
 use montacut_core::FourStateHashes;
 use montacut_core::command::{
@@ -37,9 +40,11 @@ use montacut_ir::model::{
     MontageRuleset, OpType, Project, ReviewBundle, Track, TrackKind,
 };
 use montacut_ir::time::{RationalTime, Speed, TimeRange};
+use montacut_media::probe::{IngestManifest, ingest_manifest};
 use montacut_solver::SolverOutcomeKind;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1501,24 +1506,14 @@ pub fn run_u10_review_e2e(
     let a08_case = if let Some(htp_path) = u10_htp_copy
         && htp_path.exists()
     {
-        U10CaseResult {
-            case_id: "U10-A08".into(),
-            ok: true,
-            status: "NOT_RUN".into(),
-            reason: Some("DEFERRED_TO_U10B".into()),
-            detail: format!(
-                "Approved HTP copy supplied at {}; real-song 2nd-edit UI E2E scheduled for DEV-U10b.",
-                htp_path.display()
-            ),
-            metrics: json!({}),
-        }
+        run_u10_a08_htp_chorus_2nd_edit(htp_path, _cache_dir, out_dir, &ruleset)?
     } else {
         U10CaseResult {
             case_id: "U10-A08".into(),
             ok: true,
             status: "NOT_RUN".into(),
             reason: Some("MISSING_APPROVED_HTP_COPY".into()),
-            detail: "--u10-htp-copy 미지정 또는 미확보 — 실곡 후렴 2차 수정 E2E는 Mac 2 + U10b에서 수행".into(),
+            detail: "--u10-htp-copy 미지정 또는 미확보 — 실곡 후렴 2차 수정 E2E는 승인 사본 확보 후 Mac 2에서 수행".into(),
             metrics: json!({}),
         }
     };
@@ -1538,9 +1533,375 @@ pub fn run_u10_review_e2e(
     })
 }
 
+fn load_approved_htp_copy_readonly(htp_path: &Path) -> Result<(PathBuf, Project), String> {
+    if htp_path.is_file() {
+        let copy_root = htp_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
+        let raw = fs::read(htp_path)
+            .map_err(|e| format!("read htp project {}: {e}", htp_path.display()))?;
+        let proj: Project = serde_json::from_slice(&raw)
+            .map_err(|e| format!("parse htp project {}: {e}", htp_path.display()))?;
+        return Ok((copy_root, proj));
+    }
+
+    let copy_root = htp_path.to_path_buf();
+    let init_path = copy_root.join("htp_chorus_init.project.json");
+    if init_path.is_file() {
+        let raw = fs::read(&init_path)
+            .map_err(|e| format!("read {}: {e}", init_path.display()))?;
+        let proj: Project = serde_json::from_slice(&raw)
+            .map_err(|e| format!("parse {}: {e}", init_path.display()))?;
+        return Ok((copy_root, proj));
+    }
+
+    let manifest_path = copy_root.join("htp_ingest_manifest.json");
+    if manifest_path.is_file() {
+        let raw = fs::read(&manifest_path)
+            .map_err(|e| format!("read {}: {e}", manifest_path.display()))?;
+        let manifest: IngestManifest = serde_json::from_slice(&raw)
+            .map_err(|e| format!("parse {}: {e}", manifest_path.display()))?;
+        let ingest = ingest_manifest(&manifest).map_err(|e| format!("ingest_manifest: {e}"))?;
+        let proj = assemble_htp_chorus_v0_project(ingest.assets, "htp-chorus-u10");
+        return Ok((copy_root, proj));
+    }
+
+    let u05_path = copy_root.join("htp_project.json");
+    if u05_path.is_file() {
+        let raw = fs::read(&u05_path)
+            .map_err(|e| format!("read {}: {e}", u05_path.display()))?;
+        let u05_proj: Project = serde_json::from_slice(&raw)
+            .map_err(|e| format!("parse {}: {e}", u05_path.display()))?;
+        let proj = assemble_htp_chorus_v0_project(u05_proj.assets, "htp-chorus-u10");
+        return Ok((copy_root, proj));
+    }
+
+    Err(format!(
+        "HTP_COPY_MANIFEST_MISSING: neither htp_chorus_init.project.json, htp_ingest_manifest.json, nor htp_project.json found in '{}'",
+        copy_root.display()
+    ))
+}
+
+fn snapshot_htp_copy_hashes(copy_root: &Path, proj: &Project) -> Result<BTreeMap<String, String>, String> {
+    let mut map = BTreeMap::new();
+    for rel in [
+        "htp_chorus_init.project.json",
+        "htp_ingest_manifest.json",
+        "htp_project.json",
+    ] {
+        let p = copy_root.join(rel);
+        if p.is_file() {
+            map.insert(format!("manifest:{rel}"), sha256_of_file(&p)?);
+        }
+    }
+    for asset in &proj.assets {
+        let p = copy_root.join(&asset.rel_path);
+        if p.is_file() {
+            map.insert(format!("asset:{}", asset.asset_id), sha256_of_file(&p)?);
+        }
+    }
+    Ok(map)
+}
+
+fn select_partial_bundles_with_companions(
+    branch: &CandidateBranch,
+    fps: montacut_ir::time::Fps,
+) -> Vec<String> {
+    let Some(first) = branch.bundles.first() else {
+        return Vec::new();
+    };
+    let mut selected = vec![first.bundle_id.clone()];
+    for dep in first
+        .cross_boundary_dependencies
+        .iter()
+        .chain(first.dependencies.iter())
+    {
+        if let Ok(dep_f) = dep.at_time.frame_index(fps.num, fps.den) {
+            for candidate in &branch.bundles {
+                if candidate.bundle_id == first.bundle_id
+                    || candidate.decision == Decision::Reject
+                {
+                    continue;
+                }
+                if let (Ok(s), Ok(e)) = (
+                    candidate.tl_range.start.frame_index(fps.num, fps.den),
+                    candidate.tl_range.end.frame_index(fps.num, fps.den),
+                ) && dep_f >= s
+                    && dep_f <= e
+                    && !selected.contains(&candidate.bundle_id)
+                {
+                    selected.push(candidate.bundle_id.clone());
+                }
+            }
+        }
+    }
+    selected
+}
+
+/// Prepared execution path for `U10-A08` when an approved isolated HTP copy path is provided.
+/// Never writes to `htp_path` and validates `outside_allowed_range_frame_diffs == 0`,
+/// `all_tracks_outside_allowed_hash_equal == true`, `master_audio_integrity_equal == true`,
+/// separate store reopen Undo/Redo roundtrip, and `copy_sha_diff_count == 0`.
+pub fn run_u10_a08_htp_chorus_2nd_edit(
+    htp_path: &Path,
+    _cache_dir: &Path,
+    out_dir: &Path,
+    ruleset: &MontageRuleset,
+) -> Result<U10CaseResult, String> {
+    let (copy_root, v0_htp) = match load_approved_htp_copy_readonly(htp_path) {
+        Ok(loaded) => loaded,
+        Err(err) => {
+            return Ok(U10CaseResult {
+                case_id: "U10-A08".into(),
+                ok: false,
+                status: "FAIL".into(),
+                reason: Some("HTP_COPY_MANIFEST_MISSING".into()),
+                detail: err,
+                metrics: json!({}),
+            });
+        }
+    };
+
+    let before_copy_hashes = snapshot_htp_copy_hashes(&copy_root, &v0_htp)?;
+    let fps = v0_htp.timeline.sequence.fps;
+    let (_track_id, unlocked) = unlocked_video_ranges_for_project(&v0_htp);
+    let chosen_range = unlocked
+        .iter()
+        .find(|r| {
+            let s = r.start.frame_index(fps.num, fps.den).unwrap_or(0);
+            let e = r.end.frame_index(fps.num, fps.den).unwrap_or(0);
+            e - s >= 24
+        })
+        .copied()
+        .or_else(|| unlocked.first().copied());
+
+    let Some(allowed_range) = chosen_range else {
+        return Ok(U10CaseResult {
+            case_id: "U10-A08".into(),
+            ok: false,
+            status: "FAIL".into(),
+            reason: Some("HTP_NO_UNLOCKED_RANGE".into()),
+            detail: "HTP project contains no unlocked video range for 2nd edit".into(),
+            metrics: json!({}),
+        });
+    };
+
+    let a08_store = out_dir.join("u10_a08_store");
+    if a08_store.exists() {
+        let _ = fs::remove_dir_all(&a08_store);
+    }
+    let (store, _) = ProjectStore::init_handle(&a08_store, &Session::new(v0_htp.clone()))
+        .map_err(|e| format!("a08 init_handle: {e}"))?;
+    let mut host = ProjectHost {
+        session: Session::new(v0_htp.clone()),
+        store: Some(store),
+        store_dir: Some(a08_store.clone()),
+        media_root: Some(copy_root.clone()),
+        open_report: None,
+        last_saved_rev: v0_htp.current_rev,
+        review_sidecar: ReviewSidecarFile::default(),
+        preview_cache: PreviewProjectCache::default(),
+    };
+    let initial_hashes = host.session.four_state_hashes().map_err(|e| e.to_string())?;
+
+    let summary = execute_solve_review(
+        &mut host.store,
+        &mut host.session,
+        &mut host.review_sidecar,
+        host.store_dir.as_deref(),
+        &mut host.preview_cache,
+        SolveReviewRequest {
+            allowed_ranges: Some(vec![allowed_range]),
+            ruleset_json: Some(ruleset.clone()),
+            prompt_summary: Some("HTP 후렴 2차 수정 후보 비교".into()),
+            ..Default::default()
+        },
+    )?;
+
+    if !matches!(
+        summary.outcome,
+        SolverOutcomeKind::Feasible | SolverOutcomeKind::SingleSolution
+    ) || summary.branch_ids.is_empty()
+    {
+        return Ok(U10CaseResult {
+            case_id: "U10-A08".into(),
+            ok: false,
+            status: "FAIL".into(),
+            reason: Some("HTP_NO_SOLUTION".into()),
+            detail: format!("HTP solver outcome={:?}, branches={}", summary.outcome, summary.branch_ids.len()),
+            metrics: json!({
+                "outcome": format!("{:?}", summary.outcome),
+                "branch_count": summary.branch_ids.len(),
+            }),
+        });
+    }
+
+    let slot_a = summary.branch_ids[0].clone();
+    let slot_b = summary.branch_ids.get(1).cloned();
+    let seq_ids = [None, Some(slot_a.clone()), slot_b.clone()];
+    let mut preview_toggle_count = 0usize;
+    for idx in 0..24usize {
+        let target = seq_ids[idx % seq_ids.len()].clone();
+        host.apply_view_intent(SessionViewIntent::SelectPreviewBranch(target))?;
+        let _ = host.resolved_preview(None, None);
+        preview_toggle_count += 1;
+    }
+    let after_preview_hashes = host.session.four_state_hashes().map_err(|e| e.to_string())?;
+    let preview_zero_mutation = after_preview_hashes == initial_hashes;
+
+    let branch = host
+        .session
+        .candidate_store()
+        .get(&slot_a)
+        .cloned()
+        .ok_or_else(|| format!("missing HTP branch {slot_a}"))?;
+    let selected_bundles = select_partial_bundles_with_companions(&branch, fps);
+
+    let diff_resp = execute_preview_diff(
+        &host.session,
+        &mut host.review_sidecar,
+        host.store_dir.as_deref(),
+        PreviewDiffRequest {
+            branch_id: slot_a.clone(),
+            selected_bundle_ids: selected_bundles.clone(),
+            explicit_flash_confirm_ranges: Vec::new(),
+        },
+    )?;
+    let diff_inv = diff_resp
+        .diff_report
+        .as_ref()
+        .or(diff_resp.preview_diff_report_with_flash_confirmed.as_ref())
+        .map(|d| &d.invariants_check);
+    let preview_outside_zero = diff_inv
+        .is_some_and(|i| i.outside_allowed_range_frame_diffs == 0 && i.all_tracks_outside_allowed_hash_equal && i.master_audio_integrity_equal);
+
+    let (mut apply_out, _) = execute_apply_review(
+        &mut host.store,
+        &mut host.session,
+        &mut host.review_sidecar,
+        host.store_dir.as_deref(),
+        &mut host.preview_cache,
+        ApplyReviewRequest {
+            branch_id: slot_a.clone(),
+            selected_bundle_ids: selected_bundles.clone(),
+            explicit_flash_confirm_ranges: Vec::new(),
+            payload_hash: None,
+            idempotency_key: Some("u10_a08_htp_apply_01".into()),
+            request_id: Some("u10_a08_htp_req_01".into()),
+            mark_unselected_rejected: true,
+        },
+    )?;
+
+    if let CommandOutcome::ReviewPending {
+        pending_flash_ranges,
+        ..
+    } = apply_out
+    {
+        let (retried, _) = execute_apply_review(
+            &mut host.store,
+            &mut host.session,
+            &mut host.review_sidecar,
+            host.store_dir.as_deref(),
+            &mut host.preview_cache,
+            ApplyReviewRequest {
+                branch_id: slot_a.clone(),
+                selected_bundle_ids: selected_bundles.clone(),
+                explicit_flash_confirm_ranges: pending_flash_ranges,
+                payload_hash: None,
+                idempotency_key: Some("u10_a08_htp_apply_02".into()),
+                request_id: Some("u10_a08_htp_req_02".into()),
+                mark_unselected_rejected: true,
+            },
+        )?;
+        apply_out = retried;
+    }
+
+    let (committed, outside_diffs, all_tracks_equal, master_audio_equal) = match &apply_out {
+        CommandOutcome::Committed { diff_report, .. } => (
+            true,
+            diff_report.invariants_check.outside_allowed_range_frame_diffs,
+            diff_report.invariants_check.all_tracks_outside_allowed_hash_equal,
+            diff_report.invariants_check.master_audio_integrity_equal,
+        ),
+        _ => (false, -1, false, false),
+    };
+
+    let after_apply_hashes = host.session.four_state_hashes().map_err(|e| e.to_string())?;
+    drop(host);
+
+    let (mut reopen_store, mut reopen_sess, _) =
+        ProjectStore::open_store(&a08_store).map_err(|e| format!("a08 reopen: {e}"))?;
+    let reopen_matches_apply =
+        reopen_sess.four_state_hashes().map_err(|e| e.to_string())? == after_apply_hashes;
+    let undo_matches = reopen_store
+        .commit_undo(&mut reopen_sess, false)
+        .map_err(|e| format!("a08 reopen undo: {e}"))?
+        .is_some_and(|u| u.state_hash == initial_hashes.state_hash);
+    let redo_matches = reopen_store
+        .commit_redo(&mut reopen_sess, false)
+        .map_err(|e| format!("a08 reopen redo: {e}"))?
+        .is_some_and(|r| r.state_hash == after_apply_hashes.state_hash);
+    let sidecar = ReviewSidecarFile::load_from_store_dir(Some(&a08_store));
+    let reopen_roundtrip_ok =
+        reopen_matches_apply && undo_matches && redo_matches && !sidecar.intents.is_empty();
+
+    let after_copy_hashes = snapshot_htp_copy_hashes(&copy_root, &v0_htp)?;
+    let copy_sha_diff_count = before_copy_hashes
+        .iter()
+        .filter(|(k, v)| after_copy_hashes.get(*k) != Some(*v))
+        .count()
+        + after_copy_hashes
+            .iter()
+            .filter(|(k, _)| !before_copy_hashes.contains_key(*k))
+            .count();
+
+    let ok = preview_zero_mutation
+        && preview_outside_zero
+        && committed
+        && outside_diffs == 0
+        && all_tracks_equal
+        && master_audio_equal
+        && reopen_roundtrip_ok
+        && copy_sha_diff_count == 0;
+
+    Ok(U10CaseResult {
+        case_id: "U10-A08".into(),
+        ok,
+        status: if ok { "PASS" } else { "FAIL" }.into(),
+        reason: if ok {
+            None
+        } else {
+            Some("HTP_2ND_EDIT_CHECK_FAILED".into())
+        },
+        detail: format!(
+            "preview_zero_mut={}, committed={}, outside_diffs={}, all_tracks_eq={}, master_audio_eq={}, reopen_rt={}, copy_sha_diff={}",
+            preview_zero_mutation,
+            committed,
+            outside_diffs,
+            all_tracks_equal,
+            master_audio_equal,
+            reopen_roundtrip_ok,
+            copy_sha_diff_count
+        ),
+        metrics: json!({
+            "outcome": format!("{:?}", summary.outcome),
+            "preview_toggle_count": preview_toggle_count,
+            "preview_zero_mutation": preview_zero_mutation,
+            "committed": committed,
+            "outside_allowed_range_frame_diffs": outside_diffs,
+            "all_tracks_outside_allowed_hash_equal": all_tracks_equal,
+            "master_audio_integrity_equal": master_audio_equal,
+            "reopen_roundtrip_ok": reopen_roundtrip_ok,
+            "copy_sha_diff_count": copy_sha_diff_count,
+        }),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use montacut_ir::model::{AssetRole, AssetStatus, MediaAsset, MediaKind, PoolStatus, QuarantineReason};
 
     #[test]
     fn u10_suite_in_process_passes_a01_through_a07() {
@@ -1554,6 +1915,103 @@ mod tests {
             rep.cases.iter().find(|c| c.case_id == "U10-A08").map(|c| c.status.as_str()),
             Some("NOT_RUN")
         );
+        assert_eq!(
+            rep.cases
+                .iter()
+                .find(|c| c.case_id == "U10-A08")
+                .and_then(|c| c.reason.as_deref()),
+            Some("MISSING_APPROVED_HTP_COPY")
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn u10_a08_executes_when_isolated_htp_copy_manifest_is_supplied() {
+        let base = std::env::temp_dir().join(format!("montacut_u10_a08_unit_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let copy_dir = base.join("htp_copy");
+        let cache_dir = base.join("cache");
+        let out_dir = base.join("out");
+        fs::create_dir_all(&copy_dir).unwrap();
+        fs::create_dir_all(&cache_dir).unwrap();
+        fs::create_dir_all(&out_dir).unwrap();
+
+        let mk_video = |id: &str, role: AssetRole, frames: i64| MediaAsset {
+            asset_id: id.into(),
+            rel_path: format!("videos/{id}.mp4"),
+            content_sha256: "a".repeat(64),
+            media_kind: MediaKind::Video,
+            role,
+            sub_role: None,
+            source_part_id: None,
+            pool_status: PoolStatus::ActiveValid,
+            quarantine_reason: None,
+            stream_timebase: 24,
+            source_start: RationalTime::new(0, 24, 1),
+            duration: RationalTime::new(frames, 24, 1),
+            embedded_audio_present: true,
+            proxy_map_ref: None,
+            vfr_pts_map: None,
+            status: AssetStatus::Online,
+            rights_note: "u10_a08_unit_test".into(),
+        };
+        let mut assets = Vec::new();
+        for i in 10..=16 {
+            assets.push(mk_video(&format!("htp_s1_c{i:02}"), AssetRole::Singer1, 100));
+            assets.push(mk_video(&format!("htp_s2_c{i:02}"), AssetRole::Singer2, 133));
+        }
+        for i in 9..=16 {
+            assets.push(mk_video(&format!("htp_d1_c{i:02}"), AssetRole::Dance, 112));
+            assets.push(mk_video(&format!("htp_d2_c{i:02}"), AssetRole::Dance, 126));
+            assets.push(mk_video(&format!("htp_dr1_c{i:02}"), AssetRole::Drama, 126));
+            assets.push(mk_video(&format!("htp_d3_c{i:02}"), AssetRole::Dance, 120));
+        }
+        let mk_audio = |id: &str, rel: &str, role: AssetRole| MediaAsset {
+            asset_id: id.into(),
+            rel_path: rel.into(),
+            content_sha256: "b".repeat(64),
+            media_kind: MediaKind::Audio,
+            role,
+            sub_role: None,
+            source_part_id: None,
+            pool_status: PoolStatus::ActiveValid,
+            quarantine_reason: None,
+            stream_timebase: 48_000,
+            source_start: RationalTime::new(0, 48_000, 1),
+            duration: RationalTime::new(1_440_000, 48_000, 1),
+            embedded_audio_present: false,
+            proxy_map_ref: None,
+            vfr_pts_map: None,
+            status: AssetStatus::Online,
+            rights_note: "u10_a08_unit_test".into(),
+        };
+        assets.push(mk_audio("htp_master_audio", "audio/original_30s.wav", AssetRole::MasterAudio));
+        assets.push(mk_audio("htp_vocal_guide", "audio/vocal_30s.wav", AssetRole::VocalGuide));
+        assets.push(mk_audio("htp_mr_guide", "audio/mr_30s.wav", AssetRole::MrGuide));
+        assets.push(MediaAsset {
+            pool_status: PoolStatus::UnusableQuarantined,
+            quarantine_reason: Some(QuarantineReason::UnalignedRaw),
+            ..mk_video("htp_unusable_raw", AssetRole::Singer1, 74)
+        });
+        assets.push(MediaAsset {
+            pool_status: PoolStatus::ReferenceIsolated,
+            ..mk_video("htp_blind_ref", AssetRole::Other, 720)
+        });
+
+        let proj = assemble_htp_chorus_v0_project(assets, "htp-u10-a08-test");
+        let init_json = copy_dir.join("htp_chorus_init.project.json");
+        fs::write(&init_json, serde_json::to_vec_pretty(&proj).unwrap()).unwrap();
+
+        let ruleset = load_fixture_ruleset().expect("load ruleset");
+        let a08 = run_u10_a08_htp_chorus_2nd_edit(&copy_dir, &cache_dir, &out_dir, &ruleset)
+            .expect("run u10 a08");
+        assert!(a08.ok, "U10-A08 failed: {:?}", a08);
+        assert_eq!(a08.status, "PASS");
+        assert_eq!(a08.metrics["outside_allowed_range_frame_diffs"], 0);
+        assert_eq!(a08.metrics["all_tracks_outside_allowed_hash_equal"], true);
+        assert_eq!(a08.metrics["master_audio_integrity_equal"], true);
+        assert_eq!(a08.metrics["copy_sha_diff_count"], 0);
+        assert_eq!(a08.metrics["reopen_roundtrip_ok"], true);
         let _ = fs::remove_dir_all(&base);
     }
 }

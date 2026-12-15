@@ -12,12 +12,15 @@
     snapFrame,
     xToFrame,
   } from '../../lib/editor/timelineMath';
+  import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
   import type {
     ImpactPlan,
     JsonClip,
     JsonFps,
     JsonProject,
     JsonTrack,
+    ReviewDiffResponse,
+    ReviewStateDto,
     SnapTarget,
     ToolMode,
   } from '../../lib/editor/types';
@@ -35,6 +38,10 @@
     pxPerSec: number;
     scrollPx: number;
     focusRef: HTMLDivElement | null;
+    reviewState?: ReviewStateDto | null;
+    previewBranchId?: string | null;
+    selectedReviewBundleIds?: string[];
+    reviewDiffResult?: ReviewDiffResponse | null;
     onSeek: (frame: number) => void;
     onSelectClips: (ids: string[]) => void;
     onSelectTrack: (trackId: string) => void;
@@ -62,6 +69,10 @@
     pxPerSec,
     scrollPx,
     focusRef = $bindable<HTMLDivElement | null>(null),
+    reviewState = null,
+    previewBranchId = null,
+    selectedReviewBundleIds = [],
+    reviewDiffResult = null,
     onSeek,
     onSelectClips,
     onSelectTrack,
@@ -118,6 +129,15 @@
   const currentLod = $derived(selectWaveformLod(pxPerSec));
   const sortedTracks = $derived(
     [...project.timeline.tracks].sort((a, b) => a.order - b.order)
+  );
+  const overlayModel = $derived(
+    buildTimelineCandidateOverlayModel({
+      project,
+      reviewState,
+      previewBranchId,
+      selectedBundleIds: selectedReviewBundleIds,
+      diffResult: reviewDiffResult,
+    })
   );
 
   // Visible viewport window + 1-screen buffer for 500-cut DOM virtualization (U07-SC03)
@@ -501,6 +521,40 @@
     </div>
   </div>
 
+  {#if overlayModel.active || overlayModel.lockZones.length > 0}
+    <div class="tl-overlay-legend" data-testid="timeline-overlay-legend" aria-hidden="true">
+      {#if overlayModel.active}
+        <span class="ov-pill candidate">
+          후보 오버레이 (읽기 전용 · {overlayModel.hypothesisLabel}{overlayModel.stale ? ' · STALE' : ''})
+        </span>
+        <span class="ov-pill bundle">번들 {overlayModel.summary.bundleCount}</span>
+        <span class="ov-pill diff">Diff 구간 {overlayModel.summary.diffOpCount}</span>
+        {#if overlayModel.summary.splitMarkerCount > 0}
+          <span class="ov-pill split">분할 +{overlayModel.summary.splitMarkerCount}</span>
+        {/if}
+        {#if overlayModel.summary.removedBoundaryCount > 0}
+          <span class="ov-pill removed">경계 제거 {overlayModel.summary.removedBoundaryCount}</span>
+        {/if}
+        {#if overlayModel.summary.predictedAiGuardCount > 0}
+          <span class="ov-pill pred-ai">예고 AI_GUARD {overlayModel.summary.predictedAiGuardCount}</span>
+        {/if}
+        {#if overlayModel.outsideAllowedDiffs !== null}
+          <span class="ov-pill" class:ok={overlayModel.outsideAllowedDiffs === 0}>
+            허용 외 diff={overlayModel.outsideAllowedDiffs}
+          </span>
+        {/if}
+      {:else}
+        <span class="ov-pill base">원안 (Orig · 읽기 전용 잠금 표시)</span>
+      {/if}
+      {#if overlayModel.summary.hardLockCount > 0}
+        <span class="ov-pill hard">HARD_LOCK {overlayModel.summary.hardLockCount}</span>
+      {/if}
+      {#if overlayModel.summary.aiGuardCount > 0}
+        <span class="ov-pill ai">AI_GUARD {overlayModel.summary.aiGuardCount}</span>
+      {/if}
+    </div>
+  {/if}
+
   {#if magneticPreview}
     <div class="mag-confirm" data-testid="magnetic-confirm-bar">
       <span>
@@ -743,6 +797,132 @@
                 {/if}
               </div>
             {/each}
+
+            <!-- Read-only Lock Zones (HARD_LOCK / AI_GUARD) -->
+            {#each overlayModel.lockZones.filter((z) => z.trackIds.includes(track.track_id)) as lz (`${lz.lockId}:${lz.startFrame}`)}
+              {@const lx = frameToX(lz.startFrame, pxPerSec, fps, scrollPx)}
+              {@const lw = Math.max(4, ((lz.endFrame - lz.startFrame) / fpsVal) * pxPerSec)}
+              <div
+                class="tl-overlay-lock"
+                class:hard={lz.strength === 'HARD_LOCK'}
+                class:ai={lz.strength === 'AI_GUARD'}
+                style="left:{lx}px;width:{lw}px"
+                aria-hidden="true"
+                data-testid={`tl-lock-overlay-${lz.lockId}`}
+              >
+                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? '🔒 HARD' : '🛡 AI_GUARD'}</span>
+              </div>
+            {/each}
+
+            <!-- Read-only Candidate Allowed Ranges, Bundles, Diffs, Splits, Predicted AI_GUARD -->
+            {#if overlayModel.active}
+              {#each overlayModel.allowedRanges.filter((ar) => ar.trackIds.includes(track.track_id)) as ar, idx (`ar:${idx}:${ar.startFrame}`)}
+                {@const ax = frameToX(ar.startFrame, pxPerSec, fps, scrollPx)}
+                {@const aw = Math.max(6, ((ar.endFrame - ar.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-allowed"
+                  style="left:{ax}px;width:{aw}px"
+                  aria-hidden="true"
+                  data-testid="tl-allowed-overlay"
+                >
+                  <span class="ov-tag">허용 [{ar.startFrame},{ar.endFrame})</span>
+                </div>
+              {/each}
+
+              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd (bnd.bundleId)}
+                {@const bx = frameToX(bnd.startFrame, pxPerSec, fps, scrollPx)}
+                {@const bw = Math.max(6, ((bnd.endFrame - bnd.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-bundle"
+                  class:selected={bnd.selected && !bnd.rejected}
+                  class:rejected={bnd.rejected}
+                  style="left:{bx}px;width:{bw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-bundle-overlay-${bnd.bundleId}`}
+                >
+                  <span class="ov-tag">{bnd.bundleId}</span>
+                </div>
+
+                {#each bnd.flashRanges as fr, fi (`fl:${bnd.bundleId}:${fi}`)}
+                  {@const fx = frameToX(fr.startFrame, pxPerSec, fps, scrollPx)}
+                  {@const fw = Math.max(4, ((fr.endFrame - fr.startFrame) / fpsVal) * pxPerSec)}
+                  <div
+                    class="tl-overlay-flash"
+                    style="left:{fx}px;width:{fw}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-tag">&lt;=3f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.splitFrames as sf (`sp:${bnd.bundleId}:${sf}`)}
+                  <div
+                    class="tl-overlay-split"
+                    style="left:{frameToX(sf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">✂ {sf}f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.dependencyFrames as df (`dp:${bnd.bundleId}:${df}`)}
+                  <div
+                    class="tl-overlay-dep"
+                    style="left:{frameToX(df, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">🔗 {df}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.diffOverlays.filter((d) => d.trackId === track.track_id) as dop, di (`diff:${di}:${dop.startFrame}`)}
+                {@const dx = frameToX(dop.startFrame, pxPerSec, fps, scrollPx)}
+                {@const dw = Math.max(6, ((dop.endFrame - dop.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-diff"
+                  class:out-of-range={!dop.withinAllowed}
+                  style="left:{dx}px;width:{dw}px"
+                  aria-hidden="true"
+                  data-testid="tl-diff-overlay"
+                >
+                  <span class="ov-tag">DIFF {dop.opKind}</span>
+                </div>
+
+                {#each dop.boundariesAdded as af (`add:${di}:${af}`)}
+                  <div
+                    class="tl-overlay-cut-added"
+                    style="left:{frameToX(af, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">+{af}f</span>
+                  </div>
+                {/each}
+
+                {#each dop.boundariesRemoved as rf (`rem:${di}:${rf}`)}
+                  <div
+                    class="tl-overlay-cut-removed"
+                    style="left:{frameToX(rf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag removed">✕{rf}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.predictedAutoLocks.filter((al) => al.trackIds.includes(track.track_id)) as pal (`pal:${pal.lockId}`)}
+                {@const px = frameToX(pal.startFrame, pxPerSec, fps, scrollPx)}
+                {@const pw = Math.max(6, ((pal.endFrame - pal.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-predicted-lock"
+                  style="left:{px}px;width:{pw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-pred-lock-${pal.lockId}`}
+                >
+                  <span class="ov-tag">🛡 예고 {pal.strength}</span>
+                </div>
+              {/each}
+            {/if}
           {/if}
         </div>
       </div>
@@ -1102,5 +1282,204 @@
     padding: 1px 5px;
     border-radius: 4px;
     white-space: nowrap;
+  }
+  .tl-overlay-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 4px 10px;
+    background: #111927;
+    border-bottom: 1px solid #1f2b3f;
+    pointer-events: none;
+    user-select: none;
+  }
+  .ov-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+  }
+  .ov-pill.candidate {
+    background: #172554;
+    border-color: #3b82f6;
+    color: #bfdbfe;
+  }
+  .ov-pill.base {
+    background: #182232;
+    color: #94a3b8;
+  }
+  .ov-pill.bundle {
+    background: #1e1b4b;
+    border-color: #6366f1;
+    color: #c7d2fe;
+  }
+  .ov-pill.diff {
+    background: #422006;
+    border-color: #f59e0b;
+    color: #fde68a;
+  }
+  .ov-pill.split {
+    background: #083344;
+    border-color: #06b6d4;
+    color: #a5f3fc;
+  }
+  .ov-pill.removed {
+    background: #450a0a;
+    border-color: #ef4444;
+    color: #fecaca;
+  }
+  .ov-pill.pred-ai,
+  .ov-pill.ai {
+    background: #0c4a6e;
+    border-color: #38bdf8;
+    color: #bae6fd;
+  }
+  .ov-pill.hard {
+    background: #450a0a;
+    border-color: #ef4444;
+    color: #fecaca;
+  }
+  .ov-pill.ok {
+    background: #052e16;
+    border-color: #22c55e;
+    color: #86efac;
+  }
+  .tl-overlay-lock,
+  .tl-overlay-allowed,
+  .tl-overlay-bundle,
+  .tl-overlay-flash,
+  .tl-overlay-diff,
+  .tl-overlay-predicted-lock,
+  .tl-overlay-split,
+  .tl-overlay-dep,
+  .tl-overlay-cut-added,
+  .tl-overlay-cut-removed {
+    position: absolute;
+    pointer-events: none;
+    user-select: none;
+    box-sizing: border-box;
+  }
+  .tl-overlay-lock {
+    top: 1px;
+    bottom: 1px;
+    z-index: 3;
+    border-radius: 4px;
+  }
+  .tl-overlay-lock.hard {
+    border: 1px solid rgba(239, 68, 68, 0.78);
+    background: repeating-linear-gradient(
+      -45deg,
+      rgba(239, 68, 68, 0.12),
+      rgba(239, 68, 68, 0.12) 4px,
+      transparent 4px,
+      transparent 8px
+    );
+  }
+  .tl-overlay-lock.ai {
+    border: 1px solid rgba(56, 189, 248, 0.72);
+    background: rgba(14, 165, 233, 0.08);
+  }
+  .tl-overlay-allowed {
+    top: 1px;
+    bottom: 1px;
+    border: 1px dashed rgba(34, 197, 94, 0.75);
+    background: rgba(34, 197, 94, 0.05);
+    z-index: 2;
+  }
+  .tl-overlay-bundle {
+    top: 2px;
+    bottom: 2px;
+    border: 1px dashed rgba(129, 140, 248, 0.65);
+    background: rgba(99, 102, 241, 0.07);
+    z-index: 4;
+  }
+  .tl-overlay-bundle.selected {
+    border: 2px solid rgba(99, 102, 241, 0.9);
+    background: rgba(99, 102, 241, 0.14);
+  }
+  .tl-overlay-bundle.rejected {
+    border: 1px dashed rgba(239, 68, 68, 0.7);
+    background: rgba(127, 29, 29, 0.14);
+  }
+  .tl-overlay-diff {
+    top: 6px;
+    bottom: 6px;
+    border: 1px solid rgba(245, 158, 11, 0.85);
+    background: repeating-linear-gradient(
+      45deg,
+      rgba(245, 158, 11, 0.18),
+      rgba(245, 158, 11, 0.18) 5px,
+      transparent 5px,
+      transparent 10px
+    );
+    z-index: 5;
+  }
+  .tl-overlay-diff.out-of-range {
+    border-color: #ef4444;
+    background: rgba(239, 68, 68, 0.25);
+  }
+  .tl-overlay-flash {
+    top: 0;
+    height: 12px;
+    background: rgba(251, 146, 60, 0.5);
+    border: 1px solid #fb923c;
+    z-index: 6;
+  }
+  .tl-overlay-predicted-lock {
+    bottom: 1px;
+    height: 14px;
+    border: 1px dashed #38bdf8;
+    background: rgba(12, 74, 110, 0.65);
+    z-index: 6;
+  }
+  .tl-overlay-split,
+  .tl-overlay-cut-added {
+    top: 0;
+    bottom: 0;
+    border-left: 2px dashed #22d3ee;
+    z-index: 7;
+  }
+  .tl-overlay-dep {
+    top: 0;
+    bottom: 0;
+    border-left: 2px dotted #a855f7;
+    z-index: 7;
+  }
+  .tl-overlay-cut-removed {
+    top: 0;
+    bottom: 0;
+    border-left: 2px dashed #ef4444;
+    z-index: 7;
+  }
+  .ov-tag {
+    display: inline-block;
+    font-size: 9px;
+    line-height: 1.2;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: rgba(15, 23, 42, 0.82);
+    color: #e2e8f0;
+    white-space: nowrap;
+  }
+  .ov-cut-tag {
+    position: absolute;
+    top: 1px;
+    left: 2px;
+    font-size: 9px;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: rgba(8, 51, 68, 0.9);
+    color: #a5f3fc;
+    white-space: nowrap;
+  }
+  .ov-cut-tag.removed {
+    top: auto;
+    bottom: 1px;
+    background: rgba(127, 29, 29, 0.9);
+    color: #fecaca;
+    text-decoration: line-through;
   }
 </style>
