@@ -37,7 +37,7 @@ fn beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip() {
     let mv_v0 = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
     let store_dir = temp_store_dir("upsert_move_delete");
     let mut session = Session::new(mv_v0);
-    let mut store = ProjectStore::init_handle(&store_dir, &session).expect("init store");
+    let (mut store, _meta) = ProjectStore::init_handle(&store_dir, &session).expect("init store");
 
     let initial_hash = session.state_hash().unwrap();
 
@@ -110,7 +110,7 @@ fn beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip() {
     assert!(matches!(
         empty_id_rej,
         CommandOutcome::Rejected { ref diagnostics, .. }
-            if diagnostics[0].code == ConflictCode::GapOrDuration
+            if diagnostics[0].diagnostic.primary_code == ConflictCode::GapOrDuration
     ));
 
     let negative_rej = store
@@ -173,8 +173,10 @@ fn beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip() {
 
     // 6. Store reopen matches live state hash, and full Undo/Redo round-trips identically
     let hash_before_reopen = session.state_hash().unwrap();
-    let reopened = ProjectStore::open_store(&store_dir).expect("reopen store");
-    assert_eq!(reopened.session.state_hash().unwrap(), hash_before_reopen);
+    drop(store);
+    let (mut store, mut session, _report) =
+        ProjectStore::open_store(&store_dir).expect("reopen store");
+    assert_eq!(session.state_hash().unwrap(), hash_before_reopen);
 
     for _ in 0..4 {
         store.commit_undo(&mut session, false).unwrap();
@@ -186,5 +188,6 @@ fn beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip() {
     }
     assert_eq!(session.state_hash().unwrap(), hash_before_reopen);
 
+    drop(store);
     let _ = fs::remove_dir_all(&store_dir);
 }

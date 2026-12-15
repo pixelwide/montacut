@@ -218,10 +218,10 @@ impl ProxyDecoderPool {
     ) -> Result<Self, String> {
         let pool = Self::empty(enable_scrub_cache);
         let u05_root = Path::new(&manifest.u05_cache_root);
-        let fps = Fps::new(
-            manifest.playback_window.fps_num.max(1),
-            manifest.playback_window.fps_den.max(1),
-        );
+        let fps = Fps {
+            num: manifest.playback_window.fps_num.max(1),
+            den: manifest.playback_window.fps_den.max(1),
+        };
         {
             let mut specs = pool.specs.lock().map_err(|_| "specs lock".to_string())?;
             let mut s2p = pool
@@ -661,6 +661,7 @@ impl CompositorContext {
             let src_frame = c2.src_range.start.num + (timeline_frame - c2.tl_range.start.num);
             if let Some((f, ms, hit)) = decode_clip(&c2.asset_id, src_frame)? {
                 decode_ms += ms;
+                cache_hit |= hit;
                 Some(f)
             } else {
                 None

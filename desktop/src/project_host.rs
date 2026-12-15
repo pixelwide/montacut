@@ -1,10 +1,10 @@
 use montacut_core::command::{
     CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, SessionViewIntent,
-    normalize_keyboard, normalize_pointer,
+    UndoRedoOutcome, normalize_keyboard, normalize_pointer,
 };
 use montacut_core::impact::ImpactPlan;
 use montacut_core::relink::{MediaScanEntry, RelinkReport, relink_asset};
-use montacut_core::session::{Session, UndoRedoOutcome};
+use montacut_core::session::Session;
 use montacut_core::store::{GenerationMeta, ProjectStore, StoreOpenReport};
 use montacut_ir::model::{DiagnosticEnvelope, Project};
 use montacut_media::MediaError;

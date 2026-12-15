@@ -191,11 +191,14 @@ mod tests {
 
     #[test]
     fn rational_fps_and_timecode_work_across_rates() {
-        let fps30 = Fps::new(30, 1);
+        let fps30 = Fps { num: 30, den: 1 };
         assert_eq!(format_timecode(9015, fps30), "F:09015 | 00:05:00:15");
-        let fps24 = Fps::new(24, 1);
+        let fps24 = Fps { num: 24, den: 1 };
         assert_eq!(format_timecode(240, fps24), "F:00240 | 00:00:10:00");
-        let fps_ntsc = Fps::new(30000, 1001);
+        let fps_ntsc = Fps {
+            num: 30000,
+            den: 1001,
+        };
         assert!((frames_to_seconds(300, fps_ntsc) - 10.01).abs() < 1e-6);
     }
 

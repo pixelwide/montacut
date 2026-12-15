@@ -11,11 +11,11 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use montacut_core::command::{
     CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, SessionViewIntent,
-    TransportAction,
+    SessionViewState, TransportAction,
 };
+use montacut_core::history::FourStateHashes;
 use montacut_core::impact::ImpactPlan;
 use montacut_core::relink::MediaScanEntry;
-use montacut_core::session::{FourStateHashes, SessionViewState};
 use montacut_core::store::StoreOpenReport;
 use montacut_ir::model::Project;
 use montacut_media::proxy::{WaveformIndex, load_waveform_lod};
@@ -25,7 +25,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tao::event_loop::EventLoopProxy;
@@ -615,7 +615,7 @@ async fn api_load_specimen(
     state.touch_activity();
     let proj_path = match req.kind.as_str() {
         "mv_v0" => PathBuf::from("fixtures/synthetic/exchange/mv_v0.project.json"),
-        "shorts_v0" => PathBuf::from("fixtures/synthetic/exchange/shorts_v0.project.json"),
+        "shorts_v0" | "shorts" => PathBuf::from("fixtures/synthetic/exchange/shorts.project.json"),
         "tl400" => {
             let (Some(md), Some(m)) = (&state.config.manifest_dir, &state.manifest) else {
                 return Err((StatusCode::BAD_REQUEST, "no tl400 manifest configured".into()));
@@ -1348,12 +1348,7 @@ async fn api_detached_playback(
             let (img, decode_ms, cache_hit) =
                 match st.compositor.render_timeline_frame(&proj, current_f, flags) {
                     Ok(v) => v,
-                    Err(_) => {
-                        if let Ok(mut host) = st.host.lock() {
-                            let _ = host;
-                        }
-                        break;
-                    }
+                    Err(_) => break,
                 };
 
             let present_ms = if let Ok(mut sg) = st.detached_surface.lock() {

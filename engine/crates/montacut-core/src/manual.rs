@@ -940,7 +940,7 @@ pub fn execute_manual_on_clone(
         }
         ManualCommand::UpsertBeatMarker { beat } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
-            if beat.beat_id.trim().is_empty() || beat.time.check().is_err() {
+            if beat.beat_id.trim().is_empty() || beat.time.seconds().is_err() {
                 return Ok(reject_diag(
                     pre_impact,
                     ConflictCode::GapOrDuration,
@@ -949,7 +949,7 @@ pub fn execute_manual_on_clone(
                     None,
                 ));
             }
-            let Ok(frame) = to_frame(fps, beat.time) else {
+            let Ok(frame) = to_frame(&beat.time, fps) else {
                 return Ok(reject_diag(
                     pre_impact,
                     ConflictCode::GapOrDuration,
@@ -967,7 +967,7 @@ pub fn execute_manual_on_clone(
                     None,
                 ));
             }
-            if let Ok(max_frame) = to_frame(fps, after.timeline.sequence.target_duration)
+            if let Ok(max_frame) = to_frame(&after.timeline.sequence.target_duration, fps)
                 && frame > max_frame
             {
                 return Ok(reject_diag(
@@ -990,8 +990,8 @@ pub fn execute_manual_on_clone(
                 after.timeline.markers.beats.push(beat.clone());
             }
             after.timeline.markers.beats.sort_by(|a, b| {
-                let fa = to_frame(fps, a.time).unwrap_or(a.time.num);
-                let fb = to_frame(fps, b.time).unwrap_or(b.time.num);
+                let fa = to_frame(&a.time, fps).unwrap_or(a.time.num);
+                let fb = to_frame(&b.time, fps).unwrap_or(b.time.num);
                 fa.cmp(&fb).then_with(|| a.beat_id.cmp(&b.beat_id))
             });
         }
