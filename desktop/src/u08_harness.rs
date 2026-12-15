@@ -11,11 +11,11 @@ use montacut_core::command::{CommandOutcome, ManualCommand};
 use montacut_core::session::Session;
 use montacut_core::store::ProjectStore;
 use montacut_ir::model::{
-    AssetRole, AssetStatus, AudioLink, Beat, BeatGridStatus, BeatKind, Clip, ClipOrigin,
-    ConflictCode, CreatedBy, CumulativeProtectedSet, LockCode, LockConstraints, LockEntry,
-    LockScope, LockStrength, LockType, Markers, MarkerSource, MediaAsset, MediaKind, OutputPolicy,
-    PoolStatus, Project, QuarantineReason, SCHEMA_VERSION, Sequence, SequenceKind, SyncParent,
-    TimelineState, Track, TrackKind, Transform, VerifiedBy, VocalSyncAnchor,
+    AssetRole, AudioLink, Beat, BeatGridStatus, BeatKind, Clip, ClipOrigin, ConflictCode,
+    CreatedBy, CumulativeProtectedSet, LockCode, LockConstraints, LockEntry, LockScope,
+    LockStrength, LockType, Markers, MarkerSource, MediaAsset, MediaKind, OutputPolicy,
+    PoolStatus, Project, SCHEMA_VERSION, Sequence, SequenceKind, SyncParent, TimelineState, Track,
+    TrackKind, Transform, VerifiedBy, VocalSyncAnchor,
 };
 use montacut_ir::time::{Fps, OriginBinding, RationalTime, Speed, TimeRange};
 use montacut_ir::validate::validate_project;
@@ -23,7 +23,7 @@ use montacut_media::probe::{IngestManifest, ingest_manifest};
 use montacut_media::proxy::{generate_proxy, generate_waveform};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -530,27 +530,35 @@ pub fn verify_reopen_store_sequence(
         .commit_undo(&mut session, false)
         .map_err(|e| format!("reopen undo 1: {e}"))?
         .ok_or_else(|| "expected undo 1 on reopen".to_string())?;
-    let v1_after_undo = u1.hashes_after.clone();
+    let v1_after_undo = session.four_state_hashes().map_err(|e| e.to_string())?;
 
     let u2 = store
         .commit_undo(&mut session, false)
         .map_err(|e| format!("reopen undo 2: {e}"))?
         .ok_or_else(|| "expected undo 2 on reopen".to_string())?;
-    let v0_after_undo = u2.hashes_after.clone();
+    let v0_after_undo = session.four_state_hashes().map_err(|e| e.to_string())?;
 
     let r1 = store
         .commit_redo(&mut session, false)
         .map_err(|e| format!("reopen redo 1: {e}"))?
         .ok_or_else(|| "expected redo 1 on reopen".to_string())?;
-    let v1_after_redo = r1.hashes_after.clone();
+    let v1_after_redo = session.four_state_hashes().map_err(|e| e.to_string())?;
 
     let r2 = store
         .commit_redo(&mut session, false)
         .map_err(|e| format!("reopen redo 2: {e}"))?
         .ok_or_else(|| "expected redo 2 on reopen".to_string())?;
-    let v2_after_redo = r2.hashes_after.clone();
+    let v2_after_redo = session.four_state_hashes().map_err(|e| e.to_string())?;
 
-    let ok = v1_after_undo == v1_after_redo && v2_open == v2_after_redo;
+    let outcome_hashes_match = u1.state_hash == v1_after_undo.state_hash
+        && u1.frame_map_hash == v1_after_undo.frame_map_hash
+        && u2.state_hash == v0_after_undo.state_hash
+        && u2.frame_map_hash == v0_after_undo.frame_map_hash
+        && r1.state_hash == v1_after_redo.state_hash
+        && r1.frame_map_hash == v1_after_redo.frame_map_hash
+        && r2.state_hash == v2_after_redo.state_hash
+        && r2.frame_map_hash == v2_after_redo.frame_map_hash;
+    let ok = outcome_hashes_match && v1_after_undo == v1_after_redo && v2_open == v2_after_redo;
     Ok(ReopenUndoRedoResult {
         ok,
         subprocess_used,
@@ -625,7 +633,7 @@ pub fn run_chorus_edit_and_negatives(
     }
 
     let mut session = Session::new(v0_project.clone());
-    let mut store =
+    let (mut store, _init_meta) =
         ProjectStore::init_handle(store_dir, &session).map_err(|e| format!("init_handle: {e}"))?;
     let v0_hashes = session.four_state_hashes().map_err(|e| e.to_string())?;
 
@@ -642,20 +650,28 @@ pub fn run_chorus_edit_and_negatives(
     let out_v1 = store
         .commit_manual(&mut session, cmd_v1, false)
         .map_err(|e| format!("V1 commit_manual: {e}"))?;
-    let v1_hashes = match out_v1 {
-        CommandOutcome::Committed { hashes_after, .. } => hashes_after,
+    match out_v1 {
+        CommandOutcome::Committed { .. } => {}
         other => return Err(format!("V1 unexpected outcome: {other:?}")),
-    };
+    }
+    let v1_hashes = session.four_state_hashes().map_err(|e| e.to_string())?;
 
     let v1_undo = store
         .commit_undo(&mut session, false)
         .map_err(|e| format!("V1 undo: {e}"))?
         .ok_or_else(|| "missing V1 undo".to_string())?;
+    let v1_undo_hashes = session.four_state_hashes().map_err(|e| e.to_string())?;
     let v1_redo = store
         .commit_redo(&mut session, false)
         .map_err(|e| format!("V1 redo: {e}"))?
         .ok_or_else(|| "missing V1 redo".to_string())?;
-    let v1_roundtrip = v1_undo.hashes_after == v0_hashes && v1_redo.hashes_after == v1_hashes;
+    let v1_redo_hashes = session.four_state_hashes().map_err(|e| e.to_string())?;
+    let v1_roundtrip = v1_undo_hashes == v0_hashes
+        && v1_undo.state_hash == v0_hashes.state_hash
+        && v1_undo.frame_map_hash == v0_hashes.frame_map_hash
+        && v1_redo_hashes == v1_hashes
+        && v1_redo.state_hash == v1_hashes.state_hash
+        && v1_redo.frame_map_hash == v1_hashes.frame_map_hash;
 
     // Step V2: OverwriteClip [650, 720) (merges 2 tail cuts into htp_d3_c16 src [0, 70)).
     let cmd_v2 = ManualCommand::OverwriteClip {
@@ -669,20 +685,28 @@ pub fn run_chorus_edit_and_negatives(
     let out_v2 = store
         .commit_manual(&mut session, cmd_v2, false)
         .map_err(|e| format!("V2 commit_manual: {e}"))?;
-    let v2_hashes = match out_v2 {
-        CommandOutcome::Committed { hashes_after, .. } => hashes_after,
+    match out_v2 {
+        CommandOutcome::Committed { .. } => {}
         other => return Err(format!("V2 unexpected outcome: {other:?}")),
-    };
+    }
+    let v2_hashes = session.four_state_hashes().map_err(|e| e.to_string())?;
 
     let v2_undo = store
         .commit_undo(&mut session, false)
         .map_err(|e| format!("V2 undo: {e}"))?
         .ok_or_else(|| "missing V2 undo".to_string())?;
+    let v2_undo_hashes = session.four_state_hashes().map_err(|e| e.to_string())?;
     let v2_redo = store
         .commit_redo(&mut session, false)
         .map_err(|e| format!("V2 redo: {e}"))?
         .ok_or_else(|| "missing V2 redo".to_string())?;
-    let v2_roundtrip = v2_undo.hashes_after == v1_hashes && v2_redo.hashes_after == v2_hashes;
+    let v2_redo_hashes = session.four_state_hashes().map_err(|e| e.to_string())?;
+    let v2_roundtrip = v2_undo_hashes == v1_hashes
+        && v2_undo.state_hash == v1_hashes.state_hash
+        && v2_undo.frame_map_hash == v1_hashes.frame_map_hash
+        && v2_redo_hashes == v2_hashes
+        && v2_redo.state_hash == v2_hashes.state_hash
+        && v2_redo.frame_map_hash == v2_hashes.frame_map_hash;
 
     store
         .save_generation(&session)
@@ -810,7 +834,7 @@ pub fn run_chorus_edit_and_negatives(
         media_root,
         &compositor,
         &neg_out_dir,
-        std::slice::from_ref(store_dir),
+        &[store_dir.to_path_buf()],
         &LocalRenderRequest {
             compare_mode: Some("sw-bitexact".into()),
             preset: Some("medium".into()),
@@ -1145,6 +1169,7 @@ pub fn run_u08_chorus_e2e(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use montacut_ir::model::{AssetStatus, QuarantineReason};
 
     fn synthetic_u08_htp_pool() -> Vec<MediaAsset> {
         let mut assets = Vec::with_capacity(51);

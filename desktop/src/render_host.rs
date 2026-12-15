@@ -1045,8 +1045,8 @@ pub fn sha256_of_file(path: &Path) -> Result<String, String> {
 mod tests {
     use super::*;
     use montacut_ir::model::{
-        AssetStatus, Clip, ClipOrigin, CreatedBy, CumulativeProtectedSet, Markers, MediaAsset,
-        OutputPolicy, PoolStatus, SCHEMA_VERSION, Sequence, SequenceKind, TimelineState, Track,
+        AssetStatus, Clip, ClipOrigin, CreatedBy, MediaAsset, OutputPolicy, PoolStatus,
+        SCHEMA_VERSION, Sequence, SequenceKind, TimelineState, Track,
     };
     use montacut_ir::time::{Fps, RationalTime, Speed, TimeRange};
 

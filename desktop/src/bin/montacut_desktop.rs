@@ -142,7 +142,7 @@ fn main() {
     if args.first().map(String::as_str) == Some("--verify-reopen-store") {
         let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-store <store_dir>"));
         let report_path = PathBuf::from(args.get(2).expect("--verify-reopen-store <store_dir> <report_json>"));
-        let rep = montacut_desktop::u08_harness::verify_reopen_store_sequence(&store_dir, true)
+        let rep = montacut_desktop_lib::u08_harness::verify_reopen_store_sequence(&store_dir, true)
             .unwrap_or_else(|e| {
                 eprintln!("[montacut_desktop] verify-reopen-store failed: {e}");
                 process::exit(1);
@@ -302,7 +302,7 @@ fn main() {
             .clone()
             .unwrap_or_else(|| config.cache_dir.join("u08_out"));
         let desktop_bin = env::current_exe().ok();
-        let rep = montacut_desktop::u08_harness::run_u08_chorus_e2e(
+        let rep = montacut_desktop_lib::u08_harness::run_u08_chorus_e2e(
             &copy_root,
             &config.cache_dir,
             &run_out,

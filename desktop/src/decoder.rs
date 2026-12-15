@@ -925,7 +925,12 @@ fn resolve_video_spec_for_asset(
             path: fallback_path,
             width: video.width.max(2),
             height: video.height.max(2),
-            nb_frames: video.nb_frames.unwrap_or(fallback_frames).max(1),
+            nb_frames: if video.nb_frames > 0 {
+                video.nb_frames
+            } else {
+                fallback_frames
+            }
+            .max(1),
             fps: video.r_frame_rate,
         });
     }

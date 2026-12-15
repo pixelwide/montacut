@@ -48,15 +48,29 @@
 - **`scripts/u08/run.mjs`**: Mac 2 orchestrator (`prepare | e2e | render | verify | manual | summarize | all`, plus `--run <subcmd>`) with watchdogs (`--watchdog-secs`, default 1500s) and non-PII machine profile output (`u08_summary.json` / `.md`, `u08_human_check_package.json` / `.md`).
 - **`docs/U08-FULL-SONG-LOG.md`**: Level 2 full-song annex (`DEFERRED_TO_L2 / NOT_RUN`).
 
+## 2.3 Post-4713ba4 Compile Fix (`PENDING_MAC2_REVERIFY`)
+- Triggered by Mac 2 validation log on `4713ba4` (`/Volumes/montacut-vol/work/test-u08a-4713ba4.log`):
+  - `npm ci` (`NPM_EXIT:0`), `./scripts/test-all.sh` (`TEST_EXIT:0`, `ALL CHECKS PASSED`), and `stage-copy` (`STAGE_EXIT:0`, 51 files) passed on Mac 2.
+  - `cargo test --manifest-path desktop/Cargo.toml --offline --locked` (`DESKTOP_TEST_EXIT:101`) and `cargo build --release` (`DESKTOP_BUILD_EXIT:101`) failed with 15 `montacut-desktop` lib compile errors + warnings, causing `node scripts/u08/run.mjs all` to stop at `U08_EXIT:1` without collecting `A-01`~`A-08`.
+- Fixes applied against actual `montacut-core` / `montacut-ir` / `montacut-media` APIs (zero changes to `engine/`, `desktop/Cargo.*`, or protected files):
+  - `desktop/src/decoder.rs`: `VideoStreamMeta::nb_frames` is `i64` (not `Option<i64>`); replaced `.unwrap_or(fallback_frames)` with `if video.nb_frames > 0 { video.nb_frames } else { fallback_frames }.max(1)`.
+  - `desktop/src/u08_harness.rs`:
+    - Destructured `(mut store, _init_meta) = ProjectStore::init_handle(store_dir, &session)` instead of binding the `(ProjectStore, GenerationMeta)` tuple directly.
+    - Matched `CommandOutcome::Committed { .. }` (which has no `hashes_after` field) and computed `FourStateHashes` via `session.four_state_hashes()`, and read `session.four_state_hashes()` after `commit_undo`/`commit_redo` while cross-checking `UndoRedoOutcome::{state_hash, frame_map_hash}` against `FourStateHashes`.
+    - Fixed `execute_local_render(..., &[store_dir.to_path_buf()], ...)` (`&[PathBuf]` instead of `&[&Path]`).
+    - Moved `AssetStatus` and `QuarantineReason` imports into `#[cfg(test)] mod tests` and removed unused `PathBuf`.
+  - `desktop/src/render_host.rs`: removed unused `CumulativeProtectedSet` and `Markers` imports from `#[cfg(test)] mod tests` (referenced explicitly via `montacut_ir::model::...`).
+  - `desktop/src/bin/montacut_desktop.rs`: fixed hidden binary crate path E0433 (`montacut_desktop::u08_harness::` -> `montacut_desktop_lib::u08_harness::` in `--verify-reopen-store` and `--headless-u08` paths matching `[lib] name = "montacut_desktop_lib"`).
+
 ## 3. Checks Executed on Mac 1 (Lightweight Frontend, Syntax & Read-Only Audit Only)
 Per the Mac 1 / Mac 2 execution split (`cargo`, `./scripts/test-all.sh`, builds, and renders were NOT executed on Mac 1):
-- `node --check scripts/u08/stage_htp.mjs scripts/u08/run.mjs`: **passed** (exit 0).
 - `npm run check` (`svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json`): **0 errors** (4 pre-existing a11y warnings in `src/components/editor/TimelineDom.svelte`).
-- `npx vitest run src/lib/editor src/lib/reference.test.ts`: **6/6 files passed, 25/25 tests passed** (`reference.test.ts` 4, `imeGuard.test.ts` 3, `timelineMath.test.ts` 5, `keymap.test.ts` 5, `u08Export.test.ts` 4, `u07Harness.test.ts` 4).
-- Read-only 51-file originals audit (`node scripts/u08/stage_htp.mjs audit-mac1 --verify --baseline /Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-runtime-cache/u05/logs/htp_originals_before.sha256`): **PASS — 51/51 exact SHA-256 match** (0 diffs vs U05 baseline).
-- Workspace hygiene: `engine/target` and `desktop/target` absent (`NO_TARGET_DIRS`), protected files untouched, `git diff --check` clean, `git remote | wc -l == 0`.
+- `npx vitest run src/lib/editor src/lib/reference.test.ts`: **6/6 files passed, 25/25 tests passed** (`u08Export.test.ts` 4, `timelineMath.test.ts` 5, `reference.test.ts` 4, `imeGuard.test.ts` 3, `u07Harness.test.ts` 4, `keymap.test.ts` 5).
+- `node --check scripts/u08/stage_htp.mjs scripts/u08/run.mjs`: **passed** (exit 0).
+- `git diff --check`: clean (exit 0).
+- Static Rust API cross-check across `desktop/src/` (`decoder.rs`, `u08_harness.rs`, `render_host.rs`, `audio_out.rs`, `project_host.rs`, `server.rs`, `u07_harness.rs`, `bin/montacut_desktop.rs`): verified against `montacut-core`, `montacut-ir`, and `montacut-media`.
 
-## 4. Exact Mac 2 Verification & Harness Execution Commands (`PENDING_MAC2_MEASURE`)
+## 4. Exact Mac 2 Verification & Harness Execution Commands (`PENDING_MAC2_REVERIFY`)
 Muse should export a clean `git archive` copy to Mac 2 (e.g., `/Volumes/montacut-vol/work/montacut-u08a`) and run:
 
 ```zsh
@@ -96,9 +110,9 @@ node scripts/u08/run.mjs all \
 - **`A-07` Dual Render (`SwBitExact` / `HwDecodeExact`) + Replay + `0f` Parity**: `sw_render.ok == true`, `hw_render.ok == true`, `mp4_bytes_equal == true` (SW deterministic), `decoded_video_framemd5_equal == true` (HW), `master_pcm_max_abs_diff == 0` on both, `replay` matches `output` SHA-256, and `preview_vs_output.all_zero_frame_aligned == true` (`max_offset_frames == 0`).
 - **`A-08` Human-Check Package Enforcement**: `u08_human_check_package.{json,md}` generated with `overall_status: "PENDING_HUMAN_CHECK"` and `auto_pass_prohibited: true`.
 
-## 6. Pending Items (`PENDING_MAC2_MEASURE` & `PENDING_HUMAN_CHECK`)
-- **`PENDING_MAC2_MEASURE`**:
-  - `U08a`: Mac 2 execution of `./scripts/test-all.sh`, `desktop cargo test --offline --locked`, `scripts/u08/run.mjs all`, and archival of `u08_chorus_e2e_report.json` + `summary/u08_summary.{json,md}`.
+## 6. Pending Items (`PENDING_MAC2_REVERIFY` & `PENDING_HUMAN_CHECK`)
+- **`PENDING_MAC2_REVERIFY`** (evidence `A-01` ~ `A-08` not yet collected because `4713ba4` failed `desktop` compile with `DESKTOP_TEST_EXIT:101` / `DESKTOP_BUILD_EXIT:101` and stopped `run.mjs all` at `U08_EXIT:1`):
+  - `U08a` re-run on Mac 2 after fix commit: `cargo test --manifest-path desktop/Cargo.toml --offline --locked`, `cargo build --release --manifest-path desktop/Cargo.toml --offline --locked`, `node scripts/u08/run.mjs all` (collecting `A-01`~`A-08`, `u08_chorus_e2e_report.json`, and `summary/u08_summary.{json,md}`).
   - `U07b` carry-forward (Muse will collect together on Mac 2): U07b `parity_ux20_mac2.json`, `load_400_500` canonical Mac 2 metrics, and desktop screenshots.
 - **`PENDING_HUMAN_CHECK`**:
   - `M-01` ~ `M-05` (U08 manual MV chorus checks, in `ExportModal`/`HumanCheckDrawer` & `u08_human_check_package.{json,md}`)
