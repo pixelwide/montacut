@@ -1357,6 +1357,7 @@
       u08Checks={boot.u08_human_checks ?? []}
       u10Checks={boot.u10_human_checks ?? []}
       u11Checks={boot.u11_human_checks ?? []}
+      u12Checks={boot.u12_human_checks ?? []}
       hashes={boot.hashes}
       sequenceKind={boot.project.timeline.sequence.kind}
       playheadFrame={playheadFrame}

@@ -4,12 +4,21 @@
     exportU08HumanCheckPackage,
     exportU10HumanCheckPackage,
     exportU11HumanCheckPackage,
+    exportU12HumanCheckPackage,
+    fetchU12Level2Matrix,
     sendWindowAction,
     toggleDetachedWindow,
   } from '../../lib/editor/api';
   import { createImeGuardState, evaluateImeKeyGuard, onCompositionEnd, onCompositionStart } from '../../lib/editor/imeGuard';
   import { sanitizeHumanChecksPending } from '../../lib/editor/u10Review';
   import { defaultShortsHumanChecks } from '../../lib/editor/u11Shorts';
+  import {
+    computeLevel2Matrix,
+    computeLevel2OverallStatus,
+    sanitizeAllHumanChecksPending,
+    type Level2AxisRow,
+    type Level2OverallStatus,
+  } from '../../lib/editor/u12Level2';
   import type { FourStateHashes, PendingHumanCheckItem } from '../../lib/editor/types';
 
   interface Props {
@@ -18,6 +27,7 @@
     u08Checks?: PendingHumanCheckItem[];
     u10Checks?: PendingHumanCheckItem[];
     u11Checks?: PendingHumanCheckItem[];
+    u12Checks?: PendingHumanCheckItem[];
     hashes: FourStateHashes;
     sequenceKind: 'mv' | 'shorts';
     playheadFrame: number;
@@ -38,6 +48,7 @@
     u08Checks = [],
     u10Checks = [],
     u11Checks = [],
+    u12Checks = [],
     hashes,
     sequenceKind,
     playheadFrame,
@@ -53,11 +64,17 @@
   }: Props = $props();
 
   const imeCheck = createImeGuardState();
-  let activeTab = $state<'u07' | 'u08' | 'u10' | 'u11'>('u07');
+  let activeTab = $state<'u07' | 'u08' | 'u10' | 'u11' | 'l2'>('u07');
   let resolvedU10Checks = $derived(sanitizeHumanChecksPending(u10Checks));
   let resolvedU11Checks = $derived(
     u11Checks.length > 0 ? u11Checks : defaultShortsHumanChecks(),
   );
+  let resolvedU12Checks = $derived(sanitizeAllHumanChecksPending(u12Checks));
+  let l2MatrixRows = $state<Level2AxisRow[]>(
+    computeLevel2Matrix({}, {}, sanitizeAllHumanChecksPending([])),
+  );
+  let l2OverallStatus = $state<Level2OverallStatus>('PENDING_REAL_WORKS_AND_HUMAN_CHECK');
+  let l2MatrixStatus = $state('');
   let imeStatusText = $state('IDLE');
   let imeLeakCount = $state(0);
   let imeSample = $state('');
@@ -144,6 +161,32 @@
       exportStatus = err instanceof Error ? err.message : 'U11 내보내기 실패';
     }
   }
+
+  async function refreshL2Matrix() {
+    try {
+      const res = await fetchU12Level2Matrix();
+      l2MatrixRows = res.rows;
+      l2OverallStatus = res.overall_status;
+      l2MatrixStatus = `8행 판정표 동기화 (${res.schema_version})`;
+    } catch (err) {
+      l2MatrixRows = computeLevel2Matrix({}, {}, resolvedU12Checks);
+      l2OverallStatus = computeLevel2OverallStatus(l2MatrixRows);
+      l2MatrixStatus = err instanceof Error ? `로컬 기본표 사용: ${err.message}` : '로컬 기본표 사용';
+    }
+  }
+
+  async function exportU12Package() {
+    try {
+      const res = await exportU12HumanCheckPackage({
+        items: resolvedU12Checks,
+        notes,
+        filename: 'u12_human_check_package',
+      });
+      exportStatus = `L2 23건 통합 저장 완료 (${res.overall_status}): ${res.json_path}`;
+    } catch (err) {
+      exportStatus = err instanceof Error ? err.message : 'U12 내보내기 실패';
+    }
+  }
 </script>
 
 {#if open}
@@ -185,9 +228,20 @@
         >
           U11b S-01 ~ S-05 ({resolvedU11Checks.length})
         </button>
+        <button
+          type="button"
+          class:active={activeTab === 'l2'}
+          onclick={() => {
+            activeTab = 'l2';
+            void refreshL2Matrix();
+          }}
+          data-testid="l2-human-tab"
+        >
+          L2 통합 ({resolvedU12Checks.length})
+        </button>
       </div>
       <p class="notice">
-        H-01 ~ H-04, M-01 ~ M-05, C-01 ~ C-02, R-01 ~ R-03, S-01 ~ S-05 항목은 자동화로 통과(PASS)를 대체·위장하지 않습니다. 아래 보조 도구를 사용해 실제 맥 실창에서 확인한 뒤 기록 양식을 저장하세요.
+        H-01 ~ H-04, M-01 ~ M-05, C-01 ~ C-02, R-01 ~ R-03, S-01 ~ S-05, L2-01 ~ L2-04 (총 23건)은 자동화로 통과(PASS)를 대체·위장하지 않습니다. 아래 보조 도구를 사용해 실제 맥 실창에서 확인한 뒤 기록 양식을 저장하세요.
       </p>
 
       {#if activeTab === 'u07'}
@@ -223,7 +277,7 @@
             </li>
           {/each}
         </ul>
-      {:else}
+      {:else if activeTab === 'u11'}
         <ul class="check-list" data-testid="u11-check-list">
           {#each resolvedU11Checks as chk (chk.id)}
             <li>
@@ -234,6 +288,52 @@
             </li>
           {/each}
         </ul>
+      {:else}
+        <div class="l2-matrix-panel" data-testid="l2-matrix-panel">
+          <div class="l2-summary-head">
+            <span>Level 2 종합 판정: <strong data-testid="l2-overall-status">{l2OverallStatus}</strong></span>
+            <button type="button" onclick={refreshL2Matrix} data-testid="refresh-l2-matrix-btn">
+              8행 판정표 새로고침
+            </button>
+          </div>
+          {#if l2MatrixStatus}
+            <div class="l2-sync-note">{l2MatrixStatus}</div>
+          {/if}
+          <table class="l2-table" data-testid="l2-8row-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>축</th>
+                <th>Auto</th>
+                <th>Real</th>
+                <th>Human</th>
+                <th>판정</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each l2MatrixRows as row (row.axis_id)}
+                <tr data-testid={`l2-row-${row.axis_no}`}>
+                  <td>{row.axis_no}</td>
+                  <td>{row.name}</td>
+                  <td>{row.auto}</td>
+                  <td>{row.real}</td>
+                  <td>{row.human}</td>
+                  <td>{row.overall}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+          <ul class="check-list" data-testid="u12-check-list">
+            {#each resolvedU12Checks as chk (chk.id)}
+              <li>
+                <div>
+                  <strong>{chk.id}</strong> — {chk.title}
+                </div>
+                <span class="pending-badge">{chk.status}</span>
+              </li>
+            {/each}
+          </ul>
+        </div>
       {/if}
 
       <div class="support-grid">
@@ -316,6 +416,9 @@
           </button>
           <button type="button" onclick={exportU11Package} data-testid="export-u11-human-btn">
             U11b S-01~05 저장 (PENDING_HUMAN_CHECK)
+          </button>
+          <button type="button" onclick={exportU12Package} data-testid="export-u12-human-btn">
+            L2 23건 통합 저장 (PENDING_HUMAN_CHECK)
           </button>
         </div>
         {#if exportStatus}
@@ -417,6 +520,46 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
     gap: 8px;
+  }
+  .l2-matrix-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .l2-summary-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+  }
+  .l2-summary-head button {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .l2-sync-note {
+    font-size: 11px;
+    color: #93c5fd;
+  }
+  .l2-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    background: #0d121c;
+  }
+  .l2-table th,
+  .l2-table td {
+    border: 1px solid #253247;
+    padding: 5px 6px;
+    text-align: left;
+  }
+  .l2-table th {
+    background: #161f30;
+    color: #cbd5e1;
   }
   .support-card {
     background: #0d121c;

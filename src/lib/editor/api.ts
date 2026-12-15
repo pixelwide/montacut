@@ -407,6 +407,30 @@ export async function exportU11HumanCheckPackage(params: {
   return postJson('/api/u11/export_human_check', params);
 }
 
+export async function exportU12HumanCheckPackage(params: {
+  items: PendingHumanCheckItem[];
+  notes?: string;
+  filename?: string;
+}): Promise<{
+  ok: boolean;
+  json_path: string;
+  markdown_path: string;
+  overall_status: string;
+  total_count?: number;
+}> {
+  return postJson('/api/u12/export_human_check', params);
+}
+
+export async function fetchU12Level2Matrix(): Promise<
+  import('./u12Level2').Level2MatrixResponse
+> {
+  const res = await fetch('/api/u12/level2_matrix');
+  if (!res.ok) {
+    throw new Error(await res.text());
+  }
+  return res.json();
+}
+
 export async function fetchReviewState(): Promise<import('./types').ReviewStateDto> {
   const res = await fetch('/api/review/state');
   if (!res.ok) {

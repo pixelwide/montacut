@@ -381,6 +381,7 @@ export interface BootstrapResp {
   u08_human_checks?: PendingHumanCheckItem[];
   u10_human_checks?: PendingHumanCheckItem[];
   u11_human_checks?: PendingHumanCheckItem[];
+  u12_human_checks?: PendingHumanCheckItem[];
   review_state?: ReviewStateDto;
   render_status?: RenderJobStatusDto;
   autorun?: string;

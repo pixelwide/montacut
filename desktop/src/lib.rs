@@ -15,6 +15,7 @@ pub mod u07_harness;
 pub mod u08_harness;
 pub mod u10_harness;
 pub mod u11_harness;
+pub mod u12_harness;
 
 pub const DEFAULT_FALLBACK_WIDTH: u32 = 1344;
 pub const DEFAULT_FALLBACK_HEIGHT: u32 = 768;

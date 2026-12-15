@@ -171,6 +171,22 @@ fn main() {
         std::fs::write(&report_path, json).expect("write u10 reopen report");
         process::exit(if ok { 0 } else { 1 });
     }
+    if args.first().map(String::as_str) == Some("--verify-reopen-u12") {
+        let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-u12 <store_dir>"));
+        let report_path = PathBuf::from(args.get(2).expect("--verify-reopen-u12 <store_dir> <report_json>"));
+        let rep = montacut_desktop_lib::u12_harness::verify_reopen_u12_sequence(&store_dir, true)
+            .unwrap_or_else(|e| {
+                eprintln!("[montacut_desktop] verify-reopen-u12 failed: {e}");
+                process::exit(1);
+            });
+        let ok = rep.ok;
+        let json = serde_json::to_vec_pretty(&rep).expect("serialize u12 reopen report");
+        if let Some(p) = report_path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        std::fs::write(&report_path, json).expect("write u12 reopen report");
+        process::exit(if ok { 0 } else { 1 });
+    }
 
     let mut surface_mode = "detached".to_string();
     let mut autorun = "none".to_string();
@@ -188,9 +204,12 @@ fn main() {
     let mut out_dir: Option<PathBuf> = None;
     let mut u08_htp_copy: Option<PathBuf> = None;
     let mut u10_htp_copy: Option<PathBuf> = None;
+    let mut u12_mv_copy: Option<PathBuf> = None;
+    let mut u12_shorts_copy: Option<PathBuf> = None;
     let mut headless_u08 = false;
     let mut headless_u10 = false;
     let mut headless_u11 = false;
+    let mut headless_u12 = false;
     let mut machine_tag = "unspecified".to_string();
     let mut cold_runs = 1u32;
     let mut warm_runs = 3u32;
@@ -250,6 +269,14 @@ fn main() {
                 i += 1;
                 u10_htp_copy = Some(PathBuf::from(args.get(i).expect("--u10-htp-copy value")));
             }
+            "--u12-mv-copy" => {
+                i += 1;
+                u12_mv_copy = Some(PathBuf::from(args.get(i).expect("--u12-mv-copy value")));
+            }
+            "--u12-shorts-copy" => {
+                i += 1;
+                u12_shorts_copy = Some(PathBuf::from(args.get(i).expect("--u12-shorts-copy value")));
+            }
             "--headless-u08" => {
                 headless_u08 = true;
             }
@@ -258,6 +285,9 @@ fn main() {
             }
             "--headless-u11" => {
                 headless_u11 = true;
+            }
+            "--headless-u12" => {
+                headless_u12 = true;
             }
             "--machine-tag" => {
                 i += 1;
@@ -319,6 +349,8 @@ fn main() {
         measure_uncached_scrub,
         u08_htp_copy,
         u10_htp_copy,
+        u12_mv_copy,
+        u12_shorts_copy,
     };
 
     if headless_u08 && config.autorun == "u08_chorus_e2e" {
@@ -415,6 +447,66 @@ fn main() {
             pass_count,
             not_run_count,
             rep.reopen_check.ok,
+            report_path.display()
+        );
+        process::exit(if rep.ok { 0 } else { 1 });
+    }
+
+    if headless_u12 && (config.autorun == "u12_level2_e2e" || config.autorun == "none") {
+        let work_root = config
+            .media_root
+            .clone()
+            .unwrap_or_else(|| config.cache_dir.join("u12_work"));
+        let run_out = config
+            .out_dir
+            .clone()
+            .unwrap_or_else(|| config.cache_dir.join("u12_out"));
+        let desktop_bin = env::current_exe().ok();
+        let git_head = std::process::Command::new("git")
+            .args(["rev-parse", "--short=12", "HEAD"])
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "unknown".into());
+        let rep = montacut_desktop_lib::u12_harness::run_u12_e2e(
+            &work_root,
+            &config.cache_dir,
+            &run_out,
+            desktop_bin.as_deref(),
+            &config.machine_tag,
+            &git_head,
+            config.u10_htp_copy.as_deref(),
+            config.u12_mv_copy.as_deref(),
+            config.u12_shorts_copy.as_deref(),
+        )
+        .unwrap_or_else(|e| {
+            eprintln!("[montacut_desktop] headless u12_level2_e2e failed: {e}");
+            process::exit(1);
+        });
+        let report_path = run_out.join("u12_harness_report.json");
+        if let Ok(json_bytes) = serde_json::to_vec_pretty(&rep) {
+            let _ = std::fs::write(&report_path, json_bytes);
+        }
+        let auto_pass = rep
+            .summary
+            .auto_gates
+            .values()
+            .filter(|g| g.status == "PASS")
+            .count();
+        let real_not_run = rep
+            .summary
+            .real_work_gates
+            .values()
+            .filter(|g| g.status == "NOT_RUN")
+            .count();
+        println!(
+            "U12_LEVEL2_E2E: ok={} auto_pass={} real_not_run={} status={} report={}",
+            rep.ok,
+            auto_pass,
+            real_not_run,
+            rep.summary.level2_overall_status,
             report_path.display()
         );
         process::exit(if rep.ok { 0 } else { 1 });

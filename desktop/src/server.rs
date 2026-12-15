@@ -28,6 +28,10 @@ use crate::u11_harness::{
     U11HumanCheckItemDto, U11ShortsE2eReport, build_u11_human_check_template,
     default_u11_human_checks, run_u11_shorts_e2e,
 };
+use crate::u12_harness::{
+    Level2AxisRow, U12GateStatusEntry, U12HumanCheckItemDto, U12RealGateStatusEntry,
+    all_23_human_checks, build_level2_8row_matrix, build_u12_human_check_template,
+};
 use montacut_media::subtitle_png::SubtitleCheckMetrics;
 use montacut_media::verify::VerifyRenderReport;
 use crate::{CanvasSpec, PlaybackManifest, TelemetryRecord, fps_to_f64, project_canvas};
@@ -78,6 +82,8 @@ pub struct HostRuntimeConfig {
     pub measure_uncached_scrub: bool,
     pub u08_htp_copy: Option<PathBuf>,
     pub u10_htp_copy: Option<PathBuf>,
+    pub u12_mv_copy: Option<PathBuf>,
+    pub u12_shorts_copy: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -403,6 +409,8 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/review/recompare", post(api_review_recompare))
         .route("/api/u10/run_e2e", post(api_u10_run_e2e))
         .route("/api/u10/export_human_check", post(api_u10_export_human_check))
+        .route("/api/u12/export_human_check", post(api_u12_export_human_check))
+        .route("/api/u12/level2_matrix", get(api_u12_level2_matrix))
         .route("/api/heartbeat", post(api_heartbeat))
         .route("/api/autorun_done", post(api_autorun_done))
         .route("/ws/detached", get(ws_detached))
@@ -557,6 +565,7 @@ struct BootstrapResp {
     u08_human_checks: Vec<U08HumanCheckItemDto>,
     u10_human_checks: Vec<U10HumanCheckItemDto>,
     u11_human_checks: Vec<U11HumanCheckItemDto>,
+    u12_human_checks: Vec<U12HumanCheckItemDto>,
     review_state: ReviewStateDto,
     render_status: RenderJobStatusDto,
     autorun: String,
@@ -656,6 +665,7 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         u08_human_checks: default_u08_human_checks(),
         u10_human_checks: default_u10_human_checks(),
         u11_human_checks: default_u11_human_checks(),
+        u12_human_checks: all_23_human_checks(),
         review_state,
         render_status,
         autorun: state.config.autorun.clone(),
@@ -2977,6 +2987,106 @@ async fn api_u10_export_human_check(
         json_path: json_path.display().to_string(),
         markdown_path: md_path.display().to_string(),
         overall_status: "PENDING_HUMAN_CHECK".to_string(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct ExportU12HumanCheckReq {
+    #[serde(default)]
+    items: Vec<U12HumanCheckItemDto>,
+    notes: Option<String>,
+    filename: Option<String>,
+}
+
+async fn api_u12_export_human_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ExportU12HumanCheckReq>,
+) -> Result<Json<ExportHumanCheckResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let out_dir = server_out_dir(&state).join("summary");
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let base_name = req
+        .filename
+        .unwrap_or_else(|| "u12_human_check_package".to_string())
+        .replace(['/', '\\'], "_");
+    let json_path = out_dir.join(format!("{base_name}.json"));
+    let md_path = out_dir.join(format!("{base_name}.md"));
+
+    let payload =
+        build_u12_human_check_template(&state.config.machine_tag, &req.items, req.notes.as_deref());
+    let json_bytes = serde_json::to_vec_pretty(&payload)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    fs::write(&json_path, json_bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let canonical = all_23_human_checks();
+    let mut rows = String::new();
+    for chk in &canonical {
+        rows.push_str(&format!(
+            "| {} | {} | {} | PENDING_HUMAN_CHECK | |\n",
+            chk.id, chk.group, chk.title
+        ));
+    }
+    let notes_str = req.notes.unwrap_or_default();
+    let md = format!(
+        "# Montacut U12 Level 2 Integrated Human Check Record (`PENDING_HUMAN_CHECK`)\n\n\
+         - machine_tag: `{}`\n\
+         - overall_status: `PENDING_HUMAN_CHECK` (`auto_pass_prohibited: true`, 23 checks total)\n\
+         - notes: {}\n\n\
+         | ID | Group | 항목 | 판정 (`PENDING_HUMAN_CHECK` / `PASS` / `FAIL`) | 확인자 메모 |\n\
+         |---|---|---|---|---|\n\
+         {rows}",
+        state.config.machine_tag,
+        if notes_str.is_empty() { "-" } else { &notes_str }
+    );
+    fs::write(&md_path, md)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(ExportHumanCheckResp {
+        ok: true,
+        json_path: json_path.display().to_string(),
+        markdown_path: md_path.display().to_string(),
+        overall_status: "PENDING_HUMAN_CHECK".to_string(),
+    }))
+}
+
+#[derive(Serialize)]
+struct Level2MatrixResp {
+    schema_version: String,
+    overall_status: String,
+    rows: Vec<Level2AxisRow>,
+    human_checks: Vec<U12HumanCheckItemDto>,
+}
+
+async fn api_u12_level2_matrix(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<Level2MatrixResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let summary_file = server_out_dir(&state).join("summary/u12_evidence_summary.json");
+    if summary_file.exists() {
+        if let Ok(bytes) = fs::read(&summary_file) {
+            if let Ok(parsed) =
+                serde_json::from_slice::<crate::u12_harness::U12EvidenceSummary>(&bytes)
+            {
+                return Ok(Json(Level2MatrixResp {
+                    schema_version: parsed.schema_version,
+                    overall_status: parsed.level2_overall_status,
+                    rows: parsed.level2_axes,
+                    human_checks: parsed.human_checks,
+                }));
+            }
+        }
+    }
+    let auto_gates: std::collections::BTreeMap<String, U12GateStatusEntry> = Default::default();
+    let real_gates: std::collections::BTreeMap<String, U12RealGateStatusEntry> = Default::default();
+    let checks = all_23_human_checks();
+    let rows = build_level2_8row_matrix(&auto_gates, &real_gates, &checks);
+    Ok(Json(Level2MatrixResp {
+        schema_version: crate::u12_harness::U12_EVIDENCE_SCHEMA_VERSION.into(),
+        overall_status: "PENDING_REAL_WORKS_AND_HUMAN_CHECK".into(),
+        rows,
+        human_checks: checks,
     }))
 }
 
