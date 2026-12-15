@@ -114,6 +114,125 @@ pub fn all_15_invariants_clean(inv: &InvariantsCheck) -> bool {
         && inv.all_tracks_outside_allowed_hash_equal
 }
 
+fn invariant_failure_diagnostic(
+    inv: &InvariantsCheck,
+    has_first_mismatch: bool,
+    intent: &EditIntent,
+) -> DiagnosticEnvelope {
+    let mut reasons = Vec::new();
+    if inv.outside_allowed_range_frame_diffs != 0 {
+        reasons.push(format!(
+            "INVARIANT:outside_allowed_range_frame_diffs={}",
+            inv.outside_allowed_range_frame_diffs
+        ));
+    }
+    if inv.cumulative_lock_violations != 0 {
+        reasons.push(format!(
+            "INVARIANT:cumulative_lock_violations={}",
+            inv.cumulative_lock_violations
+        ));
+    }
+    if inv.locked_clip_id_changes != 0 {
+        reasons.push(format!(
+            "INVARIANT:locked_clip_id_changes={}",
+            inv.locked_clip_id_changes
+        ));
+    }
+    if inv.gap_frames_introduced != 0 {
+        reasons.push(format!(
+            "INVARIANT:gap_frames_introduced={}",
+            inv.gap_frames_introduced
+        ));
+    }
+    if inv.overlap_frames_introduced != 0 {
+        reasons.push(format!(
+            "INVARIANT:overlap_frames_introduced={}",
+            inv.overlap_frames_introduced
+        ));
+    }
+    if inv.freeze_pad_frames_introduced != 0 {
+        reasons.push(format!(
+            "INVARIANT:freeze_pad_frames_introduced={}",
+            inv.freeze_pad_frames_introduced
+        ));
+    }
+    if inv.reverse_ripple_events != 0 {
+        reasons.push(format!(
+            "INVARIANT:reverse_ripple_events={}",
+            inv.reverse_ripple_events
+        ));
+    }
+    if inv.duration_delta_frames != 0 {
+        reasons.push(format!(
+            "INVARIANT:duration_delta_frames={}",
+            inv.duration_delta_frames
+        ));
+    }
+    if inv.unapproved_speed_changes != 0 {
+        reasons.push(format!(
+            "INVARIANT:unapproved_speed_changes={}",
+            inv.unapproved_speed_changes
+        ));
+    }
+    if inv.unconfirmed_new_flash_frames_detected != 0 {
+        reasons.push(format!(
+            "INVARIANT:unconfirmed_new_flash_frames_detected={}",
+            inv.unconfirmed_new_flash_frames_detected
+        ));
+    }
+    if inv.unusable_take_selected != 0 {
+        reasons.push(format!(
+            "INVARIANT:unusable_take_selected={}",
+            inv.unusable_take_selected
+        ));
+    }
+    if inv.embedded_video_audio_unmuted != 0 {
+        reasons.push(format!(
+            "INVARIANT:embedded_video_audio_unmuted={}",
+            inv.embedded_video_audio_unmuted
+        ));
+    }
+    if inv.guide_audio_export_leaks != 0 {
+        reasons.push(format!(
+            "INVARIANT:guide_audio_export_leaks={}",
+            inv.guide_audio_export_leaks
+        ));
+    }
+    if !inv.master_audio_integrity_equal {
+        reasons.push("INVARIANT:master_audio_integrity_equal=false".into());
+    }
+    if !inv.all_tracks_outside_allowed_hash_equal {
+        reasons.push("INVARIANT:all_tracks_outside_allowed_hash_equal=false".into());
+    }
+    if has_first_mismatch {
+        reasons.push("INVARIANT:first_mismatch_present".into());
+    }
+    let primary_code = if inv.unusable_take_selected != 0 {
+        ConflictCode::UnusableOrIsolated
+    } else if inv.cumulative_lock_violations != 0 || inv.locked_clip_id_changes != 0 {
+        ConflictCode::LockViolation
+    } else if inv.outside_allowed_range_frame_diffs != 0
+        || !inv.all_tracks_outside_allowed_hash_equal
+        || !inv.master_audio_integrity_equal
+    {
+        ConflictCode::BoundaryIntrusion
+    } else if inv.guide_audio_export_leaks != 0 || inv.embedded_video_audio_unmuted != 0 {
+        ConflictCode::GuideAudioLeak
+    } else if inv.unconfirmed_new_flash_frames_detected != 0 {
+        ConflictCode::FlashFrame
+    } else if inv.unapproved_speed_changes != 0 {
+        ConflictCode::UnapprovedSpeed
+    } else if inv.reverse_ripple_events != 0 {
+        ConflictCode::RippleBlocked
+    } else {
+        ConflictCode::GapOrDuration
+    };
+    let mut d = empty_detail();
+    d.at_time = intent.allowed_ranges.first().map(|r| r.start);
+    d.suggested_resolutions = reasons;
+    make_diag(primary_code, vec![], None, d)
+}
+
 fn empty_detail() -> DiagnosticDetail {
     DiagnosticDetail {
         at_time: None,
@@ -659,13 +778,12 @@ fn generate_cut_partitions(
 }
 
 fn check_anchor_drift(
-    anchors_by_asset: &BTreeMap<&str, Vec<(&VocalSyncAnchor, i64, i64)>>,
-    asset_id: &str,
+    asset_anchors: Option<&[(&VocalSyncAnchor, i64, i64)]>,
     slot_s: i64,
     slot_e: i64,
     src_start: i64,
 ) -> Option<(i64, i64, Id)> {
-    let anchors = anchors_by_asset.get(asset_id)?;
+    let anchors = asset_anchors?;
     for (anc, src_f, song_f) in anchors {
         if *song_f >= slot_s && *song_f < slot_e {
             let actual_tl = slot_s + (*src_f - src_start);
@@ -691,6 +809,8 @@ fn build_slot_candidates(
     fps: Fps,
     excluded_out: &mut Vec<RejectedCandidateTrace>,
 ) -> (Vec<SlotChoice>, Option<(ConflictCode, i64, Option<i64>, Option<i64>)>) {
+    const MAX_SLOT_CANDIDATES: usize = 12;
+
     let dur = slot.end - slot.start;
     let Some(role_segs) = segs_by_role.get(&slot.role) else {
         return (
@@ -703,8 +823,28 @@ fn build_slot_candidates(
     let orig_tl_s = to_frame(&orig_clip.tl_range.start, fps).unwrap_or(0);
     let orig_equiv_src_s = orig_src_s + (slot.start - orig_tl_s);
 
-    let mut scored: Vec<(i64, usize, i64)> = Vec::new();
-    let mut offsets: Vec<i64> = Vec::new();
+    let start_on_beat_bonus: i64 = if beat_frames.contains(&slot.start) {
+        match plan.priority_mode {
+            HypothesisPriorityMode::BeatDynamicEnergy
+            | HypothesisPriorityMode::ReactionSnappy => 2_500,
+            _ => 1_200,
+        }
+    } else {
+        0
+    };
+    let pref_sr = slot.preferred_sub_role.as_deref();
+    let has_anchors = !anchors_by_asset.is_empty();
+    let has_avoid = !avoid_choices.is_empty();
+
+    let cmp_cand = |a: &(i64, usize, i64), b: &(i64, usize, i64)| {
+        b.0.cmp(&a.0)
+            .then_with(|| role_segs[a.1].asset_id.cmp(&role_segs[b.1].asset_id))
+            .then_with(|| a.2.cmp(&b.2))
+            .then_with(|| a.1.cmp(&b.1))
+    };
+
+    let mut top: Vec<(i64, usize, i64)> = Vec::with_capacity(MAX_SLOT_CANDIDATES + 1);
+    let mut offsets: Vec<i64> = Vec::with_capacity(4);
     let mut best_shortage: Option<i64> = None;
     let mut sync_drift_err: Option<i64> = None;
 
@@ -733,7 +873,11 @@ fn build_slot_candidates(
         offsets.clear();
         offsets.push(seg.src_start_frame);
 
-        let asset_anchors = anchors_by_asset.get(seg.asset_id.as_str()).map(Vec::as_slice);
+        let asset_anchors = if has_anchors {
+            anchors_by_asset.get(seg.asset_id.as_str()).map(Vec::as_slice)
+        } else {
+            None
+        };
         if let Some(ancs) = asset_anchors {
             for (_anc, src_f, song_f) in ancs {
                 if *song_f >= slot.start && *song_f < slot.end {
@@ -756,9 +900,23 @@ fn build_slot_candidates(
         offsets.sort_unstable();
         offsets.dedup();
 
+        let mut base_score: i64 = 1_000 + start_on_beat_bonus;
+        if seg.human_verified {
+            base_score += 400;
+        }
+        if let Some(psr) = pref_sr
+            && seg.sub_role.as_deref() == Some(psr)
+        {
+            base_score += 600;
+        }
+        let same_as_orig_asset = seg.asset_id == orig_clip.asset_id;
+        if !same_as_orig_asset {
+            base_score += 2_500;
+        }
+
         for &src_s in &offsets {
             if let Some((drift, tol, anc_id)) =
-                check_anchor_drift(anchors_by_asset, &seg.asset_id, slot.start, slot.end, src_s)
+                check_anchor_drift(asset_anchors, slot.start, slot.end, src_s)
             {
                 sync_drift_err = Some(sync_drift_err.map_or(drift, |prev| {
                     if drift.abs() < prev.abs() { drift } else { prev }
@@ -780,22 +938,7 @@ fn build_slot_candidates(
                 continue;
             }
 
-            let mut score: i64 = 1_000;
-            if seg.human_verified {
-                score += 400;
-            }
-            if let Some(pref_sr) = &slot.preferred_sub_role
-                && seg.sub_role.as_deref() == Some(pref_sr.as_str())
-            {
-                score += 600;
-            }
-            if beat_frames.contains(&slot.start) {
-                score += match plan.priority_mode {
-                    HypothesisPriorityMode::BeatDynamicEnergy
-                    | HypothesisPriorityMode::ReactionSnappy => 2_500,
-                    _ => 1_200,
-                };
-            }
+            let mut score = base_score;
             if let Some(ancs) = asset_anchors {
                 for (_anc, src_f, song_f) in ancs {
                     if *song_f >= slot.start && *song_f < slot.end {
@@ -810,17 +953,16 @@ fn build_slot_candidates(
                     }
                 }
             }
-            // Prefer fresh assets different from original timeline clip
-            if seg.asset_id != orig_clip.asset_id {
-                score += 2_500;
-            } else if src_s != orig_equiv_src_s {
-                score += 900;
-            } else {
-                score -= 1_200;
+            if same_as_orig_asset {
+                if src_s != orig_equiv_src_s {
+                    score += 900;
+                } else {
+                    score -= 1_200;
+                }
             }
 
             // Hypothesis B actively contrasts against Hypothesis A's choices
-            if !avoid_choices.is_empty() {
+            if has_avoid {
                 if avoid_choices.contains(&(slot.start, slot.end, seg.asset_id.as_str(), src_s)) {
                     score -= 9_000;
                 } else {
@@ -828,19 +970,24 @@ fn build_slot_candidates(
                 }
             }
 
-            scored.push((score, seg_idx, src_s));
+            let cand = (score, seg_idx, src_s);
+            if top.len() == MAX_SLOT_CANDIDATES {
+                let worst = &top[MAX_SLOT_CANDIDATES - 1];
+                if score < worst.0
+                    || (score == worst.0 && cmp_cand(&cand, worst) != std::cmp::Ordering::Less)
+                {
+                    continue;
+                }
+            }
+            let pos = top.partition_point(|x| cmp_cand(x, &cand) == std::cmp::Ordering::Less);
+            top.insert(pos, cand);
+            if top.len() > MAX_SLOT_CANDIDATES {
+                top.pop();
+            }
         }
     }
 
-    scored.sort_by(|a, b| {
-        b.0.cmp(&a.0)
-            .then_with(|| role_segs[a.1].asset_id.cmp(&role_segs[b.1].asset_id))
-            .then_with(|| a.2.cmp(&b.2))
-    });
-    // Keep bounded top candidates per slot for fast deterministic search
-    scored.truncate(12);
-
-    let candidates: Vec<SlotChoice> = scored
+    let candidates: Vec<SlotChoice> = top
         .into_iter()
         .map(|(score, seg_idx, src_s)| SlotChoice {
             slot_start: slot.start,
@@ -1179,20 +1326,77 @@ fn materialize_branch(
     }
 }
 
+/// Builds a semantically equivalent verification view of `before` containing the exact
+/// `timeline`, `lock_table`, `cumulative_protected_set`, and all referenced (or malformed/duplicate)
+/// assets while omitting unreferenced pool assets and `segment_tags`.
+///
+/// `apply_bundles_on_clone`, `LockEngine`, `DiffEngine`, `state_hash`, and `frame_map_hash` never
+/// read `segment_tags`, and only inspect assets referenced by clips, branch ops, or vocal anchors
+/// (plus duration/duplicate validation in `validate_project`).
+fn compact_verification_project(before: &Project, branch: &CandidateBranch) -> Project {
+    let mut needed_assets: BTreeSet<&str> = BTreeSet::new();
+    for c in &before.timeline.clips {
+        needed_assets.insert(c.asset_id.as_str());
+    }
+    for b in &branch.bundles {
+        for op in &b.ops {
+            if let Some(aid) = &op.new_asset_id {
+                needed_assets.insert(aid.as_str());
+            }
+        }
+    }
+    for anc in &before.timeline.markers.vocal_sync_anchors {
+        needed_assets.insert(anc.asset_id.as_str());
+    }
+
+    let mut seen_ids: BTreeSet<&str> = BTreeSet::new();
+    let mut duplicate_ids: BTreeSet<&str> = BTreeSet::new();
+    for a in &before.assets {
+        if !seen_ids.insert(a.asset_id.as_str()) {
+            duplicate_ids.insert(a.asset_id.as_str());
+        }
+    }
+
+    let mut assets = Vec::with_capacity(needed_assets.len() + duplicate_ids.len());
+    for a in &before.assets {
+        let keep = needed_assets.contains(a.asset_id.as_str())
+            || duplicate_ids.contains(a.asset_id.as_str())
+            || a.duration.num <= 0
+            || a.source_start.add(&a.duration).is_err();
+        if keep {
+            assets.push(a.clone());
+        }
+    }
+
+    Project {
+        schema_version: before.schema_version.clone(),
+        project_id: before.project_id.clone(),
+        current_rev: before.current_rev,
+        audit_seq: before.audit_seq,
+        active_branch_id: before.active_branch_id.clone(),
+        assets,
+        segment_tags: Vec::new(),
+        timeline: before.timeline.clone(),
+        lock_table: before.lock_table.clone(),
+        cumulative_protected_set: before.cumulative_protected_set.clone(),
+    }
+}
+
 pub fn verify_branch_on_clone(
     before: &Project,
     intent: &EditIntent,
     branch: &CandidateBranch,
 ) -> Result<(BranchVerificationSummary, Option<Vec<DiagnosticEnvelope>>), SolverError> {
+    let compact = compact_verification_project(before, branch);
     let selected: Vec<Id> = branch.bundles.iter().map(|b| b.bundle_id.clone()).collect();
     let ph = payload_hash(branch, &selected, &[])
         .map_err(|e| SolverError::Core(format!("payload_hash: {e}")))?;
     let req = ApplyRequest {
         request_id: format!("req_verify_{}", branch.branch_id),
         idempotency_key: format!("idem_verify_{}", branch.branch_id),
-        project_id: before.project_id.clone(),
+        project_id: compact.project_id.clone(),
         intent_id: intent.intent_id.clone(),
-        base_rev: before.current_rev,
+        base_rev: compact.current_rev,
         branch_id: branch.branch_id.clone(),
         selected_bundle_ids: selected,
         explicit_flash_confirm_ranges: Vec::new(),
@@ -1200,22 +1404,35 @@ pub fn verify_branch_on_clone(
         approval_source: ApprovalSource::CliHuman,
     };
 
-    let outcome = apply_bundles_on_clone(before, intent, branch, &req, before.current_rev + 1)
-        .map_err(|e| SolverError::Core(format!("apply_bundles_on_clone: {e}")))?;
+    let mut outcome =
+        apply_bundles_on_clone(&compact, intent, branch, &req, compact.current_rev + 1)
+            .map_err(|e| SolverError::Core(format!("apply_bundles_on_clone: {e}")))?;
+    if compact.assets.len() < before.assets.len()
+        && matches!(
+            &outcome,
+            ApplySimOutcome::Rejected { diagnostics, .. }
+                if diagnostics
+                    .iter()
+                    .any(|d| d.diagnostic.primary_code == ConflictCode::SourceShortage)
+        )
+    {
+        outcome = apply_bundles_on_clone(before, intent, branch, &req, before.current_rev + 1)
+            .map_err(|e| SolverError::Core(format!("apply_bundles_on_clone: {e}")))?;
+    }
 
     let after = match outcome {
         ApplySimOutcome::Ready { after, .. } => after,
         ApplySimOutcome::Pending { diagnostics, .. }
         | ApplySimOutcome::Rejected { diagnostics, .. } => {
-            let dummy_diff = DiffEngine::diff(before, before, &intent.allowed_ranges, &[])
+            let dummy_diff = DiffEngine::diff(&compact, &compact, &intent.allowed_ranges, &[])
                 .map_err(|e| SolverError::Core(format!("diff: {e}")))?;
             return Ok((
                 BranchVerificationSummary {
                     branch_id: branch.branch_id.clone(),
                     hypothesis_label: branch.hypothesis_label.clone(),
-                    frame_map_hash: frame_map_hash(before)
+                    frame_map_hash: frame_map_hash(&compact)
                         .map_err(|e| SolverError::Core(e.to_string()))?,
-                    state_hash_after: state_hash(before)
+                    state_hash_after: state_hash(&compact)
                         .map_err(|e| SolverError::Core(e.to_string()))?,
                     all_15_invariants_clean: false,
                     individual_bundle_apply_ok: false,
@@ -1233,13 +1450,13 @@ pub fn verify_branch_on_clone(
     };
 
     let diff_report =
-        DiffEngine::diff_with_confirmations(before, &after, &intent.allowed_ranges, &[], &[])
+        DiffEngine::diff_with_confirmations(&compact, &after, &intent.allowed_ranges, &[], &[])
             .map_err(|e| SolverError::Core(format!("DiffEngine: {e}")))?;
     let inv_clean = all_15_invariants_clean(&diff_report.invariants_check)
         && diff_report.first_mismatch.is_none();
 
     let individual_ok = if branch.bundles.len() <= 1 {
-        // Full apply above already simulated the lone bundle identically on `before`.
+        // Full apply above already simulated the lone bundle identically on `compact`.
         true
     } else {
         let mut ok = true;
@@ -1250,18 +1467,23 @@ pub fn verify_branch_on_clone(
             let single_req = ApplyRequest {
                 request_id: format!("req_single_{}", b.bundle_id),
                 idempotency_key: format!("idem_single_{}", b.bundle_id),
-                project_id: before.project_id.clone(),
+                project_id: compact.project_id.clone(),
                 intent_id: intent.intent_id.clone(),
-                base_rev: before.current_rev,
+                base_rev: compact.current_rev,
                 branch_id: branch.branch_id.clone(),
                 selected_bundle_ids: single_sel,
                 explicit_flash_confirm_ranges: Vec::new(),
                 payload_hash: single_ph,
                 approval_source: ApprovalSource::CliHuman,
             };
-            let s_out =
-                apply_bundles_on_clone(before, intent, branch, &single_req, before.current_rev + 1)
-                    .map_err(|e| SolverError::Core(format!("single apply: {e}")))?;
+            let s_out = apply_bundles_on_clone(
+                &compact,
+                intent,
+                branch,
+                &single_req,
+                compact.current_rev + 1,
+            )
+            .map_err(|e| SolverError::Core(format!("single apply: {e}")))?;
             if !matches!(s_out, ApplySimOutcome::Ready { .. }) {
                 ok = false;
                 break;
@@ -1296,6 +1518,141 @@ pub fn verify_branch_on_clone(
 }
 
 #[allow(clippy::too_many_arguments)]
+fn eval_partition_for_span(
+    part: &[CutSlot],
+    span: &EditableClipSpan<'_>,
+    plan: &AbstractHypothesisPlan,
+    segs_by_role: &BTreeMap<AssetRole, Vec<&EligibleSegment>>,
+    anchors_by_asset: &BTreeMap<&str, Vec<(&VocalSyncAnchor, i64, i64)>>,
+    beat_frames: &BTreeSet<i64>,
+    avoid_choices: &BTreeSet<(i64, i64, &str, i64)>,
+    fps: Fps,
+    node_budget: usize,
+    distinct_assets: usize,
+    excluded_out: &mut Vec<RejectedCandidateTrace>,
+) -> Result<Vec<SlotChoice>, Option<DiagnosticEnvelope>> {
+    let mut slot_cands = Vec::with_capacity(part.len());
+    for cut in part {
+        let (cands, err) = build_slot_candidates(
+            cut,
+            span.orig_clip,
+            plan,
+            segs_by_role,
+            anchors_by_asset,
+            beat_frames,
+            avoid_choices,
+            fps,
+            excluded_out,
+        );
+        if let Some((code, short, short_opt, drift_opt)) = err {
+            let mut d = empty_detail();
+            d.at_time = Some(frames_t(span.span_start, fps));
+            d.affected_ranges = vec![TimeRange {
+                start: frames_t(span.span_start, fps),
+                end: frames_t(span.span_end, fps),
+            }];
+            d.shortage_frames = short_opt.or(if short > 0 { Some(short) } else { None });
+            if code == ConflictCode::SourceShortage {
+                d.suggested_resolutions = vec!["ADD_LONGER_ELIGIBLE_TAKE".into()];
+            } else if code == ConflictCode::SyncDrift {
+                d.suggested_resolutions = vec!["REALIGN_VOCAL_ANCHOR_OR_ALT_TAKE".into()];
+            }
+            return Err(Some(make_diag(code, vec![], drift_opt, d)));
+        }
+        slot_cands.push(cands);
+    }
+
+    let mut best_score = i64::MIN;
+    let mut best_choices = None;
+    let mut cur_choices = Vec::with_capacity(slot_cands.len());
+    let mut nodes = 0usize;
+    search_plan_dfs(
+        &slot_cands,
+        0,
+        None,
+        0,
+        &mut cur_choices,
+        &mut best_score,
+        &mut best_choices,
+        &mut nodes,
+        node_budget,
+        distinct_assets,
+    );
+    match best_choices {
+        Some(choices) => Ok(choices),
+        None => Err(None),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evaluate_combo_candidate<'a>(
+    project: &Project,
+    intent: &EditIntent,
+    plan: &AbstractHypothesisPlan,
+    hyp_tag: &str,
+    spans: &[EditableClipSpan<'a>],
+    primary_choices: &[Vec<SlotChoice>],
+    override_span: Option<(usize, &[SlotChoice])>,
+    forbidden_fm_hash: Option<&str>,
+    before_fm_hash: Option<&str>,
+    fps: Fps,
+    last_failure_diag: &mut Option<DiagnosticEnvelope>,
+    fallback_identity_branch: &mut Option<(
+        CandidateBranch,
+        BranchVerificationSummary,
+        Vec<SlotChoice>,
+    )>,
+    blocked_by_contrast_hash: &mut bool,
+) -> Result<Option<(CandidateBranch, BranchVerificationSummary, Vec<SlotChoice>)>, SolverError> {
+    let mut assignments = Vec::with_capacity(spans.len());
+    let mut flat_choices = Vec::new();
+    for (si, span) in spans.iter().enumerate() {
+        let chs: &[SlotChoice] = match override_span {
+            Some((osi, alt)) if osi == si => alt,
+            _ => primary_choices[si].as_slice(),
+        };
+        flat_choices.extend(chs.iter().cloned());
+        assignments.push(BundleAssignment {
+            span,
+            choices: chs.to_vec(),
+        });
+    }
+
+    let branch = materialize_branch(project, intent, plan, hyp_tag, &assignments, fps);
+    let (ver, rej_diags) = verify_branch_on_clone(project, intent, &branch)?;
+    if let Some(diags) = rej_diags {
+        *last_failure_diag = diags.into_iter().next();
+        return Ok(None);
+    }
+    if !ver.all_15_invariants_clean {
+        *last_failure_diag = Some(invariant_failure_diagnostic(
+            &ver.diff_report.invariants_check,
+            ver.diff_report.first_mismatch.is_some(),
+            intent,
+        ));
+        return Ok(None);
+    }
+    if let Some(f_hash) = forbidden_fm_hash
+        && ver.frame_map_hash == f_hash
+    {
+        *blocked_by_contrast_hash = true;
+        return Ok(None);
+    }
+    // Prefer a branch that changes frame_map_hash when alternatives exist,
+    // but retain the first valid verified identity branch so single-feasible
+    // intents (e.g. IMP-20) still emit SingleSolution + blockers instead of NoSolution.
+    if let Some(b_hash) = before_fm_hash
+        && ver.frame_map_hash == b_hash
+    {
+        if fallback_identity_branch.is_none() {
+            *fallback_identity_branch = Some((branch, ver, flat_choices));
+        }
+        return Ok(None);
+    }
+    Ok(Some((branch, ver, flat_choices)))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn solve_single_hypothesis<'a>(
     project: &Project,
     intent: &EditIntent,
@@ -1303,6 +1660,7 @@ fn solve_single_hypothesis<'a>(
     hyp_tag: &str,
     spans: &[EditableClipSpan<'a>],
     segs_by_role: &BTreeMap<AssetRole, Vec<&EligibleSegment>>,
+    distinct_assets_by_role: &BTreeMap<AssetRole, usize>,
     anchors_by_asset: &BTreeMap<&str, Vec<(&VocalSyncAnchor, i64, i64)>>,
     beat_frames: &BTreeSet<i64>,
     avoid_choices: &BTreeSet<(i64, i64, &str, i64)>,
@@ -1324,17 +1682,21 @@ fn solve_single_hypothesis<'a>(
         None
     };
 
-    let mut span_partition_choices: Vec<Vec<Vec<SlotChoice>>> = Vec::with_capacity(spans.len());
+    let mut primary_choices: Vec<Vec<SlotChoice>> = Vec::with_capacity(spans.len());
+    let mut remaining_partitions: Vec<(Vec<Vec<CutSlot>>, usize)> = Vec::with_capacity(spans.len());
     let mut last_failure_diag: Option<DiagnosticEnvelope> = None;
 
+    // Phase 1: Lazily find the first valid partition per span; keep remaining partitions unevaluated
+    // unless the primary combination fails verification or collides with forbidden/identity hashes.
     for (span_idx, span) in spans.iter().enumerate() {
         let (slot_role, pref_sr) = choose_slot_role(span, plan, span_idx);
         let role_segs = segs_by_role.get(&slot_role);
         let max_seg_dur = role_segs
             .map(|v| v.iter().map(|s| s.duration_frames).max().unwrap_or(0))
             .unwrap_or(0);
-        let distinct_assets = role_segs
-            .map(|v| v.iter().map(|s| s.asset_id.as_str()).collect::<BTreeSet<_>>().len())
+        let distinct_assets = distinct_assets_by_role
+            .get(&slot_role)
+            .copied()
             .unwrap_or(0);
 
         let beats_in_span: Vec<i64> = beat_frames
@@ -1352,89 +1714,46 @@ fn solve_single_hypothesis<'a>(
             pref_sr,
         );
 
-        let mut valid_for_span = Vec::new();
-        for part in partitions {
-            let mut slot_cands = Vec::with_capacity(part.len());
-            let mut part_err: Option<(ConflictCode, i64, Option<i64>, Option<i64>)> = None;
-
-            for cut in &part {
-                let (cands, err) = build_slot_candidates(
-                    cut,
-                    span.orig_clip,
-                    plan,
-                    segs_by_role,
-                    anchors_by_asset,
-                    beat_frames,
-                    avoid_choices,
-                    fps,
-                    excluded_out,
-                );
-                if let Some(e) = err {
-                    part_err = Some(e);
-                    break;
-                }
-                slot_cands.push(cands);
-            }
-
-            if let Some((code, short, short_opt, drift_opt)) = part_err {
-                let mut d = empty_detail();
-                d.at_time = Some(frames_t(span.span_start, fps));
-                d.affected_ranges = vec![TimeRange {
-                    start: frames_t(span.span_start, fps),
-                    end: frames_t(span.span_end, fps),
-                }];
-                d.shortage_frames = short_opt.or(if short > 0 { Some(short) } else { None });
-                if code == ConflictCode::SourceShortage {
-                    d.suggested_resolutions = vec!["ADD_LONGER_ELIGIBLE_TAKE".into()];
-                } else if code == ConflictCode::SyncDrift {
-                    d.suggested_resolutions = vec!["REALIGN_VOCAL_ANCHOR_OR_ALT_TAKE".into()];
-                }
-                last_failure_diag = Some(make_diag(code, vec![], drift_opt, d));
-                continue;
-            }
-
-            let mut best_score = i64::MIN;
-            let mut best_choices = None;
-            let mut cur_choices = Vec::with_capacity(slot_cands.len());
-            let mut nodes = 0usize;
-            search_plan_dfs(
-                &slot_cands,
-                0,
-                None,
-                0,
-                &mut cur_choices,
-                &mut best_score,
-                &mut best_choices,
-                &mut nodes,
+        let mut found_idx: Option<usize> = None;
+        let mut found_choices: Option<Vec<SlotChoice>> = None;
+        for (p_idx, part) in partitions.iter().enumerate() {
+            match eval_partition_for_span(
+                part.as_slice(),
+                span,
+                plan,
+                segs_by_role,
+                anchors_by_asset,
+                beat_frames,
+                avoid_choices,
+                fps,
                 node_budget,
                 distinct_assets,
-            );
-            if let Some(choices) = best_choices {
-                valid_for_span.push(choices);
+                excluded_out,
+            ) {
+                Ok(choices) => {
+                    found_idx = Some(p_idx);
+                    found_choices = Some(choices);
+                    break;
+                }
+                Err(Some(diag)) => {
+                    last_failure_diag = Some(diag);
+                }
+                Err(None) => {}
             }
         }
 
-        if valid_for_span.is_empty() {
+        let (Some(p_idx), Some(choices)) = (found_idx, found_choices) else {
             let diag = last_failure_diag.unwrap_or_else(|| {
                 let mut d = empty_detail();
                 d.at_time = Some(frames_t(span.span_start, fps));
                 make_diag(ConflictCode::SourceShortage, vec![], None, d)
             });
             return Ok(Err(diag));
-        }
-        span_partition_choices.push(valid_for_span);
-    }
+        };
 
-    // Try combinations across spans (usually 1-2 partition variants per span, keeping deterministic order).
-    // Start with index 0 for each span, then perturb individual spans to achieve distinct frame_map_hash if needed.
-    let mut candidate_combos: Vec<Vec<usize>> = Vec::new();
-    candidate_combos.push(vec![0; spans.len()]);
-    for si in 0..spans.len() {
-        for pi in 1..span_partition_choices[si].len() {
-            let mut combo = vec![0; spans.len()];
-            combo[si] = pi;
-            candidate_combos.push(combo);
-        }
+        primary_choices.push(choices);
+        let tail: Vec<Vec<CutSlot>> = partitions.into_iter().skip(p_idx + 1).collect();
+        remaining_partitions.push((tail, distinct_assets));
     }
 
     let mut fallback_identity_branch: Option<(
@@ -1444,45 +1763,67 @@ fn solve_single_hypothesis<'a>(
     )> = None;
     let mut blocked_by_contrast_hash = false;
 
-    for combo in candidate_combos {
-        let mut assignments = Vec::with_capacity(spans.len());
-        let mut flat_choices = Vec::new();
-        for (si, &pi) in combo.iter().enumerate() {
-            let chs = &span_partition_choices[si][pi];
-            flat_choices.extend(chs.iter().cloned());
-            assignments.push(BundleAssignment {
-                span: &spans[si],
-                choices: chs.clone(),
-            });
-        }
+    // Phase 2: Try primary combination first.
+    if let Some(ok) = evaluate_combo_candidate(
+        project,
+        intent,
+        plan,
+        hyp_tag,
+        spans,
+        &primary_choices,
+        None,
+        forbidden_fm_hash,
+        before_fm_hash.as_deref(),
+        fps,
+        &mut last_failure_diag,
+        &mut fallback_identity_branch,
+        &mut blocked_by_contrast_hash,
+    )? {
+        return Ok(Ok(ok));
+    }
 
-        let branch = materialize_branch(project, intent, plan, hyp_tag, &assignments, fps);
-        let (ver, rej_diags) = verify_branch_on_clone(project, intent, &branch)?;
-        if let Some(diags) = rej_diags {
-            last_failure_diag = diags.into_iter().next();
-            continue;
-        }
-        if !ver.all_15_invariants_clean {
-            continue;
-        }
-        if let Some(f_hash) = forbidden_fm_hash
-            && ver.frame_map_hash == f_hash
-        {
-            blocked_by_contrast_hash = true;
-            continue;
-        }
-        // Prefer a branch that changes frame_map_hash when alternatives exist,
-        // but retain the first valid verified identity branch so single-feasible
-        // intents (e.g. IMP-20) still emit SingleSolution + blockers instead of NoSolution.
-        if let Some(ref b_hash) = before_fm_hash
-            && ver.frame_map_hash == *b_hash
-        {
-            if fallback_identity_branch.is_none() {
-                fallback_identity_branch = Some((branch, ver, flat_choices));
+    // Phase 3: Lazily evaluate alternate partitions per span in deterministic order.
+    for si in 0..spans.len() {
+        let (ref tail_parts, distinct_assets) = remaining_partitions[si];
+        for part in tail_parts {
+            match eval_partition_for_span(
+                part.as_slice(),
+                &spans[si],
+                plan,
+                segs_by_role,
+                anchors_by_asset,
+                beat_frames,
+                avoid_choices,
+                fps,
+                node_budget,
+                distinct_assets,
+                excluded_out,
+            ) {
+                Ok(alt_choices) => {
+                    if let Some(ok) = evaluate_combo_candidate(
+                        project,
+                        intent,
+                        plan,
+                        hyp_tag,
+                        spans,
+                        &primary_choices,
+                        Some((si, alt_choices.as_slice())),
+                        forbidden_fm_hash,
+                        before_fm_hash.as_deref(),
+                        fps,
+                        &mut last_failure_diag,
+                        &mut fallback_identity_branch,
+                        &mut blocked_by_contrast_hash,
+                    )? {
+                        return Ok(Ok(ok));
+                    }
+                }
+                Err(Some(diag)) => {
+                    last_failure_diag = Some(diag);
+                }
+                Err(None) => {}
             }
-            continue;
         }
-        return Ok(Ok((branch, ver, flat_choices)));
     }
 
     if let Some(fallback) = fallback_identity_branch {
@@ -1513,8 +1854,9 @@ pub fn solve_stage3(
     node_budget: usize,
 ) -> Result<Stage3Outcome, SolverError> {
     let project = &ctx.prepared_project;
-    let orig_state_hash =
-        state_hash(project).map_err(|e| SolverError::Core(format!("state_hash: {e}")))?;
+    let orig_state_hash = || -> Result<String, SolverError> {
+        state_hash(project).map_err(|e| SolverError::Core(format!("state_hash: {e}")))
+    };
     let fps = project.timeline.sequence.fps;
     let target_frames = to_frame(&project.timeline.sequence.target_duration, fps)?;
 
@@ -1526,7 +1868,7 @@ pub fn solve_stage3(
             intent.base_rev, project.current_rev
         )];
         return Ok(no_solution_report(
-            orig_state_hash,
+            orig_state_hash()?,
             vec![make_diag(ConflictCode::StaleRevision, vec![], None, d)],
             Vec::new(),
             vec![ManualAlternative {
@@ -1542,7 +1884,7 @@ pub fn solve_stage3(
         let mut d = empty_detail();
         d.suggested_resolutions = vec!["SPECIFY_TARGET_TRACKS".into()];
         return Ok(no_solution_report(
-            orig_state_hash,
+            orig_state_hash()?,
             vec![make_diag(ConflictCode::GapOrDuration, vec![], None, d)],
             Vec::new(),
             vec![ManualAlternative {
@@ -1557,7 +1899,7 @@ pub fn solve_stage3(
             let mut d = empty_detail();
             d.suggested_resolutions = vec![format!("UNKNOWN_TARGET_TRACK:{tid}")];
             return Ok(no_solution_report(
-                orig_state_hash,
+                orig_state_hash()?,
                 vec![make_diag(ConflictCode::GapOrDuration, vec![], None, d)],
                 Vec::new(),
                 vec![ManualAlternative {
@@ -1575,7 +1917,7 @@ pub fn solve_stage3(
             let mut d = empty_detail();
             d.suggested_resolutions = vec!["PROTECT_MASTER_AND_GUIDE_AUDIO".into()];
             return Ok(no_solution_report(
-                orig_state_hash,
+                orig_state_hash()?,
                 vec![make_diag(ConflictCode::GuideAudioLeak, vec![], None, d)],
                 Vec::new(),
                 vec![ManualAlternative {
@@ -1592,7 +1934,7 @@ pub fn solve_stage3(
         let mut d = empty_detail();
         d.suggested_resolutions = vec!["SPECIFY_ALLOWED_RANGES".into()];
         return Ok(no_solution_report(
-            orig_state_hash,
+            orig_state_hash()?,
             vec![make_diag(ConflictCode::BoundaryIntrusion, vec![], None, d)],
             Vec::new(),
             vec![ManualAlternative {
@@ -1609,7 +1951,7 @@ pub fn solve_stage3(
             d.affected_ranges = vec![*r];
             d.suggested_resolutions = vec!["FIX_EMPTY_OR_REVERSED_RANGE".into()];
             return Ok(no_solution_report(
-                orig_state_hash,
+                orig_state_hash()?,
                 vec![make_diag(
                     ConflictCode::GapOrDuration,
                     vec![ConflictCode::BoundaryIntrusion],
@@ -1632,7 +1974,7 @@ pub fn solve_stage3(
             d.affected_ranges = vec![*r];
             d.suggested_resolutions = vec!["CLAMP_TO_SEQUENCE_DURATION".into()];
             return Ok(no_solution_report(
-                orig_state_hash,
+                orig_state_hash()?,
                 vec![make_diag(
                     ConflictCode::BoundaryIntrusion,
                     vec![ConflictCode::GapOrDuration],
@@ -1653,7 +1995,7 @@ pub fn solve_stage3(
         let mut d = empty_detail();
         d.suggested_resolutions = intent_viols.into_iter().map(|v| v.path).collect();
         return Ok(no_solution_report(
-            orig_state_hash,
+            orig_state_hash()?,
             vec![make_diag(ConflictCode::BoundaryIntrusion, vec![], None, d)],
             Vec::new(),
             Vec::new(),
@@ -1671,7 +2013,7 @@ pub fn solve_stage3(
             blocking_diags
         };
         return Ok(no_solution_report(
-            orig_state_hash,
+            orig_state_hash()?,
             diags,
             Vec::new(),
             manual_alts,
@@ -1718,7 +2060,7 @@ pub fn solve_stage3(
                 .collect(),
         });
         return Ok(no_solution_report(
-            orig_state_hash,
+            orig_state_hash()?,
             vec![make_diag(code, vec![], None, d)],
             Vec::new(),
             manual_alts,
@@ -1729,6 +2071,19 @@ pub fn solve_stage3(
     let mut segs_by_role: BTreeMap<AssetRole, Vec<&EligibleSegment>> = BTreeMap::new();
     for seg in &ctx.eligible_segments {
         segs_by_role.entry(seg.role).or_default().push(seg);
+    }
+    let mut distinct_assets_by_role: BTreeMap<AssetRole, usize> = BTreeMap::new();
+    for (&role, segs) in &segs_by_role {
+        // `ctx.eligible_segments` is sorted by `asset_id`, so distinct assets can be counted linearly.
+        let mut count = 0usize;
+        let mut prev_id: Option<&str> = None;
+        for seg in segs {
+            if prev_id != Some(seg.asset_id.as_str()) {
+                count += 1;
+                prev_id = Some(seg.asset_id.as_str());
+            }
+        }
+        distinct_assets_by_role.insert(role, count);
     }
 
     let mut anchors_by_asset: BTreeMap<&str, Vec<(&VocalSyncAnchor, i64, i64)>> = BTreeMap::new();
@@ -1760,6 +2115,7 @@ pub fn solve_stage3(
         "A",
         &spans,
         &segs_by_role,
+        &distinct_assets_by_role,
         &anchors_by_asset,
         &beat_frames,
         &empty_avoid,
@@ -1778,7 +2134,7 @@ pub fn solve_stage3(
                 target_ids: Vec::new(),
             });
             return Ok(no_solution_report(
-                orig_state_hash,
+                orig_state_hash()?,
                 vec![diag_a],
                 excluded_traces,
                 manual_alts,
@@ -1798,6 +2154,7 @@ pub fn solve_stage3(
         "B",
         &spans,
         &segs_by_role,
+        &distinct_assets_by_role,
         &anchors_by_asset,
         &beat_frames,
         &avoid_set,

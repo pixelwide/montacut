@@ -39,7 +39,11 @@ impl Stage1Summary {
         for seg in &ctx.eligible_segments {
             *available_roles.entry(seg.role).or_insert(0) += 1;
             if let Some(sr) = &seg.sub_role {
-                *available_sub_roles.entry(sr.clone()).or_insert(0) += 1;
+                if let Some(cnt) = available_sub_roles.get_mut(sr.as_str()) {
+                    *cnt += 1;
+                } else {
+                    available_sub_roles.insert(sr.clone(), 1);
+                }
             }
         }
         let mut section_labels: BTreeSet<String> = BTreeSet::new();

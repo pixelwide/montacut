@@ -10,6 +10,7 @@ use montacut_ir::model::{
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{Fps, Fraction, RationalTime, Speed, TimeRange};
+use montacut_ir::validate::validate_project;
 use montacut_solver::{
     SolverOutcomeKind, Stage1Overrides, report_contains_conflict_code, run_solver_pipeline,
 };
@@ -860,8 +861,15 @@ fn imp_19_stale_revision_rejected() {
 #[test]
 fn imp_20_single_feasible_solution_reports_blockers_without_fake_second_branch() {
     let (mut project, ruleset, mut intent) = base_fixture();
-    // Restrict eligible pool to 1 take of exact slot length 96f, and disable internal_cuts
+    // Restrict eligible pool to 1 take of exact slot length 96f, and disable internal_cuts.
+    // Rebind out-of-range clip clp_v1_02 from removed ast_dance_2 to ast_dance_1 so the project
+    // remains IR-valid (otherwise DiffEngine always flags unusable_take_selected=1 outside allowed_ranges).
     project.assets.retain(|a| a.asset_id != "ast_dance_2");
+    for c in &mut project.timeline.clips {
+        if c.asset_id == "ast_dance_2" {
+            c.asset_id = "ast_dance_1".into();
+        }
+    }
     project.segment_tags.retain(|t| t.asset_id == "ast_dance_1");
     project.segment_tags[0].src_range = r30(0, 96);
     for a in &mut project.assets {
@@ -869,6 +877,11 @@ fn imp_20_single_feasible_solution_reports_blockers_without_fake_second_branch()
             a.duration = t30(96);
         }
     }
+    rebuild_cps(&mut project);
+    assert!(
+        validate_project(&project).is_empty(),
+        "IMP-20 input project must be IR-valid"
+    );
     intent.allowed_properties = vec!["asset_selection".into()];
 
     let before_hash = state_hash(&project).unwrap();

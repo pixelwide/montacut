@@ -69,6 +69,21 @@
 
 (`PENDING_MAC2_REVERIFY`: 맥 2호기 재검증 전까지 빌드/테스트 통과 선언 금지)
 
+### 2-3. DEV-U09-FIX3 (IMP-20 잔여 `NoSolution` 확정 수정 + 디버그 `solve-bench` p95 근본 단축)
+
+맥 2호기 검수(`test-u09fix2-8236594.log`, HEAD `8236594`)에서 동일 2건이 재실패함에 따라 추측을 배제하고 픽스처→`prepare_stage1`→`solve_stage3`→`verify_branch_on_clone`→`DiffEngine`/`validate_project` 전 경로를 코드로 추적해 확정 수정하였다(상세 경로 추적·수정 커밋 해시는 `design-collab/DEV-U09-FIX3-DONE.md` 참조):
+- **실패 1 (`imp_20_single_feasible_solution_reports_blockers_without_fake_second_branch`)**:
+  - 확정 원인: `engine/crates/montacut-solver/tests/solver_impossible_20.rs`의 `base_fixture()`가 `intent.allowed_ranges`(`[96, 192)`) 바깥 클립 `clp_v1_02`(`192..288`)에 `asset_id: "ast_dance_2"`를 바인딩해 두는데, `imp_20` 픽스처가 `project.assets.retain(|a| a.asset_id != "ast_dance_2")`만 수행해 입력 프로젝트 자체가 IR 무효(`validate_project` → `UnknownReference` on `/timeline/clips/clp_v1_02/asset_id`)가 되었다. `solve_stage3`의 가설 A에서 `apply_bundles_on_clone`은 미변경 클립을 건너뛰어 `Ready`를 반환했지만, `DiffEngine::diff_with_confirmations`가 `after_assets.get("ast_dance_2") == None`으로 `unusable_take_selected = 1`을 계수해 `all_15_invariants_clean == false`가 되면서 `fallback_identity_branch` 도달 전에 유일 유효 후보가 조용히 폐기되어 `NoSolution`이 반환되었다.
+  - 수정: (1) `solver_impossible_20.rs`의 `imp_20` 픽스처에서 `ast_dance_2` 제거 시 범위 외 `clp_v1_02`의 `asset_id`를 유효 에셋 `"ast_dance_1"`로 재바인딩하고 `rebuild_cps(&mut project)` + `assert!(validate_project(&project).is_empty())`로 입력 IR 정합성을 보장(테스트 단언·스펙 기대값 일체 무변경). (2) `stage3.rs`에 비테스트 전용 진단 헬퍼 `invariant_failure_diagnostic`을 추가해 `!ver.all_15_invariants_clean`으로 후보가 탈락할 때 실패 불변식명(`INVARIANT:unusable_take_selected=1` 등)과 대응 `ConflictCode`를 결과 blocker 사유로 남기도록 개선.
+- **실패 2 (`cli_solve_store_apply_verify_compare_and_bench_e2e` 내 `solve-bench` 디버그 p95 초과: `ruleset_only` 135.115ms vs 100ms, `full_search` 595.036ms vs 500ms)**:
+  - 확정 원인: (a) `stage1.rs`의 `stage1_sha256`가 여전히 `state_hash(&prepared)` + 무버퍼 `serde_json::to_writer(&mut Sha256Writer, &view)`를 호출해 ~1.1MB JSON에 대해 약 25만 회 소규모 `Sha256::update`와 중복 `BTreeMap`·태그 복제(500회)를 수행했고, `stage2.rs`가 `available_sub_roles` 집계에서 ~1,446회 `String` 클론을 유발함. (b) `stage3.rs`의 `verify_branch_on_clone`이 분기당 최대 3회 × A/B 2분기 = 6회 `apply_bundles_on_clone`을 호출할 때마다 500개 에셋·1,500개 `segment_tags` 전체를 복제해 `validate_project(after)`(`to_value(after)` ~53,000 `Value` 노드 × 6 ≈ 318,000 노드)를 반복했고, `solve_single_hypothesis`가 모든 스팬 분할을 선평가하며 `build_slot_candidates`가 슬롯당 ~1,740 후보를 전수 수집·정렬함.
+  - 수정 (목표값·단언·측정 구간·크로스런 캐시 우회 일체 없음):
+    - `stage1.rs`: 8KiB 버퍼드 길이접두 정규 바이너리 `CanonHasher` + `compute_stage1_sha256`(도메인 태그 `montacut-stage1-canon-v2`, 집합 필드 정렬 유지) 도입, `sorted_assets` 1회 정렬 + `partition_point` 기반 태그 인덱싱·불필요 `BTreeMap`/클론 제거·`std::fmt::Write` 키 생성.
+    - `stage2.rs`: `Stage1Summary::from_stage1`의 `available_sub_roles` 집계에서 `get_mut(sr.as_str())` 우선 조회로 중복 `String` 클론 제거.
+    - `stage3.rs`: `compact_verification_project`로 검증에 미참조되는 비사용 풀 에셋·`segment_tags`를 제외한 동치 검증 프로젝트(`timeline`/`lock_table`/`cumulative_protected_set`/참조·중복·비정상 에셋 100% 보존, `SourceShortage` 시 원본 재검증 폴백)를 구성해 `validate_project` 노드 수를 ~17배 절감; `solve_single_hypothesis` 스팬 분할 지연 평가(`eval_partition_for_span` + 독립 `evaluate_combo_candidate`); `build_slot_candidates` 인라인 top-12 선별 및 루프 불변 조건·보컬 앵커 슬라이스 호이스팅; `distinct_assets_by_role` 선형 사전계산 및 `orig_state_hash` 지연 계산(`NoSolution` 시에만).
+
+(`PENDING_MAC2_REVERIFY`: 맥 2호기 재검증 전까지 빌드/테스트 통과 선언 금지)
+
 ---
 
 ## 3. 소유 경계 증명 (`U09 ∩ U11 = ∅`)

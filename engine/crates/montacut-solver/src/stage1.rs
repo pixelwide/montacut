@@ -1,7 +1,6 @@
 //! Stage 1: Deterministic local beat/offset/tag preparation, PCM WAV onset extraction,
 //! and quarantine/minimum-tag qualification gate.
 
-use montacut_ir::canon::state_hash;
 use montacut_ir::model::{
     AssetRole, AssetStatus, Beat, BeatGridStatus, BeatKind, Id, MarkerSource, MediaAsset,
     MediaKind, PoolStatus, Project, SegmentTag, Usability, VocalSyncAnchor,
@@ -10,8 +9,8 @@ use montacut_ir::time::{Fps, RationalTime, TimeRange};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as FmtWrite;
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 
 use crate::SolverError;
@@ -230,21 +229,406 @@ fn extract_beats_from_pcm_wav(
     Ok(beats)
 }
 
-/// Executes Stage 1 preparation on a clone of `project`, returning `Stage1Context`.
-/// The caller's `project` is never mutated.
-struct Sha256Writer(Sha256);
+/// Buffered length-prefixed canonical SHA-256 hasher for Stage 1 inputs/outputs.
+/// Streams directly into SHA-256 in 8 KiB chunks without allocating a `serde_json::Value` DOM
+/// or issuing per-token unbuffered hash updates.
+struct CanonHasher {
+    hasher: Sha256,
+    buf: [u8; 8192],
+    len: usize,
+}
 
-impl Write for Sha256Writer {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.0.update(buf);
-        Ok(buf.len())
+impl CanonHasher {
+    fn new(domain: &[u8]) -> Self {
+        let mut h = Self {
+            hasher: Sha256::new(),
+            buf: [0u8; 8192],
+            len: 0,
+        };
+        h.bytes(domain);
+        h
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
+    #[inline]
+    fn flush_buf(&mut self) {
+        if self.len > 0 {
+            self.hasher.update(&self.buf[..self.len]);
+            self.len = 0;
+        }
+    }
+
+    #[inline]
+    fn raw(&mut self, data: &[u8]) {
+        if data.len() > self.buf.len() - self.len {
+            self.flush_buf();
+            if data.len() >= self.buf.len() {
+                self.hasher.update(data);
+                return;
+            }
+        }
+        self.buf[self.len..self.len + data.len()].copy_from_slice(data);
+        self.len += data.len();
+    }
+
+    #[inline]
+    fn u8(&mut self, v: u8) {
+        self.raw(&[v]);
+    }
+
+    #[inline]
+    fn bool(&mut self, v: bool) {
+        self.u8(u8::from(v));
+    }
+
+    #[inline]
+    fn u32(&mut self, v: u32) {
+        self.raw(&v.to_le_bytes());
+    }
+
+    #[inline]
+    fn i64(&mut self, v: i64) {
+        self.raw(&v.to_le_bytes());
+    }
+
+    #[inline]
+    fn usize(&mut self, v: usize) {
+        self.raw(&(v as u64).to_le_bytes());
+    }
+
+    #[inline]
+    fn bytes(&mut self, b: &[u8]) {
+        self.usize(b.len());
+        self.raw(b);
+    }
+
+    #[inline]
+    fn str(&mut self, s: &str) {
+        self.bytes(s.as_bytes());
+    }
+
+    #[inline]
+    fn opt_str(&mut self, s: Option<&str>) {
+        match s {
+            Some(v) => {
+                self.u8(1);
+                self.str(v);
+            }
+            None => self.u8(0),
+        }
+    }
+
+    #[inline]
+    fn opt_i64(&mut self, v: Option<i64>) {
+        match v {
+            Some(x) => {
+                self.u8(1);
+                self.i64(x);
+            }
+            None => self.u8(0),
+        }
+    }
+
+    #[inline]
+    fn opt_bool(&mut self, v: Option<bool>) {
+        match v {
+            Some(x) => {
+                self.u8(1);
+                self.bool(x);
+            }
+            None => self.u8(0),
+        }
+    }
+
+    #[inline]
+    fn rtime(&mut self, t: &RationalTime) {
+        self.i64(t.num);
+        self.u32(t.timebase);
+        self.u32(t.rate_den);
+    }
+
+    #[inline]
+    fn trange(&mut self, r: &TimeRange) {
+        self.rtime(&r.start);
+        self.rtime(&r.end);
+    }
+
+    fn finalize_prefixed_hex(mut self) -> String {
+        self.flush_buf();
+        let digest = self.hasher.finalize();
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        let mut out = String::with_capacity(7 + 64);
+        out.push_str("sha256:");
+        for &b in digest.as_slice() {
+            out.push(HEX[(b >> 4) as usize] as char);
+            out.push(HEX[(b & 0x0f) as usize] as char);
+        }
+        out
     }
 }
 
+fn compute_stage1_sha256(
+    prepared: &Project,
+    sorted_assets: &[&MediaAsset],
+    eligible_segments: &[EligibleSegment],
+    excluded_sources: &[ExcludedSourceRecord],
+) -> String {
+    let mut h = CanonHasher::new(b"montacut-stage1-canon-v2");
+    h.str(&prepared.schema_version);
+    h.str(&prepared.project_id);
+    h.i64(prepared.current_rev);
+    h.i64(prepared.audit_seq);
+    h.opt_str(prepared.active_branch_id.as_deref());
+
+    let seq = &prepared.timeline.sequence;
+    h.str(&seq.sequence_id);
+    h.str(&seq.name);
+    h.str(seq.kind.as_str());
+    h.u32(seq.width);
+    h.u32(seq.height);
+    h.str(&seq.aspect_ratio);
+    h.u32(seq.fps.num);
+    h.u32(seq.fps.den);
+    h.u32(seq.audio_sample_rate);
+    h.str(&seq.color_space);
+    h.rtime(&seq.target_duration);
+    h.bool(seq.output_policy.embedded_audio_allowed);
+    let mut allowed_roles: Vec<&str> = seq
+        .output_policy
+        .allowed_audio_roles
+        .iter()
+        .map(AssetRole::as_str)
+        .collect();
+    allowed_roles.sort_unstable();
+    h.usize(allowed_roles.len());
+    for role in allowed_roles {
+        h.str(role);
+    }
+
+    let mut tracks: Vec<&_> = prepared.timeline.tracks.iter().collect();
+    tracks.sort_by(|a, b| a.track_id.as_bytes().cmp(b.track_id.as_bytes()));
+    h.usize(tracks.len());
+    for t in tracks {
+        h.str(&t.track_id);
+        h.str(t.kind.as_str());
+        h.u32(t.order);
+        h.bool(t.magnetic_mode);
+        h.bool(t.muted);
+        h.bool(t.export_enabled);
+    }
+
+    let mut clips: Vec<&_> = prepared.timeline.clips.iter().collect();
+    clips.sort_by(|a, b| a.clip_id.as_bytes().cmp(b.clip_id.as_bytes()));
+    h.usize(clips.len());
+    for c in clips {
+        h.str(&c.clip_id);
+        h.str(&c.track_id);
+        h.str(&c.asset_id);
+        h.opt_str(c.role_hint.as_ref().map(AssetRole::as_str));
+        h.opt_str(c.sub_role_hint.as_deref());
+        h.trange(&c.src_range);
+        h.trange(&c.tl_range);
+        h.i64(c.speed.num);
+        h.u32(c.speed.den);
+        h.bool(c.speed_approved);
+        h.u32(c.freeze_pad_frames);
+        h.bool(c.freeze_pad_approved);
+        h.bool(c.audio_link.muted);
+        h.i64(c.audio_link.gain_milli_db);
+        h.rtime(&c.audio_link.l_cut_offset);
+        h.opt_str(c.audio_link.linked_audio_clip_id.as_deref());
+        h.opt_str(c.sync_parent.parent_clip_id.as_deref());
+        h.rtime(&c.sync_parent.offset);
+        h.bool(c.transition_in.is_some());
+        h.bool(c.transition_out.is_some());
+        h.bool(c.speed_ramp.is_some());
+    }
+
+    let mut subs: Vec<&_> = prepared.timeline.subtitles.iter().collect();
+    subs.sort_by(|a, b| a.subtitle_id.as_bytes().cmp(b.subtitle_id.as_bytes()));
+    h.usize(subs.len());
+    for s in subs {
+        h.str(&s.subtitle_id);
+        h.str(&s.track_id);
+        h.trange(&s.tl_range);
+        h.str(&s.text);
+        h.str(&s.language);
+        h.opt_str(s.font_sha256.as_deref());
+    }
+
+    let m = &prepared.timeline.markers;
+    h.str(m.beat_grid_status.as_str());
+    h.usize(m.beats.len());
+    for b in &m.beats {
+        h.str(&b.beat_id);
+        h.str(b.kind.as_str());
+        h.rtime(&b.time);
+        h.opt_i64(b.bar_index);
+        h.opt_i64(b.beat_in_bar);
+        h.opt_bool(b.is_downbeat);
+        h.bool(b.cut_intent);
+        h.str(b.source.as_str());
+        h.bool(b.human_verified);
+    }
+
+    let mut sections: Vec<&_> = m.song_sections.iter().collect();
+    sections.sort_by(|a, b| a.section_id.as_bytes().cmp(b.section_id.as_bytes()));
+    h.usize(sections.len());
+    for s in sections {
+        h.str(&s.section_id);
+        h.str(&s.label);
+        h.trange(&s.tl_range);
+        h.str(&s.evidence_source);
+    }
+
+    let mut anchors: Vec<&_> = m.vocal_sync_anchors.iter().collect();
+    anchors.sort_by(|a, b| a.anchor_id.as_bytes().cmp(b.anchor_id.as_bytes()));
+    h.usize(anchors.len());
+    for a in anchors {
+        h.str(&a.anchor_id);
+        h.str(&a.asset_id);
+        h.rtime(&a.src_time);
+        h.rtime(&a.song_time);
+        h.str(&a.phoneme_or_lyric);
+        h.u32(a.quality_tolerance_frames);
+        h.str(a.verified_by.as_str());
+        h.str(&a.verification_note);
+    }
+
+    let mut dialogues: Vec<&_> = m.dialogue_segments.iter().collect();
+    dialogues.sort_by(|a, b| a.segment_id.as_bytes().cmp(b.segment_id.as_bytes()));
+    h.usize(dialogues.len());
+    for d in dialogues {
+        h.str(&d.segment_id);
+        h.str(&d.speaker_id);
+        h.trange(&d.tl_range);
+    }
+
+    let mut pauses: Vec<&_> = m.dialogue_pauses.iter().collect();
+    pauses.sort_by(|a, b| a.pause_id.as_bytes().cmp(b.pause_id.as_bytes()));
+    h.usize(pauses.len());
+    for d in pauses {
+        h.str(&d.pause_id);
+        h.trange(&d.tl_range);
+        h.u32(d.min_frames);
+    }
+
+    let mut reversals: Vec<&_> = m.reversal_points.iter().collect();
+    reversals.sort_by(|a, b| a.point_id.as_bytes().cmp(b.point_id.as_bytes()));
+    h.usize(reversals.len());
+    for r in reversals {
+        h.str(&r.point_id);
+        h.rtime(&r.first_frame_time);
+    }
+
+    let mut locks: Vec<&_> = prepared.lock_table.iter().collect();
+    locks.sort_by(|a, b| a.lock_id.as_bytes().cmp(b.lock_id.as_bytes()));
+    h.usize(locks.len());
+    for l in locks {
+        h.str(&l.lock_id);
+        h.str(l.lock_code.as_str());
+        h.str(l.lock_type.as_str());
+        h.str(l.strength.as_str());
+        h.trange(&l.scope.tl_range);
+        let mut lock_tracks: Vec<&str> = l.scope.track_ids.iter().map(String::as_str).collect();
+        lock_tracks.sort_unstable();
+        h.usize(lock_tracks.len());
+        for tid in lock_tracks {
+            h.str(tid);
+        }
+        let mut lock_clips: Vec<&str> = l.scope.clip_ids.iter().map(String::as_str).collect();
+        lock_clips.sort_unstable();
+        h.usize(lock_clips.len());
+        for cid in lock_clips {
+            h.str(cid);
+        }
+        h.u32(l.constraints.tolerance_frames);
+        h.bool(l.constraints.preserve_clip_id);
+        h.opt_str(l.constraints.sync_policy.as_ref().map(|s| s.as_str()));
+    }
+
+    let cps = &prepared.cumulative_protected_set;
+    h.i64(cps.as_of_rev);
+    let mut cps_entries: Vec<&_> = cps.entries.iter().collect();
+    cps_entries.sort_by(|a, b| a.lock_id.as_bytes().cmp(b.lock_id.as_bytes()));
+    h.usize(cps_entries.len());
+    for e in cps_entries {
+        h.str(&e.lock_id);
+        h.i64(e.since_rev);
+        h.str(e.strength.as_str());
+        h.str(&e.frame_fingerprint);
+    }
+
+    h.usize(sorted_assets.len());
+    for a in sorted_assets {
+        h.str(&a.asset_id);
+        h.str(&a.rel_path);
+        h.str(&a.content_sha256);
+        h.str(a.media_kind.as_str());
+        h.str(a.role.as_str());
+        h.opt_str(a.sub_role.as_deref());
+        h.opt_str(a.source_part_id.as_deref());
+        h.str(a.pool_status.as_str());
+        h.opt_str(a.quarantine_reason.as_ref().map(|q| q.as_str()));
+        h.u32(a.stream_timebase);
+        h.rtime(&a.source_start);
+        h.rtime(&a.duration);
+        h.bool(a.embedded_audio_present);
+        h.str(a.status.as_str());
+    }
+
+    let mut sorted_tags: Vec<&SegmentTag> = prepared.segment_tags.iter().collect();
+    sorted_tags.sort_by(|a, b| a.tag_id.as_bytes().cmp(b.tag_id.as_bytes()));
+    h.usize(sorted_tags.len());
+    for t in sorted_tags {
+        h.str(&t.tag_id);
+        h.str(&t.asset_id);
+        h.trange(&t.src_range);
+        h.str(t.tier.as_str());
+        h.str(t.role.as_str());
+        h.opt_str(t.sub_role.as_deref());
+        h.str(t.usability.as_str());
+        h.opt_str(t.unusable_reason.as_ref().map(|q| q.as_str()));
+        h.str(&t.category);
+        h.str(&t.value);
+        h.rtime(&t.evidence_time);
+        h.i64(t.confidence_ppm);
+        h.bool(t.human_verified);
+    }
+
+    h.usize(eligible_segments.len());
+    for s in eligible_segments {
+        h.str(&s.segment_key);
+        h.str(&s.asset_id);
+        h.opt_str(s.tag_id.as_deref());
+        h.str(s.role.as_str());
+        h.opt_str(s.sub_role.as_deref());
+        h.i64(s.src_start_frame);
+        h.i64(s.src_end_frame);
+        h.i64(s.duration_frames);
+        h.i64(s.confidence_ppm);
+        h.bool(s.human_verified);
+        h.bool(s.embedded_audio_present);
+    }
+
+    h.usize(excluded_sources.len());
+    for e in excluded_sources {
+        h.str(&e.asset_id);
+        h.opt_str(e.tag_id.as_deref());
+        let reason_code = match e.reason {
+            ExcludedSourceReason::QuarantinedAsset => 1u8,
+            ExcludedSourceReason::UnusableTag => 2u8,
+            ExcludedSourceReason::MissingAsset => 3u8,
+            ExcludedSourceReason::PoolExcluded => 4u8,
+        };
+        h.u8(reason_code);
+        h.str(&e.detail);
+    }
+
+    h.finalize_prefixed_hex()
+}
+
+/// Executes Stage 1 preparation on a clone of `project`, returning `Stage1Context`.
+/// The caller's `project` is never mutated.
 pub fn prepare_stage1(
     project: &Project,
     master_wav_path: Option<&Path>,
@@ -361,16 +745,16 @@ pub fn prepare_stage1(
     }
 
     // 7. Quarantine & Minimum-Tag Qualification Gate
-    let assets_by_id: BTreeMap<&str, &MediaAsset> = prepared
-        .assets
-        .iter()
-        .map(|a| (a.asset_id.as_str(), a))
-        .collect();
-    let mut tags_by_asset: BTreeMap<&str, Vec<&SegmentTag>> = BTreeMap::new();
+    // Sort assets once and index tags by sorted asset slot to eliminate dual BTreeMaps and Vec clones.
+    let mut sorted_assets: Vec<&MediaAsset> = prepared.assets.iter().collect();
+    sorted_assets.sort_by(|a, b| a.asset_id.cmp(&b.asset_id));
+
+    let mut tags_by_asset: Vec<Vec<&SegmentTag>> = vec![Vec::new(); sorted_assets.len()];
     let mut excluded_sources = Vec::new();
 
     for tag in &prepared.segment_tags {
-        if !assets_by_id.contains_key(tag.asset_id.as_str()) {
+        let idx = sorted_assets.partition_point(|a| a.asset_id.as_str() < tag.asset_id.as_str());
+        if idx >= sorted_assets.len() || sorted_assets[idx].asset_id != tag.asset_id {
             excluded_sources.push(ExcludedSourceRecord {
                 asset_id: tag.asset_id.clone(),
                 tag_id: Some(tag.tag_id.clone()),
@@ -379,18 +763,12 @@ pub fn prepare_stage1(
             });
             continue;
         }
-        tags_by_asset
-            .entry(tag.asset_id.as_str())
-            .or_default()
-            .push(tag);
+        tags_by_asset[idx].push(tag);
     }
 
-    let mut eligible_segments = Vec::new();
+    let mut eligible_segments = Vec::with_capacity(prepared.segment_tags.len());
 
-    let mut sorted_assets: Vec<&MediaAsset> = prepared.assets.iter().collect();
-    sorted_assets.sort_by(|a, b| a.asset_id.cmp(&b.asset_id));
-
-    for asset in sorted_assets {
+    for (asset_idx, &asset) in sorted_assets.iter().enumerate() {
         if asset.media_kind != MediaKind::Video {
             continue;
         }
@@ -446,10 +824,13 @@ pub fn prepare_stage1(
         };
         let asset_end_f = asset_start_f + asset_dur_f;
 
-        if let Some(asset_tags) = tags_by_asset.get(asset.asset_id.as_str()) {
-            let mut sorted_tags = asset_tags.clone();
-            sorted_tags.sort_by(|a, b| a.tag_id.cmp(&b.tag_id));
-            for tag in sorted_tags {
+        let asset_seg_start = eligible_segments.len();
+        let asset_tags = &mut tags_by_asset[asset_idx];
+        if !asset_tags.is_empty() {
+            if asset_tags.len() > 1 {
+                asset_tags.sort_by(|a, b| a.tag_id.cmp(&b.tag_id));
+            }
+            for &tag in asset_tags.iter() {
                 if tag.usability == Usability::Unusable {
                     excluded_sources.push(ExcludedSourceRecord {
                         asset_id: asset.asset_id.clone(),
@@ -496,8 +877,11 @@ pub fn prepare_stage1(
                     });
                     continue;
                 }
+                let mut segment_key =
+                    String::with_capacity(asset.asset_id.len() + tag.tag_id.len() + 20);
+                let _ = write!(&mut segment_key, "{}:{ts}..{te}:{}", asset.asset_id, tag.tag_id);
                 eligible_segments.push(EligibleSegment {
-                    segment_key: format!("{}:{ts}..{te}:{}", asset.asset_id, tag.tag_id),
+                    segment_key,
                     asset_id: asset.asset_id.clone(),
                     tag_id: Some(tag.tag_id.clone()),
                     role: tag.role,
@@ -514,9 +898,23 @@ pub fn prepare_stage1(
                     embedded_audio_present: asset.embedded_audio_present,
                 });
             }
+            if eligible_segments.len() - asset_seg_start > 1 {
+                eligible_segments[asset_seg_start..].sort_by(|a, b| {
+                    a.src_start_frame
+                        .cmp(&b.src_start_frame)
+                        .then_with(|| a.src_end_frame.cmp(&b.src_end_frame))
+                        .then_with(|| a.segment_key.cmp(&b.segment_key))
+                });
+            }
         } else if !overrides.require_explicit_tags {
+            let mut segment_key = String::with_capacity(asset.asset_id.len() + 26);
+            let _ = write!(
+                &mut segment_key,
+                "{}:{asset_start_f}..{asset_end_f}:asset",
+                asset.asset_id
+            );
             eligible_segments.push(EligibleSegment {
-                segment_key: format!("{}:{asset_start_f}..{asset_end_f}:asset", asset.asset_id),
+                segment_key,
                 asset_id: asset.asset_id.clone(),
                 tag_id: None,
                 role: asset.role,
@@ -542,13 +940,23 @@ pub fn prepare_stage1(
         }
     }
 
-    eligible_segments.sort_by(|a, b| {
-        a.asset_id
-            .cmp(&b.asset_id)
-            .then_with(|| a.src_start_frame.cmp(&b.src_start_frame))
-            .then_with(|| a.src_end_frame.cmp(&b.src_end_frame))
-            .then_with(|| a.segment_key.cmp(&b.segment_key))
+    let eligible_is_sorted = eligible_segments.windows(2).all(|w| {
+        w[0].asset_id
+            .cmp(&w[1].asset_id)
+            .then_with(|| w[0].src_start_frame.cmp(&w[1].src_start_frame))
+            .then_with(|| w[0].src_end_frame.cmp(&w[1].src_end_frame))
+            .then_with(|| w[0].segment_key.cmp(&w[1].segment_key))
+            != std::cmp::Ordering::Greater
     });
+    if !eligible_is_sorted {
+        eligible_segments.sort_by(|a, b| {
+            a.asset_id
+                .cmp(&b.asset_id)
+                .then_with(|| a.src_start_frame.cmp(&b.src_start_frame))
+                .then_with(|| a.src_end_frame.cmp(&b.src_end_frame))
+                .then_with(|| a.segment_key.cmp(&b.segment_key))
+        });
+    }
     excluded_sources.sort_by(|a, b| {
         a.asset_id
             .cmp(&b.asset_id)
@@ -556,44 +964,12 @@ pub fn prepare_stage1(
             .then_with(|| a.reason.cmp(&b.reason))
     });
 
-    // Stream canonical Stage 1 hash directly into SHA-256 to avoid building/cloning ~50k Value nodes.
-    let state_digest = state_hash(&prepared)
-        .map_err(|e| SolverError::Serialization(format!("canonical state_hash: {e}")))?;
-    let mut sorted_assets: Vec<&MediaAsset> = prepared.assets.iter().collect();
-    sorted_assets.sort_by(|a, b| a.asset_id.as_bytes().cmp(b.asset_id.as_bytes()));
-    let mut sorted_tags: Vec<&SegmentTag> = prepared.segment_tags.iter().collect();
-    sorted_tags.sort_by(|a, b| a.tag_id.as_bytes().cmp(b.tag_id.as_bytes()));
-
-    #[derive(Serialize)]
-    struct Stage1HashView<'a> {
-        schema_version: &'a str,
-        project_id: &'a str,
-        current_rev: i64,
-        audit_seq: i64,
-        state_hash: &'a str,
-        assets: &'a [&'a MediaAsset],
-        segment_tags: &'a [&'a SegmentTag],
-        eligible_segments: &'a [EligibleSegment],
-        excluded_sources: &'a [ExcludedSourceRecord],
-    }
-
-    let view = Stage1HashView {
-        schema_version: &prepared.schema_version,
-        project_id: &prepared.project_id,
-        current_rev: prepared.current_rev,
-        audit_seq: prepared.audit_seq,
-        state_hash: &state_digest,
-        assets: &sorted_assets,
-        segment_tags: &sorted_tags,
-        eligible_segments: &eligible_segments,
-        excluded_sources: &excluded_sources,
-    };
-    let mut writer = Sha256Writer(Sha256::new());
-    serde_json::to_writer(&mut writer, &view)
-        .map_err(|e| SolverError::Serialization(format!("stream stage1 hash: {e}")))?;
-    let digest = writer.0.finalize();
-    let hex: String = digest.as_slice().iter().map(|b| format!("{b:02x}")).collect();
-    let stage1_sha256 = format!("sha256:{hex}");
+    let stage1_sha256 = compute_stage1_sha256(
+        &prepared,
+        &sorted_assets,
+        &eligible_segments,
+        &excluded_sources,
+    );
 
     Ok(Stage1Context {
         prepared_project: prepared,
