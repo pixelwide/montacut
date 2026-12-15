@@ -229,24 +229,34 @@ fn shorts_916_reframe_korean_subtitles_and_multitrack_audio_mix() {
         report.failure_reasons
     );
 
-    // HwDecodeExact cross-check (decoded frames & audio match SwBitExact behavior cleanly).
-    let hw_run = render_project_local(
+    // HwDecodeExact dual render & verify (`hw_a` vs `hw_b` under VideoToolbox; never mix SW libx264 vs HW VideoToolbox bitstreams in framemd5).
+    let hw_opts = RenderOptions {
+        compare_mode: CompareMode::HwDecodeExact,
+        preset: EncodePreset::Medium,
+    };
+    let hw_a = render_project_local(
         &edited,
         &media_root,
-        &out_dir.join("fill_hw.mp4"),
-        &out_dir.join("fill_hw.wav"),
+        &out_dir.join("fill_hw_a.mp4"),
+        &out_dir.join("fill_hw_a.wav"),
         None,
-        RenderOptions {
-            compare_mode: CompareMode::HwDecodeExact,
-            preset: EncodePreset::Medium,
-        },
+        hw_opts.clone(),
     )
-    .expect("Fill HwDecodeExact");
+    .expect("Fill HwDecodeExact Run A");
+    let hw_b = render_project_local(
+        &edited,
+        &media_root,
+        &out_dir.join("fill_hw_b.mp4"),
+        &out_dir.join("fill_hw_b.wav"),
+        None,
+        hw_opts,
+    )
+    .expect("Fill HwDecodeExact Run B");
     let hw_rep = verify_render_pair(
-        &run_a.out_mp4,
-        &run_a.out_wav,
-        &hw_run.out_mp4,
-        &hw_run.out_wav,
+        &hw_a.out_mp4,
+        &hw_a.out_wav,
+        &hw_b.out_mp4,
+        &hw_b.out_wav,
         &edited,
         &recipe,
         &media_root,
@@ -254,38 +264,88 @@ fn shorts_916_reframe_korean_subtitles_and_multitrack_audio_mix() {
             mode: Some(CompareMode::HwDecodeExact),
             master_wav: None,
             forbidden_tones_hz: vec![1320.0, 1760.0],
-            check_synthetic_cuts: false,
+            check_synthetic_cuts: true,
         },
     )
-    .expect("verify_render_pair Sw vs Hw");
+    .expect("verify_render_pair HwDecodeExact");
     assert!(
         hw_rep.passed,
-        "Sw vs HwDecodeExact failed: {:?}",
+        "HwDecodeExact Shorts verification failed: {:?}",
         hw_rep.failure_reasons
     );
-
-    // Verify Fill 9:16 removes top/bottom letterbox bars (`r > 120` at y=16 and y=1890).
-    let fill_top = decode_frame_rect_rgb24(&run_a.out_mp4, 300, 520, 16, 16, 16).unwrap();
-    let fill_bot = decode_frame_rect_rgb24(&run_a.out_mp4, 300, 520, 1890, 16, 16).unwrap();
-    assert!(fill_top[0] > 120, "Fill 9:16 top bar must contain scaled video, got {:?}", &fill_top[0..3]);
-    assert!(fill_bot[0] > 120, "Fill 9:16 bottom bar must contain scaled video, got {:?}", &fill_bot[0..3]);
-
-    // Verify Korean subtitle rendered cleanly inside lower safe area on frame 400 `[360, 440)`,
-    // and absent on frame 300 (inside same `clp_ending` `[270, 450)` outside sub_02 `[270,360)` and sub_03 `[360,440)`? Note frame 240 is unsubtitled too).
-    let no_sub = decode_frame_rect_rgb24(&run_a.out_mp4, 240, 240, 1300, 600, 260).unwrap();
-    let with_sub = decode_frame_rect_rgb24(&run_a.out_mp4, 400, 240, 1300, 600, 260).unwrap();
-    let bright_white_with_sub = with_sub
-        .chunks_exact(3)
-        .filter(|px| px[0] > 210 && px[1] > 210 && px[2] > 210)
-        .count();
-    let bright_white_no_sub = no_sub
-        .chunks_exact(3)
-        .filter(|px| px[0] > 210 && px[1] > 210 && px[2] > 210)
-        .count();
+    assert!(hw_rep.wav_bytes_equal, "HwDecodeExact wav_bytes_equal");
+    assert!(hw_rep.raw_pcm_equal, "HwDecodeExact raw_pcm_equal");
     assert!(
-        bright_white_with_sub > bright_white_no_sub + 150,
-        "Korean subtitle glyphs should render bright white pixels on frame 400 (with={bright_white_with_sub}, without={bright_white_no_sub})"
+        hw_rep.decoded_video_framemd5_equal,
+        "HwDecodeExact decoded_video_framemd5_equal"
     );
+    assert!(
+        hw_rep.decoded_audio_pcm_equal,
+        "HwDecodeExact decoded_audio_pcm_equal"
+    );
+    assert!(hw_rep.meta_equal, "HwDecodeExact meta_equal");
+    assert_eq!(
+        hw_rep.cut_boundary_max_frame_diff, 0,
+        "HwDecodeExact cut_boundary_max_frame_diff"
+    );
+
+    // Cross-mode SW vs HW parity checks across deterministic outputs, metadata, PTS, audio, and 0f cuts.
+    assert_eq!(
+        hw_rep.run_a.wav_sha256, report.run_a.wav_sha256,
+        "SW and HW must produce identical lossless WAV"
+    );
+    assert_eq!(
+        hw_rep.run_a.raw_pcm_sha256, report.run_a.raw_pcm_sha256,
+        "SW and HW must produce identical raw PCM"
+    );
+    assert_eq!(
+        hw_rep.run_a.decoded_audio_pcm_sha256, report.run_a.decoded_audio_pcm_sha256,
+        "SW and HW must produce identical decoded AAC audio"
+    );
+    assert_eq!(
+        hw_rep.run_a.video_stream_meta, report.run_a.video_stream_meta,
+        "SW and HW must have identical video stream metadata & PTS list"
+    );
+    assert_eq!(
+        hw_rep.run_a.audio_stream_meta, report.run_a.audio_stream_meta,
+        "SW and HW must have identical audio stream metadata"
+    );
+    assert_eq!(
+        hw_rep.cut_boundaries, report.cut_boundaries,
+        "SW and HW must match 0f on every cut boundary"
+    );
+
+    // Verify Fill 9:16 removes top/bottom letterbox bars (`r > 120` at y=16 and y=1890)
+    // and Korean subtitle renders cleanly on frame 400 vs frame 240 on both SW and HW.
+    for (label, mp4_path) in [("SW", &run_a.out_mp4), ("HW", &hw_a.out_mp4)] {
+        let fill_top = decode_frame_rect_rgb24(mp4_path, 300, 520, 16, 16, 16).unwrap();
+        let fill_bot = decode_frame_rect_rgb24(mp4_path, 300, 520, 1890, 16, 16).unwrap();
+        assert!(
+            fill_top[0] > 120,
+            "{label} Fill 9:16 top bar must contain scaled video, got {:?}",
+            &fill_top[0..3]
+        );
+        assert!(
+            fill_bot[0] > 120,
+            "{label} Fill 9:16 bottom bar must contain scaled video, got {:?}",
+            &fill_bot[0..3]
+        );
+
+        let no_sub = decode_frame_rect_rgb24(mp4_path, 240, 240, 1300, 600, 260).unwrap();
+        let with_sub = decode_frame_rect_rgb24(mp4_path, 400, 240, 1300, 600, 260).unwrap();
+        let bright_white_with_sub = with_sub
+            .chunks_exact(3)
+            .filter(|px| px[0] > 210 && px[1] > 210 && px[2] > 210)
+            .count();
+        let bright_white_no_sub = no_sub
+            .chunks_exact(3)
+            .filter(|px| px[0] > 210 && px[1] > 210 && px[2] > 210)
+            .count();
+        assert!(
+            bright_white_with_sub > bright_white_no_sub + 150,
+            "{label} Korean subtitle glyphs should render bright white pixels on frame 400 (with={bright_white_with_sub}, without={bright_white_no_sub})"
+        );
+    }
 
     // Verify audio mix non-silence, non-clipping, fade slope, and active tones (Dialogue 330Hz, Sfx 1000Hz, Bgm 165Hz).
     let (wav_rms, wav_peak) = measure_wav_rms_and_peak(&run_a.out_wav).unwrap();

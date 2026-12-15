@@ -1,8 +1,8 @@
 # Montacut DEV-U11a 완료 보고 (세로 9:16 쇼츠 수동 편집 경로 · 자동 증거 · 스테이징)
 
-- 작성일: 2026-12-16 KST (DEV-U11a-FIX / DEV-U11a-FIX2 / DEV-U11a-FIX3 수정 반영)
+- 작성일: 2026-12-16 KST (DEV-U11a-FIX / DEV-U11a-FIX2 / DEV-U11a-FIX3 / DEV-U11a-FIX4 수정 반영)
 - 작업 머신: 맥 1호기 (코드 작성·정적 확인·로컬 커밋 전용; 테스트·빌드·FFmpeg 렌더는 맥 2호기 `PENDING_MAC2_REVERIFY`)
-- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD` 직전) / U11a 초기 커밋 `53995a5` → `3b78f7c` (`DEV-U11a-FIX`) → `4e06174` (`DEV-U11a-FIX2`) → `DEV-U11a-FIX3` 수정 반영
+- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD` 직전) / U11a 초기 커밋 `53995a5` → `3b78f7c` (`DEV-U11a-FIX`) → `4e06174` (`DEV-U11a-FIX2`) → `080d3f3` (`DEV-U11a-FIX3`) → `DEV-U11a-FIX4` 수정 반영
 - 실행 정본: `design-collab/DEV-U09U11-SPEC-NEON.md` (§2 U11 + §3.2 U11a/U11b 분할, `OPEN-R14-3/5/6`), 보완: `DEV-U09U11-SPEC-ASTRA.md`, `BOSS-DECISIONS.md`
 - 범위 준수: **U11a 전용** (합성 E2E + 스테이징 도구; `montacut-ir`, `montacut-cli`, `montacut-solver`, `Cargo.*`, `package*.json`, `scripts/test-all.sh`, `fixtures/`, `scripts/u07|u08|u09/`, `docs/U01..U09-DONE.md` 무수정).
 
@@ -105,6 +105,18 @@
     - `check_subtitle_mismatch` 시그니처(`948`~`949`행): `impl IntoIterator<Item = &'a montacut_ir::model::Subtitle>`
     - `b_ranges`/`a_ranges` 원소 타입: `(i64, i64, &montacut_ir::model::Subtitle)` → `.iter().filter(...)`의 `Item = &(i64, i64, &montacut_ir::model::Subtitle)` → `.map(|&(_, _, s)| s)`의 `Item = &montacut_ir::model::Subtitle` (동일한 1단계 참조 `&Subtitle`, 두 입력 모두 함수 본문 내 공통 수명 `'a`로 공변 수렴; `870`·`1518`행 호출부와 3튜플·`font_sha256` 감지·`u11_harness.rs` `bool` 인자 수정 전부 유지).
   - **맥 1호기 정적 확인(빌드·테스트·렌더 미실행 → `PENDING_MAC2_REVERIFY` 유지)**: `git diff --check` 종료 코드 `0`, `rg`로 세 `check_subtitle_mismatch` 호출부(`870`, `1022`, `1518`) 및 `sweep_subtitle_track` 바인딩/맵 타입 일치 확인, 보호 파일 10종 SHA-256 불변 확인.
+
+## 2-4. `DEV-U11a-FIX4` (2026-12-16 맥 2호기 `080d3f3` 재검수 쇼츠 SW/HW 불일치 수정 내역, `PENDING_MAC2_REVERIFY`)
+
+- **`engine/crates/montacut-media/tests/shorts_916_render_and_mix.rs` (`232`~`265`행 `Sw vs HwDecodeExact failed` 수정)**:
+  - **원인 (코드·로그 실측 근거)**:
+    1. **모드 혼합 검증 계약 위반**: `shorts_916_render_and_mix.rs`가 `HwDecodeExact` 단독 실행 1회(`hw_run`)만 생성한 뒤 `verify_render_pair(&run_a.out_mp4, ..., &hw_run.out_mp4, ..., mode: Some(CompareMode::HwDecodeExact))`에 `SwBitExact` 출력(`libx264 -crf 18`, `render.rs:556-585`)과 `HwDecodeExact` 출력(`h264_videotoolbox -b:v 8M`, `render.rs:586-608`)을 교차 투입했다. 두 서로 다른 손실 H.264 인코더는 양자화·레이트 제어·디블로킹이 달라 디코드 YUV420p 프레임(`decoded_video_framemd5_sha256`)이 0번 프레임부터 일치할 수 없으며, 이는 정본 설계(`DEV-ROADMAP-JOINT.md` §3, `DEV-U05-SPEC-NEON.md` §0.3 65행: "`SwBitExact` 출력과 `HwDecodeExact` 출력 간에 MP4 바이트 일치를 요구하거나, 두 모드를 섞어 동일 모드 반복처럼 집계하는 행위를 금한다", `DEV-U09U11-SPEC-NEON.md` §2.3 344행: "`SwBitExact` 2회 + `HwDecodeExact` 2회 렌더") 및 기존 테스트(`render_and_verify_dual.rs:101-154`, `htp_46cuts_readonly.rs:794-843`, `u11_harness.rs:617-632`)와 어긋났다.
+    2. **`cut_boundary_max_frame_diff == 1` 파생 원인**: 해당 호출은 `check_synthetic_cuts: false`였음에도 `verify.rs:563-569`가 `!decoded_video_framemd5_equal`일 때 최초 불일치 프레임 인덱스 `i`에 대해 `(i as i64 + 1)`을 기록하므로, 0번 프레임(`i == 0`)의 `libx264` vs `h264_videotoolbox` 디코드 MD5 불일치가 즉시 `cut_boundary_max_frame_diff == 1`로 보고되었다. (실제로 동일 `080d3f3` 맥 2호기 검수에서 `u11_harness`의 `U11-A05`(SW 2회), `U11-A06`(HW 2회), `U11-A07`(SW/HW 프리뷰 vs 출력 컷 경계 `0f` 정합) 및 `render_and_verify_dual`은 모두 통과했고, `U11-A02` 내 `shorts_916_render_and_mix`만 실패했다.)
+    3. **렌더/컷 경계 자체 무결함 확인**: `render.rs`에서 `SwBitExact`와 `HwDecodeExact`는 동일한 `compile_scripts`·WAV 선렌더·`-filter_complex` 그래프(`[vout]` 및 `overlay=...:enable='between(n,start,end_inclusive)'`)를 공유하며, 컷 경계/자막 프레임 계산 오프바이원은 존재하지 않는다.
+  - **수정 (단언 완화·게이트 약화 없이 정본 `HwDecodeExact` 2회 + SW/HW 교차 불변량 검증으로 정렬)**:
+    - `HwDecodeExact` 2회 독립 렌더(`hw_a`, `hw_b`)를 실행하고 `verify_render_pair(&hw_a, &hw_b, ..., mode: Some(CompareMode::HwDecodeExact), check_synthetic_cuts: true)`로 `wav_bytes_equal`, `raw_pcm_equal`, `decoded_video_framemd5_equal`, `decoded_audio_pcm_equal`, `meta_equal`, `cut_boundary_max_frame_diff == 0`, 금지 톤 `[1320.0, 1760.0]` 부재를 전수 검증한다.
+    - 추가로 SW(`report.run_a`)와 HW(`hw_rep.run_a`) 사이에서 반드시 일치해야 하는 결정적 산출물(`wav_sha256`, `raw_pcm_sha256`, `decoded_audio_pcm_sha256`, `video_stream_meta` [해상도/색공간/FPS/450f/PTS 목록 해시], `audio_stream_meta`, `cut_boundaries` 0f 경계) 동등성을 단언하고, `hw_a.out_mp4`에 대해서도 Fill 9:16 상하단 픽셀(`r > 120`) 및 프레임 400 vs 240 한글 자막 흰 픽셀 증가(`> +150`)를 SW와 동일 루프로 검증한다.
+  - **맥 1호기 정적 확인(빌드·테스트·렌더 미실행 → `PENDING_MAC2_REVERIFY` 유지)**: `git diff --check` 종료 코드 `0`, 소유 범위 외 수정 0건, 보호 파일 10종 SHA-256 불변 확인.
 
 ---
 
