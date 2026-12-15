@@ -163,7 +163,7 @@ fn extract_beats_from_pcm_wav(
     let mut frame_energy = vec![0u64; frame_count];
     for (sample_idx, chunk) in data.chunks_exact(bytes_per_sample_frame).enumerate() {
         let video_f = ((sample_idx as i128) * (fps.num as i128)) / (sr * (fps.den as i128));
-        if video_f < 0 || video_f >= target_duration_frames {
+        if video_f < 0 || video_f >= target_duration_frames as i128 {
             continue;
         }
         let mut amp_sum = 0u64;

@@ -928,6 +928,22 @@ fn search_plan_dfs(
     }
 }
 
+fn next_unique_id(
+    id_seq: &mut usize,
+    existing: &mut BTreeSet<String>,
+    prefix: &str,
+    intent_id: &str,
+    hyp_tag: &str,
+) -> String {
+    loop {
+        *id_seq += 1;
+        let cand = format!("{prefix}_{intent_id}_{hyp_tag}_{:04}", *id_seq);
+        if existing.insert(cand.clone()) {
+            return cand;
+        }
+    }
+}
+
 fn materialize_branch(
     project: &Project,
     intent: &EditIntent,
@@ -949,24 +965,6 @@ fn materialize_branch(
         .collect();
 
     let mut id_seq = 0usize;
-    let mut next_clip_id = |prefix: &str| -> String {
-        loop {
-            id_seq += 1;
-            let cand = format!("{prefix}_{}_{hyp_tag}_{id_seq:04}", intent.intent_id);
-            if existing_clips.insert(cand.clone()) {
-                return cand;
-            }
-        }
-    };
-    let mut next_lock_id = |prefix: &str| -> String {
-        loop {
-            id_seq += 1;
-            let cand = format!("{prefix}_{}_{hyp_tag}_{id_seq:04}", intent.intent_id);
-            if existing_locks.insert(cand.clone()) {
-                return cand;
-            }
-        }
-    };
 
     let embedded_muted = !project.timeline.sequence.output_policy.embedded_audio_allowed;
     let mut bundles = Vec::with_capacity(assignments.len());
@@ -980,8 +978,20 @@ fn materialize_branch(
         if span.requires_split_start {
             let st = frames_t(span.span_start, fps);
             requires_split_at.push(st);
-            let l_id = next_clip_id("clp_pres_l");
-            let r_id = next_clip_id("clp_edit_m");
+            let l_id = next_unique_id(
+                &mut id_seq,
+                &mut existing_clips,
+                "clp_pres_l",
+                &intent.intent_id,
+                hyp_tag,
+            );
+            let r_id = next_unique_id(
+                &mut id_seq,
+                &mut existing_clips,
+                "clp_edit_m",
+                &intent.intent_id,
+                hyp_tag,
+            );
             id_seq += 1;
             ops.push(EditOp {
                 op_id: format!("op_{hyp_tag}_{b_idx:03}_{id_seq:04}"),
@@ -1002,8 +1012,20 @@ fn materialize_branch(
         if span.requires_split_end {
             let et = frames_t(span.span_end, fps);
             requires_split_at.push(et);
-            let l_id = next_clip_id("clp_edit_e");
-            let r_id = next_clip_id("clp_pres_r");
+            let l_id = next_unique_id(
+                &mut id_seq,
+                &mut existing_clips,
+                "clp_edit_e",
+                &intent.intent_id,
+                hyp_tag,
+            );
+            let r_id = next_unique_id(
+                &mut id_seq,
+                &mut existing_clips,
+                "clp_pres_r",
+                &intent.intent_id,
+                hyp_tag,
+            );
             id_seq += 1;
             ops.push(EditOp {
                 op_id: format!("op_{hyp_tag}_{b_idx:03}_{id_seq:04}"),
@@ -1025,8 +1047,20 @@ fn materialize_branch(
             if c_idx + 1 < ba.choices.len() {
                 let cut_t = frames_t(ch.slot_end, fps);
                 requires_split_at.push(cut_t);
-                let l_id = next_clip_id("clp_sub_l");
-                let r_id = next_clip_id("clp_sub_r");
+                let l_id = next_unique_id(
+                    &mut id_seq,
+                    &mut existing_clips,
+                    "clp_sub_l",
+                    &intent.intent_id,
+                    hyp_tag,
+                );
+                let r_id = next_unique_id(
+                    &mut id_seq,
+                    &mut existing_clips,
+                    "clp_sub_r",
+                    &intent.intent_id,
+                    hyp_tag,
+                );
                 id_seq += 1;
                 ops.push(EditOp {
                     op_id: format!("op_{hyp_tag}_{b_idx:03}_{id_seq:04}"),
@@ -1041,7 +1075,13 @@ fn materialize_branch(
                     new_audio_muted: None,
                     reason: format!("{} cut split at {}", plan.hypothesis_id, ch.slot_end),
                 });
-                let rep_id = next_clip_id("clp_cand");
+                let rep_id = next_unique_id(
+                    &mut id_seq,
+                    &mut existing_clips,
+                    "clp_cand",
+                    &intent.intent_id,
+                    hyp_tag,
+                );
                 id_seq += 1;
                 ops.push(EditOp {
                     op_id: format!("op_{hyp_tag}_{b_idx:03}_{id_seq:04}"),
@@ -1061,7 +1101,13 @@ fn materialize_branch(
                 });
                 cur_target = r_id;
             } else {
-                let rep_id = next_clip_id("clp_cand");
+                let rep_id = next_unique_id(
+                    &mut id_seq,
+                    &mut existing_clips,
+                    "clp_cand",
+                    &intent.intent_id,
+                    hyp_tag,
+                );
                 id_seq += 1;
                 ops.push(EditOp {
                     op_id: format!("op_{hyp_tag}_{b_idx:03}_{id_seq:04}"),
@@ -1087,7 +1133,13 @@ fn materialize_branch(
             end: frames_t(span.span_end, fps),
         };
         let auto_lock = AutoLock {
-            lock_id: next_lock_id("lck_ai"),
+            lock_id: next_unique_id(
+                &mut id_seq,
+                &mut existing_locks,
+                "lck_ai",
+                &intent.intent_id,
+                hyp_tag,
+            ),
             lock_code: LockCode::L03,
             lock_type: LockType::VisualSelection,
             strength: LockStrength::AiGuard,

@@ -2,7 +2,7 @@
 
 - 작성일: 2026-12-16 KST
 - 작업 머신: 맥 1호기 (코드 작성 및 정적 확인만 수행; 테스트·빌드·렌더는 맥 2호기 `PENDING_MAC2_REVERIFY`)
-- 기준 커밋(작업 전): `986e6a1d4037c18a489dcf95cd9f29b807cc3c20`
+- 기준 커밋(작업 전): `986e6a1d4037c18a489dcf95cd9f29b807cc3c20` -> `6c590ab` (`feat(u09)`) -> `DEV-U09-FIX` 후속 로컬 수정 커밋
 - 실행 정본: `design-collab/DEV-U09U11-SPEC-NEON.md` (§1, OPEN-R14-4/5/6), 보완: `DEV-U09U11-SPEC-ASTRA.md` (§1·2·4·5), `BOSS-DECISIONS.md`
 
 ---
@@ -36,14 +36,26 @@
 
 ## 2. 맥 1호기 정적 확인 완료 내역
 
-- `node --check scripts/u09/run_u09_evidence.mjs`: PASS (`exit 0`).
 - `git diff --check` / `git diff --cached --check`: 공백/충돌 오류 0.
+- Python 정적 교차 검증 (`montacut-ir`/`montacut-core` 대비 열거형 variant 36종·구조체 리터럴 69종·공개 API 시그니처): 불일치 0.
+- 참고: 현재 맥 1호기 PATH에는 `node` 미설치(`run_u09_evidence.mjs`는 `6c590ab` 이후 무수정).
 - 보호 5개 파일 SHA-256 해시 변조 0 확인:
   - `project.yaml`: `f2a88d62973e94c69529a1bf04d633f77a83d54231d6a9bc460378c5bed18699`
   - `scaffold.lock.json`: `2408e73927f5585e15f59807c7276c43e2061a6b949a3bd94126fc79ed22afad`
   - `scripts/test-all.sh`: `73ac477883c34bb4d57653f2365917f0334bdfcb54e8ed9307a8609821d686488`
   - `package.json`: `6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648`
   - `package-lock.json`: `0542e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e`
+
+### 2-1. `DEV-U09-FIX` 컴파일 오류 수정 내역 (대상: `HEAD 6c590ab` 맥 2호기 실패 건)
+
+맥 2호기 독립 검수(`test-u09-6c590ab.log`)에서 보고된 `montacut-solver` 및 테스트/CLI 컴파일 오류를 `montacut-ir`·`montacut-core` 실제 정의에 맞춰 솔버·테스트 쪽에서만 수정하였다(IR/core/desktop/fixtures 무수정, 테스트 단언/스펙 완화 없음, 상세 커밋 해시 및 표는 `design-collab/DEV-U09-FIX-DONE.md` 참조):
+- `engine/crates/montacut-solver/src/lib.rs`: `SolverError::Serialization(String)` variant 및 `Display` 분기 추가.
+- `engine/crates/montacut-solver/src/stage1.rs`: `video_f >= target_duration_frames as i128` 비교 타입 일치 (`i128` vs `i64`).
+- `engine/crates/montacut-solver/src/stage3.rs`: `materialize_branch`의 `next_clip_id`/`next_lock_id` 클로저 `id_seq` 중복 가변 대여(`E0499`/`E0503`)를 순수 헬퍼 `next_unique_id`로 분리해 해소(ID 포맷 불변).
+- `engine/crates/montacut-solver/src/baseline.rs`: 존재하지 않는 `InvariantsCheck.hard_lock_violations` 제거 -> `inv.cumulative_lock_violations.max(0) as usize`, `TrackKind::Video|Overlay` -> `montacut_ir::framemap::is_video_kind(t.kind)`, 미사용 `TrackKind` import 정리.
+- `engine/crates/montacut-solver/src/bench.rs`, `tests/solver_determinism.rs`, `tests/solver_impossible_20.rs`, `engine/crates/montacut-cli/tests/cli_solver_e2e.rs`: `TrackKind::Video`/`Overlay` -> `TrackKind::VideoPrimary`/`VideoOverlay`, `quarantine_reason`/`unusable_reason` 문자열 `.into()` -> `QuarantineReason::{Artifact,Blur,Other}`, `beat_in_bar` `u32` -> `i64`, `MarkerSource::Human` -> `MarkerSource::Manual`.
+
+(`PENDING_MAC2_REVERIFY`: 맥 2호기 재검증 전까지 빌드/테스트 통과 선언 금지)
 
 ---
 

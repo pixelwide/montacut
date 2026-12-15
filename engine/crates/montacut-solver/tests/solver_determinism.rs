@@ -3,9 +3,9 @@ use montacut_ir::model::{
     AssetRole, AssetStatus, AudioLink, Beat, BeatGridStatus, BeatKind, Clip, ClipOrigin, CreatedBy,
     CumulativeProtectedSet, EditIntent, HypothesisPreset, LockCode, LockConstraints, LockEntry,
     LockScope, LockStrength, LockType, MarkerSource, Markers, MediaAsset, MediaKind,
-    MontageRuleset, OutputPolicy, PoolStatus, Project, ProtectedEntry, SCHEMA_VERSION,
-    SectionRoleRule, SegmentTag, Sequence, SequenceKind, SongSection, SyncParent, TagTier,
-    TimelineState, Track, TrackKind, Transform, Usability, VerifiedBy, VocalSyncAnchor,
+    MontageRuleset, OutputPolicy, PoolStatus, Project, ProtectedEntry, QuarantineReason,
+    SCHEMA_VERSION, SectionRoleRule, SegmentTag, Sequence, SequenceKind, SongSection, SyncParent,
+    TagTier, TimelineState, Track, TrackKind, Transform, Usability, VerifiedBy, VocalSyncAnchor,
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{Fps, Fraction, RationalTime, Speed, TimeRange};
@@ -57,7 +57,7 @@ fn unlocked_video_ranges_for_project(project: &Project) -> (String, Vec<TimeRang
                 .timeline
                 .tracks
                 .iter()
-                .find(|t| t.kind == TrackKind::Video)
+                .find(|t| t.kind == TrackKind::VideoPrimary)
         })
         .map(|t| t.track_id.clone())
         .expect("project must have a video track");
@@ -142,7 +142,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
         },
         Track {
             track_id: "trk_v1".into(),
-            kind: TrackKind::Video,
+            kind: TrackKind::VideoPrimary,
             order: 2,
             muted: false,
             export_enabled: true,
@@ -199,7 +199,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
             sub_role: Some("restrained_turn".into()),
             source_part_id: Some("p1".into()),
             pool_status: PoolStatus::UnusableQuarantined,
-            quarantine_reason: Some("camera_blur".into()),
+            quarantine_reason: Some(QuarantineReason::Blur),
             stream_timebase: 30,
             source_start: t30(0),
             duration: t30(240),
@@ -613,10 +613,10 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
                         beat_id: format!("beat_{i:02}"),
                         time: t30(bf),
                         bar_index: Some(i as i64 / 4),
-                        beat_in_bar: Some((i % 4 + 1) as u32),
+                        beat_in_bar: Some((i % 4 + 1) as i64),
                         is_downbeat: Some(i % 2 == 0),
                         kind: BeatKind::DownbeatGrid,
-                        source: MarkerSource::Human,
+                        source: MarkerSource::Manual,
                         human_verified: true,
                         cut_intent: i % 2 == 0,
                     })

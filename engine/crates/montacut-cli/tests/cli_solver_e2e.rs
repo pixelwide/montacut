@@ -182,7 +182,7 @@ fn cli_solve_store_apply_verify_compare_and_bench_e2e() {
         .tracks
         .iter()
         .find(|t| t.track_id == "trk_v1")
-        .or_else(|| mv_proj.timeline.tracks.iter().find(|t| t.kind == TrackKind::Video))
+        .or_else(|| mv_proj.timeline.tracks.iter().find(|t| t.kind == TrackKind::VideoPrimary))
         .unwrap();
     let first_unlocked = mv_proj
         .timeline

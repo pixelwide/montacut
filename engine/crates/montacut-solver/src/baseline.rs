@@ -5,11 +5,11 @@
 
 use montacut_core::{ApplySimOutcome, DiffEngine, apply_bundles_on_clone};
 use montacut_ir::canon::{payload_hash, sha256_hex, to_value};
-use montacut_ir::framemap::frame_map_hash;
+use montacut_ir::framemap::{frame_map_hash, is_video_kind};
 use montacut_ir::model::{
     ApplyRequest, ApprovalSource, AssetRole, AssetStatus, BranchStatus, CandidateBranch, Clip,
     Decision, EditIntent, EditOp, LockEntry, MediaAsset, MediaKind, MontageRuleset, OpType,
-    PoolStatus, Project, ReviewBundle, TrackKind, Usability, VerifiedBy,
+    PoolStatus, Project, ReviewBundle, Usability, VerifiedBy,
 };
 use montacut_ir::time::{Speed, TimeRange};
 use serde::{Deserialize, Serialize};
@@ -289,7 +289,7 @@ fn measure_verified_branch(
     Ok(BranchQualityMetrics {
         label: label.to_string(),
         feasible: inv_clean,
-        lock_violation_count: inv.hard_lock_violations + inv.cumulative_lock_violations,
+        lock_violation_count: inv.cumulative_lock_violations.max(0) as usize,
         infeasible_slots: if inv_clean { 0 } else { 1 },
         vocal_anchors_total,
         vocal_anchors_within_2f,
@@ -376,7 +376,7 @@ fn run_d_beat_role_only(
             .timeline
             .tracks
             .iter()
-            .any(|t| t.track_id == *track_id && matches!(t.kind, TrackKind::Video | TrackKind::Overlay));
+            .any(|t| t.track_id == *track_id && is_video_kind(t.kind));
         if !is_video {
             continue;
         }

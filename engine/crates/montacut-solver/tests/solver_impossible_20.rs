@@ -4,9 +4,9 @@ use montacut_ir::model::{
     ConflictCode, CreatedBy, CumulativeProtectedSet, EditIntent, HypothesisPreset, LockCode,
     LockConstraints, LockEntry, LockScope, LockStrength, LockType, MarkerSource, Markers,
     MediaAsset, MediaKind, MontageRuleset, OutputPolicy, PoolStatus, Project, ProtectedEntry,
-    SCHEMA_VERSION, SectionRoleRule, SegmentTag, Sequence, SequenceKind, SongSection, SyncParent,
-    TagTier, TimelineState, Track, TrackKind, Transform, Transition, TransitionKind, Usability,
-    VerifiedBy, VocalSyncAnchor,
+    QuarantineReason, SCHEMA_VERSION, SectionRoleRule, SegmentTag, Sequence, SequenceKind,
+    SongSection, SyncParent, TagTier, TimelineState, Track, TrackKind, Transform, Transition,
+    TransitionKind, Usability, VerifiedBy, VocalSyncAnchor,
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{Fps, Fraction, RationalTime, Speed, TimeRange};
@@ -83,7 +83,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
         },
         Track {
             track_id: "trk_v1".into(),
-            kind: TrackKind::Video,
+            kind: TrackKind::VideoPrimary,
             order: 2,
             muted: false,
             export_enabled: true,
@@ -427,10 +427,10 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
                         beat_id: format!("b_{i}"),
                         time: t30(bf),
                         bar_index: Some(0),
-                        beat_in_bar: Some((i + 1) as u32),
+                        beat_in_bar: Some((i + 1) as i64),
                         is_downbeat: Some(i == 0),
                         kind: BeatKind::DownbeatGrid,
-                        source: MarkerSource::Human,
+                        source: MarkerSource::Manual,
                         human_verified: true,
                         cut_intent: true,
                     })
@@ -631,7 +631,7 @@ fn imp_08_all_candidates_quarantined() {
     for a in &mut project.assets {
         if a.media_kind == MediaKind::Video {
             a.pool_status = PoolStatus::UnusableQuarantined;
-            a.quarantine_reason = Some("quarantined".into());
+            a.quarantine_reason = Some(QuarantineReason::Other);
         }
     }
     assert_no_solution(
@@ -665,7 +665,7 @@ fn imp_10_all_segment_tags_explicitly_unusable() {
     let (mut project, ruleset, intent) = base_fixture();
     for tag in &mut project.segment_tags {
         tag.usability = Usability::Unusable;
-        tag.unusable_reason = Some("motion_blur".into());
+        tag.unusable_reason = Some(QuarantineReason::Blur);
     }
     assert_no_solution(
         "IMP-10",

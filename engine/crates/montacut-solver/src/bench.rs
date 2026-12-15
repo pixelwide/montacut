@@ -9,9 +9,9 @@ use montacut_ir::model::{
     AssetRole, AssetStatus, AudioLink, Beat, BeatGridStatus, BeatKind, Clip, ClipOrigin, CreatedBy,
     CumulativeProtectedSet, EditIntent, HypothesisPreset, LockCode, LockConstraints, LockEntry,
     LockScope, LockStrength, LockType, MarkerSource, Markers, MediaAsset, MediaKind,
-    MontageRuleset, OutputPolicy, PoolStatus, Project, ProtectedEntry, SCHEMA_VERSION,
-    SectionRoleRule, SegmentTag, Sequence, SequenceKind, SongSection, SyncParent, TagTier,
-    TimelineState, Track, TrackKind, Transform, Usability,
+    MontageRuleset, OutputPolicy, PoolStatus, Project, ProtectedEntry, QuarantineReason,
+    SCHEMA_VERSION, SectionRoleRule, SegmentTag, Sequence, SequenceKind, SongSection, SyncParent,
+    TagTier, TimelineState, Track, TrackKind, Transform, Usability,
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{Fps, Fraction, RationalTime, Speed, TimeRange};
@@ -126,7 +126,7 @@ pub fn build_synthetic_500_pool_project(
         },
         Track {
             track_id: "trk_v1".into(),
-            kind: TrackKind::Video,
+            kind: TrackKind::VideoPrimary,
             order: 3,
             muted: false,
             export_enabled: true,
@@ -134,7 +134,7 @@ pub fn build_synthetic_500_pool_project(
         },
         Track {
             track_id: "trk_v2".into(),
-            kind: TrackKind::Overlay,
+            kind: TrackKind::VideoOverlay,
             order: 4,
             muted: false,
             export_enabled: true,
@@ -285,7 +285,7 @@ pub fn build_synthetic_500_pool_project(
             },
             source_part_id: Some(format!("part_{:02}", i % 8)),
             pool_status,
-            quarantine_reason: quarantined.then(|| "bench_quarantined_take".into()),
+            quarantine_reason: quarantined.then_some(QuarantineReason::Artifact),
             stream_timebase: 30,
             source_start: t30(0),
             duration: t30(duration_frames),
@@ -320,7 +320,7 @@ pub fn build_synthetic_500_pool_project(
                 } else {
                     Usability::Usable
                 },
-                unusable_reason: tag_unusable.then(|| "bench_unusable_tag".into()),
+                unusable_reason: tag_unusable.then_some(QuarantineReason::Other),
                 evidence_time: t30(ss + seg_len / 2),
                 human_verified: i < 16 && j == 0,
             });
@@ -463,14 +463,14 @@ pub fn build_synthetic_500_pool_project(
                 beat_id: format!("beat_{i:02}_{sub}"),
                 time: t30(bf),
                 bar_index: Some(i as i64),
-                beat_in_bar: Some((sub + 1) as u32),
+                beat_in_bar: Some(sub + 1),
                 is_downbeat: Some(sub == 0),
                 kind: if sub == 0 {
                     BeatKind::DownbeatGrid
                 } else {
                     BeatKind::ChoreoCue
                 },
-                source: MarkerSource::Human,
+                source: MarkerSource::Manual,
                 human_verified: true,
                 cut_intent: sub == 0 || sub == 2,
             });

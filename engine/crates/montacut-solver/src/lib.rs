@@ -47,6 +47,7 @@ pub const SOLVER_VERSION: &str = "montacut-solver/0.1.0";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SolverError {
     Io(String),
+    Serialization(String),
     InvalidInput(String),
     Core(String),
 }
@@ -55,6 +56,7 @@ impl fmt::Display for SolverError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SolverError::Io(msg) => write!(f, "solver I/O error: {msg}"),
+            SolverError::Serialization(msg) => write!(f, "solver serialization error: {msg}"),
             SolverError::InvalidInput(msg) => write!(f, "solver invalid input: {msg}"),
             SolverError::Core(msg) => write!(f, "solver core verification error: {msg}"),
         }
