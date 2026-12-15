@@ -938,6 +938,82 @@ pub fn execute_manual_on_clone(
             s.tl_range = *new_tl_range;
             s.text = new_text.clone();
         }
+        ManualCommand::UpsertBeatMarker { beat } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if beat.beat_id.trim().is_empty() || beat.time.check().is_err() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(beat.time),
+                    None,
+                    None,
+                ));
+            }
+            let Ok(frame) = to_frame(fps, beat.time) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(beat.time),
+                    None,
+                    None,
+                ));
+            };
+            if frame < 0 {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(beat.time),
+                    None,
+                    None,
+                ));
+            }
+            if let Ok(max_frame) = to_frame(fps, after.timeline.sequence.target_duration)
+                && frame > max_frame
+            {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(beat.time),
+                    None,
+                    None,
+                ));
+            }
+            if let Some(existing) = after
+                .timeline
+                .markers
+                .beats
+                .iter_mut()
+                .find(|b| b.beat_id == beat.beat_id)
+            {
+                *existing = beat.clone();
+            } else {
+                after.timeline.markers.beats.push(beat.clone());
+            }
+            after.timeline.markers.beats.sort_by(|a, b| {
+                let fa = to_frame(fps, a.time).unwrap_or(a.time.num);
+                let fb = to_frame(fps, b.time).unwrap_or(b.time.num);
+                fa.cmp(&fb).then_with(|| a.beat_id.cmp(&b.beat_id))
+            });
+        }
+        ManualCommand::DeleteBeatMarker { beat_id } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(pos) = after
+                .timeline
+                .markers
+                .beats
+                .iter()
+                .position(|b| b.beat_id == *beat_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            after.timeline.markers.beats.remove(pos);
+        }
     }
 
     let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;

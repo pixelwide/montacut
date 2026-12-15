@@ -4,8 +4,8 @@ use crate::impact::ImpactPlan;
 use montacut_ir::canon::CanonError;
 use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
-    AssetRole, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope, DiffReport,
-    Id, LockEntry, Project, RevisionRecord, SpeedRamp, Transition,
+    AssetRole, Beat, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope,
+    DiffReport, Id, LockEntry, Project, RevisionRecord, SpeedRamp, Transition,
 };
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
 use serde::{Deserialize, Serialize};
@@ -345,6 +345,12 @@ pub enum ManualCommand {
     SetTrackExportEnabled {
         track_id: Id,
         enabled: bool,
+    },
+    UpsertBeatMarker {
+        beat: Beat,
+    },
+    DeleteBeatMarker {
+        beat_id: Id,
     },
 }
 

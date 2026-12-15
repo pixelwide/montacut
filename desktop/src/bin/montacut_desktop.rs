@@ -1,0 +1,601 @@
+use montacut_desktop_lib::metal_preview::DetachedMetalSurface;
+use montacut_desktop_lib::project_canvas;
+use montacut_desktop_lib::server::{
+    HostEvent, HostRuntimeConfig, ServerState, WindowActionReport, router,
+};
+use objc2::runtime::AnyObject;
+use objc2_foundation::NSString;
+use std::env;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::process;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tao::dpi::{LogicalPosition, LogicalSize};
+use tao::event::{ElementState, Event, StartCause, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::keyboard::ModifiersState;
+use tao::platform::macos::WindowExtMacOS;
+use tao::window::{Window, WindowBuilder};
+use tokio::net::TcpListener;
+use wry::{WebView, WebViewBuilder};
+
+fn disable_macos_app_nap() {
+    unsafe {
+        if let Some(ud_cls) = objc2::runtime::AnyClass::get(c"NSUserDefaults") {
+            let ud: *mut AnyObject = objc2::msg_send![ud_cls, standardUserDefaults];
+            if !ud.is_null() {
+                for (key_s, val) in [
+                    ("NSAppSleepDisabled", objc2::runtime::Bool::YES),
+                    ("WebKitProcessSuppressionEnabled", objc2::runtime::Bool::NO),
+                    (
+                        "WebKitHiddenPageTimerThrottlingEnabled",
+                        objc2::runtime::Bool::NO,
+                    ),
+                ] {
+                    let key = NSString::from_str(key_s);
+                    let _: () = objc2::msg_send![ud, setBool: val, forKey: &*key];
+                }
+            }
+        }
+        if let Some(cls) = objc2::runtime::AnyClass::get(c"NSProcessInfo") {
+            let info: *mut AnyObject = objc2::msg_send![cls, processInfo];
+            if !info.is_null() {
+                let options: u64 = 0x00FF_FFFF_u64 | 0xFF_0000_0000_u64 | (1_u64 << 40);
+                let reason = NSString::from_str("Montacut Desktop Editor Real-Time Playback");
+                let token: *mut AnyObject = objc2::msg_send![
+                    info,
+                    beginActivityWithOptions: options,
+                    reason: &*reason
+                ];
+                if !token.is_null() {
+                    let _: *mut AnyObject = objc2::msg_send![token, retain];
+                }
+            }
+        }
+    }
+}
+
+fn activate_macos_app(window: &Window, detached: Option<&Window>, detached_visible: bool) {
+    unsafe {
+        if let Some(app_cls) = objc2::runtime::AnyClass::get(c"NSApplication") {
+            let app: *mut AnyObject = objc2::msg_send![app_cls, sharedApplication];
+            if !app.is_null() {
+                let _: objc2::runtime::Bool = objc2::msg_send![app, setActivationPolicy: 0_isize];
+                let _: () =
+                    objc2::msg_send![app, activateIgnoringOtherApps: objc2::runtime::Bool::YES];
+            }
+        }
+        if let Some(ra_cls) = objc2::runtime::AnyClass::get(c"NSRunningApplication") {
+            let cur: *mut AnyObject = objc2::msg_send![ra_cls, currentApplication];
+            if !cur.is_null() {
+                let _: objc2::runtime::Bool = objc2::msg_send![cur, activateWithOptions: 3_usize];
+            }
+        }
+        if detached_visible && let Some(dw) = detached {
+            let d_ns = dw.ns_window() as *mut AnyObject;
+            if !d_ns.is_null() {
+                let _: () = objc2::msg_send![d_ns, orderFrontRegardless];
+            }
+        }
+        let ns_win = window.ns_window() as *mut AnyObject;
+        if !ns_win.is_null() {
+            let _: () = objc2::msg_send![ns_win, orderFrontRegardless];
+            let _: () =
+                objc2::msg_send![ns_win, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
+        }
+    }
+    window.set_focus();
+}
+
+fn window_is_unoccluded(window: &Window) -> bool {
+    unsafe {
+        let ns_win = window.ns_window() as *mut AnyObject;
+        if ns_win.is_null() {
+            return false;
+        }
+        let state: usize = objc2::msg_send![ns_win, occlusionState];
+        (state & 2) != 0
+    }
+}
+
+fn ensure_visible_monitor(
+    window: &Window,
+    detached: Option<&Window>,
+    detached_visible: bool,
+    monitors: &[tao::monitor::MonitorHandle],
+) {
+    if window_is_unoccluded(window) {
+        return;
+    }
+    for m in monitors {
+        let p = m.position();
+        window.set_outer_position(tao::dpi::PhysicalPosition::new(p.x + 60, p.y + 60));
+        if detached_visible && let Some(dw) = detached {
+            dw.set_outer_position(tao::dpi::PhysicalPosition::new(p.x + 820, p.y + 90));
+        }
+        activate_macos_app(window, detached, detached_visible);
+        std::thread::sleep(Duration::from_millis(80));
+        if window_is_unoccluded(window) {
+            return;
+        }
+    }
+}
+
+fn build_webview(window: &Window, url: &str) -> Result<WebView, String> {
+    WebViewBuilder::new()
+        .with_url(url)
+        .with_devtools(false)
+        .with_autoplay(true)
+        .build(window)
+        .map_err(|e| format!("wry WebViewBuilder::build: {e}"))
+}
+
+fn key_code_string(code: tao::keyboard::KeyCode) -> String {
+    format!("{code:?}")
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let mut surface_mode = "detached".to_string();
+    let mut autorun = "none".to_string();
+    let mut enable_scrub_cache = true;
+    let mut watchdog_secs = 1500u64;
+    let mut stall_secs = 180u64;
+    let mut cache_dir =
+        PathBuf::from("/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-runtime-cache/desktop");
+    let mut dist_dir = PathBuf::from("dist/web");
+    let mut project_path: Option<PathBuf> = None;
+    let mut store_dir: Option<PathBuf> = None;
+    let mut media_root: Option<PathBuf> = None;
+    let mut manifest_dir: Option<PathBuf> = None;
+    let mut keymap_file: Option<PathBuf> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--surface" => {
+                i += 1;
+                surface_mode = args.get(i).expect("--surface value").clone();
+            }
+            "--autorun" => {
+                i += 1;
+                autorun = args.get(i).expect("--autorun value").clone();
+            }
+            "--no-scrub-cache" => {
+                enable_scrub_cache = false;
+            }
+            "--cache-dir" => {
+                i += 1;
+                cache_dir = PathBuf::from(args.get(i).expect("--cache-dir value"));
+            }
+            "--dist-dir" => {
+                i += 1;
+                dist_dir = PathBuf::from(args.get(i).expect("--dist-dir value"));
+            }
+            "--project" => {
+                i += 1;
+                project_path = Some(PathBuf::from(args.get(i).expect("--project value")));
+            }
+            "--store-dir" => {
+                i += 1;
+                store_dir = Some(PathBuf::from(args.get(i).expect("--store-dir value")));
+            }
+            "--media-root" => {
+                i += 1;
+                media_root = Some(PathBuf::from(args.get(i).expect("--media-root value")));
+            }
+            "--manifest-dir" | "--u06-cache" => {
+                i += 1;
+                manifest_dir = Some(PathBuf::from(args.get(i).expect("--manifest-dir value")));
+            }
+            "--keymap-file" => {
+                i += 1;
+                keymap_file = Some(PathBuf::from(args.get(i).expect("--keymap-file value")));
+            }
+            "--watchdog-secs" => {
+                i += 1;
+                watchdog_secs = args
+                    .get(i)
+                    .expect("--watchdog-secs value")
+                    .parse()
+                    .expect("u64");
+            }
+            "--stall-secs" => {
+                i += 1;
+                stall_secs = args
+                    .get(i)
+                    .expect("--stall-secs value")
+                    .parse()
+                    .expect("u64");
+            }
+            other => {
+                eprintln!("unknown argument: {other}");
+                process::exit(2);
+            }
+        }
+        i += 1;
+    }
+
+    let config = HostRuntimeConfig {
+        surface_mode: surface_mode.clone(),
+        autorun: autorun.clone(),
+        enable_scrub_cache,
+        cache_dir,
+        dist_dir,
+        project_path,
+        store_dir,
+        media_root,
+        manifest_dir,
+        keymap_file,
+    };
+
+    disable_macos_app_nap();
+
+    let is_autorun = config.autorun != "none";
+    let event_loop = EventLoopBuilder::<HostEvent>::with_user_event().build();
+    let event_proxy = event_loop.create_proxy();
+
+    let main_window = WindowBuilder::new()
+        .with_title("Montacut Desktop Editor")
+        .with_inner_size(LogicalSize::new(1480.0, 920.0))
+        .with_position(LogicalPosition::new(40.0, 48.0))
+        .build(&event_loop)
+        .expect("build main window");
+
+    let mut detached_window: Option<Window> = None;
+    let detached_surface_arc: Arc<Mutex<Option<DetachedMetalSurface>>> = Arc::new(Mutex::new(None));
+
+    let state = ServerState::build(
+        config,
+        Arc::clone(&detached_surface_arc),
+        event_proxy.clone(),
+    )
+    .expect("initialize ServerState");
+
+    if surface_mode == "detached" {
+        let canvas = {
+            let host = state.host.lock().expect("host lock");
+            project_canvas(host.session.project())
+        };
+        let aspect = (canvas.width as f64) / (canvas.height as f64).max(1.0);
+        let init_w = if aspect < 1.0 { 360.0 } else { 640.0 };
+        let init_h = (init_w / aspect).round().max(240.0);
+        let d_win = WindowBuilder::new()
+            .with_title("Montacut Metal Preview")
+            .with_inner_size(LogicalSize::new(init_w, init_h))
+            .with_position(LogicalPosition::new(860.0, 72.0))
+            .build(&event_loop)
+            .expect("build detached metal preview window");
+        let surf = DetachedMetalSurface::attach_to_window(&d_win, canvas)
+            .expect("attach CAMetalLayer to detached window");
+        println!(
+            "[montacut_desktop] Detached Metal surface active on GPU={} ({}x{})",
+            surf.device_name(),
+            canvas.width,
+            canvas.height
+        );
+        if let Ok(mut g) = detached_surface_arc.lock() {
+            *g = Some(surf);
+        }
+        detached_window = Some(d_win);
+    }
+
+    if is_autorun {
+        let wd_state = Arc::clone(&state);
+        let wd_proxy = event_proxy.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let elapsed_ms = wd_state.start_instant.elapsed().as_millis() as u64;
+            let last_ms = wd_state.last_activity_ms.load(Ordering::Acquire);
+            let idle_ms = elapsed_ms.saturating_sub(last_ms);
+            if elapsed_ms >= watchdog_secs.saturating_mul(1000)
+                || idle_ms >= stall_secs.saturating_mul(1000)
+            {
+                let _ = wd_proxy.send_event(HostEvent::Shutdown);
+                std::thread::sleep(Duration::from_secs(2));
+                process::exit(3);
+            }
+        });
+    }
+
+    let (addr_tx, addr_rx) = std::sync::mpsc::sync_channel::<SocketAddr>(1);
+    let server_state = Arc::clone(&state);
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("tokio runtime");
+        rt.block_on(async move {
+            let listener = TcpListener::bind("127.0.0.1:0")
+                .await
+                .expect("bind loopback");
+            let addr = listener.local_addr().unwrap();
+            let _ = addr_tx.send(addr);
+            let app = router(server_state);
+            axum::serve(listener, app).await.expect("axum serve");
+        });
+    });
+
+    let addr = addr_rx.recv().expect("loopback address");
+    let app_url = format!("http://{addr}/");
+    println!("[montacut_desktop] Serving editor at {app_url}");
+
+    let _webview = build_webview(&main_window, &app_url).expect("build main WKWebView");
+    activate_macos_app(
+        &main_window,
+        detached_window.as_ref(),
+        state.detached_visible.load(Ordering::Acquire),
+    );
+
+    let monitors: Vec<_> = event_loop.available_monitors().collect();
+    let mut monitor_toggle = 0usize;
+    let mut detached_mods = ModifiersState::empty();
+
+    event_loop.run(move |event, _target, control_flow| {
+        *control_flow = ControlFlow::Wait;
+        match event {
+            Event::NewEvents(StartCause::Init) => {
+                let d_vis = state.detached_visible.load(Ordering::Acquire);
+                activate_macos_app(&main_window, detached_window.as_ref(), d_vis);
+                ensure_visible_monitor(&main_window, detached_window.as_ref(), d_vis, &monitors);
+            }
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                // Closing the detached Metal window only hides it; the editor session remains alive
+                // and can reopen it without exiting the whole app.
+                if let Some(ref dw) = detached_window
+                    && window_id == dw.id()
+                {
+                    dw.set_visible(false);
+                    state.detached_visible.store(false, Ordering::Release);
+                    let _ = state.detached_tx.send(
+                        serde_json::json!({
+                            "kind": "detached_visibility",
+                            "detached_visible": false
+                        })
+                        .to_string(),
+                    );
+                    main_window.set_focus();
+                    return;
+                }
+                state.playback_running.store(false, Ordering::Release);
+                state.audio_player.stop();
+                *control_flow = ControlFlow::Exit;
+            }
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::ModifiersChanged(mods),
+                ..
+            } => {
+                if let Some(ref dw) = detached_window
+                    && window_id == dw.id()
+                {
+                    detached_mods = mods;
+                }
+            }
+            Event::WindowEvent {
+                window_id,
+                event:
+                    WindowEvent::KeyboardInput {
+                        event: ref key_ev, ..
+                    },
+                ..
+            } => {
+                if let Some(ref dw) = detached_window
+                    && window_id == dw.id()
+                    && key_ev.state == ElementState::Pressed
+                {
+                    let code = key_code_string(key_ev.physical_key);
+                    let _ = state.detached_tx.send(
+                        serde_json::json!({
+                            "kind": "detached_keydown",
+                            "code": code,
+                            "shift": detached_mods.shift_key(),
+                            "ctrl": detached_mods.control_key(),
+                            "meta": detached_mods.super_key(),
+                            "alt": detached_mods.alt_key(),
+                        })
+                        .to_string(),
+                    );
+                    // Escape in detached viewer returns keyboard focus cleanly to main editor window
+                    if code == "Escape" {
+                        main_window.set_focus();
+                    }
+                }
+            }
+            Event::UserEvent(HostEvent::Shutdown) => {
+                state.playback_running.store(false, Ordering::Release);
+                state.audio_player.stop();
+                *control_flow = ControlFlow::Exit;
+                std::thread::spawn(|| {
+                    std::thread::sleep(Duration::from_secs(2));
+                    process::exit(0);
+                });
+            }
+            Event::UserEvent(HostEvent::DetachedVisibilityChanged(vis)) => {
+                state.detached_visible.store(vis, Ordering::Release);
+            }
+            Event::UserEvent(HostEvent::DetachedKeyInput {
+                code,
+                shift,
+                ctrl,
+                meta,
+                alt,
+            }) => {
+                let _ = state.detached_tx.send(
+                    serde_json::json!({
+                        "kind": "detached_keydown",
+                        "code": code,
+                        "shift": shift,
+                        "ctrl": ctrl,
+                        "meta": meta,
+                        "alt": alt,
+                    })
+                    .to_string(),
+                );
+            }
+            Event::UserEvent(HostEvent::WindowAction {
+                action,
+                width,
+                height,
+                reply,
+            }) => {
+                let sf = main_window.scale_factor();
+                let res: Result<WindowActionReport, String> = match action.as_str() {
+                    "focus" | "focus_main" => {
+                        let d_vis = state.detached_visible.load(Ordering::Acquire);
+                        activate_macos_app(&main_window, detached_window.as_ref(), d_vis);
+                        let cur = main_window.inner_size().to_logical::<u32>(sf);
+                        Ok(WindowActionReport {
+                            ok: true,
+                            width: cur.width,
+                            height: cur.height,
+                            scale_factor: sf,
+                            fullscreen: main_window.simple_fullscreen(),
+                            detached_visible: d_vis,
+                            focus_ok: true,
+                            reopen_ms: None,
+                            detail: format!("{action} complete"),
+                        })
+                    }
+                    "hide_detached" => {
+                        if let Some(ref dw) = detached_window {
+                            dw.set_visible(false);
+                        }
+                        state.detached_visible.store(false, Ordering::Release);
+                        let _ = state.detached_tx.send(
+                            serde_json::json!({
+                                "kind": "detached_visibility",
+                                "detached_visible": false
+                            })
+                            .to_string(),
+                        );
+                        main_window.set_focus();
+                        let cur = main_window.inner_size().to_logical::<u32>(sf);
+                        Ok(WindowActionReport {
+                            ok: true,
+                            width: cur.width,
+                            height: cur.height,
+                            scale_factor: sf,
+                            fullscreen: main_window.simple_fullscreen(),
+                            detached_visible: false,
+                            focus_ok: true,
+                            reopen_ms: None,
+                            detail: "detached hidden".into(),
+                        })
+                    }
+                    "reopen_detached" => {
+                        let t0 = Instant::now();
+                        if let Some(ref dw) = detached_window {
+                            dw.set_visible(true);
+                            let d_ns = dw.ns_window() as *mut AnyObject;
+                            unsafe {
+                                if !d_ns.is_null() {
+                                    let _: () = objc2::msg_send![d_ns, orderFrontRegardless];
+                                }
+                            }
+                        }
+                        state.detached_visible.store(detached_window.is_some(), Ordering::Release);
+                        let _ = state.detached_tx.send(
+                            serde_json::json!({
+                                "kind": "detached_visibility",
+                                "detached_visible": state.detached_visible.load(Ordering::Acquire)
+                            })
+                            .to_string(),
+                        );
+                        let cur = main_window.inner_size().to_logical::<u32>(sf);
+                        Ok(WindowActionReport {
+                            ok: detached_window.is_some(),
+                            width: cur.width,
+                            height: cur.height,
+                            scale_factor: sf,
+                            fullscreen: main_window.simple_fullscreen(),
+                            detached_visible: state.detached_visible.load(Ordering::Acquire),
+                            focus_ok: true,
+                            reopen_ms: Some(t0.elapsed().as_secs_f64() * 1000.0),
+                            detail: "detached reopened".into(),
+                        })
+                    }
+                    "resize" => {
+                        let w = width.unwrap_or(1480);
+                        let h = height.unwrap_or(920);
+                        main_window.set_inner_size(LogicalSize::new(w as f64, h as f64));
+                        Ok(WindowActionReport {
+                            ok: true,
+                            width: w,
+                            height: h,
+                            scale_factor: sf,
+                            fullscreen: main_window.simple_fullscreen(),
+                            detached_visible: state.detached_visible.load(Ordering::Acquire),
+                            focus_ok: true,
+                            reopen_ms: None,
+                            detail: format!("resized {w}x{h}"),
+                        })
+                    }
+                    "fullscreen" => {
+                        let next_fs = !main_window.simple_fullscreen();
+                        let ok = main_window.set_simple_fullscreen(next_fs);
+                        let cur = main_window.inner_size().to_logical::<u32>(sf);
+                        Ok(WindowActionReport {
+                            ok,
+                            width: cur.width,
+                            height: cur.height,
+                            scale_factor: sf,
+                            fullscreen: main_window.simple_fullscreen(),
+                            detached_visible: state.detached_visible.load(Ordering::Acquire),
+                            focus_ok: true,
+                            reopen_ms: None,
+                            detail: format!("simple_fullscreen={next_fs}"),
+                        })
+                    }
+                    "scale_probe" | "monitor_info" => {
+                        if action == "scale_probe" && monitors.len() > 1 {
+                            monitor_toggle = (monitor_toggle + 1) % monitors.len();
+                            let pos = monitors[monitor_toggle].position();
+                            main_window.set_outer_position(pos);
+                        }
+                        let cur = main_window.inner_size().to_logical::<u32>(sf);
+                        Ok(WindowActionReport {
+                            ok: true,
+                            width: cur.width,
+                            height: cur.height,
+                            scale_factor: main_window.scale_factor(),
+                            fullscreen: main_window.simple_fullscreen(),
+                            detached_visible: state.detached_visible.load(Ordering::Acquire),
+                            focus_ok: true,
+                            reopen_ms: None,
+                            detail: format!("monitors={} sf={:.2}", monitors.len(), sf),
+                        })
+                    }
+                    "restore" => {
+                        if main_window.simple_fullscreen() {
+                            let _ = main_window.set_simple_fullscreen(false);
+                        }
+                        main_window.set_inner_size(LogicalSize::new(1480.0, 920.0));
+                        let d_vis = state.detached_visible.load(Ordering::Acquire);
+                        activate_macos_app(&main_window, detached_window.as_ref(), d_vis);
+                        Ok(WindowActionReport {
+                            ok: true,
+                            width: 1480,
+                            height: 920,
+                            scale_factor: main_window.scale_factor(),
+                            fullscreen: main_window.simple_fullscreen(),
+                            detached_visible: d_vis,
+                            focus_ok: true,
+                            reopen_ms: None,
+                            detail: "restored".into(),
+                        })
+                    }
+                    other => Err(format!("unknown window action {other}")),
+                };
+                let _ = reply.send(res);
+            }
+            _ => {}
+        }
+    });
+}

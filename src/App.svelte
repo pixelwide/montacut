@@ -1,8 +1,19 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import EditorShell from './components/editor/EditorShell.svelte';
   import { decodeSnapshot, encodeSnapshot, getRuntimeState, parseRoute, SNAPSHOT_KEY, type Route, type SnapshotRead } from './lib/reference';
 
-  let route = $state<Route>(parseRoute(location.pathname));
+  function isReferencePath(pathname: string): boolean {
+    return pathname === '/reference' || pathname.startsWith('/reference/');
+  }
+
+  function stripReferencePrefix(pathname: string): string {
+    if (pathname === '/reference' || pathname === '/reference/') return '/';
+    return pathname.startsWith('/reference/') ? pathname.slice('/reference'.length) : pathname;
+  }
+
+  let mode = $state<'editor' | 'reference'>(isReferencePath(location.pathname) ? 'reference' : 'editor');
+  let route = $state<Route>(parseRoute(stripReferencePrefix(location.pathname)));
   let draft = $state('');
   let stored = $state<SnapshotRead>({ status: 'empty' });
   let message = $state('');
@@ -21,18 +32,41 @@
       failure = '';
     } catch (error) {
       failure = error instanceof Error ? error.message : '저장소에 접근할 수 없습니다.';
-      navigate('/error');
+      if (mode === 'reference') navigate('/error');
     }
   }
 
   function navigate(path: string) {
-    history.pushState({}, '', path);
-    route = parseRoute(path);
+    const clean = path.startsWith('/') ? path : `/${path}`;
+    const fullPath = clean === '/' ? '/reference' : `/reference${clean}`;
+    history.pushState({}, '', fullPath);
+    mode = 'reference';
+    route = parseRoute(clean);
+    message = '';
+  }
+
+  function openReference() {
+    history.pushState({}, '', '/reference');
+    mode = 'reference';
+    route = 'home';
+    message = '';
+    refresh();
+  }
+
+  function openEditor() {
+    history.pushState({}, '', '/');
+    mode = 'editor';
     message = '';
   }
 
   function onPopState() {
-    route = location.pathname === '/error' ? 'error' : parseRoute(location.pathname);
+    const nextRef = isReferencePath(location.pathname);
+    mode = nextRef ? 'reference' : 'editor';
+    if (nextRef) {
+      const stripped = stripReferencePrefix(location.pathname);
+      route = stripped === '/error' ? 'error' : parseRoute(stripped);
+      refresh();
+    }
     message = '';
   }
 
@@ -78,7 +112,9 @@
 
   onMount(() => {
     updateRuntime();
-    refresh();
+    if (mode === 'reference') {
+      refresh();
+    }
     platform = document.documentElement.dataset.platform ?? 'web';
     addEventListener('popstate', onPopState);
     document.addEventListener('visibilitychange', updateRuntime);
@@ -94,14 +130,24 @@
 </script>
 
 <svelte:head>
-  <title>Montacut</title>
-  <meta name="description" content="Svelte와 Vite의 플랫폼별 저장·이동 기준 구현" />
+  <title>{mode === 'editor' ? 'Montacut Studio' : 'Montacut'}</title>
+  <meta name="description" content="Montacut Desktop Manual Editor & U01 Reference" />
 </svelte:head>
 
+{#if mode === 'editor'}
+  <div class="montacut-app-root">
+    <EditorShell onOpenReference={openReference} />
+  </div>
+{:else}
 <main class="shell">
   <header class="topbar">
-    <a class="wordmark" href="/" onclick={(event) => { event.preventDefault(); navigate('/'); }}>FR<span>·</span></a>
-    <div class="topbar-right"><span class="life-status">{runtime.activity === 'active' ? '실행 중' : '일시 정지'}</span><span class="platform">{platform}</span><button class="quiet" onclick={() => navigate(route === 'settings' ? '/' : '/settings')}>{route === 'settings' ? '저장 화면' : '환경 정보'}</button></div>
+    <a class="wordmark" href="/reference" onclick={(event) => { event.preventDefault(); navigate('/'); }}>FR<span>·</span></a>
+    <div class="topbar-right">
+      <button class="quiet" onclick={openEditor}>← 에디터로</button>
+      <span class="life-status">{runtime.activity === 'active' ? '실행 중' : '일시 정지'}</span>
+      <span class="platform">{platform}</span>
+      <button class="quiet" onclick={() => navigate(route === 'settings' ? '/' : '/settings')}>{route === 'settings' ? '저장 화면' : '환경 정보'}</button>
+    </div>
   </header>
 
   {#if runtime.connectivity === 'offline'}
@@ -150,3 +196,14 @@
     </section>
   {/if}
 </main>
+{/if}
+
+<style>
+  .montacut-app-root {
+    position: fixed;
+    inset: 0;
+    background: #0b0f17;
+    color: #e2e8f0;
+    overflow: hidden;
+  }
+</style>

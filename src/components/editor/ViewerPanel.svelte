@@ -1,0 +1,306 @@
+<script lang="ts">
+  import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
+  import type {
+    JsonProject,
+    PreviewBranchSlot,
+    SessionViewState,
+  } from '../../lib/editor/types';
+
+  interface Props {
+    project: JsonProject;
+    viewState: SessionViewState;
+    playheadFrame: number;
+    detachedVisible: boolean;
+    surfaceMode: string;
+    isPlaying: boolean;
+    playbackRate: number;
+    decodeMs: number;
+    presentMs: number;
+    avDriftMs: number;
+    cacheHit: boolean;
+    scrubCacheEnabled: boolean;
+    showSafeArea: boolean;
+    showTimecode: boolean;
+    showSubtitles: boolean;
+    branchSlots: PreviewBranchSlot[];
+    onTransport: (action: 'j_reverse' | 'k_stop' | 'l_forward' | 'toggle_play' | 'step_prev' | 'step_next' | 'prev_cut' | 'next_cut') => void;
+    onSetIn: () => void;
+    onSetOut: () => void;
+    onToggleOverlay: (which: 'safe' | 'tc' | 'sub') => void;
+    onToggleDetached: () => void;
+    onFocusMain: () => void;
+    onSelectBranch: (branchId: string | null) => void;
+  }
+
+  let {
+    project,
+    viewState,
+    playheadFrame,
+    detachedVisible,
+    surfaceMode,
+    isPlaying,
+    playbackRate,
+    decodeMs,
+    presentMs,
+    avDriftMs,
+    cacheHit,
+    scrubCacheEnabled,
+    showSafeArea,
+    showTimecode,
+    showSubtitles,
+    branchSlots,
+    onTransport,
+    onSetIn,
+    onSetOut,
+    onToggleOverlay,
+    onToggleDetached,
+    onFocusMain,
+    onSelectBranch,
+  }: Props = $props();
+
+  const fps = $derived(project.timeline.sequence.fps);
+  const seq = $derived(project.timeline.sequence);
+  const previewPngUrl = $derived(
+    `/api/preview/frame.png?timeline_frame=${playheadFrame}&show_safe_area=${showSafeArea}&show_timecode=${showTimecode}&show_subtitles=${showSubtitles}&branch=${encodeURIComponent(viewState.preview_branch_id ?? '')}`
+  );
+</script>
+
+<section class="panel viewer-panel" data-testid="viewer-panel">
+  <div class="viewer-topbar">
+    <div class="spec-badges">
+      <span class="badge strong">{seq.width}×{seq.height} ({seq.aspect_ratio})</span>
+      <span class="badge">{fpsToFloat(fps).toFixed(fps.den === 1 ? 0 : 2)} fps</span>
+      <span class="badge tc">F:{String(playheadFrame).padStart(5, '0')} · {formatTimecode(playheadFrame, fps)}</span>
+      {#if viewState.in_point !== null || viewState.out_point !== null}
+        <span class="badge io">
+          I:{viewState.in_point ? viewState.in_point.num : '-'} / O:{viewState.out_point ? viewState.out_point.num : '-'}
+        </span>
+      {/if}
+    </div>
+
+    <div class="window-controls">
+      <button type="button" class="btn" onclick={onToggleDetached}>
+        {detachedVisible ? '분리 Metal 창 숨기기' : '뷰어 창 열기'}
+      </button>
+      <button type="button" class="btn" onclick={onFocusMain}>주 창 포커스</button>
+    </div>
+  </div>
+
+  <!-- Fixed A/B Read-Only Comparison Bar (OPEN-R12-1 / Ctrl+1/2/3) -->
+  <div class="ab-bar" data-testid="ab-comparison-bar">
+    <div class="ab-buttons">
+      {#each branchSlots as slot (slot.slot)}
+        <button
+          type="button"
+          class="ab-btn"
+          class:active={(viewState.preview_branch_id ?? null) === slot.branch_id}
+          onclick={() => onSelectBranch(slot.branch_id)}
+        >
+          Ctrl+{slot.slot} · {slot.label}
+        </button>
+      {/each}
+    </div>
+    <span class="ab-badge">시험용 읽기 전용 전환 · 개정 변경 0</span>
+  </div>
+
+  <div class="stage-box">
+    {#if surfaceMode === 'detached' && detachedVisible}
+      <div class="detached-active-card">
+        <div class="detached-title">분리 Metal 미리보기 창 활성</div>
+        <div class="detached-sub">
+          CAMetalLayer 실창에서 {seq.width}×{seq.height} 캔버스를 출력 중입니다. (Esc: 주 창 포커스 복귀)
+        </div>
+        <div class="hud-metrics">
+          <span>decode: <strong>{decodeMs.toFixed(2)}ms</strong></span>
+          <span>present: <strong>{presentMs.toFixed(2)}ms</strong></span>
+          <span>av_drift: <strong>{avDriftMs.toFixed(2)}ms</strong></span>
+          <span>cache: <strong>{scrubCacheEnabled ? (cacheHit ? 'LRU HIT' : 'MISS->CACHE') : 'UNCACHED'}</strong></span>
+        </div>
+      </div>
+    {:else}
+      <div class="embedded-stage">
+        <img src={previewPngUrl} alt="Preview Frame" class="embedded-img" />
+      </div>
+    {/if}
+  </div>
+
+  <div class="transport-bar">
+    <div class="transport-btns">
+      <button type="button" class="btn" onclick={() => onTransport('prev_cut')}>|◀ 컷 (↑)</button>
+      <button type="button" class="btn" onclick={() => onTransport('step_prev')}>-1f (←)</button>
+      <button
+        type="button"
+        class="btn"
+        class:playing={isPlaying && playbackRate < 0}
+        onclick={() => onTransport('j_reverse')}
+      >
+        ◀◀ J
+      </button>
+      <button type="button" class="btn" onclick={() => onTransport('k_stop')}>■ K</button>
+      <button
+        type="button"
+        class="btn primary"
+        onclick={() => onTransport('toggle_play')}
+      >
+        {isPlaying ? '❚❚ 일시정지 (Space)' : '▶ 재생 (Space)'}
+      </button>
+      <button
+        type="button"
+        class="btn"
+        class:playing={isPlaying && playbackRate > 0}
+        onclick={() => onTransport('l_forward')}
+      >
+        ▶▶ L
+      </button>
+      <button type="button" class="btn" onclick={() => onTransport('step_next')}>+1f (→)</button>
+      <button type="button" class="btn" onclick={() => onTransport('next_cut')}>컷 ▶| (↓)</button>
+      <button type="button" class="btn" onclick={onSetIn}>In (I)</button>
+      <button type="button" class="btn" onclick={onSetOut}>Out (O)</button>
+    </div>
+
+    <div class="overlay-toggles">
+      <label><input type="checkbox" checked={showSafeArea} onchange={() => onToggleOverlay('safe')} /> 90% Safe</label>
+      <label><input type="checkbox" checked={showTimecode} onchange={() => onToggleOverlay('tc')} /> Timecode</label>
+      <label><input type="checkbox" checked={showSubtitles} onchange={() => onToggleOverlay('sub')} /> 자막</label>
+    </div>
+  </div>
+</section>
+
+<style>
+  .viewer-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    background: #101520;
+    min-height: 0;
+  }
+  .viewer-topbar,
+  .ab-bar,
+  .transport-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .spec-badges,
+  .ab-buttons,
+  .transport-btns,
+  .window-controls {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: #1d2638;
+    color: #cbd5e1;
+  }
+  .badge.tc {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #93c5fd;
+  }
+  .ab-bar {
+    background: #151c2a;
+    border: 1px solid #263246;
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
+  .ab-btn {
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 3px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .ab-btn.active {
+    background: #78350f;
+    border-color: #f59e0b;
+    color: #fef3c7;
+  }
+  .ab-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #172554;
+    color: #93c5fd;
+    border: 1px solid #2563eb;
+  }
+  .stage-box {
+    flex: 1;
+    min-height: 150px;
+    background: #090c12;
+    border: 1px solid #232d40;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    padding: 8px;
+  }
+  .detached-active-card {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: #cbd5e1;
+  }
+  .detached-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #60a5fa;
+  }
+  .detached-sub {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .hud-metrics {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: #94a3b8;
+    margin-top: 4px;
+  }
+  .embedded-stage {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+  }
+  .embedded-img {
+    max-width: 100%;
+    max-height: 240px;
+    object-fit: contain;
+    border-radius: 4px;
+  }
+  .btn {
+    background: #1f293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .btn.primary {
+    background: #1d4ed8;
+    border-color: #3b82f6;
+  }
+  .btn.playing {
+    background: #0f766e;
+    border-color: #14b8a6;
+  }
+  .overlay-toggles {
+    display: flex;
+    gap: 10px;
+    font-size: 11px;
+    color: #cbd5e1;
+  }
+</style>

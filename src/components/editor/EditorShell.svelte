@@ -1,0 +1,1082 @@
+<script lang="ts">
+  import { onDestroy, onMount, tick } from 'svelte';
+  import {
+    commitKeyboardIntent,
+    commitManualCommand,
+    commitPointerIntent,
+    commitRedo,
+    commitUndo,
+    connectDetachedWs,
+    controlPlayback,
+    fetchBootstrap,
+    loadSpecimen,
+    presentPreviewFrame,
+    previewManualImpact,
+    relinkAsset,
+    saveKeymapDoc,
+    saveProjectSnapshot,
+    selectPreviewBranch,
+    sendViewIntent,
+    sendWindowAction,
+    toggleDetachedWindow,
+  } from '../../lib/editor/api';
+  import {
+    createImeGuardState,
+    evaluateImeKeyGuard,
+    onCompositionEnd,
+    onCompositionStart,
+  } from '../../lib/editor/imeGuard';
+  import {
+    createCustomKeymapDoc,
+    matchAction,
+    parseCustomKeymapDoc,
+    resolveEffectiveKeymap,
+  } from '../../lib/editor/keymap';
+  import {
+    PRESET_LABELS,
+    type ActionId,
+    type KeyBinding,
+    type PresetId,
+  } from '../../lib/editor/keymapPresets';
+  import { computeZoomAnchorScroll, formatTimecode, makeRationalTime } from '../../lib/editor/timelineMath';
+  import type {
+    BootstrapResp,
+    DiagnosticEnvelope,
+    EditOutcomeResp,
+    ToolMode,
+  } from '../../lib/editor/types';
+  import ConflictModal from './ConflictModal.svelte';
+  import HumanCheckDrawer from './HumanCheckDrawer.svelte';
+  import InspectorPanel from './InspectorPanel.svelte';
+  import KeymapSettingsModal from './KeymapSettingsModal.svelte';
+  import MediaBin from './MediaBin.svelte';
+  import TimelineDom from './TimelineDom.svelte';
+  import ViewerPanel from './ViewerPanel.svelte';
+
+  interface Props {
+    onOpenReference: () => void;
+  }
+
+  let { onOpenReference }: Props = $props();
+
+  let boot = $state<BootstrapResp | null>(null);
+  let loadError = $state<string | null>(null);
+  let statusBanner = $state<string>('데스크톱 호스트 연결 중...');
+  let scrubEpoch = $state(0);
+
+  let playheadFrame = $state(0);
+  let isPlaying = $state(false);
+  let playbackRate = $state(1.0);
+  let decodeMs = $state(0);
+  let presentMs = $state(0);
+  let avDriftMs = $state(0);
+  let cacheHit = $state(false);
+
+  let showSafeArea = $state(true);
+  let showTimecode = $state(true);
+  let showSubtitles = $state(true);
+  let toolMode = $state<ToolMode>('select');
+  let pxPerSec = $state(48);
+  let scrollPx = $state(0);
+  let selectedSubtitleId = $state<string | null>(null);
+  let selectedBeatId = $state<string | null>(null);
+
+  let activePreset = $state<PresetId>('fcp');
+  let keymapOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
+  let keymapModalOpen = $state(false);
+  let humanDrawerOpen = $state(false);
+
+  // IR-09 pre-modal restore snapshot
+  let conflictState = $state<{
+    open: boolean;
+    kind: 'Rejected' | 'ReviewPending';
+    diagnostics: DiagnosticEnvelope[];
+    restoreSelectionIds: string[];
+    restorePlayheadFrame: number;
+  } | null>(null);
+
+  let timelineComponent: ReturnType<typeof TimelineDom> | null = $state(null);
+  let timelineFocusEl: HTMLDivElement | null = $state(null);
+  const imeState = createImeGuardState();
+
+  const effectiveKeymap = $derived(resolveEffectiveKeymap(activePreset, keymapOverrides));
+
+  let disconnectWs: () => void = () => {};
+
+  function applyBootstrap(data: BootstrapResp) {
+    boot = data;
+    playheadFrame = data.view_state.playhead.num;
+    const parsedKm = parseCustomKeymapDoc(data.keymap_raw);
+    if (parsedKm) {
+      activePreset = parsedKm.base_preset;
+      keymapOverrides = parsedKm.overrides;
+    }
+    loadError = null;
+    statusBanner = `로드 완료 · ${data.project.project_id} · rev=${data.project.current_rev}`;
+    void presentAt(playheadFrame);
+  }
+
+  onMount(async () => {
+    try {
+      const data = await fetchBootstrap();
+      applyBootstrap(data);
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : '데스크톱 호스트(/api/bootstrap)에 연결할 수 없습니다.';
+      statusBanner = '호스트 미연결 (/reference 에서 U01 셸 열기 가능)';
+    }
+
+    disconnectWs = connectDetachedWs((tickMsg) => {
+      if (tickMsg.kind === 'playback_tick' && tickMsg.playhead_frame !== undefined) {
+        playheadFrame = tickMsg.playhead_frame;
+        decodeMs = tickMsg.decode_ms ?? 0;
+        presentMs = tickMsg.surface_present_ms ?? 0;
+        avDriftMs = tickMsg.av_drift_ms ?? 0;
+        cacheHit = Boolean(tickMsg.cache_hit);
+        if (tickMsg.playback_rate !== undefined) {
+          playbackRate = tickMsg.playback_rate;
+        }
+      } else if (tickMsg.kind === 'detached_visibility' && boot) {
+        boot = { ...boot, detached_visible: Boolean(tickMsg.detached_visible) };
+      } else if (tickMsg.kind === 'detached_keydown' && tickMsg.code) {
+        const mapped = mapTaoCodeToDomCode(tickMsg.code);
+        void dispatchActionByKeyEvent({
+          code: mapped,
+          shiftKey: tickMsg.shift,
+          ctrlKey: tickMsg.ctrl,
+          metaKey: tickMsg.meta,
+          altKey: tickMsg.alt,
+        });
+      }
+    });
+  });
+
+  onDestroy(() => {
+    disconnectWs();
+  });
+
+  function mapTaoCodeToDomCode(raw: string): string {
+    if (raw === 'Space' || raw === 'Escape' || raw === 'Backspace') return raw;
+    if (raw === 'BracketLeft' || raw === 'BracketRight' || raw === 'Minus' || raw === 'Equal') return raw;
+    if (raw === 'ArrowLeft' || raw === 'ArrowRight' || raw === 'ArrowUp' || raw === 'ArrowDown') return raw;
+    if (raw.startsWith('Key') || raw.startsWith('Digit')) return raw;
+    return raw;
+  }
+
+  async function presentAt(frame: number) {
+    if (!boot) return;
+    scrubEpoch += 1;
+    const ep = scrubEpoch;
+    try {
+      const res = await presentPreviewFrame({
+        timeline_frame: frame,
+        epoch: ep,
+        show_safe_area: showSafeArea,
+        show_timecode: showTimecode,
+        show_subtitles: showSubtitles,
+      });
+      if (!res.stale_rejected) {
+        decodeMs = res.decode_ms;
+        presentMs = res.surface_present_ms;
+        cacheHit = res.cache_hit;
+      }
+    } catch {
+      // ignore offline preview error
+    }
+  }
+
+  async function seekTo(frame: number) {
+    if (!boot) return;
+    const maxF = boot.project.timeline.sequence.target_duration.num;
+    const clamped = Math.max(0, Math.min(maxF, Math.round(frame)));
+    playheadFrame = clamped;
+    scrubEpoch += 1;
+    void sendViewIntent({ seek_frame: clamped, epoch: scrubEpoch });
+    await presentAt(clamped);
+  }
+
+  function applyEditOutcome(resp: EditOutcomeResp) {
+    if (!boot) return;
+    boot = {
+      ...boot,
+      project: resp.project,
+      view_state: resp.view_state,
+      hashes: resp.hashes,
+      dirty: resp.dirty,
+      can_undo: resp.can_undo,
+      can_redo: resp.can_redo,
+      pre_render_gate: resp.pre_render_gate,
+    };
+
+    if (resp.outcome.Rejected) {
+      openConflictModal('Rejected', resp.outcome.Rejected.diagnostics);
+      statusBanner = `거부: ${resp.outcome.Rejected.diagnostics[0]?.diagnostic.primary_code ?? 'CONFLICT'} (6종 상태 불변)`;
+      return;
+    }
+    if (resp.outcome.ReviewPending) {
+      openConflictModal('ReviewPending', resp.outcome.ReviewPending.diagnostics);
+      statusBanner = `검토 대기: ${resp.outcome.ReviewPending.reason}`;
+      return;
+    }
+    if (resp.outcome.Committed) {
+      statusBanner = `커밋 rev=${resp.outcome.Committed.rev} · core=${resp.engine_core_ms.toFixed(2)}ms`;
+      void presentAt(playheadFrame);
+    }
+  }
+
+  function openConflictModal(kind: 'Rejected' | 'ReviewPending', diagnostics: DiagnosticEnvelope[]) {
+    if (!boot) return;
+    conflictState = {
+      open: true,
+      kind,
+      diagnostics,
+      restoreSelectionIds: [...boot.view_state.selected_clip_ids],
+      restorePlayheadFrame: playheadFrame,
+    };
+  }
+
+  async function closeConflictModal() {
+    if (!conflictState || !boot) {
+      conflictState = null;
+      return;
+    }
+    const { restoreSelectionIds, restorePlayheadFrame } = conflictState;
+    conflictState = null;
+    await sendViewIntent({
+      intent: { SelectClips: restoreSelectionIds },
+      seek_frame: restorePlayheadFrame,
+    });
+    await sendViewIntent({ intent: { SetTimelineFocus: true } });
+    boot = {
+      ...boot,
+      view_state: {
+        ...boot.view_state,
+        selected_clip_ids: restoreSelectionIds,
+        timeline_focus: true,
+      },
+    };
+    playheadFrame = restorePlayheadFrame;
+    await tick();
+    timelineFocusEl?.focus();
+    statusBanner = 'IR-09 충돌 모달 닫힘 · 선택/재생헤드/타임라인 포커스 복원';
+  }
+
+  async function runCommand(cmd: unknown) {
+    try {
+      const resp = await commitManualCommand(cmd);
+      applyEditOutcome(resp);
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : '명령 실행 실패';
+    }
+  }
+
+  async function runKeyboardIntent(intent: unknown) {
+    try {
+      const resp = await commitKeyboardIntent(intent);
+      applyEditOutcome(resp);
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : '키보드 명령 실패';
+    }
+  }
+
+  async function runPointerIntent(intent: unknown) {
+    try {
+      const resp = await commitPointerIntent(intent);
+      applyEditOutcome(resp);
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : '포인터 명령 실패';
+    }
+  }
+
+  async function handleUndo() {
+    if (!boot) return;
+    const resp = await commitUndo();
+    boot = {
+      ...boot,
+      project: resp.project,
+      view_state: resp.view_state,
+      hashes: resp.hashes,
+      dirty: resp.dirty,
+      can_undo: resp.can_undo,
+      can_redo: resp.can_redo,
+      pre_render_gate: resp.pre_render_gate,
+    };
+    if (resp.changed) {
+      statusBanner = `Undo → rev=${resp.project.current_rev}`;
+      void presentAt(playheadFrame);
+    }
+  }
+
+  async function handleRedo() {
+    if (!boot) return;
+    const resp = await commitRedo();
+    boot = {
+      ...boot,
+      project: resp.project,
+      view_state: resp.view_state,
+      hashes: resp.hashes,
+      dirty: resp.dirty,
+      can_undo: resp.can_undo,
+      can_redo: resp.can_redo,
+      pre_render_gate: resp.pre_render_gate,
+    };
+    if (resp.changed) {
+      statusBanner = `Redo → rev=${resp.project.current_rev}`;
+      void presentAt(playheadFrame);
+    }
+  }
+
+  async function handleSave() {
+    if (!boot) return;
+    const res = await saveProjectSnapshot();
+    boot = { ...boot, dirty: res.dirty };
+    statusBanner = `세대 저장 완료 (gen-${res.generation})`;
+  }
+
+  async function handleTransport(
+    action:
+      | 'j_reverse'
+      | 'k_stop'
+      | 'l_forward'
+      | 'toggle_play'
+      | 'step_prev'
+      | 'step_next'
+      | 'prev_cut'
+      | 'next_cut'
+  ) {
+    if (!boot) return;
+    if (action === 'toggle_play') {
+      if (isPlaying) {
+        isPlaying = false;
+        await controlPlayback({ action: 'pause' });
+      } else {
+        isPlaying = true;
+        playbackRate = 1.0;
+        await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: 1.0 });
+      }
+      return;
+    }
+    if (action === 'k_stop') {
+      isPlaying = false;
+      playbackRate = 1.0;
+      await controlPlayback({ action: 'stop' });
+      return;
+    }
+    if (action === 'j_reverse') {
+      isPlaying = true;
+      playbackRate = -1.0;
+      await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: -1.0 });
+      return;
+    }
+    if (action === 'l_forward') {
+      playbackRate = isPlaying && playbackRate >= 1.0 ? 2.0 : 1.0;
+      isPlaying = true;
+      await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: playbackRate });
+      return;
+    }
+    if (action === 'step_prev') {
+      isPlaying = false;
+      await controlPlayback({ action: 'stop' });
+      await seekTo(playheadFrame - 1);
+      return;
+    }
+    if (action === 'step_next') {
+      isPlaying = false;
+      await controlPlayback({ action: 'stop' });
+      await seekTo(playheadFrame + 1);
+      return;
+    }
+    if (action === 'prev_cut' || action === 'next_cut') {
+      isPlaying = false;
+      await controlPlayback({ action: 'stop' });
+      const res = await sendViewIntent({
+        intent: { Transport: action === 'prev_cut' ? 'PrevCut' : 'NextCut' },
+      });
+      if (res.view_state) {
+        boot = { ...boot, view_state: res.view_state };
+        playheadFrame = res.view_state.playhead.num;
+        await presentAt(playheadFrame);
+      }
+    }
+  }
+
+  async function selectBranchSlot(branchId: string | null) {
+    if (!boot) return;
+    const res = await selectPreviewBranch(branchId);
+    if (res.view_state) {
+      boot = { ...boot, view_state: res.view_state };
+      statusBanner = `고정 A/B 전환: ${branchId ?? '원안'} (개정 변경 0 · playhead=${playheadFrame}f 유지)`;
+      await presentAt(playheadFrame);
+    }
+  }
+
+  function jumpMarker(forward: boolean) {
+    if (!boot) return;
+    const points = [
+      ...boot.project.timeline.markers.beats.map((b) => b.time.num),
+      ...boot.project.timeline.markers.vocal_sync_anchors.map((a) => a.song_time.num),
+      ...boot.project.timeline.markers.reversal_points.map((r) => r.tl_range.start.num),
+    ].sort((a, b) => a - b);
+    const target = forward
+      ? points.find((f) => f > playheadFrame) ?? points[0]
+      : [...points].reverse().find((f) => f < playheadFrame) ?? points[points.length - 1];
+    if (target !== undefined) {
+      void seekTo(target);
+    }
+  }
+
+  function selectedOrFirstClip() {
+    if (!boot) return null;
+    const cid = boot.view_state.selected_clip_ids[0];
+    return (
+      boot.project.timeline.clips.find((c) => c.clip_id === cid) ??
+      boot.project.timeline.clips.find(
+        (c) =>
+          (c.track_id === (boot?.view_state.selected_track_id ?? 'trk_v1')) &&
+          playheadFrame >= c.tl_range.start.num &&
+          playheadFrame < c.tl_range.end.num
+      ) ??
+      null
+    );
+  }
+
+  async function executeAction(actionId: ActionId) {
+    if (!boot) return;
+    const fps = boot.project.timeline.sequence.fps;
+    switch (actionId) {
+      case 'ACT-01':
+        await handleTransport('toggle_play');
+        return;
+      case 'ACT-02':
+        await handleTransport('j_reverse');
+        return;
+      case 'ACT-03':
+        await handleTransport('k_stop');
+        return;
+      case 'ACT-04':
+        await handleTransport('l_forward');
+        return;
+      case 'ACT-05':
+        await handleTransport('step_prev');
+        return;
+      case 'ACT-06':
+        await handleTransport('step_next');
+        return;
+      case 'ACT-07':
+        await handleTransport('prev_cut');
+        return;
+      case 'ACT-08':
+        await handleTransport('next_cut');
+        return;
+      case 'AUX-STEP5L':
+        await seekTo(playheadFrame - 5);
+        return;
+      case 'AUX-STEP5R':
+        await seekTo(playheadFrame + 5);
+        return;
+      case 'ACT-09': {
+        const res = await sendViewIntent({
+          intent: { SetInPoint: makeRationalTime(playheadFrame, fps) },
+        });
+        if (res.view_state) boot = { ...boot, view_state: res.view_state };
+        return;
+      }
+      case 'ACT-10': {
+        const res = await sendViewIntent({
+          intent: { SetOutPoint: makeRationalTime(playheadFrame, fps) },
+        });
+        if (res.view_state) boot = { ...boot, view_state: res.view_state };
+        return;
+      }
+      case 'ACT-11': {
+        const trackId = boot.view_state.selected_track_id ?? 'trk_v1';
+        const suffix = Date.now().toString(36);
+        await runKeyboardIntent({
+          SplitAtPlayhead: {
+            track_id: trackId,
+            clip_id: boot.view_state.selected_clip_ids[0] ?? null,
+            left_clip_id: `clp_spl_l_${suffix}`,
+            right_clip_id: `clp_spl_r_${suffix}`,
+          },
+        });
+        return;
+      }
+      case 'ACT-12':
+        toolMode = 'select';
+        return;
+      case 'ACT-13':
+        toolMode = 'razor';
+        return;
+      case 'ACT-17': {
+        const clp = selectedOrFirstClip();
+        if (!clp) return;
+        await runKeyboardIntent({ DeleteSelected: { clip_id: clp.clip_id, ripple: false } });
+        return;
+      }
+      case 'ACT-18': {
+        const clp = selectedOrFirstClip();
+        if (!clp) return;
+        await runKeyboardIntent({ DeleteSelected: { clip_id: clp.clip_id, ripple: true } });
+        return;
+      }
+      case 'ACT-19':
+      case 'ACT-20': {
+        const clp = selectedOrFirstClip();
+        if (!clp) return;
+        await runKeyboardIntent({
+          NudgeTrimEdge: {
+            clip_id: clp.clip_id,
+            edge: 'End',
+            delta_frames: actionId === 'ACT-19' ? -1 : 1,
+            ripple: false,
+          },
+        });
+        return;
+      }
+      case 'ACT-21':
+      case 'ACT-22': {
+        const clp = selectedOrFirstClip();
+        if (!clp) return;
+        const right = boot.project.timeline.clips.find(
+          (c) => c.track_id === clp.track_id && c.tl_range.start.num === clp.tl_range.end.num
+        );
+        if (!right) return;
+        await runKeyboardIntent({
+          NudgeRoll: {
+            left_clip_id: clp.clip_id,
+            right_clip_id: right.clip_id,
+            delta_frames: actionId === 'ACT-21' ? -1 : 1,
+          },
+        });
+        return;
+      }
+      case 'ACT-23': {
+        const nextSnap = !boot.view_state.snap_enabled;
+        const res = await sendViewIntent({ intent: { ToggleSnap: nextSnap } });
+        if (res.view_state) boot = { ...boot, view_state: res.view_state };
+        return;
+      }
+      case 'ACT-24':
+      case 'ACT-25': {
+        const next = computeZoomAnchorScroll({
+          oldPxPerSec: pxPerSec,
+          newPxPerSec: pxPerSec * (actionId === 'ACT-24' ? 1.25 : 0.8),
+          oldScrollPx: scrollPx,
+          anchorFrame: playheadFrame,
+          fps,
+          viewportWidthPx: 900,
+          maxDurationFrames: boot.project.timeline.sequence.target_duration.num,
+        });
+        pxPerSec = next.pxPerSec;
+        scrollPx = next.scrollPx;
+        return;
+      }
+      case 'ACT-26':
+        await handleUndo();
+        return;
+      case 'ACT-27':
+        await handleRedo();
+        return;
+      case 'ACT-28':
+        await handleSave();
+        return;
+      case 'ACT-29': {
+        const clp = selectedOrFirstClip();
+        if (!clp) return;
+        const hardLock = boot.project.lock_table.find(
+          (l) => l.strength === 'HARD_LOCK' && l.scope.clip_ids.includes(clp.clip_id)
+        );
+        if (hardLock) {
+          await runCommand({ UnlockHard: { lock_id: hardLock.lock_id } });
+        } else {
+          await runCommand({
+            LockHard: {
+              origin_case: 'DEV-U07A-KEY',
+              lock: {
+                lock_id: `lck_key_${clp.clip_id}_${Date.now().toString(36)}`,
+                lock_code: 'LOCK-04',
+                lock_type: 'BOUNDARY_MANUAL',
+                strength: 'HARD_LOCK',
+                scope: {
+                  track_ids: [clp.track_id],
+                  clip_ids: [clp.clip_id],
+                  tl_range: clp.tl_range,
+                  edge_times: [clp.tl_range.start, clp.tl_range.end],
+                },
+                constraints: {
+                  sync_policy: null,
+                  anchor_ids: [],
+                  tolerance_frames: 0,
+                  allow_speed_change: false,
+                  allow_ripple_shift: false,
+                  guard_adjacent_transition: true,
+                  guard_audio_overlap: true,
+                  guard_speed_ramp: true,
+                  preserve_clip_id: true,
+                },
+                created_at_rev: boot.project.current_rev,
+                created_by: 'human',
+                reason: '단축키 Mod+L HARD_LOCK',
+              },
+            },
+          });
+        }
+        return;
+      }
+      case 'ACT-30':
+        jumpMarker(true);
+        return;
+      case 'AUX-PREVMARKER':
+        jumpMarker(false);
+        return;
+      case 'AUX-ESC':
+        if (conflictState?.open) {
+          await closeConflictModal();
+          return;
+        }
+        if (keymapModalOpen) {
+          keymapModalOpen = false;
+          timelineFocusEl?.focus();
+          return;
+        }
+        if (timelineComponent?.cancelActiveDrag()) {
+          await sendViewIntent({ intent: 'CancelDraft' });
+          return;
+        }
+        return;
+      case 'REV-ORIG':
+        await selectBranchSlot(boot.branch_slots[0]?.branch_id ?? null);
+        return;
+      case 'REV-A':
+        await selectBranchSlot(boot.branch_slots[1]?.branch_id ?? null);
+        return;
+      case 'REV-B':
+        await selectBranchSlot(boot.branch_slots[2]?.branch_id ?? null);
+        return;
+      default:
+        return;
+    }
+  }
+
+  async function dispatchActionByKeyEvent(ev: {
+    code: string;
+    shiftKey?: boolean;
+    ctrlKey?: boolean;
+    metaKey?: boolean;
+    altKey?: boolean;
+  }) {
+    const act = matchAction(ev, effectiveKeymap, true);
+    if (act) {
+      await executeAction(act);
+    }
+  }
+
+  function handleWindowKeydown(ev: KeyboardEvent) {
+    // Esc inside ConflictModal restores selection/playhead/focus before passing through
+    if (conflictState?.open && ev.code === 'Escape') {
+      ev.preventDefault();
+      void closeConflictModal();
+      return;
+    }
+    if (keymapModalOpen) return;
+
+    const guard = evaluateImeKeyGuard(
+      {
+        code: ev.code,
+        key: ev.key,
+        keyCode: ev.keyCode,
+        isComposing: ev.isComposing,
+        metaKey: ev.metaKey,
+        ctrlKey: ev.ctrlKey,
+        target: ev.target as HTMLElement | null,
+      },
+      imeState,
+      performance.now(),
+      true
+    );
+
+    if (guard.action === 'delegate_ime') {
+      // Never call preventDefault() during IME composition or 30ms ghost window
+      return;
+    }
+    if (guard.action === 'blur_input') {
+      (ev.target as HTMLElement | null)?.blur?.();
+      timelineFocusEl?.focus();
+      return;
+    }
+    if (guard.action === 'ignore_shortcut' || guard.action === 'commit_input') {
+      return;
+    }
+
+    const action = matchAction(ev, effectiveKeymap, true);
+    if (!action) return;
+    ev.preventDefault();
+    void executeAction(action);
+  }
+
+  async function handleSaveKeymap(
+    preset: PresetId,
+    overrides: Partial<Record<ActionId, KeyBinding | null>>
+  ) {
+    activePreset = preset;
+    keymapOverrides = overrides;
+    const doc = createCustomKeymapDoc(preset, overrides);
+    try {
+      await saveKeymapDoc(doc);
+      statusBanner = `키맵 저장 완료 (${PRESET_LABELS[preset]} · 충돌 0)`;
+    } catch {
+      statusBanner = `메모리 키맵 전환됨 (${PRESET_LABELS[preset]})`;
+    }
+    await tick();
+    timelineFocusEl?.focus();
+  }
+</script>
+
+<svelte:window onkeydown={handleWindowKeydown} />
+
+<div class="editor-root" data-testid="montacut-editor-shell">
+  <header class="top-toolbar">
+    <div class="brand-group">
+      <strong class="brand">monta<span>cut</span> U07a</strong>
+      {#if boot}
+        <span class="pill">rev:{boot.project.current_rev} · audit:{boot.project.audit_seq}</span>
+        <span class="pill" class:dirty={boot.dirty}>
+          {boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}
+        </span>
+        <span class="pill" class:ok={boot.pre_render_gate.ok}>
+          {boot.pre_render_gate.ok ? 'Pre-Render PASS' : 'Pre-Render BLOCKED'}
+        </span>
+      {/if}
+    </div>
+
+    <div class="status-text">{statusBanner}</div>
+
+    <div class="toolbar-actions">
+      {#if boot}
+        <button type="button" class="tbtn" disabled={!boot.can_undo} onclick={handleUndo}>
+          Undo
+        </button>
+        <button type="button" class="tbtn" disabled={!boot.can_redo} onclick={handleRedo}>
+          Redo
+        </button>
+        <button type="button" class="tbtn primary" onclick={handleSave}>저장 (Cmd+S)</button>
+        <button type="button" class="tbtn" onclick={() => (keymapModalOpen = true)}>
+          키맵: {PRESET_LABELS[activePreset]}
+        </button>
+        <button type="button" class="tbtn warn" onclick={() => (humanDrawerOpen = true)}>
+          H-01~04 대기 · 시편
+        </button>
+      {/if}
+      <button type="button" class="tbtn" onclick={onOpenReference}>/reference (U01)</button>
+    </div>
+  </header>
+
+  {#if boot}
+    <main class="workspace-grid">
+      <div class="upper-row">
+        <MediaBin
+          project={boot.project}
+          {playheadFrame}
+          selectedTrackId={boot.view_state.selected_track_id}
+          selectedClipIds={boot.view_state.selected_clip_ids}
+          onCommand={runCommand}
+          onRelink={async (assetId, path, dryRun) => {
+            try {
+              const res = await relinkAsset({
+                asset_id: assetId,
+                candidate_rel_path: path,
+                dry_run: dryRun,
+              });
+              if (boot) {
+                boot = {
+                  ...boot,
+                  project: res.project,
+                  dirty: res.dirty,
+                  pre_render_gate: res.pre_render_gate,
+                };
+              }
+              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetId})` : `원본 재연결 커밋 완료 (${assetId})`;
+            } catch (err) {
+              statusBanner = err instanceof Error ? err.message : '재연결 거부';
+            }
+          }}
+        />
+
+        <ViewerPanel
+          project={boot.project}
+          viewState={boot.view_state}
+          {playheadFrame}
+          detachedVisible={boot.detached_visible}
+          surfaceMode={boot.surface_mode}
+          {isPlaying}
+          {playbackRate}
+          {decodeMs}
+          {presentMs}
+          {avDriftMs}
+          {cacheHit}
+          scrubCacheEnabled={boot.scrub_cache_enabled}
+          {showSafeArea}
+          {showTimecode}
+          {showSubtitles}
+          branchSlots={boot.branch_slots}
+          onTransport={handleTransport}
+          onSetIn={() => executeAction('ACT-09')}
+          onSetOut={() => executeAction('ACT-10')}
+          onToggleOverlay={(which) => {
+            if (which === 'safe') showSafeArea = !showSafeArea;
+            else if (which === 'tc') showTimecode = !showTimecode;
+            else showSubtitles = !showSubtitles;
+            void presentAt(playheadFrame);
+          }}
+          onToggleDetached={async () => {
+            if (!boot) return;
+            const res = await toggleDetachedWindow(!boot.detached_visible);
+            boot = { ...boot, detached_visible: res.detached_visible };
+            if (res.detached_visible) {
+              void presentAt(playheadFrame);
+            }
+          }}
+          onFocusMain={() => sendWindowAction('focus_main')}
+          onSelectBranch={selectBranchSlot}
+        />
+
+        <InspectorPanel
+          project={boot.project}
+          selectedClipIds={boot.view_state.selected_clip_ids}
+          {selectedSubtitleId}
+          {selectedBeatId}
+          {playheadFrame}
+          preRenderGate={boot.pre_render_gate}
+          onCommand={runCommand}
+          onImeCompositionStart={() => onCompositionStart(imeState)}
+          onImeCompositionEnd={() => onCompositionEnd(imeState, performance.now())}
+        />
+      </div>
+
+      <TimelineDom
+        bind:this={timelineComponent}
+        bind:focusRef={timelineFocusEl}
+        project={boot.project}
+        {playheadFrame}
+        inFrame={boot.view_state.in_point ? boot.view_state.in_point.num : null}
+        outFrame={boot.view_state.out_point ? boot.view_state.out_point.num : null}
+        selectedClipIds={boot.view_state.selected_clip_ids}
+        selectedTrackId={boot.view_state.selected_track_id}
+        snapEnabled={boot.view_state.snap_enabled}
+        snapToleranceFrames={boot.view_state.snap_tolerance_frames}
+        {toolMode}
+        {pxPerSec}
+        {scrollPx}
+        onSeek={seekTo}
+        onSelectClips={async (ids) => {
+          const res = await sendViewIntent({ intent: { SelectClips: ids } });
+          if (res.view_state && boot) boot = { ...boot, view_state: res.view_state };
+        }}
+        onSelectTrack={async (trackId) => {
+          const res = await sendViewIntent({ intent: { SelectTrack: trackId } });
+          if (res.view_state && boot) boot = { ...boot, view_state: res.view_state };
+        }}
+        onSelectSubtitle={(subId) => {
+          selectedSubtitleId = subId;
+        }}
+        onSelectBeat={(beatId) => {
+          selectedBeatId = beatId;
+        }}
+        onZoomScrollChange={(nextPps, nextScroll) => {
+          pxPerSec = nextPps;
+          scrollPx = nextScroll;
+        }}
+        onPointerIntent={runPointerIntent}
+        onCommand={runCommand}
+        onPreviewImpact={previewManualImpact}
+        onDragDraftUpdate={(clipId, targetFrame) => {
+          if (!boot) return;
+          if (targetFrame === null) {
+            void sendViewIntent({ intent: 'CancelDraft' });
+          } else {
+            void sendViewIntent({
+              intent: {
+                UpdateDragPreview: {
+                  clip_id: clipId,
+                  target_time: makeRationalTime(targetFrame, boot.project.timeline.sequence.fps),
+                },
+              },
+            });
+          }
+        }}
+        onToolModeChange={(m) => (toolMode = m)}
+        onToggleSnap={() => executeAction('ACT-23')}
+      />
+    </main>
+
+    {#if conflictState}
+      <ConflictModal
+        open={conflictState.open}
+        kind={conflictState.kind}
+        diagnostics={conflictState.diagnostics}
+        hashes={boot.hashes}
+        onClose={closeConflictModal}
+      />
+    {/if}
+
+    <KeymapSettingsModal
+      open={keymapModalOpen}
+      preset={activePreset}
+      overrides={keymapOverrides}
+      onApply={handleSaveKeymap}
+      onClose={() => {
+        keymapModalOpen = false;
+        timelineFocusEl?.focus();
+      }}
+    />
+
+    <HumanCheckDrawer
+      open={humanDrawerOpen}
+      checks={boot.pending_human_checks}
+      hashes={boot.hashes}
+      sequenceKind={boot.project.timeline.sequence.kind}
+      onLoadSpecimen={async (kind) => {
+        try {
+          const next = await loadSpecimen(kind);
+          applyBootstrap(next);
+          humanDrawerOpen = false;
+        } catch (err) {
+          statusBanner = err instanceof Error ? err.message : '시편 로드 실패';
+        }
+      }}
+      onClose={() => {
+        humanDrawerOpen = false;
+        timelineFocusEl?.focus();
+      }}
+    />
+  {:else}
+    <div class="offline-host-card">
+      <h2>Montacut 수동 편집기 호스트 대기 중</h2>
+      <p>
+        이 화면은 Rust <code>montacut_desktop</code> 실창 호스트(`desktop/`)와 HTTP/WS로 연결되어 동작합니다.
+      </p>
+      {#if loadError}
+        <pre>{loadError}</pre>
+      {/if}
+      <div class="footer-note">
+        <span>현재 {formatTimecode(0, { num: 30, den: 1 })}</span>
+        <button type="button" class="tbtn primary" onclick={onOpenReference}>
+          U01 /reference 화면 보기
+        </button>
+      </div>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .editor-root {
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    background: #0b0f17;
+    color: #e2e8f0;
+    overflow: hidden;
+  }
+  .top-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 12px;
+    background: #131924;
+    border-bottom: 1px solid #263145;
+    gap: 10px;
+  }
+  .brand-group,
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-size: 14px;
+    color: #f8fafc;
+    margin-right: 4px;
+  }
+  .brand span {
+    color: #84cc16;
+  }
+  .pill {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #cbd5e1;
+  }
+  .pill.dirty {
+    background: #78350f;
+    color: #fef3c7;
+  }
+  .pill.ok {
+    background: #052e16;
+    color: #86efac;
+  }
+  .status-text {
+    font-size: 11px;
+    color: #93c5fd;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tbtn {
+    background: #1f293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .tbtn.primary {
+    background: #1d4ed8;
+    border-color: #3b82f6;
+  }
+  .tbtn.warn {
+    background: #422006;
+    border-color: #d97706;
+    color: #fde68a;
+  }
+  .tbtn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .workspace-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(290px, 46%) 1fr;
+  }
+  .upper-row {
+    display: grid;
+    grid-template-columns: 280px 1fr 310px;
+    min-height: 0;
+  }
+  .offline-host-card {
+    margin: 48px auto;
+    width: min(620px, 90vw);
+    background: #131a26;
+    border: 1px solid #2b384e;
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .offline-host-card pre {
+    background: #090d14;
+    border: 1px solid #3f1d22;
+    color: #fca5a5;
+    padding: 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    white-space: pre-wrap;
+  }
+  .footer-note {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 12px;
+  }
+</style>

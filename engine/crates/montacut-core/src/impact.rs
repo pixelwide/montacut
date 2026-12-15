@@ -722,7 +722,10 @@ pub fn compute_manual_impact(
                 direct_clips.extend(l.scope.clip_ids.iter().cloned());
             }
         }
-        ManualCommand::PromoteAsset { .. } | ManualCommand::VerifyVocalAnchor { .. } => {}
+        ManualCommand::PromoteAsset { .. }
+        | ManualCommand::VerifyVocalAnchor { .. }
+        | ManualCommand::UpsertBeatMarker { .. }
+        | ManualCommand::DeleteBeatMarker { .. } => {}
         ManualCommand::SetTrackMagneticMode { track_id, .. }
         | ManualCommand::SetTrackExportEnabled { track_id, .. } => {
             tracks.insert(track_id.clone());

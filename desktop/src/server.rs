@@ -1,0 +1,1636 @@
+use crate::audio_out::CoreAudioPlayer;
+use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
+use crate::metal_preview::DetachedMetalSurface;
+use crate::project_host::{PreRenderStatusDto, PreviewBranchSlot, ProjectHost};
+use crate::{CanvasSpec, PlaybackManifest, TelemetryRecord, fps_to_f64, project_canvas};
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path as AxumPath, Query, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use montacut_core::command::{
+    CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, SessionViewIntent,
+    TransportAction,
+};
+use montacut_core::impact::ImpactPlan;
+use montacut_core::relink::MediaScanEntry;
+use montacut_core::session::{FourStateHashes, SessionViewState};
+use montacut_core::store::StoreOpenReport;
+use montacut_ir::model::Project;
+use montacut_media::proxy::{WaveformIndex, load_waveform_lod};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeSet, HashMap};
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tao::event_loop::EventLoopProxy;
+use tokio::sync::{broadcast, oneshot};
+
+#[derive(Debug, Clone)]
+pub struct HostRuntimeConfig {
+    pub surface_mode: String, // detached | embedded
+    pub autorun: String,      // none | all
+    pub enable_scrub_cache: bool,
+    pub cache_dir: PathBuf,
+    pub dist_dir: PathBuf,
+    pub project_path: Option<PathBuf>,
+    pub store_dir: Option<PathBuf>,
+    pub media_root: Option<PathBuf>,
+    pub manifest_dir: Option<PathBuf>,
+    pub keymap_file: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WindowActionReport {
+    pub ok: bool,
+    pub width: u32,
+    pub height: u32,
+    pub scale_factor: f64,
+    pub fullscreen: bool,
+    pub detached_visible: bool,
+    pub focus_ok: bool,
+    pub reopen_ms: Option<f64>,
+    pub detail: String,
+}
+
+pub enum HostEvent {
+    WindowAction {
+        action: String,
+        width: Option<u32>,
+        height: Option<u32>,
+        reply: oneshot::Sender<Result<WindowActionReport, String>>,
+    },
+    DetachedVisibilityChanged(bool),
+    DetachedKeyInput {
+        code: String,
+        shift: bool,
+        ctrl: bool,
+        meta: bool,
+        alt: bool,
+    },
+    Shutdown,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DetachedPlayheadTick {
+    pub kind: String,
+    pub playhead_frame: i64,
+    pub audio_clock_ms: f64,
+    pub av_drift_ms: f64,
+    pub surface_present_ms: f64,
+    pub decode_ms: f64,
+    pub cache_hit: bool,
+    pub dropped_frame: bool,
+    pub warmup_dropped: bool,
+    pub cut_boundary: bool,
+    pub audio_underrun: bool,
+    pub playback_rate: f64,
+    pub seq: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct PendingHumanCheckItem {
+    pub id: String,
+    pub title: String,
+    pub status: String,
+}
+
+pub struct ServerState {
+    pub config: HostRuntimeConfig,
+    pub manifest: Option<PlaybackManifest>,
+    pub host: Mutex<ProjectHost>,
+    pub waveform_cache: Mutex<HashMap<(String, u32), Vec<i16>>>,
+    pub compositor: Arc<CompositorContext>,
+    pub audio_player: Arc<CoreAudioPlayer>,
+    pub detached_surface: Arc<Mutex<Option<DetachedMetalSurface>>>,
+    pub detached_visible: AtomicBool,
+    pub show_safe_area: AtomicBool,
+    pub show_timecode: AtomicBool,
+    pub show_subtitles: AtomicBool,
+    pub playback_rate_bits: AtomicU64,
+    pub event_proxy: EventLoopProxy<HostEvent>,
+    pub latest_intent_epoch: AtomicU64,
+    pub latest_scrub_epoch: AtomicU64,
+    pub playback_running: Arc<AtomicBool>,
+    pub detached_tx: broadcast::Sender<String>,
+    pub start_instant: Instant,
+    pub last_activity_ms: Arc<AtomicU64>,
+}
+
+impl ServerState {
+    pub fn touch_activity(&self) {
+        let now_ms = self.start_instant.elapsed().as_millis() as u64;
+        self.last_activity_ms.store(now_ms, Ordering::Release);
+    }
+
+    pub fn resolved_keymap_path(&self) -> PathBuf {
+        if let Some(ref p) = self.config.keymap_file {
+            return p.clone();
+        }
+        if let Some(ref sdir) = self.config.store_dir {
+            return sdir.join("keymap.user.json");
+        }
+        self.config.cache_dir.join("keymap.user.json")
+    }
+
+    pub fn build(
+        config: HostRuntimeConfig,
+        detached_surface: Arc<Mutex<Option<DetachedMetalSurface>>>,
+        event_proxy: EventLoopProxy<HostEvent>,
+    ) -> Result<Arc<Self>, String> {
+        let mut host = ProjectHost::open_initial(
+            config.store_dir.as_deref(),
+            config.project_path.as_deref(),
+            config.media_root.as_deref(),
+            &config.cache_dir,
+        )?;
+
+        let mut manifest: Option<PlaybackManifest> = None;
+        let compositor = if let Some(ref mdir) = config.manifest_dir {
+            let mpath = mdir.join("playback_manifest.json");
+            if mpath.exists() {
+                let m: PlaybackManifest =
+                    serde_json::from_slice(&fs::read(&mpath).map_err(|e| e.to_string())?)
+                        .map_err(|e| format!("parse manifest: {e}"))?;
+                let ctx = CompositorContext::load(mdir, &m, config.enable_scrub_cache)?;
+                manifest = Some(m);
+                Arc::new(ctx)
+            } else {
+                Arc::new(CompositorContext::empty(config.enable_scrub_cache))
+            }
+        } else {
+            Arc::new(CompositorContext::empty(config.enable_scrub_cache))
+        };
+
+        compositor
+            .decoders
+            .register_project_assets(host.session.project(), host.media_root.as_deref());
+
+        let audio_player = if let (Some(mdir), Some(m)) = (&config.manifest_dir, &manifest) {
+            let wav_path = mdir.join(&m.master_wav_60s_rel_path);
+            if wav_path.exists() {
+                let (sr, pcm) = load_wav_pcm_f32_stereo(&wav_path)?;
+                Arc::new(CoreAudioPlayer::new(sr, Arc::new(pcm)))
+            } else {
+                Arc::new(CoreAudioPlayer::silent_default())
+            }
+        } else {
+            // Try first WAV audio asset in project if accessible
+            let wav_found = host.session.project().assets.iter().find_map(|a| {
+                if !a.rel_path.to_lowercase().ends_with(".wav") {
+                    return None;
+                }
+                let p = Path::new(&a.rel_path);
+                if p.exists() {
+                    return Some(p.to_path_buf());
+                }
+                host.media_root
+                    .as_ref()
+                    .map(|mr| mr.join(&a.rel_path))
+                    .filter(|cand| cand.exists())
+            });
+            if let Some(wp) = wav_found
+                && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
+            {
+                Arc::new(CoreAudioPlayer::new(sr, Arc::new(pcm)))
+            } else {
+                Arc::new(CoreAudioPlayer::silent_default())
+            }
+        };
+
+        let _ = host.scan_media();
+        let (detached_tx, _) = broadcast::channel(512);
+        let initial_detached = config.surface_mode == "detached";
+
+        Ok(Arc::new(Self {
+            config,
+            manifest,
+            host: Mutex::new(host),
+            waveform_cache: Mutex::new(HashMap::new()),
+            compositor,
+            audio_player,
+            detached_surface,
+            detached_visible: AtomicBool::new(initial_detached),
+            show_safe_area: AtomicBool::new(true),
+            show_timecode: AtomicBool::new(true),
+            show_subtitles: AtomicBool::new(true),
+            playback_rate_bits: AtomicU64::new(1.0_f64.to_bits()),
+            event_proxy,
+            latest_intent_epoch: AtomicU64::new(0),
+            latest_scrub_epoch: AtomicU64::new(0),
+            playback_running: Arc::new(AtomicBool::new(false)),
+            detached_tx,
+            start_instant: Instant::now(),
+            last_activity_ms: Arc::new(AtomicU64::new(0)),
+        }))
+    }
+
+    pub fn resolve_waveform_files(&self, asset_id: &str) -> Result<(PathBuf, PathBuf), String> {
+        // Check cache_dir/waveforms and optional manifest_dir/u05_cache_root
+        let candidate_dirs = [
+            Some(self.config.cache_dir.join("waveforms")),
+            self.config.manifest_dir.as_ref().map(|d| d.join("waveforms")),
+            self.manifest
+                .as_ref()
+                .map(|m| PathBuf::from(&m.u05_cache_root).join("waveforms")),
+        ];
+        for dir in candidate_dirs.into_iter().flatten() {
+            if !dir.exists() {
+                continue;
+            }
+            let direct_peaks = dir.join(format!("{asset_id}.wfpeaks"));
+            let direct_idx = dir.join(format!("{asset_id}.wfidx.json"));
+            if direct_peaks.exists() && direct_idx.exists() {
+                return Ok((direct_peaks, direct_idx));
+            }
+            if let Ok(rd) = fs::read_dir(&dir) {
+                let mut best: Option<(u64, PathBuf, PathBuf)> = None;
+                for ent in rd.flatten() {
+                    let p = ent.path();
+                    if let Some(name) = p.file_name().and_then(|s| s.to_str())
+                        && name.starts_with(asset_id)
+                        && name.ends_with(".wfidx.json")
+                    {
+                        let peaks = PathBuf::from(
+                            p.to_string_lossy().replace(".wfidx.json", ".wfpeaks"),
+                        );
+                        if peaks.exists() {
+                            let len_s = fs::read(&p)
+                                .ok()
+                                .and_then(|b| serde_json::from_slice::<WaveformIndex>(&b).ok())
+                                .map(|idx| idx.total_samples)
+                                .unwrap_or(0);
+                            if best.as_ref().is_none_or(|b| len_s > b.0) {
+                                best = Some((len_s, peaks, p));
+                            }
+                        }
+                    }
+                }
+                if let Some((_, wp, ip)) = best {
+                    return Ok((wp, ip));
+                }
+            }
+        }
+        Err(format!("waveform files not found for asset_id={asset_id}"))
+    }
+}
+
+pub fn router(state: Arc<ServerState>) -> Router {
+    Router::new()
+        .route("/", get(serve_index))
+        .route("/reference", get(serve_index))
+        .route("/reference/{*path}", get(serve_index))
+        .route("/assets/{*path}", get(serve_dist_asset))
+        .route("/media/{*path}", get(serve_media_range))
+        .route("/api/bootstrap", get(api_bootstrap))
+        .route("/api/project/open", post(api_project_open))
+        .route("/api/project/save", post(api_project_save))
+        .route("/api/project/load_specimen", post(api_load_specimen))
+        .route("/api/session/intent", post(api_session_intent))
+        .route("/api/session/preview_impact", post(api_preview_impact))
+        .route("/api/session/edit", post(api_session_edit))
+        .route("/api/session/keyboard", post(api_session_keyboard))
+        .route("/api/session/pointer", post(api_session_pointer))
+        .route("/api/session/undo", post(api_session_undo))
+        .route("/api/session/redo", post(api_session_redo))
+        .route("/api/session/branches/select", post(api_select_branch))
+        .route("/api/relink", post(api_relink))
+        .route("/api/pre_render_gate", get(api_pre_render_gate))
+        .route("/api/waveform", get(api_waveform))
+        .route("/api/keymap", get(api_get_keymap).post(api_save_keymap))
+        .route(
+            "/api/detached/present_frame",
+            post(api_detached_present_frame),
+        )
+        .route("/api/preview/frame.png", get(api_preview_frame_png))
+        .route("/api/detached/playback", post(api_detached_playback))
+        .route(
+            "/api/detached/playback_status",
+            get(api_detached_playback_status),
+        )
+        .route("/api/detached/toggle", post(api_detached_toggle))
+        .route("/api/host_window", post(api_host_window))
+        .route("/api/sys_metrics", get(api_sys_metrics))
+        .route("/api/telemetry", post(api_telemetry))
+        .route("/api/heartbeat", post(api_heartbeat))
+        .route("/api/autorun_done", post(api_autorun_done))
+        .route("/ws/detached", get(ws_detached))
+        .with_state(state)
+}
+
+pub fn is_safe_relative_path(rel: &str) -> bool {
+    let p = Path::new(rel);
+    if p.is_absolute() {
+        return false;
+    }
+    !p.components()
+        .any(|c| matches!(c, std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)))
+}
+
+pub fn content_type_for_path(path: &Path) -> &'static str {
+    match path.extension().and_then(|s| s.to_str()).unwrap_or("") {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "application/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" => "application/json; charset=utf-8",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "mp4" => "video/mp4",
+        "wav" => "audio/wav",
+        _ => "application/octet-stream",
+    }
+}
+
+async fn serve_index(State(state): State<Arc<ServerState>>) -> Response {
+    serve_static_file(&state.config.dist_dir.join("index.html"))
+}
+
+async fn serve_dist_asset(
+    State(state): State<Arc<ServerState>>,
+    AxumPath(path): AxumPath<String>,
+) -> Response {
+    let clean = path.trim_start_matches('/');
+    if !is_safe_relative_path(clean) {
+        return (StatusCode::BAD_REQUEST, "invalid path").into_response();
+    }
+    serve_static_file(&state.config.dist_dir.join("assets").join(clean))
+}
+
+fn serve_static_file(path: &Path) -> Response {
+    match fs::read(path) {
+        Ok(bytes) => {
+            let mut headers = HeaderMap::new();
+            headers.insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static(content_type_for_path(path)),
+            );
+            headers.insert(
+                header::CACHE_CONTROL,
+                HeaderValue::from_static("no-store, must-revalidate"),
+            );
+            (StatusCode::OK, headers, bytes).into_response()
+        }
+        Err(_) => (StatusCode::NOT_FOUND, format!("missing {}", path.display())).into_response(),
+    }
+}
+
+async fn serve_media_range(
+    State(state): State<Arc<ServerState>>,
+    AxumPath(rel): AxumPath<String>,
+    headers: HeaderMap,
+) -> Response {
+    state.touch_activity();
+    let clean = rel.trim_start_matches('/');
+    if !is_safe_relative_path(clean) {
+        return (StatusCode::BAD_REQUEST, "invalid media path").into_response();
+    }
+    let mut candidates = Vec::new();
+    if let Some(ref mr) = state.config.media_root {
+        candidates.push(mr.join(clean));
+    }
+    if let Some(ref md) = state.config.manifest_dir {
+        candidates.push(md.join(clean));
+    }
+    candidates.push(state.config.cache_dir.join(clean));
+    let Some(file_path) = candidates.into_iter().find(|p| p.exists()) else {
+        return (StatusCode::NOT_FOUND, "media not found").into_response();
+    };
+    let Ok(mut file) = File::open(&file_path) else {
+        return (StatusCode::NOT_FOUND, "cannot open media").into_response();
+    };
+    let Ok(meta) = file.metadata() else {
+        return (StatusCode::INTERNAL_SERVER_ERROR, "metadata").into_response();
+    };
+    let total = meta.len();
+    let ctype = content_type_for_path(&file_path);
+
+    if let Some(range_val) = headers.get(header::RANGE).and_then(|v| v.to_str().ok())
+        && let Some(spec) = range_val.strip_prefix("bytes=")
+    {
+        let parts: Vec<&str> = spec.split('-').collect();
+        if parts.len() == 2 {
+            let start = parts[0].parse::<u64>().unwrap_or(0);
+            let end = if parts[1].is_empty() {
+                total.saturating_sub(1)
+            } else {
+                parts[1]
+                    .parse::<u64>()
+                    .unwrap_or(total.saturating_sub(1))
+                    .min(total.saturating_sub(1))
+            };
+            if start <= end && end < total {
+                let len = (end - start + 1) as usize;
+                let mut buf = vec![0u8; len];
+                if file.seek(SeekFrom::Start(start)).is_ok() && file.read_exact(&mut buf).is_ok() {
+                    let mut resp_headers = HeaderMap::new();
+                    resp_headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(ctype));
+                    resp_headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+                    if let Ok(cr) =
+                        HeaderValue::from_str(&format!("bytes {start}-{end}/{total}"))
+                    {
+                        resp_headers.insert(header::CONTENT_RANGE, cr);
+                    }
+                    return (StatusCode::PARTIAL_CONTENT, resp_headers, buf).into_response();
+                }
+            }
+        }
+    }
+
+    let mut all = Vec::new();
+    let _ = file.read_to_end(&mut all);
+    let mut resp_headers = HeaderMap::new();
+    resp_headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(ctype));
+    resp_headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+    (StatusCode::OK, resp_headers, all).into_response()
+}
+
+#[derive(Serialize)]
+struct BootstrapResp {
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    canvas: CanvasSpec,
+    fps_float: f64,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    branch_slots: Vec<PreviewBranchSlot>,
+    open_report: Option<StoreOpenReport>,
+    pre_render_gate: PreRenderStatusDto,
+    media_scan: Vec<MediaScanEntry>,
+    surface_mode: String,
+    detached_visible: bool,
+    scrub_cache_enabled: bool,
+    keymap_raw: Option<serde_json::Value>,
+    pending_human_checks: Vec<PendingHumanCheckItem>,
+}
+
+fn default_human_checks() -> Vec<PendingHumanCheckItem> {
+    vec![
+        PendingHumanCheckItem {
+            id: "H-01".into(),
+            title: "리타임·립싱크 보컬/안무 인지 정합성 확인".into(),
+            status: "PENDING_HUMAN_CHECK".into(),
+        },
+        PendingHumanCheckItem {
+            id: "H-02".into(),
+            title: "다해상도 실창 가독성 및 90% Safe Area 여백 확인".into(),
+            status: "PENDING_HUMAN_CHECK".into(),
+        },
+        PendingHumanCheckItem {
+            id: "H-03".into(),
+            title: "실제 편집 작업 중 키보드/마우스 조작감 확인".into(),
+            status: "PENDING_HUMAN_CHECK".into(),
+        },
+        PendingHumanCheckItem {
+            id: "H-04".into(),
+            title: "Shorts/MV 다화면 종횡비 크롭·레터박스 정책 확인".into(),
+            status: "PENDING_HUMAN_CHECK".into(),
+        },
+    ]
+}
+
+fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String> {
+    let mut host = state.host.lock().map_err(|_| "host lock".to_string())?;
+    let media_scan = host.scan_media();
+    let pre_render_gate = host.pre_render_status();
+    let project = host.session.project().clone();
+    let view_state = host.session.view_state().clone();
+    let hashes = host
+        .session
+        .four_state_hashes()
+        .map_err(|e| e.to_string())?;
+    let canvas = project_canvas(&project);
+    let fps_float = fps_to_f64(project.timeline.sequence.fps);
+    let dirty = host.is_dirty();
+    let can_undo = !host.session.undo_stack().is_empty();
+    let can_redo = !host.session.redo_stack().is_empty();
+    let branch_slots = host.preview_branch_slots();
+    let open_report = host.open_report.clone();
+    drop(host);
+
+    let keymap_path = state.resolved_keymap_path();
+    let keymap_raw = fs::read(&keymap_path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+
+    Ok(BootstrapResp {
+        project,
+        view_state,
+        hashes,
+        canvas,
+        fps_float,
+        dirty,
+        can_undo,
+        can_redo,
+        branch_slots,
+        open_report,
+        pre_render_gate,
+        media_scan,
+        surface_mode: state.config.surface_mode.clone(),
+        detached_visible: state.detached_visible.load(Ordering::Acquire),
+        scrub_cache_enabled: state.compositor.decoders.scrub_cache_enabled(),
+        keymap_raw,
+        pending_human_checks: default_human_checks(),
+    })
+}
+
+async fn api_bootstrap(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<BootstrapResp>, (StatusCode, String)> {
+    state.touch_activity();
+    build_bootstrap_payload(&state)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+struct OpenProjectReq {
+    path: String,
+}
+
+async fn api_project_open(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<OpenProjectReq>,
+) -> Result<Json<BootstrapResp>, (StatusCode, String)> {
+    state.touch_activity();
+    {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        host.open_project_json_in_session(Path::new(&req.path), &state.config.cache_dir)
+            .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        state
+            .compositor
+            .decoders
+            .register_project_assets(host.session.project(), host.media_root.as_deref());
+    }
+    build_bootstrap_payload(&state)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Serialize)]
+struct SaveResp {
+    ok: bool,
+    generation: u64,
+    snapshot_path: String,
+    dirty: bool,
+}
+
+async fn api_project_save(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<SaveResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let meta = host
+        .save_generation()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(SaveResp {
+        ok: true,
+        generation: meta.generation,
+        snapshot_path: meta.snapshot_path,
+        dirty: host.is_dirty(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct LoadSpecimenReq {
+    kind: String, // mv_v0 | shorts_v0 | tl400 | tl500
+}
+
+async fn api_load_specimen(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<LoadSpecimenReq>,
+) -> Result<Json<BootstrapResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let proj_path = match req.kind.as_str() {
+        "mv_v0" => PathBuf::from("fixtures/synthetic/exchange/mv_v0.project.json"),
+        "shorts_v0" => PathBuf::from("fixtures/synthetic/exchange/shorts_v0.project.json"),
+        "tl400" => {
+            let (Some(md), Some(m)) = (&state.config.manifest_dir, &state.manifest) else {
+                return Err((StatusCode::BAD_REQUEST, "no tl400 manifest configured".into()));
+            };
+            md.join(&m.tl400_project_rel_path)
+        }
+        "tl500" => {
+            let (Some(md), Some(m)) = (&state.config.manifest_dir, &state.manifest) else {
+                return Err((StatusCode::BAD_REQUEST, "no tl500 manifest configured".into()));
+            };
+            md.join(&m.tl500_project_rel_path)
+        }
+        other => {
+            return Err((StatusCode::BAD_REQUEST, format!("unknown specimen {other}")));
+        }
+    };
+    let raw = fs::read(&proj_path)
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("read {}: {e}", proj_path.display())))?;
+    let project: Project =
+        serde_json::from_slice(&raw).map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        host.load_project_value(project, &state.config.cache_dir)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        state
+            .compositor
+            .decoders
+            .register_project_assets(host.session.project(), host.media_root.as_deref());
+    }
+    build_bootstrap_payload(&state)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+struct IntentReq {
+    intent: Option<SessionViewIntent>,
+    seek_frame: Option<i64>,
+    epoch: Option<u64>,
+}
+
+#[derive(Serialize)]
+struct IntentResp {
+    ok: bool,
+    stale_rejected: bool,
+    view_state: Option<SessionViewState>,
+}
+
+async fn api_session_intent(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<IntentReq>,
+) -> Result<Json<IntentResp>, (StatusCode, String)> {
+    state.touch_activity();
+    if let Some(ep) = req.epoch {
+        let prev = state.latest_intent_epoch.fetch_max(ep, Ordering::AcqRel);
+        if ep < prev {
+            return Ok(Json(IntentResp {
+                ok: false,
+                stale_rejected: true,
+                view_state: None,
+            }));
+        }
+    }
+
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    if let Some(seek) = req.seek_frame {
+        let cur = host.session.view_state().playhead.num;
+        let delta = seek - cur;
+        host.apply_view_intent(SessionViewIntent::Transport(
+            TransportAction::StepFrames(delta),
+        ))
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    }
+    if let Some(intent) = req.intent {
+        host.apply_view_intent(intent)
+            .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    }
+    let vs = host.session.view_state().clone();
+    Ok(Json(IntentResp {
+        ok: true,
+        stale_rejected: false,
+        view_state: Some(vs),
+    }))
+}
+
+async fn api_preview_impact(
+    State(state): State<Arc<ServerState>>,
+    Json(cmd): Json<ManualCommand>,
+) -> Result<Json<ImpactPlan>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    host.preview_impact(&cmd)
+        .map(Json)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))
+}
+
+#[derive(Serialize)]
+struct EditOutcomeResp {
+    outcome: CommandOutcome,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+    engine_core_ms: f64,
+}
+
+fn build_state_snapshot_resp(
+    host: &ProjectHost,
+    outcome: CommandOutcome,
+    engine_core_ms: f64,
+) -> Result<EditOutcomeResp, String> {
+    Ok(EditOutcomeResp {
+        outcome,
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes: host
+            .session
+            .four_state_hashes()
+            .map_err(|e| e.to_string())?,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+        engine_core_ms,
+    })
+}
+
+async fn api_session_edit(
+    State(state): State<Arc<ServerState>>,
+    Json(cmd): Json<ManualCommand>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_manual(cmd)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+async fn api_session_keyboard(
+    State(state): State<Arc<ServerState>>,
+    Json(intent): Json<KeyboardIntent>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_keyboard(intent)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+async fn api_session_pointer(
+    State(state): State<Arc<ServerState>>,
+    Json(intent): Json<PointerIntent>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_pointer(intent)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Serialize)]
+struct UndoRedoResp {
+    changed: bool,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+}
+
+async fn api_session_undo(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<UndoRedoResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let res = host
+        .commit_undo()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(UndoRedoResp {
+        changed: res.is_some(),
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes: host
+            .session
+            .four_state_hashes()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+    }))
+}
+
+async fn api_session_redo(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<UndoRedoResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let res = host
+        .commit_redo()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    Ok(Json(UndoRedoResp {
+        changed: res.is_some(),
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes: host
+            .session
+            .four_state_hashes()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct SelectBranchReq {
+    branch_id: Option<String>,
+}
+
+async fn api_select_branch(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<SelectBranchReq>,
+) -> Result<Json<IntentResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    host.apply_view_intent(SessionViewIntent::SelectPreviewBranch(req.branch_id))
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let vs = host.session.view_state().clone();
+    Ok(Json(IntentResp {
+        ok: true,
+        stale_rejected: false,
+        view_state: Some(vs),
+    }))
+}
+
+#[derive(Deserialize)]
+struct RelinkReq {
+    asset_id: String,
+    candidate_rel_path: String,
+    #[serde(default = "default_true")]
+    dry_run: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+async fn api_relink(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<RelinkReq>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let report = host
+        .relink_asset(&req.asset_id, &req.candidate_rel_path, req.dry_run)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({
+        "report": report,
+        "project": host.session.project(),
+        "dirty": host.is_dirty(),
+        "pre_render_gate": host.pre_render_status(),
+    })))
+}
+
+async fn api_pre_render_gate(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<PreRenderStatusDto>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    Ok(Json(host.pre_render_status()))
+}
+
+#[derive(Deserialize)]
+struct WaveformQuery {
+    asset_id: String,
+    lod: u32,
+    start_bin: usize,
+    count: usize,
+}
+
+#[derive(Serialize)]
+struct WaveformResp {
+    asset_id: String,
+    lod: u32,
+    start_bin: usize,
+    bins: Vec<[i16; 2]>,
+}
+
+async fn api_waveform(
+    State(state): State<Arc<ServerState>>,
+    Query(q): Query<WaveformQuery>,
+) -> Result<Json<WaveformResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let cache_key = (q.asset_id.clone(), q.lod);
+    let flat_opt = state
+        .waveform_cache
+        .lock()
+        .ok()
+        .and_then(|g| g.get(&cache_key).cloned());
+    let flat = if let Some(v) = flat_opt {
+        v
+    } else {
+        let (wfpeaks_path, wfidx_path) = state
+            .resolve_waveform_files(&q.asset_id)
+            .map_err(|e| (StatusCode::NOT_FOUND, e))?;
+        let idx_bytes = fs::read(&wfidx_path)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("wfidx: {e}")))?;
+        let wf_index: WaveformIndex = serde_json::from_slice(&idx_bytes)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("wfidx json: {e}")))?;
+        let bins = load_waveform_lod(&wfpeaks_path, &wf_index, q.lod)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let mut flat_vec = Vec::with_capacity(bins.len() * 2);
+        for b in bins {
+            flat_vec.push(b.min);
+            flat_vec.push(b.max);
+        }
+        if let Ok(mut g) = state.waveform_cache.lock() {
+            g.insert(cache_key, flat_vec.clone());
+        }
+        flat_vec
+    };
+
+    let total_bins = flat.len() / 2;
+    let start = q.start_bin.min(total_bins);
+    let end = (start + q.count.max(1)).min(total_bins);
+    let mut out_bins = Vec::with_capacity(end - start);
+    for idx in start..end {
+        out_bins.push([flat[idx * 2], flat[idx * 2 + 1]]);
+    }
+    Ok(Json(WaveformResp {
+        asset_id: q.asset_id,
+        lod: q.lod,
+        start_bin: start,
+        bins: out_bins,
+    }))
+}
+
+async fn api_get_keymap(State(state): State<Arc<ServerState>>) -> Json<serde_json::Value> {
+    let path = state.resolved_keymap_path();
+    let val = fs::read(&path)
+        .ok()
+        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+        .unwrap_or(serde_json::Value::Null);
+    Json(serde_json::json!({
+        "path": path.to_string_lossy(),
+        "keymap": val,
+    }))
+}
+
+async fn api_save_keymap(
+    State(state): State<Arc<ServerState>>,
+    Json(payload): Json<serde_json::Value>,
+) -> Result<Json<SimpleOk>, (StatusCode, String)> {
+    state.touch_activity();
+    let path = state.resolved_keymap_path();
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+    let tmp = path.with_extension("json.tmp");
+    let text = serde_json::to_string_pretty(&payload)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    fs::write(&tmp, text.as_bytes())
+        .and_then(|_| fs::rename(&tmp, &path))
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(SimpleOk { ok: true }))
+}
+
+#[derive(Deserialize)]
+struct PresentFrameReq {
+    timeline_frame: i64,
+    epoch: Option<u64>,
+    #[serde(default)]
+    use_cache: Option<bool>,
+    #[serde(default)]
+    show_safe_area: Option<bool>,
+    #[serde(default)]
+    show_timecode: Option<bool>,
+    #[serde(default)]
+    show_subtitles: Option<bool>,
+}
+
+#[derive(Serialize)]
+struct PresentFrameResp {
+    ok: bool,
+    stale_rejected: bool,
+    decode_ms: f64,
+    surface_present_ms: f64,
+    cache_hit: bool,
+    width: u32,
+    height: u32,
+}
+
+async fn api_detached_present_frame(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<PresentFrameReq>,
+) -> Result<Json<PresentFrameResp>, (StatusCode, String)> {
+    state.touch_activity();
+    if let Some(ep) = req.epoch {
+        let prev = state.latest_scrub_epoch.fetch_max(ep, Ordering::AcqRel);
+        if ep < prev {
+            return Ok(Json(PresentFrameResp {
+                ok: false,
+                stale_rejected: true,
+                decode_ms: 0.0,
+                surface_present_ms: 0.0,
+                cache_hit: false,
+                width: 0,
+                height: 0,
+            }));
+        }
+    }
+
+    if let Some(sa) = req.show_safe_area {
+        state.show_safe_area.store(sa, Ordering::Release);
+    }
+    if let Some(tc) = req.show_timecode {
+        state.show_timecode.store(tc, Ordering::Release);
+    }
+    if let Some(sub) = req.show_subtitles {
+        state.show_subtitles.store(sub, Ordering::Release);
+    }
+
+    let (proj, branch_badge) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        let p = host.session.project().clone();
+        let b = host
+            .session
+            .view_state()
+            .preview_branch_id
+            .as_ref()
+            .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>()));
+        (p, b)
+    };
+    let flags = PreviewRenderFlags {
+        sequential: false,
+        cache_override: req.use_cache,
+        show_safe_area: state.show_safe_area.load(Ordering::Acquire),
+        show_timecode: state.show_timecode.load(Ordering::Acquire),
+        show_subtitles: state.show_subtitles.load(Ordering::Acquire),
+        active_branch_badge: branch_badge.as_deref(),
+    };
+    let (img, decode_ms, cache_hit) = state
+        .compositor
+        .render_timeline_frame(&proj, req.timeline_frame, flags)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    if let Some(ep) = req.epoch {
+        let latest = state.latest_scrub_epoch.load(Ordering::Acquire);
+        if ep < latest {
+            return Ok(Json(PresentFrameResp {
+                ok: false,
+                stale_rejected: true,
+                decode_ms,
+                surface_present_ms: 0.0,
+                cache_hit,
+                width: img.width,
+                height: img.height,
+            }));
+        }
+    }
+
+    let present_ms = if let Ok(mut sg) = state.detached_surface.lock() {
+        if let Some(ref mut surf) = *sg {
+            surf.present_rgba(&img)
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?
+        } else {
+            0.0
+        }
+    } else {
+        0.0
+    };
+
+    Ok(Json(PresentFrameResp {
+        ok: true,
+        stale_rejected: false,
+        decode_ms,
+        surface_present_ms: present_ms,
+        cache_hit,
+        width: img.width,
+        height: img.height,
+    }))
+}
+
+#[derive(Deserialize)]
+struct PreviewPngQuery {
+    timeline_frame: i64,
+    show_safe_area: Option<bool>,
+    show_timecode: Option<bool>,
+    show_subtitles: Option<bool>,
+}
+
+async fn api_preview_frame_png(
+    State(state): State<Arc<ServerState>>,
+    Query(q): Query<PreviewPngQuery>,
+) -> Response {
+    state.touch_activity();
+    let (proj, branch_badge) = match state.host.lock() {
+        Ok(host) => (
+            host.session.project().clone(),
+            host.session
+                .view_state()
+                .preview_branch_id
+                .as_ref()
+                .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>())),
+        ),
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "host lock").into_response(),
+    };
+    let flags = PreviewRenderFlags {
+        sequential: false,
+        cache_override: None,
+        show_safe_area: q.show_safe_area.unwrap_or_else(|| state.show_safe_area.load(Ordering::Acquire)),
+        show_timecode: q.show_timecode.unwrap_or_else(|| state.show_timecode.load(Ordering::Acquire)),
+        show_subtitles: q.show_subtitles.unwrap_or_else(|| state.show_subtitles.load(Ordering::Acquire)),
+        active_branch_badge: branch_badge.as_deref(),
+    };
+    let (img, _decode_ms, _hit) = match state
+        .compositor
+        .render_timeline_frame(&proj, q.timeline_frame, flags)
+    {
+        Ok(v) => v,
+        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    };
+    let mut png_bytes = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, img.width, img.height);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let Ok(mut writer) = enc.write_header() else {
+            return (StatusCode::INTERNAL_SERVER_ERROR, "png header").into_response();
+        };
+        if writer.write_image_data(&img.data).is_err() {
+            return (StatusCode::INTERNAL_SERVER_ERROR, "png encode").into_response();
+        }
+    }
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-store, must-revalidate"),
+    );
+    (StatusCode::OK, headers, png_bytes).into_response()
+}
+
+#[derive(Deserialize)]
+struct PlaybackReq {
+    action: String, // play | pause | stop | toggle
+    start_frame: Option<i64>,
+    rate: Option<f64>, // 1.0, 2.0, -1.0 (J muted reverse)
+}
+
+async fn api_detached_playback(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<PlaybackReq>,
+) -> Result<Json<SimpleOk>, (StatusCode, String)> {
+    state.touch_activity();
+    if req.action == "pause" || req.action == "stop" {
+        state.playback_running.store(false, Ordering::Release);
+        state.audio_player.stop();
+        state.compositor.decoders.close_pipes();
+        return Ok(Json(SimpleOk { ok: true }));
+    }
+    if req.action == "toggle" && state.playback_running.load(Ordering::Acquire) {
+        state.playback_running.store(false, Ordering::Release);
+        state.audio_player.stop();
+        state.compositor.decoders.close_pipes();
+        return Ok(Json(SimpleOk { ok: true }));
+    }
+
+    let rate = req.rate.unwrap_or(1.0);
+    state
+        .playback_rate_bits
+        .store(rate.to_bits(), Ordering::Release);
+
+    if state.playback_running.load(Ordering::Acquire) {
+        // Live speed adjustment on already-running playback
+        let start_f = req.start_frame.unwrap_or(0);
+        let proj = {
+            let host = state
+                .host
+                .lock()
+                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+            host.session.project().clone()
+        };
+        let fps = proj.timeline.sequence.fps;
+        if rate < 0.0 {
+            state.audio_player.stop();
+        } else {
+            state
+                .audio_player
+                .seek_start_and_play(start_f, fps, rate.abs(), false);
+        }
+        return Ok(Json(SimpleOk { ok: true }));
+    }
+
+    state.playback_running.store(true, Ordering::Release);
+    state.compositor.decoders.close_pipes();
+
+    let (proj, start_f, branch_badge) = {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        let sf = req
+            .start_frame
+            .unwrap_or_else(|| host.session.view_state().playhead.num);
+        if rate < 0.0 {
+            let _ = host.apply_view_intent(SessionViewIntent::Transport(TransportAction::JReverse));
+        } else {
+            let _ = host.apply_view_intent(SessionViewIntent::Transport(TransportAction::LForward));
+        }
+        let p = host.session.project().clone();
+        let b = host
+            .session
+            .view_state()
+            .preview_branch_id
+            .as_ref()
+            .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>()));
+        (p, sf, b)
+    };
+
+    let fps = proj.timeline.sequence.fps;
+    let fps_val = fps_to_f64(fps);
+    let max_frame = proj.timeline.sequence.target_duration.num.max(1);
+    let cuts: BTreeSet<i64> = proj
+        .timeline
+        .clips
+        .iter()
+        .map(|c| c.tl_range.start.num)
+        .collect();
+
+    if rate >= 0.0 {
+        state
+            .audio_player
+            .seek_start_and_play(start_f, fps, rate.abs(), false);
+    } else {
+        state.audio_player.stop();
+    }
+
+    let st = Arc::clone(&state);
+    std::thread::spawn(move || {
+        let mut current_f = start_f.clamp(0, max_frame);
+        let mut seq_num = 1u64;
+        let mut prev_underruns = 0u64;
+        let mut tick_origin = Instant::now();
+        let mut accum_frames = 0.0_f64;
+
+        while st.playback_running.load(Ordering::Acquire) {
+            st.touch_activity();
+            let cur_rate = f64::from_bits(st.playback_rate_bits.load(Ordering::Acquire));
+            let abs_rate = cur_rate.abs().clamp(0.25, 8.0);
+            let frame_dur_ms = (1000.0 / fps_val) / abs_rate;
+            accum_frames += 1.0;
+            let scheduled =
+                tick_origin + Duration::from_secs_f64((accum_frames * frame_dur_ms) / 1000.0);
+            let now = Instant::now();
+            if scheduled > now {
+                std::thread::sleep(scheduled - now);
+            }
+            let late_ms = Instant::now()
+                .saturating_duration_since(scheduled)
+                .as_secs_f64()
+                * 1000.0;
+
+            let flags = PreviewRenderFlags {
+                sequential: cur_rate > 0.0 && abs_rate <= 2.1,
+                cache_override: None,
+                show_safe_area: st.show_safe_area.load(Ordering::Acquire),
+                show_timecode: st.show_timecode.load(Ordering::Acquire),
+                show_subtitles: st.show_subtitles.load(Ordering::Acquire),
+                active_branch_badge: branch_badge.as_deref(),
+            };
+            let (img, decode_ms, cache_hit) =
+                match st.compositor.render_timeline_frame(&proj, current_f, flags) {
+                    Ok(v) => v,
+                    Err(_) => {
+                        if let Ok(mut host) = st.host.lock() {
+                            let _ = host;
+                        }
+                        break;
+                    }
+                };
+
+            let present_ms = if let Ok(mut sg) = st.detached_surface.lock() {
+                if let Some(ref mut surf) = *sg {
+                    surf.present_rgba(&img).unwrap_or(0.0)
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            };
+
+            let render_elapsed_ms = Instant::now()
+                .saturating_duration_since(scheduled)
+                .as_secs_f64()
+                * 1000.0;
+            let dropped = seq_num > 10 && ((render_elapsed_ms > frame_dur_ms) || late_ms > 16.67);
+            let warmup_drop = seq_num <= 10 && ((render_elapsed_ms > frame_dur_ms) || late_ms > 16.67);
+            let audio_clock_ms = st.audio_player.audio_clock_ms();
+            let video_elapsed_ms = accum_frames * (1000.0 / fps_val);
+            let av_drift_ms = if cur_rate > 0.0 {
+                (video_elapsed_ms - audio_clock_ms).abs()
+            } else {
+                0.0
+            };
+            let underruns_now = st.audio_player.underruns();
+            let frame_underrun = underruns_now > prev_underruns;
+            prev_underruns = underruns_now;
+
+            if let Ok(mut host) = st.host.lock() {
+                let cur_ph = host.session.view_state().playhead.num;
+                let _ = host.apply_view_intent(SessionViewIntent::Transport(
+                    TransportAction::StepFrames(current_f - cur_ph),
+                ));
+            }
+
+            let tick = DetachedPlayheadTick {
+                kind: "playback_tick".to_string(),
+                playhead_frame: current_f,
+                audio_clock_ms,
+                av_drift_ms,
+                surface_present_ms: present_ms,
+                decode_ms,
+                cache_hit,
+                dropped_frame: dropped,
+                warmup_dropped: warmup_drop,
+                cut_boundary: cuts.contains(&current_f),
+                audio_underrun: frame_underrun,
+                playback_rate: cur_rate,
+                seq: seq_num,
+            };
+            if let Ok(json_s) = serde_json::to_string(&tick) {
+                let _ = st.detached_tx.send(json_s);
+            }
+            seq_num += 1;
+
+            let step = if cur_rate < 0.0 { -1 } else { 1 };
+            let next_f = current_f + step;
+            if next_f < 0 || next_f > max_frame {
+                st.playback_running.store(false, Ordering::Release);
+                break;
+            }
+            current_f = next_f;
+            if tick_origin.elapsed() > Duration::from_secs(600) {
+                tick_origin = Instant::now();
+                accum_frames = 0.0;
+            }
+        }
+        st.audio_player.stop();
+        st.compositor.decoders.close_pipes();
+    });
+
+    Ok(Json(SimpleOk { ok: true }))
+}
+
+#[derive(Deserialize)]
+struct ToggleDetachedReq {
+    visible: bool,
+}
+
+async fn api_detached_toggle(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ToggleDetachedReq>,
+) -> Result<Json<WindowActionReport>, (StatusCode, String)> {
+    let action = if req.visible {
+        "reopen_detached"
+    } else {
+        "hide_detached"
+    }
+    .to_string();
+    dispatch_host_window_action(&state, action, None, None).await
+}
+
+#[derive(Deserialize)]
+struct HostWindowReq {
+    action: String,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+async fn dispatch_host_window_action(
+    state: &Arc<ServerState>,
+    action: String,
+    width: Option<u32>,
+    height: Option<u32>,
+) -> Result<Json<WindowActionReport>, (StatusCode, String)> {
+    state.touch_activity();
+    let (tx, rx) = oneshot::channel();
+    state
+        .event_proxy
+        .send_event(HostEvent::WindowAction {
+            action,
+            width,
+            height,
+            reply: tx,
+        })
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "event loop closed".into()))?;
+    let report = rx
+        .await
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "window action dropped".into()))?
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(report))
+}
+
+async fn api_host_window(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<HostWindowReq>,
+) -> Result<Json<WindowActionReport>, (StatusCode, String)> {
+    dispatch_host_window_action(&state, req.action, req.width, req.height).await
+}
+
+#[derive(Serialize)]
+struct SysMetricsResp {
+    rss_mb: f64,
+    cpu_pct: f64,
+}
+
+async fn api_sys_metrics(State(state): State<Arc<ServerState>>) -> Json<SysMetricsResp> {
+    state.touch_activity();
+    let pid = std::process::id().to_string();
+    let mut rss_mb = 0.0;
+    let mut cpu_pct = 0.0;
+    if let Ok(out) = Command::new("ps")
+        .arg("-o")
+        .arg("rss=,%cpu=")
+        .arg("-p")
+        .arg(&pid)
+        .output()
+        && out.status.success()
+    {
+        let s = String::from_utf8_lossy(&out.stdout);
+        let parts: Vec<&str> = s.split_whitespace().collect();
+        if parts.len() >= 2 {
+            let rss_kb: f64 = parts[0].parse().unwrap_or(0.0);
+            rss_mb = rss_kb / 1024.0;
+            cpu_pct = parts[1].parse().unwrap_or(0.0);
+        }
+    }
+    Json(SysMetricsResp { rss_mb, cpu_pct })
+}
+
+#[derive(Deserialize)]
+struct TelemetryBatchReq {
+    filename: String,
+    records: Vec<TelemetryRecord>,
+}
+
+#[derive(Serialize)]
+struct TelemetryBatchResp {
+    written: usize,
+}
+
+async fn api_telemetry(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<TelemetryBatchReq>,
+) -> Result<Json<TelemetryBatchResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let clean = req.filename.replace(['/', '\\'], "_");
+    let out_path = state.config.cache_dir.join("telemetry").join(&clean);
+    if let Some(p) = out_path.parent() {
+        fs::create_dir_all(p)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+    let file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&out_path)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let mut w = std::io::BufWriter::new(file);
+    for r in &req.records {
+        let line = serde_json::to_string(r)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        writeln!(w, "{line}").map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+    w.flush()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(TelemetryBatchResp {
+        written: req.records.len(),
+    }))
+}
+
+#[derive(Serialize)]
+struct SimpleOk {
+    ok: bool,
+}
+
+#[derive(Deserialize)]
+struct HeartbeatReq {
+    status: Option<String>,
+}
+
+async fn api_heartbeat(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<HeartbeatReq>,
+) -> Json<SimpleOk> {
+    state.touch_activity();
+    if let Some(msg) = req.status {
+        println!("[montacut_desktop] {msg}");
+    }
+    Json(SimpleOk { ok: true })
+}
+
+#[derive(Serialize)]
+struct PlaybackStatusResp {
+    running: bool,
+    rate: f64,
+}
+
+async fn api_detached_playback_status(
+    State(state): State<Arc<ServerState>>,
+) -> Json<PlaybackStatusResp> {
+    Json(PlaybackStatusResp {
+        running: state.playback_running.load(Ordering::Acquire),
+        rate: f64::from_bits(state.playback_rate_bits.load(Ordering::Acquire)),
+    })
+}
+
+async fn api_autorun_done(State(state): State<Arc<ServerState>>) -> Json<SimpleOk> {
+    state.touch_activity();
+    state.playback_running.store(false, Ordering::Release);
+    state.audio_player.stop();
+    let _ = state.event_proxy.send_event(HostEvent::Shutdown);
+    Json(SimpleOk { ok: true })
+}
+
+async fn ws_detached(ws: WebSocketUpgrade, State(state): State<Arc<ServerState>>) -> Response {
+    ws.on_upgrade(move |socket| handle_ws_detached(socket, state))
+}
+
+async fn handle_ws_detached(mut socket: WebSocket, state: Arc<ServerState>) {
+    let mut rx = state.detached_tx.subscribe();
+    while let Ok(msg) = rx.recv().await {
+        if socket.send(Message::Text(msg.into())).await.is_err() {
+            break;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn static_path_guard_rejects_traversal_and_absolute_paths() {
+        assert!(is_safe_relative_path("index-123.js"));
+        assert!(is_safe_relative_path("media/clip.mp4"));
+        assert!(!is_safe_relative_path("../secret.json"));
+        assert!(!is_safe_relative_path("foo/../../etc/passwd"));
+        assert!(!is_safe_relative_path("/etc/passwd"));
+    }
+
+    #[test]
+    fn content_types_cover_web_and_media_extensions() {
+        assert!(content_type_for_path(Path::new("a.html")).starts_with("text/html"));
+        assert!(content_type_for_path(Path::new("a.js")).contains("javascript"));
+        assert!(content_type_for_path(Path::new("a.css")).starts_with("text/css"));
+        assert_eq!(content_type_for_path(Path::new("a.mp4")), "video/mp4");
+        assert_eq!(content_type_for_path(Path::new("a.wav")), "audio/wav");
+    }
+}

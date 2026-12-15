@@ -1,0 +1,235 @@
+import type {
+  BootstrapResp,
+  EditOutcomeResp,
+  FourStateHashes,
+  ImpactPlan,
+  JsonProject,
+  PendingHumanCheckItem,
+  PreRenderStatusDto,
+  SessionViewState,
+} from './types';
+
+async function postJson<T>(url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? '{}' : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`${url} (${res.status}): ${txt}`);
+  }
+  return (await res.json()) as T;
+}
+
+export async function fetchBootstrap(): Promise<BootstrapResp> {
+  const res = await fetch('/api/bootstrap', { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`/api/bootstrap (${res.status}): ${await res.text()}`);
+  }
+  return (await res.json()) as BootstrapResp;
+}
+
+export function openProjectPath(path: string): Promise<BootstrapResp> {
+  return postJson('/api/project/open', { path });
+}
+
+export function loadSpecimen(kind: 'mv_v0' | 'shorts_v0' | 'tl400' | 'tl500'): Promise<BootstrapResp> {
+  return postJson('/api/project/load_specimen', { kind });
+}
+
+export function saveProjectSnapshot(): Promise<{
+  ok: boolean;
+  generation: number;
+  snapshot_path: string;
+  dirty: boolean;
+}> {
+  return postJson('/api/project/save');
+}
+
+export function sendViewIntent(payload: {
+  intent?: unknown;
+  seek_frame?: number;
+  epoch?: number;
+}): Promise<{ ok: boolean; stale_rejected: boolean; view_state: SessionViewState | null }> {
+  return postJson('/api/session/intent', payload);
+}
+
+export function previewManualImpact(cmd: unknown): Promise<ImpactPlan> {
+  return postJson('/api/session/preview_impact', cmd);
+}
+
+export function commitManualCommand(cmd: unknown): Promise<EditOutcomeResp> {
+  return postJson('/api/session/edit', cmd);
+}
+
+export function commitKeyboardIntent(intent: unknown): Promise<EditOutcomeResp> {
+  return postJson('/api/session/keyboard', intent);
+}
+
+export function commitPointerIntent(intent: unknown): Promise<EditOutcomeResp> {
+  return postJson('/api/session/pointer', intent);
+}
+
+export function commitUndo(): Promise<{
+  changed: boolean;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+}> {
+  return postJson('/api/session/undo');
+}
+
+export function commitRedo(): Promise<{
+  changed: boolean;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+}> {
+  return postJson('/api/session/redo');
+}
+
+export function selectPreviewBranch(
+  branch_id: string | null
+): Promise<{ ok: boolean; view_state: SessionViewState | null }> {
+  return postJson('/api/session/branches/select', { branch_id });
+}
+
+export function relinkAsset(params: {
+  asset_id: string;
+  candidate_rel_path: string;
+  dry_run: boolean;
+}): Promise<{
+  report: unknown;
+  project: JsonProject;
+  dirty: boolean;
+  pre_render_gate: PreRenderStatusDto;
+}> {
+  return postJson('/api/relink', params);
+}
+
+export async function fetchWaveformLod(params: {
+  asset_id: string;
+  lod: 256 | 1024 | 4096;
+  start_bin: number;
+  count: number;
+}): Promise<{ asset_id: string; lod: number; start_bin: number; bins: Array<[number, number]> }> {
+  const qs = new URLSearchParams({
+    asset_id: params.asset_id,
+    lod: String(params.lod),
+    start_bin: String(params.start_bin),
+    count: String(params.count),
+  });
+  const res = await fetch(`/api/waveform?${qs.toString()}`, { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`/api/waveform (${res.status}): ${await res.text()}`);
+  }
+  return (await res.json()) as {
+    asset_id: string;
+    lod: number;
+    start_bin: number;
+    bins: Array<[number, number]>;
+  };
+}
+
+export function saveKeymapDoc(doc: unknown): Promise<{ ok: boolean }> {
+  return postJson('/api/keymap', doc);
+}
+
+export function presentPreviewFrame(params: {
+  timeline_frame: number;
+  epoch?: number;
+  use_cache?: boolean;
+  show_safe_area?: boolean;
+  show_timecode?: boolean;
+  show_subtitles?: boolean;
+}): Promise<{
+  ok: boolean;
+  stale_rejected: boolean;
+  decode_ms: number;
+  surface_present_ms: number;
+  cache_hit: boolean;
+  width: number;
+  height: number;
+}> {
+  return postJson('/api/detached/present_frame', params);
+}
+
+export function controlPlayback(params: {
+  action: 'play' | 'pause' | 'stop' | 'toggle';
+  start_frame?: number;
+  rate?: number;
+}): Promise<{ ok: boolean }> {
+  return postJson('/api/detached/playback', params);
+}
+
+export function toggleDetachedWindow(visible: boolean): Promise<{
+  ok: boolean;
+  detached_visible: boolean;
+  focus_ok: boolean;
+  reopen_ms: number | null;
+}> {
+  return postJson('/api/detached/toggle', { visible });
+}
+
+export function sendWindowAction(
+  action: 'focus' | 'focus_main' | 'resize' | 'fullscreen' | 'restore' | 'hide_detached' | 'reopen_detached'
+): Promise<{
+  ok: boolean;
+  detached_visible: boolean;
+  focus_ok: boolean;
+}> {
+  return postJson('/api/host_window', { action });
+}
+
+export interface DetachedWsTick {
+  kind: 'playback_tick' | 'detached_visibility' | 'detached_keydown';
+  playhead_frame?: number;
+  audio_clock_ms?: number;
+  av_drift_ms?: number;
+  surface_present_ms?: number;
+  decode_ms?: number;
+  cache_hit?: boolean;
+  dropped_frame?: boolean;
+  audio_underrun?: boolean;
+  playback_rate?: number;
+  detached_visible?: boolean;
+  code?: string;
+  shift?: boolean;
+  ctrl?: boolean;
+  meta?: boolean;
+  alt?: boolean;
+}
+
+export function connectDetachedWs(onMessage: (tick: DetachedWsTick) => void): () => void {
+  if (typeof WebSocket === 'undefined' || typeof window === 'undefined') {
+    return () => {};
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${window.location.host}/ws/detached`);
+  ws.onmessage = (ev) => {
+    try {
+      const data = JSON.parse(String(ev.data)) as DetachedWsTick;
+      onMessage(data);
+    } catch {
+      // ignore malformed tick
+    }
+  };
+  return () => {
+    try {
+      ws.close();
+    } catch {
+      // ignore
+    }
+  };
+}
+
+export type HumanCheckRow = PendingHumanCheckItem;

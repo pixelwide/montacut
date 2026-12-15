@@ -1,0 +1,126 @@
+import type { JsonFps, JsonRationalTime, JsonTimeRange, SnapTarget } from './types';
+
+export function fpsToFloat(fps: JsonFps): number {
+  return Math.max(1, fps.num / Math.max(1, fps.den));
+}
+
+export function makeRationalTime(frame: number, fps: JsonFps): JsonRationalTime {
+  return {
+    num: Math.round(frame),
+    timebase: fps.num,
+    rate_den: fps.den,
+  };
+}
+
+export function makeTimeRange(startFrame: number, endFrame: number, fps: JsonFps): JsonTimeRange {
+  return {
+    start: makeRationalTime(startFrame, fps),
+    end: makeRationalTime(endFrame, fps),
+  };
+}
+
+export function formatTimecode(frame: number, fps: JsonFps): string {
+  const f = Math.max(0, Math.round(frame));
+  const roundedFps = Math.max(1, Math.round(fpsToFloat(fps)));
+  const ff = f % roundedFps;
+  const totalSec = Math.floor(f / roundedFps);
+  const ss = totalSec % 60;
+  const mm = Math.floor(totalSec / 60) % 60;
+  const hh = Math.floor(totalSec / 3600);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(hh)}:${pad(mm)}:${pad(ss)}:${pad(ff)}`;
+}
+
+export function selectWaveformLod(pxPerSec: number): 256 | 1024 | 4096 {
+  if (pxPerSec < 20) return 4096;
+  if (pxPerSec < 100) return 1024;
+  return 256;
+}
+
+export function computeZoomAnchorScroll(params: {
+  oldPxPerSec: number;
+  newPxPerSec: number;
+  oldScrollPx: number;
+  anchorFrame: number;
+  fps: JsonFps;
+  viewportWidthPx: number;
+  maxDurationFrames: number;
+}): { pxPerSec: number; scrollPx: number } {
+  const fpsVal = fpsToFloat(params.fps);
+  const newPps = Math.min(320, Math.max(8, params.newPxPerSec));
+  const anchorSec = params.anchorFrame / fpsVal;
+  const anchorViewportOffset = anchorSec * params.oldPxPerSec - params.oldScrollPx;
+  const maxContentPx = (params.maxDurationFrames / fpsVal) * newPps;
+  const maxScroll = Math.max(0, maxContentPx - params.viewportWidthPx * 0.5);
+  const nextScroll = Math.min(maxScroll, Math.max(0, anchorSec * newPps - anchorViewportOffset));
+  return { pxPerSec: newPps, scrollPx: Math.round(nextScroll) };
+}
+
+export function frameToX(frame: number, pxPerSec: number, fps: JsonFps, scrollPx: number): number {
+  return (frame / fpsToFloat(fps)) * pxPerSec - scrollPx;
+}
+
+export function xToFrame(xPx: number, pxPerSec: number, fps: JsonFps, scrollPx: number): number {
+  return Math.round(((xPx + scrollPx) / Math.max(1e-3, pxPerSec)) * fpsToFloat(fps));
+}
+
+export interface SnapResolution {
+  frame: number;
+  snapped: boolean;
+  targetId: string | null;
+}
+
+/**
+ * Deterministic pointer snap matching Rust `snap_pointer_time`:
+ * tie-break by (1) minimum abs distance, (2) earlier frame, (3) lexicographic `target_id`.
+ */
+export function snapFrame(
+  rawFrame: number,
+  targets: SnapTarget[],
+  toleranceFrames: number,
+  enabled: boolean
+): SnapResolution {
+  if (!enabled || targets.length === 0 || toleranceFrames <= 0) {
+    return { frame: rawFrame, snapped: false, targetId: null };
+  }
+  let best: { dist: number; frame: number; targetId: string } | null = null;
+  for (const t of targets) {
+    const tf = t.time.num;
+    const dist = Math.abs(tf - rawFrame);
+    if (dist > toleranceFrames) continue;
+    if (
+      !best ||
+      dist < best.dist ||
+      (dist === best.dist &&
+        (tf < best.frame || (tf === best.frame && t.target_id < best.targetId)))
+    ) {
+      best = { dist, frame: tf, targetId: t.target_id };
+    }
+  }
+  if (!best) {
+    return { frame: rawFrame, snapped: false, targetId: null };
+  }
+  return { frame: best.frame, snapped: true, targetId: best.targetId };
+}
+
+/**
+ * Computes source waveform bin slice `[startBin, count]` matching clip `src_range`
+ * after any trim operation so audio peaks remain locked 1:1 to trimmed clip frames.
+ */
+export function sliceAudioWaveformBins(params: {
+  srcStartFrame: number;
+  srcEndFrame: number;
+  fps: JsonFps;
+  sampleRate: number;
+  lodSamplesPerBin: 256 | 1024 | 4096;
+}): { startBin: number; count: number } {
+  const fpsVal = fpsToFloat(params.fps);
+  const startSec = Math.max(0, params.srcStartFrame) / fpsVal;
+  const endSec = Math.max(startSec, params.srcEndFrame / fpsVal);
+  const startBin = Math.floor((startSec * params.sampleRate) / params.lodSamplesPerBin);
+  const endBin = Math.ceil((endSec * params.sampleRate) / params.lodSamplesPerBin);
+  return {
+    startBin: Math.max(0, startBin),
+    count: Math.max(1, endBin - startBin),
+  };
+}

@@ -1,0 +1,485 @@
+<script lang="ts">
+  import { makeTimeRange } from '../../lib/editor/timelineMath';
+  import type {
+    JsonBeat,
+    JsonProject,
+    JsonSubtitle,
+    PreRenderStatusDto,
+  } from '../../lib/editor/types';
+
+  interface Props {
+    project: JsonProject;
+    selectedClipIds: string[];
+    selectedSubtitleId: string | null;
+    selectedBeatId: string | null;
+    playheadFrame: number;
+    preRenderGate: PreRenderStatusDto;
+    onCommand: (cmd: unknown) => void;
+    onImeCompositionStart: () => void;
+    onImeCompositionEnd: () => void;
+  }
+
+  let {
+    project,
+    selectedClipIds,
+    selectedSubtitleId,
+    selectedBeatId,
+    playheadFrame,
+    preRenderGate,
+    onCommand,
+    onImeCompositionStart,
+    onImeCompositionEnd,
+  }: Props = $props();
+
+  const fps = $derived(project.timeline.sequence.fps);
+
+  const primaryClip = $derived(
+    project.timeline.clips.find((c) => c.clip_id === selectedClipIds[0]) ?? null
+  );
+
+  const activeLocks = $derived(
+    primaryClip
+      ? project.lock_table.filter(
+          (l) =>
+            l.scope.clip_ids.includes(primaryClip.clip_id) ||
+            (l.scope.track_ids.includes(primaryClip.track_id) &&
+              l.scope.tl_range.start.num < primaryClip.tl_range.end.num &&
+              l.scope.tl_range.end.num > primaryClip.tl_range.start.num)
+        )
+      : []
+  );
+
+  const selectedSubtitle: JsonSubtitle | null = $derived(
+    project.timeline.subtitles.find((s) => s.subtitle_id === selectedSubtitleId) ??
+      project.timeline.subtitles[0] ??
+      null
+  );
+
+  const selectedBeat: JsonBeat | null = $derived(
+    project.timeline.markers.beats.find((b) => b.beat_id === selectedBeatId) ??
+      project.timeline.markers.beats[0] ??
+      null
+  );
+
+  let subTextDraft = $state('');
+  let subStartDraft = $state(0);
+  let subEndDraft = $state(30);
+  let beatFrameDraft = $state(0);
+  let beatKindDraft = $state<'downbeat_grid' | 'choreo_cue' | 'part_boundary'>('choreo_cue');
+  let beatCutIntentDraft = $state(true);
+
+  $effect(() => {
+    if (selectedSubtitle) {
+      subTextDraft = selectedSubtitle.text;
+      subStartDraft = selectedSubtitle.tl_range.start.num;
+      subEndDraft = selectedSubtitle.tl_range.end.num;
+    }
+  });
+
+  $effect(() => {
+    if (selectedBeat) {
+      beatFrameDraft = selectedBeat.time.num;
+      beatKindDraft = selectedBeat.kind;
+      beatCutIntentDraft = selectedBeat.cut_intent;
+    }
+  });
+
+  function applyHardLock() {
+    if (!primaryClip) return;
+    const lockId = `lck_manual_${primaryClip.clip_id}_${Date.now().toString(36)}`;
+    onCommand({
+      LockHard: {
+        origin_case: 'DEV-U07A-MANUAL',
+        lock: {
+          lock_id: lockId,
+          lock_code: 'LOCK-04',
+          lock_type: 'BOUNDARY_MANUAL',
+          strength: 'HARD_LOCK',
+          scope: {
+            track_ids: [primaryClip.track_id],
+            clip_ids: [primaryClip.clip_id],
+            tl_range: primaryClip.tl_range,
+            edge_times: [primaryClip.tl_range.start, primaryClip.tl_range.end],
+          },
+          constraints: {
+            sync_policy: null,
+            anchor_ids: [],
+            tolerance_frames: 0,
+            allow_speed_change: false,
+            allow_ripple_shift: false,
+            guard_adjacent_transition: true,
+            guard_audio_overlap: true,
+            guard_speed_ramp: true,
+            preserve_clip_id: true,
+          },
+          created_at_rev: project.current_rev,
+          created_by: 'human',
+          reason: '수동 인스펙터 HARD_LOCK 지정',
+        },
+      },
+    });
+  }
+
+  function applyAiGuard() {
+    if (!primaryClip) return;
+    const lockId = `lck_aig_${primaryClip.clip_id}_${Date.now().toString(36)}`;
+    onCommand({
+      SetAiGuard: {
+        origin_case: 'DEV-U07A-MANUAL',
+        lock: {
+          lock_id: lockId,
+          lock_code: 'LOCK-03',
+          lock_type: 'VISUAL_SELECTION',
+          strength: 'AI_GUARD',
+          scope: {
+            track_ids: [primaryClip.track_id],
+            clip_ids: [primaryClip.clip_id],
+            tl_range: primaryClip.tl_range,
+            edge_times: [],
+          },
+          constraints: {
+            sync_policy: null,
+            anchor_ids: [],
+            tolerance_frames: 0,
+            allow_speed_change: false,
+            allow_ripple_shift: true,
+            guard_adjacent_transition: true,
+            guard_audio_overlap: false,
+            guard_speed_ramp: false,
+            preserve_clip_id: false,
+          },
+          created_at_rev: project.current_rev,
+          created_by: 'human',
+          reason: '수동 인스펙터 AI_GUARD 설정',
+        },
+      },
+    });
+  }
+
+  function unlockHard(lockId: string) {
+    onCommand({ UnlockHard: { lock_id: lockId } });
+  }
+
+  function saveSubtitle() {
+    if (!selectedSubtitle) return;
+    onCommand({
+      UpdateSubtitle: {
+        subtitle_id: selectedSubtitle.subtitle_id,
+        new_tl_range: makeTimeRange(subStartDraft, Math.max(subStartDraft + 1, subEndDraft), fps),
+        new_text: subTextDraft,
+      },
+    });
+  }
+
+  function saveBeatMove() {
+    if (!selectedBeat) return;
+    onCommand({
+      UpsertBeatMarker: {
+        beat: {
+          ...selectedBeat,
+          kind: beatKindDraft,
+          cut_intent: beatCutIntentDraft,
+          human_verified: true,
+          source: 'manual',
+          time: { num: Math.max(0, beatFrameDraft), timebase: fps.num, rate_den: fps.den },
+        },
+      },
+    });
+  }
+
+  function deleteBeat() {
+    if (!selectedBeat) return;
+    onCommand({ DeleteBeatMarker: { beat_id: selectedBeat.beat_id } });
+  }
+
+  function addBeatAtPlayhead() {
+    onCommand({
+      UpsertBeatMarker: {
+        beat: {
+          beat_id: `bm_man_${Date.now().toString(36)}`,
+          kind: 'choreo_cue',
+          time: { num: playheadFrame, timebase: fps.num, rate_den: fps.den },
+          bar_index: null,
+          beat_in_bar: null,
+          is_downbeat: null,
+          cut_intent: true,
+          source: 'manual',
+          human_verified: true,
+        },
+      },
+    });
+  }
+</script>
+
+<aside class="panel inspector" data-testid="inspector-panel">
+  <header class="panel-header">
+    <h3>인스펙터 · 잠금 · 자막</h3>
+    <span class="gate-badge" class:ok={preRenderGate.ok} data-testid="pre-render-gate">
+      {preRenderGate.ok ? '출력 준비 PASS' : '출력 차단'}
+    </span>
+  </header>
+
+  {#if !preRenderGate.ok && preRenderGate.diagnostics.length > 0}
+    <div class="gate-alert">
+      <strong>사전 렌더 게이트 진단:</strong>
+      {#each preRenderGate.diagnostics.slice(0, 3) as d, i (i)}
+        <div>• {d.diagnostic.primary_code}</div>
+      {/each}
+    </div>
+  {/if}
+
+  <section class="card">
+    <h4>선택 클립 & 보호 잠금</h4>
+    {#if primaryClip}
+      <div class="kv"><span>ID</span><code>{primaryClip.clip_id}</code></div>
+      <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
+      <div class="kv"><span>TL 범위</span><code>[{primaryClip.tl_range.start.num}, {primaryClip.tl_range.end.num})</code></div>
+      <div class="kv"><span>내장 오디오</span><code>{primaryClip.audio_link.muted ? 'muted=true' : 'active'}</code></div>
+
+      <div class="btn-row">
+        <button type="button" class="btn danger" onclick={applyHardLock}>HARD_LOCK 설정</button>
+        <button type="button" class="btn guard" onclick={applyAiGuard}>AI_GUARD 설정</button>
+      </div>
+
+      {#if activeLocks.length > 0}
+        <div class="locks-list">
+          {#each activeLocks as lk (lk.lock_id)}
+            <div class="lock-item" class:hard={lk.strength === 'HARD_LOCK'}>
+              <div>
+                <strong>{lk.strength}</strong> ({lk.lock_code}) · <code>{lk.lock_id}</code>
+                <div class="lock-sub">
+                  policy={lk.constraints.sync_policy ?? 'none'} · tol={lk.constraints.tolerance_frames}f
+                </div>
+              </div>
+              {#if lk.strength === 'HARD_LOCK'}
+                <button type="button" class="btn" onclick={() => unlockHard(lk.lock_id)}>해제</button>
+              {/if}
+            </div>
+          {/each}
+        </div>
+      {/if}
+    {:else}
+      <div class="empty">타임라인에서 클립을 선택하세요.</div>
+    {/if}
+  </section>
+
+  <section class="card">
+    <h4>한글 자막 인라인 편집 (IME 3중 보호)</h4>
+    {#if selectedSubtitle}
+      <div class="kv"><span>자막 ID</span><code>{selectedSubtitle.subtitle_id}</code></div>
+      <div class="io-grid">
+        <label>시작(f) <input type="number" bind:value={subStartDraft} min="0" /></label>
+        <label>끝(f) <input type="number" bind:value={subEndDraft} min="1" /></label>
+      </div>
+      <textarea
+        rows="3"
+        class="sub-textarea"
+        bind:value={subTextDraft}
+        oncompositionstart={onImeCompositionStart}
+        oncompositionend={onImeCompositionEnd}
+        placeholder="한글 자막 입력 (Cmd+Enter 확정 / Esc 블러)"
+      ></textarea>
+      <button type="button" class="btn primary" onclick={saveSubtitle}>자막 적용 (UpdateSubtitle)</button>
+    {:else}
+      <div class="empty">프로젝트에 자막 항목이 없습니다.</div>
+    {/if}
+  </section>
+
+  <section class="card">
+    <div class="row-head">
+      <h4>마커 · 보컬 앵커</h4>
+      <button type="button" class="btn" onclick={addBeatAtPlayhead}>+ 현재 헤드 마커</button>
+    </div>
+    {#if selectedBeat}
+      <div class="kv"><span>Beat</span><code>{selectedBeat.beat_id}</code></div>
+      <div class="io-grid">
+        <label>프레임 <input type="number" bind:value={beatFrameDraft} min="0" /></label>
+        <label>
+          유형
+          <select bind:value={beatKindDraft}>
+            <option value="downbeat_grid">downbeat_grid</option>
+            <option value="choreo_cue">choreo_cue</option>
+            <option value="part_boundary">part_boundary</option>
+          </select>
+        </label>
+      </div>
+      <label class="chk-row">
+        <input type="checkbox" bind:checked={beatCutIntentDraft} /> cut_intent 활성화
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn" onclick={saveBeatMove}>마커 저장/이동</button>
+        <button type="button" class="btn danger" onclick={deleteBeat}>마커 삭제</button>
+      </div>
+    {/if}
+
+    {#if project.timeline.markers.vocal_sync_anchors.length > 0}
+      <div class="anchors-list">
+        {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
+          <div class="anchor-item">
+            <span>{anchor.anchor_id} @ {anchor.song_time.num}f ({anchor.verified_by})</span>
+            {#if anchor.verified_by !== 'human'}
+              <button
+                type="button"
+                class="btn"
+                onclick={() => onCommand({ VerifyVocalAnchor: { anchor_id: anchor.anchor_id } })}
+              >
+                사람 검증
+              </button>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </section>
+</aside>
+
+<style>
+  .inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    background: #141923;
+    border-left: 1px solid #263042;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .panel-header,
+  .row-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .panel-header h3 {
+    margin: 0;
+    font-size: 13px;
+    color: #e2e8f0;
+  }
+  .gate-badge {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #450a0a;
+    color: #fecaca;
+    border: 1px solid #ef4444;
+  }
+  .gate-badge.ok {
+    background: #052e16;
+    color: #86efac;
+    border-color: #16a34a;
+  }
+  .gate-alert {
+    background: #2f1418;
+    border: 1px solid #ef4444;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    color: #fecaca;
+  }
+  .card {
+    background: #101520;
+    border: 1px solid #253145;
+    border-radius: 7px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .card h4 {
+    margin: 0;
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: #94a3b8;
+  }
+  .kv code {
+    color: #e2e8f0;
+  }
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    background: #222e42;
+    color: #e2e8f0;
+    border: 1px solid #394b6b;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .btn.primary {
+    background: #1d4ed8;
+    border-color: #3b82f6;
+  }
+  .btn.danger {
+    background: #7f1d1d;
+    border-color: #ef4444;
+  }
+  .btn.guard {
+    background: #1e3a8a;
+    border-color: #60a5fa;
+  }
+  .locks-list,
+  .anchors-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .lock-item,
+  .anchor-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border-radius: 5px;
+    background: #182234;
+    border: 1px solid #2b3c5a;
+  }
+  .lock-item.hard {
+    border-color: #ef4444;
+    background: #29151a;
+  }
+  .lock-sub {
+    color: #94a3b8;
+    font-size: 10px;
+  }
+  .io-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .io-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: #94a3b8;
+  }
+  .io-grid input,
+  .io-grid select,
+  .sub-textarea {
+    background: #0b0f17;
+    color: #e2e8f0;
+    border: 1px solid #2f3d56;
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+  .chk-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #cbd5e1;
+  }
+  .empty {
+    color: #64748b;
+  }
+</style>
