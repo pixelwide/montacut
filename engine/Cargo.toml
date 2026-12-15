@@ -6,6 +6,7 @@ members = [
   "crates/montacut-cli",
   "crates/montacut-bench",
   "crates/montacut-media",
+  "crates/montacut-solver",
 ]
 
 [workspace.package]

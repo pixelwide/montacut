@@ -1,0 +1,115 @@
+# Montacut DEV-U09 완료 보고 (후보 생성: 3단 AI 솔버)
+
+- 작성일: 2026-12-16 KST
+- 작업 머신: 맥 1호기 (코드 작성 및 정적 확인만 수행; 테스트·빌드·렌더는 맥 2호기 `PENDING_MAC2_REVERIFY`)
+- 기준 커밋(작업 전): `986e6a1d4037c18a489dcf95cd9f29b807cc3c20`
+- 실행 정본: `design-collab/DEV-U09U11-SPEC-NEON.md` (§1, OPEN-R14-4/5/6), 보완: `DEV-U09U11-SPEC-ASTRA.md` (§1·2·4·5), `BOSS-DECISIONS.md`
+
+---
+
+## 1. 구현 요약 (`montacut-solver` + `montacut-cli solve*`)
+
+1. **`montacut-solver` 신규 크레이트 (`engine/crates/montacut-solver/`)**:
+   - `Cargo.toml`: `montacut-ir`, `montacut-core`, `serde`, `serde_json`, `sha2`만 사용 (신규 외부 크레이트 0건).
+   - `src/stage1.rs`:
+     - `Stage1Overrides` (`beat_offset_frames`, `manual_beats`, `delete_beat_ids`, `vocal_anchor_overrides`, `segment_tag_overrides`, `require_explicit_tags`).
+     - 순수 Rust 16-bit PCM WAV 에너지 플럭스 온셋 추출기 (`BeatGridStatus::Missing` -> `PartialCuesOnly` + `beat_grid_unverified = true`).
+     - 격리(`UnusableQuarantined`)·오프라인(`status != Online`)·비선택(`ReserveUnselected`/`ReferenceIsolated`)·`Usability::Unusable` 태그 차단 게이트 + 명시적 태그가 없는 `ActiveValid+Online` 자산 암묵 세그먼트 폴백(단 `Unusable` 명시 시 차단 유지).
+   - `src/stage2.rs`:
+     - `validate_ruleset_gate` (`montacut_ir::lint::lint_ruleset` + 비어있지 않음/양수 분수 검증). 실패 시 Stage 3 미진입(`stage3_entered=false`).
+     - 타임스탬프·프레임 필드가 타입 구조상 0개인 `Stage1Summary`, `AbstractHypothesisPlan`, `PlannedSlotIntent`, `IntentPlannerPlugin` 트레잇 및 오프라인 A/B 규칙 플래너 `OfflineRulePlanner` + 플러그인 장애 시 자동 폴백(`planner_fallback_used=true`).
+   - `src/stage3.rs`:
+     - `BTreeMap`/`BTreeSet` 전용 결정적 제약 검증 및 유한 DFS(`DEFAULT_SEARCH_NODE_BUDGET = 100_000`), 분할 슬롯 연속 동일 에셋 금지.
+     - 전 후보 `apply_bundles_on_clone` + `DiffEngine::diff_with_confirmations`(15 불변식) + 개별 번들 단독 적용 검증 + A/B `frame_map_hash` 상이 보장 + 제2안 불능 시 `SingleSolution` + 불능 `NoSolutionReport`(20건 `IMP-01`~`IMP-20`).
+   - `src/baseline.rs`: `D_beat_role_only` 탐욕 기준선 및 AI vs 기준선 비교 지표(`BranchQualityMetrics`, `BaselineComparisonReport`, 정수/퍼밀 표현으로 `canonical_sha256` 무결성 유지).
+   - `src/bench.rs`: 500개 에셋·1,500개 태그·8개 트랙·20개 잠금 합성 프로젝트 생성기 및 `ruleset_only` / `full_search` `p50/p95/p99/max` 측정기.
+   - `src/lib.rs`: `run_solver_pipeline`, `run_solver_with_budget`, `SolverResult`, `SolverOutcomeKind`.
+   - `tests/`: `solver_determinism.rs`, `solver_impossible_20.rs`, `solver_bench_500.rs`.
+2. **`montacut-cli` 확장 (`engine/crates/montacut-cli/`)** (`OPEN-R14-5` U09 단독 소유):
+   - `src/cli_solver.rs`, `src/main.rs`: `solve`, `solve-compare`, `solve-bench`, `solve-verify` 서브커맨드 추가 (`ManualCommand` 소진 `match` 없음 -> U11 호환).
+   - `tests/cli_solver_e2e.rs`: `solve` -> `store init` + `store apply`(U10 호환) -> `solve-verify` -> `solve-compare` -> `solve-bench --pool 500 --repeat 5` E2E 테스트.
+3. **문서 & 하네스**:
+   - `docs/AI-SOLVER-PIPELINE.md` (P2 3단 계약 정본 생성)
+   - `scripts/u09/run_u09_evidence.mjs` (맥 2호기 워치독 포함 `U09-A01`~`U09-A07` 수집 하네스)
+
+---
+
+## 2. 맥 1호기 정적 확인 완료 내역
+
+- `node --check scripts/u09/run_u09_evidence.mjs`: PASS (`exit 0`).
+- `git diff --check` / `git diff --cached --check`: 공백/충돌 오류 0.
+- 보호 5개 파일 SHA-256 해시 변조 0 확인:
+  - `project.yaml`: `f2a88d62973e94c69529a1bf04d633f77a83d54231d6a9bc460378c5bed18699`
+  - `scaffold.lock.json`: `2408e73927f5585e15f59807c7276c43e2061a6b949a3bd94126fc79ed22afad`
+  - `scripts/test-all.sh`: `73ac477883c34bb4d57653f2365917f0334bdfcb54e8ed9307a8609821d686488`
+  - `package.json`: `6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648`
+  - `package-lock.json`: `0542e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e`
+
+---
+
+## 3. 소유 경계 증명 (`U09 ∩ U11 = ∅`)
+
+수정/생성된 제품 파일은 전부 U09 소유 목록 내부에만 존재한다:
+- `engine/Cargo.toml`
+- `engine/Cargo.lock`
+- `engine/crates/montacut-solver/**`
+- `engine/crates/montacut-cli/Cargo.toml`, `src/cli_solver.rs`, `src/main.rs`, `tests/cli_solver_e2e.rs`
+- `scripts/u09/run_u09_evidence.mjs`
+- `docs/AI-SOLVER-PIPELINE.md`, `docs/U09-DONE.md`
+(`montacut-ir`, `montacut-core`, `montacut-media`, `desktop/`, `fixtures/`, 보호 5개 파일: 무수정)
+
+---
+
+## 4. 맥 2호기(`mac2-muse`) 독립 검증 명령 및 기대 증거 (`PENDING_MAC2_REVERIFY`)
+
+맥 2호기에서 커밋 동기화 후 아래 순서대로 실행한다(각 명령 타임아웃 워치독 설정):
+
+```bash
+# 1) 워크스페이스 전체 테스트 및 CLI 릴리스 빌드
+./scripts/test-all.sh
+cargo test --manifest-path engine/Cargo.toml -p montacut-solver -- --nocapture
+cargo test --manifest-path engine/Cargo.toml -p montacut-cli --test cli_solver_e2e -- --nocapture
+cargo build --manifest-path engine/Cargo.toml -p montacut-cli --release
+
+# 2) U09 증거 일괄 수집 하네스 (기본 mv_v0 + 20 불능 + 대조안 + 500-에셋 p95 벤치 + U10 store apply)
+node scripts/u09/run_u09_evidence.mjs \
+  --cli engine/target/release/montacut-cli \
+  --out-dir /tmp/montacut-u09-evidence \
+  --watchdog-secs 60 \
+  --repeat-det 100 \
+  --repeat-bench 50
+
+# 3) (선택, HTP 스테이징 JSON 존재 시 격리 사본에서 U09-A06 실측)
+# 주의: 원본 HTP 제작 파일은 절대 수정하지 않고, 실행 전후 SHA-256 동일성을 하네스가 자동 검증함
+node scripts/u09/run_u09_evidence.mjs \
+  --cli engine/target/release/montacut-cli \
+  --out-dir /tmp/montacut-u09-evidence-htp \
+  --htp-project /path/to/staging/htp_chorus_init.project.json \
+  --watchdog-secs 60
+```
+
+### 기대 증거 매트릭스 (`U09-A01` ~ `U09-A07`)
+- `U09-A01`: `mv_v0` 독립 100회 프로세스 실행 `unique_canonical_hashes == 1`, `outcome == "feasible"` (또는 조건부 `single_solution`), `A`/`B` 상이 `frame_map_hash`, 15개 불변식 전부 PASS, `project_mutated == false`.
+- `U09-A02`: `solver_impossible_20` 20개 전수 PASS + `IMP-17` CLI `ruleset_lint_failed` & `stage3_entered == false`.
+- `U09-A03`: `solve-compare`에서 AI 분기안 vs `D_beat_role_only` 정량 비교 (`ai_beats_baseline == true`).
+- `U09-A04`: `solver_determinism` 내 WAV 온셋 추출(`BeatGridStatus::Missing -> PartialCuesOnly`) 및 `Stage1Summary` 무타임스탬프·플러그인 폴백(`planner_fallback_used == true`) PASS.
+- `U09-A05`: `solve-bench --pool 500 --repeat 50`에서 `asset_count=500`, `tag_count=1500`, `track_count=8`, `lock_count=20`, `ruleset_only.p95 <= 100ms`, `full_search.p95 <= 500ms`, `overall_pass == true`.
+- `U09-A06`: `--htp-project` 제공 시 격리 사본 실행 성공 + 원본 HTP SHA-256 전/후 동일(차이 0). 미제공 시 `NOT_RUN` 명시(허위 PASS 금지). HTP 46컷 `segment_tags` 부족으로 `ExcludedSource`/`SourceShortage`가 증거로 확인될 경우에만 `OPEN-R14-4`에 따라 `U09b` 후속 분리를 제안할 것.
+- `U09-A07`: `store init` + `store apply --branch branch_a.json --request req_a.json` EXIT 0, `solve-verify` `verified == true`, 보호 5개 파일 SHA-256 일치.
+
+---
+
+## 5. `PENDING_HUMAN_CHECK` (자동 통과 금지, `OPEN-R14-6`)
+
+- **U09 신규 사람 확인**:
+  - `C-01`: `PENDING_HUMAN_CHECK` (A/B 후보 visual 대비 효용성 — 자동화 대체 금지)
+  - `C-02`: `PENDING_HUMAN_CHECK` (불능 사례 `manual_alternatives` 문구 UX 적절성 — 자동화 대체 금지)
+- **U08b 이월 사람 확인 (비차단 유지)**:
+  - `H-01`, `H-02`, `H-03`, `H-04`, `M-01`, `M-02`, `M-03`, `M-04`, `M-05`: 전부 `PENDING_HUMAN_CHECK`.
+
+---
+
+## 6. U10 / U11a 인계 메모
+
+- **U10(적용/검토)**: `montacut-cli solve --out-branch-a ... --out-request-a ...` 출력물을 그대로 `store apply` 또는 `Session::apply_bundles`에 연결 가능하다. `SolverResult`의 `outcome` 분기(`feasible`, `single_solution`, `no_solution`, `ruleset_lint_failed`)와 `no_solution.manual_alternatives`를 검토 UI/적용 흐름에 바인딩하면 된다.
+- **U11a(수동 편집)**: 본 커밋으로 `U09`의 `montacut-cli` 소유권 구현이 완료되었다(`montacut-core`·`montacut-ir` 무수정, `ManualCommand` 소진 `match` 미사용). U11a는 본 커밋 이후 투입하며, `U11`은 `montacut-cli`를 건드리지 않는다(`OPEN-R14-5`).
