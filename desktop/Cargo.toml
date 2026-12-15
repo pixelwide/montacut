@@ -20,6 +20,7 @@ path = "src/bin/montacut_desktop.rs"
 montacut-ir = { path = "../engine/crates/montacut-ir" }
 montacut-core = { path = "../engine/crates/montacut-core" }
 montacut-media = { path = "../engine/crates/montacut-media" }
+montacut-solver = { path = "../engine/crates/montacut-solver" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

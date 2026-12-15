@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
   import {
+    applyReviewBundles,
     commitKeyboardIntent,
     commitManualCommand,
     commitPointerIntent,
@@ -9,10 +10,15 @@
     connectDetachedWs,
     controlPlayback,
     fetchBootstrap,
+    fetchReviewState,
+    loadReviewPack,
     loadSpecimen,
     postAutorunDone,
     presentPreviewFrame,
     previewManualImpact,
+    previewReviewDiff,
+    recompareReview,
+    rejectReviewBranch,
     relinkAsset,
     runU08ChorusE2e,
     saveKeymapDoc,
@@ -20,8 +26,11 @@
     selectPreviewBranch,
     sendViewIntent,
     sendWindowAction,
+    setBundleDecision,
+    solveReviewCandidates,
     toggleDetachedWindow,
   } from '../../lib/editor/api';
+  import { buildPreviewSelQueryParam, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import { runUiLoad400_500, runUiParityAndUx20 } from '../../lib/editor/u07Runner';
   import {
     createImeGuardState,
@@ -46,8 +55,13 @@
     BootstrapResp,
     DiagnosticEnvelope,
     EditOutcomeResp,
+    JsonTimeRange,
+    ReviewApplyHttpResp,
+    ReviewDiffResponse,
+    ReviewStateDto,
     ToolMode,
   } from '../../lib/editor/types';
+  import CandidateReviewPanel from './CandidateReviewPanel.svelte';
   import ConflictModal from './ConflictModal.svelte';
   import ExportModal from './ExportModal.svelte';
   import HumanCheckDrawer from './HumanCheckDrawer.svelte';
@@ -90,6 +104,24 @@
   let keymapModalOpen = $state(false);
   let humanDrawerOpen = $state(false);
   let exportModalOpen = $state(false);
+  let reviewPanelOpen = $state(false);
+  let reviewState = $state<ReviewStateDto | null>(null);
+  let reviewDiffResult = $state<ReviewDiffResponse | null>(null);
+  let reviewBusy = $state(false);
+  let confirmedFlashKeys = $state<string[]>([]);
+  let pendingApplyContext = $state<{
+    branchId: string;
+    bundleIds: string[];
+    flashRanges: JsonTimeRange[];
+  } | null>(null);
+
+  const activeReviewSelectionIds = $derived.by(() => {
+    if (!reviewState || !boot) return [];
+    const brId = boot.view_state.preview_branch_id ?? reviewState.branches[0]?.branch_id;
+    if (!brId) return [];
+    return reviewState.draft_selections[brId] ?? [];
+  });
+  const activeSelQuery = $derived(buildPreviewSelQueryParam(activeReviewSelectionIds));
 
   // IR-09 pre-modal restore snapshot
   let conflictState = $state<{
@@ -110,6 +142,13 @@
 
   function applyBootstrap(data: BootstrapResp) {
     boot = data;
+    if (data.review_state) {
+      reviewState = data.review_state;
+      if (data.review_state.branches.length > 0) {
+        reviewPanelOpen = true;
+      }
+    }
+    reviewDiffResult = null;
     playheadFrame = data.view_state.playhead.num;
     const parsedKm = parseCustomKeymapDoc(data.keymap_raw);
     if (parsedKm) {
@@ -119,6 +158,29 @@
     loadError = null;
     statusBanner = `로드 완료 · ${data.project.project_id} · rev=${data.project.current_rev}`;
     void presentAt(playheadFrame);
+  }
+
+  function applyReviewStateSync(next: ReviewStateDto) {
+    reviewState = next;
+    if (boot) {
+      boot = {
+        ...boot,
+        branch_slots: next.branch_slots,
+        view_state: {
+          ...boot.view_state,
+          preview_branch_id: next.preview_branch_id,
+        },
+      };
+    }
+  }
+
+  async function refreshReviewStateSilently() {
+    try {
+      const next = await fetchReviewState();
+      applyReviewStateSync(next);
+    } catch {
+      // Keep editor interactive even if sidecar query transiently fails
+    }
   }
 
   onMount(async () => {
@@ -291,6 +353,7 @@
     if (resp.outcome.Committed) {
       statusBanner = `커밋 rev=${resp.outcome.Committed.rev} · core=${resp.engine_core_ms.toFixed(2)}ms`;
       void presentAt(playheadFrame);
+      void refreshReviewStateSilently();
     }
   }
 
@@ -374,6 +437,7 @@
     if (resp.changed) {
       statusBanner = `Undo → rev=${resp.project.current_rev}`;
       void presentAt(playheadFrame);
+      void refreshReviewStateSilently();
     }
   }
 
@@ -393,6 +457,7 @@
     if (resp.changed) {
       statusBanner = `Redo → rev=${resp.project.current_rev}`;
       void presentAt(playheadFrame);
+      void refreshReviewStateSilently();
     }
   }
 
@@ -477,6 +542,124 @@
       boot = { ...boot, view_state: res.view_state };
       statusBanner = `고정 A/B 전환: ${branchId ?? '원안'} (개정 변경 0 · playhead=${playheadFrame}f 유지)`;
       await presentAt(playheadFrame);
+      await refreshReviewStateSilently();
+    }
+  }
+
+  async function handleReviewSolve() {
+    reviewBusy = true;
+    try {
+      const resp = await solveReviewCandidates({});
+      applyReviewStateSync(resp.state);
+      reviewDiffResult = null;
+      reviewPanelOpen = true;
+      statusBanner = `Solver 완료 (${resp.outcome}) · 후보 ${resp.solver_summary.branch_ids.length}개`;
+      await presentAt(playheadFrame);
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : '후보 생성 실패';
+    } finally {
+      reviewBusy = false;
+    }
+  }
+
+  async function handleLoadMvPack() {
+    reviewBusy = true;
+    try {
+      const st = await loadReviewPack({ normalize_initial: true });
+      applyReviewStateSync(st);
+      reviewDiffResult = null;
+      reviewPanelOpen = true;
+      statusBanner = `MV-R1 검토 팩 로드 완료 (개정 변경 0)`;
+      await presentAt(playheadFrame);
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : 'MV-R1 팩 로드 실패';
+    } finally {
+      reviewBusy = false;
+    }
+  }
+
+  async function handleReviewRecompare(staleBranchId: string | null) {
+    reviewBusy = true;
+    try {
+      const resp = await recompareReview({
+        stale_branch_id: staleBranchId ?? pendingApplyContext?.branchId,
+      });
+      applyReviewStateSync(resp.state);
+      reviewDiffResult = null;
+      conflictState = null;
+      pendingApplyContext = null;
+      statusBanner = `현재 개정 기준 재비교 완료 (${resp.outcome} · 후보 ${resp.solver_summary.branch_ids.length}개)`;
+      await presentAt(playheadFrame);
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : '재비교 실패';
+    } finally {
+      reviewBusy = false;
+    }
+  }
+
+  async function handleReviewPreviewDiff(branchId: string, bundleIds: string[]) {
+    reviewBusy = true;
+    try {
+      const diff = await previewReviewDiff({
+        branch_id: branchId,
+        selected_bundle_ids: bundleIds,
+      });
+      reviewDiffResult = diff;
+      statusBanner = `Diff 시뮬레이션: ${diff.outcome_kind} (허용 외 diff=${diff.diff_report?.invariants_check.outside_allowed_range_frame_diffs ?? 0})`;
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : 'Diff 시뮬레이션 실패';
+    } finally {
+      reviewBusy = false;
+    }
+  }
+
+  async function handleReviewApply(
+    branchId: string,
+    bundleIds: string[],
+    flashRanges: JsonTimeRange[]
+  ) {
+    if (!boot) return;
+    reviewBusy = true;
+    try {
+      const resp: ReviewApplyHttpResp = await applyReviewBundles({
+        branch_id: branchId,
+        selected_bundle_ids: bundleIds,
+        explicit_flash_confirm_ranges: flashRanges,
+        mark_unselected_rejected: true,
+      });
+      boot = {
+        ...boot,
+        project: resp.project,
+        view_state: resp.view_state,
+        hashes: resp.hashes,
+        dirty: resp.dirty,
+        can_undo: resp.can_undo,
+        can_redo: resp.can_redo,
+        pre_render_gate: resp.pre_render_gate,
+      };
+      applyReviewStateSync(resp.state);
+      if (resp.outcome_kind === 'Committed') {
+        conflictState = null;
+        pendingApplyContext = null;
+        confirmedFlashKeys = [];
+        statusBanner = `후보 번들 적용 완료 rev=${resp.rev} (AI_GUARD 잠금 등록됨)`;
+        await presentAt(playheadFrame);
+      } else {
+        pendingApplyContext = {
+          branchId,
+          bundleIds,
+          flashRanges: resp.pending_flash_ranges ?? [],
+        };
+        openConflictModal(
+          resp.outcome_kind === 'ReviewPending' ? 'ReviewPending' : 'Rejected',
+          resp.diagnostics
+        );
+        statusBanner = `${resp.outcome_kind}: ${resp.conflict_code ?? 'CONFLICT'} (6종 상태 불변)`;
+      }
+    } catch (err) {
+      statusBanner = err instanceof Error ? err.message : '후보 적용 실패';
+    } finally {
+      reviewBusy = false;
     }
   }
 
@@ -720,9 +903,15 @@
       case 'REV-A':
         await selectBranchSlot(boot.branch_slots[1]?.branch_id ?? null);
         return;
-      case 'REV-B':
-        await selectBranchSlot(boot.branch_slots[2]?.branch_id ?? null);
+      case 'REV-B': {
+        const slot3 = boot.branch_slots[2];
+        if (isDisabledPreviewSlot(slot3)) {
+          statusBanner = '단일 해(SingleSolution) — 대체 후보 B 없음';
+          return;
+        }
+        await selectBranchSlot(slot3?.branch_id ?? null);
         return;
+      }
       default:
         return;
     }
@@ -841,6 +1030,14 @@
         <button type="button" class="tbtn" onclick={() => (keymapModalOpen = true)}>
           키맵: {PRESET_LABELS[activePreset]}
         </button>
+        <button
+          type="button"
+          class="tbtn"
+          onclick={() => (reviewPanelOpen = !reviewPanelOpen)}
+          data-testid="toggle-review-panel-btn"
+        >
+          후보 검토 (U10a{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''})
+        </button>
         <button type="button" class="tbtn warn" onclick={() => (humanDrawerOpen = true)}>
           H-01~04 대기 · 시편
         </button>
@@ -897,6 +1094,8 @@
           {showTimecode}
           {showSubtitles}
           branchSlots={boot.branch_slots}
+          previewWarning={reviewState?.preview_warning ?? null}
+          selQuery={activeSelQuery}
           onTransport={handleTransport}
           onSetIn={() => executeAction('ACT-09')}
           onSetOut={() => executeAction('ACT-10')}
@@ -932,6 +1131,62 @@
           onImeCompositionEnd={() => onCompositionEnd(imeState, performance.now())}
         />
       </div>
+
+      <CandidateReviewPanel
+        open={reviewPanelOpen}
+        {reviewState}
+        selectedBranchId={boot.view_state.preview_branch_id}
+        selectedBundleIds={activeReviewSelectionIds}
+        diffResult={reviewDiffResult}
+        {confirmedFlashKeys}
+        busy={reviewBusy}
+        onClose={() => {
+          reviewPanelOpen = false;
+          timelineFocusEl?.focus();
+        }}
+        onSolve={handleReviewSolve}
+        onLoadMvPack={handleLoadMvPack}
+        onRecompare={handleReviewRecompare}
+        onSelectBranch={selectBranchSlot}
+        onSelectionChange={async (branchId, nextIds) => {
+          if (reviewState) {
+            reviewState = {
+              ...reviewState,
+              draft_selections: { ...reviewState.draft_selections, [branchId]: nextIds },
+            };
+          }
+          await handleReviewPreviewDiff(branchId, nextIds);
+          await presentAt(playheadFrame);
+        }}
+        onSetDecision={async (branchId, bundleId, decision) => {
+          reviewBusy = true;
+          try {
+            const st = await setBundleDecision({ branch_id: branchId, bundle_id: bundleId, decision });
+            applyReviewStateSync(st);
+            await presentAt(playheadFrame);
+          } finally {
+            reviewBusy = false;
+          }
+        }}
+        onToggleFlashConfirm={(key) => {
+          confirmedFlashKeys = confirmedFlashKeys.includes(key)
+            ? confirmedFlashKeys.filter((k) => k !== key)
+            : [...confirmedFlashKeys, key];
+        }}
+        onPreviewDiff={handleReviewPreviewDiff}
+        onApply={handleReviewApply}
+        onRejectBranch={async (branchId) => {
+          reviewBusy = true;
+          try {
+            const st = await rejectReviewBranch({ branch_id: branchId });
+            applyReviewStateSync(st);
+            statusBanner = `후보 거부 기록 완료 (${branchId} · state_hash 불변)`;
+            await presentAt(playheadFrame);
+          } finally {
+            reviewBusy = false;
+          }
+        }}
+      />
 
       <TimelineDom
         bind:this={timelineComponent}
@@ -995,6 +1250,20 @@
         kind={conflictState.kind}
         diagnostics={conflictState.diagnostics}
         hashes={boot.hashes}
+        pendingFlashRanges={pendingApplyContext?.flashRanges ?? []}
+        canRecompare={Boolean(pendingApplyContext || reviewState?.branches.some((b) => b.stale))}
+        busy={reviewBusy}
+        onConfirmFlashApply={(ranges) => {
+          if (!pendingApplyContext) return;
+          void handleReviewApply(
+            pendingApplyContext.branchId,
+            pendingApplyContext.bundleIds,
+            ranges
+          );
+        }}
+        onRecompare={() => {
+          void handleReviewRecompare(pendingApplyContext?.branchId ?? null);
+        }}
         onClose={closeConflictModal}
       />
     {/if}

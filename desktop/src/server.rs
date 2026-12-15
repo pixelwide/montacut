@@ -6,6 +6,13 @@ use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_wav,
 };
+use crate::review_host::{
+    ApplyReviewRequest, BundleDecisionRequest, LoadPackRequest, PreviewDiffRequest,
+    RecompareRequest, RejectBranchRequest, ReviewDiffResponse, ReviewStateDto, SolveReviewRequest,
+    SolveReviewResponse, U10HumanCheckItemDto, build_review_state_dto, default_u10_human_checks,
+    execute_apply_review, execute_bundle_decision, execute_load_pack, execute_preview_diff,
+    execute_recompare, execute_reject_branch, execute_solve_review, first_conflict_code_str,
+};
 use crate::subtitle_raster::check_subtitle_metrics;
 use crate::u07_harness::{
     ParitySuiteReport, build_human_check_template, run_core_parity_suite,
@@ -13,6 +20,9 @@ use crate::u07_harness::{
 use crate::u08_harness::{
     U08ChorusE2eReport, U08HumanCheckItemDto, build_u08_human_check_template,
     default_u08_human_checks, run_u08_chorus_e2e,
+};
+use crate::u10_harness::{
+    U10ReviewE2eReport, build_u10_human_check_template, run_u10_review_e2e,
 };
 use crate::u11_harness::{
     U11HumanCheckItemDto, U11ShortsE2eReport, build_u11_human_check_template,
@@ -67,6 +77,7 @@ pub struct HostRuntimeConfig {
     pub warm_runs: u32,
     pub measure_uncached_scrub: bool,
     pub u08_htp_copy: Option<PathBuf>,
+    pub u10_htp_copy: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -382,6 +393,16 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/shorts/subtitle-check", post(api_shorts_subtitle_check))
         .route("/api/u11/run_shorts_e2e", post(api_u11_run_shorts_e2e))
         .route("/api/u11/export_human_check", post(api_u11_export_human_check))
+        .route("/api/review/state", get(api_review_state))
+        .route("/api/review/load_pack", post(api_review_load_pack))
+        .route("/api/review/solve", post(api_review_solve))
+        .route("/api/review/preview_diff", post(api_review_preview_diff))
+        .route("/api/review/decision", post(api_review_decision))
+        .route("/api/review/reject_branch", post(api_review_reject_branch))
+        .route("/api/review/apply", post(api_review_apply))
+        .route("/api/review/recompare", post(api_review_recompare))
+        .route("/api/u10/run_e2e", post(api_u10_run_e2e))
+        .route("/api/u10/export_human_check", post(api_u10_export_human_check))
         .route("/api/heartbeat", post(api_heartbeat))
         .route("/api/autorun_done", post(api_autorun_done))
         .route("/ws/detached", get(ws_detached))
@@ -534,7 +555,9 @@ struct BootstrapResp {
     keymap_raw: Option<serde_json::Value>,
     pending_human_checks: Vec<PendingHumanCheckItem>,
     u08_human_checks: Vec<U08HumanCheckItemDto>,
+    u10_human_checks: Vec<U10HumanCheckItemDto>,
     u11_human_checks: Vec<U11HumanCheckItemDto>,
+    review_state: ReviewStateDto,
     render_status: RenderJobStatusDto,
     autorun: String,
     out_dir: String,
@@ -586,6 +609,13 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
     let can_redo = !host.session.redo_stack().is_empty();
     let branch_slots = host.preview_branch_slots();
     let open_report = host.open_report.clone();
+    let review_preview = host.resolved_preview(None, None);
+    let review_state = build_review_state_dto(
+        &host.session,
+        &host.review_sidecar,
+        branch_slots.clone(),
+        review_preview.preview_warning,
+    );
     drop(host);
 
     let keymap_path = state.resolved_keymap_path();
@@ -624,7 +654,9 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         keymap_raw,
         pending_human_checks: default_human_checks(),
         u08_human_checks: default_u08_human_checks(),
+        u10_human_checks: default_u10_human_checks(),
         u11_human_checks: default_u11_human_checks(),
+        review_state,
         render_status,
         autorun: state.config.autorun.clone(),
         out_dir: out_dir.display().to_string(),
@@ -1229,18 +1261,12 @@ async fn api_detached_present_frame(
     }
 
     let (proj, branch_badge) = {
-        let host = state
+        let mut host = state
             .host
             .lock()
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-        let p = host.session.project().clone();
-        let b = host
-            .session
-            .view_state()
-            .preview_branch_id
-            .as_ref()
-            .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>()));
-        (p, b)
+        let resolved = host.resolved_preview(None, None);
+        (resolved.project, resolved.branch_badge)
     };
     let flags = PreviewRenderFlags {
         sequential: false,
@@ -1298,6 +1324,8 @@ struct PreviewPngQuery {
     show_safe_area: Option<bool>,
     show_timecode: Option<bool>,
     show_subtitles: Option<bool>,
+    branch: Option<String>,
+    sel: Option<String>,
 }
 
 async fn api_preview_frame_png(
@@ -1305,15 +1333,32 @@ async fn api_preview_frame_png(
     Query(q): Query<PreviewPngQuery>,
 ) -> Response {
     state.touch_activity();
+    let sel_vec: Option<Vec<String>> = q.sel.as_deref().and_then(|raw| {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            None
+        } else if trimmed == "__none__" {
+            Some(Vec::new())
+        } else {
+            Some(
+                trimmed
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+                    .collect(),
+            )
+        }
+    });
     let (proj, branch_badge) = match state.host.lock() {
-        Ok(host) => (
-            host.session.project().clone(),
-            host.session
-                .view_state()
-                .preview_branch_id
-                .as_ref()
-                .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>())),
-        ),
+        Ok(mut host) => {
+            let branch_ovr = q.branch.as_deref().map(|s| {
+                let t = s.trim();
+                if t.is_empty() { None } else { Some(t) }
+            });
+            let resolved = host.resolved_preview(branch_ovr, sel_vec.as_deref());
+            (resolved.project, resolved.branch_badge)
+        }
         Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "host lock").into_response(),
     };
     let flags = PreviewRenderFlags {
@@ -1420,14 +1465,8 @@ async fn api_detached_playback(
         } else {
             let _ = host.apply_view_intent(SessionViewIntent::Transport(TransportAction::LForward));
         }
-        let p = host.session.project().clone();
-        let b = host
-            .session
-            .view_state()
-            .preview_branch_id
-            .as_ref()
-            .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>()));
-        (p, sf, b)
+        let resolved = host.resolved_preview(None, None);
+        (resolved.project, sf, resolved.branch_badge)
     };
 
     let fps = proj.timeline.sequence.fps;
@@ -1893,18 +1932,12 @@ async fn api_u07_capture_detached_png(
     };
 
     let (proj, branch_badge) = {
-        let host = state
+        let mut host = state
             .host
             .lock()
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-        (
-            host.session.project().clone(),
-            host.session
-                .view_state()
-                .preview_branch_id
-                .as_ref()
-                .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>())),
-        )
+        let resolved = host.resolved_preview(None, None);
+        (resolved.project, resolved.branch_badge)
     };
 
     let (img, source, max_diff) = match last_img {
@@ -2490,6 +2523,449 @@ async fn api_u11_export_human_check(
          | S-03 | 대화/효과음/BGM 다중 트랙 믹싱 밸런스·페이드 청취 및 가이드 미노출 확인 | PENDING_HUMAN_CHECK | |\n\
          | S-04 | 프리뷰 vs 실렌더 9:16 결과물(SwBitExact/HwDecodeExact) 컷 전환 0f 체감 동기 확인 | PENDING_HUMAN_CHECK | |\n\
          | S-05 | LOCK-05 상대 타이밍 보호 규칙 체감 및 수동 Undo/Redo 복원 확인 | PENDING_HUMAN_CHECK | |\n",
+        state.config.machine_tag,
+        if notes_str.is_empty() { "-" } else { &notes_str }
+    );
+    fs::write(&md_path, md)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(ExportHumanCheckResp {
+        ok: true,
+        json_path: json_path.display().to_string(),
+        markdown_path: md_path.display().to_string(),
+        overall_status: "PENDING_HUMAN_CHECK".to_string(),
+    }))
+}
+
+// ---------------------------------------------------------------------------
+// U10 Review + Solver + Recompare HTTP handlers
+// ---------------------------------------------------------------------------
+
+fn snapshot_review_state(host: &mut ProjectHost) -> ReviewStateDto {
+    let slots = host.preview_branch_slots();
+    let resolved = host.resolved_preview(None, None);
+    build_review_state_dto(
+        &host.session,
+        &host.review_sidecar,
+        slots,
+        resolved.preview_warning,
+    )
+}
+
+async fn api_review_state(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<ReviewStateDto>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    Ok(Json(snapshot_review_state(&mut host)))
+}
+
+async fn api_review_load_pack(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<LoadPackRequest>,
+) -> Result<Json<ReviewStateDto>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut store = host.store.take();
+    let h = &mut *host;
+    let res = execute_load_pack(
+        &mut store,
+        &mut h.session,
+        &mut h.review_sidecar,
+        h.store_dir.as_deref(),
+        &mut h.preview_cache,
+        req,
+    );
+    h.store = store;
+    res.map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(snapshot_review_state(&mut host)))
+}
+
+async fn api_review_solve(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<SolveReviewRequest>>,
+) -> Result<Json<SolveReviewResponse>, (StatusCode, String)> {
+    state.touch_activity();
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut store = host.store.take();
+    let h = &mut *host;
+    let res = execute_solve_review(
+        &mut store,
+        &mut h.session,
+        &mut h.review_sidecar,
+        h.store_dir.as_deref(),
+        &mut h.preview_cache,
+        req,
+    );
+    h.store = store;
+    let summary = res.map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let review_state = snapshot_review_state(&mut host);
+    Ok(Json(SolveReviewResponse {
+        ok: true,
+        outcome: summary.outcome,
+        solver_summary: summary,
+        state: review_state,
+    }))
+}
+
+async fn api_review_preview_diff(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<PreviewDiffRequest>,
+) -> Result<Json<ReviewDiffResponse>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let h = &mut *host;
+    let resp = execute_preview_diff(
+        &h.session,
+        &mut h.review_sidecar,
+        h.store_dir.as_deref(),
+        req,
+    )
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(resp))
+}
+
+async fn api_review_decision(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<BundleDecisionRequest>,
+) -> Result<Json<ReviewStateDto>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut store = host.store.take();
+    let h = &mut *host;
+    let res = execute_bundle_decision(
+        &mut store,
+        &mut h.session,
+        &mut h.review_sidecar,
+        h.store_dir.as_deref(),
+        &mut h.preview_cache,
+        req,
+    );
+    h.store = store;
+    res.map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(snapshot_review_state(&mut host)))
+}
+
+async fn api_review_reject_branch(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<RejectBranchRequest>,
+) -> Result<Json<ReviewStateDto>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut store = host.store.take();
+    let h = &mut *host;
+    let res = execute_reject_branch(
+        &mut store,
+        &mut h.session,
+        &mut h.review_sidecar,
+        h.store_dir.as_deref(),
+        &mut h.preview_cache,
+        req,
+    );
+    h.store = store;
+    res.map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(snapshot_review_state(&mut host)))
+}
+
+#[derive(Serialize)]
+struct ReviewApplyHttpResp {
+    ok: bool,
+    outcome_kind: String,
+    rev: i64,
+    audit_seq: i64,
+    state_hash: String,
+    frame_map_hash: String,
+    impact_plan: ImpactPlan,
+    diff_report: Option<montacut_ir::model::DiffReport>,
+    diagnostics: Vec<montacut_ir::model::DiagnosticEnvelope>,
+    warnings: Vec<montacut_ir::model::DiagnosticEnvelope>,
+    pending_reason: Option<String>,
+    pending_anchors: Vec<String>,
+    pending_flash_ranges: Vec<montacut_ir::time::TimeRange>,
+    conflict_code: Option<String>,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+    state: ReviewStateDto,
+}
+
+async fn api_review_apply(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ApplyReviewRequest>,
+) -> Result<Json<ReviewApplyHttpResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut store = host.store.take();
+    let h = &mut *host;
+    let res = execute_apply_review(
+        &mut store,
+        &mut h.session,
+        &mut h.review_sidecar,
+        h.store_dir.as_deref(),
+        &mut h.preview_cache,
+        req,
+    );
+    h.store = store;
+    let (outcome, _intent_id) = res.map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+
+    let hashes = host
+        .session
+        .four_state_hashes()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let rev = host.session.project().current_rev;
+    let audit_seq = host.session.project().audit_seq;
+    let project = host.session.project().clone();
+    let view_state = host.session.view_state().clone();
+    let dirty = host.is_dirty();
+    let can_undo = !host.session.undo_stack().is_empty();
+    let can_redo = !host.session.redo_stack().is_empty();
+    let pre_render_gate = host.pre_render_status();
+    let review_state = snapshot_review_state(&mut host);
+
+    let resp = match outcome {
+        CommandOutcome::Committed {
+            impact_plan,
+            diff_report,
+            warnings,
+            ..
+        } => ReviewApplyHttpResp {
+            ok: true,
+            outcome_kind: "Committed".into(),
+            rev,
+            audit_seq,
+            state_hash: hashes.state_hash.clone(),
+            frame_map_hash: hashes.frame_map_hash.clone(),
+            impact_plan,
+            diff_report: Some(diff_report),
+            diagnostics: Vec::new(),
+            warnings,
+            pending_reason: None,
+            pending_anchors: Vec::new(),
+            pending_flash_ranges: Vec::new(),
+            conflict_code: None,
+            project,
+            view_state,
+            hashes,
+            dirty,
+            can_undo,
+            can_redo,
+            pre_render_gate,
+            state: review_state,
+        },
+        CommandOutcome::ReviewPending {
+            reason,
+            impact_plan,
+            diagnostics,
+            pending_anchors,
+            pending_flash_ranges,
+        } => {
+            let code = Some(first_conflict_code_str(&diagnostics));
+            ReviewApplyHttpResp {
+                ok: false,
+                outcome_kind: "ReviewPending".into(),
+                rev,
+                audit_seq,
+                state_hash: hashes.state_hash.clone(),
+                frame_map_hash: hashes.frame_map_hash.clone(),
+                impact_plan,
+                diff_report: None,
+                diagnostics,
+                warnings: Vec::new(),
+                pending_reason: Some(format!("{reason:?}")),
+                pending_anchors,
+                pending_flash_ranges,
+                conflict_code: code,
+                project,
+                view_state,
+                hashes,
+                dirty,
+                can_undo,
+                can_redo,
+                pre_render_gate,
+                state: review_state,
+            }
+        }
+        CommandOutcome::Rejected {
+            impact_plan,
+            diagnostics,
+        } => {
+            let code = Some(first_conflict_code_str(&diagnostics));
+            ReviewApplyHttpResp {
+                ok: false,
+                outcome_kind: "Rejected".into(),
+                rev,
+                audit_seq,
+                state_hash: hashes.state_hash.clone(),
+                frame_map_hash: hashes.frame_map_hash.clone(),
+                impact_plan,
+                diff_report: None,
+                diagnostics,
+                warnings: Vec::new(),
+                pending_reason: None,
+                pending_anchors: Vec::new(),
+                pending_flash_ranges: Vec::new(),
+                conflict_code: code,
+                project,
+                view_state,
+                hashes,
+                dirty,
+                can_undo,
+                can_redo,
+                pre_render_gate,
+                state: review_state,
+            }
+        }
+    };
+    Ok(Json(resp))
+}
+
+async fn api_review_recompare(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<RecompareRequest>>,
+) -> Result<Json<SolveReviewResponse>, (StatusCode, String)> {
+    state.touch_activity();
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut store = host.store.take();
+    let h = &mut *host;
+    let res = execute_recompare(
+        &mut store,
+        &mut h.session,
+        &mut h.review_sidecar,
+        h.store_dir.as_deref(),
+        &mut h.preview_cache,
+        req,
+    );
+    h.store = store;
+    let summary = res.map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let review_state = snapshot_review_state(&mut host);
+    Ok(Json(SolveReviewResponse {
+        ok: true,
+        outcome: summary.outcome,
+        solver_summary: summary,
+        state: review_state,
+    }))
+}
+
+#[derive(Deserialize, Default)]
+struct RunU10E2eReq {
+    work_root: Option<String>,
+    out_dir: Option<String>,
+}
+
+async fn api_u10_run_e2e(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<RunU10E2eReq>>,
+) -> Result<Json<U10ReviewE2eReport>, (StatusCode, String)> {
+    state.touch_activity();
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let work_root = req
+        .work_root
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| state.config.cache_dir.join("u10_work"));
+    let out_dir = req
+        .out_dir
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| server_out_dir(&state).join("u10"));
+    let cache_dir = state.config.cache_dir.clone();
+    let u10_htp_copy = state.config.u10_htp_copy.clone();
+    let desktop_bin = std::env::current_exe().ok().filter(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.contains("montacut_desktop"))
+    });
+
+    let rep = tokio::task::spawn_blocking(move || {
+        run_u10_review_e2e(
+            &work_root,
+            &cache_dir,
+            &out_dir,
+            desktop_bin.as_deref(),
+            u10_htp_copy.as_deref(),
+        )
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    state.touch_activity();
+    Ok(Json(rep))
+}
+
+#[derive(Deserialize)]
+struct ExportU10HumanCheckReq {
+    #[serde(default)]
+    items: Vec<U10HumanCheckItemDto>,
+    notes: Option<String>,
+    filename: Option<String>,
+}
+
+async fn api_u10_export_human_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ExportU10HumanCheckReq>,
+) -> Result<Json<ExportHumanCheckResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let out_dir = server_out_dir(&state).join("summary");
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let base_name = req
+        .filename
+        .unwrap_or_else(|| "u10_human_check_package".to_string())
+        .replace(['/', '\\'], "_");
+    let json_path = out_dir.join(format!("{base_name}.json"));
+    let md_path = out_dir.join(format!("{base_name}.md"));
+
+    let payload =
+        build_u10_human_check_template(&state.config.machine_tag, &req.items, req.notes.as_deref());
+    let json_bytes = serde_json::to_vec_pretty(&payload)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    fs::write(&json_path, json_bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let notes_str = req.notes.unwrap_or_default();
+    let md = format!(
+        "# Montacut U10a Human Check Record (`PENDING_HUMAN_CHECK`)\n\n\
+         - machine_tag: `{}`\n\
+         - overall_status: `PENDING_HUMAN_CHECK` (automated E2E NEVER replaces human review)\n\
+         - notes: {}\n\n\
+         | ID | 항목 | 판정 (`PENDING_HUMAN_CHECK` / `PASS` / `FAIL`) | 확인자 메모 |\n\
+         |---|---|---|---|\n\
+         | C-01 | 후보 비교(Orig / Option A / Option B) 전환 시 재생·오디오 드리프트 및 프리뷰 정확성 체감 | PENDING_HUMAN_CHECK | |\n\
+         | C-02 | 부분 적용(번들 선택)·Undo/Redo·재열기 후 타임라인/Diff 일치 체감 | PENDING_HUMAN_CHECK | |\n\
+         | R-01 | AI_GUARD 자동 잠금 보호 및 수동 해제/재편집 UX 납득성 | PENDING_HUMAN_CHECK | |\n\
+         | R-02 | ReviewPending(<=3f 플래시 확인) 및 ConflictModal 닫힘 후 포커스/선택/B-trim/Undo 복구감 | PENDING_HUMAN_CHECK | |\n\
+         | R-03 | 실제 하트투파트 후렴 2차 수정 E2E 적용·보컬/비트 싱크 체감 | PENDING_HUMAN_CHECK | |\n",
         state.config.machine_tag,
         if notes_str.is_empty() { "-" } else { &notes_str }
     );

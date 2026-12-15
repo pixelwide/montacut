@@ -8,10 +8,12 @@ pub mod metal_preview;
 pub mod overlay;
 pub mod project_host;
 pub mod render_host;
+pub mod review_host;
 pub mod server;
 pub mod subtitle_raster;
 pub mod u07_harness;
 pub mod u08_harness;
+pub mod u10_harness;
 pub mod u11_harness;
 
 pub const DEFAULT_FALLBACK_WIDTH: u32 = 1344;

@@ -1,15 +1,34 @@
 <script lang="ts">
-  import type { DiagnosticEnvelope, FourStateHashes } from '../../lib/editor/types';
+  import { describeConflictAction } from '../../lib/editor/u10Review';
+  import type { DiagnosticEnvelope, FourStateHashes, JsonTimeRange } from '../../lib/editor/types';
 
   interface Props {
     open: boolean;
     kind: 'Rejected' | 'ReviewPending';
     diagnostics: DiagnosticEnvelope[];
     hashes: FourStateHashes;
+    pendingFlashRanges?: JsonTimeRange[];
+    canRecompare?: boolean;
+    busy?: boolean;
+    onConfirmFlashApply?: (ranges: JsonTimeRange[]) => void;
+    onRecompare?: () => void;
     onClose: () => void;
   }
 
-  let { open, kind, diagnostics, hashes, onClose }: Props = $props();
+  let {
+    open,
+    kind,
+    diagnostics,
+    hashes,
+    pendingFlashRanges = [],
+    canRecompare = false,
+    busy = false,
+    onConfirmFlashApply,
+    onRecompare,
+    onClose,
+  }: Props = $props();
+
+  const summary = $derived(describeConflictAction(diagnostics));
 </script>
 
 {#if open}
@@ -27,6 +46,8 @@
         </h3>
         <span class="immutable-badge">6종 상태 불변 · rev/hash 변경 0</span>
       </header>
+
+      <div class="conflict-summary">{summary.summary}</div>
 
       <div class="diag-list">
         {#each diagnostics as env, i (i)}
@@ -77,9 +98,33 @@
 
       <footer class="modal-footer">
         <code class="hash-line">state_hash={hashes.state_hash.slice(0, 18)}…</code>
-        <button type="button" class="close-btn" onclick={onClose} data-testid="conflict-close-btn">
-          닫기 (Esc · 포커스/선택 복원)
-        </button>
+        <div class="footer-actions">
+          {#if kind === 'ReviewPending' && pendingFlashRanges.length > 0 && onConfirmFlashApply}
+            <button
+              type="button"
+              class="cta-btn warn"
+              disabled={busy}
+              onclick={() => onConfirmFlashApply(pendingFlashRanges)}
+              data-testid="conflict-confirm-flash-btn"
+            >
+              &lt;=3f 플래시 허용 후 적용 ({pendingFlashRanges.map((r) => `${r.start.num}..${r.end.num}f`).join(', ')})
+            </button>
+          {/if}
+          {#if summary.isStale && canRecompare && onRecompare}
+            <button
+              type="button"
+              class="cta-btn"
+              disabled={busy}
+              onclick={onRecompare}
+              data-testid="conflict-recompare-btn"
+            >
+              현재 개정 기준 재비교
+            </button>
+          {/if}
+          <button type="button" class="close-btn" onclick={onClose} data-testid="conflict-close-btn">
+            닫기 (Esc · 포커스/선택 복원)
+          </button>
+        </div>
       </footer>
     </div>
   </div>
@@ -169,5 +214,35 @@
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
+  }
+  .conflict-summary {
+    font-size: 12px;
+    color: #cbd5e1;
+    margin-bottom: 10px;
+  }
+  .footer-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .cta-btn {
+    background: #0f766e;
+    color: #ecfdf5;
+    border: 1px solid #2dd4bf;
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cta-btn.warn {
+    background: #78350f;
+    color: #fef3c7;
+    border-color: #f59e0b;
+  }
+  .cta-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 </style>

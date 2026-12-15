@@ -406,3 +406,95 @@ export async function exportU11HumanCheckPackage(params: {
 }> {
   return postJson('/api/u11/export_human_check', params);
 }
+
+export async function fetchReviewState(): Promise<import('./types').ReviewStateDto> {
+  const res = await fetch('/api/review/state');
+  if (!res.ok) {
+    throw new Error(await res.text());
+  }
+  return res.json();
+}
+
+export function loadReviewPack(params?: {
+  pack_json?: unknown;
+  path?: string;
+  normalize_initial?: boolean;
+}): Promise<import('./types').ReviewStateDto> {
+  return postJson('/api/review/load_pack', params ?? {});
+}
+
+export function solveReviewCandidates(params?: {
+  intent?: import('./types').EditIntentDto;
+  allowed_ranges?: import('./types').JsonTimeRange[];
+  prompt_summary?: string;
+  ruleset_path?: string;
+  master_wav_path?: string;
+  node_budget?: number;
+}): Promise<import('./types').SolveReviewResponse> {
+  return postJson('/api/review/solve', params ?? {});
+}
+
+export function previewReviewDiff(params: {
+  branch_id: string;
+  selected_bundle_ids: string[];
+  explicit_flash_confirm_ranges?: import('./types').JsonTimeRange[];
+}): Promise<import('./types').ReviewDiffResponse> {
+  return postJson('/api/review/preview_diff', params);
+}
+
+export function setBundleDecision(params: {
+  branch_id: string;
+  bundle_id: string;
+  decision: import('./types').ReviewDecision;
+}): Promise<import('./types').ReviewStateDto> {
+  return postJson('/api/review/decision', params);
+}
+
+export function rejectReviewBranch(params: {
+  branch_id: string;
+  reason?: string;
+}): Promise<import('./types').ReviewStateDto> {
+  return postJson('/api/review/reject_branch', params);
+}
+
+export function applyReviewBundles(params: {
+  branch_id: string;
+  selected_bundle_ids: string[];
+  explicit_flash_confirm_ranges?: import('./types').JsonTimeRange[];
+  payload_hash?: string;
+  idempotency_key?: string;
+  request_id?: string;
+  mark_unselected_rejected?: boolean;
+}): Promise<import('./types').ReviewApplyHttpResp> {
+  return postJson('/api/review/apply', params);
+}
+
+export function recompareReview(params?: {
+  stale_branch_id?: string;
+  allowed_ranges?: import('./types').JsonTimeRange[];
+  ruleset_path?: string;
+  master_wav_path?: string;
+  node_budget?: number;
+}): Promise<import('./types').SolveReviewResponse> {
+  return postJson('/api/review/recompare', params ?? {});
+}
+
+export function runU10ReviewE2e(params?: {
+  work_root?: string;
+  out_dir?: string;
+}): Promise<unknown> {
+  return postJson('/api/u10/run_e2e', params ?? {});
+}
+
+export async function exportU10HumanCheckPackage(params: {
+  items: PendingHumanCheckItem[];
+  notes?: string;
+  filename?: string;
+}): Promise<{
+  ok: boolean;
+  json_path: string;
+  markdown_path: string;
+  overall_status: string;
+}> {
+  return postJson('/api/u10/export_human_check', params);
+}

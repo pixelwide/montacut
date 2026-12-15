@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
+  import { isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import type {
     JsonProject,
     PreviewBranchSlot,
@@ -23,6 +24,8 @@
     showTimecode: boolean;
     showSubtitles: boolean;
     branchSlots: PreviewBranchSlot[];
+    previewWarning?: string | null;
+    selQuery?: string;
     onTransport: (action: 'j_reverse' | 'k_stop' | 'l_forward' | 'toggle_play' | 'step_prev' | 'step_next' | 'prev_cut' | 'next_cut') => void;
     onSetIn: () => void;
     onSetOut: () => void;
@@ -49,6 +52,8 @@
     showTimecode,
     showSubtitles,
     branchSlots,
+    previewWarning = null,
+    selQuery = '',
     onTransport,
     onSetIn,
     onSetOut,
@@ -61,7 +66,7 @@
   const fps = $derived(project.timeline.sequence.fps);
   const seq = $derived(project.timeline.sequence);
   const previewPngUrl = $derived(
-    `/api/preview/frame.png?timeline_frame=${playheadFrame}&show_safe_area=${showSafeArea}&show_timecode=${showTimecode}&show_subtitles=${showSubtitles}&branch=${encodeURIComponent(viewState.preview_branch_id ?? '')}`
+    `/api/preview/frame.png?timeline_frame=${playheadFrame}&show_safe_area=${showSafeArea}&show_timecode=${showTimecode}&show_subtitles=${showSubtitles}&branch=${encodeURIComponent(viewState.preview_branch_id ?? '')}${selQuery ? `&sel=${encodeURIComponent(selQuery)}` : ''}`
   );
 </script>
 
@@ -93,17 +98,24 @@
   <div class="ab-bar" data-testid="ab-comparison-bar">
     <div class="ab-buttons">
       {#each branchSlots as slot (slot.slot)}
+        {@const slotDisabled = isDisabledPreviewSlot(slot)}
         <button
           type="button"
           class="ab-btn"
-          class:active={(viewState.preview_branch_id ?? null) === slot.branch_id}
-          onclick={() => onSelectBranch(slot.branch_id)}
+          class:active={!slotDisabled && (viewState.preview_branch_id ?? null) === slot.branch_id}
+          disabled={slotDisabled}
+          title={slotDisabled ? 'SingleSolution: 대체 후보 B가 없습니다' : slot.label}
+          onclick={() => {
+            if (!slotDisabled) onSelectBranch(slot.branch_id);
+          }}
         >
           Ctrl+{slot.slot} · {slot.label}
         </button>
       {/each}
     </div>
-    <span class="ab-badge">시험용 읽기 전용 전환 · 개정 변경 0</span>
+    <span class="ab-badge" class:warn={Boolean(previewWarning)} data-testid="preview-warning-badge">
+      {previewWarning ? previewWarning : '시험용 읽기 전용 전환 · 개정 변경 0'}
+    </span>
   </div>
 
   <div class="stage-box">
@@ -232,6 +244,10 @@
     border-color: #f59e0b;
     color: #fef3c7;
   }
+  .ab-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
   .ab-badge {
     font-size: 10px;
     padding: 2px 7px;
@@ -239,6 +255,11 @@
     background: #172554;
     color: #93c5fd;
     border: 1px solid #2563eb;
+  }
+  .ab-badge.warn {
+    background: #451a03;
+    color: #fde68a;
+    border-color: #d97706;
   }
   .stage-box {
     flex: 1;

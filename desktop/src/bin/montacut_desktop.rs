@@ -155,6 +155,22 @@ fn main() {
         std::fs::write(&report_path, json).expect("write reopen report");
         process::exit(if ok { 0 } else { 1 });
     }
+    if args.first().map(String::as_str) == Some("--verify-reopen-u10") {
+        let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-u10 <store_dir>"));
+        let report_path = PathBuf::from(args.get(2).expect("--verify-reopen-u10 <store_dir> <report_json>"));
+        let rep = montacut_desktop_lib::u10_harness::verify_reopen_u10_sequence(&store_dir, true)
+            .unwrap_or_else(|e| {
+                eprintln!("[montacut_desktop] verify-reopen-u10 failed: {e}");
+                process::exit(1);
+            });
+        let ok = rep.ok;
+        let json = serde_json::to_vec_pretty(&rep).expect("serialize u10 reopen report");
+        if let Some(p) = report_path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        std::fs::write(&report_path, json).expect("write u10 reopen report");
+        process::exit(if ok { 0 } else { 1 });
+    }
 
     let mut surface_mode = "detached".to_string();
     let mut autorun = "none".to_string();
@@ -171,7 +187,9 @@ fn main() {
     let mut keymap_file: Option<PathBuf> = None;
     let mut out_dir: Option<PathBuf> = None;
     let mut u08_htp_copy: Option<PathBuf> = None;
+    let mut u10_htp_copy: Option<PathBuf> = None;
     let mut headless_u08 = false;
+    let mut headless_u10 = false;
     let mut headless_u11 = false;
     let mut machine_tag = "unspecified".to_string();
     let mut cold_runs = 1u32;
@@ -228,8 +246,15 @@ fn main() {
                 i += 1;
                 u08_htp_copy = Some(PathBuf::from(args.get(i).expect("--u08-htp-copy value")));
             }
+            "--u10-htp-copy" => {
+                i += 1;
+                u10_htp_copy = Some(PathBuf::from(args.get(i).expect("--u10-htp-copy value")));
+            }
             "--headless-u08" => {
                 headless_u08 = true;
+            }
+            "--headless-u10" => {
+                headless_u10 = true;
             }
             "--headless-u11" => {
                 headless_u11 = true;
@@ -293,6 +318,7 @@ fn main() {
         warm_runs,
         measure_uncached_scrub,
         u08_htp_copy,
+        u10_htp_copy,
     };
 
     if headless_u08 && config.autorun == "u08_chorus_e2e" {
@@ -352,6 +378,44 @@ fn main() {
             rep.subtitle_white_pixels_without,
             rep.sw_render.ok,
             rep.hw_render.ok
+        );
+        process::exit(if rep.ok { 0 } else { 1 });
+    }
+
+    if headless_u10 && (config.autorun == "u10_review_e2e" || config.autorun == "none") {
+        let work_root = config
+            .media_root
+            .clone()
+            .unwrap_or_else(|| config.cache_dir.join("u10_work"));
+        let run_out = config
+            .out_dir
+            .clone()
+            .unwrap_or_else(|| config.cache_dir.join("u10_out"));
+        let desktop_bin = env::current_exe().ok();
+        let rep = montacut_desktop_lib::u10_harness::run_u10_review_e2e(
+            &work_root,
+            &config.cache_dir,
+            &run_out,
+            desktop_bin.as_deref(),
+            config.u10_htp_copy.as_deref(),
+        )
+        .unwrap_or_else(|e| {
+            eprintln!("[montacut_desktop] headless u10_review_e2e failed: {e}");
+            process::exit(1);
+        });
+        let report_path = run_out.join("u10_review_e2e_report.json");
+        if let Ok(json_bytes) = serde_json::to_vec_pretty(&rep) {
+            let _ = std::fs::write(&report_path, json_bytes);
+        }
+        let pass_count = rep.cases.iter().filter(|c| c.status == "PASS").count();
+        let not_run_count = rep.cases.iter().filter(|c| c.status == "NOT_RUN").count();
+        println!(
+            "U10_REVIEW_E2E: ok={} pass={} not_run={} reopen_ok={} report={}",
+            rep.ok,
+            pass_count,
+            not_run_count,
+            rep.reopen_check.ok,
+            report_path.display()
         );
         process::exit(if rep.ok { 0 } else { 1 });
     }

@@ -379,7 +379,9 @@ export interface BootstrapResp {
   keymap_raw: unknown;
   pending_human_checks: PendingHumanCheckItem[];
   u08_human_checks?: PendingHumanCheckItem[];
+  u10_human_checks?: PendingHumanCheckItem[];
   u11_human_checks?: PendingHumanCheckItem[];
+  review_state?: ReviewStateDto;
   render_status?: RenderJobStatusDto;
   autorun?: string;
   out_dir?: string;
@@ -546,4 +548,215 @@ export interface U08ChorusE2eReport {
   sw_render: LocalRenderResponse;
   hw_render: LocalRenderResponse;
   human_checks: PendingHumanCheckItem[];
+}
+
+// ---------------------------------------------------------------------------
+// U10 Review + Solver + Recompare DTOs
+// ---------------------------------------------------------------------------
+
+export type ReviewDecision = 'undecided' | 'accept' | 'reject';
+export type ReviewBranchStatus =
+  | 'ready'
+  | 'partially_applied'
+  | 'applied'
+  | 'available_for_redo'
+  | 'stale'
+  | 'rejected';
+
+export interface ReviewDependencyDto {
+  kind: 'transition' | 'audio_overlap' | 'speed_ramp' | 'keyframe_interpolation' | 'sync_parent';
+  at_time: JsonRationalTime;
+  detail: string;
+}
+
+export interface ReviewAutoLockDto {
+  lock_id: string;
+  lock_code: 'LOCK-01' | 'LOCK-02' | 'LOCK-03' | 'LOCK-04' | 'LOCK-05';
+  lock_type: string;
+  strength: 'AI_GUARD' | 'HARD_LOCK';
+  tl_range: JsonTimeRange;
+  guard_adjacent_transition: boolean;
+  guard_audio_overlap: boolean;
+  guard_speed_ramp: boolean;
+}
+
+export interface ReviewEditOpDto {
+  op_id: string;
+  op_type: 'SPLIT_CLIP' | 'REPLACE_CLIP' | 'TRIM_EDGE' | 'MOVE_CLIP' | 'DELETE_CLIP';
+  target_clip_id: string;
+  split_time: JsonRationalTime | null;
+  resulting_clip_ids: string[];
+  new_clip_id: string | null;
+  new_asset_id: string | null;
+  new_src_range: JsonTimeRange | null;
+  new_speed: { ratio: { num: number; den: number } } | null;
+  new_audio_muted: boolean | null;
+  reason: string;
+}
+
+export interface ReviewBundleDto {
+  bundle_id: string;
+  tl_range: JsonTimeRange;
+  requires_split_at: JsonRationalTime[];
+  cross_boundary_dependencies: ReviewDependencyDto[];
+  new_short_fragments_le_3f: JsonTimeRange[];
+  ops: ReviewEditOpDto[];
+  auto_locks_on_accept: ReviewAutoLockDto[];
+  dependencies: ReviewDependencyDto[];
+  decision: ReviewDecision;
+}
+
+export interface RejectionEntryDto {
+  bundle_id: string;
+  rejected_at_rev: number;
+  reason: string;
+}
+
+export interface ReviewBranchDto {
+  branch_id: string;
+  intent_id: string;
+  parent_rev: number;
+  hypothesis_label: string;
+  status: ReviewBranchStatus;
+  stale: boolean;
+  available_for_redo: boolean;
+  bundles: ReviewBundleDto[];
+  rejection_log: RejectionEntryDto[];
+}
+
+export interface EditIntentDto {
+  intent_id: string;
+  case_id: string;
+  base_rev: number;
+  target_tracks: string[];
+  allowed_ranges: JsonTimeRange[];
+  allowed_properties: string[];
+  respected_locks: string[];
+  prompt_summary: string;
+  ruleset_version: string;
+  requested_by: string;
+}
+
+export interface SolverSummaryDto {
+  intent_id: string;
+  solver_version: string;
+  outcome: 'feasible' | 'single_solution' | 'no_solution' | 'ruleset_lint_failed';
+  canonical_sha256: string;
+  beat_grid_unverified: boolean;
+  planner_fallback_used: boolean;
+  branch_ids: string[];
+  single_solution_blockers: string[];
+  branch_verifications: unknown[];
+  excluded_sources: unknown[];
+  ruleset_diagnostics: unknown[];
+  baseline_comparison: unknown | null;
+  no_solution: unknown | null;
+}
+
+export interface ReviewStateDto {
+  project_id: string;
+  current_rev: number;
+  audit_seq: number;
+  active_branch_id: string | null;
+  preview_branch_id: string | null;
+  active_intent_id: string | null;
+  active_intent: EditIntentDto | null;
+  branches: ReviewBranchDto[];
+  branch_slots: PreviewBranchSlot[];
+  draft_selections: Record<string, string[]>;
+  locks: JsonLockEntry[];
+  solver_summary: SolverSummaryDto | null;
+  preview_warning: string | null;
+  u10_human_checks: PendingHumanCheckItem[];
+}
+
+export interface ReviewDiffReportDto {
+  from_rev: number;
+  to_rev: number;
+  allowed_ranges: JsonTimeRange[];
+  first_mismatch: unknown | null;
+  diff_ops: Array<{
+    op_kind: string;
+    track_id: string;
+    tl_range: JsonTimeRange;
+    before_clip_ids: string[];
+    after_clip_ids: string[];
+    boundaries_removed: JsonRationalTime[];
+    boundaries_added: JsonRationalTime[];
+    frame_equivalence_preserved: boolean;
+    within_allowed_ranges: boolean;
+  }>;
+  invariants_check: {
+    outside_allowed_range_frame_diffs: number;
+    cumulative_lock_violations: number;
+    locked_clip_id_changes: number;
+    gap_frames_introduced: number;
+    overlap_frames_introduced: number;
+    freeze_pad_frames_introduced: number;
+    reverse_ripple_events: number;
+    duration_delta_frames: number;
+    unapproved_speed_changes: number;
+    unconfirmed_new_flash_frames_detected: number;
+    unusable_take_selected: number;
+    embedded_video_audio_unmuted: number;
+    guide_audio_export_leaks: number;
+    master_audio_integrity_equal: boolean;
+    all_tracks_outside_allowed_hash_equal: boolean;
+  };
+  quality_gate_check: {
+    vocal_anchors_within_2f_count: number | null;
+    designated_beats_within_1f_permille: number | null;
+  };
+}
+
+export interface ReviewDiffResponse {
+  ok: boolean;
+  outcome_kind: 'Ready' | 'ReviewPending' | 'Rejected' | 'Empty' | 'Stale';
+  branch_id: string;
+  intent_id: string;
+  base_rev: number;
+  branch_parent_rev: number;
+  stale: boolean;
+  selected_bundle_ids: string[];
+  payload_hash: string;
+  impact_plan: ImpactPlan;
+  diff_report: ReviewDiffReportDto | null;
+  preview_diff_report_with_flash_confirmed: ReviewDiffReportDto | null;
+  diagnostics: DiagnosticEnvelope[];
+  warnings: DiagnosticEnvelope[];
+  pending_reason: string | null;
+  pending_anchors: string[];
+  pending_flash_ranges: JsonTimeRange[];
+}
+
+export interface SolveReviewResponse {
+  ok: boolean;
+  outcome: SolverSummaryDto['outcome'];
+  solver_summary: SolverSummaryDto;
+  state: ReviewStateDto;
+}
+
+export interface ReviewApplyHttpResp {
+  ok: boolean;
+  outcome_kind: 'Committed' | 'ReviewPending' | 'Rejected';
+  rev: number;
+  audit_seq: number;
+  state_hash: string;
+  frame_map_hash: string;
+  impact_plan: ImpactPlan;
+  diff_report: ReviewDiffReportDto | null;
+  diagnostics: DiagnosticEnvelope[];
+  warnings: DiagnosticEnvelope[];
+  pending_reason: string | null;
+  pending_anchors: string[];
+  pending_flash_ranges: JsonTimeRange[];
+  conflict_code: string | null;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+  state: ReviewStateDto;
 }

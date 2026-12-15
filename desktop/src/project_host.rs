@@ -1,3 +1,7 @@
+use crate::review_host::{
+    PreviewProjectCache, ResolvedPreviewProject, ReviewSidecarFile, resolve_preview_project,
+    sorted_real_branches,
+};
 use crate::u07_harness::register_default_readonly_ab;
 use montacut_core::command::{
     CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, SessionViewIntent,
@@ -49,6 +53,8 @@ pub struct ProjectHost {
     pub media_root: Option<PathBuf>,
     pub open_report: Option<StoreOpenReport>,
     pub last_saved_rev: i64,
+    pub review_sidecar: ReviewSidecarFile,
+    pub preview_cache: PreviewProjectCache,
 }
 
 impl ProjectHost {
@@ -74,6 +80,7 @@ impl ProjectHost {
                 let saved_rev = session.project().current_rev;
                 let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
                 register_default_readonly_ab(&mut session);
+                let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                 return Ok(Self {
                     session,
                     store: Some(store),
@@ -81,6 +88,8 @@ impl ProjectHost {
                     media_root: resolved_media_root,
                     open_report: Some(report),
                     last_saved_rev: saved_rev,
+                    review_sidecar,
+                    preview_cache: PreviewProjectCache::default(),
                 });
             }
             if let Some(p_path) = project_path {
@@ -89,6 +98,7 @@ impl ProjectHost {
                         .map_err(|e| format!("init_from_project_file: {e}"))?;
                 let saved_rev = session.project().current_rev;
                 register_default_readonly_ab(&mut session);
+                let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                 return Ok(Self {
                     session,
                     store: Some(store),
@@ -96,6 +106,8 @@ impl ProjectHost {
                     media_root: resolved_media_root,
                     open_report: Some(report),
                     last_saved_rev: saved_rev,
+                    review_sidecar,
+                    preview_cache: PreviewProjectCache::default(),
                 });
             }
         }
@@ -120,6 +132,8 @@ impl ProjectHost {
                 media_root: resolved_media_root,
                 open_report: Some(report),
                 last_saved_rev: saved_rev,
+                review_sidecar: ReviewSidecarFile::default(),
+                preview_cache: PreviewProjectCache::default(),
             });
         }
 
@@ -144,6 +158,8 @@ impl ProjectHost {
                 media_root: resolved_media_root,
                 open_report: None,
                 last_saved_rev: saved_rev,
+                review_sidecar: ReviewSidecarFile::default(),
+                preview_cache: PreviewProjectCache::default(),
             });
         }
 
@@ -169,6 +185,8 @@ impl ProjectHost {
         self.store = Some(store);
         self.store_dir = Some(store_target);
         self.open_report = Some(report);
+        self.review_sidecar = ReviewSidecarFile::default();
+        self.preview_cache.invalidate();
         Ok(())
     }
 
@@ -186,6 +204,8 @@ impl ProjectHost {
         self.store = Some(store);
         self.store_dir = Some(store_target);
         self.open_report = None;
+        self.review_sidecar = ReviewSidecarFile::default();
+        self.preview_cache.invalidate();
         Ok(())
     }
 
@@ -215,6 +235,8 @@ impl ProjectHost {
         self.session = session;
         self.store = Some(store);
         self.open_report = Some(report.clone());
+        self.review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&sdir));
+        self.preview_cache.invalidate();
         Ok(ReopenReportDto {
             ok: true,
             store_dir: sdir.display().to_string(),
@@ -243,15 +265,19 @@ impl ProjectHost {
     }
 
     pub fn commit_manual(&mut self, cmd: ManualCommand) -> Result<CommandOutcome, String> {
-        if let Some(ref mut store) = self.store {
+        let out = if let Some(ref mut store) = self.store {
             store
                 .commit_manual(&mut self.session, cmd, false)
-                .map_err(|e| format!("commit_manual: {e}"))
+                .map_err(|e| format!("commit_manual: {e}"))?
         } else {
             self.session
                 .execute_manual(cmd)
-                .map_err(|e| format!("execute_manual: {e}"))
+                .map_err(|e| format!("execute_manual: {e}"))?
+        };
+        if matches!(out, CommandOutcome::Committed { .. }) {
+            self.preview_cache.invalidate();
         }
+        Ok(out)
     }
 
     pub fn commit_keyboard(&mut self, intent: KeyboardIntent) -> Result<CommandOutcome, String> {
@@ -283,6 +309,7 @@ impl ProjectHost {
     }
 
     pub fn commit_undo(&mut self) -> Result<Option<UndoRedoOutcome>, String> {
+        self.preview_cache.invalidate();
         if let Some(ref mut store) = self.store {
             store
                 .commit_undo(&mut self.session, false)
@@ -295,6 +322,7 @@ impl ProjectHost {
     }
 
     pub fn commit_redo(&mut self) -> Result<Option<UndoRedoOutcome>, String> {
+        self.preview_cache.invalidate();
         if let Some(ref mut store) = self.store {
             store
                 .commit_redo(&mut self.session, false)
@@ -319,6 +347,20 @@ impl ProjectHost {
     }
 
     /// Returns fixed read-only A/B branch slots (`Ctrl+1`: Base, `Ctrl+2`: Option A, `Ctrl+3`: Option B).
+    pub fn resolved_preview(
+        &mut self,
+        branch_override: Option<Option<&str>>,
+        sel_override: Option<&[String]>,
+    ) -> ResolvedPreviewProject {
+        resolve_preview_project(
+            &self.session,
+            &self.review_sidecar,
+            &mut self.preview_cache,
+            branch_override,
+            sel_override,
+        )
+    }
+
     pub fn preview_branch_slots(&self) -> Vec<PreviewBranchSlot> {
         let mut slots = vec![PreviewBranchSlot {
             slot: 1,
@@ -327,9 +369,43 @@ impl ProjectHost {
             read_only: true,
             status: "active_source".into(),
         }];
-        let mut candidates: Vec<_> = self.session.candidate_store().values().collect();
-        candidates.sort_by(|a, b| a.branch_id.cmp(&b.branch_id));
-        if let Some(br_a) = candidates.first() {
+        let real_candidates = sorted_real_branches(
+            &self.session,
+            self.review_sidecar.active_intent_id.as_deref(),
+        );
+        if !real_candidates.is_empty() {
+            if let Some(br_a) = real_candidates.first() {
+                slots.push(PreviewBranchSlot {
+                    slot: 2,
+                    branch_id: Some(br_a.branch_id.clone()),
+                    label: format!("A: {}", br_a.hypothesis_label),
+                    read_only: true,
+                    status: br_a.status.as_str().to_string(),
+                });
+            }
+            if let Some(br_b) = real_candidates.get(1) {
+                slots.push(PreviewBranchSlot {
+                    slot: 3,
+                    branch_id: Some(br_b.branch_id.clone()),
+                    label: format!("B: {}", br_b.hypothesis_label),
+                    read_only: true,
+                    status: br_b.status.as_str().to_string(),
+                });
+            } else {
+                slots.push(PreviewBranchSlot {
+                    slot: 3,
+                    branch_id: None,
+                    label: "B: 대체 후보 없음 (SingleSolution)".into(),
+                    read_only: true,
+                    status: "disabled_single_solution".into(),
+                });
+            }
+            return slots;
+        }
+
+        let mut u07_candidates: Vec<_> = self.session.candidate_store().values().collect();
+        u07_candidates.sort_by(|a, b| a.branch_id.cmp(&b.branch_id));
+        if let Some(br_a) = u07_candidates.first() {
             slots.push(PreviewBranchSlot {
                 slot: 2,
                 branch_id: Some(br_a.branch_id.clone()),
@@ -346,7 +422,7 @@ impl ProjectHost {
                 status: "read_only_fixture".into(),
             });
         }
-        if let Some(br_b) = candidates.get(1) {
+        if let Some(br_b) = u07_candidates.get(1) {
             slots.push(PreviewBranchSlot {
                 slot: 3,
                 branch_id: Some(br_b.branch_id.clone()),
