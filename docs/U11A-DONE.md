@@ -1,8 +1,8 @@
 # Montacut DEV-U11a 완료 보고 (세로 9:16 쇼츠 수동 편집 경로 · 자동 증거 · 스테이징)
 
-- 작성일: 2026-12-16 KST
+- 작성일: 2026-12-16 KST (DEV-U11a-FIX 컴파일 오류 수정 반영)
 - 작업 머신: 맥 1호기 (코드 작성·정적 확인·로컬 커밋 전용; 테스트·빌드·FFmpeg 렌더는 맥 2호기 `PENDING_MAC2_REVERIFY`)
-- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD`, 원격 0개)
+- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD` 직전) / U11a 초기 커밋 `53995a5` → `DEV-U11a-FIX` 수정 반영
 - 실행 정본: `design-collab/DEV-U09U11-SPEC-NEON.md` (§2 U11 + §3.2 U11a/U11b 분할, `OPEN-R14-3/5/6`), 보완: `DEV-U09U11-SPEC-ASTRA.md`, `BOSS-DECISIONS.md`
 - 범위 준수: **U11a 전용** (합성 E2E + 스테이징 도구; `montacut-ir`, `montacut-cli`, `montacut-solver`, `Cargo.*`, `package*.json`, `scripts/test-all.sh`, `fixtures/`, `scripts/u07|u08|u09/`, `docs/U01..U09-DONE.md` 무수정).
 
@@ -48,6 +48,8 @@
 - **맥 1호기 수행 정적 확인**:
   - `git diff --check`: 종료 코드 `0` (공백/충돌 마커 0).
   - `git remote | wc -l`: `0`.
+  - `desktop/src/server.rs` 중복 정의 정적 검사(Python AST/정규식 스캔 + `rg`): 중복 정의 `0건` 확인(`ShortsTransformReq`, `ShortsAudioMixReq`, `ShortsSubtitleCheckReq`, `RunU11E2eReq`, `ExportU11HumanCheckReq` 및 `api_shorts_*`/`api_u11_*` 각 1벌만 존재).
+  - `desktop/src/u11_harness.rs`, `shorts_manual_mix_transform.rs`, `shorts_916_render_and_mix.rs`: 미존재 필드(`.code`, `.all_pass`) `rg` 잔여 `0건` 확인.
   - `node --check scripts/u11/stage_shorts.mjs && node --check scripts/u11/run_u11_evidence.mjs`: 종료 코드 `0`.
   - `node scripts/u11/stage_shorts.mjs inspect`: `ok: true`, `real_shorts_status: "MISSING_APPROVED_SHORTS_COPY"`, `source_hash_diff_count: 0`, `human_check_status: "PENDING_HUMAN_CHECK"`.
 - **보호 파일 SHA-256 불변 확인 (`shasum -a 256`)**:
@@ -62,39 +64,50 @@
   - `desktop/Cargo.lock`: `b4bc4893894230ffdf2a7be990d7cb239f8ab9df95ffc2af9f5da65cebdfaf7b`
   - `fixtures/synthetic/exchange/shorts.project.json`: `b295cc11196a600cc4f981dc3d9c3d6461e29ffa3d65b1cffd6c1a6e27e049ef`
 
+## 2-1. `DEV-U11a-FIX` (2026-12-16 맥 2호기 `53995a5` 검수 컴파일 오류 수정 내역)
+
+- `desktop/src/server.rs`:
+  - `ShortsTransformReq`, `ShortsAudioMixReq`, `ShortsSubtitleCheckReq`, `RunU11E2eReq`, `ExportU11HumanCheckReq` 및 `api_shorts_transform`, `api_shorts_audio_mix`, `api_shorts_subtitle_check`, `api_u11_run_shorts_e2e`, `api_u11_export_human_check`가 파일 내 두 곳에 동일하게 중복 정의되어 E0428을 유발하던 앞쪽 중복 블록(구 2052~2243행)과 미사용 `resolve_safe_out_dir` import를 제거하고, `api_u08_export_human_check` 직후의 단일 정의(2315~2504행)만 유지.
+  - 라우터 등록(`/api/shorts/transform`, `/api/shorts/audio-mix`, `/api/shorts/subtitle-check`, `/api/u11/run_shorts_e2e`, `/api/u11/export_human_check`) 및 요청/응답 스키마가 `src/lib/editor/api.ts`·`docs/U11A-DONE.md` 명세와 일치함을 대조 확인.
+- `engine/crates/montacut-core/tests/shorts_manual_mix_transform.rs`:
+  - `DiagnosticEnvelope`에 `code` 필드가 없는 문제 수정: `montacut_core::ordered_codes(&d.diagnostic).contains(&code)`로 `primary_code`/`secondary_codes` 전수 비교.
+  - `ManualCommand::TrimEdge` 2건(`lck_dialogue_end`, `lck_pause`)에 누락된 `ripple: false` 필드 추가(비리플 트림 경계 검증 의도 유지).
+- `engine/crates/montacut-media/tests/shorts_916_render_and_mix.rs`:
+  - `DiffReport`에 `all_pass` 필드가 없는 문제 수정: `assert_diff_report_all_pass` 헬퍼로 `invariants_check` 15개 불변량 전부 및 `first_mismatch.is_none()` 동등 검증.
+  - `DiagnosticEnvelope`의 `.code` 참조를 `d.diagnostic.primary_code` / `d.diagnostic.secondary_codes` 검사로 수정.
+- `desktop/src/u11_harness.rs`:
+  - `check_rejected_u11`의 `d.code` 참조를 `ordered_codes(&d.diagnostic)`로 수정.
+  - `apply_committed`의 `diff_report.all_pass` 참조를 `diff_report_all_pass(&diff_report)`(15개 불변량 + `first_mismatch.is_none()`)로 수정.
+  - `LOCK05-2-DIALOGUE-END` / `LOCK05-3-PAUSE-GAP`의 `ManualCommand::TrimEdge`에 `ripple: false` 추가.
+
 ---
 
-## 3. 맥 2호기 (Muse) 실행 명령 및 기대 증거 (`PENDING_MAC2_REVERIFY`)
+## 3. 맥 2호기 (Muse) 재실행 명령 및 기대 증거 (`PENDING_MAC2_REVERIFY`)
 
-맥 2호기에서 정본 동기화 후 아래 순서대로 실행하십시오(모든 명령에 워치독/타임아웃 권장):
+맥 2호기에서 `git archive` 동기화 사본(`/Volumes/montacut-vol/work/...`) 위에서 아래 순서대로 실행하십시오(모든 명령에 워치독/타임아웃 권장):
 
 ```bash
-cd /Volumes/HDD1/AI-Software-Factory/projects/montacut
+# 맥 2호기 사본 디렉토리 기준 (예: cd /Volumes/montacut-vol/work/u11a-<SHORT_SHA>)
 
 # 1. 기존 회귀 게이트 전체 검증
+npm ci --offline || npm ci
 ./scripts/test-all.sh
 
 # 2. U11a Rust 핵심/미디어/데스크톱 단위·E2E 테스트
-cargo test --manifest-path engine/Cargo.toml -p montacut-core --test shorts_cases --test shorts_manual_mix_transform --test mv_normal_flow
-cargo test --manifest-path engine/Cargo.toml -p montacut-media subtitle_png
-cargo test --manifest-path engine/Cargo.toml -p montacut-media --test shorts_916_render_and_mix --test render_and_verify_dual
-cargo test --manifest-path desktop/Cargo.toml --lib u11_harness
+cargo test --manifest-path engine/Cargo.toml --offline -p montacut-core --test shorts_cases --test shorts_manual_mix_transform --test mv_normal_flow
+cargo test --manifest-path engine/Cargo.toml --offline -p montacut-media subtitle_png
+cargo test --manifest-path engine/Cargo.toml --offline -p montacut-media --test shorts_916_render_and_mix --test render_and_verify_dual
+cargo test --manifest-path desktop/Cargo.toml --offline --lib u11_harness
 
 # 3. Frontend 정적 검사 · 단위 테스트 · 웹 빌드 (desktop harness 자산 포함)
 npm run check
 npm test
 npm run build:web
 
-# 4. 데스크톱 headless U11 E2E 직접 실행 (또는 step 5 오케스트레이터가 자동 빌드/실행)
-cargo build --manifest-path desktop/Cargo.toml --release --bin montacut_desktop
-desktop/target/release/montacut_desktop \
-  --headless-u11 \
-  --autorun u11_shorts_e2e \
-  --cache-dir /Volumes/montacut-vol/cache/montacut-runtime-cache/u11/cache \
-  --media-root /Volumes/montacut-vol/cache/montacut-runtime-cache/u11/work \
-  --out-dir /Volumes/montacut-vol/cache/montacut-runtime-cache/u11/headless
+# 4. 데스크톱 release 빌드 (run_u11_evidence.mjs의 --desktop-bin 입력용)
+cargo build --manifest-path desktop/Cargo.toml --offline --release --bin montacut_desktop
 
-# 5. U11a 통합 자동 증거 하네스 (U11-A01~A08 종합 JSON 산출)
+# 5. U11a 통합 자동 증거 하네스 (U11-A01~A08 종합 JSON 산출, --desktop-bin 명시)
 node scripts/u11/run_u11_evidence.mjs \
   --out-dir /Volumes/montacut-vol/cache/montacut-runtime-cache/u11 \
   --desktop-bin desktop/target/release/montacut_desktop \

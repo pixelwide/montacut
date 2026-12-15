@@ -1,7 +1,7 @@
 mod common;
 
 use common::{assert_all_15_invariants_clean, frames, frames_t, load_project};
-use montacut_core::{ClipEdge, CommandOutcome, ManualCommand, Session};
+use montacut_core::{ClipEdge, CommandOutcome, ManualCommand, Session, ordered_codes};
 use montacut_ir::model::{ConflictCode, Crop, Subtitle, Transform, TransitionKind};
 
 fn expect_committed(outcome: CommandOutcome, label: &str) {
@@ -22,7 +22,9 @@ fn expect_rejected(outcome: CommandOutcome, expected_code: Option<ConflictCode>,
             );
             if let Some(code) = expected_code {
                 assert!(
-                    diagnostics.iter().any(|d| d.code == code),
+                    diagnostics
+                        .iter()
+                        .any(|d| ordered_codes(&d.diagnostic).contains(&code)),
                     "{label}: expected {code:?}, got {diagnostics:?}"
                 );
             }
@@ -243,6 +245,7 @@ fn shorts_lock05_four_negative_guards() {
             clip_id: "clp_dialogue".into(),
             edge: ClipEdge::End,
             new_time: frames_t(135),
+            ripple: false,
         })
         .unwrap();
     expect_rejected(r2, None, "LOCK-05 lck_dialogue_end trim");
@@ -253,6 +256,7 @@ fn shorts_lock05_four_negative_guards() {
             clip_id: "clp_dialogue".into(),
             edge: ClipEdge::End,
             new_time: frames_t(165),
+            ripple: false,
         })
         .unwrap();
     expect_rejected(r3, None, "LOCK-05 lck_pause gap violation");

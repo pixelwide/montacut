@@ -12,9 +12,12 @@ use crate::u08_harness::{
 };
 use montacut_core::FourStateHashes;
 use montacut_core::command::{ClipEdge, CommandOutcome, ManualCommand};
+use montacut_core::ordered_codes;
 use montacut_core::session::Session;
 use montacut_core::store::ProjectStore;
-use montacut_ir::model::{ConflictCode, Crop, MediaKind, PoolStatus, Project, Subtitle, Transform};
+use montacut_ir::model::{
+    ConflictCode, Crop, DiffReport, MediaKind, PoolStatus, Project, Subtitle, Transform,
+};
 use montacut_ir::synthetic::SpecimenSpec;
 use montacut_ir::time::{RationalTime, TimeRange};
 use montacut_ir::validate::validate_project;
@@ -160,9 +163,15 @@ fn check_rejected_u11(
 
     match outcome {
         CommandOutcome::Rejected { diagnostics, .. } => {
-            let codes: Vec<String> = diagnostics.iter().map(|d| d.code.as_str().into()).collect();
+            let codes: Vec<String> = diagnostics
+                .iter()
+                .flat_map(|d| ordered_codes(&d.diagnostic))
+                .map(|c| c.as_str().into())
+                .collect();
             let code_ok = match expected_code {
-                Some(exp) => diagnostics.iter().any(|d| d.code == exp),
+                Some(exp) => diagnostics
+                    .iter()
+                    .any(|d| ordered_codes(&d.diagnostic).contains(&exp)),
                 None => !codes.is_empty(),
             };
             Ok(NegativeCaseResult {
@@ -189,13 +198,33 @@ fn check_rejected_u11(
     }
 }
 
+fn diff_report_all_pass(diff: &DiffReport) -> bool {
+    let inv = &diff.invariants_check;
+    diff.first_mismatch.is_none()
+        && inv.outside_allowed_range_frame_diffs == 0
+        && inv.cumulative_lock_violations == 0
+        && inv.locked_clip_id_changes == 0
+        && inv.gap_frames_introduced == 0
+        && inv.overlap_frames_introduced == 0
+        && inv.freeze_pad_frames_introduced == 0
+        && inv.reverse_ripple_events == 0
+        && inv.duration_delta_frames == 0
+        && inv.unapproved_speed_changes == 0
+        && inv.unconfirmed_new_flash_frames_detected == 0
+        && inv.unusable_take_selected == 0
+        && inv.embedded_video_audio_unmuted == 0
+        && inv.guide_audio_export_leaks == 0
+        && inv.master_audio_integrity_equal
+        && inv.all_tracks_outside_allowed_hash_equal
+}
+
 fn apply_committed(session: &mut Session, cmd: ManualCommand, label: &str) -> Result<(), String> {
     match session.execute_manual(cmd).map_err(|e| e.to_string())? {
         CommandOutcome::Committed { diff_report, .. } => {
-            if !diff_report.all_pass {
+            if !diff_report_all_pass(&diff_report) {
                 return Err(format!(
-                    "{label}: diff invariants failed: {:?}",
-                    diff_report.first_mismatch
+                    "{label}: diff invariants failed: first_mismatch={:?}, invariants={:?}",
+                    diff_report.first_mismatch, diff_report.invariants_check
                 ));
             }
             Ok(())
@@ -374,6 +403,7 @@ pub fn run_shorts_s0_s2_and_negatives(
                 clip_id: "clp_dialogue".into(),
                 edge: ClipEdge::End,
                 new_time: RationalTime::frames(135, 30),
+                ripple: false,
             },
             "LOCK-05 protects dialogue_end anchor at 150f",
         )?,
@@ -385,6 +415,7 @@ pub fn run_shorts_s0_s2_and_negatives(
                 clip_id: "clp_dialogue".into(),
                 edge: ClipEdge::End,
                 new_time: RationalTime::frames(165, 30),
+                ripple: false,
             },
             "LOCK-05 preserves min 30f pause [150, 180)",
         )?,

@@ -2,7 +2,7 @@ mod common;
 
 use common::{ensure_clean_dir, load_shorts_spec, u05_cache_root};
 use montacut_core::{CommandOutcome, ManualCommand, Session};
-use montacut_ir::model::{ConflictCode, Subtitle, Transform};
+use montacut_ir::model::{ConflictCode, DiffReport, Subtitle, Transform};
 use montacut_ir::time::{RationalTime, TimeRange};
 use montacut_media::MediaError;
 use montacut_media::probe::hash_file_streaming;
@@ -21,14 +21,34 @@ fn frames30(a: i64, b: i64) -> TimeRange {
     TimeRange::new(RationalTime::frames(a, 30), RationalTime::frames(b, 30)).unwrap()
 }
 
+fn assert_diff_report_all_pass(diff: &DiffReport, label: &str) {
+    let inv = &diff.invariants_check;
+    assert_eq!(inv.outside_allowed_range_frame_diffs, 0, "{label}: outside_allowed_range_frame_diffs");
+    assert_eq!(inv.cumulative_lock_violations, 0, "{label}: cumulative_lock_violations");
+    assert_eq!(inv.locked_clip_id_changes, 0, "{label}: locked_clip_id_changes");
+    assert_eq!(inv.gap_frames_introduced, 0, "{label}: gap_frames_introduced");
+    assert_eq!(inv.overlap_frames_introduced, 0, "{label}: overlap_frames_introduced");
+    assert_eq!(inv.freeze_pad_frames_introduced, 0, "{label}: freeze_pad_frames_introduced");
+    assert_eq!(inv.reverse_ripple_events, 0, "{label}: reverse_ripple_events");
+    assert_eq!(inv.duration_delta_frames, 0, "{label}: duration_delta_frames");
+    assert_eq!(inv.unapproved_speed_changes, 0, "{label}: unapproved_speed_changes");
+    assert_eq!(inv.unconfirmed_new_flash_frames_detected, 0, "{label}: unconfirmed_new_flash_frames_detected");
+    assert_eq!(inv.unusable_take_selected, 0, "{label}: unusable_take_selected");
+    assert_eq!(inv.embedded_video_audio_unmuted, 0, "{label}: embedded_video_audio_unmuted");
+    assert_eq!(inv.guide_audio_export_leaks, 0, "{label}: guide_audio_export_leaks");
+    assert!(inv.master_audio_integrity_equal, "{label}: master_audio_integrity_equal");
+    assert!(inv.all_tracks_outside_allowed_hash_equal, "{label}: all_tracks_outside_allowed_hash_equal");
+    assert!(
+        diff.first_mismatch.is_none(),
+        "{label}: expected no mismatch outside allowed ranges, got {:?}",
+        diff.first_mismatch
+    );
+}
+
 fn commit(session: &mut Session, cmd: ManualCommand, label: &str) {
     match session.execute_manual(cmd).unwrap() {
         CommandOutcome::Committed { diff_report, .. } => {
-            assert!(
-                diff_report.all_pass,
-                "{label}: expected all_pass diff invariants, got {:?}",
-                diff_report.first_mismatch
-            );
+            assert_diff_report_all_pass(&diff_report, label);
         }
         other => panic!("{label}: expected Committed, got {other:?}"),
     }
@@ -303,7 +323,12 @@ fn shorts_916_reframe_korean_subtitles_and_multitrack_audio_mix() {
     match gate_err {
         MediaError::PreRenderBlocked(diags) => {
             assert!(
-                diags.iter().any(|d| d.code == ConflictCode::GapOrDuration),
+                diags.iter().any(|d| {
+                    d.diagnostic.primary_code == ConflictCode::GapOrDuration
+                        || d.diagnostic
+                            .secondary_codes
+                            .contains(&ConflictCode::GapOrDuration)
+                }),
                 "expected GapOrDuration for overflowing subtitle, got {diags:?}"
             );
         }
