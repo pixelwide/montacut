@@ -62,11 +62,25 @@
   }
 
   function targetTrack(): string {
-    if (selectedTrackId && selectedAsset?.media_kind === 'video') {
+    if (selectedTrackId && selectedAsset) {
       const tr = project.timeline.tracks.find((t) => t.track_id === selectedTrackId);
-      if (tr && tr.kind.startsWith('video')) return tr.track_id;
+      if (
+        tr &&
+        ((selectedAsset.media_kind === 'video' && tr.kind.startsWith('video')) ||
+          (selectedAsset.media_kind === 'audio' && tr.kind.startsWith('audio')))
+      ) {
+        return tr.track_id;
+      }
     }
-    return selectedAsset?.media_kind === 'audio' ? 'trk_a1' : 'trk_v1';
+    if (selectedAsset?.media_kind === 'audio') {
+      const audioTr =
+        project.timeline.tracks.find(
+          (t) => t.kind.startsWith('audio') && !t.kind.includes('guide'),
+        ) ?? project.timeline.tracks.find((t) => t.kind.startsWith('audio'));
+      return audioTr?.track_id ?? 'trk_a1';
+    }
+    const videoTr = project.timeline.tracks.find((t) => t.kind.startsWith('video'));
+    return videoTr?.track_id ?? 'trk_v1';
   }
 
   function nextClipId(prefix: string): string {

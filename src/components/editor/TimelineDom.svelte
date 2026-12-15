@@ -144,7 +144,7 @@
       targets.push({ target_id: `anchor:${a.anchor_id}`, time: a.song_time });
     }
     for (const r of project.timeline.markers.reversal_points) {
-      targets.push({ target_id: `rev:${r.point_id}`, time: r.tl_range.start });
+      targets.push({ target_id: `rev:${r.point_id}`, time: r.first_frame_time });
     }
     return targets;
   });
@@ -603,11 +603,11 @@
           <button
             type="button"
             class="marker-pin reversal"
-            style="left: {frameToX(rev.tl_range.start.num, pxPerSec, fps, scrollPx)}px"
-            title={`반전점 ${rev.cue_label} @ ${rev.tl_range.start.num}f`}
+            style="left: {frameToX(rev.first_frame_time.num, pxPerSec, fps, scrollPx)}px"
+            title={`반전점 ${rev.point_id} @ ${rev.first_frame_time.num}f`}
             onclick={(e) => {
               e.stopPropagation();
-              onSeek(rev.tl_range.start.num);
+              onSeek(rev.first_frame_time.num);
             }}
           >
             ⚑

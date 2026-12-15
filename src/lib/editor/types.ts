@@ -97,8 +97,7 @@ export interface JsonDialoguePause {
 
 export interface JsonReversalPoint {
   point_id: string;
-  tl_range: JsonTimeRange;
-  cue_label: string;
+  first_frame_time: JsonRationalTime;
 }
 
 export interface JsonMediaAsset {
@@ -332,6 +331,63 @@ export interface BootstrapResp {
   scrub_cache_enabled: boolean;
   keymap_raw: unknown;
   pending_human_checks: PendingHumanCheckItem[];
+  autorun?: string;
+  out_dir?: string;
+  machine_tag?: string;
+  cold_runs?: number;
+  warm_runs?: number;
+  measure_uncached_scrub?: boolean;
+}
+
+export interface ReopenReportDto {
+  ok: boolean;
+  store_dir: string;
+  current_rev: number;
+  state_hash: string;
+  frame_map_hash: string;
+  can_undo: boolean;
+  can_redo: boolean;
+  open_report: unknown;
+}
+
+export interface KeyPointerCaseResult {
+  case_id: string;
+  specimen: string;
+  ok: boolean;
+  keyboard_outcome_kind: string;
+  pointer_outcome_kind: string;
+  hashes_match: boolean;
+  frame_map_match: boolean;
+  undo_restored_match: boolean;
+  key_state_hash: string;
+  ptr_state_hash: string;
+  key_frame_map_hash: string;
+  ptr_frame_map_hash: string;
+  detail: string;
+}
+
+export interface ParitySuiteReport {
+  ok: boolean;
+  cases: KeyPointerCaseResult[];
+  dr01_presets_verified: string[];
+  ux20: Array<{
+    op_kind: string;
+    iterations: number;
+    missed_inputs: number;
+    position_error_frames: number;
+    drag_capture_residue: number;
+    state_hash_preserved: boolean;
+    ok: boolean;
+  }>;
+  ab_toggle_20: {
+    iterations: number;
+    rev_changes: number;
+    state_hash_changes: number;
+    playhead_drift_frames: number;
+    selection_drift: number;
+    focus_drift: number;
+    ok: boolean;
+  };
 }
 
 export interface EditOutcomeResp {

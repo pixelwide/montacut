@@ -167,6 +167,7 @@ export function controlPlayback(params: {
   action: 'play' | 'pause' | 'stop' | 'toggle';
   start_frame?: number;
   rate?: number;
+  duration_frames?: number;
 }): Promise<{ ok: boolean }> {
   return postJson('/api/detached/playback', params);
 }
@@ -181,24 +182,41 @@ export function toggleDetachedWindow(visible: boolean): Promise<{
 }
 
 export function sendWindowAction(
-  action: 'focus' | 'focus_main' | 'resize' | 'fullscreen' | 'restore' | 'hide_detached' | 'reopen_detached'
+  action:
+    | 'focus'
+    | 'focus_main'
+    | 'resize'
+    | 'fullscreen'
+    | 'restore'
+    | 'hide_detached'
+    | 'reopen_detached'
+    | 'scale_probe'
+    | 'monitor_info'
 ): Promise<{
   ok: boolean;
+  width: number;
+  height: number;
+  scale_factor: number;
+  fullscreen: boolean;
   detached_visible: boolean;
   focus_ok: boolean;
+  reopen_ms: number | null;
+  detail: string;
 }> {
   return postJson('/api/host_window', { action });
 }
 
 export interface DetachedWsTick {
-  kind: 'playback_tick' | 'detached_visibility' | 'detached_keydown';
+  kind: 'playback_tick' | 'playback_done' | 'detached_visibility' | 'detached_keydown';
   playhead_frame?: number;
+  frames_rendered?: number;
   audio_clock_ms?: number;
   av_drift_ms?: number;
   surface_present_ms?: number;
   decode_ms?: number;
   cache_hit?: boolean;
   dropped_frame?: boolean;
+  warmup_dropped?: boolean;
   audio_underrun?: boolean;
   playback_rate?: number;
   detached_visible?: boolean;
@@ -233,3 +251,62 @@ export function connectDetachedWs(onMessage: (tick: DetachedWsTick) => void): ()
 }
 
 export type HumanCheckRow = PendingHumanCheckItem;
+
+export async function reopenProjectStore(): Promise<import('./types').ReopenReportDto> {
+  return postJson('/api/project/reopen_store', {});
+}
+
+export async function runCoreParitySuite(): Promise<import('./types').ParitySuiteReport> {
+  return postJson('/api/u07/run_core_parity', {});
+}
+
+export async function writeU07Artifact(params: {
+  rel_path: string;
+  content: string;
+  append?: boolean;
+}): Promise<{ ok: boolean; path: string; bytes: number }> {
+  return postJson('/api/u07/write_artifact', params);
+}
+
+export async function captureDetachedPng(params: {
+  filename: string;
+  timeline_frame?: number;
+}): Promise<{
+  ok: boolean;
+  path: string;
+  width: number;
+  height: number;
+  source: string;
+  max_channel_diff_vs_ref: number | null;
+}> {
+  return postJson('/api/u07/capture_detached_png', params);
+}
+
+export async function exportHumanCheckPackage(params: {
+  items: PendingHumanCheckItem[];
+  notes?: string;
+  filename?: string;
+}): Promise<{
+  ok: boolean;
+  json_path: string;
+  markdown_path: string;
+  overall_status: string;
+}> {
+  return postJson('/api/u07/export_human_check', params);
+}
+
+export async function fetchSysMetrics(): Promise<{ rss_mb: number; cpu_pct: number }> {
+  const res = await fetch('/api/sys_metrics');
+  if (!res.ok) {
+    throw new Error(`/api/sys_metrics failed (${res.status})`);
+  }
+  return res.json();
+}
+
+export async function postHeartbeat(status: string): Promise<{ ok: boolean }> {
+  return postJson('/api/heartbeat', { status });
+}
+
+export async function postAutorunDone(): Promise<{ ok: boolean }> {
+  return postJson('/api/autorun_done', {});
+}

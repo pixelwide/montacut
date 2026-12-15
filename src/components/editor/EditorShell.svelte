@@ -20,6 +20,7 @@
     sendWindowAction,
     toggleDetachedWindow,
   } from '../../lib/editor/api';
+  import { runUiLoad400_500, runUiParityAndUx20 } from '../../lib/editor/u07Runner';
   import {
     createImeGuardState,
     evaluateImeKeyGuard,
@@ -117,9 +118,11 @@
   }
 
   onMount(async () => {
+    let loadedBoot: BootstrapResp | null = null;
     try {
       const data = await fetchBootstrap();
       applyBootstrap(data);
+      loadedBoot = data;
     } catch (err) {
       loadError = err instanceof Error ? err.message : '데스크톱 호스트(/api/bootstrap)에 연결할 수 없습니다.';
       statusBanner = '호스트 미연결 (/reference 에서 U01 셸 열기 가능)';
@@ -135,6 +138,12 @@
         if (tickMsg.playback_rate !== undefined) {
           playbackRate = tickMsg.playback_rate;
         }
+      } else if (tickMsg.kind === 'playback_done') {
+        isPlaying = false;
+        playbackRate = 1.0;
+        if (tickMsg.playhead_frame !== undefined) {
+          playheadFrame = tickMsg.playhead_frame;
+        }
       } else if (tickMsg.kind === 'detached_visibility' && boot) {
         boot = { ...boot, detached_visible: Boolean(tickMsg.detached_visible) };
       } else if (tickMsg.kind === 'detached_keydown' && tickMsg.code) {
@@ -148,6 +157,50 @@
         });
       }
     });
+
+    if (loadedBoot) {
+      const queryMode =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('autorun')
+          : null;
+      const mode = queryMode || loadedBoot.autorun || 'none';
+      const callbacks = {
+        onStatus: (text: string) => {
+          statusBanner = text;
+        },
+        onBootstrap: (next: BootstrapResp) => {
+          applyBootstrap(next);
+        },
+        onToggleModalPreview: (open: boolean, kind: 'ir09' | 'human' | 'none') => {
+          if (kind === 'human') {
+            humanDrawerOpen = open;
+          } else if (kind === 'ir09' && open && loadedBoot) {
+            conflictState = {
+              open: true,
+              kind: 'Rejected',
+              diagnostics: [],
+              restoreSelectionIds: ['clp_expr_F'],
+              restorePlayheadFrame: 300,
+            };
+          } else if (!open) {
+            humanDrawerOpen = false;
+            conflictState = null;
+          }
+        },
+      };
+      if (mode === 'parity_and_ux20') {
+        void runUiParityAndUx20(loadedBoot, callbacks);
+      } else if (mode === 'load_400_500') {
+        void runUiLoad400_500(loadedBoot, callbacks);
+      } else if (mode === 'all') {
+        void (async () => {
+          await runUiParityAndUx20(loadedBoot, callbacks);
+          if (boot) {
+            await runUiLoad400_500(boot, callbacks);
+          }
+        })();
+      }
+    }
   });
 
   onDestroy(() => {
@@ -414,7 +467,7 @@
     const points = [
       ...boot.project.timeline.markers.beats.map((b) => b.time.num),
       ...boot.project.timeline.markers.vocal_sync_anchors.map((a) => a.song_time.num),
-      ...boot.project.timeline.markers.reversal_points.map((r) => r.tl_range.start.num),
+      ...boot.project.timeline.markers.reversal_points.map((r) => r.first_frame_time.num),
     ].sort((a, b) => a - b);
     const target = forward
       ? points.find((f) => f > playheadFrame) ?? points[0]
@@ -934,11 +987,34 @@
       checks={boot.pending_human_checks}
       hashes={boot.hashes}
       sequenceKind={boot.project.timeline.sequence.kind}
+      playheadFrame={playheadFrame}
+      avDriftMs={avDriftMs}
+      decodeMs={decodeMs}
+      presentMs={presentMs}
+      isPlaying={isPlaying}
+      showSafeArea={showSafeArea}
+      onToggleSafeArea={() => {
+        showSafeArea = !showSafeArea;
+        void presentAt(playheadFrame);
+      }}
+      onToggleReferencePlay={async () => {
+        if (isPlaying) {
+          await controlPlayback({ action: 'stop' });
+          isPlaying = false;
+        } else {
+          await controlPlayback({
+            action: 'play',
+            start_frame: playheadFrame,
+            rate: 1.0,
+            duration_frames: 1800,
+          });
+          isPlaying = true;
+        }
+      }}
       onLoadSpecimen={async (kind) => {
         try {
           const next = await loadSpecimen(kind);
           applyBootstrap(next);
-          humanDrawerOpen = false;
         } catch (err) {
           statusBanner = err instanceof Error ? err.message : '시편 로드 실패';
         }

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { exportHumanCheckPackage, sendWindowAction, toggleDetachedWindow } from '../../lib/editor/api';
+  import { createImeGuardState, evaluateImeKeyGuard, onCompositionEnd, onCompositionStart } from '../../lib/editor/imeGuard';
   import type { FourStateHashes, PendingHumanCheckItem } from '../../lib/editor/types';
 
   interface Props {
@@ -6,22 +8,94 @@
     checks: PendingHumanCheckItem[];
     hashes: FourStateHashes;
     sequenceKind: 'mv' | 'shorts';
+    playheadFrame: number;
+    avDriftMs: number;
+    decodeMs: number;
+    presentMs: number;
+    isPlaying: boolean;
+    showSafeArea: boolean;
+    onToggleSafeArea: () => void;
+    onToggleReferencePlay: () => void;
     onLoadSpecimen: (kind: 'mv_v0' | 'shorts_v0' | 'tl400' | 'tl500') => void;
     onClose: () => void;
   }
 
-  let { open, checks, hashes, sequenceKind, onLoadSpecimen, onClose }: Props = $props();
+  let {
+    open,
+    checks,
+    hashes,
+    sequenceKind,
+    playheadFrame,
+    avDriftMs,
+    decodeMs,
+    presentMs,
+    isPlaying,
+    showSafeArea,
+    onToggleSafeArea,
+    onToggleReferencePlay,
+    onLoadSpecimen,
+    onClose,
+  }: Props = $props();
+
+  const imeCheck = createImeGuardState();
+  let imeStatusText = $state('IDLE');
+  let imeLeakCount = $state(0);
+  let imeSample = $state('');
+  let windowProbeResult = $state('프로브 미실행');
+  let notes = $state('');
+  let exportStatus = $state('');
+
+  function handleImeKeyDown(e: KeyboardEvent) {
+    const decision = evaluateImeKeyGuard(
+      {
+        code: e.code,
+        key: e.key,
+        keyCode: e.keyCode,
+        isComposing: e.isComposing,
+        metaKey: e.metaKey,
+        ctrlKey: e.ctrlKey,
+        target: e.currentTarget as HTMLElement | null,
+      },
+      imeCheck,
+    );
+    if ((imeCheck.isComposing || e.isComposing) && decision.action === 'allow_shortcut') {
+      imeLeakCount += 1;
+    }
+    imeStatusText = imeCheck.isComposing ? 'COMPOSING (단축키 차단 중)' : 'IDLE';
+  }
+
+  async function probeWindow() {
+    try {
+      const rep = await sendWindowAction('monitor_info');
+      windowProbeResult = `${rep.width}x${rep.height} · scale=${rep.scale_factor.toFixed(2)} · fullscreen=${rep.fullscreen} · ${rep.detail}`;
+    } catch (err) {
+      windowProbeResult = err instanceof Error ? err.message : '프로브 실패';
+    }
+  }
+
+  async function exportSupportPackage() {
+    try {
+      const res = await exportHumanCheckPackage({
+        items: checks,
+        notes,
+        filename: 'human_check_package',
+      });
+      exportStatus = `저장 완료 (${res.overall_status}): ${res.json_path}`;
+    } catch (err) {
+      exportStatus = err instanceof Error ? err.message : '내보내기 실패';
+    }
+  }
 </script>
 
 {#if open}
   <div class="modal-backdrop" role="presentation">
     <div class="drawer" role="dialog" aria-modal="true" data-testid="human-check-drawer">
       <header class="drawer-head">
-        <h3>사람 판정 항목 (`PENDING_HUMAN_CHECK`) & 시편 전환</h3>
+        <h3>사람 판정 지원 패키지 (`PENDING_HUMAN_CHECK`) & 실창 확인 도우미</h3>
         <button type="button" class="close-btn" onclick={onClose}>닫기</button>
       </header>
       <p class="notice">
-        H-01 ~ H-04 항목은 자동화로 통과 처리하지 않으며 실제 맥 실창에서 사람이 직접 확인합니다.
+        H-01 ~ H-04 항목은 자동화로 통과(PASS)를 대체·위장하지 않습니다. 아래 보조 도구를 사용해 실제 맥 실창에서 확인한 뒤 기록 양식을 저장하세요.
       </p>
 
       <ul class="check-list">
@@ -35,14 +109,82 @@
         {/each}
       </ul>
 
-      <div class="specimen-bar">
-        <span>현재 시편: <strong>{sequenceKind.toUpperCase()}</strong></span>
-        <div class="btns">
-          <button type="button" onclick={() => onLoadSpecimen('mv_v0')}>MV 900f (1344×768)</button>
-          <button type="button" onclick={() => onLoadSpecimen('shorts_v0')}>Shorts 450f (1080×1920)</button>
-          <button type="button" onclick={() => onLoadSpecimen('tl400')}>TL400 (매니페스트 필요)</button>
-          <button type="button" onclick={() => onLoadSpecimen('tl500')}>TL500 (매니페스트 필요)</button>
+      <div class="support-grid">
+        <div class="support-card">
+          <div class="card-title">H-01 · 리타임/립싱크 + 한글 IME 3중 가드 확인</div>
+          <div class="card-row">
+            <input
+              type="text"
+              class="ime-input"
+              placeholder="한글 조합 중 Space/J/K/L/B 누수 여부 입력..."
+              bind:value={imeSample}
+              oncompositionstart={() => {
+                onCompositionStart(imeCheck);
+                imeStatusText = 'COMPOSING (단축키 차단 중)';
+              }}
+              oncompositionend={() => {
+                onCompositionEnd(imeCheck);
+                imeStatusText = 'COOLDOWN -> IDLE';
+              }}
+              onkeydown={handleImeKeyDown}
+            />
+          </div>
+          <div class="card-meta">
+            IME: <strong>{imeStatusText}</strong> · 가드 누수: <strong>{imeLeakCount}</strong>건
+          </div>
         </div>
+
+        <div class="support-card">
+          <div class="card-title">H-02 · 다해상도 실창 가독성 & 90% Safe Area</div>
+          <div class="btns">
+            <button type="button" onclick={probeWindow}>해상도·스케일 프로브</button>
+            <button type="button" onclick={onToggleSafeArea}>
+              Safe Area ({showSafeArea ? 'ON' : 'OFF'})
+            </button>
+            <button type="button" onclick={() => void sendWindowAction('resize')}>표준 크기 복원</button>
+          </div>
+          <div class="card-meta">{windowProbeResult}</div>
+        </div>
+
+        <div class="support-card">
+          <div class="card-title">H-03 · 실제 작업감 & 60초 A/V 기준 재생</div>
+          <div class="btns">
+            <button type="button" onclick={onToggleReferencePlay}>
+              {isPlaying ? '기준 재생 정지' : '60초 기준 재생 시작'}
+            </button>
+            <button type="button" onclick={() => void toggleDetachedWindow(true)}>분리 Metal 창 보이기</button>
+          </div>
+          <div class="card-meta">
+            frame={playheadFrame} · av_drift={avDriftMs.toFixed(2)}ms · decode={decodeMs.toFixed(2)}ms · present={presentMs.toFixed(2)}ms
+          </div>
+        </div>
+
+        <div class="support-card">
+          <div class="card-title">H-04 · MV/Shorts 종횡비 & 크롭/레터박스 시편 전환</div>
+          <div class="btns">
+            <button type="button" onclick={() => onLoadSpecimen('mv_v0')}>MV 900f (1344×768)</button>
+            <button type="button" onclick={() => onLoadSpecimen('shorts_v0')}>Shorts 450f (1080×1920)</button>
+            <button type="button" onclick={() => onLoadSpecimen('tl400')}>TL400</button>
+            <button type="button" onclick={() => onLoadSpecimen('tl500')}>TL500</button>
+          </div>
+          <div class="card-meta">현재 시편: <strong>{sequenceKind.toUpperCase()}</strong></div>
+        </div>
+      </div>
+
+      <div class="export-row">
+        <textarea
+          rows="2"
+          placeholder="확인자 관찰 메모 (사람 확인 전까지 상태는 항상 PENDING_HUMAN_CHECK로 저장됨)"
+          bind:value={notes}
+        ></textarea>
+        <div class="btns">
+          <button type="button" onclick={exportSupportPackage}>
+            확인 지원 패키지 저장 (PENDING_HUMAN_CHECK)
+          </button>
+        </div>
+        {#if exportStatus}
+          <div class="export-status">{exportStatus}</div>
+        {/if}
       </div>
 
       <div class="hashes-box">
@@ -65,7 +207,9 @@
     z-index: 60;
   }
   .drawer {
-    width: min(680px, 92vw);
+    width: min(820px, 94vw);
+    max-height: 92vh;
+    overflow-y: auto;
     background: #141925;
     border: 1px solid #3b4c6b;
     border-radius: 10px;
@@ -115,11 +259,49 @@
     color: #fde68a;
     border: 1px solid #d97706;
   }
-  .specimen-bar {
+  .support-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 8px;
+  }
+  .support-card {
+    background: #0d121c;
+    border: 1px solid #253247;
+    border-radius: 6px;
+    padding: 10px;
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .card-title {
     font-size: 12px;
+    font-weight: 600;
+    color: #93c5fd;
+  }
+  .card-row {
+    display: flex;
+    gap: 6px;
+  }
+  .ime-input,
+  textarea {
+    width: 100%;
+    box-sizing: border-box;
+    background: #090d16;
+    color: #f8fafc;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .card-meta,
+  .export-status {
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .export-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
   .btns {
     display: flex;

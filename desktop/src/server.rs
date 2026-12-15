@@ -1,7 +1,10 @@
 use crate::audio_out::CoreAudioPlayer;
 use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
 use crate::metal_preview::DetachedMetalSurface;
-use crate::project_host::{PreRenderStatusDto, PreviewBranchSlot, ProjectHost};
+use crate::project_host::{PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto};
+use crate::u07_harness::{
+    ParitySuiteReport, build_human_check_template, run_core_parity_suite,
+};
 use crate::{CanvasSpec, PlaybackManifest, TelemetryRecord, fps_to_f64, project_canvas};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path as AxumPath, Query, State};
@@ -43,6 +46,11 @@ pub struct HostRuntimeConfig {
     pub media_root: Option<PathBuf>,
     pub manifest_dir: Option<PathBuf>,
     pub keymap_file: Option<PathBuf>,
+    pub out_dir: Option<PathBuf>,
+    pub machine_tag: String,
+    pub cold_runs: u32,
+    pub warm_runs: u32,
+    pub measure_uncached_scrub: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -290,6 +298,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/bootstrap", get(api_bootstrap))
         .route("/api/project/open", post(api_project_open))
         .route("/api/project/save", post(api_project_save))
+        .route("/api/project/reopen_store", post(api_project_reopen_store))
         .route("/api/project/load_specimen", post(api_load_specimen))
         .route("/api/session/intent", post(api_session_intent))
         .route("/api/session/preview_impact", post(api_preview_impact))
@@ -317,6 +326,10 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/host_window", post(api_host_window))
         .route("/api/sys_metrics", get(api_sys_metrics))
         .route("/api/telemetry", post(api_telemetry))
+        .route("/api/u07/run_core_parity", post(api_u07_run_core_parity))
+        .route("/api/u07/write_artifact", post(api_u07_write_artifact))
+        .route("/api/u07/capture_detached_png", post(api_u07_capture_detached_png))
+        .route("/api/u07/export_human_check", post(api_u07_export_human_check))
         .route("/api/heartbeat", post(api_heartbeat))
         .route("/api/autorun_done", post(api_autorun_done))
         .route("/ws/detached", get(ws_detached))
@@ -468,6 +481,12 @@ struct BootstrapResp {
     scrub_cache_enabled: bool,
     keymap_raw: Option<serde_json::Value>,
     pending_human_checks: Vec<PendingHumanCheckItem>,
+    autorun: String,
+    out_dir: String,
+    machine_tag: String,
+    cold_runs: u32,
+    warm_runs: u32,
+    measure_uncached_scrub: bool,
 }
 
 fn default_human_checks() -> Vec<PendingHumanCheckItem> {
@@ -519,6 +538,12 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
 
+    let out_dir = state
+        .config
+        .out_dir
+        .clone()
+        .unwrap_or_else(|| state.config.cache_dir.join("u07_out"));
+
     Ok(BootstrapResp {
         project,
         view_state,
@@ -537,6 +562,12 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         scrub_cache_enabled: state.compositor.decoders.scrub_cache_enabled(),
         keymap_raw,
         pending_human_checks: default_human_checks(),
+        autorun: state.config.autorun.clone(),
+        out_dir: out_dir.display().to_string(),
+        machine_tag: state.config.machine_tag.clone(),
+        cold_runs: state.config.cold_runs,
+        warm_runs: state.config.warm_runs,
+        measure_uncached_scrub: state.config.measure_uncached_scrub,
     })
 }
 
@@ -1222,6 +1253,7 @@ struct PlaybackReq {
     action: String, // play | pause | stop | toggle
     start_frame: Option<i64>,
     rate: Option<f64>, // 1.0, 2.0, -1.0 (J muted reverse)
+    duration_frames: Option<i64>,
 }
 
 async fn api_detached_playback(
@@ -1297,6 +1329,10 @@ async fn api_detached_playback(
     let fps = proj.timeline.sequence.fps;
     let fps_val = fps_to_f64(fps);
     let max_frame = proj.timeline.sequence.target_duration.num.max(1);
+    let end_limit = req
+        .duration_frames
+        .map(|d| (start_f + d.max(1)).min(max_frame))
+        .unwrap_or(max_frame);
     let cuts: BTreeSet<i64> = proj
         .timeline
         .clips
@@ -1407,7 +1443,7 @@ async fn api_detached_playback(
 
             let step = if cur_rate < 0.0 { -1 } else { 1 };
             let next_f = current_f + step;
-            if next_f < 0 || next_f > max_frame {
+            if next_f < 0 || next_f > end_limit {
                 st.playback_running.store(false, Ordering::Release);
                 break;
             }
@@ -1419,6 +1455,14 @@ async fn api_detached_playback(
         }
         st.audio_player.stop();
         st.compositor.decoders.close_pipes();
+        let _ = st.detached_tx.send(
+            serde_json::json!({
+                "kind": "playback_done",
+                "playhead_frame": current_f,
+                "frames_rendered": seq_num.saturating_sub(1),
+            })
+            .to_string(),
+        );
     });
 
     Ok(Json(SimpleOk { ok: true }))
@@ -1592,6 +1636,304 @@ async fn api_autorun_done(State(state): State<Arc<ServerState>>) -> Json<SimpleO
     state.audio_player.stop();
     let _ = state.event_proxy.send_event(HostEvent::Shutdown);
     Json(SimpleOk { ok: true })
+}
+
+fn server_out_dir(state: &ServerState) -> PathBuf {
+    state
+        .config
+        .out_dir
+        .clone()
+        .unwrap_or_else(|| state.config.cache_dir.join("u07_out"))
+}
+
+async fn api_project_reopen_store(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<ReopenReportDto>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let rep = host
+        .reopen_store_from_disk()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    state
+        .compositor
+        .decoders
+        .register_project_assets(host.session.project(), host.media_root.as_deref());
+    Ok(Json(rep))
+}
+
+async fn api_u07_run_core_parity(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<ParitySuiteReport>, (StatusCode, String)> {
+    state.touch_activity();
+    let out_root = server_out_dir(&state);
+    let store_root = out_root.join("stores").join("core_parity");
+    let resolve_rel = |rel: &str| {
+        let direct = PathBuf::from(rel);
+        if direct.exists() {
+            direct
+        } else {
+            PathBuf::from("..").join(rel)
+        }
+    };
+    let mv_path = resolve_rel("fixtures/synthetic/exchange/mv_v0.project.json");
+    let shorts_path = resolve_rel("fixtures/synthetic/exchange/shorts.project.json");
+    let report = run_core_parity_suite(&mv_path, &shorts_path, &store_root)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let artifact_path = out_root.join("raw").join("core_parity_ux20.json");
+    if let Some(p) = artifact_path.parent() {
+        fs::create_dir_all(p)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+    let body = serde_json::to_vec_pretty(&report)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    fs::write(&artifact_path, body)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(report))
+}
+
+#[derive(Deserialize)]
+struct WriteArtifactReq {
+    rel_path: String,
+    content: String,
+    #[serde(default)]
+    append: bool,
+}
+
+#[derive(Serialize)]
+struct WriteArtifactResp {
+    ok: bool,
+    path: String,
+    bytes: usize,
+}
+
+async fn api_u07_write_artifact(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<WriteArtifactReq>,
+) -> Result<Json<WriteArtifactResp>, (StatusCode, String)> {
+    state.touch_activity();
+    if !is_safe_relative_path(&req.rel_path) {
+        return Err((StatusCode::BAD_REQUEST, "unsafe relative artifact path".into()));
+    }
+    let target = server_out_dir(&state).join(&req.rel_path);
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+    let bytes = req.content.as_bytes();
+    if req.append {
+        let mut f = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&target)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        f.write_all(bytes)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    } else {
+        fs::write(&target, bytes)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+    Ok(Json(WriteArtifactResp {
+        ok: true,
+        path: target.display().to_string(),
+        bytes: bytes.len(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct CapturePngReq {
+    filename: String,
+    timeline_frame: Option<i64>,
+}
+
+#[derive(Serialize)]
+struct CapturePngResp {
+    ok: bool,
+    path: String,
+    width: u32,
+    height: u32,
+    source: String,
+    max_channel_diff_vs_ref: Option<u8>,
+}
+
+async fn api_u07_capture_detached_png(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<CapturePngReq>,
+) -> Result<Json<CapturePngResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let clean = req.filename.replace(['/', '\\'], "_");
+    if clean.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "empty filename".into()));
+    }
+    let screen_path = server_out_dir(&state).join("screens").join(&clean);
+    if let Some(p) = screen_path.parent() {
+        fs::create_dir_all(p)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+
+    let last_img = if let Ok(sg) = state.detached_surface.lock() {
+        sg.as_ref()
+            .and_then(|s| s.last_rgba_handle().lock().ok().and_then(|g| g.clone()))
+    } else {
+        None
+    };
+
+    let (proj, branch_badge) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (
+            host.session.project().clone(),
+            host.session
+                .view_state()
+                .preview_branch_id
+                .as_ref()
+                .map(|id| format!("AB:{}", id.chars().take(8).collect::<String>())),
+        )
+    };
+
+    let (img, source, max_diff) = match last_img {
+        Some(surface_img) => {
+            let max_diff = if let Some(tf) = req.timeline_frame {
+                let flags = PreviewRenderFlags {
+                    sequential: false,
+                    cache_override: None,
+                    show_safe_area: state.show_safe_area.load(Ordering::Acquire),
+                    show_timecode: state.show_timecode.load(Ordering::Acquire),
+                    show_subtitles: state.show_subtitles.load(Ordering::Acquire),
+                    active_branch_badge: branch_badge.as_deref(),
+                };
+                state
+                    .compositor
+                    .render_timeline_frame(&proj, tf, flags)
+                    .ok()
+                    .map(|(ref_img, _, _)| {
+                        if ref_img.data.len() != surface_img.data.len() {
+                            255u8
+                        } else {
+                            ref_img
+                                .data
+                                .iter()
+                                .zip(surface_img.data.iter())
+                                .map(|(a, b)| a.abs_diff(*b))
+                                .max()
+                                .unwrap_or(0)
+                        }
+                    })
+            } else {
+                None
+            };
+            (surface_img, "detached_metal_last_rgba".to_string(), max_diff)
+        }
+        None => {
+            let tf = req.timeline_frame.unwrap_or(0);
+            let flags = PreviewRenderFlags {
+                sequential: false,
+                cache_override: None,
+                show_safe_area: state.show_safe_area.load(Ordering::Acquire),
+                show_timecode: state.show_timecode.load(Ordering::Acquire),
+                show_subtitles: state.show_subtitles.load(Ordering::Acquire),
+                active_branch_badge: branch_badge.as_deref(),
+            };
+            let (ref_img, _, _) = state
+                .compositor
+                .render_timeline_frame(&proj, tf, flags)
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            (ref_img, "compositor_fallback".to_string(), Some(0))
+        }
+    };
+
+    let mut png_bytes = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, img.width, img.height);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc
+            .write_header()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        writer
+            .write_image_data(&img.data)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+    fs::write(&screen_path, png_bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(CapturePngResp {
+        ok: true,
+        path: screen_path.display().to_string(),
+        width: img.width,
+        height: img.height,
+        source,
+        max_channel_diff_vs_ref: max_diff,
+    }))
+}
+
+#[derive(Deserialize)]
+struct ExportHumanCheckReq {
+    items: serde_json::Value,
+    notes: Option<String>,
+    filename: Option<String>,
+}
+
+#[derive(Serialize)]
+struct ExportHumanCheckResp {
+    ok: bool,
+    json_path: String,
+    markdown_path: String,
+    overall_status: String,
+}
+
+async fn api_u07_export_human_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ExportHumanCheckReq>,
+) -> Result<Json<ExportHumanCheckResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let out_dir = server_out_dir(&state).join("summary");
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let base_name = req
+        .filename
+        .unwrap_or_else(|| "human_check_package".to_string())
+        .replace(['/', '\\'], "_");
+    let json_path = out_dir.join(format!("{base_name}.json"));
+    let md_path = out_dir.join(format!("{base_name}.md"));
+
+    let payload = build_human_check_template(
+        &state.config.machine_tag,
+        req.items,
+        req.notes.as_deref(),
+    );
+    let json_bytes = serde_json::to_vec_pretty(&payload)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    fs::write(&json_path, json_bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let notes_str = req.notes.unwrap_or_default();
+    let md = format!(
+        "# Montacut U07 Human Check Record (`PENDING_HUMAN_CHECK`)\n\n\
+         - machine_tag: `{}`\n\
+         - overall_status: `PENDING_HUMAN_CHECK` (automated check NEVER replaces human review)\n\
+         - notes: {}\n\n\
+         | ID | 항목 | 판정 (`PENDING_HUMAN_CHECK` / `PASS` / `FAIL`) | 확인자 메모 |\n\
+         |---|---|---|---|\n\
+         | H-01 | 리타임·립싱크 보컬/안무 인지 정합성 + 한글 IME 실감 확인 | PENDING_HUMAN_CHECK | |\n\
+         | H-02 | 다해상도 실창 가독성 및 90% Safe Area 여백 확인 | PENDING_HUMAN_CHECK | |\n\
+         | H-03 | 실제 편집 작업 중 키보드/마우스 조작감 및 60s A/V 체감 동기 | PENDING_HUMAN_CHECK | |\n\
+         | H-04 | Shorts/MV 다화면 종횡비 크롭·레터박스 정책 확인 | PENDING_HUMAN_CHECK | |\n",
+        state.config.machine_tag,
+        if notes_str.is_empty() { "-" } else { &notes_str }
+    );
+    fs::write(&md_path, md)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(ExportHumanCheckResp {
+        ok: true,
+        json_path: json_path.display().to_string(),
+        markdown_path: md_path.display().to_string(),
+        overall_status: "PENDING_HUMAN_CHECK".to_string(),
+    }))
 }
 
 async fn ws_detached(ws: WebSocketUpgrade, State(state): State<Arc<ServerState>>) -> Response {

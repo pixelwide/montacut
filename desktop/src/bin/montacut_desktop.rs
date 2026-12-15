@@ -151,6 +151,11 @@ fn main() {
     let mut media_root: Option<PathBuf> = None;
     let mut manifest_dir: Option<PathBuf> = None;
     let mut keymap_file: Option<PathBuf> = None;
+    let mut out_dir: Option<PathBuf> = None;
+    let mut machine_tag = "unspecified".to_string();
+    let mut cold_runs = 1u32;
+    let mut warm_runs = 3u32;
+    let mut measure_uncached_scrub = true;
 
     let mut i = 0;
     while i < args.len() {
@@ -194,6 +199,28 @@ fn main() {
                 i += 1;
                 keymap_file = Some(PathBuf::from(args.get(i).expect("--keymap-file value")));
             }
+            "--out-dir" => {
+                i += 1;
+                out_dir = Some(PathBuf::from(args.get(i).expect("--out-dir value")));
+            }
+            "--machine-tag" => {
+                i += 1;
+                machine_tag = args.get(i).expect("--machine-tag value").clone();
+            }
+            "--cold-runs" => {
+                i += 1;
+                cold_runs = args.get(i).expect("--cold-runs value").parse().expect("u32");
+            }
+            "--warm-runs" => {
+                i += 1;
+                warm_runs = args.get(i).expect("--warm-runs value").parse().expect("u32");
+            }
+            "--measure-uncached-scrub" => {
+                measure_uncached_scrub = true;
+            }
+            "--skip-uncached-scrub" => {
+                measure_uncached_scrub = false;
+            }
             "--watchdog-secs" => {
                 i += 1;
                 watchdog_secs = args
@@ -229,6 +256,11 @@ fn main() {
         media_root,
         manifest_dir,
         keymap_file,
+        out_dir,
+        machine_tag,
+        cold_runs,
+        warm_runs,
+        measure_uncached_scrub,
     };
 
     disable_macos_app_nap();

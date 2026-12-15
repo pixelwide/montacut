@@ -1,3 +1,4 @@
+use crate::u07_harness::register_default_readonly_ab;
 use montacut_core::command::{
     CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, SessionViewIntent,
     UndoRedoOutcome, normalize_keyboard, normalize_pointer,
@@ -27,6 +28,18 @@ pub struct PreRenderStatusDto {
     pub ok: bool,
     pub diagnostics: Vec<DiagnosticEnvelope>,
     pub note: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ReopenReportDto {
+    pub ok: bool,
+    pub store_dir: String,
+    pub current_rev: i64,
+    pub state_hash: String,
+    pub frame_map_hash: String,
+    pub can_undo: bool,
+    pub can_redo: bool,
+    pub open_report: StoreOpenReport,
 }
 
 pub struct ProjectHost {
@@ -60,6 +73,7 @@ impl ProjectHost {
                 }
                 let saved_rev = session.project().current_rev;
                 let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
+                register_default_readonly_ab(&mut session);
                 return Ok(Self {
                     session,
                     store: Some(store),
@@ -70,9 +84,11 @@ impl ProjectHost {
                 });
             }
             if let Some(p_path) = project_path {
-                let (store, session, report) = ProjectStore::init_from_project_file(sdir, p_path)
-                    .map_err(|e| format!("init_from_project_file: {e}"))?;
+                let (store, mut session, report) =
+                    ProjectStore::init_from_project_file(sdir, p_path)
+                        .map_err(|e| format!("init_from_project_file: {e}"))?;
                 let saved_rev = session.project().current_rev;
+                register_default_readonly_ab(&mut session);
                 return Ok(Self {
                     session,
                     store: Some(store),
@@ -92,10 +108,11 @@ impl ProjectHost {
             if store_target.exists() {
                 std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
             }
-            let (store, session, report) =
+            let (store, mut session, report) =
                 ProjectStore::init_from_project_file(&store_target, p_path)
                     .map_err(|e| format!("init_from_project_file: {e}"))?;
             let saved_rev = session.project().current_rev;
+            register_default_readonly_ab(&mut session);
             return Ok(Self {
                 session,
                 store: Some(store),
@@ -115,7 +132,8 @@ impl ProjectHost {
             if store_target.exists() {
                 std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
             }
-            let session = Session::new(project);
+            let mut session = Session::new(project);
+            register_default_readonly_ab(&mut session);
             let (store, _meta) = ProjectStore::init_handle(&store_target, &session)
                 .map_err(|e| format!("init_handle: {e}"))?;
             let saved_rev = session.project().current_rev;
@@ -143,8 +161,9 @@ impl ProjectHost {
         if store_target.exists() {
             std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
         }
-        let (store, session, report) = ProjectStore::init_from_project_file(&store_target, path)
+        let (store, mut session, report) = ProjectStore::init_from_project_file(&store_target, path)
             .map_err(|e| format!("open project {}: {e}", path.display()))?;
+        register_default_readonly_ab(&mut session);
         self.last_saved_rev = session.project().current_rev;
         self.session = session;
         self.store = Some(store);
@@ -158,7 +177,8 @@ impl ProjectHost {
         if store_target.exists() {
             std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
         }
-        let session = Session::new(project);
+        let mut session = Session::new(project);
+        register_default_readonly_ab(&mut session);
         let (store, _meta) = ProjectStore::init_handle(&store_target, &session)
             .map_err(|e| format!("init_handle: {e}"))?;
         self.last_saved_rev = session.project().current_rev;
@@ -167,6 +187,44 @@ impl ProjectHost {
         self.store_dir = Some(store_target);
         self.open_report = None;
         Ok(())
+    }
+
+    /// Drops active ProjectStore handle and reopens cleanly from disk (`MV-X4-PROD`).
+    pub fn reopen_store_from_disk(&mut self) -> Result<ReopenReportDto, String> {
+        let sdir = self
+            .store_dir
+            .clone()
+            .ok_or_else(|| "no active store_dir to reopen".to_string())?;
+        drop(self.store.take());
+        let (store, mut session, report) =
+            ProjectStore::open_store(&sdir).map_err(|e| format!("reopen open_store: {e}"))?;
+        if let Some(ref mr) = self.media_root
+            && mr.exists()
+        {
+            let mut p = session.project().clone();
+            let _ = scan_project_media_on_disk(&mut p, mr);
+        }
+        let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
+        register_default_readonly_ab(&mut session);
+        let current_rev = session.project().current_rev;
+        let state_hash = session.state_hash().map_err(|e| e.to_string())?;
+        let frame_map_hash = session.frame_map_hash().map_err(|e| e.to_string())?;
+        let can_undo = !session.undo_stack().is_empty();
+        let can_redo = !session.redo_stack().is_empty();
+        self.last_saved_rev = current_rev;
+        self.session = session;
+        self.store = Some(store);
+        self.open_report = Some(report.clone());
+        Ok(ReopenReportDto {
+            ok: true,
+            store_dir: sdir.display().to_string(),
+            current_rev,
+            state_hash,
+            frame_map_hash,
+            can_undo,
+            can_redo,
+            open_report: report,
+        })
     }
 
     pub fn is_dirty(&self) -> bool {
