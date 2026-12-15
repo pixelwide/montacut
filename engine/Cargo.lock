@@ -91,6 +91,7 @@ version = "0.1.0"
 dependencies = [
  "montacut-core",
  "montacut-ir",
+ "montacut-media",
  "serde",
  "serde_json",
  "sha2",
@@ -110,6 +111,17 @@ dependencies = [
 name = "montacut-ir"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "montacut-media"
+version = "0.1.0"
+dependencies = [
+ "montacut-core",
+ "montacut-ir",
  "serde",
  "serde_json",
  "sha2",

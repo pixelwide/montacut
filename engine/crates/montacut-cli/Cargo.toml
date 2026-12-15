@@ -8,6 +8,7 @@ publish.workspace = true
 [dependencies]
 montacut-ir = { path = "../montacut-ir" }
 montacut-core = { path = "../montacut-core" }
+montacut-media = { path = "../montacut-media" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

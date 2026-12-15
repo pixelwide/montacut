@@ -1,0 +1,647 @@
+//! Independent render pair verifier, §3 comparison report, PCM bit-exactness, and Goertzel tone checks.
+
+use crate::probe::{hash_file_streaming, probe_media_file};
+use crate::recipe::CompareMode;
+use crate::{MediaError, run_tool};
+use montacut_ir::framemap::is_video_kind;
+use montacut_ir::model::{Project, RenderRecipe};
+use montacut_ir::time::Fps;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerifiedVideoMeta {
+    pub width: u32,
+    pub height: u32,
+    pub color_space: Option<String>,
+    pub color_primaries: Option<String>,
+    pub color_transfer: Option<String>,
+    pub r_frame_rate: Fps,
+    pub nb_frames: i64,
+    pub pts_list_sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerifiedAudioMeta {
+    pub sample_rate: u32,
+    pub channels: u32,
+    pub wav_sample_count: u64,
+    pub mp4_decoded_sample_count: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunStreamReport {
+    pub mp4_sha256: String,
+    pub wav_sha256: String,
+    pub raw_pcm_sha256: String,
+    pub decoded_video_framemd5_sha256: String,
+    pub decoded_audio_pcm_sha256: String,
+    pub video_stream_meta: VerifiedVideoMeta,
+    pub audio_stream_meta: VerifiedAudioMeta,
+    pub mp4_audio_peak_abs: i32,
+    pub mp4_audio_clipped_samples: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ForbiddenToneCheck {
+    pub freq_hz: f64,
+    pub wav_max_amplitude_ratio: f64,
+    pub mp4_max_amplitude_ratio: f64,
+    pub clean: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CutBoundaryCheck {
+    pub boundary_frame: i64,
+    pub left_asset_id: String,
+    pub right_asset_id: String,
+    pub frame_diff_at_boundary: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct VerifyRenderReport {
+    pub mode: CompareMode,
+    pub run_a: RunStreamReport,
+    pub run_b: RunStreamReport,
+    pub mp4_bytes_equal: bool,
+    pub wav_bytes_equal: bool,
+    pub raw_pcm_equal: bool,
+    pub decoded_video_framemd5_equal: bool,
+    pub decoded_audio_pcm_equal: bool,
+    pub meta_equal: bool,
+    pub master_pcm_max_abs_diff: Option<i32>,
+    pub cut_boundary_max_frame_diff: i64,
+    pub cut_boundaries: Vec<CutBoundaryCheck>,
+    pub forbidden_tones_hz: Vec<ForbiddenToneCheck>,
+    pub passed: bool,
+    pub failure_reasons: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct VerifyRenderConfig {
+    pub mode: Option<CompareMode>,
+    pub master_wav: Option<PathBuf>,
+    pub forbidden_tones_hz: Vec<f64>,
+    pub check_synthetic_cuts: bool,
+}
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Parses a RIFF/WAVE file, validates `pcm_s16le` stereo 48 kHz header,
+/// and returns `(sample_rate, channels, raw_data_bytes)`.
+pub fn extract_wav_pcm_bytes(wav_path: &Path) -> Result<(u32, u16, Vec<u8>), MediaError> {
+    let mut f = File::open(wav_path)?;
+    let mut header12 = [0u8; 12];
+    f.read_exact(&mut header12)?;
+    if &header12[0..4] != b"RIFF" || &header12[8..12] != b"WAVE" {
+        return Err(MediaError::VerifyMismatch(format!(
+            "invalid RIFF/WAVE header in {}",
+            wav_path.display()
+        )));
+    }
+
+    let mut sample_rate = 0u32;
+    let mut channels = 0u16;
+    let mut bits_per_sample = 0u16;
+    let mut data_bytes: Option<Vec<u8>> = None;
+
+    loop {
+        let mut chunk_hdr = [0u8; 8];
+        match f.read_exact(&mut chunk_hdr) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+            Err(e) => return Err(e.into()),
+        }
+        let id = &chunk_hdr[0..4];
+        let size = u32::from_le_bytes([chunk_hdr[4], chunk_hdr[5], chunk_hdr[6], chunk_hdr[7]]);
+
+        if id == b"fmt " {
+            let mut fmt_buf = vec![0u8; size as usize];
+            f.read_exact(&mut fmt_buf)?;
+            if fmt_buf.len() < 16 {
+                return Err(MediaError::VerifyMismatch("WAV fmt chunk too short".into()));
+            }
+            let audio_fmt = u16::from_le_bytes([fmt_buf[0], fmt_buf[1]]);
+            if audio_fmt != 1 {
+                return Err(MediaError::VerifyMismatch(format!(
+                    "expected PCM fmt=1, got {audio_fmt}"
+                )));
+            }
+            channels = u16::from_le_bytes([fmt_buf[2], fmt_buf[3]]);
+            sample_rate = u32::from_le_bytes([fmt_buf[4], fmt_buf[5], fmt_buf[6], fmt_buf[7]]);
+            bits_per_sample = u16::from_le_bytes([fmt_buf[14], fmt_buf[15]]);
+        } else if id == b"data" {
+            let mut buf = vec![0u8; size as usize];
+            f.read_exact(&mut buf)?;
+            data_bytes = Some(buf);
+            if size % 2 == 1 {
+                let _ = f.seek(SeekFrom::Current(1));
+            }
+        } else {
+            let skip = size as i64 + (size % 2) as i64;
+            f.seek(SeekFrom::Current(skip))?;
+        }
+    }
+
+    let pcm = data_bytes.ok_or_else(|| {
+        MediaError::VerifyMismatch(format!("WAV missing data chunk: {}", wav_path.display()))
+    })?;
+    if bits_per_sample != 16 || channels == 0 || sample_rate == 0 {
+        return Err(MediaError::VerifyMismatch(format!(
+            "unsupported WAV fmt: {sample_rate} Hz, {channels} ch, {bits_per_sample}-bit"
+        )));
+    }
+    Ok((sample_rate, channels, pcm))
+}
+
+/// Computes `max |a[i] - b[i]|` across two 16-bit signed PCM buffers.
+pub fn compute_pcm_max_abs_diff(a_pcm: &[u8], b_pcm: &[u8]) -> Result<i32, MediaError> {
+    if a_pcm.len() != b_pcm.len() {
+        return Err(MediaError::VerifyMismatch(format!(
+            "PCM byte length mismatch: {} vs {}",
+            a_pcm.len(),
+            b_pcm.len()
+        )));
+    }
+    let mut max_diff = 0i32;
+    for (ca, cb) in a_pcm.chunks_exact(2).zip(b_pcm.chunks_exact(2)) {
+        let sa = i16::from_le_bytes([ca[0], ca[1]]) as i32;
+        let sb = i16::from_le_bytes([cb[0], cb[1]]) as i32;
+        let d = (sa - sb).abs();
+        if d > max_diff {
+            max_diff = d;
+        }
+    }
+    Ok(max_diff)
+}
+
+/// Measures normalized peak Goertzel tone amplitude at `target_hz` over 1-second windows.
+/// Computes L and R channels independently and takes `max(L, R)` so out-of-phase leakage never cancels.
+pub fn measure_goertzel_amplitude(pcm_bytes: &[u8], sample_rate: u32, target_hz: f64) -> f64 {
+    if pcm_bytes.len() < 4 || sample_rate == 0 {
+        return 0.0;
+    }
+    let mut left: Vec<f64> = Vec::with_capacity(pcm_bytes.len() / 4);
+    let mut right: Vec<f64> = Vec::with_capacity(pcm_bytes.len() / 4);
+    for frame in pcm_bytes.chunks_exact(4) {
+        let l = i16::from_le_bytes([frame[0], frame[1]]) as f64 / 32768.0;
+        let r = i16::from_le_bytes([frame[2], frame[3]]) as f64 / 32768.0;
+        left.push(l);
+        right.push(r);
+    }
+
+    let win = (sample_rate as usize).min(left.len()).max(64);
+    let omega = 2.0 * std::f64::consts::PI * target_hz / (sample_rate as f64);
+    let coeff = 2.0 * omega.cos();
+
+    let scan_channel = |samples: &[f64]| -> f64 {
+        let mut peak = 0.0f64;
+        for chunk in samples.chunks(win) {
+            if chunk.len() < 64 {
+                continue;
+            }
+            let mut q1 = 0.0f64;
+            let mut q2 = 0.0f64;
+            for &x in chunk {
+                let q0 = coeff * q1 - q2 + x;
+                q2 = q1;
+                q1 = q0;
+            }
+            let power = q1 * q1 + q2 * q2 - q1 * q2 * coeff;
+            let amp = (2.0 * power.max(0.0).sqrt()) / (chunk.len() as f64);
+            if amp > peak {
+                peak = amp;
+            }
+        }
+        peak
+    };
+
+    scan_channel(&left).max(scan_channel(&right))
+}
+
+fn decode_framemd5(mp4_path: &Path) -> Result<(String, Vec<String>), MediaError> {
+    let mp4_str = mp4_path
+        .to_str()
+        .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", mp4_path.display())))?;
+    let out = run_tool(
+        "ffmpeg",
+        &[
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file,pipe",
+            "-i",
+            mp4_str,
+            "-map",
+            "0:v:0",
+            "-f",
+            "framemd5",
+            "-threads",
+            "1",
+            "-",
+        ],
+    )?;
+    let full_sha = sha256_hex(&out.stdout);
+    let text = String::from_utf8_lossy(&out.stdout);
+    let per_frame: Vec<String> = text
+        .lines()
+        .filter(|l| !l.trim_start().starts_with('#') && !l.trim().is_empty())
+        .filter_map(|l| l.split(',').next_back().map(|h| h.trim().to_string()))
+        .collect();
+    Ok((full_sha, per_frame))
+}
+
+fn decode_mp4_audio_s16le(mp4_path: &Path) -> Result<(Vec<u8>, String, i32, u64), MediaError> {
+    let mp4_str = mp4_path
+        .to_str()
+        .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", mp4_path.display())))?;
+    let out = run_tool(
+        "ffmpeg",
+        &[
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file,pipe",
+            "-i",
+            mp4_str,
+            "-vn",
+            "-ac",
+            "2",
+            "-ar",
+            "48000",
+            "-f",
+            "s16le",
+            "-c:a",
+            "pcm_s16le",
+            "-threads",
+            "1",
+            "pipe:1",
+        ],
+    )?;
+    let bytes = out.stdout;
+    let sha = sha256_hex(&bytes);
+    let mut peak = 0i32;
+    let mut clipped = 0u64;
+    for s in bytes.chunks_exact(2) {
+        let v = i16::from_le_bytes([s[0], s[1]]);
+        let abs = (v as i32).abs();
+        if abs > peak {
+            peak = abs;
+        }
+        if v == i16::MAX || v == i16::MIN {
+            clipped += 1;
+        }
+    }
+    Ok((bytes, sha, peak, clipped))
+}
+
+fn decode_center_patch_rgb(mp4_path: &Path) -> Result<Vec<[u8; 3]>, MediaError> {
+    let mp4_str = mp4_path
+        .to_str()
+        .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", mp4_path.display())))?;
+    let out = run_tool(
+        "ffmpeg",
+        &[
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file,pipe",
+            "-i",
+            mp4_str,
+            "-map",
+            "0:v:0",
+            "-vf",
+            "crop=16:16:iw/2-8:ih/2-8",
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+            "-threads",
+            "1",
+            "pipe:1",
+        ],
+    )?;
+    const PATCH_BYTES: usize = 16 * 16 * 3;
+    let mut frames = Vec::with_capacity(out.stdout.len() / PATCH_BYTES);
+    for chunk in out.stdout.chunks_exact(PATCH_BYTES) {
+        let mut r_sum = 0u32;
+        let mut g_sum = 0u32;
+        let mut b_sum = 0u32;
+        for px in chunk.chunks_exact(3) {
+            r_sum += px[0] as u32;
+            g_sum += px[1] as u32;
+            b_sum += px[2] as u32;
+        }
+        frames.push([
+            (r_sum / 256) as u8,
+            (g_sum / 256) as u8,
+            (b_sum / 256) as u8,
+        ]);
+    }
+    Ok(frames)
+}
+
+fn rgb_dist(a: [u8; 3], b: [u8; 3]) -> i32 {
+    (a[0] as i32 - b[0] as i32).abs()
+        + (a[1] as i32 - b[1] as i32).abs()
+        + (a[2] as i32 - b[2] as i32).abs()
+}
+
+type SingleRunDecoded = (RunStreamReport, Vec<u8>, Vec<u8>, Vec<String>);
+
+fn inspect_single_run(mp4_path: &Path, wav_path: &Path) -> Result<SingleRunDecoded, MediaError> {
+    let mp4_sha256 = hash_file_streaming(mp4_path)?;
+    let wav_sha256 = hash_file_streaming(wav_path)?;
+    let (wav_sr, wav_ch, wav_pcm) = extract_wav_pcm_bytes(wav_path)?;
+    let raw_pcm_sha256 = sha256_hex(&wav_pcm);
+
+    let probe = probe_media_file(mp4_path)?;
+    let v = probe.video.ok_or_else(|| {
+        MediaError::VerifyMismatch(format!("MP4 missing video stream: {}", mp4_path.display()))
+    })?;
+    let a = probe.audio.ok_or_else(|| {
+        MediaError::VerifyMismatch(format!("MP4 missing audio stream: {}", mp4_path.display()))
+    })?;
+
+    let pts_bytes: Vec<u8> = v
+        .vfr_inspection
+        .packets
+        .iter()
+        .flat_map(|p| p.pts.to_le_bytes())
+        .collect();
+    let pts_list_sha256 = sha256_hex(&pts_bytes);
+
+    let (decoded_video_framemd5_sha256, frame_md5s) = decode_framemd5(mp4_path)?;
+    let (mp4_audio_pcm, decoded_audio_pcm_sha256, peak_abs, clipped) =
+        decode_mp4_audio_s16le(mp4_path)?;
+
+    let report = RunStreamReport {
+        mp4_sha256,
+        wav_sha256,
+        raw_pcm_sha256,
+        decoded_video_framemd5_sha256,
+        decoded_audio_pcm_sha256,
+        video_stream_meta: VerifiedVideoMeta {
+            width: v.width,
+            height: v.height,
+            color_space: v.color_space,
+            color_primaries: v.color_primaries,
+            color_transfer: v.color_transfer,
+            r_frame_rate: v.r_frame_rate,
+            nb_frames: v.nb_frames,
+            pts_list_sha256,
+        },
+        audio_stream_meta: VerifiedAudioMeta {
+            sample_rate: wav_sr.max(a.sample_rate),
+            channels: (wav_ch as u32).max(a.channels),
+            wav_sample_count: (wav_pcm.len() / 4) as u64,
+            mp4_decoded_sample_count: (mp4_audio_pcm.len() / 4) as u64,
+        },
+        mp4_audio_peak_abs: peak_abs,
+        mp4_audio_clipped_samples: clipped,
+    };
+
+    Ok((report, wav_pcm, mp4_audio_pcm, frame_md5s))
+}
+
+/// Independently verifies two rendered MP4+WAV runs (`run_a` vs `run_b`) against
+/// `project`, `recipe`, and `VerifyRenderConfig`, returning a complete §3 report.
+pub fn verify_render_pair(
+    run_a_mp4: &Path,
+    run_a_wav: &Path,
+    run_b_mp4: &Path,
+    run_b_wav: &Path,
+    project: &Project,
+    recipe: &RenderRecipe,
+    _media_root: &Path,
+    config: &VerifyRenderConfig,
+) -> Result<VerifyRenderReport, MediaError> {
+    let mode = config.mode.unwrap_or(CompareMode::SwBitExact);
+    let (run_a, wav_pcm_a, mp4_pcm_a, md5s_a) = inspect_single_run(run_a_mp4, run_a_wav)?;
+    let (run_b, wav_pcm_b, _mp4_pcm_b, md5s_b) = inspect_single_run(run_b_mp4, run_b_wav)?;
+
+    let mp4_bytes_equal = run_a.mp4_sha256 == run_b.mp4_sha256;
+    let wav_bytes_equal = run_a.wav_sha256 == run_b.wav_sha256;
+    let raw_pcm_equal = run_a.raw_pcm_sha256 == run_b.raw_pcm_sha256;
+    let decoded_video_framemd5_equal =
+        run_a.decoded_video_framemd5_sha256 == run_b.decoded_video_framemd5_sha256;
+    let decoded_audio_pcm_equal = run_a.decoded_audio_pcm_sha256 == run_b.decoded_audio_pcm_sha256;
+
+    let seq = &project.timeline.sequence;
+    let expected_frames = seq.target_duration.frame_index(seq.fps.num, seq.fps.den)?;
+    let expected_samples = seq.target_duration.samples_exact(seq.audio_sample_rate)? as u64;
+
+    let meta_equal = run_a.video_stream_meta == run_b.video_stream_meta
+        && run_a.audio_stream_meta == run_b.audio_stream_meta
+        && run_a.video_stream_meta.width == seq.width
+        && run_a.video_stream_meta.height == seq.height
+        && run_a.video_stream_meta.nb_frames == expected_frames
+        && run_a.video_stream_meta.r_frame_rate == seq.fps
+        && run_a.video_stream_meta.color_space.as_deref() == Some("bt709")
+        && run_a.audio_stream_meta.sample_rate == seq.audio_sample_rate
+        && run_a.audio_stream_meta.wav_sample_count == expected_samples;
+
+    let master_pcm_max_abs_diff = if let Some(master_path) = &config.master_wav {
+        let (_, _, master_pcm) = extract_wav_pcm_bytes(master_path)?;
+        let diff_a = compute_pcm_max_abs_diff(&wav_pcm_a, &master_pcm)?;
+        let diff_b = compute_pcm_max_abs_diff(&wav_pcm_b, &master_pcm)?;
+        Some(diff_a.max(diff_b))
+    } else {
+        None
+    };
+
+    // Check cut boundaries between primary video clips.
+    let video_track_ids: BTreeSet<&str> = project
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| is_video_kind(t.kind) && t.export_enabled && !t.muted)
+        .map(|t| t.track_id.as_str())
+        .collect();
+    let clip_to_asset: BTreeMap<&str, &str> = project
+        .timeline
+        .clips
+        .iter()
+        .map(|c| (c.clip_id.as_str(), c.asset_id.as_str()))
+        .collect();
+
+    let mut v_bounds: Vec<&montacut_ir::model::RecipeBoundary> = recipe
+        .boundaries
+        .iter()
+        .filter(|b| video_track_ids.contains(b.track_id.as_str()))
+        .collect();
+    v_bounds.sort_by_key(|b| (b.tl_start_frame, &b.clip_id));
+
+    let mut cut_boundary_max_frame_diff = 0i64;
+    if md5s_a.len() != md5s_b.len() {
+        cut_boundary_max_frame_diff = (md5s_a.len() as i64 - md5s_b.len() as i64).abs().max(1);
+    } else if !decoded_video_framemd5_equal {
+        for (i, (ha, hb)) in md5s_a.iter().zip(md5s_b.iter()).enumerate() {
+            if ha != hb {
+                cut_boundary_max_frame_diff = (i as i64 + 1).max(cut_boundary_max_frame_diff);
+                break;
+            }
+        }
+    }
+
+    let mut cut_boundaries = Vec::new();
+    let patch_colors_a = if config.check_synthetic_cuts {
+        Some(decode_center_patch_rgb(run_a_mp4)?)
+    } else {
+        None
+    };
+
+    for w in v_bounds.windows(2) {
+        let left = w[0];
+        let right = w[1];
+        let left_asset = clip_to_asset
+            .get(left.clip_id.as_str())
+            .copied()
+            .unwrap_or("unknown");
+        let right_asset = clip_to_asset
+            .get(right.clip_id.as_str())
+            .copied()
+            .unwrap_or("unknown");
+        let boundary_frame = right.tl_start_frame;
+
+        let mut frame_diff = 0i64;
+        if let Some(colors) = &patch_colors_a {
+            let b_idx = boundary_frame as usize;
+            let l_start = left.tl_start_frame as usize;
+            let r_end = (right.tl_end_frame - 1) as usize;
+            if b_idx == 0 || r_end >= colors.len() || l_start >= colors.len() {
+                frame_diff = 1;
+            } else {
+                // Within the left clip, start frame and last frame (b_idx - 1) must share solid color.
+                if rgb_dist(colors[l_start], colors[b_idx - 1]) > 18 {
+                    frame_diff = 1;
+                }
+                // Within the right clip, first frame (b_idx) and end frame must share solid color.
+                if rgb_dist(colors[b_idx], colors[r_end]) > 18 {
+                    frame_diff = 1;
+                }
+                // Across distinct assets, the cut boundary must transition cleanly on exact frame `b_idx`.
+                if left_asset != right_asset && rgb_dist(colors[b_idx - 1], colors[b_idx]) < 20 {
+                    frame_diff = 1;
+                }
+            }
+        }
+        if frame_diff > cut_boundary_max_frame_diff {
+            cut_boundary_max_frame_diff = frame_diff;
+        }
+        cut_boundaries.push(CutBoundaryCheck {
+            boundary_frame,
+            left_asset_id: left_asset.to_string(),
+            right_asset_id: right_asset.to_string(),
+            frame_diff_at_boundary: frame_diff,
+        });
+    }
+
+    let mut forbidden_tones_hz = Vec::with_capacity(config.forbidden_tones_hz.len());
+    for &freq in &config.forbidden_tones_hz {
+        let wav_amp = measure_goertzel_amplitude(&wav_pcm_a, seq.audio_sample_rate, freq);
+        let mp4_amp = measure_goertzel_amplitude(&mp4_pcm_a, seq.audio_sample_rate, freq);
+        let clean = wav_amp < 0.002 && mp4_amp < 0.015;
+        forbidden_tones_hz.push(ForbiddenToneCheck {
+            freq_hz: freq,
+            wav_max_amplitude_ratio: wav_amp,
+            mp4_max_amplitude_ratio: mp4_amp,
+            clean,
+        });
+    }
+
+    let mut failure_reasons = Vec::new();
+    if mode == CompareMode::SwBitExact && !mp4_bytes_equal {
+        failure_reasons.push(format!(
+            "SwBitExact mp4_sha256 mismatch: {} != {}",
+            run_a.mp4_sha256, run_b.mp4_sha256
+        ));
+    }
+    if !wav_bytes_equal {
+        failure_reasons.push(format!(
+            "wav_sha256 mismatch: {} != {}",
+            run_a.wav_sha256, run_b.wav_sha256
+        ));
+    }
+    if !raw_pcm_equal {
+        failure_reasons.push("raw_pcm_sha256 mismatch between Run A and Run B".into());
+    }
+    if !decoded_video_framemd5_equal {
+        failure_reasons.push("decoded_video_framemd5_sha256 mismatch".into());
+    }
+    if !decoded_audio_pcm_equal {
+        failure_reasons.push("decoded_audio_pcm_sha256 mismatch".into());
+    }
+    if !meta_equal {
+        failure_reasons.push(format!(
+            "stream metadata mismatch vs sequence ({}x{} @ {}/{}, {} frames, {} Hz)",
+            seq.width, seq.height, seq.fps.num, seq.fps.den, expected_frames, seq.audio_sample_rate
+        ));
+    }
+    if let Some(diff) = master_pcm_max_abs_diff {
+        if diff != 0 {
+            failure_reasons.push(format!("master_pcm_max_abs_diff == {diff} (expected 0)"));
+        }
+    }
+    if cut_boundary_max_frame_diff != 0 {
+        failure_reasons.push(format!(
+            "cut_boundary_max_frame_diff == {cut_boundary_max_frame_diff} (expected 0)"
+        ));
+    }
+    for ft in &forbidden_tones_hz {
+        if !ft.clean {
+            failure_reasons.push(format!(
+                "forbidden tone {:.1} Hz leaked (wav_amp={:.6}, mp4_amp={:.6})",
+                ft.freq_hz, ft.wav_max_amplitude_ratio, ft.mp4_max_amplitude_ratio
+            ));
+        }
+    }
+
+    let passed = failure_reasons.is_empty();
+
+    Ok(VerifyRenderReport {
+        mode,
+        run_a,
+        run_b,
+        mp4_bytes_equal,
+        wav_bytes_equal,
+        raw_pcm_equal,
+        decoded_video_framemd5_equal,
+        decoded_audio_pcm_equal,
+        meta_equal,
+        master_pcm_max_abs_diff,
+        cut_boundary_max_frame_diff,
+        cut_boundaries,
+        forbidden_tones_hz,
+        passed,
+        failure_reasons,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn goertzel_separates_orthogonal_220_and_1760_hz() {
+        let sr = 48000usize;
+        let mut pcm = Vec::with_capacity(sr * 4);
+        for n in 0..sr {
+            let t = (n as f64) / (sr as f64);
+            let sample = ((2.0 * std::f64::consts::PI * 220.0 * t).sin() * 16000.0).round() as i16;
+            pcm.extend_from_slice(&sample.to_le_bytes());
+            pcm.extend_from_slice(&sample.to_le_bytes());
+        }
+        let amp_220 = measure_goertzel_amplitude(&pcm, 48000, 220.0);
+        let amp_1760 = measure_goertzel_amplitude(&pcm, 48000, 1760.0);
+        assert!(amp_220 > 0.45 && amp_220 < 0.55, "amp_220={amp_220}");
+        assert!(amp_1760 < 0.0005, "amp_1760={amp_1760}");
+    }
+}

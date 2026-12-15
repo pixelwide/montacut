@@ -1,0 +1,546 @@
+//! Deterministic local FFmpeg filter graph compilation and dual MP4+WAV rendering.
+
+use crate::probe::hash_file_streaming;
+use crate::recipe::{CompareMode, RenderPlan, build_render_plan, build_render_recipe};
+use crate::{
+    MediaError, atomic_write_bytes, commit_temp_file, resolve_safe_media_path, run_tool,
+    unique_tmp_path,
+};
+use montacut_ir::canon::recipe_hash;
+use montacut_ir::model::{Project, RenderRecipe};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EncodePreset {
+    Medium,
+    Veryfast,
+}
+
+impl EncodePreset {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            EncodePreset::Medium => "medium",
+            EncodePreset::Veryfast => "veryfast",
+        }
+    }
+
+    pub fn parse(s: &str) -> Result<Self, MediaError> {
+        match s {
+            "medium" => Ok(EncodePreset::Medium),
+            "veryfast" => Ok(EncodePreset::Veryfast),
+            other => Err(MediaError::ProbeParse(format!(
+                "unknown preset '{other}' (expected medium or veryfast)"
+            ))),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct RenderOptions {
+    pub compare_mode: CompareMode,
+    pub preset: EncodePreset,
+}
+
+impl Default for RenderOptions {
+    fn default() -> Self {
+        Self {
+            compare_mode: CompareMode::SwBitExact,
+            preset: EncodePreset::Medium,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RenderArtifact {
+    pub out_mp4: PathBuf,
+    pub out_wav: PathBuf,
+    pub out_recipe: Option<PathBuf>,
+    pub mp4_sha256: String,
+    pub wav_sha256: String,
+    pub recipe_hash: String,
+    pub compare_mode: CompareMode,
+    pub plan: RenderPlan,
+}
+
+struct CompiledScripts {
+    input_paths: Vec<PathBuf>,
+    audio_filter_script: String,
+    video_filter_script: String,
+}
+
+fn rational_seconds_str(frames: i64, fps_num: u32, fps_den: u32) -> String {
+    format!(
+        "{:.6}",
+        (frames as f64) * (fps_den as f64) / (fps_num as f64)
+    )
+}
+
+fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScripts, MediaError> {
+    // Deduplicate input files cleanly, mapping rel_path -> FFmpeg input index.
+    let mut path_to_idx: BTreeMap<String, usize> = BTreeMap::new();
+    let mut input_paths: Vec<PathBuf> = Vec::new();
+
+    for seg in &plan.video_segments {
+        if !path_to_idx.contains_key(&seg.rel_path) {
+            let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
+            let idx = input_paths.len();
+            path_to_idx.insert(seg.rel_path.clone(), idx);
+            input_paths.push(abs);
+        }
+    }
+    for seg in &plan.audio_segments {
+        if !path_to_idx.contains_key(&seg.rel_path) {
+            let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
+            let idx = input_paths.len();
+            path_to_idx.insert(seg.rel_path.clone(), idx);
+            input_paths.push(abs);
+        }
+    }
+
+    // 1. Audio graph -> produces `[aout]` stereo 48kHz PCM of exact length `plan.total_samples`.
+    let audio_filter_script = if plan.audio_segments.is_empty() {
+        format!(
+            "anullsrc=channel_layout=stereo:sample_rate={},atrim=start_sample=0:end_sample={},asetpts=PTS-STARTPTS[aout]",
+            plan.audio_sample_rate, plan.total_samples
+        )
+    } else if plan.direct_audio_passthrough {
+        let seg = &plan.audio_segments[0];
+        let idx = path_to_idx[&seg.rel_path];
+        format!(
+            "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS[aout]",
+            plan.audio_sample_rate, seg.src_start_sample, seg.src_end_sample
+        )
+    } else {
+        let mut lines = Vec::new();
+        let mut mix_labels = Vec::new();
+        for (i, seg) in plan.audio_segments.iter().enumerate() {
+            let idx = path_to_idx[&seg.rel_path];
+            let label = format!("[a{i}]");
+            let vol = if seg.gain_milli_db == 0 {
+                String::new()
+            } else {
+                let db = (seg.gain_milli_db as f64) / 1000.0;
+                format!(",volume={db}dB")
+            };
+            let delay = if seg.tl_start_sample > 0 {
+                format!(",adelay={}S|{}S", seg.tl_start_sample, seg.tl_start_sample)
+            } else {
+                String::new()
+            };
+            lines.push(format!(
+                "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{vol}{delay}{label}",
+                plan.audio_sample_rate, seg.src_start_sample, seg.src_end_sample
+            ));
+            mix_labels.push(label);
+        }
+        let m = mix_labels.len();
+        let mix_joined = mix_labels.join("");
+        if m == 1 {
+            lines.push(format!(
+                "{mix_joined}apad=whole_len={},atrim=start_sample=0:end_sample={},asetpts=PTS-STARTPTS,aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo[aout]",
+                plan.total_samples, plan.total_samples, plan.audio_sample_rate
+            ));
+        } else {
+            lines.push(format!(
+                "{mix_joined}amix=inputs={m}:duration=longest:dropout_transition=0:normalize=0,apad=whole_len={},atrim=start_sample=0:end_sample={},asetpts=PTS-STARTPTS,aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo[aout]",
+                plan.total_samples, plan.total_samples, plan.audio_sample_rate
+            ));
+        }
+        lines.join(";\n")
+    };
+
+    // 2. Video graph -> produces `[vout]` yuv420p bt709 of exact `plan.total_frames` frames.
+    let mut vlines = Vec::new();
+    let mut concat_labels = Vec::new();
+    let mut tl_cursor: i64 = 0;
+
+    for (i, seg) in plan.video_segments.iter().enumerate() {
+        if seg.tl_start_frame > tl_cursor {
+            let gap_frames = seg.tl_start_frame - tl_cursor;
+            let gap_label = format!("[vgap{i}]");
+            vlines.push(format!(
+                "color=c=black:s={}x{}:r={}/{}:d={},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{gap_label}",
+                plan.width,
+                plan.height,
+                plan.fps.num,
+                plan.fps.den,
+                rational_seconds_str(gap_frames, plan.fps.num, plan.fps.den),
+            ));
+            concat_labels.push(gap_label);
+        }
+
+        let idx = path_to_idx[&seg.rel_path];
+        let vlabel = format!("[v{i}]");
+        let sync_stage = if seg.is_vfr {
+            format!(
+                "fps={}/{}:round=up,trim=start_frame={}:end_frame={},setpts=PTS-STARTPTS",
+                plan.fps.num, plan.fps.den, seg.src_start_unit, seg.src_end_unit
+            )
+        } else if seg.src_unit_num_tb == plan.fps.num && seg.src_unit_den == plan.fps.den {
+            if seg.speed_num == seg.speed_den as i64 {
+                format!(
+                    "trim=start_frame={}:end_frame={},setpts=PTS-STARTPTS,fps={}/{}:round=up",
+                    seg.src_start_unit, seg.src_end_unit, plan.fps.num, plan.fps.den
+                )
+            } else {
+                format!(
+                    "trim=start_frame={}:end_frame={},setpts=({}/{})*(PTS-STARTPTS),fps={}/{}:round=up",
+                    seg.src_start_unit,
+                    seg.src_end_unit,
+                    seg.speed_den,
+                    seg.speed_num,
+                    plan.fps.num,
+                    plan.fps.den
+                )
+            }
+        } else {
+            let start_sec = (seg.src_start_unit as f64) * (seg.src_unit_den as f64)
+                / (seg.src_unit_num_tb as f64);
+            let end_sec = (seg.src_end_unit as f64) * (seg.src_unit_den as f64)
+                / (seg.src_unit_num_tb as f64);
+            format!(
+                "trim=start={start_sec:.6}:end={end_sec:.6},setpts=PTS-STARTPTS,fps={}/{}:round=up",
+                plan.fps.num, plan.fps.den
+            )
+        };
+
+        let expected_seg_frames = seg.tl_end_frame - seg.tl_start_frame;
+        let tpad_stage = if seg.freeze_pad_frames > 0 {
+            format!(",tpad=stop={}:stop_mode=clone", seg.freeze_pad_frames)
+        } else {
+            String::new()
+        };
+
+        vlines.push(format!(
+            "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,scale=w={}:h={}:force_original_aspect_ratio=decrease:flags=bicubic+accurate_rnd+bitexact,pad={}:{}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}",
+            plan.width, plan.height, plan.width, plan.height
+        ));
+        concat_labels.push(vlabel);
+        tl_cursor = seg.tl_end_frame;
+    }
+
+    if tl_cursor < plan.total_frames {
+        let gap_frames = plan.total_frames - tl_cursor;
+        let tail_label = "[vtail]".to_string();
+        vlines.push(format!(
+            "color=c=black:s={}x{}:r={}/{}:d={},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{tail_label}",
+            plan.width,
+            plan.height,
+            plan.fps.num,
+            plan.fps.den,
+            rational_seconds_str(gap_frames, plan.fps.num, plan.fps.den),
+        ));
+        concat_labels.push(tail_label);
+    }
+
+    if concat_labels.len() == 1 {
+        let only = concat_labels.pop().unwrap();
+        vlines.push(format!(
+            "{only}trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS[vout]",
+            plan.total_frames
+        ));
+    } else {
+        let n = concat_labels.len();
+        let joined = concat_labels.join("");
+        vlines.push(format!(
+            "{joined}concat=n={n}:v=1:a=0,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS[vout]",
+            plan.total_frames
+        ));
+    }
+
+    Ok(CompiledScripts {
+        input_paths,
+        audio_filter_script,
+        video_filter_script: vlines.join(";\n"),
+    })
+}
+
+fn verify_sources_unchanged(expected_hashes: &BTreeMap<PathBuf, String>) -> Result<(), MediaError> {
+    for (abs_path, expected) in expected_hashes {
+        if !abs_path.exists() {
+            return Err(MediaError::SourceChanged(format!(
+                "source vanished during render: {}",
+                abs_path.display()
+            )));
+        }
+        let actual = hash_file_streaming(abs_path)?;
+        if actual != *expected {
+            return Err(MediaError::SourceChanged(format!(
+                "source modified during render: {} (expected {}, got {})",
+                abs_path.display(),
+                expected,
+                actual
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Renders a validated `Project` locally to both `out_mp4` and `out_wav` atomically.
+pub fn render_project_local(
+    project: &Project,
+    media_root: &Path,
+    out_mp4: &Path,
+    out_wav: &Path,
+    out_recipe: Option<&Path>,
+    options: RenderOptions,
+) -> Result<RenderArtifact, MediaError> {
+    let recipe = build_render_recipe(project)?;
+    execute_render(
+        project, &recipe, media_root, out_mp4, out_wav, out_recipe, options,
+    )
+}
+
+/// Replays a previously saved `RenderRecipe` offline without needing an AI solver or edit session.
+/// Rejects tampered `recipe_hash`, mismatching `project`, missing/tampered files, or forbidden audio.
+pub fn replay_recipe_local(
+    project: &Project,
+    recipe: &RenderRecipe,
+    media_root: &Path,
+    out_mp4: &Path,
+    out_wav: &Path,
+    options: RenderOptions,
+) -> Result<RenderArtifact, MediaError> {
+    let computed = recipe_hash(recipe)?;
+    if computed != recipe.recipe_hash {
+        return Err(MediaError::RecipeMismatch(format!(
+            "recipe_hash '{}' does not match canonical hash '{}'",
+            recipe.recipe_hash, computed
+        )));
+    }
+    execute_render(project, recipe, media_root, out_mp4, out_wav, None, options)
+}
+
+fn execute_render(
+    project: &Project,
+    recipe: &RenderRecipe,
+    media_root: &Path,
+    out_mp4: &Path,
+    out_wav: &Path,
+    out_recipe: Option<&Path>,
+    options: RenderOptions,
+) -> Result<RenderArtifact, MediaError> {
+    let plan = build_render_plan(project, recipe, media_root, options.compare_mode)?;
+    let scripts = compile_scripts(&plan, media_root)?;
+
+    // Record pre-render source SHA-256 snapshot for SOURCE_CHANGED detection.
+    let mut source_hashes: BTreeMap<PathBuf, String> = BTreeMap::new();
+    for seg in &plan.video_segments {
+        let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
+        source_hashes.insert(abs, seg.source_sha256.clone());
+    }
+    for seg in &plan.audio_segments {
+        let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
+        source_hashes.insert(abs, seg.source_sha256.clone());
+    }
+
+    let wav_parent = out_wav
+        .parent()
+        .ok_or_else(|| MediaError::Io("out_wav has no parent".into()))?;
+    let mp4_parent = out_mp4
+        .parent()
+        .ok_or_else(|| MediaError::Io("out_mp4 has no parent".into()))?;
+    fs::create_dir_all(wav_parent)?;
+    fs::create_dir_all(mp4_parent)?;
+
+    let tmp_wav = unique_tmp_path(out_wav, "")?;
+    let tmp_mp4 = unique_tmp_path(out_mp4, "")?;
+
+    let cleanup = || {
+        let _ = fs::remove_file(&tmp_wav);
+        let _ = fs::remove_file(&tmp_mp4);
+    };
+    cleanup();
+
+    // Step A: render deterministic lossless WAV first (`pcm_s16le`, 48kHz, stereo, bitexact).
+    let mut wav_args: Vec<String> = vec![
+        "-y".into(),
+        "-v".into(),
+        "error".into(),
+        "-protocol_whitelist".into(),
+        "file,pipe".into(),
+    ];
+    for p in &scripts.input_paths {
+        wav_args.push("-i".into());
+        wav_args.push(p.to_string_lossy().into_owned());
+    }
+    wav_args.extend([
+        "-filter_complex".into(),
+        scripts.audio_filter_script,
+        "-map".into(),
+        "[aout]".into(),
+        "-vn".into(),
+        "-c:a".into(),
+        "pcm_s16le".into(),
+        "-ar".into(),
+        plan.audio_sample_rate.to_string(),
+        "-ac".into(),
+        "2".into(),
+        "-fflags".into(),
+        "+bitexact".into(),
+        "-flags:a".into(),
+        "+bitexact".into(),
+        "-map_metadata".into(),
+        "-1".into(),
+        "-threads".into(),
+        "1".into(),
+        "-f".into(),
+        "wav".into(),
+        tmp_wav.to_string_lossy().into_owned(),
+    ]);
+
+    let wav_refs: Vec<&str> = wav_args.iter().map(|s| s.as_str()).collect();
+    if let Err(e) = run_tool("ffmpeg", &wav_refs) {
+        cleanup();
+        return Err(e);
+    }
+
+    // Step B: render MP4 combining video filter graph `[vout]` with finalized lossless WAV audio input.
+    let wav_input_idx = scripts.input_paths.len();
+    let mut mp4_args: Vec<String> = vec![
+        "-y".into(),
+        "-v".into(),
+        "error".into(),
+        "-protocol_whitelist".into(),
+        "file,pipe".into(),
+    ];
+    for p in &scripts.input_paths {
+        mp4_args.push("-i".into());
+        mp4_args.push(p.to_string_lossy().into_owned());
+    }
+    mp4_args.push("-i".into());
+    mp4_args.push(tmp_wav.to_string_lossy().into_owned());
+
+    mp4_args.extend([
+        "-filter_complex".into(),
+        scripts.video_filter_script,
+        "-map".into(),
+        "[vout]".into(),
+        "-map".into(),
+        format!("{wav_input_idx}:a:0"),
+    ]);
+
+    match options.compare_mode {
+        CompareMode::SwBitExact => {
+            mp4_args.extend([
+                "-c:v".into(),
+                "libx264".into(),
+                "-preset".into(),
+                options.preset.as_str().into(),
+                "-crf".into(),
+                "18".into(),
+                "-profile:v".into(),
+                "high".into(),
+                "-level".into(),
+                "4.1".into(),
+                "-pix_fmt".into(),
+                "yuv420p".into(),
+                "-colorspace".into(),
+                "bt709".into(),
+                "-color_primaries".into(),
+                "bt709".into(),
+                "-color_trc".into(),
+                "bt709".into(),
+                "-color_range".into(),
+                "tv".into(),
+                "-threads".into(),
+                "1".into(),
+                "-x264-params".into(),
+                "threads=1:lookahead-threads=1:sliced-threads=0".into(),
+                "-flags:v".into(),
+                "+bitexact".into(),
+            ]);
+        }
+        CompareMode::HwDecodeExact => {
+            mp4_args.extend([
+                "-c:v".into(),
+                "h264_videotoolbox".into(),
+                "-allow_sw".into(),
+                "0".into(),
+                "-profile:v".into(),
+                "high".into(),
+                "-b:v".into(),
+                "8M".into(),
+                "-pix_fmt".into(),
+                "yuv420p".into(),
+                "-colorspace".into(),
+                "bt709".into(),
+                "-color_primaries".into(),
+                "bt709".into(),
+                "-color_trc".into(),
+                "bt709".into(),
+                "-color_range".into(),
+                "tv".into(),
+            ]);
+        }
+    }
+
+    mp4_args.extend([
+        "-c:a".into(),
+        "aac".into(),
+        "-b:a".into(),
+        "192k".into(),
+        "-ar".into(),
+        plan.audio_sample_rate.to_string(),
+        "-ac".into(),
+        "2".into(),
+        "-fflags".into(),
+        "+bitexact".into(),
+        "-flags:a".into(),
+        "+bitexact".into(),
+        "-map_metadata".into(),
+        "-1".into(),
+        "-movflags".into(),
+        "+faststart".into(),
+        "-f".into(),
+        "mp4".into(),
+        tmp_mp4.to_string_lossy().into_owned(),
+    ]);
+
+    let mp4_refs: Vec<&str> = mp4_args.iter().map(|s| s.as_str()).collect();
+    if let Err(e) = run_tool("ffmpeg", &mp4_refs) {
+        cleanup();
+        return Err(e);
+    }
+
+    // Check outputs are non-empty and sources did not mutate mid-render.
+    if fs::metadata(&tmp_wav).map(|m| m.len()).unwrap_or(0) == 0
+        || fs::metadata(&tmp_mp4).map(|m| m.len()).unwrap_or(0) == 0
+    {
+        cleanup();
+        return Err(MediaError::VerifyMismatch(
+            "render produced empty output file".into(),
+        ));
+    }
+    if let Err(e) = verify_sources_unchanged(&source_hashes) {
+        cleanup();
+        return Err(e);
+    }
+
+    commit_temp_file(&tmp_wav, out_wav)?;
+    commit_temp_file(&tmp_mp4, out_mp4)?;
+
+    let wav_sha256 = hash_file_streaming(out_wav)?;
+    let mp4_sha256 = hash_file_streaming(out_mp4)?;
+
+    if let Some(recipe_path) = out_recipe {
+        let bytes = serde_json::to_vec_pretty(recipe)
+            .map_err(|e| MediaError::Io(format!("serialize recipe: {e}")))?;
+        atomic_write_bytes(recipe_path, &bytes)?;
+    }
+
+    Ok(RenderArtifact {
+        out_mp4: out_mp4.to_path_buf(),
+        out_wav: out_wav.to_path_buf(),
+        out_recipe: out_recipe.map(|p| p.to_path_buf()),
+        mp4_sha256,
+        wav_sha256,
+        recipe_hash: recipe.recipe_hash.clone(),
+        compare_mode: options.compare_mode,
+        plan,
+    })
+}
