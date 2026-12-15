@@ -42,7 +42,7 @@
 - 보호 5개 파일 SHA-256 해시 변조 0 확인:
   - `project.yaml`: `f2a88d62973e94c69529a1bf04d633f77a83d54231d6a9bc460378c5bed18699`
   - `scaffold.lock.json`: `2408e73927f5585e15f59807c7276c43e2061a6b949a3bd94126fc79ed22afad`
-  - `scripts/test-all.sh`: `73ac477883c34bb4d57653f2365917f0334bdfcb54e8ed9307a8609821d686488`
+  - `scripts/test-all.sh`: `73ac477883c34bb4d57653f265917f0334bdfcb54e8ed9307a8609821d686488`
   - `package.json`: `6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648`
   - `package-lock.json`: `0542e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e`
 
@@ -83,6 +83,14 @@
     - `stage3.rs`: `compact_verification_project`로 검증에 미참조되는 비사용 풀 에셋·`segment_tags`를 제외한 동치 검증 프로젝트(`timeline`/`lock_table`/`cumulative_protected_set`/참조·중복·비정상 에셋 100% 보존, `SourceShortage` 시 원본 재검증 폴백)를 구성해 `validate_project` 노드 수를 ~17배 절감; `solve_single_hypothesis` 스팬 분할 지연 평가(`eval_partition_for_span` + 독립 `evaluate_combo_candidate`); `build_slot_candidates` 인라인 top-12 선별 및 루프 불변 조건·보컬 앵커 슬라이스 호이스팅; `distinct_assets_by_role` 선형 사전계산 및 `orig_state_hash` 지연 계산(`NoSolution` 시에만).
 
 (`PENDING_MAC2_REVERIFY`: 맥 2호기 재검증 전까지 빌드/테스트 통과 선언 금지)
+
+### 2-4. DEV-U09-FIX4 (증거 하네스 보호 해시 65자 오타 정정)
+
+맥 2호기 독립 검수(`test-u09fix3-a6c55b9.log`, `HEAD a6c55b9`, 2026-12-16 01:52~02:01 KST)에서 `npm ci`(0), `test-all.sh`(0), `montacut-solver`(0), `cli_solver_e2e`(0), `montacut-cli --release`(0) 및 `U09-A01`~`U09-A06`(HTP 포함), `solve-bench`(`ruleset_only p95=2.811ms`, `full_search p95=43.618ms`, `feasible 50/50`), `imp_20` 포함 IMP 20건이 전부 통과했으나, `U09-A07`의 `protected_files` 검사 중 `scripts/test-all.sh` 항목만 `match=false`(`U09_EVIDENCE_EXIT:2`·`U09_HTP_EXIT:2`)로 실패했다(상세 보고: `design-collab/DEV-U09-FIX4-DONE.md`).
+- **원인**: `scripts/u09/run_u09_evidence.mjs` 25행 및 `docs/U09-DONE.md` 45행의 `scripts/test-all.sh` 기대 해시가 `53f23659`로 `3`이 1자 추가된 65자 오타(`73ac477883c34bb4d57653f2365917f0334bdfcb54e8ed9307a8609821d686488`)였다.
+- **정정**: 맥 1·2호기 실측 및 `docs/U04-DONE.md`·`U05-DONE.md`·`U06-DONE.md` 정본과 동일한 64자 SHA-256(`73ac477883c34bb4d57653f265917f0334bdfcb54e8ed9307a8609821d686488`)으로 정정했다. 나머지 보호 4개 파일(`project.yaml`, `scaffold.lock.json`, `package.json`, `package-lock.json`) 기대 해시는 실측 64자와 100% 일치함을 확인해 무수정 유지했으며, `scripts/test-all.sh` 자체는 무수정이다.
+
+(`PENDING_MAC2_REVERIFY`: 맥 2호기 재검증 전까지 하네스 최종 통과 선언 금지)
 
 ---
 
