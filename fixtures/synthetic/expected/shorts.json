@@ -1,0 +1,38 @@
+{
+  "_note": "Shorts 450f / 720000 samples. Hand-written from DEV-ROADMAP-JOINT.md 4.3.",
+  "specimen": "shorts",
+  "width": 1080,
+  "height": 1920,
+  "total_frames": 450,
+  "total_samples": 720000,
+  "video_track": "trk_v1",
+  "boundaries": [0, 180, 210, 270, 450],
+  "segments": [
+    { "name": "speaker", "asset": "ast_speaker", "tl": [0, 180], "src": [0, 180], "role": "speaker" },
+    { "name": "reversal", "asset": "ast_reversal", "tl": [180, 210], "src": [0, 30], "role": "drama" },
+    { "name": "reaction", "asset": "ast_reaction", "tl": [210, 270], "src": [0, 60], "role": "reaction" },
+    { "name": "ending", "asset": "ast_ending", "tl": [270, 450], "src": [0, 180], "role": "drama" }
+  ],
+  "dialogue": [0, 150],
+  "pause": [150, 180],
+  "reversal_first_frame": 180,
+  "replaceable_reaction": [210, 270],
+  "exported_audio_assets": ["ast_bgm", "ast_dialogue", "ast_sfx_hit"],
+  "allowed_audio_roles": ["bgm", "dialogue", "sfx"],
+  "audio_clips": [
+    { "name": "dialogue", "asset": "ast_dialogue", "tl": [0, 150], "src_samples": [0, 240000] },
+    { "name": "sfx", "asset": "ast_sfx_hit", "tl": [180, 192], "src_samples": [0, 19200] },
+    { "name": "bgm", "asset": "ast_bgm", "tl": [0, 450], "src_samples": [0, 720000] }
+  ],
+  "forbidden_guide_assets": ["ast_vocal_guide"],
+  "guide_tracks_exported": 0,
+  "subtitle_language": "ko",
+  "subtitle_count": 2,
+  "locks": [
+    { "id": "lck_speaker", "code": "LOCK-05", "anchor": "speaker" },
+    { "id": "lck_dialogue_end", "code": "LOCK-05", "anchor": "dialogue_end", "edges": [150] },
+    { "id": "lck_pause", "code": "LOCK-05", "anchor": "pause", "tl": [150, 180], "min_gap_frames": 30 },
+    { "id": "lck_reversal", "code": "LOCK-05", "anchor": "reversal", "edges": [180] }
+  ],
+  "ripple_pushing_180": "must_be_rejected_by_later_unit"
+}

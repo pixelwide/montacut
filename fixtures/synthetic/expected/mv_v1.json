@@ -1,0 +1,21 @@
+{
+  "_note": "Static expected V1 (MV-R1 front half accepted). Hand-written.",
+  "specimen": "mv_v1",
+  "total_frames": 900,
+  "boundaries": [0, 240, 300, 360, 420, 600, 840, 870, 900],
+  "changed_range": [300, 420],
+  "segments_in_range": [
+    { "asset": "ast_dance_A", "tl": [300, 360], "src": [20, 80] },
+    { "asset": "ast_dance_D", "tl": [360, 420], "src": [160, 220] }
+  ],
+  "spot": [
+    { "frame": 359, "asset": "ast_dance_A", "src_frame": 79 },
+    { "frame": 360, "asset": "ast_dance_D", "src_frame": 160 },
+    { "frame": 419, "asset": "ast_dance_D", "src_frame": 219 }
+  ],
+  "pointer_sequence": [null, "br_r1_A", null, "br_r1_A"],
+  "undo_removes_boundary": 360,
+  "undo_restores": { "asset": "ast_dance_D", "tl": [300, 420], "src": [100, 220] },
+  "new_locks": [ { "id": "lck_dance_A_front", "code": "LOCK-03", "strength": "AI_GUARD", "tl": [300, 360] } ],
+  "d_tail_unlocked": true
+}

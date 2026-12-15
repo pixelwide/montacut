@@ -1,0 +1,100 @@
+{
+  "specimen_id": "montacut-synthetic-shorts-450f",
+  "seed": 20261215,
+  "fps": 30,
+  "sample_rate": 48000,
+  "width": 1080,
+  "height": 1920,
+  "sources": [
+    {
+      "asset_id": "ast_speaker",
+      "kind": "video",
+      "role": "speaker",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 180,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_reversal",
+      "kind": "video",
+      "role": "drama",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 30,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_reaction",
+      "kind": "video",
+      "role": "reaction",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 60,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_reaction_alt",
+      "kind": "video",
+      "role": "reaction",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 60,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_ending",
+      "kind": "video",
+      "role": "drama",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 180,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_dialogue",
+      "kind": "audio",
+      "role": "dialogue",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": null,
+      "samples": 240000,
+      "embedded_audio": false
+    },
+    {
+      "asset_id": "ast_sfx_hit",
+      "kind": "audio",
+      "role": "sfx",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": null,
+      "samples": 19200,
+      "embedded_audio": false
+    },
+    {
+      "asset_id": "ast_bgm",
+      "kind": "audio",
+      "role": "bgm",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": null,
+      "samples": 720000,
+      "embedded_audio": false
+    },
+    {
+      "asset_id": "ast_vocal_guide",
+      "kind": "audio",
+      "role": "vocal_guide",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": null,
+      "samples": 720000,
+      "embedded_audio": false
+    }
+  ]
+}

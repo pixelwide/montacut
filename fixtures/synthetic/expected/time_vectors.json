@@ -1,0 +1,15 @@
+{
+  "_note": "Hand-written time vectors (DEV-ROADMAP-JOINT.md 4.3, last row). Not real-work results.",
+  "samples_per_frame": { "24": 2000, "25": 1920, "30": 1600 },
+  "ntsc": { "one_frame_samples": [8008, 5], "five_frame_samples": [8008, 1] },
+  "local_origin": {
+    "fps": 24,
+    "origin_frame": 905,
+    "local_frames": [0, 720],
+    "source_frames": [905, 1625],
+    "audio_samples": [1810000, 3250000],
+    "residual_samples": 0,
+    "legacy_display_sec": "37.71",
+    "legacy_diff_samples": -80
+  }
+}

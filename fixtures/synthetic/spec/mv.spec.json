@@ -1,0 +1,170 @@
+{
+  "specimen_id": "montacut-synthetic-mv-900f",
+  "seed": 20261215,
+  "fps": 30,
+  "sample_rate": 48000,
+  "width": 1344,
+  "height": 768,
+  "sources": [
+    {
+      "asset_id": "ast_master_audio",
+      "kind": "audio",
+      "role": "master_audio",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": null,
+      "samples": 1440000,
+      "embedded_audio": false
+    },
+    {
+      "asset_id": "ast_vocal_guide",
+      "kind": "audio",
+      "role": "vocal_guide",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": null,
+      "samples": 1440000,
+      "embedded_audio": false
+    },
+    {
+      "asset_id": "ast_mr_guide",
+      "kind": "audio",
+      "role": "mr_guide",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": null,
+      "samples": 1440000,
+      "embedded_audio": false
+    },
+    {
+      "asset_id": "ast_intro_I",
+      "kind": "video",
+      "role": "drama",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 240,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_expr_F",
+      "kind": "video",
+      "role": "singer1",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 100,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_dance_D",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 220,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_conn_B",
+      "kind": "video",
+      "role": "drama",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 186,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_vocal_S",
+      "kind": "video",
+      "role": "singer1",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 240,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_end_E",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 30,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_end_G",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 30,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_dance_A",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 140,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_end_L",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "active_valid",
+      "quarantine_reason": null,
+      "frames": 65,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_end_L58",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "reserve_unselected",
+      "quarantine_reason": null,
+      "frames": 58,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_bad_take",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "unusable_quarantined",
+      "quarantine_reason": "blur",
+      "frames": 120,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_reserve_take",
+      "kind": "video",
+      "role": "dance",
+      "pool_status": "reserve_unselected",
+      "quarantine_reason": null,
+      "frames": 120,
+      "samples": null,
+      "embedded_audio": true
+    },
+    {
+      "asset_id": "ast_ref_final",
+      "kind": "video",
+      "role": "other",
+      "pool_status": "reference_isolated",
+      "quarantine_reason": null,
+      "frames": 900,
+      "samples": null,
+      "embedded_audio": true
+    }
+  ]
+}

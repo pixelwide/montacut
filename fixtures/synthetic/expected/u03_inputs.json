@@ -1,0 +1,18 @@
+{
+  "_note": "INPUT_ONLY_NOT_EXECUTED. U02 asserts no command or reopen success. Inputs and expected results handed to U03/U04.",
+  "status": "INPUT_ONLY_NOT_EXECUTED",
+  "cases": [
+    { "id": "X2-fixed-pm1", "input": "pinned vocal S[60]<->660 moved by -1 or +1 frame, manual or auto", "expect": { "primary": "CONFLICT_LOCK_VIOLATION", "secondary": ["CONFLICT_SYNC_DRIFT"], "signed_drift_frames": [-1, 1] } },
+    { "id": "X2-new-pm2", "input": "confirmed new or test anchor drift +-2", "expect": "within tolerance, sync check passes" },
+    { "id": "X2-new-pm3", "input": "confirmed new or test anchor drift +-3 (660->657 is -3)", "expect": { "primary": "CONFLICT_SYNC_DRIFT" } },
+    { "id": "X2-unconfirmed", "input": "unconfirmed anchor", "expect": "review pending" },
+    { "id": "R2-shortage", "input": "58-frame source asset ast_end_L58 for a 60-frame request", "expect": { "primary": "CONFLICT_SOURCE_SHORTAGE", "shortage_frames": 2 } },
+    { "id": "X3-ripple", "input": "B[420,600) extended by +6 frames", "expect": { "primary": "CONFLICT_RIPPLE_BLOCKED", "first_displaced_lock_boundary_frame": 600, "shift_frames": 6 } },
+    { "id": "X1-intrusion", "input": "overwrite request [299,360) on V1", "expect": { "primary": "CONFLICT_LOCK_VIOLATION", "secondary": ["CONFLICT_BOUNDARY_INTRUSION"], "boundary_frame": 300 } },
+    { "id": "R1-dependent", "input": "dependency crossing t=360", "expect": { "primary": "CONFLICT_DEPENDENT_BUNDLE", "split_frame": 360 } },
+    { "id": "R1-flash", "input": "new 2-frame remainder [358,360)", "expect": { "primary": "CONFLICT_FLASH_FRAME", "soft_block": true } },
+    { "id": "X1-stale", "input": "V0-based candidate submitted on V1", "expect": { "primary": "CONFLICT_STALE_REVISION" } },
+    { "id": "shorts-ripple", "input": "ripple that pushes shorts frame 180", "expect": "rejected" },
+    { "id": "history", "input": "V0, V1, V2 static states and pointer sequence null->br_r1_A->null->br_r1_A", "expect": "see mv_v1.json and mv_v2.json" }
+  ]
+}

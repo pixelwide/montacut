@@ -1,0 +1,18 @@
+{
+  "_note": "Static expected V2 (MV-R2 last two beats replaced by L[5,65)). Hand-written.",
+  "specimen": "mv_v2",
+  "total_frames": 900,
+  "boundaries": [0, 240, 300, 360, 420, 600, 840, 900],
+  "removed_boundary": 870,
+  "unchanged_range_vs_v1": [0, 840],
+  "spot": [
+    { "frame": 839, "asset": "ast_vocal_S", "src_frame": 239 },
+    { "frame": 840, "asset": "ast_end_L", "src_frame": 5 },
+    { "frame": 899, "asset": "ast_end_L", "src_frame": 64 }
+  ],
+  "gaps": 0,
+  "overlaps": 0,
+  "freeze_pad_frames": 0,
+  "speed": "1/1",
+  "new_locks": [ { "id": "lck_end_L", "code": "LOCK-03", "strength": "AI_GUARD", "tl": [840, 900] } ]
+}

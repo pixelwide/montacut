@@ -1,0 +1,57 @@
+{
+  "_note": "Hand-written from DEV-ROADMAP-JOINT.md 4.3. Never regenerate from validator output.",
+  "specimen": "mv_v0",
+  "fps": 30,
+  "sample_rate": 48000,
+  "samples_per_frame": 1600,
+  "total_frames": 900,
+  "master_samples": 1440000,
+  "video_track": "trk_v1",
+  "boundaries": [0, 240, 300, 420, 600, 840, 870, 900],
+  "segments": [
+    { "name": "I", "asset": "ast_intro_I", "tl": [0, 240], "src": [0, 240], "role": "drama" },
+    { "name": "F", "asset": "ast_expr_F", "tl": [240, 300], "src": [40, 100], "role": "singer1" },
+    { "name": "D", "asset": "ast_dance_D", "tl": [300, 420], "src": [100, 220], "role": "dance" },
+    { "name": "B", "asset": "ast_conn_B", "tl": [420, 600], "src": [0, 180], "role": "drama" },
+    { "name": "S", "asset": "ast_vocal_S", "tl": [600, 840], "src": [0, 240], "role": "singer1" },
+    { "name": "E", "asset": "ast_end_E", "tl": [840, 870], "src": [0, 30], "role": "dance" },
+    { "name": "G", "asset": "ast_end_G", "tl": [870, 900], "src": [0, 30], "role": "dance" }
+  ],
+  "source_frames": {
+    "ast_intro_I": 240, "ast_expr_F": 100, "ast_dance_D": 220, "ast_conn_B": 186,
+    "ast_vocal_S": 240, "ast_end_E": 30, "ast_end_G": 30, "ast_dance_A": 140, "ast_end_L": 65
+  },
+  "b_tail_margin_min_frames": 6,
+  "speed": "1/1",
+  "transitions": 0,
+  "gaps": 0,
+  "overlaps": 0,
+  "freeze_pad_frames": 0,
+  "embedded_audio_muted": true,
+  "exported_audio_assets": ["ast_master_audio"],
+  "guide_tracks_exported": 0,
+  "pool_status": {
+    "ast_bad_take": "unusable_quarantined",
+    "ast_reserve_take": "reserve_unselected",
+    "ast_end_L58": "reserve_unselected",
+    "ast_ref_final": "reference_isolated",
+    "ast_master_audio": "active_valid",
+    "ast_dance_A": "active_valid",
+    "ast_end_L": "active_valid"
+  },
+  "locks": [
+    { "id": "lck_master_audio", "code": "LOCK-01", "strength": "HARD_LOCK", "tl": [0, 900] },
+    { "id": "lck_vocal_S", "code": "LOCK-02", "strength": "HARD_LOCK", "tl": [600, 840], "anchor": "vsync_S60_660" },
+    { "id": "lck_expr_F", "code": "LOCK-03", "strength": "HARD_LOCK", "tl": [240, 300] },
+    { "id": "lck_expr_edges", "code": "LOCK-04", "strength": "HARD_LOCK", "tl": [240, 300], "edges": [240, 300] }
+  ],
+  "lock05_count": 0,
+  "dialogue_pauses": 0,
+  "spot": [
+    { "frame": 299, "asset": "ast_expr_F", "src_frame": 99 },
+    { "frame": 300, "asset": "ast_dance_D", "src_frame": 100 },
+    { "frame": 660, "asset": "ast_vocal_S", "src_frame": 60 }
+  ],
+  "anchor": { "id": "vsync_S60_660", "src_frame": 60, "song_frame": 660 },
+  "active_branch": null
+}
