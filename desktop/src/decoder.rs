@@ -11,7 +11,7 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -1033,9 +1033,12 @@ mod tests {
 
     #[test]
     fn register_project_assets_uses_proxy_map_sidecar_dimensions() {
+        static NEXT_DEC_DIR_ID: AtomicU64 = AtomicU64::new(0);
+        let seq = NEXT_DEC_DIR_ID.fetch_add(1, Ordering::Relaxed);
         let base = std::env::temp_dir().join(format!(
-            "montacut_decoder_proxy_test_{}",
-            std::process::id()
+            "montacut_decoder_proxy_test_{}_{}",
+            std::process::id(),
+            seq
         ));
         let _ = std::fs::remove_dir_all(&base);
         let cache = base.join("cache");

@@ -211,11 +211,31 @@ fn canonicalize_or_lexical(path: &Path) -> PathBuf {
     if let Ok(c) = std::fs::canonicalize(path) {
         return c;
     }
-    if let Some(parent) = path.parent()
-        && let Some(name) = path.file_name()
-        && let Ok(c_parent) = std::fs::canonicalize(parent)
-    {
-        return c_parent.join(name);
+    let mut suffix = Vec::new();
+    let mut cur = path;
+    while let Some(name) = cur.file_name() {
+        suffix.push(name.to_os_string());
+        let Some(parent) = cur.parent() else {
+            break;
+        };
+        let lookup_parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
+        if let Ok(c_parent) = std::fs::canonicalize(lookup_parent) {
+            let mut out = c_parent;
+            for part in suffix.into_iter().rev() {
+                if part.as_os_str() != std::ffi::OsStr::new(".") {
+                    out.push(part);
+                }
+            }
+            return out;
+        }
+        if parent.as_os_str().is_empty() {
+            break;
+        }
+        cur = parent;
     }
     path.to_path_buf()
 }
@@ -1049,12 +1069,17 @@ mod tests {
         SCHEMA_VERSION, Sequence, SequenceKind, TimelineState, Track,
     };
     use montacut_ir::time::{Fps, RationalTime, Speed, TimeRange};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_TEST_DIR_ID: AtomicU64 = AtomicU64::new(0);
+
+    fn unique_test_dir(prefix: &str) -> PathBuf {
+        let seq = NEXT_TEST_DIR_ID.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("{prefix}_{}_{}", std::process::id(), seq))
+    }
 
     fn test_project_for_audio_and_cuts() -> (Project, PathBuf) {
-        let base = std::env::temp_dir().join(format!(
-            "montacut_render_host_test_{}",
-            std::process::id()
-        ));
+        let base = unique_test_dir("montacut_render_host_test");
         let _ = std::fs::remove_dir_all(&base);
         let media = base.join("media");
         std::fs::create_dir_all(media.join("audio")).unwrap();
@@ -1257,7 +1282,8 @@ mod tests {
 
     #[test]
     fn resolve_safe_out_dir_blocks_traversal_and_media_root() {
-        let base = std::env::temp_dir().join(format!("montacut_safedir_{}", std::process::id()));
+        let base = unique_test_dir("montacut_safedir");
+        let _ = std::fs::remove_dir_all(&base);
         let cache = base.join("cache");
         let default_out = cache.join("renders/u08");
         let media = base.join("media");
@@ -1273,6 +1299,13 @@ mod tests {
         .is_err());
         assert!(resolve_safe_out_dir(
             Some(&media.to_string_lossy()),
+            &default_out,
+            std::slice::from_ref(&cache),
+            Some(&media)
+        )
+        .is_err());
+        assert!(resolve_safe_out_dir(
+            Some(&media.join("nested/custom").to_string_lossy()),
             &default_out,
             std::slice::from_ref(&cache),
             Some(&media)

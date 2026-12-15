@@ -26,6 +26,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -806,8 +807,8 @@ pub fn run_chorus_edit_and_negatives(
             target_clip_id: "clp_v1_04".into(),
             new_clip_id: "clp_bad_speed".into(),
             new_asset_id: "htp_dr1_c12".into(),
-            new_src_range: fr24(0, 126),
-            new_speed: Some(Speed { num: 2, den: 1 }),
+            new_src_range: fr24(0, 63),
+            new_speed: Some(Speed { num: 1, den: 2 }),
             speed_approved: false,
             new_audio_muted: Some(true),
         },
@@ -1287,9 +1288,12 @@ mod tests {
 
     #[test]
     fn u08_chorus_edit_undo_redo_reopen_and_6_negatives_pass_offline() {
+        static NEXT_U08_DIR_ID: AtomicU64 = AtomicU64::new(0);
+        let seq = NEXT_U08_DIR_ID.fetch_add(1, Ordering::Relaxed);
         let base = std::env::temp_dir().join(format!(
-            "montacut_u08_offline_test_{}",
-            std::process::id()
+            "montacut_u08_offline_test_{}_{}",
+            std::process::id(),
+            seq
         ));
         let _ = std::fs::remove_dir_all(&base);
         let media = base.join("media");

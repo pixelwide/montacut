@@ -5,10 +5,11 @@ use montacut_core::command::{
 use montacut_core::session::Session;
 use montacut_core::store::ProjectStore;
 use montacut_core::FourStateHashes;
-use montacut_ir::model::{BranchStatus, CandidateBranch, Project};
+use montacut_ir::model::{BranchStatus, CandidateBranch, Project, Track, TrackKind};
 use montacut_ir::time::{Fps, RationalTime, TimeRange};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -249,12 +250,81 @@ pub fn load_project_file(path: &Path) -> Result<Project, String> {
     serde_json::from_slice(&raw).map_err(|e| format!("parse {}: {e}", path.display()))
 }
 
+fn with_overlay_track(base: &Project) -> Project {
+    let mut p = base.clone();
+    let fps = p.timeline.sequence.fps;
+    let next_order = p
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| t.order)
+        .max()
+        .unwrap_or(0)
+        + 1;
+    p.timeline.tracks.push(Track {
+        track_id: "trk_v2".into(),
+        kind: TrackKind::VideoOverlay,
+        order: next_order,
+        magnetic_mode: false,
+        muted: false,
+        export_enabled: true,
+    });
+
+    let mut ovl_trim = p
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_conn_B")
+        .cloned()
+        .expect("mv_v0 must contain clp_conn_B");
+    ovl_trim.clip_id = "clp_ovl_trim".into();
+    ovl_trim.track_id = "trk_v2".into();
+    ovl_trim.src_range = tr(10, 70, fps);
+    ovl_trim.tl_range = tr(60, 120, fps);
+    ovl_trim.audio_link.muted = true;
+    ovl_trim.sync_parent.parent_clip_id = None;
+
+    let mut ovl_keep = p
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_dance_D")
+        .cloned()
+        .expect("mv_v0 must contain clp_dance_D");
+    ovl_keep.clip_id = "clp_ovl_keep".into();
+    ovl_keep.track_id = "trk_v2".into();
+    ovl_keep.src_range = tr(100, 160, fps);
+    ovl_keep.tl_range = tr(150, 210, fps);
+    ovl_keep.audio_link.muted = true;
+    ovl_keep.sync_parent.parent_clip_id = None;
+
+    p.timeline.clips.push(ovl_trim);
+    p.timeline.clips.push(ovl_keep);
+    p
+}
+
+fn with_roll_handle(base: &Project) -> Project {
+    let mut p = base.clone();
+    let fps = p.timeline.sequence.fps;
+    if let Some(c) = p
+        .timeline
+        .clips
+        .iter_mut()
+        .find(|c| c.clip_id == "clp_conn_B")
+    {
+        c.src_range = tr(6, 186, fps);
+    }
+    p
+}
+
 pub fn run_core_parity_suite(
     mv_path: &Path,
     shorts_path: &Path,
     store_root: &Path,
 ) -> Result<ParitySuiteReport, String> {
     let mv_v0 = load_project_file(mv_path)?;
+    let mv_overlay = with_overlay_track(&mv_v0);
+    let mv_roll = with_roll_handle(&mv_v0);
     let shorts = load_project_file(shorts_path)?;
     let mv_fps = mv_v0.timeline.sequence.fps;
     let sh_fps = shorts.timeline.sequence.fps;
@@ -287,22 +357,22 @@ pub fn run_core_parity_suite(
         true,
     )?);
 
-    // KP-02: TrimEnd -3f -> 597f
+    // KP-02: Non-ripple TrimEnd -3f on VideoOverlay track [60,120) -> 117f (keeps VideoPrimary gapless)
     cases.push(check_key_pointer_case(
         "KP-02",
-        "mv_v0",
-        &mv_v0,
+        "mv_v0+overlay",
+        &mv_overlay,
         |_| {},
         KeyboardIntent::NudgeTrimEdge {
-            clip_id: "clp_conn_B".into(),
+            clip_id: "clp_ovl_trim".into(),
             edge: ClipEdge::End,
             delta_frames: -3,
             ripple: false,
         },
         PointerIntent::DragEdge {
-            clip_id: "clp_conn_B".into(),
+            clip_id: "clp_ovl_trim".into(),
             edge: ClipEdge::End,
-            target_time: rt(597, mv_fps),
+            target_time: rt(117, mv_fps),
             ripple: false,
             snap_targets: Vec::new(),
         },
@@ -310,11 +380,11 @@ pub fn run_core_parity_suite(
         true,
     )?);
 
-    // KP-03: Roll boundary 420 -> 418
+    // KP-03: Roll boundary 420 -> 418 (with spare handle on clp_conn_B)
     cases.push(check_key_pointer_case(
         "KP-03",
-        "mv_v0",
-        &mv_v0,
+        "mv_v0+roll_handle",
+        &mv_roll,
         |_| {},
         KeyboardIntent::NudgeRoll {
             left_clip_id: "clp_dance_D".into(),
@@ -457,33 +527,40 @@ pub fn run_core_parity_suite(
     ];
     let mut kp07 = check_key_pointer_case(
         "KP-07",
-        "mv_v0",
-        &mv_v0,
+        "mv_v0+overlay",
+        &mv_overlay,
         |_| {},
         KeyboardIntent::DeleteSelected {
-            clip_id: "clp_end_G".into(),
+            clip_id: "clp_ovl_trim".into(),
             ripple: false,
         },
         PointerIntent::ContextDelete {
-            clip_id: "clp_end_G".into(),
+            clip_id: "clp_ovl_trim".into(),
             ripple: false,
         },
         true,
         true,
     )?;
-    let mut dr01_s = Session::new(mv_v0.clone());
+    let mut dr01_s = Session::new(mv_overlay.clone());
     let _ = dr01_s.execute_keyboard(KeyboardIntent::DeleteSelected {
-        clip_id: "clp_end_G".into(),
+        clip_id: "clp_ovl_trim".into(),
         ripple: false,
     });
-    let vocal_unchanged = dr01_s
+    let keep_and_vocal_unchanged = dr01_s
         .project()
         .timeline
         .clips
         .iter()
-        .find(|c| c.clip_id == "clp_vocal_S")
-        .is_some_and(|c| c.tl_range.start.num == 600 && c.tl_range.end.num == 840);
-    kp07.ok = kp07.ok && vocal_unchanged;
+        .find(|c| c.clip_id == "clp_ovl_keep")
+        .is_some_and(|c| c.tl_range.start.num == 150 && c.tl_range.end.num == 210)
+        && dr01_s
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == "clp_vocal_S")
+            .is_some_and(|c| c.tl_range.start.num == 600 && c.tl_range.end.num == 840);
+    kp07.ok = kp07.ok && keep_and_vocal_unchanged;
     cases.push(kp07);
 
     // KP-08: MV-X4-PROD save -> close handle -> fresh ProjectStore::open_store -> 1x Undo + 1x Redo
@@ -641,7 +718,7 @@ pub fn run_core_parity_suite(
     cases.push(kp10);
 
     // L-UX20 (20x split + 20x cut jump + 20x undo + 20x trim drag + 20x fixed A/B toggle)
-    let mut ux_sess = Session::new(mv_v0.clone());
+    let mut ux_sess = Session::new(mv_overlay);
     register_default_readonly_ab(&mut ux_sess);
     let initial_ux_h = ux_sess.state_hash().map_err(|e| e.to_string())?;
     let initial_ux_f = ux_sess.frame_map_hash().map_err(|e| e.to_string())?;
@@ -711,9 +788,9 @@ pub fn run_core_parity_suite(
     let mut trim_miss = 0usize;
     let mut trim_err_f = 0i64;
     for i in 0..20 {
-        let target_f = if i % 2 == 0 { 599 } else { 600 };
+        let target_f = if i % 2 == 0 { 119 } else { 120 };
         let res = ux_sess.execute_pointer(PointerIntent::DragEdge {
-            clip_id: "clp_conn_B".into(),
+            clip_id: "clp_ovl_trim".into(),
             edge: ClipEdge::End,
             target_time: rt(target_f, mv_fps),
             ripple: false,
@@ -727,7 +804,7 @@ pub fn run_core_parity_suite(
                     .timeline
                     .clips
                     .iter()
-                    .find(|c| c.clip_id == "clp_conn_B")
+                    .find(|c| c.clip_id == "clp_ovl_trim")
                     .map(|c| c.tl_range.end.num)
                     .unwrap_or(-1);
                 trim_err_f += (actual - target_f).abs();
@@ -863,11 +940,13 @@ pub fn build_human_check_template(
 }
 
 pub fn unique_temp_dir(prefix: &str) -> PathBuf {
+    static NEXT_TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+    let seq = NEXT_TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    std::env::temp_dir().join(format!("{prefix}_{}_{}", std::process::id(), nanos))
+    std::env::temp_dir().join(format!("{prefix}_{}_{}_{}", std::process::id(), nanos, seq))
 }
 
 #[cfg(test)]
