@@ -1,0 +1,226 @@
+//! In-memory `HistoryFrame`, `UndoPayload` builder, and serializable snapshot/log types for U04.
+
+use crate::command::{CommandOutcome, CoreError, ManualCommand};
+use montacut_ir::canon::{hash_value, to_value};
+use montacut_ir::model::{
+    ApplyRequest, BranchStatus, CandidateBranch, CumulativeProtectedSet, EditIntent, Id, LockEntry,
+    MediaAsset, Project, RevisionRecord, TimelineState, UndoOp, UndoOpKind, UndoPayload,
+    UndoTarget,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The four hashed core states of `Project` (plus `assets` so `PromoteAsset` is cleanly reversible).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoreFourStates {
+    pub timeline: TimelineState,
+    pub lock_table: Vec<LockEntry>,
+    pub cumulative_protected_set: CumulativeProtectedSet,
+    pub active_branch_id: Option<Id>,
+    pub assets: Vec<MediaAsset>,
+}
+
+impl CoreFourStates {
+    pub fn capture(p: &Project) -> Self {
+        Self {
+            timeline: p.timeline.clone(),
+            lock_table: p.lock_table.clone(),
+            cumulative_protected_set: p.cumulative_protected_set.clone(),
+            active_branch_id: p.active_branch_id.clone(),
+            assets: p.assets.clone(),
+        }
+    }
+
+    pub fn restore_into(&self, p: &mut Project) {
+        p.timeline = self.timeline.clone();
+        p.lock_table = self.lock_table.clone();
+        p.cumulative_protected_set = self.cumulative_protected_set.clone();
+        p.active_branch_id = self.active_branch_id.clone();
+        p.assets = self.assets.clone();
+    }
+}
+
+/// Atomic undo/redo history frame.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HistoryFrame {
+    pub rev: i64,
+    pub parent_rev: i64,
+    pub before: CoreFourStates,
+    pub after: CoreFourStates,
+    pub revision_record: RevisionRecord,
+    pub source_branch_id: Option<Id>,
+    pub applied_branch_status: Option<BranchStatus>,
+}
+
+/// Stored idempotent outcome for `(idempotency_key, payload_hash)`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IdempotentReceipt {
+    pub idempotency_key: String,
+    pub payload_hash: String,
+    pub outcome: CommandOutcome,
+}
+
+/// Serializable log entry for U04 `op_log.jsonl` replay.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PersistedEntryKind {
+    Manual(ManualCommand),
+    Apply {
+        intent: EditIntent,
+        branch: CandidateBranch,
+        request: ApplyRequest,
+    },
+    Undo,
+    Redo,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PersistedLogEntry {
+    pub audit_seq: i64,
+    pub kind: PersistedEntryKind,
+}
+
+/// Full serializable session snapshot for U04 `snapshot.json` / `MV-X4-PROD`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionStateSnapshot {
+    pub project: Project,
+    pub max_issued_rev: i64,
+    pub candidate_store: BTreeMap<Id, CandidateBranch>,
+    pub undo_stack: Vec<HistoryFrame>,
+    pub redo_stack: Vec<HistoryFrame>,
+    pub revision_log: Vec<RevisionRecord>,
+    pub applied_idempotency_keys: BTreeMap<String, IdempotentReceipt>,
+}
+
+/// Builds IR 0.2.1 `UndoPayload` summary between `before` and `after`.
+pub fn build_undo_payload(before: &Project, after: &Project) -> Result<UndoPayload, CoreError> {
+    let b_clips: BTreeMap<&str, _> = before
+        .timeline
+        .clips
+        .iter()
+        .map(|c| (c.clip_id.as_str(), c))
+        .collect();
+    let a_clips: BTreeMap<&str, _> = after
+        .timeline
+        .clips
+        .iter()
+        .map(|c| (c.clip_id.as_str(), c))
+        .collect();
+
+    let mut prev_timeline_delta = Vec::new();
+    for ac in &after.timeline.clips {
+        if !b_clips.contains_key(ac.clip_id.as_str()) {
+            prev_timeline_delta.push(UndoOp {
+                target: UndoTarget::Timeline,
+                op: UndoOpKind::Remove,
+                target_id: ac.clip_id.clone(),
+                prior_hash: None,
+            });
+        }
+    }
+    for bc in &before.timeline.clips {
+        match a_clips.get(bc.clip_id.as_str()) {
+            None => {
+                prev_timeline_delta.push(UndoOp {
+                    target: UndoTarget::Timeline,
+                    op: UndoOpKind::Restore,
+                    target_id: bc.clip_id.clone(),
+                    prior_hash: Some(hash_value(&to_value(bc)?)?),
+                });
+            }
+            Some(ac) if *ac != bc => {
+                prev_timeline_delta.push(UndoOp {
+                    target: UndoTarget::Timeline,
+                    op: UndoOpKind::Restore,
+                    target_id: bc.clip_id.clone(),
+                    prior_hash: Some(hash_value(&to_value(bc)?)?),
+                });
+            }
+            _ => {}
+        }
+    }
+
+    let b_locks: BTreeMap<&str, _> = before
+        .lock_table
+        .iter()
+        .map(|l| (l.lock_id.as_str(), l))
+        .collect();
+    let a_locks: BTreeMap<&str, _> = after
+        .lock_table
+        .iter()
+        .map(|l| (l.lock_id.as_str(), l))
+        .collect();
+
+    let mut prev_lock_table_delta = Vec::new();
+    for al in &after.lock_table {
+        if !b_locks.contains_key(al.lock_id.as_str()) {
+            prev_lock_table_delta.push(UndoOp {
+                target: UndoTarget::LockTable,
+                op: UndoOpKind::Remove,
+                target_id: al.lock_id.clone(),
+                prior_hash: None,
+            });
+        }
+    }
+    for bl in &before.lock_table {
+        match a_locks.get(bl.lock_id.as_str()) {
+            None => {
+                prev_lock_table_delta.push(UndoOp {
+                    target: UndoTarget::LockTable,
+                    op: UndoOpKind::Restore,
+                    target_id: bl.lock_id.clone(),
+                    prior_hash: Some(hash_value(&to_value(bl)?)?),
+                });
+            }
+            Some(al) if *al != bl => {
+                prev_lock_table_delta.push(UndoOp {
+                    target: UndoTarget::LockTable,
+                    op: UndoOpKind::Restore,
+                    target_id: bl.lock_id.clone(),
+                    prior_hash: Some(hash_value(&to_value(bl)?)?),
+                });
+            }
+            _ => {}
+        }
+    }
+
+    let b_cps: BTreeSet<&str> = before
+        .cumulative_protected_set
+        .entries
+        .iter()
+        .map(|e| e.lock_id.as_str())
+        .collect();
+    let a_cps: BTreeSet<&str> = after
+        .cumulative_protected_set
+        .entries
+        .iter()
+        .map(|e| e.lock_id.as_str())
+        .collect();
+
+    let mut prev_cumulative_protected_delta = Vec::new();
+    for ae in &after.cumulative_protected_set.entries {
+        if !b_cps.contains(ae.lock_id.as_str()) {
+            prev_cumulative_protected_delta.push(UndoOp {
+                target: UndoTarget::CumulativeProtected,
+                op: UndoOpKind::Remove,
+                target_id: ae.lock_id.clone(),
+                prior_hash: None,
+            });
+        }
+    }
+    for be in &before.cumulative_protected_set.entries {
+        if !a_cps.contains(be.lock_id.as_str()) {
+            prev_cumulative_protected_delta.push(UndoOp {
+                target: UndoTarget::CumulativeProtected,
+                op: UndoOpKind::Restore,
+                target_id: be.lock_id.clone(),
+                prior_hash: Some(hash_value(&to_value(be)?)?),
+            });
+        }
+    }
+
+    Ok(UndoPayload {
+        prev_timeline_delta,
+        prev_lock_table_delta,
+        prev_cumulative_protected_delta,
+    })
+}

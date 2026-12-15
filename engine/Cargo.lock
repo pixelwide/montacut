@@ -95,6 +95,9 @@ name = "montacut-core"
 version = "0.1.0"
 dependencies = [
  "montacut-ir",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]

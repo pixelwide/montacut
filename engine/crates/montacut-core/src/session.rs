@@ -1,0 +1,833 @@
+//! `Session` state machine integrating commands, impact analysis, lock enforcement,
+//! bundle application, diff reporting, undo/redo history, and U04 persistence/replay hooks.
+
+use crate::apply::{ApplySimOutcome, apply_bundles_on_clone};
+use crate::command::{
+    CommandOutcome, CoreError, KeyboardIntent, ManualCommand, PendingReason, PlaybackDirection,
+    PointerIntent, SessionViewIntent, SessionViewState, TransportAction, UndoRedoOutcome,
+    empty_detail, make_diagnostic, normalize_keyboard, normalize_pointer,
+};
+use crate::diff::DiffEngine;
+use crate::history::{
+    CoreFourStates, HistoryFrame, IdempotentReceipt, PersistedEntryKind, PersistedLogEntry,
+    SessionStateSnapshot, build_undo_payload,
+};
+use crate::impact::{ImpactPlan, compute_apply_impact, frames_t, to_frame};
+use crate::manual::{ManualSimOutcome, execute_manual_on_clone};
+use montacut_ir::canon::state_hash;
+use montacut_ir::framemap::frame_map_hash;
+use montacut_ir::model::{
+    ActionKind, ApplyRequest, BranchStatus, CandidateBranch, ConflictCode, Decision,
+    DiagnosticEnvelope, EditIntent, Id, Project, RejectionEntry, RevisionRecord, SnapshotMeta,
+    UndoPayload,
+};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Separate non-hashed attempt log entry for rejected or review-pending attempts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttemptLogEntry {
+    pub at_audit_seq: i64,
+    pub at_rev: i64,
+    pub pending_reason: Option<PendingReason>,
+    pub diagnostics: Vec<DiagnosticEnvelope>,
+}
+
+/// Deterministic in-memory editing session.
+#[derive(Debug, Clone)]
+pub struct Session {
+    project: Project,
+    max_issued_rev: i64,
+    view: SessionViewState,
+    candidate_store: BTreeMap<Id, CandidateBranch>,
+    undo_stack: Vec<HistoryFrame>,
+    redo_stack: Vec<HistoryFrame>,
+    revision_log: Vec<RevisionRecord>,
+    applied_idempotency_keys: BTreeMap<String, IdempotentReceipt>,
+    attempt_log: Vec<AttemptLogEntry>,
+}
+
+impl Session {
+    pub fn new(project: Project) -> Self {
+        let max_issued_rev = project.current_rev;
+        let view = SessionViewState::for_project(&project);
+        Self {
+            project,
+            max_issued_rev,
+            view,
+            candidate_store: BTreeMap::new(),
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            revision_log: Vec::new(),
+            applied_idempotency_keys: BTreeMap::new(),
+            attempt_log: Vec::new(),
+        }
+    }
+
+    /// Reconstructs a `Session` from persisted U04 snapshot state.
+    pub fn from_persisted(
+        project: Project,
+        candidate_store: BTreeMap<Id, CandidateBranch>,
+        undo_stack: Vec<HistoryFrame>,
+        redo_stack: Vec<HistoryFrame>,
+        revision_log: Vec<RevisionRecord>,
+    ) -> Result<Self, CoreError> {
+        let mut max_issued_rev = project.current_rev;
+        for f in undo_stack.iter().chain(redo_stack.iter()) {
+            max_issued_rev = max_issued_rev.max(f.rev);
+        }
+        for r in &revision_log {
+            max_issued_rev = max_issued_rev.max(r.rev);
+        }
+        let view = SessionViewState::for_project(&project);
+        Ok(Self {
+            project,
+            max_issued_rev,
+            view,
+            candidate_store,
+            undo_stack,
+            redo_stack,
+            revision_log,
+            applied_idempotency_keys: BTreeMap::new(),
+            attempt_log: Vec::new(),
+        })
+    }
+
+    pub fn from_snapshot(snap: SessionStateSnapshot) -> Result<Self, CoreError> {
+        let view = SessionViewState::for_project(&snap.project);
+        Ok(Self {
+            project: snap.project,
+            max_issued_rev: snap.max_issued_rev,
+            view,
+            candidate_store: snap.candidate_store,
+            undo_stack: snap.undo_stack,
+            redo_stack: snap.redo_stack,
+            revision_log: snap.revision_log,
+            applied_idempotency_keys: snap.applied_idempotency_keys,
+            attempt_log: Vec::new(),
+        })
+    }
+
+    pub fn project(&self) -> &Project {
+        &self.project
+    }
+
+    pub fn view_state(&self) -> &SessionViewState {
+        &self.view
+    }
+
+    pub fn candidate_store(&self) -> &BTreeMap<Id, CandidateBranch> {
+        &self.candidate_store
+    }
+
+    pub fn undo_stack(&self) -> &[HistoryFrame] {
+        &self.undo_stack
+    }
+
+    pub fn redo_stack(&self) -> &[HistoryFrame] {
+        &self.redo_stack
+    }
+
+    pub fn revision_log(&self) -> &[RevisionRecord] {
+        &self.revision_log
+    }
+
+    pub fn attempt_log(&self) -> &[AttemptLogEntry] {
+        &self.attempt_log
+    }
+
+    pub fn max_issued_rev(&self) -> i64 {
+        self.max_issued_rev
+    }
+
+    pub fn state_hash(&self) -> Result<String, CoreError> {
+        Ok(state_hash(&self.project)?)
+    }
+
+    pub fn frame_map_hash(&self) -> Result<String, CoreError> {
+        Ok(frame_map_hash(&self.project)?)
+    }
+
+    pub fn export_snapshot_meta(&self) -> Result<SnapshotMeta, CoreError> {
+        Ok(SnapshotMeta {
+            snapshot_audit_seq: self.project.audit_seq,
+            snapshot_rev: self.project.current_rev,
+            active_branch_id: self.project.active_branch_id.clone(),
+            state_hash: self.state_hash()?,
+            frame_map_hash: self.frame_map_hash()?,
+        })
+    }
+
+    pub fn export_snapshot(&self) -> SessionStateSnapshot {
+        SessionStateSnapshot {
+            project: self.project.clone(),
+            max_issued_rev: self.max_issued_rev,
+            candidate_store: self.candidate_store.clone(),
+            undo_stack: self.undo_stack.clone(),
+            redo_stack: self.redo_stack.clone(),
+            revision_log: self.revision_log.clone(),
+            applied_idempotency_keys: self.applied_idempotency_keys.clone(),
+        }
+    }
+
+    pub fn register_branch(&mut self, branch: CandidateBranch) {
+        self.candidate_store
+            .insert(branch.branch_id.clone(), branch);
+    }
+
+    /// Non-revising preview branch pointer update (`state_hash` & `current_rev` unchanged).
+    pub fn select_preview_branch(&mut self, branch_id: Option<Id>) {
+        self.view.preview_branch_id = branch_id;
+    }
+
+    /// Non-revising draft bundle decision update in `CandidateStore` (`state_hash` & `current_rev` unchanged).
+    pub fn set_bundle_decision(
+        &mut self,
+        branch_id: &str,
+        bundle_id: &str,
+        decision: Decision,
+    ) -> Result<(), CoreError> {
+        let branch = self
+            .candidate_store
+            .get_mut(branch_id)
+            .ok_or_else(|| CoreError::UnknownReference(format!("branch {branch_id}")))?;
+        let bundle = branch
+            .bundles
+            .iter_mut()
+            .find(|b| b.bundle_id == bundle_id)
+            .ok_or_else(|| CoreError::UnknownReference(format!("bundle {bundle_id}")))?;
+        bundle.decision = decision;
+        Ok(())
+    }
+
+    /// Applies session-only view/navigation intent without modifying 6-state or rev/audit_seq.
+    pub fn apply_view_intent(&mut self, intent: SessionViewIntent) -> Result<(), CoreError> {
+        let fps = self.project.timeline.sequence.fps;
+        let dur = self.project.timeline.sequence.target_duration;
+        let dur_frames = to_frame(&dur, fps)?;
+        match intent {
+            SessionViewIntent::SetInPoint(opt) => {
+                if let Some(t) = opt {
+                    let f = to_frame(&t, fps)?;
+                    if f < 0 || f > dur_frames {
+                        return Err(CoreError::InvalidOperation(
+                            "in_point outside sequence".into(),
+                        ));
+                    }
+                    if let Some(out) = self.view.out_point
+                        && t.cmp_time(&out)? != Ordering::Less
+                    {
+                        return Err(CoreError::InvalidOperation(
+                            "in_point must precede exclusive out_point".into(),
+                        ));
+                    }
+                }
+                self.view.in_point = opt;
+            }
+            SessionViewIntent::SetOutPoint(opt) => {
+                if let Some(t) = opt {
+                    let f = to_frame(&t, fps)?;
+                    if f <= 0 || f > dur_frames {
+                        return Err(CoreError::InvalidOperation(
+                            "out_point outside (0, target_duration]".into(),
+                        ));
+                    }
+                    if let Some(in_pt) = self.view.in_point
+                        && in_pt.cmp_time(&t)? != Ordering::Less
+                    {
+                        return Err(CoreError::InvalidOperation(
+                            "exclusive out_point must follow in_point".into(),
+                        ));
+                    }
+                }
+                self.view.out_point = opt;
+            }
+            SessionViewIntent::Transport(action) => match action {
+                TransportAction::JReverse => {
+                    self.view.playback_direction = PlaybackDirection::Reverse;
+                }
+                TransportAction::KStop => {
+                    self.view.playback_direction = PlaybackDirection::Stop;
+                }
+                TransportAction::LForward => {
+                    self.view.playback_direction = PlaybackDirection::Forward;
+                }
+                TransportAction::StepFrames(delta) => {
+                    let cur = to_frame(&self.view.playhead, fps)?;
+                    let next = (cur + delta).clamp(0, dur_frames);
+                    self.view.playhead = frames_t(next, fps);
+                }
+                TransportAction::PrevCut => {
+                    let cur = to_frame(&self.view.playhead, fps)?;
+                    let cuts = self.collect_cut_frames()?;
+                    let prev = cuts.into_iter().rev().find(|&f| f < cur).unwrap_or(0);
+                    self.view.playhead = frames_t(prev, fps);
+                }
+                TransportAction::NextCut => {
+                    let cur = to_frame(&self.view.playhead, fps)?;
+                    let cuts = self.collect_cut_frames()?;
+                    let next = cuts.into_iter().find(|&f| f > cur).unwrap_or(dur_frames);
+                    self.view.playhead = frames_t(next, fps);
+                }
+            },
+            SessionViewIntent::SelectClips(ids) => {
+                self.view.selected_clip_ids = ids;
+            }
+            SessionViewIntent::SelectTrack(tid) => {
+                self.view.selected_track_id = tid;
+            }
+            SessionViewIntent::ToggleSnap(enabled) => {
+                self.view.snap_enabled = enabled;
+            }
+            SessionViewIntent::SetSnapTolerance(tol) => {
+                self.view.snap_tolerance_frames = tol;
+            }
+            SessionViewIntent::UpdateDragPreview(dp) => {
+                self.view.drag_preview = Some(dp);
+            }
+            SessionViewIntent::CancelDraft => {
+                self.view.drag_preview = None;
+            }
+            SessionViewIntent::SelectPreviewBranch(b) => {
+                self.view.preview_branch_id = b;
+            }
+            SessionViewIntent::SetTimelineFocus(f) => {
+                self.view.timeline_focus = f;
+            }
+        }
+        Ok(())
+    }
+
+    fn collect_cut_frames(&self) -> Result<Vec<i64>, CoreError> {
+        let fps = self.project.timeline.sequence.fps;
+        let mut set = BTreeSet::new();
+        set.insert(0);
+        set.insert(to_frame(
+            &self.project.timeline.sequence.target_duration,
+            fps,
+        )?);
+        for c in &self.project.timeline.clips {
+            if self
+                .view
+                .selected_track_id
+                .as_ref()
+                .is_none_or(|tid| *tid == c.track_id)
+            {
+                set.insert(to_frame(&c.tl_range.start, fps)?);
+                set.insert(to_frame(&c.tl_range.end, fps)?);
+            }
+        }
+        Ok(set.into_iter().collect())
+    }
+
+    /// Read-only `ImpactPlan` preview for a manual command.
+    pub fn preview_manual_impact(&self, cmd: &ManualCommand) -> Result<ImpactPlan, CoreError> {
+        let new_rev = self.max_issued_rev + 1;
+        match execute_manual_on_clone(&self.project, cmd, new_rev)? {
+            ManualSimOutcome::Ready { impact_plan, .. }
+            | ManualSimOutcome::Pending { impact_plan, .. }
+            | ManualSimOutcome::Rejected { impact_plan, .. } => Ok(impact_plan),
+        }
+    }
+
+    /// Read-only `ImpactPlan` preview for selecting `selected_bundle_ids` in `branch`.
+    pub fn preview_apply_impact(
+        &self,
+        branch: &CandidateBranch,
+        selected_bundle_ids: &[Id],
+    ) -> Result<ImpactPlan, CoreError> {
+        let selected: Vec<_> = branch
+            .bundles
+            .iter()
+            .filter(|b| selected_bundle_ids.contains(&b.bundle_id))
+            .collect();
+        compute_apply_impact(&self.project, branch, &selected, None)
+    }
+
+    /// Single canonical execution pipeline for keyboard intents.
+    pub fn execute_keyboard(
+        &mut self,
+        intent: KeyboardIntent,
+    ) -> Result<CommandOutcome, CoreError> {
+        match normalize_keyboard(&self.project, &self.view, intent) {
+            Ok(cmd) => self.execute_manual(cmd),
+            Err(diag) => {
+                let impact_plan = ImpactPlan::empty(&self.project)?;
+                self.attempt_log.push(AttemptLogEntry {
+                    at_audit_seq: self.project.audit_seq,
+                    at_rev: self.project.current_rev,
+                    pending_reason: None,
+                    diagnostics: vec![diag.clone()],
+                });
+                Ok(CommandOutcome::Rejected {
+                    impact_plan,
+                    diagnostics: vec![diag],
+                })
+            }
+        }
+    }
+
+    /// Single canonical execution pipeline for pointer intents.
+    pub fn execute_pointer(&mut self, intent: PointerIntent) -> Result<CommandOutcome, CoreError> {
+        match normalize_pointer(&self.project, &self.view, intent) {
+            Ok(cmd) => {
+                self.view.drag_preview = None;
+                self.execute_manual(cmd)
+            }
+            Err(diag) => {
+                self.view.drag_preview = None;
+                let impact_plan = ImpactPlan::empty(&self.project)?;
+                self.attempt_log.push(AttemptLogEntry {
+                    at_audit_seq: self.project.audit_seq,
+                    at_rev: self.project.current_rev,
+                    pending_reason: None,
+                    diagnostics: vec![diag.clone()],
+                });
+                Ok(CommandOutcome::Rejected {
+                    impact_plan,
+                    diagnostics: vec![diag],
+                })
+            }
+        }
+    }
+
+    /// Executes a canonical `ManualCommand` atomically.
+    pub fn execute_manual(&mut self, cmd: ManualCommand) -> Result<CommandOutcome, CoreError> {
+        let new_rev = self.max_issued_rev + 1;
+        match execute_manual_on_clone(&self.project, &cmd, new_rev)? {
+            ManualSimOutcome::Rejected {
+                impact_plan,
+                diagnostics,
+            } => {
+                self.attempt_log.push(AttemptLogEntry {
+                    at_audit_seq: self.project.audit_seq,
+                    at_rev: self.project.current_rev,
+                    pending_reason: None,
+                    diagnostics: diagnostics.clone(),
+                });
+                Ok(CommandOutcome::Rejected {
+                    impact_plan,
+                    diagnostics,
+                })
+            }
+            ManualSimOutcome::Pending {
+                reason,
+                impact_plan,
+                diagnostics,
+                pending_anchors,
+                pending_flash_ranges,
+            } => {
+                self.attempt_log.push(AttemptLogEntry {
+                    at_audit_seq: self.project.audit_seq,
+                    at_rev: self.project.current_rev,
+                    pending_reason: Some(reason),
+                    diagnostics: diagnostics.clone(),
+                });
+                Ok(CommandOutcome::ReviewPending {
+                    reason,
+                    impact_plan,
+                    diagnostics,
+                    pending_anchors,
+                    pending_flash_ranges,
+                })
+            }
+            ManualSimOutcome::Ready {
+                mut after,
+                impact_plan,
+                warnings,
+                directly_edited_lock_ids,
+                allowed_ranges,
+            } => {
+                let prev_rev = self.project.current_rev;
+                let prev_active = self.project.active_branch_id.clone();
+                let new_audit = self.project.audit_seq + 1;
+                after.current_rev = new_rev;
+                after.audit_seq = new_audit;
+
+                let diff_report = DiffEngine::diff(
+                    &self.project,
+                    &after,
+                    &allowed_ranges,
+                    &directly_edited_lock_ids,
+                )
+                .map_err(|e| CoreError::InvalidOperation(e.to_string()))?;
+
+                let undo_payload = build_undo_payload(&self.project, &after)?;
+                let st_hash = state_hash(&after)?;
+                let fm_hash = frame_map_hash(&after)?;
+
+                let record = RevisionRecord {
+                    audit_seq: new_audit,
+                    rev: new_rev,
+                    parent_rev: prev_rev,
+                    restored_target_rev: None,
+                    action_kind: ActionKind::HumanManualEdit,
+                    source_branch_id: None,
+                    applied_bundle_ids: Vec::new(),
+                    directly_edited_lock_ids,
+                    undo_payload,
+                    prev_active_branch_id: prev_active,
+                    state_hash: st_hash,
+                    frame_map_hash: fm_hash,
+                    attempt_id: None,
+                };
+
+                let frame = HistoryFrame {
+                    rev: new_rev,
+                    parent_rev: prev_rev,
+                    before: CoreFourStates::capture(&self.project),
+                    after: CoreFourStates::capture(&after),
+                    revision_record: record.clone(),
+                    source_branch_id: None,
+                    applied_branch_status: None,
+                };
+
+                self.project = after;
+                self.max_issued_rev = new_rev;
+                self.undo_stack.push(frame);
+                self.redo_stack.clear();
+                self.revision_log.push(record.clone());
+
+                Ok(CommandOutcome::Committed {
+                    rev: new_rev,
+                    audit_seq: new_audit,
+                    impact_plan,
+                    diff_report,
+                    revision_record: record,
+                    warnings,
+                })
+            }
+        }
+    }
+
+    /// Validates and atomically applies selected `ReviewBundle`s from `branch`.
+    pub fn apply_bundles(
+        &mut self,
+        intent: &EditIntent,
+        branch: &CandidateBranch,
+        request: &ApplyRequest,
+    ) -> Result<CommandOutcome, CoreError> {
+        // Idempotency check (Astra §4 & Neon §3.4.1)
+        if let Some(receipt) = self.applied_idempotency_keys.get(&request.idempotency_key) {
+            if receipt.payload_hash == request.payload_hash {
+                return Ok(receipt.outcome.clone());
+            } else {
+                let impact_plan = ImpactPlan::empty(&self.project)?;
+                let mut d = empty_detail();
+                d.suggested_resolutions = vec!["IDEMPOTENCY_KEY_PAYLOAD_MISMATCH".into()];
+                let diag = make_diagnostic(ConflictCode::StaleRevision, vec![], None, d);
+                self.attempt_log.push(AttemptLogEntry {
+                    at_audit_seq: self.project.audit_seq,
+                    at_rev: self.project.current_rev,
+                    pending_reason: None,
+                    diagnostics: vec![diag.clone()],
+                });
+                return Ok(CommandOutcome::Rejected {
+                    impact_plan,
+                    diagnostics: vec![diag],
+                });
+            }
+        }
+
+        let new_rev = self.max_issued_rev + 1;
+        match apply_bundles_on_clone(&self.project, intent, branch, request, new_rev)? {
+            ApplySimOutcome::Rejected {
+                impact_plan,
+                diagnostics,
+            } => {
+                self.attempt_log.push(AttemptLogEntry {
+                    at_audit_seq: self.project.audit_seq,
+                    at_rev: self.project.current_rev,
+                    pending_reason: None,
+                    diagnostics: diagnostics.clone(),
+                });
+                Ok(CommandOutcome::Rejected {
+                    impact_plan,
+                    diagnostics,
+                })
+            }
+            ApplySimOutcome::Pending {
+                reason,
+                impact_plan,
+                diagnostics,
+                pending_anchors,
+                pending_flash_ranges,
+            } => {
+                self.attempt_log.push(AttemptLogEntry {
+                    at_audit_seq: self.project.audit_seq,
+                    at_rev: self.project.current_rev,
+                    pending_reason: Some(reason),
+                    diagnostics: diagnostics.clone(),
+                });
+                Ok(CommandOutcome::ReviewPending {
+                    reason,
+                    impact_plan,
+                    diagnostics,
+                    pending_anchors,
+                    pending_flash_ranges,
+                })
+            }
+            ApplySimOutcome::Ready {
+                mut after,
+                impact_plan,
+                warnings,
+                allowed_ranges,
+                confirmed_flash_ranges,
+                applied_bundle_ids,
+                rejected_bundle_ids,
+            } => {
+                let prev_rev = self.project.current_rev;
+                let prev_active = self.project.active_branch_id.clone();
+                let new_audit = self.project.audit_seq + 1;
+                after.current_rev = new_rev;
+                after.audit_seq = new_audit;
+
+                let diff_report = DiffEngine::diff_with_confirmations(
+                    &self.project,
+                    &after,
+                    &allowed_ranges,
+                    &[],
+                    &confirmed_flash_ranges,
+                )
+                .map_err(|e| CoreError::InvalidOperation(e.to_string()))?;
+
+                let undo_payload = build_undo_payload(&self.project, &after)?;
+                let st_hash = state_hash(&after)?;
+                let fm_hash = frame_map_hash(&after)?;
+
+                let record = RevisionRecord {
+                    audit_seq: new_audit,
+                    rev: new_rev,
+                    parent_rev: prev_rev,
+                    restored_target_rev: None,
+                    action_kind: ActionKind::ApplyBundles,
+                    source_branch_id: Some(branch.branch_id.clone()),
+                    applied_bundle_ids: applied_bundle_ids.clone(),
+                    directly_edited_lock_ids: Vec::new(),
+                    undo_payload,
+                    prev_active_branch_id: prev_active,
+                    state_hash: st_hash,
+                    frame_map_hash: fm_hash,
+                    attempt_id: Some(request.request_id.clone()),
+                };
+
+                // Update CandidateStore without deleting existing branches or rejection_log
+                let mut stored_branch = self
+                    .candidate_store
+                    .get(&branch.branch_id)
+                    .cloned()
+                    .unwrap_or_else(|| branch.clone());
+                let applied_status = if rejected_bundle_ids.is_empty() {
+                    BranchStatus::Applied
+                } else {
+                    BranchStatus::PartiallyApplied
+                };
+                stored_branch.status = applied_status;
+                stored_branch.available_for_redo = false;
+                for r_bid in &rejected_bundle_ids {
+                    if !stored_branch
+                        .rejection_log
+                        .iter()
+                        .any(|re| re.bundle_id == *r_bid)
+                    {
+                        stored_branch.rejection_log.push(RejectionEntry {
+                            bundle_id: r_bid.clone(),
+                            rejected_at_rev: new_rev,
+                            reason: "unselected_on_apply".into(),
+                        });
+                    }
+                }
+                self.candidate_store
+                    .insert(stored_branch.branch_id.clone(), stored_branch);
+
+                let frame = HistoryFrame {
+                    rev: new_rev,
+                    parent_rev: prev_rev,
+                    before: CoreFourStates::capture(&self.project),
+                    after: CoreFourStates::capture(&after),
+                    revision_record: record.clone(),
+                    source_branch_id: Some(branch.branch_id.clone()),
+                    applied_branch_status: Some(applied_status),
+                };
+
+                let outcome = CommandOutcome::Committed {
+                    rev: new_rev,
+                    audit_seq: new_audit,
+                    impact_plan,
+                    diff_report,
+                    revision_record: record.clone(),
+                    warnings,
+                };
+
+                self.applied_idempotency_keys.insert(
+                    request.idempotency_key.clone(),
+                    IdempotentReceipt {
+                        idempotency_key: request.idempotency_key.clone(),
+                        payload_hash: request.payload_hash.clone(),
+                        outcome: outcome.clone(),
+                    },
+                );
+
+                self.project = after;
+                self.max_issued_rev = new_rev;
+                self.undo_stack.push(frame);
+                self.redo_stack.clear();
+                self.revision_log.push(record);
+
+                Ok(outcome)
+            }
+        }
+    }
+
+    /// Single atomic Undo: pops `undo_stack`, restores all 4 core states (`prev_active_branch_id`
+    /// included), preserves `CandidateStore`/`rejection_log` (`available_for_redo = true`),
+    /// monotonically advances `audit_seq`, and pushes frame to `redo_stack`.
+    pub fn undo(&mut self) -> Result<Option<UndoRedoOutcome>, CoreError> {
+        let Some(frame) = self.undo_stack.pop() else {
+            return Ok(None);
+        };
+        frame.before.restore_into(&mut self.project);
+        // Ensure active_branch_id matches captured prev_active_branch_id
+        self.project.active_branch_id = frame.revision_record.prev_active_branch_id.clone();
+        self.project.current_rev = frame.parent_rev;
+        self.project.audit_seq += 1;
+
+        if let Some(bid) = &frame.source_branch_id
+            && let Some(br) = self.candidate_store.get_mut(bid)
+        {
+            br.status = BranchStatus::AvailableForRedo;
+            br.available_for_redo = true;
+        }
+
+        let st_hash = self.state_hash()?;
+        let fm_hash = self.frame_map_hash()?;
+        let record = RevisionRecord {
+            audit_seq: self.project.audit_seq,
+            rev: frame.parent_rev,
+            parent_rev: frame.rev,
+            restored_target_rev: Some(frame.parent_rev),
+            action_kind: ActionKind::Undo,
+            source_branch_id: frame.source_branch_id.clone(),
+            applied_bundle_ids: Vec::new(),
+            directly_edited_lock_ids: Vec::new(),
+            undo_payload: UndoPayload {
+                prev_timeline_delta: Vec::new(),
+                prev_lock_table_delta: Vec::new(),
+                prev_cumulative_protected_delta: Vec::new(),
+            },
+            prev_active_branch_id: frame.after.active_branch_id.clone(),
+            state_hash: st_hash.clone(),
+            frame_map_hash: fm_hash.clone(),
+            attempt_id: None,
+        };
+
+        self.revision_log.push(record.clone());
+        let out = UndoRedoOutcome {
+            rev: self.project.current_rev,
+            audit_seq: self.project.audit_seq,
+            restored_target_rev: frame.parent_rev,
+            active_branch_id: self.project.active_branch_id.clone(),
+            state_hash: st_hash,
+            frame_map_hash: fm_hash,
+            revision_record: record,
+        };
+        self.redo_stack.push(frame);
+        Ok(Some(out))
+    }
+
+    /// Single atomic Redo: pops `redo_stack`, restores `after` 4 core states byte-identically,
+    /// restores branch status, monotonically advances `audit_seq`, and pushes frame to `undo_stack`.
+    pub fn redo(&mut self) -> Result<Option<UndoRedoOutcome>, CoreError> {
+        let Some(frame) = self.redo_stack.pop() else {
+            return Ok(None);
+        };
+        frame.after.restore_into(&mut self.project);
+        self.project.current_rev = frame.rev;
+        self.project.audit_seq += 1;
+
+        if let Some(bid) = &frame.source_branch_id
+            && let Some(br) = self.candidate_store.get_mut(bid)
+        {
+            br.status = frame
+                .applied_branch_status
+                .unwrap_or(BranchStatus::PartiallyApplied);
+            br.available_for_redo = false;
+        }
+
+        let st_hash = self.state_hash()?;
+        let fm_hash = self.frame_map_hash()?;
+        let record = RevisionRecord {
+            audit_seq: self.project.audit_seq,
+            rev: frame.rev,
+            parent_rev: frame.parent_rev,
+            restored_target_rev: Some(frame.rev),
+            action_kind: ActionKind::Redo,
+            source_branch_id: frame.source_branch_id.clone(),
+            applied_bundle_ids: frame.revision_record.applied_bundle_ids.clone(),
+            directly_edited_lock_ids: frame.revision_record.directly_edited_lock_ids.clone(),
+            undo_payload: frame.revision_record.undo_payload.clone(),
+            prev_active_branch_id: frame.revision_record.prev_active_branch_id.clone(),
+            state_hash: st_hash.clone(),
+            frame_map_hash: fm_hash.clone(),
+            attempt_id: None,
+        };
+
+        self.revision_log.push(record.clone());
+        let out = UndoRedoOutcome {
+            rev: self.project.current_rev,
+            audit_seq: self.project.audit_seq,
+            restored_target_rev: frame.rev,
+            active_branch_id: self.project.active_branch_id.clone(),
+            state_hash: st_hash,
+            frame_map_hash: fm_hash,
+            revision_record: record,
+        };
+        self.undo_stack.push(frame);
+        Ok(Some(out))
+    }
+
+    /// Replays a U04 persisted log entry when `entry.audit_seq > self.project.audit_seq`.
+    pub fn replay_log_entry(&mut self, entry: &PersistedLogEntry) -> Result<(), CoreError> {
+        if entry.audit_seq <= self.project.audit_seq {
+            return Ok(());
+        }
+        match &entry.kind {
+            PersistedEntryKind::Manual(cmd) => match self.execute_manual(cmd.clone())? {
+                CommandOutcome::Committed { .. } => Ok(()),
+                other => Err(CoreError::InvalidOperation(format!(
+                    "replay manual entry audit_seq {} did not commit: {:?}",
+                    entry.audit_seq, other
+                ))),
+            },
+            PersistedEntryKind::Apply {
+                intent,
+                branch,
+                request,
+            } => match self.apply_bundles(intent, branch, request)? {
+                CommandOutcome::Committed { .. } => Ok(()),
+                other => Err(CoreError::InvalidOperation(format!(
+                    "replay apply entry audit_seq {} did not commit: {:?}",
+                    entry.audit_seq, other
+                ))),
+            },
+            PersistedEntryKind::Undo => {
+                self.undo()?.ok_or_else(|| {
+                    CoreError::InvalidOperation(format!(
+                        "replay undo at audit_seq {} had empty undo stack",
+                        entry.audit_seq
+                    ))
+                })?;
+                Ok(())
+            }
+            PersistedEntryKind::Redo => {
+                self.redo()?.ok_or_else(|| {
+                    CoreError::InvalidOperation(format!(
+                        "replay redo at audit_seq {} had empty redo stack",
+                        entry.audit_seq
+                    ))
+                })?;
+                Ok(())
+            }
+        }
+    }
+}

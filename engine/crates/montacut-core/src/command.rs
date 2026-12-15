@@ -1,0 +1,811 @@
+//! Common editing commands, key/pointer normalization, and command outcomes.
+
+use crate::impact::ImpactPlan;
+use montacut_ir::canon::CanonError;
+use montacut_ir::framemap::FrameMapError;
+use montacut_ir::model::{
+    AssetRole, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope, DiffReport,
+    Id, LockEntry, Project, RevisionRecord, SpeedRamp, Transition,
+};
+use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+
+/// Errors returned by internal core operations (distinct from user-facing `CommandOutcome::Rejected`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CoreError {
+    Time(TimeError),
+    Canon(CanonError),
+    FrameMap(FrameMapError),
+    UnknownReference(String),
+    InvalidOperation(String),
+    Serialization(String),
+}
+
+impl fmt::Display for CoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            CoreError::Time(e) => write!(f, "time error: {e}"),
+            CoreError::Canon(e) => write!(f, "canonical json error: {e}"),
+            CoreError::FrameMap(e) => write!(f, "frame map error: {e}"),
+            CoreError::UnknownReference(r) => write!(f, "unknown reference: {r}"),
+            CoreError::InvalidOperation(m) => write!(f, "invalid operation: {m}"),
+            CoreError::Serialization(m) => write!(f, "serialization error: {m}"),
+        }
+    }
+}
+
+impl std::error::Error for CoreError {}
+
+impl From<TimeError> for CoreError {
+    fn from(e: TimeError) -> Self {
+        CoreError::Time(e)
+    }
+}
+
+impl From<CanonError> for CoreError {
+    fn from(e: CanonError) -> Self {
+        CoreError::Canon(e)
+    }
+}
+
+impl From<FrameMapError> for CoreError {
+    fn from(e: FrameMapError) -> Self {
+        CoreError::FrameMap(e)
+    }
+}
+
+/// Which edge of a clip is being trimmed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ClipEdge {
+    Start,
+    End,
+}
+
+/// Transport playback direction in the session view state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PlaybackDirection {
+    Reverse,
+    Stop,
+    Forward,
+}
+
+/// Snap candidate on the timeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SnapTarget {
+    pub target_id: Id,
+    pub time: RationalTime,
+}
+
+/// Transient drag preview state (never hashed or committed to history).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DragPreview {
+    pub clip_id: Option<Id>,
+    pub target_time: RationalTime,
+}
+
+/// Non-hashed session UI / navigation state.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionViewState {
+    pub playhead: RationalTime,
+    pub in_point: Option<RationalTime>,
+    pub out_point: Option<RationalTime>,
+    pub selected_clip_ids: Vec<Id>,
+    pub selected_track_id: Option<Id>,
+    pub snap_enabled: bool,
+    pub snap_tolerance_frames: u32,
+    pub playback_direction: PlaybackDirection,
+    pub preview_branch_id: Option<Id>,
+    pub drag_preview: Option<DragPreview>,
+    pub timeline_focus: bool,
+}
+
+impl SessionViewState {
+    pub fn for_project(p: &Project) -> Self {
+        let fps = p.timeline.sequence.fps;
+        Self {
+            playhead: RationalTime::new(0, fps.num, fps.den),
+            in_point: None,
+            out_point: None,
+            selected_clip_ids: Vec::new(),
+            selected_track_id: p.timeline.tracks.first().map(|t| t.track_id.clone()),
+            snap_enabled: true,
+            snap_tolerance_frames: 4,
+            playback_direction: PlaybackDirection::Stop,
+            preview_branch_id: None,
+            drag_preview: None,
+            timeline_focus: true,
+        }
+    }
+}
+
+/// Transport actions that affect only `SessionViewState`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TransportAction {
+    JReverse,
+    KStop,
+    LForward,
+    StepFrames(i64),
+    PrevCut,
+    NextCut,
+}
+
+/// Session-only view/navigation intents (zero impact on project hashes or stacks).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SessionViewIntent {
+    SetInPoint(Option<RationalTime>),
+    SetOutPoint(Option<RationalTime>),
+    Transport(TransportAction),
+    SelectClips(Vec<Id>),
+    SelectTrack(Option<Id>),
+    ToggleSnap(bool),
+    SetSnapTolerance(u32),
+    UpdateDragPreview(DragPreview),
+    CancelDraft,
+    SelectPreviewBranch(Option<Id>),
+    SetTimelineFocus(bool),
+}
+
+/// Keyboard input intents before normalization into `ManualCommand`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum KeyboardIntent {
+    SplitAtPlayhead {
+        track_id: Id,
+        clip_id: Option<Id>,
+        left_clip_id: Id,
+        right_clip_id: Id,
+    },
+    NudgeTrimEdge {
+        clip_id: Id,
+        edge: ClipEdge,
+        delta_frames: i64,
+        ripple: bool,
+    },
+    NudgeRoll {
+        left_clip_id: Id,
+        right_clip_id: Id,
+        delta_frames: i64,
+    },
+    OverwriteRange {
+        track_id: Id,
+        tl_range: TimeRange,
+        asset_id: Id,
+        src_range: TimeRange,
+        new_clip_id: Id,
+        role_hint: Option<AssetRole>,
+    },
+    InsertRange {
+        track_id: Id,
+        at_time: RationalTime,
+        asset_id: Id,
+        src_range: TimeRange,
+        new_clip_id: Id,
+        role_hint: Option<AssetRole>,
+        ripple_override: Option<bool>,
+    },
+    ReplaceSelectedSameLength {
+        target_clip_id: Id,
+        new_clip_id: Id,
+        new_asset_id: Id,
+        new_src_range: TimeRange,
+        new_speed: Option<Speed>,
+        speed_approved: bool,
+        new_audio_muted: Option<bool>,
+    },
+    DeleteSelected {
+        clip_id: Id,
+        ripple: bool,
+    },
+}
+
+/// Pointer input intents before normalization into `ManualCommand`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PointerIntent {
+    RazorClick {
+        track_id: Id,
+        clip_id: Option<Id>,
+        target_time: RationalTime,
+        left_clip_id: Id,
+        right_clip_id: Id,
+        snap_targets: Vec<SnapTarget>,
+    },
+    DragEdge {
+        clip_id: Id,
+        edge: ClipEdge,
+        target_time: RationalTime,
+        ripple: bool,
+        snap_targets: Vec<SnapTarget>,
+    },
+    DragRoll {
+        left_clip_id: Id,
+        right_clip_id: Id,
+        target_time: RationalTime,
+        snap_targets: Vec<SnapTarget>,
+    },
+    DropAssetOverwrite {
+        track_id: Id,
+        target_time: RationalTime,
+        duration: RationalTime,
+        asset_id: Id,
+        src_range: TimeRange,
+        new_clip_id: Id,
+        role_hint: Option<AssetRole>,
+        snap_targets: Vec<SnapTarget>,
+    },
+    DropAssetInsert {
+        track_id: Id,
+        target_time: RationalTime,
+        asset_id: Id,
+        src_range: TimeRange,
+        new_clip_id: Id,
+        role_hint: Option<AssetRole>,
+        ripple_override: Option<bool>,
+        snap_targets: Vec<SnapTarget>,
+    },
+    DropAssetReplace {
+        target_clip_id: Id,
+        new_clip_id: Id,
+        new_asset_id: Id,
+        new_src_range: TimeRange,
+        new_speed: Option<Speed>,
+        speed_approved: bool,
+        new_audio_muted: Option<bool>,
+    },
+    ContextDelete {
+        clip_id: Id,
+        ripple: bool,
+    },
+}
+
+/// Canonical manual command executed by the single `Session::execute_manual` pipeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ManualCommand {
+    InsertClip {
+        track_id: Id,
+        at_time: RationalTime,
+        asset_id: Id,
+        src_range: TimeRange,
+        new_clip_id: Id,
+        role_hint: Option<AssetRole>,
+        ripple_override: Option<bool>,
+    },
+    OverwriteClip {
+        track_id: Id,
+        tl_range: TimeRange,
+        asset_id: Id,
+        src_range: TimeRange,
+        new_clip_id: Id,
+        role_hint: Option<AssetRole>,
+    },
+    SplitClip {
+        clip_id: Id,
+        split_time: RationalTime,
+        left_clip_id: Id,
+        right_clip_id: Id,
+    },
+    TrimEdge {
+        clip_id: Id,
+        edge: ClipEdge,
+        new_time: RationalTime,
+        ripple: bool,
+    },
+    RollEdit {
+        left_clip_id: Id,
+        right_clip_id: Id,
+        new_boundary_time: RationalTime,
+    },
+    ReplaceSameLength {
+        target_clip_id: Id,
+        new_clip_id: Id,
+        new_asset_id: Id,
+        new_src_range: TimeRange,
+        new_speed: Option<Speed>,
+        speed_approved: bool,
+        new_audio_muted: Option<bool>,
+    },
+    DeleteClip {
+        clip_id: Id,
+        ripple: bool,
+    },
+    SetClipAttachment {
+        clip_id: Id,
+        transition_in: Option<Transition>,
+        transition_out: Option<Transition>,
+        l_cut_offset: Option<RationalTime>,
+        audio_tail_range: Option<Option<TimeRange>>,
+        speed_ramp: Option<Option<SpeedRamp>>,
+        audio_muted: Option<bool>,
+    },
+    UpdateSubtitle {
+        subtitle_id: Id,
+        new_tl_range: TimeRange,
+        new_text: String,
+    },
+    LockHard {
+        lock: LockEntry,
+        origin_case: String,
+    },
+    UnlockHard {
+        lock_id: Id,
+    },
+    SetAiGuard {
+        lock: LockEntry,
+        origin_case: String,
+    },
+    PromoteAsset {
+        asset_id: Id,
+    },
+    VerifyVocalAnchor {
+        anchor_id: Id,
+    },
+    SetTrackMagneticMode {
+        track_id: Id,
+        enabled: bool,
+    },
+    SetTrackExportEnabled {
+        track_id: Id,
+        enabled: bool,
+    },
+}
+
+/// Reason a command or bundle application paused for human review without mutating state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PendingReason {
+    UnconfirmedSyncAnchor,
+    UnconfirmedFlashFragment,
+}
+
+/// Result of `execute_manual` or `apply_bundles`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CommandOutcome {
+    Committed {
+        rev: i64,
+        audit_seq: i64,
+        impact_plan: ImpactPlan,
+        diff_report: DiffReport,
+        revision_record: RevisionRecord,
+        warnings: Vec<DiagnosticEnvelope>,
+    },
+    ReviewPending {
+        reason: PendingReason,
+        impact_plan: ImpactPlan,
+        diagnostics: Vec<DiagnosticEnvelope>,
+        pending_anchors: Vec<Id>,
+        pending_flash_ranges: Vec<TimeRange>,
+    },
+    Rejected {
+        impact_plan: ImpactPlan,
+        diagnostics: Vec<DiagnosticEnvelope>,
+    },
+}
+
+/// Result of `undo` / `redo`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UndoRedoOutcome {
+    pub rev: i64,
+    pub audit_seq: i64,
+    pub restored_target_rev: i64,
+    pub active_branch_id: Option<Id>,
+    pub state_hash: String,
+    pub frame_map_hash: String,
+    pub revision_record: RevisionRecord,
+}
+
+pub fn empty_detail() -> DiagnosticDetail {
+    DiagnosticDetail {
+        at_time: None,
+        boundary_time: None,
+        violated_lock_ids: Vec::new(),
+        affected_ranges: Vec::new(),
+        asset_id: None,
+        anchor_id: None,
+        sync_policy: None,
+        shortage_frames: None,
+        shift_frames: None,
+        first_displaced_lock_boundary: None,
+        suggested_resolutions: Vec::new(),
+    }
+}
+
+pub fn make_diagnostic(
+    primary_code: ConflictCode,
+    secondary_codes: Vec<ConflictCode>,
+    signed_drift_frames: Option<i64>,
+    detail: DiagnosticDetail,
+) -> DiagnosticEnvelope {
+    DiagnosticEnvelope {
+        diagnostic: ConflictDiagnostic {
+            primary_code,
+            secondary_codes,
+            signed_drift_frames,
+        },
+        detail,
+    }
+}
+
+/// Projects a raw pointer rational time onto the sequence integer frame grid once (nearest integer frame).
+pub fn project_pointer_to_frame(
+    raw_seconds_num: i128,
+    raw_seconds_den: i128,
+    fps: Fps,
+) -> Result<RationalTime, CoreError> {
+    if raw_seconds_den == 0 || fps.num == 0 || fps.den == 0 {
+        return Err(CoreError::Time(TimeError::ZeroDenominator));
+    }
+    let num = raw_seconds_num
+        .checked_mul(fps.num as i128)
+        .ok_or(CoreError::Time(TimeError::Overflow))?;
+    let den = raw_seconds_den
+        .checked_mul(fps.den as i128)
+        .ok_or(CoreError::Time(TimeError::Overflow))?;
+    let (num, den) = if den < 0 { (-num, -den) } else { (num, den) };
+    let frame = if num >= 0 {
+        (num + den / 2) / den
+    } else {
+        (num - den / 2) / den
+    };
+    let frame_i64 = i64::try_from(frame).map_err(|_| CoreError::Time(TimeError::Overflow))?;
+    Ok(RationalTime::new(frame_i64, fps.num, fps.den))
+}
+
+/// Projects `target_time` onto the sequence frame grid once and snaps to the closest `SnapTarget`
+/// within `tolerance_frames`. Ties break by earliest frame, then lexicographically smallest `target_id`.
+pub fn snap_pointer_time(
+    target_time: &RationalTime,
+    fps: Fps,
+    snap_enabled: bool,
+    tolerance_frames: u32,
+    snap_targets: &[SnapTarget],
+) -> Result<RationalTime, CoreError> {
+    let sec = target_time.seconds()?;
+    let projected = project_pointer_to_frame(sec.n, sec.d, fps)?;
+    if !snap_enabled || snap_targets.is_empty() {
+        return Ok(projected);
+    }
+    let target_frame = projected.frame_index(fps.num, fps.den)?;
+    let mut best: Option<(i64, i64, &str, RationalTime)> = None;
+    for st in snap_targets {
+        let st_frame = match st.time.frame_index(fps.num, fps.den) {
+            Ok(f) => f,
+            Err(_) => {
+                let s = st.time.seconds()?;
+                project_pointer_to_frame(s.n, s.d, fps)?.frame_index(fps.num, fps.den)?
+            }
+        };
+        let dist = (st_frame - target_frame).abs();
+        if dist <= tolerance_frames as i64 {
+            let cand = (
+                dist,
+                st_frame,
+                st.target_id.as_str(),
+                RationalTime::new(st_frame, fps.num, fps.den),
+            );
+            let replace = match best {
+                None => true,
+                Some(b) => (cand.0, cand.1, cand.2) < (b.0, b.1, b.2),
+            };
+            if replace {
+                best = Some(cand);
+            }
+        }
+    }
+    Ok(best.map(|b| b.3).unwrap_or(projected))
+}
+
+fn diag_unknown_ref(at_time: Option<RationalTime>, msg: &str) -> DiagnosticEnvelope {
+    let mut detail = empty_detail();
+    detail.at_time = at_time;
+    detail.suggested_resolutions = vec![msg.to_string()];
+    make_diagnostic(ConflictCode::GapOrDuration, vec![], None, detail)
+}
+
+/// Normalizes a keyboard intent + session view context into the canonical `ManualCommand`.
+pub fn normalize_keyboard(
+    project: &Project,
+    view: &SessionViewState,
+    intent: KeyboardIntent,
+) -> Result<ManualCommand, DiagnosticEnvelope> {
+    let fps = project.timeline.sequence.fps;
+    match intent {
+        KeyboardIntent::SplitAtPlayhead {
+            track_id,
+            clip_id,
+            left_clip_id,
+            right_clip_id,
+        } => {
+            let split_time = view.playhead;
+            let resolved_clip_id = match clip_id {
+                Some(id) => id,
+                None => project
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| {
+                        c.track_id == track_id
+                            && c.tl_range.start.cmp_time(&split_time)
+                                == Ok(std::cmp::Ordering::Less)
+                            && split_time.cmp_time(&c.tl_range.end) == Ok(std::cmp::Ordering::Less)
+                    })
+                    .map(|c| c.clip_id.clone())
+                    .ok_or_else(|| diag_unknown_ref(Some(split_time), "NO_CLIP_AT_PLAYHEAD"))?,
+            };
+            Ok(ManualCommand::SplitClip {
+                clip_id: resolved_clip_id,
+                split_time,
+                left_clip_id,
+                right_clip_id,
+            })
+        }
+        KeyboardIntent::NudgeTrimEdge {
+            clip_id,
+            edge,
+            delta_frames,
+            ripple,
+        } => {
+            let clip = project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == clip_id)
+                .ok_or_else(|| diag_unknown_ref(None, "UNKNOWN_CLIP"))?;
+            let base_time = match edge {
+                ClipEdge::Start => clip.tl_range.start,
+                ClipEdge::End => clip.tl_range.end,
+            };
+            let delta = RationalTime::new(delta_frames, fps.num, fps.den);
+            let new_time = base_time
+                .add(&delta)
+                .map_err(|_| diag_unknown_ref(Some(base_time), "TIME_OVERFLOW"))?;
+            Ok(ManualCommand::TrimEdge {
+                clip_id,
+                edge,
+                new_time,
+                ripple,
+            })
+        }
+        KeyboardIntent::NudgeRoll {
+            left_clip_id,
+            right_clip_id,
+            delta_frames,
+        } => {
+            let left = project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == left_clip_id)
+                .ok_or_else(|| diag_unknown_ref(None, "UNKNOWN_LEFT_CLIP"))?;
+            let delta = RationalTime::new(delta_frames, fps.num, fps.den);
+            let new_boundary_time = left
+                .tl_range
+                .end
+                .add(&delta)
+                .map_err(|_| diag_unknown_ref(Some(left.tl_range.end), "TIME_OVERFLOW"))?;
+            Ok(ManualCommand::RollEdit {
+                left_clip_id,
+                right_clip_id,
+                new_boundary_time,
+            })
+        }
+        KeyboardIntent::OverwriteRange {
+            track_id,
+            tl_range,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+        } => Ok(ManualCommand::OverwriteClip {
+            track_id,
+            tl_range,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+        }),
+        KeyboardIntent::InsertRange {
+            track_id,
+            at_time,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+            ripple_override,
+        } => Ok(ManualCommand::InsertClip {
+            track_id,
+            at_time,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+            ripple_override,
+        }),
+        KeyboardIntent::ReplaceSelectedSameLength {
+            target_clip_id,
+            new_clip_id,
+            new_asset_id,
+            new_src_range,
+            new_speed,
+            speed_approved,
+            new_audio_muted,
+        } => Ok(ManualCommand::ReplaceSameLength {
+            target_clip_id,
+            new_clip_id,
+            new_asset_id,
+            new_src_range,
+            new_speed,
+            speed_approved,
+            new_audio_muted,
+        }),
+        KeyboardIntent::DeleteSelected { clip_id, ripple } => {
+            Ok(ManualCommand::DeleteClip { clip_id, ripple })
+        }
+    }
+}
+
+/// Normalizes a pointer intent + session view context into the exact same canonical `ManualCommand`.
+pub fn normalize_pointer(
+    project: &Project,
+    view: &SessionViewState,
+    intent: PointerIntent,
+) -> Result<ManualCommand, DiagnosticEnvelope> {
+    let fps = project.timeline.sequence.fps;
+    match intent {
+        PointerIntent::RazorClick {
+            track_id,
+            clip_id,
+            target_time,
+            left_clip_id,
+            right_clip_id,
+            snap_targets,
+        } => {
+            let split_time = snap_pointer_time(
+                &target_time,
+                fps,
+                view.snap_enabled,
+                view.snap_tolerance_frames,
+                &snap_targets,
+            )
+            .map_err(|_| diag_unknown_ref(Some(target_time), "INVALID_TIME"))?;
+            let resolved_clip_id = match clip_id {
+                Some(id) => id,
+                None => project
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| {
+                        c.track_id == track_id
+                            && c.tl_range.start.cmp_time(&split_time)
+                                == Ok(std::cmp::Ordering::Less)
+                            && split_time.cmp_time(&c.tl_range.end) == Ok(std::cmp::Ordering::Less)
+                    })
+                    .map(|c| c.clip_id.clone())
+                    .ok_or_else(|| diag_unknown_ref(Some(split_time), "NO_CLIP_AT_POINTER"))?,
+            };
+            Ok(ManualCommand::SplitClip {
+                clip_id: resolved_clip_id,
+                split_time,
+                left_clip_id,
+                right_clip_id,
+            })
+        }
+        PointerIntent::DragEdge {
+            clip_id,
+            edge,
+            target_time,
+            ripple,
+            snap_targets,
+        } => {
+            let new_time = snap_pointer_time(
+                &target_time,
+                fps,
+                view.snap_enabled,
+                view.snap_tolerance_frames,
+                &snap_targets,
+            )
+            .map_err(|_| diag_unknown_ref(Some(target_time), "INVALID_TIME"))?;
+            Ok(ManualCommand::TrimEdge {
+                clip_id,
+                edge,
+                new_time,
+                ripple,
+            })
+        }
+        PointerIntent::DragRoll {
+            left_clip_id,
+            right_clip_id,
+            target_time,
+            snap_targets,
+        } => {
+            let new_boundary_time = snap_pointer_time(
+                &target_time,
+                fps,
+                view.snap_enabled,
+                view.snap_tolerance_frames,
+                &snap_targets,
+            )
+            .map_err(|_| diag_unknown_ref(Some(target_time), "INVALID_TIME"))?;
+            Ok(ManualCommand::RollEdit {
+                left_clip_id,
+                right_clip_id,
+                new_boundary_time,
+            })
+        }
+        PointerIntent::DropAssetOverwrite {
+            track_id,
+            target_time,
+            duration,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+            snap_targets,
+        } => {
+            let start = snap_pointer_time(
+                &target_time,
+                fps,
+                view.snap_enabled,
+                view.snap_tolerance_frames,
+                &snap_targets,
+            )
+            .map_err(|_| diag_unknown_ref(Some(target_time), "INVALID_TIME"))?;
+            let end = start
+                .add(&duration)
+                .map_err(|_| diag_unknown_ref(Some(start), "TIME_OVERFLOW"))?;
+            Ok(ManualCommand::OverwriteClip {
+                track_id,
+                tl_range: TimeRange { start, end },
+                asset_id,
+                src_range,
+                new_clip_id,
+                role_hint,
+            })
+        }
+        PointerIntent::DropAssetInsert {
+            track_id,
+            target_time,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+            ripple_override,
+            snap_targets,
+        } => {
+            let at_time = snap_pointer_time(
+                &target_time,
+                fps,
+                view.snap_enabled,
+                view.snap_tolerance_frames,
+                &snap_targets,
+            )
+            .map_err(|_| diag_unknown_ref(Some(target_time), "INVALID_TIME"))?;
+            Ok(ManualCommand::InsertClip {
+                track_id,
+                at_time,
+                asset_id,
+                src_range,
+                new_clip_id,
+                role_hint,
+                ripple_override,
+            })
+        }
+        PointerIntent::DropAssetReplace {
+            target_clip_id,
+            new_clip_id,
+            new_asset_id,
+            new_src_range,
+            new_speed,
+            speed_approved,
+            new_audio_muted,
+        } => Ok(ManualCommand::ReplaceSameLength {
+            target_clip_id,
+            new_clip_id,
+            new_asset_id,
+            new_src_range,
+            new_speed,
+            speed_approved,
+            new_audio_muted,
+        }),
+        PointerIntent::ContextDelete { clip_id, ripple } => {
+            Ok(ManualCommand::DeleteClip { clip_id, ripple })
+        }
+    }
+}

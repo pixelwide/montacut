@@ -1,0 +1,1081 @@
+//! Manual command execution on an isolated `Project` clone, including
+//! direct `AI_GUARD` scope/fingerprint updates and post-condition verification.
+
+use crate::command::{ClipEdge, CoreError, ManualCommand, empty_detail, make_diagnostic};
+use crate::impact::{ImpactPlan, compute_manual_impact, frames_t, to_frame};
+use crate::lock::{LockEngine, LockEvalDecision};
+use montacut_ir::model::{
+    AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope, Id, LockEntry,
+    PoolStatus, Project, ProtectedEntry, SyncParent, Transform, VerifiedBy,
+};
+use montacut_ir::synthetic::fingerprint;
+use montacut_ir::time::{RationalTime, Speed, TimeRange};
+use std::cmp::Ordering;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone)]
+pub enum ManualSimOutcome {
+    Ready {
+        after: Project,
+        impact_plan: ImpactPlan,
+        warnings: Vec<DiagnosticEnvelope>,
+        directly_edited_lock_ids: Vec<Id>,
+        allowed_ranges: Vec<TimeRange>,
+    },
+    Pending {
+        reason: crate::command::PendingReason,
+        impact_plan: ImpactPlan,
+        diagnostics: Vec<DiagnosticEnvelope>,
+        pending_anchors: Vec<Id>,
+        pending_flash_ranges: Vec<TimeRange>,
+    },
+    Rejected {
+        impact_plan: ImpactPlan,
+        diagnostics: Vec<DiagnosticEnvelope>,
+    },
+}
+
+fn reject_diag(
+    impact_plan: ImpactPlan,
+    code: ConflictCode,
+    at_time: Option<RationalTime>,
+    asset_id: Option<Id>,
+    shortage: Option<i64>,
+) -> ManualSimOutcome {
+    let mut d = empty_detail();
+    d.at_time = at_time;
+    d.asset_id = asset_id;
+    d.shortage_frames = shortage;
+    ManualSimOutcome::Rejected {
+        impact_plan,
+        diagnostics: vec![make_diagnostic(code, vec![], None, d)],
+    }
+}
+
+pub fn execute_manual_on_clone(
+    before: &Project,
+    cmd: &ManualCommand,
+    new_rev: i64,
+) -> Result<ManualSimOutcome, CoreError> {
+    let fps = before.timeline.sequence.fps;
+    let mut after = before.clone();
+    let mut shortage_hints: Vec<(Id, i64, i64)> = Vec::new();
+    let mut is_delete_op = false;
+    let mut is_split_op = false;
+
+    match cmd {
+        ManualCommand::PromoteAsset { asset_id } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(asset) = after.assets.iter_mut().find(|a| a.asset_id == *asset_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    None,
+                    Some(asset_id.clone()),
+                    None,
+                ));
+            };
+            match asset.pool_status {
+                PoolStatus::ReserveUnselected => {
+                    asset.pool_status = PoolStatus::ActiveValid;
+                }
+                PoolStatus::ActiveValid => {}
+                PoolStatus::UnusableQuarantined | PoolStatus::ReferenceIsolated => {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::UnusableOrIsolated,
+                        None,
+                        Some(asset_id.clone()),
+                        None,
+                    ));
+                }
+            }
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: Vec::new(),
+                allowed_ranges: Vec::new(),
+            });
+        }
+        ManualCommand::VerifyVocalAnchor { anchor_id } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(anchor) = after
+                .timeline
+                .markers
+                .vocal_sync_anchors
+                .iter_mut()
+                .find(|a| a.anchor_id == *anchor_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::SyncDrift,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            anchor.verified_by = VerifiedBy::Human;
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: Vec::new(),
+                allowed_ranges: Vec::new(),
+            });
+        }
+        ManualCommand::SetTrackMagneticMode { track_id, enabled } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(trk) = after
+                .timeline
+                .tracks
+                .iter_mut()
+                .find(|t| t.track_id == *track_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            trk.magnetic_mode = *enabled;
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: Vec::new(),
+                allowed_ranges: Vec::new(),
+            });
+        }
+        ManualCommand::SetTrackExportEnabled { track_id, enabled } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(trk) = after
+                .timeline
+                .tracks
+                .iter_mut()
+                .find(|t| t.track_id == *track_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            trk.export_enabled = *enabled;
+        }
+        ManualCommand::LockHard { lock, origin_case } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if after.lock_table.iter().any(|l| l.lock_id == lock.lock_id) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::LockViolation,
+                    Some(lock.scope.tl_range.start),
+                    None,
+                    None,
+                ));
+            }
+            let mut l: LockEntry = lock.clone();
+            l.created_at_rev = new_rev;
+            let fp = fingerprint(&after.timeline.clips, &l);
+            after.lock_table.push(l.clone());
+            after
+                .cumulative_protected_set
+                .protected_lock_id_set
+                .push(l.lock_id.clone());
+            after.cumulative_protected_set.entries.push(ProtectedEntry {
+                lock_id: l.lock_id.clone(),
+                since_rev: new_rev,
+                origin_case: origin_case.clone(),
+                strength: l.strength,
+                frame_fingerprint: fp,
+            });
+            after.cumulative_protected_set.as_of_rev = new_rev;
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: vec![l.lock_id],
+                allowed_ranges: vec![l.scope.tl_range],
+            });
+        }
+        ManualCommand::SetAiGuard { lock, origin_case } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if after.lock_table.iter().any(|l| l.lock_id == lock.lock_id) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::LockViolation,
+                    Some(lock.scope.tl_range.start),
+                    None,
+                    None,
+                ));
+            }
+            let mut l: LockEntry = lock.clone();
+            l.created_at_rev = new_rev;
+            let fp = fingerprint(&after.timeline.clips, &l);
+            after.lock_table.push(l.clone());
+            after
+                .cumulative_protected_set
+                .protected_lock_id_set
+                .push(l.lock_id.clone());
+            after.cumulative_protected_set.entries.push(ProtectedEntry {
+                lock_id: l.lock_id.clone(),
+                since_rev: new_rev,
+                origin_case: origin_case.clone(),
+                strength: l.strength,
+                frame_fingerprint: fp,
+            });
+            after.cumulative_protected_set.as_of_rev = new_rev;
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: vec![l.lock_id],
+                allowed_ranges: vec![l.scope.tl_range],
+            });
+        }
+        ManualCommand::UnlockHard { lock_id } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(pos) = after.lock_table.iter().position(|l| l.lock_id == *lock_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::LockViolation,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            let removed = after.lock_table.remove(pos);
+            after
+                .cumulative_protected_set
+                .protected_lock_id_set
+                .retain(|id| id != lock_id);
+            after
+                .cumulative_protected_set
+                .entries
+                .retain(|e| e.lock_id != *lock_id);
+            after.cumulative_protected_set.as_of_rev = new_rev;
+            let explicit_unlock_id = Some(removed.lock_id);
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: explicit_unlock_id.into_iter().collect(),
+                allowed_ranges: vec![removed.scope.tl_range],
+            });
+        }
+        ManualCommand::InsertClip {
+            track_id,
+            at_time,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+            ripple_override,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(trk) = before
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == *track_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*at_time),
+                    None,
+                    None,
+                ));
+            };
+            let Some(asset) = before.assets.iter().find(|a| a.asset_id == *asset_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    Some(*at_time),
+                    Some(asset_id.clone()),
+                    None,
+                ));
+            };
+            if src_range.check().is_err() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*at_time),
+                    Some(asset_id.clone()),
+                    None,
+                ));
+            }
+            let dur = src_range.duration()?;
+            let ripple = ripple_override.unwrap_or(true) || trk.magnetic_mode;
+            if ripple {
+                for c in &mut after.timeline.clips {
+                    if c.track_id == *track_id
+                        && c.tl_range.start.cmp_time(at_time)? != Ordering::Less
+                    {
+                        c.tl_range.start = c.tl_range.start.add(&dur)?;
+                        c.tl_range.end = c.tl_range.end.add(&dur)?;
+                    }
+                }
+            }
+            let end = at_time.add(&dur)?;
+            after.timeline.clips.push(Clip {
+                clip_id: new_clip_id.clone(),
+                track_id: track_id.clone(),
+                asset_id: asset_id.clone(),
+                role_hint: role_hint.or(Some(asset.role)),
+                sub_role_hint: None,
+                src_range: *src_range,
+                tl_range: TimeRange {
+                    start: *at_time,
+                    end,
+                },
+                speed: Speed::ONE,
+                speed_approved: false,
+                freeze_pad_frames: 0,
+                freeze_pad_approved: false,
+                transform: Transform::identity(),
+                audio_link: AudioLink {
+                    linked_audio_clip_id: None,
+                    gain_milli_db: 0,
+                    muted: !before
+                        .timeline
+                        .sequence
+                        .output_policy
+                        .embedded_audio_allowed,
+                    l_cut_offset: frames_t(0, fps),
+                    audio_tail_range: None,
+                },
+                sync_parent: SyncParent {
+                    parent_clip_id: None,
+                    offset: frames_t(0, fps),
+                },
+                transition_in: None,
+                transition_out: None,
+                speed_ramp: None,
+                origin: ClipOrigin {
+                    created_by: CreatedBy::Human,
+                    created_at_rev: new_rev,
+                    split_from_clip_id: None,
+                },
+            });
+        }
+        ManualCommand::OverwriteClip {
+            track_id,
+            tl_range,
+            asset_id,
+            src_range,
+            new_clip_id,
+            role_hint,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if tl_range.check().is_err() || src_range.check().is_err() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(tl_range.start),
+                    Some(asset_id.clone()),
+                    None,
+                ));
+            }
+            let Some(asset) = before.assets.iter().find(|a| a.asset_id == *asset_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    Some(tl_range.start),
+                    Some(asset_id.clone()),
+                    None,
+                ));
+            };
+            let req_frames = to_frame(&tl_range.duration()?, fps)?;
+            let src_frames = to_frame(&src_range.duration()?, fps)?;
+            if src_frames < req_frames {
+                shortage_hints.push((asset_id.clone(), req_frames, src_frames));
+            }
+            let mut updated_clips = Vec::new();
+            for c in after.timeline.clips.drain(..) {
+                if c.track_id != *track_id || !c.tl_range.overlaps(tl_range)? {
+                    updated_clips.push(c);
+                    continue;
+                }
+                let starts_before = c.tl_range.start.cmp_time(&tl_range.start)? == Ordering::Less;
+                let ends_after = c.tl_range.end.cmp_time(&tl_range.end)? == Ordering::Greater;
+                if starts_before {
+                    let mut left = c.clone();
+                    let left_dur = tl_range.start.sub(&c.tl_range.start)?;
+                    left.tl_range.end = tl_range.start;
+                    left.src_range.end = left.src_range.start.add(&left_dur.scale(left.speed)?)?;
+                    if ends_after {
+                        left.clip_id = format!("{}_L", c.clip_id);
+                        left.origin = ClipOrigin {
+                            created_by: CreatedBy::SplitPreserve,
+                            created_at_rev: new_rev,
+                            split_from_clip_id: Some(c.clip_id.clone()),
+                        };
+                    }
+                    updated_clips.push(left);
+                }
+                if ends_after {
+                    let mut right = c.clone();
+                    let offset = tl_range.end.sub(&c.tl_range.start)?;
+                    right.tl_range.start = tl_range.end;
+                    right.src_range.start =
+                        right.src_range.start.add(&offset.scale(right.speed)?)?;
+                    if starts_before {
+                        right.clip_id = format!("{}_R", c.clip_id);
+                        right.origin = ClipOrigin {
+                            created_by: CreatedBy::SplitPreserve,
+                            created_at_rev: new_rev,
+                            split_from_clip_id: Some(c.clip_id.clone()),
+                        };
+                    }
+                    updated_clips.push(right);
+                }
+            }
+            updated_clips.push(Clip {
+                clip_id: new_clip_id.clone(),
+                track_id: track_id.clone(),
+                asset_id: asset_id.clone(),
+                role_hint: role_hint.or(Some(asset.role)),
+                sub_role_hint: None,
+                src_range: *src_range,
+                tl_range: *tl_range,
+                speed: Speed::ONE,
+                speed_approved: false,
+                freeze_pad_frames: 0,
+                freeze_pad_approved: false,
+                transform: Transform::identity(),
+                audio_link: AudioLink {
+                    linked_audio_clip_id: None,
+                    gain_milli_db: 0,
+                    muted: !before
+                        .timeline
+                        .sequence
+                        .output_policy
+                        .embedded_audio_allowed,
+                    l_cut_offset: frames_t(0, fps),
+                    audio_tail_range: None,
+                },
+                sync_parent: SyncParent {
+                    parent_clip_id: None,
+                    offset: frames_t(0, fps),
+                },
+                transition_in: None,
+                transition_out: None,
+                speed_ramp: None,
+                origin: ClipOrigin {
+                    created_by: CreatedBy::Human,
+                    created_at_rev: new_rev,
+                    split_from_clip_id: None,
+                },
+            });
+            after.timeline.clips = updated_clips;
+        }
+        ManualCommand::SplitClip {
+            clip_id,
+            split_time,
+            left_clip_id,
+            right_clip_id,
+        } => {
+            is_split_op = true;
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(pos) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*split_time),
+                    None,
+                    None,
+                ));
+            };
+            let orig = after.timeline.clips.remove(pos);
+            if orig.tl_range.start.cmp_time(split_time)? != Ordering::Less
+                || split_time.cmp_time(&orig.tl_range.end)? != Ordering::Less
+            {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*split_time),
+                    None,
+                    None,
+                ));
+            }
+            let left_dur = split_time.sub(&orig.tl_range.start)?;
+            let src_split = orig.src_range.start.add(&left_dur.scale(orig.speed)?)?;
+            let left = Clip {
+                clip_id: left_clip_id.clone(),
+                tl_range: TimeRange {
+                    start: orig.tl_range.start,
+                    end: *split_time,
+                },
+                src_range: TimeRange {
+                    start: orig.src_range.start,
+                    end: src_split,
+                },
+                transition_out: None,
+                origin: ClipOrigin {
+                    created_by: CreatedBy::SplitPreserve,
+                    created_at_rev: new_rev,
+                    split_from_clip_id: Some(orig.clip_id.clone()),
+                },
+                ..orig.clone()
+            };
+            let right = Clip {
+                clip_id: right_clip_id.clone(),
+                tl_range: TimeRange {
+                    start: *split_time,
+                    end: orig.tl_range.end,
+                },
+                src_range: TimeRange {
+                    start: src_split,
+                    end: orig.src_range.end,
+                },
+                transition_in: None,
+                origin: ClipOrigin {
+                    created_by: CreatedBy::SplitPreserve,
+                    created_at_rev: new_rev,
+                    split_from_clip_id: Some(orig.clip_id.clone()),
+                },
+                ..orig
+            };
+            after.timeline.clips.insert(pos, right);
+            after.timeline.clips.insert(pos, left);
+        }
+        ManualCommand::TrimEdge {
+            clip_id,
+            edge,
+            new_time,
+            ripple,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(idx) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_time),
+                    None,
+                    None,
+                ));
+            };
+            let clip_snapshot = after.timeline.clips[idx].clone();
+            let trk_magnetic = after
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == clip_snapshot.track_id)
+                .is_some_and(|t| t.magnetic_mode);
+            let effective_ripple = *ripple || trk_magnetic;
+
+            let (old_edge, delta) = match edge {
+                ClipEdge::Start => {
+                    if new_time.cmp_time(&clip_snapshot.tl_range.end)? != Ordering::Less {
+                        return Ok(reject_diag(
+                            pre_impact,
+                            ConflictCode::GapOrDuration,
+                            Some(*new_time),
+                            None,
+                            None,
+                        ));
+                    }
+                    let d = new_time.sub(&clip_snapshot.tl_range.start)?;
+                    (clip_snapshot.tl_range.start, d)
+                }
+                ClipEdge::End => {
+                    if new_time.cmp_time(&clip_snapshot.tl_range.start)? != Ordering::Greater {
+                        return Ok(reject_diag(
+                            pre_impact,
+                            ConflictCode::GapOrDuration,
+                            Some(*new_time),
+                            None,
+                            None,
+                        ));
+                    }
+                    let d = new_time.sub(&clip_snapshot.tl_range.end)?;
+                    (clip_snapshot.tl_range.end, d)
+                }
+            };
+
+            let src_delta = delta.scale(clip_snapshot.speed)?;
+            {
+                let c = &mut after.timeline.clips[idx];
+                match edge {
+                    ClipEdge::Start => {
+                        c.tl_range.start = *new_time;
+                        c.src_range.start = c.src_range.start.add(&src_delta)?;
+                    }
+                    ClipEdge::End => {
+                        c.tl_range.end = *new_time;
+                        c.src_range.end = c.src_range.end.add(&src_delta)?;
+                    }
+                }
+            }
+
+            // Record shortage hint if trimmed past asset source bounds
+            if let Some(asset) = after
+                .assets
+                .iter()
+                .find(|a| a.asset_id == clip_snapshot.asset_id)
+            {
+                let c = &after.timeline.clips[idx];
+                let asset_end = asset.source_start.add(&asset.duration)?;
+                if c.src_range.end.cmp_time(&asset_end)? == Ordering::Greater
+                    || c.src_range.start.cmp_time(&asset.source_start)? == Ordering::Less
+                {
+                    let req = to_frame(&c.src_range.duration()?, fps)?;
+                    let avail = to_frame(&asset.duration, fps)?;
+                    shortage_hints.push((asset.asset_id.clone(), req, avail));
+                }
+            }
+
+            if effective_ripple {
+                for c in &mut after.timeline.clips {
+                    if c.clip_id != *clip_id
+                        && c.track_id == clip_snapshot.track_id
+                        && c.tl_range.start.cmp_time(&old_edge)? != Ordering::Less
+                    {
+                        c.tl_range.start = c.tl_range.start.add(&delta)?;
+                        c.tl_range.end = c.tl_range.end.add(&delta)?;
+                    }
+                }
+            }
+        }
+        ManualCommand::RollEdit {
+            left_clip_id,
+            right_clip_id,
+            new_boundary_time,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(li) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *left_clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_boundary_time),
+                    None,
+                    None,
+                ));
+            };
+            let Some(ri) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *right_clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_boundary_time),
+                    None,
+                    None,
+                ));
+            };
+            let left = after.timeline.clips[li].clone();
+            let right = after.timeline.clips[ri].clone();
+            if left.track_id != right.track_id
+                || left.tl_range.end.cmp_time(&right.tl_range.start)? != Ordering::Equal
+                || new_boundary_time.cmp_time(&left.tl_range.start)? != Ordering::Greater
+                || new_boundary_time.cmp_time(&right.tl_range.end)? != Ordering::Less
+            {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_boundary_time),
+                    None,
+                    None,
+                ));
+            }
+            let delta = new_boundary_time.sub(&left.tl_range.end)?;
+            {
+                let lc = &mut after.timeline.clips[li];
+                lc.tl_range.end = *new_boundary_time;
+                lc.src_range.end = lc.src_range.end.add(&delta.scale(lc.speed)?)?;
+            }
+            {
+                let rc = &mut after.timeline.clips[ri];
+                rc.tl_range.start = *new_boundary_time;
+                rc.src_range.start = rc.src_range.start.add(&delta.scale(rc.speed)?)?;
+            }
+        }
+        ManualCommand::ReplaceSameLength {
+            target_clip_id,
+            new_clip_id,
+            new_asset_id,
+            new_src_range,
+            new_speed,
+            speed_approved,
+            new_audio_muted,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(pos) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *target_clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            let old = after.timeline.clips[pos].clone();
+            let Some(asset) = after
+                .assets
+                .iter()
+                .find(|a| a.asset_id == *new_asset_id)
+                .cloned()
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    Some(old.tl_range.start),
+                    Some(new_asset_id.clone()),
+                    None,
+                ));
+            };
+            let speed = new_speed.unwrap_or(Speed::ONE);
+            let req_tl_dur = old.tl_range.duration()?;
+            let req_src_dur = req_tl_dur.scale(speed)?;
+            let req_frames = to_frame(&req_src_dur, fps)?;
+            let avail_frames = to_frame(&asset.duration, fps)?;
+            let given_frames = to_frame(&new_src_range.duration()?, fps)?;
+            if given_frames < req_frames || avail_frames < req_frames {
+                shortage_hints.push((
+                    new_asset_id.clone(),
+                    req_frames,
+                    avail_frames.min(given_frames),
+                ));
+            }
+            let new_tl_end = if new_src_range.duration()? == req_src_dur {
+                old.tl_range.end
+            } else {
+                let d = new_src_range.duration()?;
+                let r = d.seconds()?.div(speed.ratio()?)?;
+                let frames_out = r
+                    .mul(montacut_ir::time::Ratio::new(
+                        fps.num as i128,
+                        fps.den as i128,
+                    )?)?
+                    .to_i64()?;
+                old.tl_range.start.add(&frames_t(frames_out, fps))?
+            };
+            after.timeline.clips[pos] = Clip {
+                clip_id: new_clip_id.clone(),
+                track_id: old.track_id,
+                asset_id: new_asset_id.clone(),
+                role_hint: Some(asset.role),
+                sub_role_hint: old.sub_role_hint,
+                src_range: *new_src_range,
+                tl_range: TimeRange {
+                    start: old.tl_range.start,
+                    end: new_tl_end,
+                },
+                speed,
+                speed_approved: *speed_approved,
+                freeze_pad_frames: 0,
+                freeze_pad_approved: false,
+                transform: Transform::identity(),
+                audio_link: AudioLink {
+                    linked_audio_clip_id: None,
+                    gain_milli_db: 0,
+                    muted: new_audio_muted.unwrap_or(
+                        !before
+                            .timeline
+                            .sequence
+                            .output_policy
+                            .embedded_audio_allowed,
+                    ),
+                    l_cut_offset: frames_t(0, fps),
+                    audio_tail_range: None,
+                },
+                sync_parent: SyncParent {
+                    parent_clip_id: None,
+                    offset: frames_t(0, fps),
+                },
+                transition_in: None,
+                transition_out: None,
+                speed_ramp: None,
+                origin: ClipOrigin {
+                    created_by: CreatedBy::Human,
+                    created_at_rev: new_rev,
+                    split_from_clip_id: None,
+                },
+            };
+        }
+        ManualCommand::DeleteClip { clip_id, ripple } => {
+            is_delete_op = true;
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(pos) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            let removed = after.timeline.clips.remove(pos);
+            let trk_magnetic = after
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == removed.track_id)
+                .is_some_and(|t| t.magnetic_mode);
+            if *ripple || trk_magnetic {
+                let dur = removed.tl_range.duration()?;
+                for c in &mut after.timeline.clips {
+                    if c.track_id == removed.track_id
+                        && c.tl_range.start.cmp_time(&removed.tl_range.end)? != Ordering::Less
+                    {
+                        c.tl_range.start = c.tl_range.start.sub(&dur)?;
+                        c.tl_range.end = c.tl_range.end.sub(&dur)?;
+                    }
+                }
+            }
+        }
+        ManualCommand::SetClipAttachment {
+            clip_id,
+            transition_in,
+            transition_out,
+            l_cut_offset,
+            audio_tail_range,
+            speed_ramp,
+            audio_muted,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            if let Some(ti) = transition_in {
+                c.transition_in = Some(ti.clone());
+            }
+            if let Some(to) = transition_out {
+                c.transition_out = Some(to.clone());
+            }
+            if let Some(off) = l_cut_offset {
+                c.audio_link.l_cut_offset = *off;
+            }
+            if let Some(tail) = audio_tail_range {
+                c.audio_link.audio_tail_range = *tail;
+            }
+            if let Some(sr) = speed_ramp {
+                c.speed_ramp = sr.clone();
+            }
+            if let Some(m) = audio_muted {
+                c.audio_link.muted = *m;
+            }
+        }
+        ManualCommand::UpdateSubtitle {
+            subtitle_id,
+            new_tl_range,
+            new_text,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(s) = after
+                .timeline
+                .subtitles
+                .iter_mut()
+                .find(|s| s.subtitle_id == *subtitle_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(new_tl_range.start),
+                    None,
+                    None,
+                ));
+            };
+            if new_tl_range.check().is_err() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(new_tl_range.start),
+                    None,
+                    None,
+                ));
+            }
+            s.tl_range = *new_tl_range;
+            s.text = new_text.clone();
+        }
+    }
+
+    let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+    let eval = LockEngine::evaluate(
+        before,
+        &after,
+        &impact_plan,
+        true,
+        is_delete_op,
+        is_split_op,
+        &shortage_hints,
+    )?;
+
+    match eval {
+        LockEvalDecision::Reject { diagnostics } => Ok(ManualSimOutcome::Rejected {
+            impact_plan,
+            diagnostics,
+        }),
+        LockEvalDecision::Pending {
+            reason,
+            diagnostics,
+            pending_anchors,
+            pending_flash_ranges,
+        } => Ok(ManualSimOutcome::Pending {
+            reason,
+            impact_plan,
+            diagnostics,
+            pending_anchors,
+            pending_flash_ranges,
+        }),
+        LockEvalDecision::Pass {
+            warnings,
+            directly_edited_lock_ids,
+        } => {
+            // Update directly edited AI_GUARD lock scope & CPS fingerprint only.
+            update_directly_edited_locks(&mut after, &directly_edited_lock_ids, new_rev, fps)?;
+            verify_unmodified_cps_invariant(before, &after, &directly_edited_lock_ids)?;
+            let allowed_ranges: Vec<TimeRange> = impact_plan
+                .affected_ranges
+                .iter()
+                .map(|(_, r)| *r)
+                .collect();
+            Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings,
+                directly_edited_lock_ids,
+                allowed_ranges,
+            })
+        }
+    }
+}
+
+fn update_directly_edited_locks(
+    after: &mut Project,
+    directly_edited_lock_ids: &[Id],
+    new_rev: i64,
+    _fps: montacut_ir::time::Fps,
+) -> Result<(), CoreError> {
+    if directly_edited_lock_ids.is_empty() {
+        return Ok(());
+    }
+    let edited_set: BTreeSet<&str> = directly_edited_lock_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let clips_snapshot = after.timeline.clips.clone();
+
+    for lock in &mut after.lock_table {
+        if !edited_set.contains(lock.lock_id.as_str()) {
+            continue;
+        }
+        let scoped: Vec<&Clip> = clips_snapshot
+            .iter()
+            .filter(|c| lock.scope.clip_ids.contains(&c.clip_id))
+            .collect();
+        if !scoped.is_empty() {
+            let mut min_s = scoped[0].tl_range.start;
+            let mut max_e = scoped[0].tl_range.end;
+            for c in &scoped[1..] {
+                if c.tl_range.start.cmp_time(&min_s)? == Ordering::Less {
+                    min_s = c.tl_range.start;
+                }
+                if c.tl_range.end.cmp_time(&max_e)? == Ordering::Greater {
+                    max_e = c.tl_range.end;
+                }
+            }
+            lock.scope.tl_range = TimeRange {
+                start: min_s,
+                end: max_e,
+            };
+        }
+        let fp = fingerprint(&clips_snapshot, lock);
+        if let Some(entry) = after
+            .cumulative_protected_set
+            .entries
+            .iter_mut()
+            .find(|e| e.lock_id == lock.lock_id)
+        {
+            entry.frame_fingerprint = fp;
+        }
+    }
+    after.cumulative_protected_set.as_of_rev = new_rev;
+    Ok(())
+}
+
+fn verify_unmodified_cps_invariant(
+    before: &Project,
+    after: &Project,
+    directly_edited_lock_ids: &[Id],
+) -> Result<(), CoreError> {
+    let edited: BTreeSet<&str> = directly_edited_lock_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let after_entries: BTreeMap<&str, &ProtectedEntry> = after
+        .cumulative_protected_set
+        .entries
+        .iter()
+        .map(|e| (e.lock_id.as_str(), e))
+        .collect();
+
+    for b_entry in &before.cumulative_protected_set.entries {
+        if edited.contains(b_entry.lock_id.as_str()) {
+            continue;
+        }
+        let Some(a_entry) = after_entries.get(b_entry.lock_id.as_str()) else {
+            return Err(CoreError::InvalidOperation(format!(
+                "CPS entry {} missing after manual edit",
+                b_entry.lock_id
+            )));
+        };
+        if a_entry.frame_fingerprint != b_entry.frame_fingerprint {
+            return Err(CoreError::InvalidOperation(format!(
+                "CPS fingerprint changed unexpectedly for {}",
+                b_entry.lock_id
+            )));
+        }
+    }
+    Ok(())
+}
