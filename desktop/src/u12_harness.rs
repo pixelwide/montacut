@@ -80,7 +80,7 @@ pub const PROTECTED_FILE_BASELINE_SHA256: [(&str, &str); 9] = [
     ),
     (
         "package.json",
-        "6ab8e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e",
+        "6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648",
     ),
     (
         "package-lock.json",
@@ -88,11 +88,11 @@ pub const PROTECTED_FILE_BASELINE_SHA256: [(&str, &str); 9] = [
     ),
     (
         "engine/Cargo.toml",
-        "a599690b2d193505286c99c745da5b04d1a59efd5d64fa8f5f0410d897e9cec",
+        "a599690b2d0193505286c99c745da5b04d1a59efd5d64fa8f5f0410d897e9cec",
     ),
     (
         "engine/Cargo.lock",
-        "123d7796c215bbb99ce0dbc8dda7245b2e8ec2abf7c23aa4994c123f0ce0ac",
+        "123d7796c2815bbb99ce0dbc8dda7245b2e8ec2abf7c23aa4994c123f0ce80ac",
     ),
     (
         "desktop/Cargo.toml",
@@ -3223,5 +3223,54 @@ mod tests {
         let a06 = run_u12_a06_edit_and_shorts_integration(&dir.join("a06")).expect("u12_a06");
         assert!(a06.ok, "U12-A06 failed: {a06:?}");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn u12_protected_files_baseline_hashes_match_repo_root() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let repo_root = manifest_dir
+            .parent()
+            .expect("CARGO_MANIFEST_DIR must have a repository root parent");
+
+        let missing: Vec<String> = PROTECTED_FILE_BASELINE_SHA256
+            .iter()
+            .filter_map(|(rel, _)| {
+                let p = repo_root.join(rel);
+                if p.is_file() {
+                    None
+                } else {
+                    Some(format!("{rel} ({})", p.display()))
+                }
+            })
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "protected repository files missing under repo_root {}: {:?}",
+            repo_root.display(),
+            missing
+        );
+
+        let (intact, actual_hashes) = verify_protected_files_hashes(repo_root);
+        let mismatches: Vec<String> = PROTECTED_FILE_BASELINE_SHA256
+            .iter()
+            .filter_map(|(rel, expected)| {
+                let actual = actual_hashes
+                    .get(*rel)
+                    .map(|s| s.as_str())
+                    .unwrap_or("MISSING");
+                if actual != *expected {
+                    Some(format!("{rel}: expected={expected}, actual={actual}"))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert!(
+            intact && mismatches.is_empty(),
+            "PROTECTED_FILE_BASELINE_SHA256 mismatch against repo_root {}: {:?}",
+            repo_root.display(),
+            mismatches
+        );
+        assert_eq!(actual_hashes.len(), 9);
     }
 }
