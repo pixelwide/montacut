@@ -1302,7 +1302,7 @@ pub fn run_u12_a03_m5_recovery(work_dir: &Path) -> Result<U12GateStatusEntry, St
         if !matches!(op1_res, CommandOutcome::Committed { .. }) {
             return Err(format!("op1 not committed at iter {iter}: {op1_res:?}"));
         }
-        let hash_op1 = s.state_hash().map_err(|e| e.to_string())?;
+        let hashes_op1 = s.four_state_hashes().map_err(|e| e.to_string())?;
 
         // Attach a persistent AI_GUARD lock to verify lock_table + cumulative_protected_set survival
         let lock_created_at_rev = s.project().current_rev;
@@ -1337,9 +1337,18 @@ pub fn run_u12_a03_m5_recovery(work_dir: &Path) -> Result<U12GateStatusEntry, St
         if !matches!(lock_res, CommandOutcome::Committed { .. }) {
             return Err(format!("lock op not committed at iter {iter}"));
         }
-        let hash_locked = s.state_hash().map_err(|e| e.to_string())?;
+        let hashes_locked = s.four_state_hashes().map_err(|e| e.to_string())?;
+        if hashes_locked == hashes_op1 {
+            return Err(format!("lock op did not advance state at iter {iter}"));
+        }
 
-        // Crash fault injection across 5 distinct failure modes + sidecar fault
+        // Crash fault injection across 6 distinct failure modes + sidecar fault.
+        // Note: `RollEdit` is a direct manual edit on `clp_dance_D`, so `LockStrength::AiGuard`
+        // permits it and `commit_manual` mutates `s` in memory before `persist_committed_entry`
+        // hits the fault hook:
+        // - `TruncateOpLogMidLine` aborts before syncing `op_log.jsonl` -> durable state is `hashes_locked`.
+        // - All 5 remaining modes occur after `op_log.jsonl` is `sync_all()`'d -> `open_store`
+        //   recovers the prior snapshot and replays the synced `op_log` tail -> durable state is `hashes_post_crash`.
         let fault = match iter % 6 {
             0 => CrashPoint::TruncateOpLogMidLine(7),
             1 => CrashPoint::StopAfterOpLogSyncBeforeSnapshot,
@@ -1348,13 +1357,30 @@ pub fn run_u12_a03_m5_recovery(work_dir: &Path) -> Result<U12GateStatusEntry, St
             4 => CrashPoint::StopBeforeCurrentRename,
             _ => CrashPoint::CorruptSnapshotByte(32),
         };
+        let op_log_synced = !matches!(fault, CrashPoint::TruncateOpLogMidLine(_));
         store.set_crash_point(fault);
         let crash_cmd = ManualCommand::RollEdit {
             left_clip_id: "clp_expr_F".into(),
             right_clip_id: "clp_dance_D".into(),
             new_boundary_time: RationalTime::new(297 - (iter as i64 % 3), fps_m5.num, fps_m5.den),
         };
-        let _ = store.commit_manual(&mut s, crash_cmd, true);
+        let crash_res = store.commit_manual(&mut s, crash_cmd, true);
+        if !matches!(crash_res, Err(StoreError::SimulatedCrash(_))) {
+            return Err(format!(
+                "iter {iter} ({fault:?}) expected SimulatedCrash, got {crash_res:?}"
+            ));
+        }
+        let hashes_post_crash = s.four_state_hashes().map_err(|e| e.to_string())?;
+        if hashes_post_crash == hashes_locked {
+            return Err(format!(
+                "iter {iter} ({fault:?}) crash_cmd did not advance state"
+            ));
+        }
+        let expected_hashes = if op_log_synced {
+            &hashes_post_crash
+        } else {
+            &hashes_locked
+        };
 
         if iter % 10 == 9 {
             // Corrupt review sidecar on every 10th iter and ensure host fails safe to empty without corrupting ProjectStore
@@ -1362,12 +1388,27 @@ pub fn run_u12_a03_m5_recovery(work_dir: &Path) -> Result<U12GateStatusEntry, St
         }
         drop(store);
 
-        let (reopened_s, _rep) = ProjectStore::open(&iter_dir)
+        let (reopened_s, rep) = ProjectStore::open(&iter_dir)
             .map_err(|e| format!("recover open iter {iter}: {e}"))?;
-        let recovered_hash = reopened_s.state_hash().map_err(|e| e.to_string())?;
-        if recovered_hash != hash_locked && recovered_hash != hash_op1 {
+        let recovered_hashes = reopened_s.four_state_hashes().map_err(|e| e.to_string())?;
+        if &recovered_hashes != expected_hashes {
             return Err(format!(
-                "iter {iter} hash mismatch after crash recovery: {recovered_hash}"
+                "iter {iter} ({fault:?}) hash mismatch after crash recovery: expected {}, got {}",
+                expected_hashes.state_hash, recovered_hashes.state_hash
+            ));
+        }
+        let expected_replayed = usize::from(op_log_synced);
+        if rep.replayed_tail_entries != expected_replayed {
+            return Err(format!(
+                "iter {iter} ({fault:?}) replayed_tail_entries mismatch: expected {expected_replayed}, got {}",
+                rep.replayed_tail_entries
+            ));
+        }
+        if !matches!(fault, CrashPoint::StopAfterOpLogSyncBeforeSnapshot)
+            && rep.quarantined_files.is_empty()
+        {
+            return Err(format!(
+                "iter {iter} ({fault:?}) expected corrupt/orphan artifact in quarantine/"
             ));
         }
 
