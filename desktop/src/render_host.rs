@@ -2,12 +2,15 @@
 //! and preview-vs-output 0f cut boundary verification for DEV-U08.
 
 use crate::decoder::{CompositorContext, PreviewRenderFlags};
-use montacut_ir::model::{AssetRole, MediaKind, Project, TrackKind};
+use montacut_ir::model::{AssetRole, MediaKind, Project, SequenceKind, TrackKind, TransitionKind};
+use montacut_ir::synthetic::wav_bytes;
 use montacut_media::MediaError;
 use montacut_media::probe::hash_file_streaming;
 use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
 use montacut_media::render::{EncodePreset, RenderOptions, render_project_local, replay_recipe_local};
-use montacut_media::verify::{VerifyRenderConfig, VerifyRenderReport, verify_render_pair};
+use montacut_media::verify::{
+    VerifyRenderConfig, VerifyRenderReport, extract_wav_pcm_bytes, verify_render_pair,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
@@ -205,6 +208,165 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
         }
     }
     None
+}
+
+/// Resolves master audio WAV when present (`AudioMaster`), or renders a deterministic multi-track
+/// preview WAV mix (`AudioDialogue`/`AudioSfx`/`AudioBgm` with gain+fade) for Shorts playback,
+/// strictly excluding guide tracks (`AudioVocalGuide`/`AudioMrGuide`).
+pub fn resolve_preview_audio_wav(
+    project: &Project,
+    media_root: Option<&Path>,
+    cache_dir: &Path,
+) -> Option<PathBuf> {
+    if let Some(master) = resolve_master_audio_wav(project, media_root) {
+        return Some(master);
+    }
+
+    let seq = &project.timeline.sequence;
+    let sr = seq.audio_sample_rate.max(8_000);
+    let total_samples = seq
+        .target_duration
+        .samples_exact(sr)
+        .ok()
+        .filter(|&n| n > 0)? as usize;
+
+    let exported_mix_tracks: BTreeSet<&str> = project
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| {
+            t.export_enabled
+                && !t.muted
+                && matches!(
+                    t.kind,
+                    TrackKind::AudioDialogue | TrackKind::AudioSfx | TrackKind::AudioBgm
+                )
+        })
+        .map(|t| t.track_id.as_str())
+        .collect();
+
+    if exported_mix_tracks.is_empty() {
+        return None;
+    }
+
+    let mut mix_mono = vec![0.0f64; total_samples];
+    let mut mixed_any = false;
+
+    for clip in &project.timeline.clips {
+        if clip.audio_link.muted || !exported_mix_tracks.contains(clip.track_id.as_str()) {
+            continue;
+        }
+        let Some(asset) = project.assets.iter().find(|a| {
+            a.asset_id == clip.asset_id
+                && a.media_kind == MediaKind::Audio
+                && !matches!(a.role, AssetRole::VocalGuide | AssetRole::MrGuide)
+                && seq.output_policy.allowed_audio_roles.contains(&a.role)
+        }) else {
+            continue;
+        };
+        if asset.rel_path.trim().is_empty() {
+            continue;
+        }
+        let direct = PathBuf::from(&asset.rel_path);
+        let src_path = if direct.is_file() {
+            direct
+        } else if let Some(root) = media_root {
+            let under = root.join(&asset.rel_path);
+            if !under.is_file() {
+                continue;
+            }
+            under
+        } else {
+            continue;
+        };
+
+        let Ok((wav_sr, channels, pcm_bytes)) = extract_wav_pcm_bytes(&src_path) else {
+            continue;
+        };
+        if wav_sr != sr || channels == 0 {
+            continue;
+        }
+        let ch = channels as usize;
+        let total_src_frames = pcm_bytes.len() / (2 * ch);
+        let Ok(tl_start) = clip.tl_range.start.samples_exact(sr) else {
+            continue;
+        };
+        let Ok(tl_end) = clip.tl_range.end.samples_exact(sr) else {
+            continue;
+        };
+        let Ok(src_start) = clip.src_range.start.samples_exact(sr) else {
+            continue;
+        };
+        let seg_len = (tl_end - tl_start).max(0) as usize;
+        if seg_len == 0 {
+            continue;
+        }
+        let fade_in = match clip.transition_in.as_ref() {
+            Some(tr) if tr.kind == TransitionKind::FadeIn => tr
+                .duration
+                .samples_exact(sr)
+                .unwrap_or(0)
+                .clamp(0, seg_len as i64) as usize,
+            _ => 0,
+        };
+        let fade_out = match clip.transition_out.as_ref() {
+            Some(tr) if tr.kind == TransitionKind::FadeOut => tr
+                .duration
+                .samples_exact(sr)
+                .unwrap_or(0)
+                .clamp(0, seg_len as i64) as usize,
+            _ => 0,
+        };
+        let gain = 10.0f64.powf((clip.audio_link.gain_milli_db as f64) / 20_000.0);
+
+        for i in 0..seg_len {
+            let tl_idx = tl_start + (i as i64);
+            let src_idx = src_start + (i as i64);
+            if tl_idx < 0 || src_idx < 0 {
+                continue;
+            }
+            let (tl_u, src_u) = (tl_idx as usize, src_idx as usize);
+            if tl_u >= total_samples || src_u >= total_src_frames {
+                continue;
+            }
+            let mut sum_ch = 0.0f64;
+            for c_idx in 0..ch {
+                let off = (src_u * ch + c_idx) * 2;
+                let s = i16::from_le_bytes([pcm_bytes[off], pcm_bytes[off + 1]]) as f64 / 32768.0;
+                sum_ch += s;
+            }
+            let sample = sum_ch / (ch as f64);
+            let env_in = if fade_in > 0 && i < fade_in {
+                (i as f64) / (fade_in as f64)
+            } else {
+                1.0
+            };
+            let env_out = if fade_out > 0 && i + fade_out >= seg_len {
+                ((seg_len - i) as f64) / (fade_out as f64)
+            } else {
+                1.0
+            };
+            mix_mono[tl_u] += sample * gain * env_in.min(env_out);
+        }
+        mixed_any = true;
+    }
+
+    if !mixed_any {
+        return None;
+    }
+
+    let pcm_i16: Vec<i16> = mix_mono
+        .into_iter()
+        .map(|v| (v.clamp(-1.0, 1.0) * 32767.0).round() as i16)
+        .collect();
+    let out_dir = cache_dir.join("preview_mix");
+    let _ = std::fs::create_dir_all(&out_dir);
+    let out_wav = out_dir.join(format!("mix_{}_r{}.wav", project.project_id, project.current_rev));
+    if std::fs::write(&out_wav, wav_bytes(&pcm_i16, sr)).is_ok() {
+        Some(out_wav)
+    } else {
+        None
+    }
 }
 
 fn canonicalize_or_lexical(path: &Path) -> PathBuf {
@@ -508,7 +670,7 @@ pub fn compare_preview_vs_output_cuts(
         cache_override: Some(false),
         show_safe_area: false,
         show_timecode: false,
-        show_subtitles: false,
+        show_subtitles: project.timeline.sequence.kind == SequenceKind::Shorts,
         active_branch_badge: None,
     };
 
@@ -871,7 +1033,11 @@ pub fn execute_local_render(
                     &VerifyRenderConfig {
                         mode: Some(mode),
                         master_wav,
-                        forbidden_tones_hz: Vec::new(),
+                        forbidden_tones_hz: if project.timeline.sequence.kind == SequenceKind::Shorts {
+                            vec![1320.0, 1760.0]
+                        } else {
+                            Vec::new()
+                        },
                         check_synthetic_cuts: false,
                     },
                 ) {
@@ -1050,7 +1216,11 @@ pub fn execute_verify_pair(
         &VerifyRenderConfig {
             mode: Some(mode),
             master_wav,
-            forbidden_tones_hz: Vec::new(),
+            forbidden_tones_hz: if project.timeline.sequence.kind == SequenceKind::Shorts {
+                vec![1320.0, 1760.0]
+            } else {
+                Vec::new()
+            },
             check_synthetic_cuts: false,
         },
     )

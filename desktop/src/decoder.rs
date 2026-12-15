@@ -1,4 +1,5 @@
 use crate::overlay::{OverlayOptions, RgbaImage, composite_canvas_frame};
+use crate::subtitle_raster::SubtitleRasterCache;
 use crate::{
     PlaybackManifest, PoolAssetEntry, format_timecode, frames_to_seconds, project_canvas,
 };
@@ -545,6 +546,7 @@ impl ProxyDecoderPool {
 
 pub struct CompositorContext {
     pub subtitle_tile: Option<RgbaImage>,
+    pub subtitle_cache: Arc<SubtitleRasterCache>,
     pub decoders: Arc<ProxyDecoderPool>,
 }
 
@@ -575,6 +577,7 @@ impl CompositorContext {
     pub fn empty(enable_scrub_cache: bool) -> Self {
         Self {
             subtitle_tile: None,
+            subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders: Arc::new(ProxyDecoderPool::empty(enable_scrub_cache)),
         }
     }
@@ -582,6 +585,7 @@ impl CompositorContext {
     pub fn from_decoders(decoders: Arc<ProxyDecoderPool>) -> Self {
         Self {
             subtitle_tile: None,
+            subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders,
         }
     }
@@ -604,6 +608,7 @@ impl CompositorContext {
         )?);
         Ok(Self {
             subtitle_tile,
+            subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders,
         })
     }
@@ -680,6 +685,17 @@ impl CompositorContext {
                 && timeline_frame
                     < s.tl_range.start.num + s.tl_range.duration().map(|d| d.num).unwrap_or(0)
         });
+        let dynamic_tile = if flags.show_subtitles && self.subtitle_tile.is_none() {
+            active_sub
+                .filter(|s| !s.text.trim().is_empty())
+                .and_then(|s| {
+                    self.subtitle_cache
+                        .get_or_rasterize(&s.text, canvas.width, canvas.height)
+                        .ok()
+                })
+        } else {
+            None
+        };
         let tc = format_timecode(timeline_frame, fps);
         let opts = OverlayOptions {
             canvas,
@@ -689,7 +705,8 @@ impl CompositorContext {
             show_subtitles: flags.show_subtitles,
             active_subtitle_text: active_sub.map(|s| s.text.as_str()),
             active_branch_badge: flags.active_branch_badge,
-            subtitle_tile: self.subtitle_tile.as_ref(),
+            subtitle_tile: self.subtitle_tile.as_ref().or(dynamic_tile.as_deref()),
+            v1_transform: v1.map(|c| &c.transform),
         };
 
         let img = if let Some(ref f1) = v1_frame {

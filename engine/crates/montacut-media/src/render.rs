@@ -1,7 +1,11 @@
 //! Deterministic local FFmpeg filter graph compilation and dual MP4+WAV rendering.
 
-use crate::probe::hash_file_streaming;
-use crate::recipe::{CompareMode, RenderPlan, build_render_plan, build_render_recipe};
+use crate::probe::{hash_file_streaming, probe_media_file};
+use crate::recipe::{
+    CompareMode, RenderPlan, build_render_plan, build_render_recipe, compute_transform_layout,
+    is_identity_transform,
+};
+use crate::subtitle_png::rasterize_subtitle_png;
 use crate::{
     MediaError, atomic_write_bytes, commit_temp_file, resolve_safe_media_path, run_tool,
     unique_tmp_path,
@@ -66,8 +70,13 @@ pub struct RenderArtifact {
     pub plan: RenderPlan,
 }
 
+struct CompiledSubtitleOverlay {
+    png_bytes: Vec<u8>,
+}
+
 struct CompiledScripts {
     input_paths: Vec<PathBuf>,
+    subtitle_overlays: Vec<CompiledSubtitleOverlay>,
     audio_filter_script: String,
     video_filter_script: String,
 }
@@ -80,15 +89,21 @@ fn rational_seconds_str(frames: i64, fps_num: u32, fps_den: u32) -> String {
 }
 
 fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScripts, MediaError> {
-    // Deduplicate input files cleanly, mapping rel_path -> FFmpeg input index.
+    // Deduplicate input files cleanly, mapping rel_path -> FFmpeg input index, and cache video dimensions.
     let mut path_to_idx: BTreeMap<String, usize> = BTreeMap::new();
     let mut input_paths: Vec<PathBuf> = Vec::new();
+    let mut video_dims: BTreeMap<String, (u32, u32)> = BTreeMap::new();
 
     for seg in &plan.video_segments {
         if !path_to_idx.contains_key(&seg.rel_path) {
             let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
             let idx = input_paths.len();
             path_to_idx.insert(seg.rel_path.clone(), idx);
+            let dims = probe_media_file(&abs)
+                .ok()
+                .and_then(|p| p.video.map(|v| (v.width, v.height)))
+                .unwrap_or((plan.width, plan.height));
+            video_dims.insert(seg.rel_path.clone(), dims);
             input_paths.push(abs);
         }
     }
@@ -120,6 +135,19 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
         for (i, seg) in plan.audio_segments.iter().enumerate() {
             let idx = path_to_idx[&seg.rel_path];
             let label = format!("[a{i}]");
+            let seg_samples = (seg.src_end_sample - seg.src_start_sample).max(0);
+            let mut fade_filters = String::new();
+            let fade_in = seg.fade_in_samples.clamp(0, seg_samples);
+            if fade_in > 0 {
+                fade_filters.push_str(&format!(",afade=t=in:ss=0:ns={fade_in}:curve=tri"));
+            }
+            let fade_out = seg.fade_out_samples.clamp(0, seg_samples);
+            if fade_out > 0 {
+                let start_s = (seg_samples - fade_out).max(0);
+                fade_filters.push_str(&format!(
+                    ",afade=t=out:ss={start_s}:ns={fade_out}:curve=tri"
+                ));
+            }
             let vol = if seg.gain_milli_db == 0 {
                 String::new()
             } else {
@@ -132,7 +160,7 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
                 String::new()
             };
             lines.push(format!(
-                "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{vol}{delay}{label}",
+                "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{fade_filters}{vol}{delay}{label}",
                 plan.audio_sample_rate, seg.src_start_sample, seg.src_end_sample
             ));
             mix_labels.push(label);
@@ -215,9 +243,57 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
             String::new()
         };
 
+        let transform_stage = if is_identity_transform(&seg.transform) {
+            format!(
+                "scale=w={}:h={}:force_original_aspect_ratio=decrease:flags=bicubic+accurate_rnd+bitexact,pad={}:{}:(ow-iw)/2:(oh-ih)/2:black",
+                plan.width, plan.height, plan.width, plan.height
+            )
+        } else {
+            let (src_w, src_h) = video_dims
+                .get(&seg.rel_path)
+                .copied()
+                .unwrap_or((plan.width, plan.height));
+            let layout =
+                compute_transform_layout(src_w, src_h, plan.width, plan.height, &seg.transform);
+            if layout.offscreen {
+                format!(
+                    "scale=2:2,drawbox=0:0:iw:ih:black:t=fill,pad={}:{}:0:0:black",
+                    plan.width, plan.height
+                )
+            } else {
+                let mut stages = Vec::new();
+                if layout.crop_x > 0
+                    || layout.crop_y > 0
+                    || layout.crop_w < src_w as i64
+                    || layout.crop_h < src_h as i64
+                {
+                    stages.push(format!(
+                        "crop={}:{}:{}:{}",
+                        layout.crop_w, layout.crop_h, layout.crop_x, layout.crop_y
+                    ));
+                }
+                stages.push(format!(
+                    "scale=w={}:h={}:flags=bicubic+accurate_rnd+bitexact",
+                    layout.scaled_w, layout.scaled_h
+                ));
+                if layout.vis_w < layout.scaled_w || layout.vis_h < layout.scaled_h {
+                    stages.push(format!(
+                        "crop={}:{}:{}:{}",
+                        layout.vis_w, layout.vis_h, layout.vis_src_x, layout.vis_src_y
+                    ));
+                }
+                if layout.vis_w < plan.width as i64 || layout.vis_h < plan.height as i64 {
+                    stages.push(format!(
+                        "pad={}:{}:{}:{}:black",
+                        plan.width, plan.height, layout.vis_dst_x, layout.vis_dst_y
+                    ));
+                }
+                stages.join(",")
+            }
+        };
+
         vlines.push(format!(
-            "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,scale=w={}:h={}:force_original_aspect_ratio=decrease:flags=bicubic+accurate_rnd+bitexact,pad={}:{}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}",
-            plan.width, plan.height, plan.width, plan.height
+            "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}"
         ));
         concat_labels.push(vlabel);
         tl_cursor = seg.tl_end_frame;
@@ -237,23 +313,59 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
         concat_labels.push(tail_label);
     }
 
+    let base_out_label = if plan.subtitle_segments.is_empty() {
+        "[vout]"
+    } else {
+        "[vbase]"
+    };
+
     if concat_labels.len() == 1 {
         let only = concat_labels.pop().unwrap();
         vlines.push(format!(
-            "{only}trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS[vout]",
+            "{only}trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS{base_out_label}",
             plan.total_frames
         ));
     } else {
         let n = concat_labels.len();
         let joined = concat_labels.join("");
         vlines.push(format!(
-            "{joined}concat=n={n}:v=1:a=0,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS[vout]",
+            "{joined}concat=n={n}:v=1:a=0,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS{base_out_label}",
+            plan.total_frames
+        ));
+    }
+
+    let mut subtitle_overlays = Vec::with_capacity(plan.subtitle_segments.len());
+    if !plan.subtitle_segments.is_empty() {
+        let mut cur_label = "[vbase]".to_string();
+        for (i, sub) in plan.subtitle_segments.iter().enumerate() {
+            let raster = rasterize_subtitle_png(&sub.text, plan.width, plan.height)
+                .map_err(MediaError::ProbeParse)?;
+            let sub_input_idx = input_paths.len() + 1 + i;
+            let end_inclusive = (sub.tl_end_frame - 1).max(sub.tl_start_frame);
+            let is_last = i + 1 == plan.subtitle_segments.len();
+            let next_label = if is_last {
+                "[vout_sub]".to_string()
+            } else {
+                format!("[vsub_{i}]")
+            };
+            vlines.push(format!(
+                "{cur_label}[{sub_input_idx}:v]overlay=0:0:enable='between(n,{},{})':eof_action=repeat:format=yuv420{next_label}",
+                sub.tl_start_frame, end_inclusive
+            ));
+            subtitle_overlays.push(CompiledSubtitleOverlay {
+                png_bytes: raster.png_bytes,
+            });
+            cur_label = next_label;
+        }
+        vlines.push(format!(
+            "{cur_label}setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS[vout]",
             plan.total_frames
         ));
     }
 
     Ok(CompiledScripts {
         input_paths,
+        subtitle_overlays,
         audio_filter_script,
         video_filter_script: vlines.join(";\n"),
     })
@@ -349,10 +461,17 @@ fn execute_render(
 
     let tmp_wav = unique_tmp_path(out_wav, "")?;
     let tmp_mp4 = unique_tmp_path(out_mp4, "")?;
+    let mut sub_tmp_paths: Vec<PathBuf> = Vec::with_capacity(scripts.subtitle_overlays.len());
+    for (i, _) in scripts.subtitle_overlays.iter().enumerate() {
+        sub_tmp_paths.push(unique_tmp_path(out_mp4, &format!(".sub{i}.png"))?);
+    }
 
     let cleanup = || {
         let _ = fs::remove_file(&tmp_wav);
         let _ = fs::remove_file(&tmp_mp4);
+        for p in &sub_tmp_paths {
+            let _ = fs::remove_file(p);
+        }
     };
     cleanup();
 
@@ -414,6 +533,15 @@ fn execute_render(
     }
     mp4_args.push("-i".into());
     mp4_args.push(tmp_wav.to_string_lossy().into_owned());
+    for (idx, sub_ov) in scripts.subtitle_overlays.iter().enumerate() {
+        let sub_path = &sub_tmp_paths[idx];
+        if let Err(e) = fs::write(sub_path, &sub_ov.png_bytes) {
+            cleanup();
+            return Err(MediaError::Io(format!("write subtitle temp png: {e}")));
+        }
+        mp4_args.push("-i".into());
+        mp4_args.push(sub_path.to_string_lossy().into_owned());
+    }
 
     mp4_args.extend([
         "-filter_complex".into(),
@@ -523,6 +651,9 @@ fn execute_render(
 
     commit_temp_file(&tmp_wav, out_wav)?;
     commit_temp_file(&tmp_mp4, out_mp4)?;
+    for p in &sub_tmp_paths {
+        let _ = fs::remove_file(p);
+    }
 
     let wav_sha256 = hash_file_streaming(out_wav)?;
     let mp4_sha256 = hash_file_streaming(out_mp4)?;

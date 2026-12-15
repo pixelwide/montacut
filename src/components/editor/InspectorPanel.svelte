@@ -1,10 +1,14 @@
 <script lang="ts">
+  import { checkShortsSubtitle } from '../../lib/editor/api';
   import { makeTimeRange } from '../../lib/editor/timelineMath';
+  import ShortsMixPanel from './ShortsMixPanel.svelte';
   import type {
+    EditOutcomeResp,
     JsonBeat,
     JsonProject,
     JsonSubtitle,
     PreRenderStatusDto,
+    SubtitleCheckMetrics,
   } from '../../lib/editor/types';
 
   interface Props {
@@ -15,6 +19,8 @@
     playheadFrame: number;
     preRenderGate: PreRenderStatusDto;
     onCommand: (cmd: unknown) => void;
+    onOutcome?: (resp: EditOutcomeResp) => void;
+    onStatusError?: (msg: string) => void;
     onImeCompositionStart: () => void;
     onImeCompositionEnd: () => void;
   }
@@ -27,6 +33,8 @@
     playheadFrame,
     preRenderGate,
     onCommand,
+    onOutcome,
+    onStatusError,
     onImeCompositionStart,
     onImeCompositionEnd,
   }: Props = $props();
@@ -64,6 +72,7 @@
   let subTextDraft = $state('');
   let subStartDraft = $state(0);
   let subEndDraft = $state(30);
+  let subCheck = $state<SubtitleCheckMetrics | null>(null);
   let beatFrameDraft = $state(0);
   let beatKindDraft = $state<'downbeat_grid' | 'choreo_cue' | 'part_boundary'>('choreo_cue');
   let beatCutIntentDraft = $state(true);
@@ -171,6 +180,47 @@
     });
   }
 
+  function addSubtitleAtPlayhead() {
+    const subTrack = project.timeline.tracks.find((t) => t.kind === 'subtitle');
+    if (!subTrack) return;
+    const maxEnd = Math.max(1, project.timeline.sequence.target_duration.num);
+    const startF = Math.max(0, Math.min(maxEnd - 1, playheadFrame));
+    const endF = Math.min(maxEnd, startF + 45);
+    onCommand({
+      AddSubtitle: {
+        subtitle: {
+          subtitle_id: `sub_man_${Date.now().toString(36)}`,
+          track_id: subTrack.track_id,
+          tl_range: makeTimeRange(startF, Math.max(startF + 1, endF), fps),
+          text: subTextDraft.trim() || '새 한글 자막',
+          language: 'ko',
+          font_sha256: null,
+        },
+      },
+    });
+  }
+
+  function deleteSelectedSubtitle() {
+    if (!selectedSubtitle) return;
+    onCommand({
+      DeleteSubtitle: {
+        subtitle_id: selectedSubtitle.subtitle_id,
+      },
+    });
+  }
+
+  async function inspectSubtitleLayout() {
+    try {
+      subCheck = await checkShortsSubtitle({
+        text: subTextDraft,
+        width: project.timeline.sequence.width,
+        height: project.timeline.sequence.height,
+      });
+    } catch (err) {
+      onStatusError?.(err instanceof Error ? err.message : '자막 검사 실패');
+    }
+  }
+
   function saveBeatMove() {
     if (!selectedBeat) return;
     onCommand({
@@ -263,8 +313,20 @@
     {/if}
   </section>
 
+  {#if project.timeline.sequence.kind === 'shorts'}
+    <ShortsMixPanel
+      {project}
+      {selectedClipIds}
+      onOutcome={(resp) => onOutcome?.(resp)}
+      onError={(msg) => onStatusError?.(msg)}
+    />
+  {/if}
+
   <section class="card">
-    <h4>한글 자막 인라인 편집 (IME 3중 보호)</h4>
+    <div class="row-head">
+      <h4>한글 자막 인라인 편집 (IME 3중 보호)</h4>
+      <button type="button" class="btn" onclick={addSubtitleAtPlayhead}>+ 새 자막</button>
+    </div>
     {#if selectedSubtitle}
       <div class="kv"><span>자막 ID</span><code>{selectedSubtitle.subtitle_id}</code></div>
       <div class="io-grid">
@@ -279,9 +341,30 @@
         oncompositionend={onImeCompositionEnd}
         placeholder="한글 자막 입력 (Cmd+Enter 확정 / Esc 블러)"
       ></textarea>
-      <button type="button" class="btn primary" onclick={saveSubtitle}>자막 적용 (UpdateSubtitle)</button>
+      <div class="btn-row">
+        <button type="button" class="btn primary" onclick={saveSubtitle}>자막 적용 (UpdateSubtitle)</button>
+        <button type="button" class="btn" onclick={inspectSubtitleLayout}>줄수/Safe Area 검사</button>
+        <button type="button" class="btn danger" onclick={deleteSelectedSubtitle}>삭제</button>
+      </div>
+      {#if subCheck}
+        <div
+          class="lock-item"
+          class:hard={subCheck.clipped || subCheck.out_of_safe_area || subCheck.line_count > 3 || subCheck.missing_glyph_count > 0}
+        >
+          <div>
+            <strong>{subCheck.line_count}줄</strong> · {subCheck.box_w}×{subCheck.box_h}px
+            {#if subCheck.clipped || subCheck.out_of_safe_area || subCheck.line_count > 3 || subCheck.missing_glyph_count > 0}
+              <div class="lock-sub">
+                차단 사유: line={subCheck.line_count}, clipped={subCheck.clipped}, safe={subCheck.out_of_safe_area}, missing={subCheck.missing_glyph_count}
+              </div>
+            {:else}
+              <div class="lock-sub">Safe Area PASS ({subCheck.font_id})</div>
+            {/if}
+          </div>
+        </div>
+      {/if}
     {:else}
-      <div class="empty">프로젝트에 자막 항목이 없습니다.</div>
+      <div class="empty">프로젝트에 자막 항목이 없습니다. 상단 [+ 새 자막]으로 추가하세요.</div>
     {/if}
   </section>
 

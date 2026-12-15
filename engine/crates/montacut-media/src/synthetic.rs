@@ -57,7 +57,7 @@ pub fn synthetic_asset_rgb(seed: u64, asset_id: &str) -> [u8; 3] {
     [digest[0], digest[1], digest[2]]
 }
 
-fn generate_solid_testsrc_mp4(
+pub fn generate_solid_testsrc_mp4(
     out_mp4: &Path,
     width: u32,
     height: u32,

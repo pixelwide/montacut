@@ -1,13 +1,15 @@
 //! Deterministic `RenderRecipe` builder, external `RenderPlan`, and mandatory pre-render gates.
 
 use crate::probe::hash_file_streaming;
+use crate::subtitle_png::{inspect_subtitle_layout, resolve_subtitle_font_info};
 use crate::{MediaError, detect_tool_versions, resolve_safe_media_path};
 use montacut_core::command::{empty_detail, make_diagnostic};
 use montacut_ir::canon::recipe_hash;
 use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
     AssetRole, AssetStatus, ConflictCode, DiagnosticEnvelope, MediaAsset, MixNode, PoolStatus,
-    Project, RecipeAsset, RecipeBoundary, RenderRecipe, TrackKind,
+    Project, RecipeAsset, RecipeBoundary, RecipeFont, RenderRecipe, TrackKind, Transform,
+    TransitionKind,
 };
 use montacut_ir::time::Fps;
 use montacut_ir::validate::{ViolationKind, validate_project, validate_recipe};
@@ -74,6 +76,7 @@ pub struct VideoSegmentPlan {
     pub speed_num: i64,
     pub speed_den: u32,
     pub freeze_pad_frames: u32,
+    pub transform: Transform,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -89,6 +92,123 @@ pub struct AudioSegmentPlan {
     pub src_start_sample: i64,
     pub src_end_sample: i64,
     pub gain_milli_db: i64,
+    pub fade_in_samples: i64,
+    pub fade_out_samples: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubtitleSegmentPlan {
+    pub subtitle_id: String,
+    pub track_id: String,
+    pub tl_start_frame: i64,
+    pub tl_end_frame: i64,
+    pub text: String,
+    pub language: String,
+    pub font_sha256: Option<String>,
+}
+
+/// Deterministic integer video transform layout shared by FFmpeg export and desktop preview.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransformLayout {
+    pub is_identity: bool,
+    pub crop_x: i64,
+    pub crop_y: i64,
+    pub crop_w: i64,
+    pub crop_h: i64,
+    pub scaled_w: i64,
+    pub scaled_h: i64,
+    pub dst_x: i64,
+    pub dst_y: i64,
+    pub vis_src_x: i64,
+    pub vis_src_y: i64,
+    pub vis_w: i64,
+    pub vis_h: i64,
+    pub vis_dst_x: i64,
+    pub vis_dst_y: i64,
+    pub offscreen: bool,
+}
+
+pub fn is_identity_transform(t: &Transform) -> bool {
+    t.x_micro == 0
+        && t.y_micro == 0
+        && t.scale_x_micro == 1_000_000
+        && t.scale_y_micro == 1_000_000
+        && t.crop.top_micro == 0
+        && t.crop.right_micro == 0
+        && t.crop.bottom_micro == 0
+        && t.crop.left_micro == 0
+        && t.opacity_micro == 1_000_000
+        && t.keyframes.is_empty()
+}
+
+pub fn compute_transform_layout(
+    src_w: u32,
+    src_h: u32,
+    canvas_w: u32,
+    canvas_h: u32,
+    t: &Transform,
+) -> TransformLayout {
+    let sw = src_w.max(2) as i64;
+    let sh = src_h.max(2) as i64;
+    let cw = canvas_w.max(2) as i64;
+    let ch = canvas_h.max(2) as i64;
+    let identity = is_identity_transform(t);
+
+    let crop_x = ((sw as i128 * t.crop.left_micro.max(0) as i128) / 1_000_000) as i64;
+    let crop_y = ((sh as i128 * t.crop.top_micro.max(0) as i128) / 1_000_000) as i64;
+    let crop_r = ((sw as i128 * t.crop.right_micro.max(0) as i128) / 1_000_000) as i64;
+    let crop_b = ((sh as i128 * t.crop.bottom_micro.max(0) as i128) / 1_000_000) as i64;
+    let crop_w = (sw - crop_x - crop_r).clamp(2, sw);
+    let crop_h = (sh - crop_y - crop_b).clamp(2, sh);
+
+    let (base_w, base_h) = if crop_w * ch > cw * crop_h {
+        let h = ((cw * crop_h + crop_w / 2) / crop_w).max(2);
+        (cw, h)
+    } else {
+        let w = ((ch * crop_w + crop_h / 2) / crop_h).max(2);
+        (w, ch)
+    };
+
+    let scaled_w = (((base_w as i128 * t.scale_x_micro.max(1) as i128) + 500_000) / 1_000_000)
+        .max(2) as i64;
+    let scaled_h = (((base_h as i128 * t.scale_y_micro.max(1) as i128) + 500_000) / 1_000_000)
+        .max(2) as i64;
+
+    let off_x = ((cw as i128 * t.x_micro as i128) / 1_000_000) as i64;
+    let off_y = ((ch as i128 * t.y_micro as i128) / 1_000_000) as i64;
+    let dst_x = (cw - scaled_w) / 2 + off_x;
+    let dst_y = (ch - scaled_h) / 2 + off_y;
+
+    let x0 = dst_x.max(0);
+    let y0 = dst_y.max(0);
+    let x1 = (dst_x + scaled_w).min(cw);
+    let y1 = (dst_y + scaled_h).min(ch);
+    let offscreen = x1 <= x0 || y1 <= y0;
+
+    let (vis_src_x, vis_src_y, vis_w, vis_h, vis_dst_x, vis_dst_y) = if offscreen {
+        (0, 0, 0, 0, 0, 0)
+    } else {
+        (x0 - dst_x, y0 - dst_y, x1 - x0, y1 - y0, x0, y0)
+    };
+
+    TransformLayout {
+        is_identity: identity,
+        crop_x,
+        crop_y,
+        crop_w,
+        crop_h,
+        scaled_w,
+        scaled_h,
+        dst_x,
+        dst_y,
+        vis_src_x,
+        vis_src_y,
+        vis_w,
+        vis_h,
+        vis_dst_x,
+        vis_dst_y,
+        offscreen,
+    }
 }
 
 /// Execution plan derived from a validated `Project` + `RenderRecipe`.
@@ -110,6 +230,7 @@ pub struct RenderPlan {
     pub effect_order: Vec<String>,
     pub video_segments: Vec<VideoSegmentPlan>,
     pub audio_segments: Vec<AudioSegmentPlan>,
+    pub subtitle_segments: Vec<SubtitleSegmentPlan>,
     pub has_unrendered_subtitles: bool,
     pub direct_audio_passthrough: bool,
 }
@@ -223,7 +344,12 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
         project_id: project.project_id.clone(),
         confirmed_rev: project.current_rev,
         assets: recipe_assets,
-        fonts: Vec::new(),
+        fonts: if project.timeline.subtitles.is_empty() {
+            Vec::new()
+        } else {
+            let (font_id, _, sha256) = resolve_subtitle_font_info();
+            vec![RecipeFont { font_id, sha256 }]
+        },
         boundaries,
         effect_order: DEFAULT_EFFECT_ORDER
             .iter()
@@ -526,6 +652,67 @@ pub fn check_pre_render_gate(
         }
     }
 
+    // Subtitle safe-area, clipping, and font-hash verification.
+    for sub in &project.timeline.subtitles {
+        if !exported_tracks.contains(sub.track_id.as_str()) || sub.text.trim().is_empty() {
+            continue;
+        }
+        match inspect_subtitle_layout(&sub.text, seq.width, seq.height) {
+            Ok(metrics) => {
+                if let Some(expected_font) = &sub.font_sha256
+                    && &metrics.font_sha256 != expected_font
+                {
+                    diags.push(gate_diag(
+                        ConflictCode::AssetOffline,
+                        None,
+                        Some(&sub.track_id),
+                        None,
+                        format!(
+                            "subtitle '{}' font sha256 mismatch (expected {}, got {})",
+                            sub.subtitle_id, expected_font, metrics.font_sha256
+                        ),
+                    ));
+                }
+                if metrics.missing_glyph_count > 0 {
+                    diags.push(gate_diag(
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(&sub.track_id),
+                        None,
+                        format!(
+                            "subtitle '{}' has {} missing glyphs: {:?}",
+                            sub.subtitle_id, metrics.missing_glyph_count, metrics.missing_glyphs
+                        ),
+                    ));
+                }
+                if metrics.clipped || metrics.out_of_safe_area {
+                    diags.push(gate_diag(
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(&sub.track_id),
+                        None,
+                        format!(
+                            "subtitle '{}' violates safe area / line cap (lines={}, clipped={}, out_of_safe_area={})",
+                            sub.subtitle_id,
+                            metrics.line_count,
+                            metrics.clipped,
+                            metrics.out_of_safe_area
+                        ),
+                    ));
+                }
+            }
+            Err(e) => {
+                diags.push(gate_diag(
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(&sub.track_id),
+                    None,
+                    format!("subtitle '{}' raster inspection failed: {e}", sub.subtitle_id),
+                ));
+            }
+        }
+    }
+
     if !diags.is_empty() {
         return Err(MediaError::PreRenderBlocked(diags));
     }
@@ -612,12 +799,27 @@ pub fn build_render_plan(
                 speed_num: c.speed.num,
                 speed_den: c.speed.den,
                 freeze_pad_frames: c.freeze_pad_frames,
+                transform: c.transform.clone(),
             });
         } else if is_audio_kind(tr.kind) {
             let tl_start_sample = c.tl_range.start.samples_exact(seq.audio_sample_rate)?;
             let tl_end_sample = c.tl_range.end.samples_exact(seq.audio_sample_rate)?;
             let src_start_sample = c.src_range.start.samples_exact(seq.audio_sample_rate)?;
             let src_end_sample = c.src_range.end.samples_exact(seq.audio_sample_rate)?;
+            let fade_in_samples = match c.transition_in.as_ref() {
+                Some(tr_in) if tr_in.kind == TransitionKind::FadeIn => tr_in
+                    .duration
+                    .samples_exact(seq.audio_sample_rate)?
+                    .clamp(0, (tl_end_sample - tl_start_sample).max(0)),
+                _ => 0,
+            };
+            let fade_out_samples = match c.transition_out.as_ref() {
+                Some(tr_out) if tr_out.kind == TransitionKind::FadeOut => tr_out
+                    .duration
+                    .samples_exact(seq.audio_sample_rate)?
+                    .clamp(0, (tl_end_sample - tl_start_sample).max(0)),
+                _ => 0,
+            };
             audio_segments.push(AudioSegmentPlan {
                 clip_id: c.clip_id.clone(),
                 track_id: c.track_id.clone(),
@@ -630,6 +832,8 @@ pub fn build_render_plan(
                 src_start_sample,
                 src_end_sample,
                 gain_milli_db: c.audio_link.gain_milli_db,
+                fade_in_samples,
+                fade_out_samples,
             });
         }
     }
@@ -650,7 +854,37 @@ pub fn build_render_plan(
         && audio_segments[0].tl_end_sample == total_samples
         && audio_segments[0].src_start_sample == 0
         && audio_segments[0].src_end_sample == total_samples
-        && audio_segments[0].gain_milli_db == 0;
+        && audio_segments[0].gain_milli_db == 0
+        && audio_segments[0].fade_in_samples == 0
+        && audio_segments[0].fade_out_samples == 0;
+
+    let mut subtitle_segments = Vec::new();
+    for sub in &project.timeline.subtitles {
+        let exported = tracks_map
+            .get(sub.track_id.as_str())
+            .is_some_and(|tr| tr.export_enabled && !tr.muted);
+        if !exported || sub.text.trim().is_empty() {
+            continue;
+        }
+        let tl_start_frame = sub.tl_range.start.frame_index(seq.fps.num, seq.fps.den)?;
+        let tl_end_frame = sub.tl_range.end.frame_index(seq.fps.num, seq.fps.den)?;
+        if tl_end_frame > tl_start_frame {
+            subtitle_segments.push(SubtitleSegmentPlan {
+                subtitle_id: sub.subtitle_id.clone(),
+                track_id: sub.track_id.clone(),
+                tl_start_frame,
+                tl_end_frame,
+                text: sub.text.clone(),
+                language: sub.language.clone(),
+                font_sha256: sub.font_sha256.clone(),
+            });
+        }
+    }
+    subtitle_segments.sort_by(|a, b| {
+        a.tl_start_frame
+            .cmp(&b.tl_start_frame)
+            .then_with(|| a.subtitle_id.cmp(&b.subtitle_id))
+    });
 
     Ok(RenderPlan {
         project_id: project.project_id.clone(),
@@ -668,7 +902,8 @@ pub fn build_render_plan(
         effect_order: recipe.effect_order.clone(),
         video_segments,
         audio_segments,
-        has_unrendered_subtitles: !project.timeline.subtitles.is_empty(),
+        subtitle_segments,
+        has_unrendered_subtitles: false,
         direct_audio_passthrough,
     })
 }

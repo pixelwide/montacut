@@ -361,3 +361,48 @@ export async function exportU08HumanCheckPackage(params: {
 }> {
   return postJson('/api/u08/export_human_check', params);
 }
+
+export function setShortsTransform(params: {
+  clip_id: string;
+  transform: import('./types').JsonTransform;
+}): Promise<EditOutcomeResp> {
+  return postJson('/api/shorts/transform', params);
+}
+
+export function setShortsAudioMix(params: {
+  clip_id: string;
+  gain_milli_db: number;
+  muted: boolean;
+  fade_in_frames: number;
+  fade_out_frames: number;
+}): Promise<EditOutcomeResp> {
+  return postJson('/api/shorts/audio-mix', params);
+}
+
+export function checkShortsSubtitle(params: {
+  text: string;
+  width?: number;
+  height?: number;
+}): Promise<import('./types').SubtitleCheckMetrics> {
+  return postJson('/api/shorts/subtitle-check', params);
+}
+
+export async function runU11ShortsE2e(params?: {
+  work_root?: string;
+  out_dir?: string;
+}): Promise<unknown> {
+  return postJson('/api/u11/run_shorts_e2e', params ?? {});
+}
+
+export async function exportU11HumanCheckPackage(params: {
+  items: PendingHumanCheckItem[];
+  notes?: string;
+  filename?: string;
+}): Promise<{
+  ok: boolean;
+  json_path: string;
+  markdown_path: string;
+  overall_status: string;
+}> {
+  return postJson('/api/u11/export_human_check', params);
+}

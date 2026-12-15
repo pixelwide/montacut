@@ -5,7 +5,8 @@ use montacut_ir::canon::CanonError;
 use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
     AssetRole, Beat, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope,
-    DiffReport, Id, LockEntry, Project, RevisionRecord, SpeedRamp, Transition,
+    DiffReport, Id, LockEntry, Project, RevisionRecord, SpeedRamp, Subtitle, Transform,
+    Transition,
 };
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
 use serde::{Deserialize, Serialize};
@@ -320,6 +321,23 @@ pub enum ManualCommand {
         subtitle_id: Id,
         new_tl_range: TimeRange,
         new_text: String,
+    },
+    SetClipTransform {
+        clip_id: Id,
+        transform: Transform,
+    },
+    SetClipAudioMix {
+        clip_id: Id,
+        gain_milli_db: i64,
+        muted: bool,
+        fade_in_frames: u32,
+        fade_out_frames: u32,
+    },
+    AddSubtitle {
+        subtitle: Subtitle,
+    },
+    DeleteSubtitle {
+        subtitle_id: Id,
     },
     LockHard {
         lock: LockEntry,

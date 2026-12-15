@@ -677,6 +677,14 @@ pub fn compute_manual_impact(
         | ManualCommand::SetClipAttachment {
             clip_id: target_clip_id,
             ..
+        }
+        | ManualCommand::SetClipTransform {
+            clip_id: target_clip_id,
+            ..
+        }
+        | ManualCommand::SetClipAudioMix {
+            clip_id: target_clip_id,
+            ..
         } => {
             direct_clips.push(target_clip_id.clone());
             if let Some(c) = before
@@ -704,6 +712,23 @@ pub fn compute_manual_impact(
                 tracks.insert(s.track_id.clone());
                 affected_ranges.push((s.track_id.clone(), s.tl_range));
                 affected_ranges.push((s.track_id.clone(), *new_tl_range));
+            }
+        }
+        ManualCommand::AddSubtitle { subtitle } => {
+            direct_subs.push(subtitle.subtitle_id.clone());
+            tracks.insert(subtitle.track_id.clone());
+            affected_ranges.push((subtitle.track_id.clone(), subtitle.tl_range));
+        }
+        ManualCommand::DeleteSubtitle { subtitle_id } => {
+            direct_subs.push(subtitle_id.clone());
+            if let Some(s) = before
+                .timeline
+                .subtitles
+                .iter()
+                .find(|s| s.subtitle_id == *subtitle_id)
+            {
+                tracks.insert(s.track_id.clone());
+                affected_ranges.push((s.track_id.clone(), s.tl_range));
             }
         }
         ManualCommand::LockHard { lock, .. } | ManualCommand::SetAiGuard { lock, .. } => {

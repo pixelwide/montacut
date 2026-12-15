@@ -1,0 +1,517 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import { setShortsAudioMix, setShortsTransform } from '../../lib/editor/api';
+  import {
+    fill916TransformPreset,
+    identityTransform,
+    listEditableShortsAudioClips,
+    SHORTS_HEIGHT,
+    SHORTS_WIDTH,
+    validateClipAudioMixDraft,
+  } from '../../lib/editor/u11Shorts';
+  import type {
+    EditOutcomeResp,
+    JsonClip,
+    JsonProject,
+    JsonTransform,
+  } from '../../lib/editor/types';
+
+  interface Props {
+    project: JsonProject;
+    selectedClipIds: string[];
+    onOutcome: (resp: EditOutcomeResp) => void;
+    onError: (message: string) => void;
+  }
+
+  interface AudioMixDraft {
+    gainMilliDb: number;
+    muted: boolean;
+    fadeInFrames: number;
+    fadeOutFrames: number;
+  }
+
+  let { project, selectedClipIds, onOutcome, onError }: Props = $props();
+
+  let videoClips = $derived.by(() => {
+    const videoTrackIds = new Set(
+      project.timeline.tracks.filter((t) => t.kind === 'video').map((t) => t.track_id),
+    );
+    return project.timeline.clips.filter((c) => videoTrackIds.has(c.track_id));
+  });
+
+  let activeVideoClip: JsonClip | null = $derived.by(() => {
+    for (const id of selectedClipIds) {
+      const match = videoClips.find((c) => c.clip_id === id);
+      if (match) return match;
+    }
+    return videoClips[0] ?? null;
+  });
+
+  let editableAudioItems = $derived(listEditableShortsAudioClips(project));
+  let hasGuideTracks = $derived(
+    project.timeline.tracks.some(
+      (t) => t.kind === 'audio_vocal_guide' || t.kind === 'audio_mr_guide',
+    ),
+  );
+
+  let busy = $state(false);
+  let mixMessage = $state('');
+  let transformClipKey = $state('');
+  let transformRevKey = $state(-1);
+
+  let xMicro = $state(0);
+  let yMicro = $state(0);
+  let scaleMicro = $state(1_000_000);
+  let opacityMicro = $state(1_000_000);
+  let cropLeftMicro = $state(0);
+  let cropRightMicro = $state(0);
+  let cropTopMicro = $state(0);
+  let cropBottomMicro = $state(0);
+
+  let audioDrafts = $state<Record<string, AudioMixDraft>>({});
+
+  function readClipTransform(clip: JsonClip): JsonTransform {
+    return clip.transform ?? identityTransform();
+  }
+
+  function syncTransformDraft(clip: JsonClip) {
+    const t = readClipTransform(clip);
+    xMicro = t.x_micro;
+    yMicro = t.y_micro;
+    scaleMicro = t.scale_x_micro;
+    opacityMicro = t.opacity_micro;
+    cropLeftMicro = t.crop.left_micro;
+    cropRightMicro = t.crop.right_micro;
+    cropTopMicro = t.crop.top_micro;
+    cropBottomMicro = t.crop.bottom_micro;
+  }
+
+  $effect(() => {
+    const clip = activeVideoClip;
+    const rev = project.current_rev;
+    untrack(() => {
+      if (!clip) {
+        transformClipKey = '';
+        transformRevKey = rev;
+        return;
+      }
+      if (clip.clip_id !== transformClipKey || rev !== transformRevKey) {
+        transformClipKey = clip.clip_id;
+        transformRevKey = rev;
+        syncTransformDraft(clip);
+      }
+    });
+  });
+
+  $effect(() => {
+    const items = editableAudioItems;
+    const _rev = project.current_rev;
+    untrack(() => {
+      const next: Record<string, AudioMixDraft> = {};
+      for (const { clip } of items) {
+        next[clip.clip_id] = {
+          gainMilliDb: clip.audio_link.gain_milli_db,
+          muted: clip.audio_link.muted,
+          fadeInFrames:
+            clip.transition_in?.kind === 'fade_in' ? clip.transition_in.duration.num : 0,
+          fadeOutFrames:
+            clip.transition_out?.kind === 'fade_out' ? clip.transition_out.duration.num : 0,
+        };
+      }
+      audioDrafts = next;
+    });
+  });
+
+  async function submitTransform(transform: JsonTransform) {
+    if (!activeVideoClip || busy) return;
+    busy = true;
+    mixMessage = '';
+    try {
+      const resp = await setShortsTransform({
+        clip_id: activeVideoClip.clip_id,
+        transform,
+      });
+      onOutcome(resp);
+      if (resp.outcome.Committed) {
+        mixMessage = `9:16 Transform 커밋 완료 (${activeVideoClip.clip_id})`;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Transform 적용 실패';
+      mixMessage = msg;
+      onError(msg);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function applyFitPreset() {
+    const next = identityTransform();
+    xMicro = next.x_micro;
+    yMicro = next.y_micro;
+    scaleMicro = next.scale_x_micro;
+    opacityMicro = next.opacity_micro;
+    cropLeftMicro = 0;
+    cropRightMicro = 0;
+    cropTopMicro = 0;
+    cropBottomMicro = 0;
+    void submitTransform(next);
+  }
+
+  function applyFill916Preset() {
+    const seq = project.timeline.sequence;
+    const canvasW = seq.width > 0 ? seq.width : SHORTS_WIDTH;
+    const canvasH = seq.height > 0 ? seq.height : SHORTS_HEIGHT;
+    const next = fill916TransformPreset(1920, 1080, canvasW, canvasH, 0, 0);
+    xMicro = next.x_micro;
+    yMicro = next.y_micro;
+    scaleMicro = next.scale_x_micro;
+    opacityMicro = next.opacity_micro;
+    cropLeftMicro = 0;
+    cropRightMicro = 0;
+    cropTopMicro = 0;
+    cropBottomMicro = 0;
+    void submitTransform(next);
+  }
+
+  function applyCustomTransform() {
+    const cleanScale = Math.max(10_000, Math.round(Number(scaleMicro) || 1_000_000));
+    const cleanOpacity = Math.max(0, Math.min(1_000_000, Math.round(Number(opacityMicro) || 0)));
+    void submitTransform({
+      x_micro: Math.round(Number(xMicro) || 0),
+      y_micro: Math.round(Number(yMicro) || 0),
+      scale_x_micro: cleanScale,
+      scale_y_micro: cleanScale,
+      crop: {
+        left_micro: Math.max(0, Math.round(Number(cropLeftMicro) || 0)),
+        right_micro: Math.max(0, Math.round(Number(cropRightMicro) || 0)),
+        top_micro: Math.max(0, Math.round(Number(cropTopMicro) || 0)),
+        bottom_micro: Math.max(0, Math.round(Number(cropBottomMicro) || 0)),
+      },
+      opacity_micro: cleanOpacity,
+      keyframes: [],
+    });
+  }
+
+  function clipDurationFrames(clip: JsonClip): number {
+    return Math.max(1, clip.tl_range.end.num - clip.tl_range.start.num);
+  }
+
+  function trackKindLabel(kind: string): string {
+    if (kind === 'audio_dialogue') return '대화 (Dialogue)';
+    if (kind === 'audio_sfx') return '효과음 (SFX)';
+    if (kind === 'audio_bgm') return '배경음 (BGM)';
+    return kind;
+  }
+
+  async function applyAudioMix(clip: JsonClip) {
+    if (busy) return;
+    const draft = audioDrafts[clip.clip_id];
+    if (!draft) return;
+    const check = validateClipAudioMixDraft({
+      gainMilliDb: Math.round(Number(draft.gainMilliDb) || 0),
+      fadeInFrames: Math.round(Number(draft.fadeInFrames) || 0),
+      fadeOutFrames: Math.round(Number(draft.fadeOutFrames) || 0),
+      clipLengthFrames: clipDurationFrames(clip),
+    });
+    if (!check.ok) {
+      mixMessage = check.reason;
+      onError(check.reason);
+      return;
+    }
+
+    busy = true;
+    mixMessage = '';
+    try {
+      const resp = await setShortsAudioMix({
+        clip_id: clip.clip_id,
+        gain_milli_db: Math.round(Number(draft.gainMilliDb) || 0),
+        muted: Boolean(draft.muted),
+        fade_in_frames: Math.round(Number(draft.fadeInFrames) || 0),
+        fade_out_frames: Math.round(Number(draft.fadeOutFrames) || 0),
+      });
+      onOutcome(resp);
+      if (resp.outcome.Committed) {
+        mixMessage = `오디오 믹스 커밋 완료 (${clip.clip_id})`;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '오디오 믹스 적용 실패';
+      mixMessage = msg;
+      onError(msg);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<section class="shorts-card" data-testid="shorts-reframe-card">
+  <div class="head-row">
+    <h4>9:16 리프레임 (SetClipTransform)</h4>
+    {#if activeVideoClip}
+      <code>{activeVideoClip.clip_id}</code>
+    {/if}
+  </div>
+
+  {#if activeVideoClip}
+    <div class="preset-row">
+      <button type="button" class="sbtn" disabled={busy} onclick={applyFitPreset}>
+        Fit (1.0x 레터박스)
+      </button>
+      <button type="button" class="sbtn accent" disabled={busy} onclick={applyFill916Preset}>
+        Fill 9:16 (~3.16x)
+      </button>
+    </div>
+
+    <div class="grid-2">
+      <label>
+        Scale (micro)
+        <input type="number" bind:value={scaleMicro} step="50000" min="10000" />
+      </label>
+      <label>
+        Opacity (0..1M)
+        <input type="number" bind:value={opacityMicro} step="50000" min="0" max="1000000" />
+      </label>
+      <label>
+        Pan X (micro)
+        <input type="number" bind:value={xMicro} step="50000" />
+      </label>
+      <label>
+        Pan Y (micro)
+        <input type="number" bind:value={yMicro} step="50000" />
+      </label>
+      <label>
+        Crop Left (0..999k)
+        <input type="number" bind:value={cropLeftMicro} step="25000" min="0" max="999999" />
+      </label>
+      <label>
+        Crop Right (0..999k)
+        <input type="number" bind:value={cropRightMicro} step="25000" min="0" max="999999" />
+      </label>
+      <label>
+        Crop Top (0..999k)
+        <input type="number" bind:value={cropTopMicro} step="25000" min="0" max="999999" />
+      </label>
+      <label>
+        Crop Bottom (0..999k)
+        <input type="number" bind:value={cropBottomMicro} step="25000" min="0" max="999999" />
+      </label>
+    </div>
+
+    <button
+      type="button"
+      class="sbtn primary"
+      disabled={busy}
+      onclick={applyCustomTransform}
+    >
+      Transform 적용
+    </button>
+  {:else}
+    <div class="muted-note">V1 비디오 클립이 없습니다.</div>
+  {/if}
+</section>
+
+<section class="shorts-card" data-testid="shorts-audio-mix-card">
+  <div class="head-row">
+    <h4>쇼츠 오디오 믹스 (Dialogue · SFX · BGM)</h4>
+    <span class="role-pill">3트랙</span>
+  </div>
+
+  {#if hasGuideTracks}
+    <div class="guide-lock-banner">
+      가이드 트랙(VocalGuide/MrGuide) 및 원본 비디오 임베드 오디오는 믹스·렌더 출력에서 항상 차단됩니다.
+    </div>
+  {/if}
+
+  {#if editableAudioItems.length === 0}
+    <div class="muted-note">편집 가능한 대화/SFX/BGM 클립이 없습니다.</div>
+  {:else}
+    <div class="audio-list">
+      {#each editableAudioItems as item (item.clip.clip_id)}
+        {@const draft = audioDrafts[item.clip.clip_id]}
+        {#if draft}
+          <div class="audio-row">
+            <div class="audio-row-head">
+              <strong>{trackKindLabel(item.trackKind)}</strong>
+              <code>{item.clip.clip_id} ({clipDurationFrames(item.clip)}f)</code>
+            </div>
+            <div class="grid-3">
+              <label>
+                Gain (milli-dB)
+                <input
+                  type="number"
+                  step="500"
+                  min="-60000"
+                  max="24000"
+                  bind:value={draft.gainMilliDb}
+                />
+              </label>
+              <label>
+                FadeIn (f)
+                <input
+                  type="number"
+                  min="0"
+                  max={clipDurationFrames(item.clip)}
+                  bind:value={draft.fadeInFrames}
+                />
+              </label>
+              <label>
+                FadeOut (f)
+                <input
+                  type="number"
+                  min="0"
+                  max={clipDurationFrames(item.clip)}
+                  bind:value={draft.fadeOutFrames}
+                />
+              </label>
+            </div>
+            <div class="audio-actions">
+              <label class="chk-inline">
+                <input type="checkbox" bind:checked={draft.muted} />
+                음소거 ({(draft.gainMilliDb / 1000).toFixed(1)} dB)
+              </label>
+              <button
+                type="button"
+                class="sbtn primary"
+                disabled={busy}
+                onclick={() => applyAudioMix(item.clip)}
+              >
+                믹스 적용
+              </button>
+            </div>
+          </div>
+        {/if}
+      {/each}
+    </div>
+  {/if}
+
+  {#if mixMessage}
+    <div class="mix-feedback">{mixMessage}</div>
+  {/if}
+</section>
+
+<style>
+  .shorts-card {
+    background: #0e1420;
+    border: 1px solid #2b3a55;
+    border-radius: 7px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .head-row,
+  .audio-row-head,
+  .audio-actions,
+  .preset-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .shorts-card h4 {
+    margin: 0;
+    font-size: 12px;
+    color: #93c5fd;
+  }
+  .shorts-card code {
+    color: #e2e8f0;
+    font-size: 10px;
+  }
+  .role-pill {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #172554;
+    color: #bfdbfe;
+    border: 1px solid #2563eb;
+  }
+  .guide-lock-banner {
+    background: #231a10;
+    border: 1px solid #d97706;
+    color: #fde68a;
+    border-radius: 5px;
+    padding: 5px 7px;
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+  .grid-2 label,
+  .grid-3 label {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: #94a3b8;
+    font-size: 10px;
+  }
+  .grid-2 input,
+  .grid-3 input {
+    background: #090d14;
+    color: #e2e8f0;
+    border: 1px solid #2f3d56;
+    border-radius: 4px;
+    padding: 3px 5px;
+    font-size: 11px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .audio-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .audio-row {
+    background: #121a28;
+    border: 1px solid #26354d;
+    border-radius: 6px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .chk-inline {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: #cbd5e1;
+    font-size: 10px;
+  }
+  .sbtn {
+    background: #1f2a3d;
+    color: #e2e8f0;
+    border: 1px solid #394b6b;
+    border-radius: 5px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .sbtn.accent {
+    background: #0f3a4a;
+    border-color: #06b6d4;
+    color: #cffafe;
+  }
+  .sbtn.primary {
+    background: #1d4ed8;
+    border-color: #3b82f6;
+  }
+  .sbtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .mix-feedback {
+    color: #86efac;
+    font-size: 10px;
+  }
+  .muted-note {
+    color: #64748b;
+  }
+</style>

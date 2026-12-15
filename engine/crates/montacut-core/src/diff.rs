@@ -7,7 +7,7 @@ use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
     AssetStatus, Clip, CreatedBy, DiffOp, DiffOpKind, DiffReport, FirstMismatch, Id,
     InvariantsCheck, LockCode, LockConstraints, LockStrength, PoolStatus, Project,
-    QualityGateCheck, SpeedRamp, TrackKind, Transition,
+    QualityGateCheck, SpeedRamp, TrackKind, Transform, Transition,
 };
 use montacut_ir::time::{RationalTime, Speed, TimeError, TimeRange};
 use std::cmp::Ordering;
@@ -621,6 +621,9 @@ struct FrameRenderState {
     freeze_pad_frames: u32,
     audio_muted: bool,
     gain_milli_db: i64,
+    transform: Transform,
+    transition_in: Option<Transition>,
+    transition_out: Option<Transition>,
 }
 
 fn sample_video_frame(
@@ -643,6 +646,9 @@ fn sample_video_frame(
                 freeze_pad_frames: c.freeze_pad_frames,
                 audio_muted: c.audio_link.muted,
                 gain_milli_db: c.audio_link.gain_milli_db,
+                transform: c.transform.clone(),
+                transition_in: c.transition_in.clone(),
+                transition_out: c.transition_out.clone(),
             }));
         }
     }
@@ -669,6 +675,9 @@ fn sample_audio_frame(
                 freeze_pad_frames: c.freeze_pad_frames,
                 audio_muted: c.audio_link.muted,
                 gain_milli_db: c.audio_link.gain_milli_db,
+                transform: c.transform.clone(),
+                transition_in: c.transition_in.clone(),
+                transition_out: c.transition_out.clone(),
             }));
         }
     }
@@ -704,6 +713,9 @@ fn clip_render_state_at(
         freeze_pad_frames: c.freeze_pad_frames,
         audio_muted: c.audio_link.muted,
         gain_milli_db: c.audio_link.gain_milli_db,
+        transform: c.transform.clone(),
+        transition_in: c.transition_in.clone(),
+        transition_out: c.transition_out.clone(),
     })
 }
 
@@ -713,6 +725,9 @@ fn clip_static_props_eq(a: &Clip, b: &Clip) -> bool {
         && a.freeze_pad_frames == b.freeze_pad_frames
         && a.audio_link.muted == b.audio_link.muted
         && a.audio_link.gain_milli_db == b.audio_link.gain_milli_db
+        && a.transform == b.transform
+        && a.transition_in == b.transition_in
+        && a.transition_out == b.transition_out
 }
 
 fn try_allowed_frame_intervals(
@@ -987,12 +1002,12 @@ fn sweep_subtitle_track(
         let bs: Vec<_> = b_ranges
             .iter()
             .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
-            .map(|(_, _, s)| (&s.text, &s.language))
+            .map(|(_, _, s)| (&s.text, &s.language, &s.font_sha256))
             .collect();
         let as_v: Vec<_> = a_ranges
             .iter()
             .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
-            .map(|(_, _, s)| (&s.text, &s.language))
+            .map(|(_, _, s)| (&s.text, &s.language, &s.font_sha256))
             .collect();
         if bs != as_v {
             out.push(FirstMismatch {

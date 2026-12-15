@@ -926,6 +926,8 @@
           {playheadFrame}
           preRenderGate={boot.pre_render_gate}
           onCommand={runCommand}
+          onOutcome={applyEditOutcome}
+          onStatusError={(msg) => (statusBanner = msg)}
           onImeCompositionStart={() => onCompositionStart(imeState)}
           onImeCompositionEnd={() => onCompositionEnd(imeState, performance.now())}
         />
@@ -1013,6 +1015,7 @@
       preRenderGate={boot.pre_render_gate}
       defaultOutDir={boot.out_dir ?? ''}
       projectId={boot.project.project_id}
+      sequenceKind={boot.project.timeline.sequence.kind}
       onClose={() => {
         exportModalOpen = false;
         timelineFocusEl?.focus();
@@ -1028,6 +1031,7 @@
       open={humanDrawerOpen}
       checks={boot.pending_human_checks}
       u08Checks={boot.u08_human_checks ?? []}
+      u11Checks={boot.u11_human_checks ?? []}
       hashes={boot.hashes}
       sequenceKind={boot.project.timeline.sequence.kind}
       playheadFrame={playheadFrame}

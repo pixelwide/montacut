@@ -69,6 +69,9 @@
   <div class="viewer-topbar">
     <div class="spec-badges">
       <span class="badge strong">{seq.width}×{seq.height} ({seq.aspect_ratio})</span>
+      {#if seq.kind === 'shorts'}
+        <span class="badge shorts">9:16 세로 쇼츠</span>
+      {/if}
       <span class="badge">{fpsToFloat(fps).toFixed(fps.den === 1 ? 0 : 2)} fps</span>
       <span class="badge tc">F:{String(playheadFrame).padStart(5, '0')} · {formatTimecode(playheadFrame, fps)}</span>
       {#if viewState.in_point !== null || viewState.out_point !== null}
@@ -119,7 +122,12 @@
       </div>
     {:else}
       <div class="embedded-stage">
-        <img src={previewPngUrl} alt="Preview Frame" class="embedded-img" />
+        <img
+          src={previewPngUrl}
+          alt="Preview Frame"
+          class="embedded-img"
+          class:vertical-916={seq.height > seq.width}
+        />
       </div>
     {/if}
   </div>
@@ -279,6 +287,15 @@
     max-height: 240px;
     object-fit: contain;
     border-radius: 4px;
+  }
+  .embedded-img.vertical-916 {
+    max-height: 360px;
+    aspect-ratio: 9 / 16;
+  }
+  .badge.shorts {
+    background: #0f3a4a;
+    border-color: #06b6d4;
+    color: #cffafe;
   }
   .btn {
     background: #1f293b;

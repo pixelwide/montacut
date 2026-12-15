@@ -23,6 +23,50 @@ export interface JsonTrack {
   export_enabled: boolean;
 }
 
+export interface JsonCrop {
+  top_micro: number;
+  right_micro: number;
+  bottom_micro: number;
+  left_micro: number;
+}
+
+export interface JsonTransform {
+  x_micro: number;
+  y_micro: number;
+  scale_x_micro: number;
+  scale_y_micro: number;
+  crop: JsonCrop;
+  opacity_micro: number;
+  keyframes: unknown[];
+}
+
+export interface JsonTransition {
+  kind: 'dissolve' | 'wipe' | 'fade_in' | 'fade_out';
+  duration: JsonRationalTime;
+  spans_adjacent_frames: number;
+  approved: boolean;
+}
+
+export interface SubtitleCheckMetrics {
+  width: number;
+  height: number;
+  font_id: string;
+  font_path: string;
+  font_sha256: string;
+  lines: string[];
+  line_count: number;
+  max_line_width_px: number;
+  safe_width_px: number;
+  box_x: number;
+  box_y: number;
+  box_w: number;
+  box_h: number;
+  clipped: boolean;
+  out_of_safe_area: boolean;
+  missing_glyph_count: number;
+  missing_glyphs: string[];
+}
+
 export interface JsonClip {
   clip_id: string;
   track_id: string;
@@ -35,6 +79,7 @@ export interface JsonClip {
   speed_approved: boolean;
   freeze_pad_frames: number;
   freeze_pad_approved: boolean;
+  transform?: JsonTransform;
   audio_link: {
     linked_audio_clip_id: string | null;
     gain_milli_db: number;
@@ -46,6 +91,8 @@ export interface JsonClip {
     parent_clip_id: string | null;
     offset: JsonRationalTime;
   };
+  transition_in?: JsonTransition | null;
+  transition_out?: JsonTransition | null;
   origin: {
     created_by: string;
     created_at_rev: number;
@@ -332,6 +379,7 @@ export interface BootstrapResp {
   keymap_raw: unknown;
   pending_human_checks: PendingHumanCheckItem[];
   u08_human_checks?: PendingHumanCheckItem[];
+  u11_human_checks?: PendingHumanCheckItem[];
   render_status?: RenderJobStatusDto;
   autorun?: string;
   out_dir?: string;

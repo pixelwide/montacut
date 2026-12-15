@@ -4,8 +4,10 @@ use crate::metal_preview::DetachedMetalSurface;
 use crate::project_host::{PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
-    VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_master_audio_wav,
+    VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_wav,
+    resolve_safe_out_dir,
 };
+use crate::subtitle_raster::check_subtitle_metrics;
 use crate::u07_harness::{
     ParitySuiteReport, build_human_check_template, run_core_parity_suite,
 };
@@ -13,6 +15,11 @@ use crate::u08_harness::{
     U08ChorusE2eReport, U08HumanCheckItemDto, build_u08_human_check_template,
     default_u08_human_checks, run_u08_chorus_e2e,
 };
+use crate::u11_harness::{
+    U11HumanCheckItemDto, U11ShortsE2eReport, build_u11_human_check_template,
+    default_u11_human_checks, run_u11_shorts_e2e,
+};
+use montacut_media::subtitle_png::SubtitleCheckMetrics;
 use montacut_media::verify::VerifyRenderReport;
 use crate::{CanvasSpec, PlaybackManifest, TelemetryRecord, fps_to_f64, project_canvas};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
@@ -29,7 +36,7 @@ use montacut_core::history::FourStateHashes;
 use montacut_core::impact::ImpactPlan;
 use montacut_core::relink::MediaScanEntry;
 use montacut_core::store::StoreOpenReport;
-use montacut_ir::model::Project;
+use montacut_ir::model::{Project, SequenceKind, Transform};
 use montacut_media::proxy::{WaveformIndex, load_waveform_lod};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -164,8 +171,9 @@ fn swap_audio_player_for_project(
     audio_player: &CoreAudioPlayer,
     project: &Project,
     media_root: Option<&Path>,
+    cache_dir: &Path,
 ) {
-    if let Some(wp) = resolve_master_audio_wav(project, media_root)
+    if let Some(wp) = resolve_preview_audio_wav(project, media_root, cache_dir)
         && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
     {
         audio_player.replace_pcm(sr, Arc::new(pcm));
@@ -226,9 +234,11 @@ impl ServerState {
             &extra_roots,
         );
 
-        let audio_player = if let Some(wp) =
-            resolve_master_audio_wav(host.session.project(), host.media_root.as_deref())
-            && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
+        let audio_player = if let Some(wp) = resolve_preview_audio_wav(
+            host.session.project(),
+            host.media_root.as_deref(),
+            &config.cache_dir,
+        ) && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
         {
             Arc::new(CoreAudioPlayer::new(sr, Arc::new(pcm)))
         } else if let (Some(mdir), Some(m)) = (&config.manifest_dir, &manifest) {
@@ -368,6 +378,11 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/render/status", get(api_render_status))
         .route("/api/u08/run_chorus_e2e", post(api_u08_run_chorus_e2e))
         .route("/api/u08/export_human_check", post(api_u08_export_human_check))
+        .route("/api/shorts/transform", post(api_shorts_transform))
+        .route("/api/shorts/audio-mix", post(api_shorts_audio_mix))
+        .route("/api/shorts/subtitle-check", post(api_shorts_subtitle_check))
+        .route("/api/u11/run_shorts_e2e", post(api_u11_run_shorts_e2e))
+        .route("/api/u11/export_human_check", post(api_u11_export_human_check))
         .route("/api/heartbeat", post(api_heartbeat))
         .route("/api/autorun_done", post(api_autorun_done))
         .route("/ws/detached", get(ws_detached))
@@ -520,6 +535,7 @@ struct BootstrapResp {
     keymap_raw: Option<serde_json::Value>,
     pending_human_checks: Vec<PendingHumanCheckItem>,
     u08_human_checks: Vec<U08HumanCheckItemDto>,
+    u11_human_checks: Vec<U11HumanCheckItemDto>,
     render_status: RenderJobStatusDto,
     autorun: String,
     out_dir: String,
@@ -609,6 +625,7 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         keymap_raw,
         pending_human_checks: default_human_checks(),
         u08_human_checks: default_u08_human_checks(),
+        u11_human_checks: default_u11_human_checks(),
         render_status,
         autorun: state.config.autorun.clone(),
         out_dir: out_dir.display().to_string(),
@@ -655,6 +672,7 @@ async fn api_project_open(
             &state.audio_player,
             host.session.project(),
             host.media_root.as_deref(),
+            &state.config.cache_dir,
         );
     }
     build_bootstrap_payload(&state)
@@ -739,6 +757,7 @@ async fn api_load_specimen(
             &state.audio_player,
             host.session.project(),
             host.media_root.as_deref(),
+            &state.config.cache_dir,
         );
     }
     build_bootstrap_payload(&state)
@@ -861,6 +880,14 @@ async fn api_session_edit(
     let outcome = host
         .commit_manual(cmd)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+        swap_audio_player_for_project(
+            &state.audio_player,
+            host.session.project(),
+            host.media_root.as_deref(),
+            &state.config.cache_dir,
+        );
+    }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
     build_state_snapshot_resp(&host, outcome, elapsed_ms)
         .map(Json)
@@ -928,6 +955,14 @@ async fn api_session_undo(
     let res = host
         .commit_undo()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+        swap_audio_player_for_project(
+            &state.audio_player,
+            host.session.project(),
+            host.media_root.as_deref(),
+            &state.config.cache_dir,
+        );
+    }
     Ok(Json(UndoRedoResp {
         changed: res.is_some(),
         project: host.session.project().clone(),
@@ -954,6 +989,14 @@ async fn api_session_redo(
     let res = host
         .commit_redo()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+        swap_audio_player_for_project(
+            &state.audio_player,
+            host.session.project(),
+            host.media_root.as_deref(),
+            &state.config.cache_dir,
+        );
+    }
     Ok(Json(UndoRedoResp {
         changed: res.is_some(),
         project: host.session.project().clone(),
@@ -1729,6 +1772,7 @@ async fn api_project_reopen_store(
         &state.audio_player,
         host.session.project(),
         host.media_root.as_deref(),
+        &state.config.cache_dir,
     );
     Ok(Json(rep))
 }
@@ -2005,6 +2049,199 @@ async fn api_u07_export_human_check(
     }))
 }
 
+#[derive(Deserialize)]
+struct ShortsTransformReq {
+    clip_id: String,
+    transform: Transform,
+}
+
+async fn api_shorts_transform(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ShortsTransformReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_manual(ManualCommand::SetClipTransform {
+            clip_id: req.clip_id,
+            transform: req.transform,
+        })
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+struct ShortsAudioMixReq {
+    clip_id: String,
+    gain_milli_db: i64,
+    muted: bool,
+    fade_in_frames: u32,
+    fade_out_frames: u32,
+}
+
+async fn api_shorts_audio_mix(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ShortsAudioMixReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_manual(ManualCommand::SetClipAudioMix {
+            clip_id: req.clip_id,
+            gain_milli_db: req.gain_milli_db,
+            muted: req.muted,
+            fade_in_frames: req.fade_in_frames,
+            fade_out_frames: req.fade_out_frames,
+        })
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    swap_audio_player_for_project(
+        &state.audio_player,
+        host.session.project(),
+        host.media_root.as_deref(),
+        &state.config.cache_dir,
+    );
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+struct ShortsSubtitleCheckReq {
+    text: String,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+async fn api_shorts_subtitle_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ShortsSubtitleCheckReq>,
+) -> Result<Json<SubtitleCheckMetrics>, (StatusCode, String)> {
+    state.touch_activity();
+    let (seq_w, seq_h) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        let s = &host.session.project().timeline.sequence;
+        (s.width, s.height)
+    };
+    let w = req.width.unwrap_or(seq_w);
+    let h = req.height.unwrap_or(seq_h);
+    check_subtitle_metrics(&req.text, w, h)
+        .map(Json)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))
+}
+
+#[derive(Deserialize, Default)]
+struct RunU11E2eReq {
+    work_root: Option<String>,
+    out_dir: Option<String>,
+}
+
+async fn api_u11_run_shorts_e2e(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<RunU11E2eReq>>,
+) -> Result<Json<U11ShortsE2eReport>, (StatusCode, String)> {
+    state.touch_activity();
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let work_root = req
+        .work_root
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| state.config.media_root.clone())
+        .unwrap_or_else(|| state.config.cache_dir.join("u11_work"));
+    let out_dir = req
+        .out_dir
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| server_out_dir(&state).join("u11"));
+    let cache_dir = state.config.cache_dir.clone();
+    let desktop_bin = std::env::current_exe().ok().filter(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.contains("montacut_desktop"))
+    });
+
+    let rep = tokio::task::spawn_blocking(move || {
+        run_u11_shorts_e2e(&work_root, &cache_dir, &out_dir, desktop_bin.as_deref())
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    state.touch_activity();
+    Ok(Json(rep))
+}
+
+#[derive(Deserialize)]
+struct ExportU11HumanCheckReq {
+    #[serde(default)]
+    items: Vec<U11HumanCheckItemDto>,
+    notes: Option<String>,
+    filename: Option<String>,
+}
+
+async fn api_u11_export_human_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ExportU11HumanCheckReq>,
+) -> Result<Json<ExportHumanCheckResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let out_dir = server_out_dir(&state).join("summary");
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let base_name = req
+        .filename
+        .unwrap_or_else(|| "u11_human_check_package".to_string())
+        .replace(['/', '\\'], "_");
+    let json_path = out_dir.join(format!("{base_name}.json"));
+    let md_path = out_dir.join(format!("{base_name}.md"));
+
+    let payload =
+        build_u11_human_check_template(&state.config.machine_tag, &req.items, req.notes.as_deref());
+    let json_bytes = serde_json::to_vec_pretty(&payload)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    fs::write(&json_path, json_bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let notes_str = req.notes.unwrap_or_default();
+    let md = format!(
+        "# Montacut U11b Human Check Record (`PENDING_HUMAN_CHECK`)\n\n\
+         - machine_tag: `{}`\n\
+         - overall_status: `PENDING_HUMAN_CHECK` (automated synthetic E2E NEVER replaces human review)\n\
+         - notes: {}\n\n\
+         | ID | 항목 | 판정 (`PENDING_HUMAN_CHECK` / `PASS` / `FAIL`) | 확인자 메모 |\n\
+         |---|---|---|---|\n\
+         | S-01 | 실제 낙원당구장 쇼츠 원본 1개 스튜디오 스테이징 및 9:16 리프레임 시각 구도 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-02 | 한글 자막 줄바꿈·Safe Area 여백·가독성·IME 입력 실감 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-03 | 대화/효과음/BGM 다중 트랙 믹싱 밸런스·페이드 청취 및 가이드 미노출 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-04 | 프리뷰 vs 실렌더 9:16 결과물(SwBitExact/HwDecodeExact) 컷 전환 0f 체감 동기 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-05 | LOCK-05 상대 타이밍 보호 규칙 체감 및 수동 Undo/Redo 복원 확인 | PENDING_HUMAN_CHECK | |\n",
+        state.config.machine_tag,
+        if notes_str.is_empty() { "-" } else { &notes_str }
+    );
+    fs::write(&md_path, md)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(ExportHumanCheckResp {
+        ok: true,
+        json_path: json_path.display().to_string(),
+        markdown_path: md_path.display().to_string(),
+        overall_status: "PENDING_HUMAN_CHECK".to_string(),
+    }))
+}
+
 async fn api_render_status(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<RenderJobStatusDto>, (StatusCode, String)> {
@@ -2254,6 +2491,199 @@ async fn api_u08_export_human_check(
          | M-03 | 2회 수정(V0→V1→V2)·재열기 Undo/Redo 조작감 및 컷 전환 자연스러움 | PENDING_HUMAN_CHECK | |\n\
          | M-04 | ExportModal 실출력물(SwBitExact/HwDecodeExact) 시청·마스터 오디오 청취 | PENDING_HUMAN_CHECK | |\n\
          | M-05 | 전곡 별지(docs/U08-FULL-SONG-LOG.md) Level 2 이관 및 원점/스토리지 확인 | PENDING_HUMAN_CHECK | |\n",
+        state.config.machine_tag,
+        if notes_str.is_empty() { "-" } else { &notes_str }
+    );
+    fs::write(&md_path, md)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    Ok(Json(ExportHumanCheckResp {
+        ok: true,
+        json_path: json_path.display().to_string(),
+        markdown_path: md_path.display().to_string(),
+        overall_status: "PENDING_HUMAN_CHECK".to_string(),
+    }))
+}
+
+#[derive(Deserialize)]
+struct ShortsTransformReq {
+    clip_id: String,
+    transform: Transform,
+}
+
+async fn api_shorts_transform(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ShortsTransformReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_manual(ManualCommand::SetClipTransform {
+            clip_id: req.clip_id,
+            transform: req.transform,
+        })
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+struct ShortsAudioMixReq {
+    clip_id: String,
+    gain_milli_db: i64,
+    muted: bool,
+    fade_in_frames: u32,
+    fade_out_frames: u32,
+}
+
+async fn api_shorts_audio_mix(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ShortsAudioMixReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_manual(ManualCommand::SetClipAudioMix {
+            clip_id: req.clip_id,
+            gain_milli_db: req.gain_milli_db,
+            muted: req.muted,
+            fade_in_frames: req.fade_in_frames,
+            fade_out_frames: req.fade_out_frames,
+        })
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    swap_audio_player_for_project(
+        &state.audio_player,
+        host.session.project(),
+        host.media_root.as_deref(),
+        &state.config.cache_dir,
+    );
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+struct ShortsSubtitleCheckReq {
+    text: String,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+async fn api_shorts_subtitle_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ShortsSubtitleCheckReq>,
+) -> Result<Json<SubtitleCheckMetrics>, (StatusCode, String)> {
+    state.touch_activity();
+    let (seq_w, seq_h) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        let s = &host.session.project().timeline.sequence;
+        (s.width, s.height)
+    };
+    let w = req.width.unwrap_or(seq_w);
+    let h = req.height.unwrap_or(seq_h);
+    check_subtitle_metrics(&req.text, w, h)
+        .map(Json)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))
+}
+
+#[derive(Deserialize, Default)]
+struct RunU11E2eReq {
+    work_root: Option<String>,
+    out_dir: Option<String>,
+}
+
+async fn api_u11_run_shorts_e2e(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<RunU11E2eReq>>,
+) -> Result<Json<U11ShortsE2eReport>, (StatusCode, String)> {
+    state.touch_activity();
+    let req = body.map(|b| b.0).unwrap_or_default();
+    let work_root = req
+        .work_root
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .or_else(|| state.config.media_root.clone())
+        .unwrap_or_else(|| state.config.cache_dir.join("u11_work"));
+    let out_dir = req
+        .out_dir
+        .filter(|s| !s.trim().is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| server_out_dir(&state).join("u11"));
+    let cache_dir = state.config.cache_dir.clone();
+    let desktop_bin = std::env::current_exe().ok().filter(|p| {
+        p.file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.contains("montacut_desktop"))
+    });
+
+    let rep = tokio::task::spawn_blocking(move || {
+        run_u11_shorts_e2e(&work_root, &cache_dir, &out_dir, desktop_bin.as_deref())
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+
+    state.touch_activity();
+    Ok(Json(rep))
+}
+
+#[derive(Deserialize)]
+struct ExportU11HumanCheckReq {
+    #[serde(default)]
+    items: Vec<U11HumanCheckItemDto>,
+    notes: Option<String>,
+    filename: Option<String>,
+}
+
+async fn api_u11_export_human_check(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ExportU11HumanCheckReq>,
+) -> Result<Json<ExportHumanCheckResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let out_dir = server_out_dir(&state).join("summary");
+    fs::create_dir_all(&out_dir)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let base_name = req
+        .filename
+        .unwrap_or_else(|| "u11_human_check_package".to_string())
+        .replace(['/', '\\'], "_");
+    let json_path = out_dir.join(format!("{base_name}.json"));
+    let md_path = out_dir.join(format!("{base_name}.md"));
+
+    let payload =
+        build_u11_human_check_template(&state.config.machine_tag, &req.items, req.notes.as_deref());
+    let json_bytes = serde_json::to_vec_pretty(&payload)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    fs::write(&json_path, json_bytes)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+
+    let notes_str = req.notes.unwrap_or_default();
+    let md = format!(
+        "# Montacut U11b Human Check Record (`PENDING_HUMAN_CHECK`)\n\n\
+         - machine_tag: `{}`\n\
+         - overall_status: `PENDING_HUMAN_CHECK` (automated synthetic E2E NEVER replaces human review)\n\
+         - notes: {}\n\n\
+         | ID | 항목 | 판정 (`PENDING_HUMAN_CHECK` / `PASS` / `FAIL`) | 확인자 메모 |\n\
+         |---|---|---|---|\n\
+         | S-01 | 실제 낙원당구장 쇼츠 원본 1개 스튜디오 스테이징 및 9:16 리프레임 시각 구도 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-02 | 한글 자막 줄바꿈·Safe Area 여백·가독성·IME 입력 실감 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-03 | 대화/효과음/BGM 다중 트랙 믹싱 밸런스·페이드 청취 및 가이드 미노출 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-04 | 프리뷰 vs 실렌더 9:16 결과물(SwBitExact/HwDecodeExact) 컷 전환 0f 체감 동기 확인 | PENDING_HUMAN_CHECK | |\n\
+         | S-05 | LOCK-05 상대 타이밍 보호 규칙 체감 및 수동 Undo/Redo 복원 확인 | PENDING_HUMAN_CHECK | |\n",
         state.config.machine_tag,
         if notes_str.is_empty() { "-" } else { &notes_str }
     );

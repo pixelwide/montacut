@@ -12,6 +12,7 @@ pub mod proxy;
 pub mod recipe;
 pub mod relink_fs;
 pub mod render;
+pub mod subtitle_png;
 pub mod synthetic;
 pub mod verify;
 pub mod vfr;

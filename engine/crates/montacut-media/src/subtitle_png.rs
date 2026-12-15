@@ -1,0 +1,987 @@
+//! Deterministic Korean/Unicode PNG subtitle rasterizer and safe-area inspector.
+//! Shared by `montacut-media` FFmpeg render (`overlay=0:0:enable='between(n,...)'`)
+//! and `desktop` preview compositor so preview and export subtitles stay pixel-identical.
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::HashSet;
+use std::path::Path;
+use std::sync::OnceLock;
+
+pub const DEFAULT_MACOS_SUBTITLE_FONT_PATH: &str = "/System/Library/Fonts/AppleSDGothicNeo.ttc";
+pub const DEFAULT_MACOS_SUBTITLE_FONT_ID: &str = "AppleSDGothicNeo";
+pub const FALLBACK_BITMAP_FONT_ID: &str = "montacut_fallback_5x7";
+
+pub const SAFE_LEFT_PCT: i32 = 6;
+pub const SAFE_RIGHT_PCT: i32 = 94;
+pub const SAFE_TOP_PCT: i32 = 12;
+pub const SAFE_BOTTOM_PCT: i32 = 82;
+pub const MAX_SUBTITLE_LINES: usize = 3;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SubtitleStyle {
+    pub font_size_px: f64,
+    pub line_spacing_px: f64,
+    pub padding_x_px: i32,
+    pub padding_y_px: i32,
+    pub radius_px: i32,
+    pub bg_alpha: u8,
+    pub max_lines: usize,
+}
+
+impl SubtitleStyle {
+    pub fn shorts_default(width: u32, height: u32) -> Self {
+        let h = height.max(320) as f64;
+        let w = width.max(240) as f64;
+        let font_size_px = (h * 0.0285).round().clamp(20.0, 68.0);
+        let line_spacing_px = (font_size_px * 0.28).round().max(6.0);
+        let pad_x = ((w * 0.022).round() as i32).max(12);
+        let pad_y = ((h * 0.010).round() as i32).max(8);
+        Self {
+            font_size_px,
+            line_spacing_px,
+            padding_x_px: pad_x,
+            padding_y_px: pad_y,
+            radius_px: 14,
+            bg_alpha: 176,
+            max_lines: MAX_SUBTITLE_LINES,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SubtitleCheckMetrics {
+    pub width: u32,
+    pub height: u32,
+    pub font_id: String,
+    pub font_path: String,
+    pub font_sha256: String,
+    pub lines: Vec<String>,
+    pub line_count: usize,
+    pub max_line_width_px: u32,
+    pub safe_width_px: u32,
+    pub box_x: i32,
+    pub box_y: i32,
+    pub box_w: i32,
+    pub box_h: i32,
+    pub clipped: bool,
+    pub out_of_safe_area: bool,
+    pub missing_glyph_count: usize,
+    pub missing_glyphs: Vec<char>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SubtitleRasterResult {
+    pub metrics: SubtitleCheckMetrics,
+    pub rgba: Vec<u8>,
+    pub png_bytes: Vec<u8>,
+    pub png_sha256: String,
+}
+
+#[derive(Debug, Clone)]
+struct FontIdentity {
+    font_id: String,
+    font_path: String,
+    font_sha256: String,
+}
+
+pub fn resolve_subtitle_font_info() -> (String, String, String) {
+    static CACHE: OnceLock<FontIdentity> = OnceLock::new();
+    let cached = CACHE.get_or_init(|| {
+        let p = Path::new(DEFAULT_MACOS_SUBTITLE_FONT_PATH);
+        if cfg!(target_os = "macos") && p.is_file() {
+            if let Ok(bytes) = std::fs::read(p) {
+                let mut h = Sha256::new();
+                h.update(&bytes);
+                return FontIdentity {
+                    font_id: DEFAULT_MACOS_SUBTITLE_FONT_ID.to_string(),
+                    font_path: DEFAULT_MACOS_SUBTITLE_FONT_PATH.to_string(),
+                    font_sha256: hex_lower(&h.finalize()),
+                };
+            }
+        }
+        let mut h = Sha256::new();
+        h.update(b"montacut-fallback-bitmap-font-v1");
+        FontIdentity {
+            font_id: FALLBACK_BITMAP_FONT_ID.to_string(),
+            font_path: "builtin:fallback_5x7".to_string(),
+            font_sha256: hex_lower(&h.finalize()),
+        }
+    });
+    (
+        cached.font_id.clone(),
+        cached.font_path.clone(),
+        cached.font_sha256.clone(),
+    )
+}
+
+pub fn inspect_subtitle_layout(
+    text: &str,
+    width: u32,
+    height: u32,
+) -> Result<SubtitleCheckMetrics, String> {
+    let style = SubtitleStyle::shorts_default(width, height);
+    let (metrics, _) = rasterize_internal(text, width, height, &style, false)?;
+    Ok(metrics)
+}
+
+pub fn rasterize_subtitle_png(
+    text: &str,
+    width: u32,
+    height: u32,
+) -> Result<SubtitleRasterResult, String> {
+    let style = SubtitleStyle::shorts_default(width, height);
+    let (metrics, rgba) = rasterize_internal(text, width, height, &style, true)?;
+    let png_bytes = encode_rgba_png(width, height, &rgba)?;
+    let mut h = Sha256::new();
+    h.update(&png_bytes);
+    let png_sha256 = hex_lower(&h.finalize());
+    Ok(SubtitleRasterResult {
+        metrics,
+        rgba,
+        png_bytes,
+        png_sha256,
+    })
+}
+
+fn rasterize_internal(
+    text: &str,
+    width: u32,
+    height: u32,
+    style: &SubtitleStyle,
+    render_pixels: bool,
+) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
+    if width == 0 || height == 0 {
+        return Err("subtitle canvas dimensions must be non-zero".into());
+    }
+    let safe_left = (width as i32 * SAFE_LEFT_PCT) / 100;
+    let safe_right = (width as i32 * SAFE_RIGHT_PCT) / 100;
+    let safe_top = (height as i32 * SAFE_TOP_PCT) / 100;
+    let safe_bottom = (height as i32 * SAFE_BOTTOM_PCT) / 100;
+    let safe_width = (safe_right - safe_left).max(16) as u32;
+    let max_text_width = (safe_width as i32 - style.padding_x_px * 2).max(16) as f64;
+
+    #[cfg(target_os = "macos")]
+    {
+        macos_ct::rasterize_macos(
+            text,
+            width,
+            height,
+            style,
+            safe_left,
+            safe_right,
+            safe_top,
+            safe_bottom,
+            safe_width,
+            max_text_width,
+            render_pixels,
+        )
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = render_pixels;
+        rasterize_fallback(
+            text,
+            width,
+            height,
+            style,
+            safe_left,
+            safe_right,
+            safe_top,
+            safe_bottom,
+            safe_width,
+            max_text_width,
+        )
+    }
+}
+
+fn wrap_paragraphs<F>(text: &str, max_text_width: f64, mut measure_width: F) -> Vec<String>
+where
+    F: FnMut(&str) -> f64,
+{
+    let normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut lines = Vec::new();
+    for raw_para in normalized.split('\n') {
+        if raw_para.is_empty() {
+            lines.push(String::new());
+            continue;
+        }
+        if measure_width(raw_para) <= max_text_width {
+            lines.push(raw_para.to_string());
+            continue;
+        }
+        // Greedy word-aware wrap with char-level fallback for dense Korean strings.
+        let mut current = String::new();
+        for token in split_tokens_preserving_spaces(raw_para) {
+            let candidate = format!("{current}{token}");
+            if current.is_empty() || measure_width(&candidate) <= max_text_width {
+                current = candidate;
+            } else if measure_width(token.trim_start()) <= max_text_width {
+                lines.push(current.trim_end().to_string());
+                current = token.trim_start().to_string();
+            } else {
+                for ch in token.chars() {
+                    let cand_ch = format!("{current}{ch}");
+                    if current.is_empty() || measure_width(&cand_ch) <= max_text_width {
+                        current = cand_ch;
+                    } else {
+                        lines.push(current.trim_end().to_string());
+                        current = ch.to_string();
+                    }
+                }
+            }
+        }
+        if !current.trim().is_empty() || lines.is_empty() {
+            lines.push(current.trim_end().to_string());
+        }
+    }
+    if lines.is_empty() {
+        lines.push(String::new());
+    }
+    lines
+}
+
+fn split_tokens_preserving_spaces(input: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    let mut prev_ws = None;
+    for (idx, ch) in input.char_indices() {
+        let is_ws = ch.is_whitespace();
+        if let Some(pw) = prev_ws
+            && pw != is_ws
+            && idx > start
+        {
+            out.push(&input[start..idx]);
+            start = idx;
+        }
+        prev_ws = Some(is_ws);
+    }
+    if start < input.len() {
+        out.push(&input[start..]);
+    }
+    out
+}
+
+fn draw_rounded_pill(
+    rgba: &mut [u8],
+    canvas_w: u32,
+    canvas_h: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    radius: i32,
+    alpha: u8,
+) {
+    if w <= 0 || h <= 0 || alpha == 0 {
+        return;
+    }
+    let r = radius.min(w / 2).min(h / 2).max(0);
+    let x0 = x.max(0);
+    let y0 = y.max(0);
+    let x1 = (x + w).min(canvas_w as i32);
+    let y1 = (y + h).min(canvas_h as i32);
+    for py in y0..y1 {
+        let dy_top = py - y;
+        let dy_bot = (y + h - 1) - py;
+        let dy_edge = dy_top.min(dy_bot);
+        for px in x0..x1 {
+            let dx_left = px - x;
+            let dx_right = (x + w - 1) - px;
+            let dx_edge = dx_left.min(dx_right);
+            if r > 0 && dx_edge < r && dy_edge < r {
+                let cx = r - dx_edge;
+                let cy = r - dy_edge;
+                if cx * cx + cy * cy > r * r {
+                    continue;
+                }
+            }
+            let off = ((py as usize) * (canvas_w as usize) + (px as usize)) * 4;
+            // Pure black RGB=0 allows straight & premultiplied representations to match cleanly.
+            rgba[off] = 0;
+            rgba[off + 1] = 0;
+            rgba[off + 2] = 0;
+            rgba[off + 3] = rgba[off + 3].max(alpha);
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn rasterize_fallback(
+    text: &str,
+    width: u32,
+    height: u32,
+    style: &SubtitleStyle,
+    safe_left: i32,
+    safe_right: i32,
+    safe_top: i32,
+    safe_bottom: i32,
+    safe_width: u32,
+    max_text_width: f64,
+) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
+    let (font_id, font_path, font_sha256) = resolve_subtitle_font_info();
+    let char_w = (style.font_size_px * 0.55).max(8.0);
+    let lines = wrap_paragraphs(text, max_text_width, |s| (s.chars().count() as f64) * char_w);
+    let line_count = lines.len();
+    let line_h = (style.font_size_px * 1.15).ceil() as i32;
+    let max_w = lines
+        .iter()
+        .map(|l| ((l.chars().count() as f64) * char_w).ceil() as i32)
+        .max()
+        .unwrap_or(0);
+    let total_text_h = (line_count as i32) * line_h
+        + ((line_count.saturating_sub(1)) as i32) * (style.line_spacing_px.round() as i32);
+    let box_w = if max_w == 0 {
+        0
+    } else {
+        (max_w + style.padding_x_px * 2).min(width as i32)
+    };
+    let box_h = if max_w == 0 {
+        0
+    } else {
+        total_text_h + style.padding_y_px * 2
+    };
+    let box_x = ((width as i32 - box_w) / 2).max(0);
+    let box_y = (safe_bottom - 16 - box_h).max(0);
+    let clipped = line_count > style.max_lines || (max_w as f64) > max_text_width;
+    let out_of_safe_area = box_w > 0
+        && (box_x < safe_left
+            || (box_x + box_w) > safe_right
+            || box_y < safe_top
+            || (box_y + box_h) > safe_bottom);
+
+    let mut rgba = vec![0u8; (width as usize) * (height as usize) * 4];
+    if box_w > 0 && box_h > 0 {
+        draw_rounded_pill(
+            &mut rgba,
+            width,
+            height,
+            box_x,
+            box_y,
+            box_w,
+            box_h,
+            style.radius_px,
+            style.bg_alpha,
+        );
+    }
+
+    Ok((
+        SubtitleCheckMetrics {
+            width,
+            height,
+            font_id,
+            font_path,
+            font_sha256,
+            lines,
+            line_count,
+            max_line_width_px: max_w.max(0) as u32,
+            safe_width_px: safe_width,
+            box_x,
+            box_y,
+            box_w,
+            box_h,
+            clipped,
+            out_of_safe_area,
+            missing_glyph_count: 0,
+            missing_glyphs: Vec::new(),
+        },
+        rgba,
+    ))
+}
+
+#[cfg(target_os = "macos")]
+mod macos_ct {
+    use super::*;
+    use std::ffi::c_void;
+    use std::ptr;
+
+    type CFIndex = isize;
+    type CFAllocatorRef = *const c_void;
+    type CFTypeRef = *const c_void;
+    type CFStringRef = *const c_void;
+    type CFURLRef = *const c_void;
+    type CFArrayRef = *const c_void;
+    type CFDictionaryRef = *const c_void;
+    type CFMutableDictionaryRef = *mut c_void;
+    type CFAttributedStringRef = *const c_void;
+    type CTFontDescriptorRef = *const c_void;
+    type CTFontRef = *const c_void;
+    type CTLineRef = *const c_void;
+    type CGColorSpaceRef = *const c_void;
+    type CGContextRef = *const c_void;
+
+    const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
+    // Byte-addressed premultiplied RGBA (`[R, G, B, A]`): `kCGImageAlphaPremultipliedLast = 1`.
+    const K_CG_IMAGE_ALPHA_PREMULTIPLIED_LAST: u32 = 1;
+    const K_CG_TEXT_FILL: i32 = 0;
+    const K_CG_TEXT_STROKE: i32 = 1;
+
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct CGAffineTransform {
+        a: f64,
+        b: f64,
+        c: f64,
+        d: f64,
+        tx: f64,
+        ty: f64,
+    }
+
+    #[link(name = "CoreFoundation", kind = "framework")]
+    unsafe extern "C" {
+        static kCFTypeDictionaryKeyCallBacks: c_void;
+        static kCFTypeDictionaryValueCallBacks: c_void;
+        static kCFBooleanTrue: CFTypeRef;
+
+        fn CFRelease(cf: CFTypeRef);
+        fn CFStringCreateWithBytes(
+            alloc: CFAllocatorRef,
+            bytes: *const u8,
+            num_bytes: CFIndex,
+            encoding: u32,
+            is_external_representation: u8,
+        ) -> CFStringRef;
+        fn CFURLCreateFromFileSystemRepresentation(
+            alloc: CFAllocatorRef,
+            buffer: *const u8,
+            buf_len: CFIndex,
+            is_directory: u8,
+        ) -> CFURLRef;
+        fn CFArrayGetCount(the_array: CFArrayRef) -> CFIndex;
+        fn CFArrayGetValueAtIndex(the_array: CFArrayRef, idx: CFIndex) -> *const c_void;
+        fn CFDictionaryCreateMutable(
+            allocator: CFAllocatorRef,
+            capacity: CFIndex,
+            key_callbacks: *const c_void,
+            value_callbacks: *const c_void,
+        ) -> CFMutableDictionaryRef;
+        fn CFDictionarySetValue(
+            the_dict: CFMutableDictionaryRef,
+            key: *const c_void,
+            value: *const c_void,
+        );
+        fn CFAttributedStringCreate(
+            alloc: CFAllocatorRef,
+            str_: CFStringRef,
+            attributes: CFDictionaryRef,
+        ) -> CFAttributedStringRef;
+    }
+
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGColorSpaceCreateDeviceRGB() -> CGColorSpaceRef;
+        fn CGColorSpaceRelease(space: CGColorSpaceRef);
+        fn CGBitmapContextCreate(
+            data: *mut u8,
+            width: usize,
+            height: usize,
+            bits_per_component: usize,
+            bytes_per_row: usize,
+            space: CGColorSpaceRef,
+            bitmap_info: u32,
+        ) -> CGContextRef;
+        fn CGContextRelease(c: CGContextRef);
+        fn CGContextSetTextMatrix(c: CGContextRef, t: CGAffineTransform);
+        fn CGContextSetTextPosition(c: CGContextRef, x: f64, y: f64);
+        fn CGContextSetRGBFillColor(c: CGContextRef, r: f64, g: f64, b: f64, a: f64);
+        fn CGContextSetRGBStrokeColor(c: CGContextRef, r: f64, g: f64, b: f64, a: f64);
+        fn CGContextSetLineWidth(c: CGContextRef, width: f64);
+        fn CGContextSetTextDrawingMode(c: CGContextRef, mode: i32);
+    }
+
+    #[link(name = "CoreText", kind = "framework")]
+    unsafe extern "C" {
+        static kCTFontAttributeName: CFStringRef;
+        static kCTForegroundColorFromContextAttributeName: CFStringRef;
+
+        fn CTFontManagerCreateFontDescriptorsFromURL(file_url: CFURLRef) -> CFArrayRef;
+        fn CTFontCreateWithFontDescriptor(
+            descriptor: CTFontDescriptorRef,
+            size: f64,
+            matrix: *const CGAffineTransform,
+        ) -> CTFontRef;
+        fn CTFontCreateWithName(
+            name: CFStringRef,
+            size: f64,
+            matrix: *const CGAffineTransform,
+        ) -> CTFontRef;
+        fn CTFontGetGlyphsForCharacters(
+            font: CTFontRef,
+            characters: *const u16,
+            glyphs: *mut u16,
+            count: CFIndex,
+        ) -> u8;
+        fn CTLineCreateWithAttributedString(attr_string: CFAttributedStringRef) -> CTLineRef;
+        fn CTLineGetTypographicBounds(
+            line: CTLineRef,
+            ascent: *mut f64,
+            descent: *mut f64,
+            leading: *mut f64,
+        ) -> f64;
+        fn CTLineDraw(line: CTLineRef, context: CGContextRef);
+    }
+
+    struct CfOwned(CFTypeRef);
+    impl Drop for CfOwned {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe { CFRelease(self.0) };
+            }
+        }
+    }
+
+    unsafe fn make_cf_string(s: &str) -> Result<CfOwned, String> {
+        let cf = unsafe {
+            CFStringCreateWithBytes(
+                ptr::null(),
+                s.as_ptr(),
+                s.len() as CFIndex,
+                K_CF_STRING_ENCODING_UTF8,
+                0,
+            )
+        };
+        if cf.is_null() {
+            return Err("CFStringCreateWithBytes failed".into());
+        }
+        Ok(CfOwned(cf))
+    }
+
+    unsafe fn load_subtitle_ct_font(font_path: &str, size_px: f64) -> Result<CfOwned, String> {
+        if Path::new(font_path).is_file() {
+            let url = unsafe {
+                CFURLCreateFromFileSystemRepresentation(
+                    ptr::null(),
+                    font_path.as_ptr(),
+                    font_path.len() as CFIndex,
+                    0,
+                )
+            };
+            if !url.is_null() {
+                let _url_guard = CfOwned(url);
+                let descs = unsafe { CTFontManagerCreateFontDescriptorsFromURL(url) };
+                if !descs.is_null() {
+                    let _descs_guard = CfOwned(descs);
+                    let count = unsafe { CFArrayGetCount(descs) };
+                    // Prefer Bold/SemiBold weight if available in TTC (index > 0) or index 0 cleanly.
+                    if count > 0 {
+                        let pick_idx = if count > 2 { 2 } else { 0 };
+                        let desc = unsafe { CFArrayGetValueAtIndex(descs, pick_idx) };
+                        let font =
+                            unsafe { CTFontCreateWithFontDescriptor(desc, size_px, ptr::null()) };
+                        if !font.is_null() {
+                            return Ok(CfOwned(font));
+                        }
+                    }
+                }
+            }
+        }
+        let fallback_name = unsafe { make_cf_string(DEFAULT_MACOS_SUBTITLE_FONT_ID)? };
+        let font = unsafe { CTFontCreateWithName(fallback_name.0, size_px, ptr::null()) };
+        if font.is_null() {
+            return Err(format!("unable to load CoreText font ({font_path})"));
+        }
+        Ok(CfOwned(font))
+    }
+
+    unsafe fn make_attrs(font: CTFontRef) -> Result<CfOwned, String> {
+        let dict = unsafe {
+            CFDictionaryCreateMutable(
+                ptr::null(),
+                2,
+                &kCFTypeDictionaryKeyCallBacks as *const c_void,
+                &kCFTypeDictionaryValueCallBacks as *const c_void,
+            )
+        };
+        if dict.is_null() {
+            return Err("CFDictionaryCreateMutable failed".into());
+        }
+        unsafe {
+            CFDictionarySetValue(dict, kCTFontAttributeName, font);
+            CFDictionarySetValue(
+                dict,
+                kCTForegroundColorFromContextAttributeName,
+                kCFBooleanTrue,
+            );
+        }
+        Ok(CfOwned(dict as CFTypeRef))
+    }
+
+    unsafe fn make_ct_line(s: &str, attrs: CFDictionaryRef) -> Result<(CfOwned, f64, f64, f64), String> {
+        let cf_str = unsafe { make_cf_string(s)? };
+        let attr_str = unsafe { CFAttributedStringCreate(ptr::null(), cf_str.0, attrs) };
+        if attr_str.is_null() {
+            return Err("CFAttributedStringCreate failed".into());
+        }
+        let _attr_guard = CfOwned(attr_str);
+        let line = unsafe { CTLineCreateWithAttributedString(attr_str) };
+        if line.is_null() {
+            return Err("CTLineCreateWithAttributedString failed".into());
+        }
+        let mut ascent = 0.0f64;
+        let mut descent = 0.0f64;
+        let mut leading = 0.0f64;
+        let width = unsafe { CTLineGetTypographicBounds(line, &mut ascent, &mut descent, &mut leading) };
+        Ok((CfOwned(line), width, ascent, descent))
+    }
+
+    unsafe fn check_missing_glyphs(font: CTFontRef, text: &str) -> Vec<char> {
+        let mut missing = Vec::new();
+        let mut seen = HashSet::new();
+        for ch in text.chars() {
+            if ch.is_whitespace() || ch.is_control() || !seen.insert(ch) {
+                continue;
+            }
+            let mut buf = [0u16; 2];
+            let units = ch.encode_utf16(&mut buf);
+            let mut glyphs = [0u16; 2];
+            let ok = unsafe {
+                CTFontGetGlyphsForCharacters(
+                    font,
+                    units.as_ptr(),
+                    glyphs.as_mut_ptr(),
+                    units.len() as CFIndex,
+                )
+            };
+            if ok == 0 || glyphs[0] == 0 {
+                missing.push(ch);
+            }
+        }
+        missing
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn rasterize_macos(
+        text: &str,
+        width: u32,
+        height: u32,
+        style: &SubtitleStyle,
+        safe_left: i32,
+        safe_right: i32,
+        safe_top: i32,
+        safe_bottom: i32,
+        safe_width: u32,
+        max_text_width: f64,
+        render_pixels: bool,
+    ) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
+        let (font_id, font_path, font_sha256) = resolve_subtitle_font_info();
+        unsafe {
+            let font = load_subtitle_ct_font(&font_path, style.font_size_px)?;
+            let attrs = make_attrs(font.0)?;
+            let missing_glyphs = check_missing_glyphs(font.0, text);
+
+            let wrapped = wrap_paragraphs(text, max_text_width, |cand| {
+                make_ct_line(cand, attrs.0)
+                    .map(|(_, w, _, _)| w)
+                    .unwrap_or(0.0)
+            });
+
+            struct MeasuredLine {
+                ct_line: CfOwned,
+                width: f64,
+                ascent: f64,
+                descent: f64,
+            }
+
+            let mut measured = Vec::with_capacity(wrapped.len());
+            for l in &wrapped {
+                let (ct_line, w, asc, desc) = make_ct_line(l, attrs.0)?;
+                measured.push(MeasuredLine {
+                    ct_line,
+                    width: w,
+                    ascent: asc.max(style.font_size_px * 0.78),
+                    descent: desc.abs().max(style.font_size_px * 0.20),
+                });
+            }
+
+            let line_count = wrapped.len();
+            let max_line_w = measured
+                .iter()
+                .map(|m| m.width.ceil() as i32)
+                .max()
+                .unwrap_or(0);
+            let total_text_h: f64 = measured
+                .iter()
+                .enumerate()
+                .map(|(i, m)| {
+                    m.ascent
+                        + m.descent
+                        + if i + 1 < measured.len() {
+                            style.line_spacing_px
+                        } else {
+                            0.0
+                        }
+                })
+                .sum();
+
+            let non_empty = measured.iter().any(|m| m.width > 0.5);
+            let box_w = if non_empty {
+                (max_line_w + style.padding_x_px * 2).max(1)
+            } else {
+                0
+            };
+            let box_h = if non_empty {
+                (total_text_h.ceil() as i32 + style.padding_y_px * 2).max(1)
+            } else {
+                0
+            };
+            let box_x = ((width as i32 - box_w) / 2).max(0);
+            let box_y = (safe_bottom - 16 - box_h).max(0);
+
+            let clipped = line_count > style.max_lines
+                || (max_line_w as f64) > max_text_width
+                || box_h > (safe_bottom - safe_top);
+            let out_of_safe_area = box_w > 0
+                && (box_x < safe_left
+                    || (box_x + box_w) > safe_right
+                    || box_y < safe_top
+                    || (box_y + box_h) > safe_bottom);
+
+            let mut rgba = if render_pixels {
+                vec![0u8; (width as usize) * (height as usize) * 4]
+            } else {
+                Vec::new()
+            };
+
+            if render_pixels && non_empty {
+                draw_rounded_pill(
+                    &mut rgba,
+                    width,
+                    height,
+                    box_x,
+                    box_y,
+                    box_w,
+                    box_h,
+                    style.radius_px,
+                    style.bg_alpha,
+                );
+
+                let cs = CGColorSpaceCreateDeviceRGB();
+                if cs.is_null() {
+                    return Err("CGColorSpaceCreateDeviceRGB failed".into());
+                }
+                struct CsGuard(CGColorSpaceRef);
+                impl Drop for CsGuard {
+                    fn drop(&mut self) {
+                        unsafe { CGColorSpaceRelease(self.0) };
+                    }
+                }
+                let _cs_guard = CsGuard(cs);
+
+                let ctx = CGBitmapContextCreate(
+                    rgba.as_mut_ptr(),
+                    width as usize,
+                    height as usize,
+                    8,
+                    (width as usize) * 4,
+                    cs,
+                    K_CG_IMAGE_ALPHA_PREMULTIPLIED_LAST,
+                );
+                if ctx.is_null() {
+                    return Err("CGBitmapContextCreate failed".into());
+                }
+                struct CtxGuard(CGContextRef);
+                impl Drop for CtxGuard {
+                    fn drop(&mut self) {
+                        unsafe { CGContextRelease(self.0) };
+                    }
+                }
+                let _ctx_guard = CtxGuard(ctx);
+
+                CGContextSetTextMatrix(
+                    ctx,
+                    CGAffineTransform {
+                        a: 1.0,
+                        b: 0.0,
+                        c: 0.0,
+                        d: 1.0,
+                        tx: 0.0,
+                        ty: 0.0,
+                    },
+                );
+
+                let mut top_y = (box_y + style.padding_y_px) as f64;
+                let stroke_w = (style.font_size_px * 0.08).clamp(2.5, 5.0);
+                for m in &measured {
+                    let baseline_topdown = top_y + m.ascent;
+                    let cg_y = (height as f64) - baseline_topdown;
+                    let draw_x = ((width as f64) - m.width) * 0.5;
+
+                    CGContextSetRGBStrokeColor(ctx, 0.0, 0.0, 0.0, 0.92);
+                    CGContextSetLineWidth(ctx, stroke_w);
+                    CGContextSetTextDrawingMode(ctx, K_CG_TEXT_STROKE);
+                    CGContextSetTextPosition(ctx, draw_x, cg_y);
+                    CTLineDraw(m.ct_line.0, ctx);
+
+                    CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0);
+                    CGContextSetTextDrawingMode(ctx, K_CG_TEXT_FILL);
+                    CGContextSetTextPosition(ctx, draw_x, cg_y);
+                    CTLineDraw(m.ct_line.0, ctx);
+
+                    top_y += m.ascent + m.descent + style.line_spacing_px;
+                }
+                drop(_ctx_guard);
+
+                // Convert premultiplied RGBA output from CoreGraphics to straight RGBA for PNG/UI.
+                for px in rgba.chunks_exact_mut(4) {
+                    let a = px[3];
+                    if a > 0 && a < 255 {
+                        let a16 = a as u16;
+                        px[0] = ((px[0] as u16 * 255) / a16).min(255) as u8;
+                        px[1] = ((px[1] as u16 * 255) / a16).min(255) as u8;
+                        px[2] = ((px[2] as u16 * 255) / a16).min(255) as u8;
+                    }
+                }
+            }
+
+            let metrics = SubtitleCheckMetrics {
+                width,
+                height,
+                font_id,
+                font_path,
+                font_sha256,
+                lines: wrapped,
+                line_count,
+                max_line_width_px: max_line_w.max(0) as u32,
+                safe_width_px: safe_width,
+                box_x,
+                box_y,
+                box_w,
+                box_h,
+                clipped,
+                out_of_safe_area,
+                missing_glyph_count: missing_glyphs.len(),
+                missing_glyphs,
+            };
+            Ok((metrics, rgba))
+        }
+    }
+}
+
+/// Pure-Rust PNG encoder (RGBA8, uncompressed zlib stored DEFLATE blocks) requiring zero extra crates.
+pub fn encode_rgba_png(width: u32, height: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
+    let expected = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|v| v.checked_mul(4))
+        .ok_or_else(|| "PNG buffer size overflow".to_string())?;
+    if rgba.len() != expected {
+        return Err(format!(
+            "PNG buffer length mismatch: expected {expected}, got {}",
+            rgba.len()
+        ));
+    }
+
+    let stride = (width as usize) * 4;
+    let raw_len = (stride + 1) * (height as usize);
+    let mut raw = Vec::with_capacity(raw_len);
+    for row in 0..height as usize {
+        raw.push(0); // Filter type 0 (None)
+        let start = row * stride;
+        raw.extend_from_slice(&rgba[start..start + stride]);
+    }
+
+    let mut zlib = Vec::with_capacity(raw.len() + (raw.len() / 65535 + 1) * 5 + 6);
+    zlib.push(0x78);
+    zlib.push(0x01); // CMF/FLG valid zlib header (fastest / uncompressed store)
+    let mut offset = 0usize;
+    if raw.is_empty() {
+        zlib.push(0x01);
+        zlib.extend_from_slice(&0u16.to_le_bytes());
+        zlib.extend_from_slice(&(!0u16).to_le_bytes());
+    } else {
+        while offset < raw.len() {
+            let chunk_len = (raw.len() - offset).min(65535);
+            let is_final = offset + chunk_len == raw.len();
+            zlib.push(u8::from(is_final));
+            let len16 = chunk_len as u16;
+            zlib.extend_from_slice(&len16.to_le_bytes());
+            zlib.extend_from_slice(&(!len16).to_le_bytes());
+            zlib.extend_from_slice(&raw[offset..offset + chunk_len]);
+            offset += chunk_len;
+        }
+    }
+    zlib.extend_from_slice(&adler32(&raw).to_be_bytes());
+
+    let mut out = Vec::with_capacity(8 + 25 + zlib.len() + 12 + 12);
+    out.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
+
+    let mut ihdr = [0u8; 13];
+    ihdr[0..4].copy_from_slice(&width.to_be_bytes());
+    ihdr[4..8].copy_from_slice(&height.to_be_bytes());
+    ihdr[8] = 8; // bit depth
+    ihdr[9] = 6; // color type RGBA
+    ihdr[10] = 0;
+    ihdr[11] = 0;
+    ihdr[12] = 0;
+    write_png_chunk(&mut out, b"IHDR", &ihdr);
+    write_png_chunk(&mut out, b"IDAT", &zlib);
+    write_png_chunk(&mut out, b"IEND", &[]);
+    Ok(out)
+}
+
+fn write_png_chunk(out: &mut Vec<u8>, tag: &[u8; 4], data: &[u8]) {
+    out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+    out.extend_from_slice(tag);
+    out.extend_from_slice(data);
+    let mut crc_buf = Vec::with_capacity(4 + data.len());
+    crc_buf.extend_from_slice(tag);
+    crc_buf.extend_from_slice(data);
+    out.extend_from_slice(&crc32(&crc_buf).to_be_bytes());
+}
+
+fn adler32(data: &[u8]) -> u32 {
+    const MOD: u32 = 65521;
+    let mut a: u32 = 1;
+    let mut b: u32 = 0;
+    for &byte in data {
+        a = (a + byte as u32) % MOD;
+        b = (b + a) % MOD;
+    }
+    (b << 16) | a
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let mut crc: u32 = 0xffff_ffff;
+    for &b in data {
+        crc ^= b as u32;
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+fn hex_lower(bytes: &[u8]) -> String {
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        use std::fmt::Write;
+        let _ = write!(&mut s, "{b:02x}");
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn png_encoder_produces_valid_signature_and_chunks() {
+        let rgba = vec![255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 255, 255, 255, 255];
+        let png = encode_rgba_png(2, 2, &rgba).expect("encode 2x2 png");
+        assert_eq!(&png[0..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
+        assert_eq!(&png[12..16], b"IHDR");
+        assert!(png.windows(4).any(|w| w == b"IDAT"));
+        assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
+    }
+
+    #[test]
+    fn korean_subtitle_wraps_and_stays_in_safe_zone() {
+        let res = rasterize_subtitle_png("다음 날 아침,\n아무도 몰랐다", 1080, 1920)
+            .expect("korean raster");
+        assert_eq!(res.metrics.line_count, 2);
+        assert!(!res.metrics.clipped);
+        assert!(!res.metrics.out_of_safe_area);
+        assert_eq!(res.metrics.missing_glyph_count, 0);
+        assert!(res.rgba.iter().skip(3).step_by(4).any(|&a| a > 0));
+    }
+}

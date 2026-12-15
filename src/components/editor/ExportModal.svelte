@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fetchRenderStatus, triggerLocalRender } from '../../lib/editor/api';
+  import { resolveExportPresetPayload, type UiEncodePreset } from '../../lib/editor/u11Shorts';
   import type {
     LocalRenderResponse,
     PreRenderStatusDto,
@@ -11,6 +12,7 @@
     preRenderGate: PreRenderStatusDto;
     defaultOutDir?: string;
     projectId: string;
+    sequenceKind?: 'mv' | 'shorts';
     onClose: () => void;
     onRendered?: (resp: LocalRenderResponse) => void;
   }
@@ -20,12 +22,13 @@
     preRenderGate,
     defaultOutDir = '',
     projectId,
+    sequenceKind = 'mv',
     onClose,
     onRendered,
   }: Props = $props();
 
   let compareMode = $state<'sw-bitexact' | 'hw-decode-exact'>('sw-bitexact');
-  let preset = $state<'medium' | 'veryfast'>('medium');
+  let preset = $state<UiEncodePreset>('medium');
   let outDir = $state('');
   let dualVerify = $state(true);
   let comparePreview = $state(true);
@@ -38,6 +41,9 @@
   let errText = $state<string | null>(null);
 
   $effect(() => {
+    if (open && sequenceKind === 'shorts' && preset === 'medium') {
+      preset = 'shorts_1080x1920';
+    }
     if (open && !outDir && defaultOutDir) {
       outDir = `${defaultOutDir.replace(/\/+$/, '')}/renders`;
     }
@@ -61,7 +67,7 @@
     try {
       const { status, data } = await triggerLocalRender({
         compare_mode: compareMode,
-        preset,
+        preset: resolveExportPresetPayload(preset),
         out_dir: outDir.trim() || undefined,
         dual_verify: dualVerify,
         compare_preview: comparePreview,
@@ -129,6 +135,7 @@
           <select bind:value={preset} disabled={running}>
             <option value="medium">medium (U05/U08 정본 기준)</option>
             <option value="veryfast">veryfast</option>
+            <option value="shorts_1080x1920">shorts_1080x1920 (9:16 1080×1920 · 30fps)</option>
           </select>
         </label>
 

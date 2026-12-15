@@ -172,6 +172,7 @@ fn main() {
     let mut out_dir: Option<PathBuf> = None;
     let mut u08_htp_copy: Option<PathBuf> = None;
     let mut headless_u08 = false;
+    let mut headless_u11 = false;
     let mut machine_tag = "unspecified".to_string();
     let mut cold_runs = 1u32;
     let mut warm_runs = 3u32;
@@ -229,6 +230,9 @@ fn main() {
             }
             "--headless-u08" => {
                 headless_u08 = true;
+            }
+            "--headless-u11" => {
+                headless_u11 = true;
             }
             "--machine-tag" => {
                 i += 1;
@@ -315,6 +319,39 @@ fn main() {
         println!(
             "U08_CHORUS_E2E: ok={} a01_diff={} proxy={} sw_ok={} hw_ok={}",
             rep.ok, rep.a01_diff_count, rep.a02_proxy_count, rep.sw_render.ok, rep.hw_render.ok
+        );
+        process::exit(if rep.ok { 0 } else { 1 });
+    }
+
+    if headless_u11 && config.autorun == "u11_shorts_e2e" {
+        let work_root = config
+            .media_root
+            .clone()
+            .unwrap_or_else(|| config.cache_dir.join("u11_work"));
+        let run_out = config
+            .out_dir
+            .clone()
+            .unwrap_or_else(|| config.cache_dir.join("u11_out"));
+        let desktop_bin = env::current_exe().ok();
+        let rep = montacut_desktop_lib::u11_harness::run_u11_shorts_e2e(
+            &work_root,
+            &config.cache_dir,
+            &run_out,
+            desktop_bin.as_deref(),
+        )
+        .unwrap_or_else(|e| {
+            eprintln!("[montacut_desktop] headless u11_shorts_e2e failed: {e}");
+            process::exit(1);
+        });
+        println!(
+            "U11_SHORTS_E2E: ok={} fill_red={}/{} sub_px={}>{} sw_ok={} hw_ok={}",
+            rep.ok,
+            rep.fill_top_bar_red,
+            rep.fill_bottom_bar_red,
+            rep.subtitle_white_pixels_with,
+            rep.subtitle_white_pixels_without,
+            rep.sw_render.ok,
+            rep.hw_render.ok
         );
         process::exit(if rep.ok { 0 } else { 1 });
     }

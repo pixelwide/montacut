@@ -226,6 +226,84 @@ pub fn measure_goertzel_amplitude(pcm_bytes: &[u8], sample_rate: u32, target_hz:
     scan_channel(&left).max(scan_channel(&right))
 }
 
+/// Computes normalized RMS `[0.0..1.0]` and max absolute `i16` sample magnitude from 16-bit LE PCM bytes.
+pub fn measure_pcm_rms_and_peak(pcm_bytes: &[u8]) -> (f64, i32) {
+    if pcm_bytes.len() < 2 {
+        return (0.0, 0);
+    }
+    let mut sum_sq = 0.0f64;
+    let mut count = 0usize;
+    let mut peak = 0i32;
+    for chunk in pcm_bytes.chunks_exact(2) {
+        let s = i16::from_le_bytes([chunk[0], chunk[1]]) as i32;
+        let abs_s = s.abs();
+        if abs_s > peak {
+            peak = abs_s;
+        }
+        let norm = (s as f64) / 32768.0;
+        sum_sq += norm * norm;
+        count += 1;
+    }
+    let rms = if count > 0 {
+        (sum_sq / (count as f64)).sqrt()
+    } else {
+        0.0
+    };
+    (rms, peak)
+}
+
+pub fn measure_wav_rms_and_peak(wav_path: &Path) -> Result<(f64, i32), MediaError> {
+    let (_, _, pcm) = extract_wav_pcm_bytes(wav_path)?;
+    Ok(measure_pcm_rms_and_peak(&pcm))
+}
+
+/// Decodes exact RGB pixels (`rgb24`) of a single rectangular region `[x..x+w, y..y+h]` at `frame_idx`.
+pub fn decode_frame_rect_rgb24(
+    mp4_path: &Path,
+    frame_idx: i64,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) -> Result<Vec<u8>, MediaError> {
+    let mp4_str = mp4_path
+        .to_str()
+        .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", mp4_path.display())))?;
+    let vf = format!(
+        "select='eq(n,{frame_idx})',crop={w}:{h}:{x}:{y}"
+    );
+    let out = run_tool(
+        "ffmpeg",
+        &[
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file,pipe",
+            "-i",
+            mp4_str,
+            "-vf",
+            &vf,
+            "-frames:v",
+            "1",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-threads",
+            "1",
+            "-",
+        ],
+    )?;
+    let expected = (w as usize) * (h as usize) * 3;
+    if out.stdout.len() != expected {
+        return Err(MediaError::VerifyMismatch(format!(
+            "decode_frame_rect_rgb24 expected {expected} bytes at frame {frame_idx}, got {}",
+            out.stdout.len()
+        )));
+    }
+    Ok(out.stdout)
+}
+
 fn decode_framemd5(mp4_path: &Path) -> Result<(String, Vec<String>), MediaError> {
     let mp4_str = mp4_path
         .to_str()

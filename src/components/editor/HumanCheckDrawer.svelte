@@ -2,16 +2,19 @@
   import {
     exportHumanCheckPackage,
     exportU08HumanCheckPackage,
+    exportU11HumanCheckPackage,
     sendWindowAction,
     toggleDetachedWindow,
   } from '../../lib/editor/api';
   import { createImeGuardState, evaluateImeKeyGuard, onCompositionEnd, onCompositionStart } from '../../lib/editor/imeGuard';
+  import { defaultShortsHumanChecks } from '../../lib/editor/u11Shorts';
   import type { FourStateHashes, PendingHumanCheckItem } from '../../lib/editor/types';
 
   interface Props {
     open: boolean;
     checks: PendingHumanCheckItem[];
     u08Checks?: PendingHumanCheckItem[];
+    u11Checks?: PendingHumanCheckItem[];
     hashes: FourStateHashes;
     sequenceKind: 'mv' | 'shorts';
     playheadFrame: number;
@@ -30,6 +33,7 @@
     open,
     checks,
     u08Checks = [],
+    u11Checks = [],
     hashes,
     sequenceKind,
     playheadFrame,
@@ -45,7 +49,10 @@
   }: Props = $props();
 
   const imeCheck = createImeGuardState();
-  let activeTab = $state<'u07' | 'u08'>('u07');
+  let activeTab = $state<'u07' | 'u08' | 'u11'>('u07');
+  let resolvedU11Checks = $derived(
+    u11Checks.length > 0 ? u11Checks : defaultShortsHumanChecks(),
+  );
   let imeStatusText = $state('IDLE');
   let imeLeakCount = $state(0);
   let imeSample = $state('');
@@ -106,6 +113,19 @@
       exportStatus = err instanceof Error ? err.message : 'U08 내보내기 실패';
     }
   }
+
+  async function exportU11Package() {
+    try {
+      const res = await exportU11HumanCheckPackage({
+        items: resolvedU11Checks,
+        notes,
+        filename: 'u11_human_check_package',
+      });
+      exportStatus = `U11b S-01~S-05 저장 완료 (${res.overall_status}): ${res.json_path}`;
+    } catch (err) {
+      exportStatus = err instanceof Error ? err.message : 'U11 내보내기 실패';
+    }
+  }
 </script>
 
 {#if open}
@@ -131,9 +151,17 @@
         >
           U08 M-01 ~ M-05 ({u08Checks.length})
         </button>
+        <button
+          type="button"
+          class:active={activeTab === 'u11'}
+          onclick={() => (activeTab = 'u11')}
+          data-testid="u11-human-tab"
+        >
+          U11b S-01 ~ S-05 ({resolvedU11Checks.length})
+        </button>
       </div>
       <p class="notice">
-        H-01 ~ H-04 및 M-01 ~ M-05 항목은 자동화로 통과(PASS)를 대체·위장하지 않습니다. 아래 보조 도구를 사용해 실제 맥 실창에서 확인한 뒤 기록 양식을 저장하세요.
+        H-01 ~ H-04, M-01 ~ M-05, S-01 ~ S-05 항목은 자동화로 통과(PASS)를 대체·위장하지 않습니다. 아래 보조 도구를 사용해 실제 맥 실창에서 확인한 뒤 기록 양식을 저장하세요.
       </p>
 
       {#if activeTab === 'u07'}
@@ -147,9 +175,20 @@
             </li>
           {/each}
         </ul>
-      {:else}
+      {:else if activeTab === 'u08'}
         <ul class="check-list" data-testid="u08-check-list">
           {#each u08Checks as chk (chk.id)}
+            <li>
+              <div>
+                <strong>{chk.id}</strong> — {chk.title}
+              </div>
+              <span class="pending-badge">{chk.status}</span>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <ul class="check-list" data-testid="u11-check-list">
+          {#each resolvedU11Checks as chk (chk.id)}
             <li>
               <div>
                 <strong>{chk.id}</strong> — {chk.title}
@@ -234,6 +273,9 @@
           </button>
           <button type="button" onclick={exportU08Package} data-testid="export-u08-human-btn">
             U08 M-01~05 저장 (PENDING_HUMAN_CHECK)
+          </button>
+          <button type="button" onclick={exportU11Package} data-testid="export-u11-human-btn">
+            U11b S-01~05 저장 (PENDING_HUMAN_CHECK)
           </button>
         </div>
         {#if exportStatus}

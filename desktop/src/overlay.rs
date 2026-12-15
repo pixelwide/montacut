@@ -1,4 +1,6 @@
 use crate::{CanvasSpec, compute_fit_rect};
+use montacut_ir::model::Transform;
+use montacut_media::recipe::{compute_transform_layout, is_identity_transform};
 use std::fs::File;
 use std::io::BufWriter;
 use std::path::Path;
@@ -140,6 +142,54 @@ impl RgbaImage {
         }
     }
 
+    pub fn blit_transformed_rgb_into(
+        &mut self,
+        src: &[u8],
+        src_w: u32,
+        src_h: u32,
+        transform: &Transform,
+    ) {
+        if src_w == 0 || src_h == 0 {
+            return;
+        }
+        let layout = compute_transform_layout(src_w, src_h, self.width, self.height, transform);
+        if layout.offscreen || layout.vis_w <= 0 || layout.vis_h <= 0 {
+            return;
+        }
+        let alpha = ((transform.opacity_micro.clamp(0, 1_000_000) * 255 + 500_000) / 1_000_000) as u8;
+        if alpha == 0 {
+            return;
+        }
+        for dy in 0..layout.vis_h {
+            let py = (layout.vis_dst_y + dy) as u32;
+            if py >= self.height {
+                break;
+            }
+            let sy_scaled = layout.vis_src_y + dy;
+            let sy = (layout.crop_y + (sy_scaled * layout.crop_h) / layout.scaled_h.max(1))
+                .clamp(0, src_h as i64 - 1) as u32;
+            for dx in 0..layout.vis_w {
+                let px = (layout.vis_dst_x + dx) as u32;
+                if px >= self.width {
+                    break;
+                }
+                let sx_scaled = layout.vis_src_x + dx;
+                let sx = (layout.crop_x + (sx_scaled * layout.crop_w) / layout.scaled_w.max(1))
+                    .clamp(0, src_w as i64 - 1) as u32;
+                let s_idx = ((sy * src_w + sx) * 3) as usize;
+                if alpha == 255 {
+                    let d_idx = ((py * self.width + px) * 4) as usize;
+                    self.data[d_idx] = src[s_idx];
+                    self.data[d_idx + 1] = src[s_idx + 1];
+                    self.data[d_idx + 2] = src[s_idx + 2];
+                    self.data[d_idx + 3] = 255;
+                } else {
+                    self.blend_pixel(px, py, [src[s_idx], src[s_idx + 1], src[s_idx + 2], alpha]);
+                }
+            }
+        }
+    }
+
     pub fn blit_rgba_over(&mut self, overlay: &RgbaImage, dst_x: u32, dst_y: u32) {
         for sy in 0..overlay.height {
             let py = dst_y + sy;
@@ -249,6 +299,7 @@ pub struct OverlayOptions<'a> {
     pub active_subtitle_text: Option<&'a str>,
     pub active_branch_badge: Option<&'a str>,
     pub subtitle_tile: Option<&'a RgbaImage>,
+    pub v1_transform: Option<&'a Transform>,
 }
 
 pub fn composite_canvas_frame(
@@ -262,8 +313,14 @@ pub fn composite_canvas_frame(
     let ch = opts.canvas.height.max(16);
     let mut out = RgbaImage::new(cw, ch, [10, 12, 16, 255]);
 
-    let fit = compute_fit_rect(v1_w, v1_h, cw, ch);
-    out.blit_scaled_rgb_into(v1_rgb, v1_w, v1_h, fit);
+    if let Some(tf) = opts.v1_transform
+        && !is_identity_transform(tf)
+    {
+        out.blit_transformed_rgb_into(v1_rgb, v1_w, v1_h, tf);
+    } else {
+        let fit = compute_fit_rect(v1_w, v1_h, cw, ch);
+        out.blit_scaled_rgb_into(v1_rgb, v1_w, v1_h, fit);
+    }
 
     if let Some((v2, vw, vh)) = v2_rgb {
         let pip_w = (cw / 4).max(160).min(cw.saturating_sub(32));
@@ -280,6 +337,13 @@ pub fn composite_canvas_frame(
         let safe_w = cw.saturating_sub(safe_x * 2);
         let safe_h = ch.saturating_sub(safe_y * 2);
         out.stroke_rect_1px(safe_x, safe_y, safe_w, safe_h, [56, 189, 248, 220]);
+        if ch > cw {
+            let sx = (cw * 6) / 100;
+            let sw = cw.saturating_sub(sx * 2);
+            let sy = (ch * 12) / 100;
+            let sh = ((ch * 82) / 100).saturating_sub(sy);
+            out.stroke_rect_1px(sx, sy, sw, sh, [34, 211, 238, 190]);
+        }
     }
 
     if opts.show_timecode {
@@ -298,6 +362,11 @@ pub fn composite_canvas_frame(
         && !sub_txt.trim().is_empty()
     {
         if let Some(tile) = opts.subtitle_tile
+            && tile.width == cw
+            && tile.height == ch
+        {
+            out.blit_rgba_over(tile, 0, 0);
+        } else if let Some(tile) = opts.subtitle_tile
             && tile.width <= cw.saturating_sub(24)
         {
             let sx = (cw.saturating_sub(tile.width)) / 2;
@@ -341,6 +410,7 @@ mod tests {
             active_subtitle_text: Some("SUBTITLE TEST"),
             active_branch_badge: Some("AB:BASE"),
             subtitle_tile: None,
+            v1_transform: None,
         };
         let img = composite_canvas_frame(&rgb, 640, 360, None, &opts);
         assert_eq!(img.width, 1080);

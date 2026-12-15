@@ -6,7 +6,8 @@ use crate::impact::{ImpactPlan, compute_manual_impact, frames_t, to_frame};
 use crate::lock::{LockEngine, LockEvalDecision};
 use montacut_ir::model::{
     AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope, Id, LockEntry,
-    PoolStatus, Project, ProtectedEntry, SyncParent, Transform, VerifiedBy,
+    PoolStatus, Project, ProtectedEntry, SyncParent, TrackKind, Transform, Transition,
+    TransitionKind, VerifiedBy,
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{RationalTime, Speed, TimeRange};
@@ -912,6 +913,43 @@ pub fn execute_manual_on_clone(
             new_text,
         } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if new_tl_range.check().is_err() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(new_tl_range.start),
+                    None,
+                    None,
+                ));
+            }
+            let Ok(s_f) = to_frame(&new_tl_range.start, fps) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(new_tl_range.start),
+                    None,
+                    None,
+                ));
+            };
+            let Ok(e_f) = to_frame(&new_tl_range.end, fps) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(new_tl_range.end),
+                    None,
+                    None,
+                ));
+            };
+            let max_f = to_frame(&after.timeline.sequence.target_duration, fps)?;
+            if s_f < 0 || e_f > max_f {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(new_tl_range.start),
+                    None,
+                    None,
+                ));
+            }
             let Some(s) = after
                 .timeline
                 .subtitles
@@ -926,17 +964,275 @@ pub fn execute_manual_on_clone(
                     None,
                 ));
             };
-            if new_tl_range.check().is_err() {
+            s.tl_range = *new_tl_range;
+            s.text = new_text.clone();
+        }
+        ManualCommand::SetClipTransform { clip_id, transform } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if transform.scale_x_micro <= 0
+                || transform.scale_y_micro <= 0
+                || transform.opacity_micro < 0
+                || transform.opacity_micro > 1_000_000
+                || transform.crop.top_micro < 0
+                || transform.crop.right_micro < 0
+                || transform.crop.bottom_micro < 0
+                || transform.crop.left_micro < 0
+                || (transform.crop.left_micro + transform.crop.right_micro) >= 1_000_000
+                || (transform.crop.top_micro + transform.crop.bottom_micro) >= 1_000_000
+            {
                 return Ok(reject_diag(
                     pre_impact,
                     ConflictCode::GapOrDuration,
-                    Some(new_tl_range.start),
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            c.transform = transform.clone();
+        }
+        ManualCommand::SetClipAudioMix {
+            clip_id,
+            gain_milli_db,
+            muted,
+            fade_in_frames,
+            fade_out_frames,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if *gain_milli_db < -60_000 || *gain_milli_db > 24_000 {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            let Some(c_idx) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            let track_id = after.timeline.clips[c_idx].track_id.clone();
+            let asset_id = after.timeline.clips[c_idx].asset_id.clone();
+            let clip_start = after.timeline.clips[c_idx].tl_range.start;
+            let clip_len = to_frame(&after.timeline.clips[c_idx].tl_range.duration()?, fps)?;
+            if (*fade_in_frames as i64) + (*fade_out_frames as i64) > clip_len {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(clip_start),
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            let track_kind = after
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == track_id)
+                .map(|t| t.kind);
+            match track_kind {
+                Some(TrackKind::AudioMaster) | Some(TrackKind::Subtitle) | None => {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::LockViolation,
+                        Some(clip_start),
+                        Some(clip_id.clone()),
+                        None,
+                    ));
+                }
+                Some(TrackKind::AudioVocalGuide) | Some(TrackKind::AudioMrGuide) if !*muted => {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GuideAudioLeak,
+                        Some(clip_start),
+                        Some(clip_id.clone()),
+                        None,
+                    ));
+                }
+                Some(TrackKind::VideoPrimary) | Some(TrackKind::VideoOverlay)
+                    if !*muted
+                        && !after
+                            .timeline
+                            .sequence
+                            .output_policy
+                            .embedded_audio_allowed =>
+                {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GuideAudioLeak,
+                        Some(clip_start),
+                        Some(clip_id.clone()),
+                        None,
+                    ));
+                }
+                _ => {}
+            }
+            if !*muted
+                && matches!(
+                    track_kind,
+                    Some(TrackKind::AudioDialogue)
+                        | Some(TrackKind::AudioSfx)
+                        | Some(TrackKind::AudioBgm)
+                )
+            {
+                let asset_role = after
+                    .assets
+                    .iter()
+                    .find(|a| a.asset_id == asset_id)
+                    .map(|a| a.role);
+                if let Some(role) = asset_role
+                    && !after
+                        .timeline
+                        .sequence
+                        .output_policy
+                        .allowed_audio_roles
+                        .contains(&role)
+                {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GuideAudioLeak,
+                        Some(clip_start),
+                        Some(clip_id.clone()),
+                        None,
+                    ));
+                }
+            }
+            let c = &mut after.timeline.clips[c_idx];
+            c.audio_link.gain_milli_db = *gain_milli_db;
+            c.audio_link.muted = *muted;
+            c.transition_in = if *fade_in_frames == 0 {
+                None
+            } else {
+                Some(Transition {
+                    kind: TransitionKind::FadeIn,
+                    duration: frames_t(*fade_in_frames as i64, fps),
+                    spans_adjacent_frames: *fade_in_frames,
+                    approved: true,
+                })
+            };
+            c.transition_out = if *fade_out_frames == 0 {
+                None
+            } else {
+                Some(Transition {
+                    kind: TransitionKind::FadeOut,
+                    duration: frames_t(*fade_out_frames as i64, fps),
+                    spans_adjacent_frames: *fade_out_frames,
+                    approved: true,
+                })
+            };
+        }
+        ManualCommand::AddSubtitle { subtitle } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if subtitle.subtitle_id.trim().is_empty()
+                || subtitle.tl_range.check().is_err()
+                || after
+                    .timeline
+                    .subtitles
+                    .iter()
+                    .any(|s| s.subtitle_id == subtitle.subtitle_id)
+            {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(subtitle.tl_range.start),
                     None,
                     None,
                 ));
             }
-            s.tl_range = *new_tl_range;
-            s.text = new_text.clone();
+            let Some(trk) = after
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == subtitle.track_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(subtitle.tl_range.start),
+                    None,
+                    None,
+                ));
+            };
+            if trk.kind != TrackKind::Subtitle {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(subtitle.tl_range.start),
+                    None,
+                    None,
+                ));
+            }
+            let Ok(s_f) = to_frame(&subtitle.tl_range.start, fps) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(subtitle.tl_range.start),
+                    None,
+                    None,
+                ));
+            };
+            let Ok(e_f) = to_frame(&subtitle.tl_range.end, fps) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(subtitle.tl_range.end),
+                    None,
+                    None,
+                ));
+            };
+            let max_f = to_frame(&after.timeline.sequence.target_duration, fps)?;
+            if s_f < 0 || e_f > max_f {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(subtitle.tl_range.start),
+                    None,
+                    None,
+                ));
+            }
+            after.timeline.subtitles.push(subtitle.clone());
+        }
+        ManualCommand::DeleteSubtitle { subtitle_id } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(pos) = after
+                .timeline
+                .subtitles
+                .iter()
+                .position(|s| s.subtitle_id == *subtitle_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            after.timeline.subtitles.remove(pos);
         }
         ManualCommand::UpsertBeatMarker { beat } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
