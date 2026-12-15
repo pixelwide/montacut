@@ -550,6 +550,21 @@ fn rng30(start_f: i64, end_f: i64) -> TimeRange {
     }
 }
 
+fn default_l03_constraints() -> LockConstraints {
+    LockConstraints {
+        sync_policy: None,
+        anchor_ids: Vec::new(),
+        tolerance_frames: 0,
+        allow_speed_change: false,
+        allow_ripple_shift: false,
+        guard_adjacent_transition: true,
+        guard_audio_overlap: true,
+        guard_speed_ramp: true,
+        preserve_clip_id: true,
+        relative_anchor: None,
+    }
+}
+
 fn make_zero_clip(
     clip_id: &str,
     track_id: &str,
@@ -576,12 +591,12 @@ fn make_zero_clip(
             linked_audio_clip_id: None,
             gain_milli_db: 0,
             muted: audio_muted,
-            l_cut_offset: RationalTime::zero(30, 1),
+            l_cut_offset: RationalTime::new(0, 30, 1),
             audio_tail_range: None,
         },
         sync_parent: SyncParent {
             parent_clip_id: None,
-            offset: RationalTime::zero(30, 1),
+            offset: RationalTime::new(0, 30, 1),
         },
         transition_in: None,
         transition_out: None,
@@ -665,7 +680,7 @@ pub fn build_long_timeline_20m_500cuts_project(
         pool_status: PoolStatus::ActiveValid,
         quarantine_reason: None,
         stream_timebase: 48_000,
-        source_start: RationalTime::zero(48_000, 1),
+        source_start: RationalTime::new(0, 48_000, 1),
         duration: RationalTime::new(total_frames * 1600, 48_000, 1),
         embedded_audio_present: true,
         proxy_map_ref: None,
@@ -696,7 +711,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             pool_status: PoolStatus::ActiveValid,
             quarantine_reason: None,
             stream_timebase: 15_360,
-            source_start: RationalTime::zero(30, 1),
+            source_start: RationalTime::new(0, 30, 1),
             duration: rt30(120),
             embedded_audio_present: false,
             proxy_map_ref: None,
@@ -796,7 +811,7 @@ pub fn build_long_timeline_20m_500cuts_project(
         role_hint: Some(AssetRole::MasterAudio),
         sub_role_hint: None,
         src_range: TimeRange {
-            start: RationalTime::zero(48_000, 1),
+            start: RationalTime::new(0, 48_000, 1),
             end: RationalTime::new(total_frames * 1600, 48_000, 1),
         },
         tl_range: rng30(0, total_frames),
@@ -809,12 +824,12 @@ pub fn build_long_timeline_20m_500cuts_project(
             linked_audio_clip_id: None,
             gain_milli_db: 0,
             muted: false,
-            l_cut_offset: RationalTime::zero(30, 1),
+            l_cut_offset: RationalTime::new(0, 30, 1),
             audio_tail_range: None,
         },
         sync_parent: SyncParent {
             parent_clip_id: None,
-            offset: RationalTime::zero(30, 1),
+            offset: RationalTime::new(0, 30, 1),
         },
         transition_in: None,
         transition_out: None,
@@ -862,6 +877,7 @@ pub fn build_long_timeline_20m_500cuts_project(
                 tl_range: rng30(start_f, end_f),
                 edge_times: vec![rt30(start_f), rt30(end_f)],
             },
+            constraints: default_l03_constraints(),
             created_at_rev: 0,
             created_by: "human".into(),
             reason: "20m stress anchor lock".into(),
@@ -1150,7 +1166,7 @@ fn build_fast_4cut_extract_project(
     if let Some(mc) = base.timeline.clips.first_mut() {
         mc.tl_range = rng30(0, 120);
         mc.src_range = TimeRange {
-            start: RationalTime::zero(48_000, 1),
+            start: RationalTime::new(0, 48_000, 1),
             end: RationalTime::new(120 * 1600, 48_000, 1),
         };
     }
@@ -1307,6 +1323,7 @@ pub fn run_u12_a03_m5_recovery(work_dir: &Path) -> Result<U12GateStatusEntry, St
                             },
                             edge_times: vec![],
                         },
+                        constraints: default_l03_constraints(),
                         created_at_rev: s.project().current_rev,
                         created_by: "ai_guard".into(),
                         reason: "M5 lock test".into(),
@@ -1513,12 +1530,12 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
             linked_audio_clip_id: None,
             gain_milli_db: 0,
             muted: true,
-            l_cut_offset: RationalTime::zero(24, 1),
+            l_cut_offset: RationalTime::new(0, 24, 1),
             audio_tail_range: None,
         },
         sync_parent: SyncParent {
             parent_clip_id: None,
-            offset: RationalTime::zero(24, 1),
+            offset: RationalTime::new(0, 24, 1),
         },
         transition_in: None,
         transition_out: None,
@@ -1541,7 +1558,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
             pool_status: PoolStatus::ActiveValid,
             quarantine_reason: None,
             stream_timebase: 48_000,
-            source_start: RationalTime::zero(48_000, 1),
+            source_start: RationalTime::new(0, 48_000, 1),
             duration: RationalTime::new(144 * 2000, 48_000, 1),
             embedded_audio_present: true,
             proxy_map_ref: None,
@@ -1560,7 +1577,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
             pool_status: PoolStatus::ActiveValid,
             quarantine_reason: None,
             stream_timebase: 12_288,
-            source_start: RationalTime::zero(24, 1),
+            source_start: RationalTime::new(0, 24, 1),
             duration: rt24(96),
             embedded_audio_present: false,
             proxy_map_ref: None,
@@ -1579,7 +1596,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
             pool_status: PoolStatus::ActiveValid,
             quarantine_reason: None,
             stream_timebase: 12_288,
-            source_start: RationalTime::zero(24, 1),
+            source_start: RationalTime::new(0, 24, 1),
             duration: rt24(96),
             embedded_audio_present: false,
             proxy_map_ref: None,
@@ -1598,7 +1615,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
             pool_status: PoolStatus::ActiveValid,
             quarantine_reason: None,
             stream_timebase: 12_288,
-            source_start: RationalTime::zero(24, 1),
+            source_start: RationalTime::new(0, 24, 1),
             duration: rt24(96),
             embedded_audio_present: false,
             proxy_map_ref: None,
@@ -1707,7 +1724,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
                     role_hint: Some(AssetRole::MasterAudio),
                     sub_role_hint: None,
                     src_range: TimeRange {
-                        start: RationalTime::zero(48_000, 1),
+                        start: RationalTime::new(0, 48_000, 1),
                         end: RationalTime::new(144 * 2000, 48_000, 1),
                     },
                     tl_range: rng24(0, 144),
@@ -1720,12 +1737,12 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
                         linked_audio_clip_id: None,
                         gain_milli_db: 0,
                         muted: false,
-                        l_cut_offset: RationalTime::zero(24, 1),
+                        l_cut_offset: RationalTime::new(0, 24, 1),
                         audio_tail_range: None,
                     },
                     sync_parent: SyncParent {
                         parent_clip_id: None,
-                        offset: RationalTime::zero(24, 1),
+                        offset: RationalTime::new(0, 24, 1),
                     },
                     transition_in: None,
                     transition_out: None,
@@ -1813,7 +1830,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
         rule_id: "rule_need_reaction".into(),
         section_role: "chorus".into(),
         clip_role: AssetRole::Reaction,
-        relative_length: Fraction::new(1, 4),
+        relative_length: Fraction { num: 1, den: 4 },
         alignment: "on_downbeat".into(),
         protection_policy_template: "l03".into(),
         style: "reaction_hit".into(),
@@ -1969,6 +1986,7 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
                         },
                         edge_times: vec![],
                     },
+                    constraints: default_l03_constraints(),
                     created_at_rev: mv_sess.project().current_rev,
                     created_by: "ai_guard".into(),
                     reason: "cum v2".into(),
@@ -1997,6 +2015,7 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
                         },
                         edge_times: vec![],
                     },
+                    constraints: default_l03_constraints(),
                     created_at_rev: mv_sess.project().current_rev,
                     created_by: "ai_guard".into(),
                     reason: "cum v3".into(),
@@ -2154,10 +2173,12 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
                     false,
                 )
                 .map_err(|e| e.to_string())?;
-            if let CommandOutcome::Blocked { diagnostics } = res {
-                let codes = ordered_codes(&diagnostics);
-                codes.contains(&ConflictCode::LockViolation)
-                    || codes.contains(&ConflictCode::RippleBlocked)
+            if let CommandOutcome::Rejected { diagnostics, .. } = res {
+                diagnostics.iter().any(|d| {
+                    let codes = ordered_codes(&d.diagnostic);
+                    codes.contains(&ConflictCode::LockViolation)
+                        || codes.contains(&ConflictCode::RippleBlocked)
+                })
             } else {
                 false
             }
@@ -2279,9 +2300,20 @@ pub fn run_u12_e2e(
     let long_fm_hash = ir_frame_map_hash(&long_proj).map_err(|e| e.to_string())?;
 
     let vfr_path = media_dir_a.join("src/vid/u12_vfr_sample.mp4");
-    let _vfr_probe =
+    let vfr_probe =
         generate_vfr_sample(&vfr_path, 640, 360).map_err(|e| format!("generate vfr: {e}"))?;
-    let vfr_report = inspect_video_vfr(&vfr_path).map_err(|e| format!("inspect vfr: {e}"))?;
+    let vfr_meta = vfr_probe
+        .video
+        .as_ref()
+        .ok_or_else(|| "vfr sample missing video stream".to_string())?;
+    let vfr_report = inspect_video_vfr(
+        &vfr_path,
+        vfr_meta.stream_index,
+        vfr_meta.stream_timebase,
+        vfr_meta.r_frame_rate,
+        vfr_meta.avg_frame_rate,
+    )
+    .map_err(|e| format!("inspect vfr: {e}"))?;
 
     let mismatch_24_rel = "src/vid/u12_mismatch_24fps.mp4";
     let mismatch_24_abs = media_dir_a.join(mismatch_24_rel);
@@ -2492,9 +2524,11 @@ pub fn run_u12_e2e(
     // 100 rapid view/screen state cycles on 20m project
     let mut view_cycles_ok = true;
     for cycle in 0..100i64 {
+        let target = (cycle * 359) % 36_000;
+        let cur = a02_sess.view_state().playhead.num;
         if a02_sess
-            .apply_view_intent(SessionViewIntent::Transport(TransportAction::SeekFrame(
-                (cycle * 359) % 36_000,
+            .apply_view_intent(SessionViewIntent::Transport(TransportAction::StepFrames(
+                target - cur,
             )))
             .is_err()
         {
@@ -2758,7 +2792,7 @@ pub fn run_u12_e2e(
 
     regression_gates.insert(
         "U07_parity".into(),
-        json!({ "ok": parity_rep.all_passed, "cases": parity_rep.cases.len() }),
+        json!({ "ok": parity_rep.ok, "cases": parity_rep.cases.len() }),
     );
     regression_gates.insert(
         "U09_bench_500".into(),
@@ -2770,7 +2804,7 @@ pub fn run_u12_e2e(
     );
     regression_gates.insert("U11_shorts_e2e".into(), u11_val);
 
-    let a07_ok = parity_rep.all_passed && bench_rep.overall_pass && u10_auto_ok && u11_ok;
+    let a07_ok = parity_rep.ok && bench_rep.overall_pass && u10_auto_ok && u11_ok;
     auto_gates.insert(
         "U12-A07".into(),
         U12GateStatusEntry {
