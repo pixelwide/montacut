@@ -1,0 +1,36 @@
+schemaVersion: 1
+id: montacut
+kind: app
+frontend: svelte-vite
+packageManager: npm
+platforms:
+  web:
+    desired: true
+  toss:
+    desired: false
+  android:
+    desired: false
+  ios:
+    desired: false
+backend:
+  kind: none
+commands:
+  check:
+    executable: npm
+    args:
+      - run
+      - check
+    timeoutMs: 600000
+  unit:
+    executable: npm
+    args:
+      - test
+    timeoutMs: 600000
+  webBuild:
+    executable: npm
+    args:
+      - run
+      - build:web
+    timeoutMs: 600000
+    expectedArtifacts:
+      - dist/web/index.html

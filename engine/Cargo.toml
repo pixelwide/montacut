@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/montacut-ir",
+  "crates/montacut-core",
+  "crates/montacut-cli",
+  "crates/montacut-bench",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "UNLICENSED"
+publish = false
