@@ -1,8 +1,8 @@
 # Montacut DEV-U11a 완료 보고 (세로 9:16 쇼츠 수동 편집 경로 · 자동 증거 · 스테이징)
 
-- 작성일: 2026-12-16 KST (DEV-U11a-FIX / DEV-U11a-FIX2 수정 반영)
+- 작성일: 2026-12-16 KST (DEV-U11a-FIX / DEV-U11a-FIX2 / DEV-U11a-FIX3 수정 반영)
 - 작업 머신: 맥 1호기 (코드 작성·정적 확인·로컬 커밋 전용; 테스트·빌드·FFmpeg 렌더는 맥 2호기 `PENDING_MAC2_REVERIFY`)
-- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD` 직전) / U11a 초기 커밋 `53995a5` → `3b78f7c` (`DEV-U11a-FIX`) → `DEV-U11a-FIX2` 수정 반영
+- 기준 커밋(작업 전): `5925e4a60b6911b0379df5bfd446c7cb268628f9` (`HEAD` 직전) / U11a 초기 커밋 `53995a5` → `3b78f7c` (`DEV-U11a-FIX`) → `4e06174` (`DEV-U11a-FIX2`) → `DEV-U11a-FIX3` 수정 반영
 - 실행 정본: `design-collab/DEV-U09U11-SPEC-NEON.md` (§2 U11 + §3.2 U11a/U11b 분할, `OPEN-R14-3/5/6`), 보완: `DEV-U09U11-SPEC-ASTRA.md`, `BOSS-DECISIONS.md`
 - 범위 준수: **U11a 전용** (합성 E2E + 스테이징 도구; `montacut-ir`, `montacut-cli`, `montacut-solver`, `Cargo.*`, `package*.json`, `scripts/test-all.sh`, `fixtures/`, `scripts/u07|u08|u09/`, `docs/U01..U09-DONE.md` 무수정).
 
@@ -93,6 +93,18 @@
   - `rg`로 `diff.rs` 세 경로(`870`, `1022`, `1518`)가 모두 `check_subtitle_mismatch` → `subtitle_diff_key` 단일 함수를 호출함을 확인.
   - `rg`로 `u11_harness.rs` 내 `commit_manual` 호출 전수(2건: `320`, `339`)가 `(&mut Session, ManualCommand, bool)` 시그니처와 일치함을 확인.
   - `git diff --check` 종료 코드 `0`, 보호 파일 10종 SHA-256 불변 확인.
+
+## 2-3. `DEV-U11a-FIX3` (2026-12-16 맥 2호기 `4e06174` 재검수 `E0271` 수정 내역, `PENDING_MAC2_REVERIFY`)
+
+- **`engine/crates/montacut-core/src/diff.rs` (`1028`·`1032`행 `error[E0271]` 수정)**:
+  - **원인**: `sweep_subtitle_track(tid, b_subs: &[&Subtitle], a_subs: &[&Subtitle], ...)`(`966`~`969`행)에서 `for s in b_subs` / `for s in a_subs`가 `s: &&Subtitle`을 바인딩해 `b_ranges`/`a_ranges`의 원소 타입이 `(i64, i64, &&Subtitle)`이 되었고, `1025`~`1032`행 `.iter().filter(...).map(|(_, _, s)| *s)`가 `&&Subtitle`을 반환해 `check_subtitle_mismatch<'a>(..., b_subs: impl IntoIterator<Item = &'a Subtitle>, a_subs: impl IntoIterator<Item = &'a Subtitle>)`(`945`~`950`행)의 `Item = &'a Subtitle` 요구와 불일치했다.
+  - **수정**:
+    - `983`·`998`행 루프 바인딩을 `for &s in b_subs` / `for &s in a_subs`로 변경하여 `s: &montacut_ir::model::Subtitle`을 직접 바인딩하고, `b_ranges`·`a_ranges`(`994`·`1009`행) 원소 타입을 `(i64, i64, &montacut_ir::model::Subtitle)`로 정규화했다.
+    - `1028`·`1032`행 매핑 클로저를 `.map(|&(_, _, s)| s)`로 변경해 `&(i64, i64, &Subtitle)`에서 `&Subtitle`을 직접 추출·반환하도록 맞췄다.
+  - **반환 타입 일치 근거**:
+    - `check_subtitle_mismatch` 시그니처(`948`~`949`행): `impl IntoIterator<Item = &'a montacut_ir::model::Subtitle>`
+    - `b_ranges`/`a_ranges` 원소 타입: `(i64, i64, &montacut_ir::model::Subtitle)` → `.iter().filter(...)`의 `Item = &(i64, i64, &montacut_ir::model::Subtitle)` → `.map(|&(_, _, s)| s)`의 `Item = &montacut_ir::model::Subtitle` (동일한 1단계 참조 `&Subtitle`, 두 입력 모두 함수 본문 내 공통 수명 `'a`로 공변 수렴; `870`·`1518`행 호출부와 3튜플·`font_sha256` 감지·`u11_harness.rs` `bool` 인자 수정 전부 유지).
+  - **맥 1호기 정적 확인(빌드·테스트·렌더 미실행 → `PENDING_MAC2_REVERIFY` 유지)**: `git diff --check` 종료 코드 `0`, `rg`로 세 `check_subtitle_mismatch` 호출부(`870`, `1022`, `1518`) 및 `sweep_subtitle_track` 바인딩/맵 타입 일치 확인, 보호 파일 10종 SHA-256 불변 확인.
 
 ---
 

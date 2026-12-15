@@ -980,7 +980,7 @@ fn sweep_subtitle_track(
     }
 
     let mut b_ranges = Vec::with_capacity(b_subs.len());
-    for s in b_subs {
+    for &s in b_subs {
         let Ok(sf) = to_frame(&s.tl_range.start, fps) else {
             return Ok(None);
         };
@@ -995,7 +995,7 @@ fn sweep_subtitle_track(
     }
 
     let mut a_ranges = Vec::with_capacity(a_subs.len());
-    for s in a_subs {
+    for &s in a_subs {
         let Ok(sf) = to_frame(&s.tl_range.start, fps) else {
             return Ok(None);
         };
@@ -1025,11 +1025,11 @@ fn sweep_subtitle_track(
             b_ranges
                 .iter()
                 .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
-                .map(|(_, _, s)| *s),
+                .map(|&(_, _, s)| s),
             a_ranges
                 .iter()
                 .filter(|(sf, ef, _)| *sf <= seg_s && seg_s < *ef)
-                .map(|(_, _, s)| *s),
+                .map(|&(_, _, s)| s),
         ) {
             out.push(mm);
         }
