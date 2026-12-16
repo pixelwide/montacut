@@ -10,7 +10,7 @@
 | 우선순위 | 핵심 문제 | 대표 근거 |
 | --- | --- | --- |
 | **P0** | 전역 단축키가 포커스된 버튼의 Space 활성화를 가로챔 / 키맵에 있던 ACT-14~16은 구현 연결 완료(사람 확인 대기: 실사용감) / 자막 Cmd+Enter 확정 힌트와 구현 불일치 | `EditorShell.svelte:753-962`, `986-1033`, `keymapPresets.ts:72-74`, `sourceEditIntents.ts`, `InspectorPanel.svelte:342` |
-| **P0** | 타임라인 클립·트랙 헤더·눈금자가 키보드로 선택/조작 불가(`tabindex="-1"`, 빈 `onkeydown`) | `TimelineDom.svelte:587-598`, `683-688`, `754-760` |
+| **P0** | 타임라인 클립·트랙 헤더·눈금자가 키보드로 선택/조작 불가(`tabindex="-1"`, 빈 `onkeydown`) — **구현 완료(사람 확인 대기: 실사용감)** (클립 방향키/Home/End 선택, `aria-label`·`aria-pressed`, 트랙 헤더·눈금자 키보드 경로, 순수 함수 `timelineKeyboardNav.ts`) | `TimelineDom.svelte`, `timelineKeyboardNav.ts` |
 | **P0** | 모달의 접근 가능한 이름·초기 포커스·포커스 트랩·Esc 닫기 부재, 배경 단축키 차단 부재 — **구현 완료(사람 확인 대기: 실사용감)** (`modalA11y.ts`, Export/Keymap/HumanCheck/Conflict 모달, `EditorShell` 모달 열림 중 전역 단축키 차단) | `ExportModal.svelte:99`, `KeymapSettingsModal.svelte:96`, `HumanCheckDrawer.svelte:198`, `EditorShell.svelte:993` |
 | **P0** | 전역 `:focus-visible` 스타일 없음, `textarea`/타임라인은 `outline:none`에 약한 자체 링만 있음 — **구현 완료(사람 확인 대기: 실사용감)** (`app.css` 전역 링, `textarea`/`.tl-viewport` 보정) | `app.css:1`, `TimelineDom.svelte:1019-1022` |
 | **P0** | 모바일 확대 금지(`user-scalable=no`), 편집기 고정 100vw/100vh·overflow hidden, 좁은 화면 대응 없음 | `index.html:5`, `EditorShell.svelte:1422-1431` |
@@ -34,9 +34,9 @@
 | --- | --- | --- |
 | 재생/정지, J/K/L, ±1f, ±5f, 컷 이동, In/Out, 플레이헤드 분할, 삭제(비리플/리플), 트림/롤 ±1f, 스냅, 줌, Undo/Redo, 저장, HARD_LOCK 토글, 다음/이전 마커, A/B/원안 전환 | 가능(설정 키맵 기준) | `EditorShell.svelte:753-965`; 키맵 UI는 `KeymapSettingsModal.svelte`. 단, 아래 예외 있음. |
 | 삽입(ACT-14), 덮어쓰기(ACT-15), 동일길이 교체(ACT-16) 단축키 | **가능(구현 완료 · 사람 확인 대기: 실사용감)** | `executeAction`에 `ACT-14/15/16` case를 연결하고 상단 툴바에 소스 에셋 선택 컨트롤을 추가했다(`EditorShell.svelte`). 인텐트 조립은 순수 함수 `buildSourceEditIntent`(`src/lib/editor/sourceEditIntents.ts`)로 분리했고 Vitest 단위 테스트가 있다. 소스 미선택·대상 클립 없음·길이 미상은 상태 배너로 안내한다. 실제 키 조작감은 사람 확인 대기다. |
-| 타임라인 클립 선택/해제 | **불가** | `.clip-box`가 `role="button" tabindex="-1"`이고 `onkeydown={() => {}}`(`TimelineDom.svelte:754-760`). Tab 순서에서 빠지고 Enter/Space도 무동작. 일부 편집 동작은 `selectedOrFirstClip()` 폴백(`EditorShell.svelte:734-751`)에 의존하지만 임의 클립을 고를 수 없다. |
-| 트랙 선택 | **불가** | `.track-header`가 `role="button" tabindex="-1"` + 빈 `onkeydown`(`TimelineDom.svelte:683-688`). |
-| 눈금자 스크럽/탐색 | **부분 불가** | 눈금자 `.ruler-lane`이 `role="slider" tabindex="-1"`에 `onpointerdown`만 있고 키보드 핸들러·`aria-label`/`aria-valuetext`가 없다(`TimelineDom.svelte:587-598`). 재생헤드 이동은 전역 단축키/마커 버튼으로만 가능. |
+| 타임라인 클립 선택/해제 | **구현 완료(사람 확인 대기: 실사용감)** | 타임라인 뷰포트에 포커스하면 방향키로 같은 트랙 좌/우 이웃, 위/아래 트랙의 시간 겹침 클립을 선택 이동하고 Home/End로 처음/끝 클립으로 이동한다(`timelineKeyboardNav.ts` 순수 함수 + Vitest). 선택 클립은 roving `tabindex=0`으로 Tab 도달 가능하고 `aria-label`(이름·트랙·시작·길이)과 `aria-pressed` 선택 상태를 제공한다. Enter/Space로도 선택하며, Shift+방향키는 기존 전역 ±5f 단축키에 양보한다. 마우스 선택·드래그·레이저 동작은 유지한다. 실제 키보드 조작감은 사람 확인 대기다. |
+| 트랙 선택 | **구현 완료(사람 확인 대기: 실사용감)** | `.track-header`가 `role="button" tabindex="0"`, `aria-label`(트랙 id·종류), `aria-pressed`(활성 트랙)를 갖고 Enter/Space로 선택한다(`TimelineDom.svelte`). |
+| 눈금자 스크럽/탐색 | **구현 완료(사람 확인 대기: 실사용감)** | 눈금자 `.ruler-lane`이 `role="slider" tabindex="0"`, `aria-label="플레이헤드 위치"`, `aria-valuetext`(타임코드)를 갖고 Arrow ±1f, PageUp/PageDown ±1초, Home/End로 플레이헤드를 이동한다(`TimelineDom.svelte`). 포인터 스크럽은 유지한다. |
 | 클립 에지 트림/롤 드래그 | **대체 가능(간접)** | `.edge-handle`/`.roll-handle`은 `onpointerdown` 전용(`TimelineDom.svelte:763-796`). 키보드로는 ACT-19~22의 ±1f 트림/롤만 가능. |
 | 면도날 임의 위치 분할 | **대체 가능(간접)** | `handleClipClick`의 포인터 좌표 기반 분할(`TimelineDom.svelte:338-369`). 키보드로는 ACT-11 플레이헤드 분할만 가능. |
 | 소스함 자산 선택/삽입/덮어쓰기/교체 | 가능 | 자산 카드가 `<button>`(`MediaBin.svelte:197-220`), 삽입/덮어쓰기/교체 버튼 존재(`MediaBin.svelte:240-251`). 드래그&드롭 배치(`MediaBin.svelte:199-216`, `TimelineDom.svelte:678-679`)는 포인터 전용. |
@@ -63,7 +63,7 @@
 
 - **전역 `:focus-visible` 스타일 — 구현 완료(사람 확인 대기: 실사용감).** `src/app.css`에 라이트 테마 `var(--green)` 기반, 다크 `.editor-root`에서 밝은 링으로 전환되는 `:focus-visible` 2px outline + offset을 추가했다. `textarea:focus-visible`와 `.tl-viewport:focus-visible`도 자체 링/아웃라인이 보이도록 보정했다.
 - 편집기 다크 테마에서 `.tl-viewport`는 `outline:none`이고 `:focus`에 `inset 0 0 0 1px #3b82f6`만 적용한다(`TimelineDom.svelte:1019-1022`). 1px inset는 얇고, `:focus-visible` 대신 `:focus`라 마우스 클릭에도 표시된다.
-- 그 외 `<button>`, `<input>`, `<select>`, `<a>`, 체크박스, 마커 핀은 브라우저 기본 포커스 링에 의존한다. 다크 배경에서 브라우저/엔진별 기본 링 색·가시성이 달라 일관성이 없고, `role="button"` div(클립/트랙)은 포커스 자체가 불가능하다.
+- 그 외 `<button>`, `<input>`, `<select>`, `<a>`, 체크박스, 마커 핀은 브라우저 기본 포커스 링에 의존한다. 다크 배경에서 브라우저/엔진별 기본 링 색·가시성이 달라 일관성이 없다. 클립(`.clip-box`), 트랙 헤더(`.track-header`), 눈금자(`.ruler-lane`)는 이제 키보드 포커스가 가능하며 전역 `:focus-visible` 링을 바탕으로 컨테이너 잘림을 피하는 inset 보정(`outline-offset: -2px`)을 적용했다 — **구현 완료(사람 확인 대기: 실사용감)**.
 - `textarea` 외에 `outline`을 제거한 입력/버튼은 없지만, 컴포넌트별 `<style>`에서 `input`/`select` 테두리만 지정하고 포커스 스타일은 없다(예: `MediaBin.svelte:331-340`, `InspectorPanel.svelte:549-557`, `ShortsMixPanel.svelte:456-464`).
 - **미확인:** 실제 macOS WKWebView/Windows WebView2/Linux WebKitGTK에서 기본 포커스 링의 가시성·대비는 실측하지 않았다.
 
@@ -621,7 +621,7 @@
 ### P0 — 키보드/스크린리더 기본 사용성
 
 1. **전역 단축키와 네이티브 컨트롤 충돌 제거:** `BUTTON`/`A`/`SUMMARY`/`[role="button"]` 등 상호작용 요소에 포커스가 있을 때 Space/Arrow 단축키를 양보하거나, 모달이 열려 있으면 배경 단축키를 차단한다. Space로 버튼 활성화가 되도록 한다. 키맵에 있던 ACT-14/15/16은 `executeAction`에 연결 완료했고(구현 완료 · 사람 확인 대기: 실사용감), 소스 에셋 선택 컨트롤과 순수 인텐트 조립(`src/lib/editor/sourceEditIntents.ts`)을 사용한다. 자막 `Cmd+Enter`는 실제 저장 동작에 연결하거나 힌트 문구를 고친다.
-2. **타임라인 키보드 조작성 확보:** 클립/트랙 헤더를 실제 `<button>` 또는 roving tabindex + Enter/Space 선택으로 만들고, 눈금자 slider에 키보드 Arrow/Home/End, `aria-label`, `aria-valuetext`(타임코드)를 부여한다. 마커 핀에 접근 가능한 텍스트/`aria-label`을 추가한다.
+2. **타임라인 키보드 조작성 확보 — 구현 완료(사람 확인 대기: 실사용감):** 클립은 타임라인 뷰포트 포커스에서 방향키(좌/우 같은 트랙 이웃, 상/하 시간 겹침 클립)·Home/End 선택 이동과 roving `tabindex`, `aria-label`(이름·트랙·시작·길이), `aria-pressed`를 제공하고 Enter/Space로 선택한다. 순수 이동 판정은 `src/lib/editor/timelineKeyboardNav.ts`와 Vitest 단위 테스트로 분리했다. 트랙 헤더는 `tabindex=0`+`aria-label`/`aria-pressed`+Enter/Space, 눈금자 slider는 `tabindex=0`+`aria-label`/`aria-valuetext`+Arrow/Page/Home/End를 지원한다. 남은 선택 보강: 마커 핀 `aria-label`, 클립 에지/롤 핸들 직접 키보드 조작(현재 ACT-19~22로 간접 대체), 면도날 임의 위치 분할, 실제 스크린리더·키보드 실조작 확인.
 3. **모달 접근성 일괄 보강 — 구현 완료(사람 확인 대기: 실사용감):** 공통 `src/lib/editor/modalA11y.ts`(순수 포커스 가능 요소 수집 + Svelte 액션)를 Export/Keymap/HumanCheck/Conflict 모달에 적용했다. `aria-labelledby`, 열 때 초기 포커스, Tab/Shift+Tab 트랩, 모든 모달의 Esc 닫기, 닫힐 때 열기 전 포커스 복원, 모달 열림 중 `EditorShell` 배경 단축키 차단을 구현했다. 남은 선택 보강(별도 항목): 키맵 "변경" 시 캡처 입력 자동 포커스, HumanCheck 탭 `tablist/tab/tabpanel`+`aria-selected`, A/B/토글 `aria-pressed`/`aria-expanded`.
 4. **포커스 링 일관화 — 구현 완료(사람 확인 대기: 실사용감):** `src/app.css`에 전역 `:focus-visible` 2px outline + offset을 추가하고(라이트 `var(--green)`, 다크 `.editor-root` 밝은 링), `textarea:focus-visible`와 `.tl-viewport:focus-visible`에 자체 링을 보정했다. 다크/라이트 양쪽 실제 가시성은 사람 확인 대기다.
 5. **확대/좁은 화면 대응:** `viewport`의 `maximum-scale=1, user-scalable=no`를 제거하거나 200% 확대를 허용하고, 편집기 고정 3열/overflow hidden을 최소한의 반응형/스크롤 허용으로 보완한다. (H-02 실창 확인과 별개)

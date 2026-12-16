@@ -13,6 +13,12 @@
     xToFrame,
   } from '../../lib/editor/timelineMath';
   import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
+  import {
+    formatClipAccessibleLabel,
+    moveTimelineClipSelection,
+    resolveTimelineClipId,
+    type TimelineNavMove,
+  } from '../../lib/editor/timelineKeyboardNav';
   import type {
     ImpactPlan,
     JsonClip,
@@ -452,6 +458,160 @@
     }
     return ticks;
   }
+
+  const keyboardClipId = $derived(
+    resolveTimelineClipId(
+      project.timeline.clips,
+      sortedTracks,
+      selectedClipIds,
+      playheadFrame,
+      selectedTrackId
+    )
+  );
+  const selectedClipForStatus = $derived(
+    project.timeline.clips.find((clip) => selectedClipIds.includes(clip.clip_id)) ?? null
+  );
+
+  function clipAriaLabel(clip: JsonClip): string {
+    return formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
+  }
+
+  function keyToClipMove(key: string): TimelineNavMove | null {
+    switch (key) {
+      case 'ArrowLeft':
+        return 'left';
+      case 'ArrowRight':
+        return 'right';
+      case 'ArrowUp':
+        return 'up';
+      case 'ArrowDown':
+        return 'down';
+      case 'Home':
+        return 'first';
+      case 'End':
+        return 'last';
+      default:
+        return null;
+    }
+  }
+
+  function ensureClipVisible(clip: JsonClip) {
+    const laneWidth = Math.max(120, viewportWidthPx - 190);
+    const clipX = frameToX(clip.tl_range.start.num, pxPerSec, fps, scrollPx);
+    const clipW = Math.max(
+      8,
+      ((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * pxPerSec
+    );
+    let nextScroll = scrollPx;
+    if (clipX < 0) {
+      nextScroll = scrollPx + clipX - 24;
+    } else if (clipX + clipW > laneWidth) {
+      nextScroll = scrollPx + clipX + clipW - laneWidth + 24;
+    }
+    const maxScroll = Math.max(0, (totalFrames / fpsVal) * pxPerSec - viewportWidthPx * 0.4);
+    nextScroll = Math.max(0, Math.min(maxScroll, Math.round(nextScroll)));
+    if (nextScroll !== scrollPx) {
+      onZoomScrollChange(pxPerSec, nextScroll);
+    }
+  }
+
+  function selectClipByKeyboard(clip: JsonClip) {
+    onSelectTrack(clip.track_id);
+    onSelectClips([clip.clip_id]);
+    ensureClipVisible(clip);
+  }
+
+  function navigateClip(move: TimelineNavMove, currentClipIdOverride?: string) {
+    const clips = project.timeline.clips;
+    if (clips.length === 0) return;
+    const validSelected =
+      selectedClipIds.find((id) => clips.some((clip) => clip.clip_id === id)) ?? null;
+    const currentId = currentClipIdOverride ?? validSelected;
+    if (!currentId && move !== 'first' && move !== 'last') {
+      const initialId = resolveTimelineClipId(
+        clips,
+        sortedTracks,
+        selectedClipIds,
+        playheadFrame,
+        selectedTrackId
+      );
+      const initialClip = clips.find((clip) => clip.clip_id === initialId);
+      if (initialClip) selectClipByKeyboard(initialClip);
+      return;
+    }
+    const nextId = moveTimelineClipSelection(clips, sortedTracks, currentId, move);
+    if (!nextId) return;
+    const nextClip = clips.find((clip) => clip.clip_id === nextId);
+    if (nextClip) selectClipByKeyboard(nextClip);
+  }
+
+  function handleViewportKeydown(ev: KeyboardEvent) {
+    // Only handle keys when the viewport itself owns focus; child controls handle their own.
+    if (ev.target !== ev.currentTarget) return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+    const move = keyToClipMove(ev.key);
+    if (!move) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    navigateClip(move);
+  }
+
+  function handleClipKeydown(ev: KeyboardEvent, clip: JsonClip) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      ev.stopPropagation();
+      selectClipByKeyboard(clip);
+      return;
+    }
+    // Shift+Arrow stays available to the global ±5f shortcuts.
+    if (ev.shiftKey) return;
+    const move = keyToClipMove(ev.key);
+    if (!move) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    navigateClip(move, clip.clip_id);
+  }
+
+  function handleTrackHeaderKeydown(ev: KeyboardEvent, track: JsonTrack) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    onSelectTrack(track.track_id);
+  }
+
+  function handleRulerKeydown(ev: KeyboardEvent) {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const pageStep = Math.max(1, Math.round(fpsVal));
+    let nextFrame: number | null = null;
+    switch (ev.key) {
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        nextFrame = playheadFrame - 1;
+        break;
+      case 'ArrowRight':
+      case 'ArrowUp':
+        nextFrame = playheadFrame + 1;
+        break;
+      case 'PageDown':
+        nextFrame = playheadFrame - pageStep;
+        break;
+      case 'PageUp':
+        nextFrame = playheadFrame + pageStep;
+        break;
+      case 'Home':
+        nextFrame = 0;
+        break;
+      case 'End':
+        nextFrame = totalFrames;
+        break;
+      default:
+        return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    onSeek(Math.max(0, Math.min(totalFrames, nextFrame)));
+  }
 </script>
 
 <svelte:window onpointermove={handleWindowPointerMove} onpointerup={handleWindowPointerUp} />
@@ -573,10 +733,17 @@
     bind:this={focusRef}
     bind:clientWidth={viewportWidthPx}
     tabindex="0"
+    role="application"
+    aria-label="타임라인 편집 영역. 방향키로 클립 선택 이동, Home/End로 처음/끝 클립, Shift+방향키는 프레임 이동."
+    aria-activedescendant={keyboardClipId ? `tl-clip-${keyboardClipId}` : undefined}
     class="tl-viewport"
     data-testid="timeline-focus-target"
     onwheel={handleWheel}
+    onkeydown={handleViewportKeydown}
   >
+    <span class="sr-only" role="status" aria-live="polite">
+      {selectedClipForStatus ? clipAriaLabel(selectedClipForStatus) : ''}
+    </span>
     <!-- Marker & Time Ruler -->
     <div class="tl-row ruler-row">
       <div class="track-header ruler-head">
@@ -586,10 +753,13 @@
       <div
         class="track-lane ruler-lane"
         role="slider"
-        tabindex="-1"
+        tabindex="0"
+        aria-label="플레이헤드 위치"
         aria-valuenow={playheadFrame}
         aria-valuemin={0}
         aria-valuemax={totalFrames}
+        aria-valuetext={formatTimecode(playheadFrame, fps)}
+        onkeydown={handleRulerKeydown}
         onpointerdown={(e) => {
           scrubbing = true;
           handleWindowPointerMove(e);
@@ -683,9 +853,11 @@
         <div
           class="track-header"
           role="button"
-          tabindex="-1"
+          tabindex="0"
+          aria-label={`트랙 ${track.track_id} (${track.kind}) 선택`}
+          aria-pressed={selectedTrackId === track.track_id}
           onclick={() => onSelectTrack(track.track_id)}
-          onkeydown={() => {}}
+          onkeydown={(e) => handleTrackHeaderKeydown(e, track)}
         >
           <div class="th-top">
             <strong>{track.track_id}</strong>
@@ -753,11 +925,14 @@
                 class:hard-lock={lock === 'HARD_LOCK'}
                 class:ai-guard={lock === 'AI_GUARD'}
                 style="left:{cx}px;width:{cw}px"
+                id={`tl-clip-${clip.clip_id}`}
                 role="button"
-                tabindex="-1"
+                tabindex={keyboardClipId === clip.clip_id ? 0 : -1}
+                aria-label={clipAriaLabel(clip)}
+                aria-pressed={selectedClipIds.includes(clip.clip_id)}
                 data-clip-id={clip.clip_id}
                 onclick={(e) => handleClipClick(e, clip)}
-                onkeydown={() => {}}
+                onkeydown={(e) => handleClipKeydown(e, clip)}
               >
                 <!-- Left Trim Handle -->
                 <div
@@ -1170,6 +1345,23 @@
   }
   .clip-box.selected {
     box-shadow: 0 0 0 2px #facc15;
+  }
+  .clip-box:focus-visible,
+  .track-header:focus-visible,
+  .ruler-lane:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: -2px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
   .clip-box.hard-lock {
     background: #3b1721;
