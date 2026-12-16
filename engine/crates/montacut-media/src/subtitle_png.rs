@@ -8,9 +8,11 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::sync::OnceLock;
 
-pub const DEFAULT_MACOS_SUBTITLE_FONT_PATH: &str = "/System/Library/Fonts/AppleSDGothicNeo.ttc";
-pub const DEFAULT_MACOS_SUBTITLE_FONT_ID: &str = "AppleSDGothicNeo";
-pub const FALLBACK_BITMAP_FONT_ID: &str = "montacut_fallback_5x7";
+pub use crate::font_resolve::{
+    DEFAULT_MACOS_SUBTITLE_FONT_ID, DEFAULT_MACOS_SUBTITLE_FONT_PATH, FALLBACK_BITMAP_FONT_ID,
+    WIN_LINUX_SUBTITLE_RASTER_UNVERIFIED,
+};
+use crate::font_resolve::{self, ResolvedFont};
 
 pub const SAFE_LEFT_PCT: i32 = 6;
 pub const SAFE_RIGHT_PCT: i32 = 94;
@@ -68,6 +70,8 @@ pub struct SubtitleCheckMetrics {
     pub out_of_safe_area: bool,
     pub missing_glyph_count: usize,
     pub missing_glyphs: Vec<char>,
+    #[serde(default)]
+    pub font_fallback_unverified: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -78,36 +82,13 @@ pub struct SubtitleRasterResult {
     pub png_sha256: String,
 }
 
-#[derive(Debug, Clone)]
-struct FontIdentity {
-    font_id: String,
-    font_path: String,
-    font_sha256: String,
+fn resolved_font() -> &'static ResolvedFont {
+    static CACHE: OnceLock<ResolvedFont> = OnceLock::new();
+    CACHE.get_or_init(font_resolve::resolve_subtitle_font)
 }
 
 pub fn resolve_subtitle_font_info() -> (String, String, String) {
-    static CACHE: OnceLock<FontIdentity> = OnceLock::new();
-    let cached = CACHE.get_or_init(|| {
-        let p = Path::new(DEFAULT_MACOS_SUBTITLE_FONT_PATH);
-        if cfg!(target_os = "macos") && p.is_file() {
-            if let Ok(bytes) = std::fs::read(p) {
-                let mut h = Sha256::new();
-                h.update(&bytes);
-                return FontIdentity {
-                    font_id: DEFAULT_MACOS_SUBTITLE_FONT_ID.to_string(),
-                    font_path: DEFAULT_MACOS_SUBTITLE_FONT_PATH.to_string(),
-                    font_sha256: hex_lower(&h.finalize()),
-                };
-            }
-        }
-        let mut h = Sha256::new();
-        h.update(b"montacut-fallback-bitmap-font-v1");
-        FontIdentity {
-            font_id: FALLBACK_BITMAP_FONT_ID.to_string(),
-            font_path: "builtin:fallback_5x7".to_string(),
-            font_sha256: hex_lower(&h.finalize()),
-        }
-    });
+    let cached = resolved_font();
     (
         cached.font_id.clone(),
         cached.font_path.clone(),
@@ -319,7 +300,14 @@ fn rasterize_fallback(
     safe_width: u32,
     max_text_width: f64,
 ) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
-    let (font_id, font_path, font_sha256) = resolve_subtitle_font_info();
+    let resolved = resolved_font();
+    let missing_glyphs = if resolved.is_fallback_bitmap {
+        font_resolve::missing_glyphs_for_bitmap_fallback(text)
+    } else {
+        Vec::new()
+    };
+    let missing_glyph_count = missing_glyphs.len();
+    let font_fallback_unverified = resolved.font_fallback_unverified;
     let char_w = (style.font_size_px * 0.55).max(8.0);
     let lines = wrap_paragraphs(text, max_text_width, |s| (s.chars().count() as f64) * char_w);
     let line_count = lines.len();
@@ -369,9 +357,9 @@ fn rasterize_fallback(
         SubtitleCheckMetrics {
             width,
             height,
-            font_id,
-            font_path,
-            font_sha256,
+            font_id: resolved.font_id.clone(),
+            font_path: resolved.font_path.clone(),
+            font_sha256: resolved.font_sha256.clone(),
             lines,
             line_count,
             max_line_width_px: max_w.max(0) as u32,
@@ -382,8 +370,9 @@ fn rasterize_fallback(
             box_h,
             clipped,
             out_of_safe_area,
-            missing_glyph_count: 0,
-            missing_glyphs: Vec::new(),
+            missing_glyph_count,
+            missing_glyphs,
+            font_fallback_unverified,
         },
         rgba,
     ))
@@ -851,6 +840,7 @@ mod macos_ct {
                 out_of_safe_area,
                 missing_glyph_count: missing_glyphs.len(),
                 missing_glyphs,
+                font_fallback_unverified: false,
             };
             Ok((metrics, rgba))
         }
