@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { detectHostOs, previewBackendLabel } from '../../lib/editor/hostPlatform';
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
   import { isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import type {
@@ -63,6 +64,8 @@
     onSelectBranch,
   }: Props = $props();
 
+  const hostOs = detectHostOs();
+  const previewBackend = previewBackendLabel(hostOs);
   const fps = $derived(project.timeline.sequence.fps);
   const seq = $derived(project.timeline.sequence);
   const previewPngUrl = $derived(
@@ -88,7 +91,7 @@
 
     <div class="window-controls">
       <button type="button" class="btn" onclick={onToggleDetached}>
-        {detachedVisible ? '분리 Metal 창 숨기기' : '뷰어 창 열기'}
+        {detachedVisible ? (hostOs === 'macos' ? '분리 Metal 창 숨기기' : '분리 미리보기 창 숨기기') : '뷰어 창 열기'}
       </button>
       <button type="button" class="btn" onclick={onFocusMain}>주 창 포커스</button>
     </div>
@@ -121,9 +124,11 @@
   <div class="stage-box">
     {#if surfaceMode === 'detached' && detachedVisible}
       <div class="detached-active-card">
-        <div class="detached-title">분리 Metal 미리보기 창 활성</div>
+        <div class="detached-title">
+          {hostOs === 'macos' ? '분리 Metal 미리보기 창 활성' : '분리 미리보기 창 활성'}
+        </div>
         <div class="detached-sub">
-          CAMetalLayer 실창에서 {seq.width}×{seq.height} 캔버스를 출력 중입니다. (Esc: 주 창 포커스 복귀)
+          {previewBackend} 실창에서 {seq.width}×{seq.height} 캔버스를 출력 중입니다. (Esc: 주 창 포커스 복귀)
         </div>
         <div class="hud-metrics">
           <span>decode: <strong>{decodeMs.toFixed(2)}ms</strong></span>

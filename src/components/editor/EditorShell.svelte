@@ -38,6 +38,7 @@
     onCompositionEnd,
     onCompositionStart,
   } from '../../lib/editor/imeGuard';
+  import { detectHostOs } from '../../lib/editor/hostPlatform';
   import {
     createCustomKeymapDoc,
     matchAction,
@@ -135,8 +136,9 @@
   let timelineComponent: ReturnType<typeof TimelineDom> | null = $state(null);
   let timelineFocusEl: HTMLDivElement | null = $state(null);
   const imeState = createImeGuardState();
+  const hostOs = detectHostOs();
 
-  const effectiveKeymap = $derived(resolveEffectiveKeymap(activePreset, keymapOverrides));
+  const effectiveKeymap = $derived(resolveEffectiveKeymap(activePreset, keymapOverrides, hostOs));
 
   let disconnectWs: () => void = () => {};
 
@@ -975,7 +977,7 @@
     metaKey?: boolean;
     altKey?: boolean;
   }) {
-    const act = matchAction(ev, effectiveKeymap, true);
+    const act = matchAction(ev, effectiveKeymap, hostOs);
     if (act) {
       await executeAction(act);
     }
@@ -1002,7 +1004,7 @@
       },
       imeState,
       performance.now(),
-      true
+      hostOs
     );
 
     if (guard.action === 'delegate_ime') {
@@ -1018,7 +1020,7 @@
       return;
     }
 
-    const action = matchAction(ev, effectiveKeymap, true);
+    const action = matchAction(ev, effectiveKeymap, hostOs);
     if (!action) return;
     ev.preventDefault();
     void executeAction(action);
@@ -1069,7 +1071,7 @@
         <button type="button" class="tbtn" disabled={!boot.can_redo} onclick={handleRedo}>
           Redo
         </button>
-        <button type="button" class="tbtn primary" onclick={handleSave}>저장 (Cmd+S)</button>
+        <button type="button" class="tbtn primary" onclick={handleSave}>저장 ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)</button>
         <button
           type="button"
           class="tbtn"

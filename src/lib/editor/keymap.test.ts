@@ -2,14 +2,39 @@ import { describe, expect, it } from 'vitest';
 import {
   createCustomKeymapDoc,
   deleteActionIsRipple,
+  eventToBinding,
+  formatBindingBadge,
+  getOsReservedSignatures,
   matchAction,
   parseCustomKeymapDoc,
   resolveEffectiveKeymap,
   validateKeymap,
+  type KeyEventLike,
 } from './keymap';
-import { ACTION_CATALOG, KEYMAP_PRESETS, k, type PresetId } from './keymapPresets';
+import type { HostOs } from './hostPlatform';
+import { ACTION_CATALOG, KEYMAP_PRESETS, k, type ActionId, type KeyBinding, type PresetId } from './keymapPresets';
 
 const ALL_PRESETS: PresetId[] = ['fcp', 'premiere', 'resolve', 'capcut'];
+const ALL_HOST_OSES: HostOs[] = ['macos', 'windows', 'linux'];
+
+function bindingToEvent(b: KeyBinding, hostOs: HostOs): KeyEventLike {
+  if (hostOs === 'macos') {
+    return {
+      code: b.code,
+      metaKey: b.mod,
+      ctrlKey: b.ctrl,
+      shiftKey: b.shift,
+      altKey: b.alt,
+    };
+  }
+  return {
+    code: b.code,
+    metaKey: false,
+    ctrlKey: b.mod || b.ctrl,
+    shiftKey: b.shift,
+    altKey: b.alt,
+  };
+}
 
 describe('keymap 30+7 actions x 4 presets 0-conflict & physical key matching', () => {
   it('verifies all 37 catalog actions exist and have zero conflicts across all 4 presets', () => {
@@ -82,5 +107,129 @@ describe('keymap 30+7 actions x 4 presets 0-conflict & physical key matching', (
     const parsed = parseCustomKeymapDoc(JSON.parse(JSON.stringify(doc)));
     expect(parsed).toEqual(doc);
     expect(validateKeymap(resolveEffectiveKeymap(parsed!.base_preset, parsed!.overrides))).toEqual([]);
+  });
+});
+
+describe('3-OS keymap matrix: 4 presets x 3 OS x all actions 0-conflict & 100% matching', () => {
+  it('resolves every action without conflicts and matches its binding on macOS/Windows/Linux', () => {
+    for (const hostOs of ALL_HOST_OSES) {
+      for (const preset of ALL_PRESETS) {
+        const resolved = resolveEffectiveKeymap(preset, {}, hostOs);
+        expect(validateKeymap(resolved, hostOs), `hostOs=${hostOs} preset=${preset}`).toEqual([]);
+        for (const meta of ACTION_CATALOG) {
+          const binding = resolved[meta.id];
+          expect(binding, `missing binding hostOs=${hostOs} preset=${preset} action=${meta.id}`).not.toBeNull();
+          const matched = matchAction(bindingToEvent(binding!, hostOs), resolved, hostOs);
+          expect(matched, `hostOs=${hostOs} preset=${preset} action=${meta.id}`).toBe(meta.id);
+        }
+      }
+    }
+  });
+
+  it('fixes Ctrl+1/2/3 read-only A/B slots on non-macOS while preserving macOS Ctrl+1/2/3', () => {
+    for (const preset of ALL_PRESETS) {
+      const mac = resolveEffectiveKeymap(preset, {}, 'macos');
+      expect(mac['REV-ORIG']).toEqual(k('Digit1', { ctrl: true }));
+      expect(matchAction({ code: 'Digit1', ctrlKey: true }, mac, 'macos')).toBe('REV-ORIG');
+      expect(matchAction({ code: 'Digit2', ctrlKey: true }, mac, 'macos')).toBe('REV-A');
+      expect(matchAction({ code: 'Digit3', ctrlKey: true }, mac, 'macos')).toBe('REV-B');
+
+      for (const hostOs of ['windows', 'linux'] as HostOs[]) {
+        const resolved = resolveEffectiveKeymap(preset, {}, hostOs);
+        expect(resolved['REV-ORIG']).toEqual(k('Digit1', { mod: true }));
+        expect(matchAction({ code: 'Digit1', ctrlKey: true }, resolved, hostOs)).toBe('REV-ORIG');
+        expect(matchAction({ code: 'Digit2', ctrlKey: true }, resolved, hostOs)).toBe('REV-A');
+        expect(matchAction({ code: 'Digit3', ctrlKey: true }, resolved, hostOs)).toBe('REV-B');
+        // Auxiliary Alt+1/2/3 fallback also resolves without conflicts.
+        expect(matchAction({ code: 'Digit1', altKey: true }, resolved, hostOs)).toBe('REV-ORIG');
+        expect(matchAction({ code: 'Digit2', altKey: true }, resolved, hostOs)).toBe('REV-A');
+        expect(matchAction({ code: 'Digit3', altKey: true }, resolved, hostOs)).toBe('REV-B');
+      }
+    }
+  });
+
+  it('maps Ctrl to mod on non-macOS and preserves Cmd/Ctrl separation on macOS', () => {
+    expect(eventToBinding({ code: 'KeyS', ctrlKey: true }, 'windows')).toEqual({
+      code: 'KeyS',
+      mod: true,
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
+    expect(eventToBinding({ code: 'Digit1', ctrlKey: true }, false)).toEqual({
+      code: 'Digit1',
+      mod: true,
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
+    expect(eventToBinding({ code: 'Digit1', ctrlKey: true }, true)).toEqual({
+      code: 'Digit1',
+      mod: false,
+      ctrl: true,
+      shift: false,
+      alt: false,
+    });
+    expect(eventToBinding({ code: 'KeyS', metaKey: true }, 'macos')).toEqual({
+      code: 'KeyS',
+      mod: true,
+      ctrl: false,
+      shift: false,
+      alt: false,
+    });
+    expect(formatBindingBadge(k('KeyS', { mod: true }), 'macos')).toBe('Cmd+S');
+    expect(formatBindingBadge(k('KeyS', { mod: true }), 'windows')).toBe('Ctrl+S');
+    expect(formatBindingBadge(k('KeyS', { alt: true }), 'linux')).toBe('Alt+S');
+  });
+
+  it('exposes OS-specific reserved signature sets and validates against them', () => {
+    expect([...getOsReservedSignatures('macos')]).toEqual([
+      'M:KeyH',
+      'M:KeyQ',
+      'M:KeyW',
+      'M:KeyM',
+      'M:Space',
+      'C:Space',
+    ]);
+    expect([...getOsReservedSignatures('windows')]).toEqual([
+      'A:F4',
+      'A:Tab',
+      'M:KeyW',
+      'M:KeyQ',
+      'C:A:Delete',
+    ]);
+    expect([...getOsReservedSignatures('linux')]).toEqual([
+      'A:F4',
+      'A:Tab',
+      'S:Space',
+      'M:KeyQ',
+      'M:KeyW',
+    ]);
+
+    const windowsReserved = resolveEffectiveKeymap(
+      'fcp',
+      { 'ACT-14': k('F4', { alt: true }) },
+      'windows'
+    );
+    expect(
+      validateKeymap(windowsReserved, 'windows').some(
+        (c) => c.reason === 'os_reserved' && c.signature === 'A:F4' && c.actionIds.includes('ACT-14')
+      )
+    ).toBe(true);
+
+    const linuxReserved = resolveEffectiveKeymap(
+      'fcp',
+      { 'ACT-14': k('Space', { shift: true }) },
+      'linux'
+    );
+    expect(
+      validateKeymap(linuxReserved, 'linux').some(
+        (c) => c.reason === 'os_reserved' && c.signature === 'S:Space' && c.actionIds.includes('ACT-14')
+      )
+    ).toBe(true);
+
+    // macOS reserved set does not flag Windows/Linux-only signatures.
+    const macCheck = resolveEffectiveKeymap('fcp', { 'ACT-14': k('F4', { alt: true }) }, 'macos');
+    expect(validateKeymap(macCheck, 'macos')).toEqual([]);
   });
 });

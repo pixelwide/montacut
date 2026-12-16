@@ -10,6 +10,7 @@
     toggleDetachedWindow,
   } from '../../lib/editor/api';
   import { createImeGuardState, evaluateImeKeyGuard, onCompositionEnd, onCompositionStart } from '../../lib/editor/imeGuard';
+  import { detectHostOs } from '../../lib/editor/hostPlatform';
   import { sanitizeHumanChecksPending } from '../../lib/editor/u10Review';
   import { defaultShortsHumanChecks } from '../../lib/editor/u11Shorts';
   import {
@@ -64,6 +65,7 @@
   }: Props = $props();
 
   const imeCheck = createImeGuardState();
+  const hostOs = detectHostOs();
   let activeTab = $state<'u07' | 'u08' | 'u10' | 'u11' | 'l2'>('u07');
   let resolvedU10Checks = $derived(sanitizeHumanChecksPending(u10Checks));
   let resolvedU11Checks = $derived(
@@ -94,6 +96,8 @@
         target: e.currentTarget as HTMLElement | null,
       },
       imeCheck,
+      performance.now(),
+      hostOs
     );
     if ((imeCheck.isComposing || e.isComposing) && decision.action === 'allow_shortcut') {
       imeLeakCount += 1;
@@ -379,7 +383,7 @@
             <button type="button" onclick={onToggleReferencePlay}>
               {isPlaying ? '기준 재생 정지' : '60초 기준 재생 시작'}
             </button>
-            <button type="button" onclick={() => void toggleDetachedWindow(true)}>분리 Metal 창 보이기</button>
+            <button type="button" onclick={() => void toggleDetachedWindow(true)}>{hostOs === 'macos' ? '분리 Metal 창 보이기' : '분리 미리보기 창 보이기'}</button>
           </div>
           <div class="card-meta">
             frame={playheadFrame} · av_drift={avDriftMs.toFixed(2)}ms · decode={decodeMs.toFixed(2)}ms · present={presentMs.toFixed(2)}ms
