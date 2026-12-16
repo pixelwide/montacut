@@ -52,6 +52,7 @@
     type PresetId,
   } from '../../lib/editor/keymapPresets';
   import { computeZoomAnchorScroll, formatTimecode, makeRationalTime } from '../../lib/editor/timelineMath';
+  import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
   import type {
     BootstrapResp,
     DiagnosticEnvelope,
@@ -99,6 +100,7 @@
   let scrollPx = $state(0);
   let selectedSubtitleId = $state<string | null>(null);
   let selectedBeatId = $state<string | null>(null);
+  let sourceAssetId = $state<string>('');
 
   let activePreset = $state<PresetId>('fcp');
   let keymapOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
@@ -144,6 +146,9 @@
 
   function applyBootstrap(data: BootstrapResp) {
     boot = data;
+    if (sourceAssetId && !data.project.assets.some((a) => a.asset_id === sourceAssetId)) {
+      sourceAssetId = '';
+    }
     if (data.review_state) {
       reviewState = data.review_state;
       if (
@@ -807,6 +812,29 @@
         });
         return;
       }
+      case 'ACT-14':
+      case 'ACT-15':
+      case 'ACT-16': {
+        const result = buildSourceEditIntent({
+          actionId,
+          fps,
+          assets: boot.project.assets,
+          selectedAssetId: sourceAssetId || null,
+          inPoint: boot.view_state.in_point,
+          outPoint: boot.view_state.out_point,
+          playheadFrame,
+          selectedTrackId: boot.view_state.selected_track_id,
+          selectedClipIds: boot.view_state.selected_clip_ids,
+          clips: boot.project.timeline.clips,
+          newClipIdSuffix: Date.now().toString(36),
+        });
+        if (!result.ok) {
+          statusBanner = result.message;
+          return;
+        }
+        await runKeyboardIntent(result.intent);
+        return;
+      }
       case 'ACT-12':
         toolMode = 'select';
         return;
@@ -1065,6 +1093,20 @@
 
     <div class="toolbar-actions">
       {#if boot}
+        <label class="source-picker">
+          <span>소스</span>
+          <select
+            class="tselect"
+            bind:value={sourceAssetId}
+            aria-label="소스 에셋 선택"
+            data-testid="source-asset-select"
+          >
+            <option value="">소스 에셋 선택…</option>
+            {#each boot.project.assets as asset (asset.asset_id)}
+              <option value={asset.asset_id}>{asset.asset_id} · {asset.role}</option>
+            {/each}
+          </select>
+        </label>
         <button type="button" class="tbtn" disabled={!boot.can_undo} onclick={handleUndo}>
           Undo
         </button>
@@ -1495,6 +1537,22 @@
   .tbtn:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+  .source-picker {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .tselect {
+    background: #1f293b;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 3px 6px;
+    font-size: 11px;
+    max-width: 190px;
   }
   .workspace-grid {
     flex: 1;

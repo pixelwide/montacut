@@ -9,7 +9,7 @@
 
 | 우선순위 | 핵심 문제 | 대표 근거 |
 | --- | --- | --- |
-| **P0** | 전역 단축키가 포커스된 버튼의 Space 활성화를 가로챔 / 키맵에 있는 ACT-14~16이 동작하지 않음 / 자막 Cmd+Enter 확정 힌트와 구현 불일치 | `EditorShell.svelte:753-962`, `986-1033`, `keymapPresets.ts:72-74`, `InspectorPanel.svelte:342` |
+| **P0** | 전역 단축키가 포커스된 버튼의 Space 활성화를 가로챔 / 키맵에 있던 ACT-14~16은 구현 연결 완료(사람 확인 대기: 실사용감) / 자막 Cmd+Enter 확정 힌트와 구현 불일치 | `EditorShell.svelte:753-962`, `986-1033`, `keymapPresets.ts:72-74`, `sourceEditIntents.ts`, `InspectorPanel.svelte:342` |
 | **P0** | 타임라인 클립·트랙 헤더·눈금자가 키보드로 선택/조작 불가(`tabindex="-1"`, 빈 `onkeydown`) | `TimelineDom.svelte:587-598`, `683-688`, `754-760` |
 | **P0** | 모달의 접근 가능한 이름·초기 포커스·포커스 트랩·Esc 닫기 부재, 배경 단축키 차단 부재 | `ExportModal.svelte:99`, `KeymapSettingsModal.svelte:96`, `HumanCheckDrawer.svelte:198`, `EditorShell.svelte:993` |
 | **P0** | 전역 `:focus-visible` 스타일 없음, `textarea`/타임라인은 `outline:none`에 약한 자체 링만 있음 | `app.css:1`, `TimelineDom.svelte:1019-1022` |
@@ -33,7 +33,7 @@
 | 조작 | 키보드만 가능? | 근거/제약 |
 | --- | --- | --- |
 | 재생/정지, J/K/L, ±1f, ±5f, 컷 이동, In/Out, 플레이헤드 분할, 삭제(비리플/리플), 트림/롤 ±1f, 스냅, 줌, Undo/Redo, 저장, HARD_LOCK 토글, 다음/이전 마커, A/B/원안 전환 | 가능(설정 키맵 기준) | `EditorShell.svelte:753-965`; 키맵 UI는 `KeymapSettingsModal.svelte`. 단, 아래 예외 있음. |
-| 삽입(ACT-14), 덮어쓰기(ACT-15), 동일길이 교체(ACT-16) 단축키 | **불가(등록만 됨)** | `ACTION_CATALOG`/프리셋에 존재(`keymapPresets.ts:72-74`)하지만 `executeAction` switch에 `ACT-14/15/16` case가 없다(`EditorShell.svelte:753-962`). 키를 눌러도 no-op. |
+| 삽입(ACT-14), 덮어쓰기(ACT-15), 동일길이 교체(ACT-16) 단축키 | **가능(구현 완료 · 사람 확인 대기: 실사용감)** | `executeAction`에 `ACT-14/15/16` case를 연결하고 상단 툴바에 소스 에셋 선택 컨트롤을 추가했다(`EditorShell.svelte`). 인텐트 조립은 순수 함수 `buildSourceEditIntent`(`src/lib/editor/sourceEditIntents.ts`)로 분리했고 Vitest 단위 테스트가 있다. 소스 미선택·대상 클립 없음·길이 미상은 상태 배너로 안내한다. 실제 키 조작감은 사람 확인 대기다. |
 | 타임라인 클립 선택/해제 | **불가** | `.clip-box`가 `role="button" tabindex="-1"`이고 `onkeydown={() => {}}`(`TimelineDom.svelte:754-760`). Tab 순서에서 빠지고 Enter/Space도 무동작. 일부 편집 동작은 `selectedOrFirstClip()` 폴백(`EditorShell.svelte:734-751`)에 의존하지만 임의 클립을 고를 수 없다. |
 | 트랙 선택 | **불가** | `.track-header`가 `role="button" tabindex="-1"` + 빈 `onkeydown`(`TimelineDom.svelte:683-688`). |
 | 눈금자 스크럽/탐색 | **부분 불가** | 눈금자 `.ruler-lane`이 `role="slider" tabindex="-1"`에 `onpointerdown`만 있고 키보드 핸들러·`aria-label`/`aria-valuetext`가 없다(`TimelineDom.svelte:587-598`). 재생헤드 이동은 전역 단축키/마커 버튼으로만 가능. |
@@ -620,7 +620,7 @@
 
 ### P0 — 키보드/스크린리더 기본 사용성
 
-1. **전역 단축키와 네이티브 컨트롤 충돌 제거:** `BUTTON`/`A`/`SUMMARY`/`[role="button"]` 등 상호작용 요소에 포커스가 있을 때 Space/Arrow 단축키를 양보하거나, 모달이 열려 있으면 배경 단축키를 차단한다. Space로 버튼 활성화가 되도록 하고, 키맵에 있는 ACT-14/15/16을 `executeAction`에 연결하거나 카탈로그에서 제거한다. 자막 `Cmd+Enter`는 실제 저장 동작에 연결하거나 힌트 문구를 고친다.
+1. **전역 단축키와 네이티브 컨트롤 충돌 제거:** `BUTTON`/`A`/`SUMMARY`/`[role="button"]` 등 상호작용 요소에 포커스가 있을 때 Space/Arrow 단축키를 양보하거나, 모달이 열려 있으면 배경 단축키를 차단한다. Space로 버튼 활성화가 되도록 한다. 키맵에 있던 ACT-14/15/16은 `executeAction`에 연결 완료했고(구현 완료 · 사람 확인 대기: 실사용감), 소스 에셋 선택 컨트롤과 순수 인텐트 조립(`src/lib/editor/sourceEditIntents.ts`)을 사용한다. 자막 `Cmd+Enter`는 실제 저장 동작에 연결하거나 힌트 문구를 고친다.
 2. **타임라인 키보드 조작성 확보:** 클립/트랙 헤더를 실제 `<button>` 또는 roving tabindex + Enter/Space 선택으로 만들고, 눈금자 slider에 키보드 Arrow/Home/End, `aria-label`, `aria-valuetext`(타임코드)를 부여한다. 마커 핀에 접근 가능한 텍스트/`aria-label`을 추가한다.
 3. **모달 접근성 일괄 보강:** Export/Keymap/HumanCheck 모달에 `aria-labelledby`, 열 때 초기 포커스(첫 입력 또는 제목), 포커스 트랩/inert, 모든 모달의 Esc 닫기, 닫을 때 트리거(또는 합의된 위치)로 포커스 복원을 적용한다. 키맵 "변경" 시 캡처 입력으로 포커스를 자동 이동하고, HumanCheck 탭에 tablist/tab/tabpanel+`aria-selected`, A/B/토글에 `aria-pressed`/`aria-expanded`를 추가한다.
 4. **포커스 링 일관화:** 모든 인터랙티브 요소에 `:focus-visible` 기반 2px 이상 고대비 outline + offset을 적용하고, `textarea`/`.tl-viewport`의 `outline:none` 의존을 없앤다. 다크/라이트 양쪽에서 실제 가시성 확인(미확인 항목).
