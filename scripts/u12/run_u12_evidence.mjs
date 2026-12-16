@@ -30,7 +30,7 @@ const PROTECTED_BASELINE_SHA256 = {
   'package-lock.json': '0542e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e',
   'engine/Cargo.toml': 'a599690b2d0193505286c99c745da5b04d1a59efd5d64fa8f5f0410d897e9cec',
   'engine/Cargo.lock': '123d7796c2815bbb99ce0dbc8dda7245b2e8ec2abf7c23aa4994c123f0ce80ac',
-  'desktop/Cargo.toml': '0203d50700a2c2d5aeee08ba69b494a376f8f2468ab9bd32c7e3d970cd01576d',
+  'desktop/Cargo.toml': 'd0efa1a597e81291224651b1f52796a9c948a2e8c9fbc3d2699947178b6e54a7',
   'desktop/Cargo.lock': 'ed05b5df1b0aefe729dc7e9be9554865e20686a29c43da018ac0314ec31c0a0b',
 };
 

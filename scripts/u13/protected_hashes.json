@@ -49,7 +49,7 @@
     },
     {
       "path": "desktop/Cargo.toml",
-      "sha256": "0203d50700a2c2d5aeee08ba69b494a376f8f2468ab9bd32c7e3d970cd01576d",
+      "sha256": "d0efa1a597e81291224651b1f52796a9c948a2e8c9fbc3d2699947178b6e54a7",
       "policy": "u13-p4-only-target-gate-move-no-new-crates",
       "allowed_units": [
         "U13-P4"

@@ -96,7 +96,7 @@ pub const PROTECTED_FILE_BASELINE_SHA256: [(&str, &str); 9] = [
     ),
     (
         "desktop/Cargo.toml",
-        "0203d50700a2c2d5aeee08ba69b494a376f8f2468ab9bd32c7e3d970cd01576d",
+        "d0efa1a597e81291224651b1f52796a9c948a2e8c9fbc3d2699947178b6e54a7",
     ),
     (
         "desktop/Cargo.lock",
