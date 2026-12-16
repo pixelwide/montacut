@@ -813,7 +813,7 @@ pub fn run_u12_r01_htp_full_song(
     let full_valid = validate_project(&v0_full).is_empty();
     let full_recipe = build_render_recipe(&v0_full).map_err(|e| format!("R01 full recipe: {e}"))?;
     let full_gate = check_pre_render_gate(&v0_full, &full_recipe, htp_full_copy);
-    let full_pre_gate_ok = full_gate.ok && full_gate.diagnostics.is_empty();
+    let full_pre_gate_ok = full_gate.is_ok();
 
     let (isolated_rejected_ok, isolated_state_unchanged) = if let Some(iso) = &isolated_asset {
         let target_len = slot_infos[1].3 - slot_infos[1].2;
