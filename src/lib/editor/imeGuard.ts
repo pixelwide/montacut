@@ -1,3 +1,32 @@
+import type { HostOs } from './hostPlatform';
+
+export type ImePlatformProfile = 'macos-wkwebview' | 'windows-webview2' | 'linux-webkitgtk';
+
+type ProfileOrHostOs = ImePlatformProfile | HostOs | boolean;
+
+export function getImePlatformProfile(hostOs: HostOs): ImePlatformProfile {
+  if (hostOs === 'windows') return 'windows-webview2';
+  if (hostOs === 'linux') return 'linux-webkitgtk';
+  return 'macos-wkwebview';
+}
+
+export function imeProfileForHostOs(hostOs: HostOs): ImePlatformProfile {
+  return getImePlatformProfile(hostOs);
+}
+
+function normalizeImeProfile(value: ProfileOrHostOs | undefined): ImePlatformProfile {
+  if (value === undefined) return 'macos-wkwebview';
+  if (typeof value === 'boolean') return value ? 'macos-wkwebview' : 'windows-webview2';
+  if (value === 'macos' || value === 'windows' || value === 'linux') {
+    return getImePlatformProfile(value);
+  }
+  return value;
+}
+
+export function getPostCompositionGhostMs(profile: ImePlatformProfile): number {
+  return profile === 'linux-webkitgtk' ? 50 : COMPOSITION_END_GHOST_MS;
+}
+
 export interface TargetElementLike {
   tagName?: string;
   isContentEditable?: boolean;
@@ -11,6 +40,7 @@ export interface KeyGuardEventLike {
   isComposing?: boolean;
   metaKey?: boolean;
   ctrlKey?: boolean;
+  shiftKey?: boolean;
   target?: TargetElementLike | null;
 }
 
@@ -59,30 +89,39 @@ export type GuardDecision =
   | { action: 'allow_shortcut' };
 
 /**
- * 3-layer Korean 2-set IME guard for macOS WKWebView:
+ * 3-layer Korean 2-set IME guard with 3-OS profiles:
+ * - macos-wkwebview: 30ms post-compositionend ghost guard (existing behavior preserved).
+ * - windows-webview2: HangulMode/Lang1/Process/keyCode 229 + 30ms post-compositionend guard.
+ * - linux-webkitgtk: Shift+Space IME toggle leak guard + 50ms post-compositionend guard.
  * Layer 1: Focus gate on INPUT/TEXTAREA/SELECT/[contenteditable="true"].
- * Layer 2: Active IME composition (`state.isComposing`, `ev.isComposing`, `keyCode===229`, `key==='Process'`).
- * Layer 3: 30ms post-compositionend ghost Enter/Space/Escape suppression.
+ * Layer 2: Active IME composition / OS-specific IME key signals.
+ * Layer 3: Post-compositionend ghost Enter/Space/Escape suppression.
  */
 export function evaluateImeKeyGuard(
   ev: KeyGuardEventLike,
   state: ImeGuardState,
   nowMs = performance.now(),
-  isMac = true
+  profileOrIsMac: ProfileOrHostOs = 'macos-wkwebview'
 ): GuardDecision {
+  const profile = normalizeImeProfile(profileOrIsMac);
+  const isMac = profile === 'macos-wkwebview';
+
   // Layer 2 must run first so composition Escape/Enter/Space delegates cleanly to OS IME
   if (
     state.isComposing ||
     ev.isComposing === true ||
     ev.keyCode === 229 ||
-    ev.key === 'Process'
+    ev.key === 'Process' ||
+    (profile === 'windows-webview2' && (ev.key === 'HangulMode' || ev.key === 'Lang1')) ||
+    (profile === 'linux-webkitgtk' && ev.code === 'Space' && ev.shiftKey === true)
   ) {
     return { action: 'delegate_ime', reason: 'layer2_composing' };
   }
 
-  // Layer 3 blocks WKWebView's stray post-compositionend Enter/Space/Escape within 30ms
+  // Layer 3 blocks stray post-compositionend Enter/Space/Escape (30ms mac/win, 50ms linux)
   const sinceEnd = nowMs - state.lastCompositionEndMs;
-  if (sinceEnd >= 0 && sinceEnd <= COMPOSITION_END_GHOST_MS && GHOST_GUARD_CODES.has(ev.code)) {
+  const ghostMs = getPostCompositionGhostMs(profile);
+  if (sinceEnd >= 0 && sinceEnd <= ghostMs && GHOST_GUARD_CODES.has(ev.code)) {
     return { action: 'delegate_ime', reason: 'layer3_post_composition_ghost' };
   }
 

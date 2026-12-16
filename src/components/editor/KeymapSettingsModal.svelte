@@ -5,6 +5,7 @@
     resolveEffectiveKeymap,
     validateKeymap,
   } from '../../lib/editor/keymap';
+  import { detectHostOs } from '../../lib/editor/hostPlatform';
   import {
     ACTION_CATALOG,
     PRESET_LABELS,
@@ -22,6 +23,7 @@
   }
 
   let { open, preset, overrides, onApply, onClose }: Props = $props();
+  const hostOs = detectHostOs();
 
   let draftPreset = $state<PresetId>('fcp');
   let draftOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
@@ -37,8 +39,8 @@
     }
   });
 
-  const effective = $derived(resolveEffectiveKeymap(draftPreset, draftOverrides));
-  const conflicts = $derived(validateKeymap(effective));
+  const effective = $derived(resolveEffectiveKeymap(draftPreset, draftOverrides, hostOs));
+  const conflicts = $derived(validateKeymap(effective, hostOs));
 
   function handlePresetChange(next: PresetId) {
     draftPreset = next;
@@ -52,18 +54,22 @@
       capturingActionId = null;
       return;
     }
-    const candidate = eventToBinding(ev, true);
-    const trial = resolveEffectiveKeymap(draftPreset, {
-      ...draftOverrides,
-      [actionId]: candidate,
-    });
-    const trialConflicts = validateKeymap(trial);
+    const candidate = eventToBinding(ev, hostOs);
+    const trial = resolveEffectiveKeymap(
+      draftPreset,
+      {
+        ...draftOverrides,
+        [actionId]: candidate,
+      },
+      hostOs
+    );
+    const trialConflicts = validateKeymap(trial, hostOs);
     if (trialConflicts.length > 0) {
       const c = trialConflicts[0];
       conflictMessage =
         c.reason === 'os_reserved'
-          ? `OS 예약 키 금지: ${formatBindingBadge(candidate)}`
-          : `충돌 차단 (${formatBindingBadge(candidate)}): ${c.actionIds.join(', ')}`;
+          ? `OS 예약 키 금지: ${formatBindingBadge(candidate, hostOs)}`
+          : `충돌 차단 (${formatBindingBadge(candidate, hostOs)}): ${c.actionIds.join(', ')}`;
       return;
     }
     draftOverrides = { ...draftOverrides, [actionId]: candidate };
@@ -146,7 +152,7 @@
                       onkeydown={(e) => handleCaptureKeydown(e, item.id)}
                     />
                   {:else}
-                    <kbd>{formatBindingBadge(effective[item.id])}</kbd>
+                    <kbd>{formatBindingBadge(effective[item.id], hostOs)}</kbd>
                   {/if}
                 </td>
                 <td>
