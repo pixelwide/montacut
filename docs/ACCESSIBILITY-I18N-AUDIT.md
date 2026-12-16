@@ -9,7 +9,7 @@
 
 | 우선순위 | 핵심 문제 | 대표 근거 |
 | --- | --- | --- |
-| **P0** | 전역 단축키가 포커스된 버튼의 Space 활성화를 가로챔 / 키맵에 있던 ACT-14~16은 구현 연결 완료(사람 확인 대기: 실사용감) / 자막 Cmd+Enter 확정 힌트와 구현 불일치 | `EditorShell.svelte:753-962`, `986-1033`, `keymapPresets.ts:72-74`, `sourceEditIntents.ts`, `InspectorPanel.svelte:342` |
+| **P0** | 전역 단축키가 포커스된 버튼의 Space 활성화를 가로챔 / 키맵에 있던 ACT-14~16은 구현 연결 완료(사람 확인 대기: 실사용감) / 자막 Cmd+Enter 확정 힌트와 구현 불일치 — **구현 완료(사람 확인 대기: 실사용감)** (인터랙티브 요소 Space/Enter 양보 `shortcutFocusGuard.ts`, 자막 `Cmd/Ctrl+Enter` 확정 연결) | `EditorShell.svelte`, `shortcutFocusGuard.ts`, `keymapPresets.ts`, `sourceEditIntents.ts`, `InspectorPanel.svelte` |
 | **P0** | 타임라인 클립·트랙 헤더·눈금자가 키보드로 선택/조작 불가(`tabindex="-1"`, 빈 `onkeydown`) — **구현 완료(사람 확인 대기: 실사용감)** (클립 방향키/Home/End 선택, `aria-label`·`aria-pressed`, 트랙 헤더·눈금자 키보드 경로, 순수 함수 `timelineKeyboardNav.ts`) | `TimelineDom.svelte`, `timelineKeyboardNav.ts` |
 | **P0** | 모달의 접근 가능한 이름·초기 포커스·포커스 트랩·Esc 닫기 부재, 배경 단축키 차단 부재 — **구현 완료(사람 확인 대기: 실사용감)** (`modalA11y.ts`, Export/Keymap/HumanCheck/Conflict 모달, `EditorShell` 모달 열림 중 전역 단축키 차단) | `ExportModal.svelte:99`, `KeymapSettingsModal.svelte:96`, `HumanCheckDrawer.svelte:198`, `EditorShell.svelte:993` |
 | **P0** | 전역 `:focus-visible` 스타일 없음, `textarea`/타임라인은 `outline:none`에 약한 자체 링만 있음 — **구현 완료(사람 확인 대기: 실사용감)** (`app.css` 전역 링, `textarea`/`.tl-viewport` 보정) | `app.css:1`, `TimelineDom.svelte:1019-1022` |
@@ -25,7 +25,8 @@
 ### 2.1 전역 단축키 구조
 
 - `EditorShell.svelte:1047`의 `<svelte:window onkeydown={handleWindowKeydown} />`가 모든 키다운을 받고, `matchAction(ev, effectiveKeymap, hostOs)`로 동작을 찾으면 `ev.preventDefault()` 후 `executeAction(action)`을 실행한다(`EditorShell.svelte:986-1033`).
-- 텍스트 입력(`INPUT`/`TEXTAREA`/`SELECT`/contenteditable)에 포커스가 있으면 IME 가드가 `Esc`(블러), `Cmd/Ctrl+Enter`(확정), 그 외 단축키 무시로 분기한다(`imeGuard.ts:117-141`, `EditorShell.svelte:1005-1023`).
+- 텍스트 입력(`INPUT`/`TEXTAREA`/`SELECT`/contenteditable)에 포커스가 있으면 IME 가드가 `Esc`(블러), `Cmd/Ctrl+Enter`(확정), 그 외 단축키 무시로 분기한다(`imeGuard.ts`, `EditorShell.svelte`).
+- 포커스된 인터랙티브 요소(`BUTTON`/`A`/`INPUT`/`TEXTAREA`/`SELECT`/`SUMMARY`/contenteditable, `role="button"`·`link`·`checkbox`·`slider` 등)에서 발생한 `Space`/`Enter`는 순수 함수 `shouldDeferShortcutToInteractiveTarget`(`src/lib/editor/shortcutFocusGuard.ts`)이 전역 단축키 처리 전에 양보한다. 타임라인 뷰포트(`role="application"`)와 일반 컨테이너에서는 기존 전역 단축키가 그대로 동작한다.
 - 모달(Conflict/Keymap/Export/HumanCheck)이 하나라도 열려 있으면 창 단축키 핸들러가 즉시 반환해 배경 단축키를 차단한다. Esc 닫기와 모달 내부 입력은 `modalA11y`와 네이티브 컨트롤로 동작한다(`EditorShell.svelte`).
 
 ### 2.2 조작별 판정
@@ -45,8 +46,8 @@
 | 모달 닫기 | **구현 완료(사람 확인 대기: 실사용감)** | 공통 `modalA11y` 액션이 모든 모달(Export/Keymap/HumanCheck/Conflict)에서 Esc 닫기 콜백을 실행한다. Keymap 캡처 입력의 Esc는 기존대로 캡처만 취소한다(`stopPropagation`). ConflictModal은 기존 선택/재생헤드/타임라인 포커스 복원 흐름을 유지한다. |
 | 모달 열기 후 조작 | **구현 완료(사람 확인 대기: 실사용감)** | `modalA11y`가 열릴 때 첫 포커스 가능 요소(또는 지정 요소)로 이동, Tab/Shift+Tab 트랩, 닫힐 때 열기 전 포커스 복원을 수행한다. 모든 모달이 열린 동안 `EditorShell` 전역 단축키 핸들러가 배경 조작을 차단한다. |
 | 키맵 새 단축키 캡처 | 부분 | "변경" 클릭 시 캡처 `<input>`이 나타나지만 `autofocus`/프로그램적 포커스 이동이 없다(`KeymapSettingsModal.svelte:145-176`). 키보드 사용자는 입력으로 직접 Tab/Shift+Tab 해야 한다. |
-| 자막 `Cmd+Enter` 확정 | **불일치** | placeholder는 `Cmd+Enter 확정`을 안내(`InspectorPanel.svelte:342`)하지만 `commit_input`은 아무 동작 없이 반환되어 저장을 호출하지 않는다(`EditorShell.svelte:1019-1021`). |
-| 포커스된 버튼의 Space 활성화 | **부분 불가** | 버튼은 `isTextInputTarget`이 아니라 단축키 대상이 된다. Space는 ACT-01(재생/일시정지)로 `preventDefault`되어 버튼 클릭이 가로채진다(`keymapPresets.ts:144`, `EditorShell.svelte:1024-1028`). Enter는 바인딩이 없어 동작. `INPUT` 체크박스는 텍스트 입력으로 분류되어 영향 없음. |
+| 자막 `Cmd/Ctrl+Enter` 확정 | **구현 완료(사람 확인 대기: 실사용감)** | 자막 textarea placeholder가 `Cmd/Ctrl+Enter 확정 / Esc 블러`를 안내하고, textarea `onkeydown`에서 Cmd 또는 Ctrl+Enter(IME 조합 중 제외)로 `saveSubtitle()`을 호출해 `UpdateSubtitle`을 전송한다(`InspectorPanel.svelte`). |
+| 포커스된 버튼의 Space 활성화 | **구현 완료(사람 확인 대기: 실사용감)** | `shouldDeferShortcutToInteractiveTarget`이 포커스된 인터랙티브 요소의 Space/Enter를 전역 단축키보다 먼저 양보해 네이티브 버튼/링크 활성화와 텍스트 입력을 보존한다(`shortcutFocusGuard.ts`). 인터랙티브 요소가 아닌 타임라인 뷰포트·일반 영역에서는 Space가 ACT-01(재생/일시정지)로 그대로 동작하고, 타임라인 클립·트랙 헤더의 로컬 Enter/Space 선택과도 충돌하지 않는다. |
 | 모달/드로어 탭 전환 | 가능 | HumanCheckDrawer 탭은 `<button>`(`HumanCheckDrawer.svelte:207-246`)이나 ARIA 탭 패턴은 아님. |
 | 마그네틱 전환 확인 | 부분 | 확인 바는 버튼이지만 열릴 때 포커스 이동이 없고, Esc로 취소되지 않는다(`TimelineDom.svelte:558-570`; AUX-ESC는 conflict/keymap/drag만 처리 `EditorShell.svelte:940-958`). |
 
@@ -620,7 +621,7 @@
 
 ### P0 — 키보드/스크린리더 기본 사용성
 
-1. **전역 단축키와 네이티브 컨트롤 충돌 제거:** `BUTTON`/`A`/`SUMMARY`/`[role="button"]` 등 상호작용 요소에 포커스가 있을 때 Space/Arrow 단축키를 양보하거나, 모달이 열려 있으면 배경 단축키를 차단한다. Space로 버튼 활성화가 되도록 한다. 키맵에 있던 ACT-14/15/16은 `executeAction`에 연결 완료했고(구현 완료 · 사람 확인 대기: 실사용감), 소스 에셋 선택 컨트롤과 순수 인텐트 조립(`src/lib/editor/sourceEditIntents.ts`)을 사용한다. 자막 `Cmd+Enter`는 실제 저장 동작에 연결하거나 힌트 문구를 고친다.
+1. **전역 단축키와 네이티브 컨트롤 충돌 제거 — 구현 완료(사람 확인 대기: 실사용감):** 순수 함수 `shouldDeferShortcutToInteractiveTarget`(`src/lib/editor/shortcutFocusGuard.ts`)과 Vitest 단위 테스트로 `BUTTON`/`A`/`INPUT`/`TEXTAREA`/`SELECT`/`SUMMARY`/contenteditable 및 `role="button"`·`link`·`checkbox`·`slider` 등 상호작용 요소에 포커스가 있을 때 Space/Enter를 전역 단축키가 가로채지 않게 했다. 타임라인 뷰포트·일반 영역에서는 기존 Space 재생 등 전역 단축키가 그대로 동작한다. 모달이 열려 있으면 배경 단축키를 차단한다. 키맵에 있던 ACT-14/15/16은 `executeAction`에 연결 완료했고(구현 완료 · 사람 확인 대기: 실사용감), 소스 에셋 선택 컨트롤과 순수 인텐트 조립(`src/lib/editor/sourceEditIntents.ts`)을 사용한다. 자막 확정은 `Cmd/Ctrl+Enter`를 실제 `UpdateSubtitle` 저장에 연결하고 힌트 문구를 일치시켰다(`InspectorPanel.svelte`). 실제 키보드·스크린리더 조작감은 사람 확인 대기다.
 2. **타임라인 키보드 조작성 확보 — 구현 완료(사람 확인 대기: 실사용감):** 클립은 타임라인 뷰포트 포커스에서 방향키(좌/우 같은 트랙 이웃, 상/하 시간 겹침 클립)·Home/End 선택 이동과 roving `tabindex`, `aria-label`(이름·트랙·시작·길이), `aria-pressed`를 제공하고 Enter/Space로 선택한다. 순수 이동 판정은 `src/lib/editor/timelineKeyboardNav.ts`와 Vitest 단위 테스트로 분리했다. 트랙 헤더는 `tabindex=0`+`aria-label`/`aria-pressed`+Enter/Space, 눈금자 slider는 `tabindex=0`+`aria-label`/`aria-valuetext`+Arrow/Page/Home/End를 지원한다. 남은 선택 보강: 마커 핀 `aria-label`, 클립 에지/롤 핸들 직접 키보드 조작(현재 ACT-19~22로 간접 대체), 면도날 임의 위치 분할, 실제 스크린리더·키보드 실조작 확인.
 3. **모달 접근성 일괄 보강 — 구현 완료(사람 확인 대기: 실사용감):** 공통 `src/lib/editor/modalA11y.ts`(순수 포커스 가능 요소 수집 + Svelte 액션)를 Export/Keymap/HumanCheck/Conflict 모달에 적용했다. `aria-labelledby`, 열 때 초기 포커스, Tab/Shift+Tab 트랩, 모든 모달의 Esc 닫기, 닫힐 때 열기 전 포커스 복원, 모달 열림 중 `EditorShell` 배경 단축키 차단을 구현했다. 남은 선택 보강(별도 항목): 키맵 "변경" 시 캡처 입력 자동 포커스, HumanCheck 탭 `tablist/tab/tabpanel`+`aria-selected`, A/B/토글 `aria-pressed`/`aria-expanded`.
 4. **포커스 링 일관화 — 구현 완료(사람 확인 대기: 실사용감):** `src/app.css`에 전역 `:focus-visible` 2px outline + offset을 추가하고(라이트 `var(--green)`, 다크 `.editor-root` 밝은 링), `textarea:focus-visible`와 `.tl-viewport:focus-visible`에 자체 링을 보정했다. 다크/라이트 양쪽 실제 가시성은 사람 확인 대기다.

@@ -39,6 +39,7 @@
     onCompositionStart,
   } from '../../lib/editor/imeGuard';
   import { detectHostOs } from '../../lib/editor/hostPlatform';
+  import { shouldDeferShortcutToInteractiveTarget } from '../../lib/editor/shortcutFocusGuard';
   import {
     createCustomKeymapDoc,
     matchAction,
@@ -1042,6 +1043,16 @@
       return;
     }
     if (guard.action === 'ignore_shortcut' || guard.action === 'commit_input') {
+      return;
+    }
+
+    // Let focused buttons/links/role=button controls handle native Space/Enter activation.
+    if (
+      shouldDeferShortcutToInteractiveTarget(
+        { code: ev.code, key: ev.key },
+        ev.target as HTMLElement | null
+      )
+    ) {
       return;
     }
 
