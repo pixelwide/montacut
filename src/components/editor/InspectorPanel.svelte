@@ -180,6 +180,15 @@
     });
   }
 
+  function handleSubtitleTextareaKeydown(ev: KeyboardEvent) {
+    if (ev.isComposing || ev.keyCode === 229) return;
+    if (!(ev.metaKey || ev.ctrlKey) || ev.altKey || ev.shiftKey) return;
+    if (ev.code !== 'Enter' && ev.code !== 'NumpadEnter' && ev.key !== 'Enter') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    saveSubtitle();
+  }
+
   function addSubtitleAtPlayhead() {
     const subTrack = project.timeline.tracks.find((t) => t.kind === 'subtitle');
     if (!subTrack) return;
@@ -339,7 +348,8 @@
         bind:value={subTextDraft}
         oncompositionstart={onImeCompositionStart}
         oncompositionend={onImeCompositionEnd}
-        placeholder="한글 자막 입력 (Cmd+Enter 확정 / Esc 블러)"
+        onkeydown={handleSubtitleTextareaKeydown}
+        placeholder="한글 자막 입력 (Cmd/Ctrl+Enter 확정 / Esc 블러)"
       ></textarea>
       <div class="btn-row">
         <button type="button" class="btn primary" onclick={saveSubtitle}>자막 적용 (UpdateSubtitle)</button>
