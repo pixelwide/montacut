@@ -171,7 +171,7 @@ montacut-cli ingest \
 
 ## 6. 키맵 프리셋 (FCP / Premiere / Resolve / CapCut)
 
-**구현 상태: 구현됨(4개 프리셋·커스텀 키맵·충돌 검증·macOS 한글 IME 가드) / 사람 확인 대기(실사용감, Windows·Linux IME, Resolve ACT-16 표기 정합)**
+**구현 상태: 구현됨(4개 프리셋·커스텀 키맵·충돌 검증·macOS 한글 IME 가드) / 사람 확인 대기(실사용감, Windows·Linux IME)**
 
 - 상단 **키맵: <프리셋명>**을 열고 `Final Cut Pro`·`Premiere Pro`·`DaVinci Resolve`·`CapCut` 중에서 고른다. 30개 핵심 동작 + 4개 보조 + 3개 고정 A/B 읽기 전용 = 37개 동작을 표시한다.
 - **변경**을 누르고 새 키를 누르면 물리 키 코드(`KeyboardEvent.code`)로 캡처된다. `Esc`로 취소, **기본복원**으로 해당 동작의 프리셋 기본값 복원, **모든 커스텀 초기화**로 전체 초기화. 중복 바인딩이나 OS 예약 조합은 저장 전에 차단된다.
@@ -179,7 +179,7 @@ montacut-cli ingest \
 - 기본 삭제(`ACT-17`, `Backspace`)는 항상 비리플(갭 유지)이고, 리플 삭제는 `Shift+Backspace`(`ACT-18`)로 명시할 때만 일어난다. 프리셋을 바꿔도 이 규칙과 `magnetic_mode` OFF는 변하지 않는다.
 - 한글 IME 3중 가드: 조합 중에는 IME에 위임, 텍스트 입력 포커스에서는 `Esc`가 입력 블러/`Cmd+Enter`가 확정, 조합 종료 직후 30ms 고스트 키를 차단한다. macOS WKWebView 기준이며 Windows WebView2/Linux WebKitGTK 프로파일은 실기 미검증이다.
 - Windows/Linux에서는 `Cmd`가 `Ctrl`(주 모디파이어)로 매핑되고, 고정 A/B는 `Ctrl+1/2/3`(또는 보조 `Alt+1/2/3`)로 동작한다.
-- **주의(사람 확인 대기):** `scripts/keymap/presets/resolve.json`의 `ACT-16`은 `Shift+R`인데 앱 내장 런타임(`src/lib/editor/keymapPresets.ts`)과 `docs/KEYMAP-UX-SPEC.md`는 `F11`이다. 어느 쪽을 정본으로 맞출지 정리가 필요하다.
+- Resolve `ACT-16`은 프리셋 JSON·앱 런타임(`src/lib/editor/keymapPresets.ts`)·`docs/KEYMAP-UX-SPEC.md` 모두 `F11`로 정합 완료되었다.
 - 전체 대조표는 [KEYMAP-REFERENCE.md](KEYMAP-REFERENCE.md)를 본다. 프리셋 검증기:
 ```sh
 node scripts/keymap/validate_keymap_presets.mjs --text
@@ -271,7 +271,7 @@ montacut-cli render \
 | 후보 적용 버튼이 비활성 | `STALE` 브런치면 **현재 개정 기준 재비교** 후 다시 선택. `<=3f` 플래시는 허용 체크 필요. `SingleSolution`은 B 비활성 | 구현됨 |
 | 한글 입력 중 단축키 오동작 | 텍스트 입력 중에는 `Esc`(블러)/`Cmd+Enter`(확정) 외 단축키가 무시되고 조합 중에는 IME에 위임된다. 문제가 재현되면 H-01 IME 확인 상자에서 누수 횟수를 기록 | 구현됨 / Windows·Linux 사람 확인 대기 |
 | 키맵이 저장되지 않음 | 중복 바인딩 또는 OS 예약 조합(`Cmd+H/Q/W/M/Space`, `Ctrl+Space` 등) 충돌 확인. **기본복원** 또는 **모든 커스텀 초기화** 후 저장 | 구현됨 |
-| Resolve `ACT-16`이 기대와 다름 | 프리셋 JSON은 `Shift+R`, 앱 런타임은 `F11`로 서로 다르다. 현재는 커스텀 키맵으로 `F11` 또는 `Shift+R`을 명시 지정 | 사람 확인 대기(정합 필요) |
+| Resolve `ACT-16`이 기대와 다름 | 프리셋 JSON·앱 런타임 모두 `F11`로 정합 완료. 다른 키를 쓰려면 커스텀 키맵으로 명시 지정 | 구현됨(정합 완료) |
 | 저장 후 이어서 작업 | 툴바 저장은 세대 스냅샷을 만든다. 재실행 시 `--store-dir`로 기존 저장소를 연다. 화면 재열기 버튼은 아직 없어 API/재실행 경로를 쓴다 | 구현됨 / UI 버튼 예정 |
 | 손상된 저장본 | 손상본은 보존된다. `/reference`에서는 원본을 내려받거나 확인 후 직접 지울 수 있다. 프로젝트 저장소는 마지막 정상 세대 복구 경로를 사용한다 | 구현됨 |
 | 자막 검사 실패 | 3줄 이하로 줄바꿈, Safe Area 안으로 배치, 글리프 누락 확인. Windows/Linux 폰트 래스터는 미검증 | 구현됨 / Windows·Linux 사람 확인 대기 |

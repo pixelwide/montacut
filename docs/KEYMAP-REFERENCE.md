@@ -11,7 +11,7 @@
 | 4개 프리셋 JSON(37개 동작)과 스키마·중복·예약 키 검증기 | **구현됨** |
 | 앱 내 프리셋 선택·커스텀 캡처·충돌 차단·`montacut.keymap.v1` 저장 | **구현됨** |
 | 실제 조작감(`H-04`), 한글 IME(`H-01`, `M-03`), Windows/Linux 실기 IME·예약 키 | **사람 확인 대기** |
-| Resolve `ACT-16` JSON(`Shift+R`)과 앱 런타임(`F11`) 표기 정합 | **사람 확인 대기(정합 필요)** |
+| Resolve `ACT-16` JSON과 앱 런타임(`F11`) 표기 정합 | **구현됨(정합 완료)** |
 
 ## 표기 규칙
 
@@ -40,7 +40,7 @@
 | `ACT-13` | tool | 면도날 도구 | `B` | `C` | `B` | `B` |
 | `ACT-14` | edit | 삽입 편집 (Insert) | `W` | `,` | `F9` | `W` |
 | `ACT-15` | edit | 덮어쓰기 편집 (Overwrite) | `D` | `.` | `F10` | `D` |
-| `ACT-16` | edit | 동일길이 교체 (Replace) | `Shift+R` | `Shift+R` | `Shift+R` | `Shift+R` |
+| `ACT-16` | edit | 동일길이 교체 (Replace) | `Shift+R` | `Shift+R` | `F11` | `Shift+R` |
 | `ACT-17` | edit | 삭제 (비리플·갭 유지) | `Backspace` | `Backspace` | `Backspace` | `Backspace` |
 | `ACT-18` | edit | 리플 삭제 (명시 선택) | `Shift+Backspace` | `Shift+Backspace` | `Shift+Backspace` | `Shift+Backspace` |
 | `ACT-19` | edit | 에지 -1f 트림 | `[` | `[` | `[` | `[` |
@@ -68,14 +68,13 @@
 | 프리셋 | `fcp.json`과 다른 바인딩 |
 | --- | --- |
 | `premiere` | `ACT-11` `Cmd+B`→`Cmd+K`, `ACT-12` `A`→`V`, `ACT-13` `B`→`C`, `ACT-14` `W`→`,`, `ACT-15` `D`→`.`, `ACT-23` `N`→`S` |
-| `resolve` | `ACT-14` `W`→`F9`, `ACT-15` `D`→`F10` |
+| `resolve` | `ACT-14` `W`→`F9`, `ACT-15` `D`→`F10`, `ACT-16` `Shift+R`→`F11` |
 | `capcut` | 없음 (`fcp.json`과 37개 바인딩 동일) |
 
-## 알려진 불일치 (사람 확인 대기)
+## 정합 완료
 
-- `scripts/keymap/presets/resolve.json`의 `ACT-16`은 `Shift+R`이다.
-- 반면 앱 내장 런타임 `src/lib/editor/keymapPresets.ts`의 `resolve['ACT-16']`은 `F11`이고, `docs/KEYMAP-UX-SPEC.md` 표도 `F11`로 적는다.
-- 이 문서는 지시에 따라 **프리셋 JSON을 기준**으로 표를 작성했다. 실제 앱에서 Resolve 프리셋을 선택하면 런타임 값(`F11`)이 적용되므로, 정본 정합이 필요하다.
+- `scripts/keymap/presets/resolve.json`의 `ACT-16`을 정본인 `F11`로 맞췄다. 앱 내장 런타임 `src/lib/editor/keymapPresets.ts`와 `docs/KEYMAP-UX-SPEC.md` 표도 `F11`이다.
+- 4개 프리셋 JSON 전 액션과 런타임 프리셋의 일치 여부는 `src/lib/editor/keymap.test.ts`가 검증한다.
 
 ## 충돌·예약 키 규칙
 

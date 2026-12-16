@@ -95,7 +95,7 @@
     },
     {
       "id": "ACT-16",
-      "combo": "Shift+R",
+      "combo": "F11",
       "category": "edit",
       "description": "동일길이 교체 (Replace)"
     },

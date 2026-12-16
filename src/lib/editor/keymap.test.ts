@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   createCustomKeymapDoc,
@@ -17,6 +19,25 @@ import { ACTION_CATALOG, KEYMAP_PRESETS, k, type ActionId, type KeyBinding, type
 const ALL_PRESETS: PresetId[] = ['fcp', 'premiere', 'resolve', 'capcut'];
 const ALL_HOST_OSES: HostOs[] = ['macos', 'windows', 'linux'];
 
+function bindingToCombo(b: KeyBinding): string {
+  const parts: string[] = [];
+  if (b.mod) parts.push('Cmd');
+  if (b.ctrl) parts.push('Ctrl');
+  if (b.alt) parts.push('Alt');
+  if (b.shift) parts.push('Shift');
+  let key = b.code;
+  if (key.startsWith('Key')) key = key.slice(3);
+  else if (key.startsWith('Digit')) key = key.slice(5);
+  else if (key === 'Comma') key = ',';
+  else if (key === 'Period') key = '.';
+  else if (key === 'Equal') key = '=';
+  else if (key === 'Minus') key = '-';
+  else if (key === 'BracketLeft') key = '[';
+  else if (key === 'BracketRight') key = ']';
+  parts.push(key);
+  return parts.join('+');
+}
+
 function bindingToEvent(b: KeyBinding, hostOs: HostOs): KeyEventLike {
   if (hostOs === 'macos') {
     return {
@@ -35,6 +56,27 @@ function bindingToEvent(b: KeyBinding, hostOs: HostOs): KeyEventLike {
     altKey: b.alt,
   };
 }
+
+describe('shipped preset JSON matches runtime presets for every action', () => {
+  it('has identical bindings in scripts/keymap/presets/*.json and KEYMAP_PRESETS', () => {
+    const presetsDir = fileURLToPath(new URL('../../../scripts/keymap/presets', import.meta.url));
+    for (const preset of ALL_PRESETS) {
+      const doc = JSON.parse(readFileSync(`${presetsDir}/${preset}.json`, 'utf8')) as {
+        preset: string;
+        bindings: Array<{ id: string; combo: string }>;
+      };
+      expect(doc.preset, `preset field in ${preset}.json`).toBe(preset);
+      const jsonById = new Map(doc.bindings.map((b) => [b.id, b.combo]));
+      const runtimeIds = Object.keys(KEYMAP_PRESETS[preset]);
+      expect(jsonById.size, `duplicate/missing ids in ${preset}.json`).toBe(doc.bindings.length);
+      expect([...jsonById.keys()].sort(), `action ids in ${preset}.json`).toEqual([...runtimeIds].sort());
+      for (const id of runtimeIds as ActionId[]) {
+        expect(jsonById.get(id), `${preset}.json ${id}`).toBe(bindingToCombo(KEYMAP_PRESETS[preset][id]));
+      }
+      expect(runtimeIds.sort()).toEqual(ACTION_CATALOG.map((a) => a.id).sort());
+    }
+  });
+});
 
 describe('keymap 30+7 actions x 4 presets 0-conflict & physical key matching', () => {
   it('verifies all 37 catalog actions exist and have zero conflicts across all 4 presets', () => {
