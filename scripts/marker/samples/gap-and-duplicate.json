@@ -1,0 +1,57 @@
+{
+  "name": "gap-and-duplicate",
+  "description": "간격 위반 + 중복 시각 샘플: 0/5초와 125/130초 간격 위반, 60초 중복",
+  "synthetic": true,
+  "input": {
+    "durationSec": 180,
+    "policy": {
+      "minChapterGapSec": 10,
+      "minChapterCount": 3,
+      "titleMaxLength": 80
+    },
+    "markers": [
+      {
+        "id": "gap-0",
+        "startSec": 0,
+        "title": "인트로",
+        "color": "#FF6B6B",
+        "kind": "chapter"
+      },
+      {
+        "id": "gap-1",
+        "startSec": 5,
+        "title": "짧은 훅",
+        "color": "#F7B267",
+        "kind": "chapter"
+      },
+      {
+        "id": "gap-2",
+        "startSec": 60,
+        "title": "첫 번째 본편",
+        "color": "#4ECDC4",
+        "kind": "chapter"
+      },
+      {
+        "id": "gap-3",
+        "startSec": 60,
+        "title": "두 번째 본편",
+        "color": "#45B7D1",
+        "kind": "chapter"
+      },
+      {
+        "id": "gap-4",
+        "startSec": 125,
+        "title": "사례",
+        "color": "#FFD93D",
+        "kind": "chapter"
+      },
+      {
+        "id": "gap-5",
+        "startSec": 130,
+        "title": "마무리",
+        "color": "#6C5CE7",
+        "kind": "chapter"
+      }
+    ]
+  }
+}

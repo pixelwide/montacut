@@ -1,0 +1,43 @@
+{
+  "name": "normal",
+  "description": "정상 샘플: 00:00 시작, 오름차순, 충분한 간격, 4개 챕터",
+  "synthetic": true,
+  "input": {
+    "durationSec": 240,
+    "policy": {
+      "minChapterGapSec": 10,
+      "minChapterCount": 3,
+      "titleMaxLength": 80
+    },
+    "markers": [
+      {
+        "id": "ok-1",
+        "startSec": 0,
+        "title": "인트로",
+        "color": "#FF6B6B",
+        "kind": "chapter"
+      },
+      {
+        "id": "ok-2",
+        "startSec": 42.5,
+        "title": "메인 훅",
+        "color": "#4ECDC4",
+        "kind": "chapter"
+      },
+      {
+        "id": "ok-3",
+        "startSec": 118,
+        "title": "핵심 장면",
+        "color": "#FFD93D",
+        "kind": "chapter"
+      },
+      {
+        "id": "ok-4",
+        "startSec": 195,
+        "title": "아웃트로",
+        "color": "#6C5CE7",
+        "kind": "chapter"
+      }
+    ]
+  }
+}

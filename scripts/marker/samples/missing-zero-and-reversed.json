@@ -1,0 +1,36 @@
+{
+  "name": "missing-zero-and-reversed",
+  "description": "00:00 누락 + 역순 샘플: 첫 챕터가 없고 입력 순서가 뒤섞여 있음",
+  "synthetic": true,
+  "input": {
+    "durationSec": 300,
+    "policy": {
+      "minChapterGapSec": 10,
+      "minChapterCount": 3,
+      "titleMaxLength": 80
+    },
+    "markers": [
+      {
+        "id": "rev-b",
+        "startSec": 120,
+        "title": "본론",
+        "color": "#4ECDC4",
+        "kind": "chapter"
+      },
+      {
+        "id": "rev-a",
+        "startSec": 45,
+        "title": "오프닝",
+        "color": "#FF6B6B",
+        "kind": "chapter"
+      },
+      {
+        "id": "rev-c",
+        "startSec": 200,
+        "title": "정리",
+        "color": "#6C5CE7",
+        "kind": "chapter"
+      }
+    ]
+  }
+}
