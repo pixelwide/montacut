@@ -2,11 +2,13 @@
 //! direct `AI_GUARD` scope/fingerprint updates and post-condition verification.
 
 use crate::command::{ClipEdge, CoreError, ManualCommand, empty_detail, make_diagnostic};
-use crate::impact::{ImpactPlan, compute_manual_impact, frames_t, to_frame};
+use crate::impact::{
+    ImpactPlan, ceil_to_frame, compute_manual_impact, floor_to_frame, frames_t, to_frame,
+};
 use crate::lock::{LockEngine, LockEvalDecision};
 use montacut_ir::model::{
-    AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope, Id, LockEntry,
-    PoolStatus, Project, ProtectedEntry, SyncParent, TrackKind, Transform, Transition,
+    AssetStatus, AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope, Id,
+    LockEntry, PoolStatus, Project, ProtectedEntry, SyncParent, TrackKind, Transform, Transition,
     TransitionKind, VerifiedBy,
 };
 use montacut_ir::synthetic::fingerprint;
@@ -635,15 +637,18 @@ pub fn execute_manual_on_clone(
                 .assets
                 .iter()
                 .find(|a| a.asset_id == clip_snapshot.asset_id)
+                && asset.pool_status == PoolStatus::ActiveValid
+                && !matches!(asset.status, AssetStatus::Offline | AssetStatus::HashMismatch)
             {
                 let c = &after.timeline.clips[idx];
                 let asset_end = asset.source_start.add(&asset.duration)?;
                 if c.src_range.end.cmp_time(&asset_end)? == Ordering::Greater
                     || c.src_range.start.cmp_time(&asset.source_start)? == Ordering::Less
                 {
-                    let req = to_frame(&c.src_range.duration()?, fps)?;
-                    let avail = to_frame(&asset.duration, fps)?;
-                    shortage_hints.push((asset.asset_id.clone(), req, avail));
+                    if let Ok(req) = to_frame(&c.src_range.duration()?, fps) {
+                        let avail = floor_to_frame(&asset.duration, fps)?;
+                        shortage_hints.push((asset.asset_id.clone(), req, avail));
+                    }
                 }
             }
 
@@ -759,24 +764,53 @@ pub fn execute_manual_on_clone(
                     None,
                 ));
             };
+            if asset.pool_status != PoolStatus::ActiveValid {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    Some(old.tl_range.start),
+                    Some(new_asset_id.clone()),
+                    None,
+                ));
+            }
+            if matches!(asset.status, AssetStatus::Offline | AssetStatus::HashMismatch) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::AssetOffline,
+                    Some(old.tl_range.start),
+                    Some(new_asset_id.clone()),
+                    None,
+                ));
+            }
             let speed = new_speed.unwrap_or(Speed::ONE);
             let req_tl_dur = old.tl_range.duration()?;
             let req_src_dur = req_tl_dur.scale(speed)?;
-            let req_frames = to_frame(&req_src_dur, fps)?;
-            let avail_frames = to_frame(&asset.duration, fps)?;
-            let given_frames = to_frame(&new_src_range.duration()?, fps)?;
-            if given_frames < req_frames || avail_frames < req_frames {
-                shortage_hints.push((
-                    new_asset_id.clone(),
-                    req_frames,
-                    avail_frames.min(given_frames),
-                ));
+            let given_src_dur = new_src_range.duration()?;
+            if let (Ok(req_frames), Ok(given_frames)) = (
+                to_frame(&req_src_dur, fps),
+                to_frame(&given_src_dur, fps),
+            ) {
+                let avail_frames = floor_to_frame(&asset.duration, fps)?;
+                if given_frames < req_frames || avail_frames < req_frames {
+                    shortage_hints.push((
+                        new_asset_id.clone(),
+                        req_frames,
+                        avail_frames.min(given_frames),
+                    ));
+                }
+            } else if given_src_dur.cmp_time(&req_src_dur)? == Ordering::Less
+                || asset.duration.cmp_time(&req_src_dur)? == Ordering::Less
+            {
+                let req_ceil = ceil_to_frame(&req_src_dur, fps)?.max(1);
+                let avail_floor = floor_to_frame(&asset.duration, fps)?;
+                let given_floor = floor_to_frame(&given_src_dur, fps)?;
+                let have = avail_floor.min(given_floor).min(req_ceil - 1);
+                shortage_hints.push((new_asset_id.clone(), req_ceil, have));
             }
-            let new_tl_end = if new_src_range.duration()? == req_src_dur {
+            let new_tl_end = if given_src_dur.cmp_time(&req_src_dur)? == Ordering::Equal {
                 old.tl_range.end
             } else {
-                let d = new_src_range.duration()?;
-                let r = d.seconds()?.div(speed.ratio()?)?;
+                let r = given_src_dur.seconds()?.div(speed.ratio()?)?;
                 let frames_out = r
                     .mul(montacut_ir::time::Ratio::new(
                         fps.num as i128,

@@ -2,16 +2,19 @@
 //! `AutoLock` materialization, and CPS verification for `CandidateBranch` / `ApplyRequest`.
 
 use crate::command::{CommandOutcome, CoreError, PendingReason, empty_detail, make_diagnostic};
-use crate::impact::{ImpactPlan, compute_apply_impact, frames_t, to_frame};
+use crate::impact::{
+    ImpactPlan, ceil_to_frame, compute_apply_impact, floor_to_frame, frames_t, to_frame,
+};
 use crate::lock::{LockEngine, LockEvalDecision};
 use montacut_ir::canon::payload_hash;
 use montacut_ir::model::{
-    ApplyRequest, AudioLink, BranchStatus, CandidateBranch, Clip, ClipOrigin, ConflictCode,
-    CreatedBy, Decision, DiagnosticEnvelope, EditIntent, Id, LockConstraints, LockEntry, LockScope,
-    MediaAsset, OpType, PoolStatus, Project, ProtectedEntry, ReviewBundle, SyncParent, Transform,
+    ApplyRequest, AssetStatus, AudioLink, BranchStatus, CandidateBranch, Clip, ClipOrigin,
+    ConflictCode, CreatedBy, Decision, DiagnosticEnvelope, EditIntent, Id, LockConstraints,
+    LockEntry, LockScope, MediaAsset, OpType, PoolStatus, Project, ProtectedEntry, ReviewBundle,
+    SyncParent, Transform,
 };
 use montacut_ir::synthetic::fingerprint;
-use montacut_ir::time::{Ratio, Speed, TimeRange};
+use montacut_ir::time::{Ratio, RationalTime, Speed, TimeRange};
 use montacut_ir::validate::{validate_branch, validate_intent};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,6 +54,48 @@ fn stale_reject(impact_plan: ImpactPlan, reason: &str) -> ApplySimOutcome {
             None,
             d,
         )],
+    }
+}
+
+fn asset_qualification_diag(
+    asset: Option<&MediaAsset>,
+    asset_id: &str,
+    at_time: RationalTime,
+    affected_range: TimeRange,
+) -> Option<DiagnosticEnvelope> {
+    match asset {
+        None => {
+            let mut d = empty_detail();
+            d.asset_id = Some(asset_id.to_string());
+            d.at_time = Some(at_time);
+            Some(make_diagnostic(
+                ConflictCode::UnusableOrIsolated,
+                vec![],
+                None,
+                d,
+            ))
+        }
+        Some(a) if a.pool_status != PoolStatus::ActiveValid => {
+            let mut d = empty_detail();
+            d.asset_id = Some(a.asset_id.clone());
+            d.at_time = Some(at_time);
+            Some(make_diagnostic(
+                ConflictCode::UnusableOrIsolated,
+                vec![],
+                None,
+                d,
+            ))
+        }
+        Some(a) if matches!(a.status, AssetStatus::Offline | AssetStatus::HashMismatch) => {
+            let mut d = empty_detail();
+            d.asset_id = Some(a.asset_id.clone());
+            d.at_time = Some(at_time);
+            d.affected_ranges = vec![affected_range];
+            d.suggested_resolutions =
+                vec![format!("RELINK_ASSET:{}", a.status.as_str().to_uppercase())];
+            Some(make_diagnostic(ConflictCode::AssetOffline, vec![], None, d))
+        }
+        _ => None,
     }
 }
 
@@ -136,59 +181,16 @@ pub fn apply_bundles_on_clone(
     for b in &selected_bundles {
         for op in &b.ops {
             if let Some(aid) = &op.new_asset_id {
-                match assets_by_id.get(aid.as_str()).copied() {
-                    None => {
-                        let mut d = empty_detail();
-                        d.asset_id = Some(aid.clone());
-                        d.at_time = Some(b.tl_range.start);
-                        return Ok(ApplySimOutcome::Rejected {
-                            impact_plan: pre_impact,
-                            diagnostics: vec![make_diagnostic(
-                                ConflictCode::UnusableOrIsolated,
-                                vec![],
-                                None,
-                                d,
-                            )],
-                        });
-                    }
-                    Some(a) if a.pool_status != PoolStatus::ActiveValid => {
-                        let mut d = empty_detail();
-                        d.asset_id = Some(a.asset_id.clone());
-                        d.at_time = Some(b.tl_range.start);
-                        return Ok(ApplySimOutcome::Rejected {
-                            impact_plan: pre_impact,
-                            diagnostics: vec![make_diagnostic(
-                                ConflictCode::UnusableOrIsolated,
-                                vec![],
-                                None,
-                                d,
-                            )],
-                        });
-                    }
-                    Some(a)
-                        if matches!(
-                            a.status,
-                            montacut_ir::model::AssetStatus::Offline
-                                | montacut_ir::model::AssetStatus::HashMismatch
-                        ) =>
-                    {
-                        let mut d = empty_detail();
-                        d.asset_id = Some(a.asset_id.clone());
-                        d.at_time = Some(b.tl_range.start);
-                        d.affected_ranges = vec![b.tl_range];
-                        d.suggested_resolutions =
-                            vec![format!("RELINK_ASSET:{}", a.status.as_str().to_uppercase())];
-                        return Ok(ApplySimOutcome::Rejected {
-                            impact_plan: pre_impact,
-                            diagnostics: vec![make_diagnostic(
-                                ConflictCode::AssetOffline,
-                                vec![],
-                                None,
-                                d,
-                            )],
-                        });
-                    }
-                    _ => {}
+                if let Some(diag) = asset_qualification_diag(
+                    assets_by_id.get(aid.as_str()).copied(),
+                    aid,
+                    b.tl_range.start,
+                    b.tl_range,
+                ) {
+                    return Ok(ApplySimOutcome::Rejected {
+                        impact_plan: pre_impact,
+                        diagnostics: vec![diag],
+                    });
                 }
             }
         }
@@ -290,7 +292,7 @@ pub fn apply_bundles_on_clone(
         }
 
         // Check bundle slot duration vs ReplaceClip source asset duration (e.g. R2-shortage 58f for 60f)
-        let bundle_frames = to_frame(&b.tl_range.duration()?, fps)?;
+        let bundle_frames = to_frame(&b.tl_range.duration()?, fps).ok();
 
         for op in &b.ops {
             match op.op_type {
@@ -413,51 +415,75 @@ pub fn apply_bundles_on_clone(
                         .find(|a| a.asset_id == new_asset_id)
                         .cloned()
                     else {
-                        let mut d = empty_detail();
-                        d.asset_id = Some(new_asset_id);
+                        let diag = asset_qualification_diag(
+                            None,
+                            &new_asset_id,
+                            b.tl_range.start,
+                            b.tl_range,
+                        )
+                        .expect("None asset produces diagnostic");
                         return Ok(ApplySimOutcome::Rejected {
                             impact_plan: pre_impact,
-                            diagnostics: vec![make_diagnostic(
-                                ConflictCode::UnusableOrIsolated,
-                                vec![],
-                                None,
-                                d,
-                            )],
+                            diagnostics: vec![diag],
                         });
                     };
+                    if let Some(diag) = asset_qualification_diag(
+                        Some(&asset),
+                        &new_asset_id,
+                        b.tl_range.start,
+                        b.tl_range,
+                    ) {
+                        return Ok(ApplySimOutcome::Rejected {
+                            impact_plan: pre_impact,
+                            diagnostics: vec![diag],
+                        });
+                    }
 
                     // Check source shortage against both bundle slot and asset duration
                     let src_dur = new_src_range.duration()?;
-                    let tl_dur_ratio = src_dur.seconds()?.div(speed.ratio()?)?;
-                    let tl_frames = tl_dur_ratio
-                        .mul(Ratio::new(fps.num as i128, fps.den as i128)?)?
-                        .to_i64()?;
-                    let new_tl_end = target.tl_range.start.add(&frames_t(tl_frames, fps))?;
-                    let avail_frames = to_frame(&asset.duration, fps)?;
-                    let req_src_frames = to_frame(&src_dur, fps)?;
+                    let target_tl_dur = target.tl_range.duration()?;
+                    let new_tl_end =
+                        if src_dur.cmp_time(&target_tl_dur.scale(speed)?)? == Ordering::Equal {
+                            target.tl_range.end
+                        } else {
+                            let tl_dur_ratio = src_dur.seconds()?.div(speed.ratio()?)?;
+                            let tl_frames = tl_dur_ratio
+                                .mul(Ratio::new(fps.num as i128, fps.den as i128)?)?
+                                .to_i64()?;
+                            target.tl_range.start.add(&frames_t(tl_frames, fps))?
+                        };
+                    let avail_frames = floor_to_frame(&asset.duration, fps)?;
                     let asset_end = asset.source_start.add(&asset.duration)?;
-                    if new_src_range.end.cmp_time(&asset_end)? == Ordering::Greater
-                        || new_src_range.start.cmp_time(&asset.source_start)? == Ordering::Less
-                    {
-                        shortage_hints.push((
-                            asset.asset_id.clone(),
-                            req_src_frames.max(bundle_frames),
-                            avail_frames,
-                        ));
-                    } else if tl_frames < bundle_frames {
-                        // Only one replacing clip for a larger bundle range (e.g. R2-shortage 58f for 60f)
-                        let replacing_count = b
-                            .ops
-                            .iter()
-                            .filter(|o| o.op_type == OpType::ReplaceClip)
-                            .count();
-                        if replacing_count == 1 && avail_frames < bundle_frames {
+                    let overrun = new_src_range.end.cmp_time(&asset_end)? == Ordering::Greater
+                        || new_src_range.start.cmp_time(&asset.source_start)? == Ordering::Less;
+                    if let (Ok(tl_frames), Ok(req_src_frames)) = (
+                        to_frame(&new_tl_end.sub(&target.tl_range.start)?, fps),
+                        to_frame(&src_dur, fps),
+                    ) {
+                        if overrun {
                             shortage_hints.push((
                                 asset.asset_id.clone(),
-                                bundle_frames,
+                                bundle_frames.map_or(req_src_frames, |bf| req_src_frames.max(bf)),
                                 avail_frames,
                             ));
+                        } else if let Some(bf) = bundle_frames
+                            && tl_frames < bf
+                        {
+                            // Only one replacing clip for a larger bundle range (e.g. R2-shortage 58f for 60f)
+                            let replacing_count = b
+                                .ops
+                                .iter()
+                                .filter(|o| o.op_type == OpType::ReplaceClip)
+                                .count();
+                            if replacing_count == 1 && avail_frames < bf {
+                                shortage_hints.push((asset.asset_id.clone(), bf, avail_frames));
+                            }
                         }
+                    } else if overrun {
+                        let req_ceil = ceil_to_frame(&src_dur, fps)?.max(1);
+                        let req_frames = bundle_frames.map_or(req_ceil, |bf| req_ceil.max(bf));
+                        let have = avail_frames.min(req_frames - 1);
+                        shortage_hints.push((asset.asset_id.clone(), req_frames, have));
                     }
 
                     after.timeline.clips[pos] = Clip {

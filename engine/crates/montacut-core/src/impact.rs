@@ -7,7 +7,7 @@ use montacut_ir::model::{
     CandidateBranch, Clip, Dependency, DependencyKind, Id, LockEntry, LockStrength, Project,
     ReviewBundle,
 };
-use montacut_ir::time::{Fps, RationalTime, TimeRange};
+use montacut_ir::time::{Fps, Ratio, RationalTime, TimeError, TimeRange};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -94,6 +94,36 @@ pub(crate) fn to_frame(t: &RationalTime, fps: Fps) -> Result<i64, CoreError> {
 
 pub(crate) fn frames_t(frame: i64, fps: Fps) -> RationalTime {
     RationalTime::new(frame, fps.num, fps.den)
+}
+
+/// Floor-converts a duration or timestamp to whole frames on the `fps` grid.
+pub(crate) fn floor_to_frame(t: &RationalTime, fps: Fps) -> Result<i64, CoreError> {
+    if fps.den == 0 {
+        return Err(TimeError::ZeroDenominator.into());
+    }
+    let ratio = t
+        .seconds()?
+        .mul(Ratio::new(fps.num as i128, fps.den as i128)?)?;
+    let floored = ratio.n.div_euclid(ratio.d);
+    Ok(i64::try_from(floored).map_err(|_| TimeError::Overflow)?)
+}
+
+/// Ceil-converts a duration or timestamp to whole frames on the `fps` grid.
+pub(crate) fn ceil_to_frame(t: &RationalTime, fps: Fps) -> Result<i64, CoreError> {
+    if fps.den == 0 {
+        return Err(TimeError::ZeroDenominator.into());
+    }
+    let ratio = t
+        .seconds()?
+        .mul(Ratio::new(fps.num as i128, fps.den as i128)?)?;
+    let q = ratio.n.div_euclid(ratio.d);
+    let r = ratio.n.rem_euclid(ratio.d);
+    let ceiled = if r == 0 {
+        q
+    } else {
+        q.checked_add(1).ok_or(TimeError::Overflow)?
+    };
+    Ok(i64::try_from(ceiled).map_err(|_| TimeError::Overflow)?)
 }
 
 /// Collects linked audio/video clips (bidirectional) and sync children recursively with cycle protection.
