@@ -1,5 +1,6 @@
 //! Deterministic local FFmpeg filter graph compilation and dual MP4+WAV rendering.
 
+use crate::codec_profile::{CodecBackend, probe_available_encoders, select_hw_encoder};
 use crate::probe::{hash_file_streaming, probe_media_file};
 use crate::recipe::{
     CompareMode, RenderPlan, build_render_plan, build_render_recipe, compute_transform_layout,
@@ -438,6 +439,13 @@ fn execute_render(
 ) -> Result<RenderArtifact, MediaError> {
     let plan = build_render_plan(project, recipe, media_root, options.compare_mode)?;
     let scripts = compile_scripts(&plan, media_root)?;
+    let hw_backend = match options.compare_mode {
+        CompareMode::HwDecodeExact => {
+            let available = probe_available_encoders()?;
+            Some(select_hw_encoder(std::env::consts::OS, &available)?)
+        }
+        CompareMode::SwBitExact => None,
+    };
 
     // Record pre-render source SHA-256 snapshot for SOURCE_CHANGED detection.
     let mut source_hashes: BTreeMap<PathBuf, String> = BTreeMap::new();
@@ -554,9 +562,10 @@ fn execute_render(
 
     match options.compare_mode {
         CompareMode::SwBitExact => {
+            for arg in CodecBackend::SwLibx264BitExact.ffmpeg_args() {
+                mp4_args.push(arg.to_string());
+            }
             mp4_args.extend([
-                "-c:v".into(),
-                "libx264".into(),
                 "-preset".into(),
                 options.preset.as_str().into(),
                 "-crf".into(),
@@ -584,11 +593,11 @@ fn execute_render(
             ]);
         }
         CompareMode::HwDecodeExact => {
+            let backend = hw_backend.expect("HwDecodeExact backend resolved before render");
+            for arg in backend.ffmpeg_args() {
+                mp4_args.push(arg.to_string());
+            }
             mp4_args.extend([
-                "-c:v".into(),
-                "h264_videotoolbox".into(),
-                "-allow_sw".into(),
-                "0".into(),
                 "-profile:v".into(),
                 "high".into(),
                 "-b:v".into(),

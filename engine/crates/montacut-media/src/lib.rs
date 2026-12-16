@@ -7,6 +7,9 @@
     clippy::result_large_err
 )]
 
+pub mod codec_profile;
+pub mod font_resolve;
+pub mod path_escape;
 pub mod probe;
 pub mod proxy;
 pub mod recipe;
@@ -40,6 +43,7 @@ pub enum MediaError {
     PathEscape(String),
     EmptyFile(PathBuf),
     ToolMissing(String),
+    HwEncoderUnavailable(String),
     ToolFailed {
         tool: String,
         code: Option<i32>,
@@ -64,6 +68,7 @@ impl fmt::Display for MediaError {
             MediaError::PathEscape(m) => write!(f, "unsafe path rejected: {m}"),
             MediaError::EmptyFile(p) => write!(f, "empty media file: {}", p.display()),
             MediaError::ToolMissing(t) => write!(f, "required tool not found: {t}"),
+            MediaError::HwEncoderUnavailable(m) => write!(f, "hardware encoder unavailable: {m}"),
             MediaError::ToolFailed { tool, code, stderr } => write!(
                 f,
                 "{tool} failed (exit {}): {}",
@@ -266,7 +271,8 @@ pub fn commit_temp_file(tmp_path: &Path, target: &Path) -> Result<(), MediaError
 
 /// Runs an external tool (`ffmpeg` or `ffprobe`) with explicit argument list (no shell).
 pub(crate) fn run_tool(tool: &str, args: &[&str]) -> Result<std::process::Output, MediaError> {
-    let output = Command::new(tool).args(args).output().map_err(|e| {
+    let bin = path_escape::resolve_tool_bin(tool);
+    let output = Command::new(&bin).args(args).output().map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
             MediaError::ToolMissing(tool.to_string())
         } else {
