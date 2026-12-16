@@ -22,8 +22,8 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const PROTECTED_FILE_SHA256 = {
   'project.yaml': 'f2a88d62973e94c69529a1bf04d633f77a83d54231d6a9bc460378c5bed18699',
   'scaffold.lock.json': '2408e73927f5585e15f59807c7276c43e2061a6b949a3bd94126fc79ed22afad',
-  'scripts/test-all.sh': '73ac477883c34bb4d57653f265917f0334bdfcb54e8ed9307a8609821d686488',
-  'package.json': '6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648',
+  'scripts/test-all.sh': '7aba43794797b301c16cb0ce3213b52e166781e20ac05fe55660792f534986a4',
+  'package.json': 'fdfd7d79e4a0117ff574314fcc57d522fabeb45145249205ee65f239eb384eda',
   'package-lock.json': '0542e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e',
 };
 

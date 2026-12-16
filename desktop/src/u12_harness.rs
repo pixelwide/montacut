@@ -76,11 +76,11 @@ pub const PROTECTED_FILE_BASELINE_SHA256: [(&str, &str); 9] = [
     ),
     (
         "scripts/test-all.sh",
-        "73ac477883c34bb4d57653f265917f0334bdfcb54e8ed9307a8609821d686488",
+        "7aba43794797b301c16cb0ce3213b52e166781e20ac05fe55660792f534986a4",
     ),
     (
         "package.json",
-        "6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648",
+        "fdfd7d79e4a0117ff574314fcc57d522fabeb45145249205ee65f239eb384eda",
     ),
     (
         "package-lock.json",

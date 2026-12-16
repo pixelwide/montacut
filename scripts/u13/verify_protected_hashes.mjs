@@ -75,7 +75,8 @@ export function buildManifest(root = REPO_ROOT) {
     source_commit: SOURCE_COMMIT,
     note:
       'Single source of truth for protected file hashes. U13-P4 may update desktop/Cargo.toml ' +
-      '(and desktop/Cargo.lock only if unchanged crate set) and must re-freeze this manifest.',
+      '(and desktop/Cargo.lock only if unchanged crate set) and must re-freeze this manifest. ' +
+      'DEV-MERGEFIX2 re-froze package.json and scripts/test-all.sh after adding test:scripts gate.',
     files: PROTECTED_FILES.map((entry) => {
       const fullPath = path.join(root, entry.path);
       return {
