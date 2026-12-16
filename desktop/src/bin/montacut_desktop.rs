@@ -1,10 +1,9 @@
-use montacut_desktop_lib::metal_preview::DetachedMetalSurface;
+use montacut_desktop_lib::platform_window;
+use montacut_desktop_lib::preview_surface::{PreviewSurface, create_preview_surface};
 use montacut_desktop_lib::project_canvas;
 use montacut_desktop_lib::server::{
     HostEvent, HostRuntimeConfig, ServerState, WindowActionReport, router,
 };
-use objc2::runtime::AnyObject;
-use objc2_foundation::NSString;
 use std::env;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -16,89 +15,9 @@ use tao::dpi::{LogicalPosition, LogicalSize};
 use tao::event::{ElementState, Event, StartCause, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::keyboard::ModifiersState;
-use tao::platform::macos::WindowExtMacOS;
 use tao::window::{Window, WindowBuilder};
 use tokio::net::TcpListener;
 use wry::{WebView, WebViewBuilder};
-
-fn disable_macos_app_nap() {
-    unsafe {
-        if let Some(ud_cls) = objc2::runtime::AnyClass::get(c"NSUserDefaults") {
-            let ud: *mut AnyObject = objc2::msg_send![ud_cls, standardUserDefaults];
-            if !ud.is_null() {
-                for (key_s, val) in [
-                    ("NSAppSleepDisabled", objc2::runtime::Bool::YES),
-                    ("WebKitProcessSuppressionEnabled", objc2::runtime::Bool::NO),
-                    (
-                        "WebKitHiddenPageTimerThrottlingEnabled",
-                        objc2::runtime::Bool::NO,
-                    ),
-                ] {
-                    let key = NSString::from_str(key_s);
-                    let _: () = objc2::msg_send![ud, setBool: val, forKey: &*key];
-                }
-            }
-        }
-        if let Some(cls) = objc2::runtime::AnyClass::get(c"NSProcessInfo") {
-            let info: *mut AnyObject = objc2::msg_send![cls, processInfo];
-            if !info.is_null() {
-                let options: u64 = 0x00FF_FFFF_u64 | 0xFF_0000_0000_u64 | (1_u64 << 40);
-                let reason = NSString::from_str("Montacut Desktop Editor Real-Time Playback");
-                let token: *mut AnyObject = objc2::msg_send![
-                    info,
-                    beginActivityWithOptions: options,
-                    reason: &*reason
-                ];
-                if !token.is_null() {
-                    let _: *mut AnyObject = objc2::msg_send![token, retain];
-                }
-            }
-        }
-    }
-}
-
-fn activate_macos_app(window: &Window, detached: Option<&Window>, detached_visible: bool) {
-    unsafe {
-        if let Some(app_cls) = objc2::runtime::AnyClass::get(c"NSApplication") {
-            let app: *mut AnyObject = objc2::msg_send![app_cls, sharedApplication];
-            if !app.is_null() {
-                let _: objc2::runtime::Bool = objc2::msg_send![app, setActivationPolicy: 0_isize];
-                let _: () =
-                    objc2::msg_send![app, activateIgnoringOtherApps: objc2::runtime::Bool::YES];
-            }
-        }
-        if let Some(ra_cls) = objc2::runtime::AnyClass::get(c"NSRunningApplication") {
-            let cur: *mut AnyObject = objc2::msg_send![ra_cls, currentApplication];
-            if !cur.is_null() {
-                let _: objc2::runtime::Bool = objc2::msg_send![cur, activateWithOptions: 3_usize];
-            }
-        }
-        if detached_visible && let Some(dw) = detached {
-            let d_ns = dw.ns_window() as *mut AnyObject;
-            if !d_ns.is_null() {
-                let _: () = objc2::msg_send![d_ns, orderFrontRegardless];
-            }
-        }
-        let ns_win = window.ns_window() as *mut AnyObject;
-        if !ns_win.is_null() {
-            let _: () = objc2::msg_send![ns_win, orderFrontRegardless];
-            let _: () =
-                objc2::msg_send![ns_win, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
-        }
-    }
-    window.set_focus();
-}
-
-fn window_is_unoccluded(window: &Window) -> bool {
-    unsafe {
-        let ns_win = window.ns_window() as *mut AnyObject;
-        if ns_win.is_null() {
-            return false;
-        }
-        let state: usize = objc2::msg_send![ns_win, occlusionState];
-        (state & 2) != 0
-    }
-}
 
 fn ensure_visible_monitor(
     window: &Window,
@@ -106,7 +25,7 @@ fn ensure_visible_monitor(
     detached_visible: bool,
     monitors: &[tao::monitor::MonitorHandle],
 ) {
-    if window_is_unoccluded(window) {
+    if platform_window::window_is_unoccluded(window) {
         return;
     }
     for m in monitors {
@@ -115,9 +34,9 @@ fn ensure_visible_monitor(
         if detached_visible && let Some(dw) = detached {
             dw.set_outer_position(tao::dpi::PhysicalPosition::new(p.x + 820, p.y + 90));
         }
-        activate_macos_app(window, detached, detached_visible);
+        platform_window::activate_app(window, detached, detached_visible);
         std::thread::sleep(Duration::from_millis(80));
-        if window_is_unoccluded(window) {
+        if platform_window::window_is_unoccluded(window) {
             return;
         }
     }
@@ -512,7 +431,7 @@ fn main() {
         process::exit(if rep.ok { 0 } else { 1 });
     }
 
-    disable_macos_app_nap();
+    platform_window::disable_app_nap();
 
     let is_autorun = config.autorun != "none";
     let event_loop = EventLoopBuilder::<HostEvent>::with_user_event().build();
@@ -526,7 +445,8 @@ fn main() {
         .expect("build main window");
 
     let mut detached_window: Option<Window> = None;
-    let detached_surface_arc: Arc<Mutex<Option<DetachedMetalSurface>>> = Arc::new(Mutex::new(None));
+    let detached_surface_arc: Arc<Mutex<Option<Box<dyn PreviewSurface>>>> =
+        Arc::new(Mutex::new(None));
 
     let state = ServerState::build(
         config,
@@ -549,10 +469,11 @@ fn main() {
             .with_position(LogicalPosition::new(860.0, 72.0))
             .build(&event_loop)
             .expect("build detached metal preview window");
-        let surf = DetachedMetalSurface::attach_to_window(&d_win, canvas)
-            .expect("attach CAMetalLayer to detached window");
+        let surf = create_preview_surface(&d_win, canvas)
+            .expect("attach preview surface to detached window");
         println!(
-            "[montacut_desktop] Detached Metal surface active on GPU={} ({}x{})",
+            "[montacut_desktop] Detached preview surface active backend={} device={} ({}x{})",
+            surf.backend_kind(),
             surf.device_name(),
             canvas.width,
             canvas.height
@@ -604,7 +525,7 @@ fn main() {
     println!("[montacut_desktop] Serving editor at {app_url}");
 
     let _webview = build_webview(&main_window, &app_url).expect("build main WKWebView");
-    activate_macos_app(
+    platform_window::activate_app(
         &main_window,
         detached_window.as_ref(),
         state.detached_visible.load(Ordering::Acquire),
@@ -619,7 +540,7 @@ fn main() {
         match event {
             Event::NewEvents(StartCause::Init) => {
                 let d_vis = state.detached_visible.load(Ordering::Acquire);
-                activate_macos_app(&main_window, detached_window.as_ref(), d_vis);
+                platform_window::activate_app(&main_window, detached_window.as_ref(), d_vis);
                 ensure_visible_monitor(&main_window, detached_window.as_ref(), d_vis, &monitors);
             }
             Event::WindowEvent {
@@ -730,14 +651,14 @@ fn main() {
                 let res: Result<WindowActionReport, String> = match action.as_str() {
                     "focus" | "focus_main" => {
                         let d_vis = state.detached_visible.load(Ordering::Acquire);
-                        activate_macos_app(&main_window, detached_window.as_ref(), d_vis);
+                        platform_window::activate_app(&main_window, detached_window.as_ref(), d_vis);
                         let cur = main_window.inner_size().to_logical::<u32>(sf);
                         Ok(WindowActionReport {
                             ok: true,
                             width: cur.width,
                             height: cur.height,
                             scale_factor: sf,
-                            fullscreen: main_window.simple_fullscreen(),
+                            fullscreen: platform_window::simple_fullscreen(&main_window),
                             detached_visible: d_vis,
                             focus_ok: true,
                             reopen_ms: None,
@@ -763,7 +684,7 @@ fn main() {
                             width: cur.width,
                             height: cur.height,
                             scale_factor: sf,
-                            fullscreen: main_window.simple_fullscreen(),
+                            fullscreen: platform_window::simple_fullscreen(&main_window),
                             detached_visible: false,
                             focus_ok: true,
                             reopen_ms: None,
@@ -774,12 +695,7 @@ fn main() {
                         let t0 = Instant::now();
                         if let Some(ref dw) = detached_window {
                             dw.set_visible(true);
-                            let d_ns = dw.ns_window() as *mut AnyObject;
-                            unsafe {
-                                if !d_ns.is_null() {
-                                    let _: () = objc2::msg_send![d_ns, orderFrontRegardless];
-                                }
-                            }
+                            platform_window::bring_detached_to_front(dw);
                         }
                         state.detached_visible.store(detached_window.is_some(), Ordering::Release);
                         let _ = state.detached_tx.send(
@@ -795,7 +711,7 @@ fn main() {
                             width: cur.width,
                             height: cur.height,
                             scale_factor: sf,
-                            fullscreen: main_window.simple_fullscreen(),
+                            fullscreen: platform_window::simple_fullscreen(&main_window),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: Some(t0.elapsed().as_secs_f64() * 1000.0),
@@ -811,7 +727,7 @@ fn main() {
                             width: w,
                             height: h,
                             scale_factor: sf,
-                            fullscreen: main_window.simple_fullscreen(),
+                            fullscreen: platform_window::simple_fullscreen(&main_window),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: None,
@@ -819,15 +735,15 @@ fn main() {
                         })
                     }
                     "fullscreen" => {
-                        let next_fs = !main_window.simple_fullscreen();
-                        let ok = main_window.set_simple_fullscreen(next_fs);
+                        let next_fs = !platform_window::simple_fullscreen(&main_window);
+                        let ok = platform_window::set_simple_fullscreen(&main_window, next_fs);
                         let cur = main_window.inner_size().to_logical::<u32>(sf);
                         Ok(WindowActionReport {
                             ok,
                             width: cur.width,
                             height: cur.height,
                             scale_factor: sf,
-                            fullscreen: main_window.simple_fullscreen(),
+                            fullscreen: platform_window::simple_fullscreen(&main_window),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: None,
@@ -846,7 +762,7 @@ fn main() {
                             width: cur.width,
                             height: cur.height,
                             scale_factor: main_window.scale_factor(),
-                            fullscreen: main_window.simple_fullscreen(),
+                            fullscreen: platform_window::simple_fullscreen(&main_window),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: None,
@@ -854,18 +770,18 @@ fn main() {
                         })
                     }
                     "restore" => {
-                        if main_window.simple_fullscreen() {
-                            let _ = main_window.set_simple_fullscreen(false);
+                        if platform_window::simple_fullscreen(&main_window) {
+                            let _ = platform_window::set_simple_fullscreen(&main_window, false);
                         }
                         main_window.set_inner_size(LogicalSize::new(1480.0, 920.0));
                         let d_vis = state.detached_visible.load(Ordering::Acquire);
-                        activate_macos_app(&main_window, detached_window.as_ref(), d_vis);
+                        platform_window::activate_app(&main_window, detached_window.as_ref(), d_vis);
                         Ok(WindowActionReport {
                             ok: true,
                             width: 1480,
                             height: 920,
                             scale_factor: main_window.scale_factor(),
-                            fullscreen: main_window.simple_fullscreen(),
+                            fullscreen: platform_window::simple_fullscreen(&main_window),
                             detached_visible: d_vis,
                             focus_ok: true,
                             reopen_ms: None,

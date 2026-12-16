@@ -1,5 +1,7 @@
 use crate::frames_to_seconds;
+#[cfg(target_os = "macos")]
 use coreaudio::audio_unit::render_callback::{self, data};
+#[cfg(target_os = "macos")]
 use coreaudio::audio_unit::{AudioUnit, IOType, SampleFormat};
 use montacut_ir::time::Fps;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -24,6 +26,12 @@ struct AudioState {
 }
 
 const FP_SCALE: u64 = 1_048_576;
+
+/// Backend label used when hardware audio is unavailable (or on non-macOS).
+pub const MONOTONIC_FALLBACK_BACKEND: &str = "monotonic_fallback_unverified";
+/// Backend label used when macOS CoreAudio hardware output initialized.
+#[cfg(target_os = "macos")]
+pub const COREAUDIO_HARDWARE_BACKEND: &str = "coreaudio_hardware";
 
 impl AudioState {
     fn src_sample_rate(&self) -> f64 {
@@ -51,18 +59,21 @@ impl AudioState {
     }
 }
 
-pub struct CoreAudioPlayer {
+pub struct AudioPlayer {
     state: Arc<AudioState>,
     shutdown: Arc<AtomicBool>,
 }
 
-impl Drop for CoreAudioPlayer {
+/// Backwards-compatible alias for the previous macOS-specific name.
+pub type CoreAudioPlayer = AudioPlayer;
+
+impl Drop for AudioPlayer {
     fn drop(&mut self) {
         self.shutdown.store(true, Ordering::Release);
     }
 }
 
-impl CoreAudioPlayer {
+impl AudioPlayer {
     pub fn silent_default() -> Self {
         // 1 second of silence @ 48kHz stereo when a project lacks an audio track yet
         Self::new(48_000, Arc::new(vec![0.0_f32; 48_000 * 2]))
@@ -91,31 +102,36 @@ impl CoreAudioPlayer {
             using_hardware: AtomicBool::new(false),
         });
         let shutdown = Arc::new(AtomicBool::new(false));
-        let (init_tx, init_rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
 
-        let st_clone = Arc::clone(&state);
-        let sd_clone = Arc::clone(&shutdown);
-        std::thread::spawn(move || match Self::init_coreaudio(&st_clone) {
-            Ok(unit) => {
-                st_clone.using_hardware.store(true, Ordering::Release);
-                let _ = init_tx.send(Ok(()));
-                while !sd_clone.load(Ordering::Acquire) {
-                    std::thread::sleep(std::time::Duration::from_millis(50));
+        #[cfg(target_os = "macos")]
+        {
+            let (init_tx, init_rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
+
+            let st_clone = Arc::clone(&state);
+            let sd_clone = Arc::clone(&shutdown);
+            std::thread::spawn(move || match Self::init_coreaudio(&st_clone) {
+                Ok(unit) => {
+                    st_clone.using_hardware.store(true, Ordering::Release);
+                    let _ = init_tx.send(Ok(()));
+                    while !sd_clone.load(Ordering::Acquire) {
+                        std::thread::sleep(std::time::Duration::from_millis(50));
+                    }
+                    drop(unit);
                 }
-                drop(unit);
-            }
-            Err(e) => {
-                let _ = init_tx.send(Err(e));
-            }
-        });
+                Err(e) => {
+                    let _ = init_tx.send(Err(e));
+                }
+            });
 
-        if let Ok(Err(e)) = init_rx.recv() {
-            eprintln!("[montacut audio_out] CoreAudio fallback to monotonic clock ({e})");
+            if let Ok(Err(e)) = init_rx.recv() {
+                eprintln!("[montacut audio_out] CoreAudio fallback to monotonic clock ({e})");
+            }
         }
 
         Self { state, shutdown }
     }
 
+    #[cfg(target_os = "macos")]
     fn init_coreaudio(state: &Arc<AudioState>) -> Result<AudioUnit, String> {
         let mut unit =
             AudioUnit::new(IOType::DefaultOutput).map_err(|e| format!("AudioUnit::new: {e:?}"))?;
@@ -217,6 +233,27 @@ impl CoreAudioPlayer {
         Ok(unit)
     }
 
+    /// Platform-neutral backend label for diagnostics and seam tests.
+    pub fn backend_kind(&self) -> &'static str {
+        #[cfg(target_os = "macos")]
+        {
+            if self.state.using_hardware.load(Ordering::Acquire) {
+                COREAUDIO_HARDWARE_BACKEND
+            } else {
+                MONOTONIC_FALLBACK_BACKEND
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            MONOTONIC_FALLBACK_BACKEND
+        }
+    }
+
+    /// Whether hardware output is driving the clock (always false on non-macOS).
+    pub fn using_hardware(&self) -> bool {
+        self.state.using_hardware.load(Ordering::Acquire)
+    }
+
     /// Replaces the backing stereo PCM buffer when a project or specimen changes.
     pub fn replace_pcm(&self, sample_rate: u32, pcm_stereo: Arc<Vec<f32>>) {
         self.stop();
@@ -302,7 +339,7 @@ mod tests {
 
     #[test]
     fn replace_pcm_updates_buffer_and_resets_cursor() {
-        let player = CoreAudioPlayer::silent_default();
+        let player = AudioPlayer::silent_default();
         assert_eq!(player.pcm_frame_count(), 48_000);
         assert_eq!(player.src_sample_rate(), 48_000);
 
