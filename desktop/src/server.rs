@@ -1,6 +1,6 @@
-use crate::audio_out::CoreAudioPlayer;
+use crate::audio_out::AudioPlayer;
 use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
-use crate::metal_preview::DetachedMetalSurface;
+use crate::preview_surface::{PreviewSurface, last_rgba_source_label};
 use crate::project_host::{PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
@@ -147,8 +147,8 @@ pub struct ServerState {
     pub host: Mutex<ProjectHost>,
     pub waveform_cache: Mutex<HashMap<(String, u32), Vec<i16>>>,
     pub compositor: Arc<CompositorContext>,
-    pub audio_player: Arc<CoreAudioPlayer>,
-    pub detached_surface: Arc<Mutex<Option<DetachedMetalSurface>>>,
+    pub audio_player: Arc<AudioPlayer>,
+    pub detached_surface: Arc<Mutex<Option<Box<dyn PreviewSurface>>>>,
     pub detached_visible: AtomicBool,
     pub show_safe_area: AtomicBool,
     pub show_timecode: AtomicBool,
@@ -184,7 +184,7 @@ fn collect_extra_proxy_roots(config: &HostRuntimeConfig, media_root: Option<&Pat
 }
 
 fn swap_audio_player_for_project(
-    audio_player: &CoreAudioPlayer,
+    audio_player: &AudioPlayer,
     project: &Project,
     media_root: Option<&Path>,
     cache_dir: &Path,
@@ -216,7 +216,7 @@ impl ServerState {
 
     pub fn build(
         config: HostRuntimeConfig,
-        detached_surface: Arc<Mutex<Option<DetachedMetalSurface>>>,
+        detached_surface: Arc<Mutex<Option<Box<dyn PreviewSurface>>>>,
         event_proxy: EventLoopProxy<HostEvent>,
     ) -> Result<Arc<Self>, String> {
         let mut host = ProjectHost::open_initial(
@@ -256,17 +256,17 @@ impl ServerState {
             &config.cache_dir,
         ) && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
         {
-            Arc::new(CoreAudioPlayer::new(sr, Arc::new(pcm)))
+            Arc::new(AudioPlayer::new(sr, Arc::new(pcm)))
         } else if let (Some(mdir), Some(m)) = (&config.manifest_dir, &manifest) {
             let wav_path = mdir.join(&m.master_wav_60s_rel_path);
             if wav_path.exists() {
                 let (sr, pcm) = load_wav_pcm_f32_stereo(&wav_path)?;
-                Arc::new(CoreAudioPlayer::new(sr, Arc::new(pcm)))
+                Arc::new(AudioPlayer::new(sr, Arc::new(pcm)))
             } else {
-                Arc::new(CoreAudioPlayer::silent_default())
+                Arc::new(AudioPlayer::silent_default())
             }
         } else {
-            Arc::new(CoreAudioPlayer::silent_default())
+            Arc::new(AudioPlayer::silent_default())
         };
 
         let _ = host.scan_media();
@@ -1981,7 +1981,7 @@ async fn api_u07_capture_detached_png(
             } else {
                 None
             };
-            (surface_img, "detached_metal_last_rgba".to_string(), max_diff)
+            (surface_img, last_rgba_source_label().to_string(), max_diff)
         }
         None => {
             let tf = req.timeline_frame.unwrap_or(0);
