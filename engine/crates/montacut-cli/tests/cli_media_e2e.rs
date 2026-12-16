@@ -12,10 +12,15 @@ fn cli_bin() -> &'static str {
 }
 
 fn u05_cache_root() -> PathBuf {
-    let base = std::env::var("MONTACUT_U05_CACHE").unwrap_or_else(|_| {
-        "/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-runtime-cache/u05".to_string()
-    });
-    let p = PathBuf::from(base);
+    let p = std::env::var_os("MONTACUT_U05_CACHE")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("MONTACUT_RUNTIME_CACHE")
+                .filter(|v| !v.is_empty())
+                .map(|v| PathBuf::from(v).join("u05"))
+        })
+        .unwrap_or_else(|| std::env::temp_dir().join("montacut-runtime-cache/u05"));
     fs::create_dir_all(&p).unwrap();
     p
 }

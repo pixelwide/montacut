@@ -1,10 +1,11 @@
 /// <reference types="node" />
 // IR 0.2.1 TypeScript side: wire rules, canonical JSON, hashes, and the Rust -> TS -> Rust loop.
 // The loop runs `ir_tool` of the Rust crate (cargo, offline) and writes only below the external
-// runtime cache (MONTACUT_RUNTIME_CACHE, default /Volumes/HDD1/AI-Software-Factory/.build-cache/...).
+// runtime cache (MONTACUT_RUNTIME_CACHE, default <os.tmpdir()>/montacut-runtime-cache).
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hashesFor, frameMapHash, stateHash } from './hashes';
@@ -26,9 +27,8 @@ import type { DocumentKind } from './types';
 const ROOT = process.cwd();
 const ENGINE = path.join(ROOT, 'engine');
 const GOLDEN = path.join(ROOT, 'fixtures', 'synthetic', 'exchange');
-const BUILD_CACHE = '/Volumes/HDD1/AI-Software-Factory/.build-cache';
 const RUNTIME = path.join(
-  process.env.MONTACUT_RUNTIME_CACHE ?? path.join(BUILD_CACHE, 'montacut-runtime-cache'),
+  process.env.MONTACUT_RUNTIME_CACHE || path.join(os.tmpdir(), 'montacut-runtime-cache'),
   'u02',
   'ts-roundtrip'
 );
@@ -67,7 +67,7 @@ function runIrTool(args: string[]): { status: number | null; out: string } {
     encoding: 'utf8',
     env: {
       ...process.env,
-      CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? path.join(BUILD_CACHE, 'montacut-cargo-target'),
+      ...(process.env.CARGO_TARGET_DIR ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR } : {}),
       CARGO_NET_OFFLINE: 'true'
     }
   });

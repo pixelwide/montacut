@@ -15,14 +15,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const DEFAULT_SOURCE_ROOT =
-  '/Volumes/HDD1/31_콘텐츠스튜디오/01_브랜드/ddbase/02_아티스트/lina.dd/04_뮤직비디오/002_Hold_That_Pose';
-const DEFAULT_AUDIO_DIR =
-  '/Volumes/HDD1/AI-Work/projects/montacut-experiment-20261215/work/unit02-tuning-htp/audio';
-const DEFAULT_REF_MP4 =
-  '/Volumes/HDD1/AI-Work/projects/montacut-experiment-20261215/work/unit02-tuning-htp/ref/baseline_finished_30s_1344x768_BLIND_ONLY.mp4';
-const DEFAULT_BASELINE_SHA =
-  '/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-runtime-cache/u05/logs/htp_originals_before.sha256';
+const DEFAULT_SOURCE_ROOT = process.env.MONTACUT_HTP_SOURCE_ROOT || '';
+const DEFAULT_AUDIO_DIR = process.env.MONTACUT_HTP_AUDIO_DIR || '';
+const DEFAULT_REF_MP4 = process.env.MONTACUT_HTP_REF_MP4 || '';
+const DEFAULT_BASELINE_SHA = process.env.MONTACUT_HTP_BASELINE_SHA || '';
 
 /** Canonical 46 cuts matching UNIT02-TUNING-PACK.md §1.4A & htp_46cuts_readonly.rs */
 export const HTP_46_CUTS = [
@@ -94,7 +90,7 @@ export const HTP_ISOLATED_FILES = [
     'unusable_quarantined',
     'unaligned_raw',
     'quarantine_ref/S1-C10_H3_INT8_원본_v001.mp4',
-    path.join(DEFAULT_SOURCE_ROOT, 'results/raw/S1-C10_H3_INT8_원본_v001.mp4'),
+    'results/raw/S1-C10_H3_INT8_원본_v001.mp4',
   ],
   [
     'blind_ref_30s',
@@ -103,7 +99,7 @@ export const HTP_ISOLATED_FILES = [
     'reference_isolated',
     null,
     'quarantine_ref/baseline_finished_30s_1344x768_BLIND_ONLY.mp4',
-    DEFAULT_REF_MP4,
+    null,
   ],
 ];
 
@@ -137,8 +133,9 @@ export function collectOriginalsManifestList() {
     const baseName = path.basename(copyRel);
     entries.push({ auditId, assetId, absPath: path.join(DEFAULT_AUDIO_DIR, baseName), copyRel });
   }
-  for (const [auditId, assetId, _role, _status, _qr, copyRel, srcAbs] of HTP_ISOLATED_FILES) {
-    entries.push({ auditId, assetId, absPath: srcAbs, copyRel });
+  for (const [auditId, assetId, _role, _status, _qr, copyRel, srcRel] of HTP_ISOLATED_FILES) {
+    const absPath = srcRel ? path.join(DEFAULT_SOURCE_ROOT, srcRel) : DEFAULT_REF_MP4;
+    entries.push({ auditId, assetId, absPath, copyRel });
   }
   return entries;
 }
@@ -216,7 +213,21 @@ export function buildIngestManifestJson(copyRoot) {
   };
 }
 
+function requireHtpSourceEnv() {
+  const missing = [
+    ['MONTACUT_HTP_SOURCE_ROOT', DEFAULT_SOURCE_ROOT],
+    ['MONTACUT_HTP_AUDIO_DIR', DEFAULT_AUDIO_DIR],
+    ['MONTACUT_HTP_REF_MP4', DEFAULT_REF_MP4],
+  ]
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  if (missing.length > 0) {
+    throw new Error(`Missing required environment variable(s): ${missing.join(', ')}`);
+  }
+}
+
 function cmdAuditMac1(args) {
+  requireHtpSourceEnv();
   const outPath = parseFlag(args, '--out');
   const baselinePath = parseFlag(args, '--baseline', DEFAULT_BASELINE_SHA);
   const verify = args.includes('--verify') || !outPath;
@@ -303,6 +314,7 @@ function cmdVerifyDiff(args) {
 }
 
 function cmdStageCopy(args) {
+  requireHtpSourceEnv();
   const copyRoot = parseFlag(args, '--copy-root');
   if (!copyRoot) throw new Error('--copy-root is required');
   fs.mkdirSync(copyRoot, { recursive: true });
