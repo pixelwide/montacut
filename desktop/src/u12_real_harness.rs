@@ -28,9 +28,9 @@ use montacut_ir::model::{
     AssetRole, AssetStatus, AudioLink, Beat, BeatGridStatus, BeatKind, Clip, ClipOrigin,
     ConflictCode, CreatedBy, CumulativeProtectedSet, HypothesisPreset, LockCode, LockConstraints,
     LockEntry, LockScope, LockStrength, LockType, MarkerSource, Markers, MediaAsset, MediaKind,
-    MontageRuleset, OutputPolicy, PoolStatus, Project, QuarantineReason, SCHEMA_VERSION,
-    SectionRoleRule, Sequence, SequenceKind, Subtitle, SyncParent, TimelineState, Track,
-    TrackKind, Transform,
+    MontageRuleset, OutputPolicy, PoolStatus, Project, QuarantineReason, RelativeAnchor,
+    RelativeAnchorKind, SCHEMA_VERSION, SectionRoleRule, Sequence, SequenceKind, Subtitle,
+    SyncParent, TimelineState, Track, TrackKind, Transform,
 };
 use montacut_ir::time::{Fps, Fraction, RationalTime, Speed, TimeRange};
 use montacut_ir::validate::validate_project;
@@ -1918,7 +1918,11 @@ pub fn run_u12_r02_nakwon_shorts(
             guard_audio_overlap: false,
             guard_speed_ramp: false,
             preserve_clip_id: true,
-            relative_anchor: None,
+            relative_anchor: Some(RelativeAnchor {
+                kind: RelativeAnchorKind::Speaker,
+                ref_id: "spk_main".into(),
+                min_gap_frames: 0,
+            }),
         },
         created_at_rev: 1,
         created_by: "u12_r02_init".into(),
