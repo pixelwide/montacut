@@ -115,11 +115,6 @@ export const DEFAULT_WHITELIST = [
     line: 27,
     reason: 'PATH-AUDIT C-1 deferred (outside U13-P1 file ownership)',
   },
-  {
-    file: 'desktop/src/bin/montacut_desktop.rs',
-    line: 197,
-    reason: 'PATH-AUDIT B-4 deferred (outside U13-P1 file ownership)',
-  },
 ];
 
 function toPosix(p) {

@@ -112,8 +112,9 @@ fn main() {
     let mut enable_scrub_cache = true;
     let mut watchdog_secs = 1500u64;
     let mut stall_secs = 180u64;
-    let mut cache_dir =
-        PathBuf::from("/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-runtime-cache/desktop");
+    let mut cache_dir = std::env::var_os("MONTACUT_RUNTIME_CACHE")
+        .map(|v| PathBuf::from(v).join("desktop"))
+        .unwrap_or_else(|| PathBuf::from(".build-cache/montacut-runtime-cache/desktop"));
     let mut dist_dir = PathBuf::from("dist/web");
     let mut project_path: Option<PathBuf> = None;
     let mut store_dir: Option<PathBuf> = None;
