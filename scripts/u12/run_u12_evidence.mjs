@@ -351,13 +351,35 @@ function main() {
   const autoGatesOk =
     Object.keys(autoGates).length === 8 &&
     Object.values(autoGates).every((g) => g.status === 'PASS' && g.ok === true);
+  const realWorkGates = desktopSummary?.real_work_gates || {
+    'U10-A08_htp_chorus_2nd': { status: 'NOT_RUN', reason: 'MISSING_APPROVED_HTP_COPY' },
+    'U12-R01_htp_full_song': { status: 'NOT_RUN', reason: 'MISSING_APPROVED_HTP_FULL_COPY' },
+    'U12-R02_nakwon_shorts': { status: 'NOT_RUN', reason: 'MISSING_APPROVED_SHORTS_COPY' },
+    'U12-R03_cross_work_ruleset_transfer': {
+      status: 'NOT_RUN',
+      reason: 'MISSING_SECOND_APPROVED_WORK',
+    },
+  };
+  const realGatesNoFailure = Object.values(realWorkGates).every((g) => g.status !== 'FAIL');
+  const requestedRealPassed =
+    (!opts.u10HtpCopy || realWorkGates['U10-A08_htp_chorus_2nd']?.status === 'PASS') &&
+    (!opts.u12MvCopy || realWorkGates['U12-R01_htp_full_song']?.status === 'PASS') &&
+    (!opts.u12ShortsCopy || realWorkGates['U12-R02_nakwon_shorts']?.status === 'PASS') &&
+    (!(opts.u12MvCopy && opts.u12ShortsCopy) ||
+      realWorkGates['U12-R03_cross_work_ruleset_transfer']?.status === 'PASS');
   const automatedOk =
-    protectedCheck.intact && allStepsOk && Boolean(desktopReport?.ok) && autoGatesOk;
+    protectedCheck.intact &&
+    allStepsOk &&
+    Boolean(desktopReport?.ok) &&
+    autoGatesOk &&
+    realGatesNoFailure &&
+    requestedRealPassed;
+  const subUnit = desktopSummary?.unit || (opts.u12MvCopy || opts.u12ShortsCopy ? 'U12b' : 'U12a');
 
   const summary = {
     schema_version: 'montacut.u12.evidence.v1',
     unit: 'U12',
-    sub_unit: 'U12a',
+    sub_unit: subUnit,
     commit: gitHeadShort(),
     machine_id: opts.machineTag,
     machine_profile: collectNonPiiMachineProfile(opts.machineTag, cacheState),
@@ -372,15 +394,8 @@ function main() {
     watchdog_timeout_secs: opts.watchdogSecs,
     steps,
     auto_gates: autoGates,
-    real_work_gates: desktopSummary?.real_work_gates || {
-      'U10-A08_htp_chorus_2nd': { status: 'NOT_RUN', reason: 'MISSING_APPROVED_HTP_COPY' },
-      'U12-R01_htp_full_song': { status: 'NOT_RUN', reason: 'MISSING_APPROVED_HTP_FULL_COPY' },
-      'U12-R02_nakwon_shorts': { status: 'NOT_RUN', reason: 'MISSING_APPROVED_SHORTS_COPY' },
-      'U12-R03_cross_work_ruleset_transfer': {
-        status: 'NOT_RUN',
-        reason: 'MISSING_SECOND_APPROVED_WORK',
-      },
-    },
+    real_work_gates: realWorkGates,
+    shorts_bgm_policy: 'ALLOW_EMPTY_BGM_FOR_DIALOGUE_SHORTS',
     level2_axes: toSpecLevel2AxesMap(desktopSummary?.level2_axes || []),
     level2_axes_rows: desktopSummary?.level2_axes || [],
     perf_warnings: desktopSummary?.perf_warnings || [],

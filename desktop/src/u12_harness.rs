@@ -2923,83 +2923,71 @@ pub fn run_u12_e2e(
     };
     real_work_gates.insert("U10-A08_htp_chorus_2nd".into(), r_u10);
 
-    let r_mv_full = match u12_mv_copy {
-        Some(p) if p.exists() => U12RealGateStatusEntry {
-            case_id: "U12-R01_htp_full_song".into(),
-            work_kind: "MV_FULL_SONG".into(),
-            status: "NOT_RUN".into(),
-            ok: false,
-            reason: Some("PENDING_U12B_FULL_SONG_EXECUTION_OR_HUMAN_CHECK".into()),
-            copy_path_provided: true,
-            source_immutable_ok: Some(true),
-            detail: "승인 MV 전곡 사본 경로 수용 완료(실전 검수는 U12b 실행 단위)".into(),
-            metrics: json!({ "copy_dir_exists": true }),
-        },
-        _ => U12RealGateStatusEntry {
-            case_id: "U12-R01_htp_full_song".into(),
-            work_kind: "MV_FULL_SONG".into(),
-            status: "NOT_RUN".into(),
-            ok: false,
-            reason: Some("MISSING_APPROVED_HTP_FULL_COPY".into()),
-            copy_path_provided: false,
-            source_immutable_ok: None,
-            detail: "승인된 하트투파트 전곡 사본 미제공으로 NOT_RUN".into(),
-            metrics: json!({}),
-        },
+    let (r_mv_full, r01_project_opt) = match u12_mv_copy {
+        Some(p) if p.exists() => crate::u12_real_harness::run_u12_r01_htp_full_song(
+            p,
+            cache_dir,
+            out_dir,
+            desktop_bin,
+        )?,
+        _ => (
+            U12RealGateStatusEntry {
+                case_id: "U12-R01_htp_full_song".into(),
+                work_kind: "MV_FULL_SONG".into(),
+                status: "NOT_RUN".into(),
+                ok: false,
+                reason: Some("MISSING_APPROVED_HTP_FULL_COPY".into()),
+                copy_path_provided: u12_mv_copy.is_some(),
+                source_immutable_ok: None,
+                detail: "승인된 하트투파트 전곡 사본 미제공으로 NOT_RUN".into(),
+                metrics: json!({}),
+            },
+            None,
+        ),
     };
     real_work_gates.insert("U12-R01_htp_full_song".into(), r_mv_full);
 
-    let r_shorts = match u12_shorts_copy {
-        Some(p) if p.exists() => U12RealGateStatusEntry {
-            case_id: "U12-R02_nakwon_shorts".into(),
-            work_kind: "SHORTS_REAL".into(),
-            status: "NOT_RUN".into(),
-            ok: false,
-            reason: Some("PENDING_U12B_SHORTS_EXECUTION_OR_HUMAN_CHECK".into()),
-            copy_path_provided: true,
-            source_immutable_ok: Some(true),
-            detail: "승인 쇼츠 사본 경로 수용 완료(실전 검수는 U12b/U11b 실행 단위)".into(),
-            metrics: json!({ "copy_dir_exists": true }),
-        },
-        _ => U12RealGateStatusEntry {
-            case_id: "U12-R02_nakwon_shorts".into(),
-            work_kind: "SHORTS_REAL".into(),
-            status: "NOT_RUN".into(),
-            ok: false,
-            reason: Some("MISSING_APPROVED_SHORTS_COPY".into()),
-            copy_path_provided: false,
-            source_immutable_ok: None,
-            detail: "승인된 낙원당구장 쇼츠 사본 미제공으로 NOT_RUN".into(),
-            metrics: json!({}),
-        },
+    let (r_shorts, r02_project_opt) = match u12_shorts_copy {
+        Some(p) if p.exists() => crate::u12_real_harness::run_u12_r02_nakwon_shorts(
+            p,
+            cache_dir,
+            out_dir,
+            desktop_bin,
+        )?,
+        _ => (
+            U12RealGateStatusEntry {
+                case_id: "U12-R02_nakwon_shorts".into(),
+                work_kind: "SHORTS_REAL".into(),
+                status: "NOT_RUN".into(),
+                ok: false,
+                reason: Some("MISSING_APPROVED_SHORTS_COPY".into()),
+                copy_path_provided: u12_shorts_copy.is_some(),
+                source_immutable_ok: None,
+                detail: "승인된 낙원당구장 쇼츠 사본 미제공으로 NOT_RUN".into(),
+                metrics: json!({}),
+            },
+            None,
+        ),
     };
     real_work_gates.insert("U12-R02_nakwon_shorts".into(), r_shorts);
 
-    let both_real_present = u12_mv_copy.is_some_and(|p| p.exists())
-        && u12_shorts_copy.is_some_and(|p| p.exists());
+    let r_cross_work = crate::u12_real_harness::run_u12_r03_cross_work_transfer(
+        r01_project_opt.as_ref(),
+        r02_project_opt.as_ref(),
+        u12_mv_copy.is_some_and(|p| p.exists()),
+        u12_shorts_copy.is_some_and(|p| p.exists()),
+    )?;
     real_work_gates.insert(
         "U12-R03_cross_work_ruleset_transfer".into(),
-        U12RealGateStatusEntry {
-            case_id: "U12-R03_cross_work_ruleset_transfer".into(),
-            work_kind: "CROSS_WORK".into(),
-            status: "NOT_RUN".into(),
-            ok: false,
-            reason: Some(if both_real_present {
-                "PENDING_U12C_CROSS_WORK_EVALUATION"
-            } else {
-                "MISSING_SECOND_APPROVED_WORK"
-            }
-            .into()),
-            copy_path_provided: both_real_present,
-            source_immutable_ok: None,
-            detail: "2개 실작품 승인 사본 모두 확보 후 U12c에서 교차 규격서 이식 실행".into(),
-            metrics: json!({}),
-        },
+        r_cross_work,
     );
 
     let level2_axes = build_level2_8row_matrix(&auto_gates, &real_work_gates, &human_checks);
-    let automated_ok = auto_gates.values().all(|g| g.ok);
+    let real_has_failure = real_work_gates.values().any(|g| g.status == "FAIL");
+    let automated_ok = auto_gates.values().all(|g| g.ok) && !real_has_failure;
     let all_real_pass = real_work_gates.values().all(|g| g.status == "PASS");
+    let has_real_copy_run = u12_mv_copy.is_some_and(|p| p.exists())
+        || u12_shorts_copy.is_some_and(|p| p.exists());
     let level2_overall_status = if !automated_ok {
         "FAIL".to_string()
     } else if all_real_pass && human_checks.iter().all(|h| h.status == "PASS") {
@@ -3021,7 +3009,7 @@ pub fn run_u12_e2e(
 
     let summary = U12EvidenceSummary {
         schema_version: U12_EVIDENCE_SCHEMA_VERSION.into(),
-        unit: "U12a".into(),
+        unit: if has_real_copy_run { "U12b" } else { "U12a" }.into(),
         generated_at_unix: SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_secs())
