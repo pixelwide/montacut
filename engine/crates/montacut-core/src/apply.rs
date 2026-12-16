@@ -3,10 +3,12 @@
 
 use crate::command::{CommandOutcome, CoreError, PendingReason, empty_detail, make_diagnostic};
 use crate::impact::{
-    ImpactPlan, ceil_to_frame, compute_apply_impact, floor_to_frame, frames_t, to_frame,
+    ImpactPlan, ceil_to_frame, compute_apply_impact, compute_replaced_tl_end, floor_to_frame,
+    frames_t, to_frame,
 };
 use crate::lock::{LockEngine, LockEvalDecision};
 use montacut_ir::canon::payload_hash;
+use montacut_ir::framemap::is_video_kind;
 use montacut_ir::model::{
     ApplyRequest, AssetStatus, AudioLink, BranchStatus, CandidateBranch, Clip, ClipOrigin,
     ConflictCode, CreatedBy, Decision, DiagnosticEnvelope, EditIntent, Id, LockConstraints,
@@ -14,7 +16,7 @@ use montacut_ir::model::{
     SyncParent, Transform,
 };
 use montacut_ir::synthetic::fingerprint;
-use montacut_ir::time::{Ratio, RationalTime, Speed, TimeRange};
+use montacut_ir::time::{RationalTime, Speed, TimeRange};
 use montacut_ir::validate::{validate_branch, validate_intent};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -442,48 +444,60 @@ pub fn apply_bundles_on_clone(
                     // Check source shortage against both bundle slot and asset duration
                     let src_dur = new_src_range.duration()?;
                     let target_tl_dur = target.tl_range.duration()?;
-                    let new_tl_end =
-                        if src_dur.cmp_time(&target_tl_dur.scale(speed)?)? == Ordering::Equal {
-                            target.tl_range.end
-                        } else {
-                            let tl_dur_ratio = src_dur.seconds()?.div(speed.ratio()?)?;
-                            let tl_frames = tl_dur_ratio
-                                .mul(Ratio::new(fps.num as i128, fps.den as i128)?)?
-                                .to_i64()?;
-                            target.tl_range.start.add(&frames_t(tl_frames, fps))?
-                        };
+                    let track_is_video = after
+                        .timeline
+                        .tracks
+                        .iter()
+                        .find(|t| t.track_id == target.track_id)
+                        .is_some_and(|t| is_video_kind(t.kind));
+                    let new_tl_end = compute_replaced_tl_end(
+                        target.tl_range,
+                        src_dur,
+                        target_tl_dur.scale(speed)?,
+                        speed,
+                        fps,
+                        track_is_video,
+                        before.timeline.sequence.audio_sample_rate,
+                    )?;
                     let avail_frames = floor_to_frame(&asset.duration, fps)?;
                     let asset_end = asset.source_start.add(&asset.duration)?;
                     let overrun = new_src_range.end.cmp_time(&asset_end)? == Ordering::Greater
                         || new_src_range.start.cmp_time(&asset.source_start)? == Ordering::Less;
-                    if let (Ok(tl_frames), Ok(req_src_frames)) = (
-                        to_frame(&new_tl_end.sub(&target.tl_range.start)?, fps),
-                        to_frame(&src_dur, fps),
-                    ) {
-                        if overrun {
-                            shortage_hints.push((
-                                asset.asset_id.clone(),
-                                bundle_frames.map_or(req_src_frames, |bf| req_src_frames.max(bf)),
-                                avail_frames,
-                            ));
-                        } else if let Some(bf) = bundle_frames
-                            && tl_frames < bf
-                        {
-                            // Only one replacing clip for a larger bundle range (e.g. R2-shortage 58f for 60f)
-                            let replacing_count = b
-                                .ops
-                                .iter()
-                                .filter(|o| o.op_type == OpType::ReplaceClip)
-                                .count();
-                            if replacing_count == 1 && avail_frames < bf {
-                                shortage_hints.push((asset.asset_id.clone(), bf, avail_frames));
+                    let tl_dur_sec = new_tl_end
+                        .seconds()?
+                        .sub(target.tl_range.start.seconds()?)?;
+                    let bundle_dur_sec = b.tl_range.end.seconds()?.sub(b.tl_range.start.seconds()?)?;
+                    if overrun {
+                        match to_frame(&src_dur, fps) {
+                            Ok(req_src_frames) => {
+                                let req_frames = bundle_frames
+                                    .map_or(req_src_frames, |bf| req_src_frames.max(bf));
+                                shortage_hints.push((
+                                    asset.asset_id.clone(),
+                                    req_frames,
+                                    avail_frames,
+                                ));
+                            }
+                            Err(_) => {
+                                let req_ceil = ceil_to_frame(&src_dur, fps)?.max(1);
+                                let req_frames =
+                                    bundle_frames.map_or(req_ceil, |bf| req_ceil.max(bf));
+                                let have = avail_frames.min(req_frames - 1);
+                                shortage_hints.push((asset.asset_id.clone(), req_frames, have));
                             }
                         }
-                    } else if overrun {
-                        let req_ceil = ceil_to_frame(&src_dur, fps)?.max(1);
-                        let req_frames = bundle_frames.map_or(req_ceil, |bf| req_ceil.max(bf));
-                        let have = avail_frames.min(req_frames - 1);
-                        shortage_hints.push((asset.asset_id.clone(), req_frames, have));
+                    } else if let Some(bf) = bundle_frames
+                        && tl_dur_sec.cmp_exact(bundle_dur_sec)? == Ordering::Less
+                    {
+                        // Only one replacing clip for a larger bundle range (e.g. R2-shortage 58f for 60f)
+                        let replacing_count = b
+                            .ops
+                            .iter()
+                            .filter(|o| o.op_type == OpType::ReplaceClip)
+                            .count();
+                        if replacing_count == 1 && avail_frames < bf {
+                            shortage_hints.push((asset.asset_id.clone(), bf, avail_frames));
+                        }
                     }
 
                     after.timeline.clips[pos] = Clip {
@@ -677,10 +691,9 @@ pub fn apply_bundles_on_clone(
     if !impact_plan.new_short_fragments_le_3f.is_empty() {
         let mut unconfirmed = Vec::new();
         for frag in &impact_plan.new_short_fragments_le_3f {
-            let fs = to_frame(&frag.start, fps)?;
-            let fe = to_frame(&frag.end, fps)?;
             let confirmed = request.explicit_flash_confirm_ranges.iter().any(|cr| {
-                to_frame(&cr.start, fps).ok() == Some(fs) && to_frame(&cr.end, fps).ok() == Some(fe)
+                cr.start.cmp_time(&frag.start) == Ok(Ordering::Equal)
+                    && cr.end.cmp_time(&frag.end) == Ok(Ordering::Equal)
             });
             if !confirmed {
                 unconfirmed.push(*frag);

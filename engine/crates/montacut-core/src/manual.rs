@@ -3,9 +3,11 @@
 
 use crate::command::{ClipEdge, CoreError, ManualCommand, empty_detail, make_diagnostic};
 use crate::impact::{
-    ImpactPlan, ceil_to_frame, compute_manual_impact, floor_to_frame, frames_t, to_frame,
+    ImpactPlan, ceil_to_frame, compute_manual_impact, compute_replaced_tl_end, floor_to_frame,
+    frames_t, to_frame,
 };
 use crate::lock::{LockEngine, LockEvalDecision};
+use montacut_ir::framemap::is_video_kind;
 use montacut_ir::model::{
     AssetStatus, AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope, Id,
     LockEntry, PoolStatus, Project, ProtectedEntry, SyncParent, TrackKind, Transform, Transition,
@@ -399,10 +401,31 @@ pub fn execute_manual_on_clone(
                     None,
                 ));
             };
-            let req_frames = to_frame(&tl_range.duration()?, fps)?;
-            let src_frames = to_frame(&src_range.duration()?, fps)?;
-            if src_frames < req_frames {
-                shortage_hints.push((asset_id.clone(), req_frames, src_frames));
+            if asset.pool_status == PoolStatus::ActiveValid
+                && !matches!(asset.status, AssetStatus::Offline | AssetStatus::HashMismatch)
+            {
+                let tl_dur = tl_range.duration()?;
+                let src_dur = src_range.duration()?;
+                if let (Ok(req_frames), Ok(src_frames)) =
+                    (to_frame(&tl_dur, fps), to_frame(&src_dur, fps))
+                {
+                    let avail_frames = floor_to_frame(&asset.duration, fps)?;
+                    if src_frames < req_frames || avail_frames < req_frames {
+                        shortage_hints.push((
+                            asset_id.clone(),
+                            req_frames,
+                            avail_frames.min(src_frames),
+                        ));
+                    }
+                } else if src_dur.cmp_time(&tl_dur)? == Ordering::Less
+                    || asset.duration.cmp_time(&tl_dur)? == Ordering::Less
+                {
+                    let req_ceil = ceil_to_frame(&tl_dur, fps)?.max(1);
+                    let avail_floor = floor_to_frame(&asset.duration, fps)?;
+                    let src_floor = floor_to_frame(&src_dur, fps)?;
+                    let have = avail_floor.min(src_floor).min(req_ceil - 1);
+                    shortage_hints.push((asset_id.clone(), req_ceil, have));
+                }
             }
             let mut updated_clips = Vec::new();
             for c in after.timeline.clips.drain(..) {
@@ -645,9 +668,15 @@ pub fn execute_manual_on_clone(
                 if c.src_range.end.cmp_time(&asset_end)? == Ordering::Greater
                     || c.src_range.start.cmp_time(&asset.source_start)? == Ordering::Less
                 {
-                    if let Ok(req) = to_frame(&c.src_range.duration()?, fps) {
+                    let src_dur = c.src_range.duration()?;
+                    if let Ok(req) = to_frame(&src_dur, fps) {
                         let avail = floor_to_frame(&asset.duration, fps)?;
                         shortage_hints.push((asset.asset_id.clone(), req, avail));
+                    } else {
+                        let req_ceil = ceil_to_frame(&src_dur, fps)?.max(1);
+                        let avail_floor = floor_to_frame(&asset.duration, fps)?;
+                        let have = avail_floor.min(req_ceil - 1);
+                        shortage_hints.push((asset.asset_id.clone(), req_ceil, have));
                     }
                 }
             }
@@ -807,18 +836,21 @@ pub fn execute_manual_on_clone(
                 let have = avail_floor.min(given_floor).min(req_ceil - 1);
                 shortage_hints.push((new_asset_id.clone(), req_ceil, have));
             }
-            let new_tl_end = if given_src_dur.cmp_time(&req_src_dur)? == Ordering::Equal {
-                old.tl_range.end
-            } else {
-                let r = given_src_dur.seconds()?.div(speed.ratio()?)?;
-                let frames_out = r
-                    .mul(montacut_ir::time::Ratio::new(
-                        fps.num as i128,
-                        fps.den as i128,
-                    )?)?
-                    .to_i64()?;
-                old.tl_range.start.add(&frames_t(frames_out, fps))?
-            };
+            let track_is_video = after
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == old.track_id)
+                .is_some_and(|t| is_video_kind(t.kind));
+            let new_tl_end = compute_replaced_tl_end(
+                old.tl_range,
+                given_src_dur,
+                req_src_dur,
+                speed,
+                fps,
+                track_is_video,
+                before.timeline.sequence.audio_sample_rate,
+            )?;
             after.timeline.clips[pos] = Clip {
                 clip_id: new_clip_id.clone(),
                 track_id: old.track_id,
@@ -974,8 +1006,13 @@ pub fn execute_manual_on_clone(
                     None,
                 ));
             };
-            let max_f = to_frame(&after.timeline.sequence.target_duration, fps)?;
-            if s_f < 0 || e_f > max_f {
+            if s_f < 0
+                || e_f < 0
+                || new_tl_range
+                    .end
+                    .cmp_time(&after.timeline.sequence.target_duration)?
+                    == Ordering::Greater
+            {
                 return Ok(reject_diag(
                     pre_impact,
                     ConflictCode::GapOrDuration,
@@ -1072,7 +1109,7 @@ pub fn execute_manual_on_clone(
             let track_id = after.timeline.clips[c_idx].track_id.clone();
             let asset_id = after.timeline.clips[c_idx].asset_id.clone();
             let clip_start = after.timeline.clips[c_idx].tl_range.start;
-            let clip_len = to_frame(&after.timeline.clips[c_idx].tl_range.duration()?, fps)?;
+            let clip_len = floor_to_frame(&after.timeline.clips[c_idx].tl_range.duration()?, fps)?;
             if (*fade_in_frames as i64) + (*fade_out_frames as i64) > clip_len {
                 return Ok(reject_diag(
                     pre_impact,
@@ -1238,8 +1275,14 @@ pub fn execute_manual_on_clone(
                     None,
                 ));
             };
-            let max_f = to_frame(&after.timeline.sequence.target_duration, fps)?;
-            if s_f < 0 || e_f > max_f {
+            if s_f < 0
+                || e_f < 0
+                || subtitle
+                    .tl_range
+                    .end
+                    .cmp_time(&after.timeline.sequence.target_duration)?
+                    == Ordering::Greater
+            {
                 return Ok(reject_diag(
                     pre_impact,
                     ConflictCode::GapOrDuration,
@@ -1320,9 +1363,10 @@ pub fn execute_manual_on_clone(
                 after.timeline.markers.beats.push(beat.clone());
             }
             after.timeline.markers.beats.sort_by(|a, b| {
-                let fa = to_frame(&a.time, fps).unwrap_or(a.time.num);
-                let fb = to_frame(&b.time, fps).unwrap_or(b.time.num);
-                fa.cmp(&fb).then_with(|| a.beat_id.cmp(&b.beat_id))
+                a.time
+                    .cmp_time(&b.time)
+                    .unwrap_or(Ordering::Equal)
+                    .then_with(|| a.beat_id.cmp(&b.beat_id))
             });
         }
         ManualCommand::DeleteBeatMarker { beat_id } => {

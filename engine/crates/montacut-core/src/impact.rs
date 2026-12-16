@@ -7,7 +7,7 @@ use montacut_ir::model::{
     CandidateBranch, Clip, Dependency, DependencyKind, Id, LockEntry, LockStrength, Project,
     ReviewBundle,
 };
-use montacut_ir::time::{Fps, Ratio, RationalTime, TimeError, TimeRange};
+use montacut_ir::time::{Fps, Ratio, RationalTime, Speed, TimeError, TimeRange};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -96,6 +96,24 @@ pub(crate) fn frames_t(frame: i64, fps: Fps) -> RationalTime {
     RationalTime::new(frame, fps.num, fps.den)
 }
 
+/// Floor-converts an exact `Ratio` to `i64`.
+pub(crate) fn floor_ratio_to_i64(ratio: Ratio) -> Result<i64, CoreError> {
+    let floored = ratio.n.div_euclid(ratio.d);
+    Ok(i64::try_from(floored).map_err(|_| TimeError::Overflow)?)
+}
+
+/// Ceil-converts an exact `Ratio` to `i64`.
+pub(crate) fn ceil_ratio_to_i64(ratio: Ratio) -> Result<i64, CoreError> {
+    let q = ratio.n.div_euclid(ratio.d);
+    let r = ratio.n.rem_euclid(ratio.d);
+    let ceiled = if r == 0 {
+        q
+    } else {
+        q.checked_add(1).ok_or(TimeError::Overflow)?
+    };
+    Ok(i64::try_from(ceiled).map_err(|_| TimeError::Overflow)?)
+}
+
 /// Floor-converts a duration or timestamp to whole frames on the `fps` grid.
 pub(crate) fn floor_to_frame(t: &RationalTime, fps: Fps) -> Result<i64, CoreError> {
     if fps.den == 0 {
@@ -104,8 +122,7 @@ pub(crate) fn floor_to_frame(t: &RationalTime, fps: Fps) -> Result<i64, CoreErro
     let ratio = t
         .seconds()?
         .mul(Ratio::new(fps.num as i128, fps.den as i128)?)?;
-    let floored = ratio.n.div_euclid(ratio.d);
-    Ok(i64::try_from(floored).map_err(|_| TimeError::Overflow)?)
+    floor_ratio_to_i64(ratio)
 }
 
 /// Ceil-converts a duration or timestamp to whole frames on the `fps` grid.
@@ -116,14 +133,51 @@ pub(crate) fn ceil_to_frame(t: &RationalTime, fps: Fps) -> Result<i64, CoreError
     let ratio = t
         .seconds()?
         .mul(Ratio::new(fps.num as i128, fps.den as i128)?)?;
-    let q = ratio.n.div_euclid(ratio.d);
-    let r = ratio.n.rem_euclid(ratio.d);
-    let ceiled = if r == 0 {
-        q
-    } else {
-        q.checked_add(1).ok_or(TimeError::Overflow)?
-    };
-    Ok(i64::try_from(ceiled).map_err(|_| TimeError::Overflow)?)
+    ceil_ratio_to_i64(ratio)
+}
+
+/// Computes `new_tl_end` for a replaced clip: preserves `old_tl_range.end` when `src_dur == req_src_dur`,
+/// otherwise uses exact `fps` frames if integer, audio-grid duration for audio tracks, or floored `fps` frames.
+pub(crate) fn compute_replaced_tl_end(
+    old_tl_range: TimeRange,
+    src_dur: RationalTime,
+    req_src_dur: RationalTime,
+    speed: Speed,
+    fps: Fps,
+    track_is_video: bool,
+    audio_sample_rate: u32,
+) -> Result<RationalTime, CoreError> {
+    if src_dur.cmp_time(&req_src_dur)? == Ordering::Equal {
+        return Ok(old_tl_range.end);
+    }
+    let tl_dur_sec = src_dur.seconds()?.div(speed.ratio()?)?;
+    let fps_ratio = Ratio::new(fps.num as i128, fps.den as i128)?;
+    let frames_ratio = tl_dur_sec.mul(fps_ratio)?;
+    if frames_ratio.is_integer() {
+        return Ok(old_tl_range
+            .start
+            .add(&frames_t(frames_ratio.to_i64()?, fps))?);
+    }
+    if !track_is_video {
+        if audio_sample_rate > 0 {
+            let samples_ratio = tl_dur_sec.mul(Ratio::int(audio_sample_rate as i128))?;
+            if samples_ratio.is_integer() {
+                let tl_dur = RationalTime::new(samples_ratio.to_i64()?, audio_sample_rate, 1);
+                return Ok(old_tl_range.start.add(&tl_dur)?);
+            }
+        }
+        let src_tb_ratio = tl_dur_sec.mul(Ratio::new(
+            src_dur.timebase as i128,
+            src_dur.rate_den as i128,
+        )?)?;
+        if src_tb_ratio.is_integer() {
+            let tl_dur =
+                RationalTime::new(src_tb_ratio.to_i64()?, src_dur.timebase, src_dur.rate_den);
+            return Ok(old_tl_range.start.add(&tl_dur)?);
+        }
+    }
+    let frames_out = floor_ratio_to_i64(frames_ratio)?;
+    Ok(old_tl_range.start.add(&frames_t(frames_out, fps))?)
 }
 
 /// Collects linked audio/video clips (bidirectional) and sync children recursively with cycle protection.
@@ -486,6 +540,10 @@ pub fn detect_new_short_fragments_le_3f(
     after: &Project,
 ) -> Result<Vec<TimeRange>, CoreError> {
     let fps = after.timeline.sequence.fps;
+    if fps.den == 0 {
+        return Err(TimeError::ZeroDenominator.into());
+    }
+    let max_short_sec = frames_t(3, fps).seconds()?;
     let video_tracks: BTreeSet<&str> = after
         .timeline
         .tracks
@@ -494,14 +552,11 @@ pub fn detect_new_short_fragments_le_3f(
         .map(|t| t.track_id.as_str())
         .collect();
 
-    let mut before_ranges: BTreeSet<(String, i64, i64)> = BTreeSet::new();
+    let mut before_ranges: BTreeSet<(String, (i128, i128), (i128, i128))> = BTreeSet::new();
     for c in &before.timeline.clips {
         if video_tracks.contains(c.track_id.as_str()) {
-            if let (Ok(s), Ok(e)) = (
-                to_frame(&c.tl_range.start, fps),
-                to_frame(&c.tl_range.end, fps),
-            ) {
-                before_ranges.insert((c.track_id.clone(), s, e));
+            if let (Ok(s), Ok(e)) = (c.tl_range.start.seconds(), c.tl_range.end.seconds()) {
+                before_ranges.insert((c.track_id.clone(), (s.n, s.d), (e.n, e.d)));
             }
         }
     }
@@ -511,18 +566,21 @@ pub fn detect_new_short_fragments_le_3f(
         if !video_tracks.contains(c.track_id.as_str()) {
             continue;
         }
-        let s = to_frame(&c.tl_range.start, fps)?;
-        let e = to_frame(&c.tl_range.end, fps)?;
-        let len = e - s;
-        if (1..=3).contains(&len) && !before_ranges.contains(&(c.track_id.clone(), s, e)) {
+        let s = c.tl_range.start.seconds()?;
+        let e = c.tl_range.end.seconds()?;
+        let dur_sec = e.sub(s)?;
+        if dur_sec.n > 0
+            && dur_sec.cmp_exact(max_short_sec)? != Ordering::Greater
+            && !before_ranges.contains(&(c.track_id.clone(), (s.n, s.d), (e.n, e.d)))
+        {
             out.push(c.tl_range);
         }
     }
-    out.sort_by_key(|r| {
-        (
-            to_frame(&r.start, fps).unwrap_or(0),
-            to_frame(&r.end, fps).unwrap_or(0),
-        )
+    out.sort_by(|a, b| {
+        a.start
+            .cmp_time(&b.start)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| a.end.cmp_time(&b.end).unwrap_or(Ordering::Equal))
     });
     out.dedup();
     Ok(out)
@@ -550,24 +608,42 @@ pub fn compute_ripple_shifts(
             continue;
         }
         if let Some(ac) = after_by_id.get(bc.clip_id.as_str()) {
-            let old_s = to_frame(&bc.tl_range.start, fps)?;
-            let new_s = to_frame(&ac.tl_range.start, fps)?;
-            let shift = new_s - old_s;
-            if shift != 0 {
-                shifts.push(RippleShift {
-                    clip_id: bc.clip_id.clone(),
-                    track_id: bc.track_id.clone(),
-                    old_range: bc.tl_range,
-                    new_range: ac.tl_range,
-                    shift_frames: shift,
-                });
+            let ord = ac.tl_range.start.cmp_time(&bc.tl_range.start)?;
+            if ord == Ordering::Equal {
+                continue;
             }
+            let shift = if let (Ok(old_s), Ok(new_s)) = (
+                to_frame(&bc.tl_range.start, fps),
+                to_frame(&ac.tl_range.start, fps),
+            ) {
+                new_s - old_s
+            } else {
+                let delta_sec = ac
+                    .tl_range
+                    .start
+                    .seconds()?
+                    .sub(bc.tl_range.start.seconds()?)?;
+                let delta_frames = delta_sec.mul(Ratio::new(fps.num as i128, fps.den as i128)?)?;
+                if ord == Ordering::Greater {
+                    ceil_ratio_to_i64(delta_frames)?.max(1)
+                } else {
+                    floor_ratio_to_i64(delta_frames)?.min(-1)
+                }
+            };
+            shifts.push(RippleShift {
+                clip_id: bc.clip_id.clone(),
+                track_id: bc.track_id.clone(),
+                old_range: bc.tl_range,
+                new_range: ac.tl_range,
+                shift_frames: shift,
+            });
         }
     }
     shifts.sort_by(|a, b| {
-        to_frame(&a.old_range.start, fps)
-            .unwrap_or(0)
-            .cmp(&to_frame(&b.old_range.start, fps).unwrap_or(0))
+        a.old_range
+            .start
+            .cmp_time(&b.old_range.start)
+            .unwrap_or(Ordering::Equal)
             .then(a.clip_id.cmp(&b.clip_id))
     });
     Ok(shifts)
@@ -908,11 +984,11 @@ pub fn compute_apply_impact(
                 plan.new_short_fragments_le_3f.push(r);
             }
         }
-        plan.new_short_fragments_le_3f.sort_by_key(|r| {
-            (
-                to_frame(&r.start, fps).unwrap_or(0),
-                to_frame(&r.end, fps).unwrap_or(0),
-            )
+        plan.new_short_fragments_le_3f.sort_by(|a, b| {
+            a.start
+                .cmp_time(&b.start)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| a.end.cmp_time(&b.end).unwrap_or(Ordering::Equal))
         });
         for c in &after_proj.timeline.clips {
             for l in &before.lock_table {

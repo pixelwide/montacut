@@ -2,7 +2,7 @@
 //! ripple blocking, asset/output/speed/gap policy checks, and deterministic diagnostics.
 
 use crate::command::{CoreError, PendingReason, empty_detail, make_diagnostic};
-use crate::impact::{ImpactPlan, to_frame};
+use crate::impact::{ImpactPlan, ceil_to_frame, floor_to_frame, to_frame};
 use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
     AssetStatus, Clip, ConflictCode, ConflictDiagnostic, DiagnosticEnvelope, Id, LockCode,
@@ -239,11 +239,8 @@ fn check_ripple_blocked(
             if clip_match || range_match {
                 let boundary = if !lock.scope.edge_times.is_empty() {
                     let mut best_t = lock.scope.edge_times[0];
-                    let mut best_f = to_frame(&best_t, fps)?;
                     for et in &lock.scope.edge_times[1..] {
-                        let f = to_frame(et, fps)?;
-                        if f < best_f {
-                            best_f = f;
+                        if et.cmp_time(&best_t)? == Ordering::Less {
                             best_t = *et;
                         }
                     }
@@ -251,7 +248,7 @@ fn check_ripple_blocked(
                 } else {
                     lock.scope.tl_range.start
                 };
-                let b_frame = to_frame(&boundary, fps)?;
+                let b_frame = floor_to_frame(&boundary, fps)?;
                 displaced.push((b_frame, boundary, shift.shift_frames, lock.lock_id.clone()));
             }
         }
@@ -259,7 +256,12 @@ fn check_ripple_blocked(
     if displaced.is_empty() {
         return Ok(None);
     }
-    displaced.sort_by(|a, b| a.0.cmp(&b.0).then(a.3.cmp(&b.3)));
+    displaced.sort_by(|a, b| {
+        a.1.cmp_time(&b.1)
+            .unwrap_or(Ordering::Equal)
+            .then(a.0.cmp(&b.0))
+            .then(a.3.cmp(&b.3))
+    });
     let first_boundary = displaced[0].1;
     let first_shift = displaced[0].2;
     let mut lock_ids = Vec::new();
@@ -323,9 +325,9 @@ fn check_locks_and_boundaries(
     if !impact.adjacent_intrusions.is_empty() {
         let mut sorted = impact.adjacent_intrusions.clone();
         sorted.sort_by(|a, b| {
-            to_frame(&a.intrusion_at, fps)
-                .unwrap_or(0)
-                .cmp(&to_frame(&b.intrusion_at, fps).unwrap_or(0))
+            a.intrusion_at
+                .cmp_time(&b.intrusion_at)
+                .unwrap_or(Ordering::Equal)
                 .then(a.target_lock_id.cmp(&b.target_lock_id))
         });
         for intr in &sorted {
@@ -634,8 +636,8 @@ fn check_locks_and_boundaries(
     if primary == ConflictCode::LockViolation && !impact.affected_ranges.is_empty() {
         let mut has_unlocked_remainder = false;
         for (trk, req_range) in &impact.affected_ranges {
-            let s = to_frame(&req_range.start, fps)?;
-            let e = to_frame(&req_range.end, fps)?;
+            let s = floor_to_frame(&req_range.start, fps)?;
+            let e = ceil_to_frame(&req_range.end, fps)?;
             for f in s..e {
                 let ft = TimeRange {
                     start: crate::impact::frames_t(f, fps),
@@ -848,6 +850,28 @@ fn check_trial_sync_locks(
     Ok(TrialSyncResult::Pass)
 }
 
+fn collect_alt_take_resolutions(
+    project: &Project,
+    target_asset: &MediaAsset,
+    required_frames: i64,
+    fps: Fps,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    for cand in &project.assets {
+        if cand.asset_id != target_asset.asset_id
+            && cand.pool_status == PoolStatus::ActiveValid
+            && cand.status == AssetStatus::Online
+            && cand.media_kind == target_asset.media_kind
+            && cand.role == target_asset.role
+            && let Ok(avail) = floor_to_frame(&cand.duration, fps)
+            && avail >= required_frames
+        {
+            out.push(format!("ALT_TAKE:{}", cand.asset_id));
+        }
+    }
+    out
+}
+
 fn check_source_shortage(
     before: &Project,
     after: &Project,
@@ -866,21 +890,8 @@ fn check_source_shortage(
             d.asset_id = Some(asset_id.clone());
             d.shortage_frames = Some(*required - *available);
             if let Some(target_asset) = assets.get(asset_id.as_str()).copied() {
-                for cand in &after.assets {
-                    if cand.asset_id != target_asset.asset_id
-                        && cand.pool_status == PoolStatus::ActiveValid
-                        && cand.status == AssetStatus::Online
-                        && cand.media_kind == target_asset.media_kind
-                        && cand.role == target_asset.role
-                    {
-                        if let Ok(avail) = to_frame(&cand.duration, fps) {
-                            if avail >= *required {
-                                d.suggested_resolutions
-                                    .push(format!("ALT_TAKE:{}", cand.asset_id));
-                            }
-                        }
-                    }
-                }
+                d.suggested_resolutions =
+                    collect_alt_take_resolutions(after, target_asset, *required, fps);
             }
             return Ok(Some(make_diagnostic(
                 ConflictCode::SourceShortage,
@@ -903,27 +914,14 @@ fn check_source_shortage(
             let mut d = empty_detail();
             d.asset_id = Some(asset.asset_id.clone());
             d.at_time = Some(c.tl_range.start);
-            if let (Ok(req), Ok(avail)) = (
-                to_frame(&c.src_range.duration()?, fps),
-                to_frame(&asset.duration, fps),
-            ) {
-                d.shortage_frames = Some((req - avail).max(1));
-                for cand in &after.assets {
-                    if cand.asset_id != asset.asset_id
-                        && cand.pool_status == PoolStatus::ActiveValid
-                        && cand.status == AssetStatus::Online
-                        && cand.media_kind == asset.media_kind
-                        && cand.role == asset.role
-                    {
-                        if let Ok(c_avail) = to_frame(&cand.duration, fps) {
-                            if c_avail >= req {
-                                d.suggested_resolutions
-                                    .push(format!("ALT_TAKE:{}", cand.asset_id));
-                            }
-                        }
-                    }
-                }
-            }
+            let src_dur = c.src_range.duration()?;
+            let req = match to_frame(&src_dur, fps) {
+                Ok(r) => r,
+                Err(_) => ceil_to_frame(&src_dur, fps)?.max(1),
+            };
+            let avail = floor_to_frame(&asset.duration, fps)?;
+            d.shortage_frames = Some((req - avail).max(1));
+            d.suggested_resolutions = collect_alt_take_resolutions(after, asset, req, fps);
             return Ok(Some(make_diagnostic(
                 ConflictCode::SourceShortage,
                 vec![],
@@ -1056,18 +1054,29 @@ fn check_speed_and_output_and_gaps(
         if t.kind != TrackKind::VideoPrimary {
             continue;
         }
-        let mut tclips: Vec<(i64, i64)> = after
+        let mut tclips: Vec<(i64, i64)> = Vec::new();
+        for c in after
             .timeline
             .clips
             .iter()
             .filter(|c| c.track_id == t.track_id)
-            .map(|c| {
-                Ok((
-                    to_frame(&c.tl_range.start, fps)?,
-                    to_frame(&c.tl_range.end, fps)?,
-                ))
-            })
-            .collect::<Result<Vec<_>, CoreError>>()?;
+        {
+            let (Ok(s), Ok(e)) = (
+                to_frame(&c.tl_range.start, fps),
+                to_frame(&c.tl_range.end, fps),
+            ) else {
+                let mut d = empty_detail();
+                d.at_time = Some(c.tl_range.start);
+                d.affected_ranges = vec![c.tl_range];
+                return Ok(Some(make_diagnostic(
+                    ConflictCode::GapOrDuration,
+                    vec![],
+                    None,
+                    d,
+                )));
+            };
+            tclips.push((s, e));
+        }
         tclips.sort_by_key(|x| (x.0, x.1));
         let mut cursor = 0i64;
         for (s, e) in tclips {

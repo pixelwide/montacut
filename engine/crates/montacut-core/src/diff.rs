@@ -2,14 +2,16 @@
 //! all 15 `InvariantsCheck` fields, and deterministic `FirstMismatch`.
 
 use crate::command::CoreError;
-use crate::impact::{detect_new_short_fragments_le_3f, frames_t, to_frame};
+use crate::impact::{
+    ceil_ratio_to_i64, ceil_to_frame, detect_new_short_fragments_le_3f, frames_t, to_frame,
+};
 use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
     AssetStatus, Clip, CreatedBy, DiffOp, DiffOpKind, DiffReport, FirstMismatch, Id,
     InvariantsCheck, LockCode, LockConstraints, LockStrength, PoolStatus, Project,
     QualityGateCheck, SpeedRamp, TrackKind, Transform, Transition,
 };
-use montacut_ir::time::{RationalTime, Speed, TimeError, TimeRange};
+use montacut_ir::time::{Ratio, RationalTime, Speed, TimeError, TimeRange};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -227,17 +229,37 @@ pub fn check_preserved_by_split(
     let cond1_same_asset = new.asset_id == old.asset_id;
 
     // 2. Exact rational src_frame_new(t) == src_frame_old(t) for every integer frame t in [a, b)
-    let a_f = to_frame(&range.start, fps)?;
-    let b_f = to_frame(&range.end, fps)?;
+    let a_f = ceil_to_frame(&range.start, fps)?;
+    let b_f = ceil_to_frame(&range.end, fps)?;
     let mut cond2_exact_src_frames = old.tl_range.contains_range(&range)?;
+    if cond2_exact_src_frames && to_frame(&range.start, fps).is_err() {
+        let old_off_sec = range.start.seconds()?.sub(old.tl_range.start.seconds()?)?;
+        let old_src_sec = old
+            .src_range
+            .start
+            .seconds()?
+            .add(old_off_sec.mul(old.speed.ratio()?)?)?;
+        let new_src_sec = new.src_range.start.seconds()?;
+        if old_src_sec.cmp_exact(new_src_sec)? != Ordering::Equal {
+            cond2_exact_src_frames = false;
+        }
+    }
     if cond2_exact_src_frames {
         for f in a_f..b_f {
-            let t = frames_t(f, fps);
-            let old_off = t.sub(&old.tl_range.start)?;
-            let old_src = old.src_range.start.add(&old_off.scale(old.speed)?)?;
-            let new_off = t.sub(&new.tl_range.start)?;
-            let new_src = new.src_range.start.add(&new_off.scale(new.speed)?)?;
-            if old_src.cmp_time(&new_src)? != Ordering::Equal {
+            let t_sec = frames_t(f, fps).seconds()?;
+            let old_off_sec = t_sec.sub(old.tl_range.start.seconds()?)?;
+            let old_src_sec = old
+                .src_range
+                .start
+                .seconds()?
+                .add(old_off_sec.mul(old.speed.ratio()?)?)?;
+            let new_off_sec = t_sec.sub(new.tl_range.start.seconds()?)?;
+            let new_src_sec = new
+                .src_range
+                .start
+                .seconds()?
+                .add(new_off_sec.mul(new.speed.ratio()?)?)?;
+            if old_src_sec.cmp_exact(new_src_sec)? != Ordering::Equal {
                 cond2_exact_src_frames = false;
                 break;
             }
@@ -438,12 +460,12 @@ impl DiffEngine {
         let mut reverse_ripple_events = 0i64;
         for ac in &after.timeline.clips {
             if let Some(bc) = before_clips_map.get(ac.clip_id.as_str()) {
-                let bs = to_frame(&bc.tl_range.start, fps)?;
-                let as_f = to_frame(&ac.tl_range.start, fps)?;
                 let b_src_s = bc.src_range.start;
                 let a_src_s = ac.src_range.start;
                 // Shifted earlier on timeline while source start stayed identical (ripple shift)
-                if as_f < bs && b_src_s == a_src_s {
+                if ac.tl_range.start.cmp_time(&bc.tl_range.start)? == Ordering::Less
+                    && b_src_s == a_src_s
+                {
                     reverse_ripple_events += 1;
                 }
             }
@@ -463,10 +485,9 @@ impl DiffEngine {
         let new_short = detect_new_short_fragments_le_3f(before, after)?;
         let mut unconfirmed_new_flash_frames_detected = 0i64;
         for frag in &new_short {
-            let fs = to_frame(&frag.start, fps)?;
-            let fe = to_frame(&frag.end, fps)?;
             let confirmed = confirmed_flash_ranges.iter().any(|cr| {
-                to_frame(&cr.start, fps).ok() == Some(fs) && to_frame(&cr.end, fps).ok() == Some(fe)
+                cr.start.cmp_time(&frag.start) == Ok(Ordering::Equal)
+                    && cr.end.cmp_time(&frag.end) == Ok(Ordering::Equal)
             });
             if !confirmed {
                 unconfirmed_new_flash_frames_detected += 1;
@@ -631,31 +652,18 @@ fn sample_video_frame(
     track_id: &str,
     frame: i64,
 ) -> Result<Option<FrameRenderState>, DiffError> {
-    let fps = p.timeline.sequence.fps;
-    let t = frames_t(frame, fps);
-    for c in p.timeline.clips.iter().filter(|c| c.track_id == track_id) {
-        if c.tl_range.contains(&t)? {
-            let off = t.sub(&c.tl_range.start)?;
-            let src_t = c.src_range.start.add(&off.scale(c.speed)?)?;
-            let src_sec = src_t.seconds()?;
-            return Ok(Some(FrameRenderState {
-                asset_id: c.asset_id.clone(),
-                src_num: src_sec.n,
-                src_den: src_sec.d,
-                speed: c.speed,
-                freeze_pad_frames: c.freeze_pad_frames,
-                audio_muted: c.audio_link.muted,
-                gain_milli_db: c.audio_link.gain_milli_db,
-                transform: c.transform.clone(),
-                transition_in: c.transition_in.clone(),
-                transition_out: c.transition_out.clone(),
-            }));
-        }
-    }
-    Ok(None)
+    sample_track_frame(p, track_id, frame)
 }
 
 fn sample_audio_frame(
+    p: &Project,
+    track_id: &str,
+    frame: i64,
+) -> Result<Option<FrameRenderState>, DiffError> {
+    sample_track_frame(p, track_id, frame)
+}
+
+fn sample_track_frame(
     p: &Project,
     track_id: &str,
     frame: i64,
@@ -664,21 +672,7 @@ fn sample_audio_frame(
     let t = frames_t(frame, fps);
     for c in p.timeline.clips.iter().filter(|c| c.track_id == track_id) {
         if c.tl_range.contains(&t)? {
-            let off = t.sub(&c.tl_range.start)?;
-            let src_t = c.src_range.start.add(&off.scale(c.speed)?)?;
-            let src_sec = src_t.seconds()?;
-            return Ok(Some(FrameRenderState {
-                asset_id: c.asset_id.clone(),
-                src_num: src_sec.n,
-                src_den: src_sec.d,
-                speed: c.speed,
-                freeze_pad_frames: c.freeze_pad_frames,
-                audio_muted: c.audio_link.muted,
-                gain_milli_db: c.audio_link.gain_milli_db,
-                transform: c.transform.clone(),
-                transition_in: c.transition_in.clone(),
-                transition_out: c.transition_out.clone(),
-            }));
+            return Ok(Some(clip_render_state_at(c, frame, fps)?));
         }
     }
     Ok(None)
@@ -701,10 +695,13 @@ fn clip_render_state_at(
     frame: i64,
     fps: montacut_ir::time::Fps,
 ) -> Result<FrameRenderState, DiffError> {
-    let t = frames_t(frame, fps);
-    let off = t.sub(&c.tl_range.start)?;
-    let src_t = c.src_range.start.add(&off.scale(c.speed)?)?;
-    let src_sec = src_t.seconds()?;
+    let t_sec = frames_t(frame, fps).seconds()?;
+    let off_sec = t_sec.sub(c.tl_range.start.seconds()?)?;
+    let src_sec = c
+        .src_range
+        .start
+        .seconds()?
+        .add(off_sec.mul(c.speed.ratio()?)?)?;
     Ok(FrameRenderState {
         asset_id: c.asset_id.clone(),
         src_num: src_sec.n,
@@ -1196,6 +1193,36 @@ fn sweep_clip_track(
     Ok(Some((mismatches, frame_diffs)))
 }
 
+fn collect_sorted_boundaries(clips: &[&Clip]) -> Result<Vec<(Ratio, RationalTime)>, DiffError> {
+    let mut bounds = Vec::with_capacity(clips.len() * 2);
+    for c in clips {
+        bounds.push((c.tl_range.start.seconds()?, c.tl_range.start));
+        bounds.push((c.tl_range.end.seconds()?, c.tl_range.end));
+    }
+    bounds.sort_by(|a, b| a.0.cmp_exact(b.0).unwrap_or(Ordering::Equal));
+    bounds.dedup_by(|a, b| a.0 == b.0);
+    Ok(bounds)
+}
+
+fn boundary_difference(
+    from: &[(Ratio, RationalTime)],
+    to: &[(Ratio, RationalTime)],
+    fps: montacut_ir::time::Fps,
+) -> Vec<RationalTime> {
+    let to_keys: BTreeSet<(i128, i128)> = to.iter().map(|(r, _)| (r.n, r.d)).collect();
+    from.iter()
+        .filter(|(r, _)| !to_keys.contains(&(r.n, r.d)))
+        .map(|(_, t)| normalize_boundary_time(*t, fps))
+        .collect()
+}
+
+fn normalize_boundary_time(t: RationalTime, fps: montacut_ir::time::Fps) -> RationalTime {
+    match to_frame(&t, fps) {
+        Ok(f) => frames_t(f, fps),
+        Err(_) => t,
+    }
+}
+
 fn compute_diff_ops(
     before: &Project,
     after: &Project,
@@ -1229,8 +1256,20 @@ fn compute_diff_ops(
     for tid in track_ids {
         let mut b_clips = before_by_track.remove(tid.as_str()).unwrap_or_default();
         let mut a_clips = after_by_track.remove(tid.as_str()).unwrap_or_default();
-        b_clips.sort_by_key(|c| to_frame(&c.tl_range.start, fps).unwrap_or(0));
-        a_clips.sort_by_key(|c| to_frame(&c.tl_range.start, fps).unwrap_or(0));
+        b_clips.sort_by(|a, b| {
+            a.tl_range
+                .start
+                .cmp_time(&b.tl_range.start)
+                .unwrap_or(Ordering::Equal)
+                .then(a.clip_id.cmp(&b.clip_id))
+        });
+        a_clips.sort_by(|a, b| {
+            a.tl_range
+                .start
+                .cmp_time(&b.tl_range.start)
+                .unwrap_or(Ordering::Equal)
+                .then(a.clip_id.cmp(&b.clip_id))
+        });
 
         let b_map: BTreeMap<&str, &Clip> =
             b_clips.iter().map(|c| (c.clip_id.as_str(), *c)).collect();
@@ -1252,43 +1291,39 @@ fn compute_diff_ops(
             continue;
         }
 
-        let b_bounds: BTreeSet<i64> = b_clips
-            .iter()
-            .flat_map(|c| {
-                [
-                    to_frame(&c.tl_range.start, fps).unwrap_or(0),
-                    to_frame(&c.tl_range.end, fps).unwrap_or(0),
-                ]
-            })
-            .collect();
-        let a_bounds: BTreeSet<i64> = a_clips
-            .iter()
-            .flat_map(|c| {
-                [
-                    to_frame(&c.tl_range.start, fps).unwrap_or(0),
-                    to_frame(&c.tl_range.end, fps).unwrap_or(0),
-                ]
-            })
-            .collect();
+        let b_bounds = collect_sorted_boundaries(&b_clips)?;
+        let a_bounds = collect_sorted_boundaries(&a_clips)?;
 
-        let removed: Vec<RationalTime> = b_bounds
-            .difference(&a_bounds)
-            .map(|f| frames_t(*f, fps))
-            .collect();
-        let added: Vec<RationalTime> = a_bounds
-            .difference(&b_bounds)
-            .map(|f| frames_t(*f, fps))
-            .collect();
+        let removed = boundary_difference(&b_bounds, &a_bounds, fps);
+        let added = boundary_difference(&a_bounds, &b_bounds, fps);
 
-        let mut min_s = i64::MAX;
-        let mut max_e = i64::MIN;
+        let mut min_s: Option<RationalTime> = None;
+        let mut max_e: Option<RationalTime> = None;
         for c in changed_before.iter().chain(changed_after.iter()) {
-            min_s = min_s.min(to_frame(&c.tl_range.start, fps)?);
-            max_e = max_e.max(to_frame(&c.tl_range.end, fps)?);
+            min_s = Some(match min_s {
+                None => c.tl_range.start,
+                Some(cur) => {
+                    if c.tl_range.start.cmp_time(&cur)? == Ordering::Less {
+                        c.tl_range.start
+                    } else {
+                        cur
+                    }
+                }
+            });
+            max_e = Some(match max_e {
+                None => c.tl_range.end,
+                Some(cur) => {
+                    if c.tl_range.end.cmp_time(&cur)? == Ordering::Greater {
+                        c.tl_range.end
+                    } else {
+                        cur
+                    }
+                }
+            });
         }
         let op_range = TimeRange {
-            start: frames_t(min_s, fps),
-            end: frames_t(max_e, fps),
+            start: normalize_boundary_time(min_s.unwrap_or_else(|| frames_t(0, fps)), fps),
+            end: normalize_boundary_time(max_e.unwrap_or_else(|| frames_t(0, fps)), fps),
         };
         let within_allowed = allowed_ranges
             .iter()
@@ -1350,9 +1385,9 @@ fn compute_diff_ops(
 
 fn effective_sequence_duration_frames(p: &Project) -> Result<i64, DiffError> {
     let fps = p.timeline.sequence.fps;
-    let mut max_f = to_frame(&p.timeline.sequence.target_duration, fps)?;
+    let mut max_f = ceil_to_frame(&p.timeline.sequence.target_duration, fps)?;
     for c in &p.timeline.clips {
-        if let Ok(e) = to_frame(&c.tl_range.end, fps) {
+        if let Ok(e) = ceil_to_frame(&c.tl_range.end, fps) {
             max_f = max_f.max(e);
         }
     }
@@ -1361,73 +1396,90 @@ fn effective_sequence_duration_frames(p: &Project) -> Result<i64, DiffError> {
 
 fn count_video_primary_gap_frames(p: &Project) -> Result<i64, DiffError> {
     let fps = p.timeline.sequence.fps;
-    let target = to_frame(&p.timeline.sequence.target_duration, fps)?;
-    let mut gaps = 0i64;
+    if fps.den == 0 {
+        return Err(TimeError::ZeroDenominator.into());
+    }
+    let target_sec = p.timeline.sequence.target_duration.seconds()?;
+    let fps_ratio = Ratio::new(fps.num as i128, fps.den as i128)?;
+    let mut total_gap_sec = Ratio::int(0);
     for t in &p.timeline.tracks {
         if t.kind != TrackKind::VideoPrimary {
             continue;
         }
-        let mut ranges: Vec<(i64, i64)> = p
+        let mut ranges: Vec<(Ratio, Ratio)> = p
             .timeline
             .clips
             .iter()
             .filter(|c| c.track_id == t.track_id)
-            .map(|c| {
-                Ok((
-                    to_frame(&c.tl_range.start, fps)?,
-                    to_frame(&c.tl_range.end, fps)?,
-                ))
-            })
+            .map(|c| Ok((c.tl_range.start.seconds()?, c.tl_range.end.seconds()?)))
             .collect::<Result<Vec<_>, DiffError>>()?;
-        ranges.sort();
-        let mut cursor = 0i64;
+        ranges.sort_by(|a, b| {
+            a.0.cmp_exact(b.0)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| a.1.cmp_exact(b.1).unwrap_or(Ordering::Equal))
+        });
+        let mut cursor = Ratio::int(0);
         for (s, e) in ranges {
-            if s > cursor {
-                gaps += s - cursor;
+            if s.cmp_exact(cursor)? == Ordering::Greater {
+                total_gap_sec = total_gap_sec.add(s.sub(cursor)?)?;
             }
-            if e > cursor {
+            if e.cmp_exact(cursor)? == Ordering::Greater {
                 cursor = e;
             }
         }
-        if cursor < target {
-            gaps += target - cursor;
+        if cursor.cmp_exact(target_sec)? == Ordering::Less {
+            total_gap_sec = total_gap_sec.add(target_sec.sub(cursor)?)?;
         }
     }
-    Ok(gaps)
+    Ok(ceil_ratio_to_i64(total_gap_sec.mul(fps_ratio)?)?)
 }
 
 fn count_unapproved_overlap_frames(p: &Project) -> Result<i64, DiffError> {
     let fps = p.timeline.sequence.fps;
-    let mut by_track: BTreeMap<&str, Vec<(i64, i64, &Clip)>> = BTreeMap::new();
+    if fps.den == 0 {
+        return Err(TimeError::ZeroDenominator.into());
+    }
+    let fps_ratio = Ratio::new(fps.num as i128, fps.den as i128)?;
+    let mut by_track: BTreeMap<&str, Vec<(Ratio, Ratio, &Clip)>> = BTreeMap::new();
     for c in &p.timeline.clips {
-        let sf = to_frame(&c.tl_range.start, fps)?;
-        let ef = to_frame(&c.tl_range.end, fps)?;
+        let sr = c.tl_range.start.seconds()?;
+        let er = c.tl_range.end.seconds()?;
         by_track
             .entry(c.track_id.as_str())
             .or_default()
-            .push((sf, ef, c));
+            .push((sr, er, c));
     }
 
     let mut overlap_frames = 0i64;
     for mut clips in by_track.into_values() {
-        clips.sort_by_key(|&(sf, ef, _)| (sf, ef));
+        clips.sort_by(|a, b| {
+            a.0.cmp_exact(b.0)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| a.1.cmp_exact(b.1).unwrap_or(Ordering::Equal))
+        });
         for i in 0..clips.len() {
-            let (as_f, ae_f, a) = clips[i];
-            for &(bs_f, _be_f, b) in &clips[(i + 1)..] {
-                if bs_f >= ae_f {
+            let (as_r, ae_r, a) = clips[i];
+            for &(bs_r, _be_r, b) in &clips[(i + 1)..] {
+                if bs_r.cmp_exact(ae_r)? != Ordering::Less {
                     break;
                 }
                 if let Some(inter) = a.tl_range.intersect(&b.tl_range)? {
-                    let later = if bs_f > as_f { b } else { a };
+                    let inter_sec = inter.end.seconds()?.sub(inter.start.seconds()?)?;
+                    let later = if bs_r.cmp_exact(as_r)? == Ordering::Greater {
+                        b
+                    } else {
+                        a
+                    };
                     let covered = later.transition_in.as_ref().is_some_and(|tr| {
                         tr.approved
-                            && inter
-                                .duration()
+                            && tr
+                                .duration
+                                .seconds()
                                 .ok()
-                                .is_some_and(|d| d.cmp_time(&tr.duration) == Ok(Ordering::Equal))
+                                .is_some_and(|d| inter_sec.cmp_exact(d) == Ok(Ordering::Equal))
                     });
                     if !covered {
-                        overlap_frames += to_frame(&inter.duration()?, fps)?;
+                        overlap_frames += ceil_ratio_to_i64(inter_sec.mul(fps_ratio)?)?;
                     }
                 }
             }

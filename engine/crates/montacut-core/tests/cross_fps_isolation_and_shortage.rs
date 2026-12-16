@@ -1,7 +1,7 @@
 mod common;
 
 use common::{assert_6state_immutable, assert_all_15_invariants_clean};
-use montacut_core::{ClipEdge, CommandOutcome, ManualCommand, Session};
+use montacut_core::{ClipEdge, CommandOutcome, ManualCommand, Session, diff_projects};
 use montacut_ir::canon::payload_hash;
 use montacut_ir::model::{
     ApplyRequest, ApprovalSource, AssetRole, AssetStatus, AudioLink, BeatGridStatus,
@@ -757,5 +757,159 @@ fn apply_bundles_replace_clip_handles_cross_fps_isolated_and_shortage_without_ti
             other => panic!("expected SourceShortage, got {other:?}"),
         }
         assert_6state_immutable(&before, &s);
+    }
+}
+
+#[test]
+fn cross_fps_diff_and_native_src_range_regressions() {
+    let base = build_25fps_project_with_30fps_assets();
+
+    // 1. ActiveValid 30fps (694f) with non-25fps-aligned src_range.start (10/30s = 1/3s) -> Committed
+    {
+        let mut s = Session::new(base.clone());
+        let out = s
+            .execute_manual(ManualCommand::ReplaceSameLength {
+                target_clip_id: "clp_slot_50".into(),
+                new_clip_id: "clp_ok_30_offset".into(),
+                new_asset_id: "ast_30_active_694f".into(),
+                new_src_range: fr30(10, 70),
+                new_speed: None,
+                speed_approved: false,
+                new_audio_muted: Some(true),
+            })
+            .expect("ActiveValid 30fps asset with 30fps offset src_range should commit cleanly");
+        match out {
+            CommandOutcome::Committed { diff_report, .. } => {
+                assert_all_15_invariants_clean(&diff_report);
+            }
+            other => panic!("expected Committed, got {other:?}"),
+        }
+    }
+
+    // 2. ActiveValid 30fps (29f) with native 30fps src_range fr30(0, 29) in 50f slot -> SourceShortage(26) + ALT_TAKE
+    {
+        let mut s = Session::new(base.clone());
+        let before = s.clone();
+        let out = s
+            .execute_manual(ManualCommand::ReplaceSameLength {
+                target_clip_id: "clp_slot_50".into(),
+                new_clip_id: "clp_short_30_native".into(),
+                new_asset_id: "ast_30_short_29f".into(),
+                new_src_range: fr30(0, 29),
+                new_speed: None,
+                speed_approved: false,
+                new_audio_muted: Some(true),
+            })
+            .expect("native 30fps short src_range must return SourceShortage, not TimeError");
+        match out {
+            CommandOutcome::Rejected { diagnostics, .. } => {
+                assert_eq!(
+                    diagnostics[0].diagnostic.primary_code,
+                    ConflictCode::SourceShortage
+                );
+                assert_eq!(diagnostics[0].detail.shortage_frames, Some(26));
+                assert!(
+                    diagnostics[0]
+                        .detail
+                        .suggested_resolutions
+                        .iter()
+                        .any(|r| r == "ALT_TAKE:ast_30_active_694f")
+                );
+            }
+            other => panic!("expected SourceShortage, got {other:?}"),
+        }
+        assert_6state_immutable(&before, &s);
+    }
+
+    // 3. ApplyBundles ReplaceClip with ActiveValid 30fps (69f) and native fr30(0, 69) in 60f bundle -> SourceShortage(3)
+    {
+        let mut s = Session::new(base.clone());
+        let before = s.clone();
+        let (intent, branch, req) = build_replace_pack(
+            s.project(),
+            "short_30fps_native",
+            fr25(50, 110),
+            "clp_slot_60",
+            Some("ast_30_short_69f"),
+            fr30(0, 69),
+        );
+        let out = s
+            .apply_bundles(&intent, &branch, &req)
+            .expect("native 30fps short ReplaceClip must return SourceShortage, not TimeError");
+        match out {
+            CommandOutcome::Rejected { diagnostics, .. } => {
+                assert_eq!(
+                    diagnostics[0].diagnostic.primary_code,
+                    ConflictCode::SourceShortage
+                );
+                assert_eq!(diagnostics[0].detail.shortage_frames, Some(3));
+            }
+            other => panic!("expected SourceShortage, got {other:?}"),
+        }
+        assert_6state_immutable(&before, &s);
+    }
+
+    // 4. SetClipAudioMix on non-25fps-aligned 48kHz audio clip clp_sfx_48k (23.825f -> floor 23f)
+    {
+        let mut s = Session::new(base.clone());
+        let out = s
+            .execute_manual(ManualCommand::SetClipAudioMix {
+                clip_id: "clp_sfx_48k".into(),
+                gain_milli_db: -3_000,
+                muted: false,
+                fade_in_frames: 2,
+                fade_out_frames: 2,
+            })
+            .expect("SetClipAudioMix within floored frames of 48kHz clip should commit");
+        match out {
+            CommandOutcome::Committed { diff_report, .. } => {
+                assert_eq!(diff_report.invariants_check.overlap_frames_introduced, 0);
+                assert_eq!(diff_report.invariants_check.unusable_take_selected, 0);
+            }
+            other => panic!("expected Committed on 48kHz SetClipAudioMix, got {other:?}"),
+        }
+
+        let before = s.clone();
+        let reject_out = s
+            .execute_manual(ManualCommand::SetClipAudioMix {
+                clip_id: "clp_sfx_48k".into(),
+                gain_milli_db: 0,
+                muted: false,
+                fade_in_frames: 15,
+                fade_out_frames: 10,
+            })
+            .expect("SetClipAudioMix exceeding floored 23f must reject cleanly");
+        match reject_out {
+            CommandOutcome::Rejected { diagnostics, .. } => {
+                assert_eq!(
+                    diagnostics[0].diagnostic.primary_code,
+                    ConflictCode::GapOrDuration
+                );
+            }
+            other => panic!("expected GapOrDuration, got {other:?}"),
+        }
+        assert_6state_immutable(&before, &s);
+    }
+
+    // 5. diff_projects detects unapproved overlap on non-25fps-aligned 48kHz audio clips without TimeError
+    {
+        let mut after = base.clone();
+        after.timeline.clips.push(make_clip(
+            "clp_sfx_overlap",
+            "trk_a_sfx",
+            "ast_48k_sfx",
+            AssetRole::Sfx,
+            TimeRange {
+                start: sr48_t(0),
+                end: sr48_t(19_900),
+            },
+            TimeRange {
+                start: sr48_t(100),
+                end: sr48_t(20_000),
+            },
+        ));
+        let report = diff_projects(&base, &after, &[], &[])
+            .expect("diff_projects must handle non-fps audio overlaps");
+        assert!(report.invariants_check.overlap_frames_introduced > 0);
     }
 }

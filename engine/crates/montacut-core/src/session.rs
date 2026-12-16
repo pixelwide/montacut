@@ -12,7 +12,7 @@ use crate::history::{
     CoreFourStates, FourStateHashes, HistoryFrame, IdempotentReceipt, PersistedEntryKind,
     PersistedLogEntry, SessionStateSnapshot, build_undo_payload, four_state_hashes,
 };
-use crate::impact::{ImpactPlan, compute_apply_impact, frames_t, to_frame};
+use crate::impact::{ImpactPlan, compute_apply_impact, floor_to_frame, frames_t, to_frame};
 use crate::manual::{ManualSimOutcome, execute_manual_on_clone};
 use crate::relink::{
     MediaScanEntry, RelinkCandidate, RelinkError, RelinkReport, VirtualMediaCatalog,
@@ -374,8 +374,8 @@ impl Session {
                 .as_ref()
                 .is_none_or(|tid| *tid == c.track_id)
             {
-                set.insert(to_frame(&c.tl_range.start, fps)?);
-                set.insert(to_frame(&c.tl_range.end, fps)?);
+                set.insert(floor_to_frame(&c.tl_range.start, fps)?);
+                set.insert(floor_to_frame(&c.tl_range.end, fps)?);
             }
         }
         Ok(set.into_iter().collect())
