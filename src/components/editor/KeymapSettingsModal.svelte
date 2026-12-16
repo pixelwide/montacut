@@ -6,6 +6,7 @@
     validateKeymap,
   } from '../../lib/editor/keymap';
   import { detectHostOs } from '../../lib/editor/hostPlatform';
+  import { modalA11y } from '../../lib/editor/modalA11y';
   import {
     ACTION_CATALOG,
     PRESET_LABELS,
@@ -93,10 +94,17 @@
 
 {#if open}
   <div class="modal-backdrop" role="presentation">
-    <div class="keymap-modal" role="dialog" aria-modal="true" data-testid="keymap-modal">
+    <div
+      class="keymap-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="keymap-modal-title"
+      use:modalA11y={{ onEscape: onClose }}
+      data-testid="keymap-modal"
+    >
       <header class="modal-header">
         <div>
-          <h3>단축키 프리셋 & 커스텀 매핑 (`montacut.keymap.v1`)</h3>
+          <h3 id="keymap-modal-title">단축키 프리셋 & 커스텀 매핑 (`montacut.keymap.v1`)</h3>
           <p class="sub">
             DR-01 불변: 프리셋 전환은 바인딩만 바꾸며 magnetic_mode(OFF)와 비리플 삭제(ACT-17)를 변경하지 않습니다.
           </p>

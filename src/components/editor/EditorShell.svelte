@@ -1012,13 +1012,10 @@
   }
 
   function handleWindowKeydown(ev: KeyboardEvent) {
-    // Esc inside ConflictModal restores selection/playhead/focus before passing through
-    if (conflictState?.open && ev.code === 'Escape') {
-      ev.preventDefault();
-      void closeConflictModal();
+    // While any modal is open, modalA11y owns Escape/Tab/focus; block background shortcuts.
+    if (conflictState?.open || keymapModalOpen || exportModalOpen || humanDrawerOpen) {
       return;
     }
-    if (keymapModalOpen) return;
 
     const guard = evaluateImeKeyGuard(
       {
@@ -1067,8 +1064,6 @@
     } catch {
       statusBanner = `메모리 키맵 전환됨 (${PRESET_LABELS[preset]})`;
     }
-    await tick();
-    timelineFocusEl?.focus();
   }
 </script>
 
@@ -1374,7 +1369,6 @@
       onApply={handleSaveKeymap}
       onClose={() => {
         keymapModalOpen = false;
-        timelineFocusEl?.focus();
       }}
     />
 
@@ -1386,7 +1380,6 @@
       sequenceKind={boot.project.timeline.sequence.kind}
       onClose={() => {
         exportModalOpen = false;
-        timelineFocusEl?.focus();
       }}
       onRendered={(res) => {
         statusBanner = res.ok
@@ -1438,7 +1431,6 @@
       }}
       onClose={() => {
         humanDrawerOpen = false;
-        timelineFocusEl?.focus();
       }}
     />
   {:else}
