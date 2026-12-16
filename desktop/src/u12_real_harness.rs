@@ -980,45 +980,62 @@ pub fn run_u12_r01_htp_full_song(
         .map_err(|e| format!("R01 init manual store: {e}"))?;
     let m0_hashes = sess.four_state_hashes().map_err(|e| e.to_string())?;
 
-    // Find 2 unlocked clips on trk_v1 that do not overlap locked slot 0.
-    let locked_clip_ids: BTreeSet<&str> = post_review_proj
-        .lock_table
-        .iter()
-        .flat_map(|l| l.scope.clip_ids.iter().map(String::as_str))
-        .collect();
-    let mut editable_v_clips: Vec<Clip> = post_review_proj
-        .timeline
-        .clips
-        .iter()
-        .filter(|c| c.track_id == "trk_v1" && !locked_clip_ids.contains(c.clip_id.as_str()))
-        .cloned()
-        .collect();
-    editable_v_clips.sort_by_key(|c| c.tl_range.start.frame_index(24, 1).unwrap_or(0));
+    // Find unlocked clips on trk_v1 that do not overlap locked slots.
+    let unlocked_v_clips = |proj: &Project| -> Vec<Clip> {
+        let locked_clip_ids: BTreeSet<&str> = proj
+            .lock_table
+            .iter()
+            .flat_map(|l| l.scope.clip_ids.iter().map(String::as_str))
+            .collect();
+        let mut clips: Vec<Clip> = proj
+            .timeline
+            .clips
+            .iter()
+            .filter(|c| c.track_id == "trk_v1" && !locked_clip_ids.contains(c.clip_id.as_str()))
+            .cloned()
+            .collect();
+        clips.sort_by_key(|c| c.tl_range.start.frame_index(24, 1).unwrap_or(0));
+        clips
+    };
+    let clip_frame_len = |clip: &Clip| -> Result<i64, String> {
+        Ok(clip
+            .tl_range
+            .end
+            .frame_index(24, 1)
+            .map_err(|e| e.to_string())?
+            - clip
+                .tl_range
+                .start
+                .frame_index(24, 1)
+                .map_err(|e| e.to_string())?)
+    };
+    let pick_alt_asset = |exclude_asset_id: &str, min_frames: i64, exclude_part_80: bool| {
+        ingest
+            .assets
+            .iter()
+            .find(|a| {
+                let (u_s, u_e) = asset_usable_frame_window(a, fps24);
+                a.media_kind == MediaKind::Video
+                    && a.pool_status == PoolStatus::ActiveValid
+                    && a.asset_id.as_str() != exclude_asset_id
+                    && (!exclude_part_80 || a.source_part_id != Some("80".into()))
+                    && u_e.saturating_sub(u_s) >= min_frames
+            })
+            .map(|a| (a.asset_id.clone(), asset_usable_frame_window(a, fps24).0))
+    };
 
+    let editable_v_clips = unlocked_v_clips(&post_review_proj);
     let slot1_clip = editable_v_clips
         .first()
         .ok_or_else(|| "U12-R01 missing editable slot 1".to_string())?;
-    let slot1_len = slot1_clip
-        .tl_range
-        .end
-        .frame_index(24, 1)
-        .map_err(|e| e.to_string())?
-        - slot1_clip
-            .tl_range
-            .start
-            .frame_index(24, 1)
-            .map_err(|e| e.to_string())?;
+    let slot1_len = clip_frame_len(slot1_clip)?;
 
-    let alt_asset_1 = ingest
-        .assets
-        .iter()
-        .find(|a| {
-            a.media_kind == MediaKind::Video
-                && a.pool_status == PoolStatus::ActiveValid
-                && a.asset_id != slot1_clip.asset_id
-                && asset_frames_on_grid(a, fps24) >= slot1_len
-        })
-        .map(|a| (a.asset_id.clone(), asset_usable_frame_window(a, fps24).0));
+    let alt_asset_1 = pick_alt_asset(&slot1_clip.asset_id, slot1_len, false);
+    let v1_clip_id = if alt_asset_1.is_some() {
+        "clp_full_edit_v1".to_string()
+    } else {
+        slot1_clip.clip_id.clone()
+    };
 
     let cmd_v1 = if let Some((alt_id, alt_s)) = alt_asset_1 {
         ManualCommand::ReplaceSameLength {
@@ -1048,38 +1065,17 @@ pub fn run_u12_r01_htp_full_song(
     }
     let m1_hashes = sess.four_state_hashes().map_err(|e| e.to_string())?;
 
-    let slot2_clip = editable_v_clips
-        .get(1)
-        .unwrap_or(slot1_clip);
-    let slot2_len = slot2_clip
-        .tl_range
-        .end
-        .frame_index(24, 1)
-        .map_err(|e| e.to_string())?
-        - slot2_clip
-            .tl_range
-            .start
-            .frame_index(24, 1)
-            .map_err(|e| e.to_string())?;
-    let alt_asset_2 = ingest
-        .assets
+    // Re-query live unlocked clips after V1 so single-slot projects (e.g. 3-cut mock)
+    // edit the updated V1 clip instead of the pre-V1 clip_id removed by ReplaceSameLength.
+    let post_v1_editable = unlocked_v_clips(sess.project());
+    let slot2_clip = post_v1_editable
         .iter()
-        .find(|a| {
-            a.media_kind == MediaKind::Video
-                && a.pool_status == PoolStatus::ActiveValid
-                && a.asset_id != slot2_clip.asset_id
-                && a.source_part_id != Some("80".into())
-                && asset_frames_on_grid(a, fps24) >= slot2_len
-        })
-        .or_else(|| {
-            ingest.assets.iter().find(|a| {
-                a.media_kind == MediaKind::Video
-                    && a.pool_status == PoolStatus::ActiveValid
-                    && a.asset_id != slot2_clip.asset_id
-                    && asset_frames_on_grid(a, fps24) >= slot2_len
-            })
-        })
-        .map(|a| (a.asset_id.clone(), asset_usable_frame_window(a, fps24).0));
+        .find(|c| c.clip_id != v1_clip_id)
+        .or_else(|| post_v1_editable.first())
+        .ok_or_else(|| "U12-R01 missing editable slot 2 after V1".to_string())?;
+    let slot2_len = clip_frame_len(slot2_clip)?;
+    let alt_asset_2 = pick_alt_asset(&slot2_clip.asset_id, slot2_len, true)
+        .or_else(|| pick_alt_asset(&slot2_clip.asset_id, slot2_len, false));
 
     let cmd_v2 = if let Some((alt_id, alt_s)) = alt_asset_2 {
         ManualCommand::ReplaceSameLength {
