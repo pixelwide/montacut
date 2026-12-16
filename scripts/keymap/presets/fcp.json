@@ -1,0 +1,229 @@
+{
+  "schema": "montacut.keymap.preset.v1",
+  "preset": "fcp",
+  "name": "Final Cut Pro",
+  "bindings": [
+    {
+      "id": "ACT-01",
+      "combo": "Space",
+      "category": "playback",
+      "description": "재생 / 일시정지"
+    },
+    {
+      "id": "ACT-02",
+      "combo": "J",
+      "category": "playback",
+      "description": "역방향 재생"
+    },
+    {
+      "id": "ACT-03",
+      "combo": "K",
+      "category": "playback",
+      "description": "정지"
+    },
+    {
+      "id": "ACT-04",
+      "combo": "L",
+      "category": "playback",
+      "description": "정방향 재생"
+    },
+    {
+      "id": "ACT-05",
+      "combo": "ArrowLeft",
+      "category": "playback",
+      "description": "이전 1프레임"
+    },
+    {
+      "id": "ACT-06",
+      "combo": "ArrowRight",
+      "category": "playback",
+      "description": "다음 1프레임"
+    },
+    {
+      "id": "ACT-07",
+      "combo": "ArrowUp",
+      "category": "playback",
+      "description": "이전 편집점 점프"
+    },
+    {
+      "id": "ACT-08",
+      "combo": "ArrowDown",
+      "category": "playback",
+      "description": "다음 편집점 점프"
+    },
+    {
+      "id": "ACT-09",
+      "combo": "I",
+      "category": "playback",
+      "description": "시작점(In) 지정"
+    },
+    {
+      "id": "ACT-10",
+      "combo": "O",
+      "category": "playback",
+      "description": "끝점(Out) 지정"
+    },
+    {
+      "id": "ACT-11",
+      "combo": "Cmd+B",
+      "category": "edit",
+      "description": "플레이헤드 분할"
+    },
+    {
+      "id": "ACT-12",
+      "combo": "A",
+      "category": "tool",
+      "description": "선택 도구"
+    },
+    {
+      "id": "ACT-13",
+      "combo": "B",
+      "category": "tool",
+      "description": "면도날 도구"
+    },
+    {
+      "id": "ACT-14",
+      "combo": "W",
+      "category": "edit",
+      "description": "삽입 편집 (Insert)"
+    },
+    {
+      "id": "ACT-15",
+      "combo": "D",
+      "category": "edit",
+      "description": "덮어쓰기 편집 (Overwrite)"
+    },
+    {
+      "id": "ACT-16",
+      "combo": "Shift+R",
+      "category": "edit",
+      "description": "동일길이 교체 (Replace)"
+    },
+    {
+      "id": "ACT-17",
+      "combo": "Backspace",
+      "category": "edit",
+      "description": "삭제 (비리플·갭 유지)"
+    },
+    {
+      "id": "ACT-18",
+      "combo": "Shift+Backspace",
+      "category": "edit",
+      "description": "리플 삭제 (명시 선택)"
+    },
+    {
+      "id": "ACT-19",
+      "combo": "[",
+      "category": "edit",
+      "description": "에지 -1f 트림"
+    },
+    {
+      "id": "ACT-20",
+      "combo": "]",
+      "category": "edit",
+      "description": "에지 +1f 트림"
+    },
+    {
+      "id": "ACT-21",
+      "combo": "Shift+[",
+      "category": "edit",
+      "description": "인접 경계 롤 -1f"
+    },
+    {
+      "id": "ACT-22",
+      "combo": "Shift+]",
+      "category": "edit",
+      "description": "인접 경계 롤 +1f"
+    },
+    {
+      "id": "ACT-23",
+      "combo": "N",
+      "category": "edit",
+      "description": "스냅 토글"
+    },
+    {
+      "id": "ACT-24",
+      "combo": "Cmd+=",
+      "category": "view",
+      "description": "타임라인 줌 인"
+    },
+    {
+      "id": "ACT-25",
+      "combo": "Cmd+-",
+      "category": "view",
+      "description": "타임라인 줌 아웃"
+    },
+    {
+      "id": "ACT-26",
+      "combo": "Cmd+Z",
+      "category": "edit",
+      "description": "실행 취소 (Undo)"
+    },
+    {
+      "id": "ACT-27",
+      "combo": "Cmd+Shift+Z",
+      "category": "edit",
+      "description": "다시 실행 (Redo)"
+    },
+    {
+      "id": "ACT-28",
+      "combo": "Cmd+S",
+      "category": "project",
+      "description": "프로젝트 저장"
+    },
+    {
+      "id": "ACT-29",
+      "combo": "Cmd+L",
+      "category": "project",
+      "description": "선택 클립 HARD_LOCK 잠금/해제"
+    },
+    {
+      "id": "ACT-30",
+      "combo": "M",
+      "category": "marker",
+      "description": "다음 마커 이동"
+    },
+    {
+      "id": "AUX-ESC",
+      "combo": "Escape",
+      "category": "auxiliary",
+      "description": "드래그 취소 / 모달 닫기"
+    },
+    {
+      "id": "AUX-STEP5L",
+      "combo": "Shift+ArrowLeft",
+      "category": "auxiliary",
+      "description": "이전 5프레임"
+    },
+    {
+      "id": "AUX-STEP5R",
+      "combo": "Shift+ArrowRight",
+      "category": "auxiliary",
+      "description": "다음 5프레임"
+    },
+    {
+      "id": "AUX-PREVMARKER",
+      "combo": "Shift+M",
+      "category": "auxiliary",
+      "description": "이전 마커 이동"
+    },
+    {
+      "id": "REV-ORIG",
+      "combo": "Ctrl+1",
+      "category": "review",
+      "description": "고정 A/B: 원안 (읽기 전용)"
+    },
+    {
+      "id": "REV-A",
+      "combo": "Ctrl+2",
+      "category": "review",
+      "description": "고정 A/B: 후보 A (읽기 전용)"
+    },
+    {
+      "id": "REV-B",
+      "combo": "Ctrl+3",
+      "category": "review",
+      "description": "고정 A/B: 후보 B (읽기 전용)"
+    }
+  ]
+}
