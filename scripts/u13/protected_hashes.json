@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "unit": "U13-P6",
+  "algorithm": "sha256",
+  "source_commit": "7d93781a4541d6ed0ae5985f6a8233d0f52af230",
+  "note": "Single source of truth for protected file hashes. U13-P4 may update desktop/Cargo.toml (and desktop/Cargo.lock only if unchanged crate set) and must re-freeze this manifest.",
+  "files": [
+    {
+      "path": "project.yaml",
+      "sha256": "f2a88d62973e94c69529a1bf04d633f77a83d54231d6a9bc460378c5bed18699",
+      "policy": "immutable",
+      "allowed_units": []
+    },
+    {
+      "path": "scaffold.lock.json",
+      "sha256": "2408e73927f5585e15f59807c7276c43e2061a6b949a3bd94126fc79ed22afad",
+      "policy": "immutable",
+      "allowed_units": []
+    },
+    {
+      "path": "scripts/test-all.sh",
+      "sha256": "73ac477883c34bb4d57653f265917f0334bdfcb54e8ed9307a8609821d686488",
+      "policy": "immutable",
+      "allowed_units": []
+    },
+    {
+      "path": "package.json",
+      "sha256": "6ab88c87852ba1424d896b5779dec60e42ff413e5b016fb9f3e19a2bce28b648",
+      "policy": "immutable",
+      "allowed_units": []
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "0542e735d5a189589568244d853178ba0335450757c02c1140307b0936beca8e",
+      "policy": "immutable",
+      "allowed_units": []
+    },
+    {
+      "path": "engine/Cargo.toml",
+      "sha256": "a599690b2d0193505286c99c745da5b04d1a59efd5d64fa8f5f0410d897e9cec",
+      "policy": "immutable",
+      "allowed_units": []
+    },
+    {
+      "path": "engine/Cargo.lock",
+      "sha256": "123d7796c2815bbb99ce0dbc8dda7245b2e8ec2abf7c23aa4994c123f0ce80ac",
+      "policy": "immutable",
+      "allowed_units": []
+    },
+    {
+      "path": "desktop/Cargo.toml",
+      "sha256": "0203d50700a2c2d5aeee08ba69b494a376f8f2468ab9bd32c7e3d970cd01576d",
+      "policy": "u13-p4-only-target-gate-move-no-new-crates",
+      "allowed_units": [
+        "U13-P4"
+      ]
+    },
+    {
+      "path": "desktop/Cargo.lock",
+      "sha256": "ed05b5df1b0aefe729dc7e9be9554865e20686a29c43da018ac0314ec31c0a0b",
+      "policy": "u13-p4-only-no-new-crates",
+      "allowed_units": [
+        "U13-P4"
+      ]
+    }
+  ]
+}
