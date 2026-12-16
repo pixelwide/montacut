@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fetchRenderStatus, triggerLocalRender } from '../../lib/editor/api';
+  import { modalA11y } from '../../lib/editor/modalA11y';
   import { resolveExportPresetPayload, type UiEncodePreset } from '../../lib/editor/u11Shorts';
   import type {
     LocalRenderResponse,
@@ -96,9 +97,16 @@
 
 {#if open}
   <div class="modal-backdrop" role="presentation">
-    <div class="export-modal" role="dialog" aria-modal="true" data-testid="export-modal">
+    <div
+      class="export-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="export-modal-title"
+      use:modalA11y={{ onEscape: onClose }}
+      data-testid="export-modal"
+    >
       <header class="modal-head">
-        <h3>로컬 출력 (Desktop Local Render & Dual Verify) · {projectId}</h3>
+        <h3 id="export-modal-title">로컬 출력 (Desktop Local Render & Dual Verify) · {projectId}</h3>
         <button type="button" class="close-btn" onclick={onClose} disabled={running}>닫기</button>
       </header>
 

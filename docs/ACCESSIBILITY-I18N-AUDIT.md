@@ -11,8 +11,8 @@
 | --- | --- | --- |
 | **P0** | 전역 단축키가 포커스된 버튼의 Space 활성화를 가로챔 / 키맵에 있던 ACT-14~16은 구현 연결 완료(사람 확인 대기: 실사용감) / 자막 Cmd+Enter 확정 힌트와 구현 불일치 | `EditorShell.svelte:753-962`, `986-1033`, `keymapPresets.ts:72-74`, `sourceEditIntents.ts`, `InspectorPanel.svelte:342` |
 | **P0** | 타임라인 클립·트랙 헤더·눈금자가 키보드로 선택/조작 불가(`tabindex="-1"`, 빈 `onkeydown`) | `TimelineDom.svelte:587-598`, `683-688`, `754-760` |
-| **P0** | 모달의 접근 가능한 이름·초기 포커스·포커스 트랩·Esc 닫기 부재, 배경 단축키 차단 부재 | `ExportModal.svelte:99`, `KeymapSettingsModal.svelte:96`, `HumanCheckDrawer.svelte:198`, `EditorShell.svelte:993` |
-| **P0** | 전역 `:focus-visible` 스타일 없음, `textarea`/타임라인은 `outline:none`에 약한 자체 링만 있음 | `app.css:1`, `TimelineDom.svelte:1019-1022` |
+| **P0** | 모달의 접근 가능한 이름·초기 포커스·포커스 트랩·Esc 닫기 부재, 배경 단축키 차단 부재 — **구현 완료(사람 확인 대기: 실사용감)** (`modalA11y.ts`, Export/Keymap/HumanCheck/Conflict 모달, `EditorShell` 모달 열림 중 전역 단축키 차단) | `ExportModal.svelte:99`, `KeymapSettingsModal.svelte:96`, `HumanCheckDrawer.svelte:198`, `EditorShell.svelte:993` |
+| **P0** | 전역 `:focus-visible` 스타일 없음, `textarea`/타임라인은 `outline:none`에 약한 자체 링만 있음 — **구현 완료(사람 확인 대기: 실사용감)** (`app.css` 전역 링, `textarea`/`.tl-viewport` 보정) | `app.css:1`, `TimelineDom.svelte:1019-1022` |
 | **P0** | 모바일 확대 금지(`user-scalable=no`), 편집기 고정 100vw/100vh·overflow hidden, 좁은 화면 대응 없음 | `index.html:5`, `EditorShell.svelte:1422-1431` |
 | **P1** | 라이트/다크 테마 소형 텍스트 다수 WCAG AA 미달(2.52~3.87 등), 10~11px 남발, 비활성 opacity로 대비 저하 | `app.css:1`, 각 컴포넌트 `<style>` |
 | **P1** | i18n 계층 없음. 화면·UI 라이브러리에 한국어 하드코딩 392개 라인 | 5장 목록 |
@@ -26,7 +26,7 @@
 
 - `EditorShell.svelte:1047`의 `<svelte:window onkeydown={handleWindowKeydown} />`가 모든 키다운을 받고, `matchAction(ev, effectiveKeymap, hostOs)`로 동작을 찾으면 `ev.preventDefault()` 후 `executeAction(action)`을 실행한다(`EditorShell.svelte:986-1033`).
 - 텍스트 입력(`INPUT`/`TEXTAREA`/`SELECT`/contenteditable)에 포커스가 있으면 IME 가드가 `Esc`(블러), `Cmd/Ctrl+Enter`(확정), 그 외 단축키 무시로 분기한다(`imeGuard.ts:117-141`, `EditorShell.svelte:1005-1023`).
-- `keymapModalOpen`이면 창 단축키 핸들러가 즉시 반환한다(`EditorShell.svelte:993`).
+- 모달(Conflict/Keymap/Export/HumanCheck)이 하나라도 열려 있으면 창 단축키 핸들러가 즉시 반환해 배경 단축키를 차단한다. Esc 닫기와 모달 내부 입력은 `modalA11y`와 네이티브 컨트롤로 동작한다(`EditorShell.svelte`).
 
 ### 2.2 조작별 판정
 
@@ -42,8 +42,8 @@
 | 소스함 자산 선택/삽입/덮어쓰기/교체 | 가능 | 자산 카드가 `<button>`(`MediaBin.svelte:197-220`), 삽입/덮어쓰기/교체 버튼 존재(`MediaBin.svelte:240-251`). 드래그&드롭 배치(`MediaBin.svelte:199-216`, `TimelineDom.svelte:678-679`)는 포인터 전용. |
 | 마커/보컬 앵커/반전점 선택·이동 | 가능(접근성 이름 취약) | `<button>`이지만 표시 내용이 `◆/◇`, `●`, `⚑` 기호뿐이고 `title`에 설명(`TimelineDom.svelte:621-667`). 스크린리더 접근 이름이 기호만 읽힐 가능성 있음(미확인). |
 | 자막 선택 | 가능 | 자막 박스가 `<button>`(`TimelineDom.svelte:724-734`). |
-| 모달 닫기 | 부분 | ConflictModal: 전역 Esc 처리 + 닫기 후 타임라인 포커스 복원(`EditorShell.svelte:986-992`, `401-425`). Keymap: 캡처 입력에 포커스가 있을 때만 Esc가 캡처 취소(`KeymapSettingsModal.svelte:57-60`), 모달 자체는 Esc로 닫히지 않음(`EditorShell.svelte:993` early return). Export/HumanCheck: Esc 처리 없음. |
-| 모달 열기 후 조작 | 부분 | 열 때 초기 포커스 이동·포커스 트랩 없음. Export/HumanCheck 모달이 열린 동안에도 전역 단축키가 살아 있어(키맵 모달만 차단) 배경 편집 동작이 실행될 수 있다(`EditorShell.svelte:993`). |
+| 모달 닫기 | **구현 완료(사람 확인 대기: 실사용감)** | 공통 `modalA11y` 액션이 모든 모달(Export/Keymap/HumanCheck/Conflict)에서 Esc 닫기 콜백을 실행한다. Keymap 캡처 입력의 Esc는 기존대로 캡처만 취소한다(`stopPropagation`). ConflictModal은 기존 선택/재생헤드/타임라인 포커스 복원 흐름을 유지한다. |
+| 모달 열기 후 조작 | **구현 완료(사람 확인 대기: 실사용감)** | `modalA11y`가 열릴 때 첫 포커스 가능 요소(또는 지정 요소)로 이동, Tab/Shift+Tab 트랩, 닫힐 때 열기 전 포커스 복원을 수행한다. 모든 모달이 열린 동안 `EditorShell` 전역 단축키 핸들러가 배경 조작을 차단한다. |
 | 키맵 새 단축키 캡처 | 부분 | "변경" 클릭 시 캡처 `<input>`이 나타나지만 `autofocus`/프로그램적 포커스 이동이 없다(`KeymapSettingsModal.svelte:145-176`). 키보드 사용자는 입력으로 직접 Tab/Shift+Tab 해야 한다. |
 | 자막 `Cmd+Enter` 확정 | **불일치** | placeholder는 `Cmd+Enter 확정`을 안내(`InspectorPanel.svelte:342`)하지만 `commit_input`은 아무 동작 없이 반환되어 저장을 호출하지 않는다(`EditorShell.svelte:1019-1021`). |
 | 포커스된 버튼의 Space 활성화 | **부분 불가** | 버튼은 `isTextInputTarget`이 아니라 단축키 대상이 된다. Space는 ACT-01(재생/일시정지)로 `preventDefault`되어 버튼 클릭이 가로채진다(`keymapPresets.ts:144`, `EditorShell.svelte:1024-1028`). Enter는 바인딩이 없어 동작. `INPUT` 체크박스는 텍스트 입력으로 분류되어 영향 없음. |
@@ -61,7 +61,7 @@
 
 ### 3.1 포커스 표시
 
-- **전역 `:focus`/`:focus-visible` 스타일이 없다.** `src/app.css`는 라이트 화면용이며 `textarea{outline:none}` + `textarea:focus{border-color:#7d9b84;box-shadow:0 0 0 3px #537e5c16}`만 정의한다(`app.css:1`). `#537e5c16`은 알파 0x16(약 8.6%)으로 매우 옅다.
+- **전역 `:focus-visible` 스타일 — 구현 완료(사람 확인 대기: 실사용감).** `src/app.css`에 라이트 테마 `var(--green)` 기반, 다크 `.editor-root`에서 밝은 링으로 전환되는 `:focus-visible` 2px outline + offset을 추가했다. `textarea:focus-visible`와 `.tl-viewport:focus-visible`도 자체 링/아웃라인이 보이도록 보정했다.
 - 편집기 다크 테마에서 `.tl-viewport`는 `outline:none`이고 `:focus`에 `inset 0 0 0 1px #3b82f6`만 적용한다(`TimelineDom.svelte:1019-1022`). 1px inset는 얇고, `:focus-visible` 대신 `:focus`라 마우스 클릭에도 표시된다.
 - 그 외 `<button>`, `<input>`, `<select>`, `<a>`, 체크박스, 마커 핀은 브라우저 기본 포커스 링에 의존한다. 다크 배경에서 브라우저/엔진별 기본 링 색·가시성이 달라 일관성이 없고, `role="button"` div(클립/트랙)은 포커스 자체가 불가능하다.
 - `textarea` 외에 `outline`을 제거한 입력/버튼은 없지만, 컴포넌트별 `<style>`에서 `input`/`select` 테두리만 지정하고 포커스 스타일은 없다(예: `MediaBin.svelte:331-340`, `InspectorPanel.svelte:549-557`, `ShortsMixPanel.svelte:456-464`).
@@ -69,8 +69,8 @@
 
 ### 3.2 포커스 순서·복원
 
-- 열려 있는 모달/드로어(ConflictModal, ExportModal, KeymapSettingsModal, HumanCheckDrawer)는 `role="dialog" aria-modal="true"`이지만 **초기 포커스 이동·포커스 트랩·배경 inert 처리**가 없다. `aria-modal`만으로는 Tab이 배경으로 빠질 수 있다.
-- 접근 가능한 이름: ConflictModal만 `aria-labelledby="conflict-title"`이 있다(`ConflictModal.svelte:38-41`). ExportModal(`ExportModal.svelte:99`), KeymapSettingsModal(`KeymapSettingsModal.svelte:96`), HumanCheckDrawer(`HumanCheckDrawer.svelte:198`)은 `aria-labelledby`/`aria-label`이 없다.
+- 열려 있는 모달/드로어(ConflictModal, ExportModal, KeymapSettingsModal, HumanCheckDrawer)는 `role="dialog" aria-modal="true"`에 공통 `modalA11y` 액션을 적용해 초기 포커스 이동·Tab/Shift+Tab 트랩·Esc 닫기·열기 전 포커스 복원을 수행한다 — **구현 완료(사람 확인 대기: 실사용감)**. 별도 배경 `inert` 속성은 사용하지 않고 트랩과 전역 단축키 차단으로 배경 조작을 막는다.
+- 접근 가능한 이름 — **구현 완료(사람 확인 대기: 실사용감):** ConflictModal `aria-labelledby="conflict-title"` 유지, ExportModal `export-modal-title`, KeymapSettingsModal `keymap-modal-title`, HumanCheckDrawer `human-check-title`을 각 제목과 연결했다.
 - 닫을 때 포커스는 타임라인(`timelineFocusEl`)으로 복원된다(`EditorShell.svelte:423`, `1198`, `1335`, `1347`, `1399`). 이는 "복원" 요구에는 맞지만, 모달을 연 버튼으로 돌아가는 것이 아니라 항상 타임라인으로 간다는 점을 설계 의도로 확인해야 한다.
 - CandidateReviewPanel은 모달이 아닌 섹션형 드로어이며, 열기 시 포커스 이동이 없고 닫기(`접기`) 시 타임라인으로 포커스를 준다(`EditorShell.svelte:1198`). 툴바의 후보 검토 버튼에는 `aria-expanded`/`aria-controls`가 없다(`EditorShell.svelte:1089-1093`).
 - Viewer A/B 버튼은 활성 상태를 `class:active`로만 표시하고 `aria-pressed`가 없다(`ViewerPanel.svelte:104-118`).
@@ -622,8 +622,8 @@
 
 1. **전역 단축키와 네이티브 컨트롤 충돌 제거:** `BUTTON`/`A`/`SUMMARY`/`[role="button"]` 등 상호작용 요소에 포커스가 있을 때 Space/Arrow 단축키를 양보하거나, 모달이 열려 있으면 배경 단축키를 차단한다. Space로 버튼 활성화가 되도록 한다. 키맵에 있던 ACT-14/15/16은 `executeAction`에 연결 완료했고(구현 완료 · 사람 확인 대기: 실사용감), 소스 에셋 선택 컨트롤과 순수 인텐트 조립(`src/lib/editor/sourceEditIntents.ts`)을 사용한다. 자막 `Cmd+Enter`는 실제 저장 동작에 연결하거나 힌트 문구를 고친다.
 2. **타임라인 키보드 조작성 확보:** 클립/트랙 헤더를 실제 `<button>` 또는 roving tabindex + Enter/Space 선택으로 만들고, 눈금자 slider에 키보드 Arrow/Home/End, `aria-label`, `aria-valuetext`(타임코드)를 부여한다. 마커 핀에 접근 가능한 텍스트/`aria-label`을 추가한다.
-3. **모달 접근성 일괄 보강:** Export/Keymap/HumanCheck 모달에 `aria-labelledby`, 열 때 초기 포커스(첫 입력 또는 제목), 포커스 트랩/inert, 모든 모달의 Esc 닫기, 닫을 때 트리거(또는 합의된 위치)로 포커스 복원을 적용한다. 키맵 "변경" 시 캡처 입력으로 포커스를 자동 이동하고, HumanCheck 탭에 tablist/tab/tabpanel+`aria-selected`, A/B/토글에 `aria-pressed`/`aria-expanded`를 추가한다.
-4. **포커스 링 일관화:** 모든 인터랙티브 요소에 `:focus-visible` 기반 2px 이상 고대비 outline + offset을 적용하고, `textarea`/`.tl-viewport`의 `outline:none` 의존을 없앤다. 다크/라이트 양쪽에서 실제 가시성 확인(미확인 항목).
+3. **모달 접근성 일괄 보강 — 구현 완료(사람 확인 대기: 실사용감):** 공통 `src/lib/editor/modalA11y.ts`(순수 포커스 가능 요소 수집 + Svelte 액션)를 Export/Keymap/HumanCheck/Conflict 모달에 적용했다. `aria-labelledby`, 열 때 초기 포커스, Tab/Shift+Tab 트랩, 모든 모달의 Esc 닫기, 닫힐 때 열기 전 포커스 복원, 모달 열림 중 `EditorShell` 배경 단축키 차단을 구현했다. 남은 선택 보강(별도 항목): 키맵 "변경" 시 캡처 입력 자동 포커스, HumanCheck 탭 `tablist/tab/tabpanel`+`aria-selected`, A/B/토글 `aria-pressed`/`aria-expanded`.
+4. **포커스 링 일관화 — 구현 완료(사람 확인 대기: 실사용감):** `src/app.css`에 전역 `:focus-visible` 2px outline + offset을 추가하고(라이트 `var(--green)`, 다크 `.editor-root` 밝은 링), `textarea:focus-visible`와 `.tl-viewport:focus-visible`에 자체 링을 보정했다. 다크/라이트 양쪽 실제 가시성은 사람 확인 대기다.
 5. **확대/좁은 화면 대응:** `viewport`의 `maximum-scale=1, user-scalable=no`를 제거하거나 200% 확대를 허용하고, 편집기 고정 3열/overflow hidden을 최소한의 반응형/스크롤 허용으로 보완한다. (H-02 실창 확인과 별개)
 
 ### P1 — 대비·i18n·표기 체계

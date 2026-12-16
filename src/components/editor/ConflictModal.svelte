@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modalA11y } from '../../lib/editor/modalA11y';
   import { describeConflictAction } from '../../lib/editor/u10Review';
   import type { DiagnosticEnvelope, FourStateHashes, JsonTimeRange } from '../../lib/editor/types';
 
@@ -38,6 +39,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="conflict-title"
+      use:modalA11y={{ onEscape: onClose }}
       data-testid="conflict-modal"
     >
       <header class="modal-header">

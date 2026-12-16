@@ -11,6 +11,7 @@
   } from '../../lib/editor/api';
   import { createImeGuardState, evaluateImeKeyGuard, onCompositionEnd, onCompositionStart } from '../../lib/editor/imeGuard';
   import { detectHostOs } from '../../lib/editor/hostPlatform';
+  import { modalA11y } from '../../lib/editor/modalA11y';
   import { sanitizeHumanChecksPending } from '../../lib/editor/u10Review';
   import { defaultShortsHumanChecks } from '../../lib/editor/u11Shorts';
   import {
@@ -195,9 +196,16 @@
 
 {#if open}
   <div class="modal-backdrop" role="presentation">
-    <div class="drawer" role="dialog" aria-modal="true" data-testid="human-check-drawer">
+    <div
+      class="drawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="human-check-title"
+      use:modalA11y={{ onEscape: onClose }}
+      data-testid="human-check-drawer"
+    >
       <header class="drawer-head">
-        <h3>사람 판정 지원 패키지 (`PENDING_HUMAN_CHECK`) & 실창 확인 도우미</h3>
+        <h3 id="human-check-title">사람 판정 지원 패키지 (`PENDING_HUMAN_CHECK`) & 실창 확인 도우미</h3>
         <button type="button" class="close-btn" onclick={onClose}>닫기</button>
       </header>
       <div class="tab-bar">

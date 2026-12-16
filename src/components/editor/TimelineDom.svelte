@@ -1021,6 +1021,11 @@
   .tl-viewport:focus {
     box-shadow: inset 0 0 0 1px #3b82f6;
   }
+  .tl-viewport:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: -2px;
+    box-shadow: inset 0 0 0 2px #3b82f6;
+  }
   .tl-row {
     display: flex;
     border-bottom: 1px solid #1b2433;
