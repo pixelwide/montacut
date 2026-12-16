@@ -1,0 +1,24 @@
+{
+  "id": "snap-success",
+  "title": "스냅 성공",
+  "description": "제안 시작 1950ms가 마커 1985ms(거리 35ms)에 임계값 100ms 이내로 스냅된다. 같은 트랙 클립 끝 1800ms는 임계값 밖이며, 스냅 후 겹침이 없어 모든 정책이 성공한다.",
+  "input": {
+    "tracks": [
+      { "id": "v1", "kind": "video" },
+      { "id": "a1", "kind": "audio" }
+    ],
+    "clips": [
+      { "id": "clip-a", "trackId": "v1", "startMs": 0, "durationMs": 1800, "locked": false },
+      { "id": "clip-b", "trackId": "v1", "startMs": 3000, "durationMs": 2000, "locked": false },
+      { "id": "audio-bed", "trackId": "a1", "startMs": 0, "durationMs": 5000, "locked": false }
+    ],
+    "request": {
+      "clipId": "clip-b",
+      "proposedStartMs": 1950,
+      "snapThresholdMs": 100,
+      "playheadMs": 2000,
+      "markers": [1985],
+      "policy": "reject"
+    }
+  }
+}

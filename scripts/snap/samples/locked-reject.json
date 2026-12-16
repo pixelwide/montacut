@@ -1,0 +1,23 @@
+{
+  "id": "locked-reject",
+  "title": "locked 거부",
+  "description": "clip-a를 500ms로 옮기면 [500,1500]이 되어 잠긴 clip-locked [1000,2000]과 겹친다. reject는 겹침으로 거부하고, push와 trim-neighbor는 잠긴 클립을 밀거나 자를 수 없어 locked-obstacle로 거부한다.",
+  "input": {
+    "tracks": [
+      { "id": "v1", "kind": "video" }
+    ],
+    "clips": [
+      { "id": "clip-a", "trackId": "v1", "startMs": 0, "durationMs": 1000, "locked": false },
+      { "id": "clip-locked", "trackId": "v1", "startMs": 1000, "durationMs": 1000, "locked": true },
+      { "id": "clip-c", "trackId": "v1", "startMs": 2000, "durationMs": 1000, "locked": false }
+    ],
+    "request": {
+      "clipId": "clip-a",
+      "proposedStartMs": 500,
+      "snapThresholdMs": 0,
+      "playheadMs": 0,
+      "markers": [],
+      "policy": "reject"
+    }
+  }
+}

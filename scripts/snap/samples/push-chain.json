@@ -1,0 +1,24 @@
+{
+  "id": "push-chain",
+  "title": "push 연쇄",
+  "description": "clip-a를 500ms로 옮기면 [500,1500]이 되어 clip-b [1000,2000]과 겹친다. push는 clip-b를 1500ms로 밀고, 이어서 clip-c를 2500ms, clip-d를 3500ms까지 연쇄적으로 민다. reject는 clip-b 겹침으로 거부하고, trim-neighbor는 clip-b의 앞부분을 잘라 [1500,2000]으로 맞춘다.",
+  "input": {
+    "tracks": [
+      { "id": "v1", "kind": "video" }
+    ],
+    "clips": [
+      { "id": "clip-a", "trackId": "v1", "startMs": 0, "durationMs": 1000, "locked": false },
+      { "id": "clip-b", "trackId": "v1", "startMs": 1000, "durationMs": 1000, "locked": false },
+      { "id": "clip-c", "trackId": "v1", "startMs": 2000, "durationMs": 1000, "locked": false },
+      { "id": "clip-d", "trackId": "v1", "startMs": 3000, "durationMs": 1000, "locked": false }
+    ],
+    "request": {
+      "clipId": "clip-a",
+      "proposedStartMs": 500,
+      "snapThresholdMs": 0,
+      "playheadMs": 0,
+      "markers": [],
+      "policy": "push"
+    }
+  }
+}
