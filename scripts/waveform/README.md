@@ -35,3 +35,7 @@ const dbPeaks = peaksToDb(peaks, { floorDb: -96 });
 ```sh
 node --test scripts/waveform/peaks.test.mjs
 ```
+
+## LOD (줌 단계별 파형 해상도)
+
+2026-12-17 프로토타입(montacut-waveform-lod-zoom-v2-20261217)에서 scripts/waveform/lod.mjs로 통합. 테스트: node --test scripts/waveform/
