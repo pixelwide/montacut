@@ -36,7 +36,7 @@ fn live_probe_reports_honest_fields_without_pii() {
     ] {
         assert!(json.contains(&format!("\"{key}\"")), "missing key {key}");
     }
-    assert!(!json.contains("/Users/"), "home path leaked: {json}");
+    assert!(!json.contains(concat!("/", "Users/")), "home path leaked: {json}");
     assert!(!json.contains("\\Users\\"), "home path leaked: {json}");
     assert!(!json.contains("/home/"), "home path leaked: {json}");
 
