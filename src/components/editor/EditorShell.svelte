@@ -1591,4 +1591,58 @@
     align-items: center;
     margin-top: 12px;
   }
+
+  @media (max-width: 900px) {
+    .editor-root {
+      width: 100%;
+      height: auto;
+      min-height: 100vh;
+      overflow-x: hidden;
+      overflow-y: visible;
+    }
+    .top-toolbar {
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+    .brand-group,
+    .toolbar-actions {
+      width: 100%;
+    }
+    .status-text {
+      order: 3;
+      flex: 1 1 100%;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+    .workspace-grid {
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .upper-row {
+      display: flex;
+      flex-direction: column;
+    }
+    .upper-row > :global(.media-bin) {
+      max-height: 280px;
+      border-right: none;
+      border-bottom: 1px solid #263042;
+    }
+    .upper-row > :global(.viewer-panel) {
+      min-height: 300px;
+    }
+    .upper-row > :global(.inspector) {
+      max-height: 340px;
+      border-left: none;
+      border-top: 1px solid #263042;
+    }
+    .workspace-grid > :global(.timeline-shell) {
+      min-height: 320px;
+    }
+    .workspace-grid > :global(.timeline-shell .tl-viewport) {
+      min-height: 240px;
+    }
+  }
 </style>

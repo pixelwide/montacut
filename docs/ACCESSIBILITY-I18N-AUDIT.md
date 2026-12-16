@@ -13,7 +13,7 @@
 | **P0** | 타임라인 클립·트랙 헤더·눈금자가 키보드로 선택/조작 불가(`tabindex="-1"`, 빈 `onkeydown`) — **구현 완료(사람 확인 대기: 실사용감)** (클립 방향키/Home/End 선택, `aria-label`·`aria-pressed`, 트랙 헤더·눈금자 키보드 경로, 순수 함수 `timelineKeyboardNav.ts`) | `TimelineDom.svelte`, `timelineKeyboardNav.ts` |
 | **P0** | 모달의 접근 가능한 이름·초기 포커스·포커스 트랩·Esc 닫기 부재, 배경 단축키 차단 부재 — **구현 완료(사람 확인 대기: 실사용감)** (`modalA11y.ts`, Export/Keymap/HumanCheck/Conflict 모달, `EditorShell` 모달 열림 중 전역 단축키 차단) | `ExportModal.svelte:99`, `KeymapSettingsModal.svelte:96`, `HumanCheckDrawer.svelte:198`, `EditorShell.svelte:993` |
 | **P0** | 전역 `:focus-visible` 스타일 없음, `textarea`/타임라인은 `outline:none`에 약한 자체 링만 있음 — **구현 완료(사람 확인 대기: 실사용감)** (`app.css` 전역 링, `textarea`/`.tl-viewport` 보정) | `app.css:1`, `TimelineDom.svelte:1019-1022` |
-| **P0** | 모바일 확대 금지(`user-scalable=no`), 편집기 고정 100vw/100vh·overflow hidden, 좁은 화면 대응 없음 | `index.html:5`, `EditorShell.svelte:1422-1431` |
+| **P0** | 모바일 확대 금지(`user-scalable=no`), 편집기 고정 100vw/100vh·overflow hidden, 좁은 화면 대응 없음 — **구현 완료(사람 확인 대기: 실사용감)** (viewport 확대 허용, 900px 이하 편집기 세로 스택·패널 내부 스크롤·상단 바 줄바꿈·타임라인 최소 높이 유지) | `index.html:5`, `EditorShell.svelte:1422-1431`, `EditorShell.svelte` `@media (max-width: 900px)` |
 | **P1** | 라이트/다크 테마 소형 텍스트 다수 WCAG AA 미달(2.52~3.87 등), 10~11px 남발, 비활성 opacity로 대비 저하 | `app.css:1`, 각 컴포넌트 `<style>` |
 | **P1** | i18n 계층 없음. 화면·UI 라이브러리에 한국어 하드코딩 392개 라인 | 5장 목록 |
 | **P1** | 타임코드가 정수 FPS 반올림·NDF 고정, 날짜 `toLocaleString('ko-KR')` 하드코딩, 숫자/단위 표기 비일관 | `timelineMath.ts:22-32`, `App.svelte:189` |
@@ -625,7 +625,7 @@
 2. **타임라인 키보드 조작성 확보 — 구현 완료(사람 확인 대기: 실사용감):** 클립은 타임라인 뷰포트 포커스에서 방향키(좌/우 같은 트랙 이웃, 상/하 시간 겹침 클립)·Home/End 선택 이동과 roving `tabindex`, `aria-label`(이름·트랙·시작·길이), `aria-pressed`를 제공하고 Enter/Space로 선택한다. 순수 이동 판정은 `src/lib/editor/timelineKeyboardNav.ts`와 Vitest 단위 테스트로 분리했다. 트랙 헤더는 `tabindex=0`+`aria-label`/`aria-pressed`+Enter/Space, 눈금자 slider는 `tabindex=0`+`aria-label`/`aria-valuetext`+Arrow/Page/Home/End를 지원한다. 남은 선택 보강: 마커 핀 `aria-label`, 클립 에지/롤 핸들 직접 키보드 조작(현재 ACT-19~22로 간접 대체), 면도날 임의 위치 분할, 실제 스크린리더·키보드 실조작 확인.
 3. **모달 접근성 일괄 보강 — 구현 완료(사람 확인 대기: 실사용감):** 공통 `src/lib/editor/modalA11y.ts`(순수 포커스 가능 요소 수집 + Svelte 액션)를 Export/Keymap/HumanCheck/Conflict 모달에 적용했다. `aria-labelledby`, 열 때 초기 포커스, Tab/Shift+Tab 트랩, 모든 모달의 Esc 닫기, 닫힐 때 열기 전 포커스 복원, 모달 열림 중 `EditorShell` 배경 단축키 차단을 구현했다. 남은 선택 보강(별도 항목): 키맵 "변경" 시 캡처 입력 자동 포커스, HumanCheck 탭 `tablist/tab/tabpanel`+`aria-selected`, A/B/토글 `aria-pressed`/`aria-expanded`.
 4. **포커스 링 일관화 — 구현 완료(사람 확인 대기: 실사용감):** `src/app.css`에 전역 `:focus-visible` 2px outline + offset을 추가하고(라이트 `var(--green)`, 다크 `.editor-root` 밝은 링), `textarea:focus-visible`와 `.tl-viewport:focus-visible`에 자체 링을 보정했다. 다크/라이트 양쪽 실제 가시성은 사람 확인 대기다.
-5. **확대/좁은 화면 대응:** `viewport`의 `maximum-scale=1, user-scalable=no`를 제거하거나 200% 확대를 허용하고, 편집기 고정 3열/overflow hidden을 최소한의 반응형/스크롤 허용으로 보완한다. (H-02 실창 확인과 별개)
+5. **확대/좁은 화면 대응 — 구현 완료(사람 확인 대기: 실사용감):** `index.html`의 viewport에서 `maximum-scale=1, user-scalable=no`를 제거해 핀치 확대를 허용했다. `EditorShell.svelte`에 `@media (max-width: 900px)`를 추가해 좁은 화면에서는 편집기 높이를 자동으로 늘리고(`100%`/`min-height:100vh`, 세로 스크롤 허용), 상단 툴바를 줄바꿈하며, 소스함·뷰어·인스펙터를 세로로 스택하고(소스함/인스펙터는 최대 높이와 내부 스크롤 유지) 타임라인은 최소 높이(320px, 뷰포트 240px)와 기존 가로 스크롤을 유지한다. 데스크톱 3열 레이아웃과 기존 CSS 변수·클래스는 변경하지 않았다. 실제 모바일/좁은 창에서의 스크롤·확대·터치 조작감은 사람 확인 대기다. (H-02 실창 확인과 별개)
 
 ### P1 — 대비·i18n·표기 체계
 
