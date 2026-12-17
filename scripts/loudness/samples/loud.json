@@ -1,0 +1,27 @@
+{
+  "label": "시끄러움",
+  "description": "통합 라우드니스가 목표보다 높고 트루피크가 상한과 0 dBTP를 넘어 리미터가 필요한 합성 샘플",
+  "measurement": {
+    "integratedLufs": -13.0,
+    "shortTermMaxLufs": -10.5,
+    "momentaryMaxLufs": -9.8,
+    "truePeakDbtp": 0.2,
+    "lra": 5,
+    "silenceRatio": 0.02,
+    "shortTermLufs": [-14.0, -13.6, -13.2, -13.0, -6.2, -13.1, -12.9]
+  },
+  "profiles": [
+    { "name": "YouTube", "targetLufs": -14, "toleranceLufs": 1, "truePeakLimitDbtp": -1 },
+    { "name": "Broadcast", "targetLufs": -23, "toleranceLufs": 1, "truePeakLimitDbtp": -1 },
+    { "name": "Shorts", "targetLufs": -11, "toleranceLufs": 1, "truePeakLimitDbtp": -1 }
+  ],
+  "policy": {
+    "maxGainAdjustmentDb": 12,
+    "limiterAllowed": true,
+    "minLraWarn": 4,
+    "maxLraWarn": 20,
+    "silenceRatioWarn": 0.3,
+    "jumpThresholdDb": 6,
+    "noiseFloorRiseWarnDb": 6
+  }
+}

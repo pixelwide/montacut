@@ -1,0 +1,27 @@
+{
+  "label": "정상",
+  "description": "목표 허용 오차 안의 통합 라우드니스, 충분한 트루피크 여유, 안정적인 구간 라우드니스를 가진 합성 샘플",
+  "measurement": {
+    "integratedLufs": -13.8,
+    "shortTermMaxLufs": -11.5,
+    "momentaryMaxLufs": -11.0,
+    "truePeakDbtp": -4.0,
+    "lra": 8,
+    "silenceRatio": 0.05,
+    "shortTermLufs": [-14.6, -14.2, -13.9, -13.8, -13.7, -14.0, -14.3]
+  },
+  "profiles": [
+    { "name": "YouTube", "targetLufs": -14, "toleranceLufs": 1, "truePeakLimitDbtp": -1 },
+    { "name": "Broadcast", "targetLufs": -23, "toleranceLufs": 1, "truePeakLimitDbtp": -1 },
+    { "name": "Shorts", "targetLufs": -11, "toleranceLufs": 1, "truePeakLimitDbtp": -1 }
+  ],
+  "policy": {
+    "maxGainAdjustmentDb": 12,
+    "limiterAllowed": true,
+    "minLraWarn": 4,
+    "maxLraWarn": 20,
+    "silenceRatioWarn": 0.3,
+    "jumpThresholdDb": 6,
+    "noiseFloorRiseWarnDb": 6
+  }
+}
