@@ -1,0 +1,340 @@
+{
+  "id": "sensitivity-high",
+  "title": "높은 민감도에서 중간 컷 수용",
+  "description": "동일 프레임에서 민감도 0.9이면 3초와 5초 컷 모두 수용되어야 합니다.",
+  "settings": {
+    "minSceneSec": 1.5,
+    "maxSceneSec": 12,
+    "sensitivity": 0.9
+  },
+  "frames": [
+    {
+      "t": 0,
+      "hist": 0.045,
+      "audio": 0.274,
+      "motion": 0.109,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.25,
+      "hist": 0.069,
+      "audio": 0.228,
+      "motion": 0.063,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.5,
+      "hist": 0.078,
+      "audio": 0.255,
+      "motion": 0.09,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.75,
+      "hist": 0.052,
+      "audio": 0.265,
+      "motion": 0.1,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1,
+      "hist": 0.05,
+      "audio": 0.225,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.25,
+      "hist": 0.076,
+      "audio": 0.268,
+      "motion": 0.103,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.5,
+      "hist": 0.072,
+      "audio": 0.251,
+      "motion": 0.086,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.75,
+      "hist": 0.047,
+      "audio": 0.231,
+      "motion": 0.066,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2,
+      "hist": 0.057,
+      "audio": 0.275,
+      "motion": 0.11,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.25,
+      "hist": 0.08,
+      "audio": 0.236,
+      "motion": 0.071,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.5,
+      "hist": 0.063,
+      "audio": 0.244,
+      "motion": 0.079,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.75,
+      "hist": 0.045,
+      "audio": 0.272,
+      "motion": 0.107,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3,
+      "hist": 0.88,
+      "audio": 0.757,
+      "motion": 0.75,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 3.25,
+      "hist": 0.079,
+      "audio": 0.768,
+      "motion": 0.094,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 3.5,
+      "hist": 0.054,
+      "audio": 0.732,
+      "motion": 0.096,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 3.75,
+      "hist": 0.048,
+      "audio": 0.744,
+      "motion": 0.061,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4,
+      "hist": 0.074,
+      "audio": 0.772,
+      "motion": 0.106,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.25,
+      "hist": 0.074,
+      "audio": 0.742,
+      "motion": 0.081,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.5,
+      "hist": 0.048,
+      "audio": 0.734,
+      "motion": 0.069,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.75,
+      "hist": 0.055,
+      "audio": 0.769,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5,
+      "hist": 0.4,
+      "audio": 0.528,
+      "motion": 0.4,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.25,
+      "hist": 0.066,
+      "audio": 0.56,
+      "motion": 0.083,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.5,
+      "hist": 0.045,
+      "audio": 0.565,
+      "motion": 0.105,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.75,
+      "hist": 0.064,
+      "audio": 0.53,
+      "motion": 0.06,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6,
+      "hist": 0.08,
+      "audio": 0.548,
+      "motion": 0.098,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.25,
+      "hist": 0.057,
+      "audio": 0.571,
+      "motion": 0.093,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.5,
+      "hist": 0.047,
+      "audio": 0.539,
+      "motion": 0.062,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.75,
+      "hist": 0.072,
+      "audio": 0.536,
+      "motion": 0.108,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7,
+      "hist": 0.076,
+      "audio": 0.571,
+      "motion": 0.077,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.25,
+      "hist": 0.049,
+      "audio": 0.551,
+      "motion": 0.072,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.5,
+      "hist": 0.053,
+      "audio": 0.529,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.75,
+      "hist": 0.078,
+      "audio": 0.563,
+      "motion": 0.065,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8,
+      "hist": 0.068,
+      "audio": 0.563,
+      "motion": 0.087,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.25,
+      "hist": 0.045,
+      "audio": 0.529,
+      "motion": 0.102,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.5,
+      "hist": 0.061,
+      "audio": 0.551,
+      "motion": 0.06,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.75,
+      "hist": 0.08,
+      "audio": 0.571,
+      "motion": 0.101,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 9,
+      "hist": 0.059,
+      "audio": 0.536,
+      "motion": 0.088,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 9.25,
+      "hist": 0.046,
+      "audio": 0.539,
+      "motion": 0.064,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 9.5,
+      "hist": 0.07,
+      "audio": 0.571,
+      "motion": 0.109,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 9.75,
+      "hist": 0.077,
+      "audio": 0.548,
+      "motion": 0.074,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 10,
+      "hist": 0.051,
+      "audio": 0.53,
+      "motion": 0.076,
+      "face": false,
+      "object": true
+    }
+  ]
+}

@@ -1,0 +1,340 @@
+{
+  "id": "short-scene-merge",
+  "title": "최소 길이 미만 장면 병합",
+  "description": "3.0~3.75초 장면이 0.75초로 최소 길이 1.5초보다 짧아 인접 장면과 병합되어야 합니다.",
+  "settings": {
+    "minSceneSec": 1.5,
+    "maxSceneSec": 12,
+    "sensitivity": 0.5
+  },
+  "frames": [
+    {
+      "t": 0,
+      "hist": 0.05,
+      "audio": 0.268,
+      "motion": 0.103,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.25,
+      "hist": 0.052,
+      "audio": 0.225,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.5,
+      "hist": 0.078,
+      "audio": 0.265,
+      "motion": 0.1,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.75,
+      "hist": 0.069,
+      "audio": 0.255,
+      "motion": 0.09,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1,
+      "hist": 0.046,
+      "audio": 0.229,
+      "motion": 0.064,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.25,
+      "hist": 0.06,
+      "audio": 0.274,
+      "motion": 0.109,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.5,
+      "hist": 0.08,
+      "audio": 0.24,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.75,
+      "hist": 0.061,
+      "audio": 0.24,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2,
+      "hist": 0.045,
+      "audio": 0.274,
+      "motion": 0.109,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.25,
+      "hist": 0.069,
+      "audio": 0.228,
+      "motion": 0.063,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.5,
+      "hist": 0.078,
+      "audio": 0.255,
+      "motion": 0.09,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.75,
+      "hist": 0.052,
+      "audio": 0.265,
+      "motion": 0.1,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3,
+      "hist": 0.9,
+      "audio": 0.772,
+      "motion": 0.8,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 3.25,
+      "hist": 0.076,
+      "audio": 0.742,
+      "motion": 0.103,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 3.5,
+      "hist": 0.072,
+      "audio": 0.733,
+      "motion": 0.086,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 3.75,
+      "hist": 0.6,
+      "audio": 0.436,
+      "motion": 0.45,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4,
+      "hist": 0.057,
+      "audio": 0.47,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.25,
+      "hist": 0.08,
+      "audio": 0.451,
+      "motion": 0.071,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.5,
+      "hist": 0.063,
+      "audio": 0.429,
+      "motion": 0.079,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.75,
+      "hist": 0.045,
+      "audio": 0.462,
+      "motion": 0.107,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5,
+      "hist": 0.066,
+      "audio": 0.463,
+      "motion": 0.062,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.25,
+      "hist": 0.079,
+      "audio": 0.429,
+      "motion": 0.094,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.5,
+      "hist": 0.054,
+      "audio": 0.45,
+      "motion": 0.096,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.75,
+      "hist": 0.048,
+      "audio": 0.471,
+      "motion": 0.061,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6,
+      "hist": 0.074,
+      "audio": 0.436,
+      "motion": 0.106,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.25,
+      "hist": 0.074,
+      "audio": 0.438,
+      "motion": 0.081,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.5,
+      "hist": 0.85,
+      "audio": 0.798,
+      "motion": 0.7,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 6.75,
+      "hist": 0.055,
+      "audio": 0.78,
+      "motion": 0.11,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 7,
+      "hist": 0.079,
+      "audio": 0.815,
+      "motion": 0.068,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 7.25,
+      "hist": 0.066,
+      "audio": 0.81,
+      "motion": 0.083,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 7.5,
+      "hist": 0.045,
+      "audio": 0.778,
+      "motion": 0.105,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 7.75,
+      "hist": 0.064,
+      "audio": 0.804,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 8,
+      "hist": 0.08,
+      "audio": 0.819,
+      "motion": 0.098,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 8.25,
+      "hist": 0.057,
+      "audio": 0.784,
+      "motion": 0.093,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 8.5,
+      "hist": 0.047,
+      "audio": 0.791,
+      "motion": 0.062,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 8.75,
+      "hist": 0.072,
+      "audio": 0.822,
+      "motion": 0.108,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 9,
+      "hist": 0.076,
+      "audio": 0.795,
+      "motion": 0.077,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 9.25,
+      "hist": 0.049,
+      "audio": 0.782,
+      "motion": 0.072,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 9.5,
+      "hist": 0.053,
+      "audio": 0.817,
+      "motion": 0.11,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 9.75,
+      "hist": 0.078,
+      "audio": 0.807,
+      "motion": 0.065,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 10,
+      "hist": 0.068,
+      "audio": 0.778,
+      "motion": 0.087,
+      "face": true,
+      "object": false
+    }
+  ]
+}

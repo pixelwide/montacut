@@ -1,0 +1,741 @@
+{
+  "id": "close-double-cut",
+  "title": "근접 이중 컷 병합",
+  "description": "4.0초와 4.3초에 연달아 피크가 있어 병합 간격 0.4초 이내로 하나의 컷만 남아야 합니다.",
+  "settings": {
+    "minSceneSec": 1.5,
+    "maxSceneSec": 12,
+    "sensitivity": 0.5,
+    "mergeGapSec": 0.4
+  },
+  "frames": [
+    {
+      "t": 0,
+      "hist": 0.08,
+      "audio": 0.24,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.1,
+      "hist": 0.061,
+      "audio": 0.24,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.2,
+      "hist": 0.045,
+      "audio": 0.274,
+      "motion": 0.109,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.3,
+      "hist": 0.069,
+      "audio": 0.228,
+      "motion": 0.063,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.4,
+      "hist": 0.078,
+      "audio": 0.255,
+      "motion": 0.09,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.5,
+      "hist": 0.052,
+      "audio": 0.265,
+      "motion": 0.1,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.6,
+      "hist": 0.05,
+      "audio": 0.225,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.7,
+      "hist": 0.076,
+      "audio": 0.268,
+      "motion": 0.103,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.8,
+      "hist": 0.072,
+      "audio": 0.251,
+      "motion": 0.086,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.9,
+      "hist": 0.047,
+      "audio": 0.231,
+      "motion": 0.066,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1,
+      "hist": 0.057,
+      "audio": 0.275,
+      "motion": 0.11,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.1,
+      "hist": 0.08,
+      "audio": 0.236,
+      "motion": 0.071,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.2,
+      "hist": 0.063,
+      "audio": 0.244,
+      "motion": 0.079,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.3,
+      "hist": 0.045,
+      "audio": 0.272,
+      "motion": 0.107,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.4,
+      "hist": 0.066,
+      "audio": 0.227,
+      "motion": 0.062,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.5,
+      "hist": 0.079,
+      "audio": 0.259,
+      "motion": 0.094,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.6,
+      "hist": 0.054,
+      "audio": 0.261,
+      "motion": 0.096,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.7,
+      "hist": 0.048,
+      "audio": 0.226,
+      "motion": 0.061,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.8,
+      "hist": 0.074,
+      "audio": 0.271,
+      "motion": 0.106,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.9,
+      "hist": 0.074,
+      "audio": 0.246,
+      "motion": 0.081,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2,
+      "hist": 0.048,
+      "audio": 0.234,
+      "motion": 0.069,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.1,
+      "hist": 0.055,
+      "audio": 0.275,
+      "motion": 0.11,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.2,
+      "hist": 0.079,
+      "audio": 0.233,
+      "motion": 0.068,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.3,
+      "hist": 0.066,
+      "audio": 0.248,
+      "motion": 0.083,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.4,
+      "hist": 0.045,
+      "audio": 0.27,
+      "motion": 0.105,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.5,
+      "hist": 0.064,
+      "audio": 0.225,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.6,
+      "hist": 0.08,
+      "audio": 0.263,
+      "motion": 0.098,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.7,
+      "hist": 0.057,
+      "audio": 0.258,
+      "motion": 0.093,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.8,
+      "hist": 0.047,
+      "audio": 0.227,
+      "motion": 0.062,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.9,
+      "hist": 0.072,
+      "audio": 0.273,
+      "motion": 0.108,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3,
+      "hist": 0.076,
+      "audio": 0.242,
+      "motion": 0.077,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.1,
+      "hist": 0.049,
+      "audio": 0.237,
+      "motion": 0.072,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.2,
+      "hist": 0.053,
+      "audio": 0.275,
+      "motion": 0.11,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.3,
+      "hist": 0.078,
+      "audio": 0.23,
+      "motion": 0.065,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.4,
+      "hist": 0.068,
+      "audio": 0.252,
+      "motion": 0.087,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.5,
+      "hist": 0.045,
+      "audio": 0.267,
+      "motion": 0.102,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.6,
+      "hist": 0.061,
+      "audio": 0.225,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.7,
+      "hist": 0.08,
+      "audio": 0.266,
+      "motion": 0.101,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.8,
+      "hist": 0.059,
+      "audio": 0.253,
+      "motion": 0.088,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.9,
+      "hist": 0.046,
+      "audio": 0.229,
+      "motion": 0.064,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 4,
+      "hist": 0.88,
+      "audio": 0.801,
+      "motion": 0.75,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.1,
+      "hist": 0.077,
+      "audio": 0.779,
+      "motion": 0.074,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.2,
+      "hist": 0.051,
+      "audio": 0.813,
+      "motion": 0.076,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.3,
+      "hist": 0.55,
+      "audio": 0.479,
+      "motion": 0.45,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.4,
+      "hist": 0.077,
+      "audio": 0.501,
+      "motion": 0.063,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.5,
+      "hist": 0.071,
+      "audio": 0.521,
+      "motion": 0.091,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.6,
+      "hist": 0.046,
+      "audio": 0.486,
+      "motion": 0.099,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.7,
+      "hist": 0.058,
+      "audio": 0.489,
+      "motion": 0.06,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.8,
+      "hist": 0.08,
+      "audio": 0.521,
+      "motion": 0.104,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.9,
+      "hist": 0.062,
+      "audio": 0.498,
+      "motion": 0.084,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5,
+      "hist": 0.045,
+      "audio": 0.48,
+      "motion": 0.067,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.1,
+      "hist": 0.067,
+      "audio": 0.515,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.2,
+      "hist": 0.079,
+      "audio": 0.51,
+      "motion": 0.07,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.3,
+      "hist": 0.053,
+      "audio": 0.478,
+      "motion": 0.08,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.4,
+      "hist": 0.049,
+      "audio": 0.504,
+      "motion": 0.107,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.5,
+      "hist": 0.075,
+      "audio": 0.519,
+      "motion": 0.061,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.6,
+      "hist": 0.073,
+      "audio": 0.484,
+      "motion": 0.095,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.7,
+      "hist": 0.047,
+      "audio": 0.492,
+      "motion": 0.095,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.8,
+      "hist": 0.056,
+      "audio": 0.522,
+      "motion": 0.061,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.9,
+      "hist": 0.079,
+      "audio": 0.494,
+      "motion": 0.107,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6,
+      "hist": 0.065,
+      "audio": 0.482,
+      "motion": 0.08,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.1,
+      "hist": 0.045,
+      "audio": 0.518,
+      "motion": 0.07,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.2,
+      "hist": 0.065,
+      "audio": 0.507,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.3,
+      "hist": 0.079,
+      "audio": 0.478,
+      "motion": 0.067,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.4,
+      "hist": 0.056,
+      "audio": 0.507,
+      "motion": 0.084,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.5,
+      "hist": 0.047,
+      "audio": 0.517,
+      "motion": 0.104,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.6,
+      "hist": 0.073,
+      "audio": 0.482,
+      "motion": 0.06,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.7,
+      "hist": 0.075,
+      "audio": 0.495,
+      "motion": 0.099,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.8,
+      "hist": 0.049,
+      "audio": 0.522,
+      "motion": 0.091,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.9,
+      "hist": 0.054,
+      "audio": 0.491,
+      "motion": 0.063,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7,
+      "hist": 0.079,
+      "audio": 0.484,
+      "motion": 0.108,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.1,
+      "hist": 0.067,
+      "audio": 0.519,
+      "motion": 0.076,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.2,
+      "hist": 0.045,
+      "audio": 0.504,
+      "motion": 0.073,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.3,
+      "hist": 0.062,
+      "audio": 0.478,
+      "motion": 0.109,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.4,
+      "hist": 0.08,
+      "audio": 0.51,
+      "motion": 0.064,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.5,
+      "hist": 0.058,
+      "audio": 0.515,
+      "motion": 0.088,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.6,
+      "hist": 0.046,
+      "audio": 0.48,
+      "motion": 0.101,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.7,
+      "hist": 0.071,
+      "audio": 0.498,
+      "motion": 0.06,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.8,
+      "hist": 0.077,
+      "audio": 0.521,
+      "motion": 0.102,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.9,
+      "hist": 0.05,
+      "audio": 0.488,
+      "motion": 0.087,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8,
+      "hist": 0.052,
+      "audio": 0.486,
+      "motion": 0.065,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.1,
+      "hist": 0.077,
+      "audio": 0.521,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.2,
+      "hist": 0.07,
+      "audio": 0.5,
+      "motion": 0.072,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.3,
+      "hist": 0.046,
+      "audio": 0.479,
+      "motion": 0.077,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.4,
+      "hist": 0.06,
+      "audio": 0.513,
+      "motion": 0.108,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.5,
+      "hist": 0.08,
+      "audio": 0.512,
+      "motion": 0.062,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.6,
+      "hist": 0.061,
+      "audio": 0.479,
+      "motion": 0.093,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.7,
+      "hist": 0.045,
+      "audio": 0.501,
+      "motion": 0.098,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.8,
+      "hist": 0.069,
+      "audio": 0.52,
+      "motion": 0.06,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8.9,
+      "hist": 0.078,
+      "audio": 0.486,
+      "motion": 0.105,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 9,
+      "hist": 0.052,
+      "audio": 0.489,
+      "motion": 0.083,
+      "face": false,
+      "object": true
+    }
+  ]
+}

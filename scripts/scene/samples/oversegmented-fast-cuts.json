@@ -1,0 +1,212 @@
+{
+  "id": "oversegmented-fast-cuts",
+  "title": "과분할 위험 빠른 컷",
+  "description": "0.75초 간격으로 컷이 7개 있어 최소 장면 길이 병합과 과분할 경고가 발생하는 샘플입니다.",
+  "settings": {
+    "minSceneSec": 1.5,
+    "maxSceneSec": 12,
+    "sensitivity": 0.5
+  },
+  "frames": [
+    {
+      "t": 0,
+      "hist": 0.076,
+      "audio": 0.251,
+      "motion": 0.086,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.25,
+      "hist": 0.05,
+      "audio": 0.268,
+      "motion": 0.103,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.5,
+      "hist": 0.052,
+      "audio": 0.225,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.75,
+      "hist": 0.8,
+      "audio": 0.741,
+      "motion": 0.65,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 1,
+      "hist": 0.069,
+      "audio": 0.772,
+      "motion": 0.09,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 1.25,
+      "hist": 0.046,
+      "audio": 0.745,
+      "motion": 0.064,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 1.5,
+      "hist": 0.8,
+      "audio": 0.267,
+      "motion": 0.65,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.75,
+      "hist": 0.08,
+      "audio": 0.258,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2,
+      "hist": 0.061,
+      "audio": 0.228,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.25,
+      "hist": 0.8,
+      "audio": 0.768,
+      "motion": 0.65,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 2.5,
+      "hist": 0.069,
+      "audio": 0.732,
+      "motion": 0.063,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 2.75,
+      "hist": 0.078,
+      "audio": 0.744,
+      "motion": 0.09,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 3,
+      "hist": 0.8,
+      "audio": 0.242,
+      "motion": 0.65,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.25,
+      "hist": 0.05,
+      "audio": 0.233,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.5,
+      "hist": 0.076,
+      "audio": 0.269,
+      "motion": 0.103,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.75,
+      "hist": 0.8,
+      "audio": 0.728,
+      "motion": 0.65,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 4,
+      "hist": 0.047,
+      "audio": 0.76,
+      "motion": 0.066,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 4.25,
+      "hist": 0.057,
+      "audio": 0.766,
+      "motion": 0.11,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 4.5,
+      "hist": 0.8,
+      "audio": 0.247,
+      "motion": 0.65,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 4.75,
+      "hist": 0.063,
+      "audio": 0.272,
+      "motion": 0.079,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 5,
+      "hist": 0.045,
+      "audio": 0.239,
+      "motion": 0.107,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 5.25,
+      "hist": 0.8,
+      "audio": 0.77,
+      "motion": 0.65,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 5.5,
+      "hist": 0.079,
+      "audio": 0.751,
+      "motion": 0.094,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 5.75,
+      "hist": 0.054,
+      "audio": 0.729,
+      "motion": 0.096,
+      "face": true,
+      "object": true
+    },
+    {
+      "t": 6,
+      "hist": 0.048,
+      "audio": 0.762,
+      "motion": 0.061,
+      "face": true,
+      "object": true
+    }
+  ]
+}

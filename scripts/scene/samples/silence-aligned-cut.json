@@ -1,0 +1,276 @@
+{
+  "id": "silence-aligned-cut",
+  "title": "무음 경계와 컷 정렬",
+  "description": "4.0초 시각 컷이 3.5~4.25초 무음 구간 끝 경계 근처에 있어 경계로 스냅되어야 합니다.",
+  "settings": {
+    "minSceneSec": 1.5,
+    "maxSceneSec": 12,
+    "sensitivity": 0.5
+  },
+  "frames": [
+    {
+      "t": 0,
+      "hist": 0.071,
+      "audio": 0.331,
+      "motion": 0.066,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.25,
+      "hist": 0.076,
+      "audio": 0.351,
+      "motion": 0.086,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.5,
+      "hist": 0.05,
+      "audio": 0.368,
+      "motion": 0.103,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 0.75,
+      "hist": 0.052,
+      "audio": 0.325,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1,
+      "hist": 0.078,
+      "audio": 0.365,
+      "motion": 0.1,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.25,
+      "hist": 0.069,
+      "audio": 0.355,
+      "motion": 0.09,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.5,
+      "hist": 0.046,
+      "audio": 0.329,
+      "motion": 0.064,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 1.75,
+      "hist": 0.06,
+      "audio": 0.374,
+      "motion": 0.109,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2,
+      "hist": 0.08,
+      "audio": 0.34,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.25,
+      "hist": 0.061,
+      "audio": 0.34,
+      "motion": 0.075,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.5,
+      "hist": 0.045,
+      "audio": 0.374,
+      "motion": 0.109,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 2.75,
+      "hist": 0.069,
+      "audio": 0.328,
+      "motion": 0.063,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3,
+      "hist": 0.078,
+      "audio": 0.355,
+      "motion": 0.09,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.25,
+      "hist": 0.052,
+      "audio": 0.365,
+      "motion": 0.1,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.5,
+      "hist": 0.05,
+      "audio": 0.02,
+      "motion": 0.06,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 3.75,
+      "hist": 0.076,
+      "audio": 0.02,
+      "motion": 0.103,
+      "face": true,
+      "object": false
+    },
+    {
+      "t": 4,
+      "hist": 0.85,
+      "audio": 0.02,
+      "motion": 0.7,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.25,
+      "hist": 0.047,
+      "audio": 0.02,
+      "motion": 0.066,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.5,
+      "hist": 0.057,
+      "audio": 0.642,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 4.75,
+      "hist": 0.08,
+      "audio": 0.633,
+      "motion": 0.071,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5,
+      "hist": 0.063,
+      "audio": 0.669,
+      "motion": 0.079,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.25,
+      "hist": 0.045,
+      "audio": 0.655,
+      "motion": 0.107,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.5,
+      "hist": 0.066,
+      "audio": 0.628,
+      "motion": 0.062,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 5.75,
+      "hist": 0.079,
+      "audio": 0.66,
+      "motion": 0.094,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6,
+      "hist": 0.054,
+      "audio": 0.666,
+      "motion": 0.096,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.25,
+      "hist": 0.048,
+      "audio": 0.63,
+      "motion": 0.061,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.5,
+      "hist": 0.074,
+      "audio": 0.647,
+      "motion": 0.106,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 6.75,
+      "hist": 0.074,
+      "audio": 0.672,
+      "motion": 0.081,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7,
+      "hist": 0.048,
+      "audio": 0.639,
+      "motion": 0.069,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.25,
+      "hist": 0.055,
+      "audio": 0.636,
+      "motion": 0.11,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.5,
+      "hist": 0.079,
+      "audio": 0.67,
+      "motion": 0.068,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 7.75,
+      "hist": 0.066,
+      "audio": 0.651,
+      "motion": 0.083,
+      "face": false,
+      "object": true
+    },
+    {
+      "t": 8,
+      "hist": 0.045,
+      "audio": 0.629,
+      "motion": 0.105,
+      "face": false,
+      "object": true
+    }
+  ]
+}
