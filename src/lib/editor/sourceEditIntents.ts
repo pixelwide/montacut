@@ -20,6 +20,8 @@ export interface SourceEditContext {
   selectedTrackId: string | null;
   selectedClipIds: string[];
   clips: JsonClip[];
+  /** Explicit source In/Out frames from the media bin; null = session/whole-asset fallback. */
+  sourceRangeFrames?: { start: number; end: number } | null;
   newClipIdSuffix: string;
 }
 
@@ -67,7 +69,9 @@ export type SourceEditFailureReason =
   | 'no_source_asset'
   | 'no_target_clip'
   | 'unknown_source_length'
-  | 'unknown_target_length';
+  | 'unknown_target_length'
+  | 'invalid_source_range'
+  | 'source_range_too_short';
 
 export type SourceEditBuildResult =
   | {
@@ -130,7 +134,7 @@ function resolveSourceRangeFrames(params: {
   outPoint: JsonRationalTime | null;
   clips: JsonClip[];
   selectedClipIds: string[];
-}): { start: number; end: number } | null {
+}): { start: number; end: number; bounded: boolean } | null {
   const assetFrames = assetDurationFrames(params.asset, params.fps);
 
   if (params.inPoint && params.outPoint) {
@@ -138,12 +142,12 @@ function resolveSourceRangeFrames(params: {
     const end = rationalTimeToFrame(params.outPoint, params.fps);
     const withinAsset = assetFrames === null || (end !== null && end <= assetFrames);
     if (start !== null && end !== null && start >= 0 && end > start && withinAsset) {
-      return { start, end };
+      return { start, end, bounded: false };
     }
   }
 
   if (assetFrames !== null) {
-    return { start: 0, end: assetFrames };
+    return { start: 0, end: assetFrames, bounded: false };
   }
 
   // Asset duration is unknown: fall back to the selected clip length.
@@ -152,7 +156,7 @@ function resolveSourceRangeFrames(params: {
     if (!clip) continue;
     const duration = clipDurationFrames(clip, params.fps);
     if (duration !== null && duration > 0) {
-      return { start: 0, end: duration };
+      return { start: 0, end: duration, bounded: false };
     }
   }
   return null;
@@ -198,14 +202,34 @@ export function buildSourceEditIntent(ctx: SourceEditContext): SourceEditBuildRe
     }
   }
 
-  const sourceRange = resolveSourceRangeFrames({
-    asset,
-    fps: ctx.fps,
-    inPoint: ctx.inPoint,
-    outPoint: ctx.outPoint,
-    clips: ctx.clips,
-    selectedClipIds: ctx.selectedClipIds,
-  });
+  let sourceRange: { start: number; end: number; bounded: boolean } | null;
+  if (ctx.sourceRangeFrames) {
+    const { start, end } = ctx.sourceRangeFrames;
+    const assetFrames = assetDurationFrames(asset, ctx.fps);
+    const valid =
+      Number.isInteger(start) &&
+      Number.isInteger(end) &&
+      start >= 0 &&
+      end > start &&
+      (assetFrames === null || end <= assetFrames);
+    if (!valid) {
+      return {
+        ok: false,
+        reason: 'invalid_source_range',
+        message: `소스 범위가 올바르지 않습니다 (In ${start}f · Out ${end}f${assetFrames !== null ? ` · 소재 길이 ${assetFrames}f` : ''}). In < Out 이고 소재 길이 안에 있어야 합니다`,
+      };
+    }
+    sourceRange = { start, end, bounded: true };
+  } else {
+    sourceRange = resolveSourceRangeFrames({
+      asset,
+      fps: ctx.fps,
+      inPoint: ctx.inPoint,
+      outPoint: ctx.outPoint,
+      clips: ctx.clips,
+      selectedClipIds: ctx.selectedClipIds,
+    });
+  }
   if (!sourceRange) {
     return {
       ok: false,
@@ -250,6 +274,20 @@ export function buildSourceEditIntent(ctx: SourceEditContext): SourceEditBuildRe
       },
     };
     return { ok: true, intent, sourceRangeFrames: sourceRange };
+  }
+
+  // A media-bin designated range is a hard boundary for replace: never read
+  // past Out. Session In/Out keeps its start-point semantics for replace.
+  if (
+    ctx.actionId === 'ACT-16' &&
+    sourceRange.bounded &&
+    sourceRange.end - sourceRange.start < (targetDurationFrames as number)
+  ) {
+    return {
+      ok: false,
+      reason: 'source_range_too_short',
+      message: `동일길이 교체: 지정한 소스 범위 ${sourceRange.end - sourceRange.start}f가 대상 클립 ${targetDurationFrames}f보다 짧습니다. Out을 늘리거나 범위를 다시 지정하세요`,
+    };
   }
 
   // ACT-16: replace the selected clip with the same timeline length from the

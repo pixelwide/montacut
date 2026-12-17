@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { rationalTimeToFrame } from '../../lib/editor/sourceEditIntents';
   import { formatTimecode, makeTimeRange } from '../../lib/editor/timelineMath';
   import type { JsonFps, JsonMediaAsset, JsonProject } from '../../lib/editor/types';
 
@@ -7,6 +8,14 @@
     playheadFrame: number;
     selectedTrackId: string | null;
     selectedClipIds: string[];
+    /** Shared with the shell top picker and the keyboard replace path (single source of truth). */
+    sourceAssetId: string;
+    /** Explicit source In/Out frames; null = whole asset. */
+    sourceRangeFrames: { start: number; end: number } | null;
+    onSourceSelect: (assetId: string) => void;
+    onSourceRangeChange: (range: { start: number; end: number } | null) => void;
+    /** Same entry point as the keyboard replace shortcut. */
+    onReplaceSelected: () => void;
     onCommand: (cmd: unknown) => void;
     onRelink: (assetId: string, candidatePath: string, dryRun: boolean) => void;
   }
@@ -16,6 +25,11 @@
     playheadFrame,
     selectedTrackId,
     selectedClipIds,
+    sourceAssetId,
+    sourceRangeFrames,
+    onSourceSelect,
+    onSourceRangeChange,
+    onReplaceSelected,
     onCommand,
     onRelink,
   }: Props = $props();
@@ -23,15 +37,33 @@
   let search = $state('');
   let roleFilter = $state('all');
   let poolFilter = $state('all');
-  let selectedAssetId = $state<string | null>(null);
-  let sourceInFrame = $state(0);
-  let sourceOutFrame = $state(60);
   let relinkCandidatePath = $state('');
 
   const fps: JsonFps = $derived(project.timeline.sequence.fps);
 
   const selectedAsset = $derived(
-    project.assets.find((a) => a.asset_id === selectedAssetId) ?? project.assets[0] ?? null
+    project.assets.find((a) => a.asset_id === sourceAssetId) ?? project.assets[0] ?? null
+  );
+
+  const assetFrames = $derived(
+    selectedAsset
+      ? (rationalTimeToFrame(selectedAsset.duration, fps) ?? selectedAsset.duration.num)
+      : 0
+  );
+  const sourceInFrame = $derived(sourceRangeFrames?.start ?? 0);
+  const sourceOutFrame = $derived(sourceRangeFrames?.end ?? assetFrames);
+  const targetClip = $derived(
+    project.timeline.clips.find((c) => c.clip_id === selectedClipIds[0]) ?? null
+  );
+  const targetFrames = $derived(
+    targetClip ? targetClip.tl_range.end.num - targetClip.tl_range.start.num : 0
+  );
+  const targetHardLocked = $derived(
+    targetClip
+      ? project.lock_table.some(
+          (l) => l.strength === 'HARD_LOCK' && l.scope.clip_ids.includes(targetClip.clip_id)
+        )
+      : false
   );
 
   const roles = $derived(
@@ -55,10 +87,18 @@
   );
 
   function selectAsset(asset: JsonMediaAsset) {
-    selectedAssetId = asset.asset_id;
-    sourceInFrame = 0;
-    sourceOutFrame = Math.min(60, Math.max(1, asset.duration.num));
+    // Selecting a source never promotes it; promotion stays the explicit button below.
+    onSourceSelect(asset.asset_id);
     relinkCandidatePath = asset.rel_path;
+  }
+
+  function commitSourceRange(which: 'in' | 'out', raw: string) {
+    const value = Number.parseInt(raw, 10);
+    if (!Number.isFinite(value)) return;
+    onSourceRangeChange({
+      start: which === 'in' ? value : sourceInFrame,
+      end: which === 'out' ? value : sourceOutFrame,
+    });
   }
 
   function targetTrack(): string {
@@ -90,7 +130,7 @@
   function triggerInsert() {
     if (!selectedAsset) return;
     const start = Math.max(0, sourceInFrame);
-    const end = Math.max(start + 1, Math.min(selectedAsset.duration.num, sourceOutFrame));
+    const end = Math.max(start + 1, Math.min(assetFrames, sourceOutFrame));
     onCommand({
       InsertClip: {
         track_id: targetTrack(),
@@ -107,7 +147,7 @@
   function triggerOverwrite() {
     if (!selectedAsset) return;
     const start = Math.max(0, sourceInFrame);
-    const end = Math.max(start + 1, Math.min(selectedAsset.duration.num, sourceOutFrame));
+    const end = Math.max(start + 1, Math.min(assetFrames, sourceOutFrame));
     const dur = end - start;
     onCommand({
       OverwriteClip: {
@@ -121,33 +161,17 @@
     });
   }
 
-  function triggerReplaceSelected() {
-    if (!selectedAsset || selectedClipIds.length === 0) return;
-    const targetClip = project.timeline.clips.find((c) => c.clip_id === selectedClipIds[0]);
-    if (!targetClip) return;
-    const dur = Math.max(1, targetClip.tl_range.end.num - targetClip.tl_range.start.num);
-    const sIn = Math.max(0, sourceInFrame);
-    onCommand({
-      ReplaceSameLength: {
-        target_clip_id: targetClip.clip_id,
-        new_clip_id: nextClipId('clp_rep'),
-        new_asset_id: selectedAsset.asset_id,
-        new_src_range: makeTimeRange(sIn, sIn + dur, fps),
-        new_speed: null,
-        speed_approved: false,
-        new_audio_muted: selectedAsset.media_kind === 'video' ? true : null,
-      },
-    });
-  }
-
   function triggerPromote(assetId: string) {
     onCommand({ PromoteAsset: { asset_id: assetId } });
   }
 
   function handleDragStart(ev: DragEvent, asset: JsonMediaAsset) {
     selectAsset(asset);
-    const start = 0;
-    const end = Math.min(60, Math.max(1, asset.duration.num));
+    const sameAsset = selectedAsset?.asset_id === asset.asset_id;
+    const start = sameAsset ? sourceInFrame : 0;
+    const end = sameAsset
+      ? sourceOutFrame
+      : Math.max(1, rationalTimeToFrame(asset.duration, fps) ?? asset.duration.num);
     ev.dataTransfer?.setData(
       'application/montacut-asset',
       JSON.stringify({
@@ -230,12 +254,47 @@
       <div class="io-row">
         <label>
           In(f)
-          <input type="number" bind:value={sourceInFrame} min="0" max={selectedAsset.duration.num} />
+          <input
+            type="number"
+            value={sourceInFrame}
+            min="0"
+            max={assetFrames}
+            aria-label="소스 시작 프레임"
+            data-testid="source-in-frame"
+            onchange={(e) => commitSourceRange('in', e.currentTarget.value)}
+          />
         </label>
         <label>
           Out(f)
-          <input type="number" bind:value={sourceOutFrame} min="1" max={selectedAsset.duration.num} />
+          <input
+            type="number"
+            value={sourceOutFrame}
+            min="1"
+            max={assetFrames}
+            aria-label="소스 끝 프레임"
+            data-testid="source-out-frame"
+            onchange={(e) => commitSourceRange('out', e.currentTarget.value)}
+          />
         </label>
+        {#if sourceRangeFrames}
+          <button type="button" class="btn" onclick={() => onSourceRangeChange(null)}>
+            범위 해제
+          </button>
+        {/if}
+      </div>
+      <div class="range-hint" data-testid="source-range-hint" role="status">
+        소스 범위 {sourceInFrame}–{sourceOutFrame}f ({Math.max(0, sourceOutFrame - sourceInFrame)}f)
+        {#if targetClip}
+          · 대상 클립 {targetClip.clip_id} {targetFrames}f
+          {#if sourceOutFrame - sourceInFrame < targetFrames}
+            · <strong>범위가 대상보다 짧아 교체할 수 없습니다</strong>
+          {/if}
+          {#if targetHardLocked}
+            · <strong>대상 HARD_LOCK 보호 중 — 교체하면 거절 진단이 표시됩니다</strong>
+          {/if}
+        {:else}
+          · 교체할 클립을 타임라인에서 선택하세요
+        {/if}
       </div>
       <div class="action-row">
         <button type="button" class="btn" onclick={triggerInsert}>삽입</button>
@@ -244,7 +303,8 @@
           type="button"
           class="btn"
           disabled={selectedClipIds.length === 0}
-          onclick={triggerReplaceSelected}
+          onclick={onReplaceSelected}
+          data-testid="replace-selected-btn"
         >
           동일길이 교체
         </button>
@@ -399,6 +459,14 @@
   }
   .pool-pill.isolated {
     color: #fcd34d;
+  }
+  .range-hint {
+    font-size: 11px;
+    color: #94a3b8;
+    line-height: 1.5;
+  }
+  .range-hint strong {
+    color: #fbbf24;
   }
   .source-inspector {
     border-top: 1px solid #263042;

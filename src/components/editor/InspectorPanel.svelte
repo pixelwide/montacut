@@ -17,6 +17,8 @@
     selectedSubtitleId: string | null;
     selectedBeatId: string | null;
     playheadFrame: number;
+    sourceAssetId?: string;
+    sourceRangeFrames?: { start: number; end: number } | null;
     preRenderGate: PreRenderStatusDto;
     onCommand: (cmd: unknown) => void;
     onOutcome?: (resp: EditOutcomeResp) => void;
@@ -31,6 +33,8 @@
     selectedSubtitleId,
     selectedBeatId,
     playheadFrame,
+    sourceAssetId = '',
+    sourceRangeFrames = null,
     preRenderGate,
     onCommand,
     onOutcome,
@@ -294,6 +298,22 @@
       <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
       <div class="kv"><span>TL 범위</span><code>[{primaryClip.tl_range.start.num}, {primaryClip.tl_range.end.num})</code></div>
       <div class="kv"><span>내장 오디오</span><code>{primaryClip.audio_link.muted ? 'muted=true' : 'active'}</code></div>
+      {#if sourceAssetId}
+        <div class="kv" data-testid="inspector-source-summary">
+          <span>교체 소스</span>
+          <code>
+            {sourceAssetId}{sourceRangeFrames
+              ? ` · ${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
+              : ' · 전체 범위'}
+          </code>
+        </div>
+      {/if}
+      {#if activeLocks.some((l) => l.strength === 'HARD_LOCK')}
+        <div class="lock-warning" data-testid="inspector-lock-warning" role="status">
+          이 클립은 HARD_LOCK 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을
+          표시하고 상태는 바뀌지 않습니다. 해제는 아래 해제 버튼으로만 합니다.
+        </div>
+      {/if}
 
       <div class="btn-row">
         <button type="button" class="btn danger" onclick={applyHardLock}>HARD_LOCK 설정</button>
@@ -519,6 +539,15 @@
   .btn.guard {
     background: #1e3a8a;
     border-color: #60a5fa;
+  }
+  .lock-warning {
+    font-size: 11px;
+    line-height: 1.5;
+    color: #fca5a5;
+    border: 1px solid #7f1d1d;
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin: 6px 0;
   }
   .locks-list,
   .anchors-list {

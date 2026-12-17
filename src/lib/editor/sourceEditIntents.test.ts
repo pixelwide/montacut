@@ -215,6 +215,56 @@ describe('sourceEditIntents', () => {
     });
   });
 
+  it('uses the explicit media-bin source range for ACT-16 replace', () => {
+    const result = buildSourceEditIntent(
+      ctx({
+        actionId: 'ACT-16',
+        selectedClipIds: ['clp_conn_B'],
+        clips: [clip({ tl_range: { start: rt(420), end: rt(480) } })],
+        sourceRangeFrames: { start: 30, end: 120 },
+      })
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.sourceRangeFrames).toEqual({ start: 30, end: 90 });
+  });
+
+  it('rejects ACT-16 when the designated source range is shorter than the target clip', () => {
+    const explicit = buildSourceEditIntent(
+      ctx({
+        actionId: 'ACT-16',
+        selectedClipIds: ['clp_conn_B'],
+        sourceRangeFrames: { start: 0, end: 60 },
+      })
+    );
+    expect(explicit.ok).toBe(false);
+    if (!explicit.ok) expect(explicit.reason).toBe('source_range_too_short');
+    const session = buildSourceEditIntent(
+      ctx({
+        actionId: 'ACT-16',
+        selectedClipIds: ['clp_conn_B'],
+        inPoint: rt(0),
+        outPoint: rt(60),
+      })
+    );
+    // Session In/Out keeps start-point semantics: Out does not bound replace.
+    expect(session.ok).toBe(true);
+  });
+
+  it('rejects an invalid explicit source range instead of falling back silently', () => {
+    for (const range of [
+      { start: 50, end: 50 },
+      { start: -1, end: 60 },
+      { start: 0, end: 141 },
+    ]) {
+      const result = buildSourceEditIntent(
+        ctx({ actionId: 'ACT-16', selectedClipIds: ['clp_conn_B'], sourceRangeFrames: range })
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.reason).toBe('invalid_source_range');
+    }
+  });
+
   it('fails with a message when ACT-16 has no selected target clip', () => {
     const result = buildSourceEditIntent(
       ctx({ actionId: 'ACT-16', selectedClipIds: [] })

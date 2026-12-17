@@ -107,6 +107,9 @@
   let selectedSubtitleId = $state<string | null>(null);
   let selectedBeatId = $state<string | null>(null);
   let sourceAssetId = $state<string>('');
+  // Astra 03: one shared source selection + explicit In/Out range for the media
+  // bin, the top picker, and the keyboard insert/overwrite/replace actions.
+  let sourceRangeFrames = $state<{ start: number; end: number } | null>(null);
 
   let activePreset = $state<PresetId>('fcp');
   let keymapOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
@@ -155,8 +158,14 @@
 
   function applyBootstrap(data: BootstrapResp) {
     boot = data;
-    if (sourceAssetId && !data.project.assets.some((a) => a.asset_id === sourceAssetId)) {
-      sourceAssetId = '';
+    if (!data.project.assets.some((a) => a.asset_id === sourceAssetId)) {
+      // Preselect a usable source so replace works without hunting; this never
+      // promotes a quarantined asset (promotion stays an explicit action).
+      const usable =
+        data.project.assets.find((a) => a.pool_status === 'active_valid') ??
+        data.project.assets[0];
+      sourceAssetId = usable?.asset_id ?? '';
+      sourceRangeFrames = null;
     }
     if (data.review_state) {
       reviewState = data.review_state;
@@ -860,6 +869,7 @@
           fps,
           assets: boot.project.assets,
           selectedAssetId: sourceAssetId || null,
+          sourceRangeFrames,
           inPoint: boot.view_state.in_point,
           outPoint: boot.view_state.out_point,
           playheadFrame,
@@ -1212,7 +1222,7 @@
       {/if}
     </div>
 
-    <div class="status-text">{statusBanner}</div>
+    <div class="status-text" role="status" aria-live="polite" data-testid="status-banner">{statusBanner}</div>
 
     <div class="toolbar-actions">
       {#if boot}
@@ -1221,6 +1231,7 @@
           <select
             class="tselect"
             bind:value={sourceAssetId}
+            onchange={() => (sourceRangeFrames = null)}
             aria-label="소스 에셋 선택"
             data-testid="source-asset-select"
           >
@@ -1230,10 +1241,24 @@
             {/each}
           </select>
         </label>
-        <button type="button" class="tbtn" disabled={!boot.can_undo} onclick={handleUndo}>
+        <button
+          type="button"
+          class="tbtn"
+          disabled={!boot.can_undo}
+          onclick={handleUndo}
+          aria-label="실행 취소"
+          data-testid="undo-btn"
+        >
           Undo
         </button>
-        <button type="button" class="tbtn" disabled={!boot.can_redo} onclick={handleRedo}>
+        <button
+          type="button"
+          class="tbtn"
+          disabled={!boot.can_redo}
+          onclick={handleRedo}
+          aria-label="다시 실행"
+          data-testid="redo-btn"
+        >
           Redo
         </button>
         <button type="button" class="tbtn primary" onclick={() => handleSave()} disabled={saveBusy}>저장 ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)</button>
@@ -1272,6 +1297,14 @@
           {playheadFrame}
           selectedTrackId={boot.view_state.selected_track_id}
           selectedClipIds={boot.view_state.selected_clip_ids}
+          {sourceAssetId}
+          {sourceRangeFrames}
+          onSourceSelect={(assetId) => {
+            sourceAssetId = assetId;
+            sourceRangeFrames = null;
+          }}
+          onSourceRangeChange={(range) => (sourceRangeFrames = range)}
+          onReplaceSelected={() => executeAction('ACT-16')}
           onCommand={runCommand}
           onRelink={async (assetId, path, dryRun) => {
             try {
@@ -1340,6 +1373,8 @@
         <InspectorPanel
           project={boot.project}
           selectedClipIds={boot.view_state.selected_clip_ids}
+          {sourceAssetId}
+          {sourceRangeFrames}
           {selectedSubtitleId}
           {selectedBeatId}
           {playheadFrame}

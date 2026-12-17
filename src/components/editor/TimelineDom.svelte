@@ -473,7 +473,11 @@
   );
 
   function clipAriaLabel(clip: JsonClip): string {
-    return formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
+    const base = formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
+    const lock = clipLockStrength(clip);
+    if (lock === 'HARD_LOCK') return `${base}, HARD_LOCK 보호 중`;
+    if (lock === 'AI_GUARD') return `${base}, AI_GUARD 보호 중`;
+    return base;
   }
 
   function keyToClipMove(key: string): TimelineNavMove | null {
