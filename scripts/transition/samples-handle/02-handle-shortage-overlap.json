@@ -1,0 +1,29 @@
+{
+  "name": "핸들 부족 + 인접 트랜지션 겹침 (start/end 정렬 혼합)",
+  "policy": {
+    "minHandleMargin": 0.05,
+    "maxTransitionDuration": 2.0,
+    "fps": 30
+  },
+  "clips": [
+    { "id": "clip-a", "start": 0, "duration": 2, "handleBefore": 0.5, "handleAfter": 0.2 },
+    { "id": "clip-b", "start": 2, "duration": 2, "handleBefore": 0.3, "handleAfter": 0.1 },
+    { "id": "clip-c", "start": 4, "duration": 2, "handleBefore": 0.2, "handleAfter": 0.5 }
+  ],
+  "transitions": [
+    {
+      "boundary": 0,
+      "type": "dissolve",
+      "duration": 1.5,
+      "alignment": "start",
+      "audioCrossfade": 1.5
+    },
+    {
+      "boundary": 1,
+      "type": "wipe",
+      "duration": 1.0,
+      "alignment": "end",
+      "audioCrossfade": 1.0
+    }
+  ]
+}

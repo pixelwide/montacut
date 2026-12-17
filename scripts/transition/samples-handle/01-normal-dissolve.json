@@ -1,0 +1,29 @@
+{
+  "name": "정상 디졸브 2개 (중앙 정렬, 프레임 정렬, 핸들 여유 충분)",
+  "policy": {
+    "minHandleMargin": 0.05,
+    "maxTransitionDuration": 2.0,
+    "fps": 30
+  },
+  "clips": [
+    { "id": "clip-a", "start": 0, "duration": 4, "handleBefore": 0.5, "handleAfter": 0.5 },
+    { "id": "clip-b", "start": 4, "duration": 4, "handleBefore": 0.5, "handleAfter": 0.5 },
+    { "id": "clip-c", "start": 8, "duration": 4, "handleBefore": 0.5, "handleAfter": 0.5 }
+  ],
+  "transitions": [
+    {
+      "boundary": 0,
+      "type": "dissolve",
+      "duration": 0.6,
+      "alignment": "center",
+      "audioCrossfade": 0.6
+    },
+    {
+      "boundary": 1,
+      "type": "dissolve",
+      "duration": 0.6,
+      "alignment": "center",
+      "audioCrossfade": 0.6
+    }
+  ]
+}

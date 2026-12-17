@@ -1,0 +1,21 @@
+{
+  "name": "오디오 크로스페이드 길이 불일치",
+  "policy": {
+    "minHandleMargin": 0.05,
+    "maxTransitionDuration": 2.0,
+    "fps": 30
+  },
+  "clips": [
+    { "id": "clip-a", "start": 0, "duration": 3, "handleBefore": 0.5, "handleAfter": 0.5 },
+    { "id": "clip-b", "start": 3, "duration": 3, "handleBefore": 0.5, "handleAfter": 0.5 }
+  ],
+  "transitions": [
+    {
+      "boundary": 0,
+      "type": "dissolve",
+      "duration": 0.4,
+      "alignment": "center",
+      "audioCrossfade": 0.2
+    }
+  ]
+}
