@@ -1,0 +1,44 @@
+{
+  "id": "sample-04",
+  "title": "구버전 파라미터 이름 매핑 (1.0.0 → 2.0.0) 병합",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "migrations": [
+      {
+        "fromVersion": "1.0.0",
+        "toVersion": "2.0.0",
+        "renames": { "blurRadius": "radius", "strength": "intensity" }
+      }
+    ],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "intensity", "type": "number", "min": 0, "max": 1, "default": 0.5 },
+      { "name": "quality", "type": "enum", "values": ["low", "medium", "high"], "default": "medium" },
+      { "name": "enabled", "type": "boolean", "default": true },
+      { "name": "label", "type": "string", "minLength": 0, "maxLength": 24, "default": "" }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-04",
+    "kind": "video",
+    "durationMs": 15000,
+    "effects": [
+      {
+        "id": "fx-blur-old",
+        "effect": "blur",
+        "presetId": "preset-blur-pro",
+        "presetVersion": "1.0.0",
+        "params": {
+          "blurRadius": 20,
+          "strength": 0.8,
+          "quality": "high"
+        }
+      }
+    ]
+  },
+  "mode": "merge",
+  "overrides": {}
+}

@@ -1,0 +1,25 @@
+{
+  "id": "sample-08",
+  "title": "NaN 값 + 알 수 없는 파라미터",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "intensity", "type": "number", "min": 0, "max": 1, "default": 0.5 }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-08",
+    "kind": "video",
+    "durationMs": 6000,
+    "effects": []
+  },
+  "mode": "append",
+  "overrides": {
+    "radius": "NaN",
+    "glow": 5
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "sample-05",
+  "title": "병합 충돌: 기존 값 보존 + 오버라이드 덮어쓰기",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "intensity", "type": "number", "min": 0, "max": 1, "default": 0.5 },
+      { "name": "quality", "type": "enum", "values": ["low", "medium", "high"], "default": "medium" },
+      { "name": "enabled", "type": "boolean", "default": true }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-05",
+    "kind": "video",
+    "durationMs": 9000,
+    "effects": [
+      {
+        "id": "fx-blur-existing",
+        "effect": "blur",
+        "presetId": "preset-blur-pro",
+        "presetVersion": "2.0.0",
+        "params": {
+          "radius": 20,
+          "quality": "high"
+        }
+      }
+    ]
+  },
+  "mode": "merge",
+  "policy": {
+    "mergePreference": "preserve"
+  },
+  "overrides": {
+    "quality": "low"
+  }
+}

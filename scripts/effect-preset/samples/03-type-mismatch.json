@@ -1,0 +1,29 @@
+{
+  "id": "sample-03",
+  "title": "타입 불일치 (숫자/불리언/열거값)",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "intensity", "type": "number", "min": 0, "max": 1, "default": 0.5 },
+      { "name": "quality", "type": "enum", "values": ["low", "medium", "high"], "default": "medium" },
+      { "name": "enabled", "type": "boolean", "default": true },
+      { "name": "label", "type": "string", "minLength": 0, "maxLength": 24, "default": "" }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-03",
+    "kind": "video",
+    "durationMs": 8000,
+    "effects": []
+  },
+  "mode": "append",
+  "overrides": {
+    "radius": "wide",
+    "enabled": "yes",
+    "quality": 3
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "sample-07",
+  "title": "클립 종류 호환 불가 (audio 클립에 video/image 전용 blur)",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "quality", "type": "enum", "values": ["low", "medium", "high"], "default": "medium" }
+    ]
+  },
+  "clip": {
+    "id": "clip-audio-07",
+    "kind": "audio",
+    "durationMs": 5000,
+    "effects": []
+  },
+  "mode": "append",
+  "overrides": {
+    "radius": 12
+  }
+}

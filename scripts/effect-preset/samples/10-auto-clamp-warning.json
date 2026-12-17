@@ -1,0 +1,27 @@
+{
+  "id": "sample-10",
+  "title": "자동 클램프 경고 (클립 길이 상한 반영)",
+  "preset": {
+    "id": "preset-transition",
+    "version": "1.0.0",
+    "effect": "transition",
+    "compatibleClips": ["video"],
+    "parameters": [
+      { "name": "durationMs", "type": "number", "min": 100, "max": 5000, "default": 500, "unit": "ms", "maxFromClipDuration": true },
+      { "name": "curve", "type": "enum", "values": ["linear", "ease-in-out"], "default": "ease-in-out" }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-10",
+    "kind": "video",
+    "durationMs": 1200,
+    "effects": []
+  },
+  "mode": "append",
+  "policy": {
+    "autoClamp": true
+  },
+  "overrides": {
+    "durationMs": 2000
+  }
+}

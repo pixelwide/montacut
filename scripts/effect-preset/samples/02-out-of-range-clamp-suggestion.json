@@ -1,0 +1,25 @@
+{
+  "id": "sample-02",
+  "title": "범위 초과 + 클램프 제안값",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "intensity", "type": "number", "min": 0, "max": 1, "default": 0.5 },
+      { "name": "quality", "type": "enum", "values": ["low", "medium", "high"], "default": "medium" }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-02",
+    "kind": "video",
+    "durationMs": 8000,
+    "effects": []
+  },
+  "mode": "append",
+  "overrides": {
+    "radius": 150
+  }
+}

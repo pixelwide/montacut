@@ -1,0 +1,37 @@
+{
+  "id": "sample-06",
+  "title": "병합 충돌: 프리셋 기본값으로 덮어쓰기",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "intensity", "type": "number", "min": 0, "max": 1, "default": 0.5 },
+      { "name": "quality", "type": "enum", "values": ["low", "medium", "high"], "default": "medium" }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-06",
+    "kind": "video",
+    "durationMs": 9000,
+    "effects": [
+      {
+        "id": "fx-blur-existing",
+        "effect": "blur",
+        "presetId": "preset-blur-pro",
+        "presetVersion": "2.0.0",
+        "params": {
+          "radius": 20,
+          "intensity": 0.8
+        }
+      }
+    ]
+  },
+  "mode": "merge",
+  "policy": {
+    "mergePreference": "overwrite"
+  },
+  "overrides": {}
+}

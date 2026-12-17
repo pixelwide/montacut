@@ -1,0 +1,39 @@
+{
+  "id": "sample-09",
+  "title": "구버전 0.9.0 매핑 없음",
+  "preset": {
+    "id": "preset-blur-pro",
+    "version": "2.0.0",
+    "effect": "blur",
+    "compatibleClips": ["video", "image"],
+    "migrations": [
+      {
+        "fromVersion": "1.0.0",
+        "toVersion": "2.0.0",
+        "renames": { "blurRadius": "radius" }
+      }
+    ],
+    "parameters": [
+      { "name": "radius", "type": "number", "min": 0, "max": 100, "default": 10, "unit": "px" },
+      { "name": "quality", "type": "enum", "values": ["low", "medium", "high"], "default": "medium" }
+    ]
+  },
+  "clip": {
+    "id": "clip-video-09",
+    "kind": "video",
+    "durationMs": 10000,
+    "effects": [
+      {
+        "id": "fx-blur-legacy",
+        "effect": "blur",
+        "presetId": "preset-blur-pro",
+        "presetVersion": "0.9.0",
+        "params": {
+          "radius": 20
+        }
+      }
+    ]
+  },
+  "mode": "merge",
+  "overrides": {}
+}
