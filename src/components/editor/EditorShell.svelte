@@ -1195,6 +1195,8 @@
           {showTimecode}
           {showSubtitles}
           branchSlots={boot.branch_slots}
+          keymap={effectiveKeymap}
+          {hostOs}
           previewWarning={reviewState?.preview_warning ?? null}
           selQuery={activeSelQuery}
           onTransport={handleTransport}

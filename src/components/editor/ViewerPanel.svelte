@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { detectHostOs, previewBackendLabel } from '../../lib/editor/hostPlatform';
+  import { detectHostOs, previewBackendLabel, type HostOs } from '../../lib/editor/hostPlatform';
+  import { formatBindingBadge } from '../../lib/editor/keymap';
+  import { ACTION_CATALOG, type ActionId, type KeyBinding } from '../../lib/editor/keymapPresets';
+  import EditorIcon, { type EditorIconName } from './EditorIcon.svelte';
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
   import { isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import type {
@@ -25,6 +28,8 @@
     showTimecode: boolean;
     showSubtitles: boolean;
     branchSlots: PreviewBranchSlot[];
+    keymap?: Partial<Record<ActionId, KeyBinding | null>>;
+    hostOs?: HostOs;
     previewWarning?: string | null;
     selQuery?: string;
     onTransport: (action: 'j_reverse' | 'k_stop' | 'l_forward' | 'toggle_play' | 'step_prev' | 'step_next' | 'prev_cut' | 'next_cut') => void;
@@ -53,6 +58,8 @@
     showTimecode,
     showSubtitles,
     branchSlots,
+    keymap = {},
+    hostOs: hostOsProp,
     previewWarning = null,
     selQuery = '',
     onTransport,
@@ -64,7 +71,22 @@
     onSelectBranch,
   }: Props = $props();
 
-  const hostOs = detectHostOs();
+  const hostOs = hostOsProp ?? detectHostOs();
+
+  function actionLabel(actionId: ActionId, fallback: string): string {
+    return ACTION_CATALOG.find((a) => a.id === actionId)?.labelKo ?? fallback;
+  }
+  function keyHint(actionId: ActionId): string {
+    const binding = keymap[actionId];
+    if (!binding) return '';
+    const badge = formatBindingBadge(binding, hostOs);
+    return badge === '미할당' ? '' : badge;
+  }
+  function tip(actionId: ActionId, fallback: string): string {
+    const label = actionLabel(actionId, fallback);
+    const hint = keyHint(actionId);
+    return hint ? `${label} · ${hint}` : label;
+  }
   const previewBackend = previewBackendLabel(hostOs);
   const fps = $derived(project.timeline.sequence.fps);
   const seq = $derived(project.timeline.sequence);
@@ -150,37 +172,39 @@
   </div>
 
   <div class="transport-bar">
-    <div class="transport-btns">
-      <button type="button" class="btn" onclick={() => onTransport('prev_cut')}>|◀ 컷 (↑)</button>
-      <button type="button" class="btn" onclick={() => onTransport('step_prev')}>-1f (←)</button>
-      <button
-        type="button"
-        class="btn"
-        class:playing={isPlaying && playbackRate < 0}
-        onclick={() => onTransport('j_reverse')}
-      >
-        ◀◀ J
-      </button>
-      <button type="button" class="btn" onclick={() => onTransport('k_stop')}>■ K</button>
-      <button
-        type="button"
-        class="btn primary"
-        onclick={() => onTransport('toggle_play')}
-      >
-        {isPlaying ? '❚❚ 일시정지 (Space)' : '▶ 재생 (Space)'}
-      </button>
-      <button
-        type="button"
-        class="btn"
-        class:playing={isPlaying && playbackRate > 0}
-        onclick={() => onTransport('l_forward')}
-      >
-        ▶▶ L
-      </button>
-      <button type="button" class="btn" onclick={() => onTransport('step_next')}>+1f (→)</button>
-      <button type="button" class="btn" onclick={() => onTransport('next_cut')}>컷 ▶| (↓)</button>
-      <button type="button" class="btn" onclick={onSetIn}>In (I)</button>
-      <button type="button" class="btn" onclick={onSetOut}>Out (O)</button>
+    <div class="transport-btns" role="group" aria-label="재생 및 구간 설정">
+      {#snippet transportBtn(icon: EditorIconName, actionId: ActionId, fallback: string, handler: () => void, opts: { primary?: boolean; playing?: boolean; text?: string } = {})}
+        <button
+          type="button"
+          class="btn icon-btn"
+          class:primary={opts.primary}
+          class:playing={opts.playing}
+          aria-label={tip(actionId, fallback)}
+          data-tip={tip(actionId, fallback)}
+          onclick={handler}
+        >
+          <EditorIcon name={icon} size={opts.primary ? 20 : 18} />
+          {#if opts.text}<span class="icon-btn-text">{opts.text}</span>{/if}
+        </button>
+      {/snippet}
+      <span class="transport-group">
+        {@render transportBtn('prev-cut', 'ACT-07', '이전 편집점', () => onTransport('prev_cut'))}
+        {@render transportBtn('step-prev', 'ACT-05', '이전 한 프레임', () => onTransport('step_prev'))}
+      </span>
+      <span class="transport-group">
+        {@render transportBtn('reverse', 'ACT-02', '역재생', () => onTransport('j_reverse'), { playing: isPlaying && playbackRate < 0 })}
+        {@render transportBtn('stop', 'ACT-03', '정지', () => onTransport('k_stop'))}
+        {@render transportBtn(isPlaying ? 'pause' : 'play', 'ACT-01', isPlaying ? '일시정지' : '재생', () => onTransport('toggle_play'), { primary: true })}
+        {@render transportBtn('forward', 'ACT-04', '정방향 재생', () => onTransport('l_forward'), { playing: isPlaying && playbackRate > 0 })}
+      </span>
+      <span class="transport-group">
+        {@render transportBtn('step-next', 'ACT-06', '다음 한 프레임', () => onTransport('step_next'))}
+        {@render transportBtn('next-cut', 'ACT-08', '다음 편집점', () => onTransport('next_cut'))}
+      </span>
+      <span class="transport-group">
+        {@render transportBtn('set-in', 'ACT-09', '시작점 지정', onSetIn, { text: 'In' })}
+        {@render transportBtn('set-out', 'ACT-10', '끝점 지정', onSetOut, { text: 'Out' })}
+      </span>
     </div>
 
     <div class="overlay-toggles">
@@ -339,6 +363,68 @@
   .btn.playing {
     background: #0f766e;
     border-color: #14b8a6;
+  }
+  .transport-btns {
+    gap: 10px;
+  }
+  .transport-group {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .icon-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 6px;
+    border-radius: 7px;
+  }
+  .icon-btn.primary {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 999px;
+  }
+  .icon-btn:hover {
+    background: #2a3852;
+  }
+  .icon-btn:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+  }
+  .icon-btn::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    background: #0b1220;
+    color: #e2e8f0;
+    border: 1px solid #334155;
+    border-radius: 5px;
+    padding: 3px 7px;
+    font-size: 11px;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 20;
+  }
+  .icon-btn:hover::after,
+  .icon-btn:focus-visible::after {
+    opacity: 1;
+  }
+  .icon-btn-text {
+    font-size: 10px;
+    font-weight: 600;
+  }
+  @media (pointer: coarse) {
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
   .overlay-toggles {
     display: flex;
