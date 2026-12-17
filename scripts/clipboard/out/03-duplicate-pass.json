@@ -1,0 +1,206 @@
+{
+  "status": "pass",
+  "reasonCode": "PASS",
+  "message": "붙여넣기 연산이 정상 적용되었습니다.",
+  "applied": true,
+  "operation": {
+    "mode": "duplicate",
+    "targetFrame": 20,
+    "trackOffset": 0,
+    "idRule": {
+      "strategy": "prefix",
+      "prefix": "copy-"
+    },
+    "delta": 20,
+    "now": 2000
+  },
+  "errors": [],
+  "warnings": [],
+  "checks": {
+    "clipboard": {
+      "empty": false,
+      "expired": false,
+      "clipsCount": 1,
+      "anchorFrame": 0,
+      "delta": 20
+    },
+    "overlap": {
+      "ok": true,
+      "pairs": []
+    },
+    "lockedTracks": {
+      "ok": true,
+      "hits": []
+    },
+    "lockedClips": {
+      "ok": true,
+      "hits": []
+    },
+    "negativeFrames": {
+      "ok": true,
+      "hits": []
+    },
+    "sourceRange": {
+      "ok": true,
+      "hits": []
+    },
+    "groups": {
+      "ok": true,
+      "preserved": [],
+      "broken": [],
+      "merged": []
+    },
+    "ripple": {
+      "mode": false,
+      "insertionStart": null,
+      "insertionEnd": null,
+      "span": null,
+      "expectedShift": null,
+      "shifted": [],
+      "shiftConsistent": true,
+      "mismatches": []
+    },
+    "overwrite": {
+      "affected": [],
+      "splitCount": 0,
+      "trimmedCount": 0,
+      "removedCount": 0
+    },
+    "ids": {
+      "ok": true,
+      "generated": [
+        {
+          "sourceId": "c1",
+          "newId": "copy-c1",
+          "index": 1
+        }
+      ],
+      "collisions": []
+    }
+  },
+  "pasted": [
+    {
+      "id": "copy-c1",
+      "sourceId": "c1",
+      "trackId": "video-2",
+      "start": 20,
+      "end": 30,
+      "sourceIn": 100,
+      "sourceOut": 110,
+      "groupId": null,
+      "locked": false
+    }
+  ],
+  "before": {
+    "clipCount": 2,
+    "trackCount": 2,
+    "groupCount": 0,
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false,
+        "clipCount": 1
+      },
+      {
+        "id": "video-2",
+        "name": "video-2",
+        "locked": false,
+        "clipCount": 1
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "duration": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "a2",
+        "trackId": "video-2",
+        "start": 0,
+        "end": 10,
+        "duration": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "groups": []
+  },
+  "after": {
+    "clipCount": 3,
+    "trackCount": 2,
+    "groupCount": 0,
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false,
+        "clipCount": 1
+      },
+      {
+        "id": "video-2",
+        "name": "video-2",
+        "locked": false,
+        "clipCount": 2
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "duration": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "a2",
+        "trackId": "video-2",
+        "start": 0,
+        "end": 10,
+        "duration": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "copy-c1",
+        "trackId": "video-2",
+        "start": 20,
+        "end": 30,
+        "duration": 10,
+        "sourceIn": 100,
+        "sourceOut": 110,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "groups": []
+  },
+  "summary": {
+    "pastedCount": 1,
+    "pastedAppliedCount": 1,
+    "generatedIdCount": 1,
+    "splitCount": 0,
+    "trimmedCount": 0,
+    "removedCount": 0,
+    "shiftedCount": 0,
+    "clipCountBefore": 2,
+    "clipCountAfter": 3,
+    "errorCount": 0,
+    "warningCount": 0
+  }
+}

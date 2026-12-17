@@ -1,0 +1,149 @@
+{
+  "status": "error",
+  "reasonCode": "EMPTY_CLIPBOARD",
+  "message": "클립보드 페이로드가 비어 있습니다. (클립보드 clips 가 비어 있습니다.)",
+  "applied": false,
+  "operation": {
+    "mode": "overwrite",
+    "targetFrame": 10,
+    "trackOffset": 0,
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-x"
+    },
+    "delta": null,
+    "now": 2000
+  },
+  "errors": [
+    {
+      "code": "EMPTY_CLIPBOARD",
+      "message": "클립보드 페이로드가 비어 있습니다. (클립보드 clips 가 비어 있습니다.)",
+      "detail": "클립보드 clips 가 비어 있습니다."
+    }
+  ],
+  "warnings": [],
+  "checks": {
+    "clipboard": {
+      "empty": true,
+      "expired": false,
+      "clipsCount": 0,
+      "anchorFrame": 0,
+      "delta": null
+    },
+    "overlap": {
+      "ok": true,
+      "pairs": []
+    },
+    "lockedTracks": {
+      "ok": true,
+      "hits": []
+    },
+    "lockedClips": {
+      "ok": true,
+      "hits": []
+    },
+    "negativeFrames": {
+      "ok": true,
+      "hits": []
+    },
+    "sourceRange": {
+      "ok": true,
+      "hits": []
+    },
+    "groups": {
+      "ok": true,
+      "preserved": [],
+      "broken": [],
+      "merged": []
+    },
+    "ripple": {
+      "mode": false,
+      "insertionStart": null,
+      "insertionEnd": null,
+      "span": null,
+      "expectedShift": null,
+      "shifted": [],
+      "shiftConsistent": true,
+      "mismatches": []
+    },
+    "overwrite": {
+      "affected": [],
+      "splitCount": 0,
+      "trimmedCount": 0,
+      "removedCount": 0
+    },
+    "ids": {
+      "ok": true,
+      "generated": [],
+      "collisions": []
+    }
+  },
+  "pasted": [],
+  "before": {
+    "clipCount": 1,
+    "trackCount": 1,
+    "groupCount": 0,
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false,
+        "clipCount": 1
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "duration": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "groups": []
+  },
+  "after": {
+    "clipCount": 1,
+    "trackCount": 1,
+    "groupCount": 0,
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false,
+        "clipCount": 1
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "duration": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "groups": []
+  },
+  "summary": {
+    "pastedCount": 0,
+    "pastedAppliedCount": 0,
+    "generatedIdCount": 0,
+    "splitCount": 0,
+    "trimmedCount": 0,
+    "removedCount": 0,
+    "shiftedCount": 0,
+    "clipCountBefore": 1,
+    "clipCountAfter": 1,
+    "errorCount": 1,
+    "warningCount": 0
+  }
+}

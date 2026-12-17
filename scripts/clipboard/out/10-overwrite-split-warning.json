@@ -1,0 +1,234 @@
+{
+  "status": "warning",
+  "reasonCode": "CLIP_SPLIT",
+  "message": "덮어쓰기로 기존 클립이 분할되었습니다. (클립 a1: [0,5) [10,20))",
+  "applied": true,
+  "operation": {
+    "mode": "overwrite",
+    "targetFrame": 5,
+    "trackOffset": 0,
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-s"
+    },
+    "delta": 5,
+    "now": 2000
+  },
+  "errors": [],
+  "warnings": [
+    {
+      "code": "CLIP_SPLIT",
+      "message": "덮어쓰기로 기존 클립이 분할되었습니다. (클립 a1: [0,5) [10,20))",
+      "detail": "클립 a1: [0,5) [10,20)",
+      "clipId": "a1",
+      "trackId": "video-1",
+      "segments": [
+        {
+          "clipId": "a1",
+          "start": 0,
+          "end": 5,
+          "sourceIn": 0,
+          "sourceOut": 5
+        },
+        {
+          "clipId": "a1__split2",
+          "start": 10,
+          "end": 20,
+          "sourceIn": 10,
+          "sourceOut": 20
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "clipboard": {
+      "empty": false,
+      "expired": false,
+      "clipsCount": 1,
+      "anchorFrame": 0,
+      "delta": 5
+    },
+    "overlap": {
+      "ok": true,
+      "pairs": []
+    },
+    "lockedTracks": {
+      "ok": true,
+      "hits": []
+    },
+    "lockedClips": {
+      "ok": true,
+      "hits": []
+    },
+    "negativeFrames": {
+      "ok": true,
+      "hits": []
+    },
+    "sourceRange": {
+      "ok": true,
+      "hits": []
+    },
+    "groups": {
+      "ok": true,
+      "preserved": [],
+      "broken": [],
+      "merged": []
+    },
+    "ripple": {
+      "mode": false,
+      "insertionStart": null,
+      "insertionEnd": null,
+      "span": null,
+      "expectedShift": null,
+      "shifted": [],
+      "shiftConsistent": true,
+      "mismatches": []
+    },
+    "overwrite": {
+      "affected": [
+        {
+          "clipId": "a1",
+          "trackId": "video-1",
+          "action": "split",
+          "splitNeeded": true,
+          "original": {
+            "start": 0,
+            "end": 20
+          },
+          "remainingSegments": [
+            {
+              "clipId": "a1",
+              "start": 0,
+              "end": 5,
+              "sourceIn": 0,
+              "sourceOut": 5
+            },
+            {
+              "clipId": "a1__split2",
+              "start": 10,
+              "end": 20,
+              "sourceIn": 10,
+              "sourceOut": 20
+            }
+          ]
+        }
+      ],
+      "splitCount": 1,
+      "trimmedCount": 0,
+      "removedCount": 0
+    },
+    "ids": {
+      "ok": true,
+      "generated": [
+        {
+          "sourceId": "c1",
+          "newId": "c1-s",
+          "index": 1
+        }
+      ],
+      "collisions": []
+    }
+  },
+  "pasted": [
+    {
+      "id": "c1-s",
+      "sourceId": "c1",
+      "trackId": "video-1",
+      "start": 5,
+      "end": 10,
+      "sourceIn": 100,
+      "sourceOut": 105,
+      "groupId": null,
+      "locked": false
+    }
+  ],
+  "before": {
+    "clipCount": 1,
+    "trackCount": 1,
+    "groupCount": 0,
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false,
+        "clipCount": 1
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 20,
+        "duration": 20,
+        "sourceIn": 0,
+        "sourceOut": 20,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "groups": []
+  },
+  "after": {
+    "clipCount": 3,
+    "trackCount": 1,
+    "groupCount": 0,
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false,
+        "clipCount": 3
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 5,
+        "duration": 5,
+        "sourceIn": 0,
+        "sourceOut": 5,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "c1-s",
+        "trackId": "video-1",
+        "start": 5,
+        "end": 10,
+        "duration": 5,
+        "sourceIn": 100,
+        "sourceOut": 105,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "a1__split2",
+        "trackId": "video-1",
+        "start": 10,
+        "end": 20,
+        "duration": 10,
+        "sourceIn": 10,
+        "sourceOut": 20,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "groups": []
+  },
+  "summary": {
+    "pastedCount": 1,
+    "pastedAppliedCount": 1,
+    "generatedIdCount": 1,
+    "splitCount": 1,
+    "trimmedCount": 0,
+    "removedCount": 0,
+    "shiftedCount": 0,
+    "clipCountBefore": 1,
+    "clipCountAfter": 3,
+    "errorCount": 0,
+    "warningCount": 1
+  }
+}
