@@ -1,0 +1,10 @@
+{
+  "lockedPolicy": "block",
+  "clips": [
+    { "id": "c1", "track": "V1", "start": 0, "duration": 4, "locked": false, "groupId": null },
+    { "id": "c1", "track": "V1", "start": 4, "duration": 3, "locked": false, "groupId": null }
+  ],
+  "operations": [
+    { "type": "selectAll" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "lockedPolicy": "block",
+  "clips": [
+    { "id": "c1", "track": "V1", "start": 0, "duration": 3, "locked": false, "groupId": null },
+    { "id": "c2", "track": "V1", "start": 3, "duration": 3, "locked": false, "groupId": null },
+    { "id": "c3", "track": "V2", "start": 0, "duration": 2, "locked": false, "groupId": null },
+    { "id": "c4", "track": "V2", "start": 2, "duration": 4, "locked": false, "groupId": null },
+    { "id": "a1", "track": "A1", "start": 0, "duration": 6, "locked": false, "groupId": null }
+  ],
+  "operations": [
+    { "type": "single", "id": "c1" },
+    { "type": "trackAll", "track": "V2" }
+  ]
+}
