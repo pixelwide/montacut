@@ -754,6 +754,122 @@ pub fn execute_manual_on_clone(
                 rc.src_range.start = rc.src_range.start.add(&delta.scale(rc.speed)?)?;
             }
         }
+        ManualCommand::MoveClip { clip_id, new_start } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(idx) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_start),
+                    None,
+                    None,
+                ));
+            };
+            if new_start.cmp_time(&RationalTime::new(0, new_start.timebase, new_start.rate_den))? == Ordering::Less {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_start),
+                    None,
+                    None,
+                ));
+            }
+            let moved = after.timeline.clips[idx].clone();
+            let dur = moved.tl_range.duration()?;
+            let new_end = new_start.add(&dur)?;
+            // Same-track clips sorted by start.
+            let mut track_clips: Vec<_> = after
+                .timeline
+                .clips
+                .iter()
+                .filter(|c| c.track_id == moved.track_id)
+                .cloned()
+                .collect();
+            track_clips.sort_by(|a, b| {
+                a.tl_range
+                    .start
+                    .cmp_time(&b.tl_range.start)
+                    .unwrap_or(Ordering::Equal)
+                    .then(a.clip_id.cmp(&b.clip_id))
+            });
+            let contiguous = track_clips.windows(2).all(|w| {
+                w[0].tl_range
+                    .end
+                    .cmp_time(&w[1].tl_range.start)
+                    .unwrap_or(Ordering::Less)
+                    == Ordering::Equal
+            });
+            if contiguous && track_clips.len() > 1 {
+                // Magnetic reorder: insertion index by drop-center vs midpoints,
+                // then re-lay the chain from its original start.
+                let chain_start = track_clips[0].tl_range.start;
+                let others: Vec<_> = track_clips
+                    .into_iter()
+                    .filter(|c| c.clip_id != *clip_id)
+                    .collect();
+                let center = new_start.add(&dur.scale(Speed { num: 1, den: 2 })?)?;
+                let mut insert_at = others.len();
+                for (i, other) in others.iter().enumerate() {
+                    let other_dur = other.tl_range.duration()?;
+                    let mid = other
+                        .tl_range
+                        .start
+                        .add(&other_dur.scale(Speed { num: 1, den: 2 })?)?;
+                    if center.cmp_time(&mid)? == Ordering::Less {
+                        insert_at = i;
+                        break;
+                    }
+                }
+                let mut order: Vec<_> = others;
+                order.insert(insert_at, moved);
+                let mut cursor = chain_start;
+                for clip in &order {
+                    let d = clip.tl_range.duration()?;
+                    let end = cursor.add(&d)?;
+                    if let Some(c) = after
+                        .timeline
+                        .clips
+                        .iter_mut()
+                        .find(|c| c.clip_id == clip.clip_id)
+                    {
+                        c.tl_range = TimeRange {
+                            start: cursor,
+                            end,
+                        };
+                    }
+                    cursor = end;
+                }
+            } else {
+                // Gapped track: plain move, reject overlaps.
+                let overlaps = after.timeline.clips.iter().any(|c| {
+                    c.track_id == moved.track_id
+                        && c.clip_id != *clip_id
+                        && c.tl_range.start.cmp_time(&new_end).unwrap_or(Ordering::Less)
+                            == Ordering::Less
+                        && c.tl_range.end.cmp_time(new_start).unwrap_or(Ordering::Greater)
+                            == Ordering::Greater
+                });
+                if overlaps {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(*new_start),
+                        None,
+                        None,
+                    ));
+                }
+                let c = &mut after.timeline.clips[idx];
+                c.tl_range = TimeRange {
+                    start: *new_start,
+                    end: new_end,
+                };
+            }
+        }
         ManualCommand::ReplaceSameLength {
             target_clip_id,
             new_clip_id,

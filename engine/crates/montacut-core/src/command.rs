@@ -223,6 +223,12 @@ pub enum PointerIntent {
         target_time: RationalTime,
         snap_targets: Vec<SnapTarget>,
     },
+    /// Clip-body drag move (magnetic snap applied during normalization).
+    DragMoveClip {
+        clip_id: Id,
+        target_time: RationalTime,
+        snap_targets: Vec<SnapTarget>,
+    },
     DropAssetOverwrite {
         track_id: Id,
         target_time: RationalTime,
@@ -294,6 +300,13 @@ pub enum ManualCommand {
         left_clip_id: Id,
         right_clip_id: Id,
         new_boundary_time: RationalTime,
+    },
+    /// Move a clip body to a new start. On a contiguous (gapless) track this
+    /// reorders: intermediate clips shift by the moved clip's duration.
+    /// On a gapped track it is a plain move and overlaps are rejected.
+    MoveClip {
+        clip_id: Id,
+        new_start: RationalTime,
     },
     ReplaceSameLength {
         target_clip_id: Id,
@@ -752,6 +765,21 @@ pub fn normalize_pointer(
                 right_clip_id,
                 new_boundary_time,
             })
+        }
+        PointerIntent::DragMoveClip {
+            clip_id,
+            target_time,
+            snap_targets,
+        } => {
+            let new_start = snap_pointer_time(
+                &target_time,
+                fps,
+                view.snap_enabled,
+                view.snap_tolerance_frames,
+                &snap_targets,
+            )
+            .map_err(|_| diag_unknown_ref(Some(target_time), "INVALID_TIME"))?;
+            Ok(ManualCommand::MoveClip { clip_id, new_start })
         }
         PointerIntent::DropAssetOverwrite {
             track_id,

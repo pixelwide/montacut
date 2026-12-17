@@ -104,6 +104,29 @@ export function snapFrame(
 }
 
 /**
+ * Magnetic snap with hysteresis for clip-body drags: once attached to a
+ * target, it stays attached until the pointer leaves the wider release
+ * tolerance (1.75x, mirroring scripts/magnetic-snap 8px/14px). Alt bypasses.
+ */
+export function snapFrameMagnetic(
+  rawFrame: number,
+  targets: SnapTarget[],
+  toleranceFrames: number,
+  enabled: boolean,
+  activeTargetId: string | null,
+  altKey = false
+): SnapResolution {
+  if (!enabled || altKey) return { frame: rawFrame, snapped: false, targetId: null };
+  if (activeTargetId) {
+    const active = targets.find((t) => t.target_id === activeTargetId);
+    if (active && Math.abs(active.time.num - rawFrame) <= toleranceFrames * 1.75) {
+      return { frame: active.time.num, snapped: true, targetId: active.target_id };
+    }
+  }
+  return snapFrame(rawFrame, targets, toleranceFrames, enabled);
+}
+
+/**
  * Computes source waveform bin slice `[startBin, count]` matching clip `src_range`
  * after any trim operation so audio peaks remain locked 1:1 to trimmed clip frames.
  */

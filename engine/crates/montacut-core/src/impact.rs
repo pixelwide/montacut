@@ -775,6 +775,39 @@ pub fn compute_manual_impact(
                 affected_ranges.push((r.track_id.clone(), r.tl_range));
             }
         }
+        ManualCommand::MoveClip {
+            clip_id,
+            new_start,
+        } => {
+            direct_clips.push(clip_id.clone());
+            if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == *clip_id) {
+                tracks.insert(c.track_id.clone());
+                let dur = c.tl_range.duration()?;
+                let new_end = new_start.add(&dur)?;
+                let start = if new_start.cmp_time(&c.tl_range.start)? == Ordering::Less {
+                    *new_start
+                } else {
+                    c.tl_range.start
+                };
+                let end = if new_end.cmp_time(&c.tl_range.end)? == Ordering::Greater {
+                    new_end
+                } else {
+                    c.tl_range.end
+                };
+                affected_ranges.push((c.track_id.clone(), TimeRange { start, end }));
+                // Reorder shifts intermediate clips on the same track.
+                for other in &before.timeline.clips {
+                    if other.track_id == c.track_id && other.clip_id != *clip_id {
+                        let r = other.tl_range;
+                        if r.start.cmp_time(&end)? == Ordering::Less
+                            && r.end.cmp_time(&start)? == Ordering::Greater
+                        {
+                            direct_clips.push(other.clip_id.clone());
+                        }
+                    }
+                }
+            }
+        }
         ManualCommand::ReplaceSameLength { target_clip_id, .. }
         | ManualCommand::DeleteClip {
             clip_id: target_clip_id,

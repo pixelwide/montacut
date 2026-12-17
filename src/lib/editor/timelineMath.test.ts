@@ -6,6 +6,7 @@ import {
   selectWaveformLod,
   sliceAudioWaveformBins,
   snapFrame,
+  snapFrameMagnetic,
 } from './timelineMath';
 import type { JsonFps, SnapTarget } from './types';
 
@@ -79,5 +80,19 @@ describe('timelineMath', () => {
     // startBin = floor(48000/1024)=46, endBin=ceil(144000/1024)=141 => count=95
     expect(slice.startBin).toBe(46);
     expect(slice.count).toBe(95);
+  });
+  it('magnetic snap holds until release tolerance and alt bypasses', () => {
+    const targets = [{ target_id: 'a:start', time: { num: 100, timebase: 30, rate_den: 1 } }];
+    // attach within tolerance
+    expect(snapFrameMagnetic(103, targets, 4, true, null).targetId).toBe('a:start');
+    // still attached beyond attach tolerance, within release (4*1.75=7)
+    expect(snapFrameMagnetic(106, targets, 4, true, 'a:start')).toEqual({
+      frame: 100, snapped: true, targetId: 'a:start',
+    });
+    // released beyond release tolerance
+    expect(snapFrameMagnetic(108, targets, 4, true, 'a:start').snapped).toBe(false);
+    // alt bypass + toggle off
+    expect(snapFrameMagnetic(100, targets, 4, true, 'a:start', true).snapped).toBe(false);
+    expect(snapFrameMagnetic(100, targets, 4, false, null).snapped).toBe(false);
   });
 });

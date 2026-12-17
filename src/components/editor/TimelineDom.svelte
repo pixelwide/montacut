@@ -10,6 +10,7 @@
     selectWaveformLod,
     sliceAudioWaveformBins,
     snapFrame,
+    snapFrameMagnetic,
     xToFrame,
   } from '../../lib/editor/timelineMath';
   import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
@@ -139,8 +140,19 @@
         startX: number;
         origFrame: number;
       }
+    | {
+        mode: 'move';
+        clipId: string;
+        rawFrame: number;
+        snappedFrame: number;
+        snapTargetId: string | null;
+        startX: number;
+        origFrame: number;
+        moved: boolean;
+      }
     | null
   >(null);
+  let moveRejectNote = $state('');
 
   const fps: JsonFps = $derived(project.timeline.sequence.fps);
   const fpsVal = $derived(fpsToFloat(fps));
@@ -300,6 +312,28 @@
     onDragDraftUpdate(leftClip.clip_id, origFrame);
   }
 
+  function startMoveDrag(ev: PointerEvent, clip: JsonClip) {
+    if (toolMode === 'razor') return; // razor click handles splitting
+    if (clipLockStrength(clip) === 'HARD_LOCK') {
+      moveRejectNote = `잠긴 클립은 이동할 수 없습니다: ${clip.clip_id}`;
+      return;
+    }
+    moveRejectNote = '';
+    dragState = {
+      mode: 'move',
+      clipId: clip.clip_id,
+      rawFrame: clip.tl_range.start.num,
+      snappedFrame: clip.tl_range.start.num,
+      snapTargetId: null,
+      startX: ev.clientX,
+      origFrame: clip.tl_range.start.num,
+      moved: false,
+    };
+    onSelectTrack(clip.track_id);
+    onSelectClips([clip.clip_id]);
+    onDragDraftUpdate(clip.clip_id, clip.tl_range.start.num);
+  }
+
   function handleWindowPointerMove(ev: PointerEvent) {
     if (scrubbing && focusRef) {
       const rect = focusRef.getBoundingClientRect();
@@ -311,15 +345,29 @@
     const dx = ev.clientX - dragState.startX;
     const dFrames = Math.round((dx / Math.max(1, pxPerSec)) * fpsVal);
     const raw = Math.max(0, Math.min(totalFrames, dragState.origFrame + dFrames));
-    const snap = snapFrame(raw, snapTargets, snapToleranceFrames, snapEnabled);
+    const moveClipId = dragState.mode === 'move' ? dragState.clipId : null;
+    const snap =
+      dragState.mode === 'move'
+        ? snapFrameMagnetic(
+            raw,
+            snapTargets.filter(
+              (t) => t.target_id !== `${moveClipId}:start` && t.target_id !== `${moveClipId}:end`
+            ),
+            snapToleranceFrames,
+            snapEnabled,
+            dragState.snapTargetId,
+            ev.altKey
+          )
+        : snapFrame(raw, snapTargets, snapToleranceFrames, snapEnabled);
     dragState = {
       ...dragState,
       rawFrame: raw,
       snappedFrame: snap.frame,
       snapTargetId: snap.targetId,
+      ...(dragState.mode === 'move' ? { moved: dragState.moved || Math.abs(dx) > 3 } : {}),
     };
     onDragDraftUpdate(
-      dragState.mode === 'edge' ? dragState.clipId : dragState.leftClipId,
+      dragState.mode === 'roll' ? dragState.leftClipId : dragState.clipId,
       snap.frame
     );
   }
@@ -332,7 +380,16 @@
     onDragDraftUpdate(null, null);
     if (finished.snappedFrame === finished.origFrame) return;
 
-    if (finished.mode === 'edge') {
+    if (finished.mode === 'move') {
+      if (!finished.moved) return;
+      onPointerIntent({
+        DragMoveClip: {
+          clip_id: finished.clipId,
+          target_time: makeRationalTime(finished.snappedFrame, fps),
+          snap_targets: snapTargets,
+        },
+      });
+    } else if (finished.mode === 'edge') {
       onPointerIntent({
         DragEdge: {
           clip_id: finished.clipId,
@@ -655,6 +712,7 @@
       <button type="button" class="tbtn" class:active={snapEnabled} onclick={onToggleSnap}>
         스냅 {snapEnabled ? 'ON' : 'OFF'}
       </button>
+      {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
       <span class="lod-pill">Zoom {pxPerSec.toFixed(0)}px/s · LOD {currentLod}</span>
       <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
         클립 높이
@@ -955,6 +1013,11 @@
                 aria-label={clipAriaLabel(clip)}
                 aria-pressed={selectedClipIds.includes(clip.clip_id)}
                 data-clip-id={clip.clip_id}
+                data-testid={`clip-body-${clip.clip_id}`}
+                style:transform={dragState?.mode === 'move' && dragState.clipId === clip.clip_id
+                  ? `translateX(${((dragState.snappedFrame - dragState.origFrame) / fpsVal) * pxPerSec}px)`
+                  : undefined}
+                onpointerdown={(e) => startMoveDrag(e, clip)}
                 onclick={(e) => handleClipClick(e, clip)}
                 onkeydown={(e) => handleClipKeydown(e, clip)}
               >
