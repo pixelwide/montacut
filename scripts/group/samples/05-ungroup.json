@@ -1,0 +1,17 @@
+{
+  "name": "그룹 해제",
+  "description": "그룹을 해제하면 모든 구성원의 groupId가 비워지고 그룹이 사라진다.",
+  "timeline": {
+    "tracks": [
+      { "id": "video-1", "name": "Video 1", "length": 30 },
+      { "id": "video-2", "name": "Video 2", "length": 30 }
+    ],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 2, "duration": 4, "groupId": "g1", "locked": false, "linkedAudioId": null },
+      { "id": "v2", "trackId": "video-2", "start": 3, "duration": 3, "groupId": "g1", "locked": false, "linkedAudioId": null }
+    ],
+    "groups": [{ "id": "g1", "clipIds": ["v1", "v2"] }]
+  },
+  "operation": { "type": "group.ungroup", "groupId": "g1" },
+  "expected": { "status": "warning", "reasonCode": "GROUP_DISSOLVED" }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "링크 오디오 동반 이동",
+  "description": "그룹에 속한 비디오 클립을 이동하면 그룹 밖의 링크 오디오도 같은 deltaStart만큼 이동한다.",
+  "timeline": {
+    "tracks": [
+      { "id": "video-1", "name": "Video 1", "length": 30 },
+      { "id": "audio-1", "name": "Audio 1", "length": 30 }
+    ],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 2, "duration": 5, "groupId": "g1", "locked": false, "linkedAudioId": "a1" },
+      { "id": "a1", "trackId": "audio-1", "start": 2, "duration": 5, "groupId": null, "locked": false, "linkedAudioId": null }
+    ],
+    "groups": [{ "id": "g1", "clipIds": ["v1"] }]
+  },
+  "operation": { "type": "group.move", "groupId": "g1", "deltaStart": 4, "deltaTrack": 0 },
+  "expected": { "status": "warning", "reasonCode": "LINKED_AUDIO_MOVED" }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "빈 그룹",
+  "description": "구성원이 없는 그룹을 이동하려 하면 빈 그룹 오류가 난다.",
+  "timeline": {
+    "tracks": [{ "id": "video-1", "name": "Video 1", "length": 30 }],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 0, "duration": 3, "groupId": null, "locked": false, "linkedAudioId": null }
+    ],
+    "groups": [{ "id": "g1", "clipIds": [] }]
+  },
+  "operation": { "type": "group.move", "groupId": "g1", "deltaStart": 2, "deltaTrack": 0 },
+  "expected": { "status": "error", "reasonCode": "EMPTY_GROUP" }
+}

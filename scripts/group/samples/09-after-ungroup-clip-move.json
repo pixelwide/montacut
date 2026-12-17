@@ -1,0 +1,16 @@
+{
+  "name": "그룹 해제 후 개별 이동",
+  "description": "그룹에서 해제된 클립은 개별 clip.move 연산으로 이동할 수 있다.",
+  "timeline": {
+    "tracks": [
+      { "id": "video-1", "name": "Video 1", "length": 30 },
+      { "id": "audio-1", "name": "Audio 1", "length": 30 }
+    ],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 2, "duration": 4, "groupId": null, "locked": false, "linkedAudioId": null }
+    ],
+    "groups": []
+  },
+  "operation": { "type": "clip.move", "clipId": "v1", "deltaStart": 3, "deltaTrack": 0 },
+  "expected": { "status": "pass", "reasonCode": "PASS" }
+}

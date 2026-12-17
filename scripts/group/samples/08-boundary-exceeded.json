@@ -1,0 +1,13 @@
+{
+  "name": "트랙 경계 초과",
+  "description": "그룹을 오른쪽으로 이동하면 클립 끝이 트랙 길이를 넘어 오류가 난다.",
+  "timeline": {
+    "tracks": [{ "id": "video-1", "name": "Video 1", "length": 30 }],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 20, "duration": 5, "groupId": "g1", "locked": false, "linkedAudioId": null }
+    ],
+    "groups": [{ "id": "g1", "clipIds": ["v1"] }]
+  },
+  "operation": { "type": "group.move", "groupId": "g1", "deltaStart": 8, "deltaTrack": 0 },
+  "expected": { "status": "error", "reasonCode": "TRACK_BOUNDARY_EXCEEDED" }
+}

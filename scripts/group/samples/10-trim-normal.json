@@ -1,0 +1,17 @@
+{
+  "name": "정상 그룹 트림",
+  "description": "그룹 시작 경계를 1초 안쪽으로 트림하면 선두 클립 길이가 줄고 나머지 클립은 상대 오프셋을 유지하며 함께 이동한다.",
+  "timeline": {
+    "tracks": [
+      { "id": "video-1", "name": "Video 1", "length": 30 },
+      { "id": "video-2", "name": "Video 2", "length": 30 }
+    ],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 2, "duration": 6, "groupId": "g1", "locked": false, "linkedAudioId": null },
+      { "id": "v2", "trackId": "video-2", "start": 4, "duration": 4, "groupId": "g1", "locked": false, "linkedAudioId": null }
+    ],
+    "groups": [{ "id": "g1", "clipIds": ["v1", "v2"] }]
+  },
+  "operation": { "type": "group.trim", "groupId": "g1", "edge": "start", "delta": 1 },
+  "expected": { "status": "pass", "reasonCode": "PASS" }
+}

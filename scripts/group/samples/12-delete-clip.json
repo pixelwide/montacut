@@ -1,0 +1,17 @@
+{
+  "name": "클립 삭제",
+  "description": "잠기지 않은 일반 클립을 삭제하면 경고와 함께 타임라인에서 제거된다.",
+  "timeline": {
+    "tracks": [
+      { "id": "video-1", "name": "Video 1", "length": 30 },
+      { "id": "audio-1", "name": "Audio 1", "length": 30 }
+    ],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 2, "duration": 4, "groupId": null, "locked": false, "linkedAudioId": null },
+      { "id": "v2", "trackId": "video-1", "start": 10, "duration": 3, "groupId": null, "locked": false, "linkedAudioId": null }
+    ],
+    "groups": []
+  },
+  "operation": { "type": "clip.delete", "clipId": "v1" },
+  "expected": { "status": "warning", "reasonCode": "CLIP_DELETED" }
+}

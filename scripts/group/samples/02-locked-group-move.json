@@ -1,0 +1,17 @@
+{
+  "name": "잠금 차단 (부분 적용 금지)",
+  "description": "그룹에 잠긴 클립이 있으면 그룹 이동이 차단되고 타임라인은 그대로 유지된다.",
+  "timeline": {
+    "tracks": [
+      { "id": "video-1", "name": "Video 1", "length": 30 },
+      { "id": "video-2", "name": "Video 2", "length": 30 }
+    ],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 2, "duration": 4, "groupId": "g1", "locked": false, "linkedAudioId": null },
+      { "id": "v2", "trackId": "video-2", "start": 3, "duration": 3, "groupId": "g1", "locked": true, "linkedAudioId": null }
+    ],
+    "groups": [{ "id": "g1", "clipIds": ["v1", "v2"] }]
+  },
+  "operation": { "type": "group.move", "groupId": "g1", "deltaStart": 3, "deltaTrack": 0 },
+  "expected": { "status": "error", "reasonCode": "LOCKED_CLIP_BLOCKS_GROUP" }
+}

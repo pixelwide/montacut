@@ -1,0 +1,13 @@
+{
+  "name": "트림 결과 길이 0 이하",
+  "description": "선두 클립 길이보다 큰 폭으로 시작 경계를 트림하면 길이가 0 이하가 되어 오류가 난다.",
+  "timeline": {
+    "tracks": [{ "id": "video-1", "name": "Video 1", "length": 30 }],
+    "clips": [
+      { "id": "v1", "trackId": "video-1", "start": 2, "duration": 2, "groupId": "g1", "locked": false, "linkedAudioId": null }
+    ],
+    "groups": [{ "id": "g1", "clipIds": ["v1"] }]
+  },
+  "operation": { "type": "group.trim", "groupId": "g1", "edge": "start", "delta": 3 },
+  "expected": { "status": "error", "reasonCode": "TRIM_INVALID_DURATION" }
+}
