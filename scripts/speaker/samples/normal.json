@@ -1,0 +1,184 @@
+{
+  "id": "sample-normal",
+  "title": "정상 자동자막 세그먼트",
+  "timeline": {
+    "durationMs": 20000,
+    "cutBoundariesMs": [
+      7000,
+      14000
+    ]
+  },
+  "policy": {
+    "minSegmentMs": 300,
+    "maxSpeakers": 4,
+    "overlapToleranceMs": 100,
+    "lowConfidenceThreshold": 0.6
+  },
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 3000,
+      "speakerId": "S1",
+      "text": "안녕하세요. 오늘 영상 시작합니다.",
+      "words": [
+        {
+          "text": "안녕하세요.",
+          "startMs": 1000,
+          "endMs": 1500,
+          "confidence": 0.95
+        },
+        {
+          "text": "오늘",
+          "startMs": 1600,
+          "endMs": 2100,
+          "confidence": 0.93
+        },
+        {
+          "text": "영상",
+          "startMs": 2200,
+          "endMs": 2500,
+          "confidence": 0.92
+        },
+        {
+          "text": "시작합니다.",
+          "startMs": 2500,
+          "endMs": 2950,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 3200,
+      "endMs": 6000,
+      "speakerId": "S1",
+      "text": "첫 번째 주제는 편집 자동화입니다.",
+      "words": [
+        {
+          "text": "첫",
+          "startMs": 3200,
+          "endMs": 3400,
+          "confidence": 0.94
+        },
+        {
+          "text": "번째",
+          "startMs": 3400,
+          "endMs": 3700,
+          "confidence": 0.9
+        },
+        {
+          "text": "주제는",
+          "startMs": 3800,
+          "endMs": 4500,
+          "confidence": 0.92
+        },
+        {
+          "text": "편집",
+          "startMs": 4600,
+          "endMs": 5200,
+          "confidence": 0.91
+        },
+        {
+          "text": "자동화입니다.",
+          "startMs": 5200,
+          "endMs": 5950,
+          "confidence": 0.89
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 7100,
+      "endMs": 10000,
+      "speakerId": "S2",
+      "text": "자동 자막 기능도 함께 소개할게요.",
+      "words": [
+        {
+          "text": "자동",
+          "startMs": 7100,
+          "endMs": 7600,
+          "confidence": 0.93
+        },
+        {
+          "text": "자막",
+          "startMs": 7700,
+          "endMs": 8200,
+          "confidence": 0.92
+        },
+        {
+          "text": "기능도",
+          "startMs": 8300,
+          "endMs": 8800,
+          "confidence": 0.9
+        },
+        {
+          "text": "함께",
+          "startMs": 8900,
+          "endMs": 9300,
+          "confidence": 0.88
+        },
+        {
+          "text": "소개할게요.",
+          "startMs": 9300,
+          "endMs": 9950,
+          "confidence": 0.91
+        }
+      ]
+    },
+    {
+      "id": "seg-004",
+      "startMs": 10200,
+      "endMs": 13000,
+      "speakerId": "S2",
+      "text": "타임스탬프 정합도 확인합니다.",
+      "words": [
+        {
+          "text": "타임스탬프",
+          "startMs": 10200,
+          "endMs": 11200,
+          "confidence": 0.9
+        },
+        {
+          "text": "정합도",
+          "startMs": 11300,
+          "endMs": 12000,
+          "confidence": 0.9
+        },
+        {
+          "text": "확인합니다.",
+          "startMs": 12100,
+          "endMs": 12900,
+          "confidence": 0.88
+        }
+      ]
+    },
+    {
+      "id": "seg-005",
+      "startMs": 14100,
+      "endMs": 17000,
+      "speakerId": "S1",
+      "text": "다음 단계에서 마무리하겠습니다.",
+      "words": [
+        {
+          "text": "다음",
+          "startMs": 14100,
+          "endMs": 14800,
+          "confidence": 0.92
+        },
+        {
+          "text": "단계에서",
+          "startMs": 14900,
+          "endMs": 15600,
+          "confidence": 0.9
+        },
+        {
+          "text": "마무리하겠습니다.",
+          "startMs": 15700,
+          "endMs": 16950,
+          "confidence": 0.9
+        }
+      ]
+    }
+  ]
+}

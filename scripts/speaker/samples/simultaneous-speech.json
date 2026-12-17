@@ -1,0 +1,80 @@
+{
+  "id": "sample-simultaneous-speech",
+  "title": "다른 화자 동시 발화",
+  "timeline": {
+    "durationMs": 12000,
+    "cutBoundariesMs": []
+  },
+  "policy": {},
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 4000,
+      "speakerId": "S1",
+      "text": "먼저 말을 시작합니다.",
+      "words": [
+        {
+          "text": "먼저",
+          "startMs": 1000,
+          "endMs": 1500,
+          "confidence": 0.93
+        },
+        {
+          "text": "말을",
+          "startMs": 1600,
+          "endMs": 2100,
+          "confidence": 0.92
+        },
+        {
+          "text": "시작합니다.",
+          "startMs": 2200,
+          "endMs": 3900,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 2500,
+      "endMs": 5500,
+      "speakerId": "S2",
+      "text": "동시에 끼어듭니다.",
+      "words": [
+        {
+          "text": "동시에",
+          "startMs": 2500,
+          "endMs": 3200,
+          "confidence": 0.9
+        },
+        {
+          "text": "끼어듭니다.",
+          "startMs": 3300,
+          "endMs": 5400,
+          "confidence": 0.88
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 6000,
+      "endMs": 8000,
+      "speakerId": "S1",
+      "text": "이어서 진행합니다.",
+      "words": [
+        {
+          "text": "이어서",
+          "startMs": 6000,
+          "endMs": 6600,
+          "confidence": 0.92
+        },
+        {
+          "text": "진행합니다.",
+          "startMs": 6700,
+          "endMs": 7900,
+          "confidence": 0.91
+        }
+      ]
+    }
+  ]
+}
