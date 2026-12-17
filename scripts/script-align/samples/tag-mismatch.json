@@ -1,0 +1,17 @@
+{
+  "id": "sample-tag-mismatch",
+  "title": "태그 불일치",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 4, "tags": ["product", "closeup"], "speaker": "narrator" }
+  ],
+  "clips": [
+    { "id": "c1", "durationSec": 4, "tags": ["product"], "quality": 0.9, "locked": false }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 2,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.75,
+    "preferLocked": true
+  }
+}

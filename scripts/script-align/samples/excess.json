@@ -1,0 +1,20 @@
+{
+  "id": "sample-excess",
+  "title": "길이 초과",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 4, "tags": ["wide"], "speaker": "narrator" }
+  ],
+  "clips": [
+    { "id": "c1", "durationSec": 5.5, "tags": ["wide"], "quality": 0.9, "locked": false }
+  ],
+  "plan": [
+    { "sentenceId": "s1", "clipIds": ["c1"] }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 2,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.5,
+    "preferLocked": true
+  }
+}

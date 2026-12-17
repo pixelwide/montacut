@@ -1,0 +1,17 @@
+{
+  "id": "sample-warning-boundary",
+  "title": "허용 오차 근접 경고",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 10, "tags": ["long"], "speaker": "narrator" }
+  ],
+  "clips": [
+    { "id": "c1", "durationSec": 10.85, "tags": ["long"], "quality": 0.9, "locked": false }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 2,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.5,
+    "preferLocked": true
+  }
+}

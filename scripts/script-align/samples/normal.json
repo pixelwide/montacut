@@ -1,0 +1,22 @@
+{
+  "id": "sample-normal",
+  "title": "정상 자동 배정",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 4, "tags": ["hook", "intro"], "speaker": "narrator" },
+    { "id": "s2", "startSec": 4, "durationSec": 5, "tags": ["feature", "demo"], "speaker": "narrator" },
+    { "id": "s3", "startSec": 9, "durationSec": 3, "tags": ["cta"], "speaker": "host" }
+  ],
+  "clips": [
+    { "id": "c1", "durationSec": 4, "tags": ["hook", "intro"], "quality": 0.9, "locked": false },
+    { "id": "c2", "durationSec": 5, "tags": ["feature", "demo"], "quality": 0.85, "locked": false },
+    { "id": "c3", "durationSec": 3, "tags": ["cta"], "quality": 0.8, "locked": false },
+    { "id": "c4", "durationSec": 6, "tags": ["demo"], "quality": 0.95, "locked": false }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 3,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.5,
+    "preferLocked": true
+  }
+}

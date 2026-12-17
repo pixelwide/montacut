@@ -1,0 +1,25 @@
+{
+  "id": "sample-input-errors",
+  "title": "입력 오류 모음",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 0, "tags": ["x"], "speaker": "narrator" },
+    { "id": "s2", "startSec": 0, "durationSec": 4, "tags": ["y"], "speaker": "narrator" },
+    { "id": "s2", "startSec": 4, "durationSec": 4, "tags": ["y"], "speaker": "narrator" }
+  ],
+  "clips": [
+    { "id": "c1", "durationSec": 0, "tags": ["x"], "quality": 0.8, "locked": false },
+    { "id": "c2", "durationSec": 4, "tags": ["y"], "quality": 0.8, "locked": false },
+    { "id": "c2", "durationSec": 4, "tags": ["y"], "quality": 0.7, "locked": false }
+  ],
+  "plan": [
+    { "sentenceId": "s1", "clipIds": ["c1", "c-missing"] },
+    { "sentenceId": "s2", "clipIds": ["c2"] }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 2,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.5,
+    "preferLocked": true
+  }
+}

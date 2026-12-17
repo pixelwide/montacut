@@ -1,0 +1,18 @@
+{
+  "id": "sample-shortage",
+  "title": "길이 부족",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 5, "tags": ["scene"], "speaker": "narrator" }
+  ],
+  "clips": [
+    { "id": "c1", "durationSec": 3, "tags": ["scene"], "quality": 0.8, "locked": false },
+    { "id": "c2", "durationSec": 1, "tags": ["scene"], "quality": 0.7, "locked": false }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 2,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.5,
+    "preferLocked": true
+  }
+}

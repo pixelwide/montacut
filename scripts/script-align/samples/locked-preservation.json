@@ -1,0 +1,18 @@
+{
+  "id": "sample-locked-preservation",
+  "title": "잠금 클립 보존",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 4, "tags": ["hero"], "speaker": "narrator" }
+  ],
+  "clips": [
+    { "id": "c-locked", "durationSec": 4, "tags": ["hero"], "quality": 0.55, "locked": true },
+    { "id": "c-best", "durationSec": 4, "tags": ["hero"], "quality": 0.99, "locked": false }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 2,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.5,
+    "preferLocked": true
+  }
+}

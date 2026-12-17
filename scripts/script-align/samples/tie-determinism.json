@@ -1,0 +1,18 @@
+{
+  "id": "sample-tie-determinism",
+  "title": "동점 결정성",
+  "sentences": [
+    { "id": "s1", "startSec": 0, "durationSec": 4, "tags": ["tie"], "speaker": "narrator" }
+  ],
+  "clips": [
+    { "id": "c-b", "durationSec": 4, "tags": ["tie"], "quality": 0.8, "locked": false },
+    { "id": "c-a", "durationSec": 4, "tags": ["tie"], "quality": 0.8, "locked": false }
+  ],
+  "policy": {
+    "minClipsPerSentence": 1,
+    "maxClipsPerSentence": 2,
+    "lengthToleranceRatio": 0.1,
+    "minTagScore": 0.5,
+    "preferLocked": true
+  }
+}
