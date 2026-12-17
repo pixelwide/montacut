@@ -1,0 +1,153 @@
+// 사운드 위치 정렬 UI 계획 모듈 (순수·결정적).
+// scripts/audio-match 와 같은 규칙: 반복 구간 모호성 가드, 프레임 경계 스냅,
+// 잠긴 클립 제외, 겹침마다 새 트랙, 메인 트랙 선택, 되돌리기 스냅샷.
+export interface AlignClipInput {
+  clipId: string;
+  envelope: number[];
+  locked?: boolean;
+  currentStartFrame?: number;
+}
+export interface AlignAssignment {
+  clipId: string;
+  startSec: number;
+  endSec: number;
+  startFrame: number;
+  endFrame: number;
+  score: number;
+  trackIndex: number;
+  isMainTrack: boolean;
+}
+export interface AlignPlan {
+  recipe: { kind: 'audio-match-batch'; version: 2; method: 'envelope-ncc'; hopSec: number; fps: number; fingerprint: string };
+  assignments: AlignAssignment[];
+  unplaced: Array<{ clipId: string; reason: string; candidates: Array<{ startSec: number; score: number }> }>;
+  trackCount: number;
+  mainTrackIndex: number;
+  undo: Array<{ clipId: string; fromFrame: number | null; toFrame: number }>;
+}
+
+function fingerprint(clips: AlignClipInput[], track: number[]): string {
+  let h = 2166136261;
+  const mix = (v: number) => { h ^= Math.round(v * 1e6) & 0xff; h = Math.imul(h, 16777619); };
+  for (const v of track) mix(v);
+  for (const c of [...clips].sort((a, b) => a.clipId.localeCompare(b.clipId))) {
+    for (const ch of c.clipId) mix(ch.charCodeAt(0) / 1000);
+    for (const v of c.envelope) mix(v);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function matchOne(clip: number[], track: number[], hopSec: number) {
+  const n = clip.length;
+  if (!n || n > track.length) return null;
+  const mean = clip.reduce((a, b) => a + b, 0) / n;
+  const std = Math.sqrt(clip.reduce((a, b) => a + (b - mean) ** 2, 0) / n);
+  if (std < 1e-9) return null;
+  const scores: number[] = [];
+  for (let o = 0; o + n <= track.length; o++) {
+    const seg = track.slice(o, o + n);
+    const m = seg.reduce((a, b) => a + b, 0) / n;
+    const s = Math.sqrt(seg.reduce((a, b) => a + (b - m) ** 2, 0) / n);
+    if (s < 1e-9) { scores.push(-1); continue; }
+    let cov = 0;
+    for (let j = 0; j < n; j++) cov += (clip[j] - mean) * (seg[j] - m);
+    scores.push(cov / (n * std * s));
+  }
+  const minDist = Math.max(1, Math.floor(n / 2));
+  const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a] || a - b);
+  const picked: Array<{ startSec: number; score: number }> = [];
+  for (const idx of order) {
+    if (picked.length >= 5) break;
+    if (picked.some((p) => Math.abs(p.startSec / hopSec - idx) < minDist)) continue;
+    picked.push({ startSec: +(idx * hopSec).toFixed(4), score: +scores[idx].toFixed(6) });
+  }
+  return picked;
+}
+
+export function planSoundAlign(
+  clips: AlignClipInput[],
+  trackEnvelope: number[],
+  options: { hopSec?: number; fps?: number; mainTrackIndex?: number } = {},
+): AlignPlan {
+  const hopSec = options.hopSec ?? 0.01;
+  const fps = options.fps ?? 30;
+  const mainTrackIndex = options.mainTrackIndex ?? 0;
+  const placed: Array<Omit<AlignAssignment, 'trackIndex' | 'isMainTrack'>> = [];
+  const unplaced: AlignPlan['unplaced'] = [];
+  for (const clip of clips) {
+    if (clip.locked) { unplaced.push({ clipId: clip.clipId, reason: '잠긴 클립이라 건드리지 않음', candidates: [] }); continue; }
+    const candidates = matchOne(clip.envelope, trackEnvelope, hopSec);
+    if (!candidates?.length) { unplaced.push({ clipId: clip.clipId, reason: '오디오가 비었거나 원곡보다 김', candidates: [] }); continue; }
+    const clipSec = clip.envelope.length * hopSec;
+    const threshold = clipSec < 2 ? 0.9 : clipSec < 5 ? 0.8 : 0.7;
+    const [best, second] = candidates;
+    // 반복 후렴 오배치 방지: 2순위와 근접하면 자동 확정 금지
+    if (best.score < threshold) {
+      unplaced.push({ clipId: clip.clipId, reason: `신뢰도 낮음 (${best.score.toFixed(3)} < ${threshold})`, candidates });
+      continue;
+    }
+    if (second && best.score - second.score < 0.05) {
+      unplaced.push({ clipId: clip.clipId, reason: '반복 구간이라 후보가 둘 이상 비슷함 — 직접 골라주세요', candidates });
+      continue;
+    }
+    const startFrame = Math.round(best.startSec * fps);
+    const durFrames = Math.max(1, Math.round(clipSec * fps));
+    placed.push({
+      clipId: clip.clipId,
+      startSec: +(startFrame / fps).toFixed(4),
+      endSec: +((startFrame + durFrames) / fps).toFixed(4),
+      startFrame, endFrame: startFrame + durFrames, score: best.score,
+    });
+  }
+  placed.sort((a, b) => a.startFrame - b.startFrame || a.clipId.localeCompare(b.clipId));
+  const trackEnds: number[] = [];
+  const assignments = placed.map((p) => {
+    let trackIndex = trackEnds.findIndex((end) => end <= p.startFrame);
+    if (trackIndex === -1) { trackEnds.push(p.endFrame); trackIndex = trackEnds.length - 1; }
+    else trackEnds[trackIndex] = p.endFrame;
+    return { ...p, trackIndex, isMainTrack: trackIndex === mainTrackIndex };
+  });
+  const byId = new Map(clips.map((c) => [c.clipId, c]));
+  return {
+    recipe: { kind: 'audio-match-batch', version: 2, method: 'envelope-ncc', hopSec, fps, fingerprint: fingerprint(clips, trackEnvelope) },
+    assignments, unplaced,
+    trackCount: trackEnds.length, mainTrackIndex,
+    undo: assignments.map((a) => ({ clipId: a.clipId, fromFrame: byId.get(a.clipId)?.currentStartFrame ?? null, toFrame: a.startFrame })),
+  };
+}
+
+export function verifyAlignRecipe(plan: AlignPlan, clips: AlignClipInput[], trackEnvelope: number[]): boolean {
+  const again = planSoundAlign(clips, trackEnvelope, { hopSec: plan.recipe.hopSec, fps: plan.recipe.fps, mainTrackIndex: plan.mainTrackIndex });
+  return JSON.stringify(again.assignments) === JSON.stringify(plan.assignments)
+    && again.recipe.fingerprint === plan.recipe.fingerprint;
+}
+
+// Astra 개선: 미디어 상태 불일치 — offline 진단이 있으면 online 표시를 신뢰하지 않는다.
+export function reconcileAssetStatus(status: string, diagnosticCodes: string[]): { status: string; label: string; inconsistent: boolean } {
+  if (diagnosticCodes.includes('CONFLICT_ASSET_OFFLINE') && status === 'online') {
+    return { status: 'offline', label: '오프라인 (진단과 표시 불일치 — 재연결 필요)', inconsistent: true };
+  }
+  const labels: Record<string, string> = { online: '온라인', offline: '오프라인', verifying: '확인 중', hash_mismatch: '파일이 바뀜' };
+  return { status, label: labels[status] ?? status, inconsistent: false };
+}
+
+// Astra 개선: 오류 코드 가독성 — 코드만 보여주지 않고 다음 행동을 붙인다.
+export function friendlyConflictMessage(code: string): string {
+  const map: Record<string, string> = {
+    CONFLICT_ASSET_OFFLINE: '원본 파일을 찾을 수 없습니다. 미디어 풀에서 재연결한 뒤 다시 시도하세요.',
+    CONFLICT_LOCK_VIOLATION: '잠긴 구간과 겹쳐 적용할 수 없습니다. 잠금을 풀거나 다른 위치를 고르세요.',
+    CONFLICT_STALE_REVISION: '편집이 먼저 바뀌어 후보가 오래됐습니다. 다시 비교한 뒤 적용하세요.',
+    CONFLICT_FLASH_FRAME: '아주 짧은 조각이 생깁니다. 확인 후 적용하거나 경계를 조정하세요.',
+    CONFLICT_DEPENDENT_BUNDLE: '함께 움직여야 하는 클립이 빠졌습니다. 묶음을 모두 선택하세요.',
+    CONFLICT_BOUNDARY_INTRUSION: '다른 클립 경계를 침범합니다. 위치를 조금 옮겨보세요.',
+  };
+  return map[code] ?? `적용할 수 없습니다 (${code}). 위치와 잠금을 확인하세요.`;
+}
+
+// Astra 개선: 후보 적용 버튼 상태 — 왜 비활성인지 문구로 반환.
+export function candidateApplyState(input: { busy: boolean; stale: boolean; selectedCount: number }): { disabled: boolean; label: string } {
+  if (input.busy) return { disabled: true, label: '적용 중…' };
+  if (input.stale) return { disabled: true, label: '오래된 후보 — 다시 비교하세요' };
+  if (input.selectedCount === 0) return { disabled: true, label: '적용할 후보를 먼저 선택하세요' };
+  return { disabled: false, label: `선택한 후보 ${input.selectedCount}개 적용` };
+}

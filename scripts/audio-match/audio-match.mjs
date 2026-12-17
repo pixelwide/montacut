@@ -72,8 +72,15 @@ export function matchEnvelope(clipEnv, trackEnv, options = {}) {
   // 짧은 클립일수록 엄격: 2초 미만 0.9, 5초 미만 0.8, 그 외 0.7 기본
   const threshold = options.threshold ?? (clipSec < 2 ? 0.9 : clipSec < 5 ? 0.8 : 0.7);
   const margin = best.score - second;
-  const confidence = best.score >= threshold && margin >= 0.05 ? 'high'
+  const ambiguousRepeat = best.score >= threshold && margin < 0.05;
+  const confidence = best.score >= threshold && !ambiguousRepeat ? 'high'
     : best.score >= threshold - 0.15 ? 'medium' : 'low';
+  const fps = options.fps ?? null;
+  const frameSnap = fps ? {
+    startFrame: Math.round(best.startSec * fps),
+    endFrame: Math.round(best.startSec * fps) + Math.max(1, Math.round(clipSec * fps)),
+    fps,
+  } : null;
   return {
     clipDurationSec: +clipSec.toFixed(4),
     hopSec,
@@ -84,6 +91,9 @@ export function matchEnvelope(clipEnv, trackEnv, options = {}) {
     margin: +margin.toFixed(6),
     candidates: picked.map((p) => ({ ...p, endSec: +(p.startSec + clipSec).toFixed(4) })),
     method: 'envelope-ncc',
+    ambiguousRepeat,
+    reason: ambiguousRepeat ? 'AMBIGUOUS_REPEAT' : confidence === 'high' ? null : 'LOW_CONFIDENCE',
+    frameSnap,
   };
 }
 
@@ -117,7 +127,7 @@ export function batchAlignClips(clips, trackEnv, options = {}) {
     let trackIndex = tracks.findIndex((end) => end <= r.best.startSec + 1e-9);
     if (trackIndex === -1) { tracks.push(r.best.endSec); trackIndex = tracks.length - 1; }
     else tracks[trackIndex] = r.best.endSec;
-    return { clipId: r.clipId, startSec: r.best.startSec, endSec: r.best.endSec, score: r.best.score, trackIndex, isMainTrack: trackIndex === (options.mainTrackIndex ?? 0) };
+    return { clipId: r.clipId, startSec: r.best.startSec, endSec: r.best.endSec, startFrame: r.frameSnap?.startFrame ?? null, endFrame: r.frameSnap?.endFrame ?? null, score: r.best.score, trackIndex, isMainTrack: trackIndex === (options.mainTrackIndex ?? 0) };
   });
   const overlapGroups = [];
   for (const a of assignments) {
@@ -126,7 +136,7 @@ export function batchAlignClips(clips, trackEnv, options = {}) {
     else overlapGroups.push({ startSec: a.startSec, endSec: a.endSec, clipIds: [a.clipId] });
   }
   return {
-    recipe: { kind: 'audio-match-batch', version: 1, method: 'envelope-ncc', hopSec: trackEnv.hopSec ?? options.hopSec ?? 0.01 },
+    recipe: { kind: 'audio-match-batch', version: 2, method: 'envelope-ncc', hopSec: trackEnv.hopSec ?? options.hopSec ?? 0.01, fps: options.fps ?? null, fingerprint: envelopeFingerprint(clips, trackEnv) },
     summary: { total: clips.length, placed: placed.length, unplaced: unplaced.length, tracks: tracks.length },
     mainTrackIndex: options.mainTrackIndex ?? 0,
     assignments,
@@ -157,4 +167,20 @@ export function previewBatchAlign(clips, trackEnv, options = {}) {
     unplaced: report.unplaced,
     recipe: report.recipe,
   };
+}
+
+export function envelopeFingerprint(clips, trackEnv) {
+  let h = 2166136261;
+  const mix = (v) => { h ^= Math.round(v * 1e6) & 0xff; h = Math.imul(h, 16777619); };
+  for (const v of (trackEnv.values ?? trackEnv)) mix(v);
+  for (const c of [...clips].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+    for (const ch of String(c.id)) mix(ch.charCodeAt(0) / 1000);
+    for (const v of (c.envelope?.values ?? c.envelope ?? c)) mix(v);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+export function verifyBatchRecipe(report, clips, trackEnv, options = {}) {
+  const again = batchAlignClips(clips, trackEnv, options);
+  return JSON.stringify(again.assignments) === JSON.stringify(report.assignments)
+    && envelopeFingerprint(clips, trackEnv) === report.recipe.fingerprint;
 }

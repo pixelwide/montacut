@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { candidateApplyState } from '../../lib/editor/audioAlign';
   import {
     collectSelectedFlashRanges,
     describePreviewSwitch,
@@ -429,11 +430,11 @@
               <button
                 type="button"
                 class="rbtn primary"
-                disabled={busy || staleBranch || selectedBundleIds.length === 0}
+                disabled={candidateApplyState({ busy, stale: staleBranch, selectedCount: selectedBundleIds.length }).disabled}
                 onclick={() => onApply(activeBranch.branch_id, selectedBundleIds, confirmedFlashRanges)}
                 data-testid="u10-apply-btn"
               >
-                명시 적용 (Apply · {selectedBundleIds.length} · 이 버튼 후에만 개정 변경)
+                {candidateApplyState({ busy, stale: staleBranch, selectedCount: selectedBundleIds.length }).label} · 이 버튼 후에만 개정 변경
               </button>
               <button
                 type="button"

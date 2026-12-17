@@ -62,6 +62,7 @@
     onDragDraftUpdate: (clipId: string | null, targetFrame: number | null) => void;
     onToolModeChange: (mode: ToolMode) => void;
     onToggleSnap: () => void;
+    onSoundAlign?: (clipIds: string[]) => void;
   }
 
   let {
@@ -93,6 +94,7 @@
     onDragDraftUpdate,
     onToolModeChange,
     onToggleSnap,
+    onSoundAlign,
   }: Props = $props();
 
   let viewportWidthPx = $state(960);
@@ -1019,6 +1021,7 @@
                   : undefined}
                 onpointerdown={(e) => startMoveDrag(e, clip)}
                 onclick={(e) => handleClipClick(e, clip)}
+                oncontextmenu={(e) => { e.preventDefault(); onSoundAlign?.(selectedClipIds.includes(clip.clip_id) ? selectedClipIds : [clip.clip_id]); }}
                 onkeydown={(e) => handleClipKeydown(e, clip)}
               >
                 <!-- Left Trim Handle -->

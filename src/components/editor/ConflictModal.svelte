@@ -1,6 +1,7 @@
 <script lang="ts">
   import { modalA11y } from '../../lib/editor/modalA11y';
   import { describeConflictAction } from '../../lib/editor/u10Review';
+  import { friendlyConflictMessage } from '../../lib/editor/audioAlign';
   import type { DiagnosticEnvelope, FourStateHashes, JsonTimeRange } from '../../lib/editor/types';
 
   interface Props {
@@ -49,7 +50,7 @@
         <span class="immutable-badge">6종 상태 불변 · rev/hash 변경 0</span>
       </header>
 
-      <div class="conflict-summary">{summary.summary}</div>
+      <div class="conflict-summary">{friendlyConflictMessage(summary.primaryCode)}</div>
 
       <div class="diag-list">
         {#each diagnostics as env, i (i)}

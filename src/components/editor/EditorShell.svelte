@@ -10,6 +10,7 @@
     connectDetachedWs,
     controlPlayback,
     fetchBootstrap,
+    fetchWaveformLod,
     fetchReviewState,
     compareProjectSummaries,
     loadReviewPack,
@@ -56,7 +57,8 @@
     type KeyBinding,
     type PresetId,
   } from '../../lib/editor/keymapPresets';
-  import { computeZoomAnchorScroll, formatTimecode, makeRationalTime } from '../../lib/editor/timelineMath';
+  import { computeZoomAnchorScroll, formatTimecode, makeRationalTime, sliceAudioWaveformBins } from '../../lib/editor/timelineMath';
+  import { planSoundAlign, type AlignPlan } from '../../lib/editor/audioAlign';
   import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
   import type {
     BootstrapResp,
@@ -77,6 +79,7 @@
   import StorageSettingsModal from './StorageSettingsModal.svelte';
   import AiLiveOverlay from './AiLiveOverlay.svelte';
   import MediaBin from './MediaBin.svelte';
+  import AudioAlignModal from './AudioAlignModal.svelte';
   import ProjectOpenDialog from './ProjectOpenDialog.svelte';
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
@@ -123,6 +126,63 @@
   let aiViewMode = $state<'live' | 'background'>('background');
   let aiEvents = $state<import('../../lib/editor/aiLive').AiWorkEvent[]>([]);
   let aiEventSeq = 0;
+  let alignOpen = $state(false);
+  let alignBusy = $state(false);
+  let alignError = $state<string | null>(null);
+  let alignPlan = $state<AlignPlan | null>(null);
+  let alignUndoPlan = $state<AlignPlan | null>(null);
+  let alignClipIds: string[] = [];
+  async function envelopeForClip(clipId: string): Promise<number[]> {
+    if (!boot) return [];
+    const clip = boot.project.timeline.clips.find((c) => c.clip_id === clipId);
+    if (!clip) return [];
+    const fps = boot.project.timeline.sequence.fps;
+    const sr = boot.project.timeline.sequence.audio_sample_rate || 48000;
+    const { startBin, count } = sliceAudioWaveformBins({ srcStartFrame: clip.src_range.start.num, srcEndFrame: clip.src_range.end.num, fps, sampleRate: sr, lodSamplesPerBin: 1024 });
+    const resp = await fetchWaveformLod({ asset_id: clip.asset_id, lod: 1024, start_bin: startBin, count: Math.min(8192, count) });
+    return resp.bins.map(([mn, mx]) => Math.max(Math.abs(mn), Math.abs(mx)));
+  }
+  async function openSoundAlign(clipIds: string[], mainTrackIndex = 0) {
+    if (!boot || clipIds.length === 0) return;
+    alignClipIds = clipIds; alignOpen = true; alignBusy = true; alignError = null; alignPlan = null;
+    try {
+      const project = boot.project;
+      const audioClips = project.timeline.clips.filter((c) => project.timeline.tracks.find((t) => t.track_id === c.track_id)?.kind.startsWith('audio'));
+      const master = [...audioClips].sort((a, b) => (b.tl_range.end.num - b.tl_range.start.num) - (a.tl_range.end.num - a.tl_range.start.num))[0];
+      if (!master) throw new Error('기준 원곡(오디오 트랙)이 없습니다. 마스터 오디오를 먼저 올려주세요.');
+      const sr = project.timeline.sequence.audio_sample_rate || 48000;
+      const trackEnv = await envelopeForClip(master.clip_id);
+      const lockedIds = new Set(project.lock_table.filter((l) => l.strength === 'HARD_LOCK').flatMap((l) => l.scope.clip_ids));
+      const inputs = [];
+      for (const id of clipIds) {
+        const clip = project.timeline.clips.find((c) => c.clip_id === id);
+        inputs.push({ clipId: id, envelope: await envelopeForClip(id), locked: lockedIds.has(id), currentStartFrame: clip?.tl_range.start.num });
+      }
+      const fpsFloat = project.timeline.sequence.fps.num / project.timeline.sequence.fps.den;
+      alignPlan = planSoundAlign(inputs, trackEnv, { hopSec: 1024 / sr, fps: fpsFloat, mainTrackIndex });
+    } catch (e) {
+      alignError = e instanceof Error ? e.message : '정렬 미리보기를 만들지 못했습니다.';
+    } finally { alignBusy = false; }
+  }
+  async function applySoundAlign() {
+    if (!boot || !alignPlan) return;
+    const fps = boot.project.timeline.sequence.fps;
+    for (const a of alignPlan.assignments) {
+      await runPointerIntent({ DragMoveClip: { clip_id: a.clipId, target_time: makeRationalTime(a.startFrame, fps), snap_targets: [] } });
+    }
+    alignUndoPlan = alignPlan;
+    statusBanner = `사운드 위치 정렬 적용: ${alignPlan.assignments.length}개 배치, 미배치 ${alignPlan.unplaced.length}개`;
+    alignOpen = false;
+  }
+  async function undoSoundAlign() {
+    if (!boot || !alignUndoPlan) return;
+    const fps = boot.project.timeline.sequence.fps;
+    for (const u of alignUndoPlan.undo) {
+      if (u.fromFrame !== null) await runPointerIntent({ DragMoveClip: { clip_id: u.clipId, target_time: makeRationalTime(u.fromFrame, fps), snap_targets: [] } });
+    }
+    alignUndoPlan = null; alignOpen = false;
+    statusBanner = '사운드 위치 정렬을 되돌렸습니다.';
+  }
   function recordAiEvent(payload: unknown) {
     aiEventSeq += 1;
     void import('../../lib/editor/aiLive').then(({ classifyWorkEvent }) => {
@@ -1349,6 +1409,7 @@
           onSourceRangeChange={(range) => (sourceRangeFrames = range)}
           onReplaceSelected={() => executeAction('ACT-16')}
           onCommand={runCommand}
+          onSoundAlign={(ids) => void openSoundAlign(ids)}
           onRelink={async (assetId, path, dryRun) => {
             try {
               const res = await relinkAsset({
@@ -1488,6 +1549,11 @@
         }}
       />
 
+      <AudioAlignModal open={alignOpen} plan={alignPlan} busy={alignBusy} error={alignError}
+        canUndo={alignUndoPlan !== null}
+        onMainTrackChange={(i) => void openSoundAlign(alignClipIds, i)}
+        onApply={() => void applySoundAlign()} onUndo={() => void undoSoundAlign()}
+        onClose={() => (alignOpen = false)} />
       <TimelineDom
         bind:this={timelineComponent}
         bind:focusRef={timelineFocusEl}
@@ -1526,6 +1592,7 @@
           scrollPx = nextScroll;
         }}
         onPointerIntent={runPointerIntent}
+        onSoundAlign={(ids) => void openSoundAlign(ids)}
         onCommand={runCommand}
         onPreviewImpact={previewManualImpact}
         onDragDraftUpdate={(clipId, targetFrame) => {

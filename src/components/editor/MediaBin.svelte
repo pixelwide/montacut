@@ -2,6 +2,7 @@
   import { rationalTimeToFrame } from '../../lib/editor/sourceEditIntents';
   import { formatTimecode, makeTimeRange } from '../../lib/editor/timelineMath';
   import type { JsonFps, JsonMediaAsset, JsonProject } from '../../lib/editor/types';
+  import { reconcileAssetStatus } from '../../lib/editor/audioAlign';
 
   interface Props {
     project: JsonProject;
@@ -18,6 +19,7 @@
     onReplaceSelected: () => void;
     onCommand: (cmd: unknown) => void;
     onRelink: (assetId: string, candidatePath: string, dryRun: boolean) => void;
+    onSoundAlign?: (clipIds: string[]) => void;
   }
 
   let {
@@ -32,6 +34,7 @@
     onReplaceSelected,
     onCommand,
     onRelink,
+    onSoundAlign,
   }: Props = $props();
 
   let search = $state('');
@@ -226,6 +229,7 @@
         draggable="true"
         ondragstart={(e) => handleDragStart(e, asset)}
         onclick={() => selectAsset(asset)}
+        oncontextmenu={(e) => { e.preventDefault(); const ids = project.timeline.clips.filter((c) => c.asset_id === asset.asset_id).map((c) => c.clip_id); onSoundAlign?.(ids.length ? ids : selectedClipIds); }}
       >
         <div class="asset-top">
           <span class="asset-id">{asset.asset_id}</span>
@@ -234,7 +238,7 @@
         </div>
         <div class="asset-meta">
           <span class="status-pill" class:warn={asset.status !== 'online'}>
-            {asset.status}
+            {reconcileAssetStatus(asset.status, []).label}
           </span>
           <span class="pool-pill" class:isolated={asset.pool_status !== 'active_valid'}>
             {asset.pool_status}

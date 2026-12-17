@@ -81,3 +81,16 @@ test('미리보기 dryRun', () => {
   const p = previewBatchAlign([{ id: 'a', envelope: { values: track.values.slice(500, 1000), hopSec: 0.01 } }], track);
   assert.equal(p.dryRun, true); assert.equal(p.placedCount, 1); assert.equal(p.newTrackCount, 1);
 });
+
+import { verifyBatchRecipe } from './audio-match.mjs';
+test('반복 후렴 모호성 가드 + 프레임 스냅 + 레시피 검증', () => {
+  const base = makeTrack(30);
+  const repeated = { values: [...base.values, ...base.values], hopSec: 0.01 };
+  const clip = { values: base.values.slice(500, 1000), hopSec: 0.01 };
+  const report = batchAlignClips([{ id: 'a', envelope: clip }], repeated, { fps: 30 });
+  assert.equal(report.summary.placed, 0);
+  assert.equal(report.results[0].reason, 'AMBIGUOUS_REPEAT');
+  const ok = batchAlignClips([{ id: 'a', envelope: clip }], base, { fps: 30 });
+  assert.equal(ok.assignments[0].startFrame, 150);
+  assert.equal(verifyBatchRecipe(ok, [{ id: 'a', envelope: clip }], base, { fps: 30 }), true);
+});
