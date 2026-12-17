@@ -1,14 +1,37 @@
 # Montacut
 
-Independent Svelte 5/Vite local-storage reference. No Factory runtime is required.
+몽타주 특화 AI 자동 편집기. 뮤직비디오·쇼츠처럼 컷이 많고 반복 편집이 잦은 작업을 위해, AI가 편집안을 만들고 작업자가 빠르게 다듬는 독립 편집기를 개발 중입니다.
 
-```sh
-npm ci
-npm run check
-npm test
-npm run build:web
-```
+> ⚠️ 개발 중인 프로젝트입니다. 아직 실사용 릴리스가 없습니다.
 
-Selected targets: web. Optional commands exist only for selected targets: build:toss creates montacut.ait; build:native syncs web assets into selected native source folders. Android debug requires JDK 21 and Android SDK 36; iOS needs Xcode and working SwiftPM resolution. No signing or provider configuration is generated.
+## 방향
 
-See [template provenance and platform limits](docs/template-provenance.md). Generated source is not device or release evidence.
+- 거대 편집기와 정면 경쟁하지 않고 **몽타주 편집**에 집중
+- 잠근 수동 수정을 보존하는 의도 기반 재편집: AI가 다시 편집해도 작업자가 고정한 컷은 유지
+- 후보 분기·비교와 키보드 승인으로 여러 편집안을 빠르게 검토
+- 결정적 렌더 레시피: 같은 입력이면 같은 출력
+- 에이전트 네이티브 인터페이스(CLI/MCP)와 로컬 우선
+
+## 현재 상태
+
+- 편집 코어(IR·명령·잠금·Diff·저장/복구), 미디어·렌더, 후보 생성 솔버, 타임라인 UI, 세로 쇼츠 경로 구현
+- 편집 보조 모듈 50여 개(마커·트림·스냅·자막 QC·멀티캠 동기화·라우드니스 등)를 본체에 통합 중
+- 자동 테스트 3,400개 이상 (스크립트 테스트 기준, 계속 증가 중)
+- macOS에서 개발·검증 중, Windows/Linux는 준비 단계
+
+## 기술 스택
+
+- Tauri 2 + Svelte (데스크톱 셸·UI)
+- Rust (편집 엔진·IR·미디어)
+- FFmpeg (렌더), whisper.cpp (자막)
+
+## 로드맵
+
+1. 실소재 기반 사람 확인과 Level 2 판정
+2. 단방향 내보내기(OTIO/FCPXML) 검토
+3. Windows/Linux 실기 검증
+4. 공개 릴리스
+
+## 라이선스
+
+MIT
