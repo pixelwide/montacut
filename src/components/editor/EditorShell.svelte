@@ -1554,8 +1554,19 @@
       defaultOutDir={boot.out_dir ?? ''}
       projectId={boot.project.project_id}
       sequenceKind={boot.project.timeline.sequence.kind}
+      clips={boot.project.timeline.clips}
+      subtitleCount={boot.project.timeline.subtitles.length}
       onClose={() => {
         exportModalOpen = false;
+      }}
+      onJumpToDiagnostic={async (frame, clipId) => {
+        exportModalOpen = false;
+        if (clipId) {
+          const res = await sendViewIntent({ intent: { SelectClips: [clipId] } });
+          if (res.view_state && boot) boot = { ...boot, view_state: res.view_state };
+        }
+        await seekTo(frame);
+        statusBanner = `출력 차단 문제 위치로 이동: ${frame}f${clipId ? ` · ${clipId}` : ''}`;
       }}
       onRendered={(res) => {
         statusBanner = res.ok

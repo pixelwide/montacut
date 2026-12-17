@@ -2,7 +2,13 @@
   import { fetchRenderStatus, triggerLocalRender } from '../../lib/editor/api';
   import { modalA11y } from '../../lib/editor/modalA11y';
   import { resolveExportPresetPayload, type UiEncodePreset } from '../../lib/editor/u11Shorts';
+  import {
+    resolveDiagnosticTarget,
+    resolveRenderDiagnosticTarget,
+    summarizeExportChecks,
+  } from '../../lib/editor/u08Export';
   import type {
+    JsonClip,
     LocalRenderResponse,
     PreRenderStatusDto,
     RenderJobStatusDto,
@@ -14,8 +20,11 @@
     defaultOutDir?: string;
     projectId: string;
     sequenceKind?: 'mv' | 'shorts';
+    clips?: JsonClip[];
+    subtitleCount?: number;
     onClose: () => void;
     onRendered?: (resp: LocalRenderResponse) => void;
+    onJumpToDiagnostic?: (frame: number, clipId: string | null) => void;
   }
 
   let {
@@ -24,8 +33,11 @@
     defaultOutDir = '',
     projectId,
     sequenceKind = 'mv',
+    clips = [],
+    subtitleCount = 0,
     onClose,
     onRendered,
+    onJumpToDiagnostic,
   }: Props = $props();
 
   let compareMode = $state<'sw-bitexact' | 'hw-decode-exact'>('sw-bitexact');
@@ -117,11 +129,28 @@
         {#if preRenderGate.diagnostics.length > 0}
           <ul class="diag-list">
             {#each preRenderGate.diagnostics as d, idx (`diag-${idx}`)}
+              {@const target = resolveDiagnosticTarget(d, clips)}
               <li>
                 <code>{d.diagnostic.primary_code}</code>
                 {#if d.detail.asset_id}<span>(asset: {d.detail.asset_id})</span>{/if}
                 {#if d.detail.suggested_resolutions.length > 0}
                   — {d.detail.suggested_resolutions.join('; ')}
+                {/if}
+                {#if target.hasLocation && target.frame !== null}
+                  <button
+                    type="button"
+                    class="diag-jump-btn"
+                    data-testid="diag-jump-btn"
+                    data-frame={target.frame}
+                    data-clip-id={target.clipId ?? ''}
+                    onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
+                  >
+                    문제 위치로 이동 ({target.label})
+                  </button>
+                {:else}
+                  <span class="diag-no-location" data-testid="diag-no-location">
+                    위치 정보 없음 — {target.label} · 타임라인에서 해당 자산/잠금을 직접 확인하세요
+                  </span>
                 {/if}
               </li>
             {/each}
@@ -180,7 +209,26 @@
           {#if result?.diagnostics && result.diagnostics.length > 0}
             <ul>
               {#each result.diagnostics as diag, i (`rdiag-${i}`)}
-                <li><code>{diag.code}</code> {diag.message}</li>
+                {@const target = resolveRenderDiagnosticTarget(diag, clips)}
+                <li>
+                  <code>{diag.code}</code> {diag.message}
+                  {#if target.hasLocation && target.frame !== null}
+                    <button
+                      type="button"
+                      class="diag-jump-btn"
+                      data-testid="diag-jump-btn"
+                      data-frame={target.frame}
+                      data-clip-id={target.clipId ?? ''}
+                      onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
+                    >
+                      문제 위치로 이동 ({target.label})
+                    </button>
+                  {:else}
+                    <span class="diag-no-location" data-testid="diag-no-location">
+                      위치 정보 없음 — {target.label}
+                    </span>
+                  {/if}
+                </li>
               {/each}
             </ul>
           {/if}
@@ -210,6 +258,24 @@
                   : '-'}
               </code>
             </div>
+          </div>
+          <div class="export-checks" data-testid="export-check-summary">
+            <strong>출력 자동 검사 요약</strong>
+            {#each summarizeExportChecks(result, { subtitleCount }) as row (row.key)}
+              <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
+                <span class="check-status {row.status}">
+                  {row.status === 'pass'
+                    ? 'PASS'
+                    : row.status === 'fail'
+                      ? 'FAIL'
+                      : row.status === 'human'
+                        ? '사람 확인'
+                        : '미실행'}
+                </span>
+                <span class="check-label">{row.label}</span>
+                <span class="check-detail">{row.detail}</span>
+              </div>
+            {/each}
           </div>
           <div class="paths-box">
             <div><code>recipe_hash:</code> <code>{result.recipe_hash}</code></div>
@@ -276,6 +342,63 @@
   .diag-list {
     margin: 6px 0 0;
     padding-left: 18px;
+    display: grid;
+    gap: 4px;
+  }
+  .diag-jump-btn {
+    margin-left: 8px;
+    background: #7f1d1d;
+    color: #fecaca;
+    border: 1px solid #ef4444;
+    border-radius: 5px;
+    padding: 2px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .diag-no-location {
+    margin-left: 8px;
+    color: #fca5a5;
+    font-size: 11px;
+  }
+  .export-checks {
+    background: #0b101b;
+    border: 1px solid #2b384e;
+    border-radius: 6px;
+    padding: 8px;
+    display: grid;
+    gap: 4px;
+  }
+  .check-row {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+  .check-status {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #334155;
+    color: #e2e8f0;
+  }
+  .check-status.pass {
+    background: #052e16;
+    color: #86efac;
+  }
+  .check-status.fail {
+    background: #7f1d1d;
+    color: #fecaca;
+  }
+  .check-status.human {
+    background: #78350f;
+    color: #fde68a;
+  }
+  .check-label {
+    font-weight: 600;
+  }
+  .check-detail {
+    color: #94a3b8;
   }
   .form-grid {
     display: grid;

@@ -5,6 +5,8 @@ import {
   collectSelectedFlashRanges,
   defaultU10HumanChecks,
   describeConflictAction,
+  describePreviewSwitch,
+  revisionUnchangedByPreviewSwitch,
   findOverlappingLocks,
   isDisabledPreviewSlot,
   isStaleBranch,
@@ -547,5 +549,24 @@ describe('u10Review helpers', () => {
     expect(optAModel.predictedAutoLocks).toHaveLength(1);
     expect(optAModel.predictedAutoLocks[0]?.strength).toBe('AI_GUARD');
     expect(optAModel.outsideAllowedDiffs).toBe(0);
+  });
+});
+
+describe('Astra 04 read-only preview switch notice', () => {
+  it('states switching Orig/A/B never mutates the revision', () => {
+    const orig = describePreviewSwitch(null, 7);
+    expect(orig.readOnly).toBe(true);
+    expect(orig.mutatesRevision).toBe(false);
+    expect(orig.notice).toContain('읽기 전용 미리보기 (원안)');
+    expect(orig.notice).toContain('rev=7 불변');
+    expect(orig.notice).toContain('명시 적용 버튼 후에만 변경');
+    const cand = describePreviewSwitch('br_r1_A', 7);
+    expect(cand.notice).toContain('후보 br_r1_A');
+    expect(cand.currentRev).toBe(7);
+  });
+
+  it('revision guard accepts only an unchanged rev', () => {
+    expect(revisionUnchangedByPreviewSwitch(7, 7)).toBe(true);
+    expect(revisionUnchangedByPreviewSwitch(7, 8)).toBe(false);
   });
 });

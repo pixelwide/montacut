@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     collectSelectedFlashRanges,
+    describePreviewSwitch,
     isStaleBranch,
     missingDependencyPartners,
     selectBundleGroupWithCompanion,
@@ -245,6 +246,16 @@
       </div>
     {/if}
 
+    {#if reviewState}
+      <div
+        class="preview-readonly-note"
+        data-testid="candidate-preview-readonly-note"
+        data-current-rev={reviewState.current_rev}
+      >
+        {describePreviewSwitch(selectedBranchId, reviewState.current_rev).notice}
+      </div>
+    {/if}
+
     {#if reviewState && reviewState.branches.length > 0}
       <div class="branch-tabs">
         <button
@@ -422,7 +433,7 @@
                 onclick={() => onApply(activeBranch.branch_id, selectedBundleIds, confirmedFlashRanges)}
                 data-testid="u10-apply-btn"
               >
-                선택 번들 적용 (Apply · {selectedBundleIds.length})
+                명시 적용 (Apply · {selectedBundleIds.length} · 이 버튼 후에만 개정 변경)
               </button>
               <button
                 type="button"
@@ -645,6 +656,14 @@
   .diff-diag {
     color: #fca5a5;
     font-weight: 600;
+  }
+  .preview-readonly-note {
+    font-size: 11px;
+    color: #93c5fd;
+    background: #0b1626;
+    border: 1px solid #1e3a5f;
+    border-radius: 5px;
+    padding: 5px 8px;
   }
   .empty-note {
     font-size: 12px;

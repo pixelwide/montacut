@@ -595,3 +595,40 @@ export function buildTimelineCandidateOverlayModel(params: {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Astra sequence 04: Orig/A/B switching is a read-only preview
+// ---------------------------------------------------------------------------
+
+export interface PreviewSwitchNotice {
+  readOnly: true;
+  /** Switching alone never mutates the timeline revision. */
+  mutatesRevision: false;
+  branchId: string | null;
+  currentRev: number;
+  notice: string;
+}
+
+/**
+ * Single source for the read-only preview wording shown in the viewer A/B
+ * bar and the candidate review panel: switching Orig/A/B only previews;
+ * the revision changes solely through the explicit apply action.
+ */
+export function describePreviewSwitch(
+  branchId: string | null,
+  currentRev: number,
+): PreviewSwitchNotice {
+  const which = branchId === null ? '원안' : `후보 ${branchId}`;
+  return {
+    readOnly: true,
+    mutatesRevision: false,
+    branchId,
+    currentRev,
+    notice: `읽기 전용 미리보기 (${which}) · 전환만으로 개정 rev=${currentRev} 불변 · 명시 적용 버튼 후에만 변경`,
+  };
+}
+
+/** Guard used by tests/e2e evidence: a preview switch must keep the rev. */
+export function revisionUnchangedByPreviewSwitch(beforeRev: number, afterRev: number): boolean {
+  return beforeRev === afterRev;
+}

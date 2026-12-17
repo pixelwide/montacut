@@ -4,7 +4,7 @@
   import { ACTION_CATALOG, type ActionId, type KeyBinding } from '../../lib/editor/keymapPresets';
   import EditorIcon, { type EditorIconName } from './EditorIcon.svelte';
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
-  import { isDisabledPreviewSlot } from '../../lib/editor/u10Review';
+  import { describePreviewSwitch, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import type {
     JsonProject,
     PreviewBranchSlot,
@@ -138,8 +138,15 @@
         </button>
       {/each}
     </div>
-    <span class="ab-badge" class:warn={Boolean(previewWarning)} data-testid="preview-warning-badge">
-      {previewWarning ? previewWarning : '시험용 읽기 전용 전환 · 개정 변경 0'}
+    <span
+      class="ab-badge"
+      class:warn={Boolean(previewWarning)}
+      data-testid="preview-readonly-notice"
+      data-current-rev={project.current_rev}
+    >
+      {previewWarning
+        ? previewWarning
+        : describePreviewSwitch(viewState.preview_branch_id ?? null, project.current_rev).notice}
     </span>
   </div>
 
