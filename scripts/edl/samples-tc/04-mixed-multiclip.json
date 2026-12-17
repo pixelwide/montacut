@@ -1,0 +1,57 @@
+{
+  "name": "04-혼합-멀티클립-25타임라인",
+  "description": "24/25/29.97 NDF/59.94 DF/23.976 소재를 25fps NDF 타임라인 한 곳에 배치하는 혼합 사례",
+  "timeline": {
+    "fps": 25,
+    "dropFrame": false,
+    "startTimecode": "00:00:00:00"
+  },
+  "policy": {
+    "toleranceFrames": 1,
+    "allowDuplicates": true,
+    "allowDrops": true,
+    "audioSampleRate": 48000
+  },
+  "clips": [
+    {
+      "id": "A",
+      "label": "24fps 소재 (10초)",
+      "sourceFps": 24,
+      "dropFrame": false,
+      "startTimecode": "01:00:00:00",
+      "lengthFrames": 240
+    },
+    {
+      "id": "B",
+      "label": "29.97 NDF 소재 (10.01초)",
+      "sourceFps": 29.97,
+      "dropFrame": false,
+      "startTimecode": "01:00:10:00",
+      "lengthFrames": 300
+    },
+    {
+      "id": "C",
+      "label": "59.94 DF 소재 (10.01초)",
+      "sourceFps": 59.94,
+      "dropFrame": true,
+      "startTimecode": "00:10:00;00",
+      "lengthFrames": 600
+    },
+    {
+      "id": "D",
+      "label": "23.976 소재 (10.01초)",
+      "sourceFps": 23.976,
+      "dropFrame": false,
+      "startTimecode": "01:00:20:00",
+      "lengthFrames": 240
+    },
+    {
+      "id": "E",
+      "label": "25fps 기준 소재 (2초)",
+      "sourceFps": 25,
+      "dropFrame": false,
+      "startTimecode": "01:00:30:00",
+      "lengthFrames": 50
+    }
+  ]
+}

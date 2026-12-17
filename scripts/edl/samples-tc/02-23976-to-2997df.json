@@ -1,0 +1,33 @@
+{
+  "name": "02-23976-to-2997DF-변환",
+  "description": "23.976fps NDF 소재를 29.97fps DF 타임라인으로 옮길 때의 중복 프레임·누적 오차·오디오 경계를 점검",
+  "timeline": {
+    "fps": 29.97,
+    "dropFrame": true,
+    "startTimecode": "00:00:00;00"
+  },
+  "policy": {
+    "toleranceFrames": 1,
+    "allowDuplicates": true,
+    "allowDrops": true,
+    "audioSampleRate": 48000
+  },
+  "clips": [
+    {
+      "id": "A",
+      "label": "23.976 시네마 소재 (10.01초)",
+      "sourceFps": 23.976,
+      "dropFrame": false,
+      "startTimecode": "01:00:00:00",
+      "lengthFrames": 240
+    },
+    {
+      "id": "B",
+      "label": "29.97 DF 기준 소재 (10분 경계 타임코드)",
+      "sourceFps": 29.97,
+      "dropFrame": true,
+      "startTimecode": "00:10:00;00",
+      "lengthFrames": 300
+    }
+  ]
+}

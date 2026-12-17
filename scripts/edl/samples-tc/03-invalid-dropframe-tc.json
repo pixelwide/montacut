@@ -1,0 +1,49 @@
+{
+  "name": "03-잘못된-드롭프레임-타임코드",
+  "description": "드롭프레임에서 존재하지 않는 번호(29.97 DF ;00, 59.94 DF ;03)와 구분자 불일치를 검출",
+  "timeline": {
+    "fps": 29.97,
+    "dropFrame": true,
+    "startTimecode": "00:00:00;00"
+  },
+  "policy": {
+    "toleranceFrames": 1,
+    "allowDuplicates": true,
+    "allowDrops": true,
+    "audioSampleRate": 48000
+  },
+  "clips": [
+    {
+      "id": "A",
+      "label": "29.97 DF 분 시작 ;00 (존재하지 않음)",
+      "sourceFps": 29.97,
+      "dropFrame": true,
+      "startTimecode": "00:01:00;00",
+      "lengthFrames": 300
+    },
+    {
+      "id": "B",
+      "label": "29.97 DF 분 시작 ;02 (정상)",
+      "sourceFps": 29.97,
+      "dropFrame": true,
+      "startTimecode": "00:01:00;02",
+      "lengthFrames": 300
+    },
+    {
+      "id": "C",
+      "label": "59.94 DF 분 시작 ;03 (존재하지 않음)",
+      "sourceFps": 59.94,
+      "dropFrame": true,
+      "startTimecode": "00:02:00;03",
+      "lengthFrames": 600
+    },
+    {
+      "id": "D",
+      "label": "25 NDF인데 ; 구분자 사용",
+      "sourceFps": 25,
+      "dropFrame": false,
+      "startTimecode": "00:00:01;00",
+      "lengthFrames": 25
+    }
+  ]
+}

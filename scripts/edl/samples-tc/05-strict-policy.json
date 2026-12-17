@@ -1,0 +1,34 @@
+{
+  "name": "05-엄격-정책-중복누락불허",
+  "description": "중복·누락 불허, 좁은 프레임 허용 오차, 샘플 허용 오차 0인 엄격 정책에서 오류가 나는 사례",
+  "timeline": {
+    "fps": 29.97,
+    "dropFrame": true,
+    "startTimecode": "00:00:00;00"
+  },
+  "policy": {
+    "toleranceFrames": 0.25,
+    "allowDuplicates": false,
+    "allowDrops": false,
+    "audioSampleRate": 48000,
+    "audioToleranceSamples": 0
+  },
+  "clips": [
+    {
+      "id": "A",
+      "label": "23.976→29.97 중복 불허",
+      "sourceFps": 23.976,
+      "dropFrame": false,
+      "startTimecode": "01:00:00:00",
+      "lengthFrames": 240
+    },
+    {
+      "id": "B",
+      "label": "29.97 DF 동일 fps (정상)",
+      "sourceFps": 29.97,
+      "dropFrame": true,
+      "startTimecode": "00:10:00;00",
+      "lengthFrames": 300
+    }
+  ]
+}
