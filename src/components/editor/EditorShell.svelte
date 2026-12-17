@@ -1381,6 +1381,8 @@
           preRenderGate={boot.pre_render_gate}
           onCommand={runCommand}
           onOutcome={applyEditOutcome}
+          onOpenExport={() => (exportModalOpen = true)}
+          onSelectSubtitle={(subId) => (selectedSubtitleId = subId)}
           onStatusError={(msg) => (statusBanner = msg)}
           onImeCompositionStart={() => onCompositionStart(imeState)}
           onImeCompositionEnd={() => onCompositionEnd(imeState, performance.now())}

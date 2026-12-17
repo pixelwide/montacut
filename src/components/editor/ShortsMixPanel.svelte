@@ -5,6 +5,7 @@
     fill916TransformPreset,
     identityTransform,
     listEditableShortsAudioClips,
+    summarizeShortsWorkspace,
     SHORTS_HEIGHT,
     SHORTS_WIDTH,
     validateClipAudioMixDraft,
@@ -21,6 +22,7 @@
     selectedClipIds: string[];
     onOutcome: (resp: EditOutcomeResp) => void;
     onError: (message: string) => void;
+    onOpenExport?: () => void;
   }
 
   interface AudioMixDraft {
@@ -30,7 +32,8 @@
     fadeOutFrames: number;
   }
 
-  let { project, selectedClipIds, onOutcome, onError }: Props = $props();
+  let { project, selectedClipIds, onOutcome, onError, onOpenExport }: Props = $props();
+  let summary = $derived(summarizeShortsWorkspace(project));
 
   let videoClips = $derived.by(() => {
     const videoTrackIds = new Set(
@@ -243,6 +246,32 @@
   }
 </script>
 
+<section class="shorts-card" data-testid="shorts-workspace-card">
+  <div class="head-row">
+    <h4>세로 쇼츠 작업</h4>
+    <span class="role-pill">{summary.width}×{summary.height} · {summary.durationFrames}f</span>
+  </div>
+  <div class="summary-chips" data-testid="shorts-summary-chips">
+    <span>대사 {summary.dialogueCount}</span>
+    <span>효과음 {summary.sfxCount}</span>
+    <span>배경음 {summary.bgmCount}</span>
+    <span>자막 {summary.subtitleCount}</span>
+    <span>가이드 차단 {summary.guideTrackCount}트랙</span>
+  </div>
+  {#each summary.warnings as warning (warning)}
+    <div class="guide-lock-banner">{warning}</div>
+  {/each}
+  <button
+    type="button"
+    class="sbtn primary"
+    data-testid="shorts-open-export-btn"
+    onclick={() => onOpenExport?.()}
+  >
+    세로 쇼츠 출력 (1080×1920)
+  </button>
+  <div class="muted-note">출력 전 대사·배경음·자막을 조정하고, 전편 시청·청취는 사람 확인 S-01~S-05에 기록합니다.</div>
+</section>
+
 <section class="shorts-card" data-testid="shorts-reframe-card">
   <div class="head-row">
     <h4>9:16 리프레임 (SetClipTransform)</h4>
@@ -333,6 +362,19 @@
               <strong>{trackKindLabel(item.trackKind)}</strong>
               <code>{item.clip.clip_id} ({clipDurationFrames(item.clip)}f)</code>
             </div>
+            <label class="gain-slider">
+              <span>볼륨 {(draft.gainMilliDb / 1000).toFixed(1)} dB</span>
+              <input
+                type="range"
+                min="-60"
+                max="24"
+                step="0.5"
+                value={draft.gainMilliDb / 1000}
+                oninput={(ev) => {
+                  draft.gainMilliDb = Math.round(Number((ev.currentTarget as HTMLInputElement).value) * 1000);
+                }}
+              />
+            </label>
             <div class="grid-3">
               <label>
                 Gain (milli-dB)
@@ -510,6 +552,29 @@
   .mix-feedback {
     color: #86efac;
     font-size: 10px;
+  }
+  .summary-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .summary-chips span {
+    background: #172554;
+    color: #bfdbfe;
+    border: 1px solid #2563eb;
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 10px;
+  }
+  .gain-slider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #cbd5e1;
+    font-size: 10px;
+  }
+  .gain-slider input {
+    flex: 1;
   }
   .muted-note {
     color: #64748b;

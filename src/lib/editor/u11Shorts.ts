@@ -105,6 +105,57 @@ export function listEditableShortsAudioClips(project: JsonProject): Array<{
     .filter((item) => allowedKinds.has(item.trackKind));
 }
 
+export interface ShortsWorkspaceSummary {
+  isShorts: boolean;
+  width: number;
+  height: number;
+  isVertical916: boolean;
+  durationFrames: number;
+  dialogueCount: number;
+  sfxCount: number;
+  bgmCount: number;
+  subtitleCount: number;
+  guideTrackCount: number;
+  exportPreset: UiEncodePreset;
+  warnings: string[];
+}
+
+/** One-glance state for the vertical Shorts workspace (Astra sequence 05). */
+export function summarizeShortsWorkspace(project: JsonProject): ShortsWorkspaceSummary {
+  const seq = project.timeline.sequence;
+  const kindByTrack = new Map(project.timeline.tracks.map((t) => [t.track_id, t.kind]));
+  const countKind = (kind: string) =>
+    project.timeline.clips.filter((c) => kindByTrack.get(c.track_id) === kind).length;
+  const dialogueCount = countKind('audio_dialogue');
+  const sfxCount = countKind('audio_sfx');
+  const bgmCount = countKind('audio_bgm');
+  const subtitleCount = project.timeline.subtitles.length;
+  const guideTrackCount = project.timeline.tracks.filter(
+    (t) => t.kind === 'audio_vocal_guide' || t.kind === 'audio_mr_guide',
+  ).length;
+  const isVertical916 = seq.width > 0 && seq.height > 0 && seq.width * 16 === seq.height * 9;
+  const warnings: string[] = [];
+  if (seq.kind !== 'shorts') warnings.push('쇼츠 시퀀스가 아닙니다.');
+  if (!isVertical916) warnings.push(`세로 9:16이 아닙니다 (${seq.width}×${seq.height}).`);
+  if (dialogueCount === 0) warnings.push('대사 클립이 없습니다.');
+  if (bgmCount === 0) warnings.push('배경음 클립이 없습니다.');
+  if (subtitleCount === 0) warnings.push('자막이 없습니다.');
+  return {
+    isShorts: seq.kind === 'shorts',
+    width: seq.width,
+    height: seq.height,
+    isVertical916,
+    durationFrames: seq.target_duration.num,
+    dialogueCount,
+    sfxCount,
+    bgmCount,
+    subtitleCount,
+    guideTrackCount,
+    exportPreset: 'shorts_1080x1920',
+    warnings,
+  };
+}
+
 export function defaultShortsHumanChecks(): PendingHumanCheckItem[] {
   return [
     {

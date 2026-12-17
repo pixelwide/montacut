@@ -9,6 +9,7 @@ import {
   identityTransform,
   listEditableShortsAudioClips,
   resolveExportPresetPayload,
+  summarizeShortsWorkspace,
   validateClipAudioMixDraft,
 } from './u11Shorts';
 import type { JsonProject } from './types';
@@ -83,6 +84,39 @@ describe('U11a vertical 9:16 Shorts helpers', () => {
       'clp_sfx_hit',
       'clp_bgm',
     ]);
+  });
+
+  it('summarizes the vertical Shorts workspace for edit and export wiring', () => {
+    const proj = {
+      timeline: {
+        sequence: {
+          kind: 'shorts', width: 1080, height: 1920,
+          target_duration: { num: 450, timebase: 30, rate_den: 1 },
+        },
+        tracks: [
+          { track_id: 'v', kind: 'video' },
+          { track_id: 'd', kind: 'audio_dialogue' },
+          { track_id: 'b', kind: 'audio_bgm' },
+          { track_id: 'g', kind: 'audio_vocal_guide' },
+        ],
+        clips: [
+          { clip_id: 'c1', track_id: 'v' },
+          { clip_id: 'c2', track_id: 'd' },
+          { clip_id: 'c3', track_id: 'b' },
+        ],
+        subtitles: [{ subtitle_id: 's1' }, { subtitle_id: 's2' }],
+      },
+    } as unknown as JsonProject;
+    const sum = summarizeShortsWorkspace(proj);
+    expect(sum.isShorts).toBe(true);
+    expect(sum.isVertical916).toBe(true);
+    expect(sum.durationFrames).toBe(450);
+    expect(sum.dialogueCount).toBe(1);
+    expect(sum.bgmCount).toBe(1);
+    expect(sum.subtitleCount).toBe(2);
+    expect(sum.guideTrackCount).toBe(1);
+    expect(sum.exportPreset).toBe('shorts_1080x1920');
+    expect(sum.warnings).toEqual([]);
   });
 
   it('keeps S-01..S-05 human checks as PENDING_HUMAN_CHECK and preserves 9:16 safe bounds', () => {

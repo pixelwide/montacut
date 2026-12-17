@@ -22,6 +22,8 @@
     preRenderGate: PreRenderStatusDto;
     onCommand: (cmd: unknown) => void;
     onOutcome?: (resp: EditOutcomeResp) => void;
+    onOpenExport?: () => void;
+    onSelectSubtitle?: (subtitleId: string) => void;
     onStatusError?: (msg: string) => void;
     onImeCompositionStart: () => void;
     onImeCompositionEnd: () => void;
@@ -38,6 +40,8 @@
     preRenderGate,
     onCommand,
     onOutcome,
+    onOpenExport,
+    onSelectSubtitle,
     onStatusError,
     onImeCompositionStart,
     onImeCompositionEnd,
@@ -348,14 +352,32 @@
       {selectedClipIds}
       onOutcome={(resp) => onOutcome?.(resp)}
       onError={(msg) => onStatusError?.(msg)}
+      {onOpenExport}
     />
   {/if}
 
   <section class="card">
     <div class="row-head">
-      <h4>한글 자막 인라인 편집 (IME 3중 보호)</h4>
+      <h4>{project.timeline.sequence.kind === 'shorts' ? '쇼츠 자막 편집 · Safe Area' : '한글 자막 인라인 편집 (IME 3중 보호)'}</h4>
       <button type="button" class="btn" onclick={addSubtitleAtPlayhead}>+ 새 자막</button>
     </div>
+    {#if project.timeline.subtitles.length > 0}
+      <div class="subtitle-list" data-testid="subtitle-list">
+        {#each project.timeline.subtitles as sub (sub.subtitle_id)}
+          <button
+            type="button"
+            class="btn subtitle-item"
+            class:active={selectedSubtitle?.subtitle_id === sub.subtitle_id}
+            onclick={() => onSelectSubtitle?.(sub.subtitle_id)}
+          >
+            {sub.tl_range.start.num}f · {sub.text.slice(0, 18)}
+          </button>
+        {/each}
+      </div>
+    {/if}
+    {#if project.timeline.sequence.kind === 'shorts'}
+      <div class="empty">세로 화면 자막은 최대 3줄, 좌우 6%·상단 12%·하단 82% Safe Area 안에 둡니다. 적용 전 아래 검사로 확인하세요.</div>
+    {/if}
     {#if selectedSubtitle}
       <div class="kv"><span>자막 ID</span><code>{selectedSubtitle.subtitle_id}</code></div>
       <div class="io-grid">
@@ -603,5 +625,22 @@
   }
   .empty {
     color: #64748b;
+  }
+  .subtitle-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+  .subtitle-item {
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .subtitle-item.active {
+    border-color: #3b82f6;
+    color: #bfdbfe;
   }
 </style>
