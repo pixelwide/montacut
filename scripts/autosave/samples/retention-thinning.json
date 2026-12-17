@@ -1,0 +1,68 @@
+{
+  "projectId": "synthetic-retention-thinning",
+  "lastManualSaveRevision": 1,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 2, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "ret-001",
+      "createdAt": "2026-12-16T10:00:00Z",
+      "projectRevision": 1,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 101000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "ret-002",
+      "createdAt": "2026-12-16T11:10:00Z",
+      "projectRevision": 2,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 102000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "ret-003",
+      "createdAt": "2026-12-16T11:20:00Z",
+      "projectRevision": 3,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 103000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "ret-004",
+      "createdAt": "2026-12-16T11:35:00Z",
+      "projectRevision": 4,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 104000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "ret-005",
+      "createdAt": "2026-12-16T11:40:00Z",
+      "projectRevision": 5,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 105000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "ret-006",
+      "createdAt": "2026-12-16T12:00:00Z",
+      "projectRevision": 6,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 106000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    }
+  ]
+}

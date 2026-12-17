@@ -1,0 +1,38 @@
+{
+  "projectId": "synthetic-schema-incompatible",
+  "lastManualSaveRevision": 10,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "schema-001",
+      "createdAt": "2026-12-16T09:00:00Z",
+      "projectRevision": 10,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 130000,
+      "referencedMediaCount": 4,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "schema-002",
+      "createdAt": "2026-12-16T09:10:00Z",
+      "projectRevision": 11,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 131000,
+      "referencedMediaCount": 4,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "schema-003-future-schema",
+      "createdAt": "2026-12-16T09:20:00Z",
+      "projectRevision": 12,
+      "schemaVersion": 3,
+      "checksumMatches": true,
+      "sizeBytes": 135000,
+      "referencedMediaCount": 4,
+      "missingMediaCount": 0
+    }
+  ]
+}
