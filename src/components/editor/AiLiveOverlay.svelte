@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { aiCursorCycle } from '../../lib/editor/aiLive';
-  interface Props { mode: 'live' | 'background'; cursorCount: number; speed: number; }
-  let { mode, cursorCount, speed }: Props = $props();
+  import { aiCursorCycle, planCursorsFromEvents, type AiWorkEvent } from '../../lib/editor/aiLive';
+  interface Props { mode: 'live' | 'background'; cursorCount: number; speed: number; events?: AiWorkEvent[]; }
+  let { mode, cursorCount, speed, events = [] }: Props = $props();
   let step = $state(0);
   $effect(() => {
     if (mode !== 'live') return;
@@ -9,7 +9,8 @@
     const t = setInterval(() => { step += 1; }, ms);
     return () => clearInterval(t);
   });
-  const cursors = $derived(aiCursorCycle(step, cursorCount));
+  const cursors = $derived(events.length > 0 ? planCursorsFromEvents(events, cursorCount) : aiCursorCycle(step, cursorCount));
+  const lastEvent = $derived(events.length > 0 ? events[events.length - 1] : null);
 </script>
 
 {#if mode === 'live'}
@@ -20,7 +21,9 @@
         <span>{cursor.label}</span>
       </div>
     {/each}
-    <div class="ai-live-badge">AI 작업 실시간 보기 · 녹화/내보내기 가능</div>
+    <div class="ai-live-badge" data-testid="ai-live-badge">
+      AI 작업 실시간 보기{lastEvent ? ` · ${lastEvent.label}${lastEvent.clipId ? ` (${lastEvent.clipId})` : ''} · 이벤트 ${events.length}건` : ' · 녹화/내보내기 가능'}
+    </div>
   </div>
 {/if}
 

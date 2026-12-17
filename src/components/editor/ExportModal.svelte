@@ -60,6 +60,31 @@
   let httpStatus = $state<number | null>(null);
   let errText = $state<string | null>(null);
 
+  // Persist export settings across sessions (scripts/output-format serialize).
+  let settingsRestored = $state(false);
+  $effect(() => {
+    if (!settingsRestored) {
+      settingsRestored = true;
+      try {
+        const saved = JSON.parse(localStorage.getItem('montacut-export-settings') ?? 'null');
+        if (saved) {
+          if (['mp4', 'mov', 'gif'].includes(saved.format)) exportFormat = saved.format;
+          if (['16:9', '9:16', '1:1'].includes(saved.aspect)) exportAspect = saved.aspect;
+          if (saved.base) exportBase = saved.base;
+          if (saved.fps) exportFps = saved.fps;
+          if (saved.bitrate) exportBitrate = saved.bitrate;
+        }
+      } catch { /* keep defaults */ }
+      return;
+    }
+    try {
+      localStorage.setItem('montacut-export-settings', JSON.stringify({
+        format: exportFormat, aspect: exportAspect, base: exportBase,
+        fps: exportFps, bitrate: exportBitrate,
+      }));
+    } catch { /* storage unavailable */ }
+  });
+
   $effect(() => {
     if (open && sequenceKind === 'shorts' && preset === 'medium') {
       preset = 'shorts_1080x1920';
@@ -226,6 +251,7 @@
           <input type="number" min="1" max="200" bind:value={exportBitrate} disabled={running} /></label>
         <div class="export-summary" data-testid="export-settings-summary">
           {exportFormat.toUpperCase()} · {exportDims.width}×{exportDims.height} · {exportFps}fps · {exportBitrate}Mbps
+          <span data-testid="export-size-estimate">예상 약 {((exportBitrate * 60) / 8).toFixed(1)}MB/분</span>
           {#if exportFormat === 'gif'}
             <span data-testid="gif-export-note">GIF 계획: 최대 30초 · 960×960 · 50fps · 25MB, 2패스 팔레트 (scripts/gif-export)</span>
           {/if}

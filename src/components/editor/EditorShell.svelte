@@ -121,6 +121,25 @@
   let keymapModalOpen = $state(false);
   let storageModalOpen = $state(false);
   let aiViewMode = $state<'live' | 'background'>('background');
+  let aiEvents = $state<import('../../lib/editor/aiLive').AiWorkEvent[]>([]);
+  let aiEventSeq = 0;
+  function recordAiEvent(payload: unknown) {
+    aiEventSeq += 1;
+    void import('../../lib/editor/aiLive').then(({ classifyWorkEvent }) => {
+      const event = classifyWorkEvent(payload, aiEventSeq);
+      if (event) aiEvents = [...aiEvents.slice(-199), event];
+    });
+  }
+  async function exportAiRecording() {
+    const { buildRecordingExport } = await import('../../lib/editor/aiLive');
+    const blob = new Blob([buildRecordingExport(aiEvents, boot?.project.project_id ?? 'project')], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'montacut-ai-live-recording.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
   let aiCursorCount = $state(3);
   let aiSpeed = $state(1);
   let humanDrawerOpen = $state(false);
@@ -454,6 +473,7 @@
   }
 
   async function runCommand(cmd: unknown) {
+    recordAiEvent(cmd);
     try {
       const resp = await commitManualCommand(cmd);
       applyEditOutcome(resp);
@@ -463,6 +483,7 @@
   }
 
   async function runKeyboardIntent(intent: unknown) {
+    recordAiEvent(intent);
     try {
       const resp = await commitKeyboardIntent(intent);
       applyEditOutcome(resp);
@@ -472,6 +493,7 @@
   }
 
   async function runPointerIntent(intent: unknown) {
+    recordAiEvent(intent);
     try {
       const resp = await commitPointerIntent(intent);
       applyEditOutcome(resp);
@@ -1291,6 +1313,9 @@
           커서 <input type="number" min="1" max="6" bind:value={aiCursorCount} style="width:38px" />
           속도 <input type="number" min="0.25" max="4" step="0.25" bind:value={aiSpeed} style="width:48px" />
         </label>
+        <button type="button" class="tbtn" data-testid="export-ai-recording-btn" onclick={exportAiRecording} disabled={aiEvents.length === 0}>
+          AI 녹화 내보내기 ({aiEvents.length})
+        </button>
         <button
           type="button"
           class="tbtn"
@@ -1547,7 +1572,7 @@
       />
     {/if}
 
-    <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} />
+    <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} />
     <StorageSettingsModal open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
     <KeymapSettingsModal
       open={keymapModalOpen}

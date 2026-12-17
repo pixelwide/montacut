@@ -52,6 +52,30 @@
     });
     note = `전환 적용: ${transitionKind} ${transitionFrames}f`;
   }
+  // Text-edit session: undo/redo history for the overlay text
+  // (semantics mirror scripts/text-edit createTextEditSession).
+  let textHistory = $state<string[]>([]);
+  let textFuture = $state<string[]>([]);
+  function commitText(next: string) {
+    if (next === recipe.textOverlay.text) return;
+    textHistory = [...textHistory.slice(-49), recipe.textOverlay.text];
+    textFuture = [];
+    recipe = { ...recipe, textOverlay: { ...recipe.textOverlay, text: next.slice(0, 500) } };
+  }
+  function undoText() {
+    const prev = textHistory[textHistory.length - 1];
+    if (prev === undefined) return;
+    textHistory = textHistory.slice(0, -1);
+    textFuture = [recipe.textOverlay.text, ...textFuture];
+    recipe = { ...recipe, textOverlay: { ...recipe.textOverlay, text: prev } };
+  }
+  function redoText() {
+    const next = textFuture[0];
+    if (next === undefined) return;
+    textFuture = textFuture.slice(1);
+    textHistory = [...textHistory, recipe.textOverlay.text];
+    recipe = { ...recipe, textOverlay: { ...recipe.textOverlay, text: next } };
+  }
   const slider = (label: string) => label;
 </script>
 
@@ -145,7 +169,12 @@
 
     <div class="group">
       <strong>화면 텍스트</strong>
-      <input type="text" bind:value={recipe.textOverlay.text} placeholder="텍스트 입력" data-testid="text-overlay-input" />
+      <input type="text" value={recipe.textOverlay.text} maxlength="500"
+        oninput={(e) => commitText(e.currentTarget.value)}
+        placeholder="텍스트 입력" data-testid="text-overlay-input" />
+      <span data-testid="text-overlay-length">{recipe.textOverlay.text.length}/500</span>
+      <button type="button" data-testid="text-undo-btn" onclick={undoText} disabled={textHistory.length === 0}>실행 취소</button>
+      <button type="button" data-testid="text-redo-btn" onclick={redoText} disabled={textFuture.length === 0}>다시 실행</button>
       <div class="row">
         <label>크기 <input type="number" min="10" max="200" bind:value={recipe.textOverlay.sizePx} /></label>
         <label>색상 <input type="color" bind:value={recipe.textOverlay.color} /></label>
