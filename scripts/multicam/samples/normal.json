@@ -1,0 +1,27 @@
+{
+  "toleranceMs": 10,
+  "driftTolerancePpm": 500,
+  "reference": {
+    "id": "cam-a",
+    "fps": 30,
+    "startTimecodeFrame": 0,
+    "lengthFrames": 300,
+    "sampleRate": 48000
+  },
+  "candidates": [
+    {
+      "id": "cam-b",
+      "fps": 30,
+      "startTimecodeFrame": 0,
+      "lengthFrames": 300,
+      "sampleRate": 48000,
+      "locked": false,
+      "markers": [
+        [1.0, 1.002],
+        [3.0, 3.003],
+        [5.0, 5.001],
+        [7.0, 7.002]
+      ]
+    }
+  ]
+}
