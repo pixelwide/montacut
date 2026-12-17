@@ -13,6 +13,7 @@
     xToFrame,
   } from '../../lib/editor/timelineMath';
   import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
+  import { filmstripFrames, planClipStrip, resamplePeaks } from '../../lib/editor/clipStrip';
   import {
     formatClipAccessibleLabel,
     moveTimelineClipSelection,
@@ -96,6 +97,18 @@
   let viewportWidthPx = $state(960);
   let scrubbing = $state(false);
   let waveformPeaks = $state<Record<string, Array<[number, number]>>>({});
+  let clipHeightPx = $state(56);
+  const seqAspect = $derived(
+    project.timeline.sequence.height > 0
+      ? project.timeline.sequence.width / project.timeline.sequence.height
+      : 16 / 9,
+  );
+  function stripPlan(clipWidthPx: number) {
+    return planClipStrip({ clipWidthPx, clipHeightPx, pxPerSec, aspectRatio: seqAspect });
+  }
+  function thumbUrl(frame: number): string {
+    return `/api/preview/frame.png?timeline_frame=${frame}&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=`;
+  }
 
   // Magnetic toggle preview state (DR-01 explicit confirmation)
   let magneticPreview = $state<{
@@ -643,6 +656,11 @@
         스냅 {snapEnabled ? 'ON' : 'OFF'}
       </button>
       <span class="lod-pill">Zoom {pxPerSec.toFixed(0)}px/s · LOD {currentLod}</span>
+      <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
+        클립 높이
+        <input type="range" min="36" max="96" step="4" bind:value={clipHeightPx} data-testid="clip-height-slider" />
+        {clipHeightPx}px
+      </label>
     </div>
 
     <div class="tool-group">
@@ -848,6 +866,7 @@
     {#each sortedTracks as track (track.track_id)}
       <div
         class="tl-row"
+        style="min-height:{clipHeightPx + 8}px"
         class:active-track={selectedTrackId === track.track_id}
         ondragover={(e) => e.preventDefault()}
         ondrop={(e) => handleTrackDrop(e, track)}
@@ -923,6 +942,7 @@
               {@const lock = clipLockStrength(clip)}
               {@const rightAdj = adjacentRightClip(clip)}
               {@const peaks = waveformPeaks[`${clip.clip_id}:${currentLod}`]}
+              {@const plan = stripPlan(cw)}
               <div
                 class="clip-box"
                 class:selected={selectedClipIds.includes(clip.clip_id)}
@@ -953,13 +973,37 @@
                   {/if}
                 </div>
 
+                {#if track.kind.startsWith('video')}
+                  <div
+                    class="filmstrip"
+                    data-testid="clip-filmstrip"
+                    data-thumb-count={plan.thumbCount}
+                    data-strip-mode={plan.mode}
+                    style="height:{plan.thumbHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (idx)}
+                      <span class="thumb-slot" style="width:{plan.thumbWidthPx}px">
+                        <img src={thumbUrl(frame)} alt="" loading="lazy" draggable="false" />
+                      </span>
+                    {/each}
+                  </div>
+                {/if}
                 {#if peaks && peaks.length > 0}
-                  <div class="wf-strip">
-                    {#each peaks.slice(0, 64) as [mn, mx], idx (idx)}
+                  <div
+                    class="wf-strip"
+                    data-testid="clip-waveform"
+                    data-bar-count={plan.waveformBarCount}
+                    style="height:{plan.waveformHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each resamplePeaks(peaks, plan.waveformBarCount) as [mn, mx], idx (idx)}
                       {@const hPct = Math.min(100, Math.max(6, Math.round(((mx - mn) / 65536) * 100)))}
                       <span class="wf-bar" style="height:{hPct}%"></span>
                     {/each}
                   </div>
+                {:else if track.kind.startsWith('audio')}
+                  <div class="wf-strip wf-loading" style="height:{plan.waveformHeightPx}px" aria-hidden="true"></div>
                 {/if}
 
                 <!-- Right Trim Handle or Roll Seam -->
@@ -1411,6 +1455,35 @@
   .lock-tag.ai {
     background: #0c4a6e;
     color: #bae6fd;
+  }
+  .height-ctl {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: #94a3b8;
+  }
+  .filmstrip {
+    display: flex;
+    gap: 1px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: repeating-linear-gradient(45deg, #16233a, #16233a 8px, #1b2c47 8px, #1b2c47 16px);
+  }
+  .thumb-slot {
+    flex: 0 0 auto;
+    height: 100%;
+    overflow: hidden;
+  }
+  .thumb-slot img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+  }
+  .wf-loading {
+    background: repeating-linear-gradient(90deg, rgba(96,165,250,0.25) 0 2px, transparent 2px 6px);
   }
   .wf-strip {
     height: 16px;
