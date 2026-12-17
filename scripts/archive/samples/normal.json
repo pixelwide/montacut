@@ -1,0 +1,83 @@
+{
+  "manifest": [
+    {
+      "path": "projects/main.montacut.json",
+      "kind": "project",
+      "size": 1200,
+      "sha256": "1d41ccf13d8c083aac37c4dacafa7c07edea5a73c92f0c7a31ba402f11208236",
+      "refs": [],
+      "required": true
+    },
+    {
+      "path": "media/raw/clip-001.mp4",
+      "kind": "media",
+      "size": 48000,
+      "sha256": "bc21eac6cf7bf5a411a9d6daa6bcce6cb24a5acfa0d99ca95f37bdd195f02380",
+      "refs": [],
+      "required": true
+    },
+    {
+      "path": "proxies/clip-001.proxy.mp4",
+      "kind": "proxy",
+      "size": 9000,
+      "sha256": "3fd86685b9a2115f9e7f6d3d472dbeb0914f1c3a8ae3c1e065d8727d9a381a0e",
+      "refs": [
+        "media/raw/clip-001.mp4"
+      ],
+      "required": false
+    },
+    {
+      "path": "renders/final.mp4",
+      "kind": "render",
+      "size": 25000,
+      "sha256": "e3c1cff53b9663805cf130e636b31e1348c57822459fc8fcaf07ca4cc453af23",
+      "refs": [
+        "projects/main.montacut.json"
+      ],
+      "required": false
+    },
+    {
+      "path": "cache/thumb-001.jpg",
+      "kind": "cache",
+      "size": 200,
+      "sha256": "3af2c2e47c2c861637141624c46b4e9035a8580c7e8d2ac16cc5ecca7644ea70",
+      "refs": [],
+      "required": false
+    }
+  ],
+  "snapshots": [
+    {
+      "path": "projects/main.montacut.json",
+      "size": 1200,
+      "sha256": "1d41ccf13d8c083aac37c4dacafa7c07edea5a73c92f0c7a31ba402f11208236"
+    },
+    {
+      "path": "media/raw/clip-001.mp4",
+      "size": 48000,
+      "sha256": "bc21eac6cf7bf5a411a9d6daa6bcce6cb24a5acfa0d99ca95f37bdd195f02380"
+    },
+    {
+      "path": "proxies/clip-001.proxy.mp4",
+      "size": 9000,
+      "sha256": "3fd86685b9a2115f9e7f6d3d472dbeb0914f1c3a8ae3c1e065d8727d9a381a0e"
+    },
+    {
+      "path": "renders/final.mp4",
+      "size": 25000,
+      "sha256": "e3c1cff53b9663805cf130e636b31e1348c57822459fc8fcaf07ca4cc453af23"
+    },
+    {
+      "path": "cache/thumb-001.jpg",
+      "size": 200,
+      "sha256": "3af2c2e47c2c861637141624c46b4e9035a8580c7e8d2ac16cc5ecca7644ea70"
+    }
+  ],
+  "config": {
+    "allowMissingCache": true,
+    "sizeTolerance": 0,
+    "strictSize": false,
+    "ignoreOrphanPrefixes": [
+      "cache/"
+    ]
+  }
+}
