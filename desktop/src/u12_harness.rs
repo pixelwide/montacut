@@ -2449,7 +2449,9 @@ pub fn run_u12_e2e(
             dual_verify: Some(true),
             verify_replay: Some(true),
             compare_preview: Some(true),
-        },
+        export_settings: None,
+        effect_recipes: None,
+},
     );
 
     let a01_ok = long_violations.is_empty()

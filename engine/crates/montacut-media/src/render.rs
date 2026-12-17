@@ -1,6 +1,7 @@
 //! Deterministic local FFmpeg filter graph compilation and dual MP4+WAV rendering.
 
 use crate::codec_profile::{CodecBackend, probe_available_encoders, select_hw_encoder};
+use crate::effect_render::EffectRenderPlan;
 use crate::probe::{hash_file_streaming, probe_media_file};
 use crate::recipe::{
     CompareMode, RenderPlan, build_render_plan, build_render_recipe, compute_transform_layout,
@@ -89,7 +90,11 @@ fn rational_seconds_str(frames: i64, fps_num: u32, fps_den: u32) -> String {
     )
 }
 
-fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScripts, MediaError> {
+fn compile_scripts(
+    plan: &RenderPlan,
+    media_root: &Path,
+    effect_plan: Option<&EffectRenderPlan>,
+) -> Result<CompiledScripts, MediaError> {
     // Deduplicate input files cleanly, mapping rel_path -> FFmpeg input index, and cache video dimensions.
     let mut path_to_idx: BTreeMap<String, usize> = BTreeMap::new();
     let mut input_paths: Vec<PathBuf> = Vec::new();
@@ -293,8 +298,14 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
             }
         };
 
+        // Per-clip effect filters (color/style/chroma/sticker/text recipe).
+        let effect_stage = effect_plan
+            .and_then(|ep| ep.filters_for_clip(&seg.clip_id))
+            .filter(|f| !f.is_empty())
+            .map(|f| format!(",{}", f.join(",")))
+            .unwrap_or_default();
         vlines.push(format!(
-            "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}"
+            "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}{effect_stage},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}"
         ));
         concat_labels.push(vlabel);
         tl_cursor = seg.tl_end_frame;
@@ -314,7 +325,10 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
         concat_labels.push(tail_label);
     }
 
-    let base_out_label = if plan.subtitle_segments.is_empty() {
+    let effect_overlays: Vec<crate::effect_render::ClipTextOverlay> = effect_plan
+        .map(|ep| ep.text_overlays.clone())
+        .unwrap_or_default();
+    let base_out_label = if plan.subtitle_segments.is_empty() && effect_overlays.is_empty() {
         "[vout]"
     } else {
         "[vbase]"
@@ -335,19 +349,23 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
         ));
     }
 
-    let mut subtitle_overlays = Vec::with_capacity(plan.subtitle_segments.len());
-    if !plan.subtitle_segments.is_empty() {
+    // PNG overlays: subtitles first, then effect text/sticker overlays.
+    // Input indices follow the media inputs + the WAV input (+1).
+    let mut subtitle_overlays =
+        Vec::with_capacity(plan.subtitle_segments.len() + effect_overlays.len());
+    if !plan.subtitle_segments.is_empty() || !effect_overlays.is_empty() {
         let mut cur_label = "[vbase]".to_string();
-        for (i, sub) in plan.subtitle_segments.iter().enumerate() {
+        let total_overlays = plan.subtitle_segments.len() + effect_overlays.len();
+        let mut overlay_idx = 0usize;
+        for sub in plan.subtitle_segments.iter() {
             let raster = rasterize_subtitle_png(&sub.text, plan.width, plan.height)
                 .map_err(MediaError::ProbeParse)?;
-            let sub_input_idx = input_paths.len() + 1 + i;
+            let sub_input_idx = input_paths.len() + 1 + overlay_idx;
             let end_inclusive = (sub.tl_end_frame - 1).max(sub.tl_start_frame);
-            let is_last = i + 1 == plan.subtitle_segments.len();
-            let next_label = if is_last {
+            let next_label = if overlay_idx + 1 == total_overlays {
                 "[vout_sub]".to_string()
             } else {
-                format!("[vsub_{i}]")
+                format!("[vsub_{overlay_idx}]")
             };
             vlines.push(format!(
                 "{cur_label}[{sub_input_idx}:v]overlay=0:0:enable='between(n,{},{})':eof_action=repeat:format=yuv420{next_label}",
@@ -357,11 +375,49 @@ fn compile_scripts(plan: &RenderPlan, media_root: &Path) -> Result<CompiledScrip
                 png_bytes: raster.png_bytes,
             });
             cur_label = next_label;
+            overlay_idx += 1;
+        }
+        for ov in effect_overlays.iter() {
+            // Overlay spans the clip's timeline range.
+            let seg = plan
+                .video_segments
+                .iter()
+                .find(|seg| seg.clip_id == ov.clip_id);
+            let (start_f, end_f) = match seg {
+                Some(seg) => (seg.tl_start_frame, (seg.tl_end_frame - 1).max(seg.tl_start_frame)),
+                None => (0, (plan.total_frames - 1).max(0)),
+            };
+            let raster = rasterize_subtitle_png(&ov.text, plan.width, plan.height)
+                .map_err(MediaError::ProbeParse)?;
+            let sub_input_idx = input_paths.len() + 1 + overlay_idx;
+            let next_label = if overlay_idx + 1 == total_overlays {
+                "[vout_sub]".to_string()
+            } else {
+                format!("[vsub_{overlay_idx}]")
+            };
+            vlines.push(format!(
+                "{cur_label}[{sub_input_idx}:v]overlay=0:0:enable='between(n,{start_f},{end_f})':eof_action=repeat:format=yuv420{next_label}"
+            ));
+            subtitle_overlays.push(CompiledSubtitleOverlay {
+                png_bytes: raster.png_bytes,
+            });
+            cur_label = next_label;
+            overlay_idx += 1;
         }
         vlines.push(format!(
             "{cur_label}setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS[vout]",
             plan.total_frames
         ));
+    }
+
+    // Export-settings output stage (resolution/aspect/fps) after concat.
+    if let Some(ep) = effect_plan {
+        // Rename the current [vout] producer to [vfx], then scale/fps to [vout].
+        if let Some(last) = vlines.iter_mut().rev().find(|l| l.ends_with("[vout]")) {
+            let trimmed = last.trim_end_matches("[vout]").to_string();
+            *last = format!("{trimmed}[vfx]");
+            vlines.push(format!("[vfx]{},format=yuv420p[vout]", ep.output_filter));
+        }
     }
 
     Ok(CompiledScripts {
@@ -404,7 +460,33 @@ pub fn render_project_local(
 ) -> Result<RenderArtifact, MediaError> {
     let recipe = build_render_recipe(project)?;
     execute_render(
-        project, &recipe, media_root, out_mp4, out_wav, out_recipe, options,
+        project, &recipe, media_root, out_mp4, out_wav, out_recipe, options, None,
+    )
+}
+
+/// Renders with an effect/export-settings plan (UI or AI recipe JSON).
+/// `None`-equivalent behavior is `render_project_local`; with a plan, per-clip
+/// effect filters and the output resolution/fps/bitrate/container apply.
+#[allow(clippy::too_many_arguments)]
+pub fn render_project_local_with_effects(
+    project: &Project,
+    media_root: &Path,
+    out_mp4: &Path,
+    out_wav: &Path,
+    out_recipe: Option<&Path>,
+    options: RenderOptions,
+    effect_plan: Option<&EffectRenderPlan>,
+) -> Result<RenderArtifact, MediaError> {
+    let recipe = build_render_recipe(project)?;
+    execute_render(
+        project,
+        &recipe,
+        media_root,
+        out_mp4,
+        out_wav,
+        out_recipe,
+        options,
+        effect_plan,
     )
 }
 
@@ -425,9 +507,10 @@ pub fn replay_recipe_local(
             recipe.recipe_hash, computed
         )));
     }
-    execute_render(project, recipe, media_root, out_mp4, out_wav, None, options)
+    execute_render(project, recipe, media_root, out_mp4, out_wav, None, options, None)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn execute_render(
     project: &Project,
     recipe: &RenderRecipe,
@@ -436,9 +519,10 @@ fn execute_render(
     out_wav: &Path,
     out_recipe: Option<&Path>,
     options: RenderOptions,
+    effect_plan: Option<&EffectRenderPlan>,
 ) -> Result<RenderArtifact, MediaError> {
     let plan = build_render_plan(project, recipe, media_root, options.compare_mode)?;
-    let scripts = compile_scripts(&plan, media_root)?;
+    let scripts = compile_scripts(&plan, media_root, effect_plan)?;
     let hw_backend = match options.compare_mode {
         CompareMode::HwDecodeExact => {
             let available = probe_available_encoders()?;
@@ -631,12 +715,25 @@ fn execute_render(
         "+bitexact".into(),
         "-map_metadata".into(),
         "-1".into(),
-        "-movflags".into(),
-        "+faststart".into(),
-        "-f".into(),
-        "mp4".into(),
-        tmp_mp4.to_string_lossy().into_owned(),
     ]);
+    // Export settings (fps/bitrate/container) when a plan is present;
+    // canonical bitexact defaults otherwise.
+    match effect_plan {
+        Some(ep) if ep.format != "gif" => {
+            for arg in &ep.encode_args {
+                mp4_args.push(arg.clone());
+            }
+        }
+        _ => {
+            mp4_args.extend([
+                "-movflags".into(),
+                "+faststart".into(),
+                "-f".into(),
+                "mp4".into(),
+            ]);
+        }
+    }
+    mp4_args.push(tmp_mp4.to_string_lossy().into_owned());
 
     let mp4_refs: Vec<&str> = mp4_args.iter().map(|s| s.as_str()).collect();
     if let Err(e) = run_tool("ffmpeg", &mp4_refs) {

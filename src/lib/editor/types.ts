@@ -494,6 +494,17 @@ export interface LocalRenderRequest {
   dual_verify?: boolean;
   verify_replay?: boolean;
   compare_preview?: boolean;
+  /** Output settings applied by the engine render (format/aspect/size/fps/bitrate). */
+  export_settings?: {
+    format: 'mp4' | 'mov' | 'gif';
+    aspect: '16:9' | '9:16' | '1:1';
+    width: number;
+    height: number;
+    fps: number;
+    bitrate_mbps: number;
+  };
+  /** Per-clip effect recipes (same JSON an AI caller sends to the API). */
+  effect_recipes?: import('./effectPlan').EffectRecipe[];
 }
 
 export interface LocalRenderResponse {

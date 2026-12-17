@@ -843,7 +843,9 @@ pub fn run_chorus_edit_and_negatives(
             dual_verify: Some(false),
             verify_replay: Some(false),
             compare_preview: Some(false),
-        },
+        export_settings: None,
+        effect_recipes: None,
+},
     );
     let zero_files = !neg_out_dir.join("sw_bitexact_a.mp4").exists()
         && !neg_out_dir.join("sw_bitexact_a.wav").exists();
@@ -1078,7 +1080,9 @@ pub fn run_u08_chorus_e2e(
             dual_verify: Some(true),
             verify_replay: Some(true),
             compare_preview: Some(true),
-        },
+        export_settings: None,
+        effect_recipes: None,
+},
     );
 
     // A-07b: HwDecodeExact dual render + 0f preview comparison.
@@ -1096,7 +1100,9 @@ pub fn run_u08_chorus_e2e(
             dual_verify: Some(true),
             verify_replay: Some(false),
             compare_preview: Some(true),
-        },
+        export_settings: None,
+        effect_recipes: None,
+},
     );
 
     let after_hashes = snapshot_asset_hashes(copy_root, &v0_project)?;

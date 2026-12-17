@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultEffectRecipe, exportDimensions, normalizeEffectRecipe, previewCssFilter, renderFilterPlan } from './effectPlan';
+import { buildExportRenderPlan, defaultEffectRecipe, exportDimensions, normalizeEffectRecipe, previewCssFilter, renderFilterPlan, type ExportSettings } from './effectPlan';
 
 describe('effect recipe (AI-callable, deterministic)', () => {
   it('same recipe gives same preview and render plan', () => {
@@ -21,5 +21,36 @@ describe('effect recipe (AI-callable, deterministic)', () => {
     expect(exportDimensions('16:9', 1920)).toEqual({ width: 1920, height: 1080 });
     expect(exportDimensions('9:16', 1920)).toEqual({ width: 1080, height: 1920 });
     expect(exportDimensions('1:1', 1080)).toEqual({ width: 1080, height: 1080 });
+  });
+  it('render plan covers style/chroma/sticker/text with real ffmpeg filters', () => {
+    const r = defaultEffectRecipe('c3');
+    r.style = '필름'; r.styleStrength = 0.5;
+    r.chroma.enabled = true;
+    r.sticker.label = '⭐';
+    r.textOverlay.text = '안녕: 세상';
+    const joined = renderFilterPlan(r).join(',');
+    expect(joined).toContain('noise=alls=9');
+    expect(joined).toContain('chromakey=0x00ff00:0.350:0.200');
+    expect(joined).toContain('despill=');
+    expect(joined).not.toContain('drawtext');
+    const plan = buildExportRenderPlan(
+      { format: 'mp4', aspect: '16:9', width: 1920, height: 1080, fps: 30, bitrateMbps: 16 }, [r]);
+    expect(plan.textOverlays).toEqual([
+      { clipId: 'c3', kind: 'sticker', text: '⭐' },
+      { clipId: 'c3', kind: 'text', text: '안녕: 세상' },
+    ]);
+    expect(joined).not.toContain('style:');
+  });
+  it('export render plan is deterministic regardless of recipe order', () => {
+    const settings: ExportSettings = { format: 'mov', aspect: '9:16', width: 1080, height: 1920, fps: 60, bitrateMbps: 8 };
+    const a = buildExportRenderPlan(settings, [defaultEffectRecipe('c2'), defaultEffectRecipe('c1')]);
+    const b = buildExportRenderPlan(settings, [defaultEffectRecipe('c1'), defaultEffectRecipe('c2')]);
+    expect(a).toEqual(b);
+    expect(a.outputFilter).toContain('scale=w=1080:h=1920');
+    expect(a.outputFilter).toContain('fps=60');
+    expect(a.encodeArgs).toContain('8000k');
+    expect(a.encodeArgs.join(' ')).toContain('-f mov');
+    const other = buildExportRenderPlan({ ...settings, format: 'mp4' }, []);
+    expect(other.planHash).not.toBe(a.planHash);
   });
 });

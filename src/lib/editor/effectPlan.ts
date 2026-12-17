@@ -69,14 +69,43 @@ export function previewCssFilter(r: EffectRecipe): string {
   const hue = c.temperature * -18 + c.tint * 12 + (r.style === '텔레비전' ? 8 * r.styleStrength : 0);
   return `brightness(${(1 + c.brightness).toFixed(3)}) contrast(${(1 + c.contrast).toFixed(3)}) saturate(${Math.max(0, 1 + c.saturation + styleSat).toFixed(3)}) sepia(${sepia.toFixed(3)}) hue-rotate(${hue.toFixed(1)}deg)`;
 }
-/** Deterministic ffmpeg filter plan for render (AI recipe). */
+function escapeFilterValue(s: string): string {
+  return s.replace(/[\\':,;\[\]=%]/g, (ch) => `\\${ch}`);
+}
+function styleFilters(style: string, strength: number): string[] {
+  const k = clamp(strength, 0, 1);
+  if (k <= 0) return [];
+  const f = (v: number) => v.toFixed(3);
+  switch (style) {
+    case '흑백': return [`hue=s=${f(1 - k)}`];
+    case '빈티지': return [
+      `colorchannelmixer=rr=${f(1 - 0.107 * k)}:rg=${f(0.769 * k)}:rb=${f(0.189 * k)}:gr=${f(0.349 * k)}:gg=${f(1 - 0.314 * k)}:gb=${f(0.168 * k)}:br=${f(0.272 * k)}:bg=${f(0.534 * k)}:bb=${f(1 - 0.869 * k)}`,
+      `vignette=angle=${f(0.6 * k)}`,
+    ];
+    case '필름': return [`noise=alls=${Math.round(18 * k)}:allf=t`, `vignette=angle=${f(0.45 * k)}`];
+    case '90년대': return [`noise=alls=${Math.round(26 * k)}:allf=t+u`, `eq=saturation=${f(1 - 0.25 * k)}`];
+    case '텔레비전': return [`hue=h=${f(8 * k)}`, `eq=contrast=${f(1 + 0.12 * k)}`];
+    case '네온': return [`eq=saturation=${f(1 + 0.5 * k)}:contrast=${f(1 + 0.1 * k)}`, `unsharp=5:5:${f(0.8 * k)}`];
+    default: return [];
+  }
+}
+/**
+ * Deterministic ffmpeg filter plan for render (AI recipe). Mirrors
+ * engine/crates/montacut-media/src/effect_render.rs clip_effect_filters:
+ * same recipe JSON => same filter list in preview tooling and engine render.
+ */
 export function renderFilterPlan(r: EffectRecipe): string[] {
   const c = effectiveColor(r);
   const plan = [`eq=brightness=${c.brightness.toFixed(3)}:contrast=${(1 + c.contrast).toFixed(3)}:saturation=${Math.max(0, 1 + c.saturation).toFixed(3)}`];
-  if (c.temperature !== 0 || c.tint !== 0) plan.push(`colortemperature=temperature=${Math.round(6500 - c.temperature * 2500)}`);
-  if (c.lut) plan.push(`lut3d=file=${c.lut}`);
-  if (r.chroma.enabled) plan.push(`chromakey=${r.chroma.keyColor.replace('#', '0x')}:${r.chroma.tolerance.toFixed(2)}:${r.chroma.edgeSoftness.toFixed(2)}`);
-  if (r.style !== '없음' && r.styleStrength > 0) plan.push(`style:${r.style}@${r.styleStrength.toFixed(2)}`);
+  if (c.temperature !== 0) plan.push(`colortemperature=temperature=${Math.round(6500 - c.temperature * 2500)}`);
+  if (c.tint !== 0) plan.push(`hue=h=${(c.tint * 12).toFixed(3)}`);
+  if (c.lut.trim()) plan.push(`lut3d=file=${escapeFilterValue(c.lut.trim())}`);
+  if (r.chroma.enabled) {
+    const key = r.chroma.keyColor.replace('#', '') || '00ff00';
+    plan.push(`chromakey=0x${key}:${clamp(r.chroma.tolerance, 0, 1).toFixed(3)}:${clamp(r.chroma.edgeSoftness, 0, 1).toFixed(3)}`);
+    if (r.chroma.spill > 0) plan.push(`despill=type=green:mix=${clamp(r.chroma.spill, 0, 1).toFixed(3)}:expand=0`);
+  }
+  plan.push(...styleFilters(r.style, r.styleStrength));
   return plan;
 }
 export interface ExportSettings { format: 'mp4' | 'mov' | 'gif'; aspect: '16:9' | '9:16' | '1:1'; width: number; height: number; fps: number; bitrateMbps: number; }
@@ -85,4 +114,58 @@ export function exportDimensions(aspect: ExportSettings['aspect'], base: number)
   if (aspect === '9:16') return { width: Math.round((b * 9) / 16 / 2) * 2, height: b };
   if (aspect === '1:1') return { width: b, height: b };
   return { width: b, height: Math.round((b * 9) / 16 / 2) * 2 };
+}
+
+export interface ExportRenderPlan {
+  format: ExportSettings['format'];
+  width: number; height: number; fps: number; bitrateKbps: number;
+  outputFilter: string;
+  encodeArgs: string[];
+  clipFilters: { clipId: string; filters: string[] }[];
+  textOverlays: { clipId: string; kind: 'text' | 'sticker'; text: string }[];
+  planHash: string;
+}
+function fnv1aHex(text: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash ^= BigInt(byte);
+    hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return hash.toString(16).padStart(16, '0');
+}
+/**
+ * Deterministic export+effect render plan (AI-callable): same settings and
+ * same recipes (any input order) => identical plan and planHash. The engine
+ * builds the same plan from the same JSON in effect_render.rs.
+ */
+export function buildExportRenderPlan(settings: ExportSettings, recipes: EffectRecipe[]): ExportRenderPlan {
+  const width = Math.max(144, Math.min(7680, Math.round(settings.width))) & ~1;
+  const height = Math.max(144, Math.min(7680, Math.round(settings.height))) & ~1;
+  const fps = Math.max(1, Math.min(120, Math.round(settings.fps)));
+  const bitrateKbps = Math.round(clamp(settings.bitrateMbps, 0.1, 200) * 1000);
+  const byClip = new Map<string, string[]>();
+  for (const r of recipes) byClip.set(r.clipId, renderFilterPlan(normalizeEffectRecipe(r)));
+  const clipFilters = [...byClip.entries()].sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([clipId, filters]) => ({ clipId, filters }));
+  // Text/sticker render as PNG overlays in the engine (no drawtext locally).
+  const textOverlays = recipes.flatMap((r) => [
+    ...(r.textOverlay.text.trim() ? [{ clipId: r.clipId, kind: 'text' as const, text: r.textOverlay.text.trim() }] : []),
+    ...(r.sticker.label.trim() ? [{ clipId: r.clipId, kind: 'sticker' as const, text: r.sticker.label.trim() }] : []),
+  ]).sort((a, b) => (a.clipId < b.clipId ? -1 : a.clipId > b.clipId ? 1 : a.kind < b.kind ? -1 : 1));
+  const outputFilter = `scale=w=${width}:h=${height}:flags=bicubic+accurate_rnd+bitexact,setsar=1,fps=${fps}:round=near`;
+  const encodeArgs = ['-r', String(fps), '-b:v', `${bitrateKbps}k`, '-maxrate', `${bitrateKbps}k`, '-bufsize', `${bitrateKbps * 2}k`];
+  if (settings.format === 'mov') encodeArgs.push('-f', 'mov');
+  else if (settings.format === 'gif') encodeArgs.push('-an', '-f', 'gif');
+  else encodeArgs.push('-movflags', '+faststart', '-f', 'mp4');
+  const canonical = `${settings.format}|${width}x${height}|${fps}|${bitrateKbps}|${outputFilter}`
+    + clipFilters.map((c) => `|${c.clipId}=${c.filters.join(',')}`).join('')
+    + textOverlays.map((o) => `|${o.clipId}:${o.kind}=${o.text}`).join('');
+  return { format: settings.format, width, height, fps, bitrateKbps, outputFilter, encodeArgs, clipFilters, textOverlays, planHash: fnv1aHex(canonical) };
+}
+/** Saved effect recipes (EffectsPanel localStorage), for render requests. */
+export function loadSavedEffectRecipes(): EffectRecipe[] {
+  try {
+    const all = JSON.parse(localStorage.getItem('montacut-effect-recipes') ?? '{}') as Record<string, EffectRecipe>;
+    return Object.values(all).map((r) => normalizeEffectRecipe({ ...defaultEffectRecipe(r.clipId), ...r }));
+  } catch { return []; }
 }

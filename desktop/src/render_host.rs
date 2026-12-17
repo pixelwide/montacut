@@ -7,7 +7,12 @@ use montacut_ir::synthetic::wav_bytes;
 use montacut_media::MediaError;
 use montacut_media::probe::hash_file_streaming;
 use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
-use montacut_media::render::{EncodePreset, RenderOptions, render_project_local, replay_recipe_local};
+use montacut_media::effect_render::{
+    EffectRecipeInput, ExportSettingsInput, build_effect_render_plan,
+};
+use montacut_media::render::{
+    EncodePreset, RenderOptions, render_project_local, render_project_local_with_effects, replay_recipe_local,
+};
 use montacut_media::verify::{
     VerifyRenderConfig, VerifyRenderReport, extract_wav_pcm_bytes, verify_render_pair,
 };
@@ -63,6 +68,12 @@ pub struct LocalRenderRequest {
     pub dual_verify: Option<bool>,
     pub verify_replay: Option<bool>,
     pub compare_preview: Option<bool>,
+    /// Export settings (format/aspect/resolution/fps/bitrate) for the render.
+    #[serde(default)]
+    pub export_settings: Option<ExportSettingsInput>,
+    /// Per-clip effect recipes; same JSON an AI caller sends to the API.
+    #[serde(default)]
+    pub effect_recipes: Option<Vec<EffectRecipeInput>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -964,14 +975,57 @@ pub fn execute_local_render(
         compare_mode: mode,
         preset,
     };
+    // Deterministic effect/export plan from UI or AI recipe JSON.
+    let effect_plan = match (&req.export_settings, &req.effect_recipes) {
+        (Some(settings), recipes) => {
+            match build_effect_render_plan(settings, recipes.as_deref().unwrap_or(&[])) {
+                Ok(plan) => Some(plan),
+                Err(e) => {
+                    return (
+                        400,
+                        LocalRenderResponse {
+                            ok: false,
+                            blocked: false,
+                            compare_mode: mode.as_str().into(),
+                            preset: preset.as_str().into(),
+                            out_dir: out_dir.to_string_lossy().into_owned(),
+                            run_a_mp4: String::new(),
+                            run_a_wav: String::new(),
+                            run_b_mp4: None,
+                            run_b_wav: None,
+                            recipe_path: recipe_path.to_string_lossy().into_owned(),
+                            recipe_hash: String::new(),
+                            mp4_sha256: String::new(),
+                            wav_sha256: String::new(),
+                            mp4_bytes_equal: None,
+                            wav_bytes_equal: None,
+                            decoded_video_framemd5_equal: None,
+                            decoded_audio_pcm_equal: None,
+                            master_pcm_max_abs_diff: None,
+                            nb_frames: None,
+                            wav_sample_count: None,
+                            replay_matches_run_a: None,
+                            preview_vs_output: None,
+                            verify_report: None,
+                            diagnostics: gate_diags,
+                            elapsed_ms: t0.elapsed().as_millis() as u64,
+                            error: Some(format!("export settings: {e}")),
+                        },
+                    );
+                }
+            }
+        }
+        (None, _) => None,
+    };
 
-    let art_a = match render_project_local(
+    let art_a = match render_project_local_with_effects(
         project,
         media_root,
         &run_a_mp4,
         &run_a_wav,
         Some(&recipe_path),
         opts.clone(),
+        effect_plan.as_ref(),
     ) {
         Ok(a) => a,
         Err(e) => {
@@ -1017,7 +1071,15 @@ pub fn execute_local_render(
     if req.dual_verify.unwrap_or(true) {
         let rb_mp4 = out_dir.join(format!("{mode_tag}_b.mp4"));
         let rb_wav = out_dir.join(format!("{mode_tag}_b.wav"));
-        match render_project_local(project, media_root, &rb_mp4, &rb_wav, None, opts.clone()) {
+        match render_project_local_with_effects(
+            project,
+            media_root,
+            &rb_mp4,
+            &rb_wav,
+            None,
+            opts.clone(),
+            effect_plan.as_ref(),
+        ) {
             Ok(_) => {
                 run_b_mp4_path = Some(rb_mp4.clone());
                 run_b_wav_path = Some(rb_wav.clone());
@@ -1065,7 +1127,21 @@ pub fn execute_local_render(
     if req.verify_replay.unwrap_or(false) && err_msg.is_none() {
         let rep_mp4 = out_dir.join(format!("{mode_tag}_replay.mp4"));
         let rep_wav = out_dir.join(format!("{mode_tag}_replay.wav"));
-        match replay_recipe_local(project, &recipe, media_root, &rep_mp4, &rep_wav, opts) {
+        // With an effect/export plan, replay re-renders with the same plan
+        // (recipe-only replay would not reproduce effect filters).
+        let replay_result = match &effect_plan {
+            Some(plan) => render_project_local_with_effects(
+                project,
+                media_root,
+                &rep_mp4,
+                &rep_wav,
+                None,
+                opts,
+                Some(plan),
+            ),
+            None => replay_recipe_local(project, &recipe, media_root, &rep_mp4, &rep_wav, opts),
+        };
+        match replay_result {
             Ok(rep_art) => {
                 let matches = rep_art.wav_sha256 == art_a.wav_sha256
                     && if mode == CompareMode::SwBitExact {

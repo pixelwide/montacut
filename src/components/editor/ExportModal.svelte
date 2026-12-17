@@ -2,7 +2,7 @@
   import { fetchRenderStatus, triggerLocalRender } from '../../lib/editor/api';
   import { modalA11y } from '../../lib/editor/modalA11y';
   import { resolveExportPresetPayload, type UiEncodePreset } from '../../lib/editor/u11Shorts';
-  import { exportDimensions, type ExportSettings } from '../../lib/editor/effectPlan';
+  import { buildExportRenderPlan, exportDimensions, loadSavedEffectRecipes, type ExportSettings } from '../../lib/editor/effectPlan';
   import {
     resolveDiagnosticTarget,
     resolveRenderDiagnosticTarget,
@@ -86,6 +86,14 @@
     }, 800);
 
     try {
+      const effectRecipes = loadSavedEffectRecipes();
+      const exportSettings: ExportSettings = {
+        format: exportFormat, aspect: exportAspect,
+        width: exportDims.width, height: exportDims.height,
+        fps: exportFps, bitrateMbps: exportBitrate,
+      };
+      // Deterministic plan preview (same JSON the engine renders from).
+      const renderPlan = buildExportRenderPlan(exportSettings, effectRecipes);
       const { status, data } = await triggerLocalRender({
         compare_mode: compareMode,
         preset: resolveExportPresetPayload(preset),
@@ -93,6 +101,12 @@
         dual_verify: dualVerify,
         compare_preview: comparePreview,
         verify_replay: verifyReplay,
+        export_settings: {
+          format: exportSettings.format, aspect: exportSettings.aspect,
+          width: renderPlan.width, height: renderPlan.height,
+          fps: renderPlan.fps, bitrate_mbps: exportSettings.bitrateMbps,
+        },
+        effect_recipes: effectRecipes,
       });
       httpStatus = status;
       result = data;

@@ -611,7 +611,9 @@ pub fn run_u11_shorts_e2e(
             dual_verify: Some(true),
             verify_replay: Some(true),
             compare_preview: Some(true),
-        },
+        export_settings: None,
+        effect_recipes: None,
+},
     );
 
     let hw_out = out_dir.join("hw_decode_exact");
@@ -628,7 +630,9 @@ pub fn run_u11_shorts_e2e(
             dual_verify: Some(true),
             verify_replay: Some(false),
             compare_preview: Some(true),
-        },
+        export_settings: None,
+        effect_recipes: None,
+},
     );
 
     // Sample rendered pixels for Fill 9:16 borders and Korean subtitles.
