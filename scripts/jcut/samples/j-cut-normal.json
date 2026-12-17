@@ -1,0 +1,13 @@
+{
+  "name": "정상 J컷",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "jc1", "track": "V1", "videoStartMs": 0, "videoEndMs": 4000, "audioStartMs": 0, "audioEndMs": 4000, "locked": false },
+    { "id": "jc2", "track": "V1", "videoStartMs": 4200, "videoEndMs": 8200, "audioStartMs": 4000, "audioEndMs": 8200, "locked": false }
+  ]
+}

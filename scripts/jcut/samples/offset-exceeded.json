@@ -1,0 +1,13 @@
+{
+  "name": "오프셋 초과",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "oe1", "track": "V1", "videoStartMs": 0, "videoEndMs": 4000, "audioStartMs": 0, "audioEndMs": 4000, "locked": false },
+    { "id": "oe2", "track": "V1", "videoStartMs": 4400, "videoEndMs": 8400, "audioStartMs": 4000, "audioEndMs": 8400, "locked": false }
+  ]
+}

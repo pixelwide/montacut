@@ -1,0 +1,13 @@
+{
+  "name": "오디오 겹침",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "ov1", "track": "V1", "videoStartMs": 0, "videoEndMs": 4000, "audioStartMs": 0, "audioEndMs": 4100, "locked": false },
+    { "id": "ov2", "track": "V1", "videoStartMs": 4000, "videoEndMs": 8000, "audioStartMs": 3900, "audioEndMs": 8000, "locked": false }
+  ]
+}

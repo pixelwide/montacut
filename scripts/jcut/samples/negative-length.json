@@ -1,0 +1,12 @@
+{
+  "name": "음수 길이",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "ng1", "track": "V1", "videoStartMs": 1000, "videoEndMs": 500, "audioStartMs": 800, "audioEndMs": 400, "locked": false }
+  ]
+}

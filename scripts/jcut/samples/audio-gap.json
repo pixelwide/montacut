@@ -1,0 +1,13 @@
+{
+  "name": "오디오 빈틈",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "gp1", "track": "V1", "videoStartMs": 0, "videoEndMs": 4000, "audioStartMs": 0, "audioEndMs": 4000, "locked": false },
+    { "id": "gp2", "track": "V1", "videoStartMs": 4500, "videoEndMs": 8500, "audioStartMs": 4500, "audioEndMs": 8500, "locked": false }
+  ]
+}

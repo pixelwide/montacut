@@ -1,0 +1,13 @@
+{
+  "name": "정렬 제안 최소 길이 위반",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 850,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "ml1", "track": "V1", "videoStartMs": 0, "videoEndMs": 1800, "audioStartMs": 0, "audioEndMs": 1800, "locked": false },
+    { "id": "ml2", "track": "V1", "videoStartMs": 2200, "videoEndMs": 2700, "audioStartMs": 1800, "audioEndMs": 2700, "locked": false }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "name": "빈 타임라인",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": []
+}

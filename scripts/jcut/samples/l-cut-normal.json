@@ -1,0 +1,13 @@
+{
+  "name": "정상 L컷",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "lc1", "track": "V1", "videoStartMs": 0, "videoEndMs": 4000, "audioStartMs": 0, "audioEndMs": 4200, "locked": false },
+    { "id": "lc2", "track": "V1", "videoStartMs": 4200, "videoEndMs": 8200, "audioStartMs": 4200, "audioEndMs": 8200, "locked": false }
+  ]
+}

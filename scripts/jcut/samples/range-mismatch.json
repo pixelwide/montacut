@@ -1,0 +1,12 @@
+{
+  "name": "비디오·오디오 구간 불일치",
+  "policy": {
+    "maxOffsetMs": 300,
+    "minClipLengthMs": 500,
+    "allowAudioOverlap": false,
+    "lockedClipsImmobile": true
+  },
+  "clips": [
+    { "id": "rm1", "track": "V1", "videoStartMs": 0, "videoEndMs": 4000, "audioStartMs": 500, "audioEndMs": 3500, "locked": false }
+  ]
+}
