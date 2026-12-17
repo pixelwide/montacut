@@ -1,0 +1,47 @@
+{
+  "settings": {
+    "minDurationMs": 800,
+    "maxCps": 17,
+    "minGapMs": 150,
+    "corrections": {},
+    "bannedPhrases": [],
+    "requireSpeaker": false
+  },
+  "cues": [
+    {
+      "id": "cue-101",
+      "startMs": 0,
+      "endMs": 2000,
+      "text": "첫 번째 자막은 정상입니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-102",
+      "startMs": 2100,
+      "endMs": 2700,
+      "text": "이 큐는 표시 시간이 너무 짧습니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-103",
+      "startMs": 2600,
+      "endMs": 3200,
+      "text": "이 큐는 앞 큐와 겹칩니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-104",
+      "startMs": 4000,
+      "endMs": 4000,
+      "text": "시작과 끝이 같은 큐입니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-105",
+      "startMs": 4100,
+      "endMs": 6000,
+      "text": "겹침 다음 큐의 간격이 부족합니다.",
+      "speaker": "진행자"
+    }
+  ]
+}

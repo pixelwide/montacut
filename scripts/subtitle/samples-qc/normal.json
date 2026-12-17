@@ -1,0 +1,43 @@
+{
+  "settings": {
+    "minDurationMs": 800,
+    "maxCps": 17,
+    "minGapMs": 100,
+    "corrections": {
+      "몬타켓": "몬타컷",
+      "역활": "역할"
+    },
+    "bannedPhrases": ["음...", "어..."],
+    "requireSpeaker": true
+  },
+  "cues": [
+    {
+      "id": "cue-001",
+      "startMs": 0,
+      "endMs": 2200,
+      "text": "안녕하세요, 몬타컷 자막 품질 검사 예시입니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-002",
+      "startMs": 2400,
+      "endMs": 4600,
+      "text": "오늘은 자막 싱크와 오탈자를 점검합니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-003",
+      "startMs": 4800,
+      "endMs": 7000,
+      "text": "교정 사전에 등록된 표현도 함께 확인해 주세요.",
+      "speaker": "해설자"
+    },
+    {
+      "id": "cue-004",
+      "startMs": 7200,
+      "endMs": 8800,
+      "text": "이상 없이 통과하면 좋겠습니다.",
+      "speaker": "진행자"
+    }
+  ]
+}

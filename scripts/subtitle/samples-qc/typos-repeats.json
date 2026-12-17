@@ -1,0 +1,51 @@
+{
+  "settings": {
+    "minDurationMs": 800,
+    "maxCps": 17,
+    "minGapMs": 100,
+    "corrections": {
+      "몬타켓": "몬타컷",
+      "역활": "역할",
+      "되요": "돼요"
+    },
+    "bannedPhrases": ["음...", "어..."],
+    "requireSpeaker": true
+  },
+  "cues": [
+    {
+      "id": "cue-201",
+      "startMs": 0,
+      "endMs": 2500,
+      "text": "몬타켓 자막 기능을 소개합니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-202",
+      "startMs": 2700,
+      "endMs": 5000,
+      "text": "몬타켓 자막 기능을 소개합니다.",
+      "speaker": "진행자"
+    },
+    {
+      "id": "cue-203",
+      "startMs": 5200,
+      "endMs": 7500,
+      "text": "음... 이 부분은 역활을 다시 확인해 주세요.",
+      "speaker": ""
+    },
+    {
+      "id": "cue-204",
+      "startMs": 7700,
+      "endMs": 8000,
+      "text": "   ",
+      "speaker": "해설자"
+    },
+    {
+      "id": "cue-205",
+      "startMs": 8200,
+      "endMs": 10600,
+      "text": "되요, 이렇게 하면 됩니다.",
+      "speaker": "해설자"
+    }
+  ]
+}
