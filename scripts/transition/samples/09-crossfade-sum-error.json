@@ -1,0 +1,39 @@
+{
+  "sampleRate": 48000,
+  "clips": [
+    {
+      "id": "clip-a",
+      "track": "A",
+      "startSample": 0,
+      "endSample": 4800,
+      "fadeIn": { "lengthSamples": 0, "curve": "linear" },
+      "fadeOut": { "lengthSamples": 2400, "curve": "equal-power" }
+    },
+    {
+      "id": "clip-b",
+      "track": "A",
+      "startSample": 2400,
+      "endSample": 7200,
+      "fadeIn": { "lengthSamples": 2400, "curve": "equal-power" },
+      "fadeOut": { "lengthSamples": 0, "curve": "linear" }
+    }
+  ],
+  "crossfades": [
+    {
+      "id": "xf-sum-error",
+      "fromClipId": "clip-a",
+      "toClipId": "clip-b",
+      "startSample": 2400,
+      "endSample": 4800,
+      "curve": "equal-power",
+      "outPoints": [
+        { "t": 0, "gain": 1 },
+        { "t": 1, "gain": 0 }
+      ],
+      "inPoints": [
+        { "t": 0, "gain": 0 },
+        { "t": 1, "gain": 1 }
+      ]
+    }
+  ]
+}

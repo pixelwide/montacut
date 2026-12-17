@@ -1,0 +1,38 @@
+{
+  "sampleRate": 48000,
+  "clips": [
+    {
+      "id": "clip-negative",
+      "track": "A",
+      "startSample": -10,
+      "endSample": 1000,
+      "fadeIn": { "lengthSamples": 0, "curve": "linear" },
+      "fadeOut": { "lengthSamples": 0, "curve": "linear" }
+    },
+    {
+      "id": "clip-fractional",
+      "track": "A",
+      "startSample": 0,
+      "endSample": 1000.5,
+      "fadeIn": { "lengthSamples": 0, "curve": "linear" },
+      "fadeOut": { "lengthSamples": 0, "curve": "linear" }
+    },
+    {
+      "id": "clip-zero-length",
+      "track": "A",
+      "startSample": 500,
+      "endSample": 500,
+      "fadeIn": { "lengthSamples": 0, "curve": "linear" },
+      "fadeOut": { "lengthSamples": 0, "curve": "linear" }
+    },
+    {
+      "id": "clip-negative-fade",
+      "track": "A",
+      "startSample": 0,
+      "endSample": 1000,
+      "fadeIn": { "lengthSamples": -5, "curve": "linear" },
+      "fadeOut": { "lengthSamples": 0, "curve": "linear" }
+    }
+  ],
+  "crossfades": []
+}

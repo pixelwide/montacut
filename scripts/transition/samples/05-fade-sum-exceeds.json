@@ -1,0 +1,14 @@
+{
+  "sampleRate": 48000,
+  "clips": [
+    {
+      "id": "clip-sum",
+      "track": "A",
+      "startSample": 0,
+      "endSample": 1000,
+      "fadeIn": { "lengthSamples": 600, "curve": "linear" },
+      "fadeOut": { "lengthSamples": 600, "curve": "linear" }
+    }
+  ],
+  "crossfades": []
+}

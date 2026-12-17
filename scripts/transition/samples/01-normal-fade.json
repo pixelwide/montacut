@@ -1,0 +1,22 @@
+{
+  "sampleRate": 48000,
+  "clips": [
+    {
+      "id": "clip-a",
+      "track": "A",
+      "startSample": 0,
+      "endSample": 48000,
+      "fadeIn": { "lengthSamples": 4800, "curve": "equal-power" },
+      "fadeOut": { "lengthSamples": 4800, "curve": "s-curve" }
+    },
+    {
+      "id": "clip-b",
+      "track": "A",
+      "startSample": 48000,
+      "endSample": 96000,
+      "fadeIn": { "lengthSamples": 2400, "curve": "linear" },
+      "fadeOut": { "lengthSamples": 2400, "curve": "equal-gain" }
+    }
+  ],
+  "crossfades": []
+}
