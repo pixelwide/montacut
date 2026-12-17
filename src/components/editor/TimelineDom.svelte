@@ -1036,7 +1036,7 @@
                   {/if}
                 </div>
 
-                {#if track.kind.startsWith('video')}
+                {#if track.kind.startsWith('video') && !plan.thumbnailsOmitted}
                   <div
                     class="filmstrip"
                     data-testid="clip-filmstrip"

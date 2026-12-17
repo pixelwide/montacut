@@ -11,6 +11,9 @@ export interface ClipStripPlan {
   thumbHeightPx: number;
   waveformHeightPx: number;
   waveformBarCount: number;
+  /** True when the clip is too narrow for thumbnails (waveform still shows). */
+  thumbnailsOmitted: boolean;
+  thumbnailReason: 'too-narrow' | null;
 }
 
 export function planClipStrip(params: {
@@ -35,7 +38,11 @@ export function planClipStrip(params: {
   const thumbWidthPx = Math.max(12, Math.floor(width / thumbCount));
   const barPitch = mode === 'representative' ? 5 : mode === 'balanced' ? 3.5 : 2.5;
   const waveformBarCount = Math.max(4, Math.min(240, Math.floor(width / barPitch)));
-  return { mode, thumbCount, thumbWidthPx, thumbHeightPx, waveformHeightPx, waveformBarCount };
+  const thumbnailsOmitted = params.clipWidthPx < 24;
+  return {
+    mode, thumbCount, thumbWidthPx, thumbHeightPx, waveformHeightPx, waveformBarCount,
+    thumbnailsOmitted, thumbnailReason: thumbnailsOmitted ? 'too-narrow' : null,
+  };
 }
 
 /** Sample timeline frames evenly across a clip for its filmstrip. */
@@ -67,4 +74,15 @@ export function resamplePeaks(
     out.push([mn, mx]);
   }
   return out;
+}
+
+/** Layout cache key: recompute strip plans only when scroll/zoom/height change. */
+export function clipStripCacheKey(params: {
+  scrollPx: number; viewportWidthPx: number; pxPerSec: number; clipHeightPx: number;
+}): string {
+  return [params.scrollPx, params.viewportWidthPx, params.pxPerSec, params.clipHeightPx]
+    .map((v) => Math.round(v * 100) / 100).join('|');
+}
+export function clipStripNeedsRecompute(prevKey: string | null, nextKey: string): boolean {
+  return prevKey !== nextKey;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filmstripFrames, planClipStrip, resamplePeaks } from './clipStrip';
+import { clipStripCacheKey, clipStripNeedsRecompute, filmstripFrames, planClipStrip, resamplePeaks } from './clipStrip';
 
 describe('clip strip planning (Final Cut style)', () => {
   it('zoomed out uses representative thumbnails, zoomed in packs dense', () => {
@@ -25,5 +25,16 @@ describe('clip strip planning (Final Cut style)', () => {
     const peaks: Array<[number, number]> = [[-10, 10], [-100, 50], [-5, 5], [-20, 90]];
     expect(resamplePeaks(peaks, 2)).toEqual([[-100, 50], [-20, 90]]);
     expect(resamplePeaks([], 8)).toEqual([]);
+  });
+  it('omits thumbnails on too-narrow clips and keys layout cache', () => {
+    const narrow = planClipStrip({ clipWidthPx: 16, clipHeightPx: 56, pxPerSec: 60 });
+    expect(narrow.thumbnailsOmitted).toBe(true);
+    expect(narrow.thumbnailReason).toBe('too-narrow');
+    expect(narrow.waveformBarCount).toBeGreaterThan(0);
+    const wide = planClipStrip({ clipWidthPx: 320, clipHeightPx: 56, pxPerSec: 60 });
+    expect(wide.thumbnailsOmitted).toBe(false);
+    const key = clipStripCacheKey({ scrollPx: 10, viewportWidthPx: 960, pxPerSec: 60, clipHeightPx: 56 });
+    expect(clipStripNeedsRecompute(key, key)).toBe(false);
+    expect(clipStripNeedsRecompute(key, clipStripCacheKey({ scrollPx: 11, viewportWidthPx: 960, pxPerSec: 60, clipHeightPx: 56 }))).toBe(true);
   });
 });
