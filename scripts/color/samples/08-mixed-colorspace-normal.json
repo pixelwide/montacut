@@ -1,0 +1,48 @@
+{
+  "project": {
+    "name": "혼합 색공간 정상 프로젝트",
+    "workingColorspace": "bt709",
+    "export": {
+      "colorspace": "bt709",
+      "range": "full",
+      "bitDepth": 10,
+      "dithering": "ordered"
+    },
+    "tonemapping": "hable",
+    "logConversion": "log-to-bt709"
+  },
+  "clips": [
+    {
+      "id": "clip-mixed-709",
+      "colorspace": "bt709",
+      "transfer": "gamma",
+      "range": "full",
+      "bitDepth": 10,
+      "hdrMetadata": false
+    },
+    {
+      "id": "clip-mixed-2020",
+      "colorspace": "bt2020",
+      "transfer": "pq",
+      "range": "full",
+      "bitDepth": 10,
+      "hdrMetadata": true
+    },
+    {
+      "id": "clip-mixed-srgb",
+      "colorspace": "srgb",
+      "transfer": "srgb",
+      "range": "full",
+      "bitDepth": 10,
+      "hdrMetadata": false
+    },
+    {
+      "id": "clip-mixed-log",
+      "colorspace": "log",
+      "transfer": "log",
+      "range": "full",
+      "bitDepth": 10,
+      "hdrMetadata": false
+    }
+  ]
+}

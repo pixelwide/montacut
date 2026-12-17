@@ -1,0 +1,24 @@
+{
+  "project": {
+    "name": "알 수 없는 색공간 값 프로젝트",
+    "workingColorspace": "bt709",
+    "export": {
+      "colorspace": "bt709",
+      "range": "limited",
+      "bitDepth": 8,
+      "dithering": "none"
+    },
+    "tonemapping": "none",
+    "logConversion": "none"
+  },
+  "clips": [
+    {
+      "id": "clip-unknown-01",
+      "colorspace": "rec2100-pq",
+      "transfer": "gamma",
+      "range": "limited",
+      "bitDepth": 8,
+      "hdrMetadata": false
+    }
+  ]
+}
