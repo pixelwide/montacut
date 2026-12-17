@@ -1,0 +1,18 @@
+{
+  "id": "s02-tie-determinism",
+  "title": "동점 결정성",
+  "description": "점수가 완전히 같은 후보는 클립 ID 사전순으로 정렬해 항상 같은 순위를 낸다.",
+  "input": {
+    "clips": [
+      { "id": "clip-b", "startMs": 0, "endMs": 4000, "tags": ["도시"], "quality": 0.8, "people": ["지영"], "place": "도시" },
+      { "id": "clip-a", "startMs": 0, "endMs": 4000, "tags": ["도시"], "quality": 0.8, "people": ["지영"], "place": "도시" }
+    ],
+    "target": {
+      "targetDurationMs": 8000,
+      "segments": [
+        { "id": "seg-1", "label": "메인", "requiredTags": ["도시"], "desiredDurationMs": 4000 }
+      ]
+    },
+    "locks": []
+  }
+}

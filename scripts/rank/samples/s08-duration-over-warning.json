@@ -1,0 +1,25 @@
+{
+  "id": "s08-duration-over-warning",
+  "title": "목표 길이 초과 경고",
+  "description": "몽타주 안의 총 길이가 목표 길이를 초과하면 경고로 분류한다.",
+  "input": {
+    "clips": [
+      { "id": "clip-a", "startMs": 0, "endMs": 8000, "tags": ["바다", "노을"], "quality": 0.8, "people": ["민수"], "place": "해변" },
+      { "id": "clip-b", "startMs": 0, "endMs": 8000, "tags": ["도시"], "quality": 0.8, "people": ["지영"], "place": "도시" }
+    ],
+    "target": {
+      "targetDurationMs": 12000,
+      "segments": [
+        { "id": "seg-1", "label": "전체", "requiredTags": ["바다", "노을", "도시"], "desiredDurationMs": 12000 }
+      ]
+    },
+    "locks": [],
+    "plan": {
+      "name": "계획",
+      "items": [
+        { "clipId": "clip-a", "startMs": 0, "endMs": 8000 },
+        { "clipId": "clip-b", "startMs": 8000, "endMs": 16000 }
+      ]
+    }
+  }
+}

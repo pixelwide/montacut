@@ -1,0 +1,24 @@
+{
+  "id": "s04-lock-overlap-block",
+  "title": "잠금 겹침 차단",
+  "description": "자동 배치 제안이 잠금 구간과 겹치면 차단하고 사유 코드를 낸다.",
+  "input": {
+    "clips": [
+      { "id": "clip-lock", "startMs": 0, "endMs": 4000, "tags": ["바다"], "quality": 0.8, "people": ["민수"], "place": "해변" },
+      { "id": "clip-x", "startMs": 0, "endMs": 4000, "tags": ["도시"], "quality": 0.8, "people": ["지영"], "place": "도시" }
+    ],
+    "target": {
+      "targetDurationMs": 12000,
+      "segments": [
+        { "id": "seg-1", "label": "오프닝", "requiredTags": ["바다"], "desiredDurationMs": 4000 }
+      ]
+    },
+    "locks": [
+      { "id": "lock-1", "clipId": "clip-lock", "startMs": 4000, "endMs": 8000, "reason": "수동 확정 오프닝" }
+    ],
+    "proposals": [
+      { "id": "p-free", "type": "place", "clipId": "clip-x", "startMs": 0, "endMs": 4000 },
+      { "id": "p-overlap", "type": "place", "clipId": "clip-x", "startMs": 6000, "endMs": 10000 }
+    ]
+  }
+}
