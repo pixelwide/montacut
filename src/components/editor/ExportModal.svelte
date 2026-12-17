@@ -193,7 +193,7 @@
       <div class="form-grid" data-testid="export-settings">
         <label><span>파일 형식</span>
           <select bind:value={exportFormat} disabled={running}>
-            <option value="mp4">MP4</option><option value="mov">MOV</option>
+            <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">GIF (짧은 구간)</option>
           </select></label>
         <label><span>화면 비율</span>
           <select bind:value={exportAspect} disabled={running}>
@@ -212,6 +212,9 @@
           <input type="number" min="1" max="200" bind:value={exportBitrate} disabled={running} /></label>
         <div class="export-summary" data-testid="export-settings-summary">
           {exportFormat.toUpperCase()} · {exportDims.width}×{exportDims.height} · {exportFps}fps · {exportBitrate}Mbps
+          {#if exportFormat === 'gif'}
+            <span data-testid="gif-export-note">GIF 계획: 최대 30초 · 960×960 · 50fps · 25MB, 2패스 팔레트 (scripts/gif-export)</span>
+          {/if}
         </div>
       </div>
 

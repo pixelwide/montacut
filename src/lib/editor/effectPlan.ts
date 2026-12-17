@@ -79,7 +79,7 @@ export function renderFilterPlan(r: EffectRecipe): string[] {
   if (r.style !== '없음' && r.styleStrength > 0) plan.push(`style:${r.style}@${r.styleStrength.toFixed(2)}`);
   return plan;
 }
-export interface ExportSettings { format: 'mp4' | 'mov'; aspect: '16:9' | '9:16' | '1:1'; width: number; height: number; fps: number; bitrateMbps: number; }
+export interface ExportSettings { format: 'mp4' | 'mov' | 'gif'; aspect: '16:9' | '9:16' | '1:1'; width: number; height: number; fps: number; bitrateMbps: number; }
 export function exportDimensions(aspect: ExportSettings['aspect'], base: number): { width: number; height: number } {
   const b = Math.max(144, Math.round(base / 2) * 2);
   if (aspect === '9:16') return { width: Math.round((b * 9) / 16 / 2) * 2, height: b };
