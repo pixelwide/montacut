@@ -1,0 +1,155 @@
+{
+  "policy": {
+    "allowOverwrite": false,
+    "caseInsensitive": true,
+    "unicodeNormalization": "NFC",
+    "maxFilenameLength": 80,
+    "maxPathLength": 120,
+    "forbiddenChars": [
+      "/",
+      "\\\\",
+      ":",
+      "*",
+      "?",
+      "\"",
+      "<",
+      ">",
+      "|"
+    ],
+    "forbiddenCharReplacement": "-",
+    "suffix": {
+      "separator": "-",
+      "start": 2,
+      "maxAttempts": 100
+    }
+  },
+  "jobs": [
+    {
+      "id": "job-normal",
+      "projectName": "몬타컷",
+      "segmentName": "인트로",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-a",
+      "requestedFilename": "intro.mp4"
+    },
+    {
+      "id": "job-dup-a",
+      "projectName": "몬타컷",
+      "segmentName": "아웃트로",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-a",
+      "requestedFilename": "outro.mp4"
+    },
+    {
+      "id": "job-dup-b",
+      "projectName": "몬타컷",
+      "segmentName": "아웃트로",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-a",
+      "requestedFilename": "outro.mp4"
+    },
+    {
+      "id": "job-existing",
+      "projectName": "몬타컷",
+      "segmentName": "본편",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-b",
+      "requestedFilename": "already.mp4"
+    },
+    {
+      "id": "job-case",
+      "projectName": "몬타컷",
+      "segmentName": "홍보",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-c",
+      "requestedFilename": "promo.mp4"
+    },
+    {
+      "id": "job-unicode",
+      "projectName": "몬타컷",
+      "segmentName": "카페",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-d",
+      "requestedFilename": "café.mp4"
+    },
+    {
+      "id": "job-forbidden",
+      "projectName": "몬타컷",
+      "segmentName": "최종컷",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-e",
+      "requestedFilename": "final:cut?.mp4"
+    },
+    {
+      "id": "job-long",
+      "projectName": "몬타컷",
+      "segmentName": "긴이름",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-f",
+      "requestedFilename": "long-segment-name-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mp4"
+    },
+    {
+      "id": "job-ext",
+      "projectName": "몬타컷",
+      "segmentName": "예고",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-g",
+      "requestedFilename": "teaser.mov"
+    },
+    {
+      "id": "job-reserved",
+      "projectName": "몬타컷",
+      "segmentName": "예약어",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-h",
+      "requestedFilename": "CON.mp4"
+    },
+    {
+      "id": "job-longpath",
+      "projectName": "몬타컷",
+      "segmentName": "긴경로",
+      "preset": "youtube-1080p",
+      "resolution": "1920x1080",
+      "frameRate": 30,
+      "outputDir": "renders/project-i/very/deep/folder/structure/for/testing/path/limit",
+      "requestedFilename": "path-length-check-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.mp4"
+    }
+  ],
+  "existingFiles": [
+    {
+      "path": "renders/project-b/already.mp4",
+      "size": 1024,
+      "modifiedAt": "2026-12-01T10:00:00Z"
+    },
+    {
+      "path": "renders/project-c/Promo.mp4",
+      "size": 2048,
+      "modifiedAt": "2026-12-02T11:30:00Z"
+    },
+    {
+      "path": "renders/project-d/café.mp4",
+      "size": 4096,
+      "modifiedAt": "2026-12-03T09:15:00Z"
+    }
+  ]
+}
