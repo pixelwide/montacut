@@ -1,0 +1,36 @@
+{
+  "description": "겹침+범위 이탈: 구간 a와 b가 0.5초 겹치고, b의 배속 3이 정책 상한 2를 넘고, c가 원본 길이를 1초 초과한다. 프레임 정렬도 요구되어 경고가 발생한다.",
+  "sourceDuration": 10,
+  "fps": 30,
+  "policy": {
+    "minSpeed": 0.5,
+    "maxSpeed": 2,
+    "frameAlign": true,
+    "maxRampSlope": 1,
+    "frameToleranceFrames": 0.001
+  },
+  "segments": [
+    {
+      "id": "a-ramp",
+      "sourceStart": 0,
+      "sourceEnd": 4,
+      "speed": 0.5,
+      "endSpeed": 2,
+      "interpolation": "linear"
+    },
+    {
+      "id": "b-fast-overlap",
+      "sourceStart": 3.5,
+      "sourceEnd": 7,
+      "speed": 3,
+      "interpolation": "constant"
+    },
+    {
+      "id": "c-overrun",
+      "sourceStart": 7,
+      "sourceEnd": 11,
+      "speed": 1,
+      "interpolation": "constant"
+    }
+  ]
+}
