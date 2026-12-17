@@ -1,0 +1,20 @@
+{
+  "id": "08-frame-snap",
+  "name": "프레임 스냅",
+  "description": "프레임 경계에 맞지 않는 가시 구간이 시작 내림·끝 올림으로 프레임 경계에 스냅되는지 검사한다.",
+  "expectedStatus": "pass",
+  "expectedCodes": [
+    "VISIBLE_RANGE_OK",
+    "FRAME_SNAP_OK",
+    "CLIP_SELECTION_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 45, "fps": 24 },
+    "viewport": { "width": 701, "zoom": 37.5, "scrollOffset": 123.4 },
+    "policy": { "overscanPx": 0, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "f1", "start": 3, "duration": 4, "track": 1 },
+      { "id": "f2", "start": 20, "duration": 5, "track": 1 }
+    ]
+  }
+}

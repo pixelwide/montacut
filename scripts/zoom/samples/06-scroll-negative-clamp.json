@@ -1,0 +1,19 @@
+{
+  "id": "06-scroll-negative-clamp",
+  "name": "음수 클램프",
+  "description": "스크롤 오프셋이 음수일 때 0으로 보정되고 경고를 내는지 검사한다.",
+  "expectedStatus": "warning",
+  "expectedCodes": [
+    "SCROLL_CLAMPED_NEGATIVE",
+    "CLIP_SELECTION_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 60, "fps": 30 },
+    "viewport": { "width": 1000, "zoom": 50, "scrollOffset": -250 },
+    "policy": { "overscanPx": 100, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "n1", "start": 0, "duration": 5, "track": 1 },
+      { "id": "n2", "start": 15, "duration": 10, "track": 1 }
+    ]
+  }
+}

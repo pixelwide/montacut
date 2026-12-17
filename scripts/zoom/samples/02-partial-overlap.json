@@ -1,0 +1,22 @@
+{
+  "id": "02-partial-overlap",
+  "name": "부분 겹침",
+  "description": "보이는 구간 경계에 일부만 겹치는 클립은 포함하고, 경계에 정확히 닿기만 하는 클립은 제외한다.",
+  "expectedStatus": "pass",
+  "expectedCodes": [
+    "VISIBLE_RANGE_OK",
+    "CLIP_SELECTION_OK",
+    "FRAME_SNAP_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 60, "fps": 24 },
+    "viewport": { "width": 600, "zoom": 40, "scrollOffset": 400 },
+    "policy": { "overscanPx": 0, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "p1", "start": 5, "duration": 7, "track": 1 },
+      { "id": "p2", "start": 23, "duration": 10, "track": 1 },
+      { "id": "p3", "start": 0, "duration": 10, "track": 2 },
+      { "id": "p4", "start": 25, "duration": 5, "track": 2 }
+    ]
+  }
+}

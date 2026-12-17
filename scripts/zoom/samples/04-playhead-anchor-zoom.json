@@ -1,0 +1,22 @@
+{
+  "id": "04-playhead-anchor-zoom",
+  "name": "플레이헤드 앵커 줌",
+  "description": "플레이헤드 기준 줌 인 시 화면 x 좌표와 앵커 시간이 유지되는지 검사한다.",
+  "expectedStatus": "pass",
+  "expectedCodes": [
+    "ANCHOR_ZOOM_OK",
+    "CLIP_SELECTION_OK",
+    "FRAME_SNAP_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 120, "fps": 30 },
+    "viewport": { "width": 1000, "zoom": 50, "scrollOffset": 1000 },
+    "policy": { "overscanPx": 100, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "playhead": { "time": 30, "targetZoom": 80 },
+    "clips": [
+      { "id": "a1", "start": 22, "duration": 6, "track": 1 },
+      { "id": "a2", "start": 30, "duration": 8, "track": 1 },
+      { "id": "a3", "start": 38, "duration": 5, "track": 2 }
+    ]
+  }
+}

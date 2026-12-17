@@ -1,0 +1,24 @@
+{
+  "id": "01-basic-range",
+  "name": "기본 구간",
+  "description": "정상 범위의 줌·스크롤에서 보이는 구간과 오버스캔 렌더 구간, 클립 선별을 검사한다.",
+  "expectedStatus": "pass",
+  "expectedCodes": [
+    "VISIBLE_RANGE_OK",
+    "OVERSCAN_RENDER_RANGE_OK",
+    "FRAME_SNAP_OK",
+    "CLIP_SELECTION_OK",
+    "CLIPS_DISPLAY_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 120, "fps": 30 },
+    "viewport": { "width": 1200, "zoom": 60, "scrollOffset": 1200 },
+    "policy": { "overscanPx": 120, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "c1", "start": 5, "duration": 10, "track": 1 },
+      { "id": "c2", "start": 18, "duration": 12, "track": 1 },
+      { "id": "c3", "start": 35, "duration": 10, "track": 2 },
+      { "id": "c4", "start": 60, "duration": 20, "track": 2 }
+    ]
+  }
+}

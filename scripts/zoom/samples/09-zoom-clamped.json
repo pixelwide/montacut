@@ -1,0 +1,21 @@
+{
+  "id": "09-zoom-clamped",
+  "name": "줌 하한 클램프",
+  "description": "요청 줌이 정책 하한보다 작을 때 하한으로 보정되고 경고를 내는지 검사한다.",
+  "expectedStatus": "warning",
+  "expectedCodes": [
+    "ZOOM_CLAMPED_MIN",
+    "SCROLL_IN_RANGE",
+    "CLIP_SELECTION_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 60, "fps": 30 },
+    "viewport": { "width": 300, "zoom": 4, "scrollOffset": 40 },
+    "policy": { "overscanPx": 80, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "z1", "start": 6, "duration": 5, "track": 1 },
+      { "id": "z2", "start": 30, "duration": 10, "track": 1 },
+      { "id": "z3", "start": 50, "duration": 5, "track": 2 }
+    ]
+  }
+}

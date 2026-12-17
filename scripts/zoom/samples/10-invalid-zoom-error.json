@@ -1,0 +1,19 @@
+{
+  "id": "10-invalid-zoom-error",
+  "name": "줌 오류",
+  "description": "줌이 0 이하일 때 오류로 분류하고 안전한 기본값으로 나머지 계산을 수행하는지 검사한다.",
+  "expectedStatus": "error",
+  "expectedCodes": [
+    "ZOOM_INVALID",
+    "CLIP_SELECTION_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 30, "fps": 30 },
+    "viewport": { "width": 900, "zoom": 0, "scrollOffset": 0 },
+    "policy": { "overscanPx": 60, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "v1", "start": 0, "duration": 5, "track": 1 },
+      { "id": "v2", "start": 20, "duration": 5, "track": 1 }
+    ]
+  }
+}

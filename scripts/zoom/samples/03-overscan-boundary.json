@@ -1,0 +1,23 @@
+{
+  "id": "03-overscan-boundary",
+  "name": "오버스캔 경계",
+  "description": "보이는 구간 밖이지만 오버스캔 안에 걸친 클립은 선별하고, 오버스캔 경계 바로 밖 클립은 제외한다.",
+  "expectedStatus": "pass",
+  "expectedCodes": [
+    "VISIBLE_RANGE_OK",
+    "OVERSCAN_RENDER_RANGE_OK",
+    "CLIP_SELECTION_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 80, "fps": 30 },
+    "viewport": { "width": 800, "zoom": 80, "scrollOffset": 1600 },
+    "policy": { "overscanPx": 160, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "o1", "start": 30.5, "duration": 5, "track": 1 },
+      { "id": "o2", "start": 32, "duration": 5, "track": 1 },
+      { "id": "o3", "start": 17.9, "duration": 5, "track": 2 },
+      { "id": "o4", "start": 16, "duration": 1.9, "track": 2 },
+      { "id": "o5", "start": 25, "duration": 2, "track": 3 }
+    ]
+  }
+}

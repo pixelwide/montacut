@@ -1,0 +1,21 @@
+{
+  "id": "07-collapsed-clip",
+  "name": "축약 표시",
+  "description": "현재 줌에서 최소 클립 표시 너비 미만인 클립을 축약 표시로 판정하고 경고를 내는지 검사한다.",
+  "expectedStatus": "warning",
+  "expectedCodes": [
+    "CLIPS_COLLAPSED",
+    "CLIP_SELECTION_OK"
+  ],
+  "input": {
+    "sequence": { "duration": 60, "fps": 30 },
+    "viewport": { "width": 800, "zoom": 20, "scrollOffset": 200 },
+    "policy": { "overscanPx": 40, "minClipWidthPx": 12, "minZoom": 8, "maxZoom": 240 },
+    "clips": [
+      { "id": "s1", "start": 12, "duration": 0.4, "track": 1 },
+      { "id": "s2", "start": 20, "duration": 1, "track": 1 },
+      { "id": "s3", "start": 30, "duration": 0.5, "track": 2 },
+      { "id": "s4", "start": 40, "duration": 2, "track": 2 }
+    ]
+  }
+}
