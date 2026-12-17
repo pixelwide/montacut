@@ -1,0 +1,32 @@
+[
+  {
+    "id": "needs-ghost",
+    "kind": "preview",
+    "priority": 5,
+    "estimatedSeconds": 10,
+    "dependencies": ["ghost-job"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "after-needs-ghost",
+    "kind": "final",
+    "priority": 4,
+    "estimatedSeconds": 5,
+    "dependencies": ["needs-ghost"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "standalone",
+    "kind": "export",
+    "priority": 3,
+    "estimatedSeconds": 5,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  }
+]

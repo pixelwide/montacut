@@ -1,0 +1,42 @@
+[
+  {
+    "id": "cycle-a",
+    "kind": "preview",
+    "priority": 5,
+    "estimatedSeconds": 10,
+    "dependencies": ["cycle-b"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "cycle-b",
+    "kind": "proxy",
+    "priority": 4,
+    "estimatedSeconds": 10,
+    "dependencies": ["cycle-c"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "cycle-c",
+    "kind": "final",
+    "priority": 3,
+    "estimatedSeconds": 10,
+    "dependencies": ["cycle-a"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "independent-d",
+    "kind": "export",
+    "priority": 1,
+    "estimatedSeconds": 10,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  }
+]

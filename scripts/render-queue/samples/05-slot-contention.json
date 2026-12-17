@@ -1,0 +1,52 @@
+[
+  {
+    "id": "job-a",
+    "kind": "final",
+    "priority": 5,
+    "estimatedSeconds": 30,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "job-b",
+    "kind": "final",
+    "priority": 4,
+    "estimatedSeconds": 20,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "job-c",
+    "kind": "proxy",
+    "priority": 3,
+    "estimatedSeconds": 10,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "job-d",
+    "kind": "preview",
+    "priority": 2,
+    "estimatedSeconds": 25,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "job-e",
+    "kind": "export",
+    "priority": 1,
+    "estimatedSeconds": 15,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  }
+]

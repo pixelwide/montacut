@@ -1,0 +1,52 @@
+[
+  {
+    "id": "retry-once",
+    "kind": "preview",
+    "priority": 6,
+    "estimatedSeconds": 10,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 1,
+    "status": "failed"
+  },
+  {
+    "id": "retry-twice",
+    "kind": "proxy",
+    "priority": 5,
+    "estimatedSeconds": 8,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 2,
+    "status": "failed"
+  },
+  {
+    "id": "retry-capped",
+    "kind": "final",
+    "priority": 4,
+    "estimatedSeconds": 6,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 3,
+    "status": "failed"
+  },
+  {
+    "id": "retry-abandoned",
+    "kind": "export",
+    "priority": 3,
+    "estimatedSeconds": 5,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 4,
+    "status": "failed"
+  },
+  {
+    "id": "depends-on-abandoned",
+    "kind": "export",
+    "priority": 2,
+    "estimatedSeconds": 4,
+    "dependencies": ["retry-abandoned"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  }
+]

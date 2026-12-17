@@ -1,0 +1,42 @@
+[
+  {
+    "id": "source-job",
+    "kind": "preview",
+    "priority": 5,
+    "estimatedSeconds": 10,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "cancelled"
+  },
+  {
+    "id": "child-job",
+    "kind": "proxy",
+    "priority": 4,
+    "estimatedSeconds": 10,
+    "dependencies": ["source-job"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "grandchild-job",
+    "kind": "final",
+    "priority": 3,
+    "estimatedSeconds": 10,
+    "dependencies": ["child-job"],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "unrelated-job",
+    "kind": "export",
+    "priority": 2,
+    "estimatedSeconds": 5,
+    "dependencies": [],
+    "deadline": null,
+    "failures": 0,
+    "status": "pending"
+  }
+]

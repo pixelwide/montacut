@@ -1,0 +1,42 @@
+[
+  {
+    "id": "preview-001",
+    "kind": "preview",
+    "priority": 5,
+    "estimatedSeconds": 10,
+    "dependencies": [],
+    "deadline": "2026-01-01T02:00:00Z",
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "proxy-001",
+    "kind": "proxy",
+    "priority": 4,
+    "estimatedSeconds": 20,
+    "dependencies": ["preview-001"],
+    "deadline": "2026-01-01T02:00:00Z",
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "final-001",
+    "kind": "final",
+    "priority": 3,
+    "estimatedSeconds": 30,
+    "dependencies": ["proxy-001"],
+    "deadline": "2026-01-01T02:00:00Z",
+    "failures": 0,
+    "status": "pending"
+  },
+  {
+    "id": "export-001",
+    "kind": "export",
+    "priority": 2,
+    "estimatedSeconds": 15,
+    "dependencies": ["final-001"],
+    "deadline": "2026-01-01T02:00:00Z",
+    "failures": 0,
+    "status": "pending"
+  }
+]
