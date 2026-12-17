@@ -1,0 +1,13 @@
+{
+  "id": "fixture-custom",
+  "name": "파일 입력 정상 샘플",
+  "tracks": [
+    { "id": "t1", "name": "트랙 1", "channels": 2, "gainDb": -12, "pan": 0, "solo": false, "mute": false }
+  ],
+  "buses": [
+    { "id": "master", "name": "마스터", "type": "master", "channels": 2, "gainDb": 0, "solo": false, "mute": false }
+  ],
+  "routes": [
+    { "from": "t1", "to": "master", "mode": "post", "gainDb": 0 }
+  ]
+}
