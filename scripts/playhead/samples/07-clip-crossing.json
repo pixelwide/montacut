@@ -1,0 +1,19 @@
+{
+  "id": "07-clip-crossing",
+  "title": "구간 내 클립 경계 통과",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 40 },
+      { "id": "c2", "startFrame": 40, "endFrame": 80 },
+      { "id": "c3", "startFrame": 80, "endFrame": 200 },
+      { "id": "c4", "startFrame": 200, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 39 },
+  "range": { "in": 0, "out": 200 },
+  "loop": { "enabled": true, "in": 10, "out": 100 },
+  "speed": 2,
+  "state": "playing"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "08-playhead-fractional",
+  "title": "소수 플레이헤드와 스냅 오차",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 45.4 },
+  "range": { "in": 0, "out": 300 },
+  "loop": { "enabled": false },
+  "speed": 1,
+  "state": "playing"
+}

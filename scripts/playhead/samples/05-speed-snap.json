@@ -1,0 +1,17 @@
+{
+  "id": "05-speed-snap",
+  "title": "저속 재생 프레임 스냅 오차",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 150 },
+      { "id": "c2", "startFrame": 150, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 30 },
+  "range": { "in": 0, "out": 200 },
+  "loop": { "enabled": true, "in": 0, "out": 100 },
+  "speed": 0.3,
+  "state": "playing"
+}

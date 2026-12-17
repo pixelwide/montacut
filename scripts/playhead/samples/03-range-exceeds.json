@@ -1,0 +1,17 @@
+{
+  "id": "03-range-exceeds",
+  "title": "인아웃 경계 초과",
+  "timeline": {
+    "totalFrames": 240,
+    "fps": 24,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 120 },
+      { "id": "c2", "startFrame": 120, "endFrame": 240 }
+    ]
+  },
+  "playhead": { "frame": 20 },
+  "range": { "in": -2, "out": 260 },
+  "loop": { "enabled": true, "in": 0, "out": 250 },
+  "speed": 1,
+  "state": "playing"
+}

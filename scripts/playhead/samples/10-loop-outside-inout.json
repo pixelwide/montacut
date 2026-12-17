@@ -1,0 +1,16 @@
+{
+  "id": "10-loop-outside-inout",
+  "title": "인아웃 밖 루프 구간",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 60 },
+  "range": { "in": 50, "out": 200 },
+  "loop": { "enabled": true, "in": 40, "out": 220 },
+  "speed": 1,
+  "state": "playing"
+}

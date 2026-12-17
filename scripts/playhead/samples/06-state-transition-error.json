@@ -1,0 +1,18 @@
+{
+  "id": "06-state-transition-error",
+  "title": "셔틀 방향과 속도 부호 충돌",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 40 },
+  "range": { "in": 0, "out": 300 },
+  "loop": { "enabled": false },
+  "speed": 2,
+  "state": "stopped",
+  "shuttle": { "direction": -1 },
+  "transition": { "to": "shuttle" }
+}

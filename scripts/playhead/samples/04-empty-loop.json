@@ -1,0 +1,16 @@
+{
+  "id": "04-empty-loop",
+  "title": "길이 0 루프 구간",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 60 },
+  "range": { "in": 0, "out": 300 },
+  "loop": { "enabled": true, "in": 50, "out": 50 },
+  "speed": 1,
+  "state": "playing"
+}

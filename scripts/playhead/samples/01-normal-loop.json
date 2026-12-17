@@ -1,0 +1,17 @@
+{
+  "id": "01-normal-loop",
+  "title": "정상 루프 재생",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 150 },
+      { "id": "c2", "startFrame": 150, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 30 },
+  "range": { "in": 10, "out": 280 },
+  "loop": { "enabled": true, "in": 20, "out": 120 },
+  "speed": 1,
+  "state": "playing"
+}

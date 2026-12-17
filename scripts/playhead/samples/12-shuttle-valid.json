@@ -1,0 +1,19 @@
+{
+  "id": "12-shuttle-valid",
+  "title": "정상 셔틀 전이",
+  "timeline": {
+    "totalFrames": 300,
+    "fps": 30,
+    "clips": [
+      { "id": "c1", "startFrame": 0, "endFrame": 150 },
+      { "id": "c2", "startFrame": 150, "endFrame": 300 }
+    ]
+  },
+  "playhead": { "frame": 50 },
+  "range": { "in": 0, "out": 300 },
+  "loop": { "enabled": true, "in": 20, "out": 140 },
+  "speed": -2,
+  "state": "playing",
+  "shuttle": { "direction": -1 },
+  "transition": { "to": "shuttle" }
+}
