@@ -1,0 +1,48 @@
+{
+  "name": "정상 오프셋만 (offset-only)",
+  "description": "일정한 초기 오프셋 약 120ms만 존재하고 드리프트가 허용 오프셋 안에 들어오는 합성 샘플.",
+  "clipLengthSec": 60,
+  "policy": {
+    "allowedOffsetMs": 40,
+    "maxStretchPercent": 0.5,
+    "minSegmentLengthSec": 10,
+    "pitchPreserve": true
+  },
+  "points": [
+    {
+      "videoSec": 0,
+      "audioSec": 0.12,
+      "confidence": 0.98
+    },
+    {
+      "videoSec": 10,
+      "audioSec": 10.121,
+      "confidence": 0.95
+    },
+    {
+      "videoSec": 20,
+      "audioSec": 20.119,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 30,
+      "audioSec": 30.122,
+      "confidence": 0.9
+    },
+    {
+      "videoSec": 40,
+      "audioSec": 40.118,
+      "confidence": 0.94
+    },
+    {
+      "videoSec": 50,
+      "audioSec": 50.12,
+      "confidence": 0.91
+    },
+    {
+      "videoSec": 60,
+      "audioSec": 60.121,
+      "confidence": 0.96
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "name": "이상치 포함·구간 분할 필요 (segmented)",
+  "description": "전반부 +0.2%, 후반부 -0.2%로 꺾이는 비선형 드리프트에 800ms 아웃라이어 1개가 섞인 합성 샘플.",
+  "clipLengthSec": 120,
+  "policy": {
+    "allowedOffsetMs": 25,
+    "maxStretchPercent": 0.3,
+    "minSegmentLengthSec": 30,
+    "pitchPreserve": true
+  },
+  "points": [
+    {
+      "videoSec": 0,
+      "audioSec": -0.0003,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 10,
+      "audioSec": 10.02,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 20,
+      "audioSec": 20.0403,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 30,
+      "audioSec": 30.0597,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 40,
+      "audioSec": 40.08,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 50,
+      "audioSec": 50.1003,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 60,
+      "audioSec": 60.1197,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 70,
+      "audioSec": 70.9,
+      "confidence": 0.45
+    },
+    {
+      "videoSec": 80,
+      "audioSec": 80.0803,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 90,
+      "audioSec": 90.0597,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 100,
+      "audioSec": 100.04,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 110,
+      "audioSec": 110.0203,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 120,
+      "audioSec": 119.9997,
+      "confidence": 0.92
+    }
+  ]
+}

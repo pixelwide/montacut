@@ -1,0 +1,78 @@
+{
+  "name": "구간 분할 불가 오류 (infeasible)",
+  "description": "0.6% 일정 드리프트가 최대 스트레치 0.5%를 넘고, 최소 구간 길이 60s 때문에 offset-only 분할도 불가능한 합성 샘플.",
+  "clipLengthSec": 120,
+  "policy": {
+    "allowedOffsetMs": 10,
+    "maxStretchPercent": 0.5,
+    "minSegmentLengthSec": 60,
+    "pitchPreserve": true
+  },
+  "points": [
+    {
+      "videoSec": 0,
+      "audioSec": 0.0196,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 10,
+      "audioSec": 10.0804,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 20,
+      "audioSec": 20.1396,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 30,
+      "audioSec": 30.2004,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 40,
+      "audioSec": 40.2596,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 50,
+      "audioSec": 50.3204,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 60,
+      "audioSec": 60.3796,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 70,
+      "audioSec": 70.4404,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 80,
+      "audioSec": 80.4996,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 90,
+      "audioSec": 90.5604,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 100,
+      "audioSec": 100.6196,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 110,
+      "audioSec": 110.6804,
+      "confidence": 0.93
+    },
+    {
+      "videoSec": 120,
+      "audioSec": 120.7396,
+      "confidence": 0.93
+    }
+  ]
+}

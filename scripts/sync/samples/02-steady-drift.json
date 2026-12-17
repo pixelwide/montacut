@@ -1,0 +1,68 @@
+{
+  "name": "일정 드리프트 (stretch)",
+  "description": "200ppm(0.02%) 일정 드리프트와 50ms 초기 오프셋. offset-only로는 60ms 잔차가 남아 단일 스트레치가 필요하다.",
+  "clipLengthSec": 300,
+  "policy": {
+    "allowedOffsetMs": 30,
+    "maxStretchPercent": 0.5,
+    "minSegmentLengthSec": 30,
+    "pitchPreserve": true
+  },
+  "points": [
+    {
+      "videoSec": 0,
+      "audioSec": 0.0506,
+      "confidence": 0.86
+    },
+    {
+      "videoSec": 30,
+      "audioSec": 30.0556,
+      "confidence": 0.89
+    },
+    {
+      "videoSec": 60,
+      "audioSec": 60.0622,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 90,
+      "audioSec": 90.0673,
+      "confidence": 0.95
+    },
+    {
+      "videoSec": 120,
+      "audioSec": 120.0745,
+      "confidence": 0.86
+    },
+    {
+      "videoSec": 150,
+      "audioSec": 150.0798,
+      "confidence": 0.89
+    },
+    {
+      "videoSec": 180,
+      "audioSec": 180.0863,
+      "confidence": 0.92
+    },
+    {
+      "videoSec": 210,
+      "audioSec": 210.0914,
+      "confidence": 0.95
+    },
+    {
+      "videoSec": 240,
+      "audioSec": 240.0984,
+      "confidence": 0.86
+    },
+    {
+      "videoSec": 270,
+      "audioSec": 270.1037,
+      "confidence": 0.89
+    },
+    {
+      "videoSec": 300,
+      "audioSec": 300.1102,
+      "confidence": 0.92
+    }
+  ]
+}
