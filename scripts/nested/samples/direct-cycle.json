@@ -1,0 +1,13 @@
+{
+  "name": "직접 순환(자기 참조)",
+  "roots": ["loop"],
+  "sequences": [
+    {
+      "id": "loop",
+      "name": "자기 참조 시퀀스",
+      "clips": [
+        { "id": "self", "type": "sequence", "sequenceId": "loop", "start": 0, "speed": 1 }
+      ]
+    }
+  ]
+}

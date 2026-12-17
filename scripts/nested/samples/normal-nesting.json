@@ -1,0 +1,24 @@
+{
+  "name": "정상 중첩",
+  "roots": ["main"],
+  "options": { "maxDepth": 3 },
+  "sequences": [
+    {
+      "id": "main",
+      "name": "메인 시퀀스",
+      "clips": [
+        { "id": "m1", "type": "media", "start": 0, "duration": 5, "speed": 1 },
+        { "id": "ref-intro", "type": "sequence", "sequenceId": "intro", "start": 5, "speed": 1 },
+        { "id": "m2", "type": "media", "start": 12, "duration": 3, "speed": 1 }
+      ]
+    },
+    {
+      "id": "intro",
+      "name": "인트로",
+      "clips": [
+        { "id": "i1", "type": "media", "start": 0, "duration": 4, "speed": 1 },
+        { "id": "i2", "type": "media", "start": 4, "duration": 2, "speed": 1 }
+      ]
+    }
+  ]
+}

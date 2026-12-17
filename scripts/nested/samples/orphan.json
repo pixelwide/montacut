@@ -1,0 +1,15 @@
+{
+  "name": "고아 시퀀스",
+  "roots": ["main"],
+  "sequences": [
+    {
+      "id": "main",
+      "clips": [{ "id": "m1", "type": "media", "start": 0, "duration": 6, "speed": 1 }]
+    },
+    {
+      "id": "unused",
+      "name": "사용되지 않는 시퀀스",
+      "clips": [{ "id": "u1", "type": "media", "start": 0, "duration": 2, "speed": 1 }]
+    }
+  ]
+}

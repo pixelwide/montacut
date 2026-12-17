@@ -1,0 +1,23 @@
+{
+  "name": "깊이 초과",
+  "roots": ["a"],
+  "options": { "maxDepth": 3 },
+  "sequences": [
+    {
+      "id": "a",
+      "clips": [{ "id": "a-b", "type": "sequence", "sequenceId": "b", "start": 0, "speed": 1 }]
+    },
+    {
+      "id": "b",
+      "clips": [{ "id": "b-c", "type": "sequence", "sequenceId": "c", "start": 0, "speed": 1 }]
+    },
+    {
+      "id": "c",
+      "clips": [{ "id": "c-d", "type": "sequence", "sequenceId": "d", "start": 0, "speed": 1 }]
+    },
+    {
+      "id": "d",
+      "clips": [{ "id": "d-media", "type": "media", "start": 0, "duration": 4, "speed": 1 }]
+    }
+  ]
+}

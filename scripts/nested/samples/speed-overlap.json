@@ -1,0 +1,25 @@
+{
+  "name": "속도 겹침",
+  "roots": ["main"],
+  "options": { "maxDepth": 3 },
+  "sequences": [
+    {
+      "id": "main",
+      "clips": [
+        { "id": "ref-mid", "type": "sequence", "sequenceId": "mid", "start": 0, "speed": 2 }
+      ]
+    },
+    {
+      "id": "mid",
+      "clips": [
+        { "id": "ref-leaf", "type": "sequence", "sequenceId": "leafSeq", "start": 4, "speed": 0.5 }
+      ]
+    },
+    {
+      "id": "leafSeq",
+      "clips": [
+        { "id": "leaf-media", "type": "media", "start": 2, "duration": 12, "speed": 1.5 }
+      ]
+    }
+  ]
+}

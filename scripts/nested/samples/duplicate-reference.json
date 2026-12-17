@@ -1,0 +1,17 @@
+{
+  "name": "중복 참조",
+  "roots": ["main"],
+  "sequences": [
+    {
+      "id": "main",
+      "clips": [
+        { "id": "ref-1", "type": "sequence", "sequenceId": "child", "start": 0, "speed": 1 },
+        { "id": "ref-2", "type": "sequence", "sequenceId": "child", "start": 4, "speed": 1 }
+      ]
+    },
+    {
+      "id": "child",
+      "clips": [{ "id": "c1", "type": "media", "start": 0, "duration": 4, "speed": 1 }]
+    }
+  ]
+}

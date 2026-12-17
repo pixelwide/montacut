@@ -1,0 +1,24 @@
+{
+  "name": "간접 순환",
+  "roots": ["a"],
+  "sequences": [
+    {
+      "id": "a",
+      "name": "A",
+      "clips": [{ "id": "a-to-b", "type": "sequence", "sequenceId": "b", "start": 0, "speed": 1 }]
+    },
+    {
+      "id": "b",
+      "name": "B",
+      "clips": [{ "id": "b-to-c", "type": "sequence", "sequenceId": "c", "start": 0, "speed": 1 }]
+    },
+    {
+      "id": "c",
+      "name": "C",
+      "clips": [
+        { "id": "c-to-a", "type": "sequence", "sequenceId": "a", "start": 0, "speed": 1 },
+        { "id": "c-media", "type": "media", "start": 0, "duration": 2, "speed": 1 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "겹치는 클립 타임라인",
+  "roots": ["main"],
+  "sequences": [
+    {
+      "id": "main",
+      "clips": [
+        { "id": "m1", "type": "media", "start": 0, "duration": 10, "speed": 1 },
+        { "id": "m2", "type": "media", "start": 5, "duration": 3, "speed": 2 }
+      ]
+    }
+  ]
+}
