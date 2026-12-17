@@ -1,0 +1,215 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-01-normal",
+  "title": "정상 스택",
+  "project": {
+    "width": 1920,
+    "height": 1080,
+    "proxy": false,
+    "timelineStart": 0,
+    "timelineEnd": 6
+  },
+  "clips": [
+    {
+      "id": "clip-1",
+      "name": "A롤 정상 스택",
+      "start": 0,
+      "end": 6,
+      "sourceHash": "sha256:clip1-v1",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "proxy": false,
+      "effects": [
+        {
+          "id": "e1",
+          "type": "transform",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "scale": 1,
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "id": "e2",
+          "type": "crop",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "x": 0,
+            "y": 0,
+            "width": 1920,
+            "height": 1080
+          }
+        },
+        {
+          "id": "e3",
+          "type": "noiseReduce",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "strength": 0.3
+          }
+        },
+        {
+          "id": "e4",
+          "type": "chromaKey",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "color": "#00ff00",
+            "tolerance": 0.2
+          }
+        },
+        {
+          "id": "e5",
+          "type": "colorCorrect",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "exposure": 0.1,
+            "contrast": 1.05
+          }
+        },
+        {
+          "id": "e6",
+          "type": "lut",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "name": "film-log",
+            "intensity": 0.8
+          }
+        },
+        {
+          "id": "e7",
+          "type": "sharpen",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "amount": 0.4
+          }
+        },
+        {
+          "id": "e8",
+          "type": "overlay",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "asset": "logo.png",
+            "opacity": 0.9
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "sha256:clip1-v1",
+          "effectChain": [
+            "transform:e1",
+            "crop:e2",
+            "noiseReduce:e3",
+            "chromaKey:e4",
+            "colorCorrect:e5",
+            "lut:e6",
+            "sharpen:e7",
+            "overlay:e8"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1,
+              "x": 0,
+              "y": 0
+            },
+            "e2": {
+              "x": 0,
+              "y": 0,
+              "width": 1920,
+              "height": 1080
+            },
+            "e3": {
+              "strength": 0.3
+            },
+            "e4": {
+              "color": "#00ff00",
+              "tolerance": 0.2
+            },
+            "e5": {
+              "exposure": 0.1,
+              "contrast": 1.05
+            },
+            "e6": {
+              "name": "film-log",
+              "intensity": 0.8
+            },
+            "e7": {
+              "amount": 0.4
+            },
+            "e8": {
+              "asset": "logo.png",
+              "opacity": 0.9
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "sha256:clip1-v1",
+          "effectChain": [
+            "transform:e1",
+            "crop:e2",
+            "noiseReduce:e3",
+            "chromaKey:e4",
+            "colorCorrect:e5",
+            "lut:e6",
+            "sharpen:e7",
+            "overlay:e8"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1,
+              "x": 0,
+              "y": 0
+            },
+            "e2": {
+              "x": 0,
+              "y": 0,
+              "width": 1920,
+              "height": 1080
+            },
+            "e3": {
+              "strength": 0.3
+            },
+            "e4": {
+              "color": "#00ff00",
+              "tolerance": 0.2
+            },
+            "e5": {
+              "exposure": 0.1,
+              "contrast": 1.05
+            },
+            "e6": {
+              "name": "film-log",
+              "intensity": 0.8
+            },
+            "e7": {
+              "amount": 0.4
+            },
+            "e8": {
+              "asset": "logo.png",
+              "opacity": 0.9
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    }
+  ],
+  "adjustmentLayers": [],
+  "change": {
+    "type": "none"
+  }
+}

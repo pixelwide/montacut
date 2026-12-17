@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-02-order-violation",
+  "title": "효과 순서 위반",
+  "project": {
+    "width": 1920,
+    "height": 1080,
+    "proxy": false,
+    "timelineStart": 0,
+    "timelineEnd": 5
+  },
+  "clips": [
+    {
+      "id": "clip-1",
+      "name": "순서 위반 스택",
+      "start": 0,
+      "end": 5,
+      "sourceHash": "sha256:clip1-v1",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "proxy": false,
+      "effects": [
+        {
+          "id": "e1",
+          "type": "lut",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "name": "teal-orange",
+            "intensity": 1
+          }
+        },
+        {
+          "id": "e2",
+          "type": "colorCorrect",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "exposure": 0.2
+          }
+        },
+        {
+          "id": "e3",
+          "type": "crop",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "x": 10,
+            "y": 10,
+            "width": 1000,
+            "height": 500
+          }
+        },
+        {
+          "id": "e4",
+          "type": "transform",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "scale": 1.2
+          }
+        },
+        {
+          "id": "e5",
+          "type": "sharpen",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "amount": 0.6
+          }
+        },
+        {
+          "id": "e6",
+          "type": "noiseReduce",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "strength": 0.4
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "sha256:clip1-v1",
+          "effectChain": [
+            "lut:e1",
+            "colorCorrect:e2",
+            "crop:e3",
+            "transform:e4",
+            "sharpen:e5",
+            "noiseReduce:e6"
+          ],
+          "parameters": {
+            "e1": {
+              "name": "teal-orange",
+              "intensity": 1
+            },
+            "e2": {
+              "exposure": 0.2
+            },
+            "e3": {
+              "x": 10,
+              "y": 10,
+              "width": 1000,
+              "height": 500
+            },
+            "e4": {
+              "scale": 1.2
+            },
+            "e5": {
+              "amount": 0.6
+            },
+            "e6": {
+              "strength": 0.4
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "sha256:clip1-v1",
+          "effectChain": [
+            "lut:e1",
+            "colorCorrect:e2",
+            "crop:e3",
+            "transform:e4",
+            "sharpen:e5",
+            "noiseReduce:e6"
+          ],
+          "parameters": {
+            "e1": {
+              "name": "teal-orange",
+              "intensity": 1
+            },
+            "e2": {
+              "exposure": 0.2
+            },
+            "e3": {
+              "x": 10,
+              "y": 10,
+              "width": 1000,
+              "height": 500
+            },
+            "e4": {
+              "scale": 1.2
+            },
+            "e5": {
+              "amount": 0.6
+            },
+            "e6": {
+              "strength": 0.4
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    }
+  ],
+  "adjustmentLayers": [],
+  "change": {
+    "type": "none"
+  }
+}

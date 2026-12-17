@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-04-adjustment-layer",
+  "title": "조정 레이어 변경",
+  "project": {
+    "width": 1920,
+    "height": 1080,
+    "proxy": false,
+    "timelineStart": 0,
+    "timelineEnd": 12
+  },
+  "clips": [
+    {
+      "id": "clip-1",
+      "name": "구간 클립 1",
+      "start": 0,
+      "end": 4,
+      "sourceHash": "sha256:c1",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "proxy": false,
+      "effects": [
+        {
+          "id": "e1",
+          "type": "transform",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "e2",
+          "type": "colorCorrect",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "exposure": 0
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "sha256:c1",
+          "effectChain": [
+            "transform:e1",
+            "colorCorrect:e2"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            },
+            "e2": {
+              "exposure": 0
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "sha256:c1",
+          "effectChain": [
+            "transform:e1",
+            "colorCorrect:e2"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            },
+            "e2": {
+              "exposure": 0
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    },
+    {
+      "id": "clip-2",
+      "name": "구간 클립 2",
+      "start": 4,
+      "end": 8,
+      "sourceHash": "sha256:c2",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "proxy": false,
+      "effects": [
+        {
+          "id": "e1",
+          "type": "transform",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "e2",
+          "type": "lut",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "name": "film",
+            "intensity": 0.5
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "sha256:c2",
+          "effectChain": [
+            "transform:e1",
+            "lut:e2"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            },
+            "e2": {
+              "name": "film",
+              "intensity": 0.5
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "sha256:c2",
+          "effectChain": [
+            "transform:e1",
+            "lut:e2"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            },
+            "e2": {
+              "name": "film",
+              "intensity": 0.5
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    },
+    {
+      "id": "clip-3",
+      "name": "영향 밖 클립",
+      "start": 8,
+      "end": 12,
+      "sourceHash": "sha256:c3",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "proxy": false,
+      "effects": [
+        {
+          "id": "e1",
+          "type": "transform",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "scale": 1
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "sha256:c3",
+          "effectChain": [
+            "transform:e1"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "sha256:c3",
+          "effectChain": [
+            "transform:e1"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    }
+  ],
+  "adjustmentLayers": [
+    {
+      "id": "adj-1",
+      "name": "구간 색보정 레이어",
+      "start": 2,
+      "end": 6,
+      "enabled": true,
+      "bypass": false,
+      "effects": [
+        {
+          "id": "a1",
+          "type": "colorCorrect",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "exposure": 0.2,
+            "tint": 0
+          }
+        },
+        {
+          "id": "a2",
+          "type": "lut",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "name": "global",
+            "intensity": 0.3
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "adjustment:adj-1",
+          "effectChain": [
+            "colorCorrect:a1",
+            "lut:a2"
+          ],
+          "parameters": {
+            "a1": {
+              "exposure": 0.2,
+              "tint": 0
+            },
+            "a2": {
+              "name": "global",
+              "intensity": 0.3
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "adjustment:adj-1",
+          "effectChain": [
+            "colorCorrect:a1",
+            "lut:a2"
+          ],
+          "parameters": {
+            "a1": {
+              "exposure": 0.1,
+              "tint": 0
+            },
+            "a2": {
+              "name": "global",
+              "intensity": 0.3
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    }
+  ],
+  "change": {
+    "type": "parameter",
+    "adjustmentLayerId": "adj-1",
+    "effectId": "a1",
+    "param": "exposure",
+    "from": 0.1,
+    "to": 0.2
+  }
+}

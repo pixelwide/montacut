@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-09-full-adjustment",
+  "title": "전역 조정 레이어 변경",
+  "project": {
+    "width": 1920,
+    "height": 1080,
+    "proxy": false,
+    "timelineStart": 0,
+    "timelineEnd": 10
+  },
+  "clips": [
+    {
+      "id": "clip-1",
+      "name": "전체 타임라인 클립",
+      "start": 0,
+      "end": 10,
+      "sourceHash": "sha256:c1",
+      "resolution": {
+        "width": 1920,
+        "height": 1080
+      },
+      "proxy": false,
+      "effects": [
+        {
+          "id": "e1",
+          "type": "transform",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "scale": 1
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "sha256:c1",
+          "effectChain": [
+            "transform:e1"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "sha256:c1",
+          "effectChain": [
+            "transform:e1"
+          ],
+          "parameters": {
+            "e1": {
+              "scale": 1
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    }
+  ],
+  "adjustmentLayers": [
+    {
+      "id": "adj-1",
+      "name": "전역 색보정 레이어",
+      "start": 0,
+      "end": 10,
+      "enabled": true,
+      "bypass": false,
+      "effects": [
+        {
+          "id": "a1",
+          "type": "colorCorrect",
+          "enabled": true,
+          "bypass": false,
+          "params": {
+            "exposure": 0.2
+          }
+        }
+      ],
+      "cache": {
+        "key": {
+          "sourceHash": "adjustment:adj-1",
+          "effectChain": [
+            "colorCorrect:a1"
+          ],
+          "parameters": {
+            "a1": {
+              "exposure": 0.2
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        },
+        "previousKey": {
+          "sourceHash": "adjustment:adj-1",
+          "effectChain": [
+            "colorCorrect:a1"
+          ],
+          "parameters": {
+            "a1": {
+              "exposure": 0.1
+            }
+          },
+          "resolution": "1920x1080",
+          "proxy": false
+        }
+      }
+    }
+  ],
+  "change": {
+    "type": "parameter",
+    "adjustmentLayerId": "adj-1",
+    "effectId": "a1",
+    "param": "exposure",
+    "from": 0.1,
+    "to": 0.2
+  }
+}
