@@ -1,0 +1,240 @@
+{
+  "samples": [
+    {
+      "id": "basic-keyword",
+      "title": "기본 키워드 검색",
+      "description": "키워드가 이름 또는 태그에 포함된 클립을 찾는다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "keyword": "카페", "sortBy": "name", "sortDir": "asc" },
+      "expectResultIds": ["c7", "c2"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "tag-and",
+      "title": "태그 AND 검색",
+      "description": "지정한 모든 태그를 가진 클립만 반환한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "tagsAll": ["카페", "한글 자막"], "sortBy": "id", "sortDir": "asc" },
+      "expectResultIds": ["c2"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "tag-or",
+      "title": "태그 OR 검색",
+      "description": "지정한 태그 중 하나라도 가진 클립을 반환한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "tagsAny": ["바다", "인터뷰"], "sortBy": "name", "sortDir": "asc" },
+      "expectResultIds": ["c8", "c4", "c5"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "rating-label",
+      "title": "평점·라벨 조합",
+      "description": "평점 하한과 색상 라벨을 함께 적용한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "ratingMin": 4.5, "colorLabel": "blue", "sortBy": "rating", "sortDir": "desc" },
+      "expectResultIds": ["c1", "c10"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "date-range",
+      "title": "기간 필터",
+      "description": "촬영일이 시작일~종료일(양끝 포함) 범위인 클립을 반환한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "dateFrom": "2025-03-01", "dateTo": "2025-04-30", "sortBy": "shotDate", "sortDir": "asc" },
+      "expectResultIds": ["c1", "c7", "c2"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "unused-only",
+      "title": "미사용 클립만 검색",
+      "description": "사용 여부가 false인 클립만 길이 오름차순으로 반환한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "unusedOnly": true, "sortBy": "durationSec", "sortDir": "asc" },
+      "expectResultIds": ["c8", "c1", "c6", "c3", "c4"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "normalized-tag",
+      "title": "태그 정규화 매칭",
+      "description": "대소문자·공백·한글 자모 분리 입력을 정규화해 매칭한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "tagsAll": ["ㅎㅏㄴㄱㅡㄹ ㅈㅏㅁㅏㄱ"], "sortBy": "id", "sortDir": "asc" },
+      "expectResultIds": ["c1", "c2", "c5", "c9"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "index-stale-mismatch",
+      "title": "인덱스 갱신 불일치",
+      "description": "원본에서 삭제·이름 변경이 있었지만 인덱스가 갱신되지 않은 경우 오래된 항목과 필드 불일치를 검출한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false }
+      ],
+      "indexOps": [],
+      "sourceOps": [
+        { "op": "remove", "id": "c3" },
+        { "op": "rename", "id": "c1", "name": "여행 브이로그 최종" }
+      ],
+      "query": { "keyword": "브이로그", "sortBy": "id", "sortDir": "asc" },
+      "expectResultIds": ["c1"],
+      "expectOverallStatus": "error",
+      "expectFreshnessCodes": ["STALE_INDEX_ENTRY", "INDEX_FIELD_MISMATCH"]
+    },
+    {
+      "id": "index-sync-ok",
+      "title": "인덱스 갱신 정합",
+      "description": "삭제·이름 변경을 인덱스와 원본에 동일하게 적용하면 정합성 검사를 통과한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true }
+      ],
+      "indexOps": [
+        { "op": "remove", "id": "c2" },
+        { "op": "rename", "id": "c1", "name": "여행 브이로그 최종" }
+      ],
+      "sourceOps": [
+        { "op": "remove", "id": "c2" },
+        { "op": "rename", "id": "c1", "name": "여행 브이로그 최종" }
+      ],
+      "query": { "keyword": "브이로그", "sortBy": "id", "sortDir": "asc" },
+      "expectResultIds": ["c1"],
+      "expectOverallStatus": "pass",
+      "expectFreshnessCodes": []
+    },
+    {
+      "id": "sort-stability",
+      "title": "정렬 안정성",
+      "description": "평점 내림차순에서 동률은 id 오름차순으로 결정되고, 값이 없는 항목은 항상 뒤로 간다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false },
+        { "id": "c4", "name": "바다 풍경", "tags": ["여행", "바다", "풍경"], "rating": 4, "colorLabel": "green", "shotDate": "2025-05-18", "durationSec": 95.5, "used": false },
+        { "id": "c5", "name": "인터뷰 A롤", "tags": ["인터뷰", "A롤", "한글 자막"], "rating": 4.8, "colorLabel": "purple", "shotDate": "2025-01-09", "durationSec": 310, "used": true },
+        { "id": "c6", "name": "도시 야경", "tags": ["도시", "야경", "브이로그"], "rating": 2.5, "colorLabel": "blue", "shotDate": "2025-06-30", "durationSec": 55, "used": false },
+        { "id": "c7", "name": "카페 디저트", "tags": ["카페", "디저트"], "rating": 4.2, "colorLabel": "orange", "shotDate": "2025-03-28", "durationSec": 21, "used": true },
+        { "id": "c8", "name": "Vacation Sunset", "tags": ["Vacation", "Sunset", "바다"], "rating": 4.6, "colorLabel": "none", "shotDate": "2025-07-04", "durationSec": 33, "used": false },
+        { "id": "c9", "name": "튜토리얼 컷", "tags": ["튜토리얼", "한글 자막"], "rating": 3.8, "colorLabel": "green", "shotDate": "2025-05-01", "durationSec": 64, "used": true },
+        { "id": "c10", "name": "도시 브이로그", "tags": ["도시", "브이로그"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-06-15", "durationSec": 40, "used": true }
+      ],
+      "query": { "ratingMin": 4, "sortBy": "rating", "sortDir": "desc" },
+      "expectResultIds": ["c3", "c5", "c8", "c1", "c10", "c7", "c4"],
+      "expectOverallStatus": "pass"
+    },
+    {
+      "id": "validation-errors",
+      "title": "메타데이터 검증 오류 검출",
+      "description": "중복 id, 빈 태그, 잘못된 평점/날짜를 검출한다.",
+      "clips": [
+        { "id": "v1", "name": "정상 컷", "tags": ["정상"], "rating": 3, "colorLabel": "none", "shotDate": "2025-01-01", "durationSec": 10, "used": false },
+        { "id": "v1", "name": "중복 id 컷", "tags": ["중복"], "rating": 3, "colorLabel": "none", "shotDate": "2025-01-02", "durationSec": 11, "used": false },
+        { "id": "v3", "name": "빈 태그 컷", "tags": ["", "   "], "rating": 4, "colorLabel": "green", "shotDate": "2025-02-02", "durationSec": 20, "used": true },
+        { "id": "v4", "name": "잘못된 평점·날짜 컷", "tags": ["오류"], "rating": 7, "colorLabel": "red", "shotDate": "2025-13-40", "durationSec": 30, "used": false }
+      ],
+      "query": { "sortBy": "id", "sortDir": "asc" },
+      "expectResultIds": ["v1", "v3", "v4"],
+      "expectOverallStatus": "error",
+      "expectIndexCodes": ["DUPLICATE_ID", "EMPTY_TAG", "INVALID_RATING", "INVALID_DATE"]
+    },
+    {
+      "id": "query-issues",
+      "title": "잘못된 질의 검증",
+      "description": "범위를 벗어난 평점, 뒤집힌 기간, 알 수 없는 정렬 옵션을 경고/오류로 기록하고 기본값으로 동작한다.",
+      "clips": [
+        { "id": "c1", "name": "여행 브이로그 컷", "tags": ["여행", "브이로그", "한글 자막"], "rating": 4.5, "colorLabel": "blue", "shotDate": "2025-03-12", "durationSec": 42.5, "used": false },
+        { "id": "c2", "name": "카페 인트로", "tags": ["카페", "인트로", "한글 자막"], "rating": 3, "colorLabel": "yellow", "shotDate": "2025-04-02", "durationSec": 12, "used": true },
+        { "id": "c3", "name": "제품 리뷰 클로즈업", "tags": ["제품", "리뷰", "클로즈업"], "rating": 5, "colorLabel": "red", "shotDate": "2025-02-20", "durationSec": 78, "used": false }
+      ],
+      "query": {
+        "ratingMin": 9,
+        "dateFrom": "2025-05-01",
+        "dateTo": "2025-04-01",
+        "sortBy": "unknown",
+        "sortDir": "sideways",
+        "tagsAll": [""]
+      },
+      "expectResultIds": ["c1", "c3", "c2"],
+      "expectOverallStatus": "error",
+      "expectQueryCodes": ["INVALID_QUERY_RATING", "INVALID_DATE_RANGE", "UNKNOWN_SORT_KEY", "UNKNOWN_SORT_DIR", "EMPTY_QUERY_TAG"]
+    }
+  ]
+}
