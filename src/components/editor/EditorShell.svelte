@@ -11,8 +11,10 @@
     controlPlayback,
     fetchBootstrap,
     fetchReviewState,
+    compareProjectSummaries,
     loadReviewPack,
     loadSpecimen,
+    openProjectPath,
     postAutorunDone,
     presentPreviewFrame,
     previewManualImpact,
@@ -20,9 +22,11 @@
     recompareReview,
     rejectReviewBranch,
     relinkAsset,
+    reopenProjectStore,
     runU08ChorusE2e,
     saveKeymapDoc,
     saveProjectSnapshot,
+    summarizeProject,
     selectPreviewBranch,
     sendViewIntent,
     sendWindowAction,
@@ -71,6 +75,7 @@
   import InspectorPanel from './InspectorPanel.svelte';
   import KeymapSettingsModal from './KeymapSettingsModal.svelte';
   import MediaBin from './MediaBin.svelte';
+  import ProjectOpenDialog from './ProjectOpenDialog.svelte';
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
 
@@ -105,6 +110,9 @@
 
   let activePreset = $state<PresetId>('fcp');
   let keymapOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
+  let projectOpenDialogOpen = $state(false);
+  let fileMenuOpen = $state(false);
+  let saveBusy = $state(false);
   let keymapModalOpen = $state(false);
   let humanDrawerOpen = $state(false);
   let exportModalOpen = $state(false);
@@ -497,11 +505,42 @@
     }
   }
 
-  async function handleSave() {
-    if (!boot) return;
-    const res = await saveProjectSnapshot();
-    boot = { ...boot, dirty: res.dirty };
-    statusBanner = `세대 저장 완료 (gen-${res.generation})`;
+  async function handleSave(rethrow = false) {
+    if (!boot || saveBusy) return;
+    saveBusy = true;
+    try {
+      const res = await saveProjectSnapshot();
+      boot = { ...boot, dirty: res.dirty };
+      statusBanner = `저장 완료 · ${summarizeProject(boot).name} rev=${boot.project.current_rev} (gen-${res.generation})`;
+    } catch (err) {
+      statusBanner = `저장 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'} (미저장 변경 유지)`;
+      if (rethrow) throw err;
+    } finally {
+      saveBusy = false;
+    }
+  }
+
+  // Astra 02: 프로젝트 JSON 열기. 실패 시 boot를 건드리지 않아 이전 작업이 그대로 남는다.
+  async function handleOpenProjectPath(path: string) {
+    if (!boot) throw new Error('데스크톱 호스트에 연결되지 않았습니다.');
+    const before = summarizeProject(boot);
+    const next = await openProjectPath(path);
+    applyBootstrap(next);
+    const after = summarizeProject(next);
+    statusBanner = `열기 완료 · ${after.name} rev=${after.rev} · 클립 ${after.clipCount} · 잠금 ${after.lockCount}`;
+    return compareProjectSummaries(before, after);
+  }
+
+  // Astra 02: 저장소 재개(JSON 재불러오기와 구분). 마지막 저장 세대를 디스크에서 다시 읽는다.
+  async function handleResumeStore() {
+    if (!boot) throw new Error('데스크톱 호스트에 연결되지 않았습니다.');
+    const before = summarizeProject(boot);
+    const report = await reopenProjectStore();
+    const next = await fetchBootstrap();
+    applyBootstrap(next);
+    const after = summarizeProject(next);
+    statusBanner = `저장소 재개 완료 · ${after.name} rev=${report.current_rev} · 클립 ${after.clipCount} · 잠금 ${after.lockCount}`;
+    return compareProjectSummaries(before, after);
   }
 
   async function handleTransport(
@@ -1014,7 +1053,22 @@
 
   function handleWindowKeydown(ev: KeyboardEvent) {
     // While any modal is open, modalA11y owns Escape/Tab/focus; block background shortcuts.
-    if (conflictState?.open || keymapModalOpen || exportModalOpen || humanDrawerOpen) {
+    if (conflictState?.open || keymapModalOpen || exportModalOpen || humanDrawerOpen || projectOpenDialogOpen) {
+      return;
+    }
+
+    // Astra 02: 파일 열기 (Cmd/Ctrl+O). 입력란·한글 조합 중에는 가로채지 않는다.
+    if (
+      boot &&
+      ev.code === 'KeyO' &&
+      (ev.metaKey || ev.ctrlKey) &&
+      !ev.isComposing &&
+      !(ev.target instanceof HTMLInputElement) &&
+      !(ev.target instanceof HTMLTextAreaElement)
+    ) {
+      ev.preventDefault();
+      fileMenuOpen = false;
+      projectOpenDialogOpen = true;
       return;
     }
 
@@ -1083,15 +1137,78 @@
 <div class="editor-root" data-testid="montacut-editor-shell">
   <header class="top-toolbar">
     <div class="brand-group">
-      <strong class="brand">monta<span>cut</span> U07a</strong>
+      <strong class="brand">monta<span>cut</span></strong>
       {#if boot}
+        <div class="file-menu-wrap">
+          <button
+            type="button"
+            class="tbtn"
+            aria-haspopup="menu"
+            aria-expanded={fileMenuOpen}
+            data-testid="file-menu-btn"
+            onclick={() => (fileMenuOpen = !fileMenuOpen)}
+          >
+            파일 ▾
+          </button>
+          {#if fileMenuOpen}
+            <div class="file-menu" role="menu" data-testid="file-menu">
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="file-menu-open"
+                onclick={() => {
+                  fileMenuOpen = false;
+                  projectOpenDialogOpen = true;
+                }}
+              >
+                열기 · 재개… ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="file-menu-save"
+                disabled={saveBusy}
+                onclick={() => {
+                  fileMenuOpen = false;
+                  void handleSave();
+                }}
+              >
+                저장 ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="file-menu-resume"
+                onclick={() => {
+                  fileMenuOpen = false;
+                  projectOpenDialogOpen = true;
+                }}
+              >
+                저장소에서 재개…
+              </button>
+            </div>
+          {/if}
+        </div>
+        <span class="project-name" data-testid="project-name" title={boot.project.project_id}>
+          {summarizeProject(boot).name}
+        </span>
         <span class="pill">rev:{boot.project.current_rev} · audit:{boot.project.audit_seq}</span>
-        <span class="pill" class:dirty={boot.dirty}>
+        <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill">
           {boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}
         </span>
-        <span class="pill" class:ok={boot.pre_render_gate.ok}>
-          {boot.pre_render_gate.ok ? 'Pre-Render PASS' : 'Pre-Render BLOCKED'}
-        </span>
+        {#if boot.pre_render_gate.ok}
+          <span class="pill ok">출력 가능</span>
+        {:else}
+          <button
+            type="button"
+            class="pill blocked-pill"
+            data-testid="export-blocked-btn"
+            title="출력 차단 이유와 해결 방법 보기"
+            onclick={() => (exportModalOpen = true)}
+          >
+            출력 차단 · 이유 보기
+          </button>
+        {/if}
       {/if}
     </div>
 
@@ -1119,7 +1236,7 @@
         <button type="button" class="tbtn" disabled={!boot.can_redo} onclick={handleRedo}>
           Redo
         </button>
-        <button type="button" class="tbtn primary" onclick={handleSave}>저장 ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)</button>
+        <button type="button" class="tbtn primary" onclick={() => handleSave()} disabled={saveBusy}>저장 ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)</button>
         <button
           type="button"
           class="tbtn"
@@ -1385,6 +1502,17 @@
       }}
     />
 
+    <ProjectOpenDialog
+      open={projectOpenDialogOpen}
+      current={summarizeProject(boot)}
+      onSave={() => handleSave(true)}
+      onOpenPath={handleOpenProjectPath}
+      onResumeStore={handleResumeStore}
+      onClose={() => {
+        projectOpenDialogOpen = false;
+      }}
+    />
+
     <ExportModal
       open={exportModalOpen}
       preRenderGate={boot.pre_render_gate}
@@ -1513,6 +1641,60 @@
   .pill.ok {
     background: #052e16;
     color: #86efac;
+  }
+  .project-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #f8fafc;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .blocked-pill {
+    border: 1px solid #b91c1c;
+    background: #2c1418;
+    color: #fca5a5;
+    cursor: pointer;
+  }
+  .blocked-pill:focus-visible {
+    outline: 2px solid #f87171;
+    outline-offset: 1px;
+  }
+  .file-menu-wrap {
+    position: relative;
+  }
+  .file-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 60;
+    min-width: 210px;
+    display: grid;
+    background: #1a2233;
+    border: 1px solid #3b4c6b;
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .file-menu button {
+    background: transparent;
+    border: 0;
+    color: #e2e8f0;
+    text-align: left;
+    font-size: 12px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .file-menu button:hover:not(:disabled),
+  .file-menu button:focus-visible {
+    background: #263145;
+    outline: none;
+  }
+  .file-menu button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .status-text {
     font-size: 11px;

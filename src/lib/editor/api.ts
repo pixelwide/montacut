@@ -34,6 +34,108 @@ export function openProjectPath(path: string): Promise<BootstrapResp> {
   return postJson('/api/project/open', { path });
 }
 
+// --- Astra 순서 02: 작업 열기·저장·재개 화면 연결용 순수 헬퍼 ---
+
+/** 열기/재개 전후 대조에 쓰는 프로젝트 요약 (개정·클립·잠금). */
+export interface ProjectSummary {
+  name: string;
+  projectId: string;
+  rev: number;
+  clipCount: number;
+  lockCount: number;
+  dirty: boolean;
+}
+
+export function summarizeProject(boot: BootstrapResp): ProjectSummary {
+  const p = boot.project;
+  return {
+    name: p.timeline.sequence.name?.trim() || p.project_id,
+    projectId: p.project_id,
+    rev: p.current_rev,
+    clipCount: p.timeline.clips.length,
+    lockCount: p.lock_table.length,
+    dirty: boot.dirty,
+  };
+}
+
+export interface ProjectCompareRow {
+  label: string;
+  before: string;
+  after: string;
+  changed: boolean;
+}
+
+/** 열기/재개 전후 개정·클립·잠금 대조 행. 같은 프로젝트 재개면 전부 불변이어야 한다. */
+export function compareProjectSummaries(
+  before: ProjectSummary,
+  after: ProjectSummary
+): ProjectCompareRow[] {
+  const row = (label: string, b: string | number, a: string | number): ProjectCompareRow => ({
+    label,
+    before: String(b),
+    after: String(a),
+    changed: String(b) !== String(a),
+  });
+  return [
+    row('프로젝트', before.name, after.name),
+    row('개정(rev)', before.rev, after.rev),
+    row('클립 수', before.clipCount, after.clipCount),
+    row('잠금 수', before.lockCount, after.lockCount),
+  ];
+}
+
+/** 경로 입력 사전 검증. 통과하면 null, 아니면 사용자에게 보여줄 사유. */
+export function validateProjectPathInput(raw: string): string | null {
+  const path = raw.trim();
+  if (!path) return '프로젝트 JSON 파일 경로를 입력하세요.';
+  if (/\.(mp4|mov|mkv|avi|webm|wav|mp3|m4a)$/i.test(path)) {
+    return '영상·음원 파일은 열 수 없습니다. 몬타컷 프로젝트 JSON(.json) 경로를 입력하세요.';
+  }
+  if (!/\.json$/i.test(path)) {
+    return '프로젝트 JSON(.json) 파일 경로여야 합니다.';
+  }
+  return null;
+}
+
+export type ProjectOpenErrorKind = 'not_found' | 'corrupt' | 'unsupported_schema' | 'other';
+
+/** 서버 열기 오류를 사용자 사유로 분류한다. 원문은 상세로 함께 보여준다. */
+export function classifyProjectOpenError(message: string): {
+  kind: ProjectOpenErrorKind;
+  headline: string;
+} {
+  const m = message.toLowerCase();
+  if (
+    m.includes('project_not_found') ||
+    m.includes('no such file') ||
+    m.includes('not found') ||
+    m.includes('does not exist')
+  ) {
+    return { kind: 'not_found', headline: '파일을 찾을 수 없습니다. 경로를 확인하세요.' };
+  }
+  if (m.includes('schema_version_unsupported')) {
+    return {
+      kind: 'unsupported_schema',
+      headline: '지원하지 않는 프로젝트 스키마 버전입니다.',
+    };
+  }
+  if (
+    m.includes('project_corrupt') ||
+    m.includes('corrupt') ||
+    m.includes('validation failed') ||
+    m.includes('expected value') ||
+    m.includes('trailing characters') ||
+    m.includes('eof while parsing') ||
+    m.includes('key must be a string')
+  ) {
+    return {
+      kind: 'corrupt',
+      headline: '프로젝트 파일이 손상됐거나 몬타컷 프로젝트 JSON이 아닙니다.',
+    };
+  }
+  return { kind: 'other', headline: '프로젝트를 열지 못했습니다.' };
+}
+
 export function loadSpecimen(kind: 'mv_v0' | 'shorts_v0' | 'tl400' | 'tl500'): Promise<BootstrapResp> {
   return postJson('/api/project/load_specimen', { kind });
 }

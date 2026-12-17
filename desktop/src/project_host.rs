@@ -166,19 +166,45 @@ impl ProjectHost {
         Err("no --project or --store-dir provided and fallback fixture not found".into())
     }
 
+    /// Astra 02: 새 저장소 디렉터리는 항상 새 이름으로 만든다. 이전 작업의
+    /// 저장소를 지우지 않으므로 열기 실패·취소 시 이전 작업이 디스크에도 남는다.
+    fn fresh_store_dir(cache_dir: &Path, base: &str) -> PathBuf {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static SEQ: AtomicU64 = AtomicU64::new(0);
+        let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+        cache_dir
+            .join("stores")
+            .join(format!("{base}-{}-{seq}", std::process::id()))
+    }
+
     pub fn open_project_json_in_session(&mut self, path: &Path, cache_dir: &Path) -> Result<(), String> {
+        // 잘못된 경로·디렉터리는 현재 세션을 건드리기 전에 거절한다.
+        if !path.exists() {
+            return Err(format!("PROJECT_NOT_FOUND: {}", path.display()));
+        }
+        if !path.is_file() {
+            return Err(format!(
+                "PROJECT_NOT_FOUND: not a file: {}",
+                path.display()
+            ));
+        }
         let project_id = format!(
             "loaded_{}",
             path.file_stem()
                 .and_then(|s| s.to_str())
                 .unwrap_or("project")
         );
-        let store_target = cache_dir.join("stores").join(project_id);
-        if store_target.exists() {
-            std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
-        }
-        let (store, mut session, report) = ProjectStore::init_from_project_file(&store_target, path)
-            .map_err(|e| format!("open project {}: {e}", path.display()))?;
+        let store_target = Self::fresh_store_dir(cache_dir, &project_id);
+        // init_from_project_file은 스키마 게이트·검증을 통과한 뒤에만 디렉터리를
+        // 만든다. 실패하면 현재 session/store는 그대로다(이전 작업 보존).
+        let (store, mut session, report) =
+            match ProjectStore::init_from_project_file(&store_target, path) {
+                Ok(v) => v,
+                Err(e) => {
+                    let _ = std::fs::remove_dir_all(&store_target);
+                    return Err(format!("open project {}: {e}", path.display()));
+                }
+            };
         register_default_readonly_ab(&mut session);
         self.last_saved_rev = session.project().current_rev;
         self.session = session;
@@ -191,10 +217,7 @@ impl ProjectHost {
     }
 
     pub fn load_project_value(&mut self, project: Project, cache_dir: &Path) -> Result<(), String> {
-        let store_target = cache_dir.join("stores").join(&project.project_id);
-        if store_target.exists() {
-            std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
-        }
+        let store_target = Self::fresh_store_dir(cache_dir, &project.project_id);
         let mut session = Session::new(project);
         register_default_readonly_ab(&mut session);
         let (store, _meta) = ProjectStore::init_handle(&store_target, &session)
@@ -216,8 +239,18 @@ impl ProjectHost {
             .clone()
             .ok_or_else(|| "no active store_dir to reopen".to_string())?;
         drop(self.store.take());
-        let (store, mut session, report) =
-            ProjectStore::open_store(&sdir).map_err(|e| format!("reopen open_store: {e}"))?;
+        let (store, mut session, report) = match ProjectStore::open_store(&sdir) {
+            Ok(v) => v,
+            Err(e) => {
+                // 재개 실패 시에도 현재 세션은 유지하고, 저장 핸들 복원을 한 번 시도한다.
+                if let Ok((restored, _session, _report)) = ProjectStore::open_store(&sdir) {
+                    self.store = Some(restored);
+                }
+                return Err(format!(
+                    "reopen open_store: {e} (current session preserved)"
+                ));
+            }
+        };
         if let Some(ref mr) = self.media_root
             && mr.exists()
         {
