@@ -1,0 +1,61 @@
+{
+  "job": {
+    "jobId": "job-hash-changed-002",
+    "timelineHash": "tl-bbbb",
+    "presetHash": "ps-2222",
+    "totalFrames": 600,
+    "elapsedMs": 18000,
+    "failureCode": "ENCODER_ERROR",
+    "checksumManifest": {
+      "c1": "sha256:h1",
+      "c2": "sha256:h2"
+    },
+    "chunks": [
+      {
+        "chunkId": "c1",
+        "startFrame": 0,
+        "endFrame": 200,
+        "status": "completed",
+        "checksum": "sha256:h1",
+        "attempts": 1,
+        "failureCode": null,
+        "timelineHash": "tl-aaaa",
+        "presetHash": "ps-2222"
+      },
+      {
+        "chunkId": "c2",
+        "startFrame": 200,
+        "endFrame": 400,
+        "status": "completed",
+        "checksum": "sha256:h2",
+        "attempts": 1,
+        "failureCode": null,
+        "timelineHash": "tl-bbbb",
+        "presetHash": "ps-1111"
+      },
+      {
+        "chunkId": "c3",
+        "startFrame": 400,
+        "endFrame": 600,
+        "status": "failed",
+        "checksum": null,
+        "attempts": 1,
+        "failureCode": "ENCODER_ERROR",
+        "timelineHash": "tl-bbbb",
+        "presetHash": "ps-2222"
+      }
+    ]
+  },
+  "policy": {
+    "maxRetries": 2,
+    "reuse": {
+      "requireTimelineHashMatch": true,
+      "requirePresetHashMatch": true,
+      "requireChecksum": true
+    },
+    "lowCompletionThreshold": 0.5,
+    "backoffBaseSeconds": 15,
+    "backoffMaxSeconds": 300,
+    "repeatFailureThreshold": 2
+  }
+}
