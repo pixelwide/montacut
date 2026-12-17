@@ -1,37 +1,226 @@
 # Montacut
 
-몽타주 특화 AI 자동 편집기. 뮤직비디오·쇼츠처럼 컷이 많고 반복 편집이 잦은 작업을 위해, AI가 편집안을 만들고 작업자가 빠르게 다듬는 독립 편집기를 개발 중입니다.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Status: in development](https://img.shields.io/badge/status-in%20development-orange.svg)](#project-status)
+[![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#project-status)
 
-> ⚠️ 개발 중인 프로젝트입니다. 아직 실사용 릴리스가 없습니다.
+**Montacut is an AI-assisted video editor built for montage editing** — the
+cut-heavy, repetitive work behind music videos, shorts, and other edits where
+hundreds of clips have to land on a beat, a lyric, or a gesture.
 
-## 방향
+Instead of competing with general-purpose editors feature for feature, Montacut
+focuses on one workflow: an AI proposes edit candidates, and a human editor
+reviews, locks, and refines them fast — without the AI ever overwriting the
+decisions the human already made.
 
-- 거대 편집기와 정면 경쟁하지 않고 **몽타주 편집**에 집중
-- 잠근 수동 수정을 보존하는 의도 기반 재편집: AI가 다시 편집해도 작업자가 고정한 컷은 유지
-- 후보 분기·비교와 키보드 승인으로 여러 편집안을 빠르게 검토
-- 결정적 렌더 레시피: 같은 입력이면 같은 출력
-- 에이전트 네이티브 인터페이스(CLI/MCP)와 로컬 우선
+> ⚠️ **Montacut is under active development.** There is no stable release yet,
+> APIs and file formats may change, and the editor is currently developed and
+> verified on macOS. Windows and Linux support is in preparation, not yet
+> verified on real hardware.
 
-## 현재 상태
+## Why Montacut?
 
-- 편집 코어(IR·명령·잠금·Diff·저장/복구), 미디어·렌더, 후보 생성 솔버, 타임라인 UI, 세로 쇼츠 경로 구현
-- 편집 보조 모듈 50여 개(마커·트림·스냅·자막 QC·멀티캠 동기화·라우드니스 등)를 본체에 통합 중
-- 자동 테스트 3,400개 이상 (스크립트 테스트 기준, 계속 증가 중)
-- macOS에서 개발·검증 중, Windows/Linux는 준비 단계
+General editors are excellent at manual editing, and AI auto-editors are good
+at producing a first cut. The gap between them is re-editing: ask an AI to
+revise a cut and it tends to redo everything, including the parts you already
+fixed by hand. Montacut is designed around closing that gap.
 
-## 기술 스택
+- **Locked edits survive re-editing.** Cuts you lock are treated as intent,
+  not suggestions. When the AI generates a new pass, locked manual edits are
+  preserved and everything else is re-solved around them.
+- **Candidates, not a single answer.** The solver produces multiple edit
+  candidates you can branch, compare side by side, and partially adopt.
+- **Keyboard-first review.** Approving, rejecting, and adjusting candidates
+  is designed to be done from the keyboard, with keymap presets modeled on
+  Final Cut Pro, Premiere Pro, DaVinci Resolve, and CapCut.
+- **Deterministic render recipes.** The same project and recipe produce the
+  same output, so renders are reproducible and diffable.
+- **Agent-native and local-first.** A headless CLI (with an MCP
+  interface planned) exposes the editing engine to scripts and AI agents. Projects
+  and media stay on your machine.
 
-- Tauri 2 + Svelte (데스크톱 셸·UI)
-- Rust (편집 엔진·IR·미디어)
-- FFmpeg (렌더), whisper.cpp (자막)
+## Project status
 
-## 로드맵
+Montacut is being built in the open, in small verified increments. As of the
+latest commits:
 
-1. 실소재 기반 사람 확인과 Level 2 판정
-2. 단방향 내보내기(OTIO/FCPXML) 검토
-3. Windows/Linux 실기 검증
-4. 공개 릴리스
+- **Editing core** — intermediate representation (IR) with rational time,
+  command/lock/diff engine, undo history, atomic save, crash recovery, and
+  media relinking.
+- **Candidate solver** — a three-stage AI solver that generates and ranks
+  edit candidates under lock constraints.
+- **Media and rendering** — FFmpeg-based rendering with deterministic
+  recipes, waveform peaks, and proxy/sync checks.
+- **Timeline UI** — Svelte-based editor shell with keymaps, diff/lock
+  overlays, candidate review, and a vertical (9:16) shorts path.
+- **50+ editing-assist modules** integrated under `scripts/`, covering
+  markers/chapters, ripple/roll/slip trim, snapping, silence cutting, scene
+  detection, subtitle QC and safe areas, multicam sync offsets, loudness and
+  true-peak checks, J/L-cut offsets, keyframe easing, export planning and
+  recovery, and more — each with its own test suite.
+- **3,600+ automated script tests**, plus Rust workspace tests and UI tests,
+  run as a single gate (`scripts/test-all.sh`) on every integration.
 
-## 라이선스
+What is **not** done yet: a public release, real-hardware verification on
+Windows/Linux, and one-way interchange export (OTIO/FCPXML), which is planned
+after the core editing loop is validated with real footage.
 
-MIT
+## Features
+
+### Editing engine
+- Rational-time IR with canonical hashing and validation
+- Command-based editing with locks, diffs, and full undo/redo history
+- Atomic snapshots, crash recovery, autosave integrity checks
+- Headless CLI for verification, diffing, and benchmarking (100–1,000 clip
+  workloads)
+
+### AI-assisted editing
+- Multi-candidate generation with ranking under lock constraints
+- Silence-based auto-cutting, scene-boundary detection, beat/anchor-aware
+  candidate placement
+- Subtitle tooling: SRT parsing, QC rules, safe-area checks, glyph coverage,
+  translation-length expansion checks, script-to-subtitle alignment
+
+### Timeline and review
+- Zoom virtualization and waveform level-of-detail for large timelines
+- Snapping, overlap detection, gap/black/freeze detection
+- Markers with YouTube chapter and CSV export
+- Review comments anchored to timeline positions
+- Accessibility work: focus traps, keyboard navigation, narrow-screen layout
+
+### Audio
+- Loudness / true-peak measurement, ducking plans, crossfade curves
+- Sample-rate conversion checks, pitch-preserving speed changes
+- A/V sync drift detection, proxy audio sync verification
+
+### Color and export
+- Color-space/gamma consistency and legal-range checks
+- Export filename collision handling, batch export graph validation,
+  export recovery inspection
+- CMX3600 EDL exchange, timecode/drop-frame handling
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| UI | Svelte 5 + Vite + TypeScript |
+| Desktop host | Rust native host (`tao` + `wry`), macOS-first |
+| Editing engine | Rust workspace (edition 2024): `montacut-ir`, `montacut-core`, `montacut-media`, `montacut-solver`, `montacut-cli`, `montacut-bench` |
+| Media | FFmpeg / ffprobe |
+| Speech | whisper.cpp (planned subtitle pipeline) |
+| Assist modules | Dependency-light Node.js (`.mjs`) with `node --test` suites |
+
+## Getting started
+
+### Prerequisites
+
+- Node.js 22+ and npm
+- Rust toolchain (stable, edition 2024 support)
+- FFmpeg and ffprobe on your `PATH`
+
+### Build and test
+
+```bash
+git clone https://github.com/pixelwide/montacut.git
+cd montacut
+npm ci
+
+# Type-check the UI
+npm run check
+
+# UI tests
+npm test
+
+# Editing-assist module tests (3,600+ tests)
+npm run test:scripts
+
+# Build the web UI
+npm run build:web
+
+# Rust engine tests
+(cd engine && cargo test --workspace)
+```
+
+Or run the full gate exactly as CI-style verification does locally:
+
+```bash
+./scripts/test-all.sh
+```
+
+### Run the UI in development
+
+```bash
+npm run dev
+```
+
+This starts the Vite dev server for the editor UI. The native desktop host
+lives in `desktop/` and is built with Cargo:
+
+```bash
+cd desktop && cargo build
+```
+
+> Note: some test fixtures and cache paths assume a macOS development
+> environment. If a path-related test fails on another platform, please open
+> an issue with the log — portability fixes are part of the roadmap.
+
+## Architecture
+
+```
+┌────────────────────────────────────────────────────────────┐
+│  src/            Svelte 5 editor UI (timeline, keymaps,    │
+│                  candidate review, diff/lock overlays)     │
+├────────────────────────────────────────────────────────────┤
+│  desktop/        Rust native host (tao + wry)              │
+├────────────────────────────────────────────────────────────┤
+│  engine/crates/                                            │
+│    montacut-ir       Rational-time IR, validation, hashing │
+│    montacut-core     Locks, commands, diff, history, save  │
+│    montacut-media    Media probing, rendering, recipes    │
+│    montacut-solver   Candidate generation and ranking      │
+│    montacut-cli      Headless verification and diffing     │
+│    montacut-bench    Large-timeline benchmarks             │
+├────────────────────────────────────────────────────────────┤
+│  scripts/        50+ editing-assist modules (Node, tested) │
+│  fixtures/       Synthetic, deterministic test fixtures    │
+└────────────────────────────────────────────────────────────┘
+```
+
+The core idea is a strict split between **intent** and **execution**: the IR
+records what the editor decided (including locks), the solver proposes how to
+fill the rest, and the renderer executes a deterministic recipe. Because every
+stage is a pure, testable transformation, the whole pipeline can be verified
+headlessly — which is how most of this repository is developed.
+
+## Roadmap
+
+1. **Real-footage validation** — human verification passes on music-video and
+   shorts projects; fix what automated tests cannot see.
+2. **Interchange** — one-way OTIO/FCPXML export so Montacut edits can move
+   into other tools.
+3. **Cross-platform** — Windows and Linux builds verified on real hardware;
+   multi-CPU/GPU render paths.
+4. **Agent interface** — stabilize the CLI and add an MCP server so external
+   agents can drive edits through the same lock/candidate model.
+5. **Public release** — packaged builds once the editing loop is proven.
+
+## Contributing
+
+Montacut is developed in small, test-backed increments, and contributions in
+the same spirit are welcome:
+
+- **Bug reports** with a minimal reproduction (synthetic fixtures preferred —
+  please don't attach copyrighted footage) are very helpful.
+- **Assist modules** under `scripts/` are the easiest entry point: each is a
+  self-contained Node module with a `node --test` suite. New modules should
+  ship with tests and avoid new runtime dependencies.
+- **Engine changes** should include Rust tests and keep the IR deterministic:
+  same input, same hash, same render.
+- Run `./scripts/test-all.sh` before opening a pull request.
+
+Please note the project is pre-1.0: internal APIs may change without notice,
+and larger design changes are best discussed in an issue first.
+
+## License
+
+[MIT](LICENSE) © pixelwide
