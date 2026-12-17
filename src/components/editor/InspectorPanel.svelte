@@ -2,6 +2,7 @@
   import { checkShortsSubtitle } from '../../lib/editor/api';
   import { makeTimeRange } from '../../lib/editor/timelineMath';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
+  import EffectsPanel from './EffectsPanel.svelte';
   import type {
     EditOutcomeResp,
     JsonBeat,
@@ -345,6 +346,8 @@
       <div class="empty">타임라인에서 클립을 선택하세요.</div>
     {/if}
   </section>
+
+  <EffectsPanel clip={primaryClip} {fps} {onCommand} />
 
   {#if project.timeline.sequence.kind === 'shorts'}
     <ShortsMixPanel

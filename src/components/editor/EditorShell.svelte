@@ -74,6 +74,8 @@
   import HumanCheckDrawer from './HumanCheckDrawer.svelte';
   import InspectorPanel from './InspectorPanel.svelte';
   import KeymapSettingsModal from './KeymapSettingsModal.svelte';
+  import StorageSettingsModal from './StorageSettingsModal.svelte';
+  import AiLiveOverlay from './AiLiveOverlay.svelte';
   import MediaBin from './MediaBin.svelte';
   import ProjectOpenDialog from './ProjectOpenDialog.svelte';
   import TimelineDom from './TimelineDom.svelte';
@@ -117,6 +119,10 @@
   let fileMenuOpen = $state(false);
   let saveBusy = $state(false);
   let keymapModalOpen = $state(false);
+  let storageModalOpen = $state(false);
+  let aiViewMode = $state<'live' | 'background'>('background');
+  let aiCursorCount = $state(3);
+  let aiSpeed = $state(1);
   let humanDrawerOpen = $state(false);
   let exportModalOpen = $state(false);
   let reviewPanelOpen = $state(false);
@@ -1273,6 +1279,18 @@
         <button type="button" class="tbtn" onclick={() => (keymapModalOpen = true)}>
           키맵: {PRESET_LABELS[activePreset]}
         </button>
+        <button type="button" class="tbtn" data-testid="open-storage-settings-btn" onclick={() => (storageModalOpen = true)}>
+          파일 관리
+        </button>
+        <label class="ai-view-ctl" title="AI 작업 보기 방식">
+          AI 보기
+          <select bind:value={aiViewMode} data-testid="ai-view-mode">
+            <option value="live">실시간 보기</option>
+            <option value="background">백그라운드</option>
+          </select>
+          커서 <input type="number" min="1" max="6" bind:value={aiCursorCount} style="width:38px" />
+          속도 <input type="number" min="0.25" max="4" step="0.25" bind:value={aiSpeed} style="width:48px" />
+        </label>
         <button
           type="button"
           class="tbtn"
@@ -1529,6 +1547,8 @@
       />
     {/if}
 
+    <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} />
+    <StorageSettingsModal open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
     <KeymapSettingsModal
       open={keymapModalOpen}
       preset={activePreset}

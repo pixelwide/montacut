@@ -2,6 +2,7 @@
   import { fetchRenderStatus, triggerLocalRender } from '../../lib/editor/api';
   import { modalA11y } from '../../lib/editor/modalA11y';
   import { resolveExportPresetPayload, type UiEncodePreset } from '../../lib/editor/u11Shorts';
+  import { exportDimensions, type ExportSettings } from '../../lib/editor/effectPlan';
   import {
     resolveDiagnosticTarget,
     resolveRenderDiagnosticTarget,
@@ -46,6 +47,12 @@
   let dualVerify = $state(true);
   let comparePreview = $state(true);
   let verifyReplay = $state(true);
+  let exportFormat = $state<ExportSettings['format']>('mp4');
+  let exportAspect = $state<ExportSettings['aspect']>('16:9');
+  let exportBase = $state(1920);
+  let exportFps = $state(30);
+  let exportBitrate = $state(16);
+  const exportDims = $derived(exportDimensions(exportAspect, exportBase));
 
   let running = $state(false);
   let jobStatus = $state<RenderJobStatusDto | null>(null);
@@ -56,6 +63,7 @@
   $effect(() => {
     if (open && sequenceKind === 'shorts' && preset === 'medium') {
       preset = 'shorts_1080x1920';
+      exportAspect = '9:16';
     }
     if (open && !outDir && defaultOutDir) {
       outDir = `${defaultOutDir.replace(/\/+$/, '')}/renders`;
@@ -180,6 +188,31 @@
           <span>출력 경로 (캐시/허용 작업 루트 하위만 허용)</span>
           <input type="text" bind:value={outDir} disabled={running} placeholder="기본 renders 디렉터리 사용" />
         </label>
+      </div>
+
+      <div class="form-grid" data-testid="export-settings">
+        <label><span>파일 형식</span>
+          <select bind:value={exportFormat} disabled={running}>
+            <option value="mp4">MP4</option><option value="mov">MOV</option>
+          </select></label>
+        <label><span>화면 비율</span>
+          <select bind:value={exportAspect} disabled={running}>
+            <option value="16:9">16:9 가로</option><option value="9:16">9:16 세로</option><option value="1:1">1:1 정사각</option>
+          </select></label>
+        <label><span>해상도 (긴 변)</span>
+          <select bind:value={exportBase} disabled={running}>
+            <option value={3840}>3840 (4K)</option><option value={2560}>2560 (QHD)</option>
+            <option value={1920}>1920 (FHD)</option><option value={1280}>1280 (HD)</option><option value={854}>854</option>
+          </select></label>
+        <label><span>프레임레이트</span>
+          <select bind:value={exportFps} disabled={running}>
+            <option value={24}>24fps</option><option value={30}>30fps</option><option value={60}>60fps</option>
+          </select></label>
+        <label><span>비트레이트 (Mbps)</span>
+          <input type="number" min="1" max="200" bind:value={exportBitrate} disabled={running} /></label>
+        <div class="export-summary" data-testid="export-settings-summary">
+          {exportFormat.toUpperCase()} · {exportDims.width}×{exportDims.height} · {exportFps}fps · {exportBitrate}Mbps
+        </div>
       </div>
 
       <div class="checks-row">
