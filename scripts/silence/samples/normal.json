@@ -1,0 +1,19 @@
+{
+  "name": "정상 샘플",
+  "duration": 30,
+  "policy": {
+    "minSilence": 0.5,
+    "paddingBefore": 0.15,
+    "paddingAfter": 0.15,
+    "minRemaining": 0.7,
+    "maxCutRatio": 0.35
+  },
+  "silences": [
+    { "start": 0.8, "end": 1.8, "db": -38 },
+    { "start": 4.2, "end": 5.6, "db": -41 },
+    { "start": 9.0, "end": 10.8, "db": -36 },
+    { "start": 15.5, "end": 16.4, "db": -40 },
+    { "start": 22.0, "end": 24.0, "db": -35 },
+    { "start": 27.9, "end": 28.6, "db": -44 }
+  ]
+}

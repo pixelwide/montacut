@@ -1,0 +1,20 @@
+{
+  "name": "겹침+짧은 무음 샘플",
+  "duration": 20,
+  "policy": {
+    "minSilence": 0.5,
+    "paddingBefore": 0.3,
+    "paddingAfter": 0.3,
+    "minRemaining": 0.8,
+    "maxCutRatio": 0.5
+  },
+  "silences": [
+    { "start": 2.0, "end": 4.0, "db": -40 },
+    { "start": 3.5, "end": 5.0, "db": -42 },
+    { "start": 6.0, "end": 6.3, "db": -38 },
+    { "start": 10.0, "end": 11.2, "db": -36 },
+    { "start": 13.0, "end": 13.0, "db": -45 },
+    { "start": 15.0, "end": 15.6, "db": -41 },
+    { "start": 17.0, "end": 17.4, "db": -39 }
+  ]
+}

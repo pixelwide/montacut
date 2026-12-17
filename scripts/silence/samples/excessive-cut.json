@@ -1,0 +1,19 @@
+{
+  "name": "과도한 컷 비율 샘플",
+  "duration": 20,
+  "policy": {
+    "minSilence": 0.5,
+    "paddingBefore": 0.1,
+    "paddingAfter": 0.1,
+    "minRemaining": 0.5,
+    "maxCutRatio": 0.2
+  },
+  "silences": [
+    { "start": 1.0, "end": 2.8, "db": -35 },
+    { "start": 4.0, "end": 5.8, "db": -37 },
+    { "start": 7.0, "end": 8.8, "db": -36 },
+    { "start": 10.0, "end": 11.8, "db": -38 },
+    { "start": 13.0, "end": 14.8, "db": -35 },
+    { "start": 16.0, "end": 17.8, "db": -36 }
+  ]
+}
