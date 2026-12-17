@@ -1,0 +1,192 @@
+[
+  {
+    "id": "syn-001",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.4,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-002",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0.3,
+    "colorTempK": 5200,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.5,
+    "steps": ["whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-003",
+    "inputColorSpace": "cmyk",
+    "exposureEv": 0,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.45,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-004",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0.1,
+    "colorTempK": 5600,
+    "lutId": "lut-warm-02",
+    "lutIntensity": 1.25,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-005",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0.2,
+    "colorTempK": 5600,
+    "lutId": "lut-cine-03",
+    "lutIntensity": 0.9,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-006",
+    "inputColorSpace": "rec709",
+    "exposureEv": -0.4,
+    "colorTempK": 5400,
+    "lutId": "lut-cine-03",
+    "lutIntensity": 0.55,
+    "steps": ["colorSpaceConvert", "whiteBalance", "lut", "exposure"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-007",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 1800,
+    "lutId": "lut-warm-02",
+    "lutIntensity": 0.5,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-008",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 12000,
+    "lutId": "lut-cool-04",
+    "lutIntensity": 0.5,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-009",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0.5,
+    "colorTempK": 5600,
+    "lutId": "lut-warm-02",
+    "lutIntensity": 0.78,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": false
+  },
+  {
+    "id": "syn-010",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.5,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-dup",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.4,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-dup",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0.1,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.45,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-012",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.4,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-013",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 5600,
+    "lutId": "",
+    "lutIntensity": 0.4,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-014",
+    "inputColorSpace": "rec709",
+    "exposureEv": null,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.4,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-015",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 1500,
+    "lutId": "lut-warm-02",
+    "lutIntensity": 0.8,
+    "steps": ["colorSpaceConvert", "lut", "whiteBalance", "exposure"],
+    "skinToneProtect": false
+  },
+  {
+    "id": "syn-016",
+    "inputColorSpace": "rec709",
+    "exposureEv": 0,
+    "colorTempK": 5600,
+    "lutId": "lut-soft-01",
+    "lutIntensity": 0.4,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut", "sharpen"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-017",
+    "inputColorSpace": "slog3",
+    "exposureEv": 0.5,
+    "colorTempK": 3200,
+    "lutId": "lut-log-05",
+    "lutIntensity": 0.65,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  },
+  {
+    "id": "syn-018",
+    "inputColorSpace": "logc3",
+    "exposureEv": -1.5,
+    "colorTempK": 8000,
+    "lutId": "lut-log-06",
+    "lutIntensity": 0.85,
+    "steps": ["colorSpaceConvert", "whiteBalance", "exposure", "lut"],
+    "skinToneProtect": true
+  }
+]
