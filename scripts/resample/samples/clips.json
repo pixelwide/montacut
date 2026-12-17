@@ -1,0 +1,200 @@
+[
+  {
+    "id": "clip-01",
+    "label": "대사 48k 24bit→16bit (동일 샘플레이트, 디더 필요)",
+    "category": "dialogue",
+    "sourceSampleRate": 48000,
+    "sourceChannels": 1,
+    "sourceBitDepth": 24,
+    "lengthSamples": 480000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-02",
+    "label": "음악 48k 24bit 마스터 (동일 규격, 변환 없음)",
+    "category": "music",
+    "sourceSampleRate": 48000,
+    "sourceChannels": 2,
+    "sourceBitDepth": 24,
+    "lengthSamples": 960000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 24
+  },
+  {
+    "id": "clip-03",
+    "label": "대사 44.1k 24bit→48k 16bit (방송 규격 불일치, 업샘플)",
+    "category": "dialogue",
+    "sourceSampleRate": 44100,
+    "sourceChannels": 1,
+    "sourceBitDepth": 24,
+    "lengthSamples": 441000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-04",
+    "label": "음악 48k 24bit→44.1k 16bit (방송 규격 불일치, 다운샘플)",
+    "category": "music",
+    "sourceSampleRate": 48000,
+    "sourceChannels": 2,
+    "sourceBitDepth": 24,
+    "lengthSamples": 480000,
+    "timelineSampleRate": 44100,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-05",
+    "label": "효과음 96k 24bit→48k 16bit (정수비 다운샘플, 디더)",
+    "category": "sfx",
+    "sourceSampleRate": 96000,
+    "sourceChannels": 2,
+    "sourceBitDepth": 24,
+    "lengthSamples": 960000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-06",
+    "label": "음악 44.1k 16bit→88.2k 16bit (정수비 업샘플)",
+    "category": "music",
+    "sourceSampleRate": 44100,
+    "sourceChannels": 2,
+    "sourceBitDepth": 16,
+    "lengthSamples": 441000,
+    "timelineSampleRate": 88200,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-07",
+    "label": "효과음 22.05k 16bit→48k 16bit (비정수비 업샘플, 저해상도 원본)",
+    "category": "sfx",
+    "sourceSampleRate": 22050,
+    "sourceChannels": 1,
+    "sourceBitDepth": 16,
+    "lengthSamples": 220500,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-08",
+    "label": "대사 8k 16bit→96k 16bit (허용 비율 12배 초과)",
+    "category": "dialogue",
+    "sourceSampleRate": 8000,
+    "sourceChannels": 1,
+    "sourceBitDepth": 16,
+    "lengthSamples": 80000,
+    "timelineSampleRate": 96000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-09",
+    "label": "효과음 48k 16bit (동일 규격)",
+    "category": "sfx",
+    "sourceSampleRate": 48000,
+    "sourceChannels": 1,
+    "sourceBitDepth": 16,
+    "lengthSamples": 240000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-10",
+    "label": "음악 192k 24bit→48k 16bit (허용 비율 하한 0.25 경계)",
+    "category": "music",
+    "sourceSampleRate": 192000,
+    "sourceChannels": 2,
+    "sourceBitDepth": 24,
+    "lengthSamples": 1920000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-11",
+    "label": "대사 32k 16bit→48k 16bit (3:2 비정수비 업샘플)",
+    "category": "dialogue",
+    "sourceSampleRate": 32000,
+    "sourceChannels": 1,
+    "sourceBitDepth": 16,
+    "lengthSamples": 320000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-12",
+    "label": "효과음 44.1k 16bit (동일 규격)",
+    "category": "sfx",
+    "sourceSampleRate": 44100,
+    "sourceChannels": 1,
+    "sourceBitDepth": 16,
+    "lengthSamples": 441000,
+    "timelineSampleRate": 44100,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-13",
+    "label": "대사 44.1k 24bit→48k 16bit (반올림 길이 오차 0.010346ms)",
+    "category": "dialogue",
+    "sourceSampleRate": 44100,
+    "sourceChannels": 1,
+    "sourceBitDepth": 24,
+    "lengthSamples": 441130,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-14",
+    "label": "음악 88.2k 24bit→44.1k 16bit (정수비 다운샘플, 디더)",
+    "category": "music",
+    "sourceSampleRate": 88200,
+    "sourceChannels": 2,
+    "sourceBitDepth": 24,
+    "lengthSamples": 882000,
+    "timelineSampleRate": 44100,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-15",
+    "label": "효과음 96k 16bit→48k 16bit (정수비 다운샘플, 변환만 필요)",
+    "category": "sfx",
+    "sourceSampleRate": 96000,
+    "sourceChannels": 2,
+    "sourceBitDepth": 16,
+    "lengthSamples": 960000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-16",
+    "label": "손상 메타데이터 (원본 샘플레이트 0)",
+    "category": "dialogue",
+    "sourceSampleRate": 0,
+    "sourceChannels": 1,
+    "sourceBitDepth": 24,
+    "lengthSamples": 48000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-17",
+    "label": "음악 16k 16bit→48k 16bit (정수비 업샘플, 저해상도 원본)",
+    "category": "music",
+    "sourceSampleRate": 16000,
+    "sourceChannels": 2,
+    "sourceBitDepth": 16,
+    "lengthSamples": 160000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  },
+  {
+    "id": "clip-18",
+    "label": "대사 48k 16bit (동일 규격)",
+    "category": "dialogue",
+    "sourceSampleRate": 48000,
+    "sourceChannels": 1,
+    "sourceBitDepth": 16,
+    "lengthSamples": 480000,
+    "timelineSampleRate": 48000,
+    "targetBitDepth": 16
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "timeline": {
+    "sampleRate": 48000,
+    "bitDepth": 16,
+    "channels": 2
+  },
+  "targetBitDepth": 16,
+  "allowedRatio": {
+    "min": 0.25,
+    "max": 4
+  },
+  "maxLengthErrorMs": 0.01,
+  "broadcastRates": [44100, 48000],
+  "highQuality": {
+    "categories": ["dialogue", "music"],
+    "onFractionalRatio": true,
+    "onBroadcastMismatch": true,
+    "onUpsample": true,
+    "minSourceSampleRate": 44100
+  },
+  "dither": {
+    "enabled": true
+  }
+}
