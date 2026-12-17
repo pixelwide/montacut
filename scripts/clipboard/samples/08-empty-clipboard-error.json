@@ -1,0 +1,52 @@
+{
+  "name": "빈 클립보드",
+  "description": "클립보드 clips가 비어 있어 오류가 난다.",
+  "timeline": {
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      }
+    ]
+  },
+  "clipboard": {
+    "clips": [],
+    "anchorFrame": 0,
+    "copiedAt": 1000,
+    "expiresAt": 5000
+  },
+  "request": {
+    "targetFrame": 10,
+    "trackOffset": 0,
+    "mode": "overwrite",
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-x"
+    },
+    "now": 2000
+  },
+  "expected": {
+    "status": "error",
+    "reasonCode": "EMPTY_CLIPBOARD",
+    "applied": false,
+    "pastedCount": 0,
+    "pastedAppliedCount": 0,
+    "afterClipCount": 1,
+    "errorCodes": [
+      "EMPTY_CLIPBOARD"
+    ]
+  }
+}

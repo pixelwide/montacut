@@ -1,0 +1,63 @@
+{
+  "name": "겹침 오류 (복제 클립이 기존 클립과 겹침)",
+  "description": "복제한 클립 [5,15)이 기존 클립 [0,10)과 겹쳐 오류가 난다.",
+  "timeline": {
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      }
+    ]
+  },
+  "clipboard": {
+    "clips": [
+      {
+        "id": "c1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "sourceIn": 100,
+        "sourceOut": 110,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "anchorFrame": 0,
+    "copiedAt": 1000,
+    "expiresAt": 5000
+  },
+  "request": {
+    "targetFrame": 5,
+    "trackOffset": 0,
+    "mode": "duplicate",
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-d"
+    },
+    "now": 2000
+  },
+  "expected": {
+    "status": "error",
+    "reasonCode": "OVERLAP_CONFLICT",
+    "applied": false,
+    "pastedCount": 1,
+    "pastedAppliedCount": 0,
+    "afterClipCount": 1,
+    "errorCodes": [
+      "OVERLAP_CONFLICT"
+    ]
+  }
+}

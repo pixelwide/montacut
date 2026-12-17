@@ -1,0 +1,69 @@
+{
+  "name": "덮어쓰기 부분 겹침 분할 (경고)",
+  "description": "덮어쓰기가 기존 클립 [0,20)의 중간 [5,10)을 가려 두 구간으로 분할한다.",
+  "timeline": {
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 20,
+        "sourceIn": 0,
+        "sourceOut": 20,
+        "groupId": null,
+        "locked": false
+      }
+    ]
+  },
+  "clipboard": {
+    "clips": [
+      {
+        "id": "c1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 5,
+        "sourceIn": 100,
+        "sourceOut": 105,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "anchorFrame": 0,
+    "copiedAt": 1000,
+    "expiresAt": 5000
+  },
+  "request": {
+    "targetFrame": 5,
+    "trackOffset": 0,
+    "mode": "overwrite",
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-s"
+    },
+    "now": 2000
+  },
+  "expected": {
+    "status": "warning",
+    "reasonCode": "CLIP_SPLIT",
+    "applied": true,
+    "pastedCount": 1,
+    "pastedAppliedCount": 1,
+    "splitCount": 1,
+    "afterClipCount": 3,
+    "afterClipIds": [
+      "a1",
+      "a1__split2",
+      "c1-s"
+    ],
+    "warningCodes": [
+      "CLIP_SPLIT"
+    ]
+  }
+}

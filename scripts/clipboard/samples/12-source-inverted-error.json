@@ -1,0 +1,61 @@
+{
+  "name": "소스 구간 역전",
+  "description": "타임라인 클립의 sourceIn=10이 sourceOut=5보다 커 오류가 난다.",
+  "timeline": {
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "sourceIn": 10,
+        "sourceOut": 5,
+        "groupId": null,
+        "locked": false
+      }
+    ]
+  },
+  "clipboard": {
+    "clips": [
+      {
+        "id": "c1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 5,
+        "sourceIn": 100,
+        "sourceOut": 105,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "anchorFrame": 0,
+    "copiedAt": 1000,
+    "expiresAt": 5000
+  },
+  "request": {
+    "targetFrame": 20,
+    "trackOffset": 0,
+    "mode": "duplicate",
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-src"
+    },
+    "now": 2000
+  },
+  "expected": {
+    "status": "error",
+    "reasonCode": "SOURCE_RANGE_INVERTED",
+    "applied": false,
+    "afterClipCount": 1,
+    "errorCodes": [
+      "SOURCE_RANGE_INVERTED"
+    ]
+  }
+}

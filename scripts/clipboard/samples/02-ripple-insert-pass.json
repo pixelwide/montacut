@@ -1,0 +1,87 @@
+{
+  "name": "삽입 리플 (뒤 클립 정확히 이동)",
+  "description": "삽입 구간 [10,15) 길이 5만큼 뒤 클립들이 정확히 +5 이동한다.",
+  "timeline": {
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "a2",
+        "trackId": "video-1",
+        "start": 20,
+        "end": 30,
+        "sourceIn": 20,
+        "sourceOut": 30,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "a3",
+        "trackId": "video-1",
+        "start": 40,
+        "end": 50,
+        "sourceIn": 40,
+        "sourceOut": 50,
+        "groupId": null,
+        "locked": false
+      }
+    ]
+  },
+  "clipboard": {
+    "clips": [
+      {
+        "id": "c1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 5,
+        "sourceIn": 100,
+        "sourceOut": 105,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "anchorFrame": 0,
+    "copiedAt": 1000,
+    "expiresAt": 5000
+  },
+  "request": {
+    "targetFrame": 10,
+    "trackOffset": 0,
+    "mode": "ripple-insert",
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-r"
+    },
+    "now": 2000
+  },
+  "expected": {
+    "status": "pass",
+    "reasonCode": "PASS",
+    "applied": true,
+    "pastedCount": 1,
+    "pastedAppliedCount": 1,
+    "shiftedCount": 2,
+    "afterClipCount": 4,
+    "afterClipIds": [
+      "a1",
+      "a2",
+      "a3",
+      "c1-r"
+    ]
+  }
+}

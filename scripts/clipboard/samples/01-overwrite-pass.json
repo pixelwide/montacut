@@ -1,0 +1,103 @@
+{
+  "name": "정상 덮어쓰기 (기존 클립 전체 덮어쓰기)",
+  "description": "붙여넣은 클립이 기존 클립 [10,20)을 정확히 덮어써 제거하고 겹침 없이 통과한다.",
+  "timeline": {
+    "tracks": [
+      {
+        "id": "video-1",
+        "name": "video-1",
+        "locked": false
+      },
+      {
+        "id": "video-2",
+        "name": "video-2",
+        "locked": false
+      }
+    ],
+    "clips": [
+      {
+        "id": "a1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "sourceIn": 0,
+        "sourceOut": 10,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "a2",
+        "trackId": "video-1",
+        "start": 10,
+        "end": 20,
+        "sourceIn": 10,
+        "sourceOut": 20,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "a3",
+        "trackId": "video-1",
+        "start": 30,
+        "end": 40,
+        "sourceIn": 30,
+        "sourceOut": 40,
+        "groupId": null,
+        "locked": false
+      },
+      {
+        "id": "b1",
+        "trackId": "video-2",
+        "start": 0,
+        "end": 15,
+        "sourceIn": 0,
+        "sourceOut": 15,
+        "groupId": null,
+        "locked": false
+      }
+    ]
+  },
+  "clipboard": {
+    "clips": [
+      {
+        "id": "c1",
+        "trackId": "video-1",
+        "start": 0,
+        "end": 10,
+        "sourceIn": 100,
+        "sourceOut": 110,
+        "groupId": null,
+        "locked": false
+      }
+    ],
+    "anchorFrame": 0,
+    "copiedAt": 1000,
+    "expiresAt": 5000
+  },
+  "request": {
+    "targetFrame": 10,
+    "trackOffset": 0,
+    "mode": "overwrite",
+    "idRule": {
+      "strategy": "suffix",
+      "suffix": "-p"
+    },
+    "now": 2000
+  },
+  "expected": {
+    "status": "pass",
+    "reasonCode": "PASS",
+    "applied": true,
+    "pastedCount": 1,
+    "pastedAppliedCount": 1,
+    "removedCount": 1,
+    "splitCount": 0,
+    "afterClipCount": 4,
+    "afterClipIds": [
+      "a1",
+      "a3",
+      "b1",
+      "c1-p"
+    ]
+  }
+}
