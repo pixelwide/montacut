@@ -25,6 +25,7 @@ const namespaces = [
   'exportSizeBitrateEstimate',
   'exportSubtitleSidecar',
   'exportVerifyOpen',
+  'frameStepTimecodeJump',
   'iconToolbar',
   'importDuplicate',
   'importFailureRetry',
@@ -36,6 +37,7 @@ const namespaces = [
   'playbackDeleteClip',
   'playbackDropResume',
   'previewAdaptiveQuality',
+  'previewPlaybackSpeed',
   'previewPlaybackSpeedStep',
   'projectBackupRestore',
   'projectCanvasResizeReframe',
@@ -589,4 +591,18 @@ test('empty project import cta namespace exposes dropzone and file picker CTA', 
   const model = M.buildImportCtaViewModel(M.createInitialState(), { platform: 'darwin' });
   assert.equal(model.dropzone.visible, true);
   assert.equal(model.filePickerCta.shortcut, '⌘O');
+});
+
+test('frame step timecode jump namespace steps one frame', () => {
+  const M = index.frameStepTimecodeJump;
+  const state = M.createPlayheadState({ fps: 30, durationFrames: 300, frame: 10 });
+  const next = M.stepPlayheadFrames(state, 'right', 1);
+  assert.equal(next.frame, 11);
+});
+
+test('preview playback speed namespace changes preview speed', () => {
+  const M = index.previewPlaybackSpeed;
+  const state = M.createPreviewSpeedState({ speed: 1 });
+  const result = M.changePreviewSpeed(state, 'up');
+  assert.equal(result.state.speed, 1.5);
 });

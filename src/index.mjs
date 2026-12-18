@@ -64,3 +64,5 @@ export * as projectSaveConflict from './modules/monta-project-save-conflict-ui-p
 export * as iconToolbar from './modules/icon-toolbar/index.js';
 export * as panelDensity from './modules/panel-density/index.js';
 export * as emptyProjectImportCta from './modules/empty-project-import-cta/index.mjs';
+export * as frameStepTimecodeJump from './modules/frame-step-timecode-jump/index.mjs';
+export * as previewPlaybackSpeed from './modules/preview-playback-speed/index.mjs';
