@@ -1,0 +1,8 @@
+{
+  "name": "monta-integrate-batch-an",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,206 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as index from '../src/index.mjs';
+
+const namespaces = [
+  'audioChannelSwapMono',
+  'clipBlendMode',
+  'clipCropAspectLock',
+  'clipOpacityKeyframe',
+  'clipSpeedRamp',
+  'clipZoomPanKeyframe',
+  'colorWheelLgg',
+  'exportHistory',
+  'exportQueuePauseResume',
+  'exportSizeBitrateEstimate',
+  'exportSubtitleSidecar',
+  'exportVerifyOpen',
+  'importFailureRetry',
+  'mediaImportDuplicateChoice',
+  'previewAdaptiveQuality',
+  'previewPlaybackSpeedStep',
+  'projectBackupRestore',
+  'recentProjects',
+  'saveConflictRecovery',
+  'soundAlignBatchProgress',
+  'soundAlignLowConfidenceQueue',
+  'soundAlignPreviewRange',
+  'subtitleFontSizeBulk',
+  'timelineDragEdgeAutoscroll',
+  'timelineSearchJump',
+];
+
+test('exposes every integrated module under its namespace', () => {
+  assert.deepEqual(Object.keys(index).sort(), namespaces);
+});
+
+test('sound align low confidence queue namespace queues low confidence clips', () => {
+  const M = index.soundAlignLowConfidenceQueue;
+  const state = M.createQueue([
+    { id: 'c1', confidence: 0.4, start: 0, duration: 100, track: 0, candidates: [{ offset: 10, score: 0.9 }] },
+  ], { threshold: 0.6 });
+  assert.equal(M.pendingQueue(state).length, 1);
+});
+
+test('export history namespace records an export', () => {
+  const M = index.exportHistory;
+  const history = M.recordExport(M.createHistory(), {
+    preset: 'p', outputPath: '/tmp/a.mp4', status: 'done', durationMs: 100, completedAt: 1000,
+  });
+  assert.equal(M.listHistory(history).length, 1);
+});
+
+test('timeline search jump namespace searches items', () => {
+  const M = index.timelineSearchJump;
+  const result = M.searchItems([{ id: 'c1', type: 'clip', label: 'Hook', startMs: 0 }], { query: 'hook' });
+  assert.equal(result.total, 1);
+});
+
+test('subtitle font size bulk namespace scales font sizes', () => {
+  const M = index.subtitleFontSizeBulk;
+  const cmd = M.createScaleCommand({ cues: [{ id: 'a', fontSize: 20 }], factor: 1.5 });
+  assert.equal(M.applyCommand(cmd).changes[0].after, 30);
+});
+
+test('preview playback speed step namespace steps speed up', () => {
+  const M = index.previewPlaybackSpeedStep;
+  const state = M.stepSpeed(M.createState(), 'up');
+  assert.equal(state.rate, 2);
+});
+
+test('sound align batch progress namespace summarizes progress', () => {
+  const M = index.soundAlignBatchProgress;
+  const state = M.createProgress(['a', 'b']);
+  assert.equal(M.getProgressSummary(state).total, 2);
+});
+
+test('export queue pause resume namespace pauses a running item', () => {
+  const M = index.exportQueuePauseResume;
+  const queue = M.createQueue([{ id: 'a', status: 'running' }]);
+  const next = M.applyCommand(queue, M.createCommand('pause', 'a'));
+  assert.equal(next[0].status, 'paused');
+});
+
+test('media import duplicate choice namespace normalizes a darwin path', () => {
+  const M = index.mediaImportDuplicateChoice;
+  assert.equal(M.normalizePath('/a/b.MOV', { platform: 'darwin' }), '/a/b.mov');
+});
+
+test('clip opacity keyframe namespace adds a keyframe', () => {
+  const M = index.clipOpacityKeyframe;
+  const track = M.addKeyframe(M.createTrack({ duration: 10 }), { time: 5, opacity: 0.5 });
+  assert.equal(track.keyframes.length, 2);
+});
+
+test('clip crop aspect lock namespace converts to pixel rect', () => {
+  const M = index.clipCropAspectLock;
+  const state = M.createState({ source: { width: 1920, height: 1080 } });
+  const rect = M.toPixelRect(state);
+  assert.equal(rect.width, 1920);
+});
+
+test('preview adaptive quality namespace sets manual scale', () => {
+  const M = index.previewAdaptiveQuality;
+  const state = M.setManualScale(M.createState(), 0.5);
+  assert.equal(state.scale, 0.5);
+});
+
+test('timeline drag edge autoscroll namespace computes edge velocity', () => {
+  const M = index.timelineDragEdgeAutoscroll;
+  const state = M.createState({
+    viewport: { width: 1000, height: 400 },
+    scroll: { x: 100, y: 40, maxX: 1000, maxY: 200 },
+    drag: { time: 2, track: 3 },
+  });
+  assert.equal(state.config.edgeWidth, M.DEFAULT_CONFIG.edgeWidth);
+});
+
+test('export size bitrate estimate namespace recommends a bitrate', () => {
+  const M = index.exportSizeBitrateEstimate;
+  assert.ok(M.recommendedBitrateKbps({ width: 1920, height: 1080, fps: 30 }) > 0);
+});
+
+test('clip zoom pan keyframe namespace samples a preset', () => {
+  const M = index.clipZoomPanKeyframe;
+  const spec = M.applyPreset('zoom-in');
+  const rect = M.sampleRect(spec, 0.5);
+  assert.ok(rect.w > 0 && rect.w <= 1);
+});
+
+test('color wheel lgg namespace converts a wheel to rgb', () => {
+  const M = index.colorWheelLgg;
+  const state = M.createState();
+  const rgb = M.wheelToRgb(state.lift);
+  assert.equal(typeof rgb.r, 'number');
+});
+
+test('clip blend mode namespace sets a track blend mode', () => {
+  const M = index.clipBlendMode;
+  const state = M.setTrackBlendMode(M.createBlendState(), 'multiply');
+  assert.equal(state.track.blendMode, 'multiply');
+});
+
+test('audio channel swap mono namespace builds a swap matrix', () => {
+  const M = index.audioChannelSwapMono;
+  const built = M.buildChannelMatrix(2, M.normalizeSettings({ swap: true }));
+  assert.deepEqual(built.matrix, [[0, 1], [1, 0]]);
+});
+
+test('export subtitle sidecar namespace plans a sidecar file', () => {
+  const M = index.exportSubtitleSidecar;
+  const cmd = M.createSubtitleSidecarCommand({ outputName: 'clip.mp4', mode: 'sidecar', formats: ['srt'] });
+  assert.equal(M.planSidecarOutput(cmd, []).files.length, 1);
+});
+
+test('clip speed ramp namespace reports playback length', () => {
+  const M = index.clipSpeedRamp;
+  const clip = { durationMs: 10_000, segments: [{ startMs: 0, endMs: 10_000, startSpeed: 1, endSpeed: 1, easing: 'linear' }] };
+  assert.equal(M.clipPlaybackMs(clip), 10_000);
+});
+
+test('project backup restore namespace sorts snapshots newest first', () => {
+  const M = index.projectBackupRestore;
+  const result = M.normalizeSnapshots([
+    { id: 's1', createdAt: '2025-01-01T00:00:00Z', reason: 'manual', sizeBytes: 100, clipCount: 2, pinned: false },
+    { id: 's2', createdAt: '2025-01-03T00:00:00Z', reason: 'auto', sizeBytes: 300, clipCount: 5, pinned: false },
+  ]);
+  assert.equal(result[0].id, 's2');
+});
+
+test('recent projects namespace records a project', () => {
+  const M = index.recentProjects;
+  const list = M.addRecentProject([], '/tmp/a.montacut');
+  assert.equal(M.listRecentProjects(list, { exists: () => true })[0].name, 'a.montacut');
+});
+
+test('import failure retry namespace queues a failure', () => {
+  const M = index.importFailureRetry;
+  const result = M.addFailure(M.createQueue(), { fileName: 'a.mp4', size: 10, error: 'timeout' });
+  assert.equal(result.ok, true);
+});
+
+test('save conflict recovery namespace detects no conflict for unchanged state', () => {
+  const M = index.saveConflictRecovery;
+  const base = M.createSnapshot({ hash: 'h1', modifiedAt: 100 });
+  const result = M.detectConflict({ base, disk: base, local: M.createLocalState({ hash: 'h1' }) });
+  assert.equal(result.status, 'none');
+});
+
+test('sound align preview range namespace builds a preview range', () => {
+  const M = index.soundAlignPreviewRange;
+  const state = M.createPreviewState({
+    clipId: 'clip-a', durationMs: 10_000, points: [{ pointId: 'p1', atMs: 2000 }],
+  });
+  const range = M.getPreviewRange(state);
+  assert.equal(range.lengthMs, 2000);
+});
+
+test('export verify open namespace verifies an ok export', () => {
+  const M = index.exportVerifyOpen;
+  const result = M.verifyExportFile({
+    outputPath: '/out/final.mp4',
+    actual: { exists: true, sizeBytes: 1000, durationSec: 10 },
+    expected: { sizeBytes: 1000, durationSec: 10 },
+  });
+  assert.equal(result.status, 'ok');
+});
