@@ -46,3 +46,8 @@ export * as renderFrameDropReport from './modules/monta-render-frame-drop-report
 export * as clipSpeedPitchKeep from './modules/monta-clip-speed-pitch-keep-ui-prep.mjs';
 export * as subtitleImportOffset from './modules/monta-subtitle-import-offset-ui-prep.mjs';
 export * as projectNotesPanel from './modules/monta-project-notes-panel-ui-prep.mjs';
+export * as renderFailRetry from './modules/monta-render-fail-retry-ui-prep.mjs';
+export * as soundAlignBatchUndo from './modules/monta-sound-align-batch-undo-ui-prep.mjs';
+export * as soundAlignUndo from './modules/monta-sound-align-undo-ui-prep.mjs';
+export * as importDuplicate from './modules/monta-import-duplicate-ui-prep.mjs';
+export * as soundAlignLowConfidenceReview from './modules/monta-sound-align-low-confidence-review-ui-prep.mjs';

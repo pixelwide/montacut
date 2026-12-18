@@ -19,6 +19,7 @@ const namespaces = [
   'exportSizeBitrateEstimate',
   'exportSubtitleSidecar',
   'exportVerifyOpen',
+  'importDuplicate',
   'importFailureRetry',
   'importLargeFileProgress',
   'mediaImportDuplicateChoice',
@@ -32,13 +33,17 @@ const namespaces = [
   'projectNotesPanel',
   'recentProjects',
   'renderCancelCleanup',
+  'renderFailRetry',
   'renderFrameDropReport',
   'saveConflictRecovery',
   'sessionRestoreView',
   'soundAlignBatchProgress',
+  'soundAlignBatchUndo',
   'soundAlignLowConfidenceQueue',
+  'soundAlignLowConfidenceReview',
   'soundAlignOverlapTrack',
   'soundAlignPreviewRange',
+  'soundAlignUndo',
   'subtitleFontSizeBulk',
   'subtitleImportOffset',
   'textStylePresetApply',
@@ -393,4 +398,73 @@ test('project notes panel namespace adds a note', () => {
   });
   assert.equal(out.notes.length, 1);
   assert.equal(out.notes[0].start, 10000);
+});
+
+test('render fail retry namespace decides retry range for a failed segment', () => {
+  const M = index.renderFailRetry;
+  const plan = {
+    totalDurationMs: 10000,
+    segments: [
+      { id: 's0', startMs: 0, endMs: 3000 },
+      { id: 's1', startMs: 3000, endMs: 6000 },
+      { id: 's2', startMs: 6000, endMs: 10000 },
+    ],
+  };
+  const job = M.recordFailure(M.createJob(plan), { segmentId: 's1', atMs: 4000, reason: 'encoder' });
+  const out = M.decideRetry(job, { maxRetries: 2, overlapMs: 250 });
+  assert.equal(out.action, 'retry');
+  assert.equal(out.range.startMs, 2750);
+  assert.equal(out.range.endMs, 6250);
+});
+
+test('sound align batch undo namespace undoes a batch alignment', () => {
+  const M = index.soundAlignBatchUndo;
+  const state = M.recordBatchAlign({
+    batchId: 'b1',
+    before: [{ clipId: 'c1', trackId: 't1', start: 0, duration: 1 }],
+    after: [{ clipId: 'c1', trackId: 't1', start: 2, duration: 1 }],
+    now: 1000,
+    ttlMs: 500,
+  });
+  const out = M.undoBatch(state, { now: 1100 });
+  assert.equal(out.changes[0].to.start, 0);
+  assert.deepEqual(out.state.undone, ['c1']);
+});
+
+test('sound align undo namespace applies and undoes a clip alignment', () => {
+  const M = index.soundAlignUndo;
+  const state = M.createAlignSnapshot({
+    batchId: 'b1',
+    before: [{ clipId: 'c1', trackId: 't1', start: 0, duration: 2 }],
+    after: [{ clipId: 'c1', trackId: 't1', start: 5, duration: 2 }],
+    now: 1000,
+    ttlMs: 500,
+  });
+  const applied = M.applyAlign(state, { now: 1100 });
+  assert.equal(applied.changes.length, 1);
+  assert.equal(applied.state.clips[0].status, 'applied');
+  const undone = M.undoAlign(applied.state, { now: 1150 });
+  assert.equal(undone.changes[0].to.start, 0);
+});
+
+test('import duplicate namespace builds a replace plan for a duplicate file', () => {
+  const M = index.importDuplicate;
+  const state = M.createImportState({
+    existing: [{ id: 'e1', path: '/Volumes/Media/Clip.MOV', size: 1000, mtimeMs: 100 }],
+    incoming: [{ id: 'i1', path: '/volumes/media/clip.mov', size: 1000, mtimeMs: 100 }],
+    clips: [],
+  });
+  const plan = M.buildPlan(M.setChoice(state, 'i1', 'replace'));
+  assert.equal(plan.operations[0].op, 'replace');
+  assert.equal(plan.operations[0].mediaId, 'e1');
+});
+
+test('sound align low confidence review namespace queues a low confidence clip', () => {
+  const M = index.soundAlignLowConfidenceReview;
+  const state = M.createReviewQueue(
+    [{ id: 'c1', confidence: 0.4, originalOffset: 0, candidates: [{ offset: 0.2, score: 0.9 }] }],
+    { threshold: 0.7 },
+  );
+  assert.equal(M.getReviewSummary(state).pending, 1);
+  assert.equal(M.reviewQueue(state)[0].id, 'c1');
 });
