@@ -1,4 +1,4 @@
-// Batch AO integration entry point (built on batch AN).
+// Batch AQ integration entry point (built on batch AP).
 // Modules are exposed under per-module namespaces for collision safety and
 // consistency with earlier batches.
 export * as soundAlignLowConfidenceQueue from './modules/monta-sound-align-low-confidence-queue.mjs';
@@ -36,3 +36,10 @@ export * as mediaPoolUnusedCleanup from './modules/monta-media-pool-unused-clean
 export * as timelineGapFindNav from './modules/monta-timeline-gap-find-nav-ui-prep.mjs';
 export * as projectCanvasResizeReframe from './modules/monta-project-canvas-resize-reframe-ui-prep.mjs';
 export * as timelineClipDurationBadgeGap from './modules/monta-timeline-clip-duration-badge-gap-ui-prep.mjs';
+export * as playbackDeleteClip from './modules/monta-playback-delete-clip-ui-prep.mjs';
+export * as importLargeFileProgress from './modules/monta-import-large-file-progress-ui-prep.mjs';
+export * as timelineScrollFollowPlayhead from './modules/monta-timeline-scroll-follow-playhead-ui-prep.mjs';
+export * as autosaveRecoveryPrompt from './modules/monta-autosave-recovery-prompt-ui-prep.mjs';
+export * as soundAlignOverlapTrack from './modules/monta-sound-align-overlap-track-ui-prep.mjs';
+export * as textStylePresetApply from './modules/monta-text-style-preset-apply-ui-prep.mjs';
+export * as renderFrameDropReport from './modules/monta-render-frame-drop-report-ui-prep.mjs';

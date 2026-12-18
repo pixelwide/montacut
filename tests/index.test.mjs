@@ -4,6 +4,7 @@ import * as index from '../src/index.mjs';
 
 const namespaces = [
   'audioChannelSwapMono',
+  'autosaveRecoveryPrompt',
   'clipBlendMode',
   'clipCropAspectLock',
   'clipOpacityKeyframe',
@@ -18,8 +19,10 @@ const namespaces = [
   'exportSubtitleSidecar',
   'exportVerifyOpen',
   'importFailureRetry',
+  'importLargeFileProgress',
   'mediaImportDuplicateChoice',
   'mediaPoolUnusedCleanup',
+  'playbackDeleteClip',
   'playbackDropResume',
   'previewAdaptiveQuality',
   'previewPlaybackSpeedStep',
@@ -27,16 +30,20 @@ const namespaces = [
   'projectCanvasResizeReframe',
   'recentProjects',
   'renderCancelCleanup',
+  'renderFrameDropReport',
   'saveConflictRecovery',
   'sessionRestoreView',
   'soundAlignBatchProgress',
   'soundAlignLowConfidenceQueue',
+  'soundAlignOverlapTrack',
   'soundAlignPreviewRange',
   'subtitleFontSizeBulk',
+  'textStylePresetApply',
   'timelineBatchTrimGap',
   'timelineClipDurationBadgeGap',
   'timelineDragEdgeAutoscroll',
   'timelineGapFindNav',
+  'timelineScrollFollowPlayhead',
   'timelineSearchJump',
 ];
 
@@ -292,3 +299,70 @@ test('timeline clip duration badge gap namespace computes clip duration frames',
   assert.equal(out.clip.durationFrames, 30);
 });
 
+
+test('playback delete clip namespace keeps playhead and reports deletion', () => {
+  const M = index.playbackDeleteClip;
+  const out = M.deleteClip(
+    { clips: [{ id: 'a', startMs: 0, durationMs: 1000 }, { id: 'b', startMs: 1000, durationMs: 1000 }], playheadMs: 1500, playing: true },
+    { type: 'deleteClip', clipId: 'a', ripple: false },
+  );
+  assert.equal(out.state.clips.length, 1);
+  assert.equal(out.outcome.playheadAction, 'held');
+});
+
+test('import large file progress namespace reports total files', () => {
+  const M = index.importLargeFileProgress;
+  const state = M.createState({ files: [{ id: 'a', bytesTotal: 100 }, { id: 'b', bytesTotal: 200 }] });
+  assert.equal(M.statusOf(state), 'idle');
+  assert.equal(M.progressOf(state).totalFiles, 2);
+});
+
+test('timeline scroll follow playhead namespace scrolls near edge', () => {
+  const M = index.timelineScrollFollowPlayhead;
+  const state = M.createFollowState({
+    duration: 60000, viewport: { start: 0, end: 10000 }, mode: 'continuous', zoom: 0.1, marginPx: 100,
+  });
+  const out = M.tickFollow(state, { playhead: 9500, now: 0 });
+  assert.equal(out.scrolled, true);
+  assert.equal(out.viewport.start, 500);
+});
+
+test('autosave recovery prompt namespace selects newer autosave', () => {
+  const M = index.autosaveRecoveryPrompt;
+  const out = M.selectRecovery({
+    autosave: { savedAtMs: 2000, editCount: 12, version: 1, stats: { clips: 8, durationMs: 120000 } },
+    manual: { savedAtMs: 1000, editCount: 5, version: 1, stats: { clips: 6, durationMs: 90000 } },
+  });
+  assert.equal(out.selected, 'autosave');
+});
+
+test('sound align overlap track namespace places overlapping clip on new track', () => {
+  const M = index.soundAlignOverlapTrack;
+  const out = M.createOverlapLayout({
+    tracks: ['v1'],
+    clips: [
+      { clipId: 'a', trackId: 'v1', start: 0, duration: 100 },
+      { clipId: 'b', trackId: 'v1', start: 50, duration: 100 },
+    ],
+  });
+  assert.deepEqual(out.tracks, ['v1', 'new-track-1']);
+});
+
+test('text style preset apply namespace applies a style preset', () => {
+  const M = index.textStylePresetApply;
+  const out = M.applyPreset(
+    [{ id: 'c1', style: { color: '#111111', align: 'left' } }],
+    { type: M.OP_TYPE, preset: { style: { color: '#ffffff', align: 'center' } } },
+  );
+  assert.equal(out.clips[0].style.color, '#ffffff');
+  assert.equal(out.clips[0].style.align, 'center');
+});
+
+test('render frame drop report namespace accepts a clean sequence', () => {
+  const M = index.renderFrameDropReport;
+  const report = M.buildFrameDropReport({
+    frames: [{ frame: 0, timestampMs: 0 }, { frame: 1, timestampMs: 33.333 }],
+  });
+  assert.equal(report.decision, 'ok');
+  assert.equal(report.summary.missingFrames, 0);
+});
