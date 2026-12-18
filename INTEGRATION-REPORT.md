@@ -1,101 +1,89 @@
-# 몬타컷 완료 모듈 통합 배치 AN 보고서
+# 몬타컷 완료 모듈 통합 배치 AO 보고서
 
-- 작업 위치: `~/cb-work/monta-integrate-batch-an` (맥2 독립)
-- 통합 브랜치: `cb/integrate-20261219-an`
-- 통합 커밋(모듈·테스트·인덱스·문서): `54fcb1b7f9d4738d92300201f6bf17a8c0eb750a`
+- 작업 위치: `~/cb-work/monta-integrate-batch-ao` (맥2 독립)
+- 기준 배치: AN (`cb/integrate-20261219-an`, `17b02e38b52297504c1d14fb8472a8624acba2f0`)
+- 통합 브랜치: `cb/integrate-20261219-ao`
+- 통합 커밋(모듈·테스트·인덱스·문서): `c42185da42396bd8732960fdb4214205b5de2b18`
 - 본체 main 수정·병합·push 없음 (로컬 독립 저장소)
-- 기준 배치: A~AM 통합 완료분(파일명 기준) 중복 검사 완료
 - 모든 모듈·테스트: `~/cb-work/` 원본에서 복사, 테스트 import만 `../src/modules/<모듈>.mjs`로 조정
-- 개인 절대 경로 치환: `gudossi`·`MacStudio`·`cb-work`·`/home/` 없음. 테스트 픽스처 `/Users/me/...` 1건은 일반 예시 경로(개인 경로 아님)
+- 개인 절대 경로 치환 대상 없음(신규 통합 파일에서 `gudossi`·`MacStudio`·`cb-work`·`/home/` 없음)
 
-## 1. 통합 모듈 목록 (25개)
+## 1. 통합 모듈 목록 (7개, 전원 GLM 사후 검수 대상)
 
-### 1-1. 지시서 명시 대상 (10개)
+| 원본 디렉토리 (`~/cb-work/`) | 기능 | 통합 모듈 | 개별 테스트 | 완료 증거 | 채택 | GLM 사후 검수 |
+|---|---|---|---|---|---|---|
+| monta-render-cancel-cleanup-ui-prep | 내보내기 취소·정리 대상 판정 | monta-render-cancel-cleanup-ui-prep.mjs | 7/7 | 로그 `EXIT:0`, 재실행 exit 0 | 채택 | 대상 |
+| monta-playback-drop-resume-ui-prep | 드래그앤드롭 재생 복구 계획 | monta-playback-drop-resume-ui-prep.mjs | 7/7 | 로그 `EXIT:0`, 재실행 exit 0 | 채택 | 대상 |
+| monta-session-restore-view-ui-prep | 세션 뷰(플레이헤드·선택·스크롤·줌) 복원 | monta-session-restore-view-ui-prep.mjs | 9/9 | 로그 `EXIT:0`, 재실행 exit 0 | 채택 | 대상 |
+| monta-export-preflight-missing-media-ui-prep | 내보내기 전 누락·오프라인 미디어 사전 점검 | monta-export-preflight-missing-media-ui-prep.mjs | 9/9 | 로그 `EXIT:0`, 재실행 exit 0 | 채택 | 대상 |
+| monta-timeline-batch-trim-gap-ui-prep | 타임라인 일괄 트림·간격 재배치 계획 | monta-timeline-batch-trim-gap-ui-prep.mjs | 9/9 | 로그 `EXIT:0`, 재실행 exit 0 | 채택 | 대상 |
+| monta-export-audio-only-format-ui-prep | 오디오만 내보내기 형식·구간 설정 검증 | monta-export-audio-only-format-ui-prep.mjs | 13/13 | 로그 `EXIT:0`, 재실행 exit 0 | 채택 | 대상 |
+| monta-media-pool-unused-cleanup-ui-prep | 미디어 풀 미사용 항목 정리 선택 상태 | monta-media-pool-unused-cleanup-ui-prep.mjs | 6/6 | 로그 `EXIT:0`, 재실행 exit 0 | 채택 | 대상 |
 
-| 원본 디렉토리 (`~/cb-work/`) | 기능 | 통합 모듈 | 개별 테스트 | 채택 | GLM 사후 검수 |
-|---|---|---|---|---|---|
-| monta-sound-align-low-confidence-queue | 사운드 위치 정렬 저신뢰 보류 큐 | monta-sound-align-low-confidence-queue.mjs | 8/8 (로그 EXIT:0) | 채택 | 대상 |
-| monta-export-history-ui-prep | 최근 내보내기 이력 | monta-export-history-ui-prep.mjs | 7/7 (로그 EXIT:0) | 채택 | 대상 |
-| monta-timeline-search-jump-ui-prep | 타임라인 클립 검색·점프 | monta-timeline-search-jump-ui-prep.mjs | 8/8 (로그 EXIT:0) | 채택 | 대상 |
-| monta-subtitle-font-size-bulk-ui-prep | 자막 폰트 크기 일괄 조정 | monta-subtitle-font-size-bulk-ui-prep.mjs | 11/11 (로그 EXIT:0) | 채택 | 대상 |
-| monta-preview-playback-speed-step-ui-prep | 미리보기 재생 속도 단계 | monta-preview-playback-speed-step-ui-prep.mjs | 8/8 (로그 EXIT:0) | 채택 | 대상 |
-| monta-sound-align-batch-progress-ui-prep | 사운드 위치 정렬 일괄 진행률 | monta-sound-align-batch-progress-ui-prep.mjs | 11/11 (로그 EXIT:0) | 채택 | 대상 |
-| monta-export-queue-pause-resume-ui-prep | 내보내기 큐 일시정지·재개 | monta-export-queue-pause-resume-ui-prep.mjs | 7/7 (로그 EXIT:0) | 채택 | 대상 |
-| monta-media-import-duplicate-choice-ui-prep | 미디어 가져오기 중복 처리 | monta-media-import-duplicate-choice-ui-prep.mjs | 7/7 (로그 EXIT:0) | 채택 | 대상 |
-| monta-clip-opacity-keyframe-ui-prep | 클립 불투명도 키프레임 | monta-clip-opacity-keyframe-ui-prep.mjs | 9/9 (로그 EXIT:0) | 채택 | 대상 |
-| monta-clip-crop-aspect-lock-ui-prep | 클립 크롭·종횡비 잠금 | monta-clip-crop-aspect-lock-ui-prep.mjs | 11/11 (로그 EXIT:0) | 채택 | 대상 |
+- 배치 AN 완료 시점(2026-12-19 02:40~02:47) 이후 이 단위 실행 시점(03:22)까지 완료된 신규 모듈 7개를 모두 통합했다.
+- 큐 recover의 failed 표시와 무관하게 7개 전부 맥2 로그 `EXIT:0` 및 테스트 통과 증거를 확인해 완료로 취급했다.
+- 원본 `INTEGRATION.md` 7개를 `docs/modules/*.md`에 보존했다.
 
-### 1-2. 배치 AM 이후 실행 시점까지 완료된 신규 모듈 (15개)
+## 2. 지시서 명시 대상 처리 (중복 통합 제외)
 
-| 원본 디렉토리 (`~/cb-work/`) | 기능 | 통합 모듈 | 개별 테스트 | 채택 | GLM 사후 검수 |
-|---|---|---|---|---|---|
-| monta-preview-adaptive-quality-ui-prep | 미리보기 적응형 품질 배율 | monta-preview-adaptive-quality-ui-prep.mjs | 8/8 (로그 EXIT:0) | 채택 | 대상 |
-| monta-timeline-drag-edge-autoscroll-ui-prep | 타임라인 드래그 가장자리 자동 스크롤 | monta-timeline-drag-edge-autoscroll-ui-prep.mjs | 10/10 (로그 EXIT:0) | 채택 | 대상 |
-| monta-export-size-bitrate-estimate-ui-prep | 내보내기 예상 크기·비트레이트 | monta-export-size-bitrate-estimate-ui-prep.mjs | 12/12 (로그 EXIT:0) | 채택 | 대상 |
-| monta-clip-zoom-pan-keyframe-ui-prep | 클립 줌·팬 키프레임 | monta-clip-zoom-pan-keyframe-ui-prep.mjs | 10/10 (로그 EXIT:0) | 채택 | 대상 |
-| monta-color-wheel-lgg-ui-prep | LGG 컬러 휠 | monta-color-wheel-lgg-ui-prep.mjs | 11/11 (로그 EXIT:0) | 채택 | 대상 |
-| monta-clip-blend-mode-ui-prep | 클립 블렌드 모드 | monta-clip-blend-mode-ui-prep.mjs | 10/10 (로그 EXIT:0) | 채택 | 대상 |
-| monta-audio-channel-swap-mono-ui-prep | 오디오 채널 스왑·모노 다운믹스 | monta-audio-channel-swap-mono-ui-prep.mjs | 10/10 (로그 EXIT:0) | 채택 | 대상 |
-| monta-export-subtitle-sidecar-ui-prep | 내보내기 자막 사이드카 | monta-export-subtitle-sidecar-ui-prep.mjs | 6/6 (로그 EXIT:0) | 채택 | 대상 |
-| monta-clip-speed-ramp-ui-prep | 클립 속도 램프 | monta-clip-speed-ramp-ui-prep.mjs | 9/9 (로그 EXIT:0) | 채택 | 대상 |
-| monta-project-backup-restore-ui-prep | 프로젝트 백업·복원 | monta-project-backup-restore-ui-prep.mjs | 8/8 (로그 EXIT:0) | 채택 | 대상 |
-| monta-recent-projects-ui-prep | 최근 프로젝트 목록·고정·정리 | monta-recent-projects-ui-prep.mjs | 9/9 (로그 EXIT:0) | 채택 | 대상 |
-| monta-import-failure-retry-ui-prep | 미디어 가져오기 실패 재시도 | monta-import-failure-retry-ui-prep.mjs | 7/7 (로그 EXIT:0) | 채택 | 대상 |
-| monta-save-conflict-recovery-ui-prep | 저장 충돌 복구 | monta-save-conflict-recovery-ui-prep.mjs | 8/8 (로그 EXIT:0) | 채택 | 대상 |
-| monta-sound-align-preview-range-ui-prep | 사운드 위치 정렬 미리듣기 구간 | monta-sound-align-preview-range-ui-prep.mjs | 9/9 (로그 EXIT:0) | 채택 | 대상 |
-| monta-export-verify-open-ui-prep | 내보내기 검증·열기 동작 | monta-export-verify-open-ui-prep.mjs | 14/14 (로그 EXIT:0) | 채택 | 대상 |
+- 이미 배치 AN에 통합된 아래 11개는 파일명·기능 중복이므로 재통합하지 않았다:
+  - 클립 블렌드 모드(`monta-clip-blend-mode-ui-prep`)
+  - 오디오 채널 스왑·모노(`monta-audio-channel-swap-mono-ui-prep`)
+  - 내보내기 자막 사이드카(`monta-export-subtitle-sidecar-ui-prep`)
+  - 클립 속도 램프(`monta-clip-speed-ramp-ui-prep`)
+  - 프로젝트 백업 스냅샷·복원(`monta-project-backup-restore-ui-prep`)
+  - 색상 휠 리프트/감마/게인(`monta-color-wheel-lgg-ui-prep`)
+  - 최근 프로젝트 목록(`monta-recent-projects-ui-prep`)
+  - 가져오기 실패 재시도(`monta-import-failure-retry-ui-prep`)
+  - 저장 충돌 복구(`monta-save-conflict-recovery-ui-prep`)
+  - 사운드 위치 정렬 미리듣기 구간(`monta-sound-align-preview-range-ui-prep`)
+  - 내보내기 완료 검증(`monta-export-verify-open-ui-prep`)
+- 지시서 명시 대상 중 AN 미통합분 2개는 이번에 통합했다:
+  - 내보내기 취소·정리(`monta-render-cancel-cleanup-ui-prep`)
+  - 드래그앤드롭 재생 복구(`monta-playback-drop-resume-ui-prep`)
+- A~AN 통합 모듈과 7개 신규 모듈의 파일명 겹침 없음.
 
-- 25개 전부 맥2 로그 `EXIT:0` 및 재실행 테스트 통과 증거 확인. 큐 recover의 failed 표시가 있더라도 로그·재실행 증거로 완료로 취급한다.
-- `monta-recent-projects-ui-prep`는 배치 A의 초안 `recent-projects-ui.mjs`를 대체하는 신규 파일명·확장 API 모듈(검색·누락 정리·플랫폼 경계·명령 디스패치)로, 파일명 중복 없이 신규 통합했다.
-- 원본 `INTEGRATION.md` 25개를 `docs/modules/*.md`에 보존했다.
+## 3. 통합 구조
 
-### A~AM 배치 중복 확인
-- A~AM 통합 모듈 파일명과 25개 대상 모듈 파일명 겹침 없음.
-- 기존 관련 모듈(`monta-media-duplicate-detect-ui-prep.mjs`, `monta-recent-projects-ui.mjs`, `monta-export-size-estimate-ui-prep.mjs`, `monta-audio-volume-keyframe-ui-prep.mjs` 등)과 파일명·기능 중복 없음(관련 기능의 후속/세분 모듈로 병존).
-
-## 2. 통합 구조
-
-- `src/modules/` — 신규 통합 모듈 25개
-- `src/index.mjs` — 모듈별 네임스페이스 export 25개
-- `tests/*.test.mjs` — 원본 테스트 25개 + 통합 인덱스 스모크 테스트 1개
-- `docs/modules/*.md` — 원본 `INTEGRATION.md` 25개 보존
+- `src/modules/` — AN 25개 + AO 신규 7개 (총 32개)
+- `src/index.mjs` — 모듈별 네임스페이스 export 32개
+- `tests/*.test.mjs` — AN 26개 + AO 모듈 테스트 7개 + 확장 index 스모크 테스트
+- `docs/modules/*.md` — AN 25개 + AO 7개 보존
 - `package.json` — `type: module`, `npm test` = `node --test`
 
-## 3. 파일명·export 이름 충돌 및 해결
+## 4. 파일명·export 이름 충돌 및 해결
 
-- 파일명: 25개 모듈·테스트 파일명 모두 고유, A~AM 및 상호 충돌 없음.
-- export 이름 충돌: 다수 모듈이 `createState`·`serializeState`·`deserializeState`·`applyCommand`·`applyRecipe`·`createQueue`·`normalizePath`·`VERSION` 등을 공유하므로 `src/index.mjs`에서 모듈별 네임스페이스로 분리:
-  - `soundAlignLowConfidenceQueue`, `exportHistory`, `timelineSearchJump`, `subtitleFontSizeBulk`, `previewPlaybackSpeedStep`, `soundAlignBatchProgress`, `exportQueuePauseResume`, `mediaImportDuplicateChoice`, `clipOpacityKeyframe`, `clipCropAspectLock`, `previewAdaptiveQuality`, `timelineDragEdgeAutoscroll`, `exportSizeBitrateEstimate`, `clipZoomPanKeyframe`, `colorWheelLgg`, `clipBlendMode`, `audioChannelSwapMono`, `exportSubtitleSidecar`, `clipSpeedRamp`, `projectBackupRestore`, `recentProjects`, `importFailureRetry`, `saveConflictRecovery`, `soundAlignPreviewRange`, `exportVerifyOpen`
-- `tests/index.test.mjs`에서 네임스페이스 구성과 각 네임스페이스 API 호출을 검증.
+- 파일명: 신규 7개 모듈·테스트 파일명 모두 고유, AN 및 상호 충돌 없음.
+- export 이름 충돌: `createSession`·`applyCommand`·`applyRecipe`·`serialize`·`deserialize`·`normalizePath`·`OPERATIONS` 등이 기존 모듈과 겹치므로 `src/index.mjs`에서 모듈별 네임스페이스로 분리:
+  - `renderCancelCleanup`, `playbackDropResume`, `sessionRestoreView`, `exportPreflightMissingMedia`, `timelineBatchTrimGap`, `exportAudioOnlyFormat`, `mediaPoolUnusedCleanup`
+- `tests/index.test.mjs`에서 네임스페이스 구성(32개)과 신규 7개 API 호출을 검증.
 
-## 4. 플랫폼 원칙 확인 (맥 기준)
+## 5. 플랫폼 원칙 확인 (맥 기준)
 
-- 대부분 DOM·Node API·경로·인코더 의존 없는 순수 ESM.
-- 플랫폼 의존 코드는 교체 가능한 경계에 분리되어 있음:
-  - `monta-recent-projects-ui-prep.mjs`: `PLATFORM`(경로 정규화·대소문자·`node:fs` existsSync) — 맥 전용 의존 지점
-  - `monta-project-backup-restore-ui-prep.mjs`: `PLATFORMS`·`DEFAULT_PLATFORM='darwin'`·`MAC_ONLY`
-  - `monta-export-size-bitrate-estimate-ui-prep.mjs`: `PLATFORM_CODEC_ENCODERS`(기본 darwin)
-  - `monta-export-verify-open-ui-prep.mjs`: `PLATFORMS`·`PLATFORM_ORDER`(맥 우선)
-  - `monta-clip-blend-mode-ui-prep.mjs`: `PLATFORM_SHORTCUTS.mac`
-  - `monta-media-import-duplicate-choice-ui-prep.mjs`: `PLATFORM_RULES`·`DEFAULT_PLATFORM='darwin'`
-  - `monta-export-subtitle-sidecar-ui-prep.mjs`: 파일명 충돌 비교 대소문자 무시(맥 APFS 기준), 경로 해석은 호스트 경계
+- 신규 7개 모두 DOM·Node FS 의존 없는 순수 ESM.
+- 플랫폼 의존·경계 지점:
+  - `monta-render-cancel-cleanup-ui-prep.mjs`: `PLATFORM`(`target:'darwin'`, 경로 구분자) + `normalizePath` 경계
+  - `monta-playback-drop-resume-ui-prep.mjs`: `PLATFORM`(`target:'darwin'`) + `normalizePosition` 경계
+  - `monta-export-audio-only-format-ui-prep.mjs`: 인코더 이름 차이는 `resolveEncoder(format, overrides)` 경계 뒤에 분리
+  - `monta-export-preflight-missing-media-ui-prep.mjs`: 경로는 불투명 문자열, 파일 존재 확인은 호스트/어댑터 몫
+  - `monta-session-restore-view-ui-prep.mjs`, `monta-timeline-batch-trim-gap-ui-prep.mjs`, `monta-media-pool-unused-cleanup-ui-prep.mjs`: 플랫폼 의존 없음
 - Windows·Linux 빌드·테스트는 수행하지 않음.
 
-## 5. 전수 테스트 결과
+## 6. 전수 테스트 결과
 
-실행: `node --test` (작업 위치 루트, Node v26.8.1)
+실행: `node --test` (작업 위치 루트)
 
-- 총 테스트: 254
-- 통과: 254
+- 총 테스트: 321
+- 통과: 321
 - 실패: 0
 - cancelled/skipped/todo: 0
-- 내역: 모듈 테스트 25개 합계 228 (8+7+8+11+8+11+7+7+9+11+8+10+12+10+11+10+10+6+9+8+9+7+8+9+14) + index 스모크 26 = 254
+- 내역: AN 누적 254 + AO 모듈 테스트 60 (7+7+9+9+9+13+6) + AO index 스모크 7 = 321
 - exit code: 0
-- 로그: `/tmp/batch-an-test.log` (개별 모듈 재실행도 전원 exit 0)
+- 로그: `/tmp/batch-ao-test.log` (신규 7개 개별 재실행도 전원 exit 0)
 
-## 6. 제외 사유
+## 7. 제외 사유
 
 - 미완료로 제외한 대상 없음.
-- `monta-timeline-find-clip-ui-prep`(2026-12-18 04:41 완료)은 배치 AN 이전 구간의 구형 클립 찾기 모듈로, 이번 지시 대상인 `monta-timeline-search-jump-ui-prep`(검색·다음/이전 점프·종류 필터·직렬화·레시피)가 대체하므로 중복 제외했다.
-- 개인 절대 경로 치환 대상 없음(통합 파일 전체에서 `gudossi`, `MacStudio`, `cb-work`, `/home/` 검색 결과 없음; 테스트 픽스처 `/Users/me/`는 일반 예시).
-- A~AM 기통합 모듈은 중복 통합하지 않음.
+- 지시서 명시 대상 중 배치 AN 기통합 11개는 중복 방지를 위해 제외했다.
+- AN 이후 완료된 신규 모듈 7개 전부 통합했다.
+- 개인 절대 경로 치환 대상 없음(신규 통합 파일 전체에서 `gudossi`, `MacStudio`, `cb-work`, `/home/` 검색 결과 없음; AN 기존 테스트 픽스처 `/Users/me/`는 일반 예시).
