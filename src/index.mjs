@@ -1,4 +1,4 @@
-// Batch AQ integration entry point (built on batch AP).
+// Batch AS integration entry point (built on batch AR).
 // Modules are exposed under per-module namespaces for collision safety and
 // consistency with earlier batches.
 export * as soundAlignLowConfidenceQueue from './modules/monta-sound-align-low-confidence-queue.mjs';
@@ -51,3 +51,13 @@ export * as soundAlignBatchUndo from './modules/monta-sound-align-batch-undo-ui-
 export * as soundAlignUndo from './modules/monta-sound-align-undo-ui-prep.mjs';
 export * as importDuplicate from './modules/monta-import-duplicate-ui-prep.mjs';
 export * as soundAlignLowConfidenceReview from './modules/monta-sound-align-low-confidence-review-ui-prep.mjs';
+export * as timelineSplitAtPlayheadBatch from './modules/monta-timeline-split-at-playhead-batch-ui-prep.mjs';
+export * as exportDiskSpacePreflight from './modules/monta-export-disk-space-preflight-ui-prep.mjs';
+export * as clipVolumeKeyframe from './modules/monta-clip-volume-keyframe-ui-prep.mjs';
+export * as aiRecipePatchApply from './modules/monta-ai-recipe-patch-apply-ui-prep.mjs';
+export * as mediaPoolSmartCollection from './modules/monta-media-pool-smart-collection-ui-prep.mjs';
+export * as projectTemplateSaveApply from './modules/monta-project-template-save-apply-ui-prep.mjs';
+export * as autobackupRestorePoint from './modules/monta-autobackup-restore-point-ui-prep.mjs';
+export * as audioFadeCurve from './modules/monta-audio-fade-curve-ui-prep.mjs';
+export * as subtitleStyleBatch from './modules/monta-subtitle-style-batch-ui-prep.mjs';
+export * as projectSaveConflict from './modules/monta-project-save-conflict-ui-prep.mjs';

@@ -3,16 +3,21 @@ import assert from 'node:assert/strict';
 import * as index from '../src/index.mjs';
 
 const namespaces = [
+  'aiRecipePatchApply',
   'audioChannelSwapMono',
+  'audioFadeCurve',
+  'autobackupRestorePoint',
   'autosaveRecoveryPrompt',
   'clipBlendMode',
   'clipCropAspectLock',
   'clipOpacityKeyframe',
   'clipSpeedPitchKeep',
   'clipSpeedRamp',
+  'clipVolumeKeyframe',
   'clipZoomPanKeyframe',
   'colorWheelLgg',
   'exportAudioOnlyFormat',
+  'exportDiskSpacePreflight',
   'exportHistory',
   'exportPreflightMissingMedia',
   'exportQueuePauseResume',
@@ -23,6 +28,7 @@ const namespaces = [
   'importFailureRetry',
   'importLargeFileProgress',
   'mediaImportDuplicateChoice',
+  'mediaPoolSmartCollection',
   'mediaPoolUnusedCleanup',
   'playbackDeleteClip',
   'playbackDropResume',
@@ -31,6 +37,8 @@ const namespaces = [
   'projectBackupRestore',
   'projectCanvasResizeReframe',
   'projectNotesPanel',
+  'projectSaveConflict',
+  'projectTemplateSaveApply',
   'recentProjects',
   'renderCancelCleanup',
   'renderFailRetry',
@@ -46,6 +54,7 @@ const namespaces = [
   'soundAlignUndo',
   'subtitleFontSizeBulk',
   'subtitleImportOffset',
+  'subtitleStyleBatch',
   'textStylePresetApply',
   'timelineBatchTrimGap',
   'timelineClipDurationBadgeGap',
@@ -53,6 +62,7 @@ const namespaces = [
   'timelineGapFindNav',
   'timelineScrollFollowPlayhead',
   'timelineSearchJump',
+  'timelineSplitAtPlayheadBatch',
 ];
 
 test('exposes every integrated module under its namespace', () => {
@@ -467,4 +477,92 @@ test('sound align low confidence review namespace queues a low confidence clip',
   );
   assert.equal(M.getReviewSummary(state).pending, 1);
   assert.equal(M.reviewQueue(state)[0].id, 'c1');
+});
+
+test('timeline split at playhead batch namespace splits a selected clip', () => {
+  const M = index.timelineSplitAtPlayheadBatch;
+  const state = M.createState({
+    playhead: 5,
+    selectedClipIds: ['c1'],
+    tracks: [{ id: 'v1', clips: [{ id: 'c1', start: 0, duration: 10, sourceStart: 2 }] }],
+  });
+  const res = M.splitAtPlayhead(state, { mode: M.MODES.SELECTED });
+  assert.equal(res.applied.length, 1);
+  assert.equal(res.state.tracks[0].clips.length, 2);
+});
+
+test('export disk space preflight namespace proceeds with ample space', () => {
+  const M = index.exportDiskSpacePreflight;
+  const result = M.assessExportDiskSpace({
+    bitrateKbps: 8000, audioBitrateKbps: 192, durationSec: 60, freeBytes: 1_000_000_000,
+  });
+  assert.equal(result.status, 'proceed');
+});
+
+test('clip volume keyframe namespace samples an added keyframe', () => {
+  const M = index.clipVolumeKeyframe;
+  const track = M.addKeyframe(M.createTrack({ durationMs: 1000 }), { timeMs: 500, db: -6 });
+  assert.equal(M.sampleDb(track, 500), -6);
+});
+
+test('ai recipe patch apply namespace applies a selected volume patch', () => {
+  const M = index.aiRecipePatchApply;
+  const patch = M.createPatch({
+    timeline: { duration: 100, clips: [{ id: 'a', start: 0, duration: 30 }] },
+    items: [{ id: 'v', type: 'volume', clipId: 'a', volume: 0.5 }],
+  });
+  const out = M.applyPatch(patch);
+  assert.equal(out.timeline.clips[0].volume, 0.5);
+  assert.deepEqual(out.applied, ['v']);
+});
+
+test('media pool smart collection namespace filters videos', () => {
+  const M = index.mediaPoolSmartCollection;
+  const matched = M.evaluateRule(
+    [{ id: 'v1', type: 'video' }, { id: 'a1', type: 'audio' }],
+    { conditions: [{ field: 'type', value: 'video' }] },
+  );
+  assert.deepEqual(matched.map((a) => a.id), ['v1']);
+});
+
+test('project template save apply namespace generates a unique name', () => {
+  const M = index.projectTemplateSaveApply;
+  assert.equal(M.uniqueName('Shorts', ['Shorts']), 'Shorts (2)');
+});
+
+test('autobackup restore point namespace adds a restore point', () => {
+  const M = index.autobackupRestorePoint;
+  const added = M.addRestorePoint([], {
+    createdAt: '2025-01-01T00:00:00Z', reason: 'manual', summary: 'initial',
+  });
+  assert.equal(added.points.length, 1);
+});
+
+test('audio fade curve namespace edits a fade length', () => {
+  const M = index.audioFadeCurve;
+  const state = M.createFadeState({ clipDuration: 4, in: { length: 1, curve: 'linear' } });
+  const edited = M.applyFadeEdit(state, { in: { length: 2, curve: 's-curve' } });
+  assert.equal(edited.in.length, 2);
+  assert.equal(edited.in.curve, 's-curve');
+});
+
+test('subtitle style batch namespace applies a style patch', () => {
+  const M = index.subtitleStyleBatch;
+  const cues = [{
+    id: 'a',
+    style: { fontSize: 32, textColor: '#ffffff', backgroundColor: '#000000', position: 'bottom-center' },
+  }];
+  const cmd = M.buildBatchCommand({ scope: { type: 'all' }, style: { fontSize: 40 } });
+  const result = M.applyBatchStyle(cues, cmd);
+  assert.equal(result.cues[0].style.fontSize, 40);
+});
+
+test('project save conflict namespace detects external modification', () => {
+  const M = index.projectSaveConflict;
+  const result = M.detectConflict({
+    baseline: { hash: 'h1', modifiedAt: 100 },
+    disk: { hash: 'h2', modifiedAt: 200 },
+    dirty: true,
+  });
+  assert.equal(result.kind, 'external-modified');
 });
