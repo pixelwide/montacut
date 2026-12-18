@@ -8,6 +8,7 @@ const namespaces = [
   'clipBlendMode',
   'clipCropAspectLock',
   'clipOpacityKeyframe',
+  'clipSpeedPitchKeep',
   'clipSpeedRamp',
   'clipZoomPanKeyframe',
   'colorWheelLgg',
@@ -28,6 +29,7 @@ const namespaces = [
   'previewPlaybackSpeedStep',
   'projectBackupRestore',
   'projectCanvasResizeReframe',
+  'projectNotesPanel',
   'recentProjects',
   'renderCancelCleanup',
   'renderFrameDropReport',
@@ -38,6 +40,7 @@ const namespaces = [
   'soundAlignOverlapTrack',
   'soundAlignPreviewRange',
   'subtitleFontSizeBulk',
+  'subtitleImportOffset',
   'textStylePresetApply',
   'timelineBatchTrimGap',
   'timelineClipDurationBadgeGap',
@@ -365,4 +368,29 @@ test('render frame drop report namespace accepts a clean sequence', () => {
   });
   assert.equal(report.decision, 'ok');
   assert.equal(report.summary.missingFrames, 0);
+});
+
+test('clip speed pitch keep namespace sets speed with pitch preserved', () => {
+  const M = index.clipSpeedPitchKeep;
+  const out = M.setClipSpeed(M.createState([{ id: 'c1', speed: 1 }]), 'c1', { speed: 2, pitchKeep: true });
+  const clip = out.clips.find((c) => c.id === 'c1');
+  assert.equal(clip.speed, 2);
+  assert.equal(clip.pitchKeep, true);
+});
+
+test('subtitle import offset namespace shifts cues', () => {
+  const M = index.subtitleImportOffset;
+  const out = M.previewOffset([{ id: 'a', start: 1000, end: 2000, text: 'one' }], { offsetMs: 500 });
+  assert.equal(out.cues[0].start, 1500);
+  assert.equal(out.changedCount, 1);
+});
+
+test('project notes panel namespace adds a note', () => {
+  const M = index.projectNotesPanel;
+  const out = M.applyOperation([], {
+    op: 'add',
+    note: { id: 'n1', text: 'fix audio pop', start: '00:00:10', end: '00:00:12', createdAt: 1 },
+  });
+  assert.equal(out.notes.length, 1);
+  assert.equal(out.notes[0].start, 10000);
 });

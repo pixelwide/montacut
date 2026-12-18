@@ -43,3 +43,6 @@ export * as autosaveRecoveryPrompt from './modules/monta-autosave-recovery-promp
 export * as soundAlignOverlapTrack from './modules/monta-sound-align-overlap-track-ui-prep.mjs';
 export * as textStylePresetApply from './modules/monta-text-style-preset-apply-ui-prep.mjs';
 export * as renderFrameDropReport from './modules/monta-render-frame-drop-report-ui-prep.mjs';
+export * as clipSpeedPitchKeep from './modules/monta-clip-speed-pitch-keep-ui-prep.mjs';
+export * as subtitleImportOffset from './modules/monta-subtitle-import-offset-ui-prep.mjs';
+export * as projectNotesPanel from './modules/monta-project-notes-panel-ui-prep.mjs';
