@@ -10,22 +10,29 @@ const namespaces = [
   'clipSpeedRamp',
   'clipZoomPanKeyframe',
   'colorWheelLgg',
+  'exportAudioOnlyFormat',
   'exportHistory',
+  'exportPreflightMissingMedia',
   'exportQueuePauseResume',
   'exportSizeBitrateEstimate',
   'exportSubtitleSidecar',
   'exportVerifyOpen',
   'importFailureRetry',
   'mediaImportDuplicateChoice',
+  'mediaPoolUnusedCleanup',
+  'playbackDropResume',
   'previewAdaptiveQuality',
   'previewPlaybackSpeedStep',
   'projectBackupRestore',
   'recentProjects',
+  'renderCancelCleanup',
   'saveConflictRecovery',
+  'sessionRestoreView',
   'soundAlignBatchProgress',
   'soundAlignLowConfidenceQueue',
   'soundAlignPreviewRange',
   'subtitleFontSizeBulk',
+  'timelineBatchTrimGap',
   'timelineDragEdgeAutoscroll',
   'timelineSearchJump',
 ];
@@ -203,4 +210,61 @@ test('export verify open namespace verifies an ok export', () => {
     expected: { sizeBytes: 1000, durationSec: 10 },
   });
   assert.equal(result.status, 'ok');
+});
+
+test('render cancel cleanup namespace requests cancel', () => {
+  const M = index.renderCancelCleanup;
+  const state = M.applyCommand(M.createSession({ runId: 'r1' }), { op: 'requestCancel' });
+  assert.equal(state.state, 'cancel_requested');
+});
+
+test('playback drop resume namespace resumes after drop when previously playing', () => {
+  const M = index.playbackDropResume;
+  const dragging = M.applyCommand(M.createSession({ dragId: 'd1', playing: true, position: 1 }), {
+    op: 'beginDrag', playing: true, position: 2,
+  });
+  const dropped = M.applyCommand(dragging, { op: 'completeDrop' });
+  assert.equal(M.restorePlan(dropped).action, 'resume');
+});
+
+test('session restore view namespace restores a valid view', () => {
+  const M = index.sessionRestoreView;
+  const out = M.restoreViewState(
+    { version: 2, playhead: 12, selectedClipId: null, scrollLeft: 0, zoom: 100 },
+    { duration: 60, viewportWidth: 800, clips: [] },
+  );
+  assert.equal(out.playhead, 12);
+});
+
+test('export preflight missing media namespace accepts online clips', () => {
+  const M = index.exportPreflightMissingMedia;
+  const result = M.evaluatePreflight({
+    clips: [{
+      clipId: 'c1', mediaId: 'm1', sourcePath: '/media/a.mp4', availability: 'online',
+      durationSec: 10, trimStartSec: 0, trimEndSec: 10,
+    }],
+  });
+  assert.equal(result.verdict, 'ok');
+});
+
+test('timeline batch trim gap namespace plans a target trim', () => {
+  const M = index.timelineBatchTrimGap;
+  const plan = M.planBatchTrim({
+    clips: [{ id: 'a', start: 0, duration: 4 }], selectedIds: ['a'], mode: 'target', targetDuration: 2,
+  });
+  assert.equal(plan.changes[0].duration, 2);
+});
+
+test('export audio only format namespace validates a wav config', () => {
+  const M = index.exportAudioOnlyFormat;
+  const result = M.validateAudioOnlyExport({
+    format: 'wav', sampleRate: 48000, channels: 2, startMs: 0, endMs: 1000, fileName: 'clip.wav',
+  });
+  assert.equal(result.ok, true);
+});
+
+test('media pool unused cleanup namespace finds unused media', () => {
+  const M = index.mediaPoolUnusedCleanup;
+  const state = M.createCleanupState({ media: [{ id: 'm1' }] });
+  assert.deepEqual(state.candidates, ['m1']);
 });
