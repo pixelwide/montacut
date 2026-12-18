@@ -16,6 +16,7 @@ const namespaces = [
   'clipVolumeKeyframe',
   'clipZoomPanKeyframe',
   'colorWheelLgg',
+  'emptyProjectImportCta',
   'exportAudioOnlyFormat',
   'exportDiskSpacePreflight',
   'exportHistory',
@@ -24,12 +25,14 @@ const namespaces = [
   'exportSizeBitrateEstimate',
   'exportSubtitleSidecar',
   'exportVerifyOpen',
+  'iconToolbar',
   'importDuplicate',
   'importFailureRetry',
   'importLargeFileProgress',
   'mediaImportDuplicateChoice',
   'mediaPoolSmartCollection',
   'mediaPoolUnusedCleanup',
+  'panelDensity',
   'playbackDeleteClip',
   'playbackDropResume',
   'previewAdaptiveQuality',
@@ -565,4 +568,25 @@ test('project save conflict namespace detects external modification', () => {
     dirty: true,
   });
   assert.equal(result.kind, 'external-modified');
+});
+
+test('icon toolbar namespace builds primary and overflow actions', () => {
+  const M = index.iconToolbar;
+  const toolbar = M.buildToolbarModel({ platform: 'darwin' });
+  assert.equal(toolbar.primaryItems.length, 7);
+  assert.equal(toolbar.overflow.id, 'more');
+});
+
+test('panel density namespace builds property panel with advanced collapsed', () => {
+  const M = index.panelDensity;
+  const model = M.buildPanelModel('property', { platform: 'darwin' });
+  assert.equal(model.panelId, 'property');
+  assert.deepEqual(model.collapsedSectionIds, ['advanced']);
+});
+
+test('empty project import cta namespace exposes dropzone and file picker CTA', () => {
+  const M = index.emptyProjectImportCta;
+  const model = M.buildImportCtaViewModel(M.createInitialState(), { platform: 'darwin' });
+  assert.equal(model.dropzone.visible, true);
+  assert.equal(model.filePickerCta.shortcut, '⌘O');
 });

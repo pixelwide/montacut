@@ -61,3 +61,6 @@ export * as autobackupRestorePoint from './modules/monta-autobackup-restore-poin
 export * as audioFadeCurve from './modules/monta-audio-fade-curve-ui-prep.mjs';
 export * as subtitleStyleBatch from './modules/monta-subtitle-style-batch-ui-prep.mjs';
 export * as projectSaveConflict from './modules/monta-project-save-conflict-ui-prep.mjs';
+export * as iconToolbar from './modules/icon-toolbar/index.js';
+export * as panelDensity from './modules/panel-density/index.js';
+export * as emptyProjectImportCta from './modules/empty-project-import-cta/index.mjs';
