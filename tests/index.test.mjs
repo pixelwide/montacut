@@ -24,6 +24,7 @@ const namespaces = [
   'previewAdaptiveQuality',
   'previewPlaybackSpeedStep',
   'projectBackupRestore',
+  'projectCanvasResizeReframe',
   'recentProjects',
   'renderCancelCleanup',
   'saveConflictRecovery',
@@ -33,7 +34,9 @@ const namespaces = [
   'soundAlignPreviewRange',
   'subtitleFontSizeBulk',
   'timelineBatchTrimGap',
+  'timelineClipDurationBadgeGap',
   'timelineDragEdgeAutoscroll',
+  'timelineGapFindNav',
   'timelineSearchJump',
 ];
 
@@ -268,3 +271,24 @@ test('media pool unused cleanup namespace finds unused media', () => {
   const state = M.createCleanupState({ media: [{ id: 'm1' }] });
   assert.deepEqual(state.candidates, ['m1']);
 });
+
+test('timeline gap find nav namespace finds a gap between clips', () => {
+  const M = index.timelineGapFindNav;
+  const gaps = M.findGaps({ tracks: [{ id: 'v1', clips: [{ start: 0, end: 100 }, { start: 300, end: 400 }] }] });
+  assert.equal(gaps.length, 1);
+  assert.deepEqual(gaps[0], { trackId: 'v1', start: 100, end: 300, duration: 200 });
+});
+
+test('project canvas resize reframe namespace resolves a vertical canvas', () => {
+  const M = index.projectCanvasResizeReframe;
+  const canvas = M.resolveCanvas('9:16');
+  assert.equal(canvas.width, 1080);
+  assert.equal(canvas.height, 1920);
+});
+
+test('timeline clip duration badge gap namespace computes clip duration frames', () => {
+  const M = index.timelineClipDurationBadgeGap;
+  const out = M.computeClipBadge({ frameRate: '30', clip: { id: 'c1', startFrame: 100, endFrame: 130 } });
+  assert.equal(out.clip.durationFrames, 30);
+});
+

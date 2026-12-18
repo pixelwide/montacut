@@ -33,3 +33,6 @@ export * as exportPreflightMissingMedia from './modules/monta-export-preflight-m
 export * as timelineBatchTrimGap from './modules/monta-timeline-batch-trim-gap-ui-prep.mjs';
 export * as exportAudioOnlyFormat from './modules/monta-export-audio-only-format-ui-prep.mjs';
 export * as mediaPoolUnusedCleanup from './modules/monta-media-pool-unused-cleanup-ui-prep.mjs';
+export * as timelineGapFindNav from './modules/monta-timeline-gap-find-nav-ui-prep.mjs';
+export * as projectCanvasResizeReframe from './modules/monta-project-canvas-resize-reframe-ui-prep.mjs';
+export * as timelineClipDurationBadgeGap from './modules/monta-timeline-clip-duration-badge-gap-ui-prep.mjs';
