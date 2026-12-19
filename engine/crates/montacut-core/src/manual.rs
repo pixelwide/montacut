@@ -69,6 +69,36 @@ pub fn execute_manual_on_clone(
     let mut is_split_op = false;
 
     match cmd {
+        ManualCommand::AddAsset { asset } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if after.assets.iter().any(|a| a.asset_id == asset.asset_id) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    None,
+                    Some(asset.asset_id.clone()),
+                    None,
+                ));
+            }
+            if asset.duration.num <= 0 {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(asset.asset_id.clone()),
+                    None,
+                ));
+            }
+            after.assets.push(asset.clone());
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: Vec::new(),
+                allowed_ranges: Vec::new(),
+            });
+        }
         ManualCommand::PromoteAsset { asset_id } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             let Some(asset) = after.assets.iter_mut().find(|a| a.asset_id == *asset_id) else {

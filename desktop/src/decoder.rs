@@ -3,8 +3,9 @@ use crate::subtitle_raster::SubtitleRasterCache;
 use crate::{
     PlaybackManifest, PoolAssetEntry, format_timecode, frames_to_seconds, project_canvas,
 };
-use montacut_ir::model::{MediaAsset, MediaKind, Project};
+use montacut_ir::model::{MediaAsset, MediaKind, Project, TrackKind};
 use montacut_ir::time::Fps;
+use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::probe::probe_media_file;
 use montacut_media::proxy::ProxyMapSidecar;
 use std::collections::{HashMap, VecDeque};
@@ -47,6 +48,7 @@ pub struct CacheLookupStats {
 }
 
 struct ClipSequentialPipe {
+    path: PathBuf,
     next_source_frame: i64,
     last_frame: Option<(i64, DecodedRgbFrame)>,
     width: u32,
@@ -66,20 +68,26 @@ impl ClipSequentialPipe {
     fn open(spec: &ProxyFileSpec, start_frame: i64) -> Result<Self, String> {
         let clamped = start_frame.clamp(0, (spec.nb_frames - 1).max(0));
         let start_sec = frames_to_seconds(clamped, spec.fps);
-        let mut cmd = Command::new("ffmpeg");
+        let mut cmd = Command::new(resolve_tool_bin("ffmpeg"));
         cmd.arg("-v")
             .arg("error")
             .arg("-ss")
             .arg(format!("{start_sec:.6}"))
             .arg("-i")
             .arg(&spec.path)
+            .arg("-vf")
+            .arg(format!(
+                "scale={}:{}:flags=bilinear",
+                spec.width.max(2),
+                spec.height.max(2)
+            ))
             .arg("-f")
             .arg("rawvideo")
             .arg("-pix_fmt")
             .arg("rgb24")
             .arg("-")
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+            .stderr(Stdio::null());
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("spawn ffmpeg pipe {}: {e}", spec.path.display()))?;
@@ -88,6 +96,7 @@ impl ClipSequentialPipe {
             .take()
             .ok_or_else(|| "missing ffmpeg stdout".to_string())?;
         Ok(Self {
+            path: spec.path.clone(),
             next_source_frame: clamped,
             last_frame: None,
             width: spec.width,
@@ -109,15 +118,23 @@ impl ClipSequentialPipe {
         }
         while self.next_source_frame < target_frame {
             let mut skip = vec![0u8; frame_bytes];
-            self.stdout
-                .read_exact(&mut skip)
-                .map_err(|e| format!("skip pipe frame {}: {e}", self.next_source_frame))?;
+            self.stdout.read_exact(&mut skip).map_err(|e| {
+                format!(
+                    "skip pipe frame {} from {}: {e}",
+                    self.next_source_frame,
+                    self.path.display()
+                )
+            })?;
             self.next_source_frame += 1;
         }
         let mut buf = vec![0u8; frame_bytes];
-        self.stdout
-            .read_exact(&mut buf)
-            .map_err(|e| format!("read pipe frame {}: {e}", target_frame))?;
+        self.stdout.read_exact(&mut buf).map_err(|e| {
+            format!(
+                "read pipe frame {} from {}: {e}",
+                target_frame,
+                self.path.display()
+            )
+        })?;
         self.next_source_frame += 1;
         let frame = DecodedRgbFrame {
             width: self.width,
@@ -196,6 +213,7 @@ impl LruFrameStore {
 pub struct ProxyDecoderPool {
     specs: Mutex<HashMap<String, ProxyFileSpec>>,
     source_to_proxy: Mutex<HashMap<String, String>>,
+    registration_errors: Mutex<HashMap<String, String>>,
     lru: Mutex<LruFrameStore>,
     default_use_cache: AtomicBool,
     active_pipes: Mutex<HashMap<String, ClipSequentialPipe>>,
@@ -207,6 +225,7 @@ impl ProxyDecoderPool {
         Self {
             specs: Mutex::new(HashMap::new()),
             source_to_proxy: Mutex::new(HashMap::new()),
+            registration_errors: Mutex::new(HashMap::new()),
             lru: Mutex::new(LruFrameStore::new(DEFAULT_SCRUB_CACHE_CAPACITY)),
             default_use_cache: AtomicBool::new(enable_scrub_cache),
             active_pipes: Mutex::new(HashMap::new()),
@@ -296,20 +315,51 @@ impl ProxyDecoderPool {
         let Ok(mut s2p) = self.source_to_proxy.lock() else {
             return;
         };
+        let Ok(mut errors) = self.registration_errors.lock() else {
+            return;
+        };
         for asset in &project.assets {
             if asset.media_kind != MediaKind::Video {
                 continue;
             }
-            if specs.contains_key(&asset.asset_id) {
-                continue;
-            }
-            if let Some(spec) =
-                resolve_video_spec_for_asset(asset, media_root, extra_roots, seq_w, seq_h, fps)
-            {
-                specs.insert(asset.asset_id.clone(), spec);
-                s2p.insert(asset.asset_id.clone(), asset.asset_id.clone());
+            let resolved =
+                resolve_video_spec_for_asset(asset, media_root, extra_roots, seq_w, seq_h, fps);
+            match resolved {
+                Some(spec) => {
+                    specs.insert(asset.asset_id.clone(), spec);
+                    s2p.insert(asset.asset_id.clone(), asset.asset_id.clone());
+                    errors.remove(&asset.asset_id);
+                }
+                None => {
+                    let existing_valid = specs
+                        .get(&asset.asset_id)
+                        .is_some_and(|spec| spec.path.is_file());
+                    if existing_valid {
+                        errors.remove(&asset.asset_id);
+                    } else {
+                        specs.remove(&asset.asset_id);
+                        s2p.remove(&asset.asset_id);
+                        let root_note = media_root
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_else(|| "<none>".to_string());
+                        errors.insert(
+                            asset.asset_id.clone(),
+                            format!(
+                                "asset '{}' file not found: rel_path='{}' (media_root={})",
+                                asset.asset_id, asset.rel_path, root_note
+                            ),
+                        );
+                    }
+                }
             }
         }
+    }
+
+    pub fn registration_error(&self, asset_id: &str) -> Option<String> {
+        self.registration_errors
+            .lock()
+            .ok()
+            .and_then(|errors| errors.get(asset_id).cloned())
     }
 
     pub fn spec_for(&self, asset_id: &str) -> Option<ProxyFileSpec> {
@@ -505,7 +555,7 @@ impl ProxyDecoderPool {
         }
 
         let seek_sec = frames_to_seconds(clamped, spec.fps);
-        let out = Command::new("ffmpeg")
+        let out = Command::new(resolve_tool_bin("ffmpeg"))
             .arg("-v")
             .arg("error")
             .arg("-ss")
@@ -514,6 +564,12 @@ impl ProxyDecoderPool {
             .arg(&spec.path)
             .arg("-frames:v")
             .arg("1")
+            .arg("-vf")
+            .arg(format!(
+                "scale={}:{}:flags=bilinear",
+                spec.width.max(2),
+                spec.height.max(2)
+            ))
             .arg("-f")
             .arg("rawvideo")
             .arg("-pix_fmt")
@@ -524,8 +580,9 @@ impl ProxyDecoderPool {
         let expected = (spec.width * spec.height * 3) as usize;
         if !out.status.success() || out.stdout.len() != expected {
             return Err(format!(
-                "ffmpeg seek failed {} @ {}f: got {} bytes (expected {}), err={}",
+                "ffmpeg seek failed {} ({}) @ {}f: got {} bytes (expected {}), err={}",
                 proxy_asset_id,
+                spec.path.display(),
                 clamped,
                 out.stdout.len(),
                 expected,
@@ -542,6 +599,70 @@ impl ProxyDecoderPool {
         }
         Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false))
     }
+}
+
+fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
+    let tracks = &project.timeline.tracks;
+    let primary = tracks
+        .iter()
+        .find(|t| t.kind == TrackKind::VideoPrimary)
+        .or_else(|| {
+            tracks
+                .iter()
+                .find(|t| t.track_id == "trk_v1" || t.track_id.ends_with("v1"))
+        })
+        .or_else(|| {
+            tracks
+                .iter()
+                .find(|t| matches!(t.kind, TrackKind::VideoPrimary | TrackKind::VideoOverlay))
+        })
+        .map(|t| t.track_id.clone());
+    let overlay = tracks
+        .iter()
+        .find(|t| {
+            t.kind == TrackKind::VideoOverlay && Some(&t.track_id) != primary.as_ref()
+        })
+        .or_else(|| {
+            tracks.iter().find(|t| {
+                (t.track_id == "trk_v2" || t.track_id.ends_with("v2"))
+                    && Some(&t.track_id) != primary.as_ref()
+            })
+        })
+        .map(|t| t.track_id.clone());
+    (primary, overlay)
+}
+
+fn active_clip_on_track<'a>(
+    project: &'a Project,
+    timeline_frame: i64,
+    track_id: Option<&str>,
+) -> Option<&'a montacut_ir::model::Clip> {
+    let track_id = track_id?;
+    project.timeline.clips.iter().find(|c| {
+        c.track_id == track_id
+            && timeline_frame >= c.tl_range.start.num
+            && timeline_frame
+                < c.tl_range.start.num + c.tl_range.duration().map(|d| d.num).unwrap_or(0)
+    })
+}
+
+fn source_frame_for_clip(
+    clip: &montacut_ir::model::Clip,
+    timeline_frame: i64,
+    seq_fps: Fps,
+    source_fps: Fps,
+) -> i64 {
+    let dt = timeline_frame - clip.tl_range.start.num;
+    let src_start = &clip.src_range.start;
+    if src_start.timebase == 0 || src_start.rate_den == 0 {
+        return src_start.num + dt;
+    }
+    let start_secs =
+        (src_start.num as f64) * (src_start.rate_den as f64) / (src_start.timebase as f64);
+    let seq_f = (seq_fps.num.max(1) as f64) / (seq_fps.den.max(1) as f64);
+    let src_f = (source_fps.num.max(1) as f64) / (source_fps.den.max(1) as f64);
+    let secs = start_secs + (dt as f64 / seq_f);
+    (secs * src_f + 1e-6).floor() as i64
 }
 
 pub struct CompositorContext {
@@ -623,25 +744,19 @@ impl CompositorContext {
     ) -> Result<(RgbaImage, f64, bool), String> {
         let canvas = project_canvas(project);
         let fps = project.timeline.sequence.fps;
-        let v1 = project.timeline.clips.iter().find(|c| {
-            (c.track_id == "trk_v1" || c.track_id.ends_with("v1"))
-                && timeline_frame >= c.tl_range.start.num
-                && timeline_frame
-                    < c.tl_range.start.num + c.tl_range.duration().map(|d| d.num).unwrap_or(0)
-        });
-        let v2 = project.timeline.clips.iter().find(|c| {
-            (c.track_id == "trk_v2" || c.track_id.ends_with("v2"))
-                && timeline_frame >= c.tl_range.start.num
-                && timeline_frame
-                    < c.tl_range.start.num + c.tl_range.duration().map(|d| d.num).unwrap_or(0)
-        });
+        let (primary_track, overlay_track) = select_video_tracks(project);
+        let v1 = active_clip_on_track(project, timeline_frame, primary_track.as_deref());
+        let v2 = active_clip_on_track(project, timeline_frame, overlay_track.as_deref());
 
         let mut decode_ms = 0.0;
         let mut cache_hit = false;
 
         let decode_clip = |asset_id: &str, src_frame: i64| -> Result<Option<(DecodedRgbFrame, f64, bool)>, String> {
             let Some(proxy_id) = self.decoders.proxy_id_for_source(asset_id) else {
-                return Ok(None);
+                let reason = self.decoders.registration_error(asset_id).unwrap_or_else(|| {
+                    format!("asset '{asset_id}' is not registered for playback (no decodable video file)")
+                });
+                return Err(reason);
             };
             if flags.sequential {
                 let (f, ms) = self.decoders.decode_sequential(&proxy_id, src_frame)?;
@@ -654,8 +769,17 @@ impl CompositorContext {
             }
         };
 
+        let source_fps_for = |asset_id: &str| -> Fps {
+            self.decoders
+                .proxy_id_for_source(asset_id)
+                .and_then(|pid| self.decoders.get_spec(&pid))
+                .map(|spec| spec.fps)
+                .unwrap_or(fps)
+        };
+
         let v1_frame = if let Some(c1) = v1 {
-            let src_frame = c1.src_range.start.num + (timeline_frame - c1.tl_range.start.num);
+            let src_frame =
+                source_frame_for_clip(c1, timeline_frame, fps, source_fps_for(&c1.asset_id));
             if let Some((f, ms, hit)) = decode_clip(&c1.asset_id, src_frame)? {
                 decode_ms += ms;
                 cache_hit |= hit;
@@ -668,7 +792,8 @@ impl CompositorContext {
         };
 
         let v2_frame = if let Some(c2) = v2 {
-            let src_frame = c2.src_range.start.num + (timeline_frame - c2.tl_range.start.num);
+            let src_frame =
+                source_frame_for_clip(c2, timeline_frame, fps, source_fps_for(&c2.asset_id));
             if let Some((f, ms, hit)) = decode_clip(&c2.asset_id, src_frame)? {
                 decode_ms += ms;
                 cache_hit |= hit;
@@ -966,10 +1091,11 @@ fn resolve_video_spec_for_asset(
 mod tests {
     use super::*;
     use montacut_ir::model::{
-        AssetRole, AssetStatus, BeatGridStatus, CumulativeProtectedSet, Markers, OutputPolicy,
-        PoolStatus, SCHEMA_VERSION, Sequence, SequenceKind, TimelineState,
+        AssetRole, AssetStatus, AudioLink, BeatGridStatus, Clip, ClipOrigin, CreatedBy,
+        CumulativeProtectedSet, Markers, OutputPolicy, PoolStatus, SCHEMA_VERSION, Sequence,
+        SequenceKind, SyncParent, TimelineState, Track, Transform,
     };
-    use montacut_ir::time::RationalTime;
+    use montacut_ir::time::{RationalTime, Speed, TimeRange};
 
     fn dummy_project(assets: Vec<MediaAsset>) -> Project {
         let fps24 = Fps { num: 24, den: 1 };
@@ -1125,4 +1251,229 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&base);
     }
+    fn video_asset_for_test(id: &str, rel_path: &str, frames: i64, fps: Fps) -> MediaAsset {
+        MediaAsset {
+            asset_id: id.into(),
+            rel_path: rel_path.into(),
+            content_sha256: "0".repeat(64),
+            media_kind: MediaKind::Video,
+            role: AssetRole::Dance,
+            sub_role: None,
+            source_part_id: None,
+            pool_status: PoolStatus::ActiveValid,
+            quarantine_reason: None,
+            stream_timebase: fps.num,
+            source_start: RationalTime::new(0, fps.num, fps.den),
+            duration: RationalTime::new(frames, fps.num, fps.den),
+            embedded_audio_present: false,
+            proxy_map_ref: None,
+            vfr_pts_map: None,
+            status: AssetStatus::Online,
+            rights_note: "test".into(),
+        }
+    }
+
+    fn real_mp4_project(
+        asset_rel: &str,
+        track_id: &str,
+        fps: Fps,
+        frames: i64,
+        width: u32,
+        height: u32,
+    ) -> Project {
+        let mut p = dummy_project(vec![video_asset_for_test("ast_real_clip", asset_rel, frames, fps)]);
+        p.timeline.sequence.width = width;
+        p.timeline.sequence.height = height;
+        p.timeline.sequence.aspect_ratio = "16:9".into();
+        p.timeline.sequence.fps = fps;
+        p.timeline.sequence.target_duration = RationalTime::new(frames, fps.num, fps.den);
+        p.timeline.tracks.push(Track {
+            track_id: track_id.into(),
+            kind: TrackKind::VideoPrimary,
+            order: 0,
+            magnetic_mode: false,
+            muted: false,
+            export_enabled: true,
+        });
+        let range = TimeRange {
+            start: RationalTime::new(0, fps.num, fps.den),
+            end: RationalTime::new(frames, fps.num, fps.den),
+        };
+        p.timeline.clips.push(Clip {
+            clip_id: "clp_real".into(),
+            track_id: track_id.into(),
+            asset_id: "ast_real_clip".into(),
+            role_hint: Some(AssetRole::Dance),
+            sub_role_hint: None,
+            src_range: range,
+            tl_range: range,
+            speed: Speed::ONE,
+            speed_approved: true,
+            freeze_pad_frames: 0,
+            freeze_pad_approved: false,
+            transform: Transform::identity(),
+            audio_link: AudioLink {
+                linked_audio_clip_id: None,
+                gain_milli_db: 0,
+                muted: true,
+                l_cut_offset: RationalTime::new(0, fps.num, fps.den),
+                audio_tail_range: None,
+            },
+            sync_parent: SyncParent {
+                parent_clip_id: None,
+                offset: RationalTime::new(0, fps.num, fps.den),
+            },
+            transition_in: None,
+            transition_out: None,
+            speed_ramp: None,
+            origin: ClipOrigin {
+                created_by: CreatedBy::Human,
+                created_at_rev: 1,
+                split_from_clip_id: None,
+            },
+        });
+        p
+    }
+
+    fn generate_real_mp4(path: &Path, width: u32, height: u32, fps: u32, duration: &str) {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        let status = Command::new(resolve_tool_bin("ffmpeg"))
+            .args([
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                &format!("testsrc2=size={width}x{height}:rate={fps}:duration={duration}"),
+                "-pix_fmt",
+                "yuv420p",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                path.to_str().unwrap(),
+            ])
+            .status()
+            .expect("spawn ffmpeg to generate real mp4 fixture");
+        assert!(status.success(), "ffmpeg failed generating {}", path.display());
+    }
+
+    fn mean_abs_diff(a: &[u8], b: &[u8]) -> f64 {
+        assert_eq!(a.len(), b.len());
+        if a.is_empty() {
+            return 0.0;
+        }
+        let sum: u64 = a
+            .iter()
+            .zip(b.iter())
+            .map(|(x, y)| (*x as i32 - *y as i32).unsigned_abs() as u64)
+            .sum();
+        sum as f64 / a.len() as f64
+    }
+
+    #[test]
+    fn real_mp4_asset_playback_frames_advance() {
+        static NEXT_REAL_MP4_ID: AtomicU64 = AtomicU64::new(0);
+        let seq = NEXT_REAL_MP4_ID.fetch_add(1, Ordering::Relaxed);
+        let base = std::env::temp_dir().join(format!(
+            "montacut_real_mp4_playback_{}_{}",
+            std::process::id(),
+            seq
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let media_root = base.join("media");
+        let video_rel = "imported/real_clip_1920x1080_24fps.mp4";
+        let video_abs = media_root.join(video_rel);
+        generate_real_mp4(&video_abs, 1920, 1080, 24, "6.6");
+
+        let fps24 = Fps { num: 24, den: 1 };
+        // Deliberately use a non-legacy track id to prove compositor resolves by TrackKind.
+        let project = real_mp4_project(
+            video_rel,
+            "trk_video_main",
+            fps24,
+            158,
+            1920,
+            1080,
+        );
+        let pool = ProxyDecoderPool::empty(false);
+        pool.register_project_assets_with_roots(&project, Some(&media_root), &[]);
+        let spec = pool.spec_for("ast_real_clip").expect("registered real mp4 spec");
+        assert_eq!((spec.width, spec.height), (1920, 1080));
+        assert_eq!((spec.fps.num, spec.fps.den), (24, 1));
+        assert!(spec.nb_frames >= 150 && spec.nb_frames <= 160, "nb_frames={}", spec.nb_frames);
+
+        let compositor = CompositorContext::from_decoders(Arc::new(pool));
+        let seq_flags = PreviewRenderFlags {
+            sequential: true,
+            cache_override: None,
+            show_safe_area: false,
+            show_timecode: false,
+            show_subtitles: false,
+            active_branch_badge: None,
+        };
+        let (f0, _, _) = compositor
+            .render_timeline_frame(&project, 0, seq_flags)
+            .expect("sequential frame 0");
+        let (f1, _, _) = compositor
+            .render_timeline_frame(&project, 1, seq_flags)
+            .expect("sequential frame 1");
+        let (f24, _, _) = compositor
+            .render_timeline_frame(&project, 24, seq_flags)
+            .expect("sequential frame 24");
+        assert_eq!((f0.width, f0.height), (1920, 1080));
+        assert!(mean_abs_diff(&f0.data, &f1.data) > 0.01, "frames 0 and 1 should advance");
+        assert!(mean_abs_diff(&f1.data, &f24.data) > 0.5, "frames 1 and 24 should differ");
+
+        let scrub_flags = PreviewRenderFlags {
+            sequential: false,
+            cache_override: Some(false),
+            ..seq_flags
+        };
+        let (s0, _, _) = compositor
+            .render_timeline_frame(&project, 0, scrub_flags)
+            .expect("scrub frame 0");
+        let (s24, _, _) = compositor
+            .render_timeline_frame(&project, 24, scrub_flags)
+            .expect("scrub frame 24");
+        assert!(mean_abs_diff(&s0.data, &s24.data) > 0.5, "scrub frames should advance");
+
+        // Absolute rel_path without media_root must also register and render.
+        let abs_rel = video_abs.to_string_lossy().to_string();
+        let abs_project = real_mp4_project(&abs_rel, "trk_v1", fps24, 158, 1920, 1080);
+        let abs_pool = ProxyDecoderPool::empty(false);
+        abs_pool.register_project_assets_with_roots(&abs_project, None, &[]);
+        let abs_comp = CompositorContext::from_decoders(Arc::new(abs_pool));
+        let (abs_frame, _, _) = abs_comp
+            .render_timeline_frame(&abs_project, 12, scrub_flags)
+            .expect("absolute rel_path playback");
+        assert_eq!((abs_frame.width, abs_frame.height), (1920, 1080));
+
+        // Project-directory fallback root (media_root=None, extra_roots=[project dir]).
+        let extra_pool = ProxyDecoderPool::empty(false);
+        extra_pool.register_project_assets_with_roots(
+            &real_mp4_project("media/imported/real_clip_1920x1080_24fps.mp4", "trk_v1", fps24, 158, 1920, 1080),
+            None,
+            &[base.clone()],
+        );
+        assert!(extra_pool.spec_for("ast_real_clip").is_some());
+
+        // Missing asset must surface a reason instead of silently rendering a blank frame.
+        let missing_project =
+            real_mp4_project("imported/missing_clip.mp4", "trk_v1", fps24, 158, 1920, 1080);
+        let missing_pool = ProxyDecoderPool::empty(false);
+        missing_pool.register_project_assets_with_roots(&missing_project, Some(&media_root), &[]);
+        let missing_comp = CompositorContext::from_decoders(Arc::new(missing_pool));
+        let err = missing_comp
+            .render_timeline_frame(&missing_project, 0, scrub_flags)
+            .expect_err("missing asset should be reported");
+        assert!(err.contains("ast_real_clip"), "reason should name asset: {err}");
+        assert!(err.contains("missing_clip.mp4"), "reason should name path: {err}");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
 }

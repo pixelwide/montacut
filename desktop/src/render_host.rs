@@ -5,6 +5,7 @@ use crate::decoder::{CompositorContext, PreviewRenderFlags};
 use montacut_ir::model::{AssetRole, MediaKind, Project, SequenceKind, TrackKind, TransitionKind};
 use montacut_ir::synthetic::wav_bytes;
 use montacut_media::MediaError;
+use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::probe::hash_file_streaming;
 use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
 use montacut_media::effect_render::{
@@ -596,7 +597,7 @@ fn decode_selected_mp4_frames_rgb24(
         .collect::<Vec<_>>()
         .join("+");
     let vf = format!("select='{expr}',scale={width}:{height}:flags=bilinear");
-    let out = Command::new("ffmpeg")
+    let out = Command::new(resolve_tool_bin("ffmpeg"))
         .args([
             "-v",
             "error",

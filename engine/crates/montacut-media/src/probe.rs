@@ -175,6 +175,16 @@ fn parse_fps_or_zero(s: Option<&str>, label: &str) -> Result<Fps, MediaError> {
     Ok(Fps { num, den })
 }
 
+fn is_image_path(path: &Path) -> bool {
+    matches!(
+        path.extension()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_ascii_lowercase())
+            .as_deref(),
+        Some("png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "tiff" | "tif" | "heic" | "svg" | "avif")
+    )
+}
+
 /// Probes a real local media file with `ffprobe` + streaming SHA-256 + VFR inspection.
 pub fn probe_media_file(path: &Path) -> Result<MediaProbeResult, MediaError> {
     if !path.exists() {
@@ -193,6 +203,7 @@ pub fn probe_media_file(path: &Path) -> Result<MediaProbeResult, MediaError> {
     }
 
     let content_sha256 = hash_file_streaming(path)?;
+    let image_file = is_image_path(path);
     let path_str = path
         .to_str()
         .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", path.display())))?;
@@ -241,7 +252,11 @@ pub fn probe_media_file(path: &Path) -> Result<MediaProbeResult, MediaError> {
                     MediaError::ProbeParse("video stream missing time_base".into())
                 })?;
                 let stream_timebase = parse_stream_timebase_den(tb_raw)?;
-                let r_frame_rate = parse_fps_or_zero(st.r_frame_rate.as_deref(), "r_frame_rate")?;
+                let mut r_frame_rate =
+                    parse_fps_or_zero(st.r_frame_rate.as_deref(), "r_frame_rate")?;
+                if image_file && r_frame_rate.num == 0 {
+                    r_frame_rate = Fps { num: 1, den: 1 };
+                }
                 if r_frame_rate.num == 0 {
                     return Err(MediaError::ProbeParse(
                         "video stream has 0/D r_frame_rate".into(),
@@ -254,19 +269,34 @@ pub fn probe_media_file(path: &Path) -> Result<MediaProbeResult, MediaError> {
                     .map(|(n, d)| Fps { num: n, den: d })
                     .unwrap_or(r_frame_rate);
 
-                let vfr_inspection = inspect_video_vfr(
-                    path,
-                    st.index,
-                    stream_timebase,
-                    r_frame_rate,
-                    avg_frame_rate,
-                )?;
+                let vfr_inspection = if image_file {
+                    VfrInspection {
+                        stream_timebase,
+                        packets: Vec::new(),
+                        vfr_pts_map: Vec::new(),
+                        is_vfr: false,
+                        total_duration_pts: 1,
+                        nominal_fps: r_frame_rate,
+                    }
+                } else {
+                    inspect_video_vfr(
+                        path,
+                        st.index,
+                        stream_timebase,
+                        r_frame_rate,
+                        avg_frame_rate,
+                    )?
+                };
 
-                let nb_frames = match st.nb_frames.as_deref() {
-                    Some(s) if s != "N/A" => s.parse::<i64>().map_err(|e| {
-                        MediaError::ProbeParse(format!("invalid nb_frames '{s}': {e}"))
-                    })?,
-                    _ => vfr_inspection.packets.len() as i64,
+                let nb_frames = if image_file {
+                    1
+                } else {
+                    match st.nb_frames.as_deref() {
+                        Some(s) if s != "N/A" => s.parse::<i64>().map_err(|e| {
+                            MediaError::ProbeParse(format!("invalid nb_frames '{s}': {e}"))
+                        })?,
+                        _ => vfr_inspection.packets.len() as i64,
+                    }
                 };
 
                 let width = st
@@ -450,6 +480,40 @@ pub fn probe_to_media_asset(
                 stream_timebase: a.stream_timebase,
                 source_start: RationalTime::new(0, sr, 1),
                 duration: RationalTime::new(a.total_samples, sr, 1),
+                embedded_audio_present: false,
+                proxy_map_ref: None,
+                vfr_pts_map: None,
+                status: AssetStatus::Online,
+                rights_note: entry.rights_note.clone(),
+            })
+        }
+        MediaKind::Image => {
+            let v = probe.video.as_ref().ok_or_else(|| {
+                MediaError::ProbeParse(format!(
+                    "manifest declares image for '{}', but no image stream found",
+                    entry.rel_path
+                ))
+            })?;
+            // Images are stills; a deterministic 5-second timeline duration keeps
+            // dropped stills immediately usable as clips until trimmed.
+            let dur = RationalTime::new(
+                (sequence_fps.num as i64) * 5,
+                sequence_fps.num,
+                sequence_fps.den,
+            );
+            Ok(MediaAsset {
+                asset_id: entry.asset_id.clone(),
+                rel_path: entry.rel_path.clone(),
+                content_sha256: probe.content_sha256.clone(),
+                media_kind: MediaKind::Image,
+                role: entry.role,
+                sub_role: entry.sub_role.clone(),
+                source_part_id: entry.source_part_id.clone(),
+                pool_status: entry.pool_status,
+                quarantine_reason: entry.quarantine_reason,
+                stream_timebase: v.stream_timebase,
+                source_start: RationalTime::new(0, sequence_fps.num, sequence_fps.den),
+                duration: dur,
                 embedded_audio_present: false,
                 proxy_map_ref: None,
                 vfr_pts_map: None,

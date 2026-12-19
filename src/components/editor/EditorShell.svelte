@@ -12,6 +12,7 @@
     fetchBootstrap,
     fetchWaveformLod,
     fetchReviewState,
+    importMediaFiles,
     compareProjectSummaries,
     loadReviewPack,
     loadSpecimen,
@@ -35,6 +36,13 @@
     solveReviewCandidates,
     toggleDetachedWindow,
   } from '../../lib/editor/api';
+  import {
+    buildExternalDropNotice,
+    buildExternalDropPlacements,
+    classifyExternalDropFiles,
+    collectDropSnapTargets,
+    type ExternalDropTarget,
+  } from '../../lib/editor/externalDrop';
   import { buildPreviewSelQueryParam, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import { runUiLoad400_500, runUiParityAndUx20 } from '../../lib/editor/u07Runner';
   import {
@@ -64,6 +72,7 @@
     BootstrapResp,
     DiagnosticEnvelope,
     EditOutcomeResp,
+    JsonMediaAsset,
     JsonTimeRange,
     ReviewApplyHttpResp,
     ReviewDiffResponse,
@@ -115,6 +124,7 @@
   // Astra 03: one shared source selection + explicit In/Out range for the media
   // bin, the top picker, and the keyboard insert/overwrite/replace actions.
   let sourceRangeFrames = $state<{ start: number; end: number } | null>(null);
+  let lastNativeExternalDropAt = 0;
 
   let activePreset = $state<PresetId>('fcp');
   let keymapOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
@@ -321,7 +331,154 @@
     }
   }
 
+  function dropTargetFromElement(el: Element | null): ExternalDropTarget {
+    if (el?.closest('[data-testid="media-bin"]')) return { kind: 'media-bin' };
+    const row = el?.closest('[data-track-id]');
+    if (row) {
+      return {
+        kind: 'timeline',
+        trackId: row.getAttribute('data-track-id'),
+        trackKind: row.getAttribute('data-track-kind'),
+      };
+    }
+    return { kind: 'other' };
+  }
+
+  function handleWindowDragOver(ev: DragEvent) {
+    // Always block the webview's default file navigation/playback.
+    ev.preventDefault();
+    if (!ev.dataTransfer) return;
+    try {
+      if (Array.from(ev.dataTransfer.types ?? []).includes('Files')) {
+        ev.dataTransfer.dropEffect = 'copy';
+      }
+    } catch {
+      // Some drag data stores are read-only; preventDefault is the key part.
+    }
+  }
+
+  function handleWindowDrop(ev: DragEvent) {
+    ev.preventDefault();
+    const files = ev.dataTransfer?.files;
+    if (!files || files.length === 0) return;
+    // The native wry drag-drop bridge fires just before/with the DOM drop.
+    if (Date.now() - lastNativeExternalDropAt < 800) return;
+    const paths = Array.from(files).map((file) => {
+      const nativePath = (file as File & { path?: string }).path;
+      return nativePath || file.name;
+    });
+    void handleExternalDropPaths(
+      paths,
+      { x: ev.clientX, y: ev.clientY },
+      ev.target instanceof Element ? ev.target : null
+    );
+  }
+
+  function handleNativeExternalDrop(ev: Event) {
+    const detail = (
+      ev as CustomEvent<{ paths?: string[]; position?: { x?: number; y?: number } }>
+    ).detail;
+    if (!detail || !Array.isArray(detail.paths) || detail.paths.length === 0) return;
+    lastNativeExternalDropAt = Date.now();
+    const x = Number(detail.position?.x ?? 0);
+    const y = Number(detail.position?.y ?? 0);
+    const el = typeof document !== 'undefined' ? document.elementFromPoint(x, y) : null;
+    void handleExternalDropPaths(detail.paths, { x, y }, el);
+  }
+
+  const nativeExternalDropListener = (ev: Event) => handleNativeExternalDrop(ev);
+
+  async function handleExternalDropPaths(
+    paths: string[],
+    position: { x: number; y: number },
+    targetEl: Element | null
+  ) {
+    if (!boot || paths.length === 0) return;
+    const target = dropTargetFromElement(targetEl);
+    const classified = classifyExternalDropFiles(paths);
+    let imported: JsonMediaAsset[] = [];
+    const rejected: Array<{ name?: string; path?: string; reason: string }> =
+      classified.rejected.map((r) => ({ name: r.name, path: r.path, reason: r.reason }));
+
+    if (classified.accepted.length > 0) {
+      try {
+        const resp = await importMediaFiles(classified.accepted.map((f) => f.path));
+        imported = resp.assets;
+        rejected.push(...resp.rejected.map((r) => ({ path: r.path, reason: r.reason })));
+        boot = {
+          ...boot,
+          project: resp.project,
+          view_state: resp.view_state,
+          hashes: resp.hashes,
+          dirty: resp.dirty,
+          can_undo: resp.can_undo,
+          can_redo: resp.can_redo,
+          pre_render_gate: resp.pre_render_gate,
+        };
+        if (imported.length > 0) {
+          sourceAssetId = imported[0].asset_id;
+          sourceRangeFrames = null;
+        }
+      } catch (err) {
+        statusBanner = `외부 파일 가져오기 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+        return;
+      }
+    }
+
+    let placedCount = 0;
+    let skipped: Array<{ name?: string; path?: string; reason: string }> = [];
+    if (target.kind === 'timeline' && imported.length > 0 && boot) {
+      const fps = boot.project.timeline.sequence.fps;
+      const plan = buildExternalDropPlacements({
+        assets: imported,
+        target,
+        project: boot.project,
+        fps,
+        playheadFrame,
+        pxPerSec,
+        scrollPx,
+        timelineLeftPx: timelineFocusEl?.getBoundingClientRect().left ?? 0,
+        dropClientX: position.x,
+        trackHeaderWidthPx: 190,
+        snapTargets: collectDropSnapTargets(boot.project, playheadFrame, fps),
+        snapEnabled: boot.view_state.snap_enabled,
+        snapToleranceFrames: boot.view_state.snap_tolerance_frames,
+        newClipIdSuffix: Date.now().toString(36),
+      });
+      skipped = plan.skipped.map((s) => ({ name: s.name, path: s.path, reason: s.reason }));
+      for (const intent of plan.placements) {
+        recordAiEvent(intent);
+        try {
+          const resp = await commitPointerIntent(intent);
+          applyEditOutcome(resp);
+          if (resp.outcome.Committed) {
+            placedCount += 1;
+          } else {
+            const code = resp.outcome.Rejected?.diagnostics[0]?.diagnostic.primary_code;
+            rejected.push({
+              name: intent.DropAssetOverwrite.asset_id,
+              reason: code ? `타임라인 배치 거부(${code})` : '타임라인 배치 거부',
+            });
+          }
+        } catch (err) {
+          rejected.push({
+            name: intent.DropAssetOverwrite.asset_id,
+            reason: `배치 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`,
+          });
+        }
+      }
+    }
+
+    statusBanner = buildExternalDropNotice({
+      importedCount: imported.length,
+      placedCount,
+      rejected,
+      skipped,
+    });
+  }
+
   onMount(async () => {
+    window.addEventListener('montacut:external-drop', nativeExternalDropListener);
     let loadedBoot: BootstrapResp | null = null;
     try {
       const data = await fetchBootstrap();
@@ -347,6 +504,9 @@
         playbackRate = 1.0;
         if (tickMsg.playhead_frame !== undefined) {
           playheadFrame = tickMsg.playhead_frame;
+        }
+        if (tickMsg.error) {
+          statusBanner = `재생 실패: ${tickMsg.error}`;
         }
       } else if (tickMsg.kind === 'detached_visibility' && boot) {
         boot = { ...boot, detached_visible: Boolean(tickMsg.detached_visible) };
@@ -422,6 +582,7 @@
   });
 
   onDestroy(() => {
+    window.removeEventListener('montacut:external-drop', nativeExternalDropListener);
     disconnectWs();
   });
 
@@ -450,8 +611,8 @@
         presentMs = res.surface_present_ms;
         cacheHit = res.cache_hit;
       }
-    } catch {
-      // ignore offline preview error
+    } catch (err) {
+      statusBanner = `미리보기 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
     }
   }
 
@@ -1230,7 +1391,7 @@
   }
 </script>
 
-<svelte:window onkeydown={handleWindowKeydown} />
+<svelte:window onkeydown={handleWindowKeydown} ondragover={handleWindowDragOver} ondrop={handleWindowDrop} />
 
 <div class="editor-root" data-testid="montacut-editor-shell">
   <header class="top-toolbar">

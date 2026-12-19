@@ -11,11 +11,16 @@ use montacut_core::impact::ImpactPlan;
 use montacut_core::relink::{MediaScanEntry, RelinkReport, relink_asset};
 use montacut_core::session::Session;
 use montacut_core::store::{GenerationMeta, ProjectStore, StoreOpenReport};
-use montacut_ir::model::{DiagnosticEnvelope, Project};
+use montacut_ir::model::{
+    AssetRole, DiagnosticEnvelope, MediaAsset, MediaKind, PoolStatus, Project,
+};
 use montacut_media::MediaError;
+use montacut_media::probe::{IngestManifest, IngestManifestEntry, ingest_manifest};
 use montacut_media::recipe::{build_render_recipe, check_pre_render_gate};
 use montacut_media::relink_fs::{probe_relink_candidate, relink_asset_from_disk, scan_project_media_on_disk};
 use serde::Serialize;
+use std::collections::BTreeSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Serialize)]
@@ -46,11 +51,107 @@ pub struct ReopenReportDto {
     pub open_report: StoreOpenReport,
 }
 
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportedMediaReject {
+    pub path: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ImportedMediaResult {
+    pub assets: Vec<MediaAsset>,
+    pub rejected: Vec<ImportedMediaReject>,
+}
+
+fn media_kind_for_import_path(path: &Path) -> Option<MediaKind> {
+    let ext = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_ascii_lowercase())?;
+    match ext.as_str() {
+        "mp4" | "mov" | "mkv" | "webm" | "avi" | "m4v" | "mpg" | "mpeg" | "ts" => {
+            Some(MediaKind::Video)
+        }
+        "mp3" | "wav" | "m4a" | "aac" | "flac" | "ogg" | "opus" | "wma" | "aiff" => {
+            Some(MediaKind::Audio)
+        }
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "tiff" | "tif" | "heic" | "svg"
+        | "avif" => Some(MediaKind::Image),
+        _ => None,
+    }
+}
+
+fn sanitize_asset_stem(raw: &str) -> String {
+    let mut out = String::new();
+    let mut last_underscore = false;
+    for ch in raw.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '-' {
+            out.push(ch.to_ascii_lowercase());
+            last_underscore = false;
+        } else if !last_underscore {
+            out.push('_');
+            last_underscore = true;
+        }
+        if out.len() >= 40 {
+            break;
+        }
+    }
+    let trimmed = out.trim_matches('_').to_string();
+    if trimmed.is_empty() {
+        "media".to_string()
+    } else {
+        trimmed
+    }
+}
+
+fn unique_import_target(dir: &Path, file_name: &str) -> PathBuf {
+    let candidate = dir.join(file_name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let path = Path::new(file_name);
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("dropped");
+    let ext = path.extension().and_then(|s| s.to_str());
+    let mut n = 2u32;
+    loop {
+        let name = match ext {
+            Some(e) if !e.is_empty() => format!("{stem}_{n}.{e}"),
+            _ => format!("{stem}_{n}"),
+        };
+        let candidate = dir.join(name);
+        if !candidate.exists() {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
+fn default_import_role(kind: MediaKind, allowed_roles: &[AssetRole]) -> AssetRole {
+    if kind == MediaKind::Audio {
+        for preferred in [
+            AssetRole::Bgm,
+            AssetRole::Dialogue,
+            AssetRole::Sfx,
+            AssetRole::MasterAudio,
+        ] {
+            if allowed_roles.contains(&preferred) {
+                return preferred;
+            }
+        }
+        return allowed_roles.first().copied().unwrap_or(AssetRole::Other);
+    }
+    AssetRole::Other
+}
+
 pub struct ProjectHost {
     pub session: Session,
     pub store: Option<ProjectStore>,
     pub store_dir: Option<PathBuf>,
     pub media_root: Option<PathBuf>,
+    pub project_root: Option<PathBuf>,
     pub open_report: Option<StoreOpenReport>,
     pub last_saved_rev: i64,
     pub review_sidecar: ReviewSidecarFile,
@@ -64,7 +165,13 @@ impl ProjectHost {
         media_root: Option<&Path>,
         cache_dir: &Path,
     ) -> Result<Self, String> {
-        let resolved_media_root = media_root.map(Path::to_path_buf);
+        let project_root = project_path
+            .and_then(|p| p.parent())
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(Path::to_path_buf);
+        let resolved_media_root = media_root
+            .map(Path::to_path_buf)
+            .or_else(|| project_root.clone());
 
         // 1. Existing store directory recovery path
         if let Some(sdir) = store_dir {
@@ -86,6 +193,7 @@ impl ProjectHost {
                     store: Some(store),
                     store_dir: Some(sdir.to_path_buf()),
                     media_root: resolved_media_root,
+                project_root: project_root.clone(),
                     open_report: Some(report),
                     last_saved_rev: saved_rev,
                     review_sidecar,
@@ -104,6 +212,7 @@ impl ProjectHost {
                     store: Some(store),
                     store_dir: Some(sdir.to_path_buf()),
                     media_root: resolved_media_root,
+                project_root: project_root.clone(),
                     open_report: Some(report),
                     last_saved_rev: saved_rev,
                     review_sidecar,
@@ -130,6 +239,7 @@ impl ProjectHost {
                 store: Some(store),
                 store_dir: Some(store_target),
                 media_root: resolved_media_root,
+                project_root: project_root.clone(),
                 open_report: Some(report),
                 last_saved_rev: saved_rev,
                 review_sidecar: ReviewSidecarFile::default(),
@@ -156,6 +266,7 @@ impl ProjectHost {
                 store: Some(store),
                 store_dir: Some(store_target),
                 media_root: resolved_media_root,
+                project_root: project_root.clone(),
                 open_report: None,
                 last_saved_rev: saved_rev,
                 review_sidecar: ReviewSidecarFile::default(),
@@ -210,6 +321,14 @@ impl ProjectHost {
         self.session = session;
         self.store = Some(store);
         self.store_dir = Some(store_target);
+        let project_root = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(Path::to_path_buf);
+        if self.media_root.is_none() {
+            self.media_root = project_root.clone();
+        }
+        self.project_root = project_root;
         self.open_report = Some(report);
         self.review_sidecar = ReviewSidecarFile::default();
         self.preview_cache.invalidate();
@@ -226,6 +345,7 @@ impl ProjectHost {
         self.session = session;
         self.store = Some(store);
         self.store_dir = Some(store_target);
+        self.project_root = None;
         self.open_report = None;
         self.review_sidecar = ReviewSidecarFile::default();
         self.preview_cache.invalidate();
@@ -484,6 +604,207 @@ impl ProjectHost {
         }
         let mut proj = self.session.project().clone();
         scan_project_media_on_disk(&mut proj, root).unwrap_or_default()
+    }
+
+    /// Imports dropped/external files through the existing `ingest_manifest` +
+    /// `probe_to_media_asset` path and registers each asset with the canonical
+    /// `ManualCommand::AddAsset` pipeline. Files outside `media_root` are copied
+    /// into `<media_root>/imported/` so existing relative-path rules keep working.
+    pub fn import_media_files(
+        &mut self,
+        paths: &[String],
+        cache_dir: &Path,
+    ) -> Result<ImportedMediaResult, String> {
+        let root = match self.media_root.clone() {
+            Some(r) => r,
+            None => {
+                let r = cache_dir.join("media");
+                self.media_root = Some(r.clone());
+                r
+            }
+        };
+        fs::create_dir_all(&root)
+            .map_err(|e| format!("create media_root {}: {e}", root.display()))?;
+        let root_canon = fs::canonicalize(&root)
+            .map_err(|e| format!("canonicalize media_root {}: {e}", root.display()))?;
+
+        let mut assets = Vec::new();
+        let mut rejected = Vec::new();
+
+        for raw in paths {
+            let raw_path = raw.trim().to_string();
+            let reject = |rejected: &mut Vec<ImportedMediaReject>, reason: String| {
+                rejected.push(ImportedMediaReject {
+                    path: raw_path.clone(),
+                    reason,
+                });
+            };
+            if raw_path.is_empty() {
+                reject(&mut rejected, "빈 파일 경로입니다".into());
+                continue;
+            }
+            let src = PathBuf::from(&raw_path);
+            if !src.is_file() {
+                reject(
+                    &mut rejected,
+                    format!("파일을 찾을 수 없습니다: {}", src.display()),
+                );
+                continue;
+            }
+            let Some(kind) = media_kind_for_import_path(&src) else {
+                let ext = src
+                    .extension()
+                    .and_then(|s| s.to_str())
+                    .map(|s| format!(".{s}"))
+                    .unwrap_or_else(|| " 확장자 없음".into());
+                reject(
+                    &mut rejected,
+                    format!(
+                        "지원하지 않는 파일 형식({ext}) — 영상·오디오·이미지 파일만 가져올 수 있습니다"
+                    ),
+                );
+                continue;
+            };
+            let src_canon = fs::canonicalize(&src).unwrap_or_else(|_| src.clone());
+            let mut copied_target: Option<PathBuf> = None;
+            let rel_path = if let Ok(rel) = src_canon.strip_prefix(&root_canon) {
+                rel.to_string_lossy().replace('\\', "/")
+            } else {
+                let imported_dir = root.join("imported");
+                if let Err(e) = fs::create_dir_all(&imported_dir) {
+                    reject(
+                        &mut rejected,
+                        format!("가져오기 폴더 생성 실패: {e}"),
+                    );
+                    continue;
+                }
+                let file_name = src
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("dropped");
+                let target = unique_import_target(&imported_dir, file_name);
+                if let Err(e) = fs::copy(&src, &target) {
+                    reject(
+                        &mut rejected,
+                        format!("파일 복사 실패 ({}): {e}", src.display()),
+                    );
+                    continue;
+                }
+                copied_target = Some(target.clone());
+                target
+                    .strip_prefix(&root)
+                    .map(|p| p.to_string_lossy().replace('\\', "/"))
+                    .unwrap_or_else(|_| {
+                        format!(
+                            "imported/{}",
+                            target
+                                .file_name()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or("dropped")
+                        )
+                    })
+            };
+            if rel_path.is_empty() {
+                reject(&mut rejected, "가져오기 경로가 비어 있습니다".into());
+                continue;
+            }
+
+            if let Some(existing) = self
+                .session
+                .project()
+                .assets
+                .iter()
+                .find(|a| a.rel_path == rel_path)
+                .cloned()
+            {
+                assets.push(existing);
+                continue;
+            }
+
+            let existing_ids: BTreeSet<String> = self
+                .session
+                .project()
+                .assets
+                .iter()
+                .map(|a| a.asset_id.clone())
+                .collect();
+            let stem = sanitize_asset_stem(
+                Path::new(&rel_path)
+                    .file_stem()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("media"),
+            );
+            let mut asset_id = format!("ast_drop_{stem}");
+            let mut n = 2u32;
+            while existing_ids.contains(&asset_id) {
+                asset_id = format!("ast_drop_{stem}_{n}");
+                n += 1;
+            }
+
+            let project_snapshot = self.session.project().clone();
+            let role = default_import_role(
+                kind,
+                &project_snapshot
+                    .timeline
+                    .sequence
+                    .output_policy
+                    .allowed_audio_roles,
+            );
+            let manifest = IngestManifest {
+                project_id: project_snapshot.project_id.clone(),
+                media_root: root.clone(),
+                sequence: project_snapshot.timeline.sequence.clone(),
+                entries: vec![IngestManifestEntry {
+                    asset_id: asset_id.clone(),
+                    rel_path: rel_path.clone(),
+                    media_kind: kind,
+                    role,
+                    sub_role: None,
+                    source_part_id: None,
+                    pool_status: PoolStatus::ActiveValid,
+                    quarantine_reason: None,
+                    rights_note: "dropped_external_file".into(),
+                }],
+            };
+            let report = match ingest_manifest(&manifest) {
+                Ok(r) => r,
+                Err(e) => {
+                    if let Some(target) = copied_target {
+                        let _ = fs::remove_file(target);
+                    }
+                    reject(&mut rejected, format!("미디어 분석 실패: {e}"));
+                    continue;
+                }
+            };
+            let Some(asset) = report.assets.into_iter().next() else {
+                if let Some(target) = copied_target {
+                    let _ = fs::remove_file(target);
+                }
+                reject(&mut rejected, "미디어 분석 결과가 비어 있습니다".into());
+                continue;
+            };
+            match self.commit_manual(ManualCommand::AddAsset {
+                asset: asset.clone(),
+            }) {
+                Ok(CommandOutcome::Committed { .. }) => assets.push(asset),
+                Ok(CommandOutcome::Rejected { diagnostics, .. }) => {
+                    let code = diagnostics
+                        .first()
+                        .map(|d| d.diagnostic.primary_code.as_str())
+                        .unwrap_or("CONFLICT");
+                    reject(&mut rejected, format!("자산 등록 거부: {code}"));
+                }
+                Ok(other) => {
+                    reject(
+                        &mut rejected,
+                        format!("자산 등록이 커밋되지 않았습니다: {other:?}"),
+                    );
+                }
+                Err(e) => reject(&mut rejected, format!("자산 등록 실패: {e}")),
+            }
+        }
+
+        Ok(ImportedMediaResult { assets, rejected })
     }
 
     pub fn relink_asset(

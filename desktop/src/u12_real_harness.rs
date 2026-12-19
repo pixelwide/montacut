@@ -862,6 +862,7 @@ pub fn run_u12_r01_htp_full_song(
         store: Some(ab_store),
         store_dir: Some(review_store_dir.clone()),
         media_root: Some(htp_full_copy.to_path_buf()),
+        project_root: None,
         open_report: None,
         last_saved_rev: v0_full.current_rev,
         review_sidecar: ReviewSidecarFile::default(),

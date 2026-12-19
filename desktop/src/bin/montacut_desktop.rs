@@ -1,3 +1,4 @@
+use montacut_desktop_lib::platform_drag_drop;
 use montacut_desktop_lib::platform_window;
 use montacut_desktop_lib::preview_surface::{PreviewSurface, create_preview_surface};
 use montacut_desktop_lib::project_canvas;
@@ -42,11 +43,19 @@ fn ensure_visible_monitor(
     }
 }
 
-fn build_webview(window: &Window, url: &str) -> Result<WebView, String> {
-    WebViewBuilder::new()
+fn build_webview(
+    window: &Window,
+    url: &str,
+    event_proxy: tao::event_loop::EventLoopProxy<HostEvent>,
+) -> Result<WebView, String> {
+    let builder = WebViewBuilder::new()
         .with_url(url)
         .with_devtools(false)
-        .with_autoplay(true)
+        .with_autoplay(true);
+    let builder = platform_drag_drop::install_file_drag_drop(builder, move |payload| {
+        let _ = event_proxy.send_event(HostEvent::ExternalFilesDropped(payload));
+    });
+    builder
         .build(window)
         .map_err(|e| format!("wry WebViewBuilder::build: {e}"))
 }
@@ -525,7 +534,8 @@ fn main() {
     let app_url = format!("http://{addr}/");
     println!("[montacut_desktop] Serving editor at {app_url}");
 
-    let _webview = build_webview(&main_window, &app_url).expect("build main WKWebView");
+    let webview =
+        build_webview(&main_window, &app_url, event_proxy.clone()).expect("build main WKWebView");
     platform_window::activate_app(
         &main_window,
         detached_window.as_ref(),
@@ -610,6 +620,10 @@ fn main() {
                         main_window.set_focus();
                     }
                 }
+            }
+            Event::UserEvent(HostEvent::ExternalFilesDropped(payload)) => {
+                let script = platform_drag_drop::dispatch_script(&payload);
+                let _ = webview.evaluate_script(&script);
             }
             Event::UserEvent(HostEvent::Shutdown) => {
                 state.playback_running.store(false, Ordering::Release);

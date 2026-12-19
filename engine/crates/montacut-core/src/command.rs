@@ -5,7 +5,7 @@ use montacut_ir::canon::CanonError;
 use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
     AssetRole, Beat, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope,
-    DiffReport, Id, LockEntry, Project, RevisionRecord, SpeedRamp, Subtitle, Transform,
+    DiffReport, Id, LockEntry, MediaAsset, Project, RevisionRecord, SpeedRamp, Subtitle, Transform,
     Transition,
 };
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
@@ -365,6 +365,10 @@ pub enum ManualCommand {
     },
     PromoteAsset {
         asset_id: Id,
+    },
+    /// Registers a newly ingested media asset in the project asset pool.
+    AddAsset {
+        asset: MediaAsset,
     },
     VerifyVocalAnchor {
         anchor_id: Id,

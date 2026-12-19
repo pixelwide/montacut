@@ -7,6 +7,7 @@ pub mod decoder;
 #[cfg(target_os = "macos")]
 pub mod metal_preview;
 pub mod overlay;
+pub mod platform_drag_drop;
 pub mod platform_window;
 pub mod preview_surface;
 pub mod project_host;

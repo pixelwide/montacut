@@ -928,6 +928,8 @@
         class="tl-row"
         style="min-height:{clipHeightPx + 8}px"
         class:active-track={selectedTrackId === track.track_id}
+        data-track-id={track.track_id}
+        data-track-kind={track.kind}
         ondragover={(e) => e.preventDefault()}
         ondrop={(e) => handleTrackDrop(e, track)}
         role="region"

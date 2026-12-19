@@ -3,6 +3,7 @@ import type {
   EditOutcomeResp,
   FourStateHashes,
   ImpactPlan,
+  JsonMediaAsset,
   JsonProject,
   PendingHumanCheckItem,
   PreRenderStatusDto,
@@ -205,6 +206,29 @@ export function selectPreviewBranch(
   return postJson('/api/session/branches/select', { branch_id });
 }
 
+export interface ImportMediaReject {
+  path: string;
+  reason: string;
+}
+
+export interface ImportMediaResp {
+  ok: boolean;
+  assets: JsonMediaAsset[];
+  rejected: ImportMediaReject[];
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+}
+
+/** External file drop/import path (uses the existing ingest + AddAsset command pipeline). */
+export function importMediaFiles(paths: string[]): Promise<ImportMediaResp> {
+  return postJson('/api/media/import', { paths });
+}
+
 export function relinkAsset(params: {
   asset_id: string;
   candidate_rel_path: string;
@@ -321,6 +345,7 @@ export interface DetachedWsTick {
   warmup_dropped?: boolean;
   audio_underrun?: boolean;
   playback_rate?: number;
+  error?: string | null;
   detached_visible?: boolean;
   code?: string;
   shift?: boolean;

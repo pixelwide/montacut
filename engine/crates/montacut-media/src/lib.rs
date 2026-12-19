@@ -133,8 +133,11 @@ impl From<CanonError> for MediaError {
     }
 }
 
-/// Resolves a relative path inside `media_root`, rejecting `..`, absolute paths,
-/// NUL bytes, and symlinks that escape `media_root`.
+/// Resolves a media asset path under `media_root`.
+///
+/// Relative paths reject `..`, NUL bytes, and symlinks that escape `media_root`.
+/// Absolute `rel_path` values (used by projects that reference media in place)
+/// are accepted when they point at an existing regular file.
 pub fn resolve_safe_media_path(media_root: &Path, rel_path: &str) -> Result<PathBuf, MediaError> {
     if rel_path.is_empty() || rel_path.contains('\0') {
         return Err(MediaError::PathEscape(format!(
@@ -143,9 +146,17 @@ pub fn resolve_safe_media_path(media_root: &Path, rel_path: &str) -> Result<Path
     }
     let rel = Path::new(rel_path);
     if rel.is_absolute() {
-        return Err(MediaError::PathEscape(format!(
-            "absolute path not allowed in rel_path: '{rel_path}'"
-        )));
+        if !rel.exists() {
+            return Err(MediaError::FileNotFound(rel.to_path_buf()));
+        }
+        let meta = fs::symlink_metadata(rel)?;
+        if meta.file_type().is_symlink() || !meta.is_file() {
+            return Err(MediaError::PathEscape(format!(
+                "absolute media path is not a regular file: {}",
+                rel.display()
+            )));
+        }
+        return fs::canonicalize(rel).map_err(MediaError::from);
     }
     for comp in rel.components() {
         match comp {
@@ -333,5 +344,25 @@ mod tests {
     #[test]
     fn smoke_test() {
         assert_eq!(crate_version(), "0.1.0");
+    }
+
+    #[test]
+    fn absolute_media_rel_path_resolves_when_file_exists() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_abs_rel_path_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let media_root = base.join("media");
+        std::fs::create_dir_all(&media_root).unwrap();
+        let abs_file = base.join("external_clip.mp4");
+        std::fs::write(&abs_file, b"test").unwrap();
+        let resolved = resolve_safe_media_path(&media_root, &abs_file.to_string_lossy())
+            .expect("absolute rel_path should resolve");
+        assert_eq!(resolved, std::fs::canonicalize(&abs_file).unwrap());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

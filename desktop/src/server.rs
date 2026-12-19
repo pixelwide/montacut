@@ -1,7 +1,10 @@
 use crate::audio_out::AudioPlayer;
 use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
+use crate::platform_drag_drop::ExternalDropPayload;
 use crate::preview_surface::{PreviewSurface, last_rgba_source_label};
-use crate::project_host::{PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto};
+use crate::project_host::{
+    ImportedMediaReject, PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto,
+};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_wav,
@@ -49,7 +52,7 @@ use montacut_core::history::FourStateHashes;
 use montacut_core::impact::ImpactPlan;
 use montacut_core::relink::MediaScanEntry;
 use montacut_core::store::StoreOpenReport;
-use montacut_ir::model::{Project, SequenceKind, Transform};
+use montacut_ir::model::{MediaAsset, Project, SequenceKind, Transform};
 use montacut_media::proxy::{WaveformIndex, load_waveform_lod};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
@@ -114,6 +117,7 @@ pub enum HostEvent {
         meta: bool,
         alt: bool,
     },
+    ExternalFilesDropped(ExternalDropPayload),
     Shutdown,
 }
 
@@ -158,13 +162,18 @@ pub struct ServerState {
     pub latest_intent_epoch: AtomicU64,
     pub latest_scrub_epoch: AtomicU64,
     pub playback_running: Arc<AtomicBool>,
+    pub playback_error: Mutex<Option<String>>,
     pub detached_tx: broadcast::Sender<String>,
     pub start_instant: Instant,
     pub last_activity_ms: Arc<AtomicU64>,
     pub render_job: Arc<Mutex<RenderJobState>>,
 }
 
-fn collect_extra_proxy_roots(config: &HostRuntimeConfig, media_root: Option<&Path>) -> Vec<PathBuf> {
+fn collect_extra_proxy_roots(
+    config: &HostRuntimeConfig,
+    media_root: Option<&Path>,
+    project_root: Option<&Path>,
+) -> Vec<PathBuf> {
     let mut roots = vec![config.cache_dir.clone()];
     if let Some(ref md) = config.manifest_dir {
         roots.push(md.clone());
@@ -174,6 +183,9 @@ fn collect_extra_proxy_roots(config: &HostRuntimeConfig, media_root: Option<&Pat
     }
     if let Some(mr) = media_root {
         roots.push(mr.to_path_buf());
+    }
+    if let Some(pr) = project_root {
+        roots.push(pr.to_path_buf());
     }
     if let Ok(u05) = std::env::var("MONTACUT_U05_CACHE")
         && !u05.trim().is_empty()
@@ -243,7 +255,7 @@ impl ServerState {
             Arc::new(CompositorContext::empty(config.enable_scrub_cache))
         };
 
-        let extra_roots = collect_extra_proxy_roots(&config, host.media_root.as_deref());
+        let extra_roots = collect_extra_proxy_roots(&config, host.media_root.as_deref(), host.project_root.as_deref());
         compositor.decoders.register_project_assets_with_roots(
             host.session.project(),
             host.media_root.as_deref(),
@@ -290,6 +302,7 @@ impl ServerState {
             latest_intent_epoch: AtomicU64::new(0),
             latest_scrub_epoch: AtomicU64::new(0),
             playback_running: Arc::new(AtomicBool::new(false)),
+            playback_error: Mutex::new(None),
             detached_tx,
             start_instant: Instant::now(),
             last_activity_ms: Arc::new(AtomicU64::new(0)),
@@ -368,6 +381,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/session/redo", post(api_session_redo))
         .route("/api/session/branches/select", post(api_select_branch))
         .route("/api/relink", post(api_relink))
+        .route("/api/media/import", post(api_media_import))
         .route("/api/pre_render_gate", get(api_pre_render_gate))
         .route("/api/waveform", get(api_waveform))
         .route("/api/keymap", get(api_get_keymap).post(api_save_keymap))
@@ -483,7 +497,15 @@ async fn serve_media_range(
     if !is_safe_relative_path(clean) {
         return (StatusCode::BAD_REQUEST, "invalid media path").into_response();
     }
+    let host_media_root = state
+        .host
+        .lock()
+        .ok()
+        .and_then(|host| host.media_root.clone());
     let mut candidates = Vec::new();
+    if let Some(ref mr) = host_media_root {
+        candidates.push(mr.join(clean));
+    }
     if let Some(ref mr) = state.config.media_root {
         candidates.push(mr.join(clean));
     }
@@ -703,7 +725,7 @@ async fn api_project_open(
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
         host.open_project_json_in_session(Path::new(&req.path), &state.config.cache_dir)
             .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
         state.compositor.decoders.register_project_assets_with_roots(
             host.session.project(),
             host.media_root.as_deref(),
@@ -788,7 +810,7 @@ async fn api_load_specimen(
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
         host.load_project_value(project, &state.config.cache_dir)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
         state.compositor.decoders.register_project_assets_with_roots(
             host.session.project(),
             host.media_root.as_deref(),
@@ -1109,6 +1131,62 @@ async fn api_relink(
     })))
 }
 
+#[derive(Deserialize)]
+struct MediaImportReq {
+    paths: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct MediaImportResp {
+    ok: bool,
+    assets: Vec<MediaAsset>,
+    rejected: Vec<ImportedMediaReject>,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+}
+
+async fn api_media_import(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<MediaImportReq>,
+) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let result = host
+        .import_media_files(&req.paths, &state.config.cache_dir)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+    state.compositor.decoders.register_project_assets_with_roots(
+        host.session.project(),
+        host.media_root.as_deref(),
+        &extra,
+    );
+    let hashes = host
+        .session
+        .four_state_hashes()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let resp = MediaImportResp {
+        ok: true,
+        assets: result.assets,
+        rejected: result.rejected,
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+    };
+    Ok(Json(resp))
+}
+
 async fn api_pre_render_gate(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<PreRenderStatusDto>, (StatusCode, String)> {
@@ -1422,12 +1500,18 @@ async fn api_detached_playback(
     state.touch_activity();
     if req.action == "pause" || req.action == "stop" {
         state.playback_running.store(false, Ordering::Release);
+        if let Ok(mut err) = state.playback_error.lock() {
+            *err = None;
+        }
         state.audio_player.stop();
         state.compositor.decoders.close_pipes();
         return Ok(Json(SimpleOk { ok: true }));
     }
     if req.action == "toggle" && state.playback_running.load(Ordering::Acquire) {
         state.playback_running.store(false, Ordering::Release);
+        if let Ok(mut err) = state.playback_error.lock() {
+            *err = None;
+        }
         state.audio_player.stop();
         state.compositor.decoders.close_pipes();
         return Ok(Json(SimpleOk { ok: true }));
@@ -1460,6 +1544,9 @@ async fn api_detached_playback(
     }
 
     state.playback_running.store(true, Ordering::Release);
+    if let Ok(mut err) = state.playback_error.lock() {
+        *err = None;
+    }
     state.compositor.decoders.close_pipes();
 
     let (proj, start_f, branch_badge) = {
@@ -1508,6 +1595,7 @@ async fn api_detached_playback(
         let mut prev_underruns = 0u64;
         let mut tick_origin = Instant::now();
         let mut accum_frames = 0.0_f64;
+        let mut playback_error: Option<String> = None;
 
         while st.playback_running.load(Ordering::Acquire) {
             st.touch_activity();
@@ -1537,7 +1625,10 @@ async fn api_detached_playback(
             let (img, decode_ms, cache_hit) =
                 match st.compositor.render_timeline_frame(&proj, current_f, flags) {
                     Ok(v) => v,
-                    Err(_) => break,
+                    Err(e) => {
+                        playback_error = Some(format!("frame {current_f}: {e}"));
+                        break;
+                    }
                 };
 
             let present_ms = if let Ok(mut sg) = st.detached_surface.lock() {
@@ -1608,11 +1699,17 @@ async fn api_detached_playback(
         }
         st.audio_player.stop();
         st.compositor.decoders.close_pipes();
+        if let Some(ref err) = playback_error
+            && let Ok(mut slot) = st.playback_error.lock()
+        {
+            *slot = Some(err.clone());
+        }
         let _ = st.detached_tx.send(
             serde_json::json!({
                 "kind": "playback_done",
                 "playhead_frame": current_f,
                 "frames_rendered": seq_num.saturating_sub(1),
+                "error": playback_error,
             })
             .to_string(),
         );
@@ -1772,6 +1869,7 @@ async fn api_heartbeat(
 struct PlaybackStatusResp {
     running: bool,
     rate: f64,
+    error: Option<String>,
 }
 
 async fn api_detached_playback_status(
@@ -1780,6 +1878,7 @@ async fn api_detached_playback_status(
     Json(PlaybackStatusResp {
         running: state.playback_running.load(Ordering::Acquire),
         rate: f64::from_bits(state.playback_rate_bits.load(Ordering::Acquire)),
+        error: state.playback_error.lock().ok().and_then(|err| err.clone()),
     })
 }
 
@@ -1810,7 +1909,7 @@ async fn api_project_reopen_store(
     let rep = host
         .reopen_store_from_disk()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
     state.compositor.decoders.register_project_assets_with_roots(
         host.session.project(),
         host.media_root.as_deref(),
