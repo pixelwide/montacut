@@ -224,6 +224,7 @@ const namespaces = [
   'timelineGapFindNav',
   'timelineLoopPlayback',
   'timelineMarkerChapter',
+  'timelineMarqueeSelect',
   'timelineMinimap',
   'timelineRulerGrid',
   'timelineScrollFollowPlayhead',

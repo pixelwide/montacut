@@ -273,3 +273,6 @@ export * as clipAudioDetachRelink from './modules/clip-audio-detach-relink.mjs';
 
 // Batch BO integration: completed modules not present in A~BN.
 export * as clipGroupUngroup from './modules/clip-group-ungroup.mjs';
+
+// Batch BP integration: completed modules not present in A~BO.
+export * as timelineMarqueeSelect from './modules/timeline-marquee-select.mjs';

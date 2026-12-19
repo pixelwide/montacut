@@ -1,3 +1,33 @@
+# 몬타컷 통합 배치 BP — 본체 연결 지점
+
+기준: 배치 BO(`cb/integrate-20261219-bo`, HEAD `2f8a3f5`, BO 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 1개(타임라인 드래그 범위 선택·마퀴)를 중복 없이 합쳤다.
+- `src/modules/` 244개 엔트리, `src/index.mjs` 244개 네임스페이스 export(중복 0), `tests/` 245개 엔트리, `docs/modules/` 244개.
+- 본체 연결 지점은 아래 배치 BP 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BO 검수(`monta-review-batch-bo`) 판정은 통과, 수정 필요 0이라 BO 검수 지적 수정 커밋은 없다.
+
+## 배치 BP 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `timelineMarqueeSelect` | `src/modules/timeline-marquee-select.mjs` | `docs/modules/timeline-marquee-select.md` |
+
+### 타임라인 드래그 범위 선택·마퀴 (`timelineMarqueeSelect`)
+
+- **데이터 계약**: 클립은 `{ id, trackId, bounds: { left, top, right, bottom }, locked?, enabled? }`(호스트가 프레임/트랙행을 CSS px로 변환). 드래그는 `{ startX, startY, currentX, currentY }`, 상태는 `{ version: 1, selectedIds: [], drag: null, mode: 'intersect', minDragDistancePx: 4 }`. 입력은 불변이고 모든 전이는 새 JSON 직렬화 가능 객체를 반환한다.
+- **진입 지점(빈 영역 pointerdown)**: `beginMarquee(state, { x, y })`를 클립 클릭 핸들러와 분리해 호출한다. 좌표는 타임라인 콘텐츠 원점 기준으로 보정한다.
+- **pointermove**: `moveMarquee(state, { x, y })`; 마퀴 오버레이는 `normalizeMarqueeRect(state.drag)`로 렌더한다(역방향·혼합 드래그 자동 정규화).
+- **pointerup**: `finishMarquee(state, clips, { modifiers, mode, tracks, minDragDistancePx })` → `{ state, result }`. `result.state.selectedIds`를 `onSelectClips`에 전달하고 `result.selectionChanged`일 때만 선택 이벤트를 발행한다. `result.kind === 'click'`(최소 드래그 거리 미만 폴백)이면 기존 클립 클릭 선택과 동일 경로로 처리한다.
+- **판정 모드·수식키**: `mode: 'intersect'`(부분 교차 포함, 경계 접촉 포함) / `'contain'`(마퀴가 클립 완전 포함). `normalizeMarqueeModifiers`는 기본 `replace`, Shift `add`, Alt `subtract`(둘 다면 Alt 우선). `result.added`/`removed`로 증분 갱신한다.
+- **제외 규칙**: 잠긴 트랙(`tracks` 배열/맵 또는 클립 `locked`)과 비활성 클립(`enabled: false` 등)은 제외하고, 마퀴와 겹치는 제외 항목만 `excluded`에 사유(`locked-track`/`disabled-clip`/`invalid-bounds`)를 기록한다. `includeLocked`/`includeDisabled`로 오버라이드한다.
+- **클릭 폴백**: `getDragDistance`가 `minDragDistancePx`(기본 4) 미만이면 `fallback: true`로 시작 지점 클릭 선택(`resolveClickTargetAtPoint`) 또는 명시 `clickTargetId`를 사용한다.
+- **아이콘 중심 UI**: 선택 상태는 클립 외곽선과 작은 아이콘으로만 표시하고 마퀴 사각형은 얇은 점선으로 렌더한다(텍스트 라벨 없음).
+- **저장·복원**: `serializeMarqueeState(state)`를 세션/프로젝트에 저장하고 복원은 `deserializeMarqueeState(saved)`(손상·버전 불일치 시 `null`).
+- **AI/API·레시피**: `executeMarqueeCommand(state, command)`(`begin`/`move`/`finish`/`cancel`/`select`/`setMode`/`setMinDragDistance`/`evaluate`/`serialize`/`deserialize`)와 `runMarqueeRecipe(state, steps)`를 UI와 동일하게 호출한다. `evaluate`로 드래그 없이 동일 판정이 가능하고, 차단 시 원본 state 참조를 유지한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 프레임/fps 변환, 트랙 행 좌표, 아이콘 매핑은 호스트 어댑터 계층에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BO — 본체 연결 지점
 
 기준: 배치 BN(`cb/integrate-20261219-bn`, HEAD `ef1a36c`, BN 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 1개(클립 그룹화·그룹 해제)를 중복 없이 합쳤다.
