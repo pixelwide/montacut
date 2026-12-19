@@ -1,3 +1,28 @@
+# 몬타컷 통합 배치 BK — 본체 연결 지점
+
+기준: 배치 BJ(`cb/integrate-20261219-bj`, HEAD `c2546d6`, BJ 검수 지적 수정 커밋 없음·검수 통과) 위에 구돌이 클립 북마크 통합 결과 1개(`clipBookmark`)를 중복 없이 합쳤다.
+- `src/modules/` 233개 엔트리, `src/index.mjs` 233개 네임스페이스 export(중복 0), `tests/` 234개 엔트리, `docs/modules/` 233개.
+- 본체 연결 지점은 아래 배치 BK 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BK 신규 모듈 (1개 — 구돌이 클립 북마크 통합 결과)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `clipBookmark` | `src/modules/clip-bookmark.mjs` | `docs/modules/clip-bookmark.md` |
+
+### 구돌이 클립 북마크 (`clipBookmark`)
+
+- **상태 보관**: 타임라인/프로젝트 상태에 `createBookmarkState()` 결과를 `clipBookmarks` 슬롯으로 보관하고, 모든 변경 함수가 반환한 새 state로 교체한다. 모든 연산은 입력 불변이다.
+- **클립 아이콘 토글**: 클립 모서리 북마크 아이콘은 `isBookmarked(state, clipId)`로 표시하고 클릭 시 `toggleBookmark(state, clip)`를 호출한다. 목록·툴바는 `getBookmarkUiModel(state)`의 `count`·`bookmarkedIds`·`bookmarks[].icon`·`ariaLabel`을 그대로 매핑한다.
+- **색상·메모·라벨**: 편집 팝오버에서 `setBookmarkColor`·`setBookmarkNote`·`renameBookmark` 또는 `updateBookmark` 결과를 반영한다. 색상 프리셋은 `BOOKMARK_COLOR_PRESETS`를 사용하고 잘못된 색상은 `yellow`로 폴백한다.
+- **탐색**: 다음/이전 북마크 이동 단축키는 `findNextBookmark(state, playheadMs)` / `findPreviousBookmark(state, playheadMs)`가 반환한 북마크의 `startMs`로 플레이헤드를 이동한다. `startMs`가 유한한 북마크는 타임라인 순서로 정렬된다.
+- **저장/복원·AI**: 프로젝트 저장은 `serializeBookmarks(state)`, 복원은 `deserializeBookmarks(jsonOrObject)`(schema version 1, 손상 JSON 폴백·중복 `clipId` 제거·메모 200자 절단). AI/API는 `executeBookmarkCommand(state, command)` / `runBookmarkRecipe(state, stepsOrRecipe)`로 UI와 동일한 순수 전이를 실행한다. 명령 타입은 `CLIP_BOOKMARK_COMMAND_TYPES`를 따른다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(플레인 JSON·숫자 ms). 아이콘 에셋·단축키 매핑은 호스트 어댑터 경계에 둔다.
+- **원본 소스 위치**: `scripts/clip-bookmark/clip-bookmark.mjs`·`clip-bookmark.test.mjs`·`INTEGRATION.md`를 함께 보존했다.
+
+---
+
 # 몬타컷 통합 배치 BJ — 본체 연결 지점
 
 기준: 배치 BI(`cb/integrate-20261219-bi`, HEAD `b0fc83a`, BI 검수 지적 수정 커밋 포함) 이후 완료된 신규 모듈 5개를 추가했다.

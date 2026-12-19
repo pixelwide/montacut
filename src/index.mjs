@@ -252,3 +252,6 @@ export * as missingFontSubstitute from './modules/missing-font-substitute.mjs';
 export * as projectCloseUnsavedDialog from './modules/project-close-unsaved-dialog.mjs';
 export * as mediaImportProgressCancel from './modules/media-import-progress-cancel.mjs';
 export * as exportCompleteReveal from './modules/export-complete-reveal.mjs';
+
+// Batch BK integration: gudori clip bookmark module not present in A~BJ.
+export * as clipBookmark from './modules/clip-bookmark.mjs';

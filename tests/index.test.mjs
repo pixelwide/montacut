@@ -31,6 +31,7 @@ const namespaces = [
   'chromaKey',
   'clipAlignDistribute',
   'clipBlendMode',
+  'clipBookmark',
   'clipCropAspectLock',
   'clipDuplicateArray',
   'clipDuplicatePasteOffset',
