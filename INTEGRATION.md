@@ -1,3 +1,37 @@
+# 몬타컷 통합 배치 BM — 본체 연결 지점
+
+기준: 배치 BL(`cb/integrate-20261219-bl`, HEAD `1b1dbf9`, BL 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(선택 클립 속성 일괄 초기화, 타임라인 스크럽 오디오 미리듣기)를 중복 없이 합쳤다.
+- `src/modules/` 237개 엔트리, `src/index.mjs` 237개 네임스페이스 export(중복 0), `tests/` 238개 엔트리, `docs/modules/` 237개.
+- 본체 연결 지점은 아래 배치 BM 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BM 신규 모듈 (2개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `clipAttributeResetBatch` | `src/modules/clip-attribute-reset-batch.mjs` | `docs/modules/clip-attribute-reset-batch.md` |
+| `timelineScrubAudioPreview` | `src/modules/timeline-scrub-audio-preview.mjs` | `docs/modules/timeline-scrub-audio-preview.md` |
+
+### 선택 클립 속성 일괄 초기화 (`clipAttributeResetBatch`)
+
+- **진입 지점**: 타임라인 선택 클립을 `{ id, trackId?, locked?, active?, attributes }`로 매핑하고 트랙 잠금을 `tracks`로 전달해 `planClipAttributeReset(input)`으로 변경 예정 클립·항목·요약을 먼저 계산한다. 미리보기와 실행은 같은 내부 `computePlan`을 공유한다.
+- **아이콘 바·체크 표시**: `RESET_ATTRIBUTE_META`/`RESET_ATTRIBUTE_ICONS`로 위치(`move`)·크기(`resize`)·회전(`rotate`)·불투명도(`opacity`)·속도(`speed`)·볼륨(`volume`) 초기화 아이콘 버튼을 그리고, `preview.attributes[].changedClipCount`로 항목별 변경 예정 표시(0이면 비활성)를 렌더한다.
+- **건너뛰기·차단 사유**: `skipped[].reason`(`CLIP_NOT_FOUND` → `INACTIVE_CLIP` → `LOCKED_TRACK` → `LOCKED_CLIP` 우선순위)과 `blocked.code`(`INVALID_INPUT`/`UNKNOWN_ATTRIBUTE`/`EMPTY_ATTRIBUTES`/`INVALID_VALUE` 등)를 배지·툴팁에 그대로 연결한다. 이미 기본값인 항목은 변경 목록·스냅샷·요약에서 제외된다.
+- **실행·되돌리기**: `executeClipAttributeReset(input)` 결과의 `clips`를 스토어에 커밋하고 `snapshot`을 Undo 스택에 push한다. 되돌리기는 `undoClipAttributeReset(currentClips, snapshot)` 결과의 `clips`를 반영한다. 스냅샷은 JSON 직렬화 가능하다.
+- **AI/API**: `runClipAttributeResetRecipe(clips, steps, options?)`로 `reset`/`undo` 스텝을 UI와 동일한 판정으로 실행한다.
+- **플랫폼 경계**: 경로·인코더·단축키·OS 분기 없음. 맥 전용 부분 없음. 아이콘 렌더링·툴팁·단축키·저장 경로는 호스트 UI 어댑터 계층에 둔다.
+
+### 타임라인 스크럽 오디오 미리듣기 (`timelineScrubAudioPreview`)
+
+- **세션·포인터 전이**: 타임라인 진입 시 `createScrubSession({ scrubId, position: playhead, playing, timeline: { start, end }, options })`로 세션을 만들고, 포인터 다운 시 `beginScrub(session, { position, now })`(원래 재생 상태를 `wasPlaying`에 보관·일시정지), 이동 시 `moveScrub(session, { position, now | dt, velocity?, tracks })`, 업 시 `endScrub(session, { position?, now })`(원래 재생 상태 복원), 취소 시 `cancelScrub(session)`(시작 위치·원래 재생 상태 복원)을 호출한다. 드롭·클릭 핸들러는 `beginScrub`를 호출하지 않아 재생이 새지 않게 한다.
+- **미리듣기 구간**: `moveScrub` 결과 `preview.segment.start ~ end`를 재생하고 `preview.token`/`supersedesToken`으로 직전 재생을 대체한다. `preview.shouldPlay === false`(중복 `duplicate`·무음/잠김/비오디오 트랙 등)면 재생하지 않는다. 구간은 이동 방향·속도에 따라 비대칭 배치되고 `[minDuration 0.08, maxDuration 0.4]`으로 제한되며 타임라인 시작·끝에서 안쪽으로 시프트된다.
+- **트랙·클립 제외**: 본체 트랙을 `{ id, kind, locked?, muted?, clips? }`로 전달하면 `preview.skippedTracks`(잠긴 트랙 → 음소거 트랙 → 비오디오 트랙 순)와 `preview.skippedClips`(잠긴/음소거 클립)로 제외 사유가 기록된다.
+- **아이콘 중심 UI**: `preview.visual`은 텍스트 없이 `mode: 'icon'`, `showText: false`, `playhead`·`waveform` 하이라이트 힌트와 `highlights`만 제공한다. 스크럽 중에는 재생 헤드와 파형 강조만 렌더한다.
+- **AI/API**: `executeScrubAudioCommand(input, { op, params })`의 `scrub.create | scrub.begin | scrub.move | scrub.end | scrub.cancel | scrub.preview`(짧은 이름 허용)와 `runScrubAudioRecipe(input, steps)`로 UI와 같은 판정을 실행한다.
+- **플랫폼 경계**: 코어에 OS 분기·경로·인코더·단축키 의존 없음. `SCRUB_AUDIO_PLATFORM = { target: 'darwin', timeUnit: 'seconds', macOnly: [], dependencies: [] }`로 맥 기준임을 명시했으며 맥 전용 부분은 없다. 포인터 좌표→시간 변환·오디오 재생/정지·`now` 주입은 호스트 어댑터 계층에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BL — 본체 연결 지점
 
 기준: 배치 BK(`cb/integrate-20261219-bk`, HEAD `5c6cdda`, BK 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(미디어 풀 사용 중 표시·미사용 미디어 정리 안내, 타임라인 드롭 삽입 위치 표시)를 중복 없이 합쳤다.

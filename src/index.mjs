@@ -259,3 +259,7 @@ export * as clipBookmark from './modules/clip-bookmark.mjs';
 // Batch BL integration: completed modules not present in A~BK.
 export * as mediaPoolUnusedIndicator from './modules/media-pool-unused-indicator.mjs';
 export * as timelineDropInsertIndicator from './modules/timeline-drop-insert-indicator.mjs';
+
+// Batch BM integration: completed modules not present in A~BL.
+export * as clipAttributeResetBatch from './modules/clip-attribute-reset-batch.mjs';
+export * as timelineScrubAudioPreview from './modules/timeline-scrub-audio-preview.mjs';
