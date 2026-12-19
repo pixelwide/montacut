@@ -3,58 +3,130 @@ import assert from 'node:assert/strict';
 import * as index from '../src/index.mjs';
 
 const namespaces = [
+  'adjustmentLayer',
+  'aiCandidateReview',
+  'aiCursor',
+  'aiLiveView',
   'aiRecipePatchApply',
+  'anchorPoint',
+  'audioChannelMapping',
   'audioChannelSwapMono',
+  'audioCompressorRatio',
+  'audioDeesser',
+  'audioEqDynamics',
   'audioFadeCurve',
+  'audioMixerPanel',
+  'audioNoiseGate',
+  'autoReframe',
   'autobackupRestorePoint',
   'autosaveRecoveryPrompt',
+  'beatSync',
+  'blendOpacity2',
+  'blurStrength',
+  'chromaKey',
+  'clipAlignDistribute',
   'clipBlendMode',
   'clipCropAspectLock',
+  'clipDuplicateArray',
+  'clipGainEnvelope',
+  'clipLinkGroup',
+  'clipMetadataTag',
   'clipOpacityKeyframe',
+  'clipPosterFrame',
   'clipRename',
+  'clipReplace',
+  'clipSelection',
+  'clipSlipSlide',
+  'clipSlipSlideTrim',
   'clipSpeedPitchKeep',
   'clipSpeedRamp',
   'clipSpeedRipplePush',
+  'clipSplitMerge',
+  'clipTrimRipple',
   'clipVolumeKeyframe',
   'clipZoomPanKeyframe',
+  'colorGrade',
+  'colorHslSelective',
+  'colorPanel',
+  'colorPreset',
+  'colorTemperatureTint',
   'colorWheelLgg',
+  'commandPalette',
+  'cropSafeareaOverlay',
+  'cropTransform',
+  'denoise',
+  'detachAudio',
+  'effectStackPanel',
   'emptyProjectImportCta',
   'exportAudioOnlyFormat',
   'exportDiskSpacePreflight',
   'exportHistory',
   'exportPreflightMissingMedia',
+  'exportQueue',
   'exportQueuePauseResume',
   'exportSizeBitrateEstimate',
   'exportSnapshotEditLock',
   'exportSubtitleSidecar',
   'exportVerifyOpen',
+  'frameExtract',
   'frameStepTimecodeJump',
+  'freezeReverse',
+  'gifExport',
   'iconToolbar',
   'importDuplicate',
   'importFailureRetry',
   'importLargeFileProgress',
+  'inspectorProperty',
+  'jlCut',
+  'keyframeCopyPaste',
+  'keyframeEdit',
+  'lensCorrection',
+  'loudnessNormalize',
+  'magneticSnap',
+  'maskEdit',
+  'mediaBinSortFilter',
   'mediaImportDuplicateChoice',
+  'mediaImportQueue',
   'mediaPoolSmartCollection',
   'mediaPoolUnusedCleanup',
+  'mediaRelink',
+  'motionTracking',
+  'multicamSwitch',
+  'nestedCompound',
+  'outputFormat',
   'panelDensity',
+  'pasteAttributes',
   'playbackDeleteClip',
   'playbackDropResume',
+  'playheadPreviewControl',
   'previewAdaptiveQuality',
+  'previewPlaybackQuality',
   'previewPlaybackSpeed',
   'previewPlaybackSpeedStep',
+  'privacyBlurTrack',
   'projectBackupRestore',
   'projectCanvasResizeReframe',
+  'projectMediaConsolidate',
   'projectMediaRelativePath',
   'projectNotesPanel',
   'projectSaveConflict',
+  'projectSnapshot',
   'projectTemplateSaveApply',
+  'rangeLiftExtract',
   'recentProjectRecoveryBanner',
   'recentProjects',
+  'renderCacheRange',
   'renderCancelCleanup',
   'renderFailRetry',
   'renderFrameDropReport',
+  'safeAreaGuide',
+  'safeMarginGuides',
   'saveConflictRecovery',
+  'sceneDetectSplit',
+  'scopeHistogram',
   'sessionRestoreView',
+  'shortcutKeymap',
+  'silenceTrim',
   'soundAlignAbPreview',
   'soundAlignBatchProgress',
   'soundAlignBatchUndo',
@@ -64,18 +136,51 @@ const namespaces = [
   'soundAlignPreviewRange',
   'soundAlignUndo',
   'sourceMonitorInoutInsert',
+  'speedRamp',
+  'splitPipLayout',
+  'stabilizer',
+  'stabilizer2',
+  'sticker',
+  'styleLook',
+  'subtitleEdit',
   'subtitleFontSizeBulk',
   'subtitleImportOffset',
+  'subtitleLinebreak',
+  'subtitleSpeakerLabel',
   'subtitleStyleBatch',
+  'subtitleStylePreset',
+  'subtitleTimingShift',
+  'templateLibrary',
+  'textCounterRoll',
+  'textEdit',
+  'textGradientFill',
+  'textKerningLeading',
+  'textShadowOutline',
   'textStylePresetApply',
+  'textTypingAnim',
   'timelineBatchTrimGap',
   'timelineClipDragMove',
   'timelineClipDurationBadgeGap',
   'timelineDragEdgeAutoscroll',
   'timelineGapFindNav',
+  'timelineLoopPlayback',
+  'timelineMinimap',
+  'timelineRulerGrid',
   'timelineScrollFollowPlayhead',
   'timelineSearchJump',
   'timelineSplitAtPlayheadBatch',
+  'timelineThumbWave',
+  'timelineThumbWave2',
+  'timelineZoomScroll',
+  'trackHeader',
+  'trackHeaderControl',
+  'trackLockMuteSoloBulk',
+  'trackNameColorBulk',
+  'transitionDurationDrag',
+  'transitionPlan',
+  'transitionUi',
+  'voiceoverRecord',
+  'workspaceDock2',
 ];
 
 test('exposes every integrated module under its namespace', () => {
@@ -723,4 +828,529 @@ test('clip rename namespace plans and applies batch clip renames', () => {
     'Scene 02 - 인트로',
     'Scene 01 - 댄스',
   ]);
+});
+
+test('adjustmentLayer namespace exports module API', () => {
+  const M = index.adjustmentLayer;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('aiCandidateReview namespace exports module API', () => {
+  const M = index.aiCandidateReview;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('aiCursor namespace exports module API', () => {
+  const M = index.aiCursor;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('aiLiveView namespace exports module API', () => {
+  const M = index.aiLiveView;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('anchorPoint namespace exports module API', () => {
+  const M = index.anchorPoint;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioChannelMapping namespace exports module API', () => {
+  const M = index.audioChannelMapping;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioCompressorRatio namespace exports module API', () => {
+  const M = index.audioCompressorRatio;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioDeesser namespace exports module API', () => {
+  const M = index.audioDeesser;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioEqDynamics namespace exports module API', () => {
+  const M = index.audioEqDynamics;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioMixerPanel namespace exports module API', () => {
+  const M = index.audioMixerPanel;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioNoiseGate namespace exports module API', () => {
+  const M = index.audioNoiseGate;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('autoReframe namespace exports module API', () => {
+  const M = index.autoReframe;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('beatSync namespace exports module API', () => {
+  const M = index.beatSync;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('blendOpacity2 namespace exports module API', () => {
+  const M = index.blendOpacity2;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('blurStrength namespace exports module API', () => {
+  const M = index.blurStrength;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('chromaKey namespace exports module API', () => {
+  const M = index.chromaKey;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipAlignDistribute namespace exports module API', () => {
+  const M = index.clipAlignDistribute;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipDuplicateArray namespace exports module API', () => {
+  const M = index.clipDuplicateArray;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipGainEnvelope namespace exports module API', () => {
+  const M = index.clipGainEnvelope;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipLinkGroup namespace exports module API', () => {
+  const M = index.clipLinkGroup;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipMetadataTag namespace exports module API', () => {
+  const M = index.clipMetadataTag;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipPosterFrame namespace exports module API', () => {
+  const M = index.clipPosterFrame;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipSelection namespace exports module API', () => {
+  const M = index.clipSelection;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipSlipSlideTrim namespace exports module API', () => {
+  const M = index.clipSlipSlideTrim;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipSlipSlide namespace exports module API', () => {
+  const M = index.clipSlipSlide;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipSplitMerge namespace exports module API', () => {
+  const M = index.clipSplitMerge;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipTrimRipple namespace exports module API', () => {
+  const M = index.clipTrimRipple;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipReplace namespace exports module API', () => {
+  const M = index.clipReplace;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('colorGrade namespace exports module API', () => {
+  const M = index.colorGrade;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('colorHslSelective namespace exports module API', () => {
+  const M = index.colorHslSelective;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('colorPanel namespace exports module API', () => {
+  const M = index.colorPanel;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('colorPreset namespace exports module API', () => {
+  const M = index.colorPreset;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('colorTemperatureTint namespace exports module API', () => {
+  const M = index.colorTemperatureTint;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('commandPalette namespace exports module API', () => {
+  const M = index.commandPalette;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('cropSafeareaOverlay namespace exports module API', () => {
+  const M = index.cropSafeareaOverlay;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('cropTransform namespace exports module API', () => {
+  const M = index.cropTransform;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('denoise namespace exports module API', () => {
+  const M = index.denoise;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('detachAudio namespace exports module API', () => {
+  const M = index.detachAudio;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('effectStackPanel namespace exports module API', () => {
+  const M = index.effectStackPanel;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('exportQueue namespace exports module API', () => {
+  const M = index.exportQueue;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('frameExtract namespace exports module API', () => {
+  const M = index.frameExtract;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('freezeReverse namespace exports module API', () => {
+  const M = index.freezeReverse;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('gifExport namespace exports module API', () => {
+  const M = index.gifExport;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('inspectorProperty namespace exports module API', () => {
+  const M = index.inspectorProperty;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('jlCut namespace exports module API', () => {
+  const M = index.jlCut;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('keyframeCopyPaste namespace exports module API', () => {
+  const M = index.keyframeCopyPaste;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('keyframeEdit namespace exports module API', () => {
+  const M = index.keyframeEdit;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('lensCorrection namespace exports module API', () => {
+  const M = index.lensCorrection;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('loudnessNormalize namespace exports module API', () => {
+  const M = index.loudnessNormalize;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('magneticSnap namespace exports module API', () => {
+  const M = index.magneticSnap;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('maskEdit namespace exports module API', () => {
+  const M = index.maskEdit;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('mediaBinSortFilter namespace exports module API', () => {
+  const M = index.mediaBinSortFilter;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('mediaImportQueue namespace exports module API', () => {
+  const M = index.mediaImportQueue;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('mediaRelink namespace exports module API', () => {
+  const M = index.mediaRelink;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('motionTracking namespace exports module API', () => {
+  const M = index.motionTracking;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('multicamSwitch namespace exports module API', () => {
+  const M = index.multicamSwitch;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('nestedCompound namespace exports module API', () => {
+  const M = index.nestedCompound;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('outputFormat namespace exports module API', () => {
+  const M = index.outputFormat;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('pasteAttributes namespace exports module API', () => {
+  const M = index.pasteAttributes;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('playheadPreviewControl namespace exports module API', () => {
+  const M = index.playheadPreviewControl;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('previewPlaybackQuality namespace exports module API', () => {
+  const M = index.previewPlaybackQuality;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('privacyBlurTrack namespace exports module API', () => {
+  const M = index.privacyBlurTrack;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('projectMediaConsolidate namespace exports module API', () => {
+  const M = index.projectMediaConsolidate;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('projectSnapshot namespace exports module API', () => {
+  const M = index.projectSnapshot;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('rangeLiftExtract namespace exports module API', () => {
+  const M = index.rangeLiftExtract;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('renderCacheRange namespace exports module API', () => {
+  const M = index.renderCacheRange;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('safeAreaGuide namespace exports module API', () => {
+  const M = index.safeAreaGuide;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('safeMarginGuides namespace exports module API', () => {
+  const M = index.safeMarginGuides;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('sceneDetectSplit namespace exports module API', () => {
+  const M = index.sceneDetectSplit;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('scopeHistogram namespace exports module API', () => {
+  const M = index.scopeHistogram;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('shortcutKeymap namespace exports module API', () => {
+  const M = index.shortcutKeymap;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('silenceTrim namespace exports module API', () => {
+  const M = index.silenceTrim;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('speedRamp namespace exports module API', () => {
+  const M = index.speedRamp;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('splitPipLayout namespace exports module API', () => {
+  const M = index.splitPipLayout;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('stabilizer namespace exports module API', () => {
+  const M = index.stabilizer;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('stabilizer2 namespace exports module API', () => {
+  const M = index.stabilizer2;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('sticker namespace exports module API', () => {
+  const M = index.sticker;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('styleLook namespace exports module API', () => {
+  const M = index.styleLook;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('subtitleEdit namespace exports module API', () => {
+  const M = index.subtitleEdit;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('subtitleLinebreak namespace exports module API', () => {
+  const M = index.subtitleLinebreak;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('subtitleSpeakerLabel namespace exports module API', () => {
+  const M = index.subtitleSpeakerLabel;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('subtitleStylePreset namespace exports module API', () => {
+  const M = index.subtitleStylePreset;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('subtitleTimingShift namespace exports module API', () => {
+  const M = index.subtitleTimingShift;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('templateLibrary namespace exports module API', () => {
+  const M = index.templateLibrary;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('textCounterRoll namespace exports module API', () => {
+  const M = index.textCounterRoll;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('textEdit namespace exports module API', () => {
+  const M = index.textEdit;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('textGradientFill namespace exports module API', () => {
+  const M = index.textGradientFill;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('textKerningLeading namespace exports module API', () => {
+  const M = index.textKerningLeading;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('textShadowOutline namespace exports module API', () => {
+  const M = index.textShadowOutline;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('textTypingAnim namespace exports module API', () => {
+  const M = index.textTypingAnim;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineLoopPlayback namespace exports module API', () => {
+  const M = index.timelineLoopPlayback;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineMinimap namespace exports module API', () => {
+  const M = index.timelineMinimap;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineRulerGrid namespace exports module API', () => {
+  const M = index.timelineRulerGrid;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineThumbWave namespace exports module API', () => {
+  const M = index.timelineThumbWave;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineZoomScroll namespace exports module API', () => {
+  const M = index.timelineZoomScroll;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('trackHeaderControl namespace exports module API', () => {
+  const M = index.trackHeaderControl;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('trackHeader namespace exports module API', () => {
+  const M = index.trackHeader;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('trackLockMuteSoloBulk namespace exports module API', () => {
+  const M = index.trackLockMuteSoloBulk;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('trackNameColorBulk namespace exports module API', () => {
+  const M = index.trackNameColorBulk;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('transitionDurationDrag namespace exports module API', () => {
+  const M = index.transitionDurationDrag;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('transitionPlan namespace exports module API', () => {
+  const M = index.transitionPlan;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('transitionUi namespace exports module API', () => {
+  const M = index.transitionUi;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('voiceoverRecord namespace exports module API', () => {
+  const M = index.voiceoverRecord;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('workspaceDock2 namespace exports module API', () => {
+  const M = index.workspaceDock2;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineThumbWave2 namespace exports module API', () => {
+  const M = index.timelineThumbWave2;
+  assert.ok(M && Object.keys(M).length > 0);
 });

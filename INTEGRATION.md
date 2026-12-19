@@ -54,3 +54,117 @@
   `find`/`replace`, `startIndex`/`step`, `orderBy: 'start'`, `selectedIds`, `dedupe`.
   요약은 `summarizePlan(plan)`.
 - **플랫폼 경계**: 순수 함수, 플랫폼 의존 없음(한글 등 유니코드 유지, 파일시스템 안전 이름 정리만 수행).
+
+## 배치 AX 신규 모듈 본체 연결 지점 (105개)
+
+- 기준: 배치 AW(`cb/integrate-20261219-aw`)에 A~AW 미통합 완료 모듈 105개를 추가했다.
+- 각 모듈의 전체 계약·세부 연결 지점은 `docs/modules/<문서>`에 원본 `INTEGRATION.md`를 바이트 동일하게 보존했다.
+- 모든 신규 모듈은 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이며, 경로·인코더·단축키는 호스트 어댑터 경계에 둔다. 맥 기준 개발 원칙에 따라 Windows/Linux 빌드·테스트는 수행하지 않는다.
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 (`src/modules/`) | 보존 문서 (`docs/modules/`) | 본체 연결 지점 요약 |
+| --- | --- | --- | --- |
+| `adjustmentLayer` | `adjustment-layer-ui.mjs` | `adjustment-layer-ui.md` | 타임라인 상태에 `adjustmentLayerState`(직렬화 가능)를 보관하고, 모든 변경은 반환된 `state`로 교체. |
+| `aiCandidateReview` | `ai-candidate-review-ui.mjs` | `ai-candidate-review-ui.md` | **UI 렌더링**: `getSessionView(session)`의 `candidates[]`(`decision`, `conflicts`, `lockedForReplace`)와 `confirmed`를 그대로 바인딩. 뷰는 스냅샷이며 상태를 변경하지 않음. |
+| `aiCursor` | `ai-cursor-plan.mjs` | `ai-cursor-plan.md` | 캔버스 크기는 미리보기/플레이어 뷰포트 크기를 그대로 전달합니다(좌표계 일치 필수). |
+| `aiLiveView` | `ai-live-view-plan.mjs` | `ai-live-view-plan.md` | 클립 목록: 타임라인 클립의 `id`, `startSec`, `durationSec`, `sourceInSec`, `sourceOutSec`, `speed` |
+| `anchorPoint` | `anchor-point-ui.mjs` | `anchor-point-ui.md` | 클립 속성 패널: 프리셋 9버튼 + 좌표 입력 → `normalizeAnchor` → `applyAnchorChange`. |
+| `audioChannelMapping` | `audio-channel-mapping-ui.mjs` | `audio-channel-mapping-ui.md` | **클립/시퀀스 모델**: 클립(또는 시퀀스) 오디오 메타에 `mapping` 필드로 직렬화 상태 저장. |
+| `audioCompressorRatio` | `audio-compressor-ratio-ui.mjs` | `audio-compressor-ratio-ui.md` | INTEGRATION — audio-compressor-ratio-ui |
+| `audioDeesser` | `audio-deesser-ui.mjs` | `audio-deesser-ui.md` | DOM·오디오 노드에 의존하지 않는 ESM 순수 모듈. 본체에서는 UI 상태와 오디오 처리 루프 사이의 어댑터로만 연결한다. |
+| `audioEqDynamics` | `audio-eq-dynamics-ui.mjs` | `audio-eq-dynamics-ui.md` | **저장/복원**: 클립·트랙 설정을 `serializeState`/`deserializeState`로 저장. 스키마 버전(`SCHEMA_VERSION`) 불일치는 `RangeError`. |
+| `audioMixerPanel` | `audio-mixer-panel.mjs` | `audio-mixer-panel.md` | **믹서 상태 소스**: 트랙 배열을 `createMixerState({ tracks, masterVolumeDb })`로 정규화하거나 동일 shape(`id, name, volumeDb, pan, muted, solo`) 유지. 트랙 추가/삭제는 호스트 스토어가 담당. |
+| `audioNoiseGate` | `audio-noise-gate-ui.mjs` | `audio-noise-gate-ui.md` | 오디오 노이즈 게이트 UI 모듈 통합 노트 |
+| `autoReframe` | `auto-reframe-ui.mjs` | `auto-reframe-ui.md` | DOM/프레임워크 의존 없음. UI는 `createRecipe`/`serializeRecipe`로 레시피를 저장하고, 렌더·미리보기 루프는 `planAutoReframe` 결과의 `frames[i].window`(픽셀 x/y/width/height)를 그대로 사용한다. |
+| `beatSync` | `beat-sync.mjs` | `beat-sync.md` | 본체에서는 아래 두 지점에만 연결하면 된다. |
+| `blendOpacity2` | `blend-opacity-ui.mjs` | `blend-opacity-ui.md` | **속성 패널**: `describeCapabilities()`로 모드/그룹/기본값/명령 목록을 받아 셀렉트·슬라이더를 렌더링한다. |
+| `blurStrength` | `blur-strength-ui.mjs` | `blur-strength-ui.md` | **UI control -> state**: `normalizeSettings({ radius, kind, angle })` or `applyPreset(name, overrides)`. Use `validateSettings(raw)` to surface field errors before sav... |
+| `chromaKey` | `chroma-key-plan.mjs` | `chroma-key-plan.md` | 테스트는 `./chroma-key-plan.mjs` 상대 import 이므로 두 파일의 상대 위치를 유지. |
+| `clipAlignDistribute` | `clip-align-distribute-ui.mjs` | `clip-align-distribute-ui.md` | 타임라인 다중 선택 상태(`selectedIds`, `clips`, `playhead`)를 그대로 넘겨 `runRecipe` 또는 `compute*` 호출. |
+| `clipDuplicateArray` | `clip-duplicate-array-ui.mjs` | `clip-duplicate-array-ui.md` | UI 복제 다이얼로그/단축키: 옵션을 `validateDuplicateOptions`로 검증해 필드별 에러 표시. |
+| `clipGainEnvelope` | `clip-gain-envelope-ui.mjs` | `clip-gain-envelope-ui.md` | 클립 상태에는 `gainEnvelope` 같은 별도 키로 보관한다. 기존 오디오 페이드 곡선 핸들·믹서 |
+| `clipLinkGroup` | `clip-link-group-ui.mjs` | `clip-link-group-ui.md` | **상태 보관**: `createLinkState()`, `createGroupState()`로 초기 상태를 만들고 각 명령의 반환 상태로 교체합니다. |
+| `clipMetadataTag` | `clip-metadata-tag-ui.mjs` | `clip-metadata-tag-ui.md` | **클립 로드/저장**: `normalizeClips(clips)`로 읽기 정규화, `serializeClips`/`deserializeClips`로 저장·복원(스키마 `version: 1`). |
+| `clipPosterFrame` | `clip-poster-frame-ui.mjs` | `clip-poster-frame-ui.md` | **클립 모델/스토어**: 클립별 `start`/`end`는 `{ id, start, end }` 형태로 전달. 상태는 프로젝트 타임라인 스토어(또는 클립 메타데이터)에 저장하고, 실행취소 스택에는 각 연산이 반환한 `inverse` 토큰을 푸시한다. |
+| `clipSelection` | `clip-selection.mjs` | `clip-selection.md` | **상태 보관**: 타임라인 컴포넌트가 `createSelectionState()`로 초기 state를 만들고, 각 명령의 `result.state`로 교체합니다. |
+| `clipSlipSlideTrim` | `monta-clip-slip-slide-trim-ui-prep.mjs` | `monta-clip-slip-slide-trim-ui-prep.md` | Surface `reason` directly in the reject toast; `clamped` can drive a boundary-hint UI state. |
+| `clipSlipSlide` | `slip-slide-ui.mjs` | `slip-slide-ui.md` | 편집 UI 핸들 드래그: `slip(state, clipIndex, delta)` / `slide(state, clipIndex, delta)`. |
+| `clipSplitMerge` | `clip-split-merge-ui.mjs` | `clip-split-merge-ui.md` | 잠금 기본 정책은 `'reject'`. `lockedPolicy: 'skip'`은 대상이 잠겼으면 `{ skipped: true, reason, state(원본 복사), inverse: null }`을 반환하므로 `inverse`가 없는 결과는 되돌리기 스택에 넣지 않는다. |
+| `clipTrimRipple` | `clip-trim-ripple.mjs` | `clip-trim-ripple.md` | **드래그 이동(pointermove)**: `updateTrim(session, { delta })` — `delta`는 드래그 시작점 기준 누적 초. 원본 스냅샷에서 매번 재계산하므로 드리프트 없음. 반환된 `session.timeline`으로 미리보기 렌더. |
+| `clipReplace` | `clip-replace.mjs` | `clip-replace.md` | **소스 교체 액션 핸들러** (클립 교체 UI/커맨드 진입점) |
+| `colorGrade` | `color-grade-plan.mjs` | `color-grade-plan.md` | 테스트는 `./color-grade-plan.mjs` 상대 import 이므로 두 파일의 상대 위치를 유지. |
+| `colorHslSelective` | `color-hsl-selective-ui.mjs` | `color-hsl-selective-ui.md` | **UI 패널 상태**: `createDefaultState()`를 초기 상태로 두고, 슬라이더 변경 시 `setSelectiveColorBand(state, band, patch)` 결과로 교체한다(불변 갱신). |
+| `colorPanel` | `color-panel-ui.mjs` | `color-panel-ui.md` | `color-panel-ui.mjs` → 본체 모듈 디렉터리(예: `scripts/color/` 또는 UI 상태 모듈 옆) |
+| `colorPreset` | `color-preset-plan.mjs` | `color-preset-plan.md` | 테스트는 `./color-preset-plan.mjs` 상대 import 이므로 두 파일의 상대 위치를 유지. |
+| `colorTemperatureTint` | `color-temperature-tint-ui.mjs` | `color-temperature-tint-ui.md` | color-temperature-tint-ui 통합 메모 |
+| `commandPalette` | `command-palette-ui.mjs` | `command-palette-ui.md` | 순수 ES 모듈(`command-palette-ui.mjs`) — DOM/단축키/클립 연산 없음. 본체에서는 상태를 보관하고 렌더링·키맵·실행만 연결한다. |
+| `cropSafeareaOverlay` | `crop-safearea-overlay-ui.mjs` | `crop-safearea-overlay-ui.md` | **오버레이 캔버스/레이어**: `SAFE_AREA_PRESETS[state.safeArea].occluded`를 가림 영역으로 그리고, 자막·텍스트 요소는 `findSafeAreaCollisions`로 겹침 경고 표시. |
+| `cropTransform` | `crop-transform-ui.mjs` | `crop-transform-ui.md` | `planHandleDrag(state, { handle, pointer, modifiers }, { pointerSpace, preview })` |
+| `denoise` | `denoise-ui.mjs` | `denoise-ui.md` | denoise-ui 통합 메모 |
+| `detachAudio` | `detach-audio-ui.mjs` | `detach-audio-ui.md` | 클립 선택 상태 → `clipIds` (영상 클립만 분리 대상) |
+| `effectStackPanel` | `effect-stack-panel-ui.mjs` | `effect-stack-panel-ui.md` | effect-stack-panel-ui 통합 가이드 |
+| `exportQueue` | `export-queue-ui.mjs` | `export-queue-ui.md` | **큐 화면 렌더링**: `deriveQueueView(queue)` → `{ summary, overall, items }` |
+| `frameExtract` | `frame-extract-ui.mjs` | `frame-extract-ui.md` | `frame-extract-ui.mjs`는 DOM·디코딩·파일 I/O가 없는 순수 모듈이다. 본체에서는 UI 입력을 요청 객체로 만들고, 계획을 화면에 표시한 뒤, 실제 디코딩/저장 결과를 상태 전이로 반영한다. |
+| `freezeReverse` | `freeze-reverse-ui.mjs` | `freeze-reverse-ui.md` | `freeze-reverse-ui.mjs`는 DOM·디코딩·I/O가 없는 순수 ES 모듈이다. 모든 좌표는 **클립 기준 0-based 정수 프레임**, 구간은 반열림 `[start, end)`이다. 본체 수정은 하지 않았고 연결 지점만 정리한다. |
+| `gifExport` | `gif-export.mjs` | `gif-export.md` | 의존성 없음(`gif-export.mjs`는 순수 함수만 export). |
+| `inspectorProperty` | `inspector-property-ui.mjs` | `inspector-property-ui.md` | 인스펙터 UI와 AI 명령 핸들러가 같은 API를 그대로 호출할 수 있습니다. 입력 객체는 변경하지 않습니다. |
+| `jlCut` | `jl-cut-ui.mjs` | `jl-cut-ui.md` | 컷 경계 드래그/키보드/레시피 → `applyCut`/`nudgeCut`/`invertCut`/`releaseCut` 호출, 결과 `state`를 스토어에 반영하고 `inverse`를 undo 스택에 push. |
+| `keyframeCopyPaste` | `keyframe-copy-paste-ui.mjs` | `keyframe-copy-paste-ui.md` | 타임라인/키프레임 패널의 복사 액션에서 선택 키프레임 배열과 속성 필터를 `createClipboard(keyframes, { properties, sourceClipId })`로 전달. |
+| `keyframeEdit` | `keyframe-edit-ui.mjs` | `keyframe-edit-ui.md` | 그래프 에디터 UI와 AI 명령 핸들러가 같은 API를 그대로 호출할 수 있습니다. |
+| `lensCorrection` | `lens-correction-ui.mjs` | `lens-correction-ui.md` | 클립 설정: `createInitialSettings()`로 초기화, 프로파일은 `applyProfile(current, name)`, 세부 조정은 `patchSettings(current, patch)` 결과의 `settings`를 클립 스토어에 저장. |
+| `loudnessNormalize` | `loudness-normalize-ui.mjs` | `loudness-normalize-ui.md` | loudness-normalize-ui 통합 메모 |
+| `magneticSnap` | `magnetic-snap.mjs` | `magnetic-snap.md` | `candidates`: 플레이헤드, 각 클립의 `clip-start`/`clip-end`, 마커를 `{ kind, time, id? }` 배열로 전달. 매 이동마다 최신 목록을 넘긴다. |
+| `maskEdit` | `mask-edit-ui.mjs` | `mask-edit-ui.md` | 마스크 편집 UI 모듈 통합 메모 |
+| `mediaBinSortFilter` | `media-bin-sort-filter-ui.mjs` | `media-bin-sort-filter-ui.md` | media-bin-sort-filter-ui 통합 노트 |
+| `mediaImportQueue` | `media-import-queue-ui.mjs` | `media-import-queue-ui.md` | **가져오기 화면 상태 저장소** |
+| `mediaRelink` | `media-relink-ui.mjs` | `media-relink-ui.md` | 차단 처리: `project: { locked, readOnly }`를 넘기면 `locked` → `LOCKED_PROJECT`, `readOnly` → `READ_ONLY`로 모든 변경 액션이 비활성화되고 배치 결과는 항목별 `failed`로 반환된다. |
+| `motionTracking` | `motion-tracking-ui.mjs` | `motion-tracking-ui.md` | **상태 보관**: 편집 세션의 프로젝트 상태에 `tracking` 슬롯으로 `createState()` 결과를 저장. 모든 변경 함수는 `{ state, inverse }`를 반환하므로 반환된 `state`로 교체. |
+| `multicamSwitch` | `multicam-switch-ui.mjs` | `multicam-switch-ui.md` | **그룹 생성/복원**: 프로젝트 로드 시 `createMulticamGroup(raw)` 호출. 사전 검증이 필요하면 `validateMulticamGroup(raw)`로 `{ valid, errors }` 확인. 각도 활성/음소거/오프셋 변경은 `setAngleState(group, id, pa... |
+| `nestedCompound` | `nested-compound-ui.mjs` | `nested-compound-ui.md` | **초기 상태**: `createState(clips, { maxDepth, bounds })` — 클립은 프레임 정수로 전달. |
+| `outputFormat` | `output-format-settings.mjs` | `output-format-settings.md` | 화면 진입 시 `createOutputFormatStore(savedSettingsOrSerializedString)` 생성. |
+| `pasteAttributes` | `paste-attributes-ui.mjs` | `paste-attributes-ui.md` | **복사 액션(인스펙터/클립 컨텍스트 메뉴)**: 현재 클립을 `createBundleFromClip(clip)`으로 묶음화하고, 사용자가 체크한 범주는 `setCategoryIncluded`로 반영합니다. |
+| `playheadPreviewControl` | `playhead-preview-control.mjs` | `playhead-preview-control.md` | **컨트롤러 생성**: 타임라인 duration/fps가 확정되는 시점에 `createPlayheadPreviewControl({ duration, fps, loop, position, speed, state })`. |
+| `previewPlaybackQuality` | `playback-quality-ui.mjs` | `playback-quality-ui.md` | DOM/프레임워크 의존 없는 순수 상태 모듈. 본체에서는 상태를 보관하고 결과만 렌더링/디코더에 전달한다. |
+| `privacyBlurTrack` | `privacy-blur-track-ui.mjs` | `privacy-blur-track-ui.md` | **타임라인 프레임 렌더러** |
+| `projectMediaConsolidate` | `project-media-consolidate-ui.mjs` | `project-media-consolidate-ui.md` | project-media-consolidate-ui 통합 노트 |
+| `projectSnapshot` | `project-snapshot-ui.mjs` | `project-snapshot-ui.md` | 스냅샷 목록 렌더: `sortSnapshots` / `groupSnapshotsByDate` 결과를 그대로 그림. |
+| `rangeLiftExtract` | `range-lift-extract-ui.mjs` | `range-lift-extract-ui.md` | 타임라인 상태를 `{ tracks: [{ id, locked?, clips: [{ id, start, end, linkId? }] }] }` 형태로 전달한다. 클립은 반열린 구간 `[start, end)`(정수 프레임)이며, 기존 클립 메타 필드는 그대로 보존된다. |
+| `renderCacheRange` | `render-cache-range-ui.mjs` | `render-cache-range-ui.md` | INTEGRATION — render-cache-range-ui |
+| `safeAreaGuide` | `safe-area-guide-ui.mjs` | `safe-area-guide-ui.md` | **프리뷰 렌더러**: `computeOverlayGeometry({ canvas, preview, state })` 결과의 `overlays[kind]`를 SVG/Canvas 오버레이 레이어에 그림. |
+| `safeMarginGuides` | `monta-safe-margin-guides-ui.mjs` | `monta-safe-margin-guides-ui.md` | Integration (monta-safe-margin-guides-ui) |
+| `sceneDetectSplit` | `scene-detect-split-ui.mjs` | `scene-detect-split-ui.md` | scene-detect-split-ui 통합 메모 |
+| `scopeHistogram` | `scope-histogram-ui.mjs` | `scope-histogram-ui.md` | 미리보기 옆 스코프 패널의 **표시 설정/통계 계산 전용** 순수 모듈. 색보정 패널의 조정 값은 다루지 않는다. |
+| `shortcutKeymap` | `shortcut-keymap-ui.mjs` | `shortcut-keymap-ui.md` | **단축키 설정 화면**: `createKeymapState(commands)`로 초기 상태 생성 → `searchBindings`로 목록 렌더 → `captureCombo`로 캡처 검증 → 충돌 시 `getConflict`/`findConflicts`로 안내 후 `bindKey(state, id,... |
+| `silenceTrim` | `silence-trim-ui.mjs` | `silence-trim-ui.md` | 오디오 무음 감지 결과 `[{ start, end, level? }]`를 그대로 전달한다. 단위는 호출자 정의(초 또는 프레임), 모든 구간은 반열린 `[start, end)`, 값은 유한한 수·0 이상이어야 한다. |
+| `speedRamp` | `speed-ramp-ui.mjs` | `speed-ramp-ui.md` | **타임라인/렌더러**: `buildLayout` 또는 `getTimelineDuration`/`getTimelineFrameCount`로 출력 길이 산출, |
+| `splitPipLayout` | `split-pip-layout-ui.mjs` | `split-pip-layout-ui.md` | **편집 상태 스토어**: 프로젝트/타임라인 상태에 `layout` 필드를 추가하고 `createLayout`으로 초기화. 변경은 `applyOp(state, op)`로만 수행하고 반환된 `{ state, inverse }`를 히스토리에 push, 되돌리기는 `applyOp(current, inve... |
+| `stabilizer` | `monta-stabilizer-ui-prep.mjs` | `monta-stabilizer-ui-prep.md` | 클립 설정 상태: `DEFAULT_SETTINGS`로 초기화, 프리셋은 `applyPreset`, 세부 조정은 `patchSettings` 결과의 `settings`를 저장. |
+| `stabilizer2` | `monta-stabilizer-ui-prep2.mjs` | `monta-stabilizer-ui-prep2.md` | DOM/프레임워크 의존 없는 순수 모듈. 본체는 상태 객체를 만들어 UI·워커·AI 레시피가 같은 API를 호출하고, 렌더러는 `computeApplication` 결과만 소비한다. |
+| `sticker` | `sticker-plan.mjs` | `sticker-plan.md` | 본체 `scripts/sticker/`로 복사해 쓰는 것을 전제로 한다. 외부 패키지·이미지 다운로드 없음. |
+| `styleLook` | `style-look-plan.mjs` | `style-look-plan.md` | 테스트가 `./style-look-plan.mjs` 를 상대 import 하므로 두 파일의 상대 위치를 유지한다. |
+| `subtitleEdit` | `subtitle-edit-ui.mjs` | `subtitle-edit-ui.md` | 상태 생성: `createState({ cues?, playheadMs?, filter? })` |
+| `subtitleLinebreak` | `subtitle-linebreak-ui.mjs` | `subtitle-linebreak-ui.md` | 자막 편집기 텍스트 필드: 저장 전 `wrapSubtitle(text, { maxCharsPerLine, maxLines, durationSec })` 호출해 `lines`를 줄바꿈 미리보기/적용 값으로 사용. 적용 시 `state.text`를 편집 값에 반영. |
+| `subtitleSpeakerLabel` | `monta-subtitle-speaker-label-ui.mjs` | `monta-subtitle-speaker-label-ui.md` | **Speaker registry state**: keep the frozen state (`{ version, labelsVisible, palette, speakers }`) alongside subtitle cue state; cue `speaker` maps to a speaker `id`. |
+| `subtitleStylePreset` | `subtitle-style-preset-ui.mjs` | `subtitle-style-preset-ui.md` | 자막 스타일 UI: `state.presets`를 목록/편집 폼에 바인딩, 저장 시 `createPreset`/`renamePreset`/`clonePreset` 결과로 교체. |
+| `subtitleTimingShift` | `subtitle-timing-shift-ui.mjs` | `subtitle-timing-shift-ui.md` | 순수 모듈: `subtitle-timing-shift-ui.mjs` (DOM·Node I/O·전역 상태 없음). UI 패널, 편집 스토어, AI API/레시피 핸들러 어디서든 import 가능. |
+| `templateLibrary` | `template-library-ui.mjs` | `template-library-ui.md` | **패널 UI**: `createLibrary(catalog)`로 상태 생성 → `updateQuery`/`queryCatalog`로 목록 렌더링 → `selectTemplate`/`previewTemplate`/`cancelPreview`/`toggleFavorite`/`markUsed`로 상호작... |
+| `textCounterRoll` | `monta-text-counter-roll-ui.mjs` | `monta-text-counter-roll-ui.md` | **에디터 프리뷰 / 렌더러**: 재생 시간으로 진행률 `p = clamp((t - startMs) / durationMs, 0, 1)`을 만든 뒤 `counterText(config, p)` 결과를 텍스트 레이어에 표시. |
+| `textEdit` | `text-edit-session.mjs` | `text-edit-session.md` | **편집 시작** — 클립 더블클릭/편집 버튼에서 `createTextEditSession({ text })` |
+| `textGradientFill` | `text-gradient-fill-ui.mjs` | `text-gradient-fill-ui.md` | DOM/런타임 의존 없는 순수 ES 모듈(`text-gradient-fill-ui.mjs`). 본체에서는 아래 지점만 연결한다. |
+| `textKerningLeading` | `text-kerning-leading-ui.mjs` | `text-kerning-leading-ui.md` | 순수 ESM 모듈(`text-kerning-leading-ui.mjs`)로 DOM/프레임워크 의존이 없다. 브라우저 UI, 워커, Node 테스트, AI 레시피 실행기에서 동일하게 import한다. |
+| `textShadowOutline` | `text-shadow-outline-ui.mjs` | `text-shadow-outline-ui.md` | **스타일 패널(텍스트/자막 인스펙터)**: 슬라이더·색상 입력을 `style`에 바인딩하고, 변경 시 `normalizeStyle`로 보정한 값만 상태에 반영. 그림자 프리셋 버튼은 `listShadowPresets()`로 렌더, 클릭 시 `applyShadowPreset`. |
+| `textTypingAnim` | `text-typing-anim-ui.mjs` | `text-typing-anim-ui.md` | 애니메이션 시작 시 `buildTimeline(cfg)`으로 타임라인 생성(또는 저장된 JSON을 `deserializeTimeline`). |
+| `timelineLoopPlayback` | `loop-playback-ui.mjs` | `loop-playback-ui.md` | 재생 틱마다: `const d = loop.onPlayhead(currentFrame)` → `d.action === 'loop'`이면 플레이어를 `d.nextFrame`으로 시크, `'stop'`이면 정지, `'continue'`면 계속. |
+| `timelineMinimap` | `timeline-minimap-ui.mjs` | `timeline-minimap-ui.md` | **맵 생성**: 타임라인 전체 길이 `duration`, 미니맵 렌더 폭 `width`, 최소 뷰포트 폭 `minViewportMs`로 `createMinimapMap()`을 만든다. 타임라인 길이/리사이즈 시 재생성한다. |
+| `timelineRulerGrid` | `timeline-ruler-grid-ui.mjs` | `timeline-ruler-grid-ui.md` | DOM 의존 없는 순수 모듈. 본체 타임라인의 **눈금자·격자 간격 계산에만** 사용하고, 자석 스냅·줌/스크롤 상태는 본체가 소유한다. |
+| `timelineThumbWave` | `timeline-thumb-wave-layout.mjs` | `timeline-thumb-wave-layout.md` | **클립 렌더러 (타임라인 트랙/클립 컴포넌트)** |
+| `timelineZoomScroll` | `timeline-zoom-scroll.mjs` | `timeline-zoom-scroll.md` | **줌 UI**: 휠·핀치·키보드 이벤트를 그대로 `controller.handleInput(eventLike)`에 넘기거나, `normalizeZoomInput()`으로 정규화한 뒤 `zoomAt`/`zoomAtPlayhead`/`zoomBy`를 호출. 앵커 고정 스크롤 보정은 모듈이 수행한다. |
+| `trackHeaderControl` | `track-header-control.mjs` | `track-header-control.md` | **트랙 상태 소스**: 타임라인 스토어의 트랙 배열을 `createState(tracks)`로 감싸거나 동일 shape(`id, kind, locked, muted, hidden, solo, height, collapsed, expandedHeight`)을 유지. |
+| `trackHeader` | `track-header-ui.mjs` | `track-header-ui.md` | UI(트랙 헤더 컴포넌트)는 `state.tracks`를 렌더하고, 각 버튼 핸들러에서 `toggleFlag`/`renameTrack`/`setHeight`/`setColor`/`moveTrack` 결과의 `state`를 스토어에 커밋. |
+| `trackLockMuteSoloBulk` | `track-lock-mute-solo-bulk-ui.mjs` | `track-lock-mute-solo-bulk-ui.md` | DOM/프레임워크 의존 없는 순수 모듈. 상태는 `{ version, tracks: [{ id, kind, locked, muted, solo, ... }] }`. |
+| `trackNameColorBulk` | `track-name-color-bulk-ui.mjs` | `track-name-color-bulk-ui.md` | 일괄 편집 패널: 입력 변경 시 `previewBulkEdit`로 목록 갱신, 적용 시 `applyBulkEdit` 결과의 `tracks`를 트랙 스토어에 반영하고 `inverse`를 undo 스택에 push. |
+| `transitionDurationDrag` | `transition-duration-drag-ui.mjs` | `transition-duration-drag-ui.md` | `const next = dragDuration(state, e.movementX ?? dx, { snap })` |
+| `transitionPlan` | `transition-plan.mjs` | `transition-plan.md` | 본체 `scripts/transition/`로 복사해 쓰는 것을 전제로 한다. |
+| `transitionUi` | `transition-ui.mjs` | `transition-ui.md` | DOM·프레임워크 의존 없는 순수 모듈. 상태는 `{ [cutId]: TransitionRecord }` 불변 객체이며 |
+| `voiceoverRecord` | `voiceover-record-ui.mjs` | `voiceover-record-ui.md` | **세션 생성**: 녹음 버튼 클릭 시 현재 타임라인/플레이헤드/입력 장치로 `createSession({ id?, targetTrackId, startFrame, inputDeviceId, sampleRate, channels, countdownSec, fps, script })` 호출. 반환 `... |
+| `workspaceDock2` | `workspace-dock-ui.mjs` | `workspace-dock-ui.md` | 편집 화면 컨테이너가 `createState()`로 상태를 보관하고, 레이아웃이 바뀔 때만 다시 렌더한다. |
+| `timelineThumbWave2` | `monta-timeline-thumb-wave-ui-prep2.mjs` | `monta-timeline-thumb-wave-ui-prep2.md` | **타임라인 클립 렌더러** — 클립 박스의 썸네일 스트립과 파형 오버레이를 그리기 직전에 `computeClipOverlayLayout()` 호출. |
