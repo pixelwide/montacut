@@ -65,6 +65,7 @@ const namespaces = [
   'effectStackPanel',
   'emptyProjectImportCta',
   'exportAudioOnlyFormat',
+  'exportCompleteReveal',
   'exportDiskSpacePreflight',
   'exportHistory',
   'exportPreflightMissingMedia',
@@ -96,11 +97,13 @@ const namespaces = [
   'maskEdit',
   'mediaBinSortFilter',
   'mediaImportDuplicateChoice',
+  'mediaImportProgressCancel',
   'mediaImportQueue',
   'mediaPoolSearchFilterSort',
   'mediaPoolSmartCollection',
   'mediaPoolUnusedCleanup',
   'mediaRelink',
+  'missingFontSubstitute',
   'motionTracking',
   'multicamAngleSwitch',
   'multicamSwitch',
@@ -144,6 +147,7 @@ const namespaces = [
   'privacyBlurTrack',
   'projectBackupRestore',
   'projectCanvasResizeReframe',
+  'projectCloseUnsavedDialog',
   'projectMediaConsolidate',
   'projectMediaRelativePath',
   'projectNotesPanel',
@@ -180,6 +184,7 @@ const namespaces = [
   'stabilizer',
   'stabilizer2',
   'sticker',
+  'stillFrameExport',
   'styleLook',
   'subtitleBgboxPadding',
   'subtitleEdit',
@@ -1716,4 +1721,61 @@ test('importCodecSupport namespace evaluates media and summarizes batches', () =
   assert.equal(summary.total, 2);
   assert.equal(summary.readyCount, 1);
   assert.equal(summary.proxyCount, 1);
+});
+
+test('stillFrameExport namespace plans a still frame and media pool clip', () => {
+  const M = index.stillFrameExport;
+  const plan = M.createStillFrameExportPlan({
+    projectName: 'Demo', fps: 30, frame: 45,
+    sourceWidth: 1920, sourceHeight: 1080, addToMediaPool: true,
+  });
+  assert.equal(plan.format, 'png');
+  assert.equal(plan.mediaPool.enabled, true);
+  assert.equal(plan.mediaPool.clip.type, 'still');
+});
+
+test('missingFontSubstitute namespace detects missing fonts and plans substitution', () => {
+  const M = index.missingFontSubstitute;
+  const detected = M.detectMissingFonts({
+    projectFonts: ['Missing Sans'], installedFonts: ['Arial'],
+  });
+  assert.equal(detected.missing.length, 1);
+  const plan = M.buildSubstitutionPlan({
+    projectFonts: ['Missing Sans'], installedFonts: ['Arial'],
+  });
+  assert.equal(plan.status, 'ok');
+});
+
+test('projectCloseUnsavedDialog namespace opens unsaved dialog for dirty project', () => {
+  const M = index.projectCloseUnsavedDialog;
+  const initial = M.createProjectCloseState({ dirty: true });
+  const requested = M.requestProjectClose(initial, { intent: 'close' });
+  assert.equal(requested.phase, M.CLOSE_PHASES.UNSAVED);
+  const model = M.buildCloseDialogModel(requested);
+  assert.equal(model.visible, true);
+});
+
+test('mediaImportProgressCancel namespace tracks progress and cancel plan', () => {
+  const M = index.mediaImportProgressCancel;
+  const state = M.createImportState([
+    { id: 'a', path: '/media/clip-a.mov', sizeBytes: 1000 },
+    { id: 'b', path: '/media/clip-b.mp4', sizeBytes: 3000 },
+  ]);
+  const started = M.startFileImport(state, 'a');
+  const progress = M.computeImportProgress(started);
+  assert.equal(progress.totalFiles, 2);
+  const canceled = M.requestImportCancel(started);
+  assert.equal(canceled.cancelRequested, true);
+});
+
+test('exportCompleteReveal namespace assesses successful export completion', () => {
+  const M = index.exportCompleteReveal;
+  const result = M.assessExportCompletion({
+    exportId: 'exp-1', outcome: 'success', outputPath: '/out/final.mp4',
+    file: { exists: true, sizeBytes: 1572864, durationSec: 65.4 },
+  });
+  assert.equal(result.status, 'completed');
+  const actions = Object.fromEntries(result.actions.map((a) => [a.id, a]));
+  assert.equal(actions.openFile.available, true);
+  assert.equal(actions.revealFolder.available, true);
 });

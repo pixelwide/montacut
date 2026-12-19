@@ -245,3 +245,10 @@ export * as timelineZoomPresetFit from './modules/timeline-zoom-preset-fit.mjs';
 // Batch BH integration: completed modules not present in A~BG.
 export * as workspaceLayoutPreset from './modules/workspace-layout-preset.mjs';
 export * as importCodecSupport from './modules/import-codec-support.mjs';
+
+// Batch BJ integration: completed modules not present in A~BI.
+export * as stillFrameExport from './modules/still-frame-export.mjs';
+export * as missingFontSubstitute from './modules/missing-font-substitute.mjs';
+export * as projectCloseUnsavedDialog from './modules/project-close-unsaved-dialog.mjs';
+export * as mediaImportProgressCancel from './modules/media-import-progress-cancel.mjs';
+export * as exportCompleteReveal from './modules/export-complete-reveal.mjs';

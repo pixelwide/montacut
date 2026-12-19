@@ -1,3 +1,67 @@
+# 몬타컷 통합 배치 BJ — 본체 연결 지점
+
+기준: 배치 BI(`cb/integrate-20261219-bi`, HEAD `b0fc83a`, BI 검수 지적 수정 커밋 포함) 이후 완료된 신규 모듈 5개를 추가했다.
+- `src/modules/` 232개 엔트리, `src/index.mjs` 232개 네임스페이스 export(중복 0), `tests/` 233개 엔트리, `docs/modules/` 232개.
+- 본체 연결 지점은 아래 배치 BJ 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BJ 신규 모듈 (5개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `stillFrameExport` | `src/modules/still-frame-export.mjs` | `docs/modules/still-frame-export.md` |
+| `missingFontSubstitute` | `src/modules/missing-font-substitute.mjs` | `docs/modules/missing-font-substitute.md` |
+| `projectCloseUnsavedDialog` | `src/modules/project-close-unsaved-dialog.mjs` | `docs/modules/project-close-unsaved-dialog.md` |
+| `mediaImportProgressCancel` | `src/modules/media-import-progress-cancel.mjs` | `docs/modules/media-import-progress-cancel.md` |
+| `exportCompleteReveal` | `src/modules/export-complete-reveal.mjs` | `docs/modules/export-complete-reveal.md` |
+
+### 현재 프레임 스틸 이미지 저장 (`stillFrameExport`)
+
+- **진입 지점**: 재생 헤드 위치에서 `createStillFrameExportPlan({ projectName, fps, frame | timecode, sourceWidth, sourceHeight, timelineWidth?, timelineHeight?, format?, quality?, resolutionMode?, transparentBackground?, backgroundColor?, colorSpace?, outputDir?, existingFileNames?, addToMediaPool?, mediaPoolStillDurationSeconds?, platform? })`를 호출해 파일명·포맷·품질·해상도·색공간/알파 안내·미디어 풀 재가져오기 계획을 얻는다. 실제 파일 쓰기·인코딩은 호스트가 `plan`을 받아 수행한다.
+- **아이콘 버튼·토글**: `getStillFrameExportView(stateOrPlan)`의 `icon: "camera"`, `label: "프레임 저장"`, `toggles.transparentBackground.available/enabled`, `toggles.addToMediaPool.enabled`를 그대로 버튼·토글에 연결한다.
+- **파일명·포맷**: `createStillFileName({ projectName, fps, frame | timecode, format, existingFileNames })`가 `프로젝트명_타임코드.ext`와 중복 순번(`_2`, `_3`)을 계산한다. PNG/JPEG(`jpg` 별칭), JPEG 품질 1~100 정수(기본 90), 해상도 `original`/`timeline`/`half`를 지원한다.
+- **색공간·알파 안내**: `getColorAndAlphaGuidance({ format, colorSpace, transparentBackground, backgroundColor })`의 `canPreserveTransparency`·`alphaMode`·`notes`를 안내에 사용한다. PNG+투명 배경만 투명 보존 가능, JPEG는 `backgroundColor`로 합성한다.
+- **미디어 풀 재가져오기**: `addToMediaPool: true`면 `mediaPool.enabled`와 `mediaPool.clip`(`type: "still"`)을 호스트가 저장 완료 후 미디어 풀에 추가한다(기본 길이 5초).
+- **저장/복원·AI**: 상태는 `createStillFrameExportState`로 만들고 `executeStillFrameExportCommand`/`runStillFrameExportRecipe`로 UI와 같은 순수 계산을 호출한다. 명령 타입은 `setProjectName`·`setFormat`·`setQuality`·`setResolution`·`setPosition`·`setTransparentBackground`·`setBackgroundColor`·`setColorSpace`·`setOutputDir`·`setExistingFileNames`·`setAddToMediaPool`·`setMediaPoolStillDuration`이다.
+- **플랫폼 경계**: `PLATFORM_ADAPTERS`/`getPlatformAdapter(platform)`·`joinOutputPath`·`listMacOnlyFeatures()`에 맥 전용 기본값(출력 폴더 `~/Movies/MontaCut/Stills`, 단축키 `Cmd+Shift+S`, 인코더 `imageio-png`/`imageio-jpeg`)을 분리했다. 현재 `mac` 어댑터만 구현, Windows/Linux는 미구현이다.
+
+### 누락 글꼴 대체 안내 (`missingFontSubstitute`)
+
+- **진입 지점**: 프로젝트 열기 시 `detectMissingFonts({ projectFonts, installedFonts, clips? })`로 미설치 글꼴·사용 클립 수(`clipIds`, `clipCount`)·`ui` 아이콘/톤을 산출한다.
+- **대체 후보·계획**: `suggestFontSubstitutes({ projectFonts, installedFonts, clips?, limit? })`로 누락 글꼴별 `suggestions[]`와 `recommended`를 계산하고, `buildSubstitutionPlan({ projectFonts, installedFonts, clips?, choices?, limit? })`로 전체/클립별 대체 적용 계획(`status`/`unresolved`/`ui`)을 만든다.
+- **적용·복원**: 타임라인에는 `applyFontSubstitution(clips, plan)` 결과를 반영해 `originalFont`·`fontSubstitution` 메타데이터를 보존한다. 글꼴 설치 후 `restoreOriginalFonts(clips, installedFonts)`로 원래 글꼴을 복원하고 미설치 항목은 `pending`에 유지한다.
+- **아이콘 중심 UI**: `ui.icon`(`warning`/`swap`/`check`)·`ui.tone`·`ui.label`·`ui.hint`와 `missing[]`의 `suggestions[]`를 경고 배지·목록 헤더·추천 1개 흐름에 매핑한다.
+- **AI/API**: `FONT_SUBSTITUTE_OPERATION` 설명자와 `runFontSubstituteRecipe({ op, ... })`로 `detect`/`suggest`/`plan`/`apply`/`restore`/`match`를 같은 순수 함수로 호출한다.
+- **플랫폼 경계**: 설치 글꼴 목록 수집(예: macOS 시스템 폰트 스캔)은 호스트/어댑터가 문자열 배열로 넘긴다. 모듈 자체는 플랫폼 공통 순수 계산만 담당한다.
+
+### 프로젝트 닫기 미저장 확인 (`projectCloseUnsavedDialog`)
+
+- **진입 지점**: 프로젝트 닫기·새 프로젝트 열기 요청 시 `boot.dirty`, 렌더/내보내기 진행 플래그, 선택 영역, 재생 위치, 자동저장 최신 여부로 `createProjectCloseState(...)`를 만든다.
+- **판정·요청**: `requestProjectClose(state, { intent?: 'close' | 'open-new' })` 결과로 즉시 닫기/미저장 대화상자/자동저장 최신 안내/진행 중 중단 확인(`confirm-interrupt`)을 분기한다. `resolveCloseInterrupt(state, confirm)`은 `false`일 때 작업을 유지한다.
+- **선택·저장**: `applyCloseChoice(state, 'save' | 'discard' | 'cancel')`로 전이하고, 저장 완료/실패는 `completeProjectCloseSave(state, { ok, error? })`로 전달한다. 실패 시 `save-failed`에서 재시도·저장 안 함·취소가 가능하며, 취소 시 `restorePlan`의 선택 영역·재생 위치를 유지한다.
+- **아이콘 중심 UI**: `buildCloseDialogModel(state)`의 `visible`·`variant`·`titleKey`·`messageKey`·`noticeKey`·`icon`·`actions`를 렌더하고, `actions[].operation`을 그대로 `executeCloseOperation`에 넘긴다. `CLOSE_ICONS`와 짧은 문구 키로 아이콘 버튼 흐름을 유지한다.
+- **저장/복원·AI**: `serializeCloseState`/`deserializeCloseState`, `executeCloseOperation`, `runCloseRecipe`로 UI와 AI/API가 같은 전이를 사용한다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음. 경로·인코더가 필요한 연동은 호출 계층에 둔다.
+
+### 미디어 가져오기 진행률·취소 (`mediaImportProgressCancel`)
+
+- **진입 지점**: 파일 목록을 `createImportState(files)`로 정규화하고 각 파일을 `pending`으로 시작한다. 빈 목록·음수 바이트·중복 id·맥 대소문자 무시 중복 경로를 방어한다.
+- **파일별 진행**: `startFileImport` → 복사 중 `updateFileImportProgress` → `advanceFileImport`(복사→분석→완료)로 전이하고, 실패는 `failFileImport`, 재시도는 `retryFileImport`로 처리한다.
+- **진행률 UI**: `computeImportProgress(state)`의 `basis`(`bytes`/`count`/`indeterminate`)·`percent`, `buildImportView(state)`의 파일별 `icon`/`shortLabel`/`tone`·전체 `phase`·버튼 가능 여부(`actions`)를 그대로 렌더한다.
+- **취소·재개**: `requestImportCancel`은 대기 파일을 즉시 취소하고 완료 파일을 유지한다. 진행 중 파일은 `markImportSafePoint` 또는 다음 `advanceFileImport`에서 취소되며, `buildResumePlan`으로 완료 파일 건너뛰기 목록을 확인한 뒤 `resumeImport`로 취소 파일만 `pending`으로 되돌린다.
+- **실패 안내·AI**: `classifyImportFailure(error, { platform, path })`의 `unreadable`/`unsupported`/`disk_full`/`unknown`·`retryable`·`messageKey`·`icon`과 `getFailureGuidance` 문구를 사용한다. AI/API는 `applyImportCommand`/`runImportRecipe`를 호출한다.
+- **플랫폼 경계**: `MEDIA_IMPORT_PLATFORM` 한곳에 대소문자 무시 경로 비교와 지원 확장자 목록을 둔다. `options.platform`으로 어댑터 교체 가능하며 Windows/Linux 어댑터는 아직 없다.
+
+### 내보내기 완료 안내·폴더 열기 (`exportCompleteReveal`)
+
+- **진입 지점**: 렌더 완료/실패 수신 직후 `assessExportCompletion(event)`로 완료/실패 판정, 요약, 아이콘 동작(`actions`), 안내(`notice`)를 계산한다. `event`는 `exportId`·`outcome`·`outputPath`·`file`/`failureKind`·`platform`을 포함한다.
+- **완료 안내 UI**: `applyExportCompleteEvent(state, event)` 결과의 `notice.show`일 때만 `notice.title`/`notice.message` 배지를 표시하고, `actions` 중 `available`인 버튼만 아이콘+짧은 라벨(`play` 열기·`folder` 폴더 보기·`refresh` 다시 내보내기)로 렌더한다. 같은 `noticeKey` 재발생은 중복 알림을 억제한다.
+- **열기·폴더 보기·재내보내기**: `planRevealActions(assessment, { platform })`의 `action.command`/`action.args`를 호스트 실행 어댑터에 전달한다. 파일이 이동/삭제된 경우 `missing` 안내와 다시 내보내기 주 동작으로 전환하고, 부분 파일은 `partial.handling === 'delete_before_retry'`일 때 정리 후 재시도한다.
+- **요약·저장/복원·AI**: `summarizeExportCompletion(state)`의 `status`·`sizeText`·`durationText`·`retryable`·`requires`·`partialHandling`을 UI/AI에 사용한다. `serializeExportCompleteState`/`deserializeExportCompleteState`로 이력을 복원하고, `describeExportCompleteOperations`/`runExportCompleteOperation`으로 `assess`·`notify`·`plan`·`summarize`·`serialize`·`deserialize`를 실행한다.
+- **플랫폼 경계**: 플랫폼 의존 명령은 `REVEAL_PLATFORMS` 한 곳에 분리하고 `REVEAL_PLATFORM_ORDER`는 `darwin`을 먼저 둔다. `darwin`은 `open <path>`/`open -R <path>`, 경로 구분자·인코더·단축키·실제 실행은 호스트 어댑터 경계 뒤에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BI — 본체 연결 지점
 
 기준: 배치 BH(`cb/integrate-20261219-bh`, HEAD `e158431`) 이후 실행 시점까지
