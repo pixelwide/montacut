@@ -1,3 +1,27 @@
+# 몬타컷 통합 배치 BD — 본체 연결 지점
+
+기준: 배치 BC(`cb/integrate-20261219-bc`, HEAD `6e1972b`) 이후 완료된 신규 모듈 1개(트랙 높이·접기/펼치기 상태 모델)를 추가했다.
+- `src/modules/` 220개 엔트리, `src/index.mjs` 220개 네임스페이스 export(중복 0), `tests/` 221개 엔트리, `docs/modules/` 220개.
+- 본체 연결 지점은 아래 배치 BD 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BD 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `trackHeightCollapseModel` | `src/modules/track-height-collapse.mjs` | `docs/modules/track-height-collapse.md` |
+
+### 트랙 높이·접기/펼치기 상태 모델 (`trackHeightCollapseModel`)
+
+- **기존 모듈과의 관계**: `trackHeightCollapse`(`src/modules/track-height-collapse-ui.mjs`)는 이미 BC에 통합되어 있으므로 중복 통합하지 않았다. 이번 신규 모듈은 별도 네임스페이스 `trackHeightCollapseModel`로 노출하며 기존 `trackHeightCollapse`와 충돌하지 않는다.
+- **진입 지점**: 타임라인 트랙 목록을 `{ id, kind, height }`로 매핑해 `createTrackLayoutState(tracks, { timeline })`로 상태를 만든다. 저장된 레이아웃이 있으면 `deserializeTrackHeightState` 결과를 우선 사용한다. `timeline`에는 클립(`startMs`/`durationMs`)·`playheadMs`·`selection`을 넣어 두면 높이/접기 전이와 무관하게 그대로 보존된다.
+- **트랙 헤더 아이콘 토글**: `getTrackHeaderToggleModel(state, id)`의 `icon`/`ariaLabel`/`pressed`로 아이콘 버튼을 렌더하고 클릭 시 `toggleTrackLayoutCollapsed(state, id)`를 호출한다. 툴바 일괄 버튼은 `getTrackLayoutToolbarModel(state)`의 `collapseAll`/`expandAll`을 사용해 `collapseAllTrackLayouts`/`expandAllTrackLayouts`에 연결하고, 솔로 보기는 `soloExpandTrackLayout(state, id)`를 호출한다.
+- **높이 조절**: 드래그 종료·높이 입력 시 `setTrackLayoutHeight(state, id, px)`를 호출한다. 펼침 높이는 `[minHeight, maxHeight]`로 클램프되고 접힌 높이는 `collapsedHeight`로 고정되며, 펼치면 `restoreHeight`(직전 높이)가 복원된다. `NaN·0·음수·Infinity·비숫자·없는 id`는 원본 상태를 유지한다.
+- **저장/복원·AI**: 프로젝트 저장은 `serializeTrackHeightState(state)`, 복원은 `deserializeTrackHeightState(jsonOrObject)`(schema version 1). AI/API는 `executeTrackLayoutCommand(state, command)` / `runTrackLayoutRecipe(state, stepsOrRecipe)`를 UI와 동일한 순수 전이로 호출한다. 명령 타입은 `TRACK_LAYOUT_COMMAND_TYPES`(`setHeight`·`collapse`·`expand`·`toggleCollapse`·`setCollapsed`·`collapseAll`·`expandAll`·`soloExpand`)를 따른다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(px·플레인 JSON). 경로·단축키·아이콘 매핑은 호스트 어댑터 경계에 두며 macOS 기준으로만 개발·검증한다.
+
+---
+
 # 몬타컷 통합 배치 BC — 본체 연결 지점
 
 기준: 배치 BB(`cb/integrate-20261219-bb`, HEAD `3f24d14`) 이후 완료된 신규 모듈 1개(타임라인 A-B 선택 구간 반복 재생)를 추가했다.

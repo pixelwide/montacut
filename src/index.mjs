@@ -227,3 +227,6 @@ export * as previewFullscreenTheater from './modules/preview-fullscreen-theater.
 
 // Batch BC integration: completed modules not present in A~BB.
 export * as timelineAbLoopRange from './modules/timeline-ab-loop-range.mjs';
+
+// Batch BD integration: completed modules not present in A~BC.
+export * as trackHeightCollapseModel from './modules/track-height-collapse.mjs';

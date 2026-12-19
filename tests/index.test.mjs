@@ -215,6 +215,7 @@ const namespaces = [
   'trackHeader',
   'trackHeaderControl',
   'trackHeightCollapse',
+  'trackHeightCollapseModel',
   'trackLockMuteSoloBulk',
   'trackNameColorBulk',
   'transitionDurationDrag',
@@ -1613,4 +1614,14 @@ test('timelineAbLoopRange namespace loops playback from B back to A', () => {
   const atB = M.applyAbLoopPlayhead(state, 5000);
   assert.equal(atB.playheadMs, 5000);
   assert.equal(atB.loopCount, 0);
+});
+
+test('trackHeightCollapseModel namespace collapses and restores track height', () => {
+  const M = index.trackHeightCollapseModel;
+  let state = M.createTrackLayoutState([{ id: 'v1', kind: 'video', height: 100 }]);
+  state = M.collapseTrackLayout(state, 'v1');
+  assert.equal(M.getTrackLayoutTrack(state, 'v1').height, M.DEFAULT_COLLAPSED_HEIGHT);
+  state = M.expandTrackLayout(state, 'v1');
+  assert.equal(M.getTrackLayoutTrack(state, 'v1').height, 100);
+  assert.equal(M.getTrackLayoutTrack(state, 'v1').collapsed, false);
 });
