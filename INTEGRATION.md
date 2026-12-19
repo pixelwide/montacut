@@ -1,3 +1,44 @@
+# 몬타컷 통합 배치 BE — 본체 연결 지점
+
+기준: 배치 BD(`cb/integrate-20261219-bd`, HEAD `460883e`) 이후 완료된 신규 모듈 3개(미디어 풀 검색·필터·정렬, 멀티캠 앵글 전환, 클립 복제·붙여넣기 위치 규칙)를 추가했다.
+- `src/modules/` 223개 엔트리, `src/index.mjs` 223개 네임스페이스 export(중복 0), `tests/` 224개 엔트리, `docs/modules/` 223개.
+- 본체 연결 지점은 아래 배치 BE 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BE 신규 모듈 (3개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `mediaPoolSearchFilterSort` | `src/modules/media-pool-search-filter-sort.mjs` | `docs/modules/media-pool-search-filter-sort.md` |
+| `multicamAngleSwitch` | `src/modules/multicam-angle-switch.mjs` | `docs/modules/multicam-angle-switch.md` |
+| `clipDuplicatePasteOffset` | `src/modules/clip-duplicate-paste-offset.mjs` | `docs/modules/clip-duplicate-paste-offset.md` |
+
+### 미디어 풀 검색·필터·정렬 (`mediaPoolSearchFilterSort`)
+
+- **진입 지점**: 미디어 풀 검색창은 `setMediaPoolQuery(state, text)` / `clearMediaPoolQuery(state)` 또는 `applyMediaPoolAction`의 `setQuery`·`clearQuery` 액션에 연결한다. 종류 아이콘 토글은 `toggleMediaPoolKind(state, kind)`, 사용 중/미사용 필터는 `setMediaPoolUsage(state, 'all' | 'used' | 'unused')`, 정렬 아이콘·메뉴는 `setMediaPoolSort(state, key, dir?)` / `toggleMediaPoolSortDirection(state)`에 연결한다.
+- **목록 렌더**: `buildMediaPoolQueryView(items, state)` 결과의 `items`·`totalCount`·`visibleCount`·`isEmpty`·`filtersActive`를 그대로 그린다. 검색은 이름 부분 일치(대소문자 무시·앞뒤 공백 정리)이며 종류·사용 여부 필터와 AND 결합한다. `kinds: []`는 전체다.
+- **정렬·방어**: 이름·가져온 순서·길이·파일 크기 오름/내림 정렬, 동률 시 원본 입력 순서 유지(안정 정렬), 원본 배열·항목 비변형. 비배열 items는 `[]`, 널/비객체 항목 제외, `NaN` 길이·크기는 `0`, 잘못된 상태 값은 기본값으로 정규화한다.
+- **저장/복원·AI**: 프로젝트 저장은 `serializeMediaPoolState(state)`, 복원은 `deserializeMediaPoolState(raw)`(손상 입력은 기본 상태). AI/API는 `runMediaPoolRecipe(recipe)` 또는 `queryMediaPoolItems(items, state)`를 UI와 같은 필터·정렬 규칙으로 호출한다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(순수 JS). 경로 표기·아이콘 매핑은 호스트 어댑터 경계에 둔다.
+
+### 멀티캠 앵글 전환 (`multicamAngleSwitch`)
+
+- **진입 지점**: 프로젝트 로드 시 `createMulticamAngleGroup(raw)`(사전 검증 `validateMulticamAngleGroup`)로 그룹을 만들고, 멀티캠 패널은 `createMulticamAngleState(group, { duration, playhead, playing })`로 초기 상태를 만든다. 앵글 추가/제거/활성 변경은 `addMulticamAngle`·`removeMulticamAngle`·`setMulticamAngleActive`·`setMulticamActiveAngle` 결과로 교체한다.
+- **앵글 썸네일·숫자 키**: 썸네일 클릭 시 `switchMulticamAngle(state, angleId, { at, playing })`를 호출하고 `result.status === 'noop'`이면 같은 앵글 재선택으로 상태를 유지한다. `result.cut`은 `multicam-cut` 이벤트로 타임라인에 전달하고, `result.plan` 또는 `buildMulticamClipPlan(state)`의 구간(`start/end/angleId/sourceStart/sourceEnd/audioAngleId/audioSourceStart/audioSourceEnd`)으로 클립 분할·소스 인/아웃을 계산한다. 숫자 키 `1..9`→앵글 id 매핑은 호스트 단축키 어댑터가 담당한다.
+- **오디오 분리·이력**: 기본은 `audioFollowsVideo: true`이며 독립 선택은 `switchMulticamAudioAngle` 또는 `setMulticamAudioFollow(state, false)` 후 전환한다. 실행 취소/다시하기는 `canUndoMulticamSwitch`·`undoMulticamSwitch`·`redoMulticamSwitch`를 사용하고 새 전환 시 redo 스택을 비운다.
+- **저장/복원·AI**: `serializeMulticamAngleState(state)` ↔ `deserializeMulticamAngleState(jsonOrObject)`(schema `version: 1`, 손상 입력은 `null`), 그룹 단독은 `serializeMulticamAngleGroup`/`deserializeMulticamAngleGroup`. AI/API는 `executeMulticamAngleCommand(state, command)` / `runMulticamAngleRecipe(state, steps)`를 UI와 동일한 순수 전이로 호출한다. 그룹은 2..9 앵글, id 중복 불가, 활성 앵글 최소 1개이며 `offset`/`baseOffset`은 유한 수여야 한다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(초 단위·순수 JS). 맥 전용 부분 없음. 숫자 키·단축키 매핑은 호스트 어댑터 경계에 둔다.
+
+### 클립 복제·붙여넣기 위치 규칙 (`clipDuplicatePasteOffset`)
+
+- **진입 지점**: 타임라인 스토어에서 복제 아이콘/단축키는 `duplicateClipOnTrack(timeline, selectedClipId, options)` 결과의 `timeline`을 커밋하고 `undo`를 되돌리기 스택에 push한다. 붙여넣기 아이콘/단축키는 `createClipClipboard(timeline, clipIds, options)`로 클립보드를 보관한 뒤 `pasteClipsAtPlayhead(timeline, clipboard, options)` 결과를 커밋한다.
+- **위치 규칙**: 같은 트랙 복제는 원본 끝 뒤 빈 구간을 우선 배치하고 겹치면 다음 빈 구간으로 민다(`gap`, `keepGap`, `count` 지원). 다른 트랙 붙여넣기는 플레이헤드 기준 위치(`start = playhead + startOffset`)로 다중 클립 상대 간격을 보존하며 잠금·숨김 트랙을 방어한다.
+- **실패 UI**: 실패 결과는 `{ ok:false, code, reasons, info:{ code, icon, tooltip } }`이므로 `result.info.icon`·`result.info.tooltip`만 짧은 툴팁으로 표시한다. 코드는 `OVERLAP`·`TRACK_LOCKED`·`TRACK_HIDDEN`·`OUT_OF_RANGE`·`TRACK_NOT_FOUND`·`EMPTY_CLIPBOARD`·`INVALID_INPUT`·`CLIP_NOT_FOUND`이며 `getPasteFailureInfo(code)`로 조회한다.
+- **저장/복원·AI**: 클립보드는 `serializeClipPlacementClipboard` / `deserializeClipPlacementClipboard`(JSON 왕복). AI/API는 `executeClipPlacementCommand(timeline, command)` 또는 `runClipPlacementRecipe(timeline, stepsOrRecipe)`에 같은 명령 JSON을 전달하고 반환된 `timeline`/`undo`를 그대로 사용한다. 명령은 `clip.duplicate`·`clip.copy`·`clip.paste`다.
+- **플랫폼 경계**: 순수 JS라 맥/윈도우 공통이다. 맥 단축키(⌘D/⌘V 등)와 시스템 클립보드 I/O는 호스트 UI 어댑터에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BD — 본체 연결 지점
 
 기준: 배치 BC(`cb/integrate-20261219-bc`, HEAD `6e1972b`) 이후 완료된 신규 모듈 1개(트랙 높이·접기/펼치기 상태 모델)를 추가했다.
@@ -61,7 +102,7 @@
 기준: 배치 AZ(`cb/integrate-20261219-az`, HEAD `16b1638`)에 배치 BA 신규 1개 모듈(미리보기 전체화면·시어터 모드)을 추가했다.
 - `src/modules/` 218개 엔트리, `src/index.mjs` 218개 네임스페이스 export(중복 0), `tests/` 219개 엔트리, `docs/modules/` 218개.
 - 본체 연결 지점은 아래 배치 BA 표와 `docs/modules/<문서>`의 원본 계약을 따른다.
-- 모든 모듈은 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이며, 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
 
 ## 배치 BA 신규 모듈 (1개)
 
@@ -88,7 +129,7 @@
 신규 완료 모듈이 없어 **모듈 추가 없이** 누적 217개 모듈과 연결 지점을 그대로 유지한다.
 - `src/modules/` 217개 엔트리, `src/index.mjs` 217개 네임스페이스 export(중복 0), `tests/` 218개 엔트리, `docs/modules/` 217개.
 - 본체 연결 지점은 아래 배치 AW·AX·AY 표와 `docs/modules/<문서>`의 원본 계약을 그대로 따른다.
-- 모든 모듈은 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이며, 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
 
 ---
 
@@ -153,7 +194,7 @@
 
 - 기준: 배치 AW(`cb/integrate-20261219-aw`)에 A~AW 미통합 완료 모듈 105개를 추가했다.
 - 각 모듈의 전체 계약·세부 연결 지점은 `docs/modules/<문서>`에 원본 `INTEGRATION.md`를 바이트 동일하게 보존했다.
-- 모든 신규 모듈은 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이며, 경로·인코더·단축키는 호스트 어댑터 경계에 둔다. 맥 기준 개발 원칙에 따라 Windows/Linux 빌드·테스트는 수행하지 않는다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 경로·인코더·단축키는 호스트 어댑터 경계에 둔다. 맥 기준 개발 원칙에 따라 Windows/Linux 빌드·테스트는 수행하지 않는다.
 
 | 네임스페이스 (`src/index.mjs`) | 모듈 위치 (`src/modules/`) | 보존 문서 (`docs/modules/`) | 본체 연결 지점 요약 |
 | --- | --- | --- | --- |
@@ -267,7 +308,7 @@
 
 - 기준: 배치 AX(`cb/integrate-20261219-ax`)에 A~AX 어느 배치에도 통합되지 않은 완료 모듈 39개(단일 파일 14개 + `monta-prep-*` 준비 모듈 25개)를 추가했다.
 - 각 모듈의 전체 계약·세부 연결 지점은 `docs/modules/<문서>`에 원본 `INTEGRATION.md`를 바이트 동일하게 보존했다.
-- 단일 파일 14개는 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이다. `monta-prep-*` 25개는 `src/modules/monta-prep-*/scripts/...` 아래 구현과 `samples/`·`helpers/`·`fixtures/`·`examples/` 자산을 원본 구조 그대로 보존했으며, 일부 모듈은 `node:fs`·`node:path` 기반 CLI를 포함한다(본체 연결은 각 문서의 `scripts/...` 진입점을 그대로 사용).
+- 단일 파일 14개는 DOM·프레임워크 의존 없는 순수 ESM이다. `monta-prep-*` 25개는 `src/modules/monta-prep-*/scripts/...` 아래 구현과 `samples/`·`helpers/`·`fixtures/`·`examples/` 자산을 원본 구조 그대로 보존했으며, 일부 모듈은 `node:fs`·`node:path` 기반 CLI를 포함한다(본체 연결은 각 문서의 `scripts/...` 진입점을 그대로 사용).
 - 맥 기준 개발 원칙에 따라 플랫폼 분기 코드는 새 모듈에 없고, 경로·인코더·단축키는 호스트 어댑터 경계에 둔다. Windows/Linux 빌드·테스트는 수행하지 않는다.
 
 | 네임스페이스 (`src/index.mjs`) | 모듈 위치 (`src/modules/`) | 보존 문서 (`docs/modules/`) | 본체 연결 지점 요약 |

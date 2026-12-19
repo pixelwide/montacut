@@ -230,3 +230,8 @@ export * as timelineAbLoopRange from './modules/timeline-ab-loop-range.mjs';
 
 // Batch BD integration: completed modules not present in A~BC.
 export * as trackHeightCollapseModel from './modules/track-height-collapse.mjs';
+
+// Batch BE integration: completed modules not present in A~BD.
+export * as mediaPoolSearchFilterSort from './modules/media-pool-search-filter-sort.mjs';
+export * as multicamAngleSwitch from './modules/multicam-angle-switch.mjs';
+export * as clipDuplicatePasteOffset from './modules/clip-duplicate-paste-offset.mjs';

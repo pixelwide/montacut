@@ -32,6 +32,7 @@ const namespaces = [
   'clipBlendMode',
   'clipCropAspectLock',
   'clipDuplicateArray',
+  'clipDuplicatePasteOffset',
   'clipGainEnvelope',
   'clipLinkGroup',
   'clipMetadataTag',
@@ -94,10 +95,12 @@ const namespaces = [
   'mediaBinSortFilter',
   'mediaImportDuplicateChoice',
   'mediaImportQueue',
+  'mediaPoolSearchFilterSort',
   'mediaPoolSmartCollection',
   'mediaPoolUnusedCleanup',
   'mediaRelink',
   'motionTracking',
+  'multicamAngleSwitch',
   'multicamSwitch',
   'nestedCompound',
   'outputFormat',
@@ -1624,4 +1627,39 @@ test('trackHeightCollapseModel namespace collapses and restores track height', (
   state = M.expandTrackLayout(state, 'v1');
   assert.equal(M.getTrackLayoutTrack(state, 'v1').height, 100);
   assert.equal(M.getTrackLayoutTrack(state, 'v1').collapsed, false);
+});
+
+test('mediaPoolSearchFilterSort namespace searches and filters media pool items', () => {
+  const M = index.mediaPoolSearchFilterSort;
+  let state = M.createMediaPoolState();
+  state = M.setMediaPoolQuery(state, 'beta');
+  const items = [
+    { id: 'a', name: 'Alpha.mp4', kind: 'video' },
+    { id: 'b', name: 'Beta.mp4', kind: 'video' },
+  ];
+  assert.deepEqual(M.queryMediaPoolItems(items, state).map((item) => item.id), ['b']);
+});
+
+test('multicamAngleSwitch namespace switches angles and records a cut', () => {
+  const M = index.multicamAngleSwitch;
+  const group = M.createMulticamAngleGroup({
+    id: 'g1',
+    angles: [{ id: 'cam1', offset: 0 }, { id: 'cam2', offset: 0.5 }],
+  });
+  let state = M.createMulticamAngleState(group, { duration: 10, playing: true });
+  const result = M.switchMulticamAngle(state, 'cam2', { at: 2, playing: true });
+  assert.equal(result.status, 'applied');
+  assert.equal(result.cut.toAngleId, 'cam2');
+  assert.equal(result.state.videoAngleId, 'cam2');
+});
+
+test('clipDuplicatePasteOffset namespace duplicates a clip after its source', () => {
+  const M = index.clipDuplicatePasteOffset;
+  const timeline = {
+    tracks: [{ id: 'v1', clips: [{ id: 'a', start: 0, duration: 4 }] }],
+  };
+  const result = M.duplicateClipOnTrack(timeline, 'a');
+  assert.equal(result.ok, true);
+  assert.equal(result.added.length, 1);
+  assert.equal(result.added[0].start, 4);
 });
