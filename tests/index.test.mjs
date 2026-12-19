@@ -195,6 +195,7 @@ const namespaces = [
   'textShadowOutline',
   'textStylePresetApply',
   'textTypingAnim',
+  'timelineAbLoopRange',
   'timelineBatchTrimGap',
   'timelineClipDragMove',
   'timelineClipDurationBadgeGap',
@@ -1599,4 +1600,17 @@ test('previewFullscreenTheater namespace toggles theater and restores fullscreen
   assert.equal(full.mode, 'fullscreen');
   const back = M.handlePreviewFullscreenEscape(full);
   assert.equal(back.mode, 'theater');
+});
+
+test('timelineAbLoopRange namespace loops playback from B back to A', () => {
+  const M = index.timelineAbLoopRange;
+  let state = M.createTimelineAbLoopState({ projectDurationMs: 10000 });
+  state = M.setAbLoopRange(state, 2000, 5000);
+  state = M.setAbLoopEnabled(state, true);
+  const looped = M.applyAbLoopPlayhead(state, 5200);
+  assert.equal(looped.playheadMs, 2000);
+  assert.equal(looped.loopCount, 1);
+  const atB = M.applyAbLoopPlayhead(state, 5000);
+  assert.equal(atB.playheadMs, 5000);
+  assert.equal(atB.loopCount, 0);
 });

@@ -224,3 +224,6 @@ export * as prepTimecode from './modules/monta-prep-timecode/scripts/edl/timecod
 
 // Batch BA integration: completed modules not present in A~AZ.
 export * as previewFullscreenTheater from './modules/preview-fullscreen-theater.mjs';
+
+// Batch BC integration: completed modules not present in A~BB.
+export * as timelineAbLoopRange from './modules/timeline-ab-loop-range.mjs';

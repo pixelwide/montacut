@@ -1,10 +1,34 @@
+# 몬타컷 통합 배치 BC — 본체 연결 지점
+
+기준: 배치 BB(`cb/integrate-20261219-bb`, HEAD `3f24d14`) 이후 완료된 신규 모듈 1개(타임라인 A-B 선택 구간 반복 재생)를 추가했다.
+- `src/modules/` 219개 엔트리, `src/index.mjs` 219개 네임스페이스 export(중복 0), `tests/` 220개 엔트리, `docs/modules/` 219개.
+- 본체 연결 지점은 아래 배치 BC 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BC 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `timelineAbLoopRange` | `src/modules/timeline-ab-loop-range.mjs` | `docs/modules/monta-timeline-ab-loop-range-ui-prep.md` |
+
+### 타임라인 선택 구간 A-B 반복 재생 (`timelineAbLoopRange`)
+
+- **진입 지점**: 타임라인 재생 단계에서 `createTimelineAbLoopState({ projectDurationMs, minRangeMs, pointOrderPolicy })`로 상태를 만들고, 반복 아이콘 토글은 `toggleAbLoopEnabled(state)` / `setAbLoopEnabled(state, bool)`을 호출한다. A/B 마커 버튼은 `setLoopPointA` / `setLoopPointB` / `clearLoopPointA` / `clearLoopPointB` / `clearAbLoopRange` / `setAbLoopRange(state, aMs, bMs)`에 연결한다. 아이콘은 `TIMELINE_AB_LOOP_ICONS`와 `getAbLoopUiModel(state)`의 `toggle`·`markers.a/b`·`snap`·`actions.icon` 키를 호스트 아이콘 세트에 매핑한다.
+- **재생 틱**: 매 재생 틱마다 `state = applyAbLoopPlayhead(state, currentPlayheadMs)` 후 `state.playheadMs`를 플레이어에 반영한다. B를 초과하면 A로 복귀하고 `loopCount`가 1 증가하며, B에 정확히 도달하면 유지한다. 직접 이동은 `setAbLoopPlayhead(state, ms)`.
+- **선택 구간 가져오기·스냅**: 선택 구간이 있으면 `captureAbLoopFromSelection(state, { startMs, endMs }, { clipEdges, snapToleranceMs })`를 호출한다. `snapToClipEdges`가 켜져 있고 `clipEdges`가 있으면 경계를 허용 오차 내 가장 가까운 클립 경계로 스냅한다. 스냅 토글은 `setAbLoopSnapEnabled(state, bool)`, 단독 계산은 `snapTimeToClipEdges(timeMs, clipEdges, toleranceMs)`.
+- **정책·방어**: 역순 입력은 기본 `pointOrderPolicy: 'sort'`로 자동 정렬하고 `'reject'`는 `RangeError`로 거부한다. 최소 구간 길이 기본 100ms, NaN·Infinity·음수·비숫자·프로젝트 길이 초과·A==B는 `RangeError`이며 `enabled`는 A/B가 모두 있을 때만 유지된다. 구간/포인트 변경 시 `loopCount`를 0으로 초기화하고, 반복이 켜진 상태에서 플레이헤드가 새 구간 밖이면 A로 이동한다.
+- **저장/복원·AI**: 프로젝트 저장은 `serializeAbLoopState(state)`, 복원은 `parseAbLoopState(jsonOrObject)`(schema version 1). AI/API는 `executeAbLoopCommand(state, command)` / `runAbLoopRecipe(state, stepsOrVersionedRecipe)`를 UI와 동일한 순수 전이로 호출한다. 명령 타입은 `setPointA`·`setPointB`·`clearPointA`·`clearPointB`·`clearRange`·`setRange`·`setEnabled`·`enableLoop`·`disableLoop`·`toggleLoop`·`setSnap`/`setSnapToClipEdges`·`captureSelection`·`setPlayhead`·`applyPlayhead`.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(ms·플레인 JSON). 경로·단축키·아이콘 매핑은 호스트 어댑터 경계에 두며 macOS 기준으로만 개발·검증한다.
+
+---
+
 # 몬타컷 통합 배치 BB — 본체 연결 지점
 
 기준: 배치 BA(`cb/integrate-20261219-ba`, HEAD `da3b484`) 이후 실행 시점까지
 신규 완료 모듈이 없어 **모듈 추가 없이** 누적 218개 모듈과 연결 지점을 그대로 유지한다.
 - `src/modules/` 218개 엔트리, `src/index.mjs` 218개 네임스페이스 export(중복 0), `tests/` 219개 엔트리, `docs/modules/` 218개.
 - 본체 연결 지점은 아래 배치 BA·AZ·AW·AX·AY 표와 `docs/modules/<문서>`의 원본 계약을 그대로 따른다.
-- 모든 모듈은 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이며, 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
 
 ---
 
