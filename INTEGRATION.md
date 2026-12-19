@@ -1,3 +1,37 @@
+# 몬타컷 통합 배치 BL — 본체 연결 지점
+
+기준: 배치 BK(`cb/integrate-20261219-bk`, HEAD `5c6cdda`, BK 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(미디어 풀 사용 중 표시·미사용 미디어 정리 안내, 타임라인 드롭 삽입 위치 표시)를 중복 없이 합쳤다.
+- `src/modules/` 235개 엔트리, `src/index.mjs` 235개 네임스페이스 export(중복 0), `tests/` 236개 엔트리, `docs/modules/` 235개.
+- 본체 연결 지점은 아래 배치 BL 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BL 신규 모듈 (2개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `mediaPoolUnusedIndicator` | `src/modules/media-pool-unused-indicator.mjs` | `docs/modules/media-pool-unused-indicator.md` |
+| `timelineDropInsertIndicator` | `src/modules/timeline-drop-insert-indicator.mjs` | `docs/modules/timeline-drop-insert-indicator.md` |
+
+### 미디어 풀 사용 중 표시·미사용 미디어 정리 안내 (`mediaPoolUnusedIndicator`)
+
+- **진입 지점**: 미디어 풀과 타임라인을 `evaluateMediaPoolIndicator({ items, clips, selectedIds })`에 넘겨 사용 집계(`usage`)와 미사용 정리 안내(`cleanup`)를 한 번에 계산한다. `items`는 `project.assets`/`MediaManagerItem`, `clips`는 `project.timeline.clips`를 매핑한다.
+- **사용 중·미사용·오프라인 배지**: `usage.usageById[mediaId].badge`의 `icon`·`label`·`tone`·`countLabel`·`trackLabel`·`ariaLabel`을 아이콘 중심 배지에 그대로 연결한다. 상태는 `used`/`unused`/`offline` 3종이며 오프라인 배지가 우선한다(`isMediaItemOffline`).
+- **미사용 정리 안내**: `planUnusedCleanup({ items, clips, selectedIds })`의 `selectAllUnused`(`icon: 'check'`, `enabled`, `ids`)를 "미사용 전체 선택" 아이콘 버튼에, `cleanupAction`과 `notice`를 정리 안내 버튼/토스트에 연결한다. 선택에 사용 중 항목이 섞이면 `status: 'mixed'`·`excludedUsedIds`·`warning.active`로 경고한다.
+- **삭제 미수행 계약**: `deletionPerformed`는 항상 `false`이며 실제 삭제 UI/명령은 호스트가 별도로 호출한다.
+- **저장/복원·AI**: 결과는 동결된 JSON 직렬화 가능 객체이며, AI/API는 `runMediaPoolIndicatorRecipe({ action: 'usage' | 'cleanup' | 'analyze', items, clips, selectedIds? })`를 사용한다.
+- **플랫폼 경계**: 경로·인코더·단축키·OS 분기 없음. 오프라인 여부는 호스트가 `/api/media/info` 등의 `offline`/`exists`/`status` 값을 항목에 채워 넘긴다.
+
+### 타임라인 드롭 삽입 위치 표시 (`timelineDropInsertIndicator`)
+
+- **진입 지점**: 타임라인 레이아웃(줌·스크롤·트랙 y/height)과 포인터 좌표·드래그 미디어 목록으로 `resolveDropInsertion(input)`을 호출해 삽입 위치·스냅·고스트·겹침을 계산한다.
+- **드래그 오버 표시**: 성공 시 `insertLine`으로 삽입선을, `ghosts`로 다중 파일 고스트 구간을, `kind`(`insert-gap`/`insert-between`/`overwrite`)와 `overlappingClips`로 덮어쓰기 하이라이트를 그린다. 실패 시 `reason`(`outside-track`/`locked-track`/`incompatible-media`/`invalid-pointer`/`invalid-layout`/`invalid-mode`/`no-tracks`/`empty-drop`/`invalid-media`)에 맞는 금지 커서·사유를 표시하고 삽입선을 숨긴다.
+- **스냅**: `snap.applied`·`snap.target`·`snap.reason`으로 스냅 결과를 표시하고 `bypassSnap`으로 우회한다. 플랫폼별 표시 라벨은 `PLATFORM_DROP_BINDINGS`/`getDropPlatformBindings()` 뒤에 둔다(맥 기준 `Option`).
+- **드롭 확정**: 미리보기와 동일한 input으로 `applyDropInsertion(input)`을 호출해 `result.tracks`·`result.placedClips`를 반영하고 `result.changes[0]`을 Undo 스택에 push한다. 미리보기 `ghosts[i].start`와 확정 `placedClips[i].start`가 항상 같다.
+- **AI/API**: `executeDropIndicatorCommand(input, { op, params })`의 `timeline.drop.resolve`/`timeline.drop.commit`과 `runDropIndicatorRecipe(input, steps)`로 UI와 같은 계산을 실행한다.
+- **플랫폼 경계**: 코어는 플랫폼 분기가 없고 키보드 표시/바인딩만 `PLATFORM_DROP_BINDINGS`에 분리했다. 경로·인코더 의존 없음. px↔frame 변환은 `pixelsPerFrame`/`originX`/`startFrame` 주입으로 호스트가 담당한다.
+
+---
+
 # 몬타컷 통합 배치 BK — 본체 연결 지점
 
 기준: 배치 BJ(`cb/integrate-20261219-bj`, HEAD `c2546d6`, BJ 검수 지적 수정 커밋 없음·검수 통과) 위에 구돌이 클립 북마크 통합 결과 1개(`clipBookmark`)를 중복 없이 합쳤다.
