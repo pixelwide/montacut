@@ -39,6 +39,7 @@ const namespaces = [
   'clipDuplicatePasteOffset',
   'clipFreezeFrameHold',
   'clipGainEnvelope',
+  'clipGroupUngroup',
   'clipLinkGroup',
   'clipMetadataTag',
   'clipOpacityKeyframe',

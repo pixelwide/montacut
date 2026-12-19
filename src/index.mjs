@@ -270,3 +270,6 @@ export * as timelineMarkerChapter from './modules/timeline-marker-chapter.mjs';
 export * as clipFreezeFrameHold from './modules/clip-freeze-frame-hold.mjs';
 export * as clipPosterFramePick from './modules/clip-poster-frame-pick.mjs';
 export * as clipAudioDetachRelink from './modules/clip-audio-detach-relink.mjs';
+
+// Batch BO integration: completed modules not present in A~BN.
+export * as clipGroupUngroup from './modules/clip-group-ungroup.mjs';
