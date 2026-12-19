@@ -1,5 +1,5 @@
 {
-  "name": "monta-integrate-batch-cd",
+  "name": "monta-integrate-batch-ce",
   "private": true,
   "type": "module",
   "scripts": {
