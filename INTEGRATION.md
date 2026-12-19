@@ -1,3 +1,32 @@
+# 몬타컷 통합 배치 BO — 본체 연결 지점
+
+기준: 배치 BN(`cb/integrate-20261219-bn`, HEAD `ef1a36c`, BN 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 1개(클립 그룹화·그룹 해제)를 중복 없이 합쳤다.
+- `src/modules/` 243개 엔트리, `src/index.mjs` 243개 네임스페이스 export(중복 0), `tests/` 244개 엔트리, `docs/modules/` 243개.
+- 본체 연결 지점은 아래 배치 BO 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BN 이후 완료 단위 `monta-clip-freeze-frame-hold-ui-prep-retry`는 BN에 이미 통합된 `clip-freeze-frame-hold`와 모듈·테스트가 바이트 동일해 중복 통합하지 않았다(제외 사유는 `INTEGRATION-REPORT.md` 참고).
+
+## 배치 BO 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `clipGroupUngroup` | `src/modules/clip-group-ungroup.mjs` | `docs/modules/clip-group-ungroup.md` |
+
+### 클립 그룹화·그룹 해제 (`clipGroupUngroup`)
+
+- **데이터 계약**: 클립은 `{ id, track, start, end, locked?, trackLocked?, ... }`, 그룹 상태는 `{ version: 1, groups: [{ id, clipIds: [...] }] }`로 전달한다. `start`/`end`는 타임라인 프레임 숫자(`startFrame`/`endFrame`도 허용)이며 역순 구간은 정규화된다. 클립은 매 호출마다 전달하고 모듈은 입력을 변경하지 않는다.
+- **초기화·복원**: `createGroupState()` 또는 저장 값이 있으면 `deserializeState(saved)`를 사용한다(실패 시 `null` → 빈 상태). 저장은 `serializeState(state)` JSON 문자열을 프로젝트/세션에 보관한다.
+- **그룹 버튼**: `groupClips(state, clips, selectedIds, { id? })` 결과가 `ok`면 `result.state`를 채택하고, 실패 시 `reason.code`(`NESTED_GROUP`, `LOCKED_CLIP`, `DUPLICATE_CLIP_ID`, `TOO_FEW_CLIPS`, `GROUP_ID_CONFLICT` 등)로 비활성 사유를 표시한다. 반환된 `bounds`/`tracks`로 그룹 외곽선과 트랙 범위를 그린다. 최소 2개 클립, 중첩 그룹 불허.
+- **그룹 해제 버튼**: `ungroupClips(state, clips, groupIdOrClipId)` — 클립 위치·속성은 그대로인 `result.clips`를 채택하고 `result.state`로 그룹만 제거한다. 중첩 그룹은 명시적 차단 코드로 거부된다.
+- **그룹 드래그 이동**: `moveGroup(state, clips, groupId, delta, { bounds?, lockedClipIds?, lockedTrackIds? })` — `delta`는 프레임 단위이며 `offsets`로 소속 클립 상대 오프셋 유지를 확인한다. `bounds`로 경계를 클램프(`delta`/`clamped`)하고, 잠긴 클립/트랙 포함 시 `LOCKED_CLIP`(사유·`lockedClipIds`), 다른 클립과 겹치면 `GROUP_COLLISION`(`collisions`)으로 차단하며 실패 시 `clips`는 원본 유지(맞닿은 경계 허용). 성공 시 `result.clips`로 교체한다.
+- **그룹 삭제**: `deleteGroup(state, clips, groupId)` — 잠긴 클립이 있으면 `LOCKED_CLIP`으로 전체 차단하고, 성공 시 `deletedClipIds`/`remainingClips`와 그룹이 제거된 `state`를 반환한다.
+- **타임라인 렌더(아이콘 중심)**: `computeGroupOverlays(clips, state)` 결과를 그대로 사용한다. `icon: 'group'`, `badge: { icon: 'group', size: 'small' }`, `outline: { style: 'thin' }`와 `startFrame`/`endFrame`/`bounds`, `tracks`, `clipIds`, `clipCount`를 제공하며 텍스트 라벨 없이 작은 그룹 아이콘과 얇은 외곽선만 표시한다.
+- **AI/API·레시피**: `applyRecipe(state, clips, commands)`에 순서형 명령 배열(`group`, `ungroup`, `moveGroup`, `deleteGroup`)을 전달한다. 첫 실패에서 중단하고 그때까지의 `state`/`clips`/`results`/`stepIndex`를 반환한다. 단일 명령은 `applyCommand`를 사용한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 경로·인코더·단축키 차이는 호출부 UI 어댑터 경계 뒤에 둔다.
+- **주의**: `moveGroup`의 기본 상한은 `+Infinity`이므로 프로젝트 길이 제한이 있으면 `bounds`를 반드시 전달한다. 잠금 판정은 `clip.locked`, `clip.lock`, `clip.trackLocked`, 옵션 `lockedClipIds`/`lockedTrackIds`를 모두 지원한다.
+
+---
+
 # 몬타컷 통합 배치 BN — 본체 연결 지점
 
 기준: 배치 BM(`cb/integrate-20261219-bm`, HEAD `eba266d`, BM 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 5개(클립 역재생 토글, 타임라인 마커·챕터, 클립 정지 화면 구간 삽입, 클립 대표 썸네일 프레임 지정, 클립 오디오 분리·재연결)를 중복 없이 합쳤다.
