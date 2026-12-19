@@ -1,3 +1,29 @@
+# 몬타컷 통합 배치 BA — 본체 연결 지점
+
+기준: 배치 AZ(`cb/integrate-20261219-az`, HEAD `16b1638`)에 배치 BA 신규 1개 모듈(미리보기 전체화면·시어터 모드)을 추가했다.
+- `src/modules/` 218개 엔트리, `src/index.mjs` 218개 네임스페이스 export(중복 0), `tests/` 219개 엔트리, `docs/modules/` 218개.
+- 본체 연결 지점은 아래 배치 BA 표와 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모든 모듈은 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이며, 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BA 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `previewFullscreenTheater` | `src/modules/preview-fullscreen-theater.mjs` | `docs/modules/monta-preview-fullscreen-theater-ui-prep.md` |
+
+### 미리보기 전체화면·시어터 모드 (`previewFullscreenTheater`)
+
+- **진입 지점**: 미리보기 상단 아이콘 토글에서 `getPreviewFullscreenToggleModel(state)`의 `theater`/`fullscreen` 토글을 렌더하고, 클릭 시 `togglePreviewFullscreenTheater(state)` / `togglePreviewFullscreen(state)`를 호출한다. 텍스트 버튼 없이 `icon`·`pressed`·`iconOnly:true`·`ariaLabel`만 사용한다.
+- **모드 전이**: `normal`/`theater`/`fullscreen` 3단계. `enterPreviewFullscreen`·`exitPreviewFullscreen`·`setPreviewFullscreenMode(state, mode)`로 전환하며 전체화면 종료 시 `restoreMode`(직전 일반/시어터)로 복원한다. 중복 enter/exit는 입력 상태를 그대로 반환하는 no-op이고 모든 전이는 입력 불변·깊은 동결 상태를 반환한다.
+- **Esc 처리**: `applyPreviewFullscreenKey(state, event, platform)` 또는 `handlePreviewFullscreenEscape(state)`. 전체화면에서만 직전 모드로 복원하고 일반/시어터에서는 no-op. 키 판정은 `isPreviewFullscreenEscapeEvent(event, platform)`.
+- **재생·표시 유지**: 모드 전환은 `playback`(playing·playhead·speed)과 `display`(safeArea·subtitles·overlayInfo)을 그대로 복사한다. 플레이어는 전환 전후 `setPreviewFullscreenPlaying` / `seekPreviewFullscreenPlayhead` / `setPreviewFullscreenSpeed`만 호출하고, 전환 시 별도 pause/seek를 호출하지 않는다.
+- **컨트롤 자동 숨김(전체화면 전용)**: `getPreviewFullscreenAutoHideDelayMs(state)`가 숫자면 본체가 `setTimeout`을 걸고 만료 시 `tickPreviewFullscreenControls(state, elapsedMs)`를 호출한다. 마우스 움직임마다 `notePreviewFullscreenPointerActivity(state)`로 재표시·타이머를 리셋한다. `null`이면 타이머를 걸지 않는다. 실제 DOM 타이머는 본체 소유다.
+- **레터박스**: `computePreviewFullscreenLetterbox(projectResolution, screenResolution)`가 `width·height·x·y·scale·fit·bars`를 반환한다. `fit`은 `exact | letterbox | pillarbox`. NaN·0·음수·비유한·누락 입력은 `valid:false`, `issues`와 함께 기본 1920x1080 기반 유한 폴백 렉트를 반환한다. 엄격 검증은 `assertPreviewFullscreenResolution`. 모드·컨트롤 판정·레터박스 통합은 `getPreviewFullscreenStageLayout(state, { project, screen })`.
+- **저장/복원·AI**: `serializePreviewFullscreenState` ↔ `deserializePreviewFullscreenState`(손상 JSON 폴백). AI/API는 `applyPreviewFullscreenAction` / `applyPreviewFullscreenActions`에 JSON 액션 배열을 전달하며 액션 타입은 `PREVIEW_FULLSCREEN_ACTION_TYPES`를 따른다.
+- **플랫폼 경계**: `PREVIEW_FULLSCREEN_PLATFORM_BASELINE = 'macos'`, `PREVIEW_FULLSCREEN_PLATFORM_BOUNDARY`, `PREVIEW_FULLSCREEN_MAC_ONLY_FEATURES`에 Esc 종료 키·네이티브 전체화면 API·자동 숨김 타이머·시어터 패널 레이아웃 폭·인코더 소유권을 목록화했다. `getPreviewFullscreenPlatformProfile(platform)`으로 `macos`/`generic` 프로필을 조회한다. Windows/Linux 빌드·테스트는 수행하지 않는다.
+
+---
+
 # 몬타컷 통합 배치 AZ — 본체 연결 지점
 
 기준: 배치 AY(`cb/integrate-20261219-ay`, HEAD `6b9a876`) 이후 실행 시점까지

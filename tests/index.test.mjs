@@ -132,6 +132,7 @@ const namespaces = [
   'prepTextOverlay',
   'prepTimecode',
   'previewAdaptiveQuality',
+  'previewFullscreenTheater',
   'previewPlaybackQuality',
   'previewPlaybackSpeed',
   'previewPlaybackSpeedStep',
@@ -1589,3 +1590,13 @@ test('prepTimecode namespace exports module API', () => {
   assert.ok(M && Object.keys(M).length > 0);
 });
 
+test('previewFullscreenTheater namespace toggles theater and restores fullscreen mode', () => {
+  const M = index.previewFullscreenTheater;
+  const initial = M.createPreviewFullscreenState();
+  const theater = M.togglePreviewFullscreenTheater(initial);
+  assert.equal(theater.mode, 'theater');
+  const full = M.enterPreviewFullscreen(theater);
+  assert.equal(full.mode, 'fullscreen');
+  const back = M.handlePreviewFullscreenEscape(full);
+  assert.equal(back.mode, 'theater');
+});

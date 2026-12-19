@@ -221,3 +221,6 @@ export * as prepStoryboard from './modules/monta-prep-storyboard/scripts/storybo
 export * as prepSubTrans from './modules/monta-prep-subtrans/scripts/subtitle/index.mjs';
 export * as prepTextOverlay from './modules/monta-prep-textoverlay/scripts/text-overlay/index.mjs';
 export * as prepTimecode from './modules/monta-prep-timecode/scripts/edl/timecode-index.mjs';
+
+// Batch BA integration: completed modules not present in A~AZ.
+export * as previewFullscreenTheater from './modules/preview-fullscreen-theater.mjs';
