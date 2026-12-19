@@ -325,3 +325,6 @@ export * as timelineHealthWarning from './modules/timeline-health-warning-ui.mjs
 
 // Batch EB integration: completed module not present in A~EA.
 export * as timelineTrackHeaderContextMenu from './modules/timeline-track-header-context-menu-ui.mjs';
+
+// Batch EE integration: completed module not present in A~ED.
+export * as aiEditPlanPreview from './modules/ai-edit-plan-preview-ui.mjs';

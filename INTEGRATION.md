@@ -1,3 +1,50 @@
+# 몬타컷 통합 배치 EE — 본체 연결 지점
+
+기준: 배치 ED(`cb/integrate-20261220-ed`, HEAD `53b75d74cf3a2202ab49db03a5c1a75aa974a3e2`, ED 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(AI 자율 편집 계획 미리보기·단계별 승인 UI 상태)를 중복 없이 통합했다.
+- `src/modules/` **264**개 엔트리, `src/index.mjs` **264**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **266**개 엔트리(`*.test.mjs` 239개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **264**개 문서.
+- 본체 연결 지점은 아래 배치 EE 표와 `docs/modules/ai-edit-plan-preview-ui.md`의 원본 계약, 이어지는 배치 ED·EC·EB·EA·DZ·DY·DX·DW·DV·DU·DT·DS·DR·DQ·DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- ED 검수(`monta-review-batch-ed`, 2026-12-20 07:39) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 2)이라 ED 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 신규 모듈은 단계별 `icon`/`statusIcon`, 짧은 `typeLabel`/`statusLabel`, `can*`/`reason` 판정 사유를 제공하고, 메뉴·작업 흐름은 승인→실행 순서→체크포인트 흐름으로 한눈에 보이게 구성한다.
+
+## 배치 EE 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `aiEditPlanPreview` | `src/modules/ai-edit-plan-preview-ui.mjs` (단일 파일, 공개 export 43개) | `docs/modules/ai-edit-plan-preview-ui.md` |
+
+### 배치 EE 신규 모듈 본체 연결 지점
+
+1. **AI API·MCP·레시피 → 계획 생성**
+   - 응답의 단계 목록을 `createEditPlan({ planId, title, source, createdAt, steps })`에 매핑한다. 한국어 타입 별칭은 정규화되고, 검증 실패는 `AiEditPlanError.code`로 분기한다.
+2. **미리보기 패널 렌더링**
+   - `buildEditPlanView(plan)`의 `summary`·`executableStepIds`·`steps[]`를 그대로 바인딩한다. 각 단계는 `icon`/`statusIcon`·짧은 `typeLabel`/`statusLabel`·`description`·`targetClip`·`expectedChange`·`reason`을 제공한다.
+3. **단계별 조작 버튼**
+   - 승인 `approveEditPlanStep(plan, id)`, 제외 `excludeEditPlanStep(plan, id)`, 되돌리기 `resetEditPlanStep(plan, id)`, 재시도 `retryFailedEditPlanStep(plan, id)`를 연결하고 버튼 활성 상태는 뷰의 `canApprove/canExclude/canReset/canRetry` 또는 `evaluateEditPlanStep(plan, id)`로 판정한다.
+4. **전체 승인·전체 제외 버튼**
+   - `approveAllEditPlanSteps(plan)` / `excludeAllEditPlanSteps(plan)`을 연결한다. 이미 `executed`인 단계는 유지하고 실행 전 단계만 일괄 변경한다.
+5. **실행 순서 추출·체크포인트·실행 결과 반영**
+   - 승인 단계만 실행 순서로 `getExecutableEditPlanSteps(plan)` / `getExecutableEditPlanStepIds(plan)`을 사용한다.
+   - 실행 전 `createEditPlanCheckpointRequest(plan, { now, label?, kind? })`로 만든 `historyCommand`를 기존 `history-panel`의 `pushCommand(history, historyCommand)`에 그대로 전달해 되돌리기 지점을 만든다(중복 undo 구현 없음).
+   - 실행 성공 `markEditPlanStepExecuted(plan, id, { at })`, 실패 `markEditPlanStepFailed(plan, id, { at, error })`로 상태를 반영한다.
+6. **AI·MCP 순수 경계 / 저장·복원**
+   - 조회 `queryEditPlan`, 판정 `evaluateEditPlanStep`/`evaluateEditPlanApproval`, 명령 `executeEditPlanCommand`, 레시피 `runEditPlanRecipe`, 의도 라우팅 `runEditPlanIntent` + `AI_EDIT_PLAN_API`를 사용한다.
+   - `serializeEditPlan(plan)` / `deserializeEditPlan(input)`으로 버전 1 JSON을 저장·복원하며 의존성 불일치 저장본을 결정적으로 보정한다.
+7. **기존 모듈 재사용 (중복 구현 없음) / 플랫폼 경계**
+   - `src/modules/history-panel.mjs`(`DEFAULT_KIND`, `createHistoryState`, `pushCommand`)를 상대 import로 재사용한다. 기존 ED 기준선 스냅샷과 바이트 동일하며 재수출하지 않는다.
+   - OS 분기·경로 API·타이머·파일 시스템·인코더·DOM 의존 없는 순수 ESM이며 맥 전용 코드가 없다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+### 배치 EE 확인 사항
+
+- **신규 통합 1개**: ED 보고서 커밋(`53b75d7`, 2026-12-20 07:38:33 +0900) 이후 실행 시점까지 `~/cb-work/`에서 완료된 신규 모듈은 `monta-ai-edit-plan-preview-ui-prep`(완료 07:50, 원본 로그 말미 `EXIT:0`, `tests/node-test.log` 23/23 통과) 1개다. 다른 신규 모듈 디렉토리·소스 파일은 없다.
+- **ED 검수 지적 수정 커밋 없음**: `monta-review-batch-ed` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 2건은 조치 불요)이라 ED 기준선 이후 추가 수정 커밋이 없다. ED 브랜치 HEAD는 `53b75d7`이며 작업 트리 clean이다.
+- **중복 구현 없음**: 신규 모듈은 기존 `history-panel.mjs`를 재사용하고 재수출하지 않는다. `src/index.mjs` export 이름·파일명 충돌 0건, export 대상 파일 누락 0건, 런타임 export 키 264개 고유, `tests/index.test.mjs` 네임스페이스 목록 264개와 일치한다.
+- **기존 통합분 재통합 제외**: A~ED 누적 263개 모듈은 재통합하지 않는다.
+- **제외 사유**: 미완료 신규 모듈 없음. 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 ED — 본체 연결 지점
 
 기준: 배치 EC(`cb/integrate-20261220-ec`, HEAD `ff92682164cb2d40091ef09caf2340b2605e2387`, EC 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 263개 구조를 그대로 승계했다.

@@ -6,6 +6,7 @@ const namespaces = [
   'adjustmentLayer',
   'aiCandidateReview',
   'aiCursor',
+  'aiEditPlanPreview',
   'aiLiveView',
   'aiRecipePatchApply',
   'anchorPoint',
@@ -2004,4 +2005,26 @@ test('timelineTrackHeaderContextMenu namespace builds track header menu and emit
   assert.equal(executed.action.type, 'track.rename');
   assert.equal(executed.action.trackId, 't2');
   assert.equal(executed.state.open, false);
+});
+
+test('aiEditPlanPreview namespace approves steps and returns executable order', () => {
+  const M = index.aiEditPlanPreview;
+  let plan = M.createEditPlan({
+    planId: 'plan-1',
+    title: '쇼츠 자동 편집',
+    steps: [
+      { id: 'trim-1', type: 'trim', clipId: 'clip-a', params: { start: 10, end: 40 } },
+      { id: 'fx-1', type: 'effect', clipId: 'clip-b', params: { preset: 'warm' }, dependsOn: ['trim-1'] },
+    ],
+  });
+  plan = M.approveEditPlanStep(plan, 'fx-1');
+  plan = M.approveEditPlanStep(plan, 'trim-1');
+  assert.deepEqual(M.getExecutableEditPlanStepIds(plan), ['trim-1', 'fx-1']);
+  const view = M.buildEditPlanView(plan);
+  assert.equal(view.kind, M.AI_EDIT_PLAN_VIEW_KIND);
+  assert.ok(Array.isArray(view.steps));
+  assert.equal(view.executableStepIds.length, 2);
+  const request = M.createEditPlanCheckpointRequest(plan, { now: 2000 });
+  assert.equal(request.type, M.AI_EDIT_PLAN_CHECKPOINT_ACTION_TYPE);
+  assert.equal(request.stepCount, 2);
 });
