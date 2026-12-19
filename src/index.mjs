@@ -241,3 +241,7 @@ export * as audioSyncOffsetNudge from './modules/audio-sync-offset-nudge.mjs';
 
 // Batch BG integration: completed modules not present in A~BF.
 export * as timelineZoomPresetFit from './modules/timeline-zoom-preset-fit.mjs';
+
+// Batch BH integration: completed modules not present in A~BG.
+export * as workspaceLayoutPreset from './modules/workspace-layout-preset.mjs';
+export * as importCodecSupport from './modules/import-codec-support.mjs';

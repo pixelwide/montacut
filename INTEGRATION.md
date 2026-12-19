@@ -1,3 +1,38 @@
+# 몬타컷 통합 배치 BH — 본체 연결 지점
+
+기준: 배치 BG(`cb/integrate-20261219-bg`, HEAD `e71d468`) 이후 완료된 신규 모듈 2개(작업 공간 레이아웃 프리셋, 가져오기 코덱 지원 판정)를 추가했다.
+- `src/modules/` 227개 엔트리, `src/index.mjs` 227개 네임스페이스 export(중복 0), `tests/` 228개 엔트리, `docs/modules/` 227개.
+- 본체 연결 지점은 아래 배치 BH 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BH 신규 모듈 (2개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `workspaceLayoutPreset` | `src/modules/workspace-layout-preset.mjs` | `docs/modules/workspace-layout-preset.md` |
+| `importCodecSupport` | `src/modules/import-codec-support.mjs` | `docs/modules/import-codec-support.md` |
+
+### 작업 공간 레이아웃 프리셋 (`workspaceLayoutPreset`)
+
+- **진입 지점**: 프로젝트 로드 시 저장된 레이아웃 필드를 `deserializeWorkspaceLayout(saved)`로 복원하고, 없으면 `createPresetLibrary()` + `createLayoutPreset('edit')`로 초기 상태 `{ library, layout }`를 만든다. 프로젝트 저장 시 `serializeWorkspaceLayout(state)` 결과를 프로젝트 JSON에 포함한다.
+- **아이콘 툴바·프리셋 전환**: `listPresetButtons(library)`가 반환하는 `{ id, label, icon, ariaLabel, active, canRename, canDelete }`를 아이콘 버튼으로 렌더한다(내장 3종 `builtin:edit`/`builtin:color`/`builtin:audio`, 사용자 프리셋은 bookmark 아이콘). 클릭 시 `switchPreset(state, button.id)` 또는 `activatePreset(library, id)`를 호출하고 반환된 `{ library, layout, plan }`으로 교체하며 `plan.changed`/`plan.icon`으로 전환 피드백을 준다. 내장 프리셋 이름변경·삭제는 `error.code`(`BUILTIN_PRESET_IMMUTABLE`)로 방어한다.
+- **현재 레이아웃 저장/관리**: 저장 버튼 → 이름 입력 → `saveUserPreset(library, name, layout, { activate })`(반환값은 새 library). 이름 오류는 `error.code`(`INVALID_NAME`/`DUPLICATE_NAME`)로 분기한다. 이름변경·삭제는 `renameUserPreset(library, ref, newName)` / `deleteUserPreset(library, ref)`이며 `listPresetButtons`의 `canRename`/`canDelete`로 노출한다.
+- **패널 토글·분할 비율**: 패널 표시/숨김은 `setLayoutPanelVisible`/`toggleLayoutPanel`, 패널 비율은 `setLayoutPanelRatio`, 슬롯 이동은 `setLayoutPanelSlot`, 슬롯 비율은 `setSlotRatio` 결과를 `layout`에 반영한다. 모든 연산은 불변(입력 미변경, 새 객체 반환)이며 변경 후 `serializeWorkspaceLayout`으로 저장한다.
+- **렌더·리사이즈**: 패널 컨테이너는 `layout.panels[panel].visible`로 마운트하고, 창 크기 변경 시 `planWindowResize(layout, { width, height })`의 `panels[panel]`/`slots`/`center` 픽셀 rect를 적용한다(최소 크기 `LAYOUT_PANEL_MIN_SIZE`·`LAYOUT_STAGE_MIN_SIZE`, water-fill 보정, `adjusted`/`adjustments` 보고, 잘못된 viewport는 1280×720 대체). 리사이즈 이벤트는 디바운스 후 호출한다.
+- **AI/API 브리지**: 명령/레시피 JSON을 `applyWorkspaceRecipe(state, recipe)` 또는 `applyLayoutRecipe(layout, recipe, library)`에 그대로 전달하고 반환 상태를 저장한다. `planPresetSwitch(layout, library, ref)`의 `after`/`changes`/`slotRatioChanges`는 미리보기·되돌리기 계획에 사용한다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(패널 비율·픽셀 rect 순수 JS, 맥 전용 부분 없음). 경로·단축키·아이콘 에셋 매핑은 호스트 어댑터 경계에 둔다.
+
+### 가져오기 코덱 지원 판정 (`importCodecSupport`)
+
+- **진입 지점**: 파일 가져오기 시 메타데이터를 `normalizeMediaMeta(media)`로 정리한 뒤 `evaluateMediaSupport(media, options?)`로 1건 판정을 얻는다. 결과의 `status`(`ready`/`proxy`/`transcode`/`unsupported`), `primaryReason`, `reasons[]`, `ui { icon, label, tone, hint }`를 가져오기 큐 배지·아이콘과 한 줄 안내에 그대로 매핑한다.
+- **일괄 요약**: 가져오기 목록 전체는 `summarizeImportBatch(items, options?)`로 상태별 개수·비율(`readyRatio`/`usableRatio` 등)·`transcodeTargets`/`proxyTargets`/`unsupportedTargets`·`invalid`/`duplicateIds`를 계산해 진행 표시와 변환 작업 큐에 연결한다.
+- **저장/복원**: 판정은 `serializeImportVerdict`/`deserializeImportVerdict`, 요약은 `serializeImportSummary`/`deserializeImportSummary`(schema `version: 1`)로 프로젝트·캐시 JSON에 왕복 저장한다. 손상 버전·상태·음수 수치는 예외로 거부된다.
+- **AI/API 레시피**: `runImportCodecRecipe(recipe)`가 `evaluate`/`summarize`/직렬화·복원 op(`IMPORT_RECIPE_OPS`)를 이름으로 호출한다.
+- **판정 규칙**: 우선순위 `unsupported` > `transcode` > `proxy` > `ready`. 지원 컨테이너는 `mp4/mov/mkv/webm/avi/ts`(+별칭 `m4v`→`mp4`, `mts`/`m2ts`→`ts`), 영상 코덱 `h264/hevc/av1/prores/vp9/vp8/mpeg4/mjpeg/mpeg2`, 오디오 코덱 `aac/mp3/opus/pcm/vorbis/flac/alac/ac3/eac3`. 프록시 권장 기준 기본값은 `IMPORT_LIMITS`(4K·60fps·50Mbps 이상)이며 `options`로 일부 덮어쓸 수 있다.
+- **플랫폼 경계**: 실제 파일 프로브(ffprobe 등)·프록시 생성·트랜스코드 실행은 본체 몫이며 이 모듈은 순수 판정 계산만 담당한다. 인코더·경로 차이는 호스트 어댑터 경계 뒤에 둔다(모듈 자체는 플랫폼 무관).
+
+---
+
 # 몬타컷 통합 배치 BG — 본체 연결 지점
 
 기준: 배치 BF(`cb/integrate-20261219-bf`, HEAD `3caaea3`) 이후 완료된 신규 모듈 1개(타임라인 줌 프리셋·전체 보기 맞춤)를 추가했다.

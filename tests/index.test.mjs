@@ -81,6 +81,7 @@ const namespaces = [
   'gifExport',
   'historyPanel',
   'iconToolbar',
+  'importCodecSupport',
   'importDuplicate',
   'importFailureRetry',
   'importLargeFileProgress',
@@ -228,6 +229,7 @@ const namespaces = [
   'transitionUi',
   'voiceoverRecord',
   'workspaceDock2',
+  'workspaceLayoutPreset',
 ];
 
 test('exposes every integrated module under its namespace', () => {
@@ -1688,4 +1690,30 @@ test('timelineZoomPresetFit namespace fits project and selects presets', () => {
   assert.equal(all.ok, true);
   assert.equal(all.state.presetId, 'all');
   assert.equal(all.state.scrollPx, 0);
+});
+
+test('workspaceLayoutPreset namespace switches built-in and user presets', () => {
+  const M = index.workspaceLayoutPreset;
+  const layout = M.createLayoutPreset('edit');
+  const library = M.saveUserPreset(M.createPresetLibrary(), '내 편집', layout);
+  assert.equal(library.order[library.order.length - 1], 'user:1');
+  const state = { library, layout };
+  const switched = M.switchPreset(state, 'builtin:color');
+  assert.equal(switched.library.activePresetId, 'builtin:color');
+  assert.equal(switched.layout.panels.color.visible, true);
+  const resized = M.planWindowResize(switched.layout, { width: 1280, height: 720 });
+  assert.equal(resized.center.width > 0, true);
+});
+
+test('importCodecSupport namespace evaluates media and summarizes batches', () => {
+  const M = index.importCodecSupport;
+  const verdict = M.evaluateMediaSupport({ container: 'mp4', videoCodec: 'h264', audioCodec: 'aac' });
+  assert.equal(verdict.status, 'ready');
+  const summary = M.summarizeImportBatch([
+    { id: 'a', container: 'mp4', videoCodec: 'h264', audioCodec: 'aac' },
+    { id: 'b', container: 'mp4', videoCodec: 'av1', audioCodec: 'aac', width: 3840, height: 2160 },
+  ]);
+  assert.equal(summary.total, 2);
+  assert.equal(summary.readyCount, 1);
+  assert.equal(summary.proxyCount, 1);
 });
