@@ -310,3 +310,6 @@ export * as sceneCutReview from './modules/scene-cut-review-ui.mjs';
 
 // Batch DP integration: completed module not present in A~DO.
 export * as clipReplaceTake from './modules/clip-replace-take-ui.mjs';
+
+// Batch DQ integration: completed module not present in A~DP.
+export * as transcriptTextEditRipple from './modules/transcript-text-edit-ripple-ui.mjs';

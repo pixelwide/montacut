@@ -255,6 +255,7 @@ const namespaces = [
   'trackHeightCollapseModel',
   'trackLockMuteSoloBulk',
   'trackNameColorBulk',
+  'transcriptTextEditRipple',
   'transitionDurationDrag',
   'transitionPlan',
   'transitionUi',
@@ -1880,4 +1881,30 @@ test('sceneCutReview namespace reviews scene cuts and applies approved plan', ()
   assert.deepEqual(applied.state.applied.cutTimes, [5, 12]);
   const view = M.getSceneCutReviewView(applied.state);
   assert.equal(view.counts.approved, 2);
+});
+
+test('transcriptTextEditRipple namespace selects tokens, plans and applies ripple delete', () => {
+  const M = index.transcriptTextEditRipple;
+  let state = M.createTranscriptEditState({
+    sentences: [
+      { id: 's1', text: 'hello world', start: 0, end: 2000, words: [
+        { id: 'w1', text: 'hello', start: 0, end: 1000 },
+        { id: 'w2', text: 'world', start: 1000, end: 2000 },
+      ] },
+    ],
+    clips: [
+      { id: 'c1', trackId: 'v1', start: 0, end: 2000 },
+      { id: 'c2', trackId: 'v1', start: 2000, end: 3000 },
+    ],
+  });
+  state = M.selectTranscriptRange(state, 'w1', 'w1');
+  const plan = M.planTranscriptDelete(state);
+  assert.equal(plan.ok, true);
+  const applied = M.applyTranscriptDelete(state);
+  assert.equal(applied.ok, true);
+  assert.equal(applied.state.duration, 2000);
+  const view = M.buildTranscriptEditView(applied.state);
+  assert.ok(Array.isArray(view.iconActions));
+  const undone = M.undoTranscriptDelete(applied.state);
+  assert.equal(undone.ok, true);
 });

@@ -1,3 +1,51 @@
+# 몬타컷 통합 배치 DQ — 본체 연결 지점
+
+기준: 배치 DP(`cb/integrate-20261220-dp`, HEAD `1527dcc`, DP 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(대본 텍스트 기반 편집·문장 삭제 리플 UI)를 중복 없이 통합했다.
+- `src/modules/` **259**개 엔트리, `src/index.mjs` **259**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **261**개 엔트리(`*.test.mjs` 234개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **259**개 문서.
+- 본체 연결 지점은 아래 배치 DQ 표와 `docs/modules/transcript-text-edit-ripple-ui.md`의 원본 계약, 이어지는 배치 DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DP 검수(`monta-review-batch-dp`, 2026-12-20 04:13) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 4)이라 DP 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 신규 모듈도 아이콘 액션·정책 아이콘·배지 중심 뷰 모델(`buildTranscriptEditView`)만 노출한다.
+
+## 배치 DQ 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `transcriptTextEditRipple` | `src/modules/transcript-text-edit-ripple-ui.mjs` (기존 `src/modules/silence-trim-ui.mjs`·`src/modules/range-lift-extract-ui.mjs`·`src/modules/subtitle-edit-ui.mjs` 재사용) | `docs/modules/transcript-text-edit-ripple-ui.md` |
+
+### 배치 DQ 신규 모듈 본체 연결 지점
+
+1. **전사/정렬 어댑터 → 상태 생성 (`src/components/editor/TranscriptPanel.svelte` 등)**
+   - 호스트 전사 결과를 `createTranscriptEditState({ sentences, tracks, subtitles, markers, keyframes, policies })`로 주입한다. 문장/단어 토큰과 타임라인 클립은 정수 ms 반열린 구간 `[start, end)`으로 변환해 넘긴다.
+   - `tracks[].clips` 또는 flat `clips` 입력을 지원하며 클립의 기존 메타 필드는 보존된다.
+2. **대본 패널 렌더링**
+   - `mapTranscriptTokensToClips(state)`로 토큰별 겹침 클립을 하이라이트하고, `buildTranscriptEditView(state)`의 `tokenRows`·`selection`·`deletionRows`·`plan`·`iconActions`·`policyIcons`·`summary`·`shortcuts`만 그린다.
+3. **선택 UI**
+   - 문장/단어 클릭은 `selectTranscriptToken`/`selectTranscriptSentence`, 드래그 연속 선택은 `selectTranscriptRange`, Ctrl/Shift 비연속 선택은 `selectTranscriptTokens(state, ids, { mode })`, 해제는 `clearTranscriptSelection`으로 연결한다.
+4. **삭제 버튼/미리보기/적용**
+   - `planTranscriptDelete(state)`로 잘릴 클립(`clips[].cutRanges`), 남는 조각, 리플 이동량(`ripple.shifts`), 동반 요소 변경(`companions`), 차단 사유(`blockedReasons`)를 미리 표시한다. `plan.ok === false`면 상태를 바꾸지 않고 `plan.code`/`blockedReasons`로 잠금 차단 토스트·아이콘 배지를 표시한다.
+   - 적용은 `applyTranscriptDelete(state)` 결과의 `state.tracks`·`tokens`·`subtitles`·`markers`·`keyframes`·`duration`을 각 스토어에 반영하고, `deletion` 기록을 기존 히스토리 패널(`kind: 'transcript-delete'`)에 전달한다. 입력 상태는 변형하지 않는다.
+5. **되돌리기/삭제 목록 개별 복원**
+   - 마지막 삭제 되돌리기는 `undoTranscriptDelete(state)`, 삭제 목록에서 특정 항목 복원은 `restoreTranscriptDeletion(state, deletionId)`. 호스트 전체 Undo/Redo 스택 연동은 `createTranscriptSnapshot`/`restoreTranscriptSnapshot`을 사용한다.
+6. **저장/복원**
+   - `serializeTranscriptEditState`/`deserializeTranscriptEditState`로 JSON 문자열을 주고받는다.
+7. **AI/API·MCP**
+   - UI와 같은 순수 함수를 호출한다. `runTranscriptEditRecipe`, `executeTranscriptEditCommand`, `handleTranscriptMcpCall`과 `TRANSCRIPT_MCP_TOOL_NAMES`(`transcript.select_tokens`, `transcript.select_range`, `transcript.plan_delete`, `transcript.delete_selection`, `transcript.undo_delete`, `transcript.restore_deletion`, `transcript.set_policies`, `transcript.get_view`, `transcript.command`)를 그대로 사용한다.
+8. **플랫폼 경계**
+   - 맥 단축키 라벨(`⌫`, `⌘Z`, `⇧⌘Z`, `⇧클릭`)은 `TRANSCRIPT_PLATFORM_BOUNDARY`/`getTranscriptPlatformAdapter` 한곳에 모은다. Windows·Linux 빌드·테스트는 수행하지 않았다.
+
+### 배치 DQ 확인 사항
+
+- **신규 통합 1개**: DP 보고서 커밋(`1527dcc`, 2026-12-20 03:47:44) 이후 실행 시점까지 `~/cb-work/`에서 완료된 신규 모듈은 `monta-transcript-text-edit-ripple-ui-prep`(완료 04:09, 원본 로그 `EXIT:0`, 단위 테스트 29/29 통과) 1개다. 다른 신규 모듈 디렉토리·소스 파일은 없다.
+- **DP 검수 지적 수정 커밋 없음**: `monta-review-batch-dp` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 4건은 조치 불요)이라 DP 기준선 이후 추가 수정 커밋이 없다. DP 브랜치 HEAD는 `1527dcc`이며 작업 트리 clean이다.
+- **중복 구현 없음**: 신규 모듈은 기존 `silence-trim-ui.mjs`의 `createState`/`setSelected`/`applyTrim`, `range-lift-extract-ui.mjs`의 `extractRange`, `subtitle-edit-ui.mjs`의 `createCue`를 상대 import로 재사용한다. 세 파일은 통합 저장소에 이미 존재하며 원본 스냅샷과 `cmp` 바이트 동일하므로 별도 추가하지 않는다.
+- **기존 통합분 재통합 제외**: A~DP 누적 258개 모듈과 기존 통합분(`clipReplaceTake`, `clipReplace`, `sceneCutReview`, `sceneDetectSplit`, `effectFavoritesRecent`, `textClipInlineEdit`, `clipColorLabelBatch`, `thumbnailCacheRegen`, `clipRename`, `timelineLoopPlayback`, `timelineAbLoopRange`, `timelineThumbWave2`)은 재통합하지 않는다.
+- **제외 사유**: 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위는 없으며(신규 후보 자체가 `EXIT:0` 완료), 미완료 신규 모듈 후보도 없다.
+- **본체 연결 지점 추가**: `src/index.mjs`에 `transcriptTextEditRipple` 네임스페이스 1개를 추가하고 `tests/index.test.mjs` 네임스페이스 목록·통합 테스트를 맞췄다. 나머지 기존 export 258개는 그대로 유지한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DP — 본체 연결 지점
 
 기준: 배치 DO(`cb/integrate-20261220-do`, HEAD `9bc7d8e`, DO 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(클립 일괄 교체·테이크 교체 UI)를 중복 없이 통합했다.
