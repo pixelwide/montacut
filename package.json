@@ -1,5 +1,5 @@
 {
-  "name": "monta-integrate-batch-cq",
+  "name": "monta-integrate-batch-cr",
   "private": true,
   "type": "module",
   "scripts": {
