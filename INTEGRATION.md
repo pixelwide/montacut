@@ -1,3 +1,46 @@
+# 몬타컷 통합 배치 DZ — 본체 연결 지점
+
+기준: 배치 DY(`cb/integrate-20261220-dy`, HEAD `56e6b5128d49ff381c3336c6ee5d90b6addafb3e`, DY 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 262개 구조를 그대로 승계했다.
+- `src/modules/` **262**개 엔트리, `src/index.mjs` **262**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **264**개 엔트리(`*.test.mjs` 237개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **262**개 문서.
+- 본체 연결 지점은 아래 배치 DY·DX·DW·DV·DU·DT·DS·DR·DQ·DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표와 각 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DY 검수(`monta-review-batch-dy`, 2026-12-20 06:53) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 1)이라 DY 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지·메뉴와 작업 흐름을 그대로 유지한다.
+
+## 배치 DZ 신규 모듈 (0개)
+
+- DY 이후 완료된 신규 모듈이 없어 추가 모듈·네임스페이스·문서가 없다. `src/index.mjs` export 262개와 `tests/index.test.mjs` 네임스페이스 목록 262개를 그대로 유지한다.
+
+### 배치 DZ 본체 연결 지점 (DY 승계)
+
+1. **타임라인/경고 목록 UI (`TimelineDom.svelte`, `EditorShell.svelte`)**
+   - DY 신규 모듈 `timelineHealthWarning`(`src/modules/timeline-health-warning-ui.mjs`, 공개 export 49개)의 연결 지점을 그대로 승계한다: `createTimelineHealthWarningState(input)`·`recheckTimelineHealthWarnings(state, input)`, `buildTimelineHealthWarningView(state).rows` 렌더, `requestPlayheadMove(state, warningId)` 후 `clearPlayheadRequest(state)`.
+2. **필터/집계 바 (`TimelineDom.svelte`, `InspectorPanel.svelte`)**
+   - `toggleWarningFilterType`/`toggleWarningFilterSeverity`/`setWarningFilter`, 칩 배지 개수는 `view.typeFilters[].count`/`activeCount`, `view.severityFilters[]`.
+3. **경고 행 표시/무시/해결**
+   - `ignoreWarning`/`resolveWarning`/`unignoreWarning`/`unresolveWarning`/`clearWarningMark`, 상태 아이콘 `view.rows[].statusIcon`, 선택 표시 `selected`.
+4. **내보내기 모달 (`ExportModal.svelte`, `u08Export.ts`)**
+   - `evaluateTimelineHealthExport(state)`의 `canExport`/`status`/`icon`/`blockingWarningIds` 사용, 차단 시 경고 목록 필터(`setWarningFilter`)와 연결.
+5. **저장/복원·실행 취소**
+   - `serializeTimelineHealthWarningState(state)` 저장, 복원 시 `deserializeTimelineHealthWarningState`. 상태 전이는 새 객체 반환.
+6. **AI/API·MCP**
+   - `runTimelineHealthOperation({ operation: 'montacut.timeline.healthWarnings', input|state, command|recipe|query })` 또는 `executeTimelineHealthCommand`/`runTimelineHealthRecipe`/`queryTimelineHealthWarnings`. 조회는 `queryTimelineHealthWarnings(state, { types, severities, status, sortBy })`, 판정은 `evaluateTimelineHealthExport(state)`.
+7. **기존 모듈 재사용 (중복 구현 없음)**
+   - `monta-timeline-gap-find-nav-ui-prep.mjs`의 `findGaps`/`formatTime`, `monta-export-preflight-missing-media-ui-prep.mjs`의 `evaluatePreflight`를 상대 import로 재사용(재수출 없음). DY 기준선과 바이트 동일.
+8. **플랫폼 경계**
+   - DY 신규 모듈은 OS 분기·경로 API·타이머·파일 시스템·인코더·DOM 의존 없는 순수 ESM이며 맥 전용 코드가 없다. 경로 표시·파일 접근·플레이어 이동·단축키는 호스트 어댑터로 위임한다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+### 배치 DZ 확인 사항
+
+- **신규 통합 0개**: DY 보고서 커밋(`56e6b51`, 2026-12-20 06:50:27) 이후 실행 시점까지 `~/cb-work/`에서 생성·갱신된 모듈 소스·테스트·문서 파일은 0개다. 최상위 갱신 디렉토리는 `logs/`, `prompts/`, `monta-review-batch-dy/`(DY 독립 검수 저장소, 모듈 아님), `monta-integrate-batch-dz/`(본 배치)뿐이다.
+- **DY 검수 지적 수정 커밋 없음**: `monta-review-batch-dy` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 1건은 export 집계 수치 표기로 조치 불요)이라 DY 기준선 이후 추가 수정 커밋이 없다. DY 브랜치 HEAD는 `56e6b51`이며 작업 트리 clean이다.
+- **기존 통합분 재통합 제외**: A~DY 누적 262개 모듈(`timelineHealthWarning` 포함)은 재통합하지 않는다.
+- **제외 사유**: 미완료 신규 모듈 없음. 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음(신규 후보 자체가 없음). `~/cb-work/`의 모든 `monta-*-prep*` 모듈 소스 49개는 이미 DY `src/modules/`에 포함되어 중복 통합 대상이 없다.
+- **본체 연결 지점**: `src/index.mjs` export 262개·`tests/index.test.mjs` 네임스페이스 목록 262개를 변경 없이 유지한다. 본체는 각 `docs/modules/<문서>` 계약과 위 DY 승계 연결 지점을 사용한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DY — 본체 연결 지점
 
 기준: 배치 DX(`cb/integrate-20261220-dx`, HEAD `3c5e7e3`, DX 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(타임라인 건강 점검 경고 목록 UI)를 중복 없이 통합했다.
