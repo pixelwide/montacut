@@ -215,6 +215,7 @@ const namespaces = [
   'subtitleTimingShift',
   'templateLibrary',
   'textBgRoundedPadding',
+  'textClipInlineEdit',
   'textCounterRoll',
   'textEdit',
   'textGradientFill',
@@ -1800,4 +1801,17 @@ test('exportCompleteReveal namespace assesses successful export completion', () 
   const actions = Object.fromEntries(result.actions.map((a) => [a.id, a]));
   assert.equal(actions.openFile.available, true);
   assert.equal(actions.revealFolder.available, true);
+});
+
+test('textClipInlineEdit namespace edits a timeline text clip inline', () => {
+  const M = index.textClipInlineEdit;
+  const controller = M.createTextClipInlineEdit();
+  const started = controller.onClipDoubleClick({ clipId: 'txt-1', text: 'hello', kind: 'text' });
+  assert.equal(started.ok, true);
+  assert.equal(controller.getState().phase, 'editing');
+  controller.insertText('!');
+  const committed = controller.commit();
+  assert.equal(committed.action, 'commit');
+  assert.equal(committed.changed, true);
+  assert.equal(controller.getState().phase, 'idle');
 });

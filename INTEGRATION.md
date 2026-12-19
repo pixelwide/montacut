@@ -1,3 +1,42 @@
+# 몬타컷 통합 배치 CI — 본체 연결 지점
+
+기준: 배치 CH(`cb/integrate-20261219-ch`, HEAD `d85d74a`, CH 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 완료된 신규 모듈 1개(텍스트 클립 인라인 편집 UI)를 중복 없이 합쳤다.
+- `src/modules/` **255**개 엔트리, `src/index.mjs` **255**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **256**개 엔트리, `docs/modules/` **255**개 문서.
+- 본체 연결 지점은 아래 배치 CI 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- CH 검수(`monta-review-batch-ch`, 2026-12-19 23:19) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 4건)이라 CH 검수 지적 수정 커밋은 없다. 비차단 참고 2의 다음 배치(CI) 인계 후보 `monta-text-clip-inline-edit-ui-prep`를 이번 배치에서 통합했다.
+- 아이콘 중심 심플 UI 원칙에 따라 인라인 편집 확정/취소/삭제 확인은 `getView().iconActions`의 아이콘 버튼(`check`/`x`/`trash`/`arrow-left`)과 짧은 배지·힌트로 연결한다.
+
+## 배치 CI 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `textClipInlineEdit` | `src/modules/monta-text-clip-inline-edit-ui.mjs` | `docs/modules/monta-text-clip-inline-edit-ui.md` |
+
+### 텍스트 클립 인라인 편집 UI (`textClipInlineEdit`)
+
+- **상태 계약**: `createTextClipInlineEdit(options)`(default export 동일)는 `idle`/`editing`/`confirm-delete` 3단계의 인라인 편집 세션을 단일 진실원으로 제공한다. `getState()`/`getView()`는 동결된 스냅샷을 반환하며 입력 state를 변경하지 않는다.
+- **시작**: 타임라인 텍스트 클립 더블클릭(`onClipDoubleClick(clip)`) 또는 Enter(`onClipKeyDown(clip, event)`)로 `editing`에 진입하고 원본 텍스트 스냅샷을 보존한다. `startFromGesture('double-click'|'enter', clip)`/`start({ clipId, text, kind?, caret? })`도 제공한다.
+- **편집**: `insertText`, `replaceSelection`, `insertNewline`, `setText`, `deleteSelection`, `deleteBackward`, `deleteForward`, `setSelection`, `setCaret`, `selectAll`, `move`, `undo`, `redo`, `compositionStart/Update/End/Cancel`을 제공한다. 편집 엔진은 기존 `src/modules/text-edit-session.mjs`의 `createTextEditSession`·`normalizeText`를 import 재사용한다.
+- **확정/취소**: Enter·`handleBlur()`·`commit()`은 비어있지 않으면 `{ action: 'commit', changed, clipId }`로 `idle` 복귀, 빈 텍스트(공백 포함)면 `{ action: 'confirm-delete' }`로 삭제 확인 상태 전이. Esc·`cancel()`은 원본 스냅샷을 복원하고 `idle`로 복귀한다.
+- **삭제 확인**: `confirmDelete()` → `{ action: 'delete', deleted: true, clipId }`, `cancelDelete()` → 빈 초안 유지한 채 `editing` 복귀, 삭제 확인 중 Esc는 원본 복원 후 `idle`. `getView().showConfirmDelete`·`confirmDeleteMessage`·`confirmDeleteActions`를 확인 UI에 그대로 사용한다.
+- **줄바꿈·제한**: `Shift+Enter`는 줄바꿈(`insertNewline`), `maxLength`(기본 500, UTF-16 서로게이트 안전 절단), `maxLines`(기본 4, 초과 시 `reason: 'max-lines'`·상태 불변)를 적용한다. `lengthLabel`·`remaining`·`maxLengthReached`·`maxLinesReached`를 카운터·경고 배지에 사용한다.
+- **재생 단축키 차단**: 편집 중 `state.playbackShortcutsBlocked`가 참이며 `isPlaybackShortcutEvent(event)`·`isPlaybackShortcutBlocked(controllerOrState)`·`shouldBlockPlaybackShortcut(controllerOrState, event)`·`handleKey(event).blockPlayback`으로 재생 그룹 단축키(`PLAYBACK_SHORTCUT_CODES`: Space, J, K, L, I, O, Arrow*)를 차단한다. `handleKey(event).handled === true`일 때만 `preventDefault()`한다.
+- **저장/복원·API/AI**: `serializeTextClipInlineEdit(controller)`/`deserializeTextClipInlineEdit(jsonOrObject)`(스키마 v1 엄격 검증, `Infinity`는 `null`), `executeInlineEditCommand(controller, command)`/`runInlineEditRecipe(controller, steps)`를 제공한다.
+- **기존 모듈 재사용**: 편집 엔진은 `src/modules/text-edit-session.mjs`, 표시 폭 계산은 `src/modules/subtitle-linebreak-ui.mjs`의 `displayWidth`를 재사용한다. 두 파일은 CH 저장소에 이미 존재하는 파일과 바이트 동일해 신규 스냅샷을 추가하지 않았다. 스타일 프리셋(`monta-text-style-preset-apply-ui-prep.mjs`/`subtitle-style-preset-ui.mjs`)과 자막 큐 편집(`subtitle-edit-ui.mjs`)은 기존 모듈 소유를 유지한다.
+- **플랫폼 경계**: 모듈 본문에 `node:`/`process`/`navigator`/`window`/`document`/경로/OS 분기 코드가 없다. 맥 전용 표시(`Cmd+Enter` 확정, `Cmd+Z`/`Shift+Cmd+Z` undo/redo, `Cmd+A` 전체 선택, IME 조합 가드)는 `TEXT_CLIP_INLINE_EDIT_PLATFORM_BOUNDARY` 한 곳에 모아 `macOnly` 목록으로 표시하고, 키 핸들러는 `metaKey`/`ctrlKey`를 모두 허용해 프로필 교체로 확장 가능하게 두었다.
+- **본체 연결 지점**: `src/components/editor/TimelineDom.svelte`(더블클릭/Enter 시작, 인라인 편집 오버레이 입력·blur 처리, 아이콘 액션 버튼), `src/components/editor/EditorShell.svelte`(편집 중 재생 단축키 차단) — 상세 매핑은 `docs/modules/monta-text-clip-inline-edit-ui.md`의 "본체 연결 지점" 절을 따른다.
+
+### 배치 CI 확인 사항
+
+- **신규 통합 1개**: CH 보고서 커밋(`d85d74a`, 2026-12-19 23:05:15) 이후 완료된 `monta-text-clip-inline-edit-ui-prep`(23:11~23:16 생성, 자체 테스트 21/21 통과·로그 `EXIT:0`)을 `textClipInlineEdit`로 통합했다. 원본 모듈·문서·테스트는 바이트 동일하며, 테스트 import 경로(`../src/modules/...`)도 저장소 구조상 그대로 동작한다.
+- **CH 검수 인계 후보**: CH 독립 검수 보고서 비차단 참고 2에서 다음 배치(CI) 통합 후보로 인계된 단위다.
+- **중복 확인**: 기존 `textEdit`(`src/modules/text-edit-session.mjs`)는 저수준 텍스트 편집 세션 엔진이고, `subtitleEdit`(`subtitle-edit-ui.mjs`)는 자막 큐 목록·타이밍 편집을 소유한다. 이 모듈은 타임라인 텍스트 클립의 인라인 편집 세션·삭제 확인·재생 단축키 차단 UI 상태만 담당해 직접 겹치지 않는다. export 이름 `textClipInlineEdit`·파일 경로 충돌 없음.
+- **제외 사유**: CH 이후 맥2 `~/cb-work/`에서 새로 완료된 다른 모듈 후보는 없다. 미완료로 남은 신규 모듈 후보도 없다. 기존 `failed` 표시 단위는 모두 기통합·중복·빈 디렉토리로 정리돼 있다. A~CH 누적 254개 모듈은 재통합하지 않는다.
+- 본체 연결 지점 변화: 기존 254개 export·테스트 목록을 유지하고 `textClipInlineEdit` 1개를 추가했다(`src/index.mjs`, `tests/index.test.mjs`).
+
+---
+
 # 몬타컷 통합 배치 CH — 본체 연결 지점
 
 기준: 배치 CG(`cb/integrate-20261219-cg`, HEAD `f66f6ce`, CG 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 254개 구조를 그대로 승계했다.
