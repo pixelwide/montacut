@@ -1162,7 +1162,7 @@ async fn api_media_import(
     let result = host
         .import_media_files(&req.paths, &state.config.cache_dir)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref());
+    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
     state.compositor.decoders.register_project_assets_with_roots(
         host.session.project(),
         host.media_root.as_deref(),
