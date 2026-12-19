@@ -263,3 +263,10 @@ export * as timelineDropInsertIndicator from './modules/timeline-drop-insert-ind
 // Batch BM integration: completed modules not present in A~BL.
 export * as clipAttributeResetBatch from './modules/clip-attribute-reset-batch.mjs';
 export * as timelineScrubAudioPreview from './modules/timeline-scrub-audio-preview.mjs';
+
+// Batch BN integration: completed modules not present in A~BM.
+export * as clipReversePlayback from './modules/clip-reverse-playback.mjs';
+export * as timelineMarkerChapter from './modules/timeline-marker-chapter.mjs';
+export * as clipFreezeFrameHold from './modules/clip-freeze-frame-hold.mjs';
+export * as clipPosterFramePick from './modules/clip-poster-frame-pick.mjs';
+export * as clipAudioDetachRelink from './modules/clip-audio-detach-relink.mjs';

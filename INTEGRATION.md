@@ -1,3 +1,70 @@
+# 몬타컷 통합 배치 BN — 본체 연결 지점
+
+기준: 배치 BM(`cb/integrate-20261219-bm`, HEAD `eba266d`, BM 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 5개(클립 역재생 토글, 타임라인 마커·챕터, 클립 정지 화면 구간 삽입, 클립 대표 썸네일 프레임 지정, 클립 오디오 분리·재연결)를 중복 없이 합쳤다.
+- `src/modules/` 242개 엔트리, `src/index.mjs` 242개 네임스페이스 export(중복 0), `tests/` 243개 엔트리, `docs/modules/` 242개.
+- 본체 연결 지점은 아래 배치 BN 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BN 신규 모듈 (5개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `clipReversePlayback` | `src/modules/clip-reverse-playback.mjs` | `docs/modules/clip-reverse-playback.md` |
+| `timelineMarkerChapter` | `src/modules/timeline-marker-chapter.mjs` | `docs/modules/timeline-marker-chapter.md` |
+| `clipFreezeFrameHold` | `src/modules/clip-freeze-frame-hold.mjs` | `docs/modules/clip-freeze-frame-hold.md` |
+| `clipPosterFramePick` | `src/modules/clip-poster-frame-pick.mjs` | `docs/modules/clip-poster-frame-pick.md` |
+| `clipAudioDetachRelink` | `src/modules/clip-audio-detach-relink.mjs` | `docs/modules/clip-audio-detach-relink.md` |
+
+### 클립 역재생 토글 (`clipReversePlayback`)
+
+- **진입 지점**: 클립 속성 패널의 역재생 토글은 `toggleReversePlayback(clipSettings)`를 호출한다. 두 번 토글하면 원래 구간·설정이 그대로 복원된다.
+- **타임라인·프리뷰**: `buildReverseClipPlan(settings)`의 `outputFrameCount`/`durationMs`로 클립 길이를 정하고, 플레이헤드 위치는 `mapReverseTimelineToSource(plan, timelineMs)`로 원본 `sourceFrame`·`sourceTimeMs`·`direction`을 조회한다.
+- **아이콘 표시**: `plan.indicator`가 `null`이 아니면 작은 역재생 아이콘만 표시한다(`{ icon: 'reverse', labelKey: 'clip.reverse' }`).
+- **오디오**: `plan.audio`(`mode`, `gain`, `reversed`)를 사용하고 `excludeFromSoundAlignment`가 `true`면 사운드 위치 정렬 대상에서 제외한다.
+- **AI/API·저장**: `evaluateReversePlayback(settings)`로 UI·API·레시피가 같은 판정을 공유하고, 저장/복원은 `serializeReversePlaybackState`/`deserializeReversePlaybackState`를 사용한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 프레임 계산은 `frameRate` 기준 정수 프레임 인덱스다.
+
+### 타임라인 마커·챕터 (`timelineMarkerChapter`)
+
+- **진입 지점**: 프로젝트/타임라인 상태에 `markers: [{ id, time, name, color }]`와 `timelineDuration`을 저장하고 저장/복원은 `serializeMarkerState`/`deserializeMarkerState`(JSON, `version: 1`)를 사용한다.
+- **타임라인 위 아이콘**: `buildTimelineMarkerState({ markers, currentTime, timelineDuration })`의 `markers`를 시간 비율 위치에 배치하고 `activeMarker.id`만 강조한다. 아이콘 클릭 시 `marker.time`으로 플레이헤드를 이동한다.
+- **추가·병합**: 현재 재생 헤드 시간으로 `addMarker(markers, { time: currentTime }, { timelineDuration })`를 호출하고 반환의 `marker`/`merged`로 선택 상태와 "기존 마커에 병합됨" 토스트를 처리한다(근접 병합 기본 0.35초).
+- **목록 패널(이동·이름·색·삭제)**: 목록은 `markers` 순서 그대로, 이전/다음 이동은 `findPreviousMarker`/`findNextMarker`(없으면 `null` → 버튼 비활성), 이름 변경은 `renameMarker`, 색상은 `setMarkerColor`, 삭제는 `removeMarker`를 사용한다.
+- **챕터 목록**: `buildChapters(markers, timelineDuration)` 또는 종합 상태의 `chapters`(`{ index, start, end, duration, markerId, name, color }`)를 그대로 렌더링한다. 마지막 챕터는 타임라인 끝까지 자동 연장된다.
+- **AI/API**: `applyMarkerRecipe(markers, steps, options)`로 `add`/`remove`/`rename`/`color`를 일괄 적용하고 판정 조회는 `buildTimelineMarkerState`로 통일한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 단축키/경로 차이는 호스트 UI 경계에서 이 모듈 호출로만 연결한다.
+
+### 클립 정지 화면 구간 삽입 (`clipFreezeFrameHold`)
+
+- **진입 지점**: 클립 선택 후 플레이헤드 위치를 클립 상대 프레임 `at`으로 변환해 `executeFreezeHoldCommand(state, { type: 'insertHold', clipId, at, durationFrames, audioPolicy })`를 호출한다. `result.ok`이면 `result.state`를 스토어에 커밋하고 실패 시 `result.blocked.code`를 표시한다(원본 상태 유지).
+- **클립 매핑**: 본체 `JsonClip`의 `clip_id` → `id`, `tl_range.start` → `start`, 원본 구간 길이 → `duration`, `src_range.start` → `sourceIn`, 오디오 유무 → `hasAudio`로 매핑한다. 프레임 환산은 호스트 `timelineMath` 경계를 사용한다.
+- **구간 분할·렌더러**: `result.change.segments`의 `timelineStart`/`timelineEnd`/`sourceFrame`을 미리보기·렌더러에 전달한다. 정지 구간(`kind: 'hold'`)은 `sourceFrame` 고정, 원본 구간(`kind: 'source'`)은 `sourceIn..sourceOut`이다.
+- **아이콘 배지**: `getFreezeHoldBadge(clip)`의 `visible`/`count`/`holdFrames`/`icon: 'freeze-hold'`만 사용해 클립 위 아이콘 배지로 표시한다(`visible === false`면 숨김).
+- **길이 조절·해제·모드**: 배지 드래그·± 프레임은 `setFreezeHoldDuration`, 해제는 `releaseFreezeHold`로 호출한다. `result.change.pushed`로 후속 클립 이동을 반영하고 `result.change.restored.fullyRestored`로 원본 클립 복원 완료를 확인한다. 리플/간격 유지는 `mode: 'ripple' | 'keep-gap'`과 `setFreezeHoldMode`/`toggleMode`를 사용한다.
+- **저장·되돌리기·AI**: `serializeFreezeHoldState`/`deserializeFreezeHoldState`로 저장·복원하고, Undo 스택에는 커밋 직전 `state` 스냅샷을 저장한다. `runFreezeHoldRecipe(state, steps)`로 UI와 같은 판정을 실행한다.
+- **플랫폼 경계**: 경로·인코더·단축키·OS 분기 없음. 맥 전용 부분 없음. 모든 좌표는 정수 프레임이고 `fps`는 상태 메타데이터로만 보관한다.
+
+### 클립 대표 썸네일 프레임 지정 (`clipPosterFramePick`)
+
+- **진입 지점**: 클립의 `src_range`를 프로젝트 fps 기준 프레임으로 환산해 `{ id, trimStart, trimEnd }`로 전달한다. 지정은 `pickPosterFrame(clip, frame)`, 초기화는 `resetPosterPick(clip)`를 호출한다.
+- **아이콘 배지**: 타임라인/미디어 풀 썸네일 위 아이콘 배지만 표시한다. 기본값(첫 프레임)과 명시 지정은 `kind: 'default' | 'picked'`로 구분하고 `summarizePosterPick`의 `badge.visible`/`badge.icon`을 사용한다.
+- **표지 공통 소스**: 미디어 풀·타임라인·내보내기 표지는 `resolvePosterFrame` 또는 `resolvePosterFrameForSurface(clip, pick, surface)`를 호출하고, 일괄 검증은 `resolvePosterFrameForSurfaces`를 사용한다.
+- **트림·분할 연동**: 트림 확정 후 `applyPosterPickForTrim(currentPick, updatedClip, { onOutOfRange })` 결과의 `pick`을 저장한다. 명시 지정이 구간 밖이면 `clamp`(기본) 또는 `reset` 정책을 따른다.
+- **저장·AI/API**: `serializePosterPick`/`deserializePosterPick`로 클립 메타데이터에 JSON 왕복 저장하고, `applyPosterPickRecipe(clip, recipe)`로 `pick-poster-frame`/`reset-poster-frame`/`reconcile-poster-frame-trim`을 실행한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 오류는 `PosterFramePickError.code`로 분기한다.
+
+### 클립 오디오 분리·재연결 (`clipAudioDetachRelink`)
+
+- **진입 지점**: 본체 프로젝트를 `{ tracks: [{ id, kind, locked? }], clips: [{ id, trackId, start, duration, sourceOffset|sourceIn, hasAudio, audioMuted?, kind?, locked?, detachedFrom?, detachedAudioId? }] }`로 전달한다.
+- **분리 버튼 활성화**: `canDetachAudio(project, clipId)`의 `{ canDetach, reason }`으로 버튼을 활성화하고 방어 사유(`NO_AUDIO`, `AUDIO_ONLY_CLIP`, `ALREADY_DETACHED`, `TRACK_LOCKED`, `CLIP_LOCKED`, `CLIP_NOT_FOUND`, `TRACK_NOT_FOUND`)를 배지·툴팁에 연결한다.
+- **분리 실행**: `planDetachAudio(project, { clipId, preferredTrackId?, newTrackId? })`가 `audioClip`(같은 `start`·`duration`·`sourceOffset` 유지)과 `originalPatch`(`audioMuted: true`, `detachedAudioId`)를 계산한다. 트랙 선택은 `preferred-track` → `empty-track` → `free-track` → `new-track` 순이며 본체가 `audioClip` 추가와 `originalPatch` 적용을 수행한다.
+- **분리 상태 배지**: `computeClipBadges(project, { tolerance? })`의 아이콘 전용 키(`detach`/`detach-warning`/`unlink`)만 클립 배지로 표시한다.
+- **재연결 판정·실행**: `evaluateRelink(project, target, { tolerance = 0.05, anchor = 'video' })`의 `status`(`aligned`/`misaligned`/`orphan`/`not-detached`)와 `realign` 패치로 어긋남을 표시하고, `planRelink` → `applyRelinkPlan`으로 새 프로젝트를 반영한다. 한쪽 삭제 시 `orphanKind`(`audio-orphan`/`original-orphan`)를 표시한다.
+- **AI/API**: `runDetachRelinkRecipe(project, { action, ... })`로 `can-detach`/`plan-detach`/`find-pairs`/`evaluate-relink`/`plan-relink`/`apply-relink`/`clip-badges`를 실행한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 허용 오차 기본값은 0.05초다.
+
+---
+
 # 몬타컷 통합 배치 BM — 본체 연결 지점
 
 기준: 배치 BL(`cb/integrate-20261219-bl`, HEAD `1b1dbf9`, BL 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(선택 클립 속성 일괄 초기화, 타임라인 스크럽 오디오 미리듣기)를 중복 없이 합쳤다.
