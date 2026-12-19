@@ -235,3 +235,6 @@ export * as trackHeightCollapseModel from './modules/track-height-collapse.mjs';
 export * as mediaPoolSearchFilterSort from './modules/media-pool-search-filter-sort.mjs';
 export * as multicamAngleSwitch from './modules/multicam-angle-switch.mjs';
 export * as clipDuplicatePasteOffset from './modules/clip-duplicate-paste-offset.mjs';
+
+// Batch BF integration: completed modules not present in A~BE.
+export * as audioSyncOffsetNudge from './modules/audio-sync-offset-nudge.mjs';

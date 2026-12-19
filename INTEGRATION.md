@@ -1,3 +1,27 @@
+# 몬타컷 통합 배치 BF — 본체 연결 지점
+
+기준: 배치 BE(`cb/integrate-20261219-be`, HEAD `b63fc75`) 이후 완료된 신규 모듈 1개(오디오 싱크 오프셋 미세조정)를 추가했다.
+- `src/modules/` 224개 엔트리, `src/index.mjs` 224개 네임스페이스 export(중복 0), `tests/` 225개 엔트리, `docs/modules/` 224개.
+- 본체 연결 지점은 아래 배치 BF 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BF 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `audioSyncOffsetNudge` | `src/modules/audio-sync-offset-nudge.mjs` | `docs/modules/audio-sync-offset-nudge.md` |
+
+### 오디오 싱크 오프셋 미세조정 (`audioSyncOffsetNudge`)
+
+- **진입 지점**: 프로젝트 로드·선택 클립 진입 시 `createOffsetNudgeState({ offsetMs, fps, stepMs })`로 상태를 만든다. `offsetMs`는 ±2000ms로 클램프되고 `fps`는 24/25/30/60만 허용(없으면 `null`), `stepMs` 기본값은 10이다.
+- **아이콘 -/+ UI**: 현재 오프셋 표시는 `getNudgeView(state)`의 `label`(예: `"+12 ms"`, `"-50 ms"`, `"0 ms"`)·`canIncrease`·`canDecrease`를 그대로 사용한다. `-`/`+` 버튼은 `nudgeOffset(state, stepMs, -1 | 1)`에 연결하고 단계 선택은 `setStep(state, 1 | 5 | 10 | 50)`, 0 초기화는 `resetOffset(state)`, 직접 설정은 `setOffset(state, ms)`에 연결한다.
+- **프레임 변환**: `msToFrames(ms, fps)`·`framesToMs(frames, fps)`·`snapOffsetToFrame(ms, fps)`. 반올림은 0에서 먼 쪽(half away from zero)이며 `framesToMs`는 소수 3자리, `snapOffsetToFrame`은 ±2000ms 클램프다. 지원 fps 외 값은 `RangeError`, 문자열·null·NaN은 `TypeError`로 거부한다.
+- **선택 클립 일괄 적용**: `applyBatchOffset(clips, offsetMs, { mode: "relative" | "absolute", minMs?, maxMs? })`를 사용한다. `relative`는 클립별 기존 `offsetMs`(없으면 0)에 상대 가산하고 `absolute`는 모든 클립을 `offsetMs`로 설정한다. 반환값 `{ mode, appliedMs, clips, outOfRange: [{ id, requestedMs, clampedMs }], changedCount }`의 `outOfRange`로 범위 초과 클립을 안내한다. 단계 증감 일괄은 `nudgeBatchOffset(clips, stepMs, direction)`(상대 모드 전용)이다.
+- **저장/복원·AI**: 프로젝트 저장은 `serializeOffsetNudgeState(state)`, 복원은 `deserializeOffsetNudgeState(jsonOrObject)`(schema `version: 1`, 범위 초과 오프셋은 클램프, 손상 입력은 예외). AI/API는 상태용 `executeOffsetNudgeCommand`·`runOffsetNudgeRecipe`와 클립 일괄용 `executeBatchOffsetCommand`·`runBatchOffsetRecipe`를 UI와 같은 순수 전이로 호출한다. 명령 타입은 상태 `nudge`·`set`·`reset`·`setStep`·`setFps`, 배치 `apply`·`nudge`·`reset`이다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(ms 단위 순수 JS, 맥 전용 부분 없음). 경로·아이콘·단축키 매핑은 호스트 어댑터 경계에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BE — 본체 연결 지점
 
 기준: 배치 BD(`cb/integrate-20261219-bd`, HEAD `460883e`) 이후 완료된 신규 모듈 3개(미디어 풀 검색·필터·정렬, 멀티캠 앵글 전환, 클립 복제·붙여넣기 위치 규칙)를 추가했다.

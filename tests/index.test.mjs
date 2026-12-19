@@ -21,6 +21,7 @@ const namespaces = [
   'audioMixerPanel',
   'audioNoiseGate',
   'audioReverbMix',
+  'audioSyncOffsetNudge',
   'autoReframe',
   'autobackupRestorePoint',
   'autosaveRecoveryPrompt',
@@ -1662,4 +1663,14 @@ test('clipDuplicatePasteOffset namespace duplicates a clip after its source', ()
   assert.equal(result.ok, true);
   assert.equal(result.added.length, 1);
   assert.equal(result.added[0].start, 4);
+});
+
+test('audioSyncOffsetNudge namespace nudges audio offset and clamps bounds', () => {
+  const M = index.audioSyncOffsetNudge;
+  let state = M.createOffsetNudgeState({ offsetMs: 0, fps: 30, stepMs: 10 });
+  state = M.nudgeOffset(state, 10, 1);
+  assert.equal(state.offsetMs, 10);
+  assert.equal(M.getNudgeView(state).label, '+10 ms');
+  const clamped = M.setOffset(state, 5000);
+  assert.equal(clamped.offsetMs, 2000);
 });
