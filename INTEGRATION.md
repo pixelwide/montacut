@@ -1,3 +1,28 @@
+# 몬타컷 통합 배치 BX — 본체 연결 지점
+
+기준: 배치 BW(`cb/integrate-20261219-bw`, HEAD `ef1c577`, BW 독립 검수 통과·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 253개 구조를 그대로 승계했다.
+- `src/modules/` **253**개 엔트리, `src/index.mjs` **253**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **254**개 엔트리, `docs/modules/` **253**개 문서.
+- 본체 연결 지점은 이어지는 배치 BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표와 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BW 검수(`monta-review-batch-bw`) 판정은 통과, 수정 필요 0이라 BW 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지 흐름을 그대로 유지한다.
+
+## 배치 BX 신규 모듈 (0개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| (신규 없음) | 기존 253개 그대로 | 기존 253개 그대로 |
+
+### 배치 BX 확인 사항
+
+- **신규 통합 0개**: BW 보고서 커밋(`ef1c577`, 20:24:15) 이후 `~/cb-work/`에서 새로 완료된 모듈 디렉토리·소스·테스트가 없다. 20:24:15 이후 갱신된 산출물은 BW 독립 검수 보고서(`monta-review-batch-bw/REVIEW-REPORT.md`, 모듈 아님)와 본 배치 작업 저장소·로그뿐이다.
+- **BW 검수 지적 수정 커밋 없음**: `monta-review-batch-bw` 판정은 통과, 수정 필요 0(비차단 참고 2건)이라 BW 기준선 이후 추가 수정 커밋이 없다.
+- **신규 모듈 후보 대조**: BV 보고서 시점(19:51) 이후 맥2 `~/cb-work/`에서 갱신된 신규 모듈 소스는 `monta-thumbnail-cache-regen-ui-prep/src/modules/thumbnail-cache-regen.mjs`·`thumbnail-cache-regen.test.mjs`뿐이며, 이미 배치 BW에 `thumbnailCacheRegen`으로 통합되어 있다(재통합 안 함).
+- **제외 사유**: 픽돌이 타임라인 루프(`pikdori-timeline-loop`, `scripts/timeline-loop/`, 커밋 `29a97ab`)는 전용 통합 작업 `monta-integrate-pikdori-loop`(보고서 커밋 `6d10a5d`, `EXIT:0`)에서 기존 `timelineLoopPlayback`(`loop-playback-ui.mjs`)과 기능 영역이 겹쳐 중복 판정됐고, 원본 맥1 워크트리 소스가 맥2에 미동기화되어 파일 단위 대조가 불가능하므로 재통합하지 않았다. `timeline-range-loop`는 별도 모듈 디렉토리가 없고 기존 `timelineAbLoopRange`와 겹쳐 중복 제외한다. A~BW 누적 253개 모듈은 재통합하지 않는다.
+- 본체 연결 지점 변화 없음: 기존 `src/index.mjs` 253개 export와 `tests/index.test.mjs` 253개 목록을 그대로 유지한다.
+
+---
+
 # 몬타컷 통합 배치 BW — 본체 연결 지점
 
 기준: 배치 BV(`cb/integrate-20261219-bv`, HEAD `852913b`, BV 독립 검수 통과·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(타임라인 썸네일·파형 캐시 무효화·재생성)를 중복 없이 합쳤다.
