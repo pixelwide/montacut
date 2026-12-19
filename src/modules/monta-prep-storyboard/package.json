@@ -1,0 +1,14 @@
+{
+  "name": "montacut-storyboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "몬타컷 스토리보드 썸네일 그리드 계획기 통합 준비본 (의존성 없는 Node ESM)",
+  "exports": "./scripts/storyboard/index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

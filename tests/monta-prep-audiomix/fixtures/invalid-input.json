@@ -1,0 +1,19 @@
+{
+  "project": { "id": "invalid-fixture", "name": "잘못된 입력" },
+  "targetLufs": "loud",
+  "truePeakCeilingDb": -1,
+  "sampleRate": 48000,
+  "channels": 2,
+  "clips": [
+    {
+      "id": "dlg-1",
+      "track": "dialogue",
+      "start": 0,
+      "duration": 1,
+      "gainDb": 0,
+      "peakDbfs": -6,
+      "rmsDbfs": -16
+    }
+  ],
+  "ducking": []
+}

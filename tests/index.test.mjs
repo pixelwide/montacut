@@ -13,10 +13,14 @@ const namespaces = [
   'audioChannelSwapMono',
   'audioCompressorRatio',
   'audioDeesser',
+  'audioDucking',
   'audioEqDynamics',
   'audioFadeCurve',
+  'audioFadeCurveHandle',
+  'audioMeter',
   'audioMixerPanel',
   'audioNoiseGate',
+  'audioReverbMix',
   'autoReframe',
   'autobackupRestorePoint',
   'autosaveRecoveryPrompt',
@@ -64,6 +68,7 @@ const namespaces = [
   'exportPreflightMissingMedia',
   'exportQueue',
   'exportQueuePauseResume',
+  'exportRange',
   'exportSizeBitrateEstimate',
   'exportSnapshotEditLock',
   'exportSubtitleSidecar',
@@ -72,6 +77,7 @@ const namespaces = [
   'frameStepTimecodeJump',
   'freezeReverse',
   'gifExport',
+  'historyPanel',
   'iconToolbar',
   'importDuplicate',
   'importFailureRetry',
@@ -83,6 +89,7 @@ const namespaces = [
   'lensCorrection',
   'loudnessNormalize',
   'magneticSnap',
+  'markerChapter',
   'maskEdit',
   'mediaBinSortFilter',
   'mediaImportDuplicateChoice',
@@ -99,6 +106,31 @@ const namespaces = [
   'playbackDeleteClip',
   'playbackDropResume',
   'playheadPreviewControl',
+  'prepArchive',
+  'prepAudioMix',
+  'prepAutosave',
+  'prepBatchExport',
+  'prepColorLut',
+  'prepColorSpace',
+  'prepCrossfade',
+  'prepDucking',
+  'prepExportPreset',
+  'prepExportRecovery',
+  'prepFontGlyph',
+  'prepFrameRate',
+  'prepFrameRate2',
+  'prepLegalRange',
+  'prepOutName',
+  'prepPitchPreserve',
+  'prepProxySync',
+  'prepRank',
+  'prepReviewAnchor',
+  'prepSpeaker',
+  'prepSpeed',
+  'prepStoryboard',
+  'prepSubTrans',
+  'prepTextOverlay',
+  'prepTimecode',
   'previewAdaptiveQuality',
   'previewPlaybackQuality',
   'previewPlaybackSpeed',
@@ -125,6 +157,7 @@ const namespaces = [
   'sceneDetectSplit',
   'scopeHistogram',
   'sessionRestoreView',
+  'sharpenDetail',
   'shortcutKeymap',
   'silenceTrim',
   'soundAlignAbPreview',
@@ -142,15 +175,18 @@ const namespaces = [
   'stabilizer2',
   'sticker',
   'styleLook',
+  'subtitleBgboxPadding',
   'subtitleEdit',
   'subtitleFontSizeBulk',
   'subtitleImportOffset',
+  'subtitleKaraokeHighlight',
   'subtitleLinebreak',
   'subtitleSpeakerLabel',
   'subtitleStyleBatch',
   'subtitleStylePreset',
   'subtitleTimingShift',
   'templateLibrary',
+  'textBgRoundedPadding',
   'textCounterRoll',
   'textEdit',
   'textGradientFill',
@@ -162,6 +198,8 @@ const namespaces = [
   'timelineClipDragMove',
   'timelineClipDurationBadgeGap',
   'timelineDragEdgeAutoscroll',
+  'timelineFindClip',
+  'timelineGapClose',
   'timelineGapFindNav',
   'timelineLoopPlayback',
   'timelineMinimap',
@@ -174,6 +212,7 @@ const namespaces = [
   'timelineZoomScroll',
   'trackHeader',
   'trackHeaderControl',
+  'trackHeightCollapse',
   'trackLockMuteSoloBulk',
   'trackNameColorBulk',
   'transitionDurationDrag',
@@ -1354,3 +1393,199 @@ test('timelineThumbWave2 namespace exports module API', () => {
   const M = index.timelineThumbWave2;
   assert.ok(M && Object.keys(M).length > 0);
 });
+
+test('audioDucking namespace exports module API', () => {
+  const M = index.audioDucking;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioFadeCurveHandle namespace exports module API', () => {
+  const M = index.audioFadeCurveHandle;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioMeter namespace exports module API', () => {
+  const M = index.audioMeter;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('audioReverbMix namespace exports module API', () => {
+  const M = index.audioReverbMix;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('exportRange namespace exports module API', () => {
+  const M = index.exportRange;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('historyPanel namespace exports module API', () => {
+  const M = index.historyPanel;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('markerChapter namespace exports module API', () => {
+  const M = index.markerChapter;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('sharpenDetail namespace exports module API', () => {
+  const M = index.sharpenDetail;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('subtitleBgboxPadding namespace exports module API', () => {
+  const M = index.subtitleBgboxPadding;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('subtitleKaraokeHighlight namespace exports module API', () => {
+  const M = index.subtitleKaraokeHighlight;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('textBgRoundedPadding namespace exports module API', () => {
+  const M = index.textBgRoundedPadding;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineFindClip namespace exports module API', () => {
+  const M = index.timelineFindClip;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('timelineGapClose namespace exports module API', () => {
+  const M = index.timelineGapClose;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('trackHeightCollapse namespace exports module API', () => {
+  const M = index.trackHeightCollapse;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepArchive namespace exports module API', () => {
+  const M = index.prepArchive;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepAudioMix namespace exports module API', () => {
+  const M = index.prepAudioMix;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepAutosave namespace exports module API', () => {
+  const M = index.prepAutosave;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepBatchExport namespace exports module API', () => {
+  const M = index.prepBatchExport;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepColorLut namespace exports module API', () => {
+  const M = index.prepColorLut;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepColorSpace namespace exports module API', () => {
+  const M = index.prepColorSpace;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepCrossfade namespace exports module API', () => {
+  const M = index.prepCrossfade;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepDucking namespace exports module API', () => {
+  const M = index.prepDucking;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepExportPreset namespace exports module API', () => {
+  const M = index.prepExportPreset;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepExportRecovery namespace exports module API', () => {
+  const M = index.prepExportRecovery;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepFontGlyph namespace exports module API', () => {
+  const M = index.prepFontGlyph;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepFrameRate namespace exports module API', () => {
+  const M = index.prepFrameRate;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepFrameRate2 namespace exports module API', () => {
+  const M = index.prepFrameRate2;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepLegalRange namespace exports module API', () => {
+  const M = index.prepLegalRange;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepOutName namespace exports module API', () => {
+  const M = index.prepOutName;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepPitchPreserve namespace exports module API', () => {
+  const M = index.prepPitchPreserve;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepProxySync namespace exports module API', () => {
+  const M = index.prepProxySync;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepRank namespace exports module API', () => {
+  const M = index.prepRank;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepReviewAnchor namespace exports module API', () => {
+  const M = index.prepReviewAnchor;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepSpeaker namespace exports module API', () => {
+  const M = index.prepSpeaker;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepSpeed namespace exports module API', () => {
+  const M = index.prepSpeed;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepStoryboard namespace exports module API', () => {
+  const M = index.prepStoryboard;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepSubTrans namespace exports module API', () => {
+  const M = index.prepSubTrans;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepTextOverlay namespace exports module API', () => {
+  const M = index.prepTextOverlay;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('prepTimecode namespace exports module API', () => {
+  const M = index.prepTimecode;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+

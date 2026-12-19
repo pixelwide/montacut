@@ -1,0 +1,65 @@
+{
+  "id": "sample-word-range-overflow",
+  "title": "단어 타임스탬프 범위 초과 및 역순",
+  "timeline": {
+    "durationMs": 10000,
+    "cutBoundariesMs": []
+  },
+  "policy": {},
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 3000,
+      "speakerId": "S1",
+      "text": "단어 타임스탬프가 어긋납니다.",
+      "words": [
+        {
+          "text": "단어",
+          "startMs": 1000,
+          "endMs": 1500,
+          "confidence": 0.93
+        },
+        {
+          "text": "타임스탬프가",
+          "startMs": 1600,
+          "endMs": 2000,
+          "confidence": 0.92
+        },
+        {
+          "text": "어긋납니다.",
+          "startMs": 2800,
+          "endMs": 3400,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 4000,
+      "endMs": 6000,
+      "speakerId": "S2",
+      "text": "역순 단어가 포함됩니다.",
+      "words": [
+        {
+          "text": "역순",
+          "startMs": 4000,
+          "endMs": 4400,
+          "confidence": 0.92
+        },
+        {
+          "text": "단어가",
+          "startMs": 4600,
+          "endMs": 5000,
+          "confidence": 0.91
+        },
+        {
+          "text": "포함됩니다.",
+          "startMs": 4500,
+          "endMs": 5900,
+          "confidence": 0.9
+        }
+      ]
+    }
+  ]
+}

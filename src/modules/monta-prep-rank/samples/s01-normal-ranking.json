@@ -1,0 +1,19 @@
+{
+  "id": "s01-normal-ranking",
+  "title": "정상 랭킹",
+  "description": "요구 태그 일치도, 품질, 길이 적합도를 가중합해 후보 순위를 매기고 점수 내역을 분해한다.",
+  "input": {
+    "clips": [
+      { "id": "clip-a", "startMs": 0, "endMs": 4000, "tags": ["바다", "노을"], "quality": 0.9, "people": ["민수"], "place": "해변" },
+      { "id": "clip-b", "startMs": 0, "endMs": 4000, "tags": ["바다"], "quality": 0.7, "people": ["지영"], "place": "산" },
+      { "id": "clip-c", "startMs": 0, "endMs": 3000, "tags": ["바다", "노을"], "quality": 0.8, "people": ["민수"], "place": "도시" }
+    ],
+    "target": {
+      "targetDurationMs": 12000,
+      "segments": [
+        { "id": "seg-1", "label": "오프닝", "requiredTags": ["바다", "노을"], "desiredDurationMs": 4000 }
+      ]
+    },
+    "locks": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "projectId": "synthetic-empty-list",
+  "lastManualSaveRevision": 3,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": []
+}

@@ -1,0 +1,14 @@
+{
+  "name": "montacut-batch-export-graph",
+  "version": "0.1.0",
+  "private": true,
+  "description": "몬타컷 배치 내보내기 작업 그래프·실패 격리 검사기 통합 준비본 (의존성 없는 Node ESM)",
+  "type": "module",
+  "exports": "./scripts/export/graph-validator-index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

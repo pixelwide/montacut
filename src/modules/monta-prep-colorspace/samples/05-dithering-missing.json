@@ -1,0 +1,24 @@
+{
+  "project": {
+    "name": "디더링 누락 프로젝트",
+    "workingColorspace": "bt709",
+    "export": {
+      "colorspace": "bt709",
+      "range": "limited",
+      "bitDepth": 8,
+      "dithering": "none"
+    },
+    "tonemapping": "none",
+    "logConversion": "none"
+  },
+  "clips": [
+    {
+      "id": "clip-dither-01",
+      "colorspace": "bt709",
+      "transfer": "gamma",
+      "range": "limited",
+      "bitDepth": 10,
+      "hdrMetadata": false
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "projectId": "synthetic-missing-media",
+  "lastManualSaveRevision": 10,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "media-001",
+      "createdAt": "2026-12-16T09:00:00Z",
+      "projectRevision": 10,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 170000,
+      "referencedMediaCount": 5,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "media-002",
+      "createdAt": "2026-12-16T09:10:00Z",
+      "projectRevision": 11,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 171000,
+      "referencedMediaCount": 5,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "media-003-missing-media",
+      "createdAt": "2026-12-16T09:20:00Z",
+      "projectRevision": 12,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 172000,
+      "referencedMediaCount": 5,
+      "missingMediaCount": 2
+    }
+  ]
+}

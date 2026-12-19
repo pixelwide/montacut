@@ -168,3 +168,52 @@
 | `voiceoverRecord` | `voiceover-record-ui.mjs` | `voiceover-record-ui.md` | **세션 생성**: 녹음 버튼 클릭 시 현재 타임라인/플레이헤드/입력 장치로 `createSession({ id?, targetTrackId, startFrame, inputDeviceId, sampleRate, channels, countdownSec, fps, script })` 호출. 반환 `... |
 | `workspaceDock2` | `workspace-dock-ui.mjs` | `workspace-dock-ui.md` | 편집 화면 컨테이너가 `createState()`로 상태를 보관하고, 레이아웃이 바뀔 때만 다시 렌더한다. |
 | `timelineThumbWave2` | `monta-timeline-thumb-wave-ui-prep2.mjs` | `monta-timeline-thumb-wave-ui-prep2.md` | **타임라인 클립 렌더러** — 클립 박스의 썸네일 스트립과 파형 오버레이를 그리기 직전에 `computeClipOverlayLayout()` 호출. |
+
+## 배치 AY 신규 모듈 본체 연결 지점 (39개)
+
+- 기준: 배치 AX(`cb/integrate-20261219-ax`)에 A~AX 어느 배치에도 통합되지 않은 완료 모듈 39개(단일 파일 14개 + `monta-prep-*` 준비 모듈 25개)를 추가했다.
+- 각 모듈의 전체 계약·세부 연결 지점은 `docs/modules/<문서>`에 원본 `INTEGRATION.md`를 바이트 동일하게 보존했다.
+- 단일 파일 14개는 DOM·프레임워크·Node I/O 의존 없는 순수 ESM이다. `monta-prep-*` 25개는 `src/modules/monta-prep-*/scripts/...` 아래 구현과 `samples/`·`helpers/`·`fixtures/`·`examples/` 자산을 원본 구조 그대로 보존했으며, 일부 모듈은 `node:fs`·`node:path` 기반 CLI를 포함한다(본체 연결은 각 문서의 `scripts/...` 진입점을 그대로 사용).
+- 맥 기준 개발 원칙에 따라 플랫폼 분기 코드는 새 모듈에 없고, 경로·인코더·단축키는 호스트 어댑터 경계에 둔다. Windows/Linux 빌드·테스트는 수행하지 않는다.
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 (`src/modules/`) | 보존 문서 (`docs/modules/`) | 본체 연결 지점 요약 |
+| --- | --- | --- | --- |
+| `audioDucking` | `monta-audio-ducking-ui-prep.mjs` | `monta-audio-ducking-ui-prep.md` | 덕킹 설정 패널·타임라인 음성 구간 → `validateSettings`/`mergeIntervals`/`buildRegions`/`buildEnvelope`, 저장은 `serializeConfig`/`deserializeConfig`. |
+| `audioFadeCurveHandle` | `audio-fade-curve-handle-ui.mjs` | `audio-fade-curve-handle-ui.md` | 클립 페이드 핸들 드래그(`positionToLength`→`snapLength`→`applyFadeLength`), `inverse`를 undo 스택에 push, `gainAt`/`sampleCurve`로 게인 렌더. |
+| `audioMeter` | `audio-meter-ui.mjs` | `audio-meter-ui.md` | 프리뷰/믹서 오디오 탭에서 채널별 dBFS를 `processMeterFrame`에 전달, 표시 전용 상태(`undoable:false`)로 미터 렌더. |
+| `audioReverbMix` | `audio-reverb-mix-ui.mjs` | `audio-reverb-mix-ui.md` | 리버브 UI 상태를 `normalizeParams`/`applyPreset`으로 관리하고 `computeReverb` 계수를 오디오 엔진에 전달. |
+| `exportRange` | `export-range-ui.mjs` | `export-range-ui.md` | 타임라인 로드·인/아웃·마커·클립 선택에서 구간 상태를 갱신하고 `getEffectiveRange`/`ranges`를 인코딩 큐에 전달. |
+| `historyPanel` | `history-panel.mjs` | `history-panel.md` | 실행 취소 이력 패널 UI와 AI API가 같은 스택·포인터·계획 API를 호출하고 `plan.steps`를 편집 계층이 실행. |
+| `markerChapter` | `marker-chapter-ui.mjs` | `marker-chapter-ui.md` | 마커 CRUD·챕터 목록·유튜브 챕터 텍스트를 `plan*` 결과의 `operations`로 타임라인 스토어에 반영. |
+| `sharpenDetail` | `sharpen-detail-ui.mjs` | `sharpen-detail-ui.md` | 샤픈·디테일 강도 UI에서 설정 정규화·프리셋·클립 적용/되돌리기·레시피·직렬화를 연결. |
+| `subtitleBgboxPadding` | `subtitle-bgbox-padding-ui.mjs` | `subtitle-bgbox-padding-ui.md` | 자막 배경 박스 상태(`backgroundColor`/`opacity`/`cornerRadiusPx`/패딩 비율)를 렌더러 CSS와 인스펙터 검증에 연결. |
+| `subtitleKaraokeHighlight` | `subtitle-karaoke-highlight-ui.mjs` | `subtitle-karaoke-highlight-ui.md` | 자막 렌더러가 재생 시각(초)으로 `buildHighlightState`를 호출해 단어별 상태·채움 비율·문장 진행률을 그림. |
+| `textBgRoundedPadding` | `text-bg-rounded-padding-ui.mjs` | `text-bg-rounded-padding-ui.md` | 텍스트 배경 박스 계산을 `computeTextBackground`로 교체하고 `placement`·직렬화 상태를 렌더러/편집 스토어에 반영. |
+| `timelineFindClip` | `timeline-find-clip-ui.mjs` | `timeline-find-clip-ui.md` | 타임라인 찾기 바 필터·다음/이전 순환 이동·결과 선택·뷰포트 계산·삭제 보정을 스토어 상태와 연결. |
+| `timelineGapClose` | `timeline-gap-close-ui.mjs` | `timeline-gap-close-ui.md` | 갭 목록/선택/닫기 계획·충돌 거부·되돌리기·레시피를 타임라인 클립 시작 위치 변경에 연결. |
+| `trackHeightCollapse` | `track-height-collapse-ui.mjs` | `track-height-collapse-ui.md` | 트랙 헤더 높이 단계·접기/펼치기·핀·드래그 높이를 상태로 관리하고 `computeLayout`으로 세로 레이아웃 계산. |
+| `prepArchive` | `monta-prep-archive/scripts/archive/index.mjs` | `monta-prep-archive.md` | 프로젝트 아카이브 매니페스트 검증·검사·마크다운/JSON 리포트(`scripts/archive/`). |
+| `prepAudioMix` | `monta-prep-audiomix/scripts/audio/mix-plan.mjs` | `monta-prep-audiomix.md` | 오디오 믹스·라우드니스 정규화 검사·리포트·CLI(`scripts/audio/mix-plan.mjs`). |
+| `prepAutosave` | `monta-prep-autosave/scripts/autosave/index.mjs` | `monta-prep-autosave.md` | 자동저장 스냅샷 무결성·보관 정책·복구 계획·마크다운·CLI(`scripts/autosave/`). |
+| `prepBatchExport` | `monta-prep-batchexport/scripts/export/graph-validator-index.mjs` | `monta-prep-batchexport.md` | 배치 내보내기 작업 그래프 검사·실행 계획·동시성 검증(`scripts/export/graph-validator*.mjs`). |
+| `prepColorLut` | `monta-prep-colorlut/scripts/color/lut-index.mjs` | `monta-prep-colorlut.md` | LUT 적용 단계·규칙 검사와 마크다운 렌더(`scripts/color/lut-*.mjs`). |
+| `prepColorSpace` | `monta-prep-colorspace/scripts/color/index.mjs` | `monta-prep-colorspace.md` | 색공간·감마·톤매핑·디더링 정합 검사·변환 계획·리포트·CLI(`scripts/color/`). |
+| `prepCrossfade` | `monta-prep-crossfade/scripts/audio/crossfade-check.mjs` | `monta-prep-crossfade.md` | 오디오 크로스페이드 곡선·등파워·구간·게인 범위 검사(`scripts/audio/crossfade-check.mjs`). |
+| `prepDucking` | `monta-prep-ducking/scripts/audio/ducking-plan.mjs` | `monta-prep-ducking.md` | 덕킹·사이드체인 게인 자동화 계획 검사·리포트·CLI(`scripts/audio/ducking-plan.mjs`). |
+| `prepExportPreset` | `monta-prep-exportpreset/scripts/export/preset-index.mjs` | `monta-prep-exportpreset.md` | 내보내기 프리셋 호환 매트릭스·용량/시간 추정·검사·리포트·CLI(`scripts/export/preset-*.mjs`). |
+| `prepExportRecovery` | `monta-prep-exportrecovery/scripts/export/recovery-index.mjs` | `monta-prep-exportrecovery.md` | 내보내기 실패 구간 재사용·재렌더 복구 규칙·백오프·리포트·CLI(`scripts/export/recovery-*.mjs`). |
+| `prepFontGlyph` | `monta-prep-fontglyph/scripts/subtitle/glyphcheck.mjs` | `monta-prep-fontglyph.md` | 자막 폰트 폴백·글리프 누락·스크립트 전환 검사(`scripts/subtitle/glyphcheck.mjs`). |
+| `prepFrameRate` | `monta-prep-framerate/scripts/framerate/index.mjs` | `monta-prep-framerate.md` | 프레임레이트 변환·풀다운 패턴·케이던스/저더/중복·누락 검사(`scripts/framerate/`). |
+| `prepFrameRate2` | `monta-prep-framerate2/scripts/framerate/framerate-check.mjs` | `monta-prep-framerate2.md` | 프레임레이트 변환·풀다운 패턴 검사 원본 이식본(별도 API, `scripts/framerate/framerate-check.mjs`). |
+| `prepLegalRange` | `monta-prep-legalrange/scripts/color/legal-range.mjs` | `monta-prep-legalrange.md` | 색상 범위·legal range 검사와 JSON CLI(`scripts/color/legal-range*.mjs`). |
+| `prepOutName` | `monta-prep-outname/scripts/export/index.mjs` | `monta-prep-outname.md` | 출력 파일명 충돌·정규화·예약어·길이·확장자 검사·제안·CLI(`scripts/export/`). |
+| `prepPitchPreserve` | `monta-prep-pitchpreserve/scripts/audio/index.mjs` | `monta-prep-pitchpreserve.md` | 피치 보존 속도 변환 계획 검사·정책·샘플·CLI(`scripts/audio/`). |
+| `prepProxySync` | `monta-prep-proxysync/scripts/proxy-sync/index.mjs` | `monta-prep-proxysync.md` | 프록시 오디오 채널·싱크·타임코드·패딩 정합 검사·CLI(`scripts/proxy-sync/`). |
+| `prepRank` | `monta-prep-rank/scripts/rank/index.mjs` | `monta-prep-rank.md` | 후보 랭킹 점수·비교·잠금 충돌·시나리오·리포트·CLI(`scripts/rank/`). |
+| `prepReviewAnchor` | `monta-prep-reviewanchor/scripts/review/index.mjs` | `monta-prep-reviewanchor.md` | 리뷰 코멘트 구간 앵커 모델·편집 재계산·체크리스트·CLI(`scripts/review/`). |
+| `prepSpeaker` | `monta-prep-speaker/scripts/speaker/index.mjs` | `monta-prep-speaker.md` | 화자 구간 스키마·겹침/동시발화/컷경계/저신뢰 검사·리포트·CLI(`scripts/speaker/`). |
+| `prepSpeed` | `monta-prep-speed/scripts/speed/index.mjs` | `monta-prep-speed.md` | 속도 램프·타임리맵·편집 길이 적분·프레임 정렬 오차 검사·CLI(`scripts/speed/`). |
+| `prepStoryboard` | `monta-prep-storyboard/scripts/storyboard/index.mjs` | `monta-prep-storyboard.md` | 스토리보드 썸네일 그리드·페이지 계획·검증·이슈 집계(`scripts/storyboard/`). |
+| `prepSubTrans` | `monta-prep-subtrans/scripts/subtitle/index.mjs` | `monta-prep-subtrans.md` | 자막 번역 확장률·표시 시간·줄바꿈·엔티티·타임라인 검사·CLI(`scripts/subtitle/`). |
+| `prepTextOverlay` | `monta-prep-textoverlay/scripts/text-overlay/index.mjs` | `monta-prep-textoverlay.md` | 텍스트 오버레이 애니메이션 정확 유리수 시간·프레임 정렬·겹침 검사(`scripts/text-overlay/`). |
+| `prepTimecode` | `monta-prep-timecode/scripts/edl/timecode-index.mjs` | `monta-prep-timecode.md` | 드롭프레임 타임코드·fps·소스→타임라인 매핑·EDL 호환·리포트·CLI(`scripts/edl/`). |

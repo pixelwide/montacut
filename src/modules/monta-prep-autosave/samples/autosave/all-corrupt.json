@@ -1,0 +1,39 @@
+{
+  "projectId": "synthetic-all-corrupt",
+  "lastManualSaveRevision": 5,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "corrupt-001",
+      "createdAt": "2026-12-16T09:00:00Z",
+      "projectRevision": 5,
+      "schemaVersion": 2,
+      "checksumMatches": false,
+      "sizeBytes": 100000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "corrupt-002",
+      "createdAt": "2026-12-16T09:10:00Z",
+      "projectRevision": 6,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 105000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0,
+      "corrupted": true
+    },
+    {
+      "id": "corrupt-003",
+      "createdAt": "2026-12-16T09:20:00Z",
+      "projectRevision": 7,
+      "schemaVersion": 99,
+      "checksumMatches": true,
+      "sizeBytes": 110000,
+      "referencedMediaCount": 1,
+      "missingMediaCount": 0
+    }
+  ]
+}

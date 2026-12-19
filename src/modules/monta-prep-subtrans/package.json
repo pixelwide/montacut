@@ -1,0 +1,14 @@
+{
+  "name": "montacut-subtitle-translation-checker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "몬타컷 자막 번역 길이 확장률·표시 시간 정합 검사기 통합 준비본 (의존성 없는 Node ESM)",
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/subtitle/cli.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

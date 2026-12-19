@@ -1,0 +1,22 @@
+{
+  "id": "s03-duplicate-penalty-reversal",
+  "title": "중복 페널티로 순위 역전",
+  "description": "인접 클립과 장소·인물이 겹치는 고품질 후보가 중복 페널티를 받아 다른 후보에게 역전된다.",
+  "input": {
+    "clips": [
+      { "id": "clip-prev", "startMs": 0, "endMs": 4000, "tags": ["바다"], "quality": 0.5, "people": ["민수"], "place": "해변" },
+      { "id": "clip-high", "startMs": 0, "endMs": 4000, "tags": ["바다"], "quality": 0.95, "people": ["민수"], "place": "해변" },
+      { "id": "clip-alt", "startMs": 0, "endMs": 4000, "tags": ["바다"], "quality": 0.7, "people": ["지영"], "place": "산" }
+    ],
+    "target": {
+      "targetDurationMs": 8000,
+      "segments": [
+        { "id": "seg-1", "label": "바다 장면", "requiredTags": ["바다"], "desiredDurationMs": 4000 }
+      ]
+    },
+    "locks": [],
+    "rankingContext": {
+      "seg-1": { "neighborClipIds": ["clip-prev"] }
+    }
+  }
+}

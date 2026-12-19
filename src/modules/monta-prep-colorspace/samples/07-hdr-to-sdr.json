@@ -1,0 +1,24 @@
+{
+  "project": {
+    "name": "HDR에서 SDR로 내보내기 프로젝트",
+    "workingColorspace": "bt709",
+    "export": {
+      "colorspace": "bt709",
+      "range": "limited",
+      "bitDepth": 10,
+      "dithering": "none"
+    },
+    "tonemapping": "none",
+    "logConversion": "none"
+  },
+  "clips": [
+    {
+      "id": "clip-hdr-01",
+      "colorspace": "bt2020",
+      "transfer": "pq",
+      "range": "limited",
+      "bitDepth": 10,
+      "hdrMetadata": true
+    }
+  ]
+}

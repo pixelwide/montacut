@@ -1,0 +1,63 @@
+{
+  "project": {
+    "id": "sample-normal-ducking",
+    "name": "정상 덕킹 샘플"
+  },
+  "targetLufs": -16,
+  "truePeakCeilingDb": -1,
+  "sampleRate": 48000,
+  "channels": 2,
+  "clips": [
+    {
+      "id": "music-1",
+      "track": "music",
+      "start": 0,
+      "duration": 8,
+      "gainDb": 0,
+      "fadeIn": 0.2,
+      "fadeOut": 0.5,
+      "peakDbfs": -12,
+      "rmsDbfs": -20
+    },
+    {
+      "id": "dlg-1",
+      "track": "dialogue",
+      "start": 0.5,
+      "duration": 2.5,
+      "gainDb": 0,
+      "fadeIn": 0.1,
+      "fadeOut": 0.1,
+      "peakDbfs": -6,
+      "rmsDbfs": -15
+    },
+    {
+      "id": "dlg-2",
+      "track": "dialogue",
+      "start": 4,
+      "duration": 2.5,
+      "gainDb": 0,
+      "fadeIn": 0.1,
+      "fadeOut": 0.1,
+      "peakDbfs": -6,
+      "rmsDbfs": -15
+    }
+  ],
+  "ducking": [
+    {
+      "id": "duck-1",
+      "musicClipId": "music-1",
+      "dialogueClipId": "dlg-1",
+      "amountDb": -8,
+      "attackSec": 0.15,
+      "releaseSec": 0.3
+    },
+    {
+      "id": "duck-2",
+      "musicClipId": "music-1",
+      "dialogueClipId": "dlg-2",
+      "amountDb": -8,
+      "attackSec": 0.15,
+      "releaseSec": 0.3
+    }
+  ]
+}

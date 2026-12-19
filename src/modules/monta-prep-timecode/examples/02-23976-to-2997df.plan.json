@@ -1,0 +1,1266 @@
+{
+  "schemaVersion": 1,
+  "generator": "cb-montatimecode/0.1.0",
+  "name": "02-23976-to-2997DF-변환",
+  "description": "23.976fps NDF 소재를 29.97fps DF 타임라인으로 옮길 때의 중복 프레임·누적 오차·오디오 경계를 점검",
+  "timeline": {
+    "fps": {
+      "id": "29.97",
+      "label": "29.97",
+      "num": 30000,
+      "den": 1001,
+      "actual": 29.97002997002997,
+      "nominal": 30,
+      "supportsDropFrame": true
+    },
+    "dropFrame": true,
+    "startTimecode": "00:00:00;00",
+    "startFrame": 0
+  },
+  "policy": {
+    "toleranceFrames": 1,
+    "allowDuplicates": true,
+    "allowDrops": true,
+    "audioSampleRate": 48000,
+    "audioToleranceSamples": null
+  },
+  "clips": [
+    {
+      "id": "A",
+      "label": "23.976 시네마 소재 (10.01초)",
+      "source": {
+        "fps": {
+          "id": "23.976",
+          "label": "23.976",
+          "num": 24000,
+          "den": 1001,
+          "actual": 23.976023976023978,
+          "nominal": 24,
+          "supportsDropFrame": false
+        },
+        "dropFrame": false,
+        "startTimecode": "01:00:00:00",
+        "startTimecodeCanonical": "01:00:00:00",
+        "startFrame": 86400,
+        "lengthFrames": 240,
+        "durationSeconds": 10.01,
+        "durationMs": 10010
+      },
+      "timelinePlacement": {
+        "startFrame": 0,
+        "endFrame": 300,
+        "durationFrames": 300,
+        "startTimecode": "00:00:00;00",
+        "endTimecode": "00:00:10;00",
+        "explicitStart": false,
+        "errors": []
+      },
+      "timecode": {
+        "valid": true,
+        "canonical": "01:00:00:00",
+        "frame": 86400,
+        "dropFrame": false,
+        "errors": []
+      },
+      "mapping": {
+        "strategy": "nearest",
+        "mode": "duplicate",
+        "rateRelation": "faster",
+        "sourceFrames": 240,
+        "timelineFrames": 300,
+        "timelineToSource": [
+          0,
+          1,
+          2,
+          2,
+          3,
+          4,
+          5,
+          6,
+          6,
+          7,
+          8,
+          9,
+          10,
+          10,
+          11,
+          12,
+          13,
+          14,
+          14,
+          15,
+          16,
+          17,
+          18,
+          18,
+          19,
+          20,
+          21,
+          22,
+          22,
+          23,
+          24,
+          25,
+          26,
+          26,
+          27,
+          28,
+          29,
+          30,
+          30,
+          31,
+          32,
+          33,
+          34,
+          34,
+          35,
+          36,
+          37,
+          38,
+          38,
+          39,
+          40,
+          41,
+          42,
+          42,
+          43,
+          44,
+          45,
+          46,
+          46,
+          47,
+          48,
+          49,
+          50,
+          50,
+          51,
+          52,
+          53,
+          54,
+          54,
+          55,
+          56,
+          57,
+          58,
+          58,
+          59,
+          60,
+          61,
+          62,
+          62,
+          63,
+          64,
+          65,
+          66,
+          66,
+          67,
+          68,
+          69,
+          70,
+          70,
+          71,
+          72,
+          73,
+          74,
+          74,
+          75,
+          76,
+          77,
+          78,
+          78,
+          79,
+          80,
+          81,
+          82,
+          82,
+          83,
+          84,
+          85,
+          86,
+          86,
+          87,
+          88,
+          89,
+          90,
+          90,
+          91,
+          92,
+          93,
+          94,
+          94,
+          95,
+          96,
+          97,
+          98,
+          98,
+          99,
+          100,
+          101,
+          102,
+          102,
+          103,
+          104,
+          105,
+          106,
+          106,
+          107,
+          108,
+          109,
+          110,
+          110,
+          111,
+          112,
+          113,
+          114,
+          114,
+          115,
+          116,
+          117,
+          118,
+          118,
+          119,
+          120,
+          121,
+          122,
+          122,
+          123,
+          124,
+          125,
+          126,
+          126,
+          127,
+          128,
+          129,
+          130,
+          130,
+          131,
+          132,
+          133,
+          134,
+          134,
+          135,
+          136,
+          137,
+          138,
+          138,
+          139,
+          140,
+          141,
+          142,
+          142,
+          143,
+          144,
+          145,
+          146,
+          146,
+          147,
+          148,
+          149,
+          150,
+          150,
+          151,
+          152,
+          153,
+          154,
+          154,
+          155,
+          156,
+          157,
+          158,
+          158,
+          159,
+          160,
+          161,
+          162,
+          162,
+          163,
+          164,
+          165,
+          166,
+          166,
+          167,
+          168,
+          169,
+          170,
+          170,
+          171,
+          172,
+          173,
+          174,
+          174,
+          175,
+          176,
+          177,
+          178,
+          178,
+          179,
+          180,
+          181,
+          182,
+          182,
+          183,
+          184,
+          185,
+          186,
+          186,
+          187,
+          188,
+          189,
+          190,
+          190,
+          191,
+          192,
+          193,
+          194,
+          194,
+          195,
+          196,
+          197,
+          198,
+          198,
+          199,
+          200,
+          201,
+          202,
+          202,
+          203,
+          204,
+          205,
+          206,
+          206,
+          207,
+          208,
+          209,
+          210,
+          210,
+          211,
+          212,
+          213,
+          214,
+          214,
+          215,
+          216,
+          217,
+          218,
+          218,
+          219,
+          220,
+          221,
+          222,
+          222,
+          223,
+          224,
+          225,
+          226,
+          226,
+          227,
+          228,
+          229,
+          230,
+          230,
+          231,
+          232,
+          233,
+          234,
+          234,
+          235,
+          236,
+          237,
+          238,
+          238,
+          239
+        ],
+        "duplicates": {
+          "count": 60,
+          "positions": [
+            {
+              "timelineFrame": 3,
+              "sourceFrame": 2
+            },
+            {
+              "timelineFrame": 8,
+              "sourceFrame": 6
+            },
+            {
+              "timelineFrame": 13,
+              "sourceFrame": 10
+            },
+            {
+              "timelineFrame": 18,
+              "sourceFrame": 14
+            },
+            {
+              "timelineFrame": 23,
+              "sourceFrame": 18
+            },
+            {
+              "timelineFrame": 28,
+              "sourceFrame": 22
+            },
+            {
+              "timelineFrame": 33,
+              "sourceFrame": 26
+            },
+            {
+              "timelineFrame": 38,
+              "sourceFrame": 30
+            },
+            {
+              "timelineFrame": 43,
+              "sourceFrame": 34
+            },
+            {
+              "timelineFrame": 48,
+              "sourceFrame": 38
+            },
+            {
+              "timelineFrame": 53,
+              "sourceFrame": 42
+            },
+            {
+              "timelineFrame": 58,
+              "sourceFrame": 46
+            },
+            {
+              "timelineFrame": 63,
+              "sourceFrame": 50
+            },
+            {
+              "timelineFrame": 68,
+              "sourceFrame": 54
+            },
+            {
+              "timelineFrame": 73,
+              "sourceFrame": 58
+            },
+            {
+              "timelineFrame": 78,
+              "sourceFrame": 62
+            },
+            {
+              "timelineFrame": 83,
+              "sourceFrame": 66
+            },
+            {
+              "timelineFrame": 88,
+              "sourceFrame": 70
+            },
+            {
+              "timelineFrame": 93,
+              "sourceFrame": 74
+            },
+            {
+              "timelineFrame": 98,
+              "sourceFrame": 78
+            },
+            {
+              "timelineFrame": 103,
+              "sourceFrame": 82
+            },
+            {
+              "timelineFrame": 108,
+              "sourceFrame": 86
+            },
+            {
+              "timelineFrame": 113,
+              "sourceFrame": 90
+            },
+            {
+              "timelineFrame": 118,
+              "sourceFrame": 94
+            },
+            {
+              "timelineFrame": 123,
+              "sourceFrame": 98
+            },
+            {
+              "timelineFrame": 128,
+              "sourceFrame": 102
+            },
+            {
+              "timelineFrame": 133,
+              "sourceFrame": 106
+            },
+            {
+              "timelineFrame": 138,
+              "sourceFrame": 110
+            },
+            {
+              "timelineFrame": 143,
+              "sourceFrame": 114
+            },
+            {
+              "timelineFrame": 148,
+              "sourceFrame": 118
+            },
+            {
+              "timelineFrame": 153,
+              "sourceFrame": 122
+            },
+            {
+              "timelineFrame": 158,
+              "sourceFrame": 126
+            },
+            {
+              "timelineFrame": 163,
+              "sourceFrame": 130
+            },
+            {
+              "timelineFrame": 168,
+              "sourceFrame": 134
+            },
+            {
+              "timelineFrame": 173,
+              "sourceFrame": 138
+            },
+            {
+              "timelineFrame": 178,
+              "sourceFrame": 142
+            },
+            {
+              "timelineFrame": 183,
+              "sourceFrame": 146
+            },
+            {
+              "timelineFrame": 188,
+              "sourceFrame": 150
+            },
+            {
+              "timelineFrame": 193,
+              "sourceFrame": 154
+            },
+            {
+              "timelineFrame": 198,
+              "sourceFrame": 158
+            },
+            {
+              "timelineFrame": 203,
+              "sourceFrame": 162
+            },
+            {
+              "timelineFrame": 208,
+              "sourceFrame": 166
+            },
+            {
+              "timelineFrame": 213,
+              "sourceFrame": 170
+            },
+            {
+              "timelineFrame": 218,
+              "sourceFrame": 174
+            },
+            {
+              "timelineFrame": 223,
+              "sourceFrame": 178
+            },
+            {
+              "timelineFrame": 228,
+              "sourceFrame": 182
+            },
+            {
+              "timelineFrame": 233,
+              "sourceFrame": 186
+            },
+            {
+              "timelineFrame": 238,
+              "sourceFrame": 190
+            },
+            {
+              "timelineFrame": 243,
+              "sourceFrame": 194
+            },
+            {
+              "timelineFrame": 248,
+              "sourceFrame": 198
+            },
+            {
+              "timelineFrame": 253,
+              "sourceFrame": 202
+            },
+            {
+              "timelineFrame": 258,
+              "sourceFrame": 206
+            },
+            {
+              "timelineFrame": 263,
+              "sourceFrame": 210
+            },
+            {
+              "timelineFrame": 268,
+              "sourceFrame": 214
+            },
+            {
+              "timelineFrame": 273,
+              "sourceFrame": 218
+            },
+            {
+              "timelineFrame": 278,
+              "sourceFrame": 222
+            },
+            {
+              "timelineFrame": 283,
+              "sourceFrame": 226
+            },
+            {
+              "timelineFrame": 288,
+              "sourceFrame": 230
+            },
+            {
+              "timelineFrame": 293,
+              "sourceFrame": 234
+            },
+            {
+              "timelineFrame": 298,
+              "sourceFrame": 238
+            }
+          ]
+        },
+        "drops": {
+          "count": 0,
+          "positions": []
+        },
+        "maxAbsAlignmentErrorMs": 16.683333333334716,
+        "maxAbsAlignmentErrorFrames": 0.5000000000000414,
+        "maxAbsAlignmentErrorTimelineFrame": 242,
+        "endDriftMs": 0,
+        "endDriftFrames": 0,
+        "accumulatedErrorMs": 0,
+        "sourceDurationSeconds": 10.01,
+        "timelineDurationSeconds": 10.01,
+        "sourceFps": "23.976",
+        "timelineFps": "29.97"
+      },
+      "audio": {
+        "sampleRate": 48000,
+        "sourceSamples": 480480,
+        "timelineSamples": 480480,
+        "endSampleDelta": 0,
+        "endSampleMismatch": 0,
+        "toleranceSamples": 1602,
+        "sourceSamplesPerFrame": 2002,
+        "timelineSamplesPerFrame": 1601.6,
+        "maxBoundaryMisalignmentSamples": 0.40000000002328306,
+        "maxBoundaryMisalignmentTimelineFrame": 164,
+        "status": "pass"
+      },
+      "checks": [
+        {
+          "id": "timecode",
+          "status": "pass",
+          "message": "소스 시작 타임코드 유효: 01:00:00:00 (프레임 86400)",
+          "details": {
+            "canonical": "01:00:00:00",
+            "frame": 86400
+          }
+        },
+        {
+          "id": "mapping.duplicates",
+          "status": "warning",
+          "message": "중복 프레임 60개 발생(정책상 허용, 검수 권장)",
+          "details": {
+            "count": 60,
+            "allowed": true,
+            "positions": [
+              {
+                "timelineFrame": 3,
+                "sourceFrame": 2
+              },
+              {
+                "timelineFrame": 8,
+                "sourceFrame": 6
+              },
+              {
+                "timelineFrame": 13,
+                "sourceFrame": 10
+              },
+              {
+                "timelineFrame": 18,
+                "sourceFrame": 14
+              },
+              {
+                "timelineFrame": 23,
+                "sourceFrame": 18
+              },
+              {
+                "timelineFrame": 28,
+                "sourceFrame": 22
+              },
+              {
+                "timelineFrame": 33,
+                "sourceFrame": 26
+              },
+              {
+                "timelineFrame": 38,
+                "sourceFrame": 30
+              },
+              {
+                "timelineFrame": 43,
+                "sourceFrame": 34
+              },
+              {
+                "timelineFrame": 48,
+                "sourceFrame": 38
+              },
+              {
+                "timelineFrame": 53,
+                "sourceFrame": 42
+              },
+              {
+                "timelineFrame": 58,
+                "sourceFrame": 46
+              },
+              {
+                "timelineFrame": 63,
+                "sourceFrame": 50
+              },
+              {
+                "timelineFrame": 68,
+                "sourceFrame": 54
+              },
+              {
+                "timelineFrame": 73,
+                "sourceFrame": 58
+              },
+              {
+                "timelineFrame": 78,
+                "sourceFrame": 62
+              },
+              {
+                "timelineFrame": 83,
+                "sourceFrame": 66
+              },
+              {
+                "timelineFrame": 88,
+                "sourceFrame": 70
+              },
+              {
+                "timelineFrame": 93,
+                "sourceFrame": 74
+              },
+              {
+                "timelineFrame": 98,
+                "sourceFrame": 78
+              }
+            ]
+          }
+        },
+        {
+          "id": "mapping.drops",
+          "status": "pass",
+          "message": "누락 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "drift",
+          "status": "pass",
+          "message": "누적 오차 허용 범위 내: 끝 드리프트 0.0000ms, 최대 정렬 오차 16.6833ms (허용 1프레임)",
+          "details": {
+            "endDriftMs": 0,
+            "endDriftFrames": 0,
+            "maxAbsAlignmentErrorMs": 16.683333333334716,
+            "maxAbsAlignmentErrorFrames": 0.5000000000000414,
+            "toleranceFrames": 1,
+            "exceeded": false
+          }
+        },
+        {
+          "id": "audio.boundary",
+          "status": "pass",
+          "message": "오디오 샘플 경계 일치: 480480샘플 (48000Hz)",
+          "details": {
+            "sourceSamples": 480480,
+            "timelineSamples": 480480,
+            "endSampleDelta": 0,
+            "endSampleMismatch": 0,
+            "toleranceSamples": 1602,
+            "maxBoundaryMisalignmentSamples": 0.40000000002328306
+          }
+        }
+      ],
+      "status": "warning",
+      "recommendedPlan": {
+        "mappingMode": "duplicate",
+        "strategy": "nearest",
+        "expectedDuplicateFrames": 60,
+        "expectedDroppedFrames": 0,
+        "accumulatedErrorMs": 0,
+        "maxAlignmentErrorMs": 16.683333333334716,
+        "audioSampleDelta": 0,
+        "audioToleranceSamples": 1602,
+        "verdict": "warning",
+        "action": "review",
+        "notes": [
+          "타임라인이 소스보다 빨라 60개 타임라인 프레임에서 소스 프레임이 반복됩니다(nearest/duplicate)."
+        ]
+      }
+    },
+    {
+      "id": "B",
+      "label": "29.97 DF 기준 소재 (10분 경계 타임코드)",
+      "source": {
+        "fps": {
+          "id": "29.97",
+          "label": "29.97",
+          "num": 30000,
+          "den": 1001,
+          "actual": 29.97002997002997,
+          "nominal": 30,
+          "supportsDropFrame": true
+        },
+        "dropFrame": true,
+        "startTimecode": "00:10:00;00",
+        "startTimecodeCanonical": "00:10:00;00",
+        "startFrame": 17982,
+        "lengthFrames": 300,
+        "durationSeconds": 10.01,
+        "durationMs": 10010
+      },
+      "timelinePlacement": {
+        "startFrame": 300,
+        "endFrame": 600,
+        "durationFrames": 300,
+        "startTimecode": "00:00:10;00",
+        "endTimecode": "00:00:20;00",
+        "explicitStart": false,
+        "errors": []
+      },
+      "timecode": {
+        "valid": true,
+        "canonical": "00:10:00;00",
+        "frame": 17982,
+        "dropFrame": true,
+        "errors": []
+      },
+      "mapping": {
+        "strategy": "nearest",
+        "mode": "nearest",
+        "rateRelation": "same",
+        "sourceFrames": 300,
+        "timelineFrames": 300,
+        "timelineToSource": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          124,
+          125,
+          126,
+          127,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255,
+          256,
+          257,
+          258,
+          259,
+          260,
+          261,
+          262,
+          263,
+          264,
+          265,
+          266,
+          267,
+          268,
+          269,
+          270,
+          271,
+          272,
+          273,
+          274,
+          275,
+          276,
+          277,
+          278,
+          279,
+          280,
+          281,
+          282,
+          283,
+          284,
+          285,
+          286,
+          287,
+          288,
+          289,
+          290,
+          291,
+          292,
+          293,
+          294,
+          295,
+          296,
+          297,
+          298,
+          299
+        ],
+        "duplicates": {
+          "count": 0,
+          "positions": []
+        },
+        "drops": {
+          "count": 0,
+          "positions": []
+        },
+        "maxAbsAlignmentErrorMs": 0,
+        "maxAbsAlignmentErrorFrames": 0,
+        "maxAbsAlignmentErrorTimelineFrame": null,
+        "endDriftMs": 0,
+        "endDriftFrames": 0,
+        "accumulatedErrorMs": 0,
+        "sourceDurationSeconds": 10.01,
+        "timelineDurationSeconds": 10.01,
+        "sourceFps": "29.97",
+        "timelineFps": "29.97"
+      },
+      "audio": {
+        "sampleRate": 48000,
+        "sourceSamples": 480480,
+        "timelineSamples": 480480,
+        "endSampleDelta": 0,
+        "endSampleMismatch": 0,
+        "toleranceSamples": 1602,
+        "sourceSamplesPerFrame": 1601.6,
+        "timelineSamplesPerFrame": 1601.6,
+        "maxBoundaryMisalignmentSamples": 0.40000000002328306,
+        "maxBoundaryMisalignmentTimelineFrame": 164,
+        "status": "pass"
+      },
+      "checks": [
+        {
+          "id": "timecode",
+          "status": "pass",
+          "message": "소스 시작 타임코드 유효: 00:10:00;00 (프레임 17982)",
+          "details": {
+            "canonical": "00:10:00;00",
+            "frame": 17982
+          }
+        },
+        {
+          "id": "mapping.duplicates",
+          "status": "pass",
+          "message": "중복 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "mapping.drops",
+          "status": "pass",
+          "message": "누락 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "drift",
+          "status": "pass",
+          "message": "누적 오차 허용 범위 내: 끝 드리프트 0.0000ms, 최대 정렬 오차 0.0000ms (허용 1프레임)",
+          "details": {
+            "endDriftMs": 0,
+            "endDriftFrames": 0,
+            "maxAbsAlignmentErrorMs": 0,
+            "maxAbsAlignmentErrorFrames": 0,
+            "toleranceFrames": 1,
+            "exceeded": false
+          }
+        },
+        {
+          "id": "audio.boundary",
+          "status": "pass",
+          "message": "오디오 샘플 경계 일치: 480480샘플 (48000Hz)",
+          "details": {
+            "sourceSamples": 480480,
+            "timelineSamples": 480480,
+            "endSampleDelta": 0,
+            "endSampleMismatch": 0,
+            "toleranceSamples": 1602,
+            "maxBoundaryMisalignmentSamples": 0.40000000002328306
+          }
+        }
+      ],
+      "status": "pass",
+      "recommendedPlan": {
+        "mappingMode": "nearest",
+        "strategy": "nearest",
+        "expectedDuplicateFrames": 0,
+        "expectedDroppedFrames": 0,
+        "accumulatedErrorMs": 0,
+        "maxAlignmentErrorMs": 0,
+        "audioSampleDelta": 0,
+        "audioToleranceSamples": 1602,
+        "verdict": "pass",
+        "action": "accept",
+        "notes": [
+          "추가 조치 없이 그대로 배치할 수 있습니다."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalClips": 2,
+    "pass": 1,
+    "warning": 1,
+    "error": 0,
+    "overallStatus": "warning",
+    "totalSourceFrames": 540,
+    "totalTimelineFrames": 600,
+    "totalDuplicates": 60,
+    "totalDrops": 0,
+    "totalErrorChecks": 0,
+    "totalWarningChecks": 1
+  }
+}

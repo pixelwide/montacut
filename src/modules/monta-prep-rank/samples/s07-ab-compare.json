@@ -1,0 +1,41 @@
+{
+  "id": "s07-ab-compare",
+  "title": "A/B 후보 비교",
+  "description": "두 몽타주 안의 태그 커버리지, 총 길이 오차, 중복도, 잠금 위반 수를 비교표로 출력한다.",
+  "input": {
+    "clips": [
+      { "id": "clip-a", "startMs": 0, "endMs": 4000, "tags": ["바다"], "quality": 0.9, "people": ["민수"], "place": "해변" },
+      { "id": "clip-b", "startMs": 0, "endMs": 4000, "tags": ["노을"], "quality": 0.85, "people": ["지영"], "place": "산" },
+      { "id": "clip-c", "startMs": 0, "endMs": 4000, "tags": ["도시"], "quality": 0.8, "people": ["철수"], "place": "도시" }
+    ],
+    "target": {
+      "targetDurationMs": 12000,
+      "segments": [
+        { "id": "seg-1", "requiredTags": ["바다"], "desiredDurationMs": 4000 },
+        { "id": "seg-2", "requiredTags": ["노을"], "desiredDurationMs": 4000 },
+        { "id": "seg-3", "requiredTags": ["도시"], "desiredDurationMs": 4000 }
+      ]
+    },
+    "locks": [
+      { "id": "lock-1", "clipId": "clip-a", "startMs": 0, "endMs": 4000, "reason": "오프닝 수동 확정" }
+    ],
+    "plans": {
+      "A": {
+        "name": "A",
+        "items": [
+          { "clipId": "clip-a", "startMs": 0, "endMs": 4000 },
+          { "clipId": "clip-b", "startMs": 4000, "endMs": 8000 },
+          { "clipId": "clip-c", "startMs": 8000, "endMs": 12000 }
+        ]
+      },
+      "B": {
+        "name": "B",
+        "items": [
+          { "clipId": "clip-a", "startMs": 0, "endMs": 4000 },
+          { "clipId": "clip-a", "startMs": 4000, "endMs": 8000 },
+          { "clipId": "clip-b", "startMs": 8000, "endMs": 12000 }
+        ]
+      }
+    }
+  }
+}

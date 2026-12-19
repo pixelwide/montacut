@@ -1,0 +1,119 @@
+{
+  "id": "sample-rapid-transition",
+  "title": "화자 전환이 잦은 구간",
+  "timeline": {
+    "durationMs": 12000,
+    "cutBoundariesMs": []
+  },
+  "policy": {
+    "transitionWindowMs": 5000,
+    "maxTransitionsPerWindow": 3
+  },
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 1600,
+      "speakerId": "S1",
+      "text": "하나",
+      "words": [
+        {
+          "text": "하나",
+          "startMs": 1000,
+          "endMs": 1550,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 1700,
+      "endMs": 2300,
+      "speakerId": "S2",
+      "text": "둘",
+      "words": [
+        {
+          "text": "둘",
+          "startMs": 1700,
+          "endMs": 2250,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 2400,
+      "endMs": 3000,
+      "speakerId": "S1",
+      "text": "셋",
+      "words": [
+        {
+          "text": "셋",
+          "startMs": 2400,
+          "endMs": 2950,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-004",
+      "startMs": 3100,
+      "endMs": 3700,
+      "speakerId": "S2",
+      "text": "넷",
+      "words": [
+        {
+          "text": "넷",
+          "startMs": 3100,
+          "endMs": 3650,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-005",
+      "startMs": 3800,
+      "endMs": 4400,
+      "speakerId": "S1",
+      "text": "다섯",
+      "words": [
+        {
+          "text": "다섯",
+          "startMs": 3800,
+          "endMs": 4350,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-006",
+      "startMs": 4500,
+      "endMs": 5100,
+      "speakerId": "S2",
+      "text": "여섯",
+      "words": [
+        {
+          "text": "여섯",
+          "startMs": 4500,
+          "endMs": 5050,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-007",
+      "startMs": 6000,
+      "endMs": 6600,
+      "speakerId": "S1",
+      "text": "일곱",
+      "words": [
+        {
+          "text": "일곱",
+          "startMs": 6000,
+          "endMs": 6550,
+          "confidence": 0.9
+        }
+      ]
+    }
+  ]
+}

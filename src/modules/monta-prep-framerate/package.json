@@ -1,0 +1,14 @@
+{
+  "name": "montacut-framerate-pulldown",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "몬타컷 프레임레이트 변환·풀다운 패턴 정합 검사기 통합 준비본 (의존성 없는 Node ESM)",
+  "exports": "./scripts/framerate/index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

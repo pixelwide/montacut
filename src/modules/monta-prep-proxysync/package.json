@@ -1,0 +1,20 @@
+{
+  "name": "montacut-proxy-audio-sync",
+  "version": "0.1.0",
+  "private": true,
+  "description": "몬타컷 프록시 미디어 오디오 채널 구성·싱크 오프셋 정합 검사기 (의존성 없는 Node ESM)",
+  "type": "module",
+  "main": "scripts/proxy-sync/index.mjs",
+  "exports": {
+    ".": "./scripts/proxy-sync/index.mjs"
+  },
+  "scripts": {
+    "test": "node --test",
+    "samples": "node scripts/proxy-sync/cli.mjs",
+    "samples:json": "node scripts/proxy-sync/cli.mjs --json",
+    "check": "node scripts/proxy-sync/cli.mjs --json"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

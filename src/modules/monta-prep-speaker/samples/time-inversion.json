@@ -1,0 +1,68 @@
+{
+  "id": "sample-time-inversion",
+  "title": "시간 역전 및 0 이하 길이 세그먼트",
+  "timeline": {
+    "durationMs": 10000,
+    "cutBoundariesMs": []
+  },
+  "policy": {},
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 500,
+      "endMs": 1500,
+      "speakerId": "S1",
+      "text": "정상 세그먼트입니다.",
+      "words": [
+        {
+          "text": "정상",
+          "startMs": 500,
+          "endMs": 900,
+          "confidence": 0.95
+        },
+        {
+          "text": "세그먼트입니다.",
+          "startMs": 900,
+          "endMs": 1450,
+          "confidence": 0.94
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 3000,
+      "endMs": 2200,
+      "speakerId": "S1",
+      "text": "역전된 세그먼트입니다.",
+      "words": [
+        {
+          "text": "역전된",
+          "startMs": 2300,
+          "endMs": 2600,
+          "confidence": 0.9
+        },
+        {
+          "text": "세그먼트입니다.",
+          "startMs": 2600,
+          "endMs": 2900,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 4000,
+      "endMs": 4000,
+      "speakerId": "S2",
+      "text": "길이가 0인 세그먼트입니다.",
+      "words": [
+        {
+          "text": "길이가",
+          "startMs": 4000,
+          "endMs": 4000,
+          "confidence": 0.9
+        }
+      ]
+    }
+  ]
+}

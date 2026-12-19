@@ -1,0 +1,73 @@
+{
+  "manifest": [
+    {
+      "path": "projects/main.montacut.json",
+      "kind": "project",
+      "size": 1200,
+      "sha256": "e064c41b11cc2b1ed4001c340f22fca6f219eb919296a9c2a273b6b4171340b9",
+      "refs": [],
+      "required": true
+    },
+    {
+      "path": "media/raw/clip-001.mp4",
+      "kind": "media",
+      "size": 48000,
+      "sha256": "1a9d76ab75843c066c05efabcb5d3a585ff1de0966e59e1c6fcec9743b27dba5",
+      "refs": [],
+      "required": true
+    },
+    {
+      "path": "proxies/clip-001.proxy.mp4",
+      "kind": "proxy",
+      "size": 9000,
+      "sha256": "5bac3b697b1c6a4a47ec09cf7401d802e4838798e8db84c41410ef8d70674c64",
+      "refs": [
+        "media/raw/clip-001.mp4"
+      ],
+      "required": false
+    },
+    {
+      "path": "renders/final.mp4",
+      "kind": "render",
+      "size": 25000,
+      "sha256": "2d4417d75e3f7e8e560b127d53e142bbbd90b9bc1c742bfcfbd378d90f65c1b7",
+      "refs": [
+        "projects/main.montacut.json"
+      ],
+      "required": false
+    },
+    {
+      "path": "cache/thumb-001.jpg",
+      "kind": "cache",
+      "size": 200,
+      "sha256": "5bff3623be07d6443f2ee587c4aa8502c7182ff2497c8e6a15c5314ccd88e263",
+      "refs": [],
+      "required": false
+    }
+  ],
+  "snapshots": [
+    {
+      "path": "projects/main.montacut.json",
+      "size": 1200,
+      "sha256": "e064c41b11cc2b1ed4001c340f22fca6f219eb919296a9c2a273b6b4171340b9"
+    },
+    {
+      "path": "proxies/clip-001.proxy.mp4",
+      "size": 9000,
+      "sha256": "3693e4ac13643806f163302c1c592dc27153a6eb4f4b804dee3fe5b9ec6cf0c3"
+    },
+    {
+      "path": "renders/final.mp4",
+      "size": 24000,
+      "sha256": "2d4417d75e3f7e8e560b127d53e142bbbd90b9bc1c742bfcfbd378d90f65c1b7"
+    }
+  ],
+  "config": {
+    "allowMissingCache": true,
+    "sizeTolerance": 0,
+    "strictSize": false,
+    "ignoreOrphanPrefixes": [
+      "cache/"
+    ]
+  }
+}

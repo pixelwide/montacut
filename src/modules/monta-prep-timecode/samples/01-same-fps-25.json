@@ -1,0 +1,33 @@
+{
+  "name": "01-정상-동일fps-25",
+  "description": "25fps NDF 타임라인에 25fps NDF 소재 2건을 순차 배치하는 정상 사례",
+  "timeline": {
+    "fps": 25,
+    "dropFrame": false,
+    "startTimecode": "00:00:00:00"
+  },
+  "policy": {
+    "toleranceFrames": 1,
+    "allowDuplicates": true,
+    "allowDrops": true,
+    "audioSampleRate": 48000
+  },
+  "clips": [
+    {
+      "id": "A",
+      "label": "인트로 타이틀",
+      "sourceFps": 25,
+      "dropFrame": false,
+      "startTimecode": "01:00:00:00",
+      "lengthFrames": 125
+    },
+    {
+      "id": "B",
+      "label": "본편 컷",
+      "sourceFps": 25,
+      "dropFrame": false,
+      "startTimecode": "01:00:05:00",
+      "lengthFrames": 75
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "name": "쇼츠 정상 (세로 1080x1920, 30fps, SDR)",
+  "timeline": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "durationSec": 42.5,
+    "audioSampleRate": 48000,
+    "channels": 2,
+    "colorSpace": "bt709",
+    "isHdr": false
+  },
+  "policy": {
+    "allowUpscale": false,
+    "minBitrate": 6000,
+    "sizeHeadroomRatio": 0.1
+  },
+  "presets": [
+    {
+      "name": "youtube-shorts-vertical",
+      "container": "mp4",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "maxWidth": 1080,
+      "maxHeight": 1920,
+      "maxFps": 30,
+      "bitrate": { "mode": "fixed", "bitrateKbps": 12000 },
+      "pixelFormat": "yuv420p",
+      "colorSpace": "bt709",
+      "platform": {
+        "maxSizeBytes": 268435456,
+        "maxDurationSec": 180
+      }
+    },
+    {
+      "name": "instagram-reels",
+      "container": "mp4",
+      "videoCodec": "h264",
+      "audioCodec": "aac",
+      "maxWidth": 1080,
+      "maxHeight": 1920,
+      "maxFps": 30,
+      "bitrate": { "mode": "range", "minKbps": 8000, "maxKbps": 14000, "targetKbps": 11000 },
+      "pixelFormat": "yuv420p",
+      "colorSpace": "bt709",
+      "platform": {
+        "maxSizeBytes": 262144000,
+        "maxDurationSec": 90
+      }
+    }
+  ]
+}

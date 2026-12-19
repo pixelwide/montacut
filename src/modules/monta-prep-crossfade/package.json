@@ -1,0 +1,13 @@
+{
+  "name": "montacut-audio-crossfade-check",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "몬타컷 오디오 크로스페이드 곡선·등파워 정합 검사기 (본체 통합 준비본)",
+  "scripts": {
+    "test": "node --test"
+  }
+}

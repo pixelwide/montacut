@@ -1,0 +1,28 @@
+{
+  "projectId": "synthetic-manual-save-newer",
+  "lastManualSaveRevision": 20,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "manual-001",
+      "createdAt": "2026-12-16T09:00:00Z",
+      "projectRevision": 10,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 150000,
+      "referencedMediaCount": 5,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "manual-002",
+      "createdAt": "2026-12-16T09:10:00Z",
+      "projectRevision": 12,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 151000,
+      "referencedMediaCount": 5,
+      "missingMediaCount": 0
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "project": {
+    "id": "sample-peak-exceeded",
+    "name": "피크 초과 샘플"
+  },
+  "targetLufs": -16,
+  "truePeakCeilingDb": -1,
+  "sampleRate": 48000,
+  "channels": 2,
+  "clips": [
+    {
+      "id": "music-1",
+      "track": "music",
+      "start": 0,
+      "duration": 4,
+      "gainDb": 0,
+      "fadeIn": 0.1,
+      "fadeOut": 0.1,
+      "peakDbfs": -4,
+      "rmsDbfs": -18
+    },
+    {
+      "id": "effect-1",
+      "track": "effect",
+      "start": 1,
+      "duration": 2,
+      "gainDb": 0,
+      "fadeIn": 0.05,
+      "fadeOut": 0.05,
+      "peakDbfs": -3,
+      "rmsDbfs": -16
+    }
+  ],
+  "ducking": []
+}
