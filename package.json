@@ -1,5 +1,5 @@
 {
-  "name": "monta-integrate-batch-ds",
+  "name": "monta-integrate-batch-dt",
   "private": true,
   "type": "module",
   "scripts": {

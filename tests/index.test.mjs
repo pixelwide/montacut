@@ -22,6 +22,7 @@ const namespaces = [
   'audioMixerPanel',
   'audioNoiseGate',
   'audioReverbMix',
+  'audioStemExport',
   'audioSyncOffsetNudge',
   'autoReframe',
   'autobackupRestorePoint',
@@ -1907,4 +1908,27 @@ test('transcriptTextEditRipple namespace selects tokens, plans and applies rippl
   assert.ok(Array.isArray(view.iconActions));
   const undone = M.undoTranscriptDelete(applied.state);
   assert.equal(undone.ok, true);
+});
+
+test('audioStemExport namespace plans per-role stem export and hands off queue items', () => {
+  const M = index.audioStemExport;
+  let state = M.createStemExportState({
+    projectName: 'demo',
+    timelineDurationMs: 120000,
+    tracks: [
+      { id: 'a1', name: '대사 마이크', volumeDb: -2, pan: -0.2 },
+      { id: 'a2', name: '배경 음악', volumeDb: -6, pan: 0.1 },
+    ],
+    assignments: { dialogue: ['a1'], music: ['a2'] },
+  });
+  state = M.setStemExportTiming(state, { startOffsetMs: 250, tailMs: 1200 });
+  const plan = M.buildStemExportPlan(state);
+  assert.equal(plan.readyCount, 2);
+  const queueItems = M.toStemExportQueueItems(plan);
+  assert.equal(queueItems.length, 2);
+  assert.equal(queueItems[0].outputFileName, 'demo_dialogue.wav');
+  const ui = M.getStemExportUi(state);
+  assert.equal(ui.toolbar[0].icon, M.STEM_EXPORT_UI_ICONS.exportAction);
+  const undone = M.undoStemExportState(state);
+  assert.equal(undone.timing.tailMs, 0);
 });

@@ -313,3 +313,6 @@ export * as clipReplaceTake from './modules/clip-replace-take-ui.mjs';
 
 // Batch DQ integration: completed module not present in A~DP.
 export * as transcriptTextEditRipple from './modules/transcript-text-edit-ripple-ui.mjs';
+
+// Batch DT integration: completed module not present in A~DS.
+export * as audioStemExport from './modules/audio-stem-export/index.mjs';

@@ -1,3 +1,56 @@
+# 몬타컷 통합 배치 DT — 본체 연결 지점
+
+기준: 배치 DS(`cb/integrate-20261220-ds`, HEAD `9bd2790`, DS 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(오디오 스템 내보내기 UI)를 중복 없이 통합했다.
+- `src/modules/` **260**개 엔트리, `src/index.mjs` **260**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **262**개 엔트리(`*.test.mjs` 235개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **260**개 문서.
+- 본체 연결 지점은 아래 배치 DT 표와 `docs/modules/audio-stem-export.md`의 원본 계약, 이어지는 배치 DS·DR·DQ·DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DS 검수(`monta-review-batch-ds`, 2026-12-20 04:53) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 2)이라 DS 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 신규 모듈도 그룹/트랙/툴바/경고/충돌 아이콘과 짧은 배지 중심 뷰 모델(`getStemExportUi`)만 노출한다.
+
+## 배치 DT 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `audioStemExport` | `src/modules/audio-stem-export/index.mjs` (디렉토리 모듈, 배럴 export 82개) | `docs/modules/audio-stem-export.md` |
+
+### 배치 DT 신규 모듈 본체 연결 지점
+
+1. **타임라인 오디오 트랙 → 스템 상태 (`src/components/editor/TimelinePanel.svelte` 등)**
+   - 본체 트랙 데이터를 `createStemExportState({ projectName, timelineDurationMs, tracks, assignments, loudness })`로 주입한다. `track_id`→`id`, `export_enabled`→`exportEnabled` 별칭을 지원하며 `volumeDb`/`pan`/`muted`를 그대로 전달한다.
+   - 기본 그룹 3종(`dialogue`/`music`/`effects`)이 자동 생성되고, `defineStemExportGroup`/`updateStemExportGroup`/`removeStemExportGroup`로 같은 역할의 추가 그룹을 정의한다.
+2. **트랙 배정 UI**
+   - `assignStemExportTrack`/`unassignStemExportTrack`/`setStemExportTrackGroups`로 배정하고 `analyzeStemExportAssignments`로 중복 배정(`DUPLICATE_ASSIGNMENT`)·미배정(`UNASSIGNED_TRACK`)·빈 그룹(`EMPTY_GROUP`) 경고를 아이콘 배지로 표시한다. 경고는 계획을 차단하지 않는다.
+3. **그룹 음소거/솔로·믹스 승계·타이밍**
+   - `setStemExportGroupMuted`/`setStemExportGroupSolo`/`setStemExportGroupMix`로 그룹 상태를 바꾼다. `inheritVolume`/`inheritPan`이 `true`면 트랙 값을 승계하고 `false`면 그룹 `volumeDb`/`pan`을 사용한다.
+   - `setStemExportTiming({ startOffsetMs?, tailMs? })`·`setStemExportTimelineDuration`으로 시작 오프셋과 리버브 테일을 설정하고 계획의 `timing.startMs/endMs/durationMs`를 사용한다.
+4. **파일명 규칙·충돌 판정**
+   - `setStemExportFilenameRule`/`setStemExportExistingFiles`/`setStemExportFormat`으로 템플릿 토큰 `{project}` `{role}` `{group}` `{name}` `{index}`·확장자(`wav`/`mp3`)·충돌 정책(`suffix`/`overwrite`/`cancel`)을 설정한다. macOS 기본 NFC+대소문자 비구분이며 `resolveStemExportFilenames`로 사유(`EXISTS`/`BATCH_DUPLICATE`/`SUFFIX_LIMIT`)를 판정한다.
+5. **내보내기 계획·UI 렌더**
+   - `buildStemExportPlan(state)`로 스템별 `includedTracks`·`excludedTracks`·`blockedReasons`·`collision`·`filename`·`queueItems`를 산출하고 `canExport`로 실행 가능 여부를 판단한다. 차단 코드는 `GROUP_MUTED`/`NOT_SOLO`/`NO_TRACKS`/`NO_AUDIBLE_TRACKS`/`FILENAME_COLLISION`.
+   - `getStemExportUi(state)`의 `toolbar`(내보내기/되돌리기) → `groups`(아이콘·음소거/솔로/믹스/배정) → `tracks`(경고 아이콘) → `warnings`/`collisions`/`summary` 순서로 렌더한다.
+6. **기존 모듈 재사용 (중복 구현 없음)**
+   - `toStemExportQueueItems(stateOrPlan)`가 기존 `export-queue-ui`(`src/modules/export-queue-ui.mjs`)의 `createQueue`/`addItem` 입력 형태 `{ id, presetName, outputFileName, weight }`만 산출한다. 큐 상태 전이는 기존 모듈이 담당한다.
+   - `createStemExportLoudnessHandoff(stateOrPlan)`가 라우드니스 설정(`preset`/`target`/`scope`)만 인계한다. 게인/LUFS 계산은 기존 `loudness-normalize-ui`(`src/modules/loudness-normalize-ui.mjs`)가 담당한다.
+7. **되돌리기·저장/복원**
+   - 각 전이가 이전 스냅샷을 `state.undo`에 1단계 보관한다. `undoStemExportState`/`canUndoStemExport`/`clearStemExportUndo`, 다단계 스택은 `takeStemExportSnapshot`/`restoreStemExportSnapshot`으로 호스트가 관리한다.
+   - `serializeStemExportState`/`deserializeStemExportState`로 JSON 문자열을 주고받는다(`schema: "monta.audioStemExport.v1"`, `version: 1`).
+8. **AI 레시피·MCP**
+   - UI와 같은 순수 함수를 `executeStemExportCommand`/`applyStemExportRecipe`/`runStemExportRecipe({ action, ... })`/`describeStemExportOperations`로 호출한다. 지원 액션은 `create`, `command`, `recipe`, `plan`, `query`, `assignments`, `filenames`, `serialize`, `deserialize`, `snapshot`, `restore`, `undo`, `queueItems`, `loudnessHandoff`, `operations`, `platform`이다.
+9. **플랫폼 경계**
+   - 플랫폼 의존 코드는 `src/modules/audio-stem-export/platform.mjs` 한 곳에 모은다. `STEM_EXPORT_PLATFORM`/`STEM_EXPORT_MAC_ONLY`/`getStemExportPlatformInfo`/`createStemExportPathAdapter`가 맥 기준 POSIX 경로와 맥 전용 목록(APFS/HFS+ 대소문자 비구분·NFC, `~/Movies/MontaCut/Stems`, `/Volumes/<name>`, darwin 단일 빌드)을 표시한다. Windows·Linux 빌드·테스트는 수행하지 않았다.
+
+### 배치 DT 확인 사항
+
+- **신규 통합 1개**: DS 보고서 커밋(`9bd2790`, 2026-12-20 04:28:48) 이후 실행 시점까지 `~/cb-work/`에서 완료된 신규 모듈은 `monta-audio-stem-export-ui-prep`(완료 04:50, 원본 로그 `EXIT:0`, 단위 테스트 28/28 통과) 1개다. 다른 신규 모듈 디렉토리·소스 파일은 없다.
+- **DS 검수 지적 수정 커밋 없음**: `monta-review-batch-ds` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 2건은 조치 불요)이라 DS 기준선 이후 추가 수정 커밋이 없다. DS 브랜치 HEAD는 `9bd2790`이며 작업 트리 clean이다.
+- **중복 구현 없음**: 신규 모듈은 출력 큐(`export-queue-ui`)와 라우드니스(`loudness-normalize-ui`)에 상태 전이·게인 계산을 중복 구현하지 않고 인계 데이터만 생성한다. `src/index.mjs` export 이름·파일명 충돌 0건.
+- **기존 통합분 재통합 제외**: A~DS 누적 259개 모듈과 기존 통합분(`transcriptTextEditRipple`, `clipReplaceTake`, `clipReplace`, `sceneCutReview`, `sceneDetectSplit`, `effectFavoritesRecent`, `textClipInlineEdit`, `clipColorLabelBatch`, `thumbnailCacheRegen`, `clipRename`, `timelineLoopPlayback`, `timelineAbLoopRange`, `timelineThumbWave2`)은 재통합하지 않는다.
+- **제외 사유**: 미완료 신규 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음(신규 후보 자체가 `EXIT:0` 완료). 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다.
+- **본체 연결 지점 추가**: `src/index.mjs`에 `audioStemExport` 네임스페이스 1개를 추가하고 `tests/index.test.mjs` 네임스페이스 목록·통합 테스트를 맞췄다. 나머지 기존 export 259개는 그대로 유지한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DS — 본체 연결 지점
 
 기준: 배치 DR(`cb/integrate-20261220-dr`, HEAD `f080675`, DR 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 259개 구조를 그대로 승계했다.
