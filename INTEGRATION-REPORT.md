@@ -109,7 +109,7 @@ EXIT:0
 - grep 증거 (`INTEGRATION.md`):
   - `grep -c '모든 모듈은' INTEGRATION.md` → **0**
   - `grep -c 'DOM·프레임워크·Node I/O 의존 없는' INTEGRATION.md` → **0**
-  - 정정 문구 `모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다` → **10건**(BH·BG·BF·BE·BD·BC·BB·BA·AZ·BI 절, BB·BC 절 포함 확인)
+  - 정정 문구 `모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다` → **11건**(BH·BG·BF·BE·BD·BC·BB·BA·AZ·AX·BI 절, BB·BC 절 포함 확인). `grep -c` 실측 11건이며, 누락되어 있던 290행 배치 AX 절을 절 목록에 추가했다.
 
 ## 7. 플랫폼 원칙(맥 기준) 확인
 
