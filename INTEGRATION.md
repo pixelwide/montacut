@@ -1,3 +1,28 @@
+# 몬타컷 통합 배치 CD — 본체 연결 지점
+
+기준: 배치 CC(`cb/integrate-20261219-cc`, HEAD `a7ecd5a`, CC 독립 검수 통과·수정 필요 0) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 254개 구조를 그대로 승계했다.
+- `src/modules/` **254**개 엔트리, `src/index.mjs` **254**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **255**개 엔트리, `docs/modules/` **254**개 문서.
+- 본체 연결 지점은 이어지는 배치 CC 절과 배치 CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표, 그리고 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- CC 검수(`monta-review-batch-cc`) 판정은 통과, 수정 필요 0(비차단 참고 4건)이라 CC 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지 흐름을 그대로 유지한다.
+
+## 배치 CD 신규 모듈 (0개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| (신규 없음) | 기존 254개 그대로 | 기존 254개 그대로 |
+
+### 배치 CD 확인 사항
+
+- **신규 통합 0개**: CC 보고서 커밋(`a7ecd5a`, 2026-12-19 20:58:25) 이후 실행 시점까지 `~/cb-work/`에서 새로 완료된 모듈 디렉토리·소스·테스트(`*.mjs`)가 없다. 갱신된 산출물은 CC 독립 검수 보고서(`monta-review-batch-cc/REVIEW-REPORT.md`, 모듈 아님)와 본 배치 작업 저장소·로그·지시서뿐이다.
+- **CC 검수 지적 수정 커밋 없음**: `monta-review-batch-cc` 판정은 통과, 수정 필요 0(비차단 참고 4건)이라 CC 기준선 이후 추가 수정 커밋이 없다.
+- **신규 모듈 후보 대조**: 구돌이 클립 색상 라벨(`scripts/clip-color-label/`, 커밋 `0371808`)은 BZ에서 기존 `clipColorLabelBatch`(`src/modules/clip-color-label-batch.mjs`)와 중복 판정(BZ 보고서 커밋 `0c6376d`)되어 CC에도 별도 모듈로 없고, 원본 `scripts/clip-color-label/`·커밋 `0371808`이 맥2에 미동기화 상태라 재통합하지 않았다. `thumbnailCacheRegen`은 BW 기통합, 픽돌이 클립 이름 일괄 변경은 AW에 `clipRename`으로 기통합, 픽돌이 타임라인 루프는 BW 중복 판정, `timeline-range-loop`는 `timelineAbLoopRange`와 겹쳐 중복 제외한다.
+- **제외 사유**: 미완료 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음. A~CC 누적 254개 모듈은 재통합하지 않는다.
+- 본체 연결 지점 변화 없음: 기존 `src/index.mjs` 254개 export와 `tests/index.test.mjs` 254개 네임스페이스 목록을 그대로 유지한다.
+
+---
+
 # 몬타컷 통합 배치 CC — 본체 연결 지점
 
 기준: 배치 CB(`cb/integrate-20261219-cb`, HEAD `c23878d`, CB 독립 검수 통과·수정 필요 0) 이후 완료된 신규 모듈 1개(프록시 토글·화질 선택 UI)를 중복 없이 합쳤다.
