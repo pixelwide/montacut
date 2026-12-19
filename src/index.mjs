@@ -307,3 +307,6 @@ export * as effectFavoritesRecent from './modules/effect-favorites-recent-ui.mjs
 
 // Batch DL integration: completed module not present in A~DK.
 export * as sceneCutReview from './modules/scene-cut-review-ui.mjs';
+
+// Batch DP integration: completed module not present in A~DO.
+export * as clipReplaceTake from './modules/clip-replace-take-ui.mjs';

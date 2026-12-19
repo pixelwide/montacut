@@ -1,3 +1,50 @@
+# 몬타컷 통합 배치 DP — 본체 연결 지점
+
+기준: 배치 DO(`cb/integrate-20261220-do`, HEAD `9bc7d8e`, DO 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(클립 일괄 교체·테이크 교체 UI)를 중복 없이 통합했다.
+- `src/modules/` **258**개 엔트리, `src/index.mjs` **258**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **260**개 엔트리(`*.test.mjs` 233개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **258**개 문서.
+- 본체 연결 지점은 아래 배치 DP 표와 `docs/modules/clip-replace-take-ui.md`의 원본 계약, 이어지는 배치 DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DO 검수(`monta-review-batch-do`, 2026-12-20 03:29) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 2)이라 DO 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 신규 모듈도 아이콘·배지 중심 뷰 모델(`buildClipReplaceTakeView`)만 노출한다.
+
+## 배치 DP 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `clipReplaceTake` | `src/modules/clip-replace-take-ui.mjs` (기존 `src/modules/clip-duplicate-array-ui.mjs`·`src/modules/media-relink-ui.mjs` 재사용) | `docs/modules/clip-replace-take-ui.md` |
+
+### 배치 DP 신규 모듈 본체 연결 지점
+
+1. **타임라인 클립 선택/컨텍스트 메뉴 (`src/components/editor/TimelineDom.svelte`, `EditorShell.svelte`)**
+   - 단일 교체: 클립 선택 → `selectClipReplaceTarget(clipId)`.
+   - 같은 소스 일괄 교체: `selectSameSourceClipReplaceTargets(clipId)`로 같은 `asset_id` 클립을 한 번에 선택.
+   - 기존 `ACT-16`(동일길이 교체)은 단일 대상 빠른 실행으로 유지하고, 일괄 교체는 같은 계획 결과를 순회해 대상별 `ReplaceSelectedSameLength` intent를 생성하는 호스트 어댑터로 연결한다.
+2. **미디어 빈/테이크 목록 (`MediaBin.svelte`, 소스 모니터)**
+   - 후보는 `setClipReplaceCandidates(candidates)`로 전달. `evaluateTakeCandidateList`/`buildClipReplaceTakeView`의 `candidateRows[].badgeIcon`으로 길이 부족·초과·차단을 아이콘 배지로 표시한다.
+   - 후보 선택은 `selectClipReplaceCandidate(candidateId)`.
+3. **교체 정책·승계 토글 (InspectorPanel 또는 아이콘 툴바)**
+   - 짧은 테이크 정책은 `setClipReplacePolicies({ shortPolicy })`(아이콘: `snowflake`/`scissors`/`ban`), 효과·키프레임·자막 승계는 `toggleClipReplaceInherit(key)`로 연결한다.
+4. **적용/되돌리기**
+   - `applyClipReplacePlan(state)` 결과의 `replacements`(교체된 클립)와 `skipped`(차단 사유)를 기존 프로젝트 명령/히스토리 계층에 전달한다. 적용 전 스냅샷은 `state.undo`에 있으므로 UI 되돌리기는 `undoClipReplace(state)`를 호출하고 복원된 `restored` 클립을 프로젝트에 반영한다.
+   - 실제 렌더/디코딩/파일 쓰기는 하지 않는다.
+5. **호스트 어댑터 (프레임 변환)**
+   - `JsonClip.tl_range`/`src_range` → `start`/`duration`/`sourceIn`/`sourceOut` 프레임 변환은 기존 `src/lib/editor/sourceEditIntents.ts`의 `rationalTimeToFrame` 경로를 재사용한다(새 시간 변환 구현 없음).
+   - `asset_id` → `sourceId`, `clip_id` → `id`, `track_id` → `trackId`로 매핑한다.
+6. **AI/API·MCP**
+   - UI와 같은 순수 함수를 호출한다. MCP 도구는 `serializeClipReplaceState` JSON 문자열을 주고받고 `executeClipReplaceCommand`/`runClipReplaceRecipe`로 상태 전이를 실행하면 된다.
+
+### 배치 DP 확인 사항
+
+- **신규 통합 1개**: DO 보고서 커밋(`9bc7d8e`, 2026-12-20 03:25:54) 이후 실행 시점까지 `~/cb-work/`에서 완료된 신규 모듈은 `monta-clip-replace-take-ui-prep`(완료 03:42, 원본 로그 `EXIT:0`, 단위 테스트 30/30 통과) 1개다. 다른 신규 모듈 디렉토리·소스 파일은 없다.
+- **DO 검수 지적 수정 커밋 없음**: `monta-review-batch-do` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 2건은 조치 불요)이라 DO 기준선 이후 추가 수정 커밋이 없다. DO 브랜치 HEAD는 `9bc7d8e`이며 작업 트리 clean이다.
+- **중복 구현 없음**: 신규 모듈은 기존 `clip-duplicate-array-ui.mjs`의 `validateClip`, `media-relink-ui.mjs`의 `getBlockedReason`/`normalizePath`/`basenameOf`를 상대 import로 재사용한다. 두 파일은 통합 저장소에 이미 존재하며 원본 스냅샷과 `cmp` 바이트 동일하므로 별도 추가하지 않는다.
+- **기존 통합분 재통합 제외**: A~DO 누적 257개 모듈과 기존 통합분(`sceneCutReview`, `sceneDetectSplit`, `effectFavoritesRecent`, `textClipInlineEdit`, `clipColorLabelBatch`, `thumbnailCacheRegen`, `clipRename`, `timelineLoopPlayback`, `timelineAbLoopRange`, `timelineThumbWave2`)은 재통합하지 않는다.
+- **제외 사유**: 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위는 없으며(신규 후보 자체가 `EXIT:0` 완료), 미완료 신규 모듈 후보도 없다.
+- **본체 연결 지점 추가**: `src/index.mjs`에 `clipReplaceTake` 네임스페이스 1개를 추가하고 `tests/index.test.mjs` 네임스페이스 목록·통합 테스트를 맞췄다. 나머지 기존 export 257개는 그대로 유지한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DO — 본체 연결 지점
 
 기준: 배치 DN(`cb/integrate-20261220-dn`, HEAD `2466cb1`, DN 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 257개 구조를 그대로 승계했다.

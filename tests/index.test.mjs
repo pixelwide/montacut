@@ -50,6 +50,7 @@ const namespaces = [
   'clipPosterFramePick',
   'clipRename',
   'clipReplace',
+  'clipReplaceTake',
   'clipReversePlayback',
   'clipSelection',
   'clipSlipSlide',
@@ -1047,6 +1048,33 @@ test('clipTrimRipple namespace exports module API', () => {
 test('clipReplace namespace exports module API', () => {
   const M = index.clipReplace;
   assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('clipReplaceTake namespace plans, applies, views, and undoes a take replacement', () => {
+  const M = index.clipReplaceTake;
+  let state = M.createClipReplaceState({
+    clips: [{
+      id: 'c1', trackId: 'v1', start: 100, duration: 60,
+      sourceId: 'asset-a', sourceIn: 10, sourceOut: 70,
+      effects: { brightness: 0.2 }, keyframes: [{ t: 0 }], subtitles: [{ text: 'hi' }],
+    }],
+    candidates: [{
+      id: 'take-1', name: 'Take 1', sourceId: 'asset-b',
+      duration: 60, inPoint: 0, outPoint: 60,
+    }],
+    selectedTargetIds: ['c1'],
+    selectedCandidateId: 'take-1',
+  });
+  const plan = M.buildClipReplacePlan(state);
+  assert.equal(plan.canApply, true);
+  const applied = M.applyClipReplacePlan(state);
+  assert.equal(applied.ok, true);
+  assert.equal(applied.state.clips[0].sourceId, 'asset-b');
+  const view = M.buildClipReplaceTakeView(applied.state);
+  assert.equal(view.targetRows.length, 1);
+  const undone = M.undoClipReplace(applied.state);
+  assert.equal(undone.ok, true);
+  assert.equal(undone.state.clips[0].sourceId, 'asset-a');
 });
 
 test('colorGrade namespace exports module API', () => {
