@@ -1,3 +1,28 @@
+# 몬타컷 통합 배치 CG — 본체 연결 지점
+
+기준: 배치 CF(`cb/integrate-20261219-cf`, HEAD `9decc57`, CF 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 254개 구조를 그대로 승계했다.
+- `src/modules/` **254**개 엔트리, `src/index.mjs` **254**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **255**개 엔트리, `docs/modules/` **254**개 문서.
+- 본체 연결 지점은 이어지는 배치 CF 절과 배치 CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표, 그리고 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- CF 검수(`monta-review-batch-cf`, 2026-12-19 22:33) 판정은 통과, 수정 필요 0(비차단 참고 3건)이라 CF 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지·메뉴 흐름을 그대로 유지한다.
+
+## 배치 CG 신규 모듈 (0개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| (신규 없음) | 기존 254개 그대로 | 기존 254개 그대로 |
+
+### 배치 CG 확인 사항
+
+- **신규 통합 0개**: CF 보고서 커밋(`9decc57`, 2026-12-19 22:19:37) 이후 실행 시점(22:47)까지 `~/cb-work/`에서 새로 완료된 모듈 디렉토리·소스·테스트(`*.mjs`)가 없다. 갱신된 산출물은 CF 독립 검수 보고서(`monta-review-batch-cf/REVIEW-REPORT.md`, 모듈 아님)와 본 배치 작업 저장소·로그·지시서뿐이다.
+- **CF 검수 지적 수정 커밋 없음**: `monta-review-batch-cf` 판정은 통과, 수정 필요 0(비차단 참고 3건)이라 CF 기준선 이후 추가 수정 커밋이 없다.
+- **신규 모듈 후보 대조**: 구돌이 클립 색상 라벨(`scripts/clip-color-label/`, 커밋 `0371808`)은 BZ에서 기존 `clipColorLabelBatch`(`src/modules/clip-color-label-batch.mjs`)와 중복 판정(BZ 보고서 커밋 `0c6376d`)되어 CF에도 별도 모듈로 없고, 원본 `scripts/clip-color-label/`·커밋 `0371808`이 맥2에 미동기화 상태라 재통합하지 않았다. `thumbnailCacheRegen`은 BW 기통합, 픽돌이 클립 이름 일괄 변경은 AW에 `clipRename`으로 기통합, 픽돌이 타임라인 루프는 전용 통합 작업 `monta-integrate-pikdori-loop`(`6d10a5d`)에서 중복 판정, `timeline-range-loop`는 `timelineAbLoopRange`와 겹쳐 중복 제외한다.
+- **제외 사유**: 미완료 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음. 참고로 기존 `failed` 표시 단위는 모두 기통합·중복·빈 디렉토리로 정리됐다(`monta-timeline-thumb-wave-ui-prep2`는 AX에서 재실행 `EXIT:0`으로 통합, `monta-integrate-pikdori-rename`은 `clipRename`과 중복, `monta-project-sequence-settings-ui-prep`·`monta-sound-align-ui-prep`·`monta-workspace-dock-ui-prep`는 빈 디렉토리). A~CF 누적 254개 모듈은 재통합하지 않는다.
+- 본체 연결 지점 변화 없음: 기존 `src/index.mjs` 254개 export와 `tests/index.test.mjs` 254개 네임스페이스 목록을 그대로 유지한다.
+
+---
+
 # 몬타컷 통합 배치 CF — 본체 연결 지점
 
 기준: 배치 CE(`cb/integrate-20261219-ce`, HEAD `cdb769c`, CE 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 254개 구조를 그대로 승계했다.
