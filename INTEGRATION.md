@@ -1,3 +1,25 @@
+# 몬타컷 구돌이 클립 색상 라벨 모듈 통합 — 본체 연결 지점
+
+기준: 최신 통합 브랜치 `cb/integrate-20261219-by`(HEAD `e1515eb`)에 구돌이 클립 색상 라벨 모듈(`scripts/clip-color-label/`, 커밋 `0371808`)을 기존 모듈과 대조한 결과 **중복으로 판정해 모듈 추가 통합은 하지 않았다**.
+- `src/modules/` **253**개 엔트리, `src/index.mjs` **253**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **254**개 엔트리, `docs/modules/` **253**개 문서.
+- 본체 연결 지점은 아래 중복 판정 절과 이어지는 배치 BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표와 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- 아이콘 중심 심플 UI 원칙에 따라 기존 색상 라벨 모듈의 작은 색 점·짧은 배지 흐름을 그대로 유지한다.
+
+## 구돌이 클립 색상 라벨 중복 판정 (신규 통합 0개)
+
+| 비교 대상 | 위치 | 판정 |
+| --- | --- | --- |
+| `clip-color-label-ui` | `scripts/clip-color-label-ui/clip-color-label-ui.mjs` (선행 원본) | 색상 라벨 팔레트·지정/해제·필터·직렬화 기능이 직접 겹침 |
+| `clipColorLabelBatch` | `src/modules/clip-color-label-batch.mjs` (`docs/modules/clip-color-label-batch.md`) | 일괄 지정/해제·잠금 실패 분리·Undo·필터·집계·레시피·직렬화까지 이미 통합 |
+| `clipMetadataTag` | `src/modules/clip-metadata-tag-ui.mjs` (`docs/modules/clip-metadata-tag-ui.md`) | 제목·태그·메모·평점·즐겨찾기 담당으로 색상 라벨 필드 없음, 직접 겹침 없음 |
+
+- **중복 판정**: 대상 `scripts/clip-color-label/`(커밋 `0371808`)은 클립 색상 라벨 기능군이다. 기존 `clip-color-label-ui`가 팔레트(`DEFAULT_PALETTE` 7색), 라벨 생성·이름변경·삭제, 일괄 지정/해제(`applyLabel`/`clearLabel`), 되돌리기(`undo`), 라벨별 집계·필터(`countByLabel`/`filterClips`), 직렬화(`serializeState`/`deserializeState`), AI/API 액션·레시피(`applyAction`/`runRecipe`)를 이미 제공한다. 통합본 `clipColorLabelBatch`는 여기에 잠긴 트랙·비활성 클립 실패 분리, 스냅샷 복원, 라벨별 개수 행, 레시피 단계 실행까지 포함한다. 새 네임스페이스로 세 번째 색상 라벨 모듈을 추가하면 기능 중복이 커지므로 통합하지 않았다.
+- **연결 지점**: 색상 라벨 UI·AI/API·저장/복원은 기존 `clipColorLabelBatch`(`applyClipColorLabelBatch`, `clearClipColorLabelBatch`, `filterClipIdsByColorLabel`, `countClipsByColorLabel`, `runClipColorLabelRecipe`, `serializeClipColorLabelState`/`deserializeClipColorLabelState`)를 그대로 사용한다. 메타데이터 편집은 `clipMetadataTag`를 그대로 사용한다.
+- **원본 미동기화**: 대상 커밋 `0371808`과 `scripts/clip-color-label/` 원본이 맥2 로컬 저장소에 없어 파일 단위 바이트 대조는 수행하지 못했다. 원본 동기화 시 API 단위 재대조가 필요하다.
+
+---
+
 # 몬타컷 통합 배치 BY — 본체 연결 지점
 
 기준: 배치 BX(`cb/integrate-20261219-bx`, HEAD `1ec7fbb`, BX 독립 검수 통과·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 253개 구조를 그대로 승계했다.
