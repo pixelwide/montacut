@@ -27,6 +27,7 @@ const namespaces = [
   'autoReframe',
   'autobackupRestorePoint',
   'autosaveRecoveryPrompt',
+  'backgroundRemove',
   'beatSync',
   'blendOpacity2',
   'blurStrength',
@@ -1931,4 +1932,29 @@ test('audioStemExport namespace plans per-role stem export and hands off queue i
   assert.equal(ui.toolbar[0].icon, M.STEM_EXPORT_UI_ICONS.exportAction);
   const undone = M.undoStemExportState(state);
   assert.equal(undone.timing.tailMs, 0);
+});
+
+test('backgroundRemove namespace plans subject separation, queue lifecycle, apply and undo', () => {
+  const M = index.backgroundRemove;
+  let state = M.createBackgroundRemoveState({
+    clips: [
+      { id: 'c1', trackId: 'v1', start: 0, duration: 120, sourceId: 'asset-a', sourceIn: 10, sourceOut: 130 },
+    ],
+    selectedClipId: 'c1',
+  });
+  state = M.setBackgroundRemoveRange(state, { start: 5, end: 45 });
+  state = M.setBackgroundRemoveParams(state, { mode: 'person', feather: 0.04 });
+  state = M.setBackgroundRemoveBackground(state, { type: 'solid', color: '#202020' });
+  state = M.enqueueBackgroundRemoveJob(state);
+  state = M.startBackgroundRemoveJob(state, 'bg-job-1');
+  state = M.completeBackgroundRemoveJob(state, 'bg-job-1', { frames: 120 });
+  const applied = M.applyBackgroundRemove(state, { jobId: 'bg-job-1' });
+  assert.equal(applied.ok, true);
+  assert.equal(applied.state.clips[0].backgroundRemove.background.color, '#202020');
+  const view = M.buildBackgroundRemoveView(applied.state);
+  assert.equal(view.kind, M.BACKGROUND_REMOVE_VIEW_KIND);
+  assert.ok(Array.isArray(view.iconActions));
+  const undone = M.undoBackgroundRemove(applied.state);
+  assert.equal(undone.ok, true);
+  assert.equal(undone.state.clips[0].backgroundRemove, null);
 });

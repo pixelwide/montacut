@@ -1,3 +1,61 @@
+# 몬타컷 통합 배치 DU — 본체 연결 지점
+
+기준: 배치 DT(`cb/integrate-20261220-dt`, HEAD `088217a`, DT 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(배경 제거 UI)를 중복 없이 통합했다.
+- `src/modules/` **261**개 엔트리, `src/index.mjs` **261**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **263**개 엔트리(`*.test.mjs` 236개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **261**개 문서.
+- 본체 연결 지점은 아래 배치 DU 표와 `docs/modules/background-remove-ui.md`의 원본 계약, 이어지는 배치 DT·DS·DR·DQ·DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DT 검수(`monta-review-batch-dt`, 2026-12-20 04:59) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 3)이라 DT 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 신규 모듈도 모드 탭·가장자리 컨트롤·배경 옵션·미리보기 모드·큐 상태 아이콘과 짧은 배지 중심 뷰 모델(`buildBackgroundRemoveView`)만 노출한다.
+
+## 배치 DU 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `backgroundRemove` | `src/modules/background-remove-ui.mjs` (단일 파일, 공개 export 51개) | `docs/modules/background-remove-ui.md` |
+
+### 배치 DU 신규 모듈 본체 연결 지점
+
+1. **타임라인/클립 선택 (`TimelineDom.svelte`, `EditorShell.svelte` 등)**
+   - 클립 선택 → `selectBackgroundRemoveClip(clipId)`, 구간 드래그/인·아웃 → `setBackgroundRemoveRange(range)`. 선택 해제/구간 초기화는 `selectBackgroundRemoveClip(null)`/`clearBackgroundRemoveRange()`.
+   - 클립은 `{ id, trackId, start, duration, sourceId, sourceIn, sourceOut, locked?, trackLocked? }`로 전달하며 `assetId`/`asset_id` 별칭을 허용한다. 구간은 선택 클립 기준 클립 로컬 프레임(`0 <= start < end <= duration`)이며 `null`이면 클립 전체 구간을 사용한다.
+2. **배경 제거 패널/아이콘 툴바 (`InspectorPanel.svelte`, `EffectsPanel.svelte`)**
+   - 분리 모드(인물/피사체/자동) → `setBackgroundRemoveParams({ mode })`.
+   - 페더·수축/확장·스필 억제 슬라이더 → `setBackgroundRemoveParams({ feather | shrinkExpand | spillSuppression })`. 페더 최대치는 기존 `mask-edit-ui`의 `DEFAULT_FEATHER_MAX`(0.5)를 공유한다.
+   - 배경 대체(투명/단색/이미지/흐림) → `setBackgroundRemoveBackground({ type, color, imagePath, blurStrength })`. 단색 hex 파싱·강도 검증·클램프는 기존 `chroma-key-plan`을 재사용한다.
+   - 표시는 `buildBackgroundRemoveView(state)`의 `modeTabs`/`edgeControls`/`backgroundOptions`/`previewModes`/`iconActions`/`queueRows`를 사용한다.
+3. **뷰어/미리보기 (`ViewerPanel.svelte`)**
+   - `buildBackgroundRemovePreview(state, { frame })`의 `mode`/`showOriginal`/`showComposite`/`showMatte`/`split`/`overlay.edges`/`edge.featherBoundary`/`dirty`/`statusIcon`으로 미리보기 오버레이를 그린다.
+   - 미리보기 모드·비교선·가장자리 표시는 `setBackgroundRemovePreview({ mode, comparePosition, showEdges, enabled })`.
+4. **처리 큐/진행 상태 (렌더 큐·작업 패널)**
+   - 등록 → `enqueueBackgroundRemoveJob()`, 워커 시작 → `startBackgroundRemoveJob(jobId)`, 성공 → `completeBackgroundRemoveJob(jobId, result)`, 실패 → `failBackgroundRemoveJob(jobId, error)`.
+   - 사용자 취소/재시도 → `cancelBackgroundRemoveJob(jobId)`/`retryBackgroundRemoveJob(jobId)`. 큐는 FIFO이며 `getNextBackgroundRemoveJob`이 첫 `queued` 작업을 반환한다.
+   - 큐 목록은 `buildBackgroundRemoveView(state).queueRows`의 상태 아이콘/`canRetry`/`canCancel`으로 표시한다.
+5. **적용/되돌리기 (프로젝트 명령·히스토리 계층)**
+   - 완료 작업 적용은 `applyBackgroundRemove(state, { jobId })`, 현재 설정 직접 적용은 `applyBackgroundRemove(state)`. 완료 작업 적용 시 현재 state 파라미터가 아니라 작업 등록 시점 스냅샷을 사용한다.
+   - `clip.backgroundRemove`에 비파괴 효과 메타데이터만 부착하고 `sourceId`/`sourceIn`/`sourceOut`/`start`/`duration`/`trackId`는 보존한다. 되돌리기는 `undoBackgroundRemove(state)`의 `restored`를 반영하며 재적용해도 최초 원본 스냅샷을 유지한다.
+   - 실제 추론·마스크 생성·렌더·합성·파일 쓰기는 호스트/렌더 파이프라인 책임이다.
+6. **저장/복원·AI 레시피/MCP**
+   - `serializeBackgroundRemoveState`/`deserializeBackgroundRemoveState`로 JSON 문자열을 주고받는다(손상 JSON·버전·kind·중복 job id·undo 형식 불일치 시 `null`).
+   - UI와 같은 순수 함수를 `executeBackgroundRemoveCommand(state, command)`/`runBackgroundRemoveRecipe(state, recipeOrJson)`로 호출한다. 지원 command는 `selectClip`, `setRange`, `clearRange`, `setParams`/`setParam`, `setBackground`, `setPreview`, `enqueue`, `startJob`, `completeJob`, `failJob`, `cancelJob`, `retryJob`, `nextJob`, `apply`, `undo`, `preview`, `view`, `serialize`, `deserialize`다.
+7. **기존 모듈 재사용 (중복 구현 없음)**
+   - `mask-edit-ui`의 `DEFAULT_FEATHER_MAX`/`clamp01`/`computeFeatherBoundary`로 페더 경계 계산을 재사용하고 자체 페더 px 계산식을 새로 만들지 않는다.
+   - `chroma-key-plan`의 `parseHexColor`/`validateIntensity`/`clamp`로 단색 배경 파싱·강도 검증·클램프를 재사용한다.
+   - 두 모듈은 통합 저장소의 `src/modules/mask-edit-ui.mjs`·`src/modules/chroma-key-plan.mjs`와 바이트 동일하며 상대 import(`./mask-edit-ui.mjs`, `./chroma-key-plan.mjs`)가 그대로 동작한다. 기존 export를 재수출하지 않는다.
+8. **플랫폼 경계**
+   - OS 분기·경로 API·타이머·파일 시스템·인코더 의존 없는 순수 ESM이며 맥 전용 코드가 없다. 경로 표시·파일 접근·단축키·GPU 워커는 호스트 어댑터로 위임한다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+### 배치 DU 확인 사항
+
+- **신규 통합 1개**: DT 보고서 커밋(`088217a`, 2026-12-20 04:56:52) 이후 실행 시점까지 `~/cb-work/`에서 완료된 신규 모듈은 `monta-background-remove-ui-prep`(완료 05:11, 원본 로그 말미 `EXIT:0`, `tests/node-test.log` 33/33 통과) 1개다. 다른 신규 모듈 디렉토리·소스 파일은 없다.
+- **DT 검수 지적 수정 커밋 없음**: `monta-review-batch-dt` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 3건은 조치 불요)이라 DT 기준선 이후 추가 수정 커밋이 없다. DT 브랜치 HEAD는 `088217a`이며 작업 트리 clean이다.
+- **중복 구현 없음**: 신규 모듈은 기존 `mask-edit-ui`·`chroma-key-plan`의 계산·검증을 재사용하고 재수출하지 않는다. `src/index.mjs` export 이름·파일명 충돌 0건.
+- **기존 통합분 재통합 제외**: A~DT 누적 260개 모듈과 기존 통합분(`audioStemExport`, `transcriptTextEditRipple`, `clipReplaceTake`, `clipReplace`, `sceneCutReview`, `sceneDetectSplit`, `effectFavoritesRecent`, `textClipInlineEdit`, `clipColorLabelBatch`, `thumbnailCacheRegen`, `clipRename`, `timelineLoopPlayback`, `timelineAbLoopRange`, `timelineThumbWave2`)은 재통합하지 않는다.
+- **제외 사유**: 미완료 신규 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음(신규 후보 자체가 `EXIT:0` 완료). 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다.
+- **본체 연결 지점 추가**: `src/index.mjs`에 `backgroundRemove` 네임스페이스 1개를 추가하고 `tests/index.test.mjs` 네임스페이스 목록·통합 테스트를 맞췄다. 나머지 기존 export 260개는 그대로 유지한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DT — 본체 연결 지점
 
 기준: 배치 DS(`cb/integrate-20261220-ds`, HEAD `9bd2790`, DS 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(오디오 스템 내보내기 UI)를 중복 없이 통합했다.

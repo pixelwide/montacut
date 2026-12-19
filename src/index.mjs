@@ -316,3 +316,6 @@ export * as transcriptTextEditRipple from './modules/transcript-text-edit-ripple
 
 // Batch DT integration: completed module not present in A~DS.
 export * as audioStemExport from './modules/audio-stem-export/index.mjs';
+
+// Batch DU integration: completed module not present in A~DT.
+export * as backgroundRemove from './modules/background-remove-ui.mjs';
