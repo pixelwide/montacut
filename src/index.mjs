@@ -66,3 +66,8 @@ export * as panelDensity from './modules/panel-density/index.js';
 export * as emptyProjectImportCta from './modules/empty-project-import-cta/index.mjs';
 export * as frameStepTimecodeJump from './modules/frame-step-timecode-jump/index.mjs';
 export * as previewPlaybackSpeed from './modules/preview-playback-speed/index.mjs';
+export * as timelineClipDragMove from './modules/monta-timeline-clip-drag-move.mjs';
+export * as sourceMonitorInoutInsert from './modules/monta-source-monitor-inout-insert.mjs';
+export * as projectMediaRelativePath from './modules/project-media-relative-path.mjs';
+export * as exportSnapshotEditLock from './modules/export-snapshot-edit-lock/index.mjs';
+export * as clipSpeedRipplePush from './modules/clip-speed-ripple-push.mjs';

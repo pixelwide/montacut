@@ -13,6 +13,7 @@ const namespaces = [
   'clipOpacityKeyframe',
   'clipSpeedPitchKeep',
   'clipSpeedRamp',
+  'clipSpeedRipplePush',
   'clipVolumeKeyframe',
   'clipZoomPanKeyframe',
   'colorWheelLgg',
@@ -23,6 +24,7 @@ const namespaces = [
   'exportPreflightMissingMedia',
   'exportQueuePauseResume',
   'exportSizeBitrateEstimate',
+  'exportSnapshotEditLock',
   'exportSubtitleSidecar',
   'exportVerifyOpen',
   'frameStepTimecodeJump',
@@ -41,6 +43,7 @@ const namespaces = [
   'previewPlaybackSpeedStep',
   'projectBackupRestore',
   'projectCanvasResizeReframe',
+  'projectMediaRelativePath',
   'projectNotesPanel',
   'projectSaveConflict',
   'projectTemplateSaveApply',
@@ -57,11 +60,13 @@ const namespaces = [
   'soundAlignOverlapTrack',
   'soundAlignPreviewRange',
   'soundAlignUndo',
+  'sourceMonitorInoutInsert',
   'subtitleFontSizeBulk',
   'subtitleImportOffset',
   'subtitleStyleBatch',
   'textStylePresetApply',
   'timelineBatchTrimGap',
+  'timelineClipDragMove',
   'timelineClipDurationBadgeGap',
   'timelineDragEdgeAutoscroll',
   'timelineGapFindNav',
@@ -605,4 +610,63 @@ test('preview playback speed namespace changes preview speed', () => {
   const state = M.createPreviewSpeedState({ speed: 1 });
   const result = M.changePreviewSpeed(state, 'up');
   assert.equal(result.state.speed, 1.5);
+});
+
+test('timeline clip drag move namespace moves a clip across tracks', () => {
+  const M = index.timelineClipDragMove;
+  const state = M.createClipDragState({
+    tracks: [{ id: 't1' }, { id: 't2' }],
+    clips: [{ id: 'c1', trackId: 't1', start: 0, duration: 30 }],
+  });
+  const moved = M.moveClipOnce(state, { clipIds: ['c1'], deltaTime: 10, deltaTrack: 1 });
+  assert.equal(moved.clips[0].start, 10);
+  assert.equal(moved.clips[0].trackId, 't2');
+});
+
+test('source monitor inout insert namespace inserts a source range', () => {
+  const M = index.sourceMonitorInoutInsert;
+  const state = M.createSourceInsertState({
+    fps: 30,
+    assets: [{ id: 'a1', durationFrames: 300 }],
+    sourceAssetId: 'a1',
+    sourceInFrame: 0,
+    sourceOutFrame: 30,
+    playhead: 0,
+    tracks: [{ id: 't1', clips: [] }],
+  });
+  const result = M.insertSourceRange(state, { trackId: 't1', mode: 'ripple' });
+  assert.equal(result.ok, true);
+  assert.equal(result.state.tracks[0].clips.length, 1);
+});
+
+test('project media relative path namespace prepares relative media record', () => {
+  const M = index.projectMediaRelativePath;
+  const prepared = M.prepareMediaForSave({
+    media: { id: 'm1', path: '/Users/tester/Movies/demo/media/clip.mp4' },
+    projectFilePath: '/Users/tester/Movies/demo/project.monta.json',
+  });
+  assert.equal(prepared.relativePath, 'media/clip.mp4');
+  assert.equal(prepared.pathMode, 'relative');
+});
+
+test('export snapshot edit lock namespace locks snapshot while edit stays allowed', () => {
+  const M = index.exportSnapshotEditLock;
+  const state = M.startExportSnapshot(M.createExportSnapshotState(), {
+    project: { timeline: { clips: [], tracks: [] } },
+    exportId: 'e1',
+    now: 1000,
+  });
+  const ui = M.getExportSnapshotUi(state, { now: 1500 });
+  assert.equal(ui.isRendering, true);
+  assert.equal(ui.editAllowed, true);
+});
+
+test('clip speed ripple push namespace changes clip speed and duration', () => {
+  const M = index.clipSpeedRipplePush;
+  const state = M.createSpeedRippleState({
+    tracks: [{ id: 't1', clips: [{ id: 'c1', start: 0, duration: 4, sourceDuration: 4, speed: 1 }] }],
+  });
+  const result = M.changeClipSpeed(state, { clipId: 'c1', speed: 2 });
+  assert.equal(result.ok, true);
+  assert.equal(result.state.tracks[0].clips[0].duration, 2);
 });
