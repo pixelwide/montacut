@@ -1,3 +1,28 @@
+# 몬타컷 통합 배치 DA — 본체 연결 지점
+
+기준: 배치 CZ(`cb/integrate-20261220-cz`, HEAD `9a0a481`, CZ 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 255개 구조를 그대로 승계했다.
+- `src/modules/` **255**개 엔트리, `src/index.mjs` **255**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **256**개 엔트리(`*.test.mjs` 229개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **255**개 문서.
+- 본체 연결 지점은 이어지는 배치 CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표, 그리고 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- CZ 검수(`monta-review-batch-cz`, 2026-12-20 01:18) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 0)이라 CZ 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지·메뉴와 작업 흐름을 그대로 유지한다.
+
+## 배치 DA 신규 모듈 (0개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| (신규 없음) | 기존 255개 그대로 | 기존 255개 그대로 |
+
+### 배치 DA 확인 사항
+
+- **신규 통합 0개**: CZ 보고서 커밋(`9a0a481`, 2026-12-20 01:09:36) 이후 실행 시점(2026-12-20 01:19)까지 `~/cb-work/`에서 새로 완료된 모듈 디렉토리·소스·테스트(`*.mjs`·`*.js`·`*.json`·`*.py`)가 없다(통합·검수 저장소 클론, 프롬프트, 로그, 본 배치 저장소 제외 시 출력 0개). 갱신된 항목은 `prompts/`·`logs/`와 CZ 독립 검수 저장소(`monta-review-batch-cz/`, 모듈 아님)뿐이다.
+- **CZ 검수 지적 수정 커밋 없음**: `monta-review-batch-cz` 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 0)이라 CZ 기준선 이후 추가 수정 커밋이 없다. CZ 브랜치 HEAD는 `9a0a481`이며 작업 트리 clean이다.
+- **기존 통합분 재통합 제외**: 텍스트 클립 인라인 편집 UI(`textClipInlineEdit`, CI 기통합), 구돌이 클립 색상 라벨(BZ 중복 판정·원본 맥2 미동기화), `thumbnailCacheRegen`(BW), 픽돌이 클립 이름 일괄 변경(`clipRename`, AW), 픽돌이 타임라인 루프(`timelineLoopPlayback` 겹침), `timeline-range-loop`(`timelineAbLoopRange` 겹침), `timelineThumbWave2`(AX), A~CZ 누적 255개는 중복 통합하지 않는다.
+- **제외 사유**: 미완료 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음. 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 신규 후보에서 제외한다.
+- 본체 연결 지점 변화 없음: 기존 `src/index.mjs` 255개 export와 `tests/index.test.mjs` 255개 네임스페이스 목록을 그대로 유지한다. 본체는 각 `docs/modules/<문서>`의 계약과 이어지는 배치 표의 연결 지점을 그대로 사용한다.
+
+---
+
 # 몬타컷 통합 배치 CZ — 본체 연결 지점
 
 기준: 배치 CY(`cb/integrate-20261220-cy`, HEAD `3b6b1a9`, CY 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 255개 구조를 그대로 승계했다.
