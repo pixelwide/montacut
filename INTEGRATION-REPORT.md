@@ -1,45 +1,45 @@
-# 몬타컷 완료 모듈 브랜치 통합 배치 DI 보고서
+# 몬타컷 완료 모듈 브랜치 통합 배치 DJ 보고서
 
-- 작업 위치: `~/cb-work/monta-integrate-batch-di` (맥2 독립, 본체 main 수정·병합·push 금지)
-- 기준 배치: DH (`cb/integrate-20261220-dh`, HEAD `6bab70f1ca564948c13b8bf0f78280aec16ae433`, DH 독립 검수 통과·수정 필요 0·수정 커밋 없음)
-- 통합 브랜치: `cb/integrate-20261220-di`
-- 기준선 준비 커밋: `5fab1513a02768becb88a3176b3f41868b9d5b12` (`chore: prepare batch DI baseline (no new modules)`)
-- 신규 모듈 통합 커밋: 없음 (모듈 추가 0개, DH 구조 그대로 승계)
+- 작업 위치: `~/cb-work/monta-integrate-batch-dj` (맥2 독립, 본체 main 수정·병합·push 금지)
+- 기준 배치: DI (`cb/integrate-20261220-di`, HEAD `00ffbd17024fd6d3726abbdea7c459176c301784`, DI 독립 검수 통과·수정 필요 0·수정 커밋 없음)
+- 통합 브랜치: `cb/integrate-20261220-dj`
+- 기준선 준비 커밋: `c1002562695ff66654e7bfdc8fc447d7846de8c3` (`chore: prepare batch DJ baseline (no new modules)`)
+- 신규 모듈 통합 커밋: 없음 (모듈 추가 0개, DI 구조 그대로 승계)
 - 보고서 커밋: 본 문서가 포함된 후속 docs 커밋 (최종 HEAD)
-- 본체 main 수정·병합·push 없음 (DH 로컬 저장소 클론 기반 독립 작업, push 없음)
+- 본체 main 수정·병합·push 없음 (DI 로컬 저장소 클론 기반 독립 작업, push 없음)
 - 개인 계정명·호스트명·개인 절대 경로 없음(신규·변경 파일 기준, 일반 경로 `~/cb-work/...` 표기).
 
 ## 0. 결론
 
-**DH(검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 기존 256개 구조와 테스트 전원 통과를 확인했다.** 부적합한 새 모듈은 만들지 않았다.
+**DI(검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 기존 256개 구조와 테스트 전원 통과를 확인했다.** 부적합한 새 모듈은 만들지 않았다.
 
 - 신규 통합 모듈: **0개**
-- 누적 구조(DI): `src/modules/` **256**개 엔트리, `src/index.mjs` **256**개 네임스페이스 export(중복 0·export 대상 파일 누락 0), `tests/` **258**개 엔트리(`*.test.mjs` 231개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **256**개 문서.
-- 전체 테스트: `node --test` **6449/6449 통과, 실패 0, EXIT:0** (DH와 동일).
+- 누적 구조(DJ): `src/modules/` **256**개 엔트리, `src/index.mjs` **256**개 네임스페이스 export(중복 0·export 대상 파일 누락 0), `tests/` **258**개 엔트리(`*.test.mjs` 231개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **256**개 문서.
+- 전체 테스트: `node --test` **6449/6449 통과, 실패 0, EXIT:0** (DI와 동일).
 - `tests/index.test.mjs` 단독: **235/235 통과, 실패 0, EXIT:0**.
-- `INTEGRATION.md` 최상단에 배치 DI 절을 추가해 신규 0개·제외 사유·본체 연결 지점 유지를 명시했다.
+- `INTEGRATION.md` 최상단에 배치 DJ 절을 추가해 신규 0개·제외 사유·본체 연결 지점 유지를 명시했다.
 - **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
 
 ## 1. 신규 모듈 탐색과 증거
 
 ### 1-1. 탐색 시점·범위
 
-- 기준 DH 보고서 커밋 `6bab70f` 2026-12-20 02:20:09 (+0900).
-- 탐색 대상: `~/cb-work/` 전체에서 DH 보고서 커밋(02:20:09) 이후 실행 시점(2026-12-20 02:25)까지 생성·갱신된 디렉토리·파일과 `logs/` (prompts 제외, `.git` 제외, 본 배치 저장소·통합/검수 저장소 클론 제외, `node_modules` 제외).
-- DH 이후 갱신된 모듈 소스·테스트·데이터 전수 확인:
-  - `find ~/cb-work -type f \( -name '*.mjs' -o -name '*.js' -o -name '*.json' -o -name '*.py' \) -newermt '2026-12-20 02:20:09' -not -path '*/.git/*' -not -path '*/prompts/*' -not -path '*/logs/*' -not -path '*/monta-integrate-batch-*/*' -not -path '*/monta-review-batch-*/*' -not -path '*/node_modules/*'` → **출력 0개**.
-  - `find ~/cb-work -maxdepth 1 -mindepth 1 -type d -newermt '2026-12-20 02:20:09'` 결과는 `monta-review-batch-dh`(DH 검수 저장소), `monta-integrate-batch-di`(본 배치), `prompts`, `logs`뿐이다. 신규 모듈 디렉토리 없음.
-  - DH 이후 갱신 파일은 `logs/monta-integrate-batch-dh.log`, `prompts/PROMPT-monta-review-batch-dh.md`, `monta-review-batch-dh/REVIEW-REPORT.md`, `logs/monta-review-batch-dh.log`, `prompts/PROMPT-monta-integrate-batch-di.md`, `logs/monta-integrate-batch-di.log`뿐이다.
-- DH 저장소(`monta-integrate-batch-dh`) 최신 커밋은 DH 보고서 커밋 `6bab70f`이며 이후 수정 커밋 없음. 작업 트리 clean.
-- 실행 시점 `monta-review-batch-dh` 검수 저장소 판정은 **통과**, 수정 필요 0·차단 0·비차단 참고 2건(변경 파일의 기존 테스트 픽스처 경로, 커밋 작성자 메타데이터 로컬 호스트명 — 모두 조치 불요)이다. 따라서 DH 검수 지적 수정 커밋은 없다.
+- 기준 DI 보고서 커밋 `00ffbd1` 2026-12-20 02:26:22 (+0900).
+- 탐색 대상: `~/cb-work/` 전체에서 DI 보고서 커밋(02:26:22) 이후 실행 시점(2026-12-20 02:30)까지 생성·갱신된 디렉토리·파일과 `logs/` (prompts 제외, `.git` 제외, 본 배치 저장소·통합/검수 저장소 클론 제외, `node_modules` 제외).
+- DI 이후 갱신된 모듈 소스·테스트·데이터 전수 확인:
+  - `find ~/cb-work -type f \( -name '*.mjs' -o -name '*.js' -o -name '*.json' -o -name '*.py' \) -newermt '2026-12-20 02:26:22' -not -path '*/.git/*' -not -path '*/prompts/*' -not -path '*/logs/*' -not -path '*/monta-integrate-batch-*/*' -not -path '*/monta-review-batch-*/*' -not -path '*/node_modules/*'` → **출력 0개**.
+  - `find ~/cb-work -maxdepth 1 -mindepth 1 -type d -newermt '2026-12-20 02:26:22'` 결과는 `monta-review-batch-di`(DI 검수 저장소), `monta-integrate-batch-dj`(본 배치), `prompts`, `logs`뿐이다. 신규 모듈 디렉토리 없음.
+  - DI 이후 갱신 파일은 `logs/monta-integrate-batch-di.log`, `prompts/PROMPT-monta-review-batch-di.md`, `monta-review-batch-di/REVIEW-REPORT.md`, `logs/monta-review-batch-di.log`, `prompts/PROMPT-monta-integrate-batch-dj.md`, `logs/monta-integrate-batch-dj.log`뿐이다.
+- DI 저장소(`monta-integrate-batch-di`) 최신 커밋은 DI 보고서 커밋 `00ffbd1`이며 이후 수정 커밋 없음. 작업 트리 clean.
+- 실행 시점 `monta-review-batch-di` 검수 저장소 판정은 **통과**, 수정 필요 0·차단 0·비차단 참고 2건(커밋 작성자 메타데이터 로컬 호스트명, `INTEGRATION.md` DI 절의 배치 나열 표현 — 모두 조치 불요)이다. 따라서 DI 검수 지적 수정 커밋은 없다.
 - `failed` 표시됐으나 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위: 없음(신규 후보 자체가 없음). 기존 `failed` 표시 단위는 모두 기통합·중복·빈 디렉토리로 확인했다(1-2 표 참고).
 
 ### 1-2. 통합·제외·중복 상세
 
 | 단위 | 상태 | 증거 | 처리 |
 |---|---|---|---|
-| 신규 완료 모듈 (DH 이후) | 없음 | DH 보고서 커밋 `6bab70f`(02:20:09) 이후 `~/cb-work/` 신규·갱신 `*.mjs`·`*.js`·`*.json`·`*.py` 0개, 갱신 항목은 프롬프트·로그·본 배치 저장소·DH 검수 저장소뿐 | 통합 대상 없음 |
-| 효과 즐겨찾기·최근 사용 UI (`effectFavoritesRecent`) | 기통합(DH) | DH 통합 커밋 `900f7c7`·`src/modules/effect-favorites-recent-ui.mjs`·`docs/modules/effect-favorites-recent-ui.md`·테스트 19개 존재, DH 검수 통과 | 재통합 안 함 |
+| 신규 완료 모듈 (DI 이후) | 없음 | DI 보고서 커밋 `00ffbd1`(02:26:22) 이후 `~/cb-work/` 신규·갱신 `*.mjs`·`*.js`·`*.json`·`*.py` 0개, 갱신 항목은 프롬프트·로그·본 배치 저장소·DI 검수 저장소뿐 | 통합 대상 없음 |
+| 효과 즐겨찾기·최근 사용 UI (`effectFavoritesRecent`) | 기통합(DH) | DH 통합 커밋 `900f7c7`·`src/modules/effect-favorites-recent-ui.mjs`·`docs/modules/effect-favorites-recent-ui.md`·테스트 19개 존재, DH·DI 검수 통과 | 재통합 안 함 |
 | 텍스트 클립 인라인 편집 UI (`monta-text-clip-inline-edit-ui-prep`) | 기통합(CI) | CI에서 `textClipInlineEdit`(`src/modules/monta-text-clip-inline-edit-ui.mjs`)로 통합 완료, `src/index.mjs`·`tests/index.test.mjs`·`docs/modules/monta-text-clip-inline-edit-ui.md` 존재 | 중복 통합 안 함 |
 | 구돌이 클립 색상 라벨 (`scripts/clip-color-label/`, 커밋 `0371808`) | 완료·중복 판정 | BZ 보고서·커밋 `0c6376d`에서 기존 `clipColorLabelBatch`(`src/modules/clip-color-label-batch.mjs`)와 기능 영역 겹침으로 중복 판정. 원본 `scripts/clip-color-label/`·커밋 `0371808`은 맥2 미동기화 | 재통합 안 함(제외 사유: 중복, 원본 미동기화) |
 | 타임라인 썸네일·파형 캐시 무효화·재생성 (`thumbnailCacheRegen`) | 기통합(BW) | BW 통합 커밋 `47dbd24`·`src/modules/thumbnail-cache-regen.mjs` 존재 | 재통합 안 함 |
@@ -48,19 +48,19 @@
 | `timeline-range-loop` | 겹침 | 별도 모듈 디렉토리 없음. 기존 `timelineAbLoopRange`(`src/modules/timeline-ab-loop-range.mjs`)와 기능 겹침 | 중복 통합 제외 |
 | `monta-timeline-thumb-wave-ui-prep2` | 기통합(AX) | 원본 로그 `EXIT:1`(rate limit)이나 맥2 재실행 47/47 `EXIT:0` 증거로 AX에서 `timelineThumbWave2`로 통합 | 재통합 안 함 |
 | `monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep` | 미완료/빈 디렉토리 | 각 디렉토리 빈 상태(`ls -A` 0개), 로그는 모델 출력 잘림 `EXIT:1`로 완료 모듈 산출물 없음(workspace dock은 `monta-workspace-dock-ui-prep2`가 `EXIT:0`으로 기통합) | 신규 후보 아님 |
-| 미완료 모듈 | 없음 | DH 이후 미완료로 남은 신규 모듈 후보 없음 | 제외 사유 없음 |
-| A~DH 누적 256개 모듈 | 기통합 | DH 기준선 `6bab70f`에 포함 | 재통합 안 함 |
+| 미완료 모듈 | 없음 | DI 이후 미완료로 남은 신규 모듈 후보 없음 | 제외 사유 없음 |
+| A~DI 누적 256개 모듈 | 기통합 | DI 기준선 `00ffbd1`에 포함 | 재통합 안 함 |
 
 ### 1-3. 기준선 대조·export 충돌 확인
 
-- 기준선 `6bab70f` 대비 기준선 준비 커밋 `5fab151` 변경: `package.json`(작업 이름 `monta-integrate-batch-di`), `INTEGRATION.md`(최상단 배치 DI 절 추가). 모듈 소스·테스트·문서·`src/index.mjs`·`tests/index.test.mjs`·`scripts/`·`docs/`는 DH와 바이트 동일(변경 0, `diff -rq` 확인).
+- 기준선 `00ffbd1` 대비 기준선 준비 커밋 `c100256` 변경: `package.json`(작업 이름 `monta-integrate-batch-dj`), `INTEGRATION.md`(최상단 배치 DJ 절 추가). 모듈 소스·테스트·문서·`src/index.mjs`·`tests/index.test.mjs`·`scripts/`·`docs/`는 DI와 바이트 동일(변경 0, `diff -rq` 확인).
 - export 이름 충돌 없음: 신규 export 0개, `src/index.mjs` `export * as` **256**개·고유 네임스페이스 256개·고유 대상 경로 256개·export 대상 파일 누락 0개, 런타임 export 키 256개 고유.
 - `tests/index.test.mjs` 네임스페이스 목록(256개, 고유 256개)과 런타임 export 목록 일치(누락 0·초과 0).
 - 파일명 충돌 없음: 신규 파일 0개.
 
 ### 1-4. 테스트 전원 통과 증거
 
-실행: 작업 위치 루트에서 `node --test` (로그 `/tmp/di-full-test.log`, 말미 `EXIT:0` 기록, Node v26.8.1)
+실행: 작업 위치 루트에서 `node --test` (로그 `/tmp/dj-full-test.log`, 말미 `EXIT:0` 기록, Node v26.8.1)
 
 ```
 ℹ tests 6449
@@ -73,12 +73,12 @@
 EXIT:0
 ```
 
-- `node --test tests/index.test.mjs` → **235/235 통과, 실패 0, EXIT:0** (로그 `/tmp/di-index-test.log`, 말미 `EXIT:0` 기록)
+- `node --test tests/index.test.mjs` → **235/235 통과, 실패 0, EXIT:0** (로그 `/tmp/dj-index-test.log`, 말미 `EXIT:0` 기록)
 - 구조 검증: `src/modules/` 256개 엔트리, `src/index.mjs` `export * as` 256개, 런타임 export 키 256 고유, export 대상 파일 누락 0, `tests/` 258개 엔트리(`*.test.mjs` 231개 + `*.test.js` 2개 + 하위 디렉토리 25개), `docs/modules/` 256개.
 
 ## 2. 누적 구조
 
-| 항목 | DI 값 | DH 값 | 변화 |
+| 항목 | DJ 값 | DI 값 | 변화 |
 |---|---|---|---|
 | `src/modules/` 엔트리 | 256 | 256 | 0 |
 | `src/index.mjs` export | 256 | 256 | 0 |
@@ -89,11 +89,11 @@ EXIT:0
 
 ## 3. 제외 사유 요약
 
-- **DH 이후 신규 완료 모듈**: 없음(통합 대상 0개).
-- **미완료 모듈**: DH 이후 미완료로 남은 신규 모듈 후보 없음. 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다.
+- **DI 이후 신규 완료 모듈**: 없음(통합 대상 0개).
+- **미완료 모듈**: DI 이후 미완료로 남은 신규 모듈 후보 없음. 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다.
 - **중복 제외**: 효과 즐겨찾기·최근 사용 UI(DH 기통합), 텍스트 클립 인라인 편집 UI(CI 기통합), 구돌이 클립 색상 라벨(BZ `0c6376d`, 기존 `clipColorLabelBatch`와 겹침·원본 맥2 미동기화), 픽돌이 타임라인 루프(`6d10a5d`, 기존 `timelineLoopPlayback`과 겹침), `timeline-range-loop`(기존 `timelineAbLoopRange`와 겹침).
-- **기통합**: `thumbnailCacheRegen`(BW), `clipRename`(AW), `timelineThumbWave2`(AX), `textClipInlineEdit`(CI), `effectFavoritesRecent`(DH), A~DH 누적 256개.
-- **DH 검수 지적 수정 커밋 없음**: DH HEAD `6bab70f` 이후 추가 커밋 없음, `monta-review-batch-dh` 판정 통과(수정 필요 0·차단 0·비차단 참고 2건, 모두 조치 불요).
+- **기통합**: `thumbnailCacheRegen`(BW), `clipRename`(AW), `timelineThumbWave2`(AX), `textClipInlineEdit`(CI), `effectFavoritesRecent`(DH), A~DI 누적 256개.
+- **DI 검수 지적 수정 커밋 없음**: DI HEAD `00ffbd1` 이후 추가 커밋 없음, `monta-review-batch-di` 판정 통과(수정 필요 0·차단 0·비차단 참고 2건, 모두 조치 불요).
 
 ## 4. 플랫폼·디자인 원칙 확인
 
@@ -103,5 +103,5 @@ EXIT:0
 ## 5. 민감정보·GLM 사후 검수
 
 - 변경·추가 파일에 비밀·인증·결제·개인정보·개인 절대 경로 없음(신규·변경 파일 기준 `~/cb-work/...` 일반 경로만 사용).
-- **GLM 사후 검수 대상**: 본 DI 통합 결과(`cb/integrate-20261220-di`)와 `INTEGRATION-REPORT.md`·`INTEGRATION.md` DI 절 변경분.
+- **GLM 사후 검수 대상**: 본 DJ 통합 결과(`cb/integrate-20261220-dj`)와 `INTEGRATION-REPORT.md`·`INTEGRATION.md` DJ 절 변경분.
 - **경로**: OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 대상. Z.AI GLM Coding Plan 경로 미사용. **GLM 통과 전 main 병합·push 금지.**
