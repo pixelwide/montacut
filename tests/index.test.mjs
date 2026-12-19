@@ -221,6 +221,7 @@ const namespaces = [
   'textShadowOutline',
   'textStylePresetApply',
   'textTypingAnim',
+  'thumbnailCacheRegen',
   'timelineAbLoopRange',
   'timelineBatchTrimGap',
   'timelineClipDragMove',

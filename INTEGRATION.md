@@ -1,3 +1,36 @@
+# 몬타컷 통합 배치 BW — 본체 연결 지점
+
+기준: 배치 BV(`cb/integrate-20261219-bv`, HEAD `852913b`, BV 독립 검수 통과·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(타임라인 썸네일·파형 캐시 무효화·재생성)를 중복 없이 합쳤다.
+- `src/modules/` **253**개 엔트리, `src/index.mjs` **253**개 네임스페이스 export(중복 0), `tests/` **254**개 엔트리, `docs/modules/` **253**개 문서.
+- 본체 연결 지점은 아래 배치 BW 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BV 검수(`monta-review-batch-bv`) 판정은 통과, 수정 필요 0이라 BV 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 새로고침 아이콘 버튼 하나로 캐시 재생성 흐름을 실행하고 결과는 짧은 배지·개수로 표시한다.
+
+## 배치 BW 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `thumbnailCacheRegen` | `src/modules/thumbnail-cache-regen.mjs` | `docs/modules/thumbnail-cache-regen.md` |
+
+### 타임라인 썸네일·파형 캐시 무효화·재생성 (`thumbnailCacheRegen`)
+
+- **데이터 계약**: 캐시 키는 원본 경로·수정 시각·크기·표시 구간(`{startSec, endSec}`)·해상도 단계(`low`/`medium`/`high`)·종류(`thumbnail`/`waveform`)로 `createCacheKey(spec)`가 생성한다(`tcr1:` 접두 키, `parseCacheKey`로 역파싱). 입력 state는 변경하지 않고 새 state를 반환하는 순수 함수 모음이다.
+- **무효화 판정**: 캐시 레코드는 `createCacheEntry(spec)`로 만들고, 렌더 직전 `detectCacheInvalidation({ requests, cachedEntries })`가 `hits`·`stale`·`misses`·`orphaned`와 필드별 변경 사유(`reasons`)를 돌려준다. 원본 파일 감시 이벤트에서는 `invalidateOnSourceChange({ entry, source })`로 `invalidated`·`reasons`·`nextKey`를 확인한다.
+- **재생성 큐·우선순위**: `planCacheRegen({ requests, cachedEntries, viewport, playheadSec, concurrency, maxAttempts })`가 무효화 판정·동일 키 중복 방지·화면 우선순위 큐를 한 번에 만든다. `prioritizeRegenTasks`는 1순위 뷰포트 겹침, 2순위 플레이헤드/뷰포트 거리, 3순위 겹침 길이·종류·시작 시각·키 순으로 정렬한다.
+- **상태 전이**: `applyRegenAction(state, action)`의 `enqueue`·`start`·`complete`·`fail`·`retry`·`cancel`·`setViewport`로 동시 생성 상한(`concurrency`)과 재시도 횟수(`maxAttempts`)를 지킨다. 취소된 키는 재큐잉 시 같은 키 슬롯을 재사용하고, 실패 작업은 `retry` 또는 `retryFailedRegenTasks`로만 재시도한다. UI는 `getRegenQueueSnapshot(state)`의 `counts`·`queuedKeys`·`activeKeys`·`failed`를 그대로 표시한다.
+- **저장·복원·AI/API**: `serializeRegenState(state)` / `deserializeRegenState(json)`이 버전 1 상태를 엄격 검증해 프로젝트 저장·복원에 쓴다. `planCacheRegen`·`applyRegenAction`이 UI 새로고침 아이콘과 AI/API 레시피의 공통 진입점이다.
+- **플랫폼 경계**: 경로 정규화는 `createPathAdapter` 뒤에 모여 있다. 기본값 `MAC_PATH_ADAPTER`는 POSIX `/`, 대소문자 구분, Unicode NFC이며, macOS APFS 대소문자 무시 환경은 `createPathAdapter({ id: 'mac-casefold', caseSensitive: false })`로 교체한다. Windows/Linux 경로 규칙도 같은 팩토리로 교체 가능하지만 현재는 맥 기준만 검증한다. 파일 시스템 접근·디코더·단축키는 모듈 밖에 둔다.
+
+### 배치 BW 확인 사항
+
+- **신규 통합 1개**: BV 보고서 커밋(19:51) 이후 완료된 `monta-thumbnail-cache-regen-ui-prep`(20:18, 원본 테스트 24/24 통과·`EXIT:0`)을 `thumbnailCacheRegen`으로 통합했다. 원본 소스·문서는 바이트 동일, 테스트는 import 경로 1줄만 조정했다.
+- **픽돌이 타임라인 루프(중복 제외)**: BV 보고서에서 미완료로 제외했던 픽돌이 타임라인 루프는 별도 통합 작업(`monta-integrate-pikdori-loop`, 보고서 커밋 `6d10a5d`, `EXIT:0`)에서 기존 `timelineLoopPlayback`(`loop-playback-ui.mjs`)과 기능 영역이 겹쳐 중복으로 판정했다. 원본 맥1 워크트리 소스가 맥2에 동기화되지 않아 파일 단위 대조는 미수행이며, 새 네임스페이스로 중복 통합하지 않았다.
+- **타임라인 루프 겹침 제외**: `timeline-range-loop`는 별도 모듈 디렉토리가 없고 기존 `timelineAbLoopRange`(타임라인 선택 구간 A-B 반복)와 겹치므로 통합하지 않았다.
+- **기존 통합분 유지**: A~BV 누적 252개 모듈은 재통합하지 않았고 export 이름·파일명 충돌은 없다(신규 1개 추가 후 253개 중복 0).
+
+---
+
 # 몬타컷 통합 배치 BV — 본체 연결 지점
 
 기준: 배치 BU(`cb/integrate-20261219-bu`, HEAD `7d1069c`, BU 독립 검수 통과·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 252개 구조를 그대로 승계했다.

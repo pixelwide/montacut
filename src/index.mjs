@@ -292,3 +292,6 @@ export * as audioMeterPeakClip from './modules/audio-meter-peak-clip.mjs';
 
 // Batch BT integration: completed modules not present in A~BS.
 export * as subtitleAutoLineSplit from './modules/subtitle-auto-line-split.mjs';
+
+// Batch BW integration: completed modules not present in A~BV.
+export * as thumbnailCacheRegen from './modules/thumbnail-cache-regen.mjs';
