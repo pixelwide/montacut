@@ -289,3 +289,6 @@ export * as previewSafeAreaGuide from './modules/preview-safe-area-guide.mjs';
 // Batch BS integration: completed modules not present in A~BR.
 export * as previewFrameCaptureSave from './modules/preview-frame-capture-save.mjs';
 export * as audioMeterPeakClip from './modules/audio-meter-peak-clip.mjs';
+
+// Batch BT integration: completed modules not present in A~BS.
+export * as subtitleAutoLineSplit from './modules/subtitle-auto-line-split.mjs';

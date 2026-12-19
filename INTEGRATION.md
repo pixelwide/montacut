@@ -1,3 +1,30 @@
+# 몬타컷 통합 배치 BT — 본체 연결 지점
+
+기준: 배치 BS(`cb/integrate-20261219-bs`, HEAD `d3b27c1`, BS 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 1개(자막 자동 줄바꿈·분할)를 중복 없이 합쳤다.
+- `src/modules/` 252개 엔트리, `src/index.mjs` 252개 네임스페이스 export(중복 0), `tests/` 253개 엔트리, `docs/modules/` 252개.
+- 본체 연결 지점은 아래 배치 BT 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BS 검수(`monta-review-batch-bs`) 판정은 통과, 수정 필요 0이라 BS 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 자동 정리 아이콘 버튼 1개로 줄바꿈·분할을 일괄 적용하는 흐름을 전제로 한다.
+
+## 배치 BT 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `subtitleAutoLineSplit` | `src/modules/subtitle-auto-line-split.mjs` | `docs/modules/subtitle-auto-line-split.md` |
+
+### 자막 자동 줄바꿈·분할 (`subtitleAutoLineSplit`)
+
+- **데이터 계약**: 상태는 `{ schemaVersion, config, cues }` JSON 직렬화 가능. 기본 설정 `maxCharsPerLine 32`(한국어 가중 2·영어 가중 1), `maxLines 2`, `minDisplayMs 800`, `durationWeight 'chars'|'width'`, `allowExtendForMinDuration true`. 입력 불변.
+- **줄바꿈·분할 판정**: `measureSubtitleWeight`·`wrapSubtitleText`(단어 경계 유지, 2줄 균형, 과도하게 긴 단어만 그래핌 강제 분할), `analyzeSubtitleLineSplit`/`findSubtitleSplitPoint`가 `keep`/`wrap`/`split`/`empty`와 분할안을 제시한다.
+- **시간 배분**: `allocateSplitTiming`이 원래 구간을 글자 수/가중 폭 비례로 나누고 `minDisplayMs` 보장(앞뒤 빈 간격 확장) 및 인접 큐 겹침 방지까지 수행한다. `planAutoLineSplit`이 큐 배열 전체에 일괄 적용한다.
+- **본체 연결**: 자막 편집 패널의 자동 정리 아이콘 버튼 1개에 `planAutoLineSplit({ config, cues })`를 연결해 결과 `cues`로 타임라인 자막 큐 목록을 교체한다. 미리보기·판정만 필요하면 `analyzeSubtitleLineSplit`을 사용한다. 상세는 `docs/modules/subtitle-auto-line-split.md`.
+- **저장·복원·AI/API**: `serializeAutoLineSplitState`/`deserializeAutoLineSplitState`로 프로젝트에 저장·복원하고, `applyAutoLineSplitRecipe`/`planAutoLineSplitRecipe`(`default`/`shorts`/`longform`/`english-heavy`)와 `describeAutoLineSplitApi`로 UI 버튼과 AI 호출이 같은 순수 함수를 공유한다.
+- **아이콘 중심 UI**: 자동 정리 아이콘 버튼 하나로 동작하고 결과는 큐별 `keep`/`wrap`/`split`/`empty` 아이콘·짧은 배지로 표시한다. 텍스트 위주 화면을 두지 않는다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음(맥/윈도우 공통). `Intl.Segmenter` 미지원 환경은 코드 포인트 분할로 폴백한다.
+
+---
+
 # 몬타컷 통합 배치 BS — 본체 연결 지점
 
 기준: 배치 BR(`cb/integrate-20261219-br`, HEAD `ae27c34`, BR 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(미리보기 프레임 캡처 저장, 오디오 미터 피크·클리핑)를 중복 없이 합쳤다.

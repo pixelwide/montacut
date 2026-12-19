@@ -201,6 +201,7 @@ const namespaces = [
   'sticker',
   'stillFrameExport',
   'styleLook',
+  'subtitleAutoLineSplit',
   'subtitleBgboxPadding',
   'subtitleEdit',
   'subtitleFontSizeBulk',
