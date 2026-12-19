@@ -1,3 +1,28 @@
+# 몬타컷 통합 배치 BU — 본체 연결 지점
+
+기준: 배치 BT(`cb/integrate-20261219-bt`, HEAD `bee9752`, BT 독립 검수 통과·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 252개 구조를 그대로 승계했다.
+- `src/modules/` 252개 엔트리, `src/index.mjs` 252개 네임스페이스 export(중복 0), `tests/` 253개 엔트리, `docs/modules/` 252개.
+- 본체 연결 지점은 이어지는 배치 BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표와 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BT 검수(`monta-review-batch-bt`) 판정은 통과, 수정 필요 0이라 BT 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지 흐름을 그대로 유지한다.
+
+## 배치 BU 신규 모듈 (0개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| (신규 없음) | 기존 252개 그대로 | 기존 252개 그대로 |
+
+### 배치 BU 확인 사항
+
+- **신규 통합 0개**: BT 보고서 커밋(18:50) 이후 `~/cb-work/`에서 새로 완료된 모듈 디렉토리·소스·테스트가 없다.
+- **픽돌이 타임라인 루프(미완료 제외)**: `monta-integrate-pikdori-loop`는 빈 디렉토리이고 로그가 0바이트(EXIT 표시 없음)이며, 대상 `pikdori-timeline-loop`(`scripts/timeline-loop/`, 커밋 `29a97ab`) 소스·테스트가 `~/cb-work/`와 마운트 볼륨에 없다. 완료 증거(EXIT:0·테스트 통과)가 없어 제외했다.
+- **픽돌이 클립 이름 변경(중복 제외)**: `monta-integrate-pikdori-rename`은 통합 로그가 `EXIT:143`(failed 표시)이나 원본 테스트 12/12 통과·EXIT:0 증거가 있고, `clip-rename.mjs`가 BT의 `clipRename`(`src/modules/clip-rename.mjs`)과 바이트 동일하므로 중복 제외했다.
+- **타임라인 루프 겹침 제외**: `timeline-range-loop` 별도 모듈은 `~/cb-work/`에 없고, 기존 `timelineAbLoopRange`(타임라인 선택 구간 A-B 반복)와 겹치므로 중복 통합하지 않았다.
+- 본체 연결 지점 변화 없음: 기존 `src/index.mjs` 252개 export와 `tests/index.test.mjs` 252개 목록을 그대로 유지한다.
+
+---
+
 # 몬타컷 통합 배치 BT — 본체 연결 지점
 
 기준: 배치 BS(`cb/integrate-20261219-bs`, HEAD `d3b27c1`, BS 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 1개(자막 자동 줄바꿈·분할)를 중복 없이 합쳤다.
