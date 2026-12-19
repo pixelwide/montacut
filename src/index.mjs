@@ -238,3 +238,6 @@ export * as clipDuplicatePasteOffset from './modules/clip-duplicate-paste-offset
 
 // Batch BF integration: completed modules not present in A~BE.
 export * as audioSyncOffsetNudge from './modules/audio-sync-offset-nudge.mjs';
+
+// Batch BG integration: completed modules not present in A~BF.
+export * as timelineZoomPresetFit from './modules/timeline-zoom-preset-fit.mjs';

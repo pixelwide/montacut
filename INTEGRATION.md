@@ -1,3 +1,27 @@
+# 몬타컷 통합 배치 BG — 본체 연결 지점
+
+기준: 배치 BF(`cb/integrate-20261219-bf`, HEAD `3caaea3`) 이후 완료된 신규 모듈 1개(타임라인 줌 프리셋·전체 보기 맞춤)를 추가했다.
+- `src/modules/` 225개 엔트리, `src/index.mjs` 225개 네임스페이스 export(중복 0), `tests/` 226개 엔트리, `docs/modules/` 225개.
+- 본체 연결 지점은 아래 배치 BG 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+## 배치 BG 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `timelineZoomPresetFit` | `src/modules/timeline-zoom-preset-fit.mjs` | `docs/modules/timeline-zoom-preset-fit.md` |
+
+### 타임라인 줌 프리셋·전체 보기 맞춤 (`timelineZoomPresetFit`)
+
+- **진입 지점**: 프로젝트 열기·타임라인 뷰포트 확정 시 `projectDurationSec`(초)과 `viewportWidthPx`를 넘겨 `createZoomState({ projectDurationSec, viewportWidthPx })`로 상태를 만든다. 저장된 값이 있으면 `deserializeZoomState(jsonOrObject)` 결과를 우선 사용한다.
+- **아이콘 툴바·프리셋**: 확대/축소 아이콘은 `executeZoomCommand(state, { type: 'zoomIn'|'zoomOut', playheadSec })`, 전체 맞춤 아이콘은 `{ type: 'fitAll' }`에 연결한다. 프리셋 메뉴(`전체`·`1분`·`30초`·`10초`·`1초`)는 `ZOOM_PRESETS`/`ZOOM_PRESET_IDS`로 렌더하고 `{ type: 'setPreset', presetId, playheadSec }` 또는 `applyZoomPreset(state, presetId, playheadSec)`를 호출한다. 현재 프리셋 하이라이트는 `findNearestZoomPresetForState(state)`를 쓴다.
+- **선택 구간·클립 맞춤**: 선택 클립 목록을 `{ startSec, endSec }`로 매핑해 `{ type: 'fitClips', clips, paddingPx }` 또는 `fitZoomStateClips(state, clips, { paddingPx })`를 호출한다. 선택 구간 맞춤은 `{ type: 'fitRange', range, paddingPx }` / `fitZoomStateRange(state, range, { paddingPx })`이며 `start`/`end` 키와 역순 입력도 정규화된다. 패딩이 뷰포트 폭을 모두 소모하면 `RangeError`다.
+- **렌더러·스크롤**: 결과 `state.pxPerSec`·`state.scrollPx`를 그대로 적용하고 현재 보이는 시간 구간은 `getZoomVisibleRange(state)`(`startSec`·`endSec`·`spanSec`)로 표시한다. 재생헤드 화면 위치를 유지하는 줌 보정은 `computePlayheadAnchoredZoom`이 담당하며 `clamped`로 경계 보정 여부를 알려준다. 프레임 기반 본체 어댑터는 호스트에서 `sec = frame / fps`로 변환해 전달한다.
+- **방어·저장/복원·AI**: `projectDurationSec`/`viewportWidthPx`/`pxPerSec`는 0 이하·NaN·비숫자를 거부하고, 널 클립 항목·0 이하 길이·음수 시작도 거부한다. 저장은 `serializeZoomState(state)`, 복원은 `deserializeZoomState(jsonOrObject)`(손상 입력은 `null`, schema `version: 1`). AI/API는 `executeZoomCommand(state, command)`·`runZoomRecipe(state, stepsOr{steps})`로 UI와 같은 순수 전이를 호출하며, 차단 시 `blocked.code`(`ZOOM_BLOCK_REASONS`)와 원본 `state` 참조를 유지한다. 명령 타입은 `setPreset`·`zoomIn`·`zoomOut`·`zoomTo`·`fitAll`·`fitRange`·`fitClips`다.
+- **플랫폼 경계**: 플랫폼 의존 코드 없음(시간=초, 크기=px 순수 JS, 맥 전용 부분 없음). 프레임 변환·아이콘 매핑·경로·단축키는 호스트 어댑터 경계에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BF — 본체 연결 지점
 
 기준: 배치 BE(`cb/integrate-20261219-be`, HEAD `b63fc75`) 이후 완료된 신규 모듈 1개(오디오 싱크 오프셋 미세조정)를 추가했다.

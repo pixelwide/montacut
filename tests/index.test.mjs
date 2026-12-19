@@ -215,6 +215,7 @@ const namespaces = [
   'timelineSplitAtPlayheadBatch',
   'timelineThumbWave',
   'timelineThumbWave2',
+  'timelineZoomPresetFit',
   'timelineZoomScroll',
   'trackHeader',
   'trackHeaderControl',
@@ -1673,4 +1674,18 @@ test('audioSyncOffsetNudge namespace nudges audio offset and clamps bounds', () 
   assert.equal(M.getNudgeView(state).label, '+10 ms');
   const clamped = M.setOffset(state, 5000);
   assert.equal(clamped.offsetMs, 2000);
+});
+
+test('timelineZoomPresetFit namespace fits project and selects presets', () => {
+  const M = index.timelineZoomPresetFit;
+  let state = M.createZoomState({ projectDurationSec: 120, viewportWidthPx: 1000 });
+  assert.equal(state.presetId, 'all');
+  state = M.applyZoomPreset(state, '10s', 30);
+  assert.equal(state.presetId, '10s');
+  const fitted = M.fitZoomStateRange(state, { startSec: 30, endSec: 40 });
+  assert.equal(fitted.presetId, 'custom');
+  const all = M.executeZoomCommand(fitted, { type: 'fitAll' });
+  assert.equal(all.ok, true);
+  assert.equal(all.state.presetId, 'all');
+  assert.equal(all.state.scrollPx, 0);
 });
