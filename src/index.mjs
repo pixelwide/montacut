@@ -285,3 +285,7 @@ export * as previewZoomPan from './modules/preview-zoom-pan.mjs';
 export * as clipDurationNumericInput from './modules/clip-duration-numeric-input.mjs';
 export * as clipColorLabelBatch from './modules/clip-color-label-batch.mjs';
 export * as previewSafeAreaGuide from './modules/preview-safe-area-guide.mjs';
+
+// Batch BS integration: completed modules not present in A~BR.
+export * as previewFrameCaptureSave from './modules/preview-frame-capture-save.mjs';
+export * as audioMeterPeakClip from './modules/audio-meter-peak-clip.mjs';

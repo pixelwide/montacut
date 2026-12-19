@@ -1,3 +1,40 @@
+# 몬타컷 통합 배치 BS — 본체 연결 지점
+
+기준: 배치 BR(`cb/integrate-20261219-br`, HEAD `ae27c34`, BR 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(미리보기 프레임 캡처 저장, 오디오 미터 피크·클리핑)를 중복 없이 합쳤다.
+- `src/modules/` 251개 엔트리, `src/index.mjs` 251개 네임스페이스 export(중복 0), `tests/` 252개 엔트리, `docs/modules/` 251개.
+- 본체 연결 지점은 아래 배치 BS 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BR 검수(`monta-review-batch-br`) 판정은 통과, 수정 필요 0이라 BR 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 두 모듈 모두 텍스트 목록 대신 아이콘 버튼·색 점·경고 배지·짧은 수치 표시 모델을 제공한다.
+
+## 배치 BS 신규 모듈 (2개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `previewFrameCaptureSave` | `src/modules/preview-frame-capture-save.mjs` | `docs/modules/preview-frame-capture-save.md` |
+| `audioMeterPeakClip` | `src/modules/audio-meter-peak-clip.mjs` | `docs/modules/audio-meter-peak-clip.md` |
+
+### 미리보기 프레임 캡처 저장 (`previewFrameCaptureSave`)
+
+- **데이터 계약**: 상태는 프로젝트명·fps·프레임/타임코드·형식(`png`/`jpg`)·품질(JPG 1..100, 기본 90)·캔버스·스케일(`full`/`half`/`quarter`/커스텀)·`maxEdge`·오버레이 토글(가이드·안전영역)·출력 폴더·기존 파일명·충돌 정책(`sequence`/`overwrite`)을 정규화한 동결 객체다. 계획은 파일명·출력 경로·형식/품질·위치·크기·오버레이·덮어쓰기 확인·인코더·플랫폼을 담아 반환한다. 입력 불변, 반환 동결.
+- **미리보기 패널 연결**: `ViewerPanel.svelte`의 작은 카메라 아이콘 버튼에 `getCaptureSaveView(state)`의 `icon: "camera"`, `iconButton`, `toggles.guides`/`toggles.safeArea` 아이콘을 연결한다. `createCaptureSavePlan(input)`/`getCaptureSavePlan(state)`의 `fileName`·`outputPath`·`size`·`overlay`·`overwrite`·`encoder`를 받아 호스트가 실제 캔버스 캡처·합성·파일 쓰기를 수행한다.
+- **파일명·충돌**: `createCaptureFileName`은 `프로젝트명_타임코드.ext`를 만들고 대소문자 무시·NFC·basename 기준 충돌 시 `_2`/`_3` 순번을 붙인다. `overwrite` 정책에서는 `overwriteRequired`/`requiresConfirmation`으로 저장 전 확인 다이얼로그를 띄운다. 타임코드는 파일명 안전 구분자 `-`, 표시용 `:`를 쓴다.
+- **형식·크기·오버레이**: `normalizeCaptureFormat`·`validateCaptureQuality`·`resolveCaptureFormatOptions`로 형식/품질을 검증하고, `resolveOutputSize`가 캔버스 해상도·종횡비(`landscape`/`portrait`/`square`)·스케일·`maxEdge` 상한을 비율 유지 정수 픽셀로 계산한다. `resolveOverlayDecision`은 가이드·안전영역 토글에 따라 `clean-frame` 또는 `composited-with-overlay`를 판정한다.
+- **저장·복원·AI/API**: `serializeCaptureSaveState`/`deserializeCaptureSaveState`로 프로젝트·세션에 저장·복원하고, `executeCaptureSaveCommand`(14종 set 명령)·`runCaptureSaveRecipe`(객체/JSON 문자열)로 UI와 동일한 순수 계산을 실행한다. 잘못된 입력은 `TypeError`/`RangeError` 계약으로 거부한다.
+- **아이콘 중심 UI**: 카메라 아이콘 버튼, 가이드·안전영역 토글 아이콘, 짧은 `sizeLabel`/`orientationLabel`/`qualityLabel` 배지로 구성하고 텍스트 위주 화면을 두지 않는다.
+- **플랫폼 경계**: 맥 전용 기본 저장 폴더(`~/Movies/MontaCut/Captures`), 단축키(`Cmd+Shift+C`), 인코더 id(`imageio-png`/`imageio-jpeg`), 경로 구분자(`/`)를 파일 하단 PLATFORM ADAPTER 구역(`getCapturePlatformAdapter`·`listMacOnlyCaptureFeatures`·`joinCapturePath`)에 분리·목록화했다. 현재 지원 플랫폼은 `mac`이며 Windows/Linux는 어댑터 추가로 교체한다.
+
+### 오디오 미터 피크·클리핑 (`audioMeterPeakClip`)
+
+- **데이터 계약**: 상태는 `{ version, kind, displayOnly: true, undoable: false, config, updatedAtMs, tracks: [...], master }`로 트랙별·마스터별 레벨·피크 홀드·클리핑 상태를 완전히 분리한다. 기본 설정은 `minDb -60`, `maxDb 0`, `clipThresholdDb -0.1`, `peakHoldMs 1500`, `peakDecayDbPerSec 24`, `clipHoldMs 1500`이며 입력 불변·표시 전용(문서 히스토리/Undo 제외)이다.
+- **믹서·미터 연결**: 재생 중 `AnalyserNode` 등에서 읽은 트랙별·마스터 샘플 피크(dBFS)를 `processPeakClipFrame(state, frame)` 또는 `updatePeakClipState(state, frame, nowMs)`에 주입한다. `view.tracks[i]`/`view.master`의 `levelPosition`(0..1)을 좁은 세로 바 높이, `peakHoldPosition`을 피크 홀드 마커, `clipping`/`clipWarning`을 작은 경고 아이콘으로 표시하고 `clippingTrackIds`/`masterClipping`/`anyClipping`으로 경고 배지를 분리한다.
+- **피크 홀드·클리핑 경고**: `stepPeakHold`/`readPeakHold`는 절대 시각 앵커로 홀드 만료 후 선형 감쇠하며 현재 레벨 아래로 내려가지 않는다. `stepClipWarning`/`readClipWarning`은 임계(`-0.1 dBFS`) 또는 `clipped: true`에서 래치하고 `clipHoldMs` 후 자동 해제하며, `clearClipWarning`으로 트랙별·마스터별·전체 수동 해제한다. `sanitizePeakDb`가 `-Infinity`/`NaN`을 무음으로, `+Infinity`/초과를 `maxDb`로 방어한다.
+- **저장·복원·AI/API**: `serializePeakClipState`/`deserializePeakClipState`로 세션·레이아웃 스냅샷에 저장·복원하고(버전·범위·중복 트랙·래치 일관성 검증), `applyPeakClipRecipe`로 `update`/`clearClip`/`ensureTrack`/`reset` 단계를 UI와 동일하게 실행한다.
+- **아이콘 중심 UI**: 좁은 세로 바·피크 홀드 마커·클리핑 경고 아이콘·트랙 헤더/마스터 경고 배지로 구성하고 텍스트 위주 미터를 두지 않는다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 시간 주입(`performance.now()` 등)과 오디오 샘플 읽기는 호스트 어댑터 계층에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BR — 본체 연결 지점
 
 기준: 배치 BQ(`cb/integrate-20261219-bq`, HEAD `bcdeb04`, BQ 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 3개(클립 길이 숫자 직접 입력, 클립 색상 라벨 일괄 지정, 미리보기 안전영역·가이드 오버레이)를 중복 없이 합쳤다.
