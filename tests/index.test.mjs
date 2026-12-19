@@ -181,6 +181,7 @@ const namespaces = [
   'safeAreaGuide',
   'safeMarginGuides',
   'saveConflictRecovery',
+  'sceneCutReview',
   'sceneDetectSplit',
   'scopeHistogram',
   'sessionRestoreView',
@@ -1834,4 +1835,21 @@ test('textClipInlineEdit namespace edits a timeline text clip inline', () => {
   assert.equal(committed.action, 'commit');
   assert.equal(committed.changed, true);
   assert.equal(controller.getState().phase, 'idle');
+});
+
+test('sceneCutReview namespace reviews scene cuts and applies approved plan', () => {
+  const M = index.sceneCutReview;
+  const state = M.createSceneCutReviewState({
+    duration: 20,
+    candidates: [
+      { id: 'b', time: 5, confidence: 0.9 },
+      { id: 'd', time: 12, confidence: 0.8 },
+      { id: 'e', time: 15, confidence: 0.3 },
+    ],
+  }, { fps: 30, minSceneLength: 2, threshold: 0.5 });
+  const applied = M.applySceneCutReview(state, { sourceClipId: 'clip-1', fps: 30 });
+  assert.equal(applied.ok, true);
+  assert.deepEqual(applied.state.applied.cutTimes, [5, 12]);
+  const view = M.getSceneCutReviewView(applied.state);
+  assert.equal(view.counts.approved, 2);
 });

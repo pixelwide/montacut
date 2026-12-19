@@ -304,3 +304,6 @@ export * as textClipInlineEdit from './modules/monta-text-clip-inline-edit-ui.mj
 
 // Batch DH integration: completed module not present in A~DG.
 export * as effectFavoritesRecent from './modules/effect-favorites-recent-ui.mjs';
+
+// Batch DL integration: completed module not present in A~DK.
+export * as sceneCutReview from './modules/scene-cut-review-ui.mjs';

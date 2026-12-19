@@ -1,3 +1,47 @@
+# 몬타컷 통합 배치 DL — 본체 연결 지점
+
+기준: 배치 DK(`cb/integrate-20261220-dk`, HEAD `53d53d2`, DK 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(장면 전환 감지 결과 검토·분할 적용 UI)를 중복 없이 통합했다.
+- `src/modules/` **257**개 엔트리, `src/index.mjs` **257**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **259**개 엔트리(`*.test.mjs` 232개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **257**개 문서.
+- 본체 연결 지점은 아래 배치 DL 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DK 검수(`monta-review-batch-dk`, 2026-12-20 02:38) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 2)이라 DK 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지·메뉴와 작업 흐름을 그대로 유지하고, 신규 모듈도 아이콘 중심 뷰 모델만 노출한다.
+
+## 배치 DL 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `sceneCutReview` | `src/modules/scene-cut-review-ui.mjs` (기존 `src/modules/scene-detect-split-ui.mjs` 재사용) | `docs/modules/scene-cut-review-ui.md` |
+
+### 배치 DL 신규 모듈 본체 연결 지점
+
+1. **장면 감지 결과 수신 (`scripts/scene/planner.mjs`의 `analyzeMontage()` 등)**
+   - `{ duration, candidates: [{ id, time, confidence, ... }] }`를 `createSceneCutReviewState(analysis, { fps, minSceneLength, threshold })`에 전달한다.
+   - 최소 간격 미만 후보 병합/제외와 임계값 자동 승인/거부는 기존 `scene-detect-split-ui`가 계산하므로 감지/병합 로직을 중복 구현하지 않는다.
+2. **검토 패널·타임라인 마커 (`src/components/editor/` 장면 전환 패널)**
+   - `getSceneCutReviewView(state)`의 `markers`를 타임라인 위 작은 아이콘(`markers[].icon`)으로, `actions`를 아이콘 버튼으로 바인딩한다.
+   - 마커 클릭 → `selectSceneCutCandidate`, 승인/거부 토글 → `toggleSceneCutApproval`, 일괄 버튼 → `approveAllSceneCuts`/`rejectAllSceneCuts`, 임계값 슬라이더 → `setSceneCutThreshold`, 되돌리기 → `undoSceneCutReview` 결과의 `state`를 저장한다.
+   - 텍스트 위주 목록 대신 신뢰도 색상(`markers[].color`)·등급(`tier`)·아이콘과 개수 배지(`counts`)만 노출한다.
+3. **분할 적용 (`clip-split-merge-ui`/타임라인 분할 실행 계층)**
+   - `applySceneCutReview(state, { sourceClipId, sourceOffset, fps })` 후 `applied.plan.cuts`와 `applied.plan.clips`를 호스트 분할 실행 계층에 전달한다. 이 모듈은 실제 분할을 수행하지 않는다.
+   - `applied.ok === false`이면 `reason`(`no_approved_cuts`/`invalid_apply_plan`)과 `plan.issues`를 배지로 표시한다.
+4. **저장·복원**
+   - 프로젝트/세션 저장 시 `serializeSceneCutReviewState(state)` 문자열을 저장하고, 복원 시 `deserializeSceneCutReviewState`를 사용한다.
+   - 손상/버전 불일치 시 `SceneCutReviewError.code`로 구분해 빈 상태로 폴백한다.
+5. **AI/API·MCP**
+   - `runSceneCutReviewRecipe` 또는 `executeSceneCutReviewOp`로 UI와 동일한 순수 전이를 호출한다.
+
+### 배치 DL 확인 사항
+
+- **신규 통합 1개**: DK 보고서 커밋(`53d53d2`, 2026-12-20 02:36:15) 이후 실행 시점(2026-12-20 02:46)까지 `~/cb-work/`에서 새로 완료된 모듈 디렉토리는 `monta-scene-cut-review-ui-prep` 1개다. 자체 `node --test` 12/12 통과·fail 0, `node-test.log` 및 `~/cb-work/logs/monta-scene-cut-review-ui-prep.log` `EXIT:0`.
+- **DK 검수 지적 수정 커밋 없음**: `monta-review-batch-dk` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 2건은 조치 불요)이라 DK 기준선 이후 추가 수정 커밋이 없다.
+- **기존 `scene-detect-split-ui` 재사용**: 신규 모듈이 import하는 `src/modules/scene-detect-split-ui.mjs`는 DK에 이미 존재하며 원본 준비 폴더 스냅샷과 바이트 동일하다. 파일 중복 추가 없이 기존 모듈을 그대로 사용한다.
+- **기존 통합분 재통합 제외**: 효과 즐겨찾기·최근 사용 UI(`effectFavoritesRecent`, DH), 텍스트 클립 인라인 편집 UI(`textClipInlineEdit`, CI), 구돌이 클립 색상 라벨(BZ 중복 판정·원본 맥2 미동기화), `thumbnailCacheRegen`(BW), 픽돌이 클립 이름 일괄 변경(`clipRename`, AW), 픽돌이 타임라인 루프(`timelineLoopPlayback` 겹침), `timeline-range-loop`(`timelineAbLoopRange` 겹침), `timelineThumbWave2`(AX), A~DK 누적 256개는 중복 통합하지 않는다.
+- **제외 사유**: DK 이후 미완료 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음. 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 신규 후보에서 제외한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DK — 본체 연결 지점
 
 기준: 배치 DJ(`cb/integrate-20261220-dj`, HEAD `dabd08a`, DJ 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 256개 구조를 그대로 승계했다.
