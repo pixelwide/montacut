@@ -1,3 +1,39 @@
+# 몬타컷 통합 배치 CC — 본체 연결 지점
+
+기준: 배치 CB(`cb/integrate-20261219-cb`, HEAD `c23878d`, CB 독립 검수 통과·수정 필요 0) 이후 완료된 신규 모듈 1개(프록시 토글·화질 선택 UI)를 중복 없이 합쳤다.
+- `src/modules/` **254**개 엔트리, `src/index.mjs` **254**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **255**개 엔트리, `docs/modules/` **254**개 문서.
+- 본체 연결 지점은 아래 배치 CC 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- CB 검수(`monta-review-batch-cb`) 판정은 통과, 수정 필요 0이라 CB 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 프록시 토글은 아이콘 버튼, 화질은 `원본`/`1/2`/`1/4` 세그먼트, 생성 상태는 짧은 배지·진행 표시로 연결한다.
+
+## 배치 CC 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `proxyToggleQuality` | `src/modules/monta-proxy-toggle-quality-ui.mjs` | `docs/modules/monta-proxy-toggle-quality-ui.md` |
+
+### 프록시 토글·화질 선택·생성 상태 UI (`proxyToggleQuality`)
+
+- **상태 계약**: `createState(options)`는 `{ version:1, useProxy, quality:'original'|'1/2'|'1/4', proxyStatus, proxyProgress, proxyError, source:{width,height} }`를 만든다. 실제 프록시 파일 생성·삭제는 하지 않고 상태 전이와 화면 산출값만 다룬다. 입력 state는 변경하지 않고 새 state를 반환한다.
+- **프록시 사용 토글**: 편집기 미리보기/미디어 패널의 토글을 `setUseProxy(state, enabled)` / `toggleUseProxy(state)` / `toggleSource(state)`에 연결한다. `useProxy=false`이면 `quality` 선택값은 보존하되 유효 모드는 항상 `original`이다.
+- **화질 선택(원본/1/2/1/4)**: `deriveView(state).qualityOptions`를 라디오/세그먼트 버튼에 매핑하고 선택 시 `setQuality(state, option.id)`를 호출한다. 허용 값은 `original`/`1/2`/`1/4`뿐이며 `1/8` 등은 `INVALID_QUALITY`로 거부한다. 각 옵션은 아이콘+짧은 라벨(툴팁/접근성 이름 포함)로 렌더한다.
+- **생성 상태 표시**: `deriveView(state)`의 `statusLabel`·`statusToken`·`statusColor`·`statusStage`·`showProgress`·`statusProgressPercent`·`notice`·`badge`를 배지/진행 표시에 그대로 사용한다. 호스트는 생성 이벤트를 `setProxyStatus(state, 'pending'|'generating'|'done'|'failed'|'disconnected')`, 진행률을 `setProxyProgress(state, 0..1)`로 반영한다. 전이표·배지·프리셋은 기존 `scripts/proxy-media-ui/proxy-media-ui.mjs`를 import 재사용한다.
+- **원본/프록시 재생 전환·크기**: `getEffectiveMode(state)`·`getEffectiveQuality(state)`·`deriveView(state)`의 `mode`·`width`·`height`·`sourceLabel`·`displayText`를 재생 소스 선택과 표시에 사용한다. 프록시 모드 조건은 `useProxy === true && proxyStatus === 'done' && quality !== 'original'`이며, 조건이 깨지면 자동으로 원본 모드로 파생된다.
+- **저장/복원·API/AI**: 프로젝트/세션 저장은 `serialize(state)`, 복원은 `deserialize(text)`(스키마 v1 엄격 검증). UI와 동일하게 `applyDirective(state, directive)` / `applyRecipe(state, directives)`를 호출하며 레시피는 중간 실패 시 원자적으로 원본 상태를 반환한다.
+- **플랫폼 경계**: 맥 전용 경로·단축키(`proxyCacheDir`, `toggleSourceShortcut`)는 `PLATFORM_BOUNDARY` 한 곳에만 두고 `macOnly` 목록으로 표시한다. 다른 OS는 이 객체 교체로 확장하며 Windows/Linux 빌드·테스트는 하지 않는다.
+- **기존 모듈 재사용**: `scripts/proxy-media-ui/proxy-media-ui.mjs`(본체 기존 파일과 바이트 동일 스냅샷)에서 `PROXY_STATES`·`RESOLUTION_PRESETS`·`isValidState`·`transitionProxy`·`setProxyProgress`·`getProxyBadge`를 재사용해 중복 구현하지 않는다.
+
+### 배치 CC 확인 사항
+
+- **신규 통합 1개**: CB 보고서 커밋(`c23878d`, 2026-12-19 20:46) 이후 완료된 `monta-proxy-toggle-quality-ui-prep`(20:53, 원본 테스트 13/13 통과·로그 `EXIT:0`)을 `proxyToggleQuality`로 통합했다. 원본 모듈·문서·테스트는 바이트 동일이며, 테스트 import 경로(`../src/modules/...`)도 저장소 구조상 그대로 동작한다.
+- **의존 스냅샷**: 모듈이 import하는 `scripts/proxy-media-ui/proxy-media-ui.mjs`를 원본 작업과 바이트 동일하게 `scripts/proxy-media-ui/`에 두었다(본체 `monta-media-manager/scripts/proxy-media-ui/proxy-media-ui.mjs`와 `cmp` 일치).
+- **중복 확인**: 기존 `prepProxySync`는 프록시 오디오 채널·싱크·타임코드 정합 검사용이고 `importCodecSupport`는 가져오기 시 프록시 권장 판정용이라 토글·화질 선택·생성 상태 UI와 직접 겹치지 않는다. export 이름 `proxyToggleQuality` 충돌 없음.
+- **제외 사유**: CB 이후 맥2 `~/cb-work/`에서 새로 완료된 다른 모듈 후보는 없다. 미완료로 남은 신규 모듈 후보도 없다. A~CB 누적 253개 모듈은 재통합하지 않는다.
+- 본체 연결 지점 변화: 기존 253개 export·테스트 목록을 유지하고 `proxyToggleQuality` 1개를 추가했다(`src/index.mjs`, `tests/index.test.mjs`).
+
+---
+
 # 몬타컷 통합 배치 CB — 본체 연결 지점
 
 기준: 배치 CA(`cb/integrate-20261219-ca`, HEAD `e4284ed`, CA 독립 검수 통과·수정 필요 0) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 253개 구조를 그대로 승계했다.

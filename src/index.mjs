@@ -295,3 +295,6 @@ export * as subtitleAutoLineSplit from './modules/subtitle-auto-line-split.mjs';
 
 // Batch BW integration: completed modules not present in A~BV.
 export * as thumbnailCacheRegen from './modules/thumbnail-cache-regen.mjs';
+
+// Batch CC integration: completed module not present in A~CB.
+export * as proxyToggleQuality from './modules/monta-proxy-toggle-quality-ui.mjs';
