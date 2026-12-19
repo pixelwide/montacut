@@ -276,3 +276,7 @@ export * as clipGroupUngroup from './modules/clip-group-ungroup.mjs';
 
 // Batch BP integration: completed modules not present in A~BO.
 export * as timelineMarqueeSelect from './modules/timeline-marquee-select.mjs';
+
+// Batch BQ integration: completed modules not present in A~BP.
+export * as mediaPoolFolderOrganize from './modules/media-pool-folder-organize.mjs';
+export * as previewZoomPan from './modules/preview-zoom-pan.mjs';

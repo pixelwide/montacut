@@ -1,3 +1,42 @@
+# 몬타컷 통합 배치 BQ — 본체 연결 지점
+
+기준: 배치 BP(`cb/integrate-20261219-bp`, HEAD `1c1c24d`, BP 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(미디어 풀 폴더 분류·이동, 미리보기 줌·팬)를 중복 없이 합쳤다.
+- `src/modules/` 246개 엔트리, `src/index.mjs` 246개 네임스페이스 export(중복 0), `tests/` 247개 엔트리, `docs/modules/` 246개.
+- 본체 연결 지점은 아래 배치 BQ 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BP 검수(`monta-review-batch-bp`) 판정은 통과, 수정 필요 0이라 BP 검수 지적 수정 커밋은 없다.
+
+## 배치 BQ 신규 모듈 (2개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `mediaPoolFolderOrganize` | `src/modules/media-pool-folder-organize.mjs` | `docs/modules/media-pool-folder-organize.md` |
+| `previewZoomPan` | `src/modules/preview-zoom-pan.mjs` | `docs/modules/preview-zoom-pan.md` |
+
+### 미디어 풀 폴더 분류·이동 (`mediaPoolFolderOrganize`)
+
+- **데이터 계약**: 상태는 `{ version: 1, folders: [{ id, name, parentId, icon }], items: [{ id, folderId, used, clipCount }] }`. `folderId === null`은 내장 `미분류` 버킷, `parentId === null`은 최상위. 폴더 이름은 `FOLDER_NAME_MAX_LENGTH = 20`자 이하로 정규화한다. 입력 불변, 반환은 동결된 JSON 직렬화 가능 객체.
+- **미디어 풀 폴더 트리**: `project.assets`를 `items`로 매핑하고 `buildFolderTree(state, { emptyFolderRule })` 결과를 사이드바 트리에 바인딩한다. 노드의 `display.icon`/`display.name`/`display.countLabel`/`display.usedLabel`/`display.ariaLabel`을 그대로 사용한다. 기본 `show`는 빈 폴더를 `folder-empty` 아이콘과 `0개`로 표시해 드롭 대상을 유지하고, `hide`는 빈 하위 트리를 상향식으로 숨긴다.
+- **폴더 생성·이름 변경·삭제**: `createFolder`/`renameFolder` 결과 `state`를 저장한다. `deleteFolder(state, folderId, { includeChildren })`는 기본값 `false`에서 직계 하위 폴더를 부모로 재배치하고, `true`에서 폴더와 모든 하위 폴더를 삭제하며 항목을 `미분류`로 이동한다. 삭제 폴더 직접 항목은 항상 `미분류`로 이동하고 `movedItemIds`/`reparentedChildFolderIds`로 실행 취소 스냅샷을 만든다.
+- **다중 선택 이동·순환 차단**: `moveItemsToFolder(state, itemIds, folderId)`는 중복 id를 무시하고 이미 대상 폴더인 항목(`alreadyInFolderItemIds`)과 없는 항목(`unknownItemIds`)을 분리 보고한다. 폴더 드래그 전 `canMoveFolder(state, folderId, newParentId)`로 자기 자신·하위 폴더 이동(`FOLDER_CYCLE`)을 사전 차단하고 `moveFolder`로 적용한다.
+- **집계·직렬화**: `computeFolderCounts`로 폴더별 직접 항목 수·사용 중·미사용 수와 `uncategorized`/`totals`를 계산한다. 저장·복원은 `serializeFolderState`/`deserializeFolderState`를 사용하고 버전 불일치는 `UNSUPPORTED_VERSION`으로 처리한다.
+- **AI/API·레시피**: 외부 요청은 `runFolderOrganizeRecipe({ action, state, ...params })`로 통일한다(`create-folder`/`rename-folder`/`delete-folder`/`move-folder`/`move-items`/`can-move-folder`/`summary`/`analyze`/`serialize`/`deserialize`). 예외 없이 `{ ok, action, state, result, error }`를 반환하고 `error.code`(`ERROR_CODES`)로 UI 문구를 분기한다.
+- **아이콘 중심 UI**: 폴더 노드는 아이콘·짧은 이름·개수 배지 중심으로 표시한다(`FOLDER_DISPLAY_SPECS`).
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. DOM·파일 I/O는 호스트 어댑터 계층에 둔다.
+
+### 미리보기 줌·팬 (`previewZoomPan`)
+
+- **데이터 계약**: 뷰포트/소스 `{ sourceWidth, sourceHeight, viewportWidth, viewportHeight }`, 상태 `{ version: 1, scope: 'preview-only', affectsRenderOutput: false, scale, offsetX, offsetY, presetId }`. 크기/오프셋은 CSS px, 입력 불변, 전이는 새 JSON 직렬화 가능 객체를 반환한다.
+- **미리보기 패널 연결**: `src/components/editor/ViewerPanel.svelte`의 `.stage-box`/`.embedded-img`에서 소스·뷰포트 크기로 `createPreviewZoomPanState`를 초기화하고 `getPreviewZoomRenderSeparation(state).previewTransform`을 CSS transform(`translate` + `scale`)으로 적용한다. 맞춤 모드에서는 기존 `object-fit: contain` 표시를 유지한다.
+- **휠/핀치 확대·드래그 팬**: 포인터 좌표를 `cursorX/cursorY`로 넘겨 `executePreviewZoomPanCommand(state, { type: 'zoomIn'|'zoomOut'|'zoomTo', anchor: { cursorX, cursorY }, ... })`를 호출하고, `pointermove` 델타로 `{ type: 'panBy', dx, dy }`를 호출한다. 모듈이 배율 상·하한(맞춤 ~ 400%)과 팬 한계(영상이 화면 밖으로 이탈하지 않음)를 클램프한다. 더블클릭/맞춤 아이콘은 `{ type: 'fit' }`.
+- **아이콘 UI**: `getPreviewZoomDisplay(state)`의 `icon`/`label`로 작은 배율 표시·아이콘만 노출하고 프리셋 메뉴는 `{ type: 'setPreset', presetId }`(맞춤/50/100/200/400%)를 사용한다.
+- **상태 저장·복원**: `EditorShell.svelte`의 세션 뷰 상태에 `serializePreviewZoomPanState(state)`를 저장하고 열기 시 `deserializePreviewZoomPanState`를 사용한다(손상·버전 불일치 시 `null` → 맞춤 시작). 프로젝트 저장 데이터·렌더 명령과 분리한다.
+- **렌더 출력 무영향**: 내보내기·프레임 표시 좌표는 기존 경로를 그대로 사용한다. `state.scope`는 `'preview-only'`, `state.affectsRenderOutput`은 항상 `false`이며 `getPreviewZoomRenderSeparation(state).renderTransform`은 `{ scale: 1, offsetX: 0, offsetY: 0 }`이다.
+- **AI/API·레시피**: `src/lib/editor/api.ts` 계층에서 명령/레시피 JSON을 `executePreviewZoomPanCommand`/`runPreviewZoomPanRecipe`로 전달하고 차단 사유는 `PREVIEW_ZOOM_BLOCK_REASONS`로 구분한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 크기 단위가 CSS px이므로 macOS/Windows/Linux 어댑터에서 동일하게 동작하며 실제 픽셀 크기 산출·아이콘 매핑·단축키·파일 경로는 호스트 계층에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BP — 본체 연결 지점
 
 기준: 배치 BO(`cb/integrate-20261219-bo`, HEAD `2f8a3f5`, BO 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 1개(타임라인 드래그 범위 선택·마퀴)를 중복 없이 합쳤다.
