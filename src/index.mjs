@@ -71,3 +71,6 @@ export * as sourceMonitorInoutInsert from './modules/monta-source-monitor-inout-
 export * as projectMediaRelativePath from './modules/project-media-relative-path.mjs';
 export * as exportSnapshotEditLock from './modules/export-snapshot-edit-lock/index.mjs';
 export * as clipSpeedRipplePush from './modules/clip-speed-ripple-push.mjs';
+export * as soundAlignAbPreview from './modules/monta-sound-align-ab-preview-ui-prep.mjs';
+export * as recentProjectRecoveryBanner from './modules/recent-project-recovery-banner/index.mjs';
+export * as clipRename from './modules/clip-rename.mjs';

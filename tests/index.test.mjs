@@ -11,6 +11,7 @@ const namespaces = [
   'clipBlendMode',
   'clipCropAspectLock',
   'clipOpacityKeyframe',
+  'clipRename',
   'clipSpeedPitchKeep',
   'clipSpeedRamp',
   'clipSpeedRipplePush',
@@ -47,12 +48,14 @@ const namespaces = [
   'projectNotesPanel',
   'projectSaveConflict',
   'projectTemplateSaveApply',
+  'recentProjectRecoveryBanner',
   'recentProjects',
   'renderCancelCleanup',
   'renderFailRetry',
   'renderFrameDropReport',
   'saveConflictRecovery',
   'sessionRestoreView',
+  'soundAlignAbPreview',
   'soundAlignBatchProgress',
   'soundAlignBatchUndo',
   'soundAlignLowConfidenceQueue',
@@ -669,4 +672,55 @@ test('clip speed ripple push namespace changes clip speed and duration', () => {
   const result = M.changeClipSpeed(state, { clipId: 'c1', speed: 2 });
   assert.equal(result.ok, true);
   assert.equal(result.state.tracks[0].clips[0].duration, 2);
+});
+
+test('sound align ab preview namespace toggles before/after and keeps playhead', () => {
+  const M = index.soundAlignAbPreview;
+  const state = M.createAbPreviewState({
+    clips: [{ clipId: 'c1', originalStartMs: 1000, alignedStartMs: 1600 }],
+    activeSide: 'before',
+    playheadMs: 2500,
+  });
+  const toggled = M.toggleActiveSide(state);
+  assert.equal(toggled.activeSide, 'after');
+  assert.equal(toggled.playheadMs, 2500);
+  assert.equal(M.getClipComparison(toggled, 'c1').effectiveStartMs, 1600);
+});
+
+test('recent project recovery banner namespace sorts recents and marks missing', () => {
+  const M = index.recentProjectRecoveryBanner;
+  const list = M.buildRecentProjectList([
+    {
+      path: '/Users/me/Movies/Old.montacut',
+      name: 'Old',
+      lastOpenedAt: '2026-12-18T10:00:00.000Z',
+      exists: true,
+    },
+    {
+      path: '/Users/me/Movies/Gone.montacut',
+      name: 'Gone',
+      lastOpenedAt: '2026-12-19T12:00:00.000Z',
+      exists: false,
+    },
+  ], { platform: 'darwin' });
+  assert.equal(list.length, 2);
+  assert.equal(list[0].name, 'Gone');
+  assert.equal(list[0].missing, true);
+});
+
+test('clip rename namespace plans and applies batch clip renames', () => {
+  const M = index.clipRename;
+  const clips = [
+    { id: 'c1', name: '인트로', track: 'V1', start: 10 },
+    { id: 'c2', name: '댄스', track: 'V1', start: 0 },
+  ];
+  const plan = M.planClipRenames(clips, {
+    pattern: 'Scene {index:02} - {name}',
+    orderBy: 'start',
+  });
+  const renamed = M.applyClipRenames(clips, plan);
+  assert.deepEqual(renamed.map((clip) => clip.name), [
+    'Scene 02 - 인트로',
+    'Scene 01 - 댄스',
+  ]);
 });
