@@ -1,0 +1,38 @@
+{
+  "projectId": "synthetic-time-regression",
+  "lastManualSaveRevision": 5,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "time-001",
+      "createdAt": "2026-12-16T10:00:00Z",
+      "projectRevision": 5,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 160000,
+      "referencedMediaCount": 2,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "time-002",
+      "createdAt": "2026-12-16T10:20:00Z",
+      "projectRevision": 6,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 161000,
+      "referencedMediaCount": 2,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "time-003-regressed",
+      "createdAt": "2026-12-16T10:10:00Z",
+      "projectRevision": 7,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 162000,
+      "referencedMediaCount": 2,
+      "missingMediaCount": 0
+    }
+  ]
+}

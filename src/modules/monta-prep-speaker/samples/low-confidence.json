@@ -1,0 +1,101 @@
+{
+  "id": "sample-low-confidence",
+  "title": "저신뢰 단어 비율 높은 세그먼트",
+  "timeline": {
+    "durationMs": 12000,
+    "cutBoundariesMs": []
+  },
+  "policy": {
+    "lowConfidenceThreshold": 0.6,
+    "lowConfidenceRatioThreshold": 0.5
+  },
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 3000,
+      "speakerId": "S1",
+      "text": "음질이 나빠 재검토가 필요합니다.",
+      "words": [
+        {
+          "text": "음질이",
+          "startMs": 1000,
+          "endMs": 1600,
+          "confidence": 0.35
+        },
+        {
+          "text": "나빠",
+          "startMs": 1700,
+          "endMs": 2200,
+          "confidence": 0.4
+        },
+        {
+          "text": "재검토가",
+          "startMs": 2200,
+          "endMs": 2600,
+          "confidence": 0.42
+        },
+        {
+          "text": "필요합니다.",
+          "startMs": 2600,
+          "endMs": 2900,
+          "confidence": 0.38
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 4000,
+      "endMs": 6000,
+      "speakerId": "S2",
+      "text": "신뢰도가 높은 발화입니다.",
+      "words": [
+        {
+          "text": "신뢰도가",
+          "startMs": 4000,
+          "endMs": 4700,
+          "confidence": 0.92
+        },
+        {
+          "text": "높은",
+          "startMs": 4800,
+          "endMs": 5200,
+          "confidence": 0.9
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 5300,
+          "endMs": 5900,
+          "confidence": 0.88
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 7000,
+      "endMs": 9500,
+      "speakerId": "S1",
+      "text": "일부만 저신뢰인 발화입니다.",
+      "words": [
+        {
+          "text": "일부만",
+          "startMs": 7000,
+          "endMs": 7700,
+          "confidence": 0.3
+        },
+        {
+          "text": "저신뢰인",
+          "startMs": 7800,
+          "endMs": 8500,
+          "confidence": 0.91
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 8600,
+          "endMs": 9400,
+          "confidence": 0.9
+        }
+      ]
+    }
+  ]
+}

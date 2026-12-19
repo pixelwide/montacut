@@ -1,0 +1,41 @@
+{
+  "projectId": "synthetic-normal",
+  "lastManualSaveRevision": 10,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "normal-001",
+      "createdAt": "2026-12-16T09:00:00Z",
+      "projectRevision": 8,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 120000,
+      "referencedMediaCount": 3,
+      "missingMediaCount": 0,
+      "lastManualSaveRevision": 8
+    },
+    {
+      "id": "normal-002",
+      "createdAt": "2026-12-16T09:10:00Z",
+      "projectRevision": 9,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 124500,
+      "referencedMediaCount": 3,
+      "missingMediaCount": 0,
+      "lastManualSaveRevision": 9
+    },
+    {
+      "id": "normal-003",
+      "createdAt": "2026-12-16T09:20:00Z",
+      "projectRevision": 10,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 126000,
+      "referencedMediaCount": 3,
+      "missingMediaCount": 0,
+      "lastManualSaveRevision": 10
+    }
+  ]
+}

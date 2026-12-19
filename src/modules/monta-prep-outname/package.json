@@ -1,0 +1,17 @@
+{
+  "name": "montacut-output-filename-collision-check",
+  "version": "0.1.0",
+  "private": true,
+  "description": "몬타컷 렌더 출력 파일명 충돌·덮어쓰기 방지 검사기 통합 준비본 (의존성 없는 Node ESM)",
+  "type": "module",
+  "exports": "./scripts/export/index.mjs",
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/export/cli.mjs --input samples/sample-input.json --format markdown",
+    "sample:json": "node scripts/export/cli.mjs --input samples/sample-input.json --format json",
+    "sample:md": "node scripts/export/cli.mjs --input samples/sample-input.json --format markdown"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

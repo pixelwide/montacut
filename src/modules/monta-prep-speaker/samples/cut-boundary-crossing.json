@@ -1,0 +1,140 @@
+{
+  "id": "sample-cut-boundary-crossing",
+  "title": "컷 경계를 걸치는 세그먼트",
+  "timeline": {
+    "durationMs": 16000,
+    "cutBoundariesMs": [
+      5000,
+      12000
+    ]
+  },
+  "policy": {},
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 3000,
+      "speakerId": "S1",
+      "text": "컷 앞 정상 발화입니다.",
+      "words": [
+        {
+          "text": "컷",
+          "startMs": 1000,
+          "endMs": 1400,
+          "confidence": 0.93
+        },
+        {
+          "text": "앞",
+          "startMs": 1500,
+          "endMs": 1800,
+          "confidence": 0.92
+        },
+        {
+          "text": "정상",
+          "startMs": 1900,
+          "endMs": 2300,
+          "confidence": 0.92
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 2400,
+          "endMs": 2900,
+          "confidence": 0.91
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 4000,
+      "endMs": 6000,
+      "speakerId": "S1",
+      "text": "컷 경계를 걸치는 발화입니다.",
+      "words": [
+        {
+          "text": "컷",
+          "startMs": 4000,
+          "endMs": 4300,
+          "confidence": 0.92
+        },
+        {
+          "text": "경계를",
+          "startMs": 4400,
+          "endMs": 4800,
+          "confidence": 0.91
+        },
+        {
+          "text": "걸치는",
+          "startMs": 4900,
+          "endMs": 5300,
+          "confidence": 0.9
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 5400,
+          "endMs": 5900,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 8000,
+      "endMs": 10000,
+      "speakerId": "S2",
+      "text": "중간 정상 발화입니다.",
+      "words": [
+        {
+          "text": "중간",
+          "startMs": 8000,
+          "endMs": 8500,
+          "confidence": 0.92
+        },
+        {
+          "text": "정상",
+          "startMs": 8600,
+          "endMs": 9200,
+          "confidence": 0.91
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 9300,
+          "endMs": 9900,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-004",
+      "startMs": 11500,
+      "endMs": 13000,
+      "speakerId": "S2",
+      "text": "두 번째 컷도 걸칩니다.",
+      "words": [
+        {
+          "text": "두",
+          "startMs": 11500,
+          "endMs": 11800,
+          "confidence": 0.91
+        },
+        {
+          "text": "번째",
+          "startMs": 11900,
+          "endMs": 12200,
+          "confidence": 0.9
+        },
+        {
+          "text": "컷도",
+          "startMs": 12300,
+          "endMs": 12600,
+          "confidence": 0.9
+        },
+        {
+          "text": "걸칩니다.",
+          "startMs": 12650,
+          "endMs": 12950,
+          "confidence": 0.89
+        }
+      ]
+    }
+  ]
+}

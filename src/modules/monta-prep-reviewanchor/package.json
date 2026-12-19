@@ -1,0 +1,16 @@
+{
+  "name": "montacut-review-anchor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "몬타컷 리뷰 코멘트 구간 앵커 정합 검사기 (본체 통합 준비본)",
+  "exports": "./scripts/review/index.mjs",
+  "scripts": {
+    "test": "node --test",
+    "demo": "node scripts/review/cli.mjs fixtures/synthetic.json",
+    "check": "node scripts/review/cli.mjs fixtures/synthetic.json"
+  }
+}

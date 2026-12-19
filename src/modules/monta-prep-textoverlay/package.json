@@ -1,0 +1,14 @@
+{
+  "name": "montacut-text-overlay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "몬타컷 텍스트 오버레이 애니메이션 타이밍 정합 검사기 통합 준비본 (의존성 없는 Node ESM)",
+  "exports": "./scripts/text-overlay/index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

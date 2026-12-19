@@ -1,0 +1,15 @@
+{
+  "name": "montacut-audio-mix-plan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "몬타컷 오디오 믹스·라우드니스 정규화 검사기 (본체 통합 준비본)",
+  "scripts": {
+    "test": "node --test",
+    "samples": "node scripts/audio/mix-plan.mjs samples/normal-ducking.json",
+    "check": "node scripts/audio/mix-plan.mjs samples/peak-exceeded.json --format json"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "description": "역재생 음수 배속 거부: 가운데 구간의 배속 -1은 오류로 거부되어 타임맵과 총 편집 길이에서 제외된다.",
+  "sourceDuration": 6,
+  "fps": 24,
+  "policy": {
+    "minSpeed": 0.25,
+    "maxSpeed": 4,
+    "frameAlign": false,
+    "maxRampSlope": 4,
+    "frameToleranceFrames": 0.001
+  },
+  "segments": [
+    {
+      "id": "fwd-head",
+      "sourceStart": 0,
+      "sourceEnd": 2,
+      "speed": 1,
+      "interpolation": "constant"
+    },
+    {
+      "id": "reverse-rejected",
+      "sourceStart": 2,
+      "sourceEnd": 4,
+      "speed": -1,
+      "interpolation": "constant"
+    },
+    {
+      "id": "fwd-tail",
+      "sourceStart": 4,
+      "sourceEnd": 6,
+      "speed": 1,
+      "interpolation": "constant"
+    }
+  ]
+}

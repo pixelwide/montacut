@@ -1,0 +1,15 @@
+{
+  "name": "montacut-audio-ducking-plan",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "몬타컷 오디오 덕킹·사이드체인 게인 자동화 계획 검사기 (본체 통합 준비본)",
+  "scripts": {
+    "test": "node --test",
+    "samples": "node scripts/audio/ducking-plan.mjs all",
+    "check": "node scripts/audio/ducking-plan.mjs all --json"
+  }
+}

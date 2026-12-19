@@ -1,0 +1,35 @@
+{
+  "project": {
+    "id": "sample-dialogue-buried",
+    "name": "대사 묻힘 샘플"
+  },
+  "targetLufs": -13.75,
+  "truePeakCeilingDb": -1,
+  "sampleRate": 48000,
+  "channels": 2,
+  "clips": [
+    {
+      "id": "music-1",
+      "track": "music",
+      "start": 0,
+      "duration": 6,
+      "gainDb": 0,
+      "fadeIn": 0.2,
+      "fadeOut": 0.2,
+      "peakDbfs": -11,
+      "rmsDbfs": -15
+    },
+    {
+      "id": "dlg-1",
+      "track": "dialogue",
+      "start": 1,
+      "duration": 3,
+      "gainDb": 0,
+      "fadeIn": 0.1,
+      "fadeOut": 0.1,
+      "peakDbfs": -9,
+      "rmsDbfs": -18
+    }
+  ],
+  "ducking": []
+}

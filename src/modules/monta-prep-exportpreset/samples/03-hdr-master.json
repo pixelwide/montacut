@@ -1,0 +1,71 @@
+{
+  "name": "HDR 마스터 (4K 24fps 120초, bt2020 HDR)",
+  "timeline": {
+    "width": 3840,
+    "height": 2160,
+    "fps": 24,
+    "durationSec": 120,
+    "audioSampleRate": 48000,
+    "channels": 2,
+    "colorSpace": "bt2020",
+    "isHdr": true
+  },
+  "policy": {
+    "allowUpscale": false,
+    "minBitrate": 5000,
+    "sizeHeadroomRatio": 0.05
+  },
+  "presets": [
+    {
+      "name": "master-prores-mov",
+      "container": "mov",
+      "videoCodec": "prores",
+      "audioCodec": "pcm",
+      "maxWidth": 3840,
+      "maxHeight": 2160,
+      "maxFps": 60,
+      "bitrate": { "mode": "fixed", "bitrateKbps": 700000 },
+      "pixelFormat": "yuv422p10le",
+      "colorSpace": "bt2020",
+      "supportsHdr": true,
+      "platform": {
+        "maxSizeBytes": 21474836480,
+        "maxDurationSec": 600
+      }
+    },
+    {
+      "name": "youtube-4k-hdr",
+      "container": "mp4",
+      "videoCodec": "hevc",
+      "audioCodec": "aac",
+      "maxWidth": 3840,
+      "maxHeight": 2160,
+      "maxFps": 60,
+      "bitrate": { "mode": "range", "minKbps": 45000, "maxKbps": 65000, "targetKbps": 55000 },
+      "pixelFormat": "yuv420p10le",
+      "colorSpace": "bt2020",
+      "supportsHdr": true,
+      "platform": {
+        "maxSizeBytes": 2147483648,
+        "maxDurationSec": 600
+      }
+    },
+    {
+      "name": "sdr-web-av1",
+      "container": "webm",
+      "videoCodec": "av1",
+      "audioCodec": "opus",
+      "maxWidth": 1920,
+      "maxHeight": 1080,
+      "maxFps": 30,
+      "bitrate": { "mode": "range", "minKbps": 3000, "maxKbps": 6000, "targetKbps": 4500 },
+      "pixelFormat": "yuv420p",
+      "colorSpace": "bt709",
+      "supportsHdr": false,
+      "platform": {
+        "maxSizeBytes": 104857600,
+        "maxDurationSec": 120
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "description": "정상 램프: 감속 램프 인 → 1x 유지 → 감속 램프 아웃 → 0.5x 유지, 원본 전체를 빈틈·겹침 없이 덮는다.",
+  "sourceDuration": 10,
+  "fps": 30,
+  "policy": {
+    "minSpeed": 0.25,
+    "maxSpeed": 4,
+    "frameAlign": false,
+    "maxRampSlope": 2,
+    "frameToleranceFrames": 0.001
+  },
+  "segments": [
+    {
+      "id": "ramp-in",
+      "sourceStart": 0,
+      "sourceEnd": 2,
+      "speed": 2,
+      "endSpeed": 1,
+      "interpolation": "linear"
+    },
+    {
+      "id": "hold-1x",
+      "sourceStart": 2,
+      "sourceEnd": 6,
+      "speed": 1,
+      "interpolation": "constant"
+    },
+    {
+      "id": "ramp-out",
+      "sourceStart": 6,
+      "sourceEnd": 8,
+      "speed": 1,
+      "endSpeed": 0.5,
+      "interpolation": "linear"
+    },
+    {
+      "id": "slow-hold",
+      "sourceStart": 8,
+      "sourceEnd": 10,
+      "speed": 0.5,
+      "interpolation": "constant"
+    }
+  ]
+}

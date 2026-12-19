@@ -1,0 +1,86 @@
+{
+  "clips": [
+    {
+      "id": "clip-intro",
+      "sourceLengthMs": 60000,
+      "sourceInMs": 0,
+      "sourceOutMs": 20000,
+      "speed": 1,
+      "timelineStartMs": 0
+    },
+    {
+      "id": "clip-demo",
+      "sourceLengthMs": 45000,
+      "sourceInMs": 5000,
+      "sourceOutMs": 35000,
+      "speed": 1,
+      "timelineStartMs": 20000
+    },
+    {
+      "id": "clip-outro",
+      "sourceLengthMs": 15000,
+      "sourceInMs": 0,
+      "sourceOutMs": 10000,
+      "speed": 1,
+      "timelineStartMs": 50000
+    }
+  ],
+  "anchors": [
+    {
+      "commentId": "c-001",
+      "clipId": "clip-intro",
+      "sourceInMs": 2000,
+      "sourceOutMs": 4000,
+      "timelineInMs": 2000,
+      "timelineOutMs": 4000,
+      "author": "편집자A",
+      "resolved": false
+    },
+    {
+      "commentId": "c-002",
+      "clipId": "clip-intro",
+      "sourceInMs": 15000,
+      "sourceOutMs": 19000,
+      "timelineInMs": 15000,
+      "timelineOutMs": 19000,
+      "author": "리뷰어B",
+      "resolved": false
+    },
+    {
+      "commentId": "c-003",
+      "clipId": "clip-demo",
+      "sourceInMs": 10000,
+      "sourceOutMs": 16000,
+      "timelineInMs": 25000,
+      "timelineOutMs": 31000,
+      "author": "편집자A",
+      "resolved": false
+    },
+    {
+      "commentId": "c-004",
+      "clipId": "clip-demo",
+      "sourceInMs": 30000,
+      "sourceOutMs": 34000,
+      "timelineInMs": 45000,
+      "timelineOutMs": 49000,
+      "author": "리뷰어B",
+      "resolved": true
+    },
+    {
+      "commentId": "c-005",
+      "clipId": "clip-outro",
+      "sourceInMs": 1000,
+      "sourceOutMs": 5000,
+      "timelineInMs": 51000,
+      "timelineOutMs": 55000,
+      "author": "검수C",
+      "resolved": false
+    }
+  ],
+  "ops": [
+    { "op": "trimClip", "clipId": "clip-intro", "sourceInMs": 1000, "sourceOutMs": 17000 },
+    { "op": "moveClip", "clipId": "clip-demo", "timelineStartMs": 22000 },
+    { "op": "changeClipSpeed", "clipId": "clip-demo", "speed": 2 },
+    { "op": "deleteClip", "clipId": "clip-outro" }
+  ]
+}

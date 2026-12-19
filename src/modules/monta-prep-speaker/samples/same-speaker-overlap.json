@@ -1,0 +1,100 @@
+{
+  "id": "sample-same-speaker-overlap",
+  "title": "같은 화자 세그먼트 겹침",
+  "timeline": {
+    "durationMs": 12000,
+    "cutBoundariesMs": []
+  },
+  "policy": {
+    "overlapToleranceMs": 100
+  },
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 4000,
+      "speakerId": "S1",
+      "text": "첫 번째 발화입니다.",
+      "words": [
+        {
+          "text": "첫",
+          "startMs": 1000,
+          "endMs": 1400,
+          "confidence": 0.93
+        },
+        {
+          "text": "번째",
+          "startMs": 1400,
+          "endMs": 1800,
+          "confidence": 0.92
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 1900,
+          "endMs": 3800,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 3700,
+      "endMs": 6000,
+      "speakerId": "S1",
+      "text": "겹치는 두 번째 발화입니다.",
+      "words": [
+        {
+          "text": "겹치는",
+          "startMs": 3700,
+          "endMs": 4300,
+          "confidence": 0.91
+        },
+        {
+          "text": "두",
+          "startMs": 4400,
+          "endMs": 4700,
+          "confidence": 0.9
+        },
+        {
+          "text": "번째",
+          "startMs": 4700,
+          "endMs": 5000,
+          "confidence": 0.9
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 5100,
+          "endMs": 5900,
+          "confidence": 0.89
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 6100,
+      "endMs": 8000,
+      "speakerId": "S2",
+      "text": "다른 화자 발화입니다.",
+      "words": [
+        {
+          "text": "다른",
+          "startMs": 6100,
+          "endMs": 6500,
+          "confidence": 0.92
+        },
+        {
+          "text": "화자",
+          "startMs": 6600,
+          "endMs": 7000,
+          "confidence": 0.92
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 7100,
+          "endMs": 7900,
+          "confidence": 0.9
+        }
+      ]
+    }
+  ]
+}

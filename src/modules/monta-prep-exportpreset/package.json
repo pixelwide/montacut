@@ -1,0 +1,14 @@
+{
+  "name": "montacut-export-preset",
+  "version": "0.1.0",
+  "private": true,
+  "description": "몬타컷 내보내기 프리셋·코덱 호환·예상 용량 검사기 통합 준비본 (의존성 없는 Node ESM)",
+  "type": "module",
+  "exports": "./scripts/export/preset-index.mjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

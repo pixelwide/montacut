@@ -1,0 +1,88 @@
+{
+  "id": "sample-out-of-timeline",
+  "title": "타임라인 범위 초과 및 짧은 세그먼트",
+  "timeline": {
+    "durationMs": 10000,
+    "cutBoundariesMs": []
+  },
+  "policy": {
+    "minSegmentMs": 300
+  },
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": -200,
+      "endMs": 1200,
+      "speakerId": "S1",
+      "text": "앞쪽으로 벗어난 발화입니다.",
+      "words": [
+        {
+          "text": "앞쪽으로",
+          "startMs": -200,
+          "endMs": 400,
+          "confidence": 0.9
+        },
+        {
+          "text": "벗어난",
+          "startMs": 500,
+          "endMs": 800,
+          "confidence": 0.9
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 800,
+          "endMs": 1150,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-002",
+      "startMs": 4000,
+      "endMs": 4150,
+      "speakerId": "S1",
+      "text": "짧은 발화입니다.",
+      "words": [
+        {
+          "text": "짧은",
+          "startMs": 4000,
+          "endMs": 4050,
+          "confidence": 0.9
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 4050,
+          "endMs": 4100,
+          "confidence": 0.9
+        }
+      ]
+    },
+    {
+      "id": "seg-003",
+      "startMs": 9000,
+      "endMs": 10500,
+      "speakerId": "S2",
+      "text": "뒤쪽으로 벗어난 발화입니다.",
+      "words": [
+        {
+          "text": "뒤쪽으로",
+          "startMs": 9000,
+          "endMs": 9500,
+          "confidence": 0.9
+        },
+        {
+          "text": "벗어난",
+          "startMs": 9600,
+          "endMs": 10000,
+          "confidence": 0.9
+        },
+        {
+          "text": "발화입니다.",
+          "startMs": 10000,
+          "endMs": 10400,
+          "confidence": 0.9
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "sample-empty-text",
+  "title": "빈 텍스트 및 공백만 있는 세그먼트",
+  "timeline": {
+    "durationMs": 8000,
+    "cutBoundariesMs": []
+  },
+  "policy": {},
+  "segments": [
+    {
+      "id": "seg-001",
+      "startMs": 1000,
+      "endMs": 2500,
+      "speakerId": "S1",
+      "text": "   ",
+      "words": []
+    },
+    {
+      "id": "seg-002",
+      "startMs": 3000,
+      "endMs": 4500,
+      "speakerId": "S2",
+      "text": "",
+      "words": []
+    },
+    {
+      "id": "seg-003",
+      "startMs": 5000,
+      "endMs": 6500,
+      "speakerId": "S1",
+      "text": "정상 텍스트입니다.",
+      "words": [
+        {
+          "text": "정상",
+          "startMs": 5000,
+          "endMs": 5600,
+          "confidence": 0.93
+        },
+        {
+          "text": "텍스트입니다.",
+          "startMs": 5700,
+          "endMs": 6400,
+          "confidence": 0.91
+        }
+      ]
+    }
+  ]
+}

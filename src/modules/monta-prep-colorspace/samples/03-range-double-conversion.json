@@ -1,0 +1,24 @@
+{
+  "project": {
+    "name": "범위 이중 변환 위험 프로젝트",
+    "workingColorspace": "bt709",
+    "export": {
+      "colorspace": "bt709",
+      "range": "limited",
+      "bitDepth": 8,
+      "dithering": "none"
+    },
+    "tonemapping": "none",
+    "logConversion": "none"
+  },
+  "clips": [
+    {
+      "id": "clip-range-01",
+      "colorspace": "bt709",
+      "transfer": "gamma",
+      "range": "full",
+      "bitDepth": 8,
+      "hdrMetadata": false
+    }
+  ]
+}

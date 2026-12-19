@@ -1,0 +1,15 @@
+{
+  "name": "montacut-rank",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "몬타컷 의미 기반 몽타주 후보 랭킹·잠금 구간 보존 검사기 (본체 통합 준비본)",
+  "scripts": {
+    "test": "node --test",
+    "samples": "node scripts/rank/cli.mjs --all --out out",
+    "check": "node scripts/rank/cli.mjs samples/s01-normal-ranking.json"
+  }
+}

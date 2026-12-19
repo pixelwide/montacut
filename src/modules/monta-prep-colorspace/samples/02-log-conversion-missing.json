@@ -1,0 +1,24 @@
+{
+  "project": {
+    "name": "로그 변환 누락 프로젝트",
+    "workingColorspace": "bt709",
+    "export": {
+      "colorspace": "bt709",
+      "range": "limited",
+      "bitDepth": 10,
+      "dithering": "none"
+    },
+    "tonemapping": "none",
+    "logConversion": "none"
+  },
+  "clips": [
+    {
+      "id": "clip-log-01",
+      "colorspace": "log",
+      "transfer": "log",
+      "range": "limited",
+      "bitDepth": 10,
+      "hdrMetadata": false
+    }
+  ]
+}

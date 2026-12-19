@@ -1,0 +1,16 @@
+{
+  "name": "montacut-export-recovery",
+  "version": "0.1.0",
+  "private": true,
+  "description": "몬타컷 내보내기 실패 재시도·부분 렌더 복구 계획 검사기 통합 준비본 (의존성 없는 Node ESM)",
+  "type": "module",
+  "exports": "./scripts/export/recovery-index.mjs",
+  "scripts": {
+    "test": "node --test",
+    "report": "node scripts/export/recovery-cli.mjs samples/partial-recovery.json",
+    "report:json": "node scripts/export/recovery-cli.mjs samples/partial-recovery.json --format=json"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

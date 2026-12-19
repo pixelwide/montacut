@@ -1,0 +1,78 @@
+{
+  "manifest": [
+    {
+      "path": "projects/main.montacut.json",
+      "kind": "project",
+      "size": 1200,
+      "sha256": "f107e4620fc67e0190919bce9bdd15a025528b3aa8cedd452bded72651d5023c",
+      "refs": [],
+      "required": true
+    },
+    {
+      "path": "media/raw/clip-001.mp4",
+      "kind": "media",
+      "size": 48000,
+      "sha256": "96ce7150930f671189b0bd282d8a6c2060565c6f1e8b03b5d23a5d3e8b1b3db4",
+      "refs": [
+        "media/raw/missing-source.mp4"
+      ],
+      "required": true
+    },
+    {
+      "path": "proxies/clip-001.proxy.mp4",
+      "kind": "proxy",
+      "size": 9000,
+      "sha256": "95baed4fa94109d3d9426c46153e455449cb1f48c7785bd084b935805a5d9513",
+      "refs": [],
+      "required": false
+    },
+    {
+      "path": "renders/final.mp4",
+      "kind": "render",
+      "size": 25000,
+      "sha256": "21173b547130694cacb6418b934ba8b3f68ca34b7f706db62dba1b27c22c09ae",
+      "refs": [],
+      "required": false
+    }
+  ],
+  "snapshots": [
+    {
+      "path": "projects/main.montacut.json",
+      "size": 1200,
+      "sha256": "f107e4620fc67e0190919bce9bdd15a025528b3aa8cedd452bded72651d5023c"
+    },
+    {
+      "path": "media/raw/clip-001.mp4",
+      "size": 48000,
+      "sha256": "96ce7150930f671189b0bd282d8a6c2060565c6f1e8b03b5d23a5d3e8b1b3db4"
+    },
+    {
+      "path": "proxies/clip-001.proxy.mp4",
+      "size": 9000,
+      "sha256": "95baed4fa94109d3d9426c46153e455449cb1f48c7785bd084b935805a5d9513"
+    },
+    {
+      "path": "renders/final.mp4",
+      "size": 25000,
+      "sha256": "21173b547130694cacb6418b934ba8b3f68ca34b7f706db62dba1b27c22c09ae"
+    },
+    {
+      "path": "extras/clip-orphan.bin",
+      "size": 512,
+      "sha256": "215bec389398450a1f71d291ad1bfc1ee63dc23ab01c5652335105e2aff57d3f"
+    },
+    {
+      "path": "cache/tmp.bin",
+      "size": 64,
+      "sha256": "58a5eeb8f5c85718f24dcb1eb02506ecb3d54f62e0b4609bce5d12726f529fe4"
+    }
+  ],
+  "config": {
+    "allowMissingCache": true,
+    "sizeTolerance": 0,
+    "strictSize": false,
+    "ignoreOrphanPrefixes": [
+      "cache/"
+    ]
+  }
+}

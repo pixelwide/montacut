@@ -1,0 +1,68 @@
+{
+  "name": "코덱 비호환 + 상한 초과 (4K 60fps 75초)",
+  "timeline": {
+    "width": 3840,
+    "height": 2160,
+    "fps": 60,
+    "durationSec": 75,
+    "audioSampleRate": 44100,
+    "channels": 2,
+    "colorSpace": "bt709",
+    "isHdr": false
+  },
+  "policy": {
+    "allowUpscale": false,
+    "minBitrate": 3000,
+    "sizeHeadroomRatio": 0.1
+  },
+  "presets": [
+    {
+      "name": "webm-h264-720p",
+      "container": "webm",
+      "videoCodec": "h264",
+      "audioCodec": "opus",
+      "maxWidth": 1280,
+      "maxHeight": 720,
+      "maxFps": 30,
+      "bitrate": { "mode": "range", "minKbps": 2500, "maxKbps": 5000, "targetKbps": 3750 },
+      "pixelFormat": "yuv420p",
+      "colorSpace": "bt709",
+      "platform": {
+        "maxSizeBytes": 52428800,
+        "maxDurationSec": 60
+      }
+    },
+    {
+      "name": "mp4-prores-1080p",
+      "container": "mp4",
+      "videoCodec": "prores",
+      "audioCodec": "aac",
+      "maxWidth": 1920,
+      "maxHeight": 1080,
+      "maxFps": 30,
+      "bitrate": { "mode": "fixed", "bitrateKbps": 40000 },
+      "pixelFormat": "yuv422p10le",
+      "colorSpace": "bt709",
+      "platform": {
+        "maxSizeBytes": 524288000,
+        "maxDurationSec": 120
+      }
+    },
+    {
+      "name": "webm-av1-1080p",
+      "container": "webm",
+      "videoCodec": "av1",
+      "audioCodec": "opus",
+      "maxWidth": 1920,
+      "maxHeight": 1080,
+      "maxFps": 30,
+      "bitrate": { "mode": "range", "minKbps": 4000, "maxKbps": 8000 },
+      "pixelFormat": "yuv420p",
+      "colorSpace": "bt709",
+      "platform": {
+        "maxSizeBytes": 157286400,
+        "maxDurationSec": 90
+      }
+    }
+  ]
+}

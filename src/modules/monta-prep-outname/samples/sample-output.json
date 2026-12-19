@@ -1,0 +1,303 @@
+{
+  "summary": {
+    "total": 11,
+    "pass": 2,
+    "warning": 1,
+    "error": 8
+  },
+  "issueCounts": {
+    "error": 9,
+    "warning": 5
+  },
+  "jobs": [
+    {
+      "jobId": "job-normal",
+      "projectName": "몬타컷",
+      "segmentName": "인트로",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-a",
+      "requestedFilename": "intro.mp4",
+      "proposedFilename": "intro.mp4",
+      "requestedPath": "renders/project-a/intro.mp4",
+      "proposedPath": "renders/project-a/intro.mp4",
+      "status": "pass",
+      "statusLabel": "통과",
+      "resolved": true,
+      "issues": []
+    },
+    {
+      "jobId": "job-dup-a",
+      "projectName": "몬타컷",
+      "segmentName": "아웃트로",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-a",
+      "requestedFilename": "outro.mp4",
+      "proposedFilename": "outro.mp4",
+      "requestedPath": "renders/project-a/outro.mp4",
+      "proposedPath": "renders/project-a/outro.mp4",
+      "status": "pass",
+      "statusLabel": "통과",
+      "resolved": true,
+      "issues": []
+    },
+    {
+      "jobId": "job-dup-b",
+      "projectName": "몬타컷",
+      "segmentName": "아웃트로",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-a",
+      "requestedFilename": "outro.mp4",
+      "proposedFilename": "outro-2.mp4",
+      "requestedPath": "renders/project-a/outro.mp4",
+      "proposedPath": "renders/project-a/outro-2.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "DUPLICATE_OUTPUT_PATH",
+          "label": "중복 출력 경로",
+          "message": "작업 job-dup-a의 제안 경로(renders/project-a/outro.mp4)와 같은 경로입니다.",
+          "collisionType": "exact",
+          "relatedJobId": "job-dup-a",
+          "relatedPath": "renders/project-a/outro.mp4"
+        },
+        {
+          "severity": "warning",
+          "code": "SUFFIX_APPLIED",
+          "label": "접미사 적용",
+          "message": "충돌을 피하기 위해 접미사 \"-2\"를 적용해 \"outro-2.mp4\"(으)로 제안합니다.",
+          "suffix": "-2"
+        }
+      ]
+    },
+    {
+      "jobId": "job-existing",
+      "projectName": "몬타컷",
+      "segmentName": "본편",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-b",
+      "requestedFilename": "already.mp4",
+      "proposedFilename": "already-2.mp4",
+      "requestedPath": "renders/project-b/already.mp4",
+      "proposedPath": "renders/project-b/already-2.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "EXISTING_FILE_OVERWRITE",
+          "label": "기존 파일 덮어쓰기",
+          "message": "기존 파일(renders/project-b/already.mp4)을 덮어씁니다.",
+          "collisionType": "exact",
+          "relatedPath": "renders/project-b/already.mp4"
+        },
+        {
+          "severity": "warning",
+          "code": "SUFFIX_APPLIED",
+          "label": "접미사 적용",
+          "message": "충돌을 피하기 위해 접미사 \"-2\"를 적용해 \"already-2.mp4\"(으)로 제안합니다.",
+          "suffix": "-2"
+        }
+      ]
+    },
+    {
+      "jobId": "job-case",
+      "projectName": "몬타컷",
+      "segmentName": "홍보",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-c",
+      "requestedFilename": "promo.mp4",
+      "proposedFilename": "promo-2.mp4",
+      "requestedPath": "renders/project-c/promo.mp4",
+      "proposedPath": "renders/project-c/promo-2.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "CASE_INSENSITIVE_COLLISION",
+          "label": "대소문자 충돌",
+          "message": "기존 파일(renders/project-c/Promo.mp4)과 대소문자만 다릅니다(macOS/Windows).",
+          "collisionType": "case",
+          "relatedPath": "renders/project-c/Promo.mp4"
+        },
+        {
+          "severity": "warning",
+          "code": "SUFFIX_APPLIED",
+          "label": "접미사 적용",
+          "message": "충돌을 피하기 위해 접미사 \"-2\"를 적용해 \"promo-2.mp4\"(으)로 제안합니다.",
+          "suffix": "-2"
+        }
+      ]
+    },
+    {
+      "jobId": "job-unicode",
+      "projectName": "몬타컷",
+      "segmentName": "카페",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-d",
+      "requestedFilename": "café.mp4",
+      "proposedFilename": "café-2.mp4",
+      "requestedPath": "renders/project-d/café.mp4",
+      "proposedPath": "renders/project-d/café-2.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "UNICODE_NORMALIZATION_COLLISION",
+          "label": "유니코드 정규화 충돌",
+          "message": "기존 파일(renders/project-d/café.mp4)과 유니코드 정규화(NFC/NFD) 결과가 같습니다.",
+          "collisionType": "unicode",
+          "relatedPath": "renders/project-d/café.mp4"
+        },
+        {
+          "severity": "warning",
+          "code": "SUFFIX_APPLIED",
+          "label": "접미사 적용",
+          "message": "충돌을 피하기 위해 접미사 \"-2\"를 적용해 \"café-2.mp4\"(으)로 제안합니다.",
+          "suffix": "-2"
+        }
+      ]
+    },
+    {
+      "jobId": "job-forbidden",
+      "projectName": "몬타컷",
+      "segmentName": "최종컷",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-e",
+      "requestedFilename": "final:cut?.mp4",
+      "proposedFilename": "final-cut-.mp4",
+      "requestedPath": "renders/project-e/final:cut?.mp4",
+      "proposedPath": "renders/project-e/final-cut-.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "FORBIDDEN_CHARACTER",
+          "label": "금지 문자",
+          "message": "금지 문자(\":\", \"?\")를 \"-\"(으)로 대체했습니다.",
+          "detail": {
+            "before": "final:cut?.mp4",
+            "after": "final-cut-.mp4",
+            "characters": [
+              ":",
+              "?"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "jobId": "job-long",
+      "projectName": "몬타컷",
+      "segmentName": "긴이름",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-f",
+      "requestedFilename": "long-segment-name-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mp4",
+      "proposedFilename": "long-segment-name-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mp4",
+      "requestedPath": "renders/project-f/long-segment-name-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mp4",
+      "proposedPath": "renders/project-f/long-segment-name-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "FILENAME_TOO_LONG",
+          "label": "파일명 길이 초과",
+          "message": "파일명 길이(112자)가 최대 80자를 초과해 확장자를 보존하며 줄였습니다.",
+          "actualLength": 112,
+          "maxLength": 80
+        },
+        {
+          "severity": "error",
+          "code": "PATH_TOO_LONG",
+          "label": "경로 길이 초과",
+          "message": "전체 경로 길이(130자)가 최대 120자를 초과해 파일명을 줄였습니다.",
+          "actualLength": 130,
+          "maxLength": 120,
+          "maxFilenameLength": 80
+        }
+      ]
+    },
+    {
+      "jobId": "job-ext",
+      "projectName": "몬타컷",
+      "segmentName": "예고",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-g",
+      "requestedFilename": "teaser.mov",
+      "proposedFilename": "teaser.mov",
+      "requestedPath": "renders/project-g/teaser.mov",
+      "proposedPath": "renders/project-g/teaser.mov",
+      "status": "warning",
+      "statusLabel": "경고",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "warning",
+          "code": "EXTENSION_PRESET_MISMATCH",
+          "label": "확장자-프리셋 불일치",
+          "message": "프리셋 \"youtube-1080p\"의 예상 확장자는 \".mp4\"이지만 요청 확장자는 \".mov\"입니다.",
+          "expectedExtension": ".mp4",
+          "actualExtension": ".mov"
+        }
+      ]
+    },
+    {
+      "jobId": "job-reserved",
+      "projectName": "몬타컷",
+      "segmentName": "예약어",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-h",
+      "requestedFilename": "CON.mp4",
+      "proposedFilename": "_CON.mp4",
+      "requestedPath": "renders/project-h/CON.mp4",
+      "proposedPath": "renders/project-h/_CON.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "RESERVED_NAME",
+          "label": "예약어",
+          "message": "Windows 예약어 파일명(\"CON.mp4\") 앞에 \"_\"를 붙여 \"_CON.mp4\"(으)로 제안합니다."
+        }
+      ]
+    },
+    {
+      "jobId": "job-longpath",
+      "projectName": "몬타컷",
+      "segmentName": "긴경로",
+      "preset": "youtube-1080p",
+      "outputDir": "renders/project-i/very/deep/folder/structure/for/testing/path/limit",
+      "requestedFilename": "path-length-check-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.mp4",
+      "proposedFilename": "path-length-check-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.mp4",
+      "requestedPath": "renders/project-i/very/deep/folder/structure/for/testing/path/limit/path-length-check-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.mp4",
+      "proposedPath": "renders/project-i/very/deep/folder/structure/for/testing/path/limit/path-length-check-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.mp4",
+      "status": "error",
+      "statusLabel": "오류",
+      "resolved": true,
+      "issues": [
+        {
+          "severity": "error",
+          "code": "PATH_TOO_LONG",
+          "label": "경로 길이 초과",
+          "message": "전체 경로 길이(130자)가 최대 120자를 초과해 파일명을 줄였습니다.",
+          "actualLength": 130,
+          "maxLength": 120,
+          "maxFilenameLength": 52
+        }
+      ]
+    }
+  ]
+}

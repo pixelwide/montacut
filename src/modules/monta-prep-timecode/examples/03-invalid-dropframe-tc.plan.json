@@ -1,0 +1,2972 @@
+{
+  "schemaVersion": 1,
+  "generator": "cb-montatimecode/0.1.0",
+  "name": "03-잘못된-드롭프레임-타임코드",
+  "description": "드롭프레임에서 존재하지 않는 번호(29.97 DF ;00, 59.94 DF ;03)와 구분자 불일치를 검출",
+  "timeline": {
+    "fps": {
+      "id": "29.97",
+      "label": "29.97",
+      "num": 30000,
+      "den": 1001,
+      "actual": 29.97002997002997,
+      "nominal": 30,
+      "supportsDropFrame": true
+    },
+    "dropFrame": true,
+    "startTimecode": "00:00:00;00",
+    "startFrame": 0
+  },
+  "policy": {
+    "toleranceFrames": 1,
+    "allowDuplicates": true,
+    "allowDrops": true,
+    "audioSampleRate": 48000,
+    "audioToleranceSamples": null
+  },
+  "clips": [
+    {
+      "id": "A",
+      "label": "29.97 DF 분 시작 ;00 (존재하지 않음)",
+      "source": {
+        "fps": {
+          "id": "29.97",
+          "label": "29.97",
+          "num": 30000,
+          "den": 1001,
+          "actual": 29.97002997002997,
+          "nominal": 30,
+          "supportsDropFrame": true
+        },
+        "dropFrame": true,
+        "startTimecode": "00:01:00;00",
+        "startTimecodeCanonical": null,
+        "startFrame": null,
+        "lengthFrames": 300,
+        "durationSeconds": 10.01,
+        "durationMs": 10010
+      },
+      "timelinePlacement": {
+        "startFrame": 0,
+        "endFrame": 300,
+        "durationFrames": 300,
+        "startTimecode": "00:00:00;00",
+        "endTimecode": "00:00:10;00",
+        "explicitStart": false,
+        "errors": []
+      },
+      "timecode": {
+        "valid": false,
+        "canonical": null,
+        "frame": null,
+        "dropFrame": true,
+        "errors": [
+          {
+            "code": "DROPPED_FRAME_NUMBER",
+            "message": "드롭프레임에서 존재하지 않는 번호입니다: \"00:01:00;00\" (29.97 DF는 10분 경계가 아닌 분 시작에서 2프레임을 건너뜁니다)",
+            "details": {
+              "timecode": "00:01:00;00",
+              "hours": 0,
+              "minutes": 1,
+              "seconds": 0,
+              "frames": 0,
+              "droppedPerMinute": 2
+            }
+          }
+        ]
+      },
+      "mapping": {
+        "strategy": "nearest",
+        "mode": "nearest",
+        "rateRelation": "same",
+        "sourceFrames": 300,
+        "timelineFrames": 300,
+        "timelineToSource": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          124,
+          125,
+          126,
+          127,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255,
+          256,
+          257,
+          258,
+          259,
+          260,
+          261,
+          262,
+          263,
+          264,
+          265,
+          266,
+          267,
+          268,
+          269,
+          270,
+          271,
+          272,
+          273,
+          274,
+          275,
+          276,
+          277,
+          278,
+          279,
+          280,
+          281,
+          282,
+          283,
+          284,
+          285,
+          286,
+          287,
+          288,
+          289,
+          290,
+          291,
+          292,
+          293,
+          294,
+          295,
+          296,
+          297,
+          298,
+          299
+        ],
+        "duplicates": {
+          "count": 0,
+          "positions": []
+        },
+        "drops": {
+          "count": 0,
+          "positions": []
+        },
+        "maxAbsAlignmentErrorMs": 0,
+        "maxAbsAlignmentErrorFrames": 0,
+        "maxAbsAlignmentErrorTimelineFrame": null,
+        "endDriftMs": 0,
+        "endDriftFrames": 0,
+        "accumulatedErrorMs": 0,
+        "sourceDurationSeconds": 10.01,
+        "timelineDurationSeconds": 10.01,
+        "sourceFps": "29.97",
+        "timelineFps": "29.97"
+      },
+      "audio": {
+        "sampleRate": 48000,
+        "sourceSamples": 480480,
+        "timelineSamples": 480480,
+        "endSampleDelta": 0,
+        "endSampleMismatch": 0,
+        "toleranceSamples": 1602,
+        "sourceSamplesPerFrame": 1601.6,
+        "timelineSamplesPerFrame": 1601.6,
+        "maxBoundaryMisalignmentSamples": 0.40000000002328306,
+        "maxBoundaryMisalignmentTimelineFrame": 164,
+        "status": "pass"
+      },
+      "checks": [
+        {
+          "id": "timecode",
+          "status": "error",
+          "message": "소스 시작 타임코드 오류 1건: DROPPED_FRAME_NUMBER",
+          "details": {
+            "errors": [
+              {
+                "code": "DROPPED_FRAME_NUMBER",
+                "message": "드롭프레임에서 존재하지 않는 번호입니다: \"00:01:00;00\" (29.97 DF는 10분 경계가 아닌 분 시작에서 2프레임을 건너뜁니다)",
+                "details": {
+                  "timecode": "00:01:00;00",
+                  "hours": 0,
+                  "minutes": 1,
+                  "seconds": 0,
+                  "frames": 0,
+                  "droppedPerMinute": 2
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "mapping.duplicates",
+          "status": "pass",
+          "message": "중복 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "mapping.drops",
+          "status": "pass",
+          "message": "누락 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "drift",
+          "status": "pass",
+          "message": "누적 오차 허용 범위 내: 끝 드리프트 0.0000ms, 최대 정렬 오차 0.0000ms (허용 1프레임)",
+          "details": {
+            "endDriftMs": 0,
+            "endDriftFrames": 0,
+            "maxAbsAlignmentErrorMs": 0,
+            "maxAbsAlignmentErrorFrames": 0,
+            "toleranceFrames": 1,
+            "exceeded": false
+          }
+        },
+        {
+          "id": "audio.boundary",
+          "status": "pass",
+          "message": "오디오 샘플 경계 일치: 480480샘플 (48000Hz)",
+          "details": {
+            "sourceSamples": 480480,
+            "timelineSamples": 480480,
+            "endSampleDelta": 0,
+            "endSampleMismatch": 0,
+            "toleranceSamples": 1602,
+            "maxBoundaryMisalignmentSamples": 0.40000000002328306
+          }
+        }
+      ],
+      "status": "error",
+      "recommendedPlan": {
+        "mappingMode": "nearest",
+        "strategy": "nearest",
+        "expectedDuplicateFrames": 0,
+        "expectedDroppedFrames": 0,
+        "accumulatedErrorMs": 0,
+        "maxAlignmentErrorMs": 0,
+        "audioSampleDelta": 0,
+        "audioToleranceSamples": 1602,
+        "verdict": "error",
+        "action": "fix",
+        "notes": [
+          "소스 시작 타임코드 오류를 수정한 뒤 재검사하세요."
+        ]
+      }
+    },
+    {
+      "id": "B",
+      "label": "29.97 DF 분 시작 ;02 (정상)",
+      "source": {
+        "fps": {
+          "id": "29.97",
+          "label": "29.97",
+          "num": 30000,
+          "den": 1001,
+          "actual": 29.97002997002997,
+          "nominal": 30,
+          "supportsDropFrame": true
+        },
+        "dropFrame": true,
+        "startTimecode": "00:01:00;02",
+        "startTimecodeCanonical": "00:01:00;02",
+        "startFrame": 1800,
+        "lengthFrames": 300,
+        "durationSeconds": 10.01,
+        "durationMs": 10010
+      },
+      "timelinePlacement": {
+        "startFrame": 300,
+        "endFrame": 600,
+        "durationFrames": 300,
+        "startTimecode": "00:00:10;00",
+        "endTimecode": "00:00:20;00",
+        "explicitStart": false,
+        "errors": []
+      },
+      "timecode": {
+        "valid": true,
+        "canonical": "00:01:00;02",
+        "frame": 1800,
+        "dropFrame": true,
+        "errors": []
+      },
+      "mapping": {
+        "strategy": "nearest",
+        "mode": "nearest",
+        "rateRelation": "same",
+        "sourceFrames": 300,
+        "timelineFrames": 300,
+        "timelineToSource": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103,
+          104,
+          105,
+          106,
+          107,
+          108,
+          109,
+          110,
+          111,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          124,
+          125,
+          126,
+          127,
+          128,
+          129,
+          130,
+          131,
+          132,
+          133,
+          134,
+          135,
+          136,
+          137,
+          138,
+          139,
+          140,
+          141,
+          142,
+          143,
+          144,
+          145,
+          146,
+          147,
+          148,
+          149,
+          150,
+          151,
+          152,
+          153,
+          154,
+          155,
+          156,
+          157,
+          158,
+          159,
+          160,
+          161,
+          162,
+          163,
+          164,
+          165,
+          166,
+          167,
+          168,
+          169,
+          170,
+          171,
+          172,
+          173,
+          174,
+          175,
+          176,
+          177,
+          178,
+          179,
+          180,
+          181,
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          192,
+          193,
+          194,
+          195,
+          196,
+          197,
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          208,
+          209,
+          210,
+          211,
+          212,
+          213,
+          214,
+          215,
+          216,
+          217,
+          218,
+          219,
+          220,
+          221,
+          222,
+          223,
+          224,
+          225,
+          226,
+          227,
+          228,
+          229,
+          230,
+          231,
+          232,
+          233,
+          234,
+          235,
+          236,
+          237,
+          238,
+          239,
+          240,
+          241,
+          242,
+          243,
+          244,
+          245,
+          246,
+          247,
+          248,
+          249,
+          250,
+          251,
+          252,
+          253,
+          254,
+          255,
+          256,
+          257,
+          258,
+          259,
+          260,
+          261,
+          262,
+          263,
+          264,
+          265,
+          266,
+          267,
+          268,
+          269,
+          270,
+          271,
+          272,
+          273,
+          274,
+          275,
+          276,
+          277,
+          278,
+          279,
+          280,
+          281,
+          282,
+          283,
+          284,
+          285,
+          286,
+          287,
+          288,
+          289,
+          290,
+          291,
+          292,
+          293,
+          294,
+          295,
+          296,
+          297,
+          298,
+          299
+        ],
+        "duplicates": {
+          "count": 0,
+          "positions": []
+        },
+        "drops": {
+          "count": 0,
+          "positions": []
+        },
+        "maxAbsAlignmentErrorMs": 0,
+        "maxAbsAlignmentErrorFrames": 0,
+        "maxAbsAlignmentErrorTimelineFrame": null,
+        "endDriftMs": 0,
+        "endDriftFrames": 0,
+        "accumulatedErrorMs": 0,
+        "sourceDurationSeconds": 10.01,
+        "timelineDurationSeconds": 10.01,
+        "sourceFps": "29.97",
+        "timelineFps": "29.97"
+      },
+      "audio": {
+        "sampleRate": 48000,
+        "sourceSamples": 480480,
+        "timelineSamples": 480480,
+        "endSampleDelta": 0,
+        "endSampleMismatch": 0,
+        "toleranceSamples": 1602,
+        "sourceSamplesPerFrame": 1601.6,
+        "timelineSamplesPerFrame": 1601.6,
+        "maxBoundaryMisalignmentSamples": 0.40000000002328306,
+        "maxBoundaryMisalignmentTimelineFrame": 164,
+        "status": "pass"
+      },
+      "checks": [
+        {
+          "id": "timecode",
+          "status": "pass",
+          "message": "소스 시작 타임코드 유효: 00:01:00;02 (프레임 1800)",
+          "details": {
+            "canonical": "00:01:00;02",
+            "frame": 1800
+          }
+        },
+        {
+          "id": "mapping.duplicates",
+          "status": "pass",
+          "message": "중복 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "mapping.drops",
+          "status": "pass",
+          "message": "누락 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "drift",
+          "status": "pass",
+          "message": "누적 오차 허용 범위 내: 끝 드리프트 0.0000ms, 최대 정렬 오차 0.0000ms (허용 1프레임)",
+          "details": {
+            "endDriftMs": 0,
+            "endDriftFrames": 0,
+            "maxAbsAlignmentErrorMs": 0,
+            "maxAbsAlignmentErrorFrames": 0,
+            "toleranceFrames": 1,
+            "exceeded": false
+          }
+        },
+        {
+          "id": "audio.boundary",
+          "status": "pass",
+          "message": "오디오 샘플 경계 일치: 480480샘플 (48000Hz)",
+          "details": {
+            "sourceSamples": 480480,
+            "timelineSamples": 480480,
+            "endSampleDelta": 0,
+            "endSampleMismatch": 0,
+            "toleranceSamples": 1602,
+            "maxBoundaryMisalignmentSamples": 0.40000000002328306
+          }
+        }
+      ],
+      "status": "pass",
+      "recommendedPlan": {
+        "mappingMode": "nearest",
+        "strategy": "nearest",
+        "expectedDuplicateFrames": 0,
+        "expectedDroppedFrames": 0,
+        "accumulatedErrorMs": 0,
+        "maxAlignmentErrorMs": 0,
+        "audioSampleDelta": 0,
+        "audioToleranceSamples": 1602,
+        "verdict": "pass",
+        "action": "accept",
+        "notes": [
+          "추가 조치 없이 그대로 배치할 수 있습니다."
+        ]
+      }
+    },
+    {
+      "id": "C",
+      "label": "59.94 DF 분 시작 ;03 (존재하지 않음)",
+      "source": {
+        "fps": {
+          "id": "59.94",
+          "label": "59.94",
+          "num": 60000,
+          "den": 1001,
+          "actual": 59.94005994005994,
+          "nominal": 60,
+          "supportsDropFrame": true
+        },
+        "dropFrame": true,
+        "startTimecode": "00:02:00;03",
+        "startTimecodeCanonical": null,
+        "startFrame": null,
+        "lengthFrames": 600,
+        "durationSeconds": 10.01,
+        "durationMs": 10010
+      },
+      "timelinePlacement": {
+        "startFrame": 600,
+        "endFrame": 900,
+        "durationFrames": 300,
+        "startTimecode": "00:00:20;00",
+        "endTimecode": "00:00:30;00",
+        "explicitStart": false,
+        "errors": []
+      },
+      "timecode": {
+        "valid": false,
+        "canonical": null,
+        "frame": null,
+        "dropFrame": true,
+        "errors": [
+          {
+            "code": "DROPPED_FRAME_NUMBER",
+            "message": "드롭프레임에서 존재하지 않는 번호입니다: \"00:02:00;03\" (59.94 DF는 10분 경계가 아닌 분 시작에서 4프레임을 건너뜁니다)",
+            "details": {
+              "timecode": "00:02:00;03",
+              "hours": 0,
+              "minutes": 2,
+              "seconds": 0,
+              "frames": 3,
+              "droppedPerMinute": 4
+            }
+          }
+        ]
+      },
+      "mapping": {
+        "strategy": "nearest",
+        "mode": "drop",
+        "rateRelation": "slower",
+        "sourceFrames": 600,
+        "timelineFrames": 300,
+        "timelineToSource": [
+          0,
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18,
+          20,
+          22,
+          24,
+          26,
+          28,
+          30,
+          32,
+          34,
+          36,
+          38,
+          40,
+          42,
+          44,
+          46,
+          48,
+          50,
+          52,
+          54,
+          56,
+          58,
+          60,
+          62,
+          64,
+          66,
+          68,
+          70,
+          72,
+          74,
+          76,
+          78,
+          80,
+          82,
+          84,
+          86,
+          88,
+          90,
+          92,
+          94,
+          96,
+          98,
+          100,
+          102,
+          104,
+          106,
+          108,
+          110,
+          112,
+          114,
+          116,
+          118,
+          120,
+          122,
+          124,
+          126,
+          128,
+          130,
+          132,
+          134,
+          136,
+          138,
+          140,
+          142,
+          144,
+          146,
+          148,
+          150,
+          152,
+          154,
+          156,
+          158,
+          160,
+          162,
+          164,
+          166,
+          168,
+          170,
+          172,
+          174,
+          176,
+          178,
+          180,
+          182,
+          184,
+          186,
+          188,
+          190,
+          192,
+          194,
+          196,
+          198,
+          200,
+          202,
+          204,
+          206,
+          208,
+          210,
+          212,
+          214,
+          216,
+          218,
+          220,
+          222,
+          224,
+          226,
+          228,
+          230,
+          232,
+          234,
+          236,
+          238,
+          240,
+          242,
+          244,
+          246,
+          248,
+          250,
+          252,
+          254,
+          256,
+          258,
+          260,
+          262,
+          264,
+          266,
+          268,
+          270,
+          272,
+          274,
+          276,
+          278,
+          280,
+          282,
+          284,
+          286,
+          288,
+          290,
+          292,
+          294,
+          296,
+          298,
+          300,
+          302,
+          304,
+          306,
+          308,
+          310,
+          312,
+          314,
+          316,
+          318,
+          320,
+          322,
+          324,
+          326,
+          328,
+          330,
+          332,
+          334,
+          336,
+          338,
+          340,
+          342,
+          344,
+          346,
+          348,
+          350,
+          352,
+          354,
+          356,
+          358,
+          360,
+          362,
+          364,
+          366,
+          368,
+          370,
+          372,
+          374,
+          376,
+          378,
+          380,
+          382,
+          384,
+          386,
+          388,
+          390,
+          392,
+          394,
+          396,
+          398,
+          400,
+          402,
+          404,
+          406,
+          408,
+          410,
+          412,
+          414,
+          416,
+          418,
+          420,
+          422,
+          424,
+          426,
+          428,
+          430,
+          432,
+          434,
+          436,
+          438,
+          440,
+          442,
+          444,
+          446,
+          448,
+          450,
+          452,
+          454,
+          456,
+          458,
+          460,
+          462,
+          464,
+          466,
+          468,
+          470,
+          472,
+          474,
+          476,
+          478,
+          480,
+          482,
+          484,
+          486,
+          488,
+          490,
+          492,
+          494,
+          496,
+          498,
+          500,
+          502,
+          504,
+          506,
+          508,
+          510,
+          512,
+          514,
+          516,
+          518,
+          520,
+          522,
+          524,
+          526,
+          528,
+          530,
+          532,
+          534,
+          536,
+          538,
+          540,
+          542,
+          544,
+          546,
+          548,
+          550,
+          552,
+          554,
+          556,
+          558,
+          560,
+          562,
+          564,
+          566,
+          568,
+          570,
+          572,
+          574,
+          576,
+          578,
+          580,
+          582,
+          584,
+          586,
+          588,
+          590,
+          592,
+          594,
+          596,
+          598
+        ],
+        "duplicates": {
+          "count": 0,
+          "positions": []
+        },
+        "drops": {
+          "count": 300,
+          "positions": [
+            {
+              "sourceFrame": 1,
+              "timelineFrame": 1
+            },
+            {
+              "sourceFrame": 3,
+              "timelineFrame": 2
+            },
+            {
+              "sourceFrame": 5,
+              "timelineFrame": 3
+            },
+            {
+              "sourceFrame": 7,
+              "timelineFrame": 4
+            },
+            {
+              "sourceFrame": 9,
+              "timelineFrame": 5
+            },
+            {
+              "sourceFrame": 11,
+              "timelineFrame": 6
+            },
+            {
+              "sourceFrame": 13,
+              "timelineFrame": 7
+            },
+            {
+              "sourceFrame": 15,
+              "timelineFrame": 8
+            },
+            {
+              "sourceFrame": 17,
+              "timelineFrame": 9
+            },
+            {
+              "sourceFrame": 19,
+              "timelineFrame": 10
+            },
+            {
+              "sourceFrame": 21,
+              "timelineFrame": 11
+            },
+            {
+              "sourceFrame": 23,
+              "timelineFrame": 12
+            },
+            {
+              "sourceFrame": 25,
+              "timelineFrame": 13
+            },
+            {
+              "sourceFrame": 27,
+              "timelineFrame": 14
+            },
+            {
+              "sourceFrame": 29,
+              "timelineFrame": 15
+            },
+            {
+              "sourceFrame": 31,
+              "timelineFrame": 16
+            },
+            {
+              "sourceFrame": 33,
+              "timelineFrame": 17
+            },
+            {
+              "sourceFrame": 35,
+              "timelineFrame": 18
+            },
+            {
+              "sourceFrame": 37,
+              "timelineFrame": 19
+            },
+            {
+              "sourceFrame": 39,
+              "timelineFrame": 20
+            },
+            {
+              "sourceFrame": 41,
+              "timelineFrame": 21
+            },
+            {
+              "sourceFrame": 43,
+              "timelineFrame": 22
+            },
+            {
+              "sourceFrame": 45,
+              "timelineFrame": 23
+            },
+            {
+              "sourceFrame": 47,
+              "timelineFrame": 24
+            },
+            {
+              "sourceFrame": 49,
+              "timelineFrame": 25
+            },
+            {
+              "sourceFrame": 51,
+              "timelineFrame": 26
+            },
+            {
+              "sourceFrame": 53,
+              "timelineFrame": 27
+            },
+            {
+              "sourceFrame": 55,
+              "timelineFrame": 28
+            },
+            {
+              "sourceFrame": 57,
+              "timelineFrame": 29
+            },
+            {
+              "sourceFrame": 59,
+              "timelineFrame": 30
+            },
+            {
+              "sourceFrame": 61,
+              "timelineFrame": 31
+            },
+            {
+              "sourceFrame": 63,
+              "timelineFrame": 32
+            },
+            {
+              "sourceFrame": 65,
+              "timelineFrame": 33
+            },
+            {
+              "sourceFrame": 67,
+              "timelineFrame": 34
+            },
+            {
+              "sourceFrame": 69,
+              "timelineFrame": 35
+            },
+            {
+              "sourceFrame": 71,
+              "timelineFrame": 36
+            },
+            {
+              "sourceFrame": 73,
+              "timelineFrame": 37
+            },
+            {
+              "sourceFrame": 75,
+              "timelineFrame": 38
+            },
+            {
+              "sourceFrame": 77,
+              "timelineFrame": 39
+            },
+            {
+              "sourceFrame": 79,
+              "timelineFrame": 40
+            },
+            {
+              "sourceFrame": 81,
+              "timelineFrame": 41
+            },
+            {
+              "sourceFrame": 83,
+              "timelineFrame": 42
+            },
+            {
+              "sourceFrame": 85,
+              "timelineFrame": 43
+            },
+            {
+              "sourceFrame": 87,
+              "timelineFrame": 44
+            },
+            {
+              "sourceFrame": 89,
+              "timelineFrame": 45
+            },
+            {
+              "sourceFrame": 91,
+              "timelineFrame": 46
+            },
+            {
+              "sourceFrame": 93,
+              "timelineFrame": 47
+            },
+            {
+              "sourceFrame": 95,
+              "timelineFrame": 48
+            },
+            {
+              "sourceFrame": 97,
+              "timelineFrame": 49
+            },
+            {
+              "sourceFrame": 99,
+              "timelineFrame": 50
+            },
+            {
+              "sourceFrame": 101,
+              "timelineFrame": 51
+            },
+            {
+              "sourceFrame": 103,
+              "timelineFrame": 52
+            },
+            {
+              "sourceFrame": 105,
+              "timelineFrame": 53
+            },
+            {
+              "sourceFrame": 107,
+              "timelineFrame": 54
+            },
+            {
+              "sourceFrame": 109,
+              "timelineFrame": 55
+            },
+            {
+              "sourceFrame": 111,
+              "timelineFrame": 56
+            },
+            {
+              "sourceFrame": 113,
+              "timelineFrame": 57
+            },
+            {
+              "sourceFrame": 115,
+              "timelineFrame": 58
+            },
+            {
+              "sourceFrame": 117,
+              "timelineFrame": 59
+            },
+            {
+              "sourceFrame": 119,
+              "timelineFrame": 60
+            },
+            {
+              "sourceFrame": 121,
+              "timelineFrame": 61
+            },
+            {
+              "sourceFrame": 123,
+              "timelineFrame": 62
+            },
+            {
+              "sourceFrame": 125,
+              "timelineFrame": 63
+            },
+            {
+              "sourceFrame": 127,
+              "timelineFrame": 64
+            },
+            {
+              "sourceFrame": 129,
+              "timelineFrame": 65
+            },
+            {
+              "sourceFrame": 131,
+              "timelineFrame": 66
+            },
+            {
+              "sourceFrame": 133,
+              "timelineFrame": 67
+            },
+            {
+              "sourceFrame": 135,
+              "timelineFrame": 68
+            },
+            {
+              "sourceFrame": 137,
+              "timelineFrame": 69
+            },
+            {
+              "sourceFrame": 139,
+              "timelineFrame": 70
+            },
+            {
+              "sourceFrame": 141,
+              "timelineFrame": 71
+            },
+            {
+              "sourceFrame": 143,
+              "timelineFrame": 72
+            },
+            {
+              "sourceFrame": 145,
+              "timelineFrame": 73
+            },
+            {
+              "sourceFrame": 147,
+              "timelineFrame": 74
+            },
+            {
+              "sourceFrame": 149,
+              "timelineFrame": 75
+            },
+            {
+              "sourceFrame": 151,
+              "timelineFrame": 76
+            },
+            {
+              "sourceFrame": 153,
+              "timelineFrame": 77
+            },
+            {
+              "sourceFrame": 155,
+              "timelineFrame": 78
+            },
+            {
+              "sourceFrame": 157,
+              "timelineFrame": 79
+            },
+            {
+              "sourceFrame": 159,
+              "timelineFrame": 80
+            },
+            {
+              "sourceFrame": 161,
+              "timelineFrame": 81
+            },
+            {
+              "sourceFrame": 163,
+              "timelineFrame": 82
+            },
+            {
+              "sourceFrame": 165,
+              "timelineFrame": 83
+            },
+            {
+              "sourceFrame": 167,
+              "timelineFrame": 84
+            },
+            {
+              "sourceFrame": 169,
+              "timelineFrame": 85
+            },
+            {
+              "sourceFrame": 171,
+              "timelineFrame": 86
+            },
+            {
+              "sourceFrame": 173,
+              "timelineFrame": 87
+            },
+            {
+              "sourceFrame": 175,
+              "timelineFrame": 88
+            },
+            {
+              "sourceFrame": 177,
+              "timelineFrame": 89
+            },
+            {
+              "sourceFrame": 179,
+              "timelineFrame": 90
+            },
+            {
+              "sourceFrame": 181,
+              "timelineFrame": 91
+            },
+            {
+              "sourceFrame": 183,
+              "timelineFrame": 92
+            },
+            {
+              "sourceFrame": 185,
+              "timelineFrame": 93
+            },
+            {
+              "sourceFrame": 187,
+              "timelineFrame": 94
+            },
+            {
+              "sourceFrame": 189,
+              "timelineFrame": 95
+            },
+            {
+              "sourceFrame": 191,
+              "timelineFrame": 96
+            },
+            {
+              "sourceFrame": 193,
+              "timelineFrame": 97
+            },
+            {
+              "sourceFrame": 195,
+              "timelineFrame": 98
+            },
+            {
+              "sourceFrame": 197,
+              "timelineFrame": 99
+            },
+            {
+              "sourceFrame": 199,
+              "timelineFrame": 100
+            },
+            {
+              "sourceFrame": 201,
+              "timelineFrame": 101
+            },
+            {
+              "sourceFrame": 203,
+              "timelineFrame": 102
+            },
+            {
+              "sourceFrame": 205,
+              "timelineFrame": 103
+            },
+            {
+              "sourceFrame": 207,
+              "timelineFrame": 104
+            },
+            {
+              "sourceFrame": 209,
+              "timelineFrame": 105
+            },
+            {
+              "sourceFrame": 211,
+              "timelineFrame": 106
+            },
+            {
+              "sourceFrame": 213,
+              "timelineFrame": 107
+            },
+            {
+              "sourceFrame": 215,
+              "timelineFrame": 108
+            },
+            {
+              "sourceFrame": 217,
+              "timelineFrame": 109
+            },
+            {
+              "sourceFrame": 219,
+              "timelineFrame": 110
+            },
+            {
+              "sourceFrame": 221,
+              "timelineFrame": 111
+            },
+            {
+              "sourceFrame": 223,
+              "timelineFrame": 112
+            },
+            {
+              "sourceFrame": 225,
+              "timelineFrame": 113
+            },
+            {
+              "sourceFrame": 227,
+              "timelineFrame": 114
+            },
+            {
+              "sourceFrame": 229,
+              "timelineFrame": 115
+            },
+            {
+              "sourceFrame": 231,
+              "timelineFrame": 116
+            },
+            {
+              "sourceFrame": 233,
+              "timelineFrame": 117
+            },
+            {
+              "sourceFrame": 235,
+              "timelineFrame": 118
+            },
+            {
+              "sourceFrame": 237,
+              "timelineFrame": 119
+            },
+            {
+              "sourceFrame": 239,
+              "timelineFrame": 120
+            },
+            {
+              "sourceFrame": 241,
+              "timelineFrame": 121
+            },
+            {
+              "sourceFrame": 243,
+              "timelineFrame": 122
+            },
+            {
+              "sourceFrame": 245,
+              "timelineFrame": 123
+            },
+            {
+              "sourceFrame": 247,
+              "timelineFrame": 124
+            },
+            {
+              "sourceFrame": 249,
+              "timelineFrame": 125
+            },
+            {
+              "sourceFrame": 251,
+              "timelineFrame": 126
+            },
+            {
+              "sourceFrame": 253,
+              "timelineFrame": 127
+            },
+            {
+              "sourceFrame": 255,
+              "timelineFrame": 128
+            },
+            {
+              "sourceFrame": 257,
+              "timelineFrame": 129
+            },
+            {
+              "sourceFrame": 259,
+              "timelineFrame": 130
+            },
+            {
+              "sourceFrame": 261,
+              "timelineFrame": 131
+            },
+            {
+              "sourceFrame": 263,
+              "timelineFrame": 132
+            },
+            {
+              "sourceFrame": 265,
+              "timelineFrame": 133
+            },
+            {
+              "sourceFrame": 267,
+              "timelineFrame": 134
+            },
+            {
+              "sourceFrame": 269,
+              "timelineFrame": 135
+            },
+            {
+              "sourceFrame": 271,
+              "timelineFrame": 136
+            },
+            {
+              "sourceFrame": 273,
+              "timelineFrame": 137
+            },
+            {
+              "sourceFrame": 275,
+              "timelineFrame": 138
+            },
+            {
+              "sourceFrame": 277,
+              "timelineFrame": 139
+            },
+            {
+              "sourceFrame": 279,
+              "timelineFrame": 140
+            },
+            {
+              "sourceFrame": 281,
+              "timelineFrame": 141
+            },
+            {
+              "sourceFrame": 283,
+              "timelineFrame": 142
+            },
+            {
+              "sourceFrame": 285,
+              "timelineFrame": 143
+            },
+            {
+              "sourceFrame": 287,
+              "timelineFrame": 144
+            },
+            {
+              "sourceFrame": 289,
+              "timelineFrame": 145
+            },
+            {
+              "sourceFrame": 291,
+              "timelineFrame": 146
+            },
+            {
+              "sourceFrame": 293,
+              "timelineFrame": 147
+            },
+            {
+              "sourceFrame": 295,
+              "timelineFrame": 148
+            },
+            {
+              "sourceFrame": 297,
+              "timelineFrame": 149
+            },
+            {
+              "sourceFrame": 299,
+              "timelineFrame": 150
+            },
+            {
+              "sourceFrame": 301,
+              "timelineFrame": 151
+            },
+            {
+              "sourceFrame": 303,
+              "timelineFrame": 152
+            },
+            {
+              "sourceFrame": 305,
+              "timelineFrame": 153
+            },
+            {
+              "sourceFrame": 307,
+              "timelineFrame": 154
+            },
+            {
+              "sourceFrame": 309,
+              "timelineFrame": 155
+            },
+            {
+              "sourceFrame": 311,
+              "timelineFrame": 156
+            },
+            {
+              "sourceFrame": 313,
+              "timelineFrame": 157
+            },
+            {
+              "sourceFrame": 315,
+              "timelineFrame": 158
+            },
+            {
+              "sourceFrame": 317,
+              "timelineFrame": 159
+            },
+            {
+              "sourceFrame": 319,
+              "timelineFrame": 160
+            },
+            {
+              "sourceFrame": 321,
+              "timelineFrame": 161
+            },
+            {
+              "sourceFrame": 323,
+              "timelineFrame": 162
+            },
+            {
+              "sourceFrame": 325,
+              "timelineFrame": 163
+            },
+            {
+              "sourceFrame": 327,
+              "timelineFrame": 164
+            },
+            {
+              "sourceFrame": 329,
+              "timelineFrame": 165
+            },
+            {
+              "sourceFrame": 331,
+              "timelineFrame": 166
+            },
+            {
+              "sourceFrame": 333,
+              "timelineFrame": 167
+            },
+            {
+              "sourceFrame": 335,
+              "timelineFrame": 168
+            },
+            {
+              "sourceFrame": 337,
+              "timelineFrame": 169
+            },
+            {
+              "sourceFrame": 339,
+              "timelineFrame": 170
+            },
+            {
+              "sourceFrame": 341,
+              "timelineFrame": 171
+            },
+            {
+              "sourceFrame": 343,
+              "timelineFrame": 172
+            },
+            {
+              "sourceFrame": 345,
+              "timelineFrame": 173
+            },
+            {
+              "sourceFrame": 347,
+              "timelineFrame": 174
+            },
+            {
+              "sourceFrame": 349,
+              "timelineFrame": 175
+            },
+            {
+              "sourceFrame": 351,
+              "timelineFrame": 176
+            },
+            {
+              "sourceFrame": 353,
+              "timelineFrame": 177
+            },
+            {
+              "sourceFrame": 355,
+              "timelineFrame": 178
+            },
+            {
+              "sourceFrame": 357,
+              "timelineFrame": 179
+            },
+            {
+              "sourceFrame": 359,
+              "timelineFrame": 180
+            },
+            {
+              "sourceFrame": 361,
+              "timelineFrame": 181
+            },
+            {
+              "sourceFrame": 363,
+              "timelineFrame": 182
+            },
+            {
+              "sourceFrame": 365,
+              "timelineFrame": 183
+            },
+            {
+              "sourceFrame": 367,
+              "timelineFrame": 184
+            },
+            {
+              "sourceFrame": 369,
+              "timelineFrame": 185
+            },
+            {
+              "sourceFrame": 371,
+              "timelineFrame": 186
+            },
+            {
+              "sourceFrame": 373,
+              "timelineFrame": 187
+            },
+            {
+              "sourceFrame": 375,
+              "timelineFrame": 188
+            },
+            {
+              "sourceFrame": 377,
+              "timelineFrame": 189
+            },
+            {
+              "sourceFrame": 379,
+              "timelineFrame": 190
+            },
+            {
+              "sourceFrame": 381,
+              "timelineFrame": 191
+            },
+            {
+              "sourceFrame": 383,
+              "timelineFrame": 192
+            },
+            {
+              "sourceFrame": 385,
+              "timelineFrame": 193
+            },
+            {
+              "sourceFrame": 387,
+              "timelineFrame": 194
+            },
+            {
+              "sourceFrame": 389,
+              "timelineFrame": 195
+            },
+            {
+              "sourceFrame": 391,
+              "timelineFrame": 196
+            },
+            {
+              "sourceFrame": 393,
+              "timelineFrame": 197
+            },
+            {
+              "sourceFrame": 395,
+              "timelineFrame": 198
+            },
+            {
+              "sourceFrame": 397,
+              "timelineFrame": 199
+            },
+            {
+              "sourceFrame": 399,
+              "timelineFrame": 200
+            },
+            {
+              "sourceFrame": 401,
+              "timelineFrame": 201
+            },
+            {
+              "sourceFrame": 403,
+              "timelineFrame": 202
+            },
+            {
+              "sourceFrame": 405,
+              "timelineFrame": 203
+            },
+            {
+              "sourceFrame": 407,
+              "timelineFrame": 204
+            },
+            {
+              "sourceFrame": 409,
+              "timelineFrame": 205
+            },
+            {
+              "sourceFrame": 411,
+              "timelineFrame": 206
+            },
+            {
+              "sourceFrame": 413,
+              "timelineFrame": 207
+            },
+            {
+              "sourceFrame": 415,
+              "timelineFrame": 208
+            },
+            {
+              "sourceFrame": 417,
+              "timelineFrame": 209
+            },
+            {
+              "sourceFrame": 419,
+              "timelineFrame": 210
+            },
+            {
+              "sourceFrame": 421,
+              "timelineFrame": 211
+            },
+            {
+              "sourceFrame": 423,
+              "timelineFrame": 212
+            },
+            {
+              "sourceFrame": 425,
+              "timelineFrame": 213
+            },
+            {
+              "sourceFrame": 427,
+              "timelineFrame": 214
+            },
+            {
+              "sourceFrame": 429,
+              "timelineFrame": 215
+            },
+            {
+              "sourceFrame": 431,
+              "timelineFrame": 216
+            },
+            {
+              "sourceFrame": 433,
+              "timelineFrame": 217
+            },
+            {
+              "sourceFrame": 435,
+              "timelineFrame": 218
+            },
+            {
+              "sourceFrame": 437,
+              "timelineFrame": 219
+            },
+            {
+              "sourceFrame": 439,
+              "timelineFrame": 220
+            },
+            {
+              "sourceFrame": 441,
+              "timelineFrame": 221
+            },
+            {
+              "sourceFrame": 443,
+              "timelineFrame": 222
+            },
+            {
+              "sourceFrame": 445,
+              "timelineFrame": 223
+            },
+            {
+              "sourceFrame": 447,
+              "timelineFrame": 224
+            },
+            {
+              "sourceFrame": 449,
+              "timelineFrame": 225
+            },
+            {
+              "sourceFrame": 451,
+              "timelineFrame": 226
+            },
+            {
+              "sourceFrame": 453,
+              "timelineFrame": 227
+            },
+            {
+              "sourceFrame": 455,
+              "timelineFrame": 228
+            },
+            {
+              "sourceFrame": 457,
+              "timelineFrame": 229
+            },
+            {
+              "sourceFrame": 459,
+              "timelineFrame": 230
+            },
+            {
+              "sourceFrame": 461,
+              "timelineFrame": 231
+            },
+            {
+              "sourceFrame": 463,
+              "timelineFrame": 232
+            },
+            {
+              "sourceFrame": 465,
+              "timelineFrame": 233
+            },
+            {
+              "sourceFrame": 467,
+              "timelineFrame": 234
+            },
+            {
+              "sourceFrame": 469,
+              "timelineFrame": 235
+            },
+            {
+              "sourceFrame": 471,
+              "timelineFrame": 236
+            },
+            {
+              "sourceFrame": 473,
+              "timelineFrame": 237
+            },
+            {
+              "sourceFrame": 475,
+              "timelineFrame": 238
+            },
+            {
+              "sourceFrame": 477,
+              "timelineFrame": 239
+            },
+            {
+              "sourceFrame": 479,
+              "timelineFrame": 240
+            },
+            {
+              "sourceFrame": 481,
+              "timelineFrame": 241
+            },
+            {
+              "sourceFrame": 483,
+              "timelineFrame": 242
+            },
+            {
+              "sourceFrame": 485,
+              "timelineFrame": 243
+            },
+            {
+              "sourceFrame": 487,
+              "timelineFrame": 244
+            },
+            {
+              "sourceFrame": 489,
+              "timelineFrame": 245
+            },
+            {
+              "sourceFrame": 491,
+              "timelineFrame": 246
+            },
+            {
+              "sourceFrame": 493,
+              "timelineFrame": 247
+            },
+            {
+              "sourceFrame": 495,
+              "timelineFrame": 248
+            },
+            {
+              "sourceFrame": 497,
+              "timelineFrame": 249
+            },
+            {
+              "sourceFrame": 499,
+              "timelineFrame": 250
+            },
+            {
+              "sourceFrame": 501,
+              "timelineFrame": 251
+            },
+            {
+              "sourceFrame": 503,
+              "timelineFrame": 252
+            },
+            {
+              "sourceFrame": 505,
+              "timelineFrame": 253
+            },
+            {
+              "sourceFrame": 507,
+              "timelineFrame": 254
+            },
+            {
+              "sourceFrame": 509,
+              "timelineFrame": 255
+            },
+            {
+              "sourceFrame": 511,
+              "timelineFrame": 256
+            },
+            {
+              "sourceFrame": 513,
+              "timelineFrame": 257
+            },
+            {
+              "sourceFrame": 515,
+              "timelineFrame": 258
+            },
+            {
+              "sourceFrame": 517,
+              "timelineFrame": 259
+            },
+            {
+              "sourceFrame": 519,
+              "timelineFrame": 260
+            },
+            {
+              "sourceFrame": 521,
+              "timelineFrame": 261
+            },
+            {
+              "sourceFrame": 523,
+              "timelineFrame": 262
+            },
+            {
+              "sourceFrame": 525,
+              "timelineFrame": 263
+            },
+            {
+              "sourceFrame": 527,
+              "timelineFrame": 264
+            },
+            {
+              "sourceFrame": 529,
+              "timelineFrame": 265
+            },
+            {
+              "sourceFrame": 531,
+              "timelineFrame": 266
+            },
+            {
+              "sourceFrame": 533,
+              "timelineFrame": 267
+            },
+            {
+              "sourceFrame": 535,
+              "timelineFrame": 268
+            },
+            {
+              "sourceFrame": 537,
+              "timelineFrame": 269
+            },
+            {
+              "sourceFrame": 539,
+              "timelineFrame": 270
+            },
+            {
+              "sourceFrame": 541,
+              "timelineFrame": 271
+            },
+            {
+              "sourceFrame": 543,
+              "timelineFrame": 272
+            },
+            {
+              "sourceFrame": 545,
+              "timelineFrame": 273
+            },
+            {
+              "sourceFrame": 547,
+              "timelineFrame": 274
+            },
+            {
+              "sourceFrame": 549,
+              "timelineFrame": 275
+            },
+            {
+              "sourceFrame": 551,
+              "timelineFrame": 276
+            },
+            {
+              "sourceFrame": 553,
+              "timelineFrame": 277
+            },
+            {
+              "sourceFrame": 555,
+              "timelineFrame": 278
+            },
+            {
+              "sourceFrame": 557,
+              "timelineFrame": 279
+            },
+            {
+              "sourceFrame": 559,
+              "timelineFrame": 280
+            },
+            {
+              "sourceFrame": 561,
+              "timelineFrame": 281
+            },
+            {
+              "sourceFrame": 563,
+              "timelineFrame": 282
+            },
+            {
+              "sourceFrame": 565,
+              "timelineFrame": 283
+            },
+            {
+              "sourceFrame": 567,
+              "timelineFrame": 284
+            },
+            {
+              "sourceFrame": 569,
+              "timelineFrame": 285
+            },
+            {
+              "sourceFrame": 571,
+              "timelineFrame": 286
+            },
+            {
+              "sourceFrame": 573,
+              "timelineFrame": 287
+            },
+            {
+              "sourceFrame": 575,
+              "timelineFrame": 288
+            },
+            {
+              "sourceFrame": 577,
+              "timelineFrame": 289
+            },
+            {
+              "sourceFrame": 579,
+              "timelineFrame": 290
+            },
+            {
+              "sourceFrame": 581,
+              "timelineFrame": 291
+            },
+            {
+              "sourceFrame": 583,
+              "timelineFrame": 292
+            },
+            {
+              "sourceFrame": 585,
+              "timelineFrame": 293
+            },
+            {
+              "sourceFrame": 587,
+              "timelineFrame": 294
+            },
+            {
+              "sourceFrame": 589,
+              "timelineFrame": 295
+            },
+            {
+              "sourceFrame": 591,
+              "timelineFrame": 296
+            },
+            {
+              "sourceFrame": 593,
+              "timelineFrame": 297
+            },
+            {
+              "sourceFrame": 595,
+              "timelineFrame": 298
+            },
+            {
+              "sourceFrame": 597,
+              "timelineFrame": 299
+            },
+            {
+              "sourceFrame": 599,
+              "timelineFrame": 300
+            }
+          ]
+        },
+        "maxAbsAlignmentErrorMs": 0,
+        "maxAbsAlignmentErrorFrames": 0,
+        "maxAbsAlignmentErrorTimelineFrame": null,
+        "endDriftMs": 0,
+        "endDriftFrames": 0,
+        "accumulatedErrorMs": 0,
+        "sourceDurationSeconds": 10.01,
+        "timelineDurationSeconds": 10.01,
+        "sourceFps": "59.94",
+        "timelineFps": "29.97"
+      },
+      "audio": {
+        "sampleRate": 48000,
+        "sourceSamples": 480480,
+        "timelineSamples": 480480,
+        "endSampleDelta": 0,
+        "endSampleMismatch": 0,
+        "toleranceSamples": 1602,
+        "sourceSamplesPerFrame": 800.8,
+        "timelineSamplesPerFrame": 1601.6,
+        "maxBoundaryMisalignmentSamples": 0.40000000002328306,
+        "maxBoundaryMisalignmentTimelineFrame": 164,
+        "status": "pass"
+      },
+      "checks": [
+        {
+          "id": "timecode",
+          "status": "error",
+          "message": "소스 시작 타임코드 오류 1건: DROPPED_FRAME_NUMBER",
+          "details": {
+            "errors": [
+              {
+                "code": "DROPPED_FRAME_NUMBER",
+                "message": "드롭프레임에서 존재하지 않는 번호입니다: \"00:02:00;03\" (59.94 DF는 10분 경계가 아닌 분 시작에서 4프레임을 건너뜁니다)",
+                "details": {
+                  "timecode": "00:02:00;03",
+                  "hours": 0,
+                  "minutes": 2,
+                  "seconds": 0,
+                  "frames": 3,
+                  "droppedPerMinute": 4
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "mapping.duplicates",
+          "status": "pass",
+          "message": "중복 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "mapping.drops",
+          "status": "warning",
+          "message": "누락 프레임 300개 발생(정책상 허용, 검수 권장)",
+          "details": {
+            "count": 300,
+            "allowed": true,
+            "positions": [
+              {
+                "sourceFrame": 1,
+                "timelineFrame": 1
+              },
+              {
+                "sourceFrame": 3,
+                "timelineFrame": 2
+              },
+              {
+                "sourceFrame": 5,
+                "timelineFrame": 3
+              },
+              {
+                "sourceFrame": 7,
+                "timelineFrame": 4
+              },
+              {
+                "sourceFrame": 9,
+                "timelineFrame": 5
+              },
+              {
+                "sourceFrame": 11,
+                "timelineFrame": 6
+              },
+              {
+                "sourceFrame": 13,
+                "timelineFrame": 7
+              },
+              {
+                "sourceFrame": 15,
+                "timelineFrame": 8
+              },
+              {
+                "sourceFrame": 17,
+                "timelineFrame": 9
+              },
+              {
+                "sourceFrame": 19,
+                "timelineFrame": 10
+              },
+              {
+                "sourceFrame": 21,
+                "timelineFrame": 11
+              },
+              {
+                "sourceFrame": 23,
+                "timelineFrame": 12
+              },
+              {
+                "sourceFrame": 25,
+                "timelineFrame": 13
+              },
+              {
+                "sourceFrame": 27,
+                "timelineFrame": 14
+              },
+              {
+                "sourceFrame": 29,
+                "timelineFrame": 15
+              },
+              {
+                "sourceFrame": 31,
+                "timelineFrame": 16
+              },
+              {
+                "sourceFrame": 33,
+                "timelineFrame": 17
+              },
+              {
+                "sourceFrame": 35,
+                "timelineFrame": 18
+              },
+              {
+                "sourceFrame": 37,
+                "timelineFrame": 19
+              },
+              {
+                "sourceFrame": 39,
+                "timelineFrame": 20
+              }
+            ]
+          }
+        },
+        {
+          "id": "drift",
+          "status": "pass",
+          "message": "누적 오차 허용 범위 내: 끝 드리프트 0.0000ms, 최대 정렬 오차 0.0000ms (허용 1프레임)",
+          "details": {
+            "endDriftMs": 0,
+            "endDriftFrames": 0,
+            "maxAbsAlignmentErrorMs": 0,
+            "maxAbsAlignmentErrorFrames": 0,
+            "toleranceFrames": 1,
+            "exceeded": false
+          }
+        },
+        {
+          "id": "audio.boundary",
+          "status": "pass",
+          "message": "오디오 샘플 경계 일치: 480480샘플 (48000Hz)",
+          "details": {
+            "sourceSamples": 480480,
+            "timelineSamples": 480480,
+            "endSampleDelta": 0,
+            "endSampleMismatch": 0,
+            "toleranceSamples": 1602,
+            "maxBoundaryMisalignmentSamples": 0.40000000002328306
+          }
+        }
+      ],
+      "status": "error",
+      "recommendedPlan": {
+        "mappingMode": "drop",
+        "strategy": "nearest",
+        "expectedDuplicateFrames": 0,
+        "expectedDroppedFrames": 300,
+        "accumulatedErrorMs": 0,
+        "maxAlignmentErrorMs": 0,
+        "audioSampleDelta": 0,
+        "audioToleranceSamples": 1602,
+        "verdict": "error",
+        "action": "fix",
+        "notes": [
+          "소스 시작 타임코드 오류를 수정한 뒤 재검사하세요.",
+          "타임라인이 소스보다 느려 300개 소스 프레임이 누락됩니다(drop)."
+        ]
+      }
+    },
+    {
+      "id": "D",
+      "label": "25 NDF인데 ; 구분자 사용",
+      "source": {
+        "fps": {
+          "id": "25",
+          "label": "25",
+          "num": 25,
+          "den": 1,
+          "actual": 25,
+          "nominal": 25,
+          "supportsDropFrame": false
+        },
+        "dropFrame": false,
+        "startTimecode": "00:00:01;00",
+        "startTimecodeCanonical": null,
+        "startFrame": null,
+        "lengthFrames": 25,
+        "durationSeconds": 1,
+        "durationMs": 1000
+      },
+      "timelinePlacement": {
+        "startFrame": 900,
+        "endFrame": 930,
+        "durationFrames": 30,
+        "startTimecode": "00:00:30;00",
+        "endTimecode": "00:00:31;00",
+        "explicitStart": false,
+        "errors": []
+      },
+      "timecode": {
+        "valid": false,
+        "canonical": null,
+        "frame": null,
+        "dropFrame": false,
+        "errors": [
+          {
+            "code": "SEPARATOR_MISMATCH",
+            "message": "비드롭프레임 타임코드는 ':' 구분자가 필요합니다: \"00:00:01;00\"",
+            "details": {
+              "expected": ":",
+              "actual": ";",
+              "dropFrame": false
+            }
+          }
+        ]
+      },
+      "mapping": {
+        "strategy": "nearest",
+        "mode": "duplicate",
+        "rateRelation": "faster",
+        "sourceFrames": 25,
+        "timelineFrames": 30,
+        "timelineToSource": [
+          0,
+          1,
+          2,
+          3,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          23,
+          24
+        ],
+        "duplicates": {
+          "count": 5,
+          "positions": [
+            {
+              "timelineFrame": 4,
+              "sourceFrame": 3
+            },
+            {
+              "timelineFrame": 10,
+              "sourceFrame": 8
+            },
+            {
+              "timelineFrame": 16,
+              "sourceFrame": 13
+            },
+            {
+              "timelineFrame": 22,
+              "sourceFrame": 18
+            },
+            {
+              "timelineFrame": 28,
+              "sourceFrame": 23
+            }
+          ]
+        },
+        "drops": {
+          "count": 0,
+          "positions": []
+        },
+        "maxAbsAlignmentErrorMs": 19.900000000000002,
+        "maxAbsAlignmentErrorFrames": 0.5964035964035964,
+        "maxAbsAlignmentErrorTimelineFrame": 3,
+        "endDriftMs": 0.9999999999998899,
+        "endDriftFrames": 0.02997002997002667,
+        "accumulatedErrorMs": 0.9999999999998899,
+        "sourceDurationSeconds": 1,
+        "timelineDurationSeconds": 1.001,
+        "sourceFps": "25",
+        "timelineFps": "29.97"
+      },
+      "audio": {
+        "sampleRate": 48000,
+        "sourceSamples": 48000,
+        "timelineSamples": 48048,
+        "endSampleDelta": 48,
+        "endSampleMismatch": 48,
+        "toleranceSamples": 1602,
+        "sourceSamplesPerFrame": 1920,
+        "timelineSamplesPerFrame": 1601.6,
+        "maxBoundaryMisalignmentSamples": 0.4000000000014552,
+        "maxBoundaryMisalignmentTimelineFrame": 11,
+        "status": "warning"
+      },
+      "checks": [
+        {
+          "id": "timecode",
+          "status": "error",
+          "message": "소스 시작 타임코드 오류 1건: SEPARATOR_MISMATCH",
+          "details": {
+            "errors": [
+              {
+                "code": "SEPARATOR_MISMATCH",
+                "message": "비드롭프레임 타임코드는 ':' 구분자가 필요합니다: \"00:00:01;00\"",
+                "details": {
+                  "expected": ":",
+                  "actual": ";",
+                  "dropFrame": false
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "mapping.duplicates",
+          "status": "warning",
+          "message": "중복 프레임 5개 발생(정책상 허용, 검수 권장)",
+          "details": {
+            "count": 5,
+            "allowed": true,
+            "positions": [
+              {
+                "timelineFrame": 4,
+                "sourceFrame": 3
+              },
+              {
+                "timelineFrame": 10,
+                "sourceFrame": 8
+              },
+              {
+                "timelineFrame": 16,
+                "sourceFrame": 13
+              },
+              {
+                "timelineFrame": 22,
+                "sourceFrame": 18
+              },
+              {
+                "timelineFrame": 28,
+                "sourceFrame": 23
+              }
+            ]
+          }
+        },
+        {
+          "id": "mapping.drops",
+          "status": "pass",
+          "message": "누락 프레임 없음",
+          "details": {
+            "count": 0,
+            "allowed": true,
+            "positions": []
+          }
+        },
+        {
+          "id": "drift",
+          "status": "pass",
+          "message": "누적 오차 허용 범위 내: 끝 드리프트 1.0000ms, 최대 정렬 오차 19.9000ms (허용 1프레임)",
+          "details": {
+            "endDriftMs": 0.9999999999998899,
+            "endDriftFrames": 0.02997002997002667,
+            "maxAbsAlignmentErrorMs": 19.900000000000002,
+            "maxAbsAlignmentErrorFrames": 0.5964035964035964,
+            "toleranceFrames": 1,
+            "exceeded": false
+          }
+        },
+        {
+          "id": "audio.boundary",
+          "status": "warning",
+          "message": "오디오 끝 샘플 어긋남 48샘플 (소스 48000 vs 타임라인 48048, 허용 1602샘플)",
+          "details": {
+            "sourceSamples": 48000,
+            "timelineSamples": 48048,
+            "endSampleDelta": 48,
+            "endSampleMismatch": 48,
+            "toleranceSamples": 1602,
+            "maxBoundaryMisalignmentSamples": 0.4000000000014552
+          }
+        }
+      ],
+      "status": "error",
+      "recommendedPlan": {
+        "mappingMode": "duplicate",
+        "strategy": "nearest",
+        "expectedDuplicateFrames": 5,
+        "expectedDroppedFrames": 0,
+        "accumulatedErrorMs": 0.9999999999998899,
+        "maxAlignmentErrorMs": 19.900000000000002,
+        "audioSampleDelta": 48,
+        "audioToleranceSamples": 1602,
+        "verdict": "error",
+        "action": "fix",
+        "notes": [
+          "소스 시작 타임코드 오류를 수정한 뒤 재검사하세요.",
+          "타임라인이 소스보다 빨라 5개 타임라인 프레임에서 소스 프레임이 반복됩니다(nearest/duplicate).",
+          "클립 끝 오디오 샘플이 48샘플 어긋납니다(허용 1602샘플)."
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "totalClips": 4,
+    "pass": 1,
+    "warning": 0,
+    "error": 3,
+    "overallStatus": "error",
+    "totalSourceFrames": 1225,
+    "totalTimelineFrames": 930,
+    "totalDuplicates": 5,
+    "totalDrops": 300,
+    "totalErrorChecks": 3,
+    "totalWarningChecks": 3
+  }
+}

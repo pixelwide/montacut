@@ -1,0 +1,38 @@
+{
+  "projectId": "synthetic-latest-corrupt-fallback",
+  "lastManualSaveRevision": 9,
+  "supportedSchemaVersions": [1, 2],
+  "policy": { "keepRecent": 5, "minIntervalMinutes": 30 },
+  "snapshots": [
+    {
+      "id": "fallback-001",
+      "createdAt": "2026-12-16T09:10:00Z",
+      "projectRevision": 9,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 118000,
+      "referencedMediaCount": 2,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "fallback-002",
+      "createdAt": "2026-12-16T09:20:00Z",
+      "projectRevision": 10,
+      "schemaVersion": 2,
+      "checksumMatches": true,
+      "sizeBytes": 122000,
+      "referencedMediaCount": 2,
+      "missingMediaCount": 0
+    },
+    {
+      "id": "fallback-003-latest-corrupt",
+      "createdAt": "2026-12-16T09:30:00Z",
+      "projectRevision": 11,
+      "schemaVersion": 2,
+      "checksumMatches": false,
+      "sizeBytes": 123000,
+      "referencedMediaCount": 2,
+      "missingMediaCount": 0
+    }
+  ]
+}
