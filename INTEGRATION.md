@@ -1,3 +1,27 @@
+# 몬타컷 통합 배치 EJ — 본체 연결 지점
+
+기준: 배치 EI(`cb/integrate-20261220-ei`, HEAD `3e334b10440f88a4b5ed53baf66cdc54391f2a2a`, EI 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 264개 구조를 그대로 승계했다.
+- `src/modules/` **264**개 엔트리, `src/index.mjs` **264**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **266**개 엔트리(`*.test.mjs` 239개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **264**개 문서.
+- 본체 연결 지점은 아래 배치 EI·EH·EG·EF·EE·ED·EC·EB·EA·DZ·DY·DX·DW·DV·DU·DT·DS·DR·DQ·DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표와 각 `docs/modules/<문서>`의 원본 계약을 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- EI 검수(`monta-review-batch-ei`, 2026-12-20 08:15) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 3)이라 EI 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 기존 모듈의 아이콘 버튼·짧은 배지·메뉴와 작업 흐름을 그대로 유지한다.
+
+## 배치 EJ 신규 모듈 (0개)
+
+- EI 이후 완료된 신규 모듈이 없어 추가 모듈·네임스페이스·문서가 없다. `src/index.mjs` export 264개와 `tests/index.test.mjs` 네임스페이스 목록 264개를 그대로 유지한다.
+
+### 배치 EJ 확인 사항
+
+- **신규 통합 0개**: EI 보고서 커밋(`3e334b1`, 2026-12-20 08:13:49 +0900) 이후 실행 시점(2026-12-20 08:16)까지 `~/cb-work/`에서 수정된 모듈 소스·테스트·데이터 파일(`*.mjs`/`*.js`/`*.json`/`*.md`/`*.py`, 통합·검수 저장소·프롬프트·로그 제외)은 0개다. 같은 기간 갱신된 최상위 디렉토리는 `logs/`, `prompts/`, `monta-review-batch-ei/`(EI 독립 검수, 모듈 아님), `monta-integrate-batch-ej/`(본 배치)뿐이다.
+- **EI 검수 지적 수정 커밋 없음**: `monta-review-batch-ei` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 3건은 조치 불요)이라 EI 기준선 이후 추가 수정 커밋이 없다. EI 브랜치 HEAD는 `3e334b1`이며 작업 트리 clean이다.
+- **기존 통합분 재통합 제외**: A~EI 누적 264개 모듈(`aiEditPlanPreview` 포함)은 재통합하지 않는다.
+- **제외 사유**: 미완료 신규 모듈 없음. 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음.
+- **본체 연결 지점**: 신규 모듈이 없어 EI까지의 연결 지점(특히 `aiEditPlanPreview`의 `createEditPlan` → `buildEditPlanView` → 승인/제외 → `getExecutableEditPlanSteps` → `createEditPlanCheckpointRequest` → `history-panel`의 `pushCommand` → `markEditPlanStepExecuted`/`markEditPlanStepFailed`)을 그대로 유지한다. 자세한 계약은 아래 배치 EI·EH·EE 절과 `docs/modules/ai-edit-plan-preview-ui.md`를 따른다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 EI — 본체 연결 지점
 
 기준: 배치 EH(`cb/integrate-20261220-eh`, HEAD `be50d4358e30f06f04347349df20c19b776d0944`, EH 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 264개 구조를 그대로 승계했다.
