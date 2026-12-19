@@ -72,6 +72,7 @@ const namespaces = [
   'cropTransform',
   'denoise',
   'detachAudio',
+  'effectFavoritesRecent',
   'effectStackPanel',
   'emptyProjectImportCta',
   'exportAudioOnlyFormat',
@@ -1095,6 +1096,25 @@ test('denoise namespace exports module API', () => {
 test('detachAudio namespace exports module API', () => {
   const M = index.detachAudio;
   assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('effectFavoritesRecent namespace tracks favorites and recent effects', () => {
+  const M = index.effectFavoritesRecent;
+  let state = M.createEffectPanelState({ recentLimit: 2 });
+  state = M.toggleEffectFavorite(state, 'fx-glow');
+  state = M.recordRecentEffect(state, 'fx-zoom');
+  state = M.recordRecentEffect(state, 'fx-glow');
+  state = M.recordRecentEffect(state, 'fx-shake');
+  assert.deepEqual(state.favorites, ['fx-glow']);
+  assert.deepEqual(state.recent, ['fx-shake', 'fx-glow']);
+  state = M.setFavoritesOnlyFilter(state, true);
+  const view = M.buildEffectPanelView([
+    { id: 'fx-zoom', name: 'Zoom', category: 'motion', kind: 'effect' },
+    { id: 'fx-glow', name: 'Glow', category: 'color', kind: 'effect' },
+    { id: 'fx-shake', name: 'Shake', category: 'motion', kind: 'effect' },
+  ], state);
+  assert.deepEqual(view.visible.map((item) => item.id), ['fx-glow']);
+  assert.equal(view.recentSection.count, 2);
 });
 
 test('effectStackPanel namespace exports module API', () => {

@@ -301,3 +301,6 @@ export * as proxyToggleQuality from './modules/monta-proxy-toggle-quality-ui.mjs
 
 // Batch CI integration: completed module not present in A~CH.
 export * as textClipInlineEdit from './modules/monta-text-clip-inline-edit-ui.mjs';
+
+// Batch DH integration: completed module not present in A~DG.
+export * as effectFavoritesRecent from './modules/effect-favorites-recent-ui.mjs';

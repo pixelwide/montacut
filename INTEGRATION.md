@@ -1,3 +1,41 @@
+# 몬타컷 통합 배치 DH — 본체 연결 지점
+
+기준: 배치 DG(`cb/integrate-20261220-dg`, HEAD `3cdca03`, DG 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 완료된 신규 모듈 1개(효과 즐겨찾기·최근 사용 UI)를 중복 없이 합쳤다.
+- `src/modules/` **256**개 엔트리, `src/index.mjs` **256**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **258**개 엔트리(`*.test.mjs` 231개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **256**개 문서.
+- 본체 연결 지점은 아래 배치 DH 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DG 검수(`monta-review-batch-dg`, 2026-12-20 02:12) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 3)이라 DG 검수 지적 수정 커밋은 없다. 비차단 참고 3의 다음 배치(DH) 인계 후보 `monta-effect-favorites-recent-ui-prep`를 이번 배치에서 통합했다.
+- 아이콘 중심 심플 UI 원칙에 따라 효과 패널의 즐겨찾기·최근 사용·즐겨찾기만 보기 필터는 `star`/`star-filled`/`clock`/`star-filter` 아이콘과 짧은 라벨·뱃지로 연결한다.
+
+## 배치 DH 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `effectFavoritesRecent` | `src/modules/effect-favorites-recent-ui.mjs` | `docs/modules/effect-favorites-recent-ui.md` |
+
+### 효과 즐겨찾기·최근 사용 UI (`effectFavoritesRecent`)
+
+- **상태 계약**: `createEffectPanelState(initial?)`가 `{ version: 1, favorites, recent, recentLimit, favoritesOnly, usage }`를 정규화·동결 반환한다. `recentLimit` 기본 8, 0~50 정수. 모든 전이는 입력을 변경하지 않고 동결된 새 상태를 반환한다.
+- **즐겨찾기**: `toggleEffectFavorite(state, id)`, `setEffectFavorite(state, id, bool)`, `isEffectFavorite(state, id)`. 빈/비문자열 id는 `EffectPanelStateError` `INVALID_EFFECT_ID`.
+- **최근 사용**: `recordRecentEffect(state, id)`는 최신 사용을 index 0으로 올리고 중복 제거·`recentLimit` 상한 적용, `clearRecentEffects(state)`는 최근만 비운다. `resolveRecentEffects(state, effects)`는 없는 id를 `missingIds`로 보고한다.
+- **필터·조회**: `setFavoritesOnlyFilter`/`toggleFavoritesOnlyFilter`로 즐겨찾기만 보기 상태를 전환하고, `queryEffectPanelEffects(presets, state, opts)`가 기존 프리셋 카탈로그의 검색·카테고리·종류·정렬을 그대로 재사용한다.
+- **아이콘 중심 뷰**: `buildEffectPanelView(presets, state, opts)`가 `favoritesOnlyToggle`(아이콘/aria), `recentSection`(clock), `favoritesSection`(star), `visible`, `counts`, `isEmpty`를 반환한다. 텍스트 위주 목록 대신 아이콘 섹션·짧은 라벨·카운트로 패널을 구성한다.
+- **저장/복원·AI**: `serializeEffectPanelState`/`deserializeEffectPanelState`(v1, 손상/버전 오류 코드), `applyEffectPanelRecipe(state, recipe)`(`favorite.toggle`, `favorite.set`, `recent.record`, `recent.clear`, `filter.favoritesOnly.set`, `filter.favoritesOnly.toggle`).
+- **기존 모듈 재사용·의존 스크립트**: 기존 `monta-effect-preset-favorites-ui`의 `createPresetCatalog`·`normalizeState`를 재사용한다. 본체 원본 `scripts/monta-effect-preset-favorites-ui/monta-effect-preset-favorites-ui.mjs`와 바이트 동일한 파일을 통합 저장소 `scripts/monta-effect-preset-favorites-ui/`에 복사하고 모듈의 상대 import 경로 1곳만 `../../scripts/monta-effect-preset-favorites-ui/monta-effect-preset-favorites-ui.mjs`로 조정했다. 의존 스크립트 테스트 8개도 `tests/monta-effect-preset-favorites-ui.test.mjs`로 함께 검증한다. 기존 `effectStackPanel`(이펙트 스택 파라미터/히스토리)과 역할이 겹치지 않는다.
+- **플랫폼 경계**: 모듈 본문에 경로·인코더·단축키·OS 분기 코드가 없다(플랫폼 의존 0, 맥 전용 부분 0). 상대 import 경로 1곳만 저장소 구조에 맞춘다. Windows·Linux 빌드·테스트는 수행하지 않았다.
+- **본체 연결 지점**: `src/components/editor/EffectsPanel.svelte`에서 패널 상태를 `createEffectPanelState(saved)`로 초기화하고 `buildEffectPanelView`의 아이콘 섹션·토글을 렌더한다. 실제 효과 적용 성공 시 `recordRecentEffect(state, id)`만 반영하고, 패널 UI 상태 전용 저장 키(예: `montacut-effect-panel-ui`)에 `serializeEffectPanelState` 문자열을 저장/복원한다. AI/API는 `applyEffectPanelRecipe`로 일괄 지시한다. 상세 매핑은 `docs/modules/effect-favorites-recent-ui.md`의 "본체 연결 지점" 절을 따른다.
+
+### 배치 DH 확인 사항
+
+- **신규 통합 1개**: DG 보고서 커밋(`3cdca03`, 2026-12-20 02:03:08) 이후 완료된 `monta-effect-favorites-recent-ui-prep`(02:08~02:10 생성, 자체 테스트 19/19 통과·로그 `EXIT:0`)을 `effectFavoritesRecent`로 통합했다. 원본 모듈·테스트는 import 경로 외 바이트 동일하다.
+- **DG 검수 인계 후보**: DG 독립 검수 보고서 비차단 참고 3에서 다음 배치(DH) 인계 후보로 명시된 단위다.
+- **중복 확인**: 기존 `effectStackPanel`은 이펙트 스택 파라미터/히스토리, `monta-effect-preset-favorites-ui`는 프리셋 카탈로그·사용 빈도·정렬을 소유한다. 이 모듈은 효과 패널 목록의 즐겨찾기 토글·최근 사용·즐겨찾기만 보기 UI 상태만 담당해 직접 겹치지 않는다. export 이름 `effectFavoritesRecent`·파일 경로 충돌 없음, 공개 export 20개는 다른 모듈 선언과 겹침 0.
+- **제외 사유**: DG 이후 맥2 `~/cb-work/`에서 새로 완료된 다른 모듈 후보는 없다. 미완료로 남은 신규 모듈 후보도 없다. 기존 `failed` 표시 단위는 모두 기통합·중복·빈 디렉토리로 정리돼 있다. A~DG 누적 255개 모듈은 재통합하지 않는다.
+- **본체 연결 지점 변화**: 기존 255개 export·테스트 목록을 유지하고 `effectFavoritesRecent` 1개를 추가했다(`src/index.mjs`, `tests/index.test.mjs`). 의존 스크립트 1개와 그 테스트를 추가했다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DG — 본체 연결 지점
 
 기준: 배치 DF(`cb/integrate-20261220-df`, HEAD `a646f53`, DF 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 255개 구조를 그대로 승계했다.
