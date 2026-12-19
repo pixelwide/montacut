@@ -238,6 +238,7 @@ const namespaces = [
   'timelineFindClip',
   'timelineGapClose',
   'timelineGapFindNav',
+  'timelineHealthWarning',
   'timelineLoopPlayback',
   'timelineMarkerChapter',
   'timelineMarqueeSelect',
@@ -1957,4 +1958,25 @@ test('backgroundRemove namespace plans subject separation, queue lifecycle, appl
   const undone = M.undoBackgroundRemove(applied.state);
   assert.equal(undone.ok, true);
   assert.equal(undone.state.clips[0].backgroundRemove, null);
+});
+
+test('timelineHealthWarning namespace builds icon-centric warnings and gates export', () => {
+  const M = index.timelineHealthWarning;
+  let state = M.createTimelineHealthWarningState({
+    warnings: [
+      { type: 'gap', trackId: 'v1', start: 1000, end: 1600, clipId: 'c-gap' },
+      { type: 'offline-media', trackId: 'v2', start: 7000, end: 8000, clipId: 'c-offline', sourcePath: 'media/a.mov' },
+    ],
+  });
+  const view = M.buildTimelineHealthWarningView(state);
+  assert.equal(view.kind, M.TIMELINE_HEALTH_WARNING_VIEW_KIND);
+  assert.ok(Array.isArray(view.rows));
+  assert.equal(view.rows.length, 2);
+  const blocked = M.evaluateTimelineHealthExport(state);
+  assert.equal(blocked.canExport, false);
+  const offlineId = state.warnings.find((w) => w.type === 'offline-media').id;
+  state = M.ignoreWarning(state, offlineId);
+  assert.equal(M.evaluateTimelineHealthExport(state).canExport, true);
+  const requested = M.requestPlayheadMove(state, state.warnings[0].id);
+  assert.equal(requested.playheadRequest.position, 1000);
 });

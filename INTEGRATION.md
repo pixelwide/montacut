@@ -1,3 +1,52 @@
+# 몬타컷 통합 배치 DY — 본체 연결 지점
+
+기준: 배치 DX(`cb/integrate-20261220-dx`, HEAD `3c5e7e3`, DX 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(타임라인 건강 점검 경고 목록 UI)를 중복 없이 통합했다.
+- `src/modules/` **262**개 엔트리, `src/index.mjs` **262**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **264**개 엔트리(`*.test.mjs` 237개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **262**개 문서.
+- 본체 연결 지점은 아래 배치 DY 표와 `docs/modules/timeline-health-warning-ui.md`의 원본 계약, 이어지는 배치 DX·DW·DV·DU·DT·DS·DR·DQ·DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- DX 검수(`monta-review-batch-dx`, 2026-12-20 06:18) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 2)이라 DX 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 신규 모듈도 경고 종류·심각도·상태·내보내기 판정을 아이콘·배지·짧은 시간 라벨 중심 뷰(`buildTimelineHealthWarningView`)로 노출한다.
+
+## 배치 DY 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `timelineHealthWarning` | `src/modules/timeline-health-warning-ui.mjs` (단일 파일, 공개 export 49개) | `docs/modules/timeline-health-warning-ui.md` |
+
+### 배치 DY 신규 모듈 본체 연결 지점
+
+1. **타임라인/경고 목록 UI (`TimelineDom.svelte`, `EditorShell.svelte`)**
+   - 점검 결과를 `createTimelineHealthWarningState(input)`에 전달하거나 재점검 시 `recheckTimelineHealthWarnings(state, input)` 호출.
+   - 경고 목록 렌더는 `buildTimelineHealthWarningView(state).rows`의 아이콘·배지·시간 라벨 사용. 행 클릭 → `requestPlayheadMove(state, warningId)` 후 `playheadRequest.position`/`trackId`로 플레이헤드 이동, 처리 후 `clearPlayheadRequest(state)`.
+2. **필터/집계 바 (`TimelineDom.svelte`, `InspectorPanel.svelte`)**
+   - 종류/심각도 칩 클릭 → `toggleWarningFilterType`/`toggleWarningFilterSeverity` 또는 `setWarningFilter`. 칩 배지 개수는 `view.typeFilters[].count`/`activeCount`, `view.severityFilters[]` 사용.
+3. **경고 행 표시/무시/해결**
+   - 무시/해결 아이콘 토글 → `ignoreWarning`/`resolveWarning`/`unignoreWarning`/`unresolveWarning`/`clearWarningMark`. 상태 아이콘은 `view.rows[].statusIcon`, 선택 표시는 `selected` 사용. 무시/해결은 상호 배타이며 재점검 시 같은 `key`의 `marks`를 유지한다.
+4. **내보내기 모달 (`ExportModal.svelte`, `u08Export.ts`)**
+   - 내보내기 버튼 활성/차단 표시는 `evaluateTimelineHealthExport(state)`의 `canExport`/`status`/`icon`/`blockingWarningIds` 사용. 차단 시 차단 경고 id 목록을 경고 목록 필터(`setWarningFilter`)와 연결해 바로 보여준다.
+5. **저장/복원·실행 취소**
+   - `serializeTimelineHealthWarningState(state)` 저장, 복원 시 `deserializeTimelineHealthWarningState`. 상태 전이는 모두 새 객체를 반환하므로 호스트 실행 취소 스택에 이전 state 참조를 push할 수 있다.
+6. **AI/API·MCP**
+   - `runTimelineHealthOperation({ operation: 'montacut.timeline.healthWarnings', input|state, command|recipe|query })` 또는 `executeTimelineHealthCommand`/`runTimelineHealthRecipe`/`queryTimelineHealthWarnings` 호출. 조회는 `queryTimelineHealthWarnings(state, { types, severities, status, sortBy })`, 판정은 `evaluateTimelineHealthExport(state)`로 UI와 동일한 순수 경계를 공유한다.
+7. **기존 모듈 재사용 (중복 구현 없음)**
+   - 빈 구간 찾기 `monta-timeline-gap-find-nav-ui-prep.mjs`의 `findGaps`/`formatTime`을 재사용한다(갭 검출 규칙을 다시 구현하지 않음).
+   - 내보내기 사전 점검 `monta-export-preflight-missing-media-ui-prep.mjs`의 `evaluatePreflight`를 재사용한다(오프라인/누락 미디어 판정을 다시 구현하지 않음).
+   - 두 기존 모듈은 통합 저장소의 `src/modules/monta-timeline-gap-find-nav-ui-prep.mjs`·`src/modules/monta-export-preflight-missing-media-ui-prep.mjs`와 바이트 동일하며 상대 import가 그대로 동작한다. 기존 export를 재수출하지 않는다.
+8. **플랫폼 경계**
+   - OS 분기·경로 API·타이머·파일 시스템·인코더·DOM 의존 없는 순수 ESM이며 맥 전용 코드가 없다. 경로 표시·파일 접근·플레이어 이동·단축키는 호스트 어댑터로 위임한다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+### 배치 DY 확인 사항
+
+- **신규 통합 1개**: DX 보고서 커밋(`3c5e7e3`, 2026-12-20 06:03:55) 이후 실행 시점까지 `~/cb-work/`에서 완료된 신규 모듈은 `monta-timeline-health-warning-ui-prep`(완료 06:37, 원본 로그 말미 `EXIT:0`, `tests/node-test.log` 28/28 통과) 1개다. 다른 신규 모듈 디렉토리·소스 파일은 없다.
+- **DX 검수 지적 수정 커밋 없음**: `monta-review-batch-dx` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 2건은 조치 불요)이라 DX 기준선 이후 추가 수정 커밋이 없다. DX 브랜치 HEAD는 `3c5e7e3`이며 작업 트리 clean이다.
+- **중복 구현 없음**: 신규 모듈은 기존 `timelineGapFindNav`·`exportPreflightMissingMedia`의 계산·검증을 재사용하고 재수출하지 않는다. `src/index.mjs` export 이름·파일명 충돌 0건.
+- **기존 통합분 재통합 제외**: A~DX 누적 261개 모듈과 기존 통합분(`backgroundRemove`, `audioStemExport`, `transcriptTextEditRipple`, `clipReplaceTake`, `clipReplace`, `sceneCutReview`, `sceneDetectSplit`, `effectFavoritesRecent`, `textClipInlineEdit`, `clipColorLabelBatch`, `thumbnailCacheRegen`, `clipRename`, `timelineLoopPlayback`, `timelineAbLoopRange`, `timelineThumbWave2`)은 재통합하지 않는다.
+- **제외 사유**: 미완료 신규 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음(신규 후보 자체가 `EXIT:0` 완료). 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다.
+- **본체 연결 지점 추가**: `src/index.mjs`에 `timelineHealthWarning` 네임스페이스 1개를 추가하고 `tests/index.test.mjs` 네임스페이스 목록·통합 테스트를 맞췄다. 나머지 기존 export 261개는 그대로 유지한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 DX — 본체 연결 지점
 
 기준: 배치 DW(`cb/integrate-20261220-dw`, HEAD `c73d456`, DW 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 261개 구조를 그대로 승계했다.
