@@ -280,3 +280,8 @@ export * as timelineMarqueeSelect from './modules/timeline-marquee-select.mjs';
 // Batch BQ integration: completed modules not present in A~BP.
 export * as mediaPoolFolderOrganize from './modules/media-pool-folder-organize.mjs';
 export * as previewZoomPan from './modules/preview-zoom-pan.mjs';
+
+// Batch BR integration: completed modules not present in A~BQ.
+export * as clipDurationNumericInput from './modules/clip-duration-numeric-input.mjs';
+export * as clipColorLabelBatch from './modules/clip-color-label-batch.mjs';
+export * as previewSafeAreaGuide from './modules/preview-safe-area-guide.mjs';

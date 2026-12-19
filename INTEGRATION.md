@@ -1,3 +1,54 @@
+# 몬타컷 통합 배치 BR — 본체 연결 지점
+
+기준: 배치 BQ(`cb/integrate-20261219-bq`, HEAD `bcdeb04`, BQ 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 3개(클립 길이 숫자 직접 입력, 클립 색상 라벨 일괄 지정, 미리보기 안전영역·가이드 오버레이)를 중복 없이 합쳤다.
+- `src/modules/` 249개 엔트리, `src/index.mjs` 249개 네임스페이스 export(중복 0), `tests/` 250개 엔트리, `docs/modules/` 249개.
+- 본체 연결 지점은 아래 배치 BR 표와 `docs/modules/<문서>`의 원본 계약, 이어지는 배치 BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AW·AX·AY 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 차이는 호스트 어댑터 경계에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- BQ 검수(`monta-review-batch-bq`) 판정은 통과, 수정 필요 0이라 BQ 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 세 모듈 모두 텍스트 목록 대신 아이콘·색 점·짧은 배지 모델을 제공한다.
+
+## 배치 BR 신규 모듈 (3개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `clipDurationNumericInput` | `src/modules/clip-duration-numeric-input.mjs` | `docs/modules/clip-duration-numeric-input.md` |
+| `clipColorLabelBatch` | `src/modules/clip-color-label-batch.mjs` | `docs/modules/clip-color-label-batch.md` |
+| `previewSafeAreaGuide` | `src/modules/preview-safe-area-guide.mjs` | `docs/modules/preview-safe-area-guide.md` |
+
+### 클립 길이 숫자 직접 입력 (`clipDurationNumericInput`)
+
+- **데이터 계약**: 상태는 `{ version: 1, fps, anchorMode, overlapPolicy, tracks: [{ id, locked, clips: [{ id, start, duration, sourceStart, sourceDuration, locked }] }], history }`. 시간 단위는 초이며 모든 구간 계산은 `fps` 정수 프레임 그리드에서 수행한다. 입력 불변, 전이는 새 JSON 직렬화 가능 객체를 반환한다.
+- **입력 파싱**: `parseDurationInput(input, { fps, format })`로 초(`"1.5"`/`"1.5s"`), 프레임(`"45f"`), 타임코드(`"HH:MM:SS:FF"`)를 구분한다. 실패는 `{ ok:false, reason, message }`로 `DURATION_INPUT_REASONS` 코드를 반환한다.
+- **타임라인 연결**: 클립 선택 시에만 작은 수치 입력 필드를 노출하고 확정 시 `changeClipDuration(state, { clipId, input, format })` 결과를 스토어에 커밋한다. 차단 시 `result.blocked` 사유를 툴팁·배지로 표시하고 원본 상태를 유지한다.
+- **고정점·겹침 정책**: `setDurationAnchorMode('start'|'end')`로 시작점/끝점 고정을 전환하고, `setDurationOverlapPolicy('keep-gap'|'push')`로 겹침 차단 또는 뒤 클립 밀기를 선택한다. `planClipDurationChange`의 `next`/`pushed`/`clamp`/`overlaps`로 드래그 미리보기를 렌더한다.
+- **다중 선택·되돌리기**: `applyDurationToSelection(state, { clipIds, input })`로 선택 클립에 일괄 적용하고 `results[]`의 개별 실패를 분리 표시한다. `undoClipDuration`/`state.history`로 되돌린다.
+- **저장·복원·AI/API**: `serializeClipDurationState`/`deserializeClipDurationState`로 프로젝트·세션에 저장·복원하고, `executeDurationInputCommand`/`runDurationInputRecipe`로 UI와 동일한 순수 전이를 실행한다.
+- **아이콘 중심 UI**: 시작/끝 고정 토글과 겹침 정책은 아이콘 버튼·짧은 배지로 노출하고 수치 필드는 선택 클립에만 표시한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 시간 계산은 주입된 `fps`만 사용하며 입력 필드 표시·키보드 단축키·저장 경로는 호스트 UI 어댑터 계층에 둔다.
+
+### 클립 색상 라벨 일괄 지정 (`clipColorLabelBatch`)
+
+- **데이터 계약**: 상태는 `{ version: 1, assignments: { clipId: labelKey } }`. 고정 팔레트 `CLIP_COLOR_LABEL_PALETTE`는 `red`~`gray` 7색이며 `{ key, name, color, order }`를 제공한다. 모든 함수는 입력 불변, 새 객체를 반환한다.
+- **타임라인 연결**: 선택 클립을 `{ id, trackId, locked, active }`로, 트랙 잠금을 `tracks: [{ id, locked }]` 또는 `lockedTrackIds`로 전달한다. `getClipColorLabelMeta(state, clipId)`의 `color`로 클립 모서리에 작은 색 점을 그린다.
+- **일괄 지정·해제**: 우클릭 메뉴에서 색 선택 시 `applyClipColorLabelBatch(state, { selectedClipIds, labelKey, clips, tracks })`의 `state`를 커밋하고 `snapshot`을 Undo 스택에 push한다. "라벨 없음"은 `clearClipColorLabelBatch`를 사용한다.
+- **개별 실패 분리**: 결과는 `status`(`applied`/`partial`/`failed`/`noop`/`blocked`), `failed: [{ clipId, reason }]`, `results[]`를 제공한다. 실패 사유 우선순위는 `CLIP_NOT_FOUND` → `INACTIVE_CLIP` → `LOCKED_TRACK` → `LOCKED_CLIP`이며 잠긴 트랙은 나머지 클립만 적용한다.
+- **필터·집계·되돌리기**: `filterClipIdsByColorLabel`로 라벨별/라벨 없음/라벨 있음 필터를 적용하고 `countClipsByColorLabel`의 `rows`로 색 점별 개수를 표시한다. Undo 스택 스냅샷은 `restoreClipColorLabelSnapshot`/`undoClipColorLabel`로 복원한다.
+- **저장·복원·AI/API**: `serializeClipColorLabelState`/`deserializeClipColorLabelState`로 저장·복원하고 `runClipColorLabelRecipe`로 assign/clear/undo/restore/filter/count 단계를 UI와 동일하게 실행한다.
+- **아이콘 중심 UI**: `CLIP_COLOR_LABEL_UI_HINTS`의 색 점(`color-dot`)과 우클릭 메뉴(`context`), 해제 아이콘(`label-off`)을 사용해 텍스트 목록 없이 구성한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 색 점 크기·우클릭 메뉴 위치·툴팁 문구·Undo 단축키는 호스트 UI 어댑터 계층에 둔다.
+
+### 미리보기 안전영역·가이드 오버레이 (`previewSafeAreaGuide`)
+
+- **데이터 계약**: 상태는 `{ version: 1, canvas: { width, height }, safeRatios: { actionSafe: 0.93, subtitleSafe: 0.90, titleSafe: 0.90 }, visible: { actionSafe, subtitleSafe, titleSafe, center, thirds }, opacity: 0.75, lineWidth: 1, exportExclude: true, affectsRenderOutput: false }`. 미리보기 전용이며 렌더 출력 좌표에 영향을 주지 않는다.
+- **미리보기 패널 연결**: `ViewerPanel.svelte`의 `.stage-box`/`.embedded-stage`에서 캔버스 크기로 `createSafeAreaGuideState`를 초기화하고 `resolveSafeAreaGuideRender({ state, viewport, transform })`의 `draw.rects`/`draw.lines`를 오버레이 SVG/Canvas에 그린다. `preview-zoom-pan`의 `{ scale, offsetX, offsetY }`를 `transform`으로 넘기면 캔버스 좌표를 유지한 채 줌·팬을 따라간다.
+- **아이콘 토글 UI**: `.overlay-toggles`의 체크박스 라벨을 `getSafeAreaGuideToggleButtons(state)`의 아이콘 버튼(`{ id, layer, icon, label, shortLabel, active, ariaPressed, group }`)으로 교체한다. 클릭 시 `toggleSafeAreaGuideLayer(state, button.layer)` 결과를 저장한다. 중앙·삼분할·안전영역은 독립 조합이 가능하다.
+- **비율·캔버스**: `actionSafe` 93%·`subtitleSafe` 90%·`titleSafe` 90% 기본 비율과 커스텀 비율을 지원하며 16:9·9:16·1:1 캔버스에서 동일 규칙으로 계산한다. `computeCanvasGuideGeometry`의 `visibleRects`/`visibleLines`는 줌·팬과 무관하게 불변이다.
+- **저장·복원·AI/API**: `serializeSafeAreaGuideState`/`deserializeSafeAreaGuideState`로 세션 뷰 상태에 저장·복원하고 손상 입력은 호스트에서 기본 상태로 폴백한다. `executeSafeAreaGuideCommand`/`runSafeAreaGuideRecipe`/`describeSafeAreaGuideCatalog`로 toggle/setVisible/show/hide/only/setCanvas/setSafeRatio/setOpacity/setLineWidth/reset을 실행한다.
+- **아이콘 중심 UI**: `LAYER_META`/`getSafeAreaGuideToggleButtons`가 아이콘·짧은 라벨·aria 상태를 제공해 텍스트 위주 토글을 대체한다.
+- **플랫폼 경계**: OS·경로·인코더·단축키 의존 없음. 맥 전용 부분 없음. 캔버스·뷰포트 픽셀 크기 산출·아이콘 세트 매핑·단축키·파일 저장 경로는 호스트 계층에 둔다.
+
+---
+
 # 몬타컷 통합 배치 BQ — 본체 연결 지점
 
 기준: 배치 BP(`cb/integrate-20261219-bp`, HEAD `1c1c24d`, BP 독립 검수 통과·수정 커밋 없음) 이후 완료된 신규 모듈 2개(미디어 풀 폴더 분류·이동, 미리보기 줌·팬)를 중복 없이 합쳤다.
