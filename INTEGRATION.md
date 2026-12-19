@@ -1,3 +1,47 @@
+# 몬타컷 통합 배치 EB — 본체 연결 지점
+
+기준: 배치 EA(`cb/integrate-20261220-ea`, HEAD `15ab5607125570386cf13c1eea6f9b53acd710d2`, EA 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈 1개(타임라인 트랙 헤더 우클릭 메뉴 UI 상태)를 중복 없이 통합했다.
+- `src/modules/` **263**개 엔트리, `src/index.mjs` **263**개 네임스페이스 export(중복 0·대상 파일 누락 0), `tests/` **265**개 엔트리(`*.test.mjs` 238개 + `*.test.js` 2개 + 하위 테스트 디렉토리 25개), `docs/modules/` **263**개 문서.
+- 본체 연결 지점은 아래 배치 EB 표와 `docs/modules/timeline-track-header-context-menu-ui.md`의 원본 계약, 이어지는 배치 EA·DZ·DY·DX·DW·DV·DU·DT·DS·DR·DQ·DP·DO·DN·DM·DL·DK·DJ·DI·DH·DG·DF·DE·DD·DC·DB·DA·CZ·CY·CX·CW·CV·CU·CT·CS·CR·CQ·CP·CO·CN·CM·CL·CK·CJ·CI·CH·CG·CF·CE·CD·CC·CB·CA·BZ·BY·BX·BW·BV·BU·BT·BS·BR·BQ·BP·BO·BN·BM·BL·BK·BJ·BI·BH·BG·BF·BE·BD·BC·BB·BA·AZ·AY·AX·AW 표를 따른다.
+- 모듈은 DOM·프레임워크 의존 없는 순수 ESM이며, 일부 기존 모듈은 Node I/O(`node:`/`process`)를 사용한다. 플랫폼 의존 코드는 호스트 어댑터 경계에 두고 맥 전용 부분은 표시·목록화하며 경로·인코더·단축키 차이는 교체 가능한 경계 뒤에 둔다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+- EA 검수(`monta-review-batch-ea`, 2026-12-20 07:18) 판정은 통과, 수정 필요 0(차단 0, 비차단 참고 2)이라 EA 검수 지적 수정 커밋은 없다.
+- 아이콘 중심 심플 UI 원칙에 따라 신규 모듈은 항목을 아이콘·짧은 한국어 라벨·그룹(`edit`/`order`/`flags`/`height`)으로 노출하는 `buildTrackHeaderMenuView(state)`(`iconOnly: true`)를 제공한다.
+
+## 배치 EB 신규 모듈 (1개)
+
+| 네임스페이스 (`src/index.mjs`) | 모듈 위치 | 보존 문서 |
+| --- | --- | --- |
+| `timelineTrackHeaderContextMenu` | `src/modules/timeline-track-header-context-menu-ui.mjs` (단일 파일, 공개 export 31개) | `docs/modules/timeline-track-header-context-menu-ui.md` |
+
+### 배치 EB 신규 모듈 본체 연결 지점
+
+1. **트랙 헤더 `contextmenu` 핸들러 (`TimelineDom.svelte` 등)**
+   - 우클릭한 트랙과 전체 트랙 순서를 모아 `openTrackHeaderMenu({ track, tracks, x, y })` 호출. 반환 state의 `items[].enabled/reasonText/icon/checked`로 항목을 렌더하고 `activeIndex`로 활성 항목을 표시한다.
+2. **키보드 핸들러**
+   - `ArrowUp/ArrowDown/Enter/Esc`를 `handleTrackHeaderMenuKey(state, key)`로 전달한다. `handled:true`일 때 `result.state`를 스토어에 커밋하고, `result.action`이 있으면 액션 디스패처로 전달한다.
+3. **액션 디스패처 / 편집 스토어**
+   - `action.type`·`action.payload`로 기존 트랙 편집 연산에 연결한다: `track.rename`(이름 편집기), `track.duplicate`(아래 위치 복제), `track.deleteRequest`(`requiresConfirmation`이면 확인 모달), `track.moveUp/Down`(기존 `track-header-control.moveTrack`), `track.toggleLock/Mute/Solo`(기존 `track-header-ui.toggleFlag`/`track-header-control.toggleTrackFlag`), `track.setHeight`(기존 `track-height-collapse-ui.setStage`/`track-header-ui.setHeight`).
+4. **조회/AI·MCP 도구**
+   - `queryTrackHeaderMenu(input)`/`getTrackHeaderMenuModel(input)`으로 메뉴를 열지 않고 구성·활성 항목·비활성 사유를 조회하고, `runTrackHeaderMenuIntent(intent, payload)`와 `TRACK_HEADER_MENU_API`로 인텐트 계약을 노출한다.
+5. **저장/복원**
+   - `serializeTrackHeaderMenuState(state)` 저장, 복원 시 `deserializeTrackHeaderMenuState(text)`. 메뉴 상태는 호스트 스토어의 일시 UI 상태이며 프로젝트 저장에는 필수 아님(세션 복원용 선택).
+6. **기존 모듈 재사용 (중복 구현 없음)**
+   - `src/modules/track-header-ui.mjs`의 `ALLOWED_FLAGS`로 트랙 종류별 플래그 지원을 판정하고, `src/modules/track-height-collapse-ui.mjs`의 `STAGE_ORDER`/`DEFAULT_STAGE_HEIGHTS`로 높이 프리셋과 현재 단계를 계산한다. 두 기존 모듈은 EA 기준선과 바이트 동일하며 상대 import가 그대로 동작한다(재수출 없음).
+7. **플랫폼 경계**
+   - OS 분기·경로 API·타이머·파일 시스템·인코더·DOM 의존 없는 순수 ESM이며 맥 전용 코드가 없다. 맥 전용 단축키 표기(F2/Delete)는 항목 `shortcut`/`ariaLabel` 문자열로만 노출하고 실제 단축키 매핑은 호스트 어댑터에 위임한다(맥 기준 개발, Windows·Linux 빌드·테스트 미수행).
+
+### 배치 EB 확인 사항
+
+- **신규 통합 1개**: EA 보고서 커밋(`15ab560`, 2026-12-20 07:16:43 +0900) 이후 실행 시점까지 `~/cb-work/`에서 완료된 신규 모듈은 `monta-timeline-track-header-context-menu-ui-prep`(완료 07:27, 원본 로그 말미 `EXIT:0`, `tests/node-test.log` 26/26 통과) 1개다. 다른 신규 모듈 디렉토리·소스 파일은 없다.
+- **EA 검수 지적 수정 커밋 없음**: `monta-review-batch-ea` 판정은 통과, 수정 필요 0·차단 0(비차단 참고 2건은 조치 불요)이라 EA 기준선 이후 추가 수정 커밋이 없다. EA 브랜치 HEAD는 `15ab560`이며 작업 트리 clean이다.
+- **중복 구현 없음**: 신규 모듈은 기존 `trackHeader`·`trackHeightCollapse` 계산을 재사용하고 재수출하지 않는다. `src/index.mjs` export 이름·파일명 충돌 0건, export 대상 파일 누락 0건, 런타임 export 키 263개 고유.
+- **기존 통합분 재통합 제외**: A~EA 누적 262개 모듈은 재통합하지 않는다.
+- **제외 사유**: 미완료 신규 모듈 없음. `failed` 표시 후 맥2 로그 `EXIT:0`·테스트 통과 증거로 완료 취급한 신규 단위 없음(신규 후보 자체가 `EXIT:0` 완료). 기존 빈 디렉토리 3건(`monta-project-sequence-settings-ui-prep`, `monta-sound-align-ui-prep`, `monta-workspace-dock-ui-prep`)은 산출물 없음으로 제외한다.
+- **본체 연결 지점 추가**: `src/index.mjs`에 `timelineTrackHeaderContextMenu` 네임스페이스 1개를 추가하고 `tests/index.test.mjs` 네임스페이스 목록·통합 테스트를 맞췄다. 나머지 기존 export 262개는 그대로 유지한다.
+- **GLM 사후 검수 대상**: 이 통합 결과와 보고서는 OpenCode Go 경유 GLM(`opencode-go/glm-5.3-flash`) 사후 검수 대상이다(Z.AI GLM Coding Plan 경로 미사용). GLM 통과 전 main 병합·push 금지.
+
+---
+
 # 몬타컷 통합 배치 EA — 본체 연결 지점
 
 기준: 배치 DZ(`cb/integrate-20261220-dz`, HEAD `5abdaf75a1bf960890137fc96d09219a6bc83d15`, DZ 독립 검수 통과·수정 필요 0·수정 커밋 없음) 이후 실행 시점까지 완료된 신규 모듈이 없어 모듈 추가 없이 누적 262개 구조를 그대로 승계했다.

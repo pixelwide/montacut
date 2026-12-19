@@ -322,3 +322,6 @@ export * as backgroundRemove from './modules/background-remove-ui.mjs';
 
 // Batch DY integration: completed module not present in A~DX.
 export * as timelineHealthWarning from './modules/timeline-health-warning-ui.mjs';
+
+// Batch EB integration: completed module not present in A~EA.
+export * as timelineTrackHeaderContextMenu from './modules/timeline-track-header-context-menu-ui.mjs';

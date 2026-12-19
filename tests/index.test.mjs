@@ -250,6 +250,7 @@ const namespaces = [
   'timelineSplitAtPlayheadBatch',
   'timelineThumbWave',
   'timelineThumbWave2',
+  'timelineTrackHeaderContextMenu',
   'timelineZoomPresetFit',
   'timelineZoomScroll',
   'trackHeader',
@@ -1979,4 +1980,28 @@ test('timelineHealthWarning namespace builds icon-centric warnings and gates exp
   assert.equal(M.evaluateTimelineHealthExport(state).canExport, true);
   const requested = M.requestPlayheadMove(state, state.warnings[0].id);
   assert.equal(requested.playheadRequest.position, 1000);
+});
+
+test('timelineTrackHeaderContextMenu namespace builds track header menu and emits actions', () => {
+  const M = index.timelineTrackHeaderContextMenu;
+  const tracks = [
+    { id: 't1', kind: 'video', name: 'Video 1', height: 72, clips: [{ id: 'c1' }] },
+    { id: 't2', kind: 'audio', name: 'Audio 1', height: 48, clips: [{ id: 'c2' }] },
+    { id: 't3', kind: 'video', name: 'Video 2', height: 72, clips: [] },
+  ];
+  const model = M.queryTrackHeaderMenu({ tracks, trackId: 't2' });
+  assert.equal(model.kind, M.TRACK_HEADER_MENU_VIEW_KIND);
+  assert.ok(model.items.some((item) => item.id === 'toggleSolo'));
+  assert.ok(model.items.some((item) => item.id === 'toggleMute'));
+  let state = M.openTrackHeaderMenu({ tracks, trackId: 't2', x: 120, y: 64 });
+  const view = M.buildTrackHeaderMenuView(state);
+  assert.equal(view.iconOnly, true);
+  assert.ok(Array.isArray(view.groups));
+  const moved = M.handleTrackHeaderMenuKey(state, 'ArrowDown');
+  assert.equal(moved.handled, true);
+  state = moved.state;
+  const executed = M.executeTrackHeaderMenuAction(state, 'rename');
+  assert.equal(executed.action.type, 'track.rename');
+  assert.equal(executed.action.trackId, 't2');
+  assert.equal(executed.state.open, false);
 });
