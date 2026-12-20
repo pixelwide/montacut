@@ -15,8 +15,9 @@ use crate::history::{
 use crate::impact::{ImpactPlan, compute_apply_impact, floor_to_frame, frames_t, to_frame};
 use crate::manual::{ManualSimOutcome, execute_manual_on_clone};
 use crate::relink::{
-    MediaScanEntry, RelinkCandidate, RelinkError, RelinkReport, VirtualMediaCatalog,
-    relink_asset as relink_project_asset, scan_virtual_media_status,
+    MediaScanEntry, RelinkCandidate, RelinkError, RelinkHashPolicy, RelinkReport,
+    VirtualMediaCatalog,
+    relink_asset_with_policy as relink_project_asset_with_policy, scan_virtual_media_status,
 };
 use montacut_ir::canon::state_hash;
 use montacut_ir::framemap::frame_map_hash;
@@ -165,7 +166,7 @@ impl Session {
     ) -> Result<Vec<MediaScanEntry>, CoreError> {
         let report = scan_virtual_media_status(&mut self.project, catalog)?;
         for entry in &report {
-            self.propagate_asset_runtime_binding(&entry.asset_id, None, entry.new_status);
+            self.propagate_asset_runtime_binding(&entry.asset_id, None, None, entry.new_status);
         }
         Ok(report)
     }
@@ -177,10 +178,26 @@ impl Session {
         asset_id: &str,
         candidate: &RelinkCandidate,
     ) -> Result<RelinkReport, RelinkError> {
-        let report = relink_project_asset(&mut self.project, asset_id, candidate)?;
+        self.relink_asset_with_policy(asset_id, candidate, RelinkHashPolicy::Verify)
+    }
+
+    /// Explicit relink with hash policy (`AcceptMismatchAndUpdate` refreshes the
+    /// project JSON content hash to the actual file hash).
+    pub fn relink_asset_with_policy(
+        &mut self,
+        asset_id: &str,
+        candidate: &RelinkCandidate,
+        policy: RelinkHashPolicy,
+    ) -> Result<RelinkReport, RelinkError> {
+        let report = relink_project_asset_with_policy(&mut self.project, asset_id, candidate, policy)?;
         self.propagate_asset_runtime_binding(
             asset_id,
             Some(&report.new_rel_path),
+            if report.hash_updated {
+                Some(&report.new_content_sha256)
+            } else {
+                None
+            },
             AssetStatus::Online,
         );
         Ok(report)
@@ -190,6 +207,7 @@ impl Session {
         &mut self,
         asset_id: &str,
         new_rel_path: Option<&str>,
+        new_content_sha256: Option<&str>,
         status: AssetStatus,
     ) {
         for frame in self.undo_stack.iter_mut().chain(self.redo_stack.iter_mut()) {
@@ -202,6 +220,9 @@ impl Session {
                 if asset.asset_id == asset_id {
                     if let Some(p) = new_rel_path {
                         asset.rel_path = p.to_string();
+                    }
+                    if let Some(sha) = new_content_sha256 {
+                        asset.content_sha256 = sha.to_string();
                     }
                     asset.status = status;
                 }
@@ -870,6 +891,7 @@ impl Session {
                 new_rel_path,
                 content_sha256,
                 verified_duration,
+                hash_updated,
             } => {
                 if entry.audit_seq < self.project.audit_seq {
                     return Ok(());
@@ -894,7 +916,12 @@ impl Session {
                     stream_timebase,
                     duration: *verified_duration,
                 };
-                self.relink_asset(asset_id, &candidate)
+                let policy = if *hash_updated {
+                    RelinkHashPolicy::AcceptMismatchAndUpdate
+                } else {
+                    RelinkHashPolicy::Verify
+                };
+                self.relink_asset_with_policy(asset_id, &candidate, policy)
                     .map_err(|e| CoreError::InvalidOperation(e.to_string()))?;
                 Ok(())
             }

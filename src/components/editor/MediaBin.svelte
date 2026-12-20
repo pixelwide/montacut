@@ -18,7 +18,7 @@
     /** Same entry point as the keyboard replace shortcut. */
     onReplaceSelected: () => void;
     onCommand: (cmd: unknown) => void;
-    onRelink: (assetId: string, candidatePath: string, dryRun: boolean) => void;
+    onRelink: (assetId: string, candidatePath: string, dryRun: boolean, acceptHashMismatch?: boolean) => void;
     onSoundAlign?: (clipIds: string[]) => void;
   }
 
@@ -352,6 +352,24 @@
               원본 재연결
             </button>
           </div>
+          {#if selectedAsset.status === 'hash_mismatch'}
+            <div class="action-row">
+              <button
+                type="button"
+                class="btn warn"
+                onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, true, true)}
+              >
+                해시 갱신 검사
+              </button>
+              <button
+                type="button"
+                class="btn warn"
+                onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, false, true)}
+              >
+                해시 갱신 후 재연결
+              </button>
+            </div>
+          {/if}
         </div>
       {/if}
     </section>

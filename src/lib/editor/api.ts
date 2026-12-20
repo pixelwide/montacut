@@ -1,3 +1,4 @@
+import type { AlignPlan } from './audioAlign';
 import type {
   BootstrapResp,
   EditOutcomeResp,
@@ -233,6 +234,8 @@ export function relinkAsset(params: {
   asset_id: string;
   candidate_rel_path: string;
   dry_run: boolean;
+  /** Explicit opt-in to refresh a stale project JSON hash from the actual file. */
+  accept_hash_mismatch?: boolean;
 }): Promise<{
   report: unknown;
   project: JsonProject;
@@ -264,6 +267,38 @@ export async function fetchWaveformLod(params: {
     start_bin: number;
     bins: Array<[number, number]>;
   };
+}
+
+export interface SoundAlignAnalyzeClip {
+  clip_id: string;
+  envelope: number[];
+  locked: boolean;
+  current_start_frame: number | null;
+  start_bin: number;
+  count: number;
+}
+
+export interface SoundAlignAnalyzeResp {
+  ok: boolean;
+  hop_sec: number;
+  fps: number;
+  sample_rate: number;
+  lod: number;
+  main_clip_id: string;
+  main_track_index: number;
+  master_envelope: number[];
+  clips: SoundAlignAnalyzeClip[];
+  plan: AlignPlan;
+}
+
+export function analyzeSoundAlign(params: {
+  clip_ids: string[];
+  main_track_index?: number;
+}): Promise<SoundAlignAnalyzeResp> {
+  return postJson('/api/sound_align/analyze', {
+    clip_ids: params.clip_ids,
+    main_track_index: params.main_track_index ?? 0,
+  });
 }
 
 export function saveKeymapDoc(doc: unknown): Promise<{ ok: boolean }> {

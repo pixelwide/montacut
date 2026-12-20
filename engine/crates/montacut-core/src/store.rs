@@ -11,7 +11,7 @@ use crate::migrate::{
     MigrateError, check_ir_schema_version, migrate_session_snapshot_fields_0_2_0,
     parse_project_bytes_with_version_gate,
 };
-use crate::relink::{RelinkCandidate, RelinkError, RelinkReport};
+use crate::relink::{RelinkCandidate, RelinkError, RelinkHashPolicy, RelinkReport};
 use crate::session::Session;
 use montacut_ir::canon::{canonical_text, sha256_hex, to_value};
 use montacut_ir::model::{
@@ -708,7 +708,24 @@ impl ProjectStore {
         candidate: &RelinkCandidate,
         save_snapshot: bool,
     ) -> Result<RelinkReport, StoreError> {
-        let report = session.relink_asset(asset_id, candidate)?;
+        self.commit_relink_asset_with_policy(
+            session,
+            asset_id,
+            candidate,
+            RelinkHashPolicy::Verify,
+            save_snapshot,
+        )
+    }
+
+    pub fn commit_relink_asset_with_policy(
+        &mut self,
+        session: &mut Session,
+        asset_id: &str,
+        candidate: &RelinkCandidate,
+        policy: RelinkHashPolicy,
+        save_snapshot: bool,
+    ) -> Result<RelinkReport, StoreError> {
+        let report = session.relink_asset_with_policy(asset_id, candidate, policy)?;
         let entry = PersistedLogEntry {
             audit_seq: session.project().audit_seq,
             kind: PersistedEntryKind::RelinkAsset {
@@ -716,6 +733,7 @@ impl ProjectStore {
                 new_rel_path: candidate.new_rel_path.clone(),
                 content_sha256: candidate.actual_sha256.clone(),
                 verified_duration: candidate.duration,
+                hash_updated: report.hash_updated,
             },
         };
         self.persist_committed_entry(session, entry, save_snapshot)?;

@@ -3,8 +3,9 @@
 use crate::probe::{hash_file_streaming, probe_media_file};
 use crate::{MediaError, resolve_safe_media_path};
 use montacut_core::relink::{
-    MediaScanEntry, RelinkCandidate, RelinkReport, VirtualMediaCatalog, VirtualMediaFile,
-    relink_asset as core_relink_asset, scan_virtual_media_status,
+    MediaScanEntry, RelinkCandidate, RelinkHashPolicy, RelinkReport, VirtualMediaCatalog,
+    VirtualMediaFile, relink_asset_with_policy as core_relink_asset_with_policy,
+    scan_virtual_media_status,
 };
 use montacut_core::session::Session;
 use montacut_core::store::{ProjectStore, StoreError};
@@ -184,13 +185,34 @@ pub fn relink_asset_from_disk(
     candidate_rel_path: &str,
     dry_run: bool,
 ) -> Result<RelinkReport, MediaError> {
+    relink_asset_from_disk_with_policy(
+        store,
+        session,
+        asset_id,
+        media_root,
+        candidate_rel_path,
+        dry_run,
+        RelinkHashPolicy::Verify,
+    )
+}
+
+/// Same as [`relink_asset_from_disk`] with an explicit hash policy.
+pub fn relink_asset_from_disk_with_policy(
+    store: &mut ProjectStore,
+    session: &mut Session,
+    asset_id: &str,
+    media_root: &Path,
+    candidate_rel_path: &str,
+    dry_run: bool,
+    policy: RelinkHashPolicy,
+) -> Result<RelinkReport, MediaError> {
     let candidate = probe_relink_candidate(media_root, candidate_rel_path)?;
     if dry_run {
         let mut cloned = session.project().clone();
-        let report = core_relink_asset(&mut cloned, asset_id, &candidate)?;
+        let report = core_relink_asset_with_policy(&mut cloned, asset_id, &candidate, policy)?;
         return Ok(report);
     }
-    match store.commit_relink_asset(session, asset_id, &candidate, true) {
+    match store.commit_relink_asset_with_policy(session, asset_id, &candidate, policy, true) {
         Ok(report) => Ok(report),
         Err(StoreError::Relink(re)) => Err(MediaError::Relink(re)),
         Err(e) => Err(MediaError::Store(e)),

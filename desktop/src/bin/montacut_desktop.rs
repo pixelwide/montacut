@@ -139,6 +139,7 @@ fn main() {
     let mut headless_u10 = false;
     let mut headless_u11 = false;
     let mut headless_u12 = false;
+    let mut headless_server = false;
     let mut machine_tag = "unspecified".to_string();
     let mut cold_runs = 1u32;
     let mut warm_runs = 3u32;
@@ -218,6 +219,9 @@ fn main() {
             "--headless-u12" => {
                 headless_u12 = true;
             }
+            "--headless-server" => {
+                headless_server = true;
+            }
             "--machine-tag" => {
                 i += 1;
                 machine_tag = args.get(i).expect("--machine-tag value").clone();
@@ -281,6 +285,40 @@ fn main() {
         u12_mv_copy,
         u12_shorts_copy,
     };
+
+    if headless_server {
+        use std::io::Write;
+        let event_loop = EventLoopBuilder::<HostEvent>::with_user_event().build();
+        let event_proxy = event_loop.create_proxy();
+        let detached_surface_arc: Arc<Mutex<Option<Box<dyn PreviewSurface>>>> =
+            Arc::new(Mutex::new(None));
+        let state = ServerState::build(config, Arc::clone(&detached_surface_arc), event_proxy)
+            .expect("initialize ServerState");
+        let (addr_tx, addr_rx) = std::sync::mpsc::sync_channel::<SocketAddr>(1);
+        let server_state = Arc::clone(&state);
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .expect("tokio runtime");
+            rt.block_on(async move {
+                let listener = TcpListener::bind("127.0.0.1:0")
+                    .await
+                    .expect("bind loopback");
+                let addr = listener.local_addr().unwrap();
+                let _ = addr_tx.send(addr);
+                let app = router(server_state);
+                axum::serve(listener, app).await.expect("axum serve");
+            });
+        });
+        let addr = addr_rx.recv().expect("loopback address");
+        println!("[montacut_desktop] Serving editor at http://{addr}/");
+        println!("MONTACUT_HEADLESS_SERVER_READY http://{addr}/");
+        let _ = std::io::stdout().flush();
+        loop {
+            std::thread::sleep(Duration::from_secs(3600));
+        }
+    }
 
     if headless_u08 && config.autorun == "u08_chorus_e2e" {
         let copy_root = config

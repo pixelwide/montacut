@@ -157,8 +157,22 @@ pub struct RelinkReport {
     pub new_rel_path: String,
     pub previous_status: AssetStatus,
     pub new_status: AssetStatus,
+    pub previous_content_sha256: String,
+    pub new_content_sha256: String,
+    pub hash_updated: bool,
     pub state_hash: String,
     pub frame_map_hash: String,
+}
+
+/// Explicit hash policy for relink. Default `Verify` preserves the original
+/// strict content-hash check; `AcceptMismatchAndUpdate` is an explicit user
+/// action that refreshes `content_sha256` to the actual file hash after the
+/// media kind / timebase / duration checks still pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RelinkHashPolicy {
+    Verify,
+    AcceptMismatchAndUpdate,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,14 +233,29 @@ pub fn relink_asset(
     asset_id: &str,
     candidate: &RelinkCandidate,
 ) -> Result<RelinkReport, RelinkError> {
+    relink_asset_with_policy(project, asset_id, candidate, RelinkHashPolicy::Verify)
+}
+
+/// Same as [`relink_asset`], but with an explicit hash policy.
+/// `AcceptMismatchAndUpdate` allows an explicit reconnect when the project JSON
+/// hash is stale, updating `content_sha256` to the candidate's actual hash while
+/// still enforcing media kind, stream timebase, and duration checks.
+pub fn relink_asset_with_policy(
+    project: &mut Project,
+    asset_id: &str,
+    candidate: &RelinkCandidate,
+    policy: RelinkHashPolicy,
+) -> Result<RelinkReport, RelinkError> {
     let Some(idx) = project.assets.iter().position(|a| a.asset_id == asset_id) else {
         return Err(RelinkError::Rejected(RelinkRejectReason::AssetNotFound(
             asset_id.to_string(),
         )));
     };
     let asset = &project.assets[idx];
+    let previous_content_sha256 = asset.content_sha256.clone();
+    let allow_hash_update = matches!(policy, RelinkHashPolicy::AcceptMismatchAndUpdate);
 
-    if candidate.actual_sha256 != asset.content_sha256 {
+    if !allow_hash_update && candidate.actual_sha256 != asset.content_sha256 {
         return Err(RelinkError::Rejected(RelinkRejectReason::HashMismatch {
             expected: asset.content_sha256.clone(),
             actual: candidate.actual_sha256.clone(),
@@ -283,6 +312,11 @@ pub fn relink_asset(
     let previous_status = project.assets[idx].status;
     project.assets[idx].rel_path = candidate.new_rel_path.clone();
     project.assets[idx].status = AssetStatus::Online;
+    if allow_hash_update {
+        project.assets[idx].content_sha256 = candidate.actual_sha256.clone();
+    }
+    let new_content_sha256 = project.assets[idx].content_sha256.clone();
+    let hash_updated = new_content_sha256 != previous_content_sha256;
 
     let after_fm = frame_map_hash(project).map_err(CoreError::from)?;
     let after_st = state_hash(project).map_err(CoreError::from)?;
@@ -298,6 +332,9 @@ pub fn relink_asset(
         new_rel_path: candidate.new_rel_path.clone(),
         previous_status,
         new_status: AssetStatus::Online,
+        previous_content_sha256,
+        new_content_sha256,
+        hash_updated,
         state_hash: after_st,
         frame_map_hash: after_fm,
     })

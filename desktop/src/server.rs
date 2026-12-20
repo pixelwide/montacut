@@ -4,6 +4,7 @@ use crate::platform_drag_drop::ExternalDropPayload;
 use crate::preview_surface::{PreviewSurface, last_rgba_source_label};
 use crate::project_host::{
     ImportedMediaReject, PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto,
+    asset_has_audio_for_waveform, ensure_asset_waveform, resolve_asset_abs_path,
 };
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
@@ -50,10 +51,16 @@ use montacut_core::command::{
 };
 use montacut_core::history::FourStateHashes;
 use montacut_core::impact::ImpactPlan;
-use montacut_core::relink::MediaScanEntry;
+use montacut_core::relink::{MediaScanEntry, RelinkHashPolicy};
 use montacut_core::store::StoreOpenReport;
-use montacut_ir::model::{MediaAsset, Project, SequenceKind, Transform};
-use montacut_media::proxy::{WaveformIndex, load_waveform_lod};
+use crate::sound_align::{
+    AlignClipInput, AlignPlan, EnvelopeSlice, SOUND_ALIGN_LOD, envelope_for_clip,
+    plan_sound_align,
+};
+use montacut_ir::model::{
+    Clip, LockStrength, MediaAsset, Project, SequenceKind, TrackKind, Transform,
+};
+use montacut_media::proxy::{WaveformBin, WaveformIndex, load_waveform_lod};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, OpenOptions};
@@ -333,21 +340,23 @@ impl ServerState {
                 for ent in rd.flatten() {
                     let p = ent.path();
                     if let Some(name) = p.file_name().and_then(|s| s.to_str())
-                        && name.starts_with(asset_id)
                         && name.ends_with(".wfidx.json")
                     {
                         let peaks = PathBuf::from(
                             p.to_string_lossy().replace(".wfidx.json", ".wfpeaks"),
                         );
-                        if peaks.exists() {
-                            let len_s = fs::read(&p)
-                                .ok()
-                                .and_then(|b| serde_json::from_slice::<WaveformIndex>(&b).ok())
-                                .map(|idx| idx.total_samples)
-                                .unwrap_or(0);
-                            if best.as_ref().is_none_or(|b| len_s > b.0) {
-                                best = Some((len_s, peaks, p));
-                            }
+                        if !peaks.exists() {
+                            continue;
+                        }
+                        let Ok(bytes) = fs::read(&p) else { continue };
+                        let Ok(idx) = serde_json::from_slice::<WaveformIndex>(&bytes) else {
+                            continue;
+                        };
+                        if idx.asset_id != asset_id {
+                            continue;
+                        }
+                        if best.as_ref().is_none_or(|b| idx.total_samples > b.0) {
+                            best = Some((idx.total_samples, peaks, p));
                         }
                     }
                 }
@@ -384,6 +393,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/media/import", post(api_media_import))
         .route("/api/pre_render_gate", get(api_pre_render_gate))
         .route("/api/waveform", get(api_waveform))
+        .route("/api/sound_align/analyze", post(api_sound_align_analyze))
         .route("/api/keymap", get(api_get_keymap).post(api_save_keymap))
         .route(
             "/api/detached/present_frame",
@@ -1105,6 +1115,11 @@ struct RelinkReq {
     candidate_rel_path: String,
     #[serde(default = "default_true")]
     dry_run: bool,
+    /// Explicit opt-in: accept a stale project JSON hash and refresh
+    /// `content_sha256` to the actual file hash. Default false keeps strict
+    /// hash verification (no silent/automatic hash update).
+    #[serde(default, alias = "update_hash")]
+    accept_hash_mismatch: bool,
 }
 
 fn default_true() -> bool {
@@ -1120,8 +1135,13 @@ async fn api_relink(
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let policy = if req.accept_hash_mismatch {
+        RelinkHashPolicy::AcceptMismatchAndUpdate
+    } else {
+        RelinkHashPolicy::Verify
+    };
     let report = host
-        .relink_asset(&req.asset_id, &req.candidate_rel_path, req.dry_run)
+        .relink_asset_with_policy(&req.asset_id, &req.candidate_rel_path, req.dry_run, policy)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     Ok(Json(serde_json::json!({
         "report": report,
@@ -1214,6 +1234,66 @@ struct WaveformResp {
     bins: Vec<[i16; 2]>,
 }
 
+fn resolve_waveform_files_with_lazy_generation(
+    state: &ServerState,
+    asset_id: &str,
+    project_hint: Option<&Project>,
+) -> Result<(PathBuf, PathBuf), String> {
+    if let Ok(found) = state.resolve_waveform_files(asset_id) {
+        return Ok(found);
+    }
+    let asset_and_path = {
+        let host = state.host.lock().map_err(|_| "host lock".to_string())?;
+        let asset = project_hint
+            .and_then(|p| p.assets.iter().find(|a| a.asset_id == asset_id))
+            .cloned()
+            .or_else(|| {
+                host.session
+                    .project()
+                    .assets
+                    .iter()
+                    .find(|a| a.asset_id == asset_id)
+                    .cloned()
+            });
+        asset.and_then(|a| {
+            let path = resolve_asset_abs_path(
+                &a,
+                host.media_root.as_deref(),
+                host.project_root.as_deref(),
+            )?;
+            Some((a, path))
+        })
+    };
+    if let Some((asset, path)) = asset_and_path
+        && asset_has_audio_for_waveform(&asset)
+    {
+        ensure_asset_waveform(&asset, &path, &state.config.cache_dir)?;
+    }
+    state.resolve_waveform_files(asset_id)
+}
+
+fn load_asset_waveform_bins(
+    state: &ServerState,
+    asset_id: &str,
+    lod: u32,
+    project_hint: Option<&Project>,
+) -> Result<Vec<WaveformBin>, String> {
+    let (wfpeaks_path, wfidx_path) =
+        resolve_waveform_files_with_lazy_generation(state, asset_id, project_hint)?;
+    let idx_bytes = fs::read(&wfidx_path).map_err(|e| format!("wfidx: {e}"))?;
+    let wf_index: WaveformIndex =
+        serde_json::from_slice(&idx_bytes).map_err(|e| format!("wfidx json: {e}"))?;
+    load_waveform_lod(&wfpeaks_path, &wf_index, lod).map_err(|e| e.to_string())
+}
+
+fn waveform_error_status(err: &str) -> StatusCode {
+    if err.starts_with("waveform files not found") {
+        StatusCode::NOT_FOUND
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
+}
+
 async fn api_waveform(
     State(state): State<Arc<ServerState>>,
     Query(q): Query<WaveformQuery>,
@@ -1228,15 +1308,8 @@ async fn api_waveform(
     let flat = if let Some(v) = flat_opt {
         v
     } else {
-        let (wfpeaks_path, wfidx_path) = state
-            .resolve_waveform_files(&q.asset_id)
-            .map_err(|e| (StatusCode::NOT_FOUND, e))?;
-        let idx_bytes = fs::read(&wfidx_path)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("wfidx: {e}")))?;
-        let wf_index: WaveformIndex = serde_json::from_slice(&idx_bytes)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("wfidx json: {e}")))?;
-        let bins = load_waveform_lod(&wfpeaks_path, &wf_index, q.lod)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        let bins = load_asset_waveform_bins(&state, &q.asset_id, q.lod, None)
+            .map_err(|e| (waveform_error_status(&e), e))?;
         let mut flat_vec = Vec::with_capacity(bins.len() * 2);
         for b in bins {
             flat_vec.push(b.min);
@@ -1260,6 +1333,192 @@ async fn api_waveform(
         lod: q.lod,
         start_bin: start,
         bins: out_bins,
+    }))
+}
+
+#[derive(Deserialize)]
+struct SoundAlignReq {
+    #[serde(default)]
+    clip_ids: Vec<String>,
+    #[serde(default)]
+    main_track_index: usize,
+}
+
+#[derive(Serialize)]
+struct SoundAlignClipDto {
+    clip_id: String,
+    envelope: Vec<f64>,
+    locked: bool,
+    current_start_frame: Option<i64>,
+    start_bin: usize,
+    count: usize,
+}
+
+#[derive(Serialize)]
+struct SoundAlignResp {
+    ok: bool,
+    hop_sec: f64,
+    fps: f64,
+    sample_rate: u32,
+    lod: u32,
+    main_clip_id: String,
+    main_track_index: usize,
+    master_envelope: Vec<f64>,
+    clips: Vec<SoundAlignClipDto>,
+    plan: AlignPlan,
+}
+
+fn audio_track_ids(project: &Project) -> BTreeSet<&str> {
+    project
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| {
+            matches!(
+                t.kind,
+                TrackKind::AudioMaster
+                    | TrackKind::AudioVocalGuide
+                    | TrackKind::AudioMrGuide
+                    | TrackKind::AudioSfx
+                    | TrackKind::AudioDialogue
+                    | TrackKind::AudioBgm
+            )
+        })
+        .map(|t| t.track_id.as_str())
+        .collect()
+}
+
+fn clip_envelope_for_project(
+    state: &ServerState,
+    project: &Project,
+    bins_cache: &mut HashMap<String, Vec<WaveformBin>>,
+    clip: &Clip,
+    fps: montacut_ir::time::Fps,
+    sample_rate: u32,
+) -> Result<EnvelopeSlice, String> {
+    if !bins_cache.contains_key(&clip.asset_id) {
+        let bins =
+            load_asset_waveform_bins(state, &clip.asset_id, SOUND_ALIGN_LOD, Some(project))?;
+        bins_cache.insert(clip.asset_id.clone(), bins);
+    }
+    let bins = bins_cache
+        .get(&clip.asset_id)
+        .map(Vec::as_slice)
+        .unwrap_or(&[]);
+    Ok(envelope_for_clip(
+        bins,
+        clip,
+        fps,
+        sample_rate,
+        SOUND_ALIGN_LOD,
+    ))
+}
+
+async fn api_sound_align_analyze(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<SoundAlignReq>,
+) -> Result<Json<SoundAlignResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let project = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        host.session.project().clone()
+    };
+    let sample_rate = project.timeline.sequence.audio_sample_rate.max(1);
+    let fps = project.timeline.sequence.fps;
+    let fps_val = (fps.num.max(1) as f64 / fps.den.max(1) as f64).max(1.0);
+    let hop_sec = SOUND_ALIGN_LOD as f64 / sample_rate as f64;
+    let audio_tracks = audio_track_ids(&project);
+    let master = project
+        .timeline
+        .clips
+        .iter()
+        .filter(|c| audio_tracks.contains(c.track_id.as_str()))
+        .fold(None::<&Clip>, |best, c| match best {
+            None => Some(c),
+            Some(b) => {
+                let cd = c.tl_range.end.num - c.tl_range.start.num;
+                let bd = b.tl_range.end.num - b.tl_range.start.num;
+                if cd > bd { Some(c) } else { Some(b) }
+            }
+        })
+        .ok_or_else(|| {
+            (
+                StatusCode::BAD_REQUEST,
+                "기준 원곡(오디오 트랙)이 없습니다. 마스터 오디오를 먼저 올려주세요.".to_string(),
+            )
+        })?;
+    let mut bins_cache: HashMap<String, Vec<WaveformBin>> = HashMap::new();
+    let master_slice =
+        clip_envelope_for_project(&state, &project, &mut bins_cache, master, fps, sample_rate)
+            .map_err(|e| (waveform_error_status(&e), e))?;
+    let requested_ids: Vec<String> = if req.clip_ids.is_empty() {
+        project
+            .timeline
+            .clips
+            .iter()
+            .map(|c| c.clip_id.clone())
+            .collect()
+    } else {
+        req.clip_ids.clone()
+    };
+    let mut inputs = Vec::with_capacity(requested_ids.len());
+    let mut clip_dtos = Vec::with_capacity(requested_ids.len());
+    for clip_id in &requested_ids {
+        let clip = project
+            .timeline
+            .clips
+            .iter()
+            .find(|c| &c.clip_id == clip_id)
+            .ok_or_else(|| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    format!("unknown clip_id: {clip_id}"),
+                )
+            })?;
+        let slice =
+            clip_envelope_for_project(&state, &project, &mut bins_cache, clip, fps, sample_rate)
+                .map_err(|e| (waveform_error_status(&e), e))?;
+        let locked = project.lock_table.iter().any(|l| {
+            l.strength == LockStrength::HardLock
+                && l.scope.clip_ids.iter().any(|id| id == clip_id)
+        });
+        let current_start_frame = Some(clip.tl_range.start.num);
+        inputs.push(AlignClipInput {
+            clip_id: clip_id.clone(),
+            envelope: slice.envelope.clone(),
+            locked,
+            current_start_frame,
+        });
+        clip_dtos.push(SoundAlignClipDto {
+            clip_id: clip_id.clone(),
+            envelope: slice.envelope,
+            locked,
+            current_start_frame,
+            start_bin: slice.start_bin,
+            count: slice.count,
+        });
+    }
+    let plan = plan_sound_align(
+        &inputs,
+        &master_slice.envelope,
+        hop_sec,
+        fps_val,
+        req.main_track_index,
+    );
+    Ok(Json(SoundAlignResp {
+        ok: true,
+        hop_sec,
+        fps: fps_val,
+        sample_rate,
+        lod: SOUND_ALIGN_LOD,
+        main_clip_id: master.clip_id.clone(),
+        main_track_index: req.main_track_index,
+        master_envelope: master_slice.envelope,
+        clips: clip_dtos,
+        plan,
     }))
 }
 

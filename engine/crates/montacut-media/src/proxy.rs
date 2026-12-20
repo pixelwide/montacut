@@ -1,6 +1,7 @@
 //! Idempotent low-res CFR proxy generation (<=640px, `-bf 0 -g 15`) and multi-LOD stereo `.wfpeaks` waveforms.
 
 use crate::probe::{hash_file_streaming, probe_media_file};
+use crate::path_escape::resolve_tool_bin;
 use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
 use montacut_ir::model::{MediaAsset, MediaKind};
 use montacut_ir::time::Fps;
@@ -337,7 +338,8 @@ pub fn generate_waveform(
         .to_str()
         .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", source_path.display())))?;
 
-    let mut child = Command::new("ffmpeg")
+    let ffmpeg_bin = resolve_tool_bin("ffmpeg");
+    let mut child = Command::new(&ffmpeg_bin)
         .args([
             "-v",
             "error",

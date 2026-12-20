@@ -80,6 +80,8 @@ pub enum PersistedEntryKind {
         new_rel_path: String,
         content_sha256: String,
         verified_duration: RationalTime,
+        #[serde(default)]
+        hash_updated: bool,
     },
 }
 

@@ -934,6 +934,44 @@ fn check_source_shortage(
     Ok(None)
 }
 
+/// True when `track_id` covers `[0, target_frames)` on the frame grid with no gaps.
+/// Tracks that are missing, empty, off-grid, or already gapped return false so that
+/// sparse timelines remain editable without weakening the gapless invariant for
+/// fully covered tracks.
+fn video_primary_track_is_full(
+    project: &Project,
+    track_id: &str,
+    target_frames: i64,
+    fps: Fps,
+) -> Result<bool, CoreError> {
+    let mut ranges: Vec<(i64, i64)> = Vec::new();
+    for c in project
+        .timeline
+        .clips
+        .iter()
+        .filter(|c| c.track_id == track_id)
+    {
+        let (Ok(s), Ok(e)) = (
+            to_frame(&c.tl_range.start, fps),
+            to_frame(&c.tl_range.end, fps),
+        ) else {
+            return Ok(false);
+        };
+        ranges.push((s, e));
+    }
+    ranges.sort_by_key(|x| (x.0, x.1));
+    let mut cursor = 0i64;
+    for (s, e) in ranges {
+        if s > cursor {
+            return Ok(false);
+        }
+        if e > cursor {
+            cursor = e;
+        }
+    }
+    Ok(cursor == target_frames)
+}
+
 fn check_speed_and_output_and_gaps(
     before: &Project,
     after: &Project,
@@ -1048,12 +1086,17 @@ fn check_speed_and_output_and_gaps(
         }
     }
 
-    // Continuous coverage and fixed total duration on VideoPrimary tracks
+    // Continuous coverage and fixed total duration on VideoPrimary tracks.
+    // A track that was already gapped/sparse before the edit (for example a
+    // single 198f clip in a 900f sequence) must stay editable; only tracks that
+    // were fully covered before keep the strict gapless/full-duration invariant.
     let target_frames = to_frame(&seq.target_duration, fps)?;
     for t in &after.timeline.tracks {
         if t.kind != TrackKind::VideoPrimary {
             continue;
         }
+        let require_full_coverage =
+            video_primary_track_is_full(before, &t.track_id, target_frames, fps)?;
         let mut tclips: Vec<(i64, i64)> = Vec::new();
         for c in after
             .timeline
@@ -1080,7 +1123,7 @@ fn check_speed_and_output_and_gaps(
         tclips.sort_by_key(|x| (x.0, x.1));
         let mut cursor = 0i64;
         for (s, e) in tclips {
-            if s > cursor {
+            if require_full_coverage && s > cursor {
                 let mut d = empty_detail();
                 d.at_time = Some(crate::impact::frames_t(cursor, fps));
                 d.affected_ranges = vec![TimeRange {
@@ -1098,7 +1141,7 @@ fn check_speed_and_output_and_gaps(
                 cursor = e;
             }
         }
-        if cursor != target_frames {
+        if require_full_coverage && cursor != target_frames {
             let mut d = empty_detail();
             d.at_time = Some(seq.target_duration);
             return Ok(Some(make_diagnostic(

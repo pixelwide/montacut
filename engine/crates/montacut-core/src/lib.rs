@@ -45,8 +45,9 @@ pub use migrate::{
     parse_project_bytes_with_version_gate, parse_project_value_with_version_gate,
 };
 pub use relink::{
-    MediaScanEntry, RelinkCandidate, RelinkError, RelinkRejectReason, RelinkReport,
-    VirtualMediaCatalog, VirtualMediaFile, relink_asset, scan_virtual_media_status,
+    MediaScanEntry, RelinkCandidate, RelinkError, RelinkHashPolicy, RelinkRejectReason,
+    RelinkReport, VirtualMediaCatalog, VirtualMediaFile, relink_asset,
+    relink_asset_with_policy, scan_virtual_media_status,
 };
 pub use session::{AttemptLogEntry, Session};
 pub use store::{

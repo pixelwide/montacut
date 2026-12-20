@@ -96,7 +96,7 @@ pub fn run_ingest(args: &[String]) -> Result<i32, String> {
     let mut out_project: Option<PathBuf> = None;
     let mut cache_dir: Option<PathBuf> = None;
     let mut proxies = false;
-    let mut waveforms = false;
+    let mut waveforms = true;
     let mut pretty = false;
 
     let mut i = 0;
@@ -122,6 +122,7 @@ pub fn run_ingest(args: &[String]) -> Result<i32, String> {
             }
             "--proxies" => proxies = true,
             "--waveforms" => waveforms = true,
+            "--no-waveforms" => waveforms = false,
             "--pretty" => pretty = true,
             other => return Err(format!("unknown flag for ingest: {other}")),
         }

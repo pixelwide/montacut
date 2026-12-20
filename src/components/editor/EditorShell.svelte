@@ -9,8 +9,8 @@
     commitUndo,
     connectDetachedWs,
     controlPlayback,
+    analyzeSoundAlign,
     fetchBootstrap,
-    fetchWaveformLod,
     fetchReviewState,
     importMediaFiles,
     compareProjectSummaries,
@@ -65,8 +65,8 @@
     type KeyBinding,
     type PresetId,
   } from '../../lib/editor/keymapPresets';
-  import { computeZoomAnchorScroll, formatTimecode, makeRationalTime, sliceAudioWaveformBins } from '../../lib/editor/timelineMath';
-  import { planSoundAlign, type AlignPlan } from '../../lib/editor/audioAlign';
+  import { computeZoomAnchorScroll, formatTimecode, makeRationalTime } from '../../lib/editor/timelineMath';
+  import type { AlignPlan } from '../../lib/editor/audioAlign';
   import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
   import type {
     BootstrapResp,
@@ -142,34 +142,12 @@
   let alignPlan = $state<AlignPlan | null>(null);
   let alignUndoPlan = $state<AlignPlan | null>(null);
   let alignClipIds: string[] = [];
-  async function envelopeForClip(clipId: string): Promise<number[]> {
-    if (!boot) return [];
-    const clip = boot.project.timeline.clips.find((c) => c.clip_id === clipId);
-    if (!clip) return [];
-    const fps = boot.project.timeline.sequence.fps;
-    const sr = boot.project.timeline.sequence.audio_sample_rate || 48000;
-    const { startBin, count } = sliceAudioWaveformBins({ srcStartFrame: clip.src_range.start.num, srcEndFrame: clip.src_range.end.num, fps, sampleRate: sr, lodSamplesPerBin: 1024 });
-    const resp = await fetchWaveformLod({ asset_id: clip.asset_id, lod: 1024, start_bin: startBin, count: Math.min(8192, count) });
-    return resp.bins.map(([mn, mx]) => Math.max(Math.abs(mn), Math.abs(mx)));
-  }
   async function openSoundAlign(clipIds: string[], mainTrackIndex = 0) {
     if (!boot || clipIds.length === 0) return;
     alignClipIds = clipIds; alignOpen = true; alignBusy = true; alignError = null; alignPlan = null;
     try {
-      const project = boot.project;
-      const audioClips = project.timeline.clips.filter((c) => project.timeline.tracks.find((t) => t.track_id === c.track_id)?.kind.startsWith('audio'));
-      const master = [...audioClips].sort((a, b) => (b.tl_range.end.num - b.tl_range.start.num) - (a.tl_range.end.num - a.tl_range.start.num))[0];
-      if (!master) throw new Error('기준 원곡(오디오 트랙)이 없습니다. 마스터 오디오를 먼저 올려주세요.');
-      const sr = project.timeline.sequence.audio_sample_rate || 48000;
-      const trackEnv = await envelopeForClip(master.clip_id);
-      const lockedIds = new Set(project.lock_table.filter((l) => l.strength === 'HARD_LOCK').flatMap((l) => l.scope.clip_ids));
-      const inputs = [];
-      for (const id of clipIds) {
-        const clip = project.timeline.clips.find((c) => c.clip_id === id);
-        inputs.push({ clipId: id, envelope: await envelopeForClip(id), locked: lockedIds.has(id), currentStartFrame: clip?.tl_range.start.num });
-      }
-      const fpsFloat = project.timeline.sequence.fps.num / project.timeline.sequence.fps.den;
-      alignPlan = planSoundAlign(inputs, trackEnv, { hopSec: 1024 / sr, fps: fpsFloat, mainTrackIndex });
+      const resp = await analyzeSoundAlign({ clip_ids: clipIds, main_track_index: mainTrackIndex });
+      alignPlan = resp.plan;
     } catch (e) {
       alignError = e instanceof Error ? e.message : '정렬 미리보기를 만들지 못했습니다.';
     } finally { alignBusy = false; }
@@ -1571,12 +1549,13 @@
           onReplaceSelected={() => executeAction('ACT-16')}
           onCommand={runCommand}
           onSoundAlign={(ids) => void openSoundAlign(ids)}
-          onRelink={async (assetId, path, dryRun) => {
+          onRelink={async (assetId, path, dryRun, acceptHashMismatch = false) => {
             try {
               const res = await relinkAsset({
                 asset_id: assetId,
                 candidate_rel_path: path,
                 dry_run: dryRun,
+                accept_hash_mismatch: acceptHashMismatch,
               });
               if (boot) {
                 boot = {
@@ -1586,7 +1565,7 @@
                   pre_render_gate: res.pre_render_gate,
                 };
               }
-              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetId})` : `원본 재연결 커밋 완료 (${assetId})`;
+              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetId})` : acceptHashMismatch ? `해시 갱신 재연결 커밋 완료 (${assetId})` : `원본 재연결 커밋 완료 (${assetId})`;
             } catch (err) {
               statusBanner = err instanceof Error ? err.message : '재연결 거부';
             }

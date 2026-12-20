@@ -24,7 +24,7 @@ Subcommands:
   validate      --project <p> [--allow-migrate] [--pretty]
   inspect       (--project <p> | --store <dir>) [--pretty]
   store         init|apply|manual|undo|redo|save|relink|status ...
-  ingest        --media-root <dir> --manifest <m.json> --out-project <p.json> [--cache-dir <dir>] [--proxies] [--waveforms] [--pretty]
+  ingest        --media-root <dir> --manifest <m.json> --out-project <p.json> [--cache-dir <dir>] [--proxies] [--waveforms] [--no-waveforms] [--pretty]
   relink        --store <dir> --media-root <dir> --asset-id <id> --file <rel> [--no-snapshot] [--pretty]
   render        (--project <p.json> | --store <dir>) --media-root <dir> --out-mp4 <mp4> --out-wav <wav> [--out-recipe <r.json>] [--replay-recipe <r.json>] [--mode sw-bitexact|hw-decode-exact] [--preset medium|veryfast] [--pretty]
   verify-render --run-a-mp4 <a> --run-a-wav <a> --run-b-mp4 <b> --run-b-wav <b> --project <p.json> --recipe <r.json> --media-root <dir> [--mode ...] [--master-wav <w>] [--forbidden-tone <hz>] [--check-synthetic-cuts] [--out <r.json>] [--pretty]

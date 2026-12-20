@@ -8,7 +8,7 @@ use montacut_core::command::{
     UndoRedoOutcome, normalize_keyboard, normalize_pointer,
 };
 use montacut_core::impact::ImpactPlan;
-use montacut_core::relink::{MediaScanEntry, RelinkReport, relink_asset};
+use montacut_core::relink::{MediaScanEntry, RelinkHashPolicy, RelinkReport, relink_asset_with_policy};
 use montacut_core::session::Session;
 use montacut_core::store::{GenerationMeta, ProjectStore, StoreOpenReport};
 use montacut_ir::model::{
@@ -16,8 +16,9 @@ use montacut_ir::model::{
 };
 use montacut_media::MediaError;
 use montacut_media::probe::{IngestManifest, IngestManifestEntry, ingest_manifest};
+use montacut_media::proxy::generate_waveform;
 use montacut_media::recipe::{build_render_recipe, check_pre_render_gate};
-use montacut_media::relink_fs::{probe_relink_candidate, relink_asset_from_disk, scan_project_media_on_disk};
+use montacut_media::relink_fs::{probe_relink_candidate, relink_asset_from_disk_with_policy, scan_project_media_on_disk};
 use serde::Serialize;
 use std::collections::BTreeSet;
 use std::fs;
@@ -61,6 +62,48 @@ pub struct ImportedMediaReject {
 pub struct ImportedMediaResult {
     pub assets: Vec<MediaAsset>,
     pub rejected: Vec<ImportedMediaReject>,
+}
+
+/// True when the asset carries decodable audio that can back a waveform.
+pub fn asset_has_audio_for_waveform(asset: &MediaAsset) -> bool {
+    asset.media_kind == MediaKind::Audio || asset.embedded_audio_present
+}
+
+/// Resolves an asset's on-disk source using the same roots as preview/decoder.
+pub fn resolve_asset_abs_path(
+    asset: &MediaAsset,
+    media_root: Option<&Path>,
+    project_root: Option<&Path>,
+) -> Option<PathBuf> {
+    let direct = PathBuf::from(&asset.rel_path);
+    if direct.is_absolute() && direct.is_file() {
+        return Some(direct);
+    }
+    for root in [media_root, project_root].into_iter().flatten() {
+        let candidate = root.join(&asset.rel_path);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    if direct.is_file() {
+        Some(direct)
+    } else {
+        None
+    }
+}
+
+/// Generates (or verifies cached) `.wfpeaks` + `.wfidx.json` under `cache_dir/waveforms/`.
+pub fn ensure_asset_waveform(
+    asset: &MediaAsset,
+    source_path: &Path,
+    cache_dir: &Path,
+) -> Result<(), String> {
+    if !asset_has_audio_for_waveform(asset) {
+        return Ok(());
+    }
+    generate_waveform(source_path, asset, cache_dir)
+        .map(|_| ())
+        .map_err(|e| format!("파형 생성 실패 ({}): {e}", asset.asset_id))
 }
 
 fn media_kind_for_import_path(path: &Path) -> Option<MediaKind> {
@@ -717,6 +760,18 @@ impl ProjectHost {
                 .find(|a| a.rel_path == rel_path)
                 .cloned()
             {
+                // Re-import / duplicate path: backfill a missing waveform too.
+                if asset_has_audio_for_waveform(&existing) {
+                    let abs = resolve_asset_abs_path(
+                        &existing,
+                        Some(&root),
+                        self.project_root.as_deref(),
+                    )
+                    .unwrap_or_else(|| root.join(&existing.rel_path));
+                    if let Err(e) = ensure_asset_waveform(&existing, &abs, cache_dir) {
+                        reject(&mut rejected, e);
+                    }
+                }
                 assets.push(existing);
                 continue;
             }
@@ -783,6 +838,18 @@ impl ProjectHost {
                 reject(&mut rejected, "미디어 분석 결과가 비어 있습니다".into());
                 continue;
             };
+            // Generate + link waveform files at import time so `/api/waveform`
+            // and sound alignment have input immediately for real mp4/wav assets.
+            if asset_has_audio_for_waveform(&asset) {
+                let abs = root.join(&asset.rel_path);
+                if let Err(e) = ensure_asset_waveform(&asset, &abs, cache_dir) {
+                    if let Some(target) = copied_target {
+                        let _ = fs::remove_file(target);
+                    }
+                    reject(&mut rejected, e);
+                    continue;
+                }
+            }
             match self.commit_manual(ManualCommand::AddAsset {
                 asset: asset.clone(),
             }) {
@@ -813,17 +880,33 @@ impl ProjectHost {
         candidate_rel_path: &str,
         dry_run: bool,
     ) -> Result<RelinkReport, String> {
+        self.relink_asset_with_policy(
+            asset_id,
+            candidate_rel_path,
+            dry_run,
+            RelinkHashPolicy::Verify,
+        )
+    }
+
+    pub fn relink_asset_with_policy(
+        &mut self,
+        asset_id: &str,
+        candidate_rel_path: &str,
+        dry_run: bool,
+        policy: RelinkHashPolicy,
+    ) -> Result<RelinkReport, String> {
         let Some(ref root) = self.media_root else {
             return Err("media_root is not configured".into());
         };
         if let Some(ref mut store) = self.store {
-            relink_asset_from_disk(
+            relink_asset_from_disk_with_policy(
                 store,
                 &mut self.session,
                 asset_id,
                 root,
                 candidate_rel_path,
                 dry_run,
+                policy,
             )
             .map_err(|e| format!("relink_asset_from_disk: {e}"))
         } else {
@@ -831,11 +914,11 @@ impl ProjectHost {
                 .map_err(|e| format!("probe_relink_candidate: {e}"))?;
             if dry_run {
                 let mut cloned = self.session.project().clone();
-                relink_asset(&mut cloned, asset_id, &cand)
+                relink_asset_with_policy(&mut cloned, asset_id, &cand, policy)
                     .map_err(|e| format!("relink dry_run: {e}"))
             } else {
                 self.session
-                    .relink_asset(asset_id, &cand)
+                    .relink_asset_with_policy(asset_id, &cand, policy)
                     .map_err(|e| format!("relink commit: {e}"))
             }
         }
