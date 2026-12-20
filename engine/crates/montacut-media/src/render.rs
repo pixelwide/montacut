@@ -14,6 +14,7 @@ use crate::{
 };
 use montacut_ir::canon::recipe_hash;
 use montacut_ir::model::{Project, RenderRecipe};
+use montacut_ir::time::Fps;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
@@ -90,6 +91,79 @@ fn rational_seconds_str(frames: i64, fps_num: u32, fps_den: u32) -> String {
     )
 }
 
+#[derive(Debug, Clone, Copy)]
+struct VideoSourceInfo {
+    width: u32,
+    height: u32,
+    r_frame_rate: Option<Fps>,
+}
+
+fn floor_scaled_frames(unit: i64, unit_den: u32, unit_num_tb: u32, fps: Fps) -> i64 {
+    let num = (unit as i128) * (unit_den as i128) * (fps.num as i128);
+    let den = (unit_num_tb as i128) * (fps.den as i128);
+    num.div_euclid(den) as i64
+}
+
+#[allow(clippy::too_many_arguments)]
+fn video_sync_stage(
+    is_vfr: bool,
+    src_start_unit: i64,
+    src_end_unit: i64,
+    src_unit_num_tb: u32,
+    src_unit_den: u32,
+    speed_num: i64,
+    speed_den: u32,
+    plan_fps: Fps,
+    actual_src_fps: Option<Fps>,
+) -> String {
+    if is_vfr {
+        return format!(
+            "fps={}/{}:round=up,trim=start_frame={}:end_frame={},setpts=PTS-STARTPTS",
+            plan_fps.num, plan_fps.den, src_start_unit, src_end_unit
+        );
+    }
+    // `trim=start_frame` counts decoded source frames. Convert the clip's rational
+    // source window to the actual container frame grid before trimming; otherwise a
+    // cross-fps source whose asset duration is declared on the sequence grid (e.g.
+    // 24fps 6.6s media with a 198f @30fps asset) has its frame indices interpreted
+    // on the wrong grid and segments near EOF come out short. This floor mapping also
+    // matches the preview compositor's source_frame_for_clip().
+    if let Some(src_fps) = actual_src_fps {
+        let start_frame =
+            floor_scaled_frames(src_start_unit, src_unit_den, src_unit_num_tb, src_fps);
+        let mut end_frame =
+            floor_scaled_frames(src_end_unit, src_unit_den, src_unit_num_tb, src_fps);
+        if end_frame <= start_frame {
+            end_frame = start_frame + 1;
+        }
+        if speed_num == speed_den as i64 {
+            format!(
+                "trim=start_frame={start_frame}:end_frame={end_frame},setpts=PTS-STARTPTS,fps={}/{}:round=up",
+                plan_fps.num, plan_fps.den
+            )
+        } else {
+            format!(
+                "trim=start_frame={start_frame}:end_frame={end_frame},setpts=({}/{})*(PTS-STARTPTS),fps={}/{}:round=up",
+                speed_den, speed_num, plan_fps.num, plan_fps.den
+            )
+        }
+    } else {
+        let start_sec = (src_start_unit as f64) * (src_unit_den as f64) / (src_unit_num_tb as f64);
+        let end_sec = (src_end_unit as f64) * (src_unit_den as f64) / (src_unit_num_tb as f64);
+        if speed_num == speed_den as i64 {
+            format!(
+                "trim=start={start_sec:.9}:end={end_sec:.9},setpts=PTS-STARTPTS,fps={}/{}:round=up",
+                plan_fps.num, plan_fps.den
+            )
+        } else {
+            format!(
+                "trim=start={start_sec:.9}:end={end_sec:.9},setpts=({}/{})*(PTS-STARTPTS),fps={}/{}:round=up",
+                speed_den, speed_num, plan_fps.num, plan_fps.den
+            )
+        }
+    }
+}
+
 fn compile_scripts(
     plan: &RenderPlan,
     media_root: &Path,
@@ -98,18 +172,28 @@ fn compile_scripts(
     // Deduplicate input files cleanly, mapping rel_path -> FFmpeg input index, and cache video dimensions.
     let mut path_to_idx: BTreeMap<String, usize> = BTreeMap::new();
     let mut input_paths: Vec<PathBuf> = Vec::new();
-    let mut video_dims: BTreeMap<String, (u32, u32)> = BTreeMap::new();
+    let mut video_sources: BTreeMap<String, VideoSourceInfo> = BTreeMap::new();
 
     for seg in &plan.video_segments {
         if !path_to_idx.contains_key(&seg.rel_path) {
             let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
             let idx = input_paths.len();
             path_to_idx.insert(seg.rel_path.clone(), idx);
-            let dims = probe_media_file(&abs)
+            let info = probe_media_file(&abs)
                 .ok()
-                .and_then(|p| p.video.map(|v| (v.width, v.height)))
-                .unwrap_or((plan.width, plan.height));
-            video_dims.insert(seg.rel_path.clone(), dims);
+                .and_then(|p| {
+                    p.video.map(|v| VideoSourceInfo {
+                        width: v.width,
+                        height: v.height,
+                        r_frame_rate: Some(v.r_frame_rate),
+                    })
+                })
+                .unwrap_or(VideoSourceInfo {
+                    width: plan.width,
+                    height: plan.height,
+                    r_frame_rate: None,
+                });
+            video_sources.insert(seg.rel_path.clone(), info);
             input_paths.push(abs);
         }
     }
@@ -209,45 +293,26 @@ fn compile_scripts(
 
         let idx = path_to_idx[&seg.rel_path];
         let vlabel = format!("[v{i}]");
-        let sync_stage = if seg.is_vfr {
-            format!(
-                "fps={}/{}:round=up,trim=start_frame={}:end_frame={},setpts=PTS-STARTPTS",
-                plan.fps.num, plan.fps.den, seg.src_start_unit, seg.src_end_unit
-            )
-        } else if seg.src_unit_num_tb == plan.fps.num && seg.src_unit_den == plan.fps.den {
-            if seg.speed_num == seg.speed_den as i64 {
-                format!(
-                    "trim=start_frame={}:end_frame={},setpts=PTS-STARTPTS,fps={}/{}:round=up",
-                    seg.src_start_unit, seg.src_end_unit, plan.fps.num, plan.fps.den
-                )
-            } else {
-                format!(
-                    "trim=start_frame={}:end_frame={},setpts=({}/{})*(PTS-STARTPTS),fps={}/{}:round=up",
-                    seg.src_start_unit,
-                    seg.src_end_unit,
-                    seg.speed_den,
-                    seg.speed_num,
-                    plan.fps.num,
-                    plan.fps.den
-                )
-            }
-        } else {
-            let start_sec = (seg.src_start_unit as f64) * (seg.src_unit_den as f64)
-                / (seg.src_unit_num_tb as f64);
-            let end_sec = (seg.src_end_unit as f64) * (seg.src_unit_den as f64)
-                / (seg.src_unit_num_tb as f64);
-            format!(
-                "trim=start={start_sec:.6}:end={end_sec:.6},setpts=PTS-STARTPTS,fps={}/{}:round=up",
-                plan.fps.num, plan.fps.den
-            )
-        };
+        let actual_src_fps = video_sources
+            .get(&seg.rel_path)
+            .and_then(|info| info.r_frame_rate);
+        let sync_stage = video_sync_stage(
+            seg.is_vfr,
+            seg.src_start_unit,
+            seg.src_end_unit,
+            seg.src_unit_num_tb,
+            seg.src_unit_den,
+            seg.speed_num,
+            seg.speed_den,
+            plan.fps,
+            actual_src_fps,
+        );
 
         let expected_seg_frames = seg.tl_end_frame - seg.tl_start_frame;
-        let tpad_stage = if seg.freeze_pad_frames > 0 {
-            format!(",tpad=stop={}:stop_mode=clone", seg.freeze_pad_frames)
-        } else {
-            String::new()
-        };
+        // Always pad-clone up to the segment's declared frame budget before trimming.
+        // This covers source EOF / fps rounding shortages (and freeze_pad_frames) without
+        // changing the frame count when the source already supplies enough frames.
+        let tpad_stage = format!(",tpad=stop={expected_seg_frames}:stop_mode=clone");
 
         let transform_stage = if is_identity_transform(&seg.transform) {
             format!(
@@ -255,9 +320,9 @@ fn compile_scripts(
                 plan.width, plan.height, plan.width, plan.height
             )
         } else {
-            let (src_w, src_h) = video_dims
+            let (src_w, src_h) = video_sources
                 .get(&seg.rel_path)
-                .copied()
+                .map(|info| (info.width, info.height))
                 .unwrap_or((plan.width, plan.height));
             let layout =
                 compute_transform_layout(src_w, src_h, plan.width, plan.height, &seg.transform);
@@ -780,4 +845,54 @@ fn execute_render(
         compare_mode: options.compare_mode,
         plan,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sync_stage_maps_source_window_to_actual_24fps_grid() {
+        let seq = Fps { num: 30, den: 1 };
+        let src24 = Some(Fps { num: 24, den: 1 });
+        // 99..198 on a 30fps asset grid = 3.3..6.6s -> frames 79..158 on a 24fps source.
+        let stage = video_sync_stage(false, 99, 198, 30, 1, 1, 1, seq, src24);
+        assert_eq!(
+            stage,
+            "trim=start_frame=79:end_frame=158,setpts=PTS-STARTPTS,fps=30/1:round=up"
+        );
+    }
+
+    #[test]
+    fn sync_stage_keeps_frame_trim_when_source_matches_sequence_grid() {
+        let seq = Fps { num: 30, den: 1 };
+        let src30 = Some(Fps { num: 30, den: 1 });
+        let stage = video_sync_stage(false, 0, 198, 30, 1, 1, 1, seq, src30);
+        assert_eq!(
+            stage,
+            "trim=start_frame=0:end_frame=198,setpts=PTS-STARTPTS,fps=30/1:round=up"
+        );
+    }
+
+    #[test]
+    fn sync_stage_handles_cross_fps_speed_short_clip_and_vfr() {
+        let seq = Fps { num: 30, den: 1 };
+        let src24 = Some(Fps { num: 24, den: 1 });
+        let stage = video_sync_stage(false, 0, 158, 24, 1, 2, 1, seq, src24);
+        assert_eq!(
+            stage,
+            "trim=start_frame=0:end_frame=158,setpts=(1/2)*(PTS-STARTPTS),fps=30/1:round=up"
+        );
+        // A single 30fps timeline frame still needs one decoded source frame.
+        let short = video_sync_stage(false, 0, 1, 30, 1, 1, 1, seq, src24);
+        assert_eq!(
+            short,
+            "trim=start_frame=0:end_frame=1,setpts=PTS-STARTPTS,fps=30/1:round=up"
+        );
+        let vfr = video_sync_stage(true, 10, 40, 30, 1, 1, 1, seq, src24);
+        assert_eq!(
+            vfr,
+            "fps=30/1:round=up,trim=start_frame=10:end_frame=40,setpts=PTS-STARTPTS"
+        );
+    }
 }
