@@ -372,6 +372,41 @@ fn sandbox_offline_tamper_relink_4reject_recover_render() {
 }
 
 #[test]
+fn gate_accepts_sha256_prefixed_hashes_and_blocks_tamper() {
+    let cache = u05_cache_root();
+    let media_root = cache.join("synthetic-media/mv");
+    let spec = load_mv_spec();
+    let (_manifest, ingest) =
+        generate_mv_fixtures(&media_root, &spec, true).expect("generate MV fixtures");
+    let mut project = build_real_mv_v2_project(&spec, &ingest);
+    for asset in &mut project.assets {
+        if !asset.content_sha256.starts_with("sha256:") {
+            asset.content_sha256 = format!("sha256:{}", asset.content_sha256);
+        }
+    }
+    let recipe = build_render_recipe(&project).expect("build recipe");
+    check_pre_render_gate(&project, &recipe, &media_root)
+        .expect("sha256:-prefixed asset hashes must pass the pre-render gate");
+
+    let used_asset = project.timeline.clips[0].asset_id.clone();
+    let tampered = project
+        .assets
+        .iter_mut()
+        .find(|a| a.asset_id == used_asset)
+        .expect("used asset");
+    tampered.content_sha256 = format!("sha256:{}", "0".repeat(64));
+    let recipe = build_render_recipe(&project).expect("build recipe after tamper");
+    assert!(
+        matches!(
+            check_pre_render_gate(&project, &recipe, &media_root),
+            Err(MediaError::PreRenderBlocked(ref diags))
+                if diags.iter().any(|d| d.diagnostic.primary_code == ConflictCode::AssetOffline)
+        ),
+        "tampered prefixed hash must still block with CONFLICT_ASSET_OFFLINE"
+    );
+}
+
+#[test]
 fn gate_blocks_3_forbidden_audio_cases() {
     let cache = u05_cache_root();
     let media_root = cache.join("synthetic-media/mv");

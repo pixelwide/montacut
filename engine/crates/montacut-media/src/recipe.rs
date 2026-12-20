@@ -606,7 +606,13 @@ pub fn check_pre_render_gate(
                         ));
                     }
                     Ok(_) => match hash_file_streaming(&abs) {
-                        Ok(disk_sha) if disk_sha != asset.content_sha256 => {
+                        Ok(disk_sha)
+                            if disk_sha.strip_prefix("sha256:").unwrap_or(&disk_sha)
+                                != asset
+                                    .content_sha256
+                                    .strip_prefix("sha256:")
+                                    .unwrap_or(&asset.content_sha256) =>
+                        {
                             diags.push(gate_diag(
                                 ConflictCode::AssetOffline,
                                 Some(&asset.asset_id),
