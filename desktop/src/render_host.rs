@@ -582,6 +582,87 @@ pub fn collect_exported_cut_boundaries(project: &Project) -> Vec<i64> {
     boundaries.into_iter().collect()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FfmpegFrameSyncMode {
+    /// Current option (FFmpeg >= 5.1); `-vsync` was removed in FFmpeg 9.
+    FpsMode,
+    /// Legacy option for older FFmpeg builds that do not know `-fps_mode`.
+    LegacyVsync,
+}
+
+impl FfmpegFrameSyncMode {
+    fn args(self) -> [&'static str; 2] {
+        match self {
+            Self::FpsMode => ["-fps_mode", "passthrough"],
+            Self::LegacyVsync => ["-vsync", "0"],
+        }
+    }
+}
+
+fn ffmpeg_frame_extract_args(
+    mp4_path: &Path,
+    vf: &str,
+    sync_mode: FfmpegFrameSyncMode,
+) -> Vec<String> {
+    let [sync_flag, sync_value] = sync_mode.args();
+    vec![
+        "-v".into(),
+        "error".into(),
+        "-i".into(),
+        mp4_path.to_string_lossy().into_owned(),
+        "-vf".into(),
+        vf.into(),
+        sync_flag.into(),
+        sync_value.into(),
+        "-f".into(),
+        "rawvideo".into(),
+        "-pix_fmt".into(),
+        "rgb24".into(),
+        "-".into(),
+    ]
+}
+
+fn stderr_reports_unsupported_fps_mode(stderr: &str) -> bool {
+    let lower = stderr.to_ascii_lowercase();
+    if !lower.contains("fps_mode") {
+        return false;
+    }
+    lower.contains("unrecognized option")
+        || lower.contains("unknown option")
+        || lower.contains("option not found")
+        || (lower.contains("not found") && lower.contains("option"))
+        || lower.contains("failed to set value")
+}
+
+fn run_ffmpeg_frame_extract(
+    ffmpeg_bin: &Path,
+    mp4_path: &Path,
+    vf: &str,
+) -> Result<Vec<u8>, String> {
+    let run = |mode: FfmpegFrameSyncMode| -> Result<std::process::Output, String> {
+        let args = ffmpeg_frame_extract_args(mp4_path, vf, mode);
+        Command::new(ffmpeg_bin)
+            .args(&args)
+            .output()
+            .map_err(|e| format!("spawn ffmpeg frame extract: {e}"))
+    };
+
+    let mut out = run(FfmpegFrameSyncMode::FpsMode)?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        if stderr_reports_unsupported_fps_mode(&stderr) {
+            out = run(FfmpegFrameSyncMode::LegacyVsync)?;
+        }
+    }
+    if !out.status.success() {
+        return Err(format!(
+            "ffmpeg frame extract failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    Ok(out.stdout)
+}
+
 fn decode_selected_mp4_frames_rgb24(
     mp4_path: &Path,
     width: u32,
@@ -597,36 +678,14 @@ fn decode_selected_mp4_frames_rgb24(
         .collect::<Vec<_>>()
         .join("+");
     let vf = format!("select='{expr}',scale={width}:{height}:flags=bilinear");
-    let out = Command::new(resolve_tool_bin("ffmpeg"))
-        .args([
-            "-v",
-            "error",
-            "-i",
-            &mp4_path.to_string_lossy(),
-            "-vf",
-            &vf,
-            "-vsync",
-            "0",
-            "-f",
-            "rawvideo",
-            "-pix_fmt",
-            "rgb24",
-            "-",
-        ])
-        .output()
-        .map_err(|e| format!("spawn ffmpeg frame extract: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "ffmpeg frame extract failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        ));
-    }
+    let ffmpeg_bin = resolve_tool_bin("ffmpeg");
+    let stdout = run_ffmpeg_frame_extract(&ffmpeg_bin, mp4_path, &vf)?;
     let frame_bytes = (width as usize) * (height as usize) * 3;
     let expected = frame_bytes * frames_sorted.len();
-    if out.stdout.len() != expected {
+    if stdout.len() != expected {
         return Err(format!(
             "unexpected extracted rgb24 size: got {} bytes, expected {} ({} frames @ {}x{})",
-            out.stdout.len(),
+            stdout.len(),
             expected,
             frames_sorted.len(),
             width,
@@ -636,7 +695,7 @@ fn decode_selected_mp4_frames_rgb24(
     let mut res = Vec::with_capacity(frames_sorted.len());
     for (idx, f) in frames_sorted.iter().enumerate() {
         let start = idx * frame_bytes;
-        res.push((*f, out.stdout[start..start + frame_bytes].to_vec()));
+        res.push((*f, stdout[start..start + frame_bytes].to_vec()));
     }
     Ok(res)
 }
@@ -1573,6 +1632,80 @@ mod tests {
     fn collect_exported_cut_boundaries_extracts_internal_cuts() {
         let (proj, base) = test_project_for_audio_and_cuts();
         assert_eq!(collect_exported_cut_boundaries(&proj), vec![64]);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn frame_extract_args_prefer_fps_mode_and_keep_legacy_fallback() {
+        let mp4 = Path::new("/tmp/input.mp4");
+        let modern = ffmpeg_frame_extract_args(mp4, "scale=2:2", FfmpegFrameSyncMode::FpsMode);
+        let modern_pos = modern.iter().position(|a| a == "-fps_mode").expect("-fps_mode");
+        assert_eq!(modern[modern_pos + 1], "passthrough");
+        assert!(!modern.iter().any(|a| a == "-vsync"));
+
+        let legacy =
+            ffmpeg_frame_extract_args(mp4, "scale=2:2", FfmpegFrameSyncMode::LegacyVsync);
+        let legacy_pos = legacy.iter().position(|a| a == "-vsync").expect("-vsync");
+        assert_eq!(legacy[legacy_pos + 1], "0");
+        assert!(!legacy.iter().any(|a| a == "-fps_mode"));
+    }
+
+    #[test]
+    fn detects_unsupported_fps_mode_errors() {
+        assert!(stderr_reports_unsupported_fps_mode(
+            "Unrecognized option 'fps_mode'.\nError splitting the argument list: Option not found"
+        ));
+        assert!(stderr_reports_unsupported_fps_mode(
+            "Option fps_mode not found."
+        ));
+        assert!(stderr_reports_unsupported_fps_mode(
+            "Failed to set value 'passthrough' for option 'fps_mode': Option not found"
+        ));
+        assert!(!stderr_reports_unsupported_fps_mode(
+            "Unrecognized option 'vsync'."
+        ));
+        assert!(!stderr_reports_unsupported_fps_mode("Invalid data found"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_ffmpeg_frame_extract_falls_back_to_vsync_for_old_ffmpeg() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let base = unique_test_dir("montacut_ffmpeg_sync_fallback");
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let fake = base.join("ffmpeg");
+        // Old FFmpeg: rejects -fps_mode, accepts -vsync 0, then emits fake rgb24 bytes.
+        std::fs::write(
+            &fake,
+            "#!/bin/sh\n\
+for a in \"$@\"; do\n\
+  if [ \"$a\" = \"-fps_mode\" ]; then\n\
+    echo \"Unrecognized option 'fps_mode'.\" >&2\n\
+    exit 1\n\
+  fi\n\
+done\n\
+prev=\"\"\n\
+has_vsync=0\n\
+for a in \"$@\"; do\n\
+  if [ \"$prev\" = \"-vsync\" ] && [ \"$a\" = \"0\" ]; then has_vsync=1; fi\n\
+  prev=\"$a\"\n\
+done\n\
+if [ \"$has_vsync\" != \"1\" ]; then\n\
+  echo \"missing -vsync 0\" >&2\n\
+  exit 1\n\
+fi\n\
+printf 'RGB'\n",
+        )
+        .unwrap();
+        let mut perms = std::fs::metadata(&fake).unwrap().permissions();
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&fake, perms).unwrap();
+
+        let bytes = run_ffmpeg_frame_extract(&fake, Path::new("/tmp/input.mp4"), "scale=1:1")
+            .expect("legacy fallback should succeed");
+        assert_eq!(bytes, b"RGB");
         let _ = std::fs::remove_dir_all(&base);
     }
 }
