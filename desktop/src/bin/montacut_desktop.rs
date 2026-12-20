@@ -33,7 +33,7 @@ fn ensure_visible_monitor(
         let p = m.position();
         window.set_outer_position(tao::dpi::PhysicalPosition::new(p.x + 60, p.y + 60));
         if detached_visible && let Some(dw) = detached {
-            dw.set_outer_position(tao::dpi::PhysicalPosition::new(p.x + 820, p.y + 90));
+            platform_window::place_detached_beside_main(window, dw);
         }
         platform_window::activate_app(window, detached, detached_visible);
         std::thread::sleep(Duration::from_millis(80));
@@ -519,6 +519,7 @@ fn main() {
             .expect("build detached metal preview window");
         let surf = create_preview_surface(&d_win, canvas)
             .expect("attach preview surface to detached window");
+        platform_window::register_detached_window(&d_win);
         println!(
             "[montacut_desktop] Detached preview surface active backend={} device={} ({}x{})",
             surf.backend_kind(),
@@ -589,8 +590,14 @@ fn main() {
         match event {
             Event::NewEvents(StartCause::Init) => {
                 let d_vis = state.detached_visible.load(Ordering::Acquire);
+                if d_vis && let Some(ref dw) = detached_window {
+                    platform_window::place_detached_beside_main(&main_window, dw);
+                }
                 platform_window::activate_app(&main_window, detached_window.as_ref(), d_vis);
                 ensure_visible_monitor(&main_window, detached_window.as_ref(), d_vis, &monitors);
+                if d_vis && let Some(ref dw) = detached_window {
+                    platform_window::bring_detached_to_front(dw);
+                }
             }
             Event::WindowEvent {
                 window_id,
@@ -617,6 +624,18 @@ fn main() {
                 state.playback_running.store(false, Ordering::Release);
                 state.audio_player.stop();
                 *control_flow = ControlFlow::Exit;
+            }
+            Event::WindowEvent {
+                window_id,
+                event: WindowEvent::Focused(true),
+                ..
+            } => {
+                if window_id == main_window.id()
+                    && state.detached_visible.load(Ordering::Acquire)
+                    && let Some(ref dw) = detached_window
+                {
+                    platform_window::bring_detached_to_front(dw);
+                }
             }
             Event::WindowEvent {
                 window_id,
@@ -747,6 +766,7 @@ fn main() {
                     "reopen_detached" => {
                         let t0 = Instant::now();
                         if let Some(ref dw) = detached_window {
+                            platform_window::place_detached_beside_main(&main_window, dw);
                             dw.set_visible(true);
                             platform_window::bring_detached_to_front(dw);
                         }

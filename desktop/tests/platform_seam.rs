@@ -122,6 +122,47 @@ fn audio_player_facade_keeps_alias_and_reports_backend() {
 }
 
 #[test]
+fn detached_preview_placement_avoids_covering_main_window() {
+    // Main window on the left, room on the right of a 2560x1440 monitor.
+    let pos = platform_window::compute_detached_position(
+        (40, 48, 1480, 920),
+        (640, 392),
+        (0, 0, 2560, 1440),
+        16,
+    );
+    assert_eq!(pos, (1536, 48));
+    assert!(pos.0 >= 40 + 1480 + 16);
+
+    // No room on the right: place on the left side.
+    let left = platform_window::compute_detached_position(
+        (1200, 48, 1200, 800),
+        (640, 392),
+        (0, 0, 2560, 1440),
+        16,
+    );
+    assert_eq!(left, (1200 - 640 - 16, 48));
+
+    // No horizontal room: place below the main window.
+    let below = platform_window::compute_detached_position(
+        (40, 48, 1900, 700),
+        (640, 392),
+        (0, 0, 2000, 1200),
+        16,
+    );
+    assert_eq!(below, (40, 48 + 700 + 16));
+
+    // Nothing fits cleanly: clamp inside the monitor bounds.
+    let clamped = platform_window::compute_detached_position(
+        (100, 100, 1800, 1200),
+        (640, 392),
+        (0, 0, 1920, 1080),
+        16,
+    );
+    assert!(clamped.0 >= 0 && clamped.0 + 640 <= 1920);
+    assert!(clamped.1 >= 0 && clamped.1 + 392 <= 1080);
+}
+
+#[test]
 fn platform_window_helpers_are_callable_without_macos_crates_at_call_site() {
     let _disable: fn() = platform_window::disable_app_nap;
     #[cfg(target_os = "macos")]

@@ -2295,6 +2295,8 @@ async fn api_u07_write_artifact(
 struct CapturePngReq {
     filename: String,
     timeline_frame: Option<i64>,
+    #[serde(default)]
+    from_window: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -2320,6 +2322,19 @@ async fn api_u07_capture_detached_png(
     if let Some(p) = screen_path.parent() {
         fs::create_dir_all(p)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    }
+
+    if req.from_window.unwrap_or(false) {
+        let (width, height) = crate::platform_window::capture_detached_window_png(&screen_path)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        return Ok(Json(CapturePngResp {
+            ok: true,
+            path: screen_path.display().to_string(),
+            width,
+            height,
+            source: "macos_window_capture".to_string(),
+            max_channel_diff_vs_ref: None,
+        }));
     }
 
     let last_img = if let Ok(sg) = state.detached_surface.lock() {
