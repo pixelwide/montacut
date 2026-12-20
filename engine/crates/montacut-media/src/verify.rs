@@ -153,9 +153,13 @@ fn parse_wav_fmt_chunk(fmt_buf: &[u8]) -> Result<(u16, u32, u16), MediaError> {
     Ok((channels, sample_rate, bits_per_sample))
 }
 
-/// Parses a RIFF/WAVE file, validates a 16-bit PCM header (standard `fmt=1` or
+/// Parses a RIFF/WAVE file, validates a 16-bit or 24-bit PCM header (standard `fmt=1` or
 /// `WAVE_FORMAT_EXTENSIBLE` `fmt=65534` with the PCM subformat GUID),
-/// and returns `(sample_rate, channels, raw_data_bytes)`.
+/// and returns `(sample_rate, channels, pcm_s16le_bytes)`.
+///
+/// 24-bit PCM is converted to canonical 16-bit LE PCM by keeping the high two bytes of
+/// each sample (`s24 >> 8`), matching FFmpeg's `pcm_s24le -> pcm_s16le` conversion used
+/// by the deterministic renderer.
 pub fn extract_wav_pcm_bytes(wav_path: &Path) -> Result<(u32, u16, Vec<u8>), MediaError> {
     let mut f = File::open(wav_path)?;
     let mut header12 = [0u8; 12];
@@ -205,12 +209,29 @@ pub fn extract_wav_pcm_bytes(wav_path: &Path) -> Result<(u32, u16, Vec<u8>), Med
     let pcm = data_bytes.ok_or_else(|| {
         MediaError::VerifyMismatch(format!("WAV missing data chunk: {}", wav_path.display()))
     })?;
-    if bits_per_sample != 16 || channels == 0 || sample_rate == 0 {
+    if channels == 0 || sample_rate == 0 || !matches!(bits_per_sample, 16 | 24) {
         return Err(MediaError::VerifyMismatch(format!(
             "unsupported WAV fmt: {sample_rate} Hz, {channels} ch, {bits_per_sample}-bit"
         )));
     }
-    Ok((sample_rate, channels, pcm))
+    let pcm16 = if bits_per_sample == 24 {
+        if pcm.len() % 3 != 0 {
+            return Err(MediaError::VerifyMismatch(format!(
+                "24-bit WAV data length {} is not a multiple of 3",
+                pcm.len()
+            )));
+        }
+        let mut converted = Vec::with_capacity(pcm.len() / 3 * 2);
+        for sample in pcm.chunks_exact(3) {
+            // Little-endian signed 24-bit: dropping the low byte is arithmetic >> 8.
+            converted.push(sample[1]);
+            converted.push(sample[2]);
+        }
+        converted
+    } else {
+        pcm
+    };
+    Ok((sample_rate, channels, pcm16))
 }
 
 /// Computes `max |a[i] - b[i]|` across two 16-bit signed PCM buffers.
@@ -940,6 +961,56 @@ mod tests {
             .to_string();
         assert!(err.contains("valid bits mismatch"), "err={err}");
         fs::remove_file(&bad_valid_wav).unwrap();
+    }
+
+    #[test]
+    fn extract_wav_converts_24bit_pcm_to_16bit_high_bytes() {
+        // Includes values where naive rounding would differ from FFmpeg's s24 -> s16 shift.
+        let samples: [i32; 8] = [0, 1, -1, 127, -129, 1_234_567, -1_234_567, -8_388_608];
+        let mut pcm24 = Vec::with_capacity(samples.len() * 3);
+        for s in samples {
+            let raw = (s as u32) & 0x00ff_ffff;
+            pcm24.push((raw & 0xff) as u8);
+            pcm24.push(((raw >> 8) & 0xff) as u8);
+            pcm24.push(((raw >> 16) & 0xff) as u8);
+        }
+        let expected: Vec<i16> = samples.iter().map(|s| (*s >> 8) as i16).collect();
+
+        let standard = temp_wav_path("24bit-standard");
+        write_test_wav(
+            &standard,
+            &pcm_fmt_chunk(WAVE_FORMAT_PCM, 1, 48000, 24),
+            1,
+            48000,
+            24,
+            &pcm24,
+        );
+        let (sr, ch, bytes) = extract_wav_pcm_bytes(&standard).expect("24-bit PCM fmt=1");
+        assert_eq!((sr, ch), (48000, 1));
+        let got: Vec<i16> = bytes
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        assert_eq!(got, expected);
+        fs::remove_file(&standard).unwrap();
+
+        let extensible = temp_wav_path("24bit-extensible");
+        write_test_wav(
+            &extensible,
+            &extensible_fmt_chunk(24, WAVE_SUBFORMAT_PCM_GUID, 1, 48000, 24),
+            1,
+            48000,
+            24,
+            &pcm24,
+        );
+        let (_, _, bytes) =
+            extract_wav_pcm_bytes(&extensible).expect("24-bit WAV_FORMAT_EXTENSIBLE fmt=65534");
+        let got: Vec<i16> = bytes
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        assert_eq!(got, expected);
+        fs::remove_file(&extensible).unwrap();
     }
 
     #[test]

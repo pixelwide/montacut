@@ -216,8 +216,14 @@ impl ProjectHost {
             .map(Path::to_path_buf)
             .or_else(|| project_root.clone());
 
-        // 1. Existing store directory recovery path
-        if let Some(sdir) = store_dir {
+        // Resolve the active store directory. An explicit --store-dir wins; otherwise a
+        // --project launch uses the managed workspace store so save/restart can resume it.
+        let resolved_store_dir = store_dir
+            .map(Path::to_path_buf)
+            .or_else(|| project_path.map(|_| cache_dir.join("stores").join("active")));
+
+        // 1. Existing store directory recovery path (explicit or managed default)
+        if let Some(ref sdir) = resolved_store_dir {
             if sdir.join("CURRENT").exists() || sdir.join("generations").exists() {
                 let (store, mut session, report) =
                     ProjectStore::open_store(sdir).map_err(|e| format!("open_store: {e}"))?;
@@ -234,9 +240,9 @@ impl ProjectHost {
                 return Ok(Self {
                     session,
                     store: Some(store),
-                    store_dir: Some(sdir.to_path_buf()),
+                    store_dir: Some(sdir.clone()),
                     media_root: resolved_media_root,
-                project_root: project_root.clone(),
+                    project_root: project_root.clone(),
                     open_report: Some(report),
                     last_saved_rev: saved_rev,
                     review_sidecar,
@@ -253,9 +259,9 @@ impl ProjectHost {
                 return Ok(Self {
                     session,
                     store: Some(store),
-                    store_dir: Some(sdir.to_path_buf()),
+                    store_dir: Some(sdir.clone()),
                     media_root: resolved_media_root,
-                project_root: project_root.clone(),
+                    project_root: project_root.clone(),
                     open_report: Some(report),
                     last_saved_rev: saved_rev,
                     review_sidecar,
@@ -264,38 +270,37 @@ impl ProjectHost {
             }
         }
 
-        // 2. Project file specified (auto-create managed workspace store under cache_dir)
-        if let Some(p_path) = project_path {
-            let store_target = store_dir
-                .map(Path::to_path_buf)
-                .unwrap_or_else(|| cache_dir.join("stores").join("active"));
-            if store_target.exists() {
-                std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
-            }
-            let (store, mut session, report) =
-                ProjectStore::init_from_project_file(&store_target, p_path)
-                    .map_err(|e| format!("init_from_project_file: {e}"))?;
-            let saved_rev = session.project().current_rev;
-            register_default_readonly_ab(&mut session);
-            return Ok(Self {
-                session,
-                store: Some(store),
-                store_dir: Some(store_target),
-                media_root: resolved_media_root,
-                project_root: project_root.clone(),
-                open_report: Some(report),
-                last_saved_rev: saved_rev,
-                review_sidecar: ReviewSidecarFile::default(),
-                preview_cache: PreviewProjectCache::default(),
-            });
-        }
-
         // 3. Fallback: try repository fixture mv_v0 or empty valid project placeholder
         let fallback_fixture = Path::new("fixtures/synthetic/exchange/mv_v0.project.json");
         if fallback_fixture.exists() {
             let raw = std::fs::read(fallback_fixture).map_err(|e| e.to_string())?;
             let project: Project = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
             let store_target = cache_dir.join("stores").join(&project.project_id);
+            if store_target.join("CURRENT").exists() || store_target.join("generations").exists() {
+                let (store, mut session, report) = ProjectStore::open_store(&store_target)
+                    .map_err(|e| format!("open_store: {e}"))?;
+                if let Some(ref mr) = resolved_media_root
+                    && mr.exists()
+                {
+                    let mut p = session.project().clone();
+                    let _ = scan_project_media_on_disk(&mut p, mr);
+                }
+                let saved_rev = session.project().current_rev;
+                let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
+                register_default_readonly_ab(&mut session);
+                let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&store_target));
+                return Ok(Self {
+                    session,
+                    store: Some(store),
+                    store_dir: Some(store_target),
+                    media_root: resolved_media_root,
+                    project_root: project_root.clone(),
+                    open_report: Some(report),
+                    last_saved_rev: saved_rev,
+                    review_sidecar,
+                    preview_cache: PreviewProjectCache::default(),
+                });
+            }
             if store_target.exists() {
                 std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
             }
