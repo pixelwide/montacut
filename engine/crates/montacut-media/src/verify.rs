@@ -94,7 +94,67 @@ fn sha256_hex(bytes: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Parses a RIFF/WAVE file, validates `pcm_s16le` stereo 48 kHz header,
+const WAVE_FORMAT_PCM: u16 = 0x0001;
+const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
+/// KSDATAFORMAT_SUBTYPE_PCM GUID (`00000001-0000-0010-8000-00aa00389b71`) in WAVE little-endian layout.
+const WAVE_SUBFORMAT_PCM_GUID: [u8; 16] = [
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
+];
+
+fn parse_wav_fmt_chunk(fmt_buf: &[u8]) -> Result<(u16, u32, u16), MediaError> {
+    if fmt_buf.len() < 16 {
+        return Err(MediaError::VerifyMismatch("WAV fmt chunk too short".into()));
+    }
+    let audio_fmt = u16::from_le_bytes([fmt_buf[0], fmt_buf[1]]);
+    let channels = u16::from_le_bytes([fmt_buf[2], fmt_buf[3]]);
+    let sample_rate = u32::from_le_bytes([fmt_buf[4], fmt_buf[5], fmt_buf[6], fmt_buf[7]]);
+    let bits_per_sample = u16::from_le_bytes([fmt_buf[14], fmt_buf[15]]);
+
+    match audio_fmt {
+        WAVE_FORMAT_PCM => {}
+        WAVE_FORMAT_EXTENSIBLE => {
+            if fmt_buf.len() < 40 {
+                return Err(MediaError::VerifyMismatch(format!(
+                    "WAVE_FORMAT_EXTENSIBLE fmt chunk too short: {} bytes (need 40)",
+                    fmt_buf.len()
+                )));
+            }
+            let cb_size = u16::from_le_bytes([fmt_buf[16], fmt_buf[17]]);
+            if cb_size < 22 || fmt_buf.len() < 18 + cb_size as usize {
+                return Err(MediaError::VerifyMismatch(format!(
+                    "invalid WAVE_FORMAT_EXTENSIBLE cbSize={cb_size} (fmt chunk {} bytes)",
+                    fmt_buf.len()
+                )));
+            }
+            let valid_bits_per_sample = u16::from_le_bytes([fmt_buf[18], fmt_buf[19]]);
+            if valid_bits_per_sample != 0 && valid_bits_per_sample != bits_per_sample {
+                return Err(MediaError::VerifyMismatch(format!(
+                    "WAVE_FORMAT_EXTENSIBLE valid bits mismatch: valid={valid_bits_per_sample}, container={bits_per_sample}"
+                )));
+            }
+            let subformat = &fmt_buf[24..40];
+            if subformat != WAVE_SUBFORMAT_PCM_GUID {
+                return Err(MediaError::VerifyMismatch(format!(
+                    "WAVE_FORMAT_EXTENSIBLE subformat is not PCM: {}",
+                    subformat
+                        .iter()
+                        .map(|b| format!("{b:02x}"))
+                        .collect::<String>()
+                )));
+            }
+        }
+        other => {
+            return Err(MediaError::VerifyMismatch(format!(
+                "expected PCM fmt=1 (or WAVE_FORMAT_EXTENSIBLE fmt=65534), got {other}"
+            )));
+        }
+    }
+
+    Ok((channels, sample_rate, bits_per_sample))
+}
+
+/// Parses a RIFF/WAVE file, validates a 16-bit PCM header (standard `fmt=1` or
+/// `WAVE_FORMAT_EXTENSIBLE` `fmt=65534` with the PCM subformat GUID),
 /// and returns `(sample_rate, channels, raw_data_bytes)`.
 pub fn extract_wav_pcm_bytes(wav_path: &Path) -> Result<(u32, u16, Vec<u8>), MediaError> {
     let mut f = File::open(wav_path)?;
@@ -125,18 +185,10 @@ pub fn extract_wav_pcm_bytes(wav_path: &Path) -> Result<(u32, u16, Vec<u8>), Med
         if id == b"fmt " {
             let mut fmt_buf = vec![0u8; size as usize];
             f.read_exact(&mut fmt_buf)?;
-            if fmt_buf.len() < 16 {
-                return Err(MediaError::VerifyMismatch("WAV fmt chunk too short".into()));
+            (channels, sample_rate, bits_per_sample) = parse_wav_fmt_chunk(&fmt_buf)?;
+            if size % 2 == 1 {
+                let _ = f.seek(SeekFrom::Current(1));
             }
-            let audio_fmt = u16::from_le_bytes([fmt_buf[0], fmt_buf[1]]);
-            if audio_fmt != 1 {
-                return Err(MediaError::VerifyMismatch(format!(
-                    "expected PCM fmt=1, got {audio_fmt}"
-                )));
-            }
-            channels = u16::from_le_bytes([fmt_buf[2], fmt_buf[3]]);
-            sample_rate = u32::from_le_bytes([fmt_buf[4], fmt_buf[5], fmt_buf[6], fmt_buf[7]]);
-            bits_per_sample = u16::from_le_bytes([fmt_buf[14], fmt_buf[15]]);
         } else if id == b"data" {
             let mut buf = vec![0u8; size as usize];
             f.read_exact(&mut buf)?;
@@ -269,9 +321,7 @@ pub fn decode_frame_rect_rgb24(
     let mp4_str = mp4_path
         .to_str()
         .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", mp4_path.display())))?;
-    let vf = format!(
-        "select='eq(n,{frame_idx})',crop={w}:{h}:{x}:{y}"
-    );
+    let vf = format!("select='eq(n,{frame_idx})',crop={w}:{h}:{x}:{y}");
     let out = run_tool(
         "ffmpeg",
         &[
@@ -706,6 +756,191 @@ pub fn verify_render_pair(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
+
+    fn temp_wav_path(name: &str) -> PathBuf {
+        let mut p = std::env::temp_dir();
+        p.push(format!(
+            "montacut-verify-{}-{}-{}.wav",
+            name,
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        p
+    }
+
+    fn write_test_wav(
+        path: &Path,
+        fmt_chunk: &[u8],
+        channels: u16,
+        sample_rate: u32,
+        bits_per_sample: u16,
+        data: &[u8],
+    ) {
+        let block_align = channels * bits_per_sample / 8;
+        let byte_rate = sample_rate * block_align as u32;
+        let fmt_pad = fmt_chunk.len() % 2;
+        let data_pad = data.len() % 2;
+        let riff_size = 4 + 8 + fmt_chunk.len() + fmt_pad + 8 + data.len() + data_pad;
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(riff_size as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVE");
+        wav.extend_from_slice(b"fmt ");
+        wav.extend_from_slice(&(fmt_chunk.len() as u32).to_le_bytes());
+        wav.extend_from_slice(fmt_chunk);
+        if fmt_chunk.len() % 2 == 1 {
+            wav.push(0);
+        }
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(data);
+        if data.len() % 2 == 1 {
+            wav.push(0);
+        }
+        // Patch byte_rate/block_align fields in fmt chunk if the caller passed the base 16 bytes.
+        let fmt_start = 20usize;
+        if fmt_chunk.len() >= 16 {
+            wav[fmt_start + 8..fmt_start + 12].copy_from_slice(&byte_rate.to_le_bytes());
+            wav[fmt_start + 12..fmt_start + 14].copy_from_slice(&block_align.to_le_bytes());
+        }
+        fs::write(path, wav).unwrap();
+    }
+
+    fn pcm_fmt_chunk(fmt_tag: u16, channels: u16, sample_rate: u32, bits: u16) -> Vec<u8> {
+        let block_align = channels * bits / 8;
+        let byte_rate = sample_rate * block_align as u32;
+        let mut fmt = Vec::with_capacity(16);
+        fmt.extend_from_slice(&fmt_tag.to_le_bytes());
+        fmt.extend_from_slice(&channels.to_le_bytes());
+        fmt.extend_from_slice(&sample_rate.to_le_bytes());
+        fmt.extend_from_slice(&byte_rate.to_le_bytes());
+        fmt.extend_from_slice(&block_align.to_le_bytes());
+        fmt.extend_from_slice(&bits.to_le_bytes());
+        fmt
+    }
+
+    fn extensible_fmt_chunk(
+        valid_bits: u16,
+        subformat_guid: [u8; 16],
+        channels: u16,
+        sample_rate: u32,
+        bits: u16,
+    ) -> Vec<u8> {
+        let mut fmt = pcm_fmt_chunk(WAVE_FORMAT_EXTENSIBLE, channels, sample_rate, bits);
+        fmt.extend_from_slice(&22u16.to_le_bytes()); // cbSize
+        fmt.extend_from_slice(&valid_bits.to_le_bytes());
+        fmt.extend_from_slice(&3u32.to_le_bytes()); // stereo channel mask
+        fmt.extend_from_slice(&subformat_guid);
+        assert_eq!(fmt.len(), 40);
+        fmt
+    }
+
+    #[test]
+    fn extract_wav_accepts_standard_and_extensible_pcm_fmt() {
+        let pcm: Vec<u8> = [100i16, -100, 200, -200]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect();
+
+        let standard = temp_wav_path("standard");
+        write_test_wav(
+            &standard,
+            &pcm_fmt_chunk(WAVE_FORMAT_PCM, 2, 48000, 16),
+            2,
+            48000,
+            16,
+            &pcm,
+        );
+        let (sr, ch, bytes) = extract_wav_pcm_bytes(&standard).expect("standard PCM fmt=1");
+        assert_eq!((sr, ch), (48000, 2));
+        assert_eq!(bytes, pcm);
+        fs::remove_file(&standard).unwrap();
+
+        // Reproduces Mac1 failure: WAVE_FORMAT_EXTENSIBLE (fmt=65534) with PCM subformat.
+        let extensible = temp_wav_path("extensible");
+        write_test_wav(
+            &extensible,
+            &extensible_fmt_chunk(16, WAVE_SUBFORMAT_PCM_GUID, 2, 48000, 16),
+            2,
+            48000,
+            16,
+            &pcm,
+        );
+        let (sr, ch, bytes) = extract_wav_pcm_bytes(&extensible).expect("extensible PCM fmt=65534");
+        assert_eq!((sr, ch), (48000, 2));
+        assert_eq!(bytes, pcm);
+        fs::remove_file(&extensible).unwrap();
+
+        // validBitsPerSample=0 is defined as "same as container bits".
+        let extensible_zero_valid = temp_wav_path("extensible-zero-valid");
+        write_test_wav(
+            &extensible_zero_valid,
+            &extensible_fmt_chunk(0, WAVE_SUBFORMAT_PCM_GUID, 2, 48000, 16),
+            2,
+            48000,
+            16,
+            &pcm,
+        );
+        let (_, _, bytes) = extract_wav_pcm_bytes(&extensible_zero_valid)
+            .expect("extensible PCM fmt=65534 with validBits=0");
+        assert_eq!(bytes, pcm);
+        fs::remove_file(&extensible_zero_valid).unwrap();
+    }
+
+    #[test]
+    fn extract_wav_rejects_malformed_or_non_pcm_extensible_fmt() {
+        let pcm = vec![0u8; 16];
+
+        // IEEE float subformat GUID (3) must not be accepted as 16-bit PCM.
+        let mut ieee_float_guid = WAVE_SUBFORMAT_PCM_GUID;
+        ieee_float_guid[0] = 0x03;
+        let float_wav = temp_wav_path("extensible-float");
+        write_test_wav(
+            &float_wav,
+            &extensible_fmt_chunk(16, ieee_float_guid, 2, 48000, 16),
+            2,
+            48000,
+            16,
+            &pcm,
+        );
+        let err = extract_wav_pcm_bytes(&float_wav).unwrap_err().to_string();
+        assert!(err.contains("subformat is not PCM"), "err={err}");
+        fs::remove_file(&float_wav).unwrap();
+
+        // Extensible tag with a 16-byte (non-extensible) fmt chunk is malformed.
+        let short_wav = temp_wav_path("extensible-short");
+        write_test_wav(
+            &short_wav,
+            &pcm_fmt_chunk(WAVE_FORMAT_EXTENSIBLE, 2, 48000, 16),
+            2,
+            48000,
+            16,
+            &pcm,
+        );
+        let err = extract_wav_pcm_bytes(&short_wav).unwrap_err().to_string();
+        assert!(err.contains("fmt chunk too short"), "err={err}");
+        fs::remove_file(&short_wav).unwrap();
+
+        // validBitsPerSample inconsistent with 16-bit container is rejected.
+        let bad_valid_wav = temp_wav_path("extensible-bad-valid");
+        write_test_wav(
+            &bad_valid_wav,
+            &extensible_fmt_chunk(24, WAVE_SUBFORMAT_PCM_GUID, 2, 48000, 16),
+            2,
+            48000,
+            16,
+            &pcm,
+        );
+        let err = extract_wav_pcm_bytes(&bad_valid_wav)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("valid bits mismatch"), "err={err}");
+        fs::remove_file(&bad_valid_wav).unwrap();
+    }
 
     #[test]
     fn goertzel_separates_orthogonal_220_and_1760_hz() {
