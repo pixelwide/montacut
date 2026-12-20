@@ -814,30 +814,53 @@
     if (action === 'toggle_play') {
       if (isPlaying) {
         isPlaying = false;
-        await controlPlayback({ action: 'pause' });
+        try {
+          await controlPlayback({ action: 'pause' });
+        } catch (err) {
+          statusBanner = `일시정지 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+        }
       } else {
         isPlaying = true;
         playbackRate = 1.0;
-        await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: 1.0 });
+        try {
+          await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: 1.0 });
+        } catch (err) {
+          isPlaying = false;
+          statusBanner = `재생 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+        }
       }
       return;
     }
     if (action === 'k_stop') {
       isPlaying = false;
       playbackRate = 1.0;
-      await controlPlayback({ action: 'stop' });
+      try {
+        await controlPlayback({ action: 'stop' });
+      } catch (err) {
+        statusBanner = `정지 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+      }
       return;
     }
     if (action === 'j_reverse') {
       isPlaying = true;
       playbackRate = -1.0;
-      await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: -1.0 });
+      try {
+        await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: -1.0 });
+      } catch (err) {
+        isPlaying = false;
+        statusBanner = `역재생 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+      }
       return;
     }
     if (action === 'l_forward') {
       playbackRate = isPlaying && playbackRate >= 1.0 ? 2.0 : 1.0;
       isPlaying = true;
-      await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: playbackRate });
+      try {
+        await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: playbackRate });
+      } catch (err) {
+        isPlaying = false;
+        statusBanner = `정방향 재생 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+      }
       return;
     }
     if (action === 'step_prev') {

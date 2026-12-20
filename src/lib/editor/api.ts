@@ -11,11 +11,12 @@ import type {
   SessionViewState,
 } from './types';
 
-async function postJson<T>(url: string, body?: unknown): Promise<T> {
+async function postJson<T>(url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? '{}' : JSON.stringify(body),
+    signal,
   });
   if (!res.ok) {
     const txt = await res.text();
@@ -324,13 +325,25 @@ export function presentPreviewFrame(params: {
   return postJson('/api/detached/present_frame', params);
 }
 
-export function controlPlayback(params: {
+export async function controlPlayback(params: {
   action: 'play' | 'pause' | 'stop' | 'toggle';
   start_frame?: number;
   rate?: number;
   duration_frames?: number;
 }): Promise<{ ok: boolean }> {
-  return postJson('/api/detached/playback', params);
+  // Never let a stuck host request freeze the transport UI forever.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    return await postJson('/api/detached/playback', params, controller.signal);
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error('재생 API 응답 시간 초과 (5초)');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function toggleDetachedWindow(visible: boolean): Promise<{

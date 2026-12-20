@@ -169,6 +169,7 @@ pub struct ServerState {
     pub latest_intent_epoch: AtomicU64,
     pub latest_scrub_epoch: AtomicU64,
     pub playback_running: Arc<AtomicBool>,
+    pub playback_generation: Arc<AtomicU64>,
     pub playback_error: Mutex<Option<String>>,
     pub detached_tx: broadcast::Sender<String>,
     pub start_instant: Instant,
@@ -309,6 +310,7 @@ impl ServerState {
             latest_intent_epoch: AtomicU64::new(0),
             latest_scrub_epoch: AtomicU64::new(0),
             playback_running: Arc::new(AtomicBool::new(false)),
+            playback_generation: Arc::new(AtomicU64::new(0)),
             playback_error: Mutex::new(None),
             detached_tx,
             start_instant: Instant::now(),
@@ -1752,6 +1754,20 @@ struct PlaybackReq {
     duration_frames: Option<i64>,
 }
 
+struct PlaybackRunGuard {
+    running: Arc<AtomicBool>,
+    generation: Arc<AtomicU64>,
+    generation_id: u64,
+}
+
+impl Drop for PlaybackRunGuard {
+    fn drop(&mut self) {
+        if self.generation.load(Ordering::Acquire) == self.generation_id {
+            self.running.store(false, Ordering::Release);
+        }
+    }
+}
+
 async fn api_detached_playback(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<PlaybackReq>,
@@ -1783,6 +1799,9 @@ async fn api_detached_playback(
 
     if state.playback_running.load(Ordering::Acquire) {
         // Live speed adjustment on already-running playback
+        if let Ok(mut err) = state.playback_error.lock() {
+            *err = None;
+        }
         let start_f = req.start_frame.unwrap_or(0);
         let proj = {
             let host = state
@@ -1802,6 +1821,7 @@ async fn api_detached_playback(
         return Ok(Json(SimpleOk { ok: true }));
     }
 
+    let generation_id = state.playback_generation.fetch_add(1, Ordering::AcqRel) + 1;
     state.playback_running.store(true, Ordering::Release);
     if let Ok(mut err) = state.playback_error.lock() {
         *err = None;
@@ -1849,6 +1869,11 @@ async fn api_detached_playback(
 
     let st = Arc::clone(&state);
     std::thread::spawn(move || {
+        let _guard = PlaybackRunGuard {
+            running: Arc::clone(&st.playback_running),
+            generation: Arc::clone(&st.playback_generation),
+            generation_id,
+        };
         let mut current_f = start_f.clamp(0, max_frame);
         let mut seq_num = 1u64;
         let mut prev_underruns = 0u64;
@@ -1856,7 +1881,9 @@ async fn api_detached_playback(
         let mut accum_frames = 0.0_f64;
         let mut playback_error: Option<String> = None;
 
-        while st.playback_running.load(Ordering::Acquire) {
+        while st.playback_running.load(Ordering::Acquire)
+            && st.playback_generation.load(Ordering::Acquire) == generation_id
+        {
             st.touch_activity();
             let cur_rate = f64::from_bits(st.playback_rate_bits.load(Ordering::Acquire));
             let abs_rate = cur_rate.abs().clamp(0.25, 8.0);
@@ -1947,7 +1974,6 @@ async fn api_detached_playback(
             let step = if cur_rate < 0.0 { -1 } else { 1 };
             let next_f = current_f + step;
             if next_f < 0 || next_f > end_limit {
-                st.playback_running.store(false, Ordering::Release);
                 break;
             }
             current_f = next_f;
@@ -1956,22 +1982,26 @@ async fn api_detached_playback(
                 accum_frames = 0.0;
             }
         }
-        st.audio_player.stop();
-        st.compositor.decoders.close_pipes();
-        if let Some(ref err) = playback_error
-            && let Ok(mut slot) = st.playback_error.lock()
-        {
-            *slot = Some(err.clone());
+
+        if st.playback_generation.load(Ordering::Acquire) == generation_id {
+            st.playback_running.store(false, Ordering::Release);
+            st.audio_player.stop();
+            st.compositor.decoders.close_pipes();
+            if let Some(ref err) = playback_error
+                && let Ok(mut slot) = st.playback_error.lock()
+            {
+                *slot = Some(err.clone());
+            }
+            let _ = st.detached_tx.send(
+                serde_json::json!({
+                    "kind": "playback_done",
+                    "playhead_frame": current_f,
+                    "frames_rendered": seq_num.saturating_sub(1),
+                    "error": playback_error,
+                })
+                .to_string(),
+            );
         }
-        let _ = st.detached_tx.send(
-            serde_json::json!({
-                "kind": "playback_done",
-                "playhead_frame": current_f,
-                "frames_rendered": seq_num.saturating_sub(1),
-                "error": playback_error,
-            })
-            .to_string(),
-        );
     });
 
     Ok(Json(SimpleOk { ok: true }))

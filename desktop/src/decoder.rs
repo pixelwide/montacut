@@ -28,6 +28,7 @@ pub struct ProxyFileSpec {
     pub height: u32,
     pub nb_frames: i64,
     pub fps: Fps,
+    pub is_image: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -216,8 +217,8 @@ pub struct ProxyDecoderPool {
     registration_errors: Mutex<HashMap<String, String>>,
     lru: Mutex<LruFrameStore>,
     default_use_cache: AtomicBool,
-    active_pipes: Mutex<HashMap<String, ClipSequentialPipe>>,
-    prewarmed_pipes: Mutex<HashMap<(String, i64), ClipSequentialPipe>>,
+    active_pipes: Mutex<HashMap<String, Arc<Mutex<ClipSequentialPipe>>>>,
+    prewarmed_pipes: Mutex<HashMap<(String, i64), Arc<Mutex<ClipSequentialPipe>>>>,
 }
 
 impl ProxyDecoderPool {
@@ -266,6 +267,7 @@ impl ProxyDecoderPool {
                         height: binding.height,
                         nb_frames: binding.nb_frames,
                         fps,
+                        is_image: false,
                     },
                 );
                 s2p.insert(binding.source_asset_id.clone(), binding.asset_id.clone());
@@ -286,6 +288,7 @@ impl ProxyDecoderPool {
                             height: e.height,
                             nb_frames: e.nb_frames,
                             fps,
+                            is_image: false,
                         },
                     );
                 }
@@ -319,7 +322,7 @@ impl ProxyDecoderPool {
             return;
         };
         for asset in &project.assets {
-            if asset.media_kind != MediaKind::Video {
+            if !matches!(asset.media_kind, MediaKind::Video | MediaKind::Image) {
                 continue;
             }
             let resolved =
@@ -445,6 +448,7 @@ impl ProxyDecoderPool {
         }
         let mut pipe = ClipSequentialPipe::open(&spec, clamped)?;
         let _ = pipe.read_frame_at(clamped)?;
+        let pipe = Arc::new(Mutex::new(pipe));
         if let Ok(mut pw) = self.prewarmed_pipes.lock() {
             if pw.len() >= 24
                 && let Some(old_key) = pw.keys().next().cloned()
@@ -467,18 +471,25 @@ impl ProxyDecoderPool {
             .ok_or_else(|| format!("unknown proxy asset {proxy_asset_id}"))?;
         let clamped = frame_idx.clamp(0, (spec.nb_frames - 1).max(0));
 
-        let mut pipes = self
+        // Clone the pipe handle and release the map lock before doing any blocking
+        // ffmpeg I/O so playback control APIs (stop/play) never wait on decode.
+        let existing = self
             .active_pipes
             .lock()
-            .map_err(|_| "pipes mutex poisoned".to_string())?;
-        let need_reopen = match pipes.get(proxy_asset_id) {
-            Some(p) => {
+            .map_err(|_| "pipes mutex poisoned".to_string())?
+            .get(proxy_asset_id)
+            .cloned();
+        let need_reopen = match existing.as_ref() {
+            Some(pipe_arc) => {
+                let p = pipe_arc
+                    .lock()
+                    .map_err(|_| "pipe mutex poisoned".to_string())?;
                 let is_repeat = p.last_frame.as_ref().is_some_and(|(f, _)| *f == clamped);
                 !is_repeat && (clamped < p.next_source_frame || (clamped - p.next_source_frame) > 8)
             }
             None => true,
         };
-        if need_reopen {
+        let pipe_arc = if need_reopen {
             let promoted = if let Ok(mut pw) = self.prewarmed_pipes.lock() {
                 pw.remove(&(proxy_asset_id.to_string(), clamped))
                     .or_else(|| {
@@ -486,8 +497,12 @@ impl ProxyDecoderPool {
                             .iter()
                             .find(|((pid, _), p)| {
                                 pid == proxy_asset_id
-                                    && clamped >= p.next_source_frame
-                                    && (clamped - p.next_source_frame) <= 8
+                                    && p.lock()
+                                        .map(|g| {
+                                            clamped >= g.next_source_frame
+                                                && (clamped - g.next_source_frame) <= 8
+                                        })
+                                        .unwrap_or(false)
                             })
                             .map(|(k, _)| k.clone());
                         near_key.and_then(|k| pw.remove(&k))
@@ -497,13 +512,20 @@ impl ProxyDecoderPool {
             };
             let new_pipe = match promoted {
                 Some(p) => p,
-                None => ClipSequentialPipe::open(&spec, clamped)?,
+                None => Arc::new(Mutex::new(ClipSequentialPipe::open(&spec, clamped)?)),
             };
-            pipes.insert(proxy_asset_id.to_string(), new_pipe);
-        }
-        let pipe = pipes
-            .get_mut(proxy_asset_id)
-            .ok_or_else(|| "missing pipe".to_string())?;
+            let mut pipes = self
+                .active_pipes
+                .lock()
+                .map_err(|_| "pipes mutex poisoned".to_string())?;
+            pipes.insert(proxy_asset_id.to_string(), Arc::clone(&new_pipe));
+            new_pipe
+        } else {
+            existing.ok_or_else(|| "missing pipe".to_string())?
+        };
+        let mut pipe = pipe_arc
+            .lock()
+            .map_err(|_| "pipe mutex poisoned".to_string())?;
         let frame = match pipe.read_frame_at(clamped) {
             Ok(f) => f,
             Err(_) => {
@@ -539,19 +561,26 @@ impl ProxyDecoderPool {
             return Ok((hit, t0.elapsed().as_secs_f64() * 1000.0, true));
         }
 
-        // Adjacent forward GOP window reuse via existing active pipe when cache is enabled
-        if use_cache
-            && let Ok(mut pipes) = self.active_pipes.lock()
-            && let Some(pipe) = pipes.get_mut(proxy_asset_id)
-            && clamped >= pipe.next_source_frame
-            && (clamped - pipe.next_source_frame) <= ADJACENT_GOP_WINDOW_FRAMES
-            && let Ok(f) = pipe.read_frame_at(clamped)
-        {
-            if let Ok(mut lru) = self.lru.lock() {
-                lru.gop_pipe_hits += 1;
-                lru.insert(key, f.clone());
+        // Adjacent forward GOP window reuse via existing active pipe when cache is enabled.
+        // Lock only the pipe handle during the blocking read, not the active_pipes map.
+        if use_cache {
+            let pipe_arc = self
+                .active_pipes
+                .lock()
+                .ok()
+                .and_then(|pipes| pipes.get(proxy_asset_id).cloned());
+            if let Some(pipe_arc) = pipe_arc
+                && let Ok(mut pipe) = pipe_arc.lock()
+                && clamped >= pipe.next_source_frame
+                && (clamped - pipe.next_source_frame) <= ADJACENT_GOP_WINDOW_FRAMES
+                && let Ok(f) = pipe.read_frame_at(clamped)
+            {
+                if let Ok(mut lru) = self.lru.lock() {
+                    lru.gop_pipe_hits += 1;
+                    lru.insert(key, f.clone());
+                }
+                return Ok((f, t0.elapsed().as_secs_f64() * 1000.0, false));
             }
-            return Ok((f, t0.elapsed().as_secs_f64() * 1000.0, false));
         }
 
         let seek_sec = frames_to_seconds(clamped, spec.fps);
@@ -758,13 +787,23 @@ impl CompositorContext {
                 });
                 return Err(reason);
             };
+            // Still images are static for the whole clip duration.
+            let effective_frame = if self
+                .decoders
+                .get_spec(&proxy_id)
+                .is_some_and(|spec| spec.is_image)
+            {
+                0
+            } else {
+                src_frame
+            };
             if flags.sequential {
-                let (f, ms) = self.decoders.decode_sequential(&proxy_id, src_frame)?;
+                let (f, ms) = self.decoders.decode_sequential(&proxy_id, effective_frame)?;
                 Ok(Some((f, ms, false)))
             } else {
                 let (f, ms, hit) =
                     self.decoders
-                        .decode_scrub(&proxy_id, src_frame, flags.cache_override)?;
+                        .decode_scrub(&proxy_id, effective_frame, flags.cache_override)?;
                 Ok(Some((f, ms, hit)))
             }
         };
@@ -967,6 +1006,7 @@ fn load_proxy_sidecar_and_video(
         height: sidecar.height.max(2),
         nb_frames: sidecar.nb_frames.max(1),
         fps: sidecar.fps,
+        is_image: false,
     })
 }
 
@@ -1015,6 +1055,15 @@ fn find_sidecar_in_roots(
     None
 }
 
+fn duration_frames_at_fps(duration: &montacut_ir::time::RationalTime, fps: Fps) -> i64 {
+    if duration.timebase <= 0 {
+        return duration.num.max(1);
+    }
+    let secs = (duration.num as f64) * (duration.rate_den as f64) / (duration.timebase as f64);
+    let fps_val = (fps.num.max(1) as f64) / (fps.den.max(1) as f64);
+    (secs * fps_val).round().max(1.0) as i64
+}
+
 fn resolve_video_spec_for_asset(
     asset: &MediaAsset,
     media_root: Option<&Path>,
@@ -1023,6 +1072,28 @@ fn resolve_video_spec_for_asset(
     seq_height: u32,
     seq_fps: Fps,
 ) -> Option<ProxyFileSpec> {
+    if asset.media_kind == MediaKind::Image {
+        let path = asset
+            .proxy_map_ref
+            .as_deref()
+            .and_then(|r| resolve_path_under_roots(r, media_root, extra_roots))
+            .or_else(|| resolve_path_under_roots(&asset.rel_path, media_root, extra_roots))?;
+        let dims = probe_media_file(&path)
+            .ok()
+            .and_then(|p| p.video)
+            .map(|v| (v.width.max(2), v.height.max(2)))
+            .unwrap_or((seq_width.max(2), seq_height.max(2)));
+        return Some(ProxyFileSpec {
+            asset_id: asset.asset_id.clone(),
+            path,
+            width: dims.0,
+            height: dims.1,
+            nb_frames: duration_frames_at_fps(&asset.duration, seq_fps),
+            fps: seq_fps,
+            is_image: true,
+        });
+    }
+
     if let Some(ref map_ref) = asset.proxy_map_ref
         && let Some(resolved_ref) = resolve_path_under_roots(map_ref, media_root, extra_roots)
     {
@@ -1074,6 +1145,7 @@ fn resolve_video_spec_for_asset(
             }
             .max(1),
             fps: video.r_frame_rate,
+            is_image: false,
         });
     }
 
@@ -1084,6 +1156,7 @@ fn resolve_video_spec_for_asset(
         height: seq_height.max(2),
         nb_frames: fallback_frames,
         fps: seq_fps,
+        is_image: false,
     })
 }
 
@@ -1472,6 +1545,69 @@ mod tests {
             .expect_err("missing asset should be reported");
         assert!(err.contains("ast_real_clip"), "reason should name asset: {err}");
         assert!(err.contains("missing_clip.mp4"), "reason should name path: {err}");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn image_asset_registers_and_renders_static_frames() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_image_playback_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let media_root = base.join("media");
+        let rel = "imported/still.png";
+        let abs = media_root.join(rel);
+        std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+        {
+            let file = std::fs::File::create(&abs).unwrap();
+            let mut enc = png::Encoder::new(std::io::BufWriter::new(file), 8, 8);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut writer = enc.write_header().unwrap();
+            writer.write_image_data(&vec![220u8; 8 * 8 * 4]).unwrap();
+        }
+
+        let fps30 = Fps { num: 30, den: 1 };
+        let mut project = real_mp4_project(rel, "trk_v1", fps30, 150, 320, 180);
+        project.assets[0].media_kind = MediaKind::Image;
+        project.assets[0].duration = RationalTime::new(150, 30, 1);
+
+        let pool = ProxyDecoderPool::empty(false);
+        pool.register_project_assets_with_roots(&project, Some(&media_root), &[]);
+        let spec = pool.spec_for("ast_real_clip").expect("image spec registered");
+        assert!(spec.is_image);
+        assert_eq!(spec.nb_frames, 150);
+        assert_eq!((spec.fps.num, spec.fps.den), (30, 1));
+
+        let compositor = CompositorContext::from_decoders(Arc::new(pool));
+        let seq_flags = PreviewRenderFlags {
+            sequential: true,
+            cache_override: None,
+            show_safe_area: false,
+            show_timecode: false,
+            show_subtitles: false,
+            active_branch_badge: None,
+        };
+        let (f0, _, _) = compositor
+            .render_timeline_frame(&project, 0, seq_flags)
+            .expect("image sequential frame 0");
+        let (f60, _, _) = compositor
+            .render_timeline_frame(&project, 60, seq_flags)
+            .expect("image sequential frame 60");
+        assert_eq!((f0.width, f0.height), (320, 180));
+        assert_eq!(f0.data, f60.data, "still image must stay static across frames");
+
+        let scrub_flags = PreviewRenderFlags {
+            sequential: false,
+            cache_override: Some(true),
+            ..seq_flags
+        };
+        let (s60, _, _) = compositor
+            .render_timeline_frame(&project, 60, scrub_flags)
+            .expect("image scrub frame 60");
+        assert_eq!(s60.data, f0.data, "scrub and sequential image frames must match");
 
         let _ = std::fs::remove_dir_all(&base);
     }
