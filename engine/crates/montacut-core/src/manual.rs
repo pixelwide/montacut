@@ -14,7 +14,7 @@ use montacut_ir::model::{
     TransitionKind, VerifiedBy,
 };
 use montacut_ir::synthetic::fingerprint;
-use montacut_ir::time::{RationalTime, Speed, TimeRange};
+use montacut_ir::time::{Ratio, RationalTime, Speed, TimeRange};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -842,15 +842,22 @@ pub fn execute_manual_on_clone(
                     .into_iter()
                     .filter(|c| c.clip_id != *clip_id)
                     .collect();
-                let center = new_start.add(&dur.scale(Speed { num: 1, den: 2 })?)?;
+                // Compare doubled centers so odd-frame durations stay exact (no half-frame
+                // RationalTime required at 30fps and similar integer timebases).
+                let center2 = new_start
+                    .seconds()?
+                    .mul(Ratio::int(2))?
+                    .add(dur.seconds()?)?;
                 let mut insert_at = others.len();
                 for (i, other) in others.iter().enumerate() {
                     let other_dur = other.tl_range.duration()?;
-                    let mid = other
+                    let mid2 = other
                         .tl_range
                         .start
-                        .add(&other_dur.scale(Speed { num: 1, den: 2 })?)?;
-                    if center.cmp_time(&mid)? == Ordering::Less {
+                        .seconds()?
+                        .mul(Ratio::int(2))?
+                        .add(other_dur.seconds()?)?;
+                    if center2.cmp_exact(mid2)? == Ordering::Less {
                         insert_at = i;
                         break;
                     }
