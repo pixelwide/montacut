@@ -234,6 +234,23 @@ pub fn extract_wav_pcm_bytes(wav_path: &Path) -> Result<(u32, u16, Vec<u8>), Med
     Ok((sample_rate, channels, pcm16))
 }
 
+/// Slices the master PCM buffer to the rendered timeline output length before comparison.
+/// A master longer than the timeline output (for example a 180s song rendered into a
+/// 30s timeline) is truncated to the output length; a shorter master remains an error.
+fn master_pcm_for_output<'a>(
+    master_pcm: &'a [u8],
+    output_pcm: &[u8],
+) -> Result<&'a [u8], MediaError> {
+    if master_pcm.len() < output_pcm.len() {
+        return Err(MediaError::VerifyMismatch(format!(
+            "master PCM shorter than rendered output: {} vs {} bytes",
+            master_pcm.len(),
+            output_pcm.len()
+        )));
+    }
+    Ok(&master_pcm[..output_pcm.len()])
+}
+
 /// Computes `max |a[i] - b[i]|` across two 16-bit signed PCM buffers.
 pub fn compute_pcm_max_abs_diff(a_pcm: &[u8], b_pcm: &[u8]) -> Result<i32, MediaError> {
     if a_pcm.len() != b_pcm.len() {
@@ -599,8 +616,10 @@ pub fn verify_render_pair(
 
     let master_pcm_max_abs_diff = if let Some(master_path) = &config.master_wav {
         let (_, _, master_pcm) = extract_wav_pcm_bytes(master_path)?;
-        let diff_a = compute_pcm_max_abs_diff(&wav_pcm_a, &master_pcm)?;
-        let diff_b = compute_pcm_max_abs_diff(&wav_pcm_b, &master_pcm)?;
+        let master_a = master_pcm_for_output(&master_pcm, &wav_pcm_a)?;
+        let master_b = master_pcm_for_output(&master_pcm, &wav_pcm_b)?;
+        let diff_a = compute_pcm_max_abs_diff(&wav_pcm_a, master_a)?;
+        let diff_b = compute_pcm_max_abs_diff(&wav_pcm_b, master_b)?;
         Some(diff_a.max(diff_b))
     } else {
         None
@@ -1011,6 +1030,38 @@ mod tests {
             .collect();
         assert_eq!(got, expected);
         fs::remove_file(&extensible).unwrap();
+    }
+
+    #[test]
+    fn master_pcm_slices_longer_master_to_output_length_and_detects_in_range_diff() {
+        let output: Vec<u8> = [100i16, -100, 200, -200]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect();
+        // Simulates a 180s master compared against a 30s timeline output.
+        let mut master = output.clone();
+        master.extend_from_slice(&[7u8; 64]);
+        let slice = master_pcm_for_output(&master, &output).expect("longer master slices");
+        assert_eq!(slice.len(), output.len());
+        assert_eq!(compute_pcm_max_abs_diff(&output, slice).unwrap(), 0);
+
+        // An actual mismatch inside the output range must still be detected.
+        let mut changed = master.clone();
+        changed[0] = changed[0].wrapping_add(1);
+        let changed_slice = master_pcm_for_output(&changed, &output).unwrap();
+        assert_eq!(compute_pcm_max_abs_diff(&output, changed_slice).unwrap(), 1);
+
+        // Tail-only changes beyond the output range are outside the compared slice.
+        let mut tail_changed = output.clone();
+        tail_changed.extend_from_slice(&[9u8; 64]);
+        let tail_slice = master_pcm_for_output(&tail_changed, &output).unwrap();
+        assert_eq!(compute_pcm_max_abs_diff(&output, tail_slice).unwrap(), 0);
+
+        // A master shorter than the rendered output still fails verification.
+        let err = master_pcm_for_output(&output[..output.len() - 2], &output)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("master PCM shorter"), "err={err}");
     }
 
     #[test]
