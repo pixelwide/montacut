@@ -1746,6 +1746,26 @@ async fn api_preview_frame_png(
     (StatusCode::OK, headers, png_bytes).into_response()
 }
 
+/// Returns `(target_frame, skipped_frames)` when forward playback has fallen at
+/// least two timeline frames behind the audio clock. A one-frame lead/lag is
+/// normal scheduling/audio-callback jitter and is left to the frame schedule.
+fn playback_catch_up_target(
+    start_f: i64,
+    current_f: i64,
+    audio_clock_ms: f64,
+    fps_val: f64,
+    end_limit: i64,
+) -> Option<(i64, i64)> {
+    let desired_offset = (audio_clock_ms.max(0.0) * fps_val / 1000.0).floor() as i64;
+    let desired_f = (start_f + desired_offset).min(end_limit);
+    let skipped = desired_f - current_f;
+    if skipped >= 2 {
+        Some((desired_f, skipped))
+    } else {
+        None
+    }
+}
+
 #[derive(Deserialize)]
 struct PlaybackReq {
     action: String, // play | pause | stop | toggle
@@ -1859,14 +1879,6 @@ async fn api_detached_playback(
         .map(|c| c.tl_range.start.num)
         .collect();
 
-    if rate >= 0.0 {
-        state
-            .audio_player
-            .seek_start_and_play(start_f, fps, rate.abs(), false);
-    } else {
-        state.audio_player.stop();
-    }
-
     let st = Arc::clone(&state);
     std::thread::spawn(move || {
         let _guard = PlaybackRunGuard {
@@ -1874,23 +1886,117 @@ async fn api_detached_playback(
             generation: Arc::clone(&st.playback_generation),
             generation_id,
         };
+        st.touch_activity();
         let mut current_f = start_f.clamp(0, max_frame);
         let mut seq_num = 1u64;
         let mut prev_underruns = 0u64;
-        let mut tick_origin = Instant::now();
         let mut accum_frames = 0.0_f64;
         let mut playback_error: Option<String> = None;
 
-        while st.playback_running.load(Ordering::Acquire)
+        // Pre-roll the first frame before starting the audio clock. Spawning ffmpeg and
+        // decoding frame 0 can take hundreds of ms on a cold pipe; if the clock starts
+        // first, every later frame is late and the preview visibly stutters/catches up.
+        let initial_rate = f64::from_bits(st.playback_rate_bits.load(Ordering::Acquire));
+        let initial_abs_rate = initial_rate.abs().clamp(0.25, 8.0);
+        let initial_flags = PreviewRenderFlags {
+            sequential: initial_rate > 0.0 && initial_abs_rate <= 2.1,
+            cache_override: None,
+            show_safe_area: st.show_safe_area.load(Ordering::Acquire),
+            show_timecode: st.show_timecode.load(Ordering::Acquire),
+            show_subtitles: st.show_subtitles.load(Ordering::Acquire),
+            active_branch_badge: branch_badge.as_deref(),
+        };
+        let mut prepared = match st
+            .compositor
+            .render_timeline_frame(&proj, current_f, initial_flags)
+        {
+            Ok(v) => Some(v),
+            Err(e) => {
+                playback_error = Some(format!("frame {current_f}: {e}"));
+                None
+            }
+        };
+        let mut tick_origin = Instant::now();
+        if playback_error.is_none() {
+            if initial_rate >= 0.0 {
+                st.audio_player
+                    .seek_start_and_play(start_f, fps, initial_rate.abs(), false);
+            } else {
+                st.audio_player.stop();
+            }
+            tick_origin = Instant::now();
+        }
+
+        while playback_error.is_none()
+            && st.playback_running.load(Ordering::Acquire)
             && st.playback_generation.load(Ordering::Acquire) == generation_id
         {
             st.touch_activity();
             let cur_rate = f64::from_bits(st.playback_rate_bits.load(Ordering::Acquire));
             let abs_rate = cur_rate.abs().clamp(0.25, 8.0);
             let frame_dur_ms = (1000.0 / fps_val) / abs_rate;
-            accum_frames += 1.0;
+
+            // Catch up to the audio clock by dropping stale forward frames instead of
+            // rendering every frame behind real time. Keep the schedule aligned with
+            // the skipped timeline distance.
+            let mut skipped = 0i64;
+            if cur_rate > 0.0 {
+                let audio_ms = st.audio_player.audio_clock_ms();
+                if let Some((desired_f, skip)) =
+                    playback_catch_up_target(start_f, current_f, audio_ms, fps_val, end_limit)
+                {
+                    skipped = skip;
+                    current_f = desired_f;
+                    let flags = PreviewRenderFlags {
+                        sequential: cur_rate > 0.0 && abs_rate <= 2.1,
+                        cache_override: None,
+                        show_safe_area: st.show_safe_area.load(Ordering::Acquire),
+                        show_timecode: st.show_timecode.load(Ordering::Acquire),
+                        show_subtitles: st.show_subtitles.load(Ordering::Acquire),
+                        active_branch_badge: branch_badge.as_deref(),
+                    };
+                    prepared = match st
+                        .compositor
+                        .render_timeline_frame(&proj, current_f, flags)
+                    {
+                        Ok(v) => Some(v),
+                        Err(e) => {
+                            playback_error = Some(format!("frame {current_f}: {e}"));
+                            break;
+                        }
+                    };
+                }
+            }
+
+            accum_frames += 1.0 + skipped as f64;
             let scheduled =
                 tick_origin + Duration::from_secs_f64((accum_frames * frame_dur_ms) / 1000.0);
+            let step = if cur_rate < 0.0 { -1 } else { 1 };
+            let next_f = current_f + step;
+            let next_in_range = next_f >= 0 && next_f <= end_limit;
+
+            // Lookahead: decode/composite the next frame while waiting for this frame's
+            // scheduled presentation slot, so decode time stays off the present path.
+            let mut next_prepared: Option<(crate::overlay::RgbaImage, f64, bool)> = None;
+            let mut next_render_error: Option<String> = None;
+            if next_in_range {
+                let flags = PreviewRenderFlags {
+                    sequential: cur_rate > 0.0 && abs_rate <= 2.1,
+                    cache_override: None,
+                    show_safe_area: st.show_safe_area.load(Ordering::Acquire),
+                    show_timecode: st.show_timecode.load(Ordering::Acquire),
+                    show_subtitles: st.show_subtitles.load(Ordering::Acquire),
+                    active_branch_badge: branch_badge.as_deref(),
+                };
+                match st
+                    .compositor
+                    .render_timeline_frame(&proj, next_f, flags)
+                {
+                    Ok(v) => next_prepared = Some(v),
+                    Err(e) => next_render_error = Some(format!("frame {next_f}: {e}")),
+                }
+            }
+
             let now = Instant::now();
             if scheduled > now {
                 std::thread::sleep(scheduled - now);
@@ -1900,22 +2006,29 @@ async fn api_detached_playback(
                 .as_secs_f64()
                 * 1000.0;
 
-            let flags = PreviewRenderFlags {
-                sequential: cur_rate > 0.0 && abs_rate <= 2.1,
-                cache_override: None,
-                show_safe_area: st.show_safe_area.load(Ordering::Acquire),
-                show_timecode: st.show_timecode.load(Ordering::Acquire),
-                show_subtitles: st.show_subtitles.load(Ordering::Acquire),
-                active_branch_badge: branch_badge.as_deref(),
-            };
-            let (img, decode_ms, cache_hit) =
-                match st.compositor.render_timeline_frame(&proj, current_f, flags) {
-                    Ok(v) => v,
-                    Err(e) => {
-                        playback_error = Some(format!("frame {current_f}: {e}"));
-                        break;
+            let (img, decode_ms, cache_hit) = match prepared.take() {
+                Some(v) => v,
+                None => {
+                    let flags = PreviewRenderFlags {
+                        sequential: cur_rate > 0.0 && abs_rate <= 2.1,
+                        cache_override: None,
+                        show_safe_area: st.show_safe_area.load(Ordering::Acquire),
+                        show_timecode: st.show_timecode.load(Ordering::Acquire),
+                        show_subtitles: st.show_subtitles.load(Ordering::Acquire),
+                        active_branch_badge: branch_badge.as_deref(),
+                    };
+                    match st
+                        .compositor
+                        .render_timeline_frame(&proj, current_f, flags)
+                    {
+                        Ok(v) => v,
+                        Err(e) => {
+                            playback_error = Some(format!("frame {current_f}: {e}"));
+                            break;
+                        }
                     }
-                };
+                }
+            };
 
             let present_ms = if let Ok(mut sg) = st.detached_surface.lock() {
                 if let Some(ref mut surf) = *sg {
@@ -1931,8 +2044,9 @@ async fn api_detached_playback(
                 .saturating_duration_since(scheduled)
                 .as_secs_f64()
                 * 1000.0;
-            let dropped = seq_num > 10 && ((render_elapsed_ms > frame_dur_ms) || late_ms > 16.67);
-            let warmup_drop = seq_num <= 10 && ((render_elapsed_ms > frame_dur_ms) || late_ms > 16.67);
+            let late_frame = render_elapsed_ms > frame_dur_ms || late_ms > 16.67;
+            let dropped = seq_num > 10 && (skipped > 0 || late_frame);
+            let warmup_drop = seq_num <= 10 && (skipped > 0 || late_frame);
             let audio_clock_ms = st.audio_player.audio_clock_ms();
             let video_elapsed_ms = accum_frames * (1000.0 / fps_val);
             let av_drift_ms = if cur_rate > 0.0 {
@@ -1971,12 +2085,15 @@ async fn api_detached_playback(
             }
             seq_num += 1;
 
-            let step = if cur_rate < 0.0 { -1 } else { 1 };
-            let next_f = current_f + step;
-            if next_f < 0 || next_f > end_limit {
+            if let Some(err) = next_render_error {
+                playback_error = Some(err);
+                break;
+            }
+            if !next_in_range {
                 break;
             }
             current_f = next_f;
+            prepared = next_prepared;
             if tick_origin.elapsed() > Duration::from_secs(600) {
                 tick_origin = Instant::now();
                 accum_frames = 0.0;
@@ -3526,5 +3643,29 @@ mod tests {
         assert!(content_type_for_path(Path::new("a.css")).starts_with("text/css"));
         assert_eq!(content_type_for_path(Path::new("a.mp4")), "video/mp4");
         assert_eq!(content_type_for_path(Path::new("a.wav")), "audio/wav");
+    }
+
+    #[test]
+    fn playback_catch_up_skips_only_when_two_or_more_frames_behind_audio() {
+        // 30fps: 100ms of audio corresponds to 3 timeline frames.
+        assert_eq!(
+            playback_catch_up_target(0, 0, 100.0, 30.0, 240),
+            Some((3, 3))
+        );
+        // One-frame lead/lag is normal jitter and must not drop frames.
+        assert_eq!(playback_catch_up_target(0, 1, 33.4, 30.0, 240), None);
+        assert_eq!(playback_catch_up_target(0, 2, 66.0, 30.0, 240), None);
+        // Resume from a non-zero start frame uses the same relative offset.
+        assert_eq!(
+            playback_catch_up_target(60, 61, 200.0, 30.0, 240),
+            Some((66, 5))
+        );
+        // Never jump past the playback end limit.
+        assert_eq!(
+            playback_catch_up_target(0, 0, 99999.0, 30.0, 240),
+            Some((240, 240))
+        );
+        // Negative/zero audio clock cannot move playback backwards.
+        assert_eq!(playback_catch_up_target(10, 10, -5.0, 30.0, 240), None);
     }
 }
