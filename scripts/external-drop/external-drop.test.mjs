@@ -11,7 +11,9 @@ import {
   computeTimelineDropFrame,
   extensionOfPath,
   mediaKindForPath,
+  rationalTimeToFramesFloor,
   resolveCompatibleTrackId,
+  resolveExternalDropTarget,
   snapDropFrame,
 } from '../../src/lib/editor/externalDrop.ts';
 
@@ -279,6 +281,85 @@ test('snap applies to the initial drop frame only and skipped reasons are report
   assert.equal(plan.placements[0].DropAssetOverwrite.target_time.num, 120);
   assert.equal(plan.skipped.length, 1);
   assert.match(plan.skipped[0].reason, /지원하지 않는 미디어 종류/);
+});
+
+test('fractional asset duration floors to available frames instead of rounding past source end', () => {
+  // Repro: a 3-frame 25fps clip is 0.12s = 3.6 frames on a 30fps timeline.
+  // Rounding to 4 requested one frame past the asset and the engine rejected
+  // the placement with CONFLICT_SOURCE_SHORTAGE (asset added, no clip).
+  const project = makeProject();
+  const fracAsset = {
+    asset_id: 'ast_frac',
+    media_kind: 'video',
+    role: 'other',
+    duration: { num: 3, timebase: 25, rate_den: 1 },
+  };
+  assert.equal(rationalTimeToFramesFloor(fracAsset.duration, fps), 3);
+  const plan = buildExternalDropPlacements({
+    assets: [fracAsset, makeAsset('ast_next', 'video', 30)],
+    target: { kind: 'timeline', trackId: 'trk_v1', trackKind: 'video_primary' },
+    project,
+    playheadFrame: 0,
+    pxPerSec: 48,
+    scrollPx: 0,
+    timelineLeftPx: 0,
+    dropClientX: 190 + 48 * 2, // frame 60
+    snapEnabled: false,
+    newClipIdSuffix: 'frac',
+  });
+  assert.equal(plan.skipped.length, 0);
+  assert.equal(plan.placements.length, 2);
+  const first = plan.placements[0].DropAssetOverwrite;
+  assert.equal(first.target_time.num, 60);
+  assert.equal(first.duration.num, 3);
+  assert.deepEqual([first.src_range.start.num, first.src_range.end.num], [0, 3]);
+  const second = plan.placements[1].DropAssetOverwrite;
+  assert.equal(second.target_time.num, 63);
+});
+
+test('timeline empty area without a track row still targets a compatible track', () => {
+  const project = makeProject();
+  const emptyArea = resolveExternalDropTarget({ inTimeline: true });
+  assert.deepEqual(emptyArea, { kind: 'timeline', trackId: null, trackKind: null });
+  assert.deepEqual(
+    resolveExternalDropTarget({ mediaBin: true, inTimeline: true, trackId: 'trk_v1' }),
+    { kind: 'media-bin' }
+  );
+  assert.deepEqual(
+    resolveExternalDropTarget({ trackId: 'trk_v1', trackKind: 'video_primary', inTimeline: true }),
+    { kind: 'timeline', trackId: 'trk_v1', trackKind: 'video_primary' }
+  );
+  assert.deepEqual(resolveExternalDropTarget({}), { kind: 'other' });
+
+  const videoPlan = buildExternalDropPlacements({
+    assets: [makeAsset('ast_v_empty', 'video', 30)],
+    target: emptyArea,
+    project,
+    playheadFrame: 0,
+    pxPerSec: 48,
+    scrollPx: 0,
+    timelineLeftPx: 0,
+    dropClientX: 190 + 48,
+    snapEnabled: false,
+    newClipIdSuffix: 'emptyarea',
+  });
+  assert.equal(videoPlan.placements.length, 1);
+  assert.equal(videoPlan.placements[0].DropAssetOverwrite.track_id, 'trk_v1');
+
+  const audioPlan = buildExternalDropPlacements({
+    assets: [makeAsset('ast_a_empty', 'audio', 30, 'bgm')],
+    target: emptyArea,
+    project,
+    playheadFrame: 0,
+    pxPerSec: 48,
+    scrollPx: 0,
+    timelineLeftPx: 0,
+    dropClientX: 190 + 48,
+    snapEnabled: false,
+    newClipIdSuffix: 'emptyarea',
+  });
+  assert.equal(audioPlan.placements.length, 1);
+  assert.equal(audioPlan.placements[0].DropAssetOverwrite.track_id, 'trk_a_music');
 });
 
 test('notice always surfaces unsupported/rejected reasons on screen', () => {

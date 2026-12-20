@@ -14,6 +14,31 @@ export interface ExternalDropTarget {
   trackKind?: string | null;
 }
 
+export interface ExternalDropTargetHit {
+  mediaBin?: boolean;
+  trackId?: string | null;
+  trackKind?: string | null;
+  inTimeline?: boolean;
+}
+
+/**
+ * Maps a DOM hit-test result to a drop target. Any point inside the timeline
+ * panel (including empty space below the last track row or the ruler) is a
+ * timeline drop; a missing track id falls back to the first compatible track.
+ */
+export function resolveExternalDropTarget(hit: ExternalDropTargetHit): ExternalDropTarget {
+  if (hit.mediaBin) return { kind: 'media-bin' };
+  if (hit.trackId) {
+    return {
+      kind: 'timeline',
+      trackId: hit.trackId,
+      trackKind: hit.trackKind ?? null,
+    };
+  }
+  if (hit.inTimeline) return { kind: 'timeline', trackId: null, trackKind: null };
+  return { kind: 'other' };
+}
+
 export interface ExternalFileAccepted {
   path: string;
   name: string;
@@ -239,6 +264,29 @@ export function rationalTimeToFrames(t: RationalLike, fps: FpsLike): number | nu
   return Math.round(frames);
 }
 
+/**
+ * Converts a duration to whole frames using floor, matching the engine's
+ * `floor_to_frame(asset.duration)`. Rounding up would request one frame past
+ * the asset's available length (e.g. 3.6f -> 4f when only 3f exist) and the
+ * engine rejects the drop with CONFLICT_SOURCE_SHORTAGE.
+ */
+export function rationalTimeToFramesFloor(t: RationalLike, fps: FpsLike): number | null {
+  if (
+    !Number.isFinite(t.num) ||
+    !Number.isFinite(t.timebase) ||
+    !Number.isFinite(t.rate_den) ||
+    t.timebase <= 0 ||
+    t.rate_den <= 0 ||
+    fps.num <= 0 ||
+    fps.den <= 0
+  ) {
+    return null;
+  }
+  const frames = (t.num * t.rate_den * fps.num) / (t.timebase * fps.den);
+  if (!Number.isFinite(frames)) return null;
+  return Math.max(0, Math.floor(frames + 1e-9));
+}
+
 export function framesToRationalTime(frame: number, fps: FpsLike): RationalLike {
   return {
     num: Math.round(frame),
@@ -404,7 +452,7 @@ export function buildExternalDropPlacements(
       });
       return;
     }
-    const durFrames = Math.max(1, rationalTimeToFrames(asset.duration, fps) ?? 1);
+    const durFrames = Math.max(1, rationalTimeToFramesFloor(asset.duration, fps) ?? 1);
     const start = cursorByTrack.get(trackId) ?? startFrame;
     cursorByTrack.set(trackId, start + durFrames);
     placements.push({

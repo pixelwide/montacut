@@ -41,6 +41,7 @@
     buildExternalDropPlacements,
     classifyExternalDropFiles,
     collectDropSnapTargets,
+    resolveExternalDropTarget,
     type ExternalDropTarget,
   } from '../../lib/editor/externalDrop';
   import { buildPreviewSelQueryParam, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
@@ -309,17 +310,36 @@
     }
   }
 
-  function dropTargetFromElement(el: Element | null): ExternalDropTarget {
-    if (el?.closest('[data-testid="media-bin"]')) return { kind: 'media-bin' };
+  function dropTargetFromElement(
+    el: Element | null,
+    position?: { x: number; y: number } | null
+  ): ExternalDropTarget {
     const row = el?.closest('[data-track-id]');
-    if (row) {
-      return {
-        kind: 'timeline',
-        trackId: row.getAttribute('data-track-id'),
-        trackKind: row.getAttribute('data-track-kind'),
-      };
+    const mediaBin = Boolean(el?.closest('[data-testid="media-bin"]'));
+    let inTimeline = Boolean(
+      el?.closest('[data-testid="timeline-panel"]') ||
+        el?.closest('[data-testid="timeline-focus-target"]')
+    );
+    if (!mediaBin && !inTimeline && position) {
+      const panel =
+        timelineFocusEl?.closest('[data-testid="timeline-panel"]') ?? timelineFocusEl;
+      const rect = panel?.getBoundingClientRect();
+      if (
+        rect &&
+        position.x >= rect.left &&
+        position.x <= rect.right &&
+        position.y >= rect.top &&
+        position.y <= rect.bottom
+      ) {
+        inTimeline = true;
+      }
     }
-    return { kind: 'other' };
+    return resolveExternalDropTarget({
+      mediaBin,
+      trackId: row?.getAttribute('data-track-id') ?? null,
+      trackKind: row?.getAttribute('data-track-kind') ?? null,
+      inTimeline,
+    });
   }
 
   function handleWindowDragOver(ev: DragEvent) {
@@ -372,7 +392,7 @@
     targetEl: Element | null
   ) {
     if (!boot || paths.length === 0) return;
-    const target = dropTargetFromElement(targetEl);
+    const target = dropTargetFromElement(targetEl, position);
     const classified = classifyExternalDropFiles(paths);
     let imported: JsonMediaAsset[] = [];
     const rejected: Array<{ name?: string; path?: string; reason: string }> =
