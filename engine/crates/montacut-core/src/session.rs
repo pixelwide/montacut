@@ -166,7 +166,7 @@ impl Session {
     ) -> Result<Vec<MediaScanEntry>, CoreError> {
         let report = scan_virtual_media_status(&mut self.project, catalog)?;
         for entry in &report {
-            self.propagate_asset_runtime_binding(&entry.asset_id, None, None, entry.new_status);
+            self.propagate_asset_runtime_binding(&entry.asset_id, None, None, None, entry.new_status);
         }
         Ok(report)
     }
@@ -198,6 +198,11 @@ impl Session {
             } else {
                 None
             },
+            if report.timebase_updated {
+                Some(report.new_stream_timebase)
+            } else {
+                None
+            },
             AssetStatus::Online,
         );
         Ok(report)
@@ -208,6 +213,7 @@ impl Session {
         asset_id: &str,
         new_rel_path: Option<&str>,
         new_content_sha256: Option<&str>,
+        new_stream_timebase: Option<u32>,
         status: AssetStatus,
     ) {
         for frame in self.undo_stack.iter_mut().chain(self.redo_stack.iter_mut()) {
@@ -223,6 +229,9 @@ impl Session {
                     }
                     if let Some(sha) = new_content_sha256 {
                         asset.content_sha256 = sha.to_string();
+                    }
+                    if let Some(tb) = new_stream_timebase {
+                        asset.stream_timebase = tb;
                     }
                     asset.status = status;
                 }
@@ -892,6 +901,8 @@ impl Session {
                 content_sha256,
                 verified_duration,
                 hash_updated,
+                stream_timebase,
+                timebase_updated,
             } => {
                 if entry.audit_seq < self.project.audit_seq {
                     return Ok(());
@@ -902,7 +913,7 @@ impl Session {
                         self.project.audit_seq, entry.audit_seq
                     )));
                 }
-                let (media_kind, stream_timebase) = self
+                let (media_kind, current_stream_timebase) = self
                     .project
                     .assets
                     .iter()
@@ -913,10 +924,10 @@ impl Session {
                     new_rel_path: new_rel_path.clone(),
                     actual_sha256: content_sha256.clone(),
                     media_kind,
-                    stream_timebase,
+                    stream_timebase: stream_timebase.unwrap_or(current_stream_timebase),
                     duration: *verified_duration,
                 };
-                let policy = if *hash_updated {
+                let policy = if *hash_updated || *timebase_updated {
                     RelinkHashPolicy::AcceptMismatchAndUpdate
                 } else {
                     RelinkHashPolicy::Verify

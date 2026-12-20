@@ -734,6 +734,8 @@ impl ProjectStore {
                 content_sha256: candidate.actual_sha256.clone(),
                 verified_duration: candidate.duration,
                 hash_updated: report.hash_updated,
+                stream_timebase: Some(candidate.stream_timebase),
+                timebase_updated: report.timebase_updated,
             },
         };
         self.persist_committed_entry(session, entry, save_snapshot)?;

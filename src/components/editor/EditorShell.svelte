@@ -1565,7 +1565,7 @@
                   pre_render_gate: res.pre_render_gate,
                 };
               }
-              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetId})` : acceptHashMismatch ? `해시 갱신 재연결 커밋 완료 (${assetId})` : `원본 재연결 커밋 완료 (${assetId})`;
+              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetId})` : acceptHashMismatch ? `해시·타임베이스 갱신 재연결 커밋 완료 (${assetId})` : `원본 재연결 커밋 완료 (${assetId})`;
             } catch (err) {
               statusBanner = err instanceof Error ? err.message : '재연결 거부';
             }

@@ -160,14 +160,18 @@ pub struct RelinkReport {
     pub previous_content_sha256: String,
     pub new_content_sha256: String,
     pub hash_updated: bool,
+    pub previous_stream_timebase: u32,
+    pub new_stream_timebase: u32,
+    pub timebase_updated: bool,
     pub state_hash: String,
     pub frame_map_hash: String,
 }
 
-/// Explicit hash policy for relink. Default `Verify` preserves the original
-/// strict content-hash check; `AcceptMismatchAndUpdate` is an explicit user
-/// action that refreshes `content_sha256` to the actual file hash after the
-/// media kind / timebase / duration checks still pass.
+/// Explicit relink policy. Default `Verify` preserves the original strict
+/// content-hash and stream-timebase checks; `AcceptMismatchAndUpdate` is an
+/// explicit user action that refreshes stale `content_sha256` and/or
+/// `stream_timebase` metadata to the actual file values after the media kind
+/// and duration checks still pass.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RelinkHashPolicy {
@@ -226,8 +230,9 @@ pub fn scan_virtual_media_status(
 
 /// Validates and applies a candidate relink to `asset_id` inside `project`.
 /// On rejection, leaves `project` 100% unchanged.
-/// On acceptance, updates only `rel_path` and `status = Online` (`LockTable`, `CPS`,
-/// `asset_id`, `content_sha256`, `state_hash`, and `frame_map_hash` remain invariant).
+/// On acceptance, updates only `rel_path` and `status = Online` (default `Verify`
+/// keeps `content_sha256` and `stream_timebase` invariant; `LockTable`, `CPS`,
+/// `asset_id`, `state_hash`, and `frame_map_hash` remain invariant).
 pub fn relink_asset(
     project: &mut Project,
     asset_id: &str,
@@ -236,10 +241,11 @@ pub fn relink_asset(
     relink_asset_with_policy(project, asset_id, candidate, RelinkHashPolicy::Verify)
 }
 
-/// Same as [`relink_asset`], but with an explicit hash policy.
+/// Same as [`relink_asset`], but with an explicit metadata refresh policy.
 /// `AcceptMismatchAndUpdate` allows an explicit reconnect when the project JSON
-/// hash is stale, updating `content_sha256` to the candidate's actual hash while
-/// still enforcing media kind, stream timebase, and duration checks.
+/// hash and/or container stream timebase is stale, updating `content_sha256`
+/// and `stream_timebase` to the candidate's actual values while still enforcing
+/// media kind and duration checks. Default `Verify` rejects either mismatch.
 pub fn relink_asset_with_policy(
     project: &mut Project,
     asset_id: &str,
@@ -253,9 +259,10 @@ pub fn relink_asset_with_policy(
     };
     let asset = &project.assets[idx];
     let previous_content_sha256 = asset.content_sha256.clone();
-    let allow_hash_update = matches!(policy, RelinkHashPolicy::AcceptMismatchAndUpdate);
+    let previous_stream_timebase = asset.stream_timebase;
+    let allow_metadata_update = matches!(policy, RelinkHashPolicy::AcceptMismatchAndUpdate);
 
-    if !allow_hash_update && candidate.actual_sha256 != asset.content_sha256 {
+    if !allow_metadata_update && candidate.actual_sha256 != asset.content_sha256 {
         return Err(RelinkError::Rejected(RelinkRejectReason::HashMismatch {
             expected: asset.content_sha256.clone(),
             actual: candidate.actual_sha256.clone(),
@@ -269,7 +276,7 @@ pub fn relink_asset_with_policy(
             },
         ));
     }
-    if candidate.stream_timebase != asset.stream_timebase {
+    if !allow_metadata_update && candidate.stream_timebase != asset.stream_timebase {
         return Err(RelinkError::Rejected(
             RelinkRejectReason::TimebaseMismatch {
                 expected: asset.stream_timebase,
@@ -312,11 +319,14 @@ pub fn relink_asset_with_policy(
     let previous_status = project.assets[idx].status;
     project.assets[idx].rel_path = candidate.new_rel_path.clone();
     project.assets[idx].status = AssetStatus::Online;
-    if allow_hash_update {
+    if allow_metadata_update {
         project.assets[idx].content_sha256 = candidate.actual_sha256.clone();
+        project.assets[idx].stream_timebase = candidate.stream_timebase;
     }
     let new_content_sha256 = project.assets[idx].content_sha256.clone();
+    let new_stream_timebase = project.assets[idx].stream_timebase;
     let hash_updated = new_content_sha256 != previous_content_sha256;
+    let timebase_updated = new_stream_timebase != previous_stream_timebase;
 
     let after_fm = frame_map_hash(project).map_err(CoreError::from)?;
     let after_st = state_hash(project).map_err(CoreError::from)?;
@@ -335,6 +345,9 @@ pub fn relink_asset_with_policy(
         previous_content_sha256,
         new_content_sha256,
         hash_updated,
+        previous_stream_timebase,
+        new_stream_timebase,
+        timebase_updated,
         state_hash: after_st,
         frame_map_hash: after_fm,
     })

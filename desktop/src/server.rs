@@ -1115,9 +1115,9 @@ struct RelinkReq {
     candidate_rel_path: String,
     #[serde(default = "default_true")]
     dry_run: bool,
-    /// Explicit opt-in: accept a stale project JSON hash and refresh
-    /// `content_sha256` to the actual file hash. Default false keeps strict
-    /// hash verification (no silent/automatic hash update).
+    /// Explicit opt-in: accept a stale project JSON hash and/or container
+    /// `stream_timebase`, refreshing them to the actual file values.
+    /// Default false keeps strict hash/timebase verification (no silent update).
     #[serde(default, alias = "update_hash")]
     accept_hash_mismatch: bool,
 }

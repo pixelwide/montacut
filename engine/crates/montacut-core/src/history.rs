@@ -82,6 +82,11 @@ pub enum PersistedEntryKind {
         verified_duration: RationalTime,
         #[serde(default)]
         hash_updated: bool,
+        /// Candidate container stream timebase; absent in older logs.
+        #[serde(default)]
+        stream_timebase: Option<u32>,
+        #[serde(default)]
+        timebase_updated: bool,
     },
 }
 

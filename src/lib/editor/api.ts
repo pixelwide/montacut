@@ -234,7 +234,7 @@ export function relinkAsset(params: {
   asset_id: string;
   candidate_rel_path: string;
   dry_run: boolean;
-  /** Explicit opt-in to refresh a stale project JSON hash from the actual file. */
+  /** Explicit opt-in to refresh a stale project JSON hash/stream_timebase from the actual file. */
   accept_hash_mismatch?: boolean;
 }): Promise<{
   report: unknown;

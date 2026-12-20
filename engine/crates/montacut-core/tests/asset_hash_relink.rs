@@ -53,11 +53,12 @@ fn hash_mismatch_explicit_relink_updates_hash_and_preserves_integrity() {
         .iter()
         .any(|e| e.asset_id == asset_id && e.new_status == AssetStatus::HashMismatch));
 
+    assert_eq!(before_asset.stream_timebase, 30);
     let candidate = RelinkCandidate {
         new_rel_path: before_asset.rel_path.clone(),
         actual_sha256: actual_hash.clone(),
         media_kind: before_asset.media_kind,
-        stream_timebase: before_asset.stream_timebase,
+        stream_timebase: 12288,
         duration: before_asset.duration,
     };
 
@@ -78,6 +79,28 @@ fn hash_mismatch_explicit_relink_updates_hash_and_preserves_integrity() {
     ));
     assert_6state_immutable(&before_reject, &s);
 
+    // With a matching hash, default Verify still rejects a stale container timebase.
+    let hash_matching_wrong_tb = RelinkCandidate {
+        actual_sha256: before_asset.content_sha256.clone(),
+        ..candidate.clone()
+    };
+    let mut tb_reject_clone = s.project().clone();
+    let tb_err = relink_asset_with_policy(
+        &mut tb_reject_clone,
+        asset_id,
+        &hash_matching_wrong_tb,
+        RelinkHashPolicy::Verify,
+    )
+    .expect_err("verify policy must reject mismatched stream_timebase");
+    assert_eq!(tb_reject_clone, *s.project());
+    assert!(matches!(
+        tb_err,
+        RelinkError::Rejected(RelinkRejectReason::TimebaseMismatch {
+            expected: 30,
+            actual: 12288,
+        })
+    ));
+
     let state_hash_before = s.state_hash().unwrap();
     let frame_map_before = s.frame_map_hash().unwrap();
     let lock_before = s.project().lock_table.clone();
@@ -94,8 +117,11 @@ fn hash_mismatch_explicit_relink_updates_hash_and_preserves_integrity() {
         )
         .expect("explicit hash refresh relink");
     assert!(report.hash_updated);
+    assert!(report.timebase_updated);
     assert_eq!(report.previous_content_sha256, stale_hash);
     assert_eq!(report.new_content_sha256, actual_hash);
+    assert_eq!(report.previous_stream_timebase, 30);
+    assert_eq!(report.new_stream_timebase, 12288);
     assert_eq!(report.new_status, AssetStatus::Online);
     assert_eq!(report.new_rel_path, before_asset.rel_path);
 
@@ -107,13 +133,14 @@ fn hash_mismatch_explicit_relink_updates_hash_and_preserves_integrity() {
         .unwrap()
         .clone();
     assert_eq!(after_asset.content_sha256, actual_hash);
+    assert_eq!(after_asset.stream_timebase, 12288);
     assert_eq!(after_asset.status, AssetStatus::Online);
     assert_eq!(s.project().lock_table, lock_before);
     assert_eq!(s.project().cumulative_protected_set, cps_before);
     assert_eq!(s.state_hash().unwrap(), state_hash_before);
     assert_eq!(s.frame_map_hash().unwrap(), frame_map_before);
 
-    // Media kind / timebase / duration checks are still enforced in update mode.
+    // Media kind / duration checks are still enforced in update mode.
     for (label, bad_candidate, predicate) in [
         (
             "media_kind",
@@ -122,15 +149,6 @@ fn hash_mismatch_explicit_relink_updates_hash_and_preserves_integrity() {
                 ..candidate.clone()
             },
             (|r: &RelinkRejectReason| matches!(r, RelinkRejectReason::MediaKindMismatch { .. }))
-                as fn(&RelinkRejectReason) -> bool,
-        ),
-        (
-            "timebase",
-            RelinkCandidate {
-                stream_timebase: 12288,
-                ..candidate.clone()
-            },
-            (|r: &RelinkRejectReason| matches!(r, RelinkRejectReason::TimebaseMismatch { .. }))
                 as fn(&RelinkRejectReason) -> bool,
         ),
         (
@@ -167,6 +185,7 @@ fn hash_mismatch_explicit_relink_updates_hash_and_preserves_integrity() {
         .find(|a| a.asset_id == asset_id)
         .unwrap();
     assert_eq!(reopened_asset.content_sha256, actual_hash);
+    assert_eq!(reopened_asset.stream_timebase, 12288);
     assert_eq!(reopened_asset.status, AssetStatus::Online);
     assert_eq!(reopened.state_hash().unwrap(), state_hash_before);
     assert_eq!(reopened.frame_map_hash().unwrap(), frame_map_before);

@@ -359,14 +359,14 @@
                 class="btn warn"
                 onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, true, true)}
               >
-                해시 갱신 검사
+                해시·타임베이스 갱신 검사
               </button>
               <button
                 type="button"
                 class="btn warn"
                 onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, false, true)}
               >
-                해시 갱신 후 재연결
+                해시·타임베이스 갱신 후 재연결
               </button>
             </div>
           {/if}
