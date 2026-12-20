@@ -3,6 +3,7 @@
 
 use crate::decoder::{CompositorContext, PreviewRenderFlags};
 use montacut_ir::model::{AssetRole, MediaKind, Project, SequenceKind, TrackKind, TransitionKind};
+use montacut_ir::time::Fps;
 use montacut_ir::synthetic::wav_bytes;
 use montacut_media::MediaError;
 use montacut_media::path_escape::resolve_tool_bin;
@@ -1144,12 +1145,20 @@ pub fn execute_local_render(
                 run_b_mp4_path = Some(rb_mp4.clone());
                 run_b_wav_path = Some(rb_wav.clone());
                 let master_wav = resolve_master_audio_wav(project, Some(media_root));
+                // Export settings may rescale/reframe the output, so verify metadata
+                // against the effective export plan rather than the raw sequence.
+                let mut verify_project = project.clone();
+                if let Some(plan) = &effect_plan {
+                    verify_project.timeline.sequence.width = plan.width;
+                    verify_project.timeline.sequence.height = plan.height;
+                    verify_project.timeline.sequence.fps = Fps { num: plan.fps, den: 1 };
+                }
                 match verify_render_pair(
                     &run_a_mp4,
                     &run_a_wav,
                     &rb_mp4,
                     &rb_wav,
-                    project,
+                    &verify_project,
                     &recipe,
                     media_root,
                     &VerifyRenderConfig {
