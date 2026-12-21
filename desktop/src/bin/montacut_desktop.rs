@@ -584,6 +584,7 @@ fn main() {
     let monitors: Vec<_> = event_loop.available_monitors().collect();
     let mut monitor_toggle = 0usize;
     let mut detached_mods = ModifiersState::empty();
+    let mut main_mods = ModifiersState::empty();
 
     event_loop.run(move |event, _target, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -646,6 +647,8 @@ fn main() {
                     && window_id == dw.id()
                 {
                     detached_mods = mods;
+                } else if window_id == main_window.id() {
+                    main_mods = mods;
                 }
             }
             Event::WindowEvent {
@@ -656,6 +659,21 @@ fn main() {
                     },
                 ..
             } => {
+                if key_ev.state == ElementState::Pressed
+                    && key_code_string(key_ev.physical_key) == "KeyQ"
+                    && ((detached_window.as_ref().is_some_and(|dw| window_id == dw.id())
+                        && detached_mods.super_key())
+                        || (window_id == main_window.id() && main_mods.super_key()))
+                {
+                    state.playback_running.store(false, Ordering::Release);
+                    state.audio_player.stop();
+                    *control_flow = ControlFlow::Exit;
+                    std::thread::spawn(|| {
+                        std::thread::sleep(Duration::from_secs(2));
+                        process::exit(0);
+                    });
+                    return;
+                }
                 if let Some(ref dw) = detached_window
                     && window_id == dw.id()
                     && key_ev.state == ElementState::Pressed

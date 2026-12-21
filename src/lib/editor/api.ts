@@ -486,6 +486,10 @@ export async function postAutorunDone(): Promise<{ ok: boolean }> {
   return postJson('/api/autorun_done', {});
 }
 
+export async function quitApplication(): Promise<{ ok: boolean }> {
+  return postJson('/api/quit', {});
+}
+
 export async function triggerLocalRender(
   req: import('./types').LocalRenderRequest,
 ): Promise<{ status: number; data: import('./types').LocalRenderResponse }> {

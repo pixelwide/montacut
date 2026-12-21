@@ -1,7 +1,80 @@
-import type { JsonFps, JsonRationalTime, JsonTimeRange, SnapTarget } from './types';
+import type { JsonClip, JsonFps, JsonRationalTime, JsonTimeRange, SnapTarget } from './types';
 
 export function fpsToFloat(fps: JsonFps): number {
   return Math.max(1, fps.num / Math.max(1, fps.den));
+}
+
+
+/**
+ * Resolves the clip that a keyboard split (ACT-11) should target at the playhead.
+ * Prefers a selected clip containing the playhead, then a clip on the selected
+ * track, then any clip containing the playhead (e.g. after a drag-drop left the
+ * selection on a different/default track).
+ */
+export function resolveSplitClipIdAtPlayhead(
+  clips: Pick<JsonClip, 'clip_id' | 'track_id' | 'tl_range'>[],
+  selectedClipIds: string[],
+  selectedTrackId: string | null,
+  playheadFrame: number,
+): string | null {
+  const contains = (clip: Pick<JsonClip, 'clip_id' | 'track_id' | 'tl_range'>) =>
+    clip.tl_range.start.num < playheadFrame && playheadFrame < clip.tl_range.end.num;
+  for (const id of selectedClipIds) {
+    const selected = clips.find((c) => c.clip_id === id);
+    if (selected && contains(selected)) return selected.clip_id;
+  }
+  if (selectedTrackId) {
+    const onTrack = clips.find((c) => c.track_id === selectedTrackId && contains(c));
+    if (onTrack) return onTrack.clip_id;
+  }
+  return clips.find(contains)?.clip_id ?? null;
+}
+
+/** Excludes the clicked clip's own boundaries from razor snap targets. */
+export function filterRazorSnapTargets(clipId: string, targets: SnapTarget[]): SnapTarget[] {
+  const ownStart = `${clipId}:start`;
+  const ownEnd = `${clipId}:end`;
+  return targets.filter((t) => t.target_id !== ownStart && t.target_id !== ownEnd);
+}
+
+/**
+ * Resolves a razor click to a frame strictly inside the target clip. The
+ * clicked clip's own start/end snap targets are excluded so snapping near an
+ * edge cannot collapse the split onto an invalid clip boundary.
+ */
+export function resolveRazorSplitFrame(params: {
+  clip: Pick<JsonClip, 'clip_id' | 'tl_range'>;
+  clientX: number;
+  timelineLeftPx: number;
+  headerWidthPx?: number;
+  pxPerSec: number;
+  fps: JsonFps;
+  scrollPx: number;
+  snapTargets: SnapTarget[];
+  snapToleranceFrames: number;
+  snapEnabled: boolean;
+}): number {
+  const { clip } = params;
+  const header = params.headerWidthPx ?? 190;
+  const relX = params.clientX - params.timelineLeftPx - header;
+  const raw = Math.max(
+    clip.tl_range.start.num + 1,
+    Math.min(
+      clip.tl_range.end.num - 1,
+      xToFrame(relX, params.pxPerSec, params.fps, params.scrollPx),
+    ),
+  );
+  const targets = filterRazorSnapTargets(clip.clip_id, params.snapTargets);
+  const snapped = snapFrame(
+    raw,
+    targets,
+    params.snapToleranceFrames,
+    params.snapEnabled,
+  ).frame;
+  return Math.max(
+    clip.tl_range.start.num + 1,
+    Math.min(clip.tl_range.end.num - 1, snapped),
+  );
 }
 
 export function makeRationalTime(frame: number, fps: JsonFps): JsonRationalTime {

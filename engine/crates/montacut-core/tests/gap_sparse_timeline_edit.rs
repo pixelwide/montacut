@@ -233,6 +233,46 @@ fn sparse_timeline_keeps_hard_lock_protection() {
 }
 
 #[test]
+fn locked_clip_manual_split_keeps_original_id_and_commits() {
+    let mut session = Session::new(sparse_900f_with_198f_clip());
+    let lock_out = session
+        .execute_manual(ManualCommand::LockHard {
+            lock: hard_lock_for("clp_single_198", frames(0, 198)),
+            origin_case: "test".into(),
+        })
+        .unwrap();
+    assert!(matches!(lock_out, CommandOutcome::Committed { .. }));
+    session
+        .apply_view_intent(SessionViewIntent::Transport(TransportAction::StepFrames(99)))
+        .unwrap();
+    let out = session
+        .execute_keyboard(KeyboardIntent::SplitAtPlayhead {
+            track_id: "trk_v1".into(),
+            clip_id: Some("clp_single_198".into()),
+            left_clip_id: "clp_single_198".into(),
+            right_clip_id: "clp_single_198_r".into(),
+        })
+        .unwrap();
+    assert!(
+        matches!(out, CommandOutcome::Committed { .. }),
+        "manual split of a locked clip must commit when preserving the original id: {out:?}"
+    );
+    assert_eq!(session.project().timeline.clips.len(), 2);
+    assert!(session
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .any(|c| c.clip_id == "clp_single_198" && c.tl_range == frames(0, 99)));
+    assert!(session
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .any(|c| c.clip_id == "clp_single_198_r" && c.tl_range == frames(99, 198)));
+}
+
+#[test]
 fn fully_covered_timeline_still_rejects_new_non_ripple_gap() {
     let project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
     let mut session = Session::new(project);

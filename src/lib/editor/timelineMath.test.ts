@@ -3,12 +3,15 @@ import {
   computeZoomAnchorScroll,
   formatTimecode,
   makeRationalTime,
+  filterRazorSnapTargets,
+  resolveRazorSplitFrame,
+  resolveSplitClipIdAtPlayhead,
   selectWaveformLod,
   sliceAudioWaveformBins,
   snapFrame,
   snapFrameMagnetic,
 } from './timelineMath';
-import type { JsonFps, SnapTarget } from './types';
+import type { JsonFps, JsonClip, SnapTarget } from './types';
 
 const FPS30: JsonFps = { num: 30, den: 1 };
 const FPS24: JsonFps = { num: 24, den: 1 };
@@ -94,5 +97,71 @@ describe('timelineMath', () => {
     // alt bypass + toggle off
     expect(snapFrameMagnetic(100, targets, 4, true, 'a:start', true).snapped).toBe(false);
     expect(snapFrameMagnetic(100, targets, 4, false, null).snapped).toBe(false);
+  });
+
+  it('resolves keyboard split clip even when selection/track is stale after a drop', () => {
+    const clips = [
+      { clip_id: 'audio_master', track_id: 'trk_a_master', tl_range: { start: makeRationalTime(0, FPS30), end: makeRationalTime(50, FPS30) } },
+      { clip_id: 'video_clip', track_id: 'trk_v1', tl_range: { start: makeRationalTime(0, FPS30), end: makeRationalTime(198, FPS30) } },
+    ];
+    // Stale selected track is the audio track and no clip is selected: still split the clip at playhead.
+    expect(resolveSplitClipIdAtPlayhead(clips, [], 'trk_a_master', 99)).toBe('video_clip');
+    // Selected clip containing playhead wins.
+    expect(resolveSplitClipIdAtPlayhead(clips, ['video_clip'], 'trk_a_master', 99)).toBe('video_clip');
+    // Playhead on a clip boundary is not a valid split target.
+    expect(resolveSplitClipIdAtPlayhead(clips, [], 'trk_v1', 0)).toBeNull();
+  });
+
+  it('razor split frame stays strictly inside clip even when snapping near its own edge', () => {
+    const clip = {
+      clip_id: 'c1',
+      track_id: 'trk_v1',
+      tl_range: { start: makeRationalTime(0, FPS30), end: makeRationalTime(198, FPS30) },
+    } as unknown as JsonClip;
+    const snapTargets: SnapTarget[] = [
+      { target_id: 'playhead', time: makeRationalTime(0, FPS30) },
+      { target_id: 'c1:start', time: makeRationalTime(0, FPS30) },
+      { target_id: 'c1:end', time: makeRationalTime(198, FPS30) },
+    ];
+    // Click at frame 1: own boundary snap would yield 0, which the engine rejects.
+    const frame = resolveRazorSplitFrame({
+      clip,
+      clientX: 190 + (1 / 30) * 48,
+      timelineLeftPx: 0,
+      pxPerSec: 48,
+      fps: FPS30,
+      scrollPx: 0,
+      snapTargets,
+      snapToleranceFrames: 4,
+      snapEnabled: true,
+    });
+    expect(frame).toBeGreaterThan(clip.tl_range.start.num);
+    expect(frame).toBeLessThan(clip.tl_range.end.num);
+    // Mid-clip click still snaps to the playhead marker when present.
+    const mid = resolveRazorSplitFrame({
+      clip,
+      clientX: 190 + (99 / 30) * 48,
+      timelineLeftPx: 0,
+      pxPerSec: 48,
+      fps: FPS30,
+      scrollPx: 0,
+      snapTargets: [{ target_id: 'playhead', time: makeRationalTime(101, FPS30) }],
+      snapToleranceFrames: 4,
+      snapEnabled: true,
+    });
+    expect(mid).toBe(101);
+  });
+
+  it('filters only the clicked clip boundaries from razor snap targets', () => {
+    const targets: SnapTarget[] = [
+      { target_id: 'c1:start', time: makeRationalTime(0, FPS30) },
+      { target_id: 'c1:end', time: makeRationalTime(198, FPS30) },
+      { target_id: 'c2:start', time: makeRationalTime(198, FPS30) },
+      { target_id: 'playhead', time: makeRationalTime(100, FPS30) },
+    ];
+    expect(filterRazorSnapTargets('c1', targets).map((t) => t.target_id)).toEqual([
+      'c2:start',
+      'playhead',
+    ]);
   });
 });

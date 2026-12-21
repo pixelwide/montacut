@@ -6,7 +6,9 @@
     fpsToFloat,
     frameToX,
     makeRationalTime,
+    filterRazorSnapTargets,
     makeTimeRange,
+    resolveRazorSplitFrame,
     selectWaveformLod,
     sliceAudioWaveformBins,
     snapFrame,
@@ -155,6 +157,7 @@
     | null
   >(null);
   let moveRejectNote = $state('');
+  let clipContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
 
   const fps: JsonFps = $derived(project.timeline.sequence.fps);
   const fpsVal = $derived(fpsToFloat(fps));
@@ -416,21 +419,40 @@
   function handleClipClick(ev: MouseEvent, clip: JsonClip) {
     ev.stopPropagation();
     onSelectTrack(clip.track_id);
-    if (toolMode === 'razor' && focusRef) {
-      const rect = focusRef.getBoundingClientRect();
-      const relX = ev.clientX - rect.left - 190;
-      const rawFrame = Math.max(
-        clip.tl_range.start.num + 1,
-        Math.min(clip.tl_range.end.num - 1, xToFrame(relX, pxPerSec, fps, scrollPx))
-      );
+    if (toolMode === 'razor') {
+      let rawFrame: number;
+      if (focusRef) {
+        const rect = focusRef.getBoundingClientRect();
+        rawFrame = resolveRazorSplitFrame({
+          clip,
+          clientX: ev.clientX,
+          timelineLeftPx: rect.left,
+          headerWidthPx: 190,
+          pxPerSec,
+          fps,
+          scrollPx,
+          snapTargets,
+          snapToleranceFrames,
+          snapEnabled,
+        });
+      } else {
+        const rect = (ev.currentTarget as HTMLElement | null)?.getBoundingClientRect();
+        const ratio = rect && rect.width > 0 ? (ev.clientX - rect.left) / rect.width : 0.5;
+        const dur = clip.tl_range.end.num - clip.tl_range.start.num;
+        rawFrame = Math.max(
+          clip.tl_range.start.num + 1,
+          Math.min(clip.tl_range.end.num - 1, clip.tl_range.start.num + Math.round(ratio * dur))
+        );
+      }
+      const suffix = Date.now().toString(36);
       onPointerIntent({
         RazorClick: {
           track_id: clip.track_id,
           clip_id: clip.clip_id,
           target_time: makeRationalTime(rawFrame, fps),
-          left_clip_id: `${clip.clip_id}_l_${Date.now().toString(36)}`,
-          right_clip_id: `${clip.clip_id}_r_${Date.now().toString(36)}`,
-          snap_targets: snapTargets,
+          left_clip_id: clip.clip_id,
+          right_clip_id: `${clip.clip_id}_r_${suffix}`,
+          snap_targets: filterRazorSnapTargets(clip.clip_id, snapTargets),
         },
       });
       return;
@@ -444,6 +466,13 @@
     } else {
       onSelectClips([clip.clip_id]);
     }
+  }
+
+  function openClipContextMenu(ev: MouseEvent, clip: JsonClip) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const clipIds = selectedClipIds.includes(clip.clip_id) ? [...selectedClipIds] : [clip.clip_id];
+    clipContextMenu = { x: ev.clientX, y: ev.clientY, clipIds };
   }
 
   function handleTrackDrop(ev: DragEvent, track: JsonTrack) {
@@ -690,7 +719,14 @@
   }
 </script>
 
-<svelte:window onpointermove={handleWindowPointerMove} onpointerup={handleWindowPointerUp} />
+<svelte:window
+  onpointermove={handleWindowPointerMove}
+  onpointerup={handleWindowPointerUp}
+  onclick={() => (clipContextMenu = null)}
+  onkeydown={(e) => {
+    if (e.key === 'Escape') clipContextMenu = null;
+  }}
+/>
 
 <section class="timeline-shell" data-testid="timeline-panel">
   <div class="tl-toolbar">
@@ -1023,7 +1059,7 @@
                   : undefined}
                 onpointerdown={(e) => startMoveDrag(e, clip)}
                 onclick={(e) => handleClipClick(e, clip)}
-                oncontextmenu={(e) => { e.preventDefault(); onSoundAlign?.(selectedClipIds.includes(clip.clip_id) ? selectedClipIds : [clip.clip_id]); }}
+                oncontextmenu={(e) => openClipContextMenu(e, clip)}
                 onkeydown={(e) => handleClipKeydown(e, clip)}
               >
                 <!-- Left Trim Handle -->
@@ -1250,6 +1286,29 @@
       style="left: {190 + frameToX(playheadFrame, pxPerSec, fps, scrollPx)}px"
     ></div>
   </div>
+  {#if clipContextMenu}
+    <div
+      class="tl-context-menu"
+      role="menu"
+      data-testid="timeline-context-menu"
+      style="left:{clipContextMenu.x}px;top:{clipContextMenu.y}px"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-sound-align-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          onSoundAlign?.(ids);
+        }}
+      >
+        사운드 위치 정렬
+      </button>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -1259,6 +1318,32 @@
     background: #0e131c;
     border-top: 1px solid #263042;
     min-height: 0;
+  }
+  .tl-context-menu {
+    position: fixed;
+    z-index: 200;
+    min-width: 170px;
+    background: #1a2233;
+    border: 1px solid #3b4c6b;
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .tl-context-menu button {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    color: #e2e8f0;
+    text-align: left;
+    font-size: 12px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .tl-context-menu button:hover,
+  .tl-context-menu button:focus-visible {
+    background: #263145;
+    outline: none;
   }
   .tl-toolbar {
     display: flex;

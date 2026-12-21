@@ -1,6 +1,6 @@
 //! Common editing commands, key/pointer normalization, and command outcomes.
 
-use crate::impact::ImpactPlan;
+use crate::impact::{ImpactPlan, ceil_to_frame, floor_to_frame, frames_t, to_frame};
 use montacut_ir::canon::CanonError;
 use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
@@ -698,7 +698,7 @@ pub fn normalize_pointer(
             right_clip_id,
             snap_targets,
         } => {
-            let split_time = snap_pointer_time(
+            let mut split_time = snap_pointer_time(
                 &target_time,
                 fps,
                 view.snap_enabled,
@@ -721,6 +721,25 @@ pub fn normalize_pointer(
                     .map(|c| c.clip_id.clone())
                     .ok_or_else(|| diag_unknown_ref(Some(split_time), "NO_CLIP_AT_POINTER"))?,
             };
+            // A razor click near a clip edge must not snap onto the boundary
+            // itself; keep the normalized split frame strictly inside the clip.
+            if let Some(clip) = project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == resolved_clip_id)
+            {
+                let start_f = floor_to_frame(&clip.tl_range.start, fps)
+                    .map_err(|_| diag_unknown_ref(Some(split_time), "INVALID_TIME"))?;
+                let end_f = ceil_to_frame(&clip.tl_range.end, fps)
+                    .map_err(|_| diag_unknown_ref(Some(split_time), "INVALID_TIME"))?;
+                let split_f = to_frame(&split_time, fps)
+                    .map_err(|_| diag_unknown_ref(Some(split_time), "INVALID_TIME"))?;
+                if end_f - start_f >= 2 && (split_f <= start_f || split_f >= end_f) {
+                    let clamped = if split_f <= start_f { start_f + 1 } else { end_f - 1 };
+                    split_time = frames_t(clamped, fps);
+                }
+            }
             Ok(ManualCommand::SplitClip {
                 clip_id: resolved_clip_id,
                 split_time,

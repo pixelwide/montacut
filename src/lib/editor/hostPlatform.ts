@@ -76,3 +76,13 @@ export function isMacHost(hostOs: HostOs): boolean {
 export function previewBackendLabel(hostOs: HostOs = detectHostOs()): string {
   return hostOs === 'macos' ? 'CAMetalLayer' : '분리 미리보기 표면';
 }
+
+/** macOS standard quit chord (Cmd+Q); OS-reserved so it is not in the editor keymap. */
+export function isQuitShortcut(ev: {
+  code?: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+}): boolean {
+  return Boolean(ev.metaKey) && !ev.ctrlKey && !ev.altKey && ev.code === 'KeyQ';
+}

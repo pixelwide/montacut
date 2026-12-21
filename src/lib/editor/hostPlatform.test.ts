@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectHostOs, isMacHost, previewBackendLabel } from './hostPlatform';
+import { detectHostOs, isMacHost, isQuitShortcut, previewBackendLabel } from './hostPlatform';
 
 describe('hostPlatform 3-OS detection and neutral preview backend label', () => {
   it('prefers navigator.userAgentData.platform over platform/userAgent', () => {
@@ -66,5 +66,12 @@ describe('hostPlatform 3-OS detection and neutral preview backend label', () => 
     expect(previewBackendLabel('macos')).toBe('CAMetalLayer');
     expect(previewBackendLabel('windows')).toBe('분리 미리보기 표면');
     expect(previewBackendLabel('linux')).toBe('분리 미리보기 표면');
+  });
+
+  it('recognizes Cmd+Q as the macOS quit shortcut but not Ctrl/Alt variants', () => {
+    expect(isQuitShortcut({ code: 'KeyQ', metaKey: true })).toBe(true);
+    expect(isQuitShortcut({ code: 'KeyQ', ctrlKey: true })).toBe(false);
+    expect(isQuitShortcut({ code: 'KeyQ', metaKey: true, altKey: true })).toBe(false);
+    expect(isQuitShortcut({ code: 'KeyB', metaKey: true })).toBe(false);
   });
 });

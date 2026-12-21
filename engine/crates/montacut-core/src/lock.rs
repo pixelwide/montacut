@@ -342,6 +342,16 @@ fn check_locks_and_boundaries(
     // 2. Check each lock entry
     for lock in &before.lock_table {
         let mut this_lock_violated = false;
+        // A manual split is lossless when it keeps the original scoped clip id
+        // (left piece). Locks stay attached to that id and are refreshed below.
+        let split_preserves_scoped_clips = is_manual
+            && is_split_op
+            && !is_delete_op
+            && lock
+                .scope
+                .clip_ids
+                .iter()
+                .all(|cid| after_clips.contains_key(cid.as_str()));
 
         // Check scoped clips
         for cid in &lock.scope.clip_ids {
@@ -351,7 +361,7 @@ fn check_locks_and_boundaries(
                 (Some(_), None) => {
                     // Clip disappeared: split, overwrite replacement, or delete
                     if is_delete_op
-                        || is_split_op
+                        || (is_split_op && !split_preserves_scoped_clips)
                         || lock.constraints.preserve_clip_id
                         || lock.strength == LockStrength::HardLock
                         || !is_manual
@@ -364,13 +374,22 @@ fn check_locks_and_boundaries(
                     }
                 }
                 (Some(bc), Some(ac)) if bc != ac => {
+                    let is_direct_split = is_manual
+                        && is_split_op
+                        && !is_delete_op
+                        && split_preserves_scoped_clips
+                        && lock.scope.clip_ids.iter().any(|id| id == cid);
                     let is_direct_ai_guard = is_manual
                         && !is_delete_op
                         && !is_split_op
                         && lock.strength == LockStrength::AiGuard
                         && direct_set.contains(cid.as_str())
                         && lock.lock_code != LockCode::L05;
-                    if is_direct_ai_guard {
+                    if is_direct_split {
+                        if !directly_edited_lock_ids.contains(&lock.lock_id) {
+                            directly_edited_lock_ids.push(lock.lock_id.clone());
+                        }
+                    } else if is_direct_ai_guard {
                         if !directly_edited_lock_ids.contains(&lock.lock_id) {
                             directly_edited_lock_ids.push(lock.lock_id.clone());
                         }
@@ -407,6 +426,8 @@ fn check_locks_and_boundaries(
                 continue;
             }
             if let Some(inter) = lock.scope.tl_range.intersect(range)? {
+                let allowed_direct_split =
+                    is_manual && is_split_op && !is_delete_op && split_preserves_scoped_clips;
                 let allowed_direct_ai = is_manual
                     && !is_delete_op
                     && !is_split_op
@@ -418,7 +439,7 @@ fn check_locks_and_boundaries(
                         .iter()
                         .all(|cid| direct_set.contains(cid.as_str()));
 
-                if !allowed_direct_ai {
+                if !allowed_direct_split && !allowed_direct_ai {
                     this_lock_violated = true;
                     has_hard_or_direct_lock_violation = true;
                     affected_ranges.push(inter);

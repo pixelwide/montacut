@@ -41,6 +41,7 @@
   let roleFilter = $state('all');
   let poolFilter = $state('all');
   let relinkCandidatePath = $state('');
+  let assetContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
 
   const fps: JsonFps = $derived(project.timeline.sequence.fps);
 
@@ -168,6 +169,19 @@
     onCommand({ PromoteAsset: { asset_id: assetId } });
   }
 
+  function openAssetContextMenu(ev: MouseEvent, asset: JsonMediaAsset) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const ids = project.timeline.clips
+      .filter((c) => c.asset_id === asset.asset_id)
+      .map((c) => c.clip_id);
+    assetContextMenu = {
+      x: ev.clientX,
+      y: ev.clientY,
+      clipIds: ids.length ? ids : [...selectedClipIds],
+    };
+  }
+
   function handleDragStart(ev: DragEvent, asset: JsonMediaAsset) {
     selectAsset(asset);
     const sameAsset = selectedAsset?.asset_id === asset.asset_id;
@@ -188,6 +202,12 @@
   }
 </script>
 
+<svelte:window
+  onclick={() => (assetContextMenu = null)}
+  onkeydown={(e) => {
+    if (e.key === 'Escape') assetContextMenu = null;
+  }}
+/>
 <aside class="panel media-bin" data-testid="media-bin">
   <header class="panel-header">
     <h3>소스함 (Media Bin)</h3>
@@ -229,7 +249,7 @@
         draggable="true"
         ondragstart={(e) => handleDragStart(e, asset)}
         onclick={() => selectAsset(asset)}
-        oncontextmenu={(e) => { e.preventDefault(); const ids = project.timeline.clips.filter((c) => c.asset_id === asset.asset_id).map((c) => c.clip_id); onSoundAlign?.(ids.length ? ids : selectedClipIds); }}
+        oncontextmenu={(e) => openAssetContextMenu(e, asset)}
       >
         <div class="asset-top">
           <span class="asset-id">{asset.asset_id}</span>
@@ -248,6 +268,31 @@
       </button>
     {/each}
   </div>
+
+  {#if assetContextMenu}
+    <div
+      class="asset-context-menu"
+      role="menu"
+      data-testid="media-bin-context-menu"
+      style="left:{assetContextMenu.x}px;top:{assetContextMenu.y}px"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="media-bin-sound-align-menu-item"
+        disabled={assetContextMenu.clipIds.length === 0}
+        onclick={() => {
+          const ids = assetContextMenu?.clipIds ?? [];
+          assetContextMenu = null;
+          onSoundAlign?.(ids);
+        }}
+      >
+        사운드 위치 정렬
+      </button>
+    </div>
+  {/if}
 
   {#if selectedAsset}
     <section class="source-inspector">
@@ -561,5 +606,36 @@
     border-radius: 6px;
     background: #1b2230;
     border: 1px solid #3f2d2e;
+  }
+
+  .asset-context-menu {
+    position: fixed;
+    z-index: 200;
+    min-width: 170px;
+    background: #1a2233;
+    border: 1px solid #3b4c6b;
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .asset-context-menu button {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    color: #e2e8f0;
+    text-align: left;
+    font-size: 12px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .asset-context-menu button:hover:not(:disabled),
+  .asset-context-menu button:focus-visible {
+    background: #263145;
+    outline: none;
+  }
+  .asset-context-menu button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 </style>

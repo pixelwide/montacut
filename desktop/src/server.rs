@@ -440,6 +440,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/u12/level2_matrix", get(api_u12_level2_matrix))
         .route("/api/heartbeat", post(api_heartbeat))
         .route("/api/autorun_done", post(api_autorun_done))
+        .route("/api/quit", post(api_quit))
         .route("/ws/detached", get(ws_detached))
         .with_state(state)
 }
@@ -667,11 +668,7 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         .ok()
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
 
-    let out_dir = state
-        .config
-        .out_dir
-        .clone()
-        .unwrap_or_else(|| state.config.cache_dir.join("u07_out"));
+    let out_dir = server_out_dir(&state);
 
     let render_status = state
         .render_job
@@ -2423,19 +2420,37 @@ async fn api_detached_playback_status(
 }
 
 async fn api_autorun_done(State(state): State<Arc<ServerState>>) -> Json<SimpleOk> {
+    request_shutdown(&state);
+    Json(SimpleOk { ok: true })
+}
+
+async fn api_quit(State(state): State<Arc<ServerState>>) -> Json<SimpleOk> {
+    request_shutdown(&state);
+    Json(SimpleOk { ok: true })
+}
+
+fn request_shutdown(state: &ServerState) {
     state.touch_activity();
     state.playback_running.store(false, Ordering::Release);
     state.audio_player.stop();
     let _ = state.event_proxy.send_event(HostEvent::Shutdown);
-    Json(SimpleOk { ok: true })
+}
+
+fn resolve_server_out_dir(config_out_dir: Option<&Path>, cache_dir: &Path) -> PathBuf {
+    let raw = config_out_dir
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| cache_dir.join("u07_out"));
+    if raw.is_absolute() {
+        raw
+    } else {
+        std::env::current_dir()
+            .map(|cwd| cwd.join(&raw))
+            .unwrap_or(raw)
+    }
 }
 
 fn server_out_dir(state: &ServerState) -> PathBuf {
-    state
-        .config
-        .out_dir
-        .clone()
-        .unwrap_or_else(|| state.config.cache_dir.join("u07_out"))
+    resolve_server_out_dir(state.config.out_dir.as_deref(), &state.config.cache_dir)
 }
 
 async fn api_project_reopen_store(
@@ -3801,5 +3816,23 @@ mod tests {
         );
         // Negative/zero audio clock cannot move playback backwards.
         assert_eq!(playback_catch_up_target(10, 10, -5.0, 30.0, 240), None);
+    }
+
+    #[test]
+    fn relative_out_dir_is_absolutized_before_bootstrap_and_render() {
+        let cache = Path::new("/tmp/montacut-cache");
+        let resolved = resolve_server_out_dir(Some(Path::new("out")), cache);
+        assert!(resolved.is_absolute());
+        assert!(resolved.ends_with("out"));
+        let default_render = resolved.join("renders");
+        let abs = std::env::current_dir().unwrap().join("out/renders");
+        assert_eq!(default_render, abs);
+        assert!(!default_render.ends_with("out/renders/out/renders"));
+        // Absolute --out-dir stays unchanged.
+        let abs_cfg = Path::new("/tmp/custom-out");
+        assert_eq!(
+            resolve_server_out_dir(Some(abs_cfg), cache),
+            abs_cfg.to_path_buf()
+        );
     }
 }

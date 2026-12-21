@@ -18,6 +18,7 @@
     loadSpecimen,
     openProjectPath,
     postAutorunDone,
+    quitApplication,
     presentPreviewFrame,
     previewManualImpact,
     previewReviewDiff,
@@ -52,7 +53,7 @@
     onCompositionEnd,
     onCompositionStart,
   } from '../../lib/editor/imeGuard';
-  import { detectHostOs } from '../../lib/editor/hostPlatform';
+  import { detectHostOs, isQuitShortcut } from '../../lib/editor/hostPlatform';
   import { shouldDeferShortcutToInteractiveTarget } from '../../lib/editor/shortcutFocusGuard';
   import {
     createCustomKeymapDoc,
@@ -66,7 +67,12 @@
     type KeyBinding,
     type PresetId,
   } from '../../lib/editor/keymapPresets';
-  import { computeZoomAnchorScroll, formatTimecode, makeRationalTime } from '../../lib/editor/timelineMath';
+  import {
+    computeZoomAnchorScroll,
+    formatTimecode,
+    makeRationalTime,
+    resolveSplitClipIdAtPlayhead,
+  } from '../../lib/editor/timelineMath';
   import type { AlignPlan } from '../../lib/editor/audioAlign';
   import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
   import type {
@@ -1119,13 +1125,22 @@
         return;
       }
       case 'ACT-11': {
-        const trackId = boot.view_state.selected_track_id ?? 'trk_v1';
+        const resolvedClipId = resolveSplitClipIdAtPlayhead(
+          boot.project.timeline.clips,
+          boot.view_state.selected_clip_ids,
+          boot.view_state.selected_track_id,
+          playheadFrame
+        );
+        const targetClip = resolvedClipId
+          ? boot.project.timeline.clips.find((c) => c.clip_id === resolvedClipId) ?? null
+          : null;
+        const trackId = targetClip?.track_id ?? boot.view_state.selected_track_id ?? 'trk_v1';
         const suffix = Date.now().toString(36);
         await runKeyboardIntent({
           SplitAtPlayhead: {
             track_id: trackId,
-            clip_id: boot.view_state.selected_clip_ids[0] ?? null,
-            left_clip_id: `clp_spl_l_${suffix}`,
+            clip_id: resolvedClipId,
+            left_clip_id: resolvedClipId ?? `clp_spl_l_${suffix}`,
             right_clip_id: `clp_spl_r_${suffix}`,
           },
         });
@@ -1318,6 +1333,12 @@
     }
   }
 
+  function quitApp() {
+    void quitApplication().catch(() => {
+      if (typeof window !== 'undefined') window.close();
+    });
+  }
+
   async function dispatchActionByKeyEvent(ev: {
     code: string;
     shiftKey?: boolean;
@@ -1325,6 +1346,10 @@
     metaKey?: boolean;
     altKey?: boolean;
   }) {
+    if (isQuitShortcut(ev)) {
+      quitApp();
+      return;
+    }
     const act = matchAction(ev, effectiveKeymap, hostOs);
     if (act) {
       await executeAction(act);
@@ -1332,6 +1357,12 @@
   }
 
   function handleWindowKeydown(ev: KeyboardEvent) {
+    // macOS standard app quit works even when a modal or text input has focus.
+    if (isQuitShortcut(ev)) {
+      ev.preventDefault();
+      quitApp();
+      return;
+    }
     // While any modal is open, modalA11y owns Escape/Tab/focus; block background shortcuts.
     if (conflictState?.open || keymapModalOpen || exportModalOpen || humanDrawerOpen || projectOpenDialogOpen) {
       return;
