@@ -14,8 +14,10 @@ use montacut_ir::model::{
 use montacut_ir::time::Fps;
 use montacut_ir::validate::{ViolationKind, validate_project, validate_recipe};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::time::SystemTime;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -381,6 +383,30 @@ fn gate_diag(
 
 /// Checks every mandatory pre-render safety gate before FFmpeg may launch.
 /// Returns `Ok(())` on pass, or `Err(MediaError::PreRenderBlocked(diags))` on block.
+type FileHashCache = Mutex<HashMap<(PathBuf, u64, Option<SystemTime>), String>>;
+
+fn file_hash_cache() -> &'static FileHashCache {
+    static CACHE: OnceLock<FileHashCache> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// Caches verified media SHA-256 values by path + size + mtime so frequent edit
+/// responses do not re-hash every source file on disk.
+fn hash_file_cached(path: &Path) -> Result<String, MediaError> {
+    let meta = std::fs::metadata(path)?;
+    let key = (path.to_path_buf(), meta.len(), meta.modified().ok());
+    if let Ok(cache) = file_hash_cache().lock()
+        && let Some(hit) = cache.get(&key)
+    {
+        return Ok(hit.clone());
+    }
+    let digest = hash_file_streaming(path)?;
+    if let Ok(mut cache) = file_hash_cache().lock() {
+        cache.insert(key, digest.clone());
+    }
+    Ok(digest)
+}
+
 pub fn check_pre_render_gate(
     project: &Project,
     recipe: &RenderRecipe,
@@ -605,7 +631,7 @@ pub fn check_pre_render_gate(
                             format!("asset '{}' on disk is 0 bytes", asset.asset_id),
                         ));
                     }
-                    Ok(_) => match hash_file_streaming(&abs) {
+                    Ok(_) => match hash_file_cached(&abs) {
                         Ok(disk_sha)
                             if disk_sha.strip_prefix("sha256:").unwrap_or(&disk_sha)
                                 != asset

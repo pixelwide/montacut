@@ -303,6 +303,10 @@ pub(crate) fn run_tool(tool: &str, args: &[&str]) -> Result<std::process::Output
 
 /// Probes installed `ffmpeg` and `ffprobe` version lines for `RenderRecipe.tool_versions`.
 pub fn detect_tool_versions() -> Result<Vec<ToolVersion>, MediaError> {
+    static CACHE: std::sync::OnceLock<Vec<ToolVersion>> = std::sync::OnceLock::new();
+    if let Some(cached) = CACHE.get() {
+        return Ok(cached.clone());
+    }
     let ffprobe_out = run_tool("ffprobe", &["-version"])?;
     let ffmpeg_out = run_tool("ffmpeg", &["-version"])?;
     let ffprobe_ver = String::from_utf8_lossy(&ffprobe_out.stdout)
@@ -317,7 +321,7 @@ pub fn detect_tool_versions() -> Result<Vec<ToolVersion>, MediaError> {
         .unwrap_or("ffmpeg")
         .trim()
         .to_string();
-    Ok(vec![
+    let versions = vec![
         ToolVersion {
             tool: "montacut-ir".into(),
             version: montacut_ir::crate_version().into(),
@@ -334,7 +338,9 @@ pub fn detect_tool_versions() -> Result<Vec<ToolVersion>, MediaError> {
             tool: "ffprobe".into(),
             version: ffprobe_ver,
         },
-    ])
+    ];
+    let _ = CACHE.set(versions.clone());
+    Ok(versions)
 }
 
 #[cfg(test)]

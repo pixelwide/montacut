@@ -58,9 +58,9 @@ use crate::sound_align::{
     plan_sound_align,
 };
 use montacut_ir::model::{
-    Clip, LockStrength, MediaAsset, Project, SequenceKind, TrackKind, Transform,
+    Clip, LockStrength, MediaAsset, MediaKind, Project, SequenceKind, TrackKind, Transform,
 };
-use montacut_media::proxy::{WaveformBin, WaveformIndex, load_waveform_lod};
+use montacut_media::proxy::{WaveformBin, WaveformIndex, generate_proxy, load_waveform_lod};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File, OpenOptions};
@@ -136,6 +136,7 @@ pub struct DetachedPlayheadTick {
     pub av_drift_ms: f64,
     pub surface_present_ms: f64,
     pub decode_ms: f64,
+    pub render_ms: f64,
     pub cache_hit: bool,
     pub dropped_frame: bool,
     pub warmup_dropped: bool,
@@ -945,13 +946,15 @@ fn build_state_snapshot_resp(
 async fn api_session_edit(
     State(state): State<Arc<ServerState>>,
     Json(cmd): Json<ManualCommand>,
-) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+) -> Result<Response, (StatusCode, String)> {
     state.touch_activity();
     let t0 = Instant::now();
+    let trace = std::env::var_os("MONTACUT_TRACE_EDIT").is_some();
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let t_lock = t0.elapsed().as_secs_f64() * 1000.0;
     let outcome = host
         .commit_manual(cmd)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
@@ -964,9 +967,17 @@ async fn api_session_edit(
         );
     }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    build_state_snapshot_resp(&host, outcome, elapsed_ms)
-        .map(Json)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+    let t_commit = elapsed_ms;
+    let resp = build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    if trace {
+        let ts = Instant::now();
+        let bytes = serde_json::to_vec(&resp)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        eprintln!("[edit-trace] lock={t_lock:.1} commit={t_commit:.1} resp={:.1} ser={:.1} total={:.1}", t0.elapsed().as_secs_f64()*1000.0 - t_commit - ts.elapsed().as_secs_f64()*1000.0, ts.elapsed().as_secs_f64()*1000.0, t0.elapsed().as_secs_f64()*1000.0);
+        return Ok(([(header::CONTENT_TYPE, "application/json")], bytes).into_response());
+    }
+    Ok(Json(resp).into_response())
 }
 
 async fn api_session_keyboard(
@@ -1021,8 +1032,10 @@ struct UndoRedoResp {
 
 async fn api_session_undo(
     State(state): State<Arc<ServerState>>,
-) -> Result<Json<UndoRedoResp>, (StatusCode, String)> {
+) -> Result<Response, (StatusCode, String)> {
     state.touch_activity();
+    let trace = std::env::var_os("MONTACUT_TRACE_EDIT").is_some();
+    let t0 = Instant::now();
     let mut host = state
         .host
         .lock()
@@ -1030,6 +1043,7 @@ async fn api_session_undo(
     let res = host
         .commit_undo()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let t_commit = t0.elapsed().as_secs_f64() * 1000.0;
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
@@ -1038,7 +1052,7 @@ async fn api_session_undo(
             &state.config.cache_dir,
         );
     }
-    Ok(Json(UndoRedoResp {
+    let out = UndoRedoResp {
         changed: res.is_some(),
         project: host.session.project().clone(),
         view_state: host.session.view_state().clone(),
@@ -1050,13 +1064,23 @@ async fn api_session_undo(
         can_undo: !host.session.undo_stack().is_empty(),
         can_redo: !host.session.redo_stack().is_empty(),
         pre_render_gate: host.pre_render_status(),
-    }))
+    };
+    if trace {
+        let ts = Instant::now();
+        let bytes = serde_json::to_vec(&out)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        eprintln!("[undo-trace] commit={t_commit:.1} resp={:.1} ser={:.1} total={:.1}", t0.elapsed().as_secs_f64()*1000.0 - t_commit - ts.elapsed().as_secs_f64()*1000.0, ts.elapsed().as_secs_f64()*1000.0, t0.elapsed().as_secs_f64()*1000.0);
+        return Ok(([(header::CONTENT_TYPE, "application/json")], bytes).into_response());
+    }
+    Ok(Json(out).into_response())
 }
 
 async fn api_session_redo(
     State(state): State<Arc<ServerState>>,
-) -> Result<Json<UndoRedoResp>, (StatusCode, String)> {
+) -> Result<Response, (StatusCode, String)> {
     state.touch_activity();
+    let trace = std::env::var_os("MONTACUT_TRACE_EDIT").is_some();
+    let t0 = Instant::now();
     let mut host = state
         .host
         .lock()
@@ -1064,6 +1088,7 @@ async fn api_session_redo(
     let res = host
         .commit_redo()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let t_commit = t0.elapsed().as_secs_f64() * 1000.0;
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
@@ -1072,7 +1097,7 @@ async fn api_session_redo(
             &state.config.cache_dir,
         );
     }
-    Ok(Json(UndoRedoResp {
+    let out = UndoRedoResp {
         changed: res.is_some(),
         project: host.session.project().clone(),
         view_state: host.session.view_state().clone(),
@@ -1084,7 +1109,15 @@ async fn api_session_redo(
         can_undo: !host.session.undo_stack().is_empty(),
         can_redo: !host.session.redo_stack().is_empty(),
         pre_render_gate: host.pre_render_status(),
-    }))
+    };
+    if trace {
+        let ts = Instant::now();
+        let bytes = serde_json::to_vec(&out)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        eprintln!("[redo-trace] commit={t_commit:.1} resp={:.1} ser={:.1} total={:.1}", t0.elapsed().as_secs_f64()*1000.0 - t_commit - ts.elapsed().as_secs_f64()*1000.0, ts.elapsed().as_secs_f64()*1000.0, t0.elapsed().as_secs_f64()*1000.0);
+        return Ok(([(header::CONTENT_TYPE, "application/json")], bytes).into_response());
+    }
+    Ok(Json(out).into_response())
 }
 
 #[derive(Deserialize)]
@@ -1194,6 +1227,9 @@ async fn api_media_import(
         .session
         .four_state_hashes()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let media_root = host.media_root.clone();
+    let project_fps = host.session.project().timeline.sequence.fps;
+    let assets_for_bg = result.assets.clone();
     let resp = MediaImportResp {
         ok: true,
         assets: result.assets,
@@ -1206,6 +1242,40 @@ async fn api_media_import(
         can_redo: !host.session.redo_stack().is_empty(),
         pre_render_gate: host.pre_render_status(),
     };
+    if let Some(root) = media_root {
+        let cache_dir = state.config.cache_dir.clone();
+        let state_bg = Arc::clone(&state);
+        std::thread::spawn(move || {
+            for asset in assets_for_bg {
+                let abs = root.join(&asset.rel_path);
+                if asset.media_kind == MediaKind::Video {
+                    let _ = generate_proxy(&abs, &asset, project_fps, &cache_dir);
+                }
+                if asset_has_audio_for_waveform(&asset) {
+                    let _ = ensure_asset_waveform(&asset, &abs, &cache_dir);
+                }
+            }
+            let (project, media_root, extra) = {
+                let Ok(host) = state_bg.host.lock() else {
+                    return;
+                };
+                let extra = collect_extra_proxy_roots(
+                    &state_bg.config,
+                    host.media_root.as_deref(),
+                    host.project_root.as_deref(),
+                );
+                (
+                    host.session.project().clone(),
+                    host.media_root.clone(),
+                    extra,
+                )
+            };
+            state_bg
+                .compositor
+                .decoders
+                .register_project_assets_with_roots(&project, media_root.as_deref(), &extra);
+        });
+    }
     Ok(Json(resp))
 }
 
@@ -1872,11 +1942,19 @@ async fn api_detached_playback(
         .duration_frames
         .map(|d| (start_f + d.max(1)).min(max_frame))
         .unwrap_or(max_frame);
+    let video_track_ids: BTreeSet<&str> = proj
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| matches!(t.kind, TrackKind::VideoPrimary | TrackKind::VideoOverlay))
+        .map(|t| t.track_id.as_str())
+        .collect();
     let cuts: BTreeSet<i64> = proj
         .timeline
         .clips
         .iter()
-        .map(|c| c.tl_range.start.num)
+        .filter(|c| video_track_ids.contains(c.track_id.as_str()))
+        .filter_map(|c| c.tl_range.start.frame_index(fps.num, fps.den).ok())
         .collect();
 
     let st = Arc::clone(&state);
@@ -1892,6 +1970,7 @@ async fn api_detached_playback(
         let mut prev_underruns = 0u64;
         let mut accum_frames = 0.0_f64;
         let mut playback_error: Option<String> = None;
+        let mut prewarmed_cut: Option<i64> = None;
 
         // Pre-roll the first frame before starting the audio clock. Spawning ffmpeg and
         // decoding frame 0 can take hundreds of ms on a cold pipe; if the clock starts
@@ -1906,6 +1985,7 @@ async fn api_detached_playback(
             show_subtitles: st.show_subtitles.load(Ordering::Acquire),
             active_branch_badge: branch_badge.as_deref(),
         };
+        let initial_render_t0 = Instant::now();
         let mut prepared = match st
             .compositor
             .render_timeline_frame(&proj, current_f, initial_flags)
@@ -1916,6 +1996,7 @@ async fn api_detached_playback(
                 None
             }
         };
+        let mut prepared_render_ms = initial_render_t0.elapsed().as_secs_f64() * 1000.0;
         let mut tick_origin = Instant::now();
         if playback_error.is_none() {
             if initial_rate >= 0.0 {
@@ -1936,6 +2017,29 @@ async fn api_detached_playback(
             let abs_rate = cur_rate.abs().clamp(0.25, 8.0);
             let frame_dur_ms = (1000.0 / fps_val) / abs_rate;
 
+            // Prewarm the next cut's decoder pipe in the background well before the
+            // boundary so ffmpeg spawn/first-frame decode does not stall the cut.
+            if cur_rate > 0.0
+                && let Some(next_cut) = cuts
+                    .range((current_f + 1)..)
+                    .next()
+                    .copied()
+                    .filter(|c| *c <= end_limit)
+                && next_cut - current_f <= 16
+                && prewarmed_cut != Some(next_cut)
+            {
+                prewarmed_cut = Some(next_cut);
+                if let Some((proxy_id, src_frame)) = st
+                    .compositor
+                    .timeline_frame_decode_target(&proj, next_cut)
+                {
+                    let decoders = Arc::clone(&st.compositor.decoders);
+                    std::thread::spawn(move || {
+                        let _ = decoders.prewarm_clip_pipe(&proxy_id, src_frame);
+                    });
+                }
+            }
+
             // Catch up to the audio clock by dropping stale forward frames instead of
             // rendering every frame behind real time. Keep the schedule aligned with
             // the skipped timeline distance.
@@ -1955,6 +2059,7 @@ async fn api_detached_playback(
                         show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                         active_branch_badge: branch_badge.as_deref(),
                     };
+                    let render_t0 = Instant::now();
                     prepared = match st
                         .compositor
                         .render_timeline_frame(&proj, current_f, flags)
@@ -1965,6 +2070,7 @@ async fn api_detached_playback(
                             break;
                         }
                     };
+                    prepared_render_ms = render_t0.elapsed().as_secs_f64() * 1000.0;
                 }
             }
 
@@ -1978,6 +2084,7 @@ async fn api_detached_playback(
             // Lookahead: decode/composite the next frame while waiting for this frame's
             // scheduled presentation slot, so decode time stays off the present path.
             let mut next_prepared: Option<(crate::overlay::RgbaImage, f64, bool)> = None;
+            let mut next_prepared_render_ms = 0.0_f64;
             let mut next_render_error: Option<String> = None;
             if next_in_range {
                 let flags = PreviewRenderFlags {
@@ -1988,6 +2095,7 @@ async fn api_detached_playback(
                     show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                     active_branch_badge: branch_badge.as_deref(),
                 };
+                let la_t0 = Instant::now();
                 match st
                     .compositor
                     .render_timeline_frame(&proj, next_f, flags)
@@ -1995,6 +2103,7 @@ async fn api_detached_playback(
                     Ok(v) => next_prepared = Some(v),
                     Err(e) => next_render_error = Some(format!("frame {next_f}: {e}")),
                 }
+                next_prepared_render_ms = la_t0.elapsed().as_secs_f64() * 1000.0;
             }
 
             let now = Instant::now();
@@ -2017,7 +2126,8 @@ async fn api_detached_playback(
                         show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                         active_branch_badge: branch_badge.as_deref(),
                     };
-                    match st
+                    let fb_t0 = Instant::now();
+                    let v = match st
                         .compositor
                         .render_timeline_frame(&proj, current_f, flags)
                     {
@@ -2026,7 +2136,9 @@ async fn api_detached_playback(
                             playback_error = Some(format!("frame {current_f}: {e}"));
                             break;
                         }
-                    }
+                    };
+                    prepared_render_ms = fb_t0.elapsed().as_secs_f64() * 1000.0;
+                    v
                 }
             };
 
@@ -2072,6 +2184,7 @@ async fn api_detached_playback(
                 av_drift_ms,
                 surface_present_ms: present_ms,
                 decode_ms,
+                render_ms: prepared_render_ms,
                 cache_hit,
                 dropped_frame: dropped,
                 warmup_dropped: warmup_drop,
@@ -2094,6 +2207,7 @@ async fn api_detached_playback(
             }
             current_f = next_f;
             prepared = next_prepared;
+            prepared_render_ms = next_prepared_render_ms;
             if tick_origin.elapsed() > Duration::from_secs(600) {
                 tick_origin = Instant::now();
                 accum_frames = 0.0;

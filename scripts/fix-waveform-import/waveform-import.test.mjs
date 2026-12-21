@@ -162,6 +162,16 @@ async function postJson(base, url, body) {
   return { status: res.status, json, text };
 }
 
+async function waitForWaveformFiles(cacheDir, assetId, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const files = waveformFilesFor(cacheDir, assetId);
+    if (files.length >= 1 && fs.existsSync(files[0].peaks)) return files;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  return waveformFilesFor(cacheDir, assetId);
+}
+
 function waveformFilesFor(cacheDir, assetId) {
   const wfDir = path.join(cacheDir, 'waveforms');
   if (!fs.existsSync(wfDir)) return [];
@@ -263,7 +273,8 @@ test('real wav/mp4 import generates waveforms, /api/waveform responds, and sound
   // 2) Import-time waveform files exist + linked by index asset_id.
   const fileEvidence = {};
   for (const asset of [masterAsset, clipWavAsset, clipMp4Asset]) {
-    const files = waveformFilesFor(cacheDir, asset.asset_id);
+    // Import returns before background waveform/proxy generation finishes.
+    const files = await waitForWaveformFiles(cacheDir, asset.asset_id);
     assert.equal(files.length, 1, `waveform files generated for ${asset.asset_id}`);
     assert.ok(fs.existsSync(files[0].peaks), `wfpeaks exists for ${asset.asset_id}`);
     const idx = JSON.parse(fs.readFileSync(files[0].idx, 'utf8'));

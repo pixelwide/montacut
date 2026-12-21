@@ -765,18 +765,6 @@ impl ProjectHost {
                 .find(|a| a.rel_path == rel_path)
                 .cloned()
             {
-                // Re-import / duplicate path: backfill a missing waveform too.
-                if asset_has_audio_for_waveform(&existing) {
-                    let abs = resolve_asset_abs_path(
-                        &existing,
-                        Some(&root),
-                        self.project_root.as_deref(),
-                    )
-                    .unwrap_or_else(|| root.join(&existing.rel_path));
-                    if let Err(e) = ensure_asset_waveform(&existing, &abs, cache_dir) {
-                        reject(&mut rejected, e);
-                    }
-                }
                 assets.push(existing);
                 continue;
             }
@@ -843,18 +831,8 @@ impl ProjectHost {
                 reject(&mut rejected, "미디어 분석 결과가 비어 있습니다".into());
                 continue;
             };
-            // Generate + link waveform files at import time so `/api/waveform`
-            // and sound alignment have input immediately for real mp4/wav assets.
-            if asset_has_audio_for_waveform(&asset) {
-                let abs = root.join(&asset.rel_path);
-                if let Err(e) = ensure_asset_waveform(&asset, &abs, cache_dir) {
-                    if let Some(target) = copied_target {
-                        let _ = fs::remove_file(target);
-                    }
-                    reject(&mut rejected, e);
-                    continue;
-                }
-            }
+            // Waveform/proxy generation runs in the background after import returns so
+            // editing is not blocked; `/api/waveform` lazily generates on demand.
             match self.commit_manual(ManualCommand::AddAsset {
                 asset: asset.clone(),
             }) {

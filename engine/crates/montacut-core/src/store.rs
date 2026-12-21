@@ -776,9 +776,10 @@ impl ProjectStore {
         entry: PersistedLogEntry,
     ) -> Result<(), StoreError> {
         let next_log_seq = self.last_log_seq + 1;
-        let expected_session_hash = oplog_session_summary_hash(session)?;
-        let expected_state_hash = session.state_hash()?;
-        let expected_frame_map_hash = session.frame_map_hash()?;
+        let hashes = four_state_hashes(session.project())?;
+        let expected_session_hash = oplog_session_summary_hash_with(session, &hashes)?;
+        let expected_state_hash = hashes.state_hash.clone();
+        let expected_frame_map_hash = hashes.frame_map_hash.clone();
 
         let mut rec = OpLogRecord {
             store_format_version: STORE_FORMAT_VERSION.to_string(),
@@ -1227,8 +1228,10 @@ fn load_and_verify_snapshot(
     Ok((snap_file, session))
 }
 
-fn oplog_session_summary_hash(session: &Session) -> Result<String, StoreError> {
-    let hashes = four_state_hashes(session.project())?;
+fn oplog_session_summary_hash_with(
+    session: &Session,
+    hashes: &FourStateHashes,
+) -> Result<String, StoreError> {
     let val = serde_json::json!({
         "four_state_hashes": hashes,
         "current_rev": session.project().current_rev,
@@ -1241,6 +1244,11 @@ fn oplog_session_summary_hash(session: &Session) -> Result<String, StoreError> {
     });
     let canon = canonical_text(&val).map_err(CoreError::from)?;
     Ok(format!("sha256:{}", sha256_hex(canon.as_bytes())))
+}
+
+fn oplog_session_summary_hash(session: &Session) -> Result<String, StoreError> {
+    let hashes = four_state_hashes(session.project())?;
+    oplog_session_summary_hash_with(session, &hashes)
 }
 
 fn acquire_writer_lock(dir: &Path) -> Result<File, StoreError> {

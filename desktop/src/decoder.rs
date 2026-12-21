@@ -14,7 +14,7 @@ use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
 pub const DEFAULT_SCRUB_CACHE_CAPACITY: usize = 256;
@@ -48,6 +48,14 @@ pub struct CacheLookupStats {
     pub capacity: usize,
 }
 
+const SEQUENTIAL_QUEUE_FRAMES: usize = 8;
+
+struct SequentialFrameQueue {
+    frames: VecDeque<(i64, DecodedRgbFrame)>,
+    finished: bool,
+    error: Option<String>,
+}
+
 struct ClipSequentialPipe {
     path: PathBuf,
     next_source_frame: i64,
@@ -55,13 +63,25 @@ struct ClipSequentialPipe {
     width: u32,
     height: u32,
     child: Child,
-    stdout: BufReader<std::process::ChildStdout>,
+    queue: Arc<(Mutex<SequentialFrameQueue>, Condvar)>,
+    stop: Arc<AtomicBool>,
+    reader: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Drop for ClipSequentialPipe {
     fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        {
+            let (lock, cvar) = &*self.queue;
+            if let Ok(_guard) = lock.lock() {
+                cvar.notify_all();
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
+        if let Some(handle) = self.reader.take() {
+            let _ = handle.join();
+        }
     }
 }
 
@@ -69,6 +89,8 @@ impl ClipSequentialPipe {
     fn open(spec: &ProxyFileSpec, start_frame: i64) -> Result<Self, String> {
         let clamped = start_frame.clamp(0, (spec.nb_frames - 1).max(0));
         let start_sec = frames_to_seconds(clamped, spec.fps);
+        let width = spec.width.max(2);
+        let height = spec.height.max(2);
         let mut cmd = Command::new(resolve_tool_bin("ffmpeg"));
         cmd.arg("-v")
             .arg("error")
@@ -77,11 +99,7 @@ impl ClipSequentialPipe {
             .arg("-i")
             .arg(&spec.path)
             .arg("-vf")
-            .arg(format!(
-                "scale={}:{}:flags=bilinear",
-                spec.width.max(2),
-                spec.height.max(2)
-            ))
+            .arg(format!("scale={width}:{height}:flags=bilinear"))
             .arg("-f")
             .arg("rawvideo")
             .arg("-pix_fmt")
@@ -92,18 +110,83 @@ impl ClipSequentialPipe {
         let mut child = cmd
             .spawn()
             .map_err(|e| format!("spawn ffmpeg pipe {}: {e}", spec.path.display()))?;
-        let stdout = child
+        let mut stdout = child
             .stdout
             .take()
             .ok_or_else(|| "missing ffmpeg stdout".to_string())?;
+        let queue = Arc::new((
+            Mutex::new(SequentialFrameQueue {
+                frames: VecDeque::with_capacity(SEQUENTIAL_QUEUE_FRAMES),
+                finished: false,
+                error: None,
+            }),
+            Condvar::new(),
+        ));
+        let stop = Arc::new(AtomicBool::new(false));
+        let reader_queue = Arc::clone(&queue);
+        let reader_stop = Arc::clone(&stop);
+        let reader_path = spec.path.clone();
+        let frame_bytes = (width * height * 3) as usize;
+        let reader = std::thread::spawn(move || {
+            let mut idx = clamped;
+            loop {
+                if reader_stop.load(Ordering::Acquire) {
+                    break;
+                }
+                let mut buf = vec![0u8; frame_bytes];
+                match stdout.read_exact(&mut buf) {
+                    Ok(()) => {
+                        let frame = DecodedRgbFrame {
+                            width,
+                            height,
+                            data: Arc::new(buf),
+                        };
+                        let (lock, cvar) = &*reader_queue;
+                        let mut q = match lock.lock() {
+                            Ok(g) => g,
+                            Err(_) => break,
+                        };
+                        while q.frames.len() >= SEQUENTIAL_QUEUE_FRAMES
+                            && !reader_stop.load(Ordering::Acquire)
+                        {
+                            q = match cvar.wait(q) {
+                                Ok(g) => g,
+                                Err(_) => return,
+                            };
+                        }
+                        if reader_stop.load(Ordering::Acquire) {
+                            break;
+                        }
+                        q.frames.push_back((idx, frame));
+                        cvar.notify_all();
+                        idx += 1;
+                    }
+                    Err(e) => {
+                        let (lock, cvar) = &*reader_queue;
+                        if let Ok(mut q) = lock.lock() {
+                            q.error = Some(format!(
+                                "read pipe frame {} from {}: {e}",
+                                idx,
+                                reader_path.display()
+                            ));
+                            q.finished = true;
+                            cvar.notify_all();
+                        }
+                        break;
+                    }
+                }
+            }
+        });
         Ok(Self {
             path: spec.path.clone(),
             next_source_frame: clamped,
             last_frame: None,
-            width: spec.width,
-            height: spec.height,
+            width,
+            height,
             child,
-            stdout: BufReader::with_capacity((spec.width * spec.height * 3 * 4) as usize, stdout),
+            queue,
+            stop,
+            reader: Some(reader),
         })
     }
 
@@ -113,37 +196,49 @@ impl ClipSequentialPipe {
         {
             return Ok(frame.clone());
         }
-        let frame_bytes = (self.width * self.height * 3) as usize;
         if target_frame < self.next_source_frame {
             return Err("backward seek on sequential pipe".to_string());
         }
-        while self.next_source_frame < target_frame {
-            let mut skip = vec![0u8; frame_bytes];
-            self.stdout.read_exact(&mut skip).map_err(|e| {
-                format!(
-                    "skip pipe frame {} from {}: {e}",
-                    self.next_source_frame,
+        let (lock, cvar) = &*self.queue;
+        let mut q = lock
+            .lock()
+            .map_err(|_| "sequential queue poisoned".to_string())?;
+        loop {
+            if let Some(pos) = q.frames.iter().position(|(idx, _)| *idx == target_frame) {
+                for _ in 0..pos {
+                    q.frames.pop_front();
+                }
+                let (_, frame) = q
+                    .frames
+                    .pop_front()
+                    .ok_or_else(|| "sequential queue pop".to_string())?;
+                self.next_source_frame = target_frame + 1;
+                self.last_frame = Some((target_frame, frame.clone()));
+                cvar.notify_all();
+                return Ok(frame);
+            }
+            if q
+                .frames
+                .front()
+                .is_some_and(|(idx, _)| *idx > target_frame)
+            {
+                return Err(format!(
+                    "sequential pipe skipped target frame {target_frame} from {}",
                     self.path.display()
-                )
-            })?;
-            self.next_source_frame += 1;
+                ));
+            }
+            if q.finished {
+                return Err(q.error.take().unwrap_or_else(|| {
+                    format!(
+                        "sequential pipe ended before frame {target_frame} from {}",
+                        self.path.display()
+                    )
+                }));
+            }
+            q = cvar
+                .wait(q)
+                .map_err(|_| "sequential queue poisoned".to_string())?;
         }
-        let mut buf = vec![0u8; frame_bytes];
-        self.stdout.read_exact(&mut buf).map_err(|e| {
-            format!(
-                "read pipe frame {} from {}: {e}",
-                target_frame,
-                self.path.display()
-            )
-        })?;
-        self.next_source_frame += 1;
-        let frame = DecodedRgbFrame {
-            width: self.width,
-            height: self.height,
-            data: Arc::new(buf),
-        };
-        self.last_frame = Some((target_frame, frame.clone()));
-        Ok(frame)
     }
 }
 
@@ -891,6 +986,27 @@ impl CompositorContext {
 
         Ok((img, decode_ms, cache_hit))
     }
+
+    /// Resolves the decoder proxy id and source frame that would be decoded for
+    /// `timeline_frame` on the primary video track. Used to prewarm the next
+    /// clip's sequential pipe during playback so cut boundaries do not stall.
+    pub fn timeline_frame_decode_target(
+        &self,
+        project: &Project,
+        timeline_frame: i64,
+    ) -> Option<(String, i64)> {
+        let fps = project.timeline.sequence.fps;
+        let (primary_track, _) = select_video_tracks(project);
+        let clip = active_clip_on_track(project, timeline_frame, primary_track.as_deref())?;
+        let proxy_id = self.decoders.proxy_id_for_source(&clip.asset_id)?;
+        let source_fps = self
+            .decoders
+            .get_spec(&proxy_id)
+            .map(|spec| spec.fps)
+            .unwrap_or(fps);
+        let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
+        Some((proxy_id, src_frame))
+    }
 }
 
 pub fn load_wav_pcm_f32_stereo(wav_path: &Path) -> Result<(u32, Vec<f32>), String> {
@@ -1064,6 +1180,25 @@ fn duration_frames_at_fps(duration: &montacut_ir::time::RationalTime, fps: Fps) 
     (secs * fps_val).round().max(1.0) as i64
 }
 
+/// Fits source video dimensions into the preview canvas while preserving aspect
+/// ratio, so ffmpeg downscales once during decode instead of piping full-size
+/// RGB frames and rescaling them per-pixel in the compositor.
+fn fit_preview_dims(src_w: u32, src_h: u32, canvas_w: u32, canvas_h: u32) -> (u32, u32) {
+    let sw = src_w.max(2);
+    let sh = src_h.max(2);
+    let cw = canvas_w.max(2);
+    let ch = canvas_h.max(2);
+    if sw <= cw && sh <= ch {
+        return (sw, sh);
+    }
+    let scale_w = cw as f64 / sw as f64;
+    let scale_h = ch as f64 / sh as f64;
+    let scale = scale_w.min(scale_h);
+    let w = ((sw as f64 * scale).round() as u32).max(2) & !1;
+    let h = ((sh as f64 * scale).round() as u32).max(2) & !1;
+    (w.min(cw), h.min(ch))
+}
+
 fn resolve_video_spec_for_asset(
     asset: &MediaAsset,
     media_root: Option<&Path>,
@@ -1133,11 +1268,13 @@ fn resolve_video_spec_for_asset(
     if let Ok(probe) = probe_media_file(&fallback_path)
         && let Some(video) = probe.video
     {
+        let (preview_w, preview_h) =
+            fit_preview_dims(video.width, video.height, seq_width, seq_height);
         return Some(ProxyFileSpec {
             asset_id: asset.asset_id.clone(),
             path: fallback_path,
-            width: video.width.max(2),
-            height: video.height.max(2),
+            width: preview_w,
+            height: preview_h,
             nb_frames: if video.nb_frames > 0 {
                 video.nb_frames
             } else {

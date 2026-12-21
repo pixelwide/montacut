@@ -120,24 +120,48 @@ impl RgbaImage {
         if src_w == 0 || src_h == 0 || dst_w == 0 || dst_h == 0 {
             return;
         }
+        if src_w == dst_w && src_h == dst_h {
+            let row_bytes = src_w as usize * 3;
+            for dy in 0..dst_h {
+                let py = dst_y + dy;
+                if py >= self.height {
+                    break;
+                }
+                let sy = dy as usize;
+                let src_row = &src[sy * row_bytes..(sy + 1) * row_bytes];
+                let max_dx = dst_w.min(self.width.saturating_sub(dst_x)) as usize;
+                let d_start = ((py * self.width + dst_x) * 4) as usize;
+                let dst_row = &mut self.data[d_start..d_start + max_dx * 4];
+                for (s, d) in src_row.chunks_exact(3).zip(dst_row.chunks_exact_mut(4)) {
+                    d[0] = s[0];
+                    d[1] = s[1];
+                    d[2] = s[2];
+                    d[3] = 255;
+                }
+            }
+            return;
+        }
+        let xs: Vec<usize> = (0..dst_w as usize)
+            .map(|dx| {
+                let sx = ((dx as u64 * src_w as u64) / dst_w as u64) as usize;
+                sx * 3
+            })
+            .collect();
         for dy in 0..dst_h {
             let py = dst_y + dy;
             if py >= self.height {
                 break;
             }
-            let sy = ((dy as u64 * src_h as u64) / dst_h as u64) as u32;
-            for dx in 0..dst_w {
-                let px = dst_x + dx;
-                if px >= self.width {
-                    break;
-                }
-                let sx = ((dx as u64 * src_w as u64) / dst_w as u64) as u32;
-                let s_idx = ((sy * src_w + sx) * 3) as usize;
-                let d_idx = ((py * self.width + px) * 4) as usize;
-                self.data[d_idx] = src[s_idx];
-                self.data[d_idx + 1] = src[s_idx + 1];
-                self.data[d_idx + 2] = src[s_idx + 2];
-                self.data[d_idx + 3] = 255;
+            let sy = ((dy as u64 * src_h as u64) / dst_h as u64) as usize;
+            let src_row = &src[sy * src_w as usize * 3..(sy + 1) * src_w as usize * 3];
+            let max_dx = dst_w.min(self.width.saturating_sub(dst_x)) as usize;
+            let d_start = ((py * self.width + dst_x) * 4) as usize;
+            let dst_row = &mut self.data[d_start..d_start + max_dx * 4];
+            for (d, &s_idx) in dst_row.chunks_exact_mut(4).zip(xs.iter().take(max_dx)) {
+                d[0] = src_row[s_idx];
+                d[1] = src_row[s_idx + 1];
+                d[2] = src_row[s_idx + 2];
+                d[3] = 255;
             }
         }
     }

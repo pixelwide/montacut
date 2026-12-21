@@ -1,7 +1,7 @@
 //! In-memory `HistoryFrame`, `UndoPayload` builder, and serializable snapshot/log types for U04.
 
 use crate::command::{CommandOutcome, CoreError, ManualCommand};
-use montacut_ir::canon::{canonical_text, hash_value, state_hash, to_value};
+use montacut_ir::canon::{canonical_text, hash_value, to_value};
 use montacut_ir::framemap::frame_map_hash;
 use montacut_ir::model::{
     ApplyRequest, BranchStatus, CandidateBranch, CumulativeProtectedSet, EditIntent, Id, LockEntry,
@@ -10,6 +10,7 @@ use montacut_ir::model::{
 };
 use montacut_ir::time::RationalTime;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -103,17 +104,26 @@ pub struct FourStateHashes {
 
 /// Computes individual hashes for the 4 core states plus `state_hash` and `frame_map_hash`.
 pub fn four_state_hashes(p: &Project) -> Result<FourStateHashes, CoreError> {
-    let timeline_state_hash = hash_value(&to_value(&p.timeline)?)?;
-    let lock_table_hash = hash_value(&to_value(&p.lock_table)?)?;
-    let cumulative_protected_set_hash = hash_value(&to_value(&p.cumulative_protected_set)?)?;
-    let active_branch_pointer_hash =
-        hash_value(&serde_json::json!({ "active_branch_id": p.active_branch_id }))?;
+    let timeline_val = to_value(&p.timeline)?;
+    let lock_val = to_value(&p.lock_table)?;
+    let cps_val = to_value(&p.cumulative_protected_set)?;
+    let active_val = serde_json::json!({ "active_branch_id": p.active_branch_id });
+    let timeline_state_hash = hash_value(&timeline_val)?;
+    let lock_table_hash = hash_value(&lock_val)?;
+    let cumulative_protected_set_hash = hash_value(&cps_val)?;
+    let active_branch_pointer_hash = hash_value(&active_val)?;
+    let mut state_map = serde_json::Map::new();
+    state_map.insert("timeline_state".into(), timeline_val);
+    state_map.insert("lock_table".into(), lock_val);
+    state_map.insert("cumulative_protected_set".into(), cps_val);
+    state_map.insert("active_branch_pointer".into(), active_val);
+    let state_hash = hash_value(&Value::Object(state_map))?;
     Ok(FourStateHashes {
         timeline_state_hash,
         lock_table_hash,
         cumulative_protected_set_hash,
         active_branch_pointer_hash,
-        state_hash: state_hash(p)?,
+        state_hash,
         frame_map_hash: frame_map_hash(p)?,
     })
 }
