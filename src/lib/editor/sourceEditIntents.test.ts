@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assetDurationFrames,
+  assetSourceFrameStep,
   buildSourceEditIntent,
+  normalizeSourceRangeToAssetGrid,
   rationalTimeToFrame,
   type SourceEditContext,
 } from './sourceEditIntents';
@@ -82,6 +85,47 @@ describe('sourceEditIntents', () => {
     expect(rationalTimeToFrame({ num: 140, timebase: 30, rate_den: 1 }, FPS)).toBe(140);
     expect(rationalTimeToFrame({ num: 1440000, timebase: 48000, rate_den: 1 }, FPS)).toBe(900);
     expect(rationalTimeToFrame({ num: 0, timebase: 0, rate_den: 1 }, FPS)).toBeNull();
+  });
+
+  it('fits a 24fps asset in a 30fps sequence to the shared 5-frame grid (159f -> 195f, not 199f)', () => {
+    const clip24 = asset({
+      asset_id: 'ast_24fps',
+      duration: { num: 159, timebase: 24, rate_den: 1 },
+      source_start: { num: 0, timebase: 24, rate_den: 1 },
+    });
+    expect(assetSourceFrameStep(clip24, FPS)).toBe(5);
+    expect(assetDurationFrames(clip24, FPS)).toBe(195);
+    const result = buildSourceEditIntent(
+      ctx({
+        actionId: 'ACT-14',
+        assets: [clip24],
+        selectedAssetId: 'ast_24fps',
+        playheadFrame: 0,
+      })
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || !('InsertRange' in result.intent)) return;
+    expect(result.intent.InsertRange.src_range).toEqual({ start: rt(0), end: rt(195) });
+    expect(normalizeSourceRangeToAssetGrid(0, 199, clip24, FPS)).toEqual({ start: 0, end: 195 });
+  });
+
+  it('snaps explicit media-bin ranges onto the asset source grid', () => {
+    const clip24 = asset({
+      asset_id: 'ast_24fps',
+      duration: { num: 159, timebase: 24, rate_den: 1 },
+      source_start: { num: 0, timebase: 24, rate_den: 1 },
+    });
+    const result = buildSourceEditIntent(
+      ctx({
+        actionId: 'ACT-14',
+        assets: [clip24],
+        selectedAssetId: 'ast_24fps',
+        sourceRangeFrames: { start: 3, end: 75 },
+      })
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || !('InsertRange' in result.intent)) return;
+    expect(result.intent.InsertRange.src_range).toEqual({ start: rt(0), end: rt(75) });
   });
 
   it('builds ACT-14 InsertRange with full asset, default track fallback, and role hint', () => {

@@ -226,7 +226,8 @@ impl ProjectHost {
         if let Some(ref sdir) = resolved_store_dir {
             if sdir.join("CURRENT").exists() || sdir.join("generations").exists() {
                 let (store, mut session, report) =
-                    ProjectStore::open_store(sdir).map_err(|e| format!("open_store: {e}"))?;
+                    ProjectStore::open_store_with_session_init(sdir, register_default_readonly_ab)
+                    .map_err(|e| format!("open_store: {e}"))?;
                 if let Some(ref mr) = resolved_media_root
                     && mr.exists()
                 {
@@ -277,8 +278,9 @@ impl ProjectHost {
             let project: Project = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
             let store_target = cache_dir.join("stores").join(&project.project_id);
             if store_target.join("CURRENT").exists() || store_target.join("generations").exists() {
-                let (store, mut session, report) = ProjectStore::open_store(&store_target)
-                    .map_err(|e| format!("open_store: {e}"))?;
+                let (store, mut session, report) =
+                    ProjectStore::open_store_with_session_init(&store_target, register_default_readonly_ab)
+                        .map_err(|e| format!("open_store: {e}"))?;
                 if let Some(ref mr) = resolved_media_root
                     && mr.exists()
                 {
@@ -407,11 +409,13 @@ impl ProjectHost {
             .clone()
             .ok_or_else(|| "no active store_dir to reopen".to_string())?;
         drop(self.store.take());
-        let (store, mut session, report) = match ProjectStore::open_store(&sdir) {
+        let (store, mut session, report) = match ProjectStore::open_store_with_session_init(&sdir, register_default_readonly_ab) {
             Ok(v) => v,
             Err(e) => {
                 // 재개 실패 시에도 현재 세션은 유지하고, 저장 핸들 복원을 한 번 시도한다.
-                if let Ok((restored, _session, _report)) = ProjectStore::open_store(&sdir) {
+                if let Ok((restored, _session, _report)) =
+                    ProjectStore::open_store_with_session_init(&sdir, register_default_readonly_ab)
+                {
                     self.store = Some(restored);
                 }
                 return Err(format!(

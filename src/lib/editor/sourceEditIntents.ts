@@ -116,10 +116,83 @@ function clipDurationFrames(clip: JsonClip, fps: JsonFps): number | null {
   return end - start;
 }
 
-function assetDurationFrames(asset: JsonMediaAsset, fps: JsonFps): number | null {
-  const frames = rationalTimeToFrame(asset.duration, fps);
-  if (frames === null || frames <= 0) return null;
-  return frames;
+function gcdInt(a: number, b: number): number {
+  let x = Math.abs(Math.trunc(a));
+  let y = Math.abs(Math.trunc(b));
+  while (y !== 0) {
+    [x, y] = [y, x % y];
+  }
+  return Math.max(1, x);
+}
+
+/**
+ * Smallest positive whole sequence-frame step whose duration is also an exact
+ * integer on the asset's native timebase. A 24fps source in a 30fps sequence
+ * shares a 1/6s grid (5 sequence frames = 4 source frames); using any other
+ * split/insert length produces an OFF_GRID src_range that the IR rejects.
+ */
+export function assetSourceFrameStep(asset: JsonMediaAsset, fps: JsonFps): number {
+  const tb = asset.duration.timebase;
+  const rateDen = asset.duration.rate_den;
+  if (!Number.isFinite(tb) || !Number.isFinite(rateDen) || tb <= 0 || rateDen <= 0) return 1;
+  const seqNumerator = fps.num * rateDen;
+  const seqDenominator = fps.den * tb;
+  if (!Number.isFinite(seqNumerator) || !Number.isFinite(seqDenominator) || seqDenominator <= 0) {
+    return 1;
+  }
+  return Math.max(1, Math.round(seqNumerator / gcdInt(seqNumerator, seqDenominator)));
+}
+
+function rationalTimeToFrameFloor(t: JsonRationalTime, fps: JsonFps): number | null {
+  if (
+    !Number.isFinite(t.num) ||
+    !Number.isFinite(t.timebase) ||
+    !Number.isFinite(t.rate_den) ||
+    t.timebase <= 0 ||
+    t.rate_den <= 0 ||
+    fps.num <= 0 ||
+    fps.den <= 0
+  ) {
+    return null;
+  }
+  const frames = (t.num * t.rate_den * fps.num) / (t.timebase * fps.den);
+  if (!Number.isFinite(frames)) return null;
+  return Math.max(0, Math.floor(frames + 1e-9));
+}
+
+/** Largest whole sequence-frame duration that fits the asset and its source grid. */
+export function assetDurationFrames(asset: JsonMediaAsset, fps: JsonFps): number | null {
+  const raw = rationalTimeToFrameFloor(asset.duration, fps);
+  if (raw === null || raw <= 0) return null;
+  const step = assetSourceFrameStep(asset, fps);
+  const snapped = Math.floor(raw / step) * step;
+  return snapped > 0 ? snapped : raw;
+}
+
+/** Clamps/snaps a media-bin source range to the asset's exact source/timeline grid. */
+export function normalizeSourceRangeToAssetGrid(
+  startFrame: number,
+  endFrame: number,
+  asset: JsonMediaAsset,
+  fps: JsonFps
+): { start: number; end: number } | null {
+  const assetFrames = assetDurationFrames(asset, fps);
+  if (assetFrames === null) return null;
+  const step = assetSourceFrameStep(asset, fps);
+  const clamp = (v: number) => Math.max(0, Math.min(assetFrames, Number.isFinite(v) ? Math.trunc(v) : 0));
+  let start = Math.floor(clamp(startFrame) / step) * step;
+  let end = Math.floor(clamp(endFrame) / step) * step;
+  if (end <= start) {
+    const next = Math.min(assetFrames, start + step);
+    if (next <= start) {
+      start = Math.max(0, assetFrames - step);
+      end = assetFrames;
+    } else {
+      end = next;
+    }
+  }
+  if (end <= start) return null;
+  return { start, end };
 }
 
 function resolveRoleHint(asset: JsonMediaAsset): string | null {
@@ -219,7 +292,15 @@ export function buildSourceEditIntent(ctx: SourceEditContext): SourceEditBuildRe
         message: `소스 범위가 올바르지 않습니다 (In ${start}f · Out ${end}f${assetFrames !== null ? ` · 소재 길이 ${assetFrames}f` : ''}). In < Out 이고 소재 길이 안에 있어야 합니다`,
       };
     }
-    sourceRange = { start, end, bounded: true };
+    const normalized = normalizeSourceRangeToAssetGrid(start, end, asset, ctx.fps);
+    if (!normalized) {
+      return {
+        ok: false,
+        reason: 'invalid_source_range',
+        message: `소스 범위를 소재 프레임 격자에 맞출 수 없습니다 (In ${start}f · Out ${end}f)`,
+      };
+    }
+    sourceRange = { ...normalized, bounded: true };
   } else {
     sourceRange = resolveSourceRangeFrames({
       asset,

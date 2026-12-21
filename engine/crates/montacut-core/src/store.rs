@@ -368,6 +368,20 @@ impl ProjectStore {
 
     /// Opens an existing store directory and returns the store handle, restored `Session`, and `StoreOpenReport`.
     pub fn open_store(dir: &Path) -> Result<(Self, Session, StoreOpenReport), StoreError> {
+        Self::open_store_with_session_init(dir, |_| {})
+    }
+
+    /// Same as [`Self::open_store`], but runs `init` on the restored session
+    /// after snapshot load and before op_log tail replay. Hosts use this to
+    /// restore non-logged in-memory defaults (for example read-only preview
+    /// branches) that are included in `expected_session_hash` at append time.
+    pub fn open_store_with_session_init<F>(
+        dir: &Path,
+        init: F,
+    ) -> Result<(Self, Session, StoreOpenReport), StoreError>
+    where
+        F: FnOnce(&mut Session),
+    {
         if !dir.exists() || !dir.is_dir() {
             return Err(StoreError::UnrecoverableCorruption(format!(
                 "store directory does not exist: {}",
@@ -543,6 +557,7 @@ impl ProjectStore {
             ));
         };
         report.active_generation = active_gen;
+        init(&mut session);
 
         // 4. Replay valid op_log tail entries strictly after snapshot_log_seq
         let (mut last_log_seq, mut last_entry_sha256, mut last_log_end_bytes) = (

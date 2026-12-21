@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { rationalTimeToFrame } from '../../lib/editor/sourceEditIntents';
+  import {
+    assetDurationFrames,
+    normalizeSourceRangeToAssetGrid,
+  } from '../../lib/editor/sourceEditIntents';
   import { formatTimecode, makeTimeRange } from '../../lib/editor/timelineMath';
   import type { JsonFps, JsonMediaAsset, JsonProject } from '../../lib/editor/types';
   import { reconcileAssetStatus } from '../../lib/editor/audioAlign';
@@ -51,7 +54,7 @@
 
   const assetFrames = $derived(
     selectedAsset
-      ? (rationalTimeToFrame(selectedAsset.duration, fps) ?? selectedAsset.duration.num)
+      ? (assetDurationFrames(selectedAsset, fps) ?? Math.max(1, selectedAsset.duration.num))
       : 0
   );
   const sourceInFrame = $derived(sourceRangeFrames?.start ?? 0);
@@ -133,14 +136,19 @@
 
   function triggerInsert() {
     if (!selectedAsset) return;
-    const start = Math.max(0, sourceInFrame);
-    const end = Math.max(start + 1, Math.min(assetFrames, sourceOutFrame));
+    const range = normalizeSourceRangeToAssetGrid(
+      sourceInFrame,
+      sourceOutFrame,
+      selectedAsset,
+      fps
+    );
+    if (!range) return;
     onCommand({
       InsertClip: {
         track_id: targetTrack(),
         at_time: { num: playheadFrame, timebase: fps.num, rate_den: fps.den },
         asset_id: selectedAsset.asset_id,
-        src_range: makeTimeRange(start, end, fps),
+        src_range: makeTimeRange(range.start, range.end, fps),
         new_clip_id: nextClipId('clp_ins'),
         role_hint: selectedAsset.role,
         ripple_override: null,
@@ -150,15 +158,20 @@
 
   function triggerOverwrite() {
     if (!selectedAsset) return;
-    const start = Math.max(0, sourceInFrame);
-    const end = Math.max(start + 1, Math.min(assetFrames, sourceOutFrame));
-    const dur = end - start;
+    const range = normalizeSourceRangeToAssetGrid(
+      sourceInFrame,
+      sourceOutFrame,
+      selectedAsset,
+      fps
+    );
+    if (!range) return;
+    const dur = range.end - range.start;
     onCommand({
       OverwriteClip: {
         track_id: targetTrack(),
         tl_range: makeTimeRange(playheadFrame, playheadFrame + dur, fps),
         asset_id: selectedAsset.asset_id,
-        src_range: makeTimeRange(start, end, fps),
+        src_range: makeTimeRange(range.start, range.end, fps),
         new_clip_id: nextClipId('clp_ovw'),
         role_hint: selectedAsset.role,
       },
@@ -188,7 +201,7 @@
     const start = sameAsset ? sourceInFrame : 0;
     const end = sameAsset
       ? sourceOutFrame
-      : Math.max(1, rationalTimeToFrame(asset.duration, fps) ?? asset.duration.num);
+      : Math.max(1, assetDurationFrames(asset, fps) ?? asset.duration.num);
     ev.dataTransfer?.setData(
       'application/montacut-asset',
       JSON.stringify({

@@ -767,6 +767,13 @@
     }
   }
 
+  function openExportModal() {
+    // A blocked gate still opens the modal so its diagnostics and jump actions are reachable.
+    fileMenuOpen = false;
+    alignOpen = false;
+    exportModalOpen = true;
+  }
+
   async function handleSave(rethrow = false) {
     if (!boot || saveBusy) return;
     saveBusy = true;
@@ -1515,7 +1522,7 @@
             class="pill blocked-pill"
             data-testid="export-blocked-btn"
             title="출력 차단 이유와 해결 방법 보기"
-            onclick={() => (exportModalOpen = true)}
+            onclick={() => openExportModal()}
           >
             출력 차단 · 이유 보기
           </button>
@@ -1566,7 +1573,7 @@
         <button
           type="button"
           class="tbtn"
-          onclick={() => (exportModalOpen = true)}
+          onclick={() => openExportModal()}
           data-testid="open-export-modal-btn"
         >
           로컬 출력
@@ -1699,7 +1706,7 @@
           preRenderGate={boot.pre_render_gate}
           onCommand={runCommand}
           onOutcome={applyEditOutcome}
-          onOpenExport={() => (exportModalOpen = true)}
+          onOpenExport={() => openExportModal()}
           onSelectSubtitle={(subId) => (selectedSubtitleId = subId)}
           onStatusError={(msg) => (statusBanner = msg)}
           onImeCompositionStart={() => onCompositionStart(imeState)}
@@ -1978,6 +1985,8 @@
     overflow: hidden;
   }
   .top-toolbar {
+    position: relative;
+    z-index: 66;
     display: flex;
     justify-content: space-between;
     align-items: center;

@@ -252,3 +252,71 @@ fn schema_compat_020_migration_and_unsupported_fail_closed() {
 
     println!("SCHEMA_COMPAT: 0.2.0->0.2.1 PASS, unsupported=[0.1.0,0.3.0,1.0.0,unknown] REJECT");
 }
+
+#[test]
+fn tail_replay_restores_non_logged_host_defaults_before_session_hash_check() {
+    use montacut_core::ManualCommand;
+    use montacut_ir::model::{BranchStatus, CandidateBranch};
+
+    fn add_default_branch(session: &mut Session) {
+        if !session.candidate_store().is_empty() {
+            return;
+        }
+        session.register_branch(CandidateBranch {
+            branch_id: "ab_readonly_opt_a".into(),
+            intent_id: "u07_fixed_ab".into(),
+            parent_rev: session.project().current_rev,
+            hypothesis_label: "Option A (Read-Only Preview)".into(),
+            status: BranchStatus::Ready,
+            available_for_redo: false,
+            bundles: Vec::new(),
+            rejection_log: Vec::new(),
+        });
+    }
+
+    let dir = runtime_tmp_dir("non_logged_default_branch_replay");
+    let store_dir = dir.join("proj_store");
+    let mut prep = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
+    prep.lock_table
+        .retain(|l| l.lock_id != "lck_expr_F" && l.lock_id != "lck_expr_edges");
+    prep.cumulative_protected_set
+        .protected_lock_id_set
+        .retain(|id| id != "lck_expr_F" && id != "lck_expr_edges");
+    prep.cumulative_protected_set
+        .entries
+        .retain(|e| e.lock_id != "lck_expr_F" && e.lock_id != "lck_expr_edges");
+
+    let mut session = Session::new(prep);
+    let (mut store, _) = ProjectStore::init_handle(&store_dir, &session).expect("init store");
+    // Mimic ProjectHost: defaults are registered after the initial gen-1 snapshot.
+    add_default_branch(&mut session);
+    let out = store
+        .commit_manual(
+            &mut session,
+            ManualCommand::RollEdit {
+                left_clip_id: "clp_expr_F".into(),
+                right_clip_id: "clp_dance_D".into(),
+                new_boundary_time: frames_t(298),
+            },
+            false,
+        )
+        .expect("commit tail op");
+    assert!(matches!(out, CommandOutcome::Committed { .. }));
+    let expected_hashes = session.four_state_hashes().expect("hashes");
+    drop(store);
+
+    // Without restoring the host default, replay from gen-1 fails the session_hash check.
+    let no_defaults = ProjectStore::open(&store_dir);
+    assert!(
+        matches!(no_defaults, Err(StoreError::CorruptLog(_))),
+        "expected session_hash mismatch without host defaults, got {no_defaults:?}"
+    );
+    // Reopen with the host init callback restores defaults before replay and succeeds.
+    let (mut reopened_store, reopened, report) =
+        ProjectStore::open_store_with_session_init(&store_dir, add_default_branch)
+            .expect("reopen with host defaults");
+    assert_eq!(report.replayed_tail_entries, 1);
+    assert_eq!(reopened.four_state_hashes().unwrap(), expected_hashes);
+    assert_eq!(reopened.candidate_store().len(), 1);
+    let _ = reopened_store.save_generation(&reopened);
+}

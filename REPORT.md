@@ -1,53 +1,42 @@
-# 몬타컷 GUI 손동작 차단 수정 보고서 (기준 main `25dbb8c`)
+# 몬타컷 맥2 GUI 재검증 차단 수정 보고서 (기준 main `384e9b2`)
 
-작성: pixelwide / 맥2 / 작업 브랜치 `fix/monta-gui-hand-25dbb8c` (main 직접 수정·push 없음)
+작성: pixelwide / 맥2 / 작업 브랜치 `fix/monta-mac2-gui-fix-384e9b2` (main 직접 수정·push 없음)
 
-## 1. 분할 (Cmd+B / 면도날 도구 클릭)
+## 1. 삽입 버튼 `CONFLICT_SOURCE_SHORTAGE`
 
-- **원인**
-  1. `ACT-11`(Cmd+B)이 `selected_clip_ids[0]`만 사용하고 없으면 현재 `selected_track_id`만 탐색했다. 드롭 배치 직후처럼 선택 클립이 없고 선택 트랙이 기본 트랙(오디오)으로 남아 있으면 플레이헤드 아래 비디오 클립을 찾지 못해 `NO_CLIP_AT_PLAYHEAD`로 거부됐다.
-  2. 면도날 클릭의 `RazorClick`이 클립 자신의 `start/end`를 포함한 `snap_targets`를 그대로 보내고, 서버 `normalize_pointer`도 스냅 결과가 클립 경계면 그대로 사용했다. 클립 가장자리 근처 클릭은 경계(0/끝)로 스냅되어 `SplitClip`이 `GAP_OR_DURATION`으로 거부됐다.
-  3. 잠금(`preserve_clip_id`) 클립을 수동 분할하면 `LockEngine`이 스코프 클립 변경을 항상 위반으로 처리해 분할이 거부됐고, UI는 왼쪽 조각에 원래 클립 ID를 유지하지 않았다.
+- **원인**: 프로젝트는 30fps인데 테스트 영상 자산은 24fps(159f, 6.625초)다. `MediaBin`과 `sourceEditIntents`가 자산 길이를 30fps로 반올림해 199f로 계산했다. 199f@30 = 6.633초로 자산 길이를 넘어 엔진이 `CONFLICT_SOURCE_SHORTAGE`로 거부했다. 또한 24fps 자산의 `src_range`를 30fps 격자 임의 프레임으로 보내면 IR `validate_project`의 `OFF_GRID`에 걸려 스냅샷·재개가 깨졌다.
 - **수정**
-  - `src/lib/editor/timelineMath.ts`: `resolveSplitClipIdAtPlayhead`, `resolveRazorSplitFrame`, `filterRazorSnapTargets` 추가.
-  - `src/components/editor/EditorShell.svelte`: Cmd+B가 선택 클립 → 선택 트랙 → 플레이헤드 포함 클립 순으로 대상을 찾고 왼쪽 조각은 원래 클립 ID를 유지.
-  - `src/components/editor/TimelineDom.svelte`: 면도날 클릭이 자신의 경계 스냅을 제외하고 클릭 프레임을 클립 내부로 고정하며 원래 클립 ID를 왼쪽 조각에 사용.
-  - `engine/crates/montacut-core/src/command.rs`: `RazorClick` 정규화 후에도 분할 프레임을 클립 내부로 클램프.
-  - `engine/crates/montacut-core/src/lock.rs`: 원래 클립 ID를 보존하는 수동 분할은 잠금 위반으로 보지 않고 잠금 스코프/핑거프린트를 갱신.
-- **테스트**
-  - `src/lib/editor/timelineMath.test.ts`: 선택/트랙 stale 시 클립 해석, 경계 스냅 방지, own boundary 필터 테스트 추가.
-  - `engine/crates/montacut-core/tests/gap_sparse_timeline_edit.rs`: 잠금 클립 수동 분할 커밋 테스트 추가.
-  - 헤드리스 서버 + Chromium 실기: mv-test-media 클립 복사본으로 드롭 직후 Cmd+B 분할(클립 3→4), 클립 좌측 3px 면도날 클릭 분할(4→5) 확인.
+  - `src/lib/editor/sourceEditIntents.ts`: `assetSourceFrameStep`(두 프레임률의 공통 격자, 24/30이면 5프레임), `assetDurationFrames`(내림 + 공통 격자 스냅, 159f@24 → 195f@30), `normalizeSourceRangeToAssetGrid` 추가.
+  - `src/components/editor/MediaBin.svelte`: 기본 소스 범위/삽입·덮어쓰기·드래그 범위를 위 공통 격자로 계산·정규화.
+- **테스트**: `sourceEditIntents.test.ts`에 24fps/30fps 159f→195f 및 명시 범위 스냅 회귀 테스트 추가. Chrome 실기: 삽입 후 `rev=3`, 클립 195f 생성, 게이트 PASS 확인.
 
-## 2. 사운드 위치 정렬 우클릭 메뉴 미발견
+## 2. 재생 버튼·Space `running=false`, 플레이헤드 불변
 
-- **원인**: 타임라인 클립과 미디어 풀 카드의 `oncontextmenu`가 메뉴 없이 곧바로 `onSoundAlign`을 호출해 우클릭 메뉴 자체가 없었다.
-- **수정**: `TimelineDom.svelte`와 `MediaBin.svelte`에 우클릭 컨텍스트 메뉴(`사운드 위치 정렬` 항목)를 추가하고, 항목 클릭 시 기존 `onSoundAlign`을 호출하도록 연결. 바깥 클릭/Escape로 닫힘.
-- **테스트**: `tests/gui-hand-fix.test.mjs` 마크업/핸들러 회귀 테스트 추가. 헤드리스 서버 + Chromium에서 타임라인·미디어 풀 우클릭 메뉴 표시 및 타임라인 항목 클릭 시 정렬 모달 진입 확인.
+- **원인**: 재생 엔진/API 스레드 자체 결함은 아니었다. 삽입 거부로 `ConflictModal`이 열린 상태에서는 모달 가드가 Space를 막고 backdrop이 재생 버튼 클릭을 가로채 요청이 서버에 도달하지 않아 `running=false`, 플레이헤드 불변이었다. 클린 store의 Chrome(헤드리스 서버) 표면에서는 재생 스레드가 정상 동작했다. 네이티브 분리 Metal 표면은 별도 경로이며 이번 차단은 Chrome 표면의 UI 입력 차단에서 재현됐다.
+- **수정**: 1번 삽입 성공으로 거부 모달이 열리지 않게 했고, 아래 3번의 모달/툴바 겹침 처리로 차단 상태에서도 transport·출력 버튼이 동작하도록 정리.
+- **테스트**: Chrome 실기에서 재생 버튼 클릭 후 `running=true`, 플레이헤드 13→148f 전진, Space 토글 후 `running=true` 및 플레이헤드 전진, 정지 후 `running=false` 확인.
 
-## 3. Cmd+Q로 앱 종료 안 됨
+## 3. 로컬 출력 차단 상태 모달 미진입
 
-- **원인**: `Cmd+Q`는 키맵의 OS 예약 조합(`M:KeyQ`)이라 편집 단축키 매칭에서 제외되고, 별도 종료 핸들러/엔드포인트가 없었다.
-- **수정**
-  - `src/lib/editor/hostPlatform.ts`: `isQuitShortcut` 추가.
-  - `src/components/editor/EditorShell.svelte`: 모달/입력 가드보다 먼저 `Cmd+Q`를 처리해 `quitApplication()` 호출. 분리 창 키 이벤트(`dispatchActionByKeyEvent`)도 동일 처리.
-  - `src/lib/editor/api.ts`, `desktop/src/server.rs`: `/api/quit` 엔드포인트 추가(재생/오디오 정지 후 `HostEvent::Shutdown`).
-  - `desktop/src/bin/montacut_desktop.rs`: 메인/분리 창의 tao 키보드 `Cmd+Q`도 종료 이벤트로 처리.
-- **테스트**: `src/lib/editor/hostPlatform.test.ts` 및 `tests/gui-hand-fix.test.mjs` 추가. 헤드리스 서버 `/api/quit` 200 `{ok:true}`, Chromium에서 Cmd+Q 시 `/api/quit` 호출 확인.
+- **원인**: 1번의 `OFF_GRID`로 Pre-Render Gate가 차단되고, 다른 z60 모달(사운드 정렬/충돌) backdrop이 상단 툴바를 덮어 `로컬 출력` 클릭이 전달되지 않았다. ExportModal 자체는 `preRenderGate.ok=false`여도 렌더링하도록 되어 있었다.
+- **수정**: `src/components/editor/EditorShell.svelte`에 `openExportModal()`을 두어 파일 메뉴/사운드 정렬 모달을 닫고 출력 모달을 열며, 상단 툴바 z-index를 z60 backdrop 위(66)·ExportModal(70) 아래로 올렸다. 차단 필·툴바 버튼·Inspector 열기 경로 모두 이 헬퍼 사용.
+- **테스트**: `tests/gui-hand-fix.test.mjs`에 차단 상태 모달 진입 회귀 테스트 추가. Chrome 실기에서 PASS 상태 모달 진입 및 `run-local-render-btn` 활성, 차단 상태(`BLOCKED`)에서도 차단 필·툴바 양쪽 모달 진입 확인.
 
-## 4. GUI MP4 출력 경로 `out/renders/out/renders/` 중첩
+## 4. 재개 시 store `op_log` session_hash mismatch
 
-- **원인**: `--out-dir out` 같은 상대 경로에서 `/api/bootstrap`의 `out_dir`가 상대 문자열 `out`으로 내려갔고, ExportModal이 `out/renders`를 만들었다. 서버 `resolve_safe_out_dir`는 상대 요청을 이미 `renders`가 붙은 `default_out_dir`(`out/renders`) 기준으로 다시 조인해 `out/renders/out/renders`가 됐다.
-- **수정**: `desktop/src/server.rs`의 `resolve_server_out_dir`로 서버 출력 루트를 절대 경로로 정규화하고 bootstrap `out_dir`도 이를 사용. ExportModal의 기존 `.../renders` 기본값이 절대 경로 기준으로 안전하게 해석된다.
-- **테스트**: `desktop/src/server.rs` 단위 테스트 추가. 헤드리스 서버를 `--out-dir out`(상대)으로 실행해 bootstrap `out_dir`가 절대 경로이고 `/api/render/local`의 `out_dir`가 `.../out/renders`이며 중첩되지 않음을 확인.
+- **원인(제품 결함 2건, 셋업 아님)**
+  1. `ProjectHost`는 gen-1 스냅샷 생성 후 읽기 전용 A/B 기본 브랜치 2개를 메모리에 등록하지만, 이 브랜치는 op_log에 기록되지 않는다. 그런데 `oplog_session_summary_hash`는 `branch_count`를 포함한다. GUI 편집은 `save_snapshot=false`라 op_log 꼬리 재생이 필요한데, 재개 시 기본 브랜치를 복원하기 전에 재생해 `branch_count 0 ≠ 2`로 `post-replay session_hash mismatch at log_seq 1`이 발생했다.
+  2. 앞선 1번의 소스 범위 격자 문제로 스냅샷/재생 프로젝트에 `OFF_GRID`가 생겨 스냅샷이 격리되고 op_log 재생까지 실패했다.
+- **수정**: `engine/crates/montacut-core/src/store.rs`에 `open_store_with_session_init` 추가(스냅샷 로드 후 op_log 꼬리 재생 전에 세션 초기화 콜백 실행). `desktop/src/project_host.rs`의 초기 열기·폴백·저장소 재개 경로에서 `register_default_readonly_ab`를 콜백으로 전달. 1번 수정으로 새 편집의 `src_range`가 격자에 맞는다.
+- **테스트**: `store_persistence_and_migration.rs`에 비로그 기본 브랜치가 있는 꼬리 재생 회귀 테스트 추가(콜백 없으면 `CorruptLog`, 있으면 재생 성공·해시 일치). Chrome 실기에서 삽입 후 재개 성공, 서버 프로세스 재시작 후 동일 store 재개 성공(rev=3, 클립 1, 게이트 PASS). 수정 전 바이너리로 같은 store를 열면 `post-replay session_hash mismatch at log_seq 1` 재현 확인.
 
 ## 5. 전체 테스트·검증 결과
 
-- `npm run check`: **0 errors** (기존 스타일 경고 8).
-- `npx vitest run src`: **134 passed / 0 failed**.
-- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13394 passed / 0 failed**.
+- `npm run check`: **0 errors** (기존 경고 8).
+- `npx vitest run src`: **136 passed / 0 failed** (`CARGO_TARGET_DIR` 로컬, `MONTACUT_RUNTIME_CACHE` 여유 볼륨 지정).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13395 passed / 0 failed**.
 - `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **49 passed / 0 failed** (lib 35 + platform_seam 7 + u12_integration 7).
-- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 테스트 통과. (초기 실행에서 외부 캐시 볼륨 여유 부족/`ffmpeg` PATH 환경 문제로 2건이 실패해 캐시를 여유 볼륨으로 지정하고 `PATH=/opt/homebrew/bin:$PATH`로 재실행해 `htp_46cuts_readonly` 1/1, `synthetic_ingest_proxy_waveform` 2/2 및 core/ir/media/cli/solver/bench 전체 통과 확인.)
-- GUI 손동작 재현 검증: mv-test-media 클립 복사본만 사용, 헤드리스 서버 + Chromium에서 분할/우클릭 메뉴/Cmd+Q/출력 경로 확인.
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 통과. 기본 외부 캐시 볼륨이 가득 차 `htp_46cuts_readonly`만 실패해 `MONTACUT_RUNTIME_CACHE`/`MONTACUT_U05_CACHE`를 여유 볼륨으로 지정해 재실행, 해당 테스트 1/1 및 전체 크레이트 테스트 통과 확인.
+- GUI 검증: `~/cb-work/mv-test-media/` 소재만 사용, 헤드리스 서버 + Chrome에서 삽입/재생(버튼·Space)/로컬 출력 모달(차단 포함)/저장소 재개·프로세스 재시작 재개 확인.
 - 민감정보 검사: 추가/변경 라인에서 이메일·토큰/비밀번호·IP·전화/주민번호·사용자 홈 경로 **0건**.
-- 디스크 게이트: 종료 시 `/` 여유 **7.1Gi** (≥6Gi).
+- 디스크 게이트: 종료 시 `/` 여유 **7.9Gi** (≥6Gi).

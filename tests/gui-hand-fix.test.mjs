@@ -37,3 +37,13 @@ test('GUI render output default is based on an absolute out_dir (no out/renders 
   const modal = read('src/components/editor/ExportModal.svelte');
   assert.ok(modal.includes('/renders'));
 });
+
+test('blocked pre-render gate still enters local export modal from header and toolbar', () => {
+  const shell = read('src/components/editor/EditorShell.svelte');
+  assert.match(shell, /function openExportModal\(\)/);
+  assert.match(shell, /data-testid="export-blocked-btn"[\s\S]*?onclick=\{\(\) => openExportModal\(\)\}/);
+  assert.match(shell, /onclick=\{\(\) => openExportModal\(\)\}[\s\S]*?data-testid="open-export-modal-btn"/);
+  const modal = read('src/components/editor/ExportModal.svelte');
+  assert.match(modal, /\{#if open\}[\s\S]*?data-testid="export-modal"/);
+  assert.match(modal, /preRenderGate\.ok \? 'PASS' : 'BLOCKED'/);
+});
