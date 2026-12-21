@@ -1816,6 +1816,29 @@ async fn api_preview_frame_png(
     (StatusCode::OK, headers, png_bytes).into_response()
 }
 
+/// Waits until `deadline` with sub-millisecond precision. Plain `thread::sleep`
+/// on macOS regularly overshoots by ~7-10ms (timer coalescing), which exceeds
+/// the playback late-frame threshold often enough to count as dropped frames.
+/// Sleep most of the wait, then spin over the final window so presentation
+/// starts on schedule.
+fn wait_until_deadline(deadline: Instant) {
+    const SPIN_WINDOW: Duration = Duration::from_millis(10);
+    loop {
+        let now = Instant::now();
+        if now >= deadline {
+            return;
+        }
+        let remaining = deadline - now;
+        if remaining <= SPIN_WINDOW {
+            break;
+        }
+        std::thread::sleep(remaining - SPIN_WINDOW);
+    }
+    while Instant::now() < deadline {
+        std::hint::spin_loop();
+    }
+}
+
 /// Returns `(target_frame, skipped_frames)` when forward playback has fallen at
 /// least two timeline frames behind the audio clock. A one-frame lead/lag is
 /// normal scheduling/audio-callback jitter and is left to the frame schedule.
@@ -2106,10 +2129,7 @@ async fn api_detached_playback(
                 next_prepared_render_ms = la_t0.elapsed().as_secs_f64() * 1000.0;
             }
 
-            let now = Instant::now();
-            if scheduled > now {
-                std::thread::sleep(scheduled - now);
-            }
+            wait_until_deadline(scheduled);
             let late_ms = Instant::now()
                 .saturating_duration_since(scheduled)
                 .as_secs_f64()
