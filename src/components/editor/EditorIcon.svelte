@@ -10,7 +10,19 @@
     | 'step-next'
     | 'next-cut'
     | 'set-in'
-    | 'set-out';
+    | 'set-out'
+    | 'undo'
+    | 'redo'
+    | 'save'
+    | 'export'
+    | 'more'
+    | 'cursor'
+    | 'razor'
+    | 'snap'
+    | 'zoom-in'
+    | 'zoom-out'
+    | 'detach'
+    | 'focus';
 
   interface Props {
     name: EditorIconName;
@@ -63,6 +75,48 @@
   {:else if name === 'set-out'}
     <path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4" />
     <path d="M12 8l-4 4 4 4" />
+  {:else if name === 'undo'}
+    <path d="M9 14L4 9l5-5" />
+    <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+  {:else if name === 'redo'}
+    <path d="M15 14l5-5-5-5" />
+    <path d="M20 9H10a6 6 0 0 0 0 12h3" />
+  {:else if name === 'save'}
+    <path d="M5 3h11l3 3v15H5z" />
+    <path d="M8 3v6h8V3" />
+    <path d="M8 21v-7h8v7" />
+  {:else if name === 'export'}
+    <path d="M12 16V4" />
+    <path d="M8 8l4-4 4 4" />
+    <path d="M4 16v4h16v-4" />
+  {:else if name === 'more'}
+    <circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+    <circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none" />
+  {:else if name === 'cursor'}
+    <path d="M5 3l14 8-6 2-2 6z" fill="currentColor" stroke="none" />
+  {:else if name === 'razor'}
+    <path d="M7 4l10 16" />
+    <path d="M17 4L7 20" />
+    <circle cx="6" cy="20" r="2" />
+    <circle cx="18" cy="20" r="2" />
+  {:else if name === 'snap'}
+    <path d="M6 4v8a6 6 0 0 0 12 0V4" />
+    <path d="M6 8h4M14 8h4" />
+  {:else if name === 'zoom-in'}
+    <circle cx="11" cy="11" r="6" />
+    <path d="M20 20l-4.5-4.5" />
+    <path d="M11 8v6M8 11h6" />
+  {:else if name === 'zoom-out'}
+    <circle cx="11" cy="11" r="6" />
+    <path d="M20 20l-4.5-4.5" />
+    <path d="M8 11h6" />
+  {:else if name === 'detach'}
+    <rect x="3" y="5" width="12" height="9" rx="1" />
+    <path d="M9 18h8a1 1 0 0 0 1-1v-7" />
+  {:else if name === 'focus'}
+    <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
+    <circle cx="12" cy="12" r="2.5" />
   {/if}
 </svg>
 

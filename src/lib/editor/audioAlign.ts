@@ -140,6 +140,13 @@ export function friendlyConflictMessage(code: string): string {
     CONFLICT_FLASH_FRAME: '아주 짧은 조각이 생깁니다. 확인 후 적용하거나 경계를 조정하세요.',
     CONFLICT_DEPENDENT_BUNDLE: '함께 움직여야 하는 클립이 빠졌습니다. 묶음을 모두 선택하세요.',
     CONFLICT_BOUNDARY_INTRUSION: '다른 클립 경계를 침범합니다. 위치를 조금 옮겨보세요.',
+    CONFLICT_GAP_OR_DURATION: '클립 길이가 시퀀스 범위를 넘거나 빈 구간이 생깁니다. 길이를 줄이거나 재생 위치를 옮기세요.',
+    CONFLICT_SOURCE_SHORTAGE: '원본 소재가 필요한 길이보다 짧습니다. 소스 범위를 줄이거나 다른 소재를 고르세요.',
+    CONFLICT_SYNC_DRIFT: '기준 위치와 어긋났습니다. 스냅을 켜고 경계에 맞춰 주세요.',
+    CONFLICT_RIPPLE_BLOCKED: '뒤따르는 클립이 잠겨 있어 밀 수 없습니다. 잠금을 해제하세요.',
+    CONFLICT_UNAPPROVED_SPEED: '허용되지 않은 배속입니다. 허용 배속 중에서 고르세요.',
+    CONFLICT_UNUSABLE_OR_ISOLATED: '격리되었거나 사용할 수 없는 소재입니다. 미디어 풀에서 승격하거나 다시 연결하세요.',
+    CONFLICT_GUIDE_AUDIO_LEAK: '가이드 오디오가 출력에 섞입니다. 가이드 트랙 출력을 끄세요.',
   };
   return map[code] ?? `적용할 수 없습니다 (${code}). 위치와 잠금을 확인하세요.`;
 }

@@ -45,9 +45,9 @@
     >
       <header class="modal-header">
         <h3 id="conflict-title">
-          {kind === 'ReviewPending' ? '검토 대기 (ReviewPending)' : '편집 거부 · 보호 충돌 진단 (IR-09)'}
+          {kind === 'ReviewPending' ? '확인 후 적용' : '편집할 수 없습니다'}
         </h3>
-        <span class="immutable-badge">6종 상태 불변 · rev/hash 변경 0</span>
+        <span class="immutable-badge" title="6종 상태 불변 · rev/hash 변경 0">변경 없음</span>
       </header>
 
       <div class="conflict-summary">{friendlyConflictMessage(summary.primaryCode)}</div>
@@ -56,42 +56,42 @@
         {#each diagnostics as env, i (i)}
           <article class="diag-card">
             <div class="diag-row">
-              <strong>primary_code</strong>
+              <strong>사유 코드</strong>
               <code class="code-pill">{env.diagnostic.primary_code}</code>
             </div>
             {#if env.diagnostic.secondary_codes.length > 0}
               <div class="diag-row">
-                <span>secondary_codes</span>
+                <span>연관 코드</span>
                 <code>{env.diagnostic.secondary_codes.join(', ')}</code>
               </div>
             {/if}
             {#if env.diagnostic.signed_drift_frames !== null}
               <div class="diag-row">
-                <span>signed_drift_frames</span>
+                <span>밀린 프레임</span>
                 <code>{env.diagnostic.signed_drift_frames}f</code>
               </div>
             {/if}
             {#if env.detail.first_displaced_lock_boundary}
               <div class="diag-row">
-                <span>first_displaced_lock_boundary</span>
+                <span>처음 밀린 잠금 경계</span>
                 <code>{env.detail.first_displaced_lock_boundary.num}f</code>
               </div>
             {/if}
             {#if env.detail.shift_frames !== null}
               <div class="diag-row">
-                <span>shift_frames</span>
+                <span>이동 프레임</span>
                 <code>{env.detail.shift_frames}f</code>
               </div>
             {/if}
             {#if env.detail.violated_lock_ids.length > 0}
               <div class="diag-row">
-                <span>violated_lock_ids</span>
+                <span>충돌한 잠금</span>
                 <code>{env.detail.violated_lock_ids.join(', ')}</code>
               </div>
             {/if}
             {#if env.detail.suggested_resolutions.length > 0}
               <div class="diag-row">
-                <span>suggested_resolutions</span>
+                <span>해결 방법</span>
                 <code>{env.detail.suggested_resolutions.join(' | ')}</code>
               </div>
             {/if}
@@ -100,7 +100,7 @@
       </div>
 
       <footer class="modal-footer">
-        <code class="hash-line">state_hash={hashes.state_hash.slice(0, 18)}…</code>
+        <code class="hash-line" title="state_hash">해시 {hashes.state_hash.slice(0, 10)}…</code>
         <div class="footer-actions">
           {#if kind === 'ReviewPending' && pendingFlashRanges.length > 0 && onConfirmFlashApply}
             <button
@@ -125,7 +125,7 @@
             </button>
           {/if}
           <button type="button" class="close-btn" onclick={onClose} data-testid="conflict-close-btn">
-            닫기 (Esc · 포커스/선택 복원)
+            닫기 (Esc)
           </button>
         </div>
       </footer>

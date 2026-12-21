@@ -42,3 +42,14 @@ describe('astra improvements', () => {
     expect(candidateApplyState({ busy: false, stale: false, selectedCount: 2 }).label).toContain('2개');
   });
 });
+
+describe('friendlyConflictMessage UI-UX coverage', () => {
+  it('explains gap/duration and source shortage conflicts without raw codes', () => {
+    const gap = friendlyConflictMessage('CONFLICT_GAP_OR_DURATION');
+    expect(gap).toContain('길이');
+    expect(gap).not.toContain('CONFLICT_GAP_OR_DURATION');
+    const short = friendlyConflictMessage('CONFLICT_SOURCE_SHORTAGE');
+    expect(short).toContain('짧');
+    expect(short).not.toContain('CONFLICT_SOURCE_SHORTAGE');
+  });
+});

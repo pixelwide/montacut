@@ -99,6 +99,7 @@
   import ProjectOpenDialog from './ProjectOpenDialog.svelte';
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
+  import EditorIcon from './EditorIcon.svelte';
 
   interface Props {
     onOpenReference: () => void;
@@ -137,6 +138,7 @@
   let keymapOverrides = $state<Partial<Record<ActionId, KeyBinding | null>>>({});
   let projectOpenDialogOpen = $state(false);
   let fileMenuOpen = $state(false);
+  let moreMenuOpen = $state(false);
   let saveBusy = $state(false);
   let keymapModalOpen = $state(false);
   let storageModalOpen = $state(false);
@@ -1510,12 +1512,12 @@
         <span class="project-name" data-testid="project-name" title={boot.project.project_id}>
           {summarizeProject(boot).name}
         </span>
-        <span class="pill">rev:{boot.project.current_rev} · audit:{boot.project.audit_seq}</span>
-        <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill">
-          {boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}
+        <span class="pill" title="개정 · 감사 번호">rev {boot.project.current_rev} · {boot.project.audit_seq}</span>
+        <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}>
+          {boot.dirty ? '미저장' : '저장됨'}
         </span>
         {#if boot.pre_render_gate.ok}
-          <span class="pill ok">출력 가능</span>
+          <span class="pill ok" title="출력 준비 완료">출력 가능</span>
         {:else}
           <button
             type="button"
@@ -1524,13 +1526,13 @@
             title="출력 차단 이유와 해결 방법 보기"
             onclick={() => openExportModal()}
           >
-            출력 차단 · 이유 보기
+            출력 차단 · 이유
           </button>
         {/if}
       {/if}
     </div>
 
-    <div class="status-text" role="status" aria-live="polite" data-testid="status-banner">{statusBanner}</div>
+    <div class="status-text" role="status" aria-live="polite" data-testid="status-banner" title={statusBanner}>{statusBanner}</div>
 
     <div class="toolbar-actions">
       {#if boot}
@@ -1551,64 +1553,139 @@
         </label>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           disabled={!boot.can_undo}
           onclick={handleUndo}
           aria-label="실행 취소"
+          title={`실행 취소 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`}
           data-testid="undo-btn"
         >
-          Undo
+          <EditorIcon name="undo" size={16} />
         </button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           disabled={!boot.can_redo}
           onclick={handleRedo}
           aria-label="다시 실행"
+          title={`다시 실행 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`}
           data-testid="redo-btn"
         >
-          Redo
+          <EditorIcon name="redo" size={16} />
         </button>
-        <button type="button" class="tbtn primary" onclick={() => handleSave()} disabled={saveBusy}>저장 ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)</button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn primary icon-text"
+          onclick={() => handleSave()}
+          disabled={saveBusy}
+          title={`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`}
+        >
+          <EditorIcon name="save" size={15} /> 저장
+        </button>
+        <button
+          type="button"
+          class="tbtn icon-text"
           onclick={() => openExportModal()}
+          title="로컬 출력"
           data-testid="open-export-modal-btn"
         >
-          로컬 출력
+          <EditorIcon name="export" size={15} /> 출력
         </button>
-        <button type="button" class="tbtn" onclick={() => (keymapModalOpen = true)}>
-          키맵: {PRESET_LABELS[activePreset]}
-        </button>
-        <button type="button" class="tbtn" data-testid="open-storage-settings-btn" onclick={() => (storageModalOpen = true)}>
-          파일 관리
-        </button>
-        <label class="ai-view-ctl" title="AI 작업 보기 방식">
-          AI 보기
-          <select bind:value={aiViewMode} data-testid="ai-view-mode">
-            <option value="live">실시간 보기</option>
-            <option value="background">백그라운드</option>
-          </select>
-          커서 <input type="number" min="1" max="6" bind:value={aiCursorCount} style="width:38px" />
-          속도 <input type="number" min="0.25" max="4" step="0.25" bind:value={aiSpeed} style="width:48px" />
-        </label>
-        <button type="button" class="tbtn" data-testid="export-ai-recording-btn" onclick={exportAiRecording} disabled={aiEvents.length === 0}>
-          AI 녹화 내보내기 ({aiEvents.length})
-        </button>
-        <button
-          type="button"
-          class="tbtn"
-          onclick={() => (reviewPanelOpen = !reviewPanelOpen)}
-          data-testid="toggle-review-panel-btn"
-        >
-          후보 검토 (U10{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''})
-        </button>
-        <button type="button" class="tbtn warn" onclick={() => (humanDrawerOpen = true)}>
-          H-01~04 대기 · 시편
-        </button>
+        <div class="more-menu-wrap">
+          <button
+            type="button"
+            class="tbtn icon-only"
+            aria-haspopup="menu"
+            aria-expanded={moreMenuOpen}
+            aria-label="더보기"
+            title="더보기 (키맵 · 파일 관리 · AI · 후보 검토 · 사람 확인)"
+            data-testid="more-menu-btn"
+            onclick={() => (moreMenuOpen = !moreMenuOpen)}
+          >
+            <EditorIcon name="more" size={16} />
+          </button>
+          {#if moreMenuOpen}
+            <div class="more-menu" role="menu" data-testid="more-menu">
+              <button
+                type="button"
+                role="menuitem"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  keymapModalOpen = true;
+                }}
+              >
+                키맵: {PRESET_LABELS[activePreset]}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="open-storage-settings-btn"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  storageModalOpen = true;
+                }}
+              >
+                파일 관리
+              </button>
+              <div class="more-row" role="group" aria-label="AI 보기 설정">
+                <span>AI 보기</span>
+                <select bind:value={aiViewMode} data-testid="ai-view-mode" aria-label="AI 보기 방식">
+                  <option value="live">실시간</option>
+                  <option value="background">백그라운드</option>
+                </select>
+                <label>커서 <input type="number" min="1" max="6" bind:value={aiCursorCount} /></label>
+                <label>속도 <input type="number" min="0.25" max="4" step="0.25" bind:value={aiSpeed} /></label>
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="export-ai-recording-btn"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  exportAiRecording();
+                }}
+                disabled={aiEvents.length === 0}
+              >
+                AI 녹화 내보내기 ({aiEvents.length})
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="toggle-review-panel-btn"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  reviewPanelOpen = !reviewPanelOpen;
+                }}
+              >
+                후보 검토{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                class="warn-text"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  humanDrawerOpen = true;
+                }}
+              >
+                사람 확인 대기 · 시편
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  onOpenReference();
+                }}
+              >
+                /reference (U01)
+              </button>
+            </div>
+          {/if}
+        </div>
+      {:else}
+        <button type="button" class="tbtn" onclick={onOpenReference}>/reference (U01)</button>
       {/if}
-      <button type="button" class="tbtn" onclick={onOpenReference}>/reference (U01)</button>
     </div>
   </header>
 
@@ -1990,17 +2067,25 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 7px 12px;
+    padding: 5px 10px;
+    min-height: 42px;
     background: #131924;
     border-bottom: 1px solid #263145;
-    gap: 10px;
+    gap: 8px;
   }
   .brand-group,
   .toolbar-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
+    gap: 5px;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .brand-group {
+    flex: none;
+  }
+  .toolbar-actions {
+    flex: none;
   }
   .brand {
     font-size: 14px;
@@ -2044,8 +2129,73 @@
     outline: 2px solid #f87171;
     outline-offset: 1px;
   }
-  .file-menu-wrap {
+  .file-menu-wrap,
+  .more-menu-wrap {
     position: relative;
+  }
+  .more-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 61;
+    width: 252px;
+    display: grid;
+    gap: 2px;
+    background: #1a2233;
+    border: 1px solid #3b4c6b;
+    border-radius: 8px;
+    padding: 5px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  }
+  .more-menu > button {
+    background: transparent;
+    border: 0;
+    color: #e2e8f0;
+    text-align: left;
+    font-size: 12px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .more-menu > button:hover:not(:disabled),
+  .more-menu > button:focus-visible {
+    background: #263145;
+    outline: none;
+  }
+  .more-menu > button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .more-menu > button.warn-text {
+    color: #fde68a;
+  }
+  .more-row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 6px;
+    align-items: center;
+    font-size: 11px;
+    color: #94a3b8;
+    padding: 6px 9px;
+    border-top: 1px solid #2b384e;
+    border-bottom: 1px solid #2b384e;
+    margin: 3px 0;
+  }
+  .more-row select,
+  .more-row input {
+    background: #0d1118;
+    color: #e2e8f0;
+    border: 1px solid #2e3b52;
+    border-radius: 4px;
+    padding: 2px 4px;
+    font-size: 11px;
+    width: 100%;
+  }
+  .more-row label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
   }
   .file-menu {
     position: absolute;
@@ -2080,6 +2230,9 @@
     cursor: not-allowed;
   }
   .status-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    text-align: center;
     font-size: 11px;
     color: #93c5fd;
     overflow: hidden;
@@ -2094,15 +2247,23 @@
     padding: 4px 9px;
     font-size: 11px;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  .tbtn.icon-only {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+  }
+  .tbtn.icon-text {
+    padding: 4px 10px;
   }
   .tbtn.primary {
     background: #1d4ed8;
     border-color: #3b82f6;
-  }
-  .tbtn.warn {
-    background: #422006;
-    border-color: #d97706;
-    color: #fde68a;
   }
   .tbtn:disabled {
     opacity: 0.4;
@@ -2174,6 +2335,7 @@
     .brand-group,
     .toolbar-actions {
       width: 100%;
+      flex-wrap: wrap;
     }
     .status-text {
       order: 3;

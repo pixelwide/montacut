@@ -281,7 +281,7 @@
 
 <aside class="panel inspector" data-testid="inspector-panel">
   <header class="panel-header">
-    <h3>인스펙터 · 잠금 · 자막</h3>
+    <h3>인스펙터</h3>
     <span class="gate-badge" class:ok={preRenderGate.ok} data-testid="pre-render-gate">
       {preRenderGate.ok ? '출력 준비 PASS' : '출력 차단'}
     </span>
@@ -297,7 +297,7 @@
   {/if}
 
   <section class="card">
-    <h4>선택 클립 & 보호 잠금</h4>
+    <h4>선택 클립</h4>
     {#if primaryClip}
       <div class="kv"><span>ID</span><code>{primaryClip.clip_id}</code></div>
       <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
@@ -361,7 +361,7 @@
 
   <section class="card">
     <div class="row-head">
-      <h4>{project.timeline.sequence.kind === 'shorts' ? '쇼츠 자막 편집 · Safe Area' : '한글 자막 인라인 편집 (IME 3중 보호)'}</h4>
+      <h4>자막</h4>
       <button type="button" class="btn" onclick={addSubtitleAtPlayhead}>+ 새 자막</button>
     </div>
     {#if project.timeline.subtitles.length > 0}
@@ -425,7 +425,7 @@
 
   <section class="card">
     <div class="row-head">
-      <h4>마커 · 보컬 앵커</h4>
+      <h4>마커</h4>
       <button type="button" class="btn" onclick={addBeatAtPlayhead}>+ 현재 헤드 마커</button>
     </div>
     {#if selectedBeat}
@@ -476,10 +476,11 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 10px;
+    padding: 10px 14px 10px 10px;
     background: #141923;
     border-left: 1px solid #263042;
     overflow-y: auto;
+    overflow-x: hidden;
     min-height: 0;
   }
   .panel-header,
@@ -538,6 +539,7 @@
   }
   .kv code {
     color: #e2e8f0;
+    overflow-wrap: anywhere;
   }
   .btn-row {
     display: flex;

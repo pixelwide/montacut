@@ -16,6 +16,18 @@
     xToFrame,
   } from '../../lib/editor/timelineMath';
   import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
+  import EditorIcon from './EditorIcon.svelte';
+
+  function trackKindLabel(kind: string): string {
+    const map: Record<string, string> = {
+      audio_master: '오디오',
+      video_primary: '비디오',
+      audio_vocal_guide: '보컬 가이드',
+      audio_mr_guide: 'MR 가이드',
+      subtitle: '자막',
+    };
+    return map[kind] ?? kind;
+  }
   import { filmstripFrames, planClipStrip, resamplePeaks } from '../../lib/editor/clipStrip';
   import {
     formatClipAccessibleLabel,
@@ -733,36 +745,59 @@
     <div class="tool-group">
       <button
         type="button"
-        class="tbtn"
+        class="tbtn icon-only"
         class:active={toolMode === 'select'}
+        aria-pressed={toolMode === 'select'}
+        aria-label="선택 도구"
+        title="선택 도구 (V)"
         onclick={() => onToolModeChange('select')}
       >
-        선택 도구
+        <EditorIcon name="cursor" size={15} />
       </button>
       <button
         type="button"
-        class="tbtn"
+        class="tbtn icon-only"
         class:active={toolMode === 'razor'}
+        aria-pressed={toolMode === 'razor'}
+        aria-label="면도날 도구"
+        title="면도날 도구 (C)"
         onclick={() => onToolModeChange('razor')}
       >
-        면도날 도구
+        <EditorIcon name="razor" size={15} />
       </button>
-      <button type="button" class="tbtn" class:active={snapEnabled} onclick={onToggleSnap}>
-        스냅 {snapEnabled ? 'ON' : 'OFF'}
+      <button
+        type="button"
+        class="tbtn icon-only"
+        class:active={snapEnabled}
+        aria-pressed={snapEnabled}
+        aria-label={`스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
+        title={`자석 스냅 ${snapEnabled ? 'ON' : 'OFF'}`}
+        onclick={onToggleSnap}
+      >
+        <EditorIcon name="snap" size={15} />
       </button>
       {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
-      <span class="lod-pill">Zoom {pxPerSec.toFixed(0)}px/s · LOD {currentLod}</span>
+      <span class="lod-pill" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>{pxPerSec.toFixed(0)}px/s</span>
       <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
-        클립 높이
-        <input type="range" min="36" max="96" step="4" bind:value={clipHeightPx} data-testid="clip-height-slider" />
-        {clipHeightPx}px
+        <input
+          type="range"
+          min="36"
+          max="96"
+          step="4"
+          bind:value={clipHeightPx}
+          aria-label="클립 높이"
+          data-testid="clip-height-slider"
+        />
+        <span>{clipHeightPx}px</span>
       </label>
     </div>
 
     <div class="tool-group">
       <button
         type="button"
-        class="tbtn"
+        class="tbtn icon-only"
+        aria-label="타임라인 축소"
+        title="축소"
         onclick={() => {
           const next = computeZoomAnchorScroll({
             oldPxPerSec: pxPerSec,
@@ -776,11 +811,13 @@
           onZoomScrollChange(next.pxPerSec, next.scrollPx);
         }}
       >
-        줌 -
+        <EditorIcon name="zoom-out" size={15} />
       </button>
       <button
         type="button"
-        class="tbtn"
+        class="tbtn icon-only"
+        aria-label="타임라인 확대"
+        title="확대"
         onclick={() => {
           const next = computeZoomAnchorScroll({
             oldPxPerSec: pxPerSec,
@@ -794,7 +831,7 @@
           onZoomScrollChange(next.pxPerSec, next.scrollPx);
         }}
       >
-        줌 +
+        <EditorIcon name="zoom-in" size={15} />
       </button>
     </div>
   </div>
@@ -982,16 +1019,18 @@
         >
           <div class="th-top">
             <strong>{track.track_id}</strong>
-            <span class="th-kind">{track.kind}</span>
+            <span class="th-kind">{trackKindLabel(track.kind)}</span>
           </div>
           <div class="th-badges">
             {#if isGuideTrack(track)}
-              <span class="badge blocked" title="가이드 트랙 출력 차단">가이드 출력차단</span>
+              <span class="badge blocked" title="가이드 트랙 출력 차단">가이드</span>
             {:else}
               <button
                 type="button"
                 class="mini-btn"
                 class:warn={!track.export_enabled}
+                aria-pressed={track.export_enabled}
+                title={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
                 onclick={(e) => {
                   e.stopPropagation();
                   onCommand({
@@ -1002,19 +1041,21 @@
                   });
                 }}
               >
-                {track.export_enabled ? 'Export ON' : 'Export OFF'}
+                출력 {track.export_enabled ? 'ON' : 'OFF'}
               </button>
             {/if}
             <button
               type="button"
               class="mini-btn"
               class:on={track.magnetic_mode}
+              aria-pressed={track.magnetic_mode}
+              title={`자석 스냅 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`}
               onclick={(e) => {
                 e.stopPropagation();
                 requestMagneticToggle(track);
               }}
             >
-              {track.magnetic_mode ? 'Mag ON' : 'Mag OFF'}
+              자석 {track.magnetic_mode ? 'ON' : 'OFF'}
             </button>
           </div>
         </div>
@@ -1366,6 +1407,14 @@
     padding: 3px 8px;
     font-size: 11px;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tbtn.icon-only {
+    min-width: 28px;
+    min-height: 26px;
+    padding: 0;
   }
   .tbtn.active {
     background: #1d4ed8;

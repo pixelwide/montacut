@@ -80,7 +80,7 @@
 </script>
 
 <section class="card" data-testid="effects-panel">
-  <h4>전환 · 색감 · 스타일 · 크로마키 · 스티커 · 텍스트</h4>
+  <h4>효과 · 색감</h4>
   {#if !clip}
     <div class="empty">클립을 선택하세요.</div>
   {:else}

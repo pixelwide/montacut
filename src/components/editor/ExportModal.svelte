@@ -165,13 +165,13 @@
       data-testid="export-modal"
     >
       <header class="modal-head">
-        <h3 id="export-modal-title">로컬 출력 (Desktop Local Render & Dual Verify) · {projectId}</h3>
+        <h3 id="export-modal-title">로컬 출력 <span class="modal-sub">{projectId}</span></h3>
         <button type="button" class="close-btn" onclick={onClose} disabled={running}>닫기</button>
       </header>
 
-      <section class="gate-box" class:blocked={!preRenderGate.ok}>
+      <section class="gate-box" class:blocked={!preRenderGate.ok} data-gate-state={preRenderGate.ok ? 'PASS' : 'BLOCKED'}>
         <div class="gate-title">
-          Pre-Render Gate: <strong>{preRenderGate.ok ? 'PASS' : 'BLOCKED'}</strong> — {preRenderGate.note}
+          <strong>{preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}</strong> — {preRenderGate.ok ? '모든 사전 검사를 통과했습니다.' : preRenderGate.note}
         </div>
         {#if preRenderGate.diagnostics.length > 0}
           <ul class="diag-list">
@@ -209,22 +209,22 @@
         <label>
           <span>비교 모드</span>
           <select bind:value={compareMode} disabled={running}>
-            <option value="sw-bitexact">SwBitExact (MP4/WAV 비트 동일 + Decode)</option>
-            <option value="hw-decode-exact">HwDecodeExact (HW 인코드 + Decode Framemd5)</option>
+            <option value="sw-bitexact">정밀 비교 (SwBitExact · 비트 동일)</option>
+            <option value="hw-decode-exact">하드웨어 가속 비교 (HwDecodeExact)</option>
           </select>
         </label>
 
         <label>
           <span>인코드 프리셋</span>
           <select bind:value={preset} disabled={running}>
-            <option value="medium">medium (U05/U08 정본 기준)</option>
-            <option value="veryfast">veryfast</option>
-            <option value="shorts_1080x1920">shorts_1080x1920 (9:16 1080×1920 · 30fps)</option>
+            <option value="medium">표준 품질 (medium)</option>
+            <option value="veryfast">빠르게 (veryfast)</option>
+            <option value="shorts_1080x1920">쇼츠 1080×1920 (30fps)</option>
           </select>
         </label>
 
         <label class="full-span">
-          <span>출력 경로 (캐시/허용 작업 루트 하위만 허용)</span>
+          <span>출력 폴더</span>
           <input type="text" bind:value={outDir} disabled={running} placeholder="기본 renders 디렉터리 사용" />
         </label>
       </div>
@@ -259,9 +259,9 @@
       </div>
 
       <div class="checks-row">
-        <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> Run A/B 이중 검증 (verify_render_pair)</label>
-        <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> 프리뷰↔출력 0f 컷 경계 대조</label>
-        <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> 레시피 재실행 해시 검증</label>
+        <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> A/B 이중 검증</label>
+        <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> 프리뷰↔출력 컷 경계 대조</label>
+        <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> 레시피 재실행 검증</label>
       </div>
 
       <div class="actions-row">
@@ -395,6 +395,12 @@
   .modal-head h3 {
     margin: 0;
     font-size: 15px;
+  }
+  .modal-sub {
+    font-size: 11px;
+    font-weight: 400;
+    color: #94a3b8;
+    margin-left: 6px;
   }
   .close-btn {
     background: #232d40;

@@ -134,15 +134,24 @@
     return `${prefix}_${Date.now().toString(36)}_${Math.floor(Math.random() * 999)}`;
   }
 
+  /** 시퀀스 끝을 넘는 삽입은 엔진이 거부하므로 남은 길이에 맞춰 자른다. */
+  function clampRangeToSequence(range: { start: number; end: number }): { start: number; end: number } {
+    const maxEnd = project.timeline.sequence.target_duration.num;
+    const remaining = Math.max(1, maxEnd - playheadFrame);
+    if (range.end - range.start <= remaining) return range;
+    return { start: range.start, end: range.start + remaining };
+  }
+
   function triggerInsert() {
     if (!selectedAsset) return;
-    const range = normalizeSourceRangeToAssetGrid(
+    const rawRange = normalizeSourceRangeToAssetGrid(
       sourceInFrame,
       sourceOutFrame,
       selectedAsset,
       fps
     );
-    if (!range) return;
+    if (!rawRange) return;
+    const range = clampRangeToSequence(rawRange);
     onCommand({
       InsertClip: {
         track_id: targetTrack(),
@@ -158,13 +167,14 @@
 
   function triggerOverwrite() {
     if (!selectedAsset) return;
-    const range = normalizeSourceRangeToAssetGrid(
+    const rawRange = normalizeSourceRangeToAssetGrid(
       sourceInFrame,
       sourceOutFrame,
       selectedAsset,
       fps
     );
-    if (!range) return;
+    if (!rawRange) return;
+    const range = clampRangeToSequence(rawRange);
     const dur = range.end - range.start;
     onCommand({
       OverwriteClip: {
@@ -223,7 +233,7 @@
 />
 <aside class="panel media-bin" data-testid="media-bin">
   <header class="panel-header">
-    <h3>소스함 (Media Bin)</h3>
+    <h3>미디어</h3>
     <span class="count-pill">{filteredAssets.length} / {project.assets.length}</span>
   </header>
 
@@ -242,11 +252,11 @@
         {/each}
       </select>
       <select bind:value={poolFilter} class="select">
-        <option value="all">모든 풀</option>
-        <option value="active_valid">active_valid</option>
-        <option value="reserve_unselected">reserve_unselected</option>
-        <option value="unusable_quarantined">unusable_quarantined</option>
-        <option value="reference_isolated">reference_isolated</option>
+        <option value="all">모든 상태</option>
+        <option value="active_valid">사용 가능</option>
+        <option value="reserve_unselected">예비</option>
+        <option value="unusable_quarantined">격리됨</option>
+        <option value="reference_isolated">참조 전용</option>
       </select>
     </div>
   </div>
@@ -345,17 +355,20 @@
         {/if}
       </div>
       <div class="range-hint" data-testid="source-range-hint" role="status">
-        소스 범위 {sourceInFrame}–{sourceOutFrame}f ({Math.max(0, sourceOutFrame - sourceInFrame)}f)
+        {sourceInFrame}–{sourceOutFrame}f ({Math.max(0, sourceOutFrame - sourceInFrame)}f)
+        {#if sourceOutFrame - sourceInFrame > Math.max(1, project.timeline.sequence.target_duration.num - playheadFrame)}
+          · <strong>시퀀스 끝에 맞춰 잘림</strong>
+        {/if}
         {#if targetClip}
-          · 대상 클립 {targetClip.clip_id} {targetFrames}f
+          · 대상 {targetClip.clip_id} {targetFrames}f
           {#if sourceOutFrame - sourceInFrame < targetFrames}
-            · <strong>범위가 대상보다 짧아 교체할 수 없습니다</strong>
+            · <strong>대상보다 짧아 교체 불가</strong>
           {/if}
           {#if targetHardLocked}
-            · <strong>대상 HARD_LOCK 보호 중 — 교체하면 거절 진단이 표시됩니다</strong>
+            · <strong>HARD_LOCK 보호 중</strong>
           {/if}
         {:else}
-          · 교체할 클립을 타임라인에서 선택하세요
+          · 교체할 클립을 선택하세요
         {/if}
       </div>
       <div class="action-row">
@@ -368,7 +381,7 @@
           onclick={onReplaceSelected}
           data-testid="replace-selected-btn"
         >
-          동일길이 교체
+          교체
         </button>
       </div>
 
@@ -380,7 +393,7 @@
             class="btn warn"
             onclick={() => triggerPromote(selectedAsset.asset_id)}
           >
-            active_valid 명시 승격
+            승격
           </button>
         </div>
       {/if}

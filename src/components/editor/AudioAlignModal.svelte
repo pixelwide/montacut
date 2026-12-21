@@ -12,6 +12,11 @@
     onClose: () => void;
   }
   let { open, plan, busy, error, onMainTrackChange, onApply, onUndo, canUndo, onClose }: Props = $props();
+
+  function friendlyAlignError(message: string | null): string {
+    if (!message) return '';
+    return message.replace(/^\s*\/api\/[^\s:]+\s*\(\d+\)\s*:\s*/, '');
+  }
 </script>
 
 {#if open}
@@ -24,7 +29,7 @@
       {#if busy}
         <p role="status">원곡과 대조 중…</p>
       {:else if error}
-        <p class="err" role="alert">{error}</p>
+        <p class="err" role="alert" data-testid="audio-align-error">{friendlyAlignError(error)}</p>
       {:else if plan}
         <p role="status">
           배치 {plan.assignments.length}개 · 새 트랙 {plan.trackCount}개 · 미배치 {plan.unplaced.length}개

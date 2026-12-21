@@ -90,6 +90,11 @@
   const previewBackend = previewBackendLabel(hostOs);
   const fps = $derived(project.timeline.sequence.fps);
   const seq = $derived(project.timeline.sequence);
+  const previewNotice = $derived(
+    previewWarning
+      ? previewWarning
+      : describePreviewSwitch(viewState.preview_branch_id ?? null, project.current_rev).notice
+  );
   const previewPngUrl = $derived(
     `/api/preview/frame.png?timeline_frame=${playheadFrame}&show_safe_area=${showSafeArea}&show_timecode=${showTimecode}&show_subtitles=${showSubtitles}&branch=${encodeURIComponent(viewState.preview_branch_id ?? '')}${selQuery ? `&sel=${encodeURIComponent(selQuery)}` : ''}`
   );
@@ -112,10 +117,24 @@
     </div>
 
     <div class="window-controls">
-      <button type="button" class="btn" onclick={onToggleDetached}>
-        {detachedVisible ? (hostOs === 'macos' ? '분리 Metal 창 숨기기' : '분리 미리보기 창 숨기기') : '뷰어 창 열기'}
+      <button
+        type="button"
+        class="btn icon-only"
+        aria-label={detachedVisible ? '분리 미리보기 창 숨기기' : '뷰어 창 열기'}
+        title={detachedVisible ? '분리 미리보기 창 숨기기' : '뷰어 창 열기'}
+        onclick={onToggleDetached}
+      >
+        <EditorIcon name="detach" size={15} />
       </button>
-      <button type="button" class="btn" onclick={onFocusMain}>주 창 포커스</button>
+      <button
+        type="button"
+        class="btn icon-only"
+        aria-label="주 창 포커스"
+        title="주 창 포커스"
+        onclick={onFocusMain}
+      >
+        <EditorIcon name="focus" size={15} />
+      </button>
     </div>
   </div>
 
@@ -129,12 +148,13 @@
           class="ab-btn"
           class:active={!slotDisabled && (viewState.preview_branch_id ?? null) === slot.branch_id}
           disabled={slotDisabled}
-          title={slotDisabled ? 'SingleSolution: 대체 후보 B가 없습니다' : slot.label}
+          title={slotDisabled ? 'SingleSolution: 대체 후보 B가 없습니다' : `Ctrl+${slot.slot} · ${slot.label}`}
+          aria-label={`Ctrl+${slot.slot} · ${slot.label}`}
           onclick={() => {
             if (!slotDisabled) onSelectBranch(slot.branch_id);
           }}
         >
-          Ctrl+{slot.slot} · {slot.label}
+          {slot.slot === 1 ? '원안' : `후보 ${slot.slot === 2 ? 'A' : 'B'}`}
         </button>
       {/each}
     </div>
@@ -143,10 +163,9 @@
       class:warn={Boolean(previewWarning)}
       data-testid="preview-readonly-notice"
       data-current-rev={project.current_rev}
+      title={previewNotice}
     >
-      {previewWarning
-        ? previewWarning
-        : describePreviewSwitch(viewState.preview_branch_id ?? null, project.current_rev).notice}
+      {previewWarning ? previewWarning : `읽기 전용 · rev ${project.current_rev} 유지`}
     </span>
   </div>
 
@@ -226,8 +245,8 @@
   .viewer-panel {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px;
+    gap: 6px;
+    padding: 8px;
     background: #101520;
     min-height: 0;
   }
@@ -264,7 +283,7 @@
     background: #151c2a;
     border: 1px solid #263246;
     border-radius: 6px;
-    padding: 5px 8px;
+    padding: 4px 8px;
   }
   .ab-btn {
     background: #1e293b;
@@ -306,7 +325,7 @@
     display: grid;
     place-items: center;
     overflow: hidden;
-    padding: 8px;
+    padding: 4px;
   }
   .detached-active-card {
     text-align: center;
@@ -336,12 +355,15 @@
   .embedded-stage {
     width: 100%;
     height: 100%;
+    min-height: 0;
     display: grid;
     place-items: center;
   }
   .embedded-img {
     max-width: 100%;
-    max-height: 240px;
+    max-height: 100%;
+    width: auto;
+    height: auto;
     object-fit: contain;
     border-radius: 4px;
   }
@@ -362,6 +384,14 @@
     padding: 4px 8px;
     font-size: 11px;
     cursor: pointer;
+  }
+  .btn.icon-only {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .btn.primary {
     background: #1d4ed8;
