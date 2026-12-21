@@ -3,7 +3,8 @@ use montacut_desktop_lib::platform_window;
 use montacut_desktop_lib::preview_surface::{PreviewSurface, create_preview_surface};
 use montacut_desktop_lib::project_canvas;
 use montacut_desktop_lib::server::{
-    HostEvent, HostRuntimeConfig, ServerState, WindowActionReport, router,
+    HostEvent, HostRuntimeConfig, ServerState, WindowActionReport, load_saved_surface_mode,
+    normalize_surface_mode, router,
 };
 use std::env;
 use std::net::SocketAddr;
@@ -116,7 +117,7 @@ fn main() {
         process::exit(if ok { 0 } else { 1 });
     }
 
-    let mut surface_mode = "detached".to_string();
+    let mut surface_mode_arg: Option<String> = None;
     let mut autorun = "none".to_string();
     let mut enable_scrub_cache = true;
     let mut watchdog_secs = 1500u64;
@@ -150,7 +151,7 @@ fn main() {
         match args[i].as_str() {
             "--surface" => {
                 i += 1;
-                surface_mode = args.get(i).expect("--surface value").clone();
+                surface_mode_arg = Some(args.get(i).expect("--surface value").clone());
             }
             "--autorun" => {
                 i += 1;
@@ -263,6 +264,20 @@ fn main() {
         }
         i += 1;
     }
+
+    let saved_surface_mode = if surface_mode_arg.is_none() {
+        load_saved_surface_mode(&cache_dir)
+    } else {
+        None
+    };
+    let surface_mode = normalize_surface_mode(
+        surface_mode_arg
+            .as_deref()
+            .or(saved_surface_mode.as_deref())
+            .unwrap_or("embedded"),
+    )
+    .to_string();
+    let initial_detached = surface_mode == "detached";
 
     let config = HostRuntimeConfig {
         surface_mode: surface_mode.clone(),
@@ -492,7 +507,6 @@ fn main() {
         .build(&event_loop)
         .expect("build main window");
 
-    let mut detached_window: Option<Window> = None;
     let detached_surface_arc: Arc<Mutex<Option<Box<dyn PreviewSurface>>>> =
         Arc::new(Mutex::new(None));
 
@@ -503,7 +517,10 @@ fn main() {
     )
     .expect("initialize ServerState");
 
-    if surface_mode == "detached" {
+    // The detached Metal window is created up-front but stays hidden while the
+    // default app-integrated (embedded) preview is active. This makes the
+    // integrated <-> detached toggle instant without rebuilding the surface.
+    let detached_window: Option<Window> = {
         let canvas = {
             let host = state.host.lock().expect("host lock");
             project_canvas(host.session.project())
@@ -515,13 +532,15 @@ fn main() {
             .with_title("Montacut Metal Preview")
             .with_inner_size(LogicalSize::new(init_w, init_h))
             .with_position(LogicalPosition::new(860.0, 72.0))
+            .with_visible(initial_detached)
             .build(&event_loop)
             .expect("build detached metal preview window");
         let surf = create_preview_surface(&d_win, canvas)
             .expect("attach preview surface to detached window");
         platform_window::register_detached_window(&d_win);
         println!(
-            "[montacut_desktop] Detached preview surface active backend={} device={} ({}x{})",
+            "[montacut_desktop] Preview surface ready mode={} backend={} device={} ({}x{})",
+            surface_mode,
             surf.backend_kind(),
             surf.device_name(),
             canvas.width,
@@ -530,8 +549,8 @@ fn main() {
         if let Ok(mut g) = detached_surface_arc.lock() {
             *g = Some(surf);
         }
-        detached_window = Some(d_win);
-    }
+        Some(d_win)
+    };
 
     if is_autorun {
         let wd_state = Arc::clone(&state);
@@ -611,11 +630,12 @@ fn main() {
                     && window_id == dw.id()
                 {
                     dw.set_visible(false);
-                    state.detached_visible.store(false, Ordering::Release);
+                    let mode = state.apply_surface_mode("embedded");
                     let _ = state.detached_tx.send(
                         serde_json::json!({
                             "kind": "detached_visibility",
-                            "detached_visible": false
+                            "detached_visible": false,
+                            "surface_mode": mode
                         })
                         .to_string(),
                     );
@@ -749,6 +769,7 @@ fn main() {
                             height: cur.height,
                             scale_factor: sf,
                             fullscreen: platform_window::simple_fullscreen(&main_window),
+                            surface_mode: state.current_surface_mode(),
                             detached_visible: d_vis,
                             focus_ok: true,
                             reopen_ms: None,
@@ -759,11 +780,12 @@ fn main() {
                         if let Some(ref dw) = detached_window {
                             dw.set_visible(false);
                         }
-                        state.detached_visible.store(false, Ordering::Release);
+                        let mode = state.apply_surface_mode("embedded");
                         let _ = state.detached_tx.send(
                             serde_json::json!({
                                 "kind": "detached_visibility",
-                                "detached_visible": false
+                                "detached_visible": false,
+                                "surface_mode": mode
                             })
                             .to_string(),
                         );
@@ -775,6 +797,7 @@ fn main() {
                             height: cur.height,
                             scale_factor: sf,
                             fullscreen: platform_window::simple_fullscreen(&main_window),
+                            surface_mode: state.current_surface_mode(),
                             detached_visible: false,
                             focus_ok: true,
                             reopen_ms: None,
@@ -788,11 +811,16 @@ fn main() {
                             dw.set_visible(true);
                             platform_window::bring_detached_to_front(dw);
                         }
-                        state.detached_visible.store(detached_window.is_some(), Ordering::Release);
+                        let mode = state.apply_surface_mode(if detached_window.is_some() {
+                            "detached"
+                        } else {
+                            "embedded"
+                        });
                         let _ = state.detached_tx.send(
                             serde_json::json!({
                                 "kind": "detached_visibility",
-                                "detached_visible": state.detached_visible.load(Ordering::Acquire)
+                                "detached_visible": state.detached_visible.load(Ordering::Acquire),
+                                "surface_mode": mode
                             })
                             .to_string(),
                         );
@@ -803,6 +831,7 @@ fn main() {
                             height: cur.height,
                             scale_factor: sf,
                             fullscreen: platform_window::simple_fullscreen(&main_window),
+                            surface_mode: state.current_surface_mode(),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: Some(t0.elapsed().as_secs_f64() * 1000.0),
@@ -819,6 +848,7 @@ fn main() {
                             height: h,
                             scale_factor: sf,
                             fullscreen: platform_window::simple_fullscreen(&main_window),
+                            surface_mode: state.current_surface_mode(),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: None,
@@ -835,6 +865,7 @@ fn main() {
                             height: cur.height,
                             scale_factor: sf,
                             fullscreen: platform_window::simple_fullscreen(&main_window),
+                            surface_mode: state.current_surface_mode(),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: None,
@@ -854,6 +885,7 @@ fn main() {
                             height: cur.height,
                             scale_factor: main_window.scale_factor(),
                             fullscreen: platform_window::simple_fullscreen(&main_window),
+                            surface_mode: state.current_surface_mode(),
                             detached_visible: state.detached_visible.load(Ordering::Acquire),
                             focus_ok: true,
                             reopen_ms: None,
@@ -873,6 +905,7 @@ fn main() {
                             height: 920,
                             scale_factor: main_window.scale_factor(),
                             fullscreen: platform_window::simple_fullscreen(&main_window),
+                            surface_mode: state.current_surface_mode(),
                             detached_visible: d_vis,
                             focus_ok: true,
                             reopen_ms: None,

@@ -1,42 +1,42 @@
-# 몬타컷 맥2 GUI 재검증 차단 수정 보고서 (기준 main `384e9b2`)
+# 몬타컷 미리보기 일체형 기본값 변경 보고서
 
-작성: pixelwide / 맥2 / 작업 브랜치 `fix/monta-mac2-gui-fix-384e9b2` (main 직접 수정·push 없음)
+- 작업: 맥2 / 브랜치 `fix/monta-preview-integrated` / 기준 main `6399d15` (main 직접 수정·push 없음)
+- 지시: "왜 미리보기가 분리형으로 되어 있는가? 프리뷰 분리도 가능해야 하지만 기본은 앱 일체형이어야해"
 
-## 1. 삽입 버튼 `CONFLICT_SOURCE_SHORTAGE`
+## 1. 현재 구조와 분리형 기본이 된 경위
 
-- **원인**: 프로젝트는 30fps인데 테스트 영상 자산은 24fps(159f, 6.625초)다. `MediaBin`과 `sourceEditIntents`가 자산 길이를 30fps로 반올림해 199f로 계산했다. 199f@30 = 6.633초로 자산 길이를 넘어 엔진이 `CONFLICT_SOURCE_SHORTAGE`로 거부했다. 또한 24fps 자산의 `src_range`를 30fps 격자 임의 프레임으로 보내면 IR `validate_project`의 `OFF_GRID`에 걸려 스냅샷·재개가 깨졌다.
-- **수정**
-  - `src/lib/editor/sourceEditIntents.ts`: `assetSourceFrameStep`(두 프레임률의 공통 격자, 24/30이면 5프레임), `assetDurationFrames`(내림 + 공통 격자 스냅, 159f@24 → 195f@30), `normalizeSourceRangeToAssetGrid` 추가.
-  - `src/components/editor/MediaBin.svelte`: 기본 소스 범위/삽입·덮어쓰기·드래그 범위를 위 공통 격자로 계산·정규화.
-- **테스트**: `sourceEditIntents.test.ts`에 24fps/30fps 159f→195f 및 명시 범위 스냅 회귀 테스트 추가. Chrome 실기: 삽입 후 `rev=3`, 클립 195f 생성, 게이트 PASS 확인.
+- U06 표면 선택 스파이크(`docs/ADR-05-SURFACE-SELECTION.md`)에서 `S4-DM`(분리 Metal 미리보기 창 + DOM 타임라인)이 프리뷰-출력 픽셀 일치·드롭/드리프트 지표 우위로 잠정 채택됐고, 이후 데스크톱 셸 기본값이 `--surface detached`로 고정됐다.
+- 일체형 경로 자체는 이미 있었다. `surface_mode=embedded`이면 `ViewerPanel`이 앱 창 안 `.embedded-stage`의 `<img src="/api/preview/frame.png?...">`로 프레임을 표시하고, 서버가 해당 프레임을 렌더링·PNG 인코딩해 반환한다.
+- 다만 기존 토글(`/api/detached/toggle`)은 이미 만들어진 분리 창의 표시/숨김만 바꿨고, 기본값이 분리형이라 일체형에서 분리형으로 전환하거나 선택을 저장하는 경로가 없었다.
 
-## 2. 재생 버튼·Space `running=false`, 플레이헤드 불변
+## 2. 변경 내용
 
-- **원인**: 재생 엔진/API 스레드 자체 결함은 아니었다. 삽입 거부로 `ConflictModal`이 열린 상태에서는 모달 가드가 Space를 막고 backdrop이 재생 버튼 클릭을 가로채 요청이 서버에 도달하지 않아 `running=false`, 플레이헤드 불변이었다. 클린 store의 Chrome(헤드리스 서버) 표면에서는 재생 스레드가 정상 동작했다. 네이티브 분리 Metal 표면은 별도 경로이며 이번 차단은 Chrome 표면의 UI 입력 차단에서 재현됐다.
-- **수정**: 1번 삽입 성공으로 거부 모달이 열리지 않게 했고, 아래 3번의 모달/툴바 겹침 처리로 차단 상태에서도 transport·출력 버튼이 동작하도록 정리.
-- **테스트**: Chrome 실기에서 재생 버튼 클릭 후 `running=true`, 플레이헤드 13→148f 전진, Space 토글 후 `running=true` 및 플레이헤드 전진, 정지 후 `running=false` 확인.
+- **기본값 앱 일체형**: `desktop/src/bin/montacut_desktop.rs`의 기본 `surface_mode`를 `embedded`로 변경. `--surface embedded|detached`를 명시하면 해당 값이 우선한다.
+- **선택 상태 저장/복원**: `cache_dir/preview_prefs.json`에 `surface_mode`를 원자적으로 저장(`server.rs`의 `load_saved_surface_mode`/`save_surface_mode`). `--surface` 미지정 시 저장값을 복원하고, 저장값이 없거나 손상되면 `embedded`로 폴백한다.
+- **분리형 옵션 유지·즉시 토글**: 분리 Metal 창은 시작 시 생성하되 일체형에서는 숨김 상태로 두고, 뷰어 토글 시 표시/숨김과 모드를 함께 전환·저장한다. 새 엔드포인트 `/api/preview/surface`(`{mode}`)도 추가했고, 기존 `/api/detached/toggle`과 `/api/host_window` 응답에 `surface_mode`를 포함했다. 창 닫기(X)도 일체형으로 복귀하며 저장한다.
+- **UI/WS 반영**: `ViewerPanel` 토글 버튼에 `data-testid="preview-surface-toggle"`, 스테이지에 `data-surface-mode`를 노출하고 라벨을 "앱 일체형 미리보기로 전환"/"분리 미리보기 창으로 보기"로 명확화. `EditorShell`은 토글·WS `detached_visibility` 이벤트에서 `surface_mode`를 갱신한다.
+- **중복 렌더 방지**: 일체형에서는 `<img>` URL이 플레이헤드에 반응해 프레임을 요청하므로, `presentAt()`의 추가 `/api/detached/present_frame` 렌더를 생략했다. 서버도 일체형에서는 숨겨진 Metal 표면으로의 `present_rgba`를 수행하지 않는다.
 
-## 3. 로컬 출력 차단 상태 모달 미진입
+## 3. 실제 클립 검증 및 성능 수치
 
-- **원인**: 1번의 `OFF_GRID`로 Pre-Render Gate가 차단되고, 다른 z60 모달(사운드 정렬/충돌) backdrop이 상단 툴바를 덮어 `로컬 출력` 클릭이 전달되지 않았다. ExportModal 자체는 `preRenderGate.ok=false`여도 렌더링하도록 되어 있었다.
-- **수정**: `src/components/editor/EditorShell.svelte`에 `openExportModal()`을 두어 파일 메뉴/사운드 정렬 모달을 닫고 출력 모달을 열며, 상단 툴바 z-index를 z60 backdrop 위(66)·ExportModal(70) 아래로 올렸다. 차단 필·툴바 버튼·Inspector 열기 경로 모두 이 헬퍼 사용.
-- **테스트**: `tests/gui-hand-fix.test.mjs`에 차단 상태 모달 진입 회귀 테스트 추가. Chrome 실기에서 PASS 상태 모달 진입 및 `run-local-render-btn` 활성, 차단 상태(`BLOCKED`)에서도 차단 필·툴바 양쪽 모달 진입 확인.
+테스트 소재는 `~/cb-work/mv-test-media/clips/part-167/`의 1920x1080·24fps·130f MP4 1개와 `master.wav`만 사용했다(프로젝트 30fps, 클립 150f 배치).
 
-## 4. 재개 시 store `op_log` session_hash mismatch
+| 조건 | 프레임 표시/스크럽 | 재생(WS 틱 기준) | 비고 |
+|---|---|---|---|
+| 일체형 320x180 (헤드리스) | PNG 프레임 6개 모두 200·서로 다른 해시, 스크럽 30회 p95 **33.8ms** | 121f, 드롭 **0**, 워밍업 드롭 0, 최대 A/V 드리프트 **10.7ms** | PNG 약 0.11~0.12MB |
+| 일체형 1280x720 (헤드리스) | PNG 프레임 6개 모두 200·서로 다른 해시, 스크럽 30회 p95 **41.7ms** | 121f, 드롭 **0**, 워밍업 드롭 0, 최대 A/V 드리프트 **8.2ms** | PNG 약 1.17~1.33MB |
+| 일체형 320x180 (실제 GUI+브라우저) | `<img>` naturalWidth 320 확인, 플레이헤드 0→35→71f 전진, 2초 샘플 60개 서로 다른 `src`(30fps), ArrowRight 5회 스텝 0→5f | 150f, 드롭 **0**, 최대 A/V 드리프트 **8.8ms**, 오디오 언더런 0 | 기본 기동 시 `surface_mode=embedded`, `detached_visible=false` |
+| 분리형 320x180 (동일 GUI, 비교) | Metal `present` p95 3.0ms | 150f, 드롭 **1**, 최대 A/V 드리프트 **25.8ms** | 토글 시 `surface_mode=detached`, `detached_visible=true` |
 
-- **원인(제품 결함 2건, 셋업 아님)**
-  1. `ProjectHost`는 gen-1 스냅샷 생성 후 읽기 전용 A/B 기본 브랜치 2개를 메모리에 등록하지만, 이 브랜치는 op_log에 기록되지 않는다. 그런데 `oplog_session_summary_hash`는 `branch_count`를 포함한다. GUI 편집은 `save_snapshot=false`라 op_log 꼬리 재생이 필요한데, 재개 시 기본 브랜치를 복원하기 전에 재생해 `branch_count 0 ≠ 2`로 `post-replay session_hash mismatch at log_seq 1`이 발생했다.
-  2. 앞선 1번의 소스 범위 격자 문제로 스냅샷/재생 프로젝트에 `OFF_GRID`가 생겨 스냅샷이 격리되고 op_log 재생까지 실패했다.
-- **수정**: `engine/crates/montacut-core/src/store.rs`에 `open_store_with_session_init` 추가(스냅샷 로드 후 op_log 꼬리 재생 전에 세션 초기화 콜백 실행). `desktop/src/project_host.rs`의 초기 열기·폴백·저장소 재개 경로에서 `register_default_readonly_ab`를 콜백으로 전달. 1번 수정으로 새 편집의 `src_range`가 격자에 맞는다.
-- **테스트**: `store_persistence_and_migration.rs`에 비로그 기본 브랜치가 있는 꼬리 재생 회귀 테스트 추가(콜백 없으면 `CorruptLog`, 있으면 재생 성공·해시 일치). Chrome 실기에서 삽입 후 재개 성공, 서버 프로세스 재시작 후 동일 store 재개 성공(rev=3, 클립 1, 게이트 PASS). 수정 전 바이너리로 같은 store를 열면 `post-replay session_hash mismatch at log_seq 1` 재현 확인.
+- **토글·저장 실기**: 기본 기동(embedded) → 분리형 전환(`detached`, present 200·9.0ms) → `preview_prefs.json=detached` 저장 → 재기동 시 분리형 복원 확인 → 일체형 복귀 저장 → 재기동 시 일체형 복원 확인.
+- **성능 해석**: 일체형은 프레임마다 HTTP PNG 렌더·인코딩·전송 비용이 붙는다(720p 스크럽 p95 41.7ms, PNG 약 1.2MB/프레임). 반면 150f 실제 재생 비교에서는 일체형이 드롭 0·최대 드리프트 8.8ms로 분리형(드롭 1·25.8ms)보다 나빠지지 않았다. 큰 캔버스에서 스크럽 지연이 더 커질 수 있으므로, 필요 시 프레임 캐시/바이너리 전송 최적화 여지가 있다.
 
-## 5. 전체 테스트·검증 결과
+## 4. 테스트·게이트
 
 - `npm run check`: **0 errors** (기존 경고 8).
-- `npx vitest run src`: **136 passed / 0 failed** (`CARGO_TARGET_DIR` 로컬, `MONTACUT_RUNTIME_CACHE` 여유 볼륨 지정).
-- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13395 passed / 0 failed**.
-- `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **49 passed / 0 failed** (lib 35 + platform_seam 7 + u12_integration 7).
-- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 통과. 기본 외부 캐시 볼륨이 가득 차 `htp_46cuts_readonly`만 실패해 `MONTACUT_RUNTIME_CACHE`/`MONTACUT_U05_CACHE`를 여유 볼륨으로 지정해 재실행, 해당 테스트 1/1 및 전체 크레이트 테스트 통과 확인.
-- GUI 검증: `~/cb-work/mv-test-media/` 소재만 사용, 헤드리스 서버 + Chrome에서 삽입/재생(버튼·Space)/로컬 출력 모달(차단 포함)/저장소 재개·프로세스 재시작 재개 확인.
-- 민감정보 검사: 추가/변경 라인에서 이메일·토큰/비밀번호·IP·전화/주민번호·사용자 홈 경로 **0건**.
-- 디스크 게이트: 종료 시 `/` 여유 **7.9Gi** (≥6Gi).
+- `npx vitest run src`: **137 passed / 0 failed** (21 files; `MONTACUT_RUNTIME_CACHE` 및 `CARGO_TARGET_DIR` 지정).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,403 passed / 0 failed** (신규 `tests/preview-integrated-default.test.mjs` 2건 포함).
+- `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **50 passed / 0 failed** (lib 36 + platform_seam 7 + u12_integration 7; 신규 preview_prefs 테스트 포함).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 로그상 전 패키지 테스트 그룹 36개 `ok`, `htp_46cuts_readonly`는 별도 실행 **1/1 passed** (전체 일괄 실행은 해당 장시간 테스트에서 360초 타임아웃 후 단독 재실행).
+- 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **6.2Gi** (≥6Gi).

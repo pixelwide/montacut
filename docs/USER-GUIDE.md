@@ -43,7 +43,7 @@ cargo build --manifest-path desktop/Cargo.toml --release --bin montacut_desktop
 - `--out-dir <dir>`: 로컬 출력 기본 디렉터리
 - `--keymap-file <json>`: 사용자 키맵 파일 경로
 - `--manifest-dir <dir>`: `playback_manifest.json`(TL400/TL500 시편·매니페스트) 경로
-- `--surface embedded|detached`: 미리보기 표면 모드(기본 `detached`, macOS 분리 Metal 창)
+- `--surface embedded|detached`: 미리보기 표면 모드(기본 `embedded` 앱 일체형, `detached`는 분리 Metal 창). `--surface`를 생략하면 뷰어 토글로 저장한 선택(`preview_prefs.json`)을 복원한다.
 - `--no-scrub-cache`: 스크럽 LRU 캐시 비활성화
 
 ### 화면 구성

@@ -348,11 +348,22 @@ export async function controlPlayback(params: {
 
 export function toggleDetachedWindow(visible: boolean): Promise<{
   ok: boolean;
+  surface_mode?: string;
   detached_visible: boolean;
   focus_ok: boolean;
   reopen_ms: number | null;
 }> {
   return postJson('/api/detached/toggle', { visible });
+}
+
+export function setPreviewSurfaceMode(mode: 'embedded' | 'detached'): Promise<{
+  ok: boolean;
+  surface_mode?: string;
+  detached_visible: boolean;
+  focus_ok: boolean;
+  reopen_ms: number | null;
+}> {
+  return postJson('/api/preview/surface', { mode });
 }
 
 export function sendWindowAction(
@@ -395,6 +406,7 @@ export interface DetachedWsTick {
   playback_rate?: number;
   error?: string | null;
   detached_visible?: boolean;
+  surface_mode?: string;
   code?: string;
   shift?: boolean;
   ctrl?: boolean;

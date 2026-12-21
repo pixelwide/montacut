@@ -515,7 +515,12 @@
           statusBanner = `재생 실패: ${tickMsg.error}`;
         }
       } else if (tickMsg.kind === 'detached_visibility' && boot) {
-        boot = { ...boot, detached_visible: Boolean(tickMsg.detached_visible) };
+        boot = {
+          ...boot,
+          detached_visible: Boolean(tickMsg.detached_visible),
+          surface_mode:
+            tickMsg.surface_mode ?? (tickMsg.detached_visible ? 'detached' : 'embedded'),
+        };
       } else if (tickMsg.kind === 'detached_keydown' && tickMsg.code) {
         const mapped = mapTaoCodeToDomCode(tickMsg.code);
         void dispatchActionByKeyEvent({
@@ -602,6 +607,9 @@
 
   async function presentAt(frame: number) {
     if (!boot) return;
+    // In the default app-integrated preview the <img> URL reacts to playheadFrame
+    // directly, so a second server render here would duplicate decode work.
+    if (boot.surface_mode !== 'detached' && !boot.detached_visible) return;
     scrubEpoch += 1;
     const ep = scrubEpoch;
     try {
@@ -1763,8 +1771,14 @@
           onToggleDetached={async () => {
             if (!boot) return;
             const res = await toggleDetachedWindow(!boot.detached_visible);
-            boot = { ...boot, detached_visible: res.detached_visible };
-            if (res.detached_visible) {
+            const nextMode =
+              res.surface_mode ?? (res.detached_visible ? 'detached' : 'embedded');
+            boot = {
+              ...boot,
+              detached_visible: res.detached_visible,
+              surface_mode: nextMode,
+            };
+            if (nextMode === 'detached') {
               void presentAt(playheadFrame);
             }
           }}

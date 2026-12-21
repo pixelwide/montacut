@@ -120,8 +120,9 @@
       <button
         type="button"
         class="btn icon-only"
-        aria-label={detachedVisible ? '분리 미리보기 창 숨기기' : '뷰어 창 열기'}
-        title={detachedVisible ? '분리 미리보기 창 숨기기' : '뷰어 창 열기'}
+        data-testid="preview-surface-toggle"
+        aria-label={detachedVisible ? '앱 일체형 미리보기로 전환' : '분리 미리보기 창으로 보기'}
+        title={detachedVisible ? '앱 일체형 미리보기로 전환' : '분리 미리보기 창으로 보기'}
         onclick={onToggleDetached}
       >
         <EditorIcon name="detach" size={15} />
@@ -169,7 +170,7 @@
     </span>
   </div>
 
-  <div class="stage-box">
+  <div class="stage-box" data-testid="preview-stage" data-surface-mode={surfaceMode}>
     {#if surfaceMode === 'detached' && detachedVisible}
       <div class="detached-active-card">
         <div class="detached-title">
