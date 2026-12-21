@@ -356,14 +356,19 @@
     width: 100%;
     height: 100%;
     min-height: 0;
-    display: grid;
-    place-items: center;
+    min-width: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   .embedded-img {
     max-width: 100%;
     max-height: 100%;
-    width: auto;
-    height: auto;
+    min-width: 0;
+    min-height: 0;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
     border-radius: 4px;
   }
