@@ -1,5 +1,6 @@
 import type { AlignPlan } from './audioAlign';
 import type {
+  AssetPreviewInfo,
   BootstrapResp,
   EditOutcomeResp,
   FourStateHashes,
@@ -258,6 +259,16 @@ export interface ImportMediaResp {
   can_undo: boolean;
   can_redo: boolean;
   pre_render_gate: PreRenderStatusDto;
+}
+
+/** Media pool asset preview metadata (resolution/duration/audio + preview/thumbnail URLs). */
+export async function fetchAssetPreviewInfo(assetId: string): Promise<AssetPreviewInfo> {
+  const qs = new URLSearchParams({ asset_id: assetId });
+  const res = await fetch(`/api/media/preview_info?${qs.toString()}`, { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`/api/media/preview_info (${res.status}): ${await res.text()}`);
+  }
+  return (await res.json()) as AssetPreviewInfo;
 }
 
 /** External file drop/import path (uses the existing ingest + AddAsset command pipeline). */

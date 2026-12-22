@@ -166,6 +166,26 @@ export interface JsonMediaAsset {
   rights_note: string;
 }
 
+/** Asset-level media pool preview metadata shared by GUI and API. */
+export interface AssetPreviewInfo {
+  asset_id: string;
+  media_kind: 'video' | 'audio' | 'image' | 'subtitle';
+  rel_path: string;
+  preview_url: string;
+  thumbnail_url: string;
+  width: number | null;
+  height: number | null;
+  duration_seconds: number;
+  duration_frames: number;
+  fps_num: number;
+  fps_den: number;
+  has_audio: boolean;
+  audio_channels: number | null;
+  audio_sample_rate: number | null;
+  stream_timebase: number;
+  thumbnail_cached: boolean;
+}
+
 export interface JsonLockEntry {
   lock_id: string;
   lock_code: 'LOCK-01' | 'LOCK-02' | 'LOCK-03' | 'LOCK-04' | 'LOCK-05';

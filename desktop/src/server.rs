@@ -65,6 +65,7 @@ use crate::sound_align::{
 use montacut_ir::model::{
     Clip, LockStrength, MediaAsset, MediaKind, Project, SequenceKind, TrackKind, Transform,
 };
+use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::proxy::{WaveformBin, WaveformIndex, generate_proxy, load_waveform_lod};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, VecDeque};
@@ -236,6 +237,7 @@ pub struct ServerState {
     pub manifest: Option<PlaybackManifest>,
     pub host: Mutex<ProjectHost>,
     pub waveform_cache: Mutex<HashMap<(String, u32), Vec<i16>>>,
+    pub preview_info_cache: Mutex<HashMap<String, AssetPreviewInfoResp>>,
     pub compositor: Arc<CompositorContext>,
     pub audio_player: Arc<AudioPlayer>,
     pub detached_surface: Arc<Mutex<Option<Box<dyn PreviewSurface>>>>,
@@ -434,6 +436,7 @@ impl ServerState {
             manifest,
             host: Mutex::new(host),
             waveform_cache: Mutex::new(HashMap::new()),
+            preview_info_cache: Mutex::new(HashMap::new()),
             compositor,
             audio_player,
             detached_surface,
@@ -537,6 +540,8 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/media/import_dialog", post(api_media_import_dialog))
         .route("/api/pre_render_gate", get(api_pre_render_gate))
         .route("/api/waveform", get(api_waveform))
+        .route("/api/media/preview_info", get(api_media_preview_info))
+        .route("/api/media/thumbnail", get(api_media_thumbnail))
         .route("/api/sound_align/analyze", post(api_sound_align_analyze))
         .route("/api/keymap", get(api_get_keymap).post(api_save_keymap))
         .route(
@@ -604,8 +609,20 @@ pub fn content_type_for_path(path: &Path) -> &'static str {
         "json" => "application/json; charset=utf-8",
         "svg" => "image/svg+xml",
         "png" => "image/png",
-        "mp4" => "video/mp4",
+        "mp4" | "m4v" => "video/mp4",
+        "mov" => "video/quicktime",
+        "mkv" => "video/x-matroska",
+        "webm" => "video/webm",
         "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
+        "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
+        "flac" => "audio/flac",
+        "ogg" | "opus" => "audio/ogg",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
         _ => "application/octet-stream",
     }
 }
@@ -1692,6 +1709,380 @@ async fn api_waveform(
         start_bin: start,
         bins: out_bins,
     }))
+}
+
+#[derive(Deserialize)]
+struct AssetPreviewQuery {
+    asset_id: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AssetPreviewInfoResp {
+    asset_id: String,
+    media_kind: String,
+    rel_path: String,
+    preview_url: String,
+    thumbnail_url: String,
+    width: Option<u32>,
+    height: Option<u32>,
+    duration_seconds: f64,
+    duration_frames: i64,
+    fps_num: u32,
+    fps_den: u32,
+    has_audio: bool,
+    audio_channels: Option<u32>,
+    audio_sample_rate: Option<u32>,
+    stream_timebase: u32,
+    thumbnail_cached: bool,
+}
+
+#[derive(Debug, Clone, Default)]
+struct PreviewProbeData {
+    width: Option<u32>,
+    height: Option<u32>,
+    fps_num: u32,
+    fps_den: u32,
+    has_audio: bool,
+    audio_channels: Option<u32>,
+    audio_sample_rate: Option<u32>,
+}
+
+fn percent_encode_component(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for b in raw.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(*b, b'-' | b'_' | b'.' | b'~') {
+            out.push(*b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn percent_encode_path_segments(rel: &str) -> String {
+    rel.split('/')
+        .map(percent_encode_component)
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn asset_duration_seconds(asset: &MediaAsset) -> f64 {
+    if asset.duration.timebase == 0 || asset.duration.rate_den == 0 {
+        return 0.0;
+    }
+    (asset.duration.num as f64 * asset.duration.rate_den as f64
+        / asset.duration.timebase as f64)
+        .max(0.0)
+}
+
+fn parse_ratio_str(raw: &str) -> Option<(u32, u32)> {
+    let (n, d) = raw.trim().split_once('/')?;
+    let n = n.parse::<u32>().ok()?;
+    let d = d.parse::<u32>().ok()?;
+    if n > 0 && d > 0 { Some((n, d)) } else { None }
+}
+
+fn probe_asset_media_info(path: &Path) -> PreviewProbeData {
+    let mut data = PreviewProbeData::default();
+    let path_str = path.to_string_lossy();
+    let output = Command::new(resolve_tool_bin("ffprobe"))
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_type,width,height,r_frame_rate,channels,sample_rate",
+            "-of",
+            "json",
+            path_str.as_ref(),
+        ])
+        .output();
+    let Ok(output) = output else {
+        return data;
+    };
+    if !output.status.success() {
+        return data;
+    }
+    let Ok(parsed) = serde_json::from_slice::<serde_json::Value>(&output.stdout) else {
+        return data;
+    };
+    let Some(streams) = parsed.get("streams").and_then(|v| v.as_array()) else {
+        return data;
+    };
+    for st in streams {
+        match st.get("codec_type").and_then(|v| v.as_str()) {
+            Some("video") if data.width.is_none() => {
+                data.width = st.get("width").and_then(|v| v.as_u64()).map(|v| v as u32);
+                data.height = st.get("height").and_then(|v| v.as_u64()).map(|v| v as u32);
+                if let Some((n, d)) = st
+                    .get("r_frame_rate")
+                    .and_then(|v| v.as_str())
+                    .and_then(parse_ratio_str)
+                {
+                    data.fps_num = n;
+                    data.fps_den = d;
+                }
+            }
+            Some("audio") => {
+                data.has_audio = true;
+                if data.audio_channels.is_none() {
+                    data.audio_channels = st
+                        .get("channels")
+                        .and_then(|v| v.as_u64())
+                        .map(|v| v as u32);
+                }
+                if data.audio_sample_rate.is_none() {
+                    data.audio_sample_rate = st
+                        .get("sample_rate")
+                        .and_then(|v| v.as_str())
+                        .and_then(|v| v.parse::<u32>().ok());
+                }
+            }
+            _ => {}
+        }
+    }
+    data
+}
+
+fn build_asset_preview_info(
+    asset: &MediaAsset,
+    probe: &PreviewProbeData,
+    seq_fps: montacut_ir::time::Fps,
+    thumbnail_cached: bool,
+) -> AssetPreviewInfoResp {
+    let duration_seconds = asset_duration_seconds(asset);
+    let duration_frames = (duration_seconds * fps_to_f64(seq_fps)).round() as i64;
+    let has_audio = asset.media_kind == MediaKind::Audio
+        || asset.embedded_audio_present
+        || probe.has_audio;
+    let (fps_num, fps_den) = if probe.fps_num > 0 && probe.fps_den > 0 {
+        (probe.fps_num, probe.fps_den)
+    } else if seq_fps.num > 0 && seq_fps.den > 0 {
+        (seq_fps.num, seq_fps.den)
+    } else {
+        (0, 1)
+    };
+    AssetPreviewInfoResp {
+        asset_id: asset.asset_id.clone(),
+        media_kind: asset.media_kind.as_str().to_string(),
+        rel_path: asset.rel_path.clone(),
+        preview_url: format!("/media/{}", percent_encode_path_segments(&asset.rel_path)),
+        thumbnail_url: format!(
+            "/api/media/thumbnail?asset_id={}",
+            percent_encode_component(&asset.asset_id)
+        ),
+        width: probe.width,
+        height: probe.height,
+        duration_seconds,
+        duration_frames,
+        fps_num,
+        fps_den,
+        has_audio,
+        audio_channels: probe.audio_channels,
+        audio_sample_rate: probe.audio_sample_rate.or_else(|| {
+            if asset.media_kind == MediaKind::Audio {
+                Some(asset.stream_timebase)
+            } else {
+                None
+            }
+        }),
+        stream_timebase: asset.stream_timebase,
+        thumbnail_cached,
+    }
+}
+
+fn preview_thumbnail_cache_path(state: &ServerState, asset: &MediaAsset) -> PathBuf {
+    let safe_id: String = asset
+        .asset_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let sha_prefix: String = asset.content_sha256.chars().take(12).collect();
+    state
+        .config
+        .cache_dir
+        .join("thumbnails")
+        .join(format!("{safe_id}_{sha_prefix}.png"))
+}
+
+fn generate_asset_thumbnail(
+    source: &Path,
+    kind: MediaKind,
+    cache_path: &Path,
+) -> Result<Vec<u8>, String> {
+    let cache_dir = cache_path
+        .parent()
+        .ok_or_else(|| "thumbnail cache dir missing".to_string())?;
+    fs::create_dir_all(cache_dir).map_err(|e| format!("thumbnail cache dir: {e}"))?;
+    let file_name = cache_path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("thumb.png");
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = cache_dir.join(format!(".{file_name}.{}.{}.tmp.png", std::process::id(), nanos));
+    let mut cmd = Command::new(resolve_tool_bin("ffmpeg"));
+    cmd.arg("-v").arg("error").arg("-y");
+    match kind {
+        MediaKind::Audio => {
+            cmd.arg("-i")
+                .arg(source)
+                .arg("-filter_complex")
+                .arg("showwavespic=s=320x180:colors=0x60a5fa")
+                .arg("-frames:v")
+                .arg("1");
+        }
+        MediaKind::Video => {
+            cmd.arg("-ss")
+                .arg("0")
+                .arg("-i")
+                .arg(source)
+                .arg("-frames:v")
+                .arg("1")
+                .arg("-vf")
+                .arg("scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2:color=0x0d1118");
+        }
+        MediaKind::Image => {
+            cmd.arg("-i")
+                .arg(source)
+                .arg("-frames:v")
+                .arg("1")
+                .arg("-vf")
+                .arg("scale=320:180:force_original_aspect_ratio=decrease,pad=320:180:(ow-iw)/2:(oh-ih)/2:color=0x0d1118");
+        }
+        MediaKind::Subtitle => {
+            return Err("subtitle assets have no raster thumbnail".to_string());
+        }
+    }
+    cmd.arg("-update").arg("1").arg(&tmp);
+    let output = cmd
+        .output()
+        .map_err(|e| format!("spawn ffmpeg thumbnail: {e}"))?;
+    if !output.status.success() {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!(
+            "ffmpeg thumbnail failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let bytes = fs::read(&tmp).map_err(|e| format!("read thumbnail tmp: {e}"))?;
+    let _ = fs::remove_file(&tmp);
+    if bytes.is_empty() {
+        return Err("ffmpeg produced empty thumbnail".to_string());
+    }
+    let _ = fs::write(&tmp, &bytes);
+    let _ = fs::rename(&tmp, cache_path);
+    let _ = fs::remove_file(&tmp);
+    Ok(bytes)
+}
+
+fn png_response(bytes: Vec<u8>) -> Response {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=3600"),
+    );
+    (StatusCode::OK, headers, bytes).into_response()
+}
+
+async fn api_media_preview_info(
+    State(state): State<Arc<ServerState>>,
+    Query(q): Query<AssetPreviewQuery>,
+) -> Result<Json<AssetPreviewInfoResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let (asset, media_root, project_root, seq_fps) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        let project = host.session.project();
+        let asset = project
+            .assets
+            .iter()
+            .find(|a| a.asset_id == q.asset_id)
+            .cloned()
+            .ok_or_else(|| {
+                (
+                    StatusCode::NOT_FOUND,
+                    format!("unknown asset_id: {}", q.asset_id),
+                )
+            })?;
+        (
+            asset,
+            host.media_root.clone(),
+            host.project_root.clone(),
+            project.timeline.sequence.fps,
+        )
+    };
+    let cache_key = format!("{}:{}", asset.asset_id, asset.content_sha256);
+    if let Some(mut hit) = state
+        .preview_info_cache
+        .lock()
+        .ok()
+        .and_then(|g| g.get(&cache_key).cloned())
+    {
+        hit.thumbnail_cached = preview_thumbnail_cache_path(&state, &asset).is_file();
+        return Ok(Json(hit));
+    }
+    let abs = resolve_asset_abs_path(&asset, media_root.as_deref(), project_root.as_deref());
+    let probe = match abs {
+        Some(path) => tokio::task::spawn_blocking(move || probe_asset_media_info(&path))
+            .await
+            .unwrap_or_default(),
+        None => PreviewProbeData::default(),
+    };
+    let thumbnail_cached = preview_thumbnail_cache_path(&state, &asset).is_file();
+    let resp = build_asset_preview_info(&asset, &probe, seq_fps, thumbnail_cached);
+    if let Ok(mut g) = state.preview_info_cache.lock() {
+        g.insert(cache_key, resp.clone());
+    }
+    Ok(Json(resp))
+}
+
+async fn api_media_thumbnail(
+    State(state): State<Arc<ServerState>>,
+    Query(q): Query<AssetPreviewQuery>,
+) -> Response {
+    state.touch_activity();
+    let (asset, media_root, project_root) = match state.host.lock() {
+        Ok(host) => {
+            let Some(asset) = host
+                .session
+                .project()
+                .assets
+                .iter()
+                .find(|a| a.asset_id == q.asset_id)
+                .cloned()
+            else {
+                return (StatusCode::NOT_FOUND, "unknown asset_id").into_response();
+            };
+            (asset, host.media_root.clone(), host.project_root.clone())
+        }
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "host lock").into_response(),
+    };
+    let Some(source) = resolve_asset_abs_path(&asset, media_root.as_deref(), project_root.as_deref())
+    else {
+        return (StatusCode::NOT_FOUND, "media file not found").into_response();
+    };
+    let cache_path = preview_thumbnail_cache_path(&state, &asset);
+    if let Ok(bytes) = fs::read(&cache_path)
+        && !bytes.is_empty()
+    {
+        return png_response(bytes);
+    }
+    let kind = asset.media_kind;
+    let cache_path_bg = cache_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        generate_asset_thumbnail(&source, kind, &cache_path_bg)
+    })
+    .await;
+    match result {
+        Ok(Ok(bytes)) => png_response(bytes),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
 }
 
 #[derive(Deserialize)]

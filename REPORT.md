@@ -75,6 +75,69 @@
 
 ---
 
+# 몬타컷 미디어 영역 클립 미리보기 보고서 (2026-12-23)
+
+- 작업: 맥2 전용 / 브랜치 `feat/monta-media-preview` / 기준 원격 main `980508b` (main 직접 수정·push 없음)
+- 작업 위치: `~/cb-work/monta-media-preview` / 테스트 소재: `~/cb-work/mv-test-media/`만 사용
+- 산출물: `desktop/src/server.rs`, `src/components/editor/MediaBin.svelte`, `src/components/editor/InspectorPanel.svelte`, `src/components/editor/EditorShell.svelte`, `src/lib/editor/mediaPreview.ts`, `src/lib/editor/api.ts`, `src/lib/editor/types.ts`, `src/lib/editor/mediaPreview.test.ts`, `evidence/`, `REPORT.md`
+
+## 1. 사장님 지시와 구현 요약
+
+지시: "미디어 영역에서도 클립 미리보기 형태로 볼 수 있도록 하자"
+
+미디어 풀을 CapCut·Final Cut 미디어 풀처럼 썸네일 + 호버 재생 + 선택 소스 모니터 구조로 바꿨다.
+
+- **썸네일 카드**: 각 자산을 16:9 썸네일(영상 프레임, 오디오는 파형 PNG)과 길이 배지로 표시하고, 카드에 해상도(오디오는 샘플레이트/채널), 길이, 오디오 유무(`🔊 오디오`/`🔇 무음`), 역할·상태를 표시한다.
+- **호버 미리보기 재생**: 영상 카드에 포인터를 올리면 썸네일이 실제 `/media/...` 스트림 영상으로 바뀌어 음소거·반복 재생된다. 타임라인이 재생 중일 때는 호버 재생을 멈춰 타임라인 재생과 겹치지 않게 했다.
+- **선택 소스 모니터**: 카드를 선택하면 미디어 영역 하단 소스 모니터에 네이티브 컨트롤(재생/일시정지/스크럽/볼륨)이 있는 영상 또는 오디오가 표시되고, 길이·해상도·오디오 유무·fps 메타가 함께 표시된다. 오디오는 파형 이미지 + `<audio controls>`로 미리 듣는다.
+- **동시 재생 1개 제한**: 모든 미디어 미리보기 요소는 `data-media-preview`로 묶고, 재생 시작 시 `pauseOtherMediaPreviews()`가 다른 요소를 모두 일시정지한다. 소스 모니터 재생을 시작하면 타임라인 재생 중이던 경우 타임라인을 정지하고, 타임라인 재생을 시작하면 미디어 미리보기를 모두 정지한다.
+- **인스펙터 연동**: 선택한 소스 자산이 인스펙터의 `교체 소스` 카드에 썸네일·범위와 함께 표시되고, `소스 미리보기` 줄에 길이·해상도·오디오 유무가 같이 동기화된다.
+- **성능**: 서버는 ffprobe 메타를 자산 ID+content SHA 기준으로 메모리 캐시하고, 썸네일은 `cache_dir/thumbnails/<asset_id>_<sha12>.png`에 파일 캐시한다(두 번째 요청은 파일 읽기만 수행). 프런트는 미리보기 정보를 4개 동시 요청으로 미리 받아 카드 표시를 빠르게 하고, 브라우저에는 `Cache-Control: private, max-age=3600`을 반환한다.
+
+## 2. GUI·API 동일 개념: 자산 미리보기 정보 API
+
+- `GET /api/media/preview_info?asset_id=<id>`: `asset_id`, `media_kind`, `rel_path`, `preview_url`, `thumbnail_url`, `width`, `height`, `duration_seconds`, `duration_frames`, `fps_num`, `fps_den`, `has_audio`, `audio_channels`, `audio_sample_rate`, `stream_timebase`, `thumbnail_cached` 반환. 알 수 없는 자산은 404.
+- `GET /api/media/thumbnail?asset_id=<id>`: 영상은 첫 프레임, 오디오는 파형을 320×180 PNG로 생성/캐시해 반환.
+- `/media/{*path}`: 기존 Range 스트리밍을 그대로 사용해 `<video>`/`<audio>` 스크럽 재생을 지원하고, mov/webm/mp3/m4a/flac 등 미디어 MIME 타입을 보강했다.
+- GUI는 같은 `preview_info` API의 `preview_url`/`thumbnail_url`과 메타 필드를 그대로 사용하므로 GUI와 API가 같은 자산 미리보기 개념을 공유한다.
+
+## 3. 전후 스크린샷 증거
+
+- 전: `evidence/screenshots/before-media-pool.png` — 기존 main `dist/web`, 썸네일·소스 모니터 없음(텍스트 카드만).
+- 후(영상 호버 재생 + 소스 모니터): `evidence/screenshots/after-media-pool.png`
+- 후(오디오 선택: 파형 + `<audio controls>` + 메타): `evidence/screenshots/after-media-pool-audio.png`
+
+브라우저 실측(실제 headless 서버 + Chromium):
+
+| 항목 | 결과 |
+|---|---|
+| 미디어 카드/썸네일 로드 | 5개 카드, 5개 썸네일 로드 완료 |
+| 영상 호버 재생 | 호버 카드 `<video>` `paused=false`, `readyState=4`, `currentTime` 증가 |
+| 동시 재생 제한 | 소스 모니터 재생 중 다른 카드 호버 시 총 2개 video 중 재생 1개, 소스 모니터 `paused=true` |
+| 오디오 선택 | `<audio data-media-preview>` 존재, 파형 이미지 로드 완료, `3:00 · 48.0kHz 스테레오 · 오디오 있음` |
+| 인스펙터 연동 | `소스 미리보기 · 0:06 · 1920×1080 · 오디오 있음` 표시 |
+
+## 4. API 실측 증거 (`evidence/api-e2e.json`)
+
+- `video_preview_info`: `1920×1080`, `fps=24/1`, `has_audio=true`, `audio_channels=2`, `audio_sample_rate=48000`, `duration_seconds=6.625`.
+- `audio_preview_info`: `media_kind=audio`, `duration_seconds=180.76`, `audio_sample_rate=48000`, `has_audio=true`.
+- 썸네일 캐시: 첫 요청 `62.88ms`(73,801 bytes PNG), 두 번째 요청 `2.06ms` 동일 바이트, 캐시 파일 2개 생성 확인.
+- Range 재생: `/media/...` `206 Partial Content`, `Content-Range: bytes 0-1023/2482787`, `Content-Type: video/mp4`.
+- 알 수 없는 자산: `404`.
+
+## 5. 전수 테스트·게이트
+
+- `npm run check`: **0 errors**, 기존 경고 10 (신규 경고 0).
+- `npx vitest run src`: **24 files / 153 passed / 0 failed** (신규 `mediaPreview.test.ts` 5건 포함).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,414 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **59 passed / 0 failed**.
+- `cargo test --workspace --locked --offline` (engine): **173 passed / 0 failed** (54 test binaries, doc-tests 포함).
+- `npm run build:web`: 성공.
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **27Gi**(≥6Gi), `/Volumes/montacut-vol` 여유 **5.5Gi**.
+
+---
+
 # 몬타컷 미리보기 재생 사운드 무음 수정 보고서 (2026-12-22)
 
 - 작업: 맥2 전용 / 브랜치 `fix/monta-preview-audio-silent` / 기준 main `dcb23a5` (6986b67 이후, main 직접 수정·push 없음)

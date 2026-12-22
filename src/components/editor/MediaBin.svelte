@@ -3,10 +3,18 @@
     assetDurationFrames,
     normalizeSourceRangeToAssetGrid,
   } from '../../lib/editor/sourceEditIntents';
-  import { formatTimecode, makeTimeRange } from '../../lib/editor/timelineMath';
-  import type { JsonFps, JsonMediaAsset, JsonProject } from '../../lib/editor/types';
+  import { makeTimeRange } from '../../lib/editor/timelineMath';
+  import type { AssetPreviewInfo, JsonFps, JsonMediaAsset, JsonProject } from '../../lib/editor/types';
   import { reconcileAssetStatus } from '../../lib/editor/audioAlign';
   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
+  import { fetchAssetPreviewInfo } from '../../lib/editor/api';
+  import {
+    buildAssetPreviewMeta,
+    buildAssetThumbnailUrl,
+    canHoverPreview,
+    fallbackAssetDurationLabel,
+    pauseOtherMediaPreviews,
+  } from '../../lib/editor/mediaPreview';
 
   interface Props {
     project: JsonProject;
@@ -26,6 +34,10 @@
     onSoundAlign?: (clipIds: string[]) => void;
     onImportPaths?: (paths: string[]) => void;
     onImportDialog?: () => void;
+    /** Timeline transport state: hover previews stay paused while timeline plays. */
+    isPlaying?: boolean;
+    /** Called when a user starts source-monitor playback so timeline audio can stop. */
+    onPreviewPlaybackStart?: () => void;
   }
 
   let {
@@ -43,6 +55,8 @@
     onSoundAlign,
     onImportPaths,
     onImportDialog,
+    isPlaying = false,
+    onPreviewPlaybackStart,
   }: Props = $props();
 
   let importInputEl = $state<HTMLInputElement | null>(null);
@@ -99,6 +113,76 @@
         )
       : false
   );
+
+  let previewInfo = $state<Record<string, AssetPreviewInfo>>({});
+  let previewErrors = $state<Record<string, string>>({});
+  let hoveredAssetId = $state<string | null>(null);
+  const previewRequested = new Set<string>();
+
+  const selectedPreviewInfo = $derived(
+    selectedAsset ? previewInfo[selectedAsset.asset_id] : undefined
+  );
+
+  async function loadPreviewInfos(assets: JsonMediaAsset[]) {
+    const pending = assets.filter(
+      (a) =>
+        !previewInfo[a.asset_id] &&
+        !previewErrors[a.asset_id] &&
+        !previewRequested.has(a.asset_id)
+    );
+    if (pending.length === 0) return;
+    for (const asset of pending) previewRequested.add(asset.asset_id);
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < pending.length) {
+        const asset = pending[cursor++];
+        try {
+          const info = await fetchAssetPreviewInfo(asset.asset_id);
+          previewInfo = { ...previewInfo, [asset.asset_id]: info };
+        } catch (err) {
+          previewRequested.delete(asset.asset_id);
+          previewErrors = {
+            ...previewErrors,
+            [asset.asset_id]: err instanceof Error ? err.message : '미리보기 정보 오류',
+          };
+        }
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(4, pending.length) }, () => worker())
+    );
+  }
+
+  $effect(() => {
+    const assets = project.assets;
+    void loadPreviewInfos(assets);
+  });
+
+  function autoplayHoverVideo(node: HTMLVideoElement) {
+    const tryPlay = () => {
+      if (!node.paused) return;
+      node.muted = true;
+      void node.play().catch(() => {});
+    };
+    node.addEventListener('loadeddata', tryPlay);
+    node.addEventListener('canplay', tryPlay);
+    tryPlay();
+    return {
+      destroy() {
+        node.removeEventListener('loadeddata', tryPlay);
+        node.removeEventListener('canplay', tryPlay);
+        node.pause();
+      },
+    };
+  }
+
+  function handleAssetEnter(asset: JsonMediaAsset) {
+    hoveredAssetId = asset.asset_id;
+  }
+
+  function handleAssetLeave(asset: JsonMediaAsset) {
+    if (hoveredAssetId === asset.asset_id) hoveredAssetId = null;
+  }
 
   const roles = $derived(
     Array.from(new Set(project.assets.map((a) => a.role))).sort()
@@ -327,23 +411,78 @@
         class:quarantined={asset.pool_status !== 'active_valid'}
         class:offline={asset.status !== 'online'}
         draggable="true"
+        data-testid="asset-card"
+        data-asset-id={asset.asset_id}
         ondragstart={(e) => handleDragStart(e, asset)}
         onclick={() => selectAsset(asset)}
         oncontextmenu={(e) => openAssetContextMenu(e, asset)}
+        onpointerenter={() => handleAssetEnter(asset)}
+        onpointerleave={() => handleAssetLeave(asset)}
       >
-        <div class="asset-top">
-          <span class="asset-id">{asset.asset_id}</span>
-          <span class="badge kind">{asset.media_kind}</span>
-          <span class="badge role">{asset.role}</span>
-        </div>
-        <div class="asset-meta">
-          <span class="status-pill" class:warn={asset.status !== 'online'}>
-            {reconcileAssetStatus(asset.status, []).label}
-          </span>
-          <span class="pool-pill" class:isolated={asset.pool_status !== 'active_valid'}>
-            {asset.pool_status}
-          </span>
-          <span class="dur">{formatTimecode(asset.duration.num, fps)}</span>
+        <div class="asset-card-row">
+          <div class="asset-thumb">
+            {#if hoveredAssetId === asset.asset_id && canHoverPreview(asset, previewInfo[asset.asset_id], isPlaying)}
+              <video
+                class="thumb-media"
+                data-media-preview
+                src={previewInfo[asset.asset_id].preview_url}
+                muted
+                autoplay
+                loop
+                playsinline
+                preload="metadata"
+                use:autoplayHoverVideo
+                onplay={(e) => pauseOtherMediaPreviews(e.currentTarget)}
+              >
+                <track kind="captions" />
+              </video>
+            {:else}
+              <img
+                class="thumb-media"
+                src={buildAssetThumbnailUrl(asset.asset_id)}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
+            {/if}
+            <span class="thumb-dur">
+              {previewInfo[asset.asset_id]
+                ? buildAssetPreviewMeta(previewInfo[asset.asset_id]).duration
+                : fallbackAssetDurationLabel(asset, fps)}
+            </span>
+            {#if asset.media_kind === 'video'}
+              <span class="thumb-play" aria-hidden="true">▶</span>
+            {:else if asset.media_kind === 'audio'}
+              <span class="thumb-play" aria-hidden="true">♪</span>
+            {/if}
+          </div>
+          <div class="asset-body">
+            <div class="asset-top">
+              <span class="asset-id">{asset.asset_id}</span>
+              <span class="badge kind">{asset.media_kind}</span>
+            </div>
+            <div class="asset-meta">
+              <span class="badge role">{asset.role}</span>
+              <span class="status-pill" class:warn={asset.status !== 'online'}>
+                {reconcileAssetStatus(asset.status, []).label}
+              </span>
+              {#if asset.pool_status !== 'active_valid'}
+                <span class="pool-pill isolated">{asset.pool_status}</span>
+              {/if}
+            </div>
+            <div class="asset-meta preview-meta-line" data-testid="asset-preview-meta">
+              {#if previewInfo[asset.asset_id]}
+                <span class="dur">{buildAssetPreviewMeta(previewInfo[asset.asset_id]).duration}</span>
+                <span class="res">{buildAssetPreviewMeta(previewInfo[asset.asset_id]).resolution}</span>
+                <span class="audio-badge" class:off={!previewInfo[asset.asset_id].has_audio}>
+                  {previewInfo[asset.asset_id].has_audio ? '🔊 오디오' : '🔇 무음'}
+                </span>
+              {:else}
+                <span class="dur">{fallbackAssetDurationLabel(asset, fps)}</span>
+                <span class="res">정보 불러오는 중…</span>
+              {/if}
+            </div>
+          </div>
         </div>
       </button>
     {/each}
@@ -376,6 +515,71 @@
 
   {#if selectedAsset}
     <section class="source-inspector">
+      <div class="source-preview" data-testid="source-monitor">
+        <div class="source-preview-head">
+          <strong>소스 미리보기</strong>
+          {#if selectedPreviewInfo}
+            <span class="preview-dims">{buildAssetPreviewMeta(selectedPreviewInfo).resolution}</span>
+          {/if}
+        </div>
+        {#if selectedPreviewInfo}
+          <div class="source-stage">
+            {#if selectedAsset.media_kind === 'video'}
+              <video
+                class="source-media"
+                data-media-preview
+                src={selectedPreviewInfo.preview_url}
+                controls
+                preload="metadata"
+                playsinline
+                onplay={(e) => {
+                  pauseOtherMediaPreviews(e.currentTarget);
+                  onPreviewPlaybackStart?.();
+                }}
+              >
+                <track kind="captions" />
+              </video>
+            {:else if selectedAsset.media_kind === 'audio'}
+              <img
+                class="source-wave"
+                src={selectedPreviewInfo.thumbnail_url}
+                alt="오디오 파형"
+              />
+              <audio
+                class="source-audio"
+                data-media-preview
+                src={selectedPreviewInfo.preview_url}
+                controls
+                preload="metadata"
+                onplay={(e) => {
+                  pauseOtherMediaPreviews(e.currentTarget);
+                  onPreviewPlaybackStart?.();
+                }}
+              ></audio>
+            {:else if selectedAsset.media_kind === 'image'}
+              <img
+                class="source-media source-image"
+                src={selectedPreviewInfo.preview_url}
+                alt={selectedAsset.asset_id}
+              />
+            {:else}
+              <div class="preview-loading">자막 미리보기 없음</div>
+            {/if}
+          </div>
+          <div class="preview-meta" data-testid="source-preview-meta">
+            <span>{buildAssetPreviewMeta(selectedPreviewInfo).duration}</span>
+            <span>{buildAssetPreviewMeta(selectedPreviewInfo).resolution}</span>
+            <span>{buildAssetPreviewMeta(selectedPreviewInfo).audio}</span>
+            {#if buildAssetPreviewMeta(selectedPreviewInfo).fps}
+              <span>{buildAssetPreviewMeta(selectedPreviewInfo).fps}</span>
+            {/if}
+          </div>
+        {:else if previewErrors[selectedAsset.asset_id]}
+          <div class="preview-error" role="status">미리보기 정보를 불러오지 못했습니다</div>
+        {:else}
+          <div class="preview-loading">미리보기 정보 불러오는 중…</div>
+        {/if}
+      </div>
       <div class="source-title">
         <strong>{selectedAsset.asset_id}</strong>
         <code class="sha">{selectedAsset.content_sha256.slice(0, 19)}</code>
@@ -561,7 +765,7 @@
   }
   .asset-list {
     flex: 1;
-    min-height: 0;
+    min-height: 96px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -572,13 +776,71 @@
     background: #192130;
     border: 1px solid #2a364b;
     border-radius: 6px;
-    padding: 7px 8px;
+    padding: 5px 6px;
     color: #e2e8f0;
     cursor: pointer;
   }
   .asset-card.selected {
     border-color: #60a5fa;
     background: #1d2a40;
+  }
+  .asset-card-row {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+    min-width: 0;
+  }
+  .asset-thumb {
+    position: relative;
+    flex: 0 0 74px;
+    width: 74px;
+    height: 46px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #0b1018;
+    border: 1px solid #2a364b;
+  }
+  .thumb-media {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .thumb-dur {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    padding: 0 3px;
+    border-radius: 3px;
+    background: rgba(4, 8, 14, 0.82);
+    color: #e2e8f0;
+    font-size: 9px;
+    line-height: 14px;
+  }
+  .thumb-play {
+    position: absolute;
+    left: 3px;
+    top: 2px;
+    font-size: 9px;
+    color: #bfdbfe;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  }
+  .asset-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .preview-meta-line {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .audio-badge {
+    color: #86efac;
+  }
+  .audio-badge.off {
+    color: #94a3b8;
   }
   .asset-card.quarantined {
     opacity: 0.72;
@@ -637,6 +899,67 @@
     flex-direction: column;
     gap: 6px;
     font-size: 11px;
+  }
+  .source-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+    border-radius: 6px;
+    background: #101622;
+    border: 1px solid #263042;
+  }
+  .source-preview-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    color: #cbd5e1;
+  }
+  .preview-dims {
+    font-size: 10px;
+    color: #94a3b8;
+  }
+  .source-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #060a10;
+  }
+  .source-media {
+    width: 100%;
+    max-height: 80px;
+    object-fit: contain;
+    display: block;
+    background: #060a10;
+  }
+  .source-wave {
+    width: 100%;
+    height: 38px;
+    object-fit: cover;
+    display: block;
+  }
+  .source-audio {
+    width: 100%;
+    height: 28px;
+  }
+  .preview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 10px;
+    color: #94a3b8;
+  }
+  .preview-loading,
+  .preview-error {
+    font-size: 10px;
+    color: #94a3b8;
+    padding: 4px 0;
+  }
+  .preview-error {
+    color: #fca5a5;
   }
   .source-title {
     display: flex;
