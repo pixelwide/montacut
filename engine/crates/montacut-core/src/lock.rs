@@ -1122,6 +1122,9 @@ fn check_speed_and_output_and_gaps(
 
     // Remaining structural checks from validate_project
     for v in validate_project(after) {
+        if v.kind.is_output_gate_only() {
+            continue;
+        }
         if let Some(code) = v.kind.conflict_code() {
             let mut d = empty_detail();
             d.suggested_resolutions = vec![v.path];

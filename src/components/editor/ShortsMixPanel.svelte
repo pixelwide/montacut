@@ -346,7 +346,7 @@
 
   {#if hasGuideTracks}
     <div class="guide-lock-banner">
-      가이드 트랙(VocalGuide/MrGuide) 및 원본 비디오 임베드 오디오는 믹스·렌더 출력에서 항상 차단됩니다.
+      가이드 트랙(VocalGuide/MrGuide)과 가이드 역할 오디오는 믹스·렌더 출력에서 자동 제외됩니다.
     </div>
   {/if}
 

@@ -106,7 +106,10 @@ pub fn parse_project_value_with_version_gate(
     let migrated = migrate_0_2_0_to_0_2_1(val)?;
     let project: Project =
         serde_json::from_value(migrated).map_err(|e| MigrateError::InvalidJson(e.to_string()))?;
-    let violations = validate_project(&project);
+    let violations: Vec<_> = validate_project(&project)
+        .into_iter()
+        .filter(|v| !v.kind.is_output_gate_only())
+        .collect();
     if !violations.is_empty() {
         return Err(MigrateError::ValidationFailed(
             violations

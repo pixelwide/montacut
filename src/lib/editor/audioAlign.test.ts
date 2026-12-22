@@ -44,6 +44,11 @@ describe('astra improvements', () => {
 });
 
 describe('friendlyConflictMessage UI-UX coverage', () => {
+  it('explains guide audio leak as output-gate auto-exclusion', () => {
+    const guide = friendlyConflictMessage('CONFLICT_GUIDE_AUDIO_LEAK');
+    expect(guide).toContain('자동 제외');
+    expect(guide).not.toContain('출력을 끄세요');
+  });
   it('explains gap/duration and source shortage conflicts without raw codes', () => {
     const gap = friendlyConflictMessage('CONFLICT_GAP_OR_DURATION');
     expect(gap).toContain('길이');

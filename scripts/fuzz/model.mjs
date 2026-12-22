@@ -561,17 +561,8 @@ function checkOutputPolicy(project, out) {
       pushViolation(out, 'output_policy', `${base}/speed`, 'unapproved speed change');
     }
     if (!track || !asset) continue;
-    if (
-      isAudioTrackKind(track.kind) &&
-      track.export_enabled &&
-      !track.muted &&
-      !isGuideTrackKind(track.kind) &&
-      asset.role !== 'vocal_guide' &&
-      asset.role !== 'mr_guide' &&
-      !policy.allowed_audio_roles.includes(asset.role)
-    ) {
-      pushViolation(out, 'output_policy', `${base}/asset_id`, `audio role ${asset.role} not allowed`);
-    }
+    // Guide/audio-role output policy is enforced by the output gate, not by
+    // edit commands, so it is not an edit-time invariant violation here.
   }
 }
 

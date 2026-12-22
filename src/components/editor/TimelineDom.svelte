@@ -1330,7 +1330,7 @@
           </div>
           <div class="th-badges">
             {#if isGuideTrack(track)}
-              <span class="badge blocked" title="가이드 트랙 출력 차단">가이드</span>
+              <span class="badge blocked" title="가이드 트랙은 출력에서 자동 제외">가이드</span>
             {:else}
               <button
                 type="button"

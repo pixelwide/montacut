@@ -146,7 +146,7 @@ export function friendlyConflictMessage(code: string): string {
     CONFLICT_RIPPLE_BLOCKED: '뒤따르는 클립이 잠겨 있어 밀 수 없습니다. 잠금을 해제하세요.',
     CONFLICT_UNAPPROVED_SPEED: '허용되지 않은 배속입니다. 허용 배속 중에서 고르세요.',
     CONFLICT_UNUSABLE_OR_ISOLATED: '격리되었거나 사용할 수 없는 소재입니다. 미디어 풀에서 승격하거나 다시 연결하세요.',
-    CONFLICT_GUIDE_AUDIO_LEAK: '가이드 오디오가 출력에 섞입니다. 가이드 트랙 출력을 끄세요.',
+    CONFLICT_GUIDE_AUDIO_LEAK: '가이드/허용되지 않은 오디오 역할이 출력 게이트에서 확인됩니다. 가이드 트랙은 출력에서 자동 제외됩니다.',
   };
   return map[code] ?? `적용할 수 없습니다 (${code}). 위치와 잠금을 확인하세요.`;
 }
