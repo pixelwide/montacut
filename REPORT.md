@@ -1,3 +1,55 @@
+# 몬타컷 Cmd+Z·Cmd+Q 무반응 재현·최소 수정 보고서 (아스트라31 p15, 2026-12-22)
+
+- 작업: 맥2 전용 / 브랜치 `fix/monta-cmdz-cmdq` / 기준 원격 main `6986b67ccdcedea2094d4adcde051505231af01d` (main 직접 수정·push 없음)
+- 작업 위치: `~/cb-work/monta-cmdz-cmdq-fix` / 테스트 소재: `~/cb-work/mv-test-media/`만 사용
+- 산출물: `desktop/src/platform_window.rs`, `tests/gui-hand-fix.test.mjs`, `REPORT.md`
+
+## 1. 재현: 실제 포커스·키 입력 전달 확인 (자동화 한계와 앱 결함 분리)
+
+맥2 콘솔은 화면 잠금 상태(`CGSSessionScreenIsLocked=1`, `frontmost=loginwindow`)라 NSApp이 활성화되지 못했다. 실제 네이티브 앱(기준 바이너리)을 띄우면 창(1480×952)과 WKWebView first responder는 정상 생성되고 마우스/버튼·구간 드래그는 동작하지만, AppKit 상태는 `NSApp.isActive=0`, `keyWindow=nil`, `mainWindow=nil`이었다. 이 상태에서는 HID 키 이벤트가 loginwindow로 가므로 Cmd+Z/Cmd+Q가 앱에 전달되지 않는다(자동화 입력 한계).
+
+같은 기준 바이너리에 AppKit `NSEvent`를 메인 창 first responder(WryWebView)로 직접 주입해 DOM까지의 전달을 분리 확인했다.
+- DOM `keydown` 수신: Cmd+Z `{code:"KeyZ", key:"z", meta:true}`, Cmd+Q `{code:"KeyQ", key:"q", meta:true}` — 둘 다 정상 수신.
+- 기준 바이너리: Cmd+Z로 rev 4→3(클립 6→5) Undo, Cmd+Q로 `POST /api/quit` 후 프로세스 정상 종료(exit 0). 즉 JS/Rust 단축키 처리 자체는 정상이고, **네이티브 앱 활성화/키 윈도우 경로**가 공통 차단 지점이다.
+
+원인: `desktop/src/platform_window.rs`의 `activate_app`이 macOS 14+에서 무시되는 `activateIgnoringOtherApps:`와 `activateWithOptions:3`(IgnoringOtherApps 플래그)에 의존했다. 스크립트/터미널에서 실행하면 앱이 비활성·키 윈도우 없음 상태로 남을 수 있고, 이때 창 클릭은 들어와도 Cmd+Z/Cmd+Q 같은 키 입력은 이전 앱으로 간다.
+
+## 2. 최소 수정
+
+- `desktop/src/platform_window.rs` (macOS `activate_app`):
+  1. macOS 14+에서 `-[NSApplication activate]`를 `respondsToSelector`로 확인해 호출하고, 이전 OS만 `activateIgnoringOtherApps:YES` 폴백.
+  2. `NSRunningApplication activateWithOptions:`를 `1`(AllWindows)로 변경(폐기된 IgnoringOtherApps 플래그 제거).
+  3. `makeKeyAndOrderFront:` 뒤 `makeKeyWindow`로 메인 창 키 상태를 명시.
+- `tests/gui-hand-fix.test.mjs`: 위 네이티브 활성화 경로 회귀 테스트 1건 추가.
+
+## 3. 수정 후 검증 (Cmd+Z·Cmd+Q 독립 판정 + 저장 안전성)
+
+### 3.1 네이티브 앱 (수정 바이너리, 실제 AppKit NSEvent → WKWebView)
+| 항목 | 결과 |
+|---|---|
+| Cmd+Z | rev 4→3, 클립 6→5, `can_redo=true` — PASS |
+| Cmd+Shift+Z | rev 3→4, 클립 5→6, `can_redo=false` — PASS |
+| Cmd+Q (미저장 변경 `dirty=true`, rev=6·클립 8) | `POST /api/quit` 경유 정상 종료(exit code 0, signal null) — PASS |
+| 저장 안전성 | 종료 후 동일 store 재기동: rev=6·클립 8·state_hash 동일(`sha256:baf35029…`) — 미저장 편집 유실 0, PASS |
+
+원시 증거: `evidence/native-fixed-verify.json`, `evidence/fixed-sha256.txt`.
+
+### 3.2 Chrome GUI 표면 (고정 바이너리 + 실제 DOM/키/포인터, CDP)
+- 단축키: Cmd+Z rev 4→3(`Undo → rev=3`), Cmd+Shift+Z 3→4(`Redo → rev=4`), Cmd+S `dirty=false`, Cmd+Q `POST /api/quit` 확인 — PASS. (`evidence/fixed-chrome.json`)
+- 회귀: 눈금자 클릭 seek 60f → 분할 버튼 rev 1·클립 3 → Undo 버튼 rev 0·클립 2 → Redo 버튼 rev 1·클립 3 → 재생 버튼 `running=true`·일시정지 `running=false` → 파일 메뉴 저장 `dirty=false` → 저장소 재개 `reopen_ok=true`, state_hash·rev·클립 수 일치 — PASS. (`evidence/fixed-regression.json`)
+
+## 4. 테스트·게이트
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,413 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **57 passed / 0 failed** (lib 40 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 중단 전까지 **130 passed / 0 failed**, `htp_46cuts_readonly`는 외부 `/Volumes/HDD1` 소재 읽기에서 300초 상한 초과(변경 범위 밖 환경 지연).
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **41Gi** (≥6Gi), `/Volumes/montacut-vol` **8.4Gi**.
+
+---
+
 # 몬타컷 트랙 영역 선택 편집 보고서
 
 - 작업: 맥2 / 브랜치 `feat/monta-range-select` / 기준 main `99b3680` (main 직접 수정·push 없음)

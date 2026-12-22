@@ -69,14 +69,29 @@ pub fn activate_app(window: &Window, detached: Option<&Window>, detached_visible
             let app: *mut AnyObject = objc2::msg_send![app_cls, sharedApplication];
             if !app.is_null() {
                 let _: objc2::runtime::Bool = objc2::msg_send![app, setActivationPolicy: 0_isize];
-                let _: () =
-                    objc2::msg_send![app, activateIgnoringOtherApps: objc2::runtime::Bool::YES];
+                // macOS 14+ ignores activateIgnoringOtherApps and uses cooperative
+                // activation via -[NSApplication activate]. Without this, an app
+                // launched from a script/terminal can stay non-active with no key
+                // window, so mouse clicks arrive while Cmd+Z/Cmd+Q go elsewhere.
+                let activate_sel = objc2::sel!(activate);
+                let responds: objc2::runtime::Bool =
+                    objc2::msg_send![app, respondsToSelector: activate_sel];
+                if responds.as_bool() {
+                    let _: () = objc2::msg_send![app, activate];
+                } else {
+                    let _: () = objc2::msg_send![
+                        app,
+                        activateIgnoringOtherApps: objc2::runtime::Bool::YES
+                    ];
+                }
             }
         }
         if let Some(ra_cls) = objc2::runtime::AnyClass::get(c"NSRunningApplication") {
             let cur: *mut AnyObject = objc2::msg_send![ra_cls, currentApplication];
             if !cur.is_null() {
-                let _: objc2::runtime::Bool = objc2::msg_send![cur, activateWithOptions: 3_usize];
+                // NSApplicationActivateAllWindows (1); the deprecated
+                // IgnoringOtherApps flag (2) has no effect on macOS 14+.
+                let _: objc2::runtime::Bool = objc2::msg_send![cur, activateWithOptions: 1_usize];
             }
         }
         let ns_win = window.ns_window() as *mut AnyObject;
@@ -84,6 +99,7 @@ pub fn activate_app(window: &Window, detached: Option<&Window>, detached_visible
             let _: () = objc2::msg_send![ns_win, orderFrontRegardless];
             let _: () =
                 objc2::msg_send![ns_win, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
+            let _: () = objc2::msg_send![ns_win, makeKeyWindow];
         }
         // Keep the detached preview visible above the main editor window. Ordering it
         // after the main window (without making it key) prevents the large editor

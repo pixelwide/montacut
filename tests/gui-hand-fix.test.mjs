@@ -47,3 +47,11 @@ test('blocked pre-render gate still enters local export modal from header and to
   assert.match(modal, /\{#if open\}[\s\S]*?data-testid="export-modal"/);
   assert.match(modal, /preRenderGate\.ok \? 'PASS' : 'BLOCKED'/);
 });
+test('macOS native activation uses NSApp.activate on macOS 14+ and makes main window key', () => {
+  const pw = read('desktop/src/platform_window.rs');
+  assert.match(pw, /sel!\(activate\)/);
+  assert.match(pw, /respondsToSelector: activate_sel/);
+  assert.match(pw, /msg_send!\[app, activate\]/);
+  assert.match(pw, /activateWithOptions: 1_usize/);
+  assert.match(pw, /makeKeyWindow/);
+});
