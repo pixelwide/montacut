@@ -1458,31 +1458,6 @@ pub fn execute_manual_on_clone(
                         None,
                     ));
                 }
-                Some(TrackKind::AudioVocalGuide) | Some(TrackKind::AudioMrGuide) if !*muted => {
-                    return Ok(reject_diag(
-                        pre_impact,
-                        ConflictCode::GuideAudioLeak,
-                        Some(clip_start),
-                        Some(clip_id.clone()),
-                        None,
-                    ));
-                }
-                Some(TrackKind::VideoPrimary) | Some(TrackKind::VideoOverlay)
-                    if !*muted
-                        && !after
-                            .timeline
-                            .sequence
-                            .output_policy
-                            .embedded_audio_allowed =>
-                {
-                    return Ok(reject_diag(
-                        pre_impact,
-                        ConflictCode::GuideAudioLeak,
-                        Some(clip_start),
-                        Some(clip_id.clone()),
-                        None,
-                    ));
-                }
                 _ => {}
             }
             if !*muted
@@ -1499,6 +1474,7 @@ pub fn execute_manual_on_clone(
                     .find(|a| a.asset_id == asset_id)
                     .map(|a| a.role);
                 if let Some(role) = asset_role
+                    && !role.is_guide_audio()
                     && !after
                         .timeline
                         .sequence

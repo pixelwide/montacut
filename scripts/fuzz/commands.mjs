@@ -691,15 +691,21 @@ export function applyRawCommand(project, cmd, newRev) {
         return reject('LOCK_VIOLATION', 'audio mix not allowed on master/subtitle track');
       }
       const muted = Boolean(cmd.muted);
-      if ((track.kind === 'audio_vocal_guide' || track.kind === 'audio_mr_guide') && !muted) {
-        return reject('GUIDE_AUDIO_LEAK', 'guide track audio must stay muted');
-      }
-      if (isVideoTrackKind(track.kind) && !muted && !project.timeline.sequence.output_policy.embedded_audio_allowed) {
-        return reject('GUIDE_AUDIO_LEAK', 'embedded video audio is not allowed');
-      }
-      if (!muted && isAudioTrackKind(track.kind) && track.export_enabled && !track.muted) {
+      if (
+        !muted &&
+        isAudioTrackKind(track.kind) &&
+        track.kind !== 'audio_vocal_guide' &&
+        track.kind !== 'audio_mr_guide' &&
+        track.export_enabled &&
+        !track.muted
+      ) {
         const asset = findAsset(project, clip.asset_id);
-        if (asset && !project.timeline.sequence.output_policy.allowed_audio_roles.includes(asset.role)) {
+        if (
+          asset &&
+          asset.role !== 'vocal_guide' &&
+          asset.role !== 'mr_guide' &&
+          !project.timeline.sequence.output_policy.allowed_audio_roles.includes(asset.role)
+        ) {
           return reject('GUIDE_AUDIO_LEAK', 'audio role not allowed');
         }
       }

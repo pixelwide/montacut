@@ -19,7 +19,7 @@ use montacut_media::verify::{
     VerifyRenderConfig, VerifyRenderReport, extract_wav_pcm_bytes, verify_render_pair,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
@@ -228,15 +228,43 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
     None
 }
 
-/// Resolves master audio WAV when present (`AudioMaster`), or renders a deterministic multi-track
-/// preview WAV mix (`AudioDialogue`/`AudioSfx`/`AudioBgm` with gain+fade) for Shorts playback,
-/// strictly excluding guide tracks (`AudioVocalGuide`/`AudioMrGuide`).
+fn project_has_preview_guide(project: &Project) -> bool {
+    let tracks: BTreeMap<&str, &montacut_ir::model::Track> = project
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| (t.track_id.as_str(), t))
+        .collect();
+    project.timeline.clips.iter().any(|clip| {
+        let Some(track) = tracks.get(clip.track_id.as_str()) else {
+            return false;
+        };
+        if track.muted {
+            return false;
+        }
+        let asset = project
+            .assets
+            .iter()
+            .find(|a| a.asset_id == clip.asset_id && a.media_kind == MediaKind::Audio);
+        asset.is_some_and(|a| {
+            !a.rel_path.trim().is_empty()
+                && (track.kind.is_guide_audio() || a.role.is_guide_audio())
+        })
+    })
+}
+
+/// Resolves master audio WAV when present (`AudioMaster`) with no guide stems, or renders a
+/// deterministic multi-track preview WAV mix (master/dialogue/SFX/BGM plus preview-only guide
+/// tracks and guide-role assets) for playback. Guide stems are audible here and auto-excluded
+/// from exports.
 pub fn resolve_preview_audio_wav(
     project: &Project,
     media_root: Option<&Path>,
     cache_dir: &Path,
 ) -> Option<PathBuf> {
-    if let Some(master) = resolve_master_audio_wav(project, media_root) {
+    if !project_has_preview_guide(project)
+        && let Some(master) = resolve_master_audio_wav(project, media_root)
+    {
         return Some(master);
     }
 
@@ -248,22 +276,36 @@ pub fn resolve_preview_audio_wav(
         .ok()
         .filter(|&n| n > 0)? as usize;
 
-    let exported_mix_tracks: BTreeSet<&str> = project
+    let tracks_by_id: BTreeMap<&str, &montacut_ir::model::Track> = project
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| (t.track_id.as_str(), t))
+        .collect();
+    let preview_tracks: BTreeSet<&str> = project
         .timeline
         .tracks
         .iter()
         .filter(|t| {
+            if t.muted {
+                return false;
+            }
+            if t.kind.is_guide_audio() {
+                return true;
+            }
             t.export_enabled
-                && !t.muted
                 && matches!(
                     t.kind,
-                    TrackKind::AudioDialogue | TrackKind::AudioSfx | TrackKind::AudioBgm
+                    TrackKind::AudioMaster
+                        | TrackKind::AudioDialogue
+                        | TrackKind::AudioSfx
+                        | TrackKind::AudioBgm
                 )
         })
         .map(|t| t.track_id.as_str())
         .collect();
 
-    if exported_mix_tracks.is_empty() {
+    if preview_tracks.is_empty() {
         return None;
     }
 
@@ -271,17 +313,25 @@ pub fn resolve_preview_audio_wav(
     let mut mixed_any = false;
 
     for clip in &project.timeline.clips {
-        if clip.audio_link.muted || !exported_mix_tracks.contains(clip.track_id.as_str()) {
+        if !preview_tracks.contains(clip.track_id.as_str()) {
             continue;
         }
+        let track_kind = tracks_by_id
+            .get(clip.track_id.as_str())
+            .map(|t| t.kind)
+            .unwrap_or(TrackKind::AudioBgm);
         let Some(asset) = project.assets.iter().find(|a| {
             a.asset_id == clip.asset_id
                 && a.media_kind == MediaKind::Audio
-                && !matches!(a.role, AssetRole::VocalGuide | AssetRole::MrGuide)
-                && seq.output_policy.allowed_audio_roles.contains(&a.role)
+                && (a.role.is_guide_audio()
+                    || seq.output_policy.allowed_audio_roles.contains(&a.role))
         }) else {
             continue;
         };
+        let is_guide = track_kind.is_guide_audio() || asset.role.is_guide_audio();
+        if clip.audio_link.muted && !is_guide && track_kind != TrackKind::AudioMaster {
+            continue;
+        }
         if asset.rel_path.trim().is_empty() {
             continue;
         }
@@ -1623,6 +1673,121 @@ mod tests {
             },
         };
         (proj, base)
+    }
+
+    fn write_test_tone_wav(path: &Path, hz: f64, seconds: f64) {
+        let sr = 48_000u32;
+        let frames = (seconds * sr as f64).round() as usize;
+        let mut data = Vec::with_capacity(frames * 4);
+        for i in 0..frames {
+            let t = i as f64 / sr as f64;
+            let s = ((2.0 * std::f64::consts::PI * hz * t).sin() * 0.4 * 32767.0) as i16;
+            data.extend_from_slice(&s.to_le_bytes());
+            data.extend_from_slice(&s.to_le_bytes());
+        }
+        let mut wav = Vec::with_capacity(44 + data.len());
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&((36 + data.len()) as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&sr.to_le_bytes());
+        wav.extend_from_slice(&(sr * 4).to_le_bytes());
+        wav.extend_from_slice(&4u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(&data);
+        std::fs::write(path, wav).unwrap();
+    }
+
+    #[test]
+    fn preview_mix_includes_guide_audio_with_master() {
+        let (mut proj, base) = test_project_for_audio_and_cuts();
+        let media = base.join("media");
+        let cache = base.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        write_test_tone_wav(&media.join("audio/original_30s.wav"), 440.0, 2.0);
+        write_test_tone_wav(&media.join("audio/vocal_30s.wav"), 880.0, 2.0);
+        // Preview-only guide track (export disabled) with a muted clip flag still audible in preview.
+        proj.timeline
+            .tracks
+            .iter_mut()
+            .find(|t| t.track_id == "trk_a_vocal")
+            .unwrap()
+            .export_enabled = false;
+        let guide_asset = proj
+            .assets
+            .iter()
+            .find(|a| a.asset_id == "vocal")
+            .unwrap()
+            .clone();
+        let guide_clip = Clip {
+            clip_id: "c_guide".into(),
+            track_id: "trk_a_vocal".into(),
+            asset_id: guide_asset.asset_id.clone(),
+            role_hint: Some(guide_asset.role),
+            sub_role_hint: None,
+            src_range: TimeRange {
+                start: RationalTime::new(0, 48_000, 1),
+                end: RationalTime::new(1_440_000, 48_000, 1),
+            },
+            tl_range: TimeRange {
+                start: RationalTime::new(0, 24, 1),
+                end: RationalTime::new(720, 24, 1),
+            },
+            speed: Speed::ONE,
+            speed_approved: true,
+            freeze_pad_frames: 0,
+            freeze_pad_approved: false,
+            transform: montacut_ir::model::Transform::identity(),
+            audio_link: montacut_ir::model::AudioLink {
+                linked_audio_clip_id: None,
+                gain_milli_db: 0,
+                muted: true,
+                l_cut_offset: RationalTime::new(0, 24, 1),
+                audio_tail_range: None,
+            },
+            sync_parent: montacut_ir::model::SyncParent {
+                parent_clip_id: None,
+                offset: RationalTime::new(0, 24, 1),
+            },
+            transition_in: None,
+            transition_out: None,
+            speed_ramp: None,
+            origin: ClipOrigin {
+                created_by: CreatedBy::Human,
+                created_at_rev: 1,
+                split_from_clip_id: None,
+            },
+        };
+        proj.timeline.clips.push(guide_clip);
+
+        let preview = resolve_preview_audio_wav(&proj, Some(&media), &cache)
+            .expect("preview mix should be generated when guide is present");
+        assert!(
+            preview.starts_with(cache.join("preview_mix")),
+            "expected preview mix WAV, got {}",
+            preview.display()
+        );
+        let (sr, channels, pcm) = montacut_media::verify::extract_wav_pcm_bytes(&preview).unwrap();
+        let stereo_pcm = if channels == 1 {
+            let mut out = Vec::with_capacity(pcm.len() * 2);
+            for sample in pcm.chunks_exact(2) {
+                out.extend_from_slice(sample);
+                out.extend_from_slice(sample);
+            }
+            out
+        } else {
+            pcm
+        };
+        let master_amp =
+            montacut_media::verify::measure_goertzel_amplitude(&stereo_pcm, sr, 440.0);
+        let guide_amp = montacut_media::verify::measure_goertzel_amplitude(&stereo_pcm, sr, 880.0);
+        assert!(master_amp > 0.02, "master 440Hz missing from preview: {master_amp}");
+        assert!(guide_amp > 0.02, "guide 880Hz missing from preview: {guide_amp}");
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

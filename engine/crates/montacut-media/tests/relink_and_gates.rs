@@ -407,7 +407,7 @@ fn gate_accepts_sha256_prefixed_hashes_and_blocks_tamper() {
 }
 
 #[test]
-fn gate_blocks_3_forbidden_audio_cases() {
+fn guide_audio_flags_are_auto_excluded_without_blocking() {
     let cache = u05_cache_root();
     let media_root = cache.join("synthetic-media/mv");
     let spec = load_mv_spec();
@@ -432,12 +432,9 @@ fn gate_blocks_3_forbidden_audio_cases() {
         .export_enabled = true;
     let m1 = scratch.join("case1.mp4");
     let w1 = scratch.join("case1.wav");
-    assert_blocked_no_outputs(
-        render_project_local(&p1, &media_root, &m1, &w1, None, opts.clone()),
-        ConflictCode::GuideAudioLeak,
-        &m1,
-        &w1,
-    );
+    render_project_local(&p1, &media_root, &m1, &w1, None, opts.clone())
+        .expect("guide export flag must auto-exclude, not block");
+    assert!(m1.exists() && w1.exists());
 
     // Case 2: trk_a_mr_guide.export_enabled = true
     let mut p2 = base.clone();
@@ -449,12 +446,9 @@ fn gate_blocks_3_forbidden_audio_cases() {
         .export_enabled = true;
     let m2 = scratch.join("case2.mp4");
     let w2 = scratch.join("case2.wav");
-    assert_blocked_no_outputs(
-        render_project_local(&p2, &media_root, &m2, &w2, None, opts.clone()),
-        ConflictCode::GuideAudioLeak,
-        &m2,
-        &w2,
-    );
+    render_project_local(&p2, &media_root, &m2, &w2, None, opts.clone())
+        .expect("mr guide export flag must auto-exclude, not block");
+    assert!(m2.exists() && w2.exists());
 
     // Case 3: primary video clip audio_link.muted = false (1760Hz embedded audio)
     let mut p3 = base;
@@ -467,12 +461,9 @@ fn gate_blocks_3_forbidden_audio_cases() {
         .muted = false;
     let m3 = scratch.join("case3.mp4");
     let w3 = scratch.join("case3.wav");
-    assert_blocked_no_outputs(
-        render_project_local(&p3, &media_root, &m3, &w3, None, opts),
-        ConflictCode::GuideAudioLeak,
-        &m3,
-        &w3,
-    );
+    render_project_local(&p3, &media_root, &m3, &w3, None, opts)
+        .expect("unmuted embedded video audio must be auto-excluded, not block");
+    assert!(m3.exists() && w3.exists());
 }
 
 #[test]

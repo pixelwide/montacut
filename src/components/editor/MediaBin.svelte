@@ -6,6 +6,7 @@
   import { formatTimecode, makeTimeRange } from '../../lib/editor/timelineMath';
   import type { JsonFps, JsonMediaAsset, JsonProject } from '../../lib/editor/types';
   import { reconcileAssetStatus } from '../../lib/editor/audioAlign';
+  import { isGuideAudioRole } from '../../lib/editor/externalDrop';
 
   interface Props {
     project: JsonProject;
@@ -146,6 +147,16 @@
       }
     }
     if (selectedAsset?.media_kind === 'audio') {
+      if (isGuideAudioRole(selectedAsset.role)) {
+        const exactKind =
+          selectedAsset.role === 'mr_guide' ? 'audio_mr_guide' : 'audio_vocal_guide';
+        const guideTr =
+          project.timeline.tracks.find((t) => t.kind === exactKind) ??
+          project.timeline.tracks.find(
+            (t) => t.kind.startsWith('audio') && t.kind.includes('guide'),
+          );
+        if (guideTr) return guideTr.track_id;
+      }
       const audioTr =
         project.timeline.tracks.find(
           (t) => t.kind.startsWith('audio') && !t.kind.includes('guide'),

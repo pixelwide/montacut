@@ -20,7 +20,7 @@ use montacut_media::proxy::generate_waveform;
 use montacut_media::recipe::{build_render_recipe, check_pre_render_gate};
 use montacut_media::relink_fs::{probe_relink_candidate, relink_asset_from_disk_with_policy, scan_project_media_on_disk};
 use serde::Serialize;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -172,8 +172,37 @@ fn unique_import_target(dir: &Path, file_name: &str) -> PathBuf {
     }
 }
 
-fn default_import_role(kind: MediaKind, allowed_roles: &[AssetRole]) -> AssetRole {
+fn guide_role_from_filename(path: &Path) -> Option<AssetRole> {
+    let name = path.file_name()?.to_str()?.to_lowercase();
+    let normalized = name.replace(['-', ' '], "_");
+    let compact: String = normalized
+        .chars()
+        .filter(|c| c.is_alphanumeric() || *c == '_')
+        .collect();
+    if compact.contains("vocal_guide")
+        || compact.contains("vocalguide")
+        || compact.contains("보컬_가이드")
+        || compact.contains("보컬가이드")
+    {
+        return Some(AssetRole::VocalGuide);
+    }
+    if compact.contains("mr_guide")
+        || compact.contains("mrguide")
+        || compact.contains("mr_가이드")
+        || compact.contains("mr가이드")
+        || compact.contains("엠알_가이드")
+        || compact.contains("엠알가이드")
+    {
+        return Some(AssetRole::MrGuide);
+    }
+    None
+}
+
+fn default_import_role(kind: MediaKind, allowed_roles: &[AssetRole], path: &Path) -> AssetRole {
     if kind == MediaKind::Audio {
+        if let Some(guide_role) = guide_role_from_filename(path) {
+            return guide_role;
+        }
         for preferred in [
             AssetRole::Bgm,
             AssetRole::Dialogue,
@@ -667,6 +696,15 @@ impl ProjectHost {
         paths: &[String],
         cache_dir: &Path,
     ) -> Result<ImportedMediaResult, String> {
+        self.import_media_files_with_role_hints(paths, &HashMap::new(), cache_dir)
+    }
+
+    pub fn import_media_files_with_role_hints(
+        &mut self,
+        paths: &[String],
+        role_hints: &HashMap<String, AssetRole>,
+        cache_dir: &Path,
+    ) -> Result<ImportedMediaResult, String> {
         let root = match self.media_root.clone() {
             Some(r) => r,
             None => {
@@ -794,14 +832,26 @@ impl ProjectHost {
             }
 
             let project_snapshot = self.session.project().clone();
-            let role = default_import_role(
-                kind,
-                &project_snapshot
-                    .timeline
-                    .sequence
-                    .output_policy
-                    .allowed_audio_roles,
-            );
+            let hinted_role = role_hints
+                .get(&raw_path)
+                .or_else(|| role_hints.get(&rel_path))
+                .or_else(|| {
+                    src.file_name()
+                        .and_then(|n| n.to_str())
+                        .and_then(|n| role_hints.get(n))
+                })
+                .copied();
+            let role = hinted_role.unwrap_or_else(|| {
+                default_import_role(
+                    kind,
+                    &project_snapshot
+                        .timeline
+                        .sequence
+                        .output_policy
+                        .allowed_audio_roles,
+                    &src,
+                )
+            });
             let manifest = IngestManifest {
                 project_id: project_snapshot.project_id.clone(),
                 media_root: root.clone(),
@@ -942,5 +992,46 @@ impl ProjectHost {
                 note: format!("pre_render_gate check: {e}"),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn guide_filenames_classify_as_guide_roles_without_matching_generic_names() {
+        let allowed = [AssetRole::Bgm, AssetRole::Dialogue, AssetRole::Sfx];
+        for name in [
+            "vocal_guide.wav",
+            "Vocal Guide.mp3",
+            "my-vocalguide.flac",
+            "보컬_가이드.wav",
+        ] {
+            assert_eq!(
+                default_import_role(MediaKind::Audio, &allowed, Path::new(name)),
+                AssetRole::VocalGuide,
+                "{name}"
+            );
+        }
+        for name in ["mr_guide.wav", "MR-Guide.m4a", "mrguide.wav", "엠알가이드.wav"] {
+            assert_eq!(
+                default_import_role(MediaKind::Audio, &allowed, Path::new(name)),
+                AssetRole::MrGuide,
+                "{name}"
+            );
+        }
+        assert_eq!(
+            default_import_role(MediaKind::Audio, &allowed, Path::new("song_guide.wav")),
+            AssetRole::Bgm
+        );
+        assert_eq!(
+            default_import_role(MediaKind::Audio, &allowed, Path::new("guideline.wav")),
+            AssetRole::Bgm
+        );
+        assert_eq!(
+            default_import_role(MediaKind::Video, &allowed, Path::new("vocal_guide.mp4")),
+            AssetRole::Other
+        );
     }
 }

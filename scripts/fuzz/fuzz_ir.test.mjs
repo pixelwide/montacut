@@ -331,13 +331,11 @@ test('locks: create, AI_GUARD direct edit updates fingerprint, unlock removes CP
 
 test('track policy, promote, markers, audio mix and subtitles are covered', () => {
   let project = base();
-  const guideExport = applyRejected(project, {
+  project = applyOk(project, {
     type: 'SetTrackExportEnabled',
     track_id: 'trk_a_vocal_guide',
     enabled: true,
   });
-  assert.ok(uniqueViolationKinds(guideExport.violations).includes('output_policy'));
-
   project = applyOk(project, { type: 'SetTrackExportEnabled', track_id: 'trk_a_vocal_guide', enabled: false });
   project = applyOk(project, { type: 'SetTrackMagneticMode', track_id: 'trk_a_vocal_guide', enabled: false });
 

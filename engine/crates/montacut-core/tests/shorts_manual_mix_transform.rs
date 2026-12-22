@@ -150,7 +150,7 @@ fn shorts_transform_audio_mix_korean_subtitles_and_undo_redo() {
             fade_out_frames: 0,
         })
         .unwrap();
-    expect_rejected(guide_unmute, Some(ConflictCode::GuideAudioLeak), "guide audio unmute");
+    expect_committed(guide_unmute, "guide audio unmute (preview-only stem)");
 
     let excessive_gain = session
         .execute_manual(ManualCommand::SetClipAudioMix {

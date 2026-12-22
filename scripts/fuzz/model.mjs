@@ -553,11 +553,6 @@ function checkOutputPolicy(project, out) {
   const assets = mapBy(project.assets, 'asset_id');
   const tracks = mapBy(project.timeline.tracks, 'track_id');
 
-  for (const track of project.timeline.tracks) {
-    if (isGuideTrackKind(track.kind) && track.export_enabled) {
-      pushViolation(out, 'output_policy', `/timeline/tracks/${track.track_id}/export_enabled`, 'guide track must not be exported');
-    }
-  }
   for (const clip of project.timeline.clips) {
     const base = `/timeline/clips/${clip.clip_id}`;
     const track = tracks.get(clip.track_id);
@@ -566,15 +561,16 @@ function checkOutputPolicy(project, out) {
       pushViolation(out, 'output_policy', `${base}/speed`, 'unapproved speed change');
     }
     if (!track || !asset) continue;
-    if (isVideoTrackKind(track.kind) && !clip.audio_link?.muted && !policy.embedded_audio_allowed) {
-      pushViolation(out, 'output_policy', `${base}/audio_link/muted`, 'embedded video audio must be muted');
-    }
-    if (isAudioTrackKind(track.kind) && track.export_enabled && !track.muted) {
-      if (asset.role === 'vocal_guide' || asset.role === 'mr_guide') {
-        pushViolation(out, 'output_policy', `${base}/asset_id`, 'guide audio on exported track');
-      } else if (!policy.allowed_audio_roles.includes(asset.role)) {
-        pushViolation(out, 'output_policy', `${base}/asset_id`, `audio role ${asset.role} not allowed`);
-      }
+    if (
+      isAudioTrackKind(track.kind) &&
+      track.export_enabled &&
+      !track.muted &&
+      !isGuideTrackKind(track.kind) &&
+      asset.role !== 'vocal_guide' &&
+      asset.role !== 'mr_guide' &&
+      !policy.allowed_audio_roles.includes(asset.role)
+    ) {
+      pushViolation(out, 'output_policy', `${base}/asset_id`, `audio role ${asset.role} not allowed`);
     }
   }
 }

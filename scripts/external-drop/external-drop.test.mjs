@@ -164,6 +164,22 @@ test('resolves compatible track and falls back away from guides', () => {
   assert.equal(resolveCompatibleTrackId(project, 'trk_a_music', 'video'), 'trk_v1');
   // Explicit audio guide track is respected when dropped there.
   assert.equal(resolveCompatibleTrackId(project, 'trk_a_guide', 'audio'), 'trk_a_guide');
+  // Guide-role assets prefer the matching guide track instead of a general export track.
+  assert.equal(resolveCompatibleTrackId(project, 'trk_v1', 'audio', 'vocal_guide'), 'trk_a_guide');
+  const guidePlan = buildExternalDropPlacements({
+    assets: [makeAsset('ast_guide', 'audio', 30, 'vocal_guide')],
+    target: { kind: 'timeline', trackId: null, trackKind: null },
+    project,
+    playheadFrame: 0,
+    pxPerSec: 48,
+    scrollPx: 0,
+    timelineLeftPx: 0,
+    dropClientX: 190 + 48 * 2,
+    snapEnabled: false,
+    newClipIdSuffix: 'guide',
+  });
+  assert.equal(guidePlan.placements.length, 1);
+  assert.equal(guidePlan.placements[0].DropAssetOverwrite.track_id, 'trk_a_guide');
 });
 
 test('collects snap targets and snaps within tolerance deterministically', () => {
