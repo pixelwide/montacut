@@ -1,3 +1,29 @@
+# 몬타컷 가이드 누출 게이트 분리 검수·병합 보고서 (2026-12-23)
+
+- 작업: 맥2 전용 / 브랜치 `fix/monta-guide-leak-edit-block` / 기준·병합 대상 main `980508b` (원격 `pixelwide/montacut`)
+- 작업 위치: `~/cb-work/monta-guide-leak-edit-block` / 검수·병합 기록: `~/cb-work/monta-guide-leak-merge/REPORT.md`
+
+## 1. 분리 검수 (569f4b7 독립 검토 + 후속 수정 1bc3081)
+
+- 편집 명령 차단 제거 확인: `InsertClip`·`OverwriteClip`·`MoveClip`·`SetClipAudioMix`가 `CONFLICT_GUIDE_AUDIO_LEAK` 없이 커밋됨(`lock.rs`, `manual.rs`). 가이드 트랙/역할은 `recipe.rs`의 `exported_track_ids`·`build_render_recipe`·`build_render_plan`과 `render_host.rs` 미리보기 믹스에서 각각 출력 제외·미리보기 유지로 일관됨.
+- 출력 게이트 확인: `check_pre_render_gate`가 `AudioSourceNotAllowed`를 클립 문맥의 단일 `CONFLICT_GUIDE_AUDIO_LEAK`로 보고하며 가이드 트랙/역할 자체는 자동 제외로 통과. `diff.rs` 누출 카운트도 가이드 자동 제외 기준과 일치.
+- 검수 중 발견·수정한 결함: (1) 편집으로 허용 역할 밖 오디오 클립을 커밋한 프로젝트가 `ProjectStore` op_log 재생/스냅샷 재열기에서 `AudioSourceNotAllowed`를 구조 손상으로 오판해 열기 실패 → `ViolationKind::is_output_gate_only`로 출력 게이트 전용 진단을 재생·스냅샷·로드 검증에서 허용하고 경고로 기록. (2) fuzz 편집 시뮬레이션 `scripts/fuzz/model.mjs`의 `checkOutputPolicy`가 같은 역할을 편집 불변식으로 계속 거부 → 출력 게이트 전용으로 정리. (3) GUI 오류 문구·가이드 배지/안내가 "출력 끄기/차단"으로 남아 있던 부분을 자동 제외 규칙에 맞게 갱신.
+- 회귀 테스트 추가: `guide_edit_no_block.rs`에 저장소 재열기(로그 재생·스냅샷) 왕복 테스트, `fuzz_ir.test.mjs`에 허용 역할 밖 오디오 역할 믹스 편집 커밋 테스트, `audioAlign.test.ts`에 가이드 문구 테스트 추가.
+
+## 2. 병합 전 게이트 (수정 커밋 1bc3081 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10)
+- `npx vitest run src`: **149 passed / 0 failed** (23 files)
+- `node --test "tests/**/*.test.mjs"`: **6,653 passed / 0 failed**
+- `npm run test:scripts`: **6,762 passed / 0 failed** (빌드된 desktop 바이너리·`dist/web` 사용)
+- `npm run build:web`: **성공**
+- engine `cargo test --workspace --offline`: **176 passed / 0 failed**
+- desktop `cargo test --locked --offline`: **59 passed / 0 failed**
+- 민감정보 재검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**
+- 디스크 게이트: 테스트 종료 시 `/System/Volumes/Data` 여유 **24Gi**(≥6Gi)
+
+---
+
 # 몬타컷 가이드 오디오 누출 게이트 편집 차단 결함 수정 보고서 (2026-12-23)
 
 - 작업: 맥2 전용 / 브랜치 `fix/monta-guide-leak-edit-block` / 기준 게시본 main `980508b` (main 직접 수정·push 없음)
