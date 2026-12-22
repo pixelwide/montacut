@@ -390,16 +390,14 @@ fn preserved_by_split_8_conditions_plus_clip_id_and_15_invariants() {
                 assert!(d.invariants_check.embedded_video_audio_unmuted > 0);
             }
             12 => {
-                // guide_audio_export_leaks
-                after.timeline.tracks.iter_mut().for_each(|t| {
-                    if matches!(
-                        t.kind,
-                        montacut_ir::model::TrackKind::AudioVocalGuide
-                            | montacut_ir::model::TrackKind::AudioMrGuide
-                    ) {
-                        t.export_enabled = true;
-                    }
-                });
+                // guide_audio_export_leaks: disallowed non-guide audio role on an exported track
+                // (guide track export flags are auto-excluded and no longer count as leaks)
+                after
+                    .assets
+                    .iter_mut()
+                    .find(|a| a.asset_id == "ast_master_audio")
+                    .unwrap()
+                    .role = montacut_ir::model::AssetRole::Bgm;
                 let d = diff_projects(&before, &after, &allowed, &[]).unwrap();
                 assert!(d.invariants_check.guide_audio_export_leaks > 0);
             }

@@ -691,24 +691,8 @@ export function applyRawCommand(project, cmd, newRev) {
         return reject('LOCK_VIOLATION', 'audio mix not allowed on master/subtitle track');
       }
       const muted = Boolean(cmd.muted);
-      if (
-        !muted &&
-        isAudioTrackKind(track.kind) &&
-        track.kind !== 'audio_vocal_guide' &&
-        track.kind !== 'audio_mr_guide' &&
-        track.export_enabled &&
-        !track.muted
-      ) {
-        const asset = findAsset(project, clip.asset_id);
-        if (
-          asset &&
-          asset.role !== 'vocal_guide' &&
-          asset.role !== 'mr_guide' &&
-          !project.timeline.sequence.output_policy.allowed_audio_roles.includes(asset.role)
-        ) {
-          return reject('GUIDE_AUDIO_LEAK', 'audio role not allowed');
-        }
-      }
+      // Audio-role/guide output policy is enforced only by the output gate,
+      // not by edit commands.
       clip.audio_link.gain_milli_db = cmd.gain_milli_db;
       clip.audio_link.muted = muted;
       clip.transition_in =

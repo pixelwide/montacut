@@ -1467,7 +1467,6 @@ pub fn execute_manual_on_clone(
                 ));
             };
             let track_id = after.timeline.clips[c_idx].track_id.clone();
-            let asset_id = after.timeline.clips[c_idx].asset_id.clone();
             let clip_start = after.timeline.clips[c_idx].tl_range.start;
             let clip_len = floor_to_frame(&after.timeline.clips[c_idx].tl_range.duration()?, fps)?;
             if (*fade_in_frames as i64) + (*fade_out_frames as i64) > clip_len {
@@ -1496,37 +1495,6 @@ pub fn execute_manual_on_clone(
                     ));
                 }
                 _ => {}
-            }
-            if !*muted
-                && matches!(
-                    track_kind,
-                    Some(TrackKind::AudioDialogue)
-                        | Some(TrackKind::AudioSfx)
-                        | Some(TrackKind::AudioBgm)
-                )
-            {
-                let asset_role = after
-                    .assets
-                    .iter()
-                    .find(|a| a.asset_id == asset_id)
-                    .map(|a| a.role);
-                if let Some(role) = asset_role
-                    && !role.is_guide_audio()
-                    && !after
-                        .timeline
-                        .sequence
-                        .output_policy
-                        .allowed_audio_roles
-                        .contains(&role)
-                {
-                    return Ok(reject_diag(
-                        pre_impact,
-                        ConflictCode::GuideAudioLeak,
-                        Some(clip_start),
-                        Some(clip_id.clone()),
-                        None,
-                    ));
-                }
             }
             let c = &mut after.timeline.clips[c_idx];
             c.audio_link.gain_milli_db = *gain_milli_db;
