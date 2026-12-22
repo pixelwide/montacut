@@ -15,6 +15,7 @@
     project: JsonProject;
     viewState: SessionViewState;
     playheadFrame: number;
+    previewFrame?: number | null;
     detachedVisible: boolean;
     surfaceMode: string;
     isPlaying: boolean;
@@ -45,6 +46,7 @@
     project,
     viewState,
     playheadFrame,
+    previewFrame = null,
     detachedVisible,
     surfaceMode,
     isPlaying,
@@ -95,8 +97,9 @@
       ? previewWarning
       : describePreviewSwitch(viewState.preview_branch_id ?? null, project.current_rev).notice
   );
+  const previewFrameValue = $derived(previewFrame ?? playheadFrame);
   const previewPngUrl = $derived(
-    `/api/preview/frame.png?timeline_frame=${playheadFrame}&show_safe_area=${showSafeArea}&show_timecode=${showTimecode}&show_subtitles=${showSubtitles}&branch=${encodeURIComponent(viewState.preview_branch_id ?? '')}${selQuery ? `&sel=${encodeURIComponent(selQuery)}` : ''}`
+    `/api/preview/frame.png?timeline_frame=${previewFrameValue}&show_safe_area=${showSafeArea}&show_timecode=${showTimecode}&show_subtitles=${showSubtitles}&branch=${encodeURIComponent(viewState.preview_branch_id ?? '')}${selQuery ? `&sel=${encodeURIComponent(selQuery)}` : ''}`
   );
 </script>
 
@@ -199,6 +202,9 @@
           class="embedded-img"
           class:vertical-916={seq.height > seq.width}
         />
+        {#if previewFrame !== null}
+          <span class="drag-preview-badge" data-testid="drag-preview-badge">드래그 미리보기 · {previewFrameValue}f</span>
+        {/if}
       </div>
     {/if}
   </div>
@@ -332,6 +338,21 @@
     place-items: center;
     overflow: hidden;
     padding: 4px;
+  }
+  .embedded-stage {
+    position: relative;
+  }
+  .drag-preview-badge {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    background: rgba(29, 78, 216, 0.9);
+    color: #fff;
+    border: 1px solid #60a5fa;
+    border-radius: 5px;
+    padding: 2px 7px;
+    font-size: 10px;
+    pointer-events: none;
   }
   .detached-active-card {
     text-align: center;

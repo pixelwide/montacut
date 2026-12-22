@@ -180,6 +180,19 @@ export function matchAction(
       return meta.id;
     }
   }
+  // FCP/CapCut convention: the dedicated forward-Delete key (⌦ / Delete) is an
+  // explicit ripple delete, while Backspace remains the DR-01 non-ripple default
+  // and Shift+Backspace keeps its explicit ripple binding.
+  if (
+    ev.code === 'Delete' &&
+    !ev.metaKey &&
+    !ev.ctrlKey &&
+    !ev.altKey &&
+    !ev.shiftKey &&
+    bindings['ACT-18']
+  ) {
+    return 'ACT-18';
+  }
   // Non-macOS auxiliary Alt+1/2/3 mapping for the fixed read-only A/B slots.
   if (
     hostOs !== 'macos' &&

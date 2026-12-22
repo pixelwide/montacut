@@ -220,3 +220,37 @@ export function sliceAudioWaveformBins(params: {
     count: Math.max(1, endBin - startBin),
   };
 }
+
+/**
+ * Live preview geometry for an edge trim drag. Keeps at least one frame in the
+ * clip while the pointer moves so the timeline can render the new width before
+ * the pointer-up commit reaches the engine.
+ */
+export function resolveEdgeDragRange(
+  origStart: number,
+  origEnd: number,
+  edge: 'Start' | 'End',
+  targetFrame: number
+): { start: number; end: number } {
+  const safeStart = Math.round(origStart);
+  const safeEnd = Math.round(origEnd);
+  if (edge === 'Start') {
+    const start = Math.max(0, Math.min(safeEnd - 1, Math.round(targetFrame)));
+    return { start, end: safeEnd };
+  }
+  const end = Math.max(safeStart + 1, Math.round(targetFrame));
+  return { start: safeStart, end };
+}
+
+/** Live preview geometry for a roll edit between two adjacent clips. */
+export function resolveRollDragRange(
+  leftStart: number,
+  leftEnd: number,
+  rightEnd: number,
+  targetFrame: number
+): { leftEnd: number; rightStart: number } {
+  const safeLeftStart = Math.round(leftStart);
+  const safeRightEnd = Math.round(rightEnd);
+  const frame = Math.max(safeLeftStart + 1, Math.min(safeRightEnd - 1, Math.round(targetFrame)));
+  return { leftEnd: frame, rightStart: frame };
+}

@@ -64,3 +64,95 @@
 - `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 테스트 통과, `htp_46cuts_readonly`는 별도 실행 **1/1 passed**.
 - 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
 - 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **12Gi** (≥6Gi).
+
+---
+
+# 몬타컷 빠르고 직관적인 편집 개선 보고서 (2026-12-22)
+
+- 작업: 맥2 / 브랜치 `feat/monta-fast-edit` / 기준 main `915dbc6` (main 직접 수정·push 없음)
+- 지시: "편집이 빠르고 직관적이어야 해"
+- 작업 위치: `~/cb-work/monta-fast-edit` / 게시본: `~/montacut-publish`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (비밀·개인정보·인증정보 미사용)
+
+## 1. 핵심 편집 동작 측정 (전/후)
+
+### 1.1 방법
+- 릴리스 `montacut_desktop --headless-server`를 실제 프로젝트/미디어 루트로 기동하고, HTTP API로 가져오기→배치→분할→트림→이동→삭제→Undo→출력 준비 게이트를 순서대로 실행했다.
+- 시편은 `~/cb-work/mv-test-media/`의 실제 MV 클립 30개를 반복한 120클립 프로젝트(`long_clip_120.project.json`)이며, 트림·이동이 가능한 gap-sparse 경로를 측정하기 위해 클립 1개를 제거한 사본과 V1 `magnetic_mode=false`를 사용했다(원본 시편·미디어는 변경 없음).
+- 수정 전: 기준 main 빌드 바이너리 + `~/montacut-publish/dist/web`, 수정 후: 이번 브랜치 빌드 바이너리 + `~/cb-work/monta-fast-edit/dist/web`. 동일 스크립트·동일 시편·동일 순서.
+- 원시 산출물: `~/cb-work/monta-fast-edit/.build-cache/monta-fast-edit/{baseline-edit-flow,edit-flow}.json` (스크립트: `scripts/monta-fast-edit/measure_edit_flow.mjs`).
+
+### 1.2 동작별 HTTP 왕복 / 엔진 코어 시간
+
+| 동작 | 수정 전 HTTP ms | 수정 후 HTTP ms | 수정 후 엔진 코어 ms | 결과 |
+|---|---:|---:|---:|---|
+| 부트스트랩 | 2,499.2 | 2,503.7 | — | 200 |
+| 가져오기(`/api/media/import`) | 1,991.7 | 1,978.9 | — | 200 · 자산 1개 |
+| 배치(`DropAssetOverwrite`) | 41.3 | 41.0 | 27.6 | Committed |
+| 분할(`Cmd+B` 경로) | 38.8 | 38.9 | 25.8 | Committed |
+| 트림(`NudgeTrimEdge`) | 38.7 | 38.5 | 25.4 | Committed |
+| 이동(`DragMoveClip`) | 39.0 | 38.6 | 25.5 | Committed |
+| 삭제(`Delete` 리플 경로) | 39.3 | 37.0 | 24.4 | Committed |
+| Undo | 30.5 | 29.6 | — | changed=true |
+| 출력 준비 게이트 | 5.4 | 4.6 | — | gate_ok=true |
+| 편집 6동작 합계(가져오기 제외) | 2,219.3 | 2,202.4 | — | — |
+
+- 분할·트림·이동·삭제는 모두 HTTP 37~41ms, 엔진 코어 24~26ms로 체감 즉시(프레임 예산 33ms 부근)이며, 수정 전후 회귀 없음.
+- 가져오기 응답은 실제 파일 해시·프로브가 포함되어 약 1.98초가 걸리는 지점으로 확인됐다. UI에서는 버튼 클릭 즉시 네이티브 파일 선택기를 열고, 가져오기 완료 상태를 배너로 표시한다.
+- 드래그 중 실시간 미리보기: `UpdateDragPreview` 60회 왕복 p50 **1.64ms** / p95 **1.74ms** (수정 전 1.66/1.77ms), 드래그 프레임 뷰어 요청 12회 p50 **41.2ms** / p95 **43.0ms** (수정 전 38.9/41.5ms). 수정 후에는 드래그 중 클립 기하와 뷰어 프레임이 함께 갱신된다.
+
+### 1.3 클릭·키 입력 수 전/후
+
+| 항목 | 수정 전 | 수정 후 | 변화 |
+|---|---|---|---:|
+| 단축키 도움말 열기 | 더보기(1)→키맵(1) = **2클릭** | 도움말 버튼 **1클릭** 또는 `?`/`Cmd+/` **1키** | 2→1 |
+| 플레이헤드 분할 | 전용 버튼 없음(키보드 `Cmd+B`만) | 타임라인 **분할 1클릭** 또는 `Cmd+B` | 마우스 0→1 |
+| 리플 삭제 | 전용 버튼 없음(키보드만) | 타임라인 **삭제 1클릭** 또는 `Delete`/`Shift+⌫` | 마우스 0→1 |
+| 마우스만으로 가능한 핵심 편집(분할·트림·이동·삭제·Undo) | **3/5** (분할·삭제 불가) | **5/5** | +2 |
+| 미디어 가져오기 진입점 | 버튼 없음(파일 드래그만) | 미디어 패널 **가져오기 1클릭**(네이티브 선택기) 또는 드래그 | 진입점 0→1 |
+| 트림·롤 드래그 실시간 표시 | 스냅 선만 표시(클립 폭 고정) | 클립 좌우 폭·위치 실시간 변경 + 뷰어 드래그 프레임 | 0→1 |
+| 드래그 중 피드백 | 대상 ID만 표시 | 대상 유형(재생헤드·편집점·비트·보컬 앵커·반전점) + `Esc 취소` + `Alt 스냅 해제` | 명확화 |
+| 도구 툴팁 키 표기 | 선택 `V`·면도날 `C` 하드코딩(FCP 기본과 불일치) | 현재 키맵 기준 `A`·`B` 동적 표시 | 오표기 0 |
+
+## 2. 느린 지점·헷갈리는 지점과 개선 내용
+
+1. **가져오기 진입점 부재**: 미디어 패널에 가져오기 버튼이 없어 파일 드래그에만 의존했다. `가져오기` 버튼과 데스크톱 네이티브 파일 선택 API(`POST /api/media/import_dialog`, macOS `osascript choose file`)를 추가해 한 번의 클릭으로 영상·음원을 고를 수 있게 했다. 기존 `/api/media/import` 파이프라인과 드래그 앤 드롭은 그대로 유지했다.
+2. **분할·삭제가 키보드 전용**: 타임라인 툴바에 `분할`(현재 키맵 배지)과 `삭제`(리플 삭제, `Delete` 배지) 버튼을 추가했다. 플레이헤드에 클립이 없으면 분할 버튼이 비활성화되고, 선택/헤드 클립이 없으면 삭제 버튼이 비활성화된다.
+3. **도구 툴팁 오표기**: FCP·CapCut 기본은 선택 `A`, 면도날 `B`인데 툴팁은 Premiere식 `V`/`C`로 고정돼 있었다. `effectiveKeymap` 기준 배지로 동적 표시한다.
+4. **단축키 도움말 접근성**: 기존에는 더보기→키맵 설정 모달(2클릭)뿐이었다. `?` 버튼·`?`·`Cmd/Ctrl+/`로 열리는 검색·분류형 **단축키 도움말 오버레이**를 추가했다. FCP/CapCut 관습 요약(`B` 면도날, `Cmd+B` 분할, `Delete` 리플 삭제, `Space`, `J/K/L`, `I/O`)을 상단에 노출하고, 동작명·키 조합·영문 키워드로 즉시 검색하며 Esc/바깥 클릭으로 닫힌다.
+5. **Delete 의미 혼란**: 기존 `Backspace`는 갭 유지(비리플), `Shift+Backspace`는 리플 삭제였다. DR-01 불변을 유지하면서 전용 `Delete`(⌦) 키를 리플 삭제(`ACT-18`) 별칭으로 추가해 FCP·CapCut 관습과 맞췄다. 도움말·툴팁·문서에 `Backspace=갭 유지 / Delete·Shift+⌫=리플`을 명시했다.
+6. **드래그 중 실시간 미리보기 부재**: 트림·롤 드래그 시 스냅 선만 움직이고 클립 폭은 손을 뗄 때까지 그대로였다. `resolveEdgeDragRange`/`resolveRollDragRange`로 드래그 중 클립 좌우 경계를 실시간 계산해 렌더링하고, 뷰어도 드래그 대상 프레임을 `드래그 미리보기` 배지와 함께 표시한다. 스냅 대상 유형과 `Esc` 취소·`Alt` 스냅 해제 힌트를 드래그 HUD에 표시한다.
+7. **참고(엔진 불변)**: 완전 무갭 V1에 `magnetic_mode=true`인 상태에서 안쪽 트림을 하면 엔진이 리플 음수 이동으로 판정해 `CONFLICT_GAP_OR_DURATION`로 거부하는 기존 불변을 확인했다. 이번 작업은 UI/단축키/드래그/가져오기 범위로 최소화했고, 측정은 gap-sparse 사본 + `magnetic_mode=false`에서 수행했다.
+
+## 3. 변경 파일
+
+- `src/components/editor/ShortcutHelpOverlay.svelte` (신규): 단축키 도움말 오버레이(검색·분류·키 배지·Esc/배경 클릭 닫기, `modalA11y` 포커스 트랩)
+- `src/lib/editor/shortcutHelp.ts` (신규) + `shortcutHelp.test.ts`: 도움말 항목 생성·검색·분류·호스트별 키 표기
+- `src/components/editor/EditorShell.svelte`: 도움말 상태/단축키(`?`, `Cmd+/`), 가져오기 대화상자 처리, 드래그 미리보기 프레임 상태, 타임라인 콜백 연결
+- `src/components/editor/TimelineDom.svelte`: 분할/삭제 버튼, 동적 키 배지, 드래그 중 클립 기하 실시간 렌더링, 스냅 유형·취소 힌트 HUD
+- `src/components/editor/ViewerPanel.svelte`: 드래그 프레임 미리보기 및 배지
+- `src/components/editor/MediaBin.svelte`: 가져오기 버튼(네이티브 대화상자/파일 입력 폴백)
+- `src/components/editor/EditorIcon.svelte`: 분할·삭제·도움말 아이콘
+- `src/lib/editor/keymap.ts` + `keymap.test.ts`: `Delete` 키 리플 삭제 별칭
+- `src/lib/editor/timelineMath.ts` + `timelineMath.test.ts`: 트림·롤 실시간 기하 헬퍼와 1프레임 최소 보장
+- `desktop/src/server.rs`: `/api/media/import_dialog` 네이티브 파일 선택 엔드포인트(기존 import 파이프라인 재사용)
+- `src/lib/editor/api.ts`: `importMediaDialog()` 추가
+- `docs/KEYMAP-REFERENCE.md`, `docs/KEYMAP-UX-SPEC.md`: `Delete` 리플 삭제 규칙 반영
+- `scripts/monta-fast-edit/measure_edit_flow.mjs`: 전/후 핵심 편집 흐름 측정 스크립트
+
+## 4. 테스트·게이트
+
+- `npm run check`: **0 errors** (기존 경고 8).
+- `npx vitest run src`: **141 passed / 0 failed** (22 files; `CARGO_TARGET_DIR` 및 `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache` 지정).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,403 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: lib **36 passed**, platform_seam **7 passed**, u12_integration **7 passed** (u12은 병렬 부하 시 임시 lock 경합이 있어 단독 재실행 7/7 PASS).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 0 failed. `montacut-ir --test exchange`는 `/Volumes` 외 경로 거부로 2건 실패했으나 `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`로 재실행 **4 passed / 0 failed**.
+- `npm run build:web`: 성공, 산출 JS에서 신규 UI 테스트 ID(`shortcut-help-overlay`, `timeline-split-btn`, `timeline-ripple-delete-btn`, `media-import-btn`, `drag-preview-badge`) 확인.
+- 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **8.6Gi** (≥6Gi).
+
+## 5. 잔여 한계
+
+- `Delete` 리플 삭제 별칭은 키매칭 별칭이며 프리셋 JSON의 기본 표기는 `Shift+Backspace`를 유지한다(기존 37동작·4프리셋 정합 테스트 보존).
+- 완전 무갭 + `magnetic_mode=true` 트랙의 안쪽 트림 거부는 엔진 기존 불변으로 남아 있다.
+- 실기 GUI에서의 체감(포인터 손맛, 한글 IME)은 `PENDING_HUMAN_CHECK`이며, 이번 수치 증거는 헤드리스 실측과 자동 테스트 기준이다.

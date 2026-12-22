@@ -5,7 +5,7 @@
 ## 1. Design Principles (P2)
 1. **Physical Key Code Matching**: All shortcut matching inspects `KeyboardEvent.code` rather than layout/IME `event.key` so macOS Korean 2-set input never breaks single-key transport/edit shortcuts when focus is outside text inputs.
 2. **Zero-Conflict Guarantee**: Every preset and every saved `montacut.keymap.v1` customization must have zero duplicate active bindings and zero overlap with macOS OS-reserved chords (`OS_RESERVED_SIGNATURES`: `Cmd+H`, `Cmd+Q`, `Cmd+W`, `Cmd+M`, `Cmd+Space`, `Ctrl+Space`).
-3. **DR-01 Non-Ripple Default Delete**: `ACT-17` (`Backspace`) always dispatches non-ripple delete (`DeleteSelected { ripple: false }`) keeping timeline gaps intact. Explicit ripple delete requires `ACT-18` (`Shift+Backspace`, `DeleteSelected { ripple: true }`).
+3. **DR-01 Non-Ripple Default Delete**: `ACT-17` (`Backspace`) always dispatches non-ripple delete (`DeleteSelected { ripple: false }`) keeping timeline gaps intact. Explicit ripple delete requires `ACT-18` (`Shift+Backspace` or dedicated forward `Delete` key, `DeleteSelected { ripple: true }`).
 4. **3-Layer WKWebView Korean IME Defense**: Implemented in `src/lib/editor/imeGuard.ts` (`evaluateImeKeyGuard`).
 
 ## 2. Action Catalog & 4 Presets (30 Core + 4 Aux + 3 Fixed A/B)

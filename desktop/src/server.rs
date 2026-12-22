@@ -474,6 +474,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/session/branches/select", post(api_select_branch))
         .route("/api/relink", post(api_relink))
         .route("/api/media/import", post(api_media_import))
+        .route("/api/media/import_dialog", post(api_media_import_dialog))
         .route("/api/pre_render_gate", get(api_pre_render_gate))
         .route("/api/waveform", get(api_waveform))
         .route("/api/sound_align/analyze", post(api_sound_align_analyze))
@@ -1342,13 +1343,53 @@ async fn api_media_import(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<MediaImportReq>,
 ) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
+    import_media_paths_response(state, req.paths).await
+}
+
+fn pick_import_paths_with_native_dialog() -> Vec<String> {
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    let script = r#"set theFiles to choose file with prompt "몬타컷으로 가져올 영상·오디오 선택" with multiple selections allowed
+set outText to ""
+repeat with f in theFiles
+  set outText to outText & POSIX path of f & linefeed
+end repeat
+return outText"#;
+    let Ok(output) = Command::new("osascript").arg("-e").arg(script).output() else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(ToString::to_string)
+        .collect()
+}
+
+async fn api_media_import_dialog(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
+    let paths = tokio::task::spawn_blocking(pick_import_paths_with_native_dialog)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    import_media_paths_response(state, paths).await
+}
+
+async fn import_media_paths_response(
+    state: Arc<ServerState>,
+    paths: Vec<String>,
+) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
     state.touch_activity();
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     let result = host
-        .import_media_files(&req.paths, &state.config.cache_dir)
+        .import_media_files(&paths, &state.config.cache_dir)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
     state.compositor.decoders.register_project_assets_with_roots(
