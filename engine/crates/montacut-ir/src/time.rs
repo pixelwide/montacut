@@ -303,6 +303,25 @@ impl RationalTime {
             .mul(Ratio::new(fps_num as i128, fps_den as i128)?)?
             .to_i64()
     }
+
+    /// Nearest frame index on a `fps_num/fps_den` grid, halves rounded up.
+    /// Matches FFmpeg `fps=...:round=near` output frame counts/mapping.
+    pub fn frame_index_rounded(&self, fps_num: u32, fps_den: u32) -> TimeResult<i64> {
+        if fps_den == 0 {
+            return Err(TimeError::ZeroDenominator);
+        }
+        let scaled = self
+            .seconds()?
+            .mul(Ratio::new(fps_num as i128, fps_den as i128)?)?;
+        let q = scaled.n.div_euclid(scaled.d);
+        let r = scaled.n.rem_euclid(scaled.d);
+        let rounded = if r.saturating_mul(2) >= scaled.d {
+            q.checked_add(1).ok_or(TimeError::Overflow)?
+        } else {
+            q
+        };
+        i64::try_from(rounded).map_err(|_| TimeError::Overflow)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -454,5 +473,27 @@ impl OriginBinding {
         self.source_audio_origin_sample
             .checked_add(local.samples_exact(rate)?)
             .ok_or(TimeError::Overflow)
+    }
+}
+
+#[cfg(test)]
+mod rounded_frame_index_tests {
+    use super::*;
+
+    #[test]
+    fn rounded_frame_index_matches_ffmpeg_round_near() {
+        // 150f @24 -> 30fps: 187.5 rounds up to 188 (FFmpeg output count).
+        let d = RationalTime::new(150, 24, 1);
+        assert_eq!(d.frame_index_rounded(30, 1).unwrap(), 188);
+        // 150f @24 -> 25fps: 156.25 -> 156; -> 60fps exact 375.
+        assert_eq!(d.frame_index_rounded(25, 1).unwrap(), 156);
+        assert_eq!(d.frame_index_rounded(60, 1).unwrap(), 375);
+        // 151f @30 -> 24fps: 120.8 -> 121; 149f @24 -> 30fps: 186.25 -> 186.
+        assert_eq!(RationalTime::new(151, 30, 1).frame_index_rounded(24, 1).unwrap(), 121);
+        assert_eq!(RationalTime::new(149, 24, 1).frame_index_rounded(30, 1).unwrap(), 186);
+        // Cut boundary frame 138 @24 mapped to 30fps = 172.5 -> 173.
+        assert_eq!(RationalTime::new(138, 24, 1).frame_index_rounded(30, 1).unwrap(), 173);
+        // Identity grid stays exact.
+        assert_eq!(RationalTime::new(150, 24, 1).frame_index_rounded(24, 1).unwrap(), 150);
     }
 }

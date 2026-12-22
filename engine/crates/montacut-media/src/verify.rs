@@ -601,7 +601,9 @@ pub fn verify_render_pair(
     let decoded_audio_pcm_equal = run_a.decoded_audio_pcm_sha256 == run_b.decoded_audio_pcm_sha256;
 
     let seq = &project.timeline.sequence;
-    let expected_frames = seq.target_duration.frame_index(seq.fps.num, seq.fps.den)?;
+    // Export settings may resample the sequence onto a different output fps grid;
+    // FFmpeg's `fps=...:round=near` rounds the frame count to the nearest frame.
+    let expected_frames = seq.target_duration.frame_index_rounded(seq.fps.num, seq.fps.den)?;
     let expected_samples = seq.target_duration.samples_exact(seq.audio_sample_rate)? as u64;
 
     let meta_equal = run_a.video_stream_meta == run_b.video_stream_meta

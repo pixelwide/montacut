@@ -3,7 +3,7 @@
 
 use crate::decoder::{CompositorContext, PreviewRenderFlags};
 use montacut_ir::model::{AssetRole, MediaKind, Project, SequenceKind, TrackKind, TransitionKind};
-use montacut_ir::time::Fps;
+use montacut_ir::time::{Fps, RationalTime};
 use montacut_media::MediaError;
 use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::probe::hash_file_streaming;
@@ -795,11 +795,27 @@ fn mean_abs_rgb_rgba_vs_rgb(rgba: &[u8], rgb: &[u8]) -> f64 {
     (sum as f64) / ((px as f64) * 3.0)
 }
 
+fn timeline_frame_to_output_frame(
+    frame: i64,
+    seq_fps: Fps,
+    output_fps: Fps,
+) -> Result<i64, String> {
+    RationalTime::new(frame, seq_fps.num, seq_fps.den)
+        .frame_index_rounded(output_fps.num, output_fps.den)
+        .map_err(|e| {
+            format!(
+                "map timeline frame {frame} (fps {}/{}) to output fps {}/{}: {e}",
+                seq_fps.num, seq_fps.den, output_fps.num, output_fps.den
+            )
+        })
+}
+
 /// Verifies preview compositor output (overlays disabled) vs final MP4 output at `[c-1, c]` for all cut boundaries `c`.
 pub fn compare_preview_vs_output_cuts(
     project: &Project,
     compositor: &CompositorContext,
     mp4_path: &Path,
+    output_fps: Fps,
 ) -> Result<PreviewVsOutputReport, String> {
     let boundaries = collect_exported_cut_boundaries(project);
     if boundaries.is_empty() {
@@ -822,17 +838,27 @@ pub fn compare_preview_vs_output_cuts(
         active_branch_badge: None,
     };
 
-    let mut needed = BTreeSet::new();
+    let seq_fps = project.timeline.sequence.fps;
+    let mut needed_preview = BTreeSet::new();
+    let mut needed_output = BTreeSet::new();
+    let mut boundary_map = Vec::with_capacity(boundaries.len());
     for &b in &boundaries {
-        needed.insert((b - 1).max(0));
-        needed.insert(b);
+        let prev_f = (b - 1).max(0);
+        let prev_out = timeline_frame_to_output_frame(prev_f, seq_fps, output_fps)?;
+        let next_out = timeline_frame_to_output_frame(b, seq_fps, output_fps)?;
+        needed_preview.insert(prev_f);
+        needed_preview.insert(b);
+        needed_output.insert(prev_out);
+        needed_output.insert(next_out);
+        boundary_map.push((b, prev_f, prev_out, next_out));
     }
-    let needed_vec: Vec<i64> = needed.into_iter().collect();
-    let decoded = decode_selected_mp4_frames_rgb24(mp4_path, seq_w, seq_h, &needed_vec)?;
+    let needed_output_vec: Vec<i64> = needed_output.into_iter().collect();
+    let decoded =
+        decode_selected_mp4_frames_rgb24(mp4_path, seq_w, seq_h, &needed_output_vec)?;
     let decoded_map: std::collections::BTreeMap<i64, Vec<u8>> = decoded.into_iter().collect();
 
     let mut preview_map: std::collections::BTreeMap<i64, Vec<u8>> = std::collections::BTreeMap::new();
-    for f in &needed_vec {
+    for f in &needed_preview {
         let (img, _, _) = compositor.render_timeline_frame(project, *f, flags)?;
         preview_map.insert(*f, img.data);
     }
@@ -841,8 +867,7 @@ pub fn compare_preview_vs_output_cuts(
     let mut max_offset = 0i64;
     let mut all_ok = true;
 
-    for b in boundaries {
-        let prev_f = (b - 1).max(0);
+    for (b, prev_f, prev_out, next_out) in boundary_map {
         let p_prev = preview_map
             .get(&prev_f)
             .ok_or_else(|| format!("missing preview frame {prev_f}"))?;
@@ -850,11 +875,11 @@ pub fn compare_preview_vs_output_cuts(
             .get(&b)
             .ok_or_else(|| format!("missing preview frame {b}"))?;
         let o_prev = decoded_map
-            .get(&prev_f)
-            .ok_or_else(|| format!("missing output frame {prev_f}"))?;
+            .get(&prev_out)
+            .ok_or_else(|| format!("missing output frame {prev_out}"))?;
         let o_next = decoded_map
-            .get(&b)
-            .ok_or_else(|| format!("missing output frame {b}"))?;
+            .get(&next_out)
+            .ok_or_else(|| format!("missing output frame {next_out}"))?;
 
         let prev_diff = mean_abs_rgb_rgba_vs_rgb(p_prev, o_prev);
         let next_diff = mean_abs_rgb_rgba_vs_rgb(p_next, o_next);
@@ -1350,7 +1375,11 @@ pub fn execute_local_render(
     }
 
     let preview_vs_output = if req.compare_preview.unwrap_or(true) && err_msg.is_none() {
-        match compare_preview_vs_output_cuts(project, compositor, &run_a_mp4) {
+        let output_fps = effect_plan
+            .as_ref()
+            .map(|p| Fps { num: p.fps, den: 1 })
+            .unwrap_or(project.timeline.sequence.fps);
+        match compare_preview_vs_output_cuts(project, compositor, &run_a_mp4, output_fps) {
             Ok(pvo) => {
                 if !pvo.all_zero_frame_aligned {
                     err_msg = Some(format!(
@@ -1967,6 +1996,20 @@ mod tests {
         let (proj, base) = test_project_for_audio_and_cuts();
         assert_eq!(collect_exported_cut_boundaries(&proj), vec![64]);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn timeline_frame_maps_to_export_fps_output_frame() {
+        let f24 = Fps { num: 24, den: 1 };
+        let f30 = Fps { num: 30, den: 1 };
+        let f60 = Fps { num: 60, den: 1 };
+        assert_eq!(timeline_frame_to_output_frame(138, f24, f30).unwrap(), 173);
+        assert_eq!(timeline_frame_to_output_frame(137, f24, f30).unwrap(), 171);
+        assert_eq!(timeline_frame_to_output_frame(150, f24, f30).unwrap(), 188);
+        assert_eq!(timeline_frame_to_output_frame(138, f24, f60).unwrap(), 345);
+        assert_eq!(timeline_frame_to_output_frame(137, f24, f60).unwrap(), 343);
+        assert_eq!(timeline_frame_to_output_frame(150, f24, f24).unwrap(), 150);
+        assert_eq!(timeline_frame_to_output_frame(150, f30, f30).unwrap(), 150);
     }
 
     #[test]
