@@ -16,6 +16,30 @@ use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
+#[cfg(target_os = "macos")]
+use std::ffi::CString;
+#[cfg(target_os = "macos")]
+use std::os::raw::c_char;
+#[cfg(target_os = "macos")]
+use std::os::unix::ffi::OsStrExt;
+
+#[cfg(target_os = "macos")]
+unsafe extern "C" {
+    fn montacut_av_warm(path: *const c_char) -> i32;
+    fn montacut_av_extract_rgb(
+        path: *const c_char,
+        seconds: f64,
+        target_w: u32,
+        target_h: u32,
+        out_rgb: *mut u8,
+        out_cap: usize,
+    ) -> i32;
+}
+
+#[cfg(target_os = "macos")]
+fn av_path_cstring(path: &Path) -> Option<CString> {
+    CString::new(path.as_os_str().as_bytes()).ok()
+}
 
 pub const DEFAULT_SCRUB_CACHE_CAPACITY: usize = 256;
 pub const ADJACENT_GOP_WINDOW_FRAMES: i64 = 15;
@@ -313,6 +337,7 @@ pub struct ProxyDecoderPool {
     lru: Mutex<LruFrameStore>,
     default_use_cache: AtomicBool,
     active_pipes: Mutex<HashMap<String, Arc<Mutex<ClipSequentialPipe>>>>,
+    active_pipe_order: Mutex<VecDeque<String>>,
     prewarmed_pipes: Mutex<HashMap<(String, i64), Arc<Mutex<ClipSequentialPipe>>>>,
 }
 
@@ -325,6 +350,7 @@ impl ProxyDecoderPool {
             lru: Mutex::new(LruFrameStore::new(DEFAULT_SCRUB_CACHE_CAPACITY)),
             default_use_cache: AtomicBool::new(enable_scrub_cache),
             active_pipes: Mutex::new(HashMap::new()),
+            active_pipe_order: Mutex::new(VecDeque::new()),
             prewarmed_pipes: Mutex::new(HashMap::new()),
         }
     }
@@ -451,6 +477,38 @@ impl ProxyDecoderPool {
                 }
             }
         }
+        let mut warm_paths: Vec<PathBuf> = specs
+            .values()
+            .filter(|spec| !spec.is_image && spec.path.is_file())
+            .map(|spec| spec.path.clone())
+            .collect();
+        drop(specs);
+        drop(s2p);
+        drop(errors);
+        warm_paths.sort();
+        warm_paths.dedup();
+        #[cfg(target_os = "macos")]
+        if !warm_paths.is_empty() {
+            let workers = 4usize.min(warm_paths.len());
+            for w in 0..workers {
+                let chunk: Vec<PathBuf> = warm_paths
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| i % workers == w)
+                    .map(|(_, p)| p.clone())
+                    .collect();
+                std::thread::spawn(move || {
+                    for path in chunk {
+                        if let Some(c) = av_path_cstring(&path) {
+                            unsafe {
+                                let _ = montacut_av_warm(c.as_ptr());
+                            }
+                        }
+                    }
+                });
+            }
+        }
+        let _ = warm_paths;
     }
 
     pub fn registration_error(&self, asset_id: &str) -> Option<String> {
@@ -524,6 +582,9 @@ impl ProxyDecoderPool {
     pub fn close_pipes(&self) {
         if let Ok(mut pipes) = self.active_pipes.lock() {
             pipes.clear();
+        }
+        if let Ok(mut order) = self.active_pipe_order.lock() {
+            order.clear();
         }
         if let Ok(mut pw) = self.prewarmed_pipes.lock() {
             pw.clear();
@@ -609,11 +670,37 @@ impl ProxyDecoderPool {
                 Some(p) => p,
                 None => Arc::new(Mutex::new(ClipSequentialPipe::open(&spec, clamped)?)),
             };
-            let mut pipes = self
-                .active_pipes
-                .lock()
-                .map_err(|_| "pipes mutex poisoned".to_string())?;
-            pipes.insert(proxy_asset_id.to_string(), Arc::clone(&new_pipe));
+            let evicted = {
+                let mut pipes = self
+                    .active_pipes
+                    .lock()
+                    .map_err(|_| "pipes mutex poisoned".to_string())?;
+                let mut order = self
+                    .active_pipe_order
+                    .lock()
+                    .map_err(|_| "pipe order mutex poisoned".to_string())?;
+                const MAX_ACTIVE_SEQUENTIAL_PIPES: usize = 4;
+                order.retain(|k| k != proxy_asset_id);
+                order.push_back(proxy_asset_id.to_string());
+                let mut evicted = Vec::new();
+                while pipes.len() >= MAX_ACTIVE_SEQUENTIAL_PIPES
+                    && !pipes.contains_key(proxy_asset_id)
+                {
+                    let Some(old_key) = order.pop_front() else {
+                        break;
+                    };
+                    if old_key != proxy_asset_id
+                        && let Some(old_pipe) = pipes.remove(&old_key)
+                    {
+                        evicted.push(old_pipe);
+                    }
+                }
+                pipes.insert(proxy_asset_id.to_string(), Arc::clone(&new_pipe));
+                evicted
+            };
+            if !evicted.is_empty() {
+                std::thread::spawn(move || drop(evicted));
+            }
             new_pipe
         } else {
             existing.ok_or_else(|| "missing pipe".to_string())?
@@ -679,6 +766,34 @@ impl ProxyDecoderPool {
         }
 
         let seek_sec = frames_to_seconds(clamped, spec.fps);
+        #[cfg(target_os = "macos")]
+        if let Some(path_c) = av_path_cstring(&spec.path) {
+            let w = spec.width.max(2);
+            let h = spec.height.max(2);
+            let expected = (w * h * 3) as usize;
+            let mut buf = vec![0u8; expected];
+            let rc = unsafe {
+                montacut_av_extract_rgb(
+                    path_c.as_ptr(),
+                    seek_sec,
+                    w,
+                    h,
+                    buf.as_mut_ptr(),
+                    buf.len(),
+                )
+            };
+            if rc == 0 {
+                let frame = DecodedRgbFrame {
+                    width: w,
+                    height: h,
+                    data: Arc::new(buf),
+                };
+                if use_cache && let Ok(mut lru) = self.lru.lock() {
+                    lru.insert(key, frame.clone());
+                }
+                return Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false));
+            }
+        }
         let out = Command::new(resolve_tool_bin("ffmpeg"))
             .arg("-v")
             .arg("error")
