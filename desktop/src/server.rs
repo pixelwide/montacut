@@ -6,6 +6,10 @@ use crate::project_host::{
     ImportedMediaReject, PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto,
     asset_has_audio_for_waveform, ensure_asset_waveform, resolve_asset_abs_path,
 };
+use crate::range_host::{
+    RangeClipboardClip, RangeEditReq, RangeEditResult, RangeEffectAssignment, RangeExportInfo,
+    execute_range_edit,
+};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_wav,
@@ -460,6 +464,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/project/reopen_store", post(api_project_reopen_store))
         .route("/api/project/load_specimen", post(api_load_specimen))
         .route("/api/session/intent", post(api_session_intent))
+        .route("/api/range/edit", post(api_range_edit))
         .route("/api/session/preview_impact", post(api_preview_impact))
         .route("/api/session/edit", post(api_session_edit))
         .route("/api/session/keyboard", post(api_session_keyboard))
@@ -926,6 +931,61 @@ struct IntentResp {
     ok: bool,
     stale_rejected: bool,
     view_state: Option<SessionViewState>,
+}
+
+#[derive(Serialize)]
+struct RangeEditHttpResp {
+    ok: bool,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+    applied: Vec<String>,
+    clipboard: Option<Vec<RangeClipboardClip>>,
+    effect_recipes: Vec<RangeEffectAssignment>,
+    export_range: Option<RangeExportInfo>,
+}
+
+async fn api_range_edit(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<RangeEditReq>,
+) -> Result<Json<RangeEditHttpResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let res: RangeEditResult = execute_range_edit(&mut host, &req)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+        swap_audio_player_for_project(
+            &state.audio_player,
+            host.session.project(),
+            host.media_root.as_deref(),
+            &state.config.cache_dir,
+        );
+    }
+    let hashes = host
+        .session
+        .four_state_hashes()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(RangeEditHttpResp {
+        ok: true,
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+        applied: res.applied,
+        clipboard: res.clipboard,
+        effect_recipes: res.effect_recipes,
+        export_range: res.export_range,
+    }))
 }
 
 async fn api_session_intent(

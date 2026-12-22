@@ -1047,6 +1047,46 @@ pub fn execute_manual_on_clone(
                 },
             };
         }
+        ManualCommand::RangeDelete { clip_ids, ripple } => {
+            is_delete_op = true;
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let target_set: BTreeSet<&str> = clip_ids.iter().map(String::as_str).collect();
+            let removed: Vec<Clip> = after
+                .timeline
+                .clips
+                .iter()
+                .filter(|c| target_set.contains(c.clip_id.as_str()))
+                .cloned()
+                .collect();
+            if removed.len() != clip_ids.len() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            after
+                .timeline
+                .clips
+                .retain(|c| !target_set.contains(c.clip_id.as_str()));
+            if *ripple {
+                for c in &mut after.timeline.clips {
+                    let mut shift = frames_t(0, fps);
+                    for r in removed.iter().filter(|r| r.track_id == c.track_id) {
+                        if r.tl_range.end.cmp_time(&c.tl_range.start)? != Ordering::Greater {
+                            let dur = r.tl_range.duration()?;
+                            shift = shift.add(&dur)?;
+                        }
+                    }
+                    if shift.num != 0 {
+                        c.tl_range.start = c.tl_range.start.sub(&shift)?;
+                        c.tl_range.end = c.tl_range.end.sub(&shift)?;
+                    }
+                }
+            }
+        }
         ManualCommand::DeleteClip { clip_id, ripple } => {
             is_delete_op = true;
             let pre_impact = compute_manual_impact(before, cmd, None)?;
@@ -1079,6 +1119,136 @@ pub fn execute_manual_on_clone(
                     {
                         c.tl_range.start = c.tl_range.start.sub(&dur)?;
                         c.tl_range.end = c.tl_range.end.sub(&dur)?;
+                    }
+                }
+            }
+        }
+        ManualCommand::SetClipSpeed {
+            clip_id,
+            speed,
+            ripple,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(idx) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            if speed.num <= 0 || speed.den == 0 {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let clip = after.timeline.clips[idx].clone();
+            let tl_dur = clip.tl_range.duration()?;
+            let needed_src_dur = tl_dur.scale(*speed)?;
+            let needed_src_end = clip.src_range.start.add(&needed_src_dur)?;
+            let asset_allows_same_tl = after
+                .assets
+                .iter()
+                .find(|a| a.asset_id == clip.asset_id)
+                .map(|a| {
+                    let lo_ok = clip
+                        .src_range
+                        .start
+                        .cmp_time(&a.source_start)
+                        .map(|o| o != Ordering::Less)
+                        .unwrap_or(false);
+                    let hi_ok = a
+                        .source_start
+                        .add(&a.duration)
+                        .and_then(|end| needed_src_end.cmp_time(&end))
+                        .map(|o| o != Ordering::Greater)
+                        .unwrap_or(false);
+                    lo_ok && hi_ok
+                })
+                .unwrap_or(true);
+            if asset_allows_same_tl {
+                let c = &mut after.timeline.clips[idx];
+                c.speed = *speed;
+                c.speed_approved = !speed.is_one();
+                c.src_range.end = needed_src_end;
+            } else {
+                let src_dur = clip.src_range.duration()?;
+                let new_tl_sec = src_dur.seconds()?.div(speed.ratio()?)?;
+                let fps_ratio = Ratio::new(fps.num as i128, fps.den as i128)?;
+                let frames_ratio = new_tl_sec.mul(fps_ratio)?;
+                if !frames_ratio.is_integer() {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(clip.tl_range.start),
+                        None,
+                        None,
+                    ));
+                }
+                let new_frames = frames_ratio.to_i64()?;
+                if new_frames <= 0 {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(clip.tl_range.start),
+                        None,
+                        None,
+                    ));
+                }
+                let new_end = clip.tl_range.start.add(&frames_t(new_frames, fps))?;
+                let old_end = clip.tl_range.end;
+                let track_magnetic = after
+                    .timeline
+                    .tracks
+                    .iter()
+                    .find(|t| t.track_id == clip.track_id)
+                    .is_some_and(|t| t.magnetic_mode);
+                let effective_ripple = *ripple || track_magnetic;
+                if !effective_ripple {
+                    let overlaps = after.timeline.clips.iter().any(|c| {
+                        c.track_id == clip.track_id
+                            && c.clip_id != *clip_id
+                            && c.tl_range.start.cmp_time(&new_end).unwrap_or(Ordering::Less)
+                                == Ordering::Less
+                            && c.tl_range.end.cmp_time(&clip.tl_range.start).unwrap_or(Ordering::Greater)
+                                == Ordering::Greater
+                    });
+                    if overlaps {
+                        return Ok(reject_diag(
+                            pre_impact,
+                            ConflictCode::GapOrDuration,
+                            Some(new_end),
+                            None,
+                            None,
+                        ));
+                    }
+                }
+                let delta = new_end.sub(&old_end)?;
+                {
+                    let c = &mut after.timeline.clips[idx];
+                    c.speed = *speed;
+                    c.speed_approved = !speed.is_one();
+                    c.tl_range.end = new_end;
+                }
+                if effective_ripple {
+                    for c in &mut after.timeline.clips {
+                        if c.clip_id != *clip_id
+                            && c.track_id == clip.track_id
+                            && c.tl_range.start.cmp_time(&old_end)? != Ordering::Less
+                        {
+                            c.tl_range.start = c.tl_range.start.add(&delta)?;
+                            c.tl_range.end = c.tl_range.end.add(&delta)?;
+                        }
                     }
                 }
             }
@@ -1544,6 +1714,7 @@ pub fn execute_manual_on_clone(
     }
 
     let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+    let is_range_op = matches!(cmd, ManualCommand::RangeDelete { .. } | ManualCommand::SetClipSpeed { .. });
     let eval = LockEngine::evaluate(
         before,
         &after,
@@ -1551,6 +1722,7 @@ pub fn execute_manual_on_clone(
         true,
         is_delete_op,
         is_split_op,
+        is_range_op,
         &shortage_hints,
     )?;
 

@@ -2451,6 +2451,8 @@ pub fn run_u12_e2e(
             compare_preview: Some(true),
         export_settings: None,
         effect_recipes: None,
+        range_start_frame: None,
+        range_end_frame: None,
 },
     );
 

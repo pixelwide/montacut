@@ -16,6 +16,12 @@
     xToFrame,
   } from '../../lib/editor/timelineMath';
   import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
+  import {
+    formatRangeLabel,
+    nudgeRange,
+    resolveRangeDrag,
+    type RangeFrames,
+  } from '../../lib/editor/rangeSelection';
   import EditorIcon from './EditorIcon.svelte';
 
   function trackKindLabel(kind: string): string {
@@ -77,6 +83,10 @@
     onToolModeChange: (mode: ToolMode) => void;
     onToggleSnap: () => void;
     onSoundAlign?: (clipIds: string[]) => void;
+    rangeSelection?: RangeFrames | null;
+    rangeClipboardAvailable?: boolean;
+    onRangeChange?: (range: RangeFrames | null) => void;
+    onRangeAction?: (action: string, payload?: unknown) => void;
   }
 
   let {
@@ -109,6 +119,10 @@
     onToolModeChange,
     onToggleSnap,
     onSoundAlign,
+    rangeSelection = null,
+    rangeClipboardAvailable = false,
+    onRangeChange = () => {},
+    onRangeAction = () => {},
   }: Props = $props();
 
   let viewportWidthPx = $state(960);
@@ -170,10 +184,31 @@
   >(null);
   let moveRejectNote = $state('');
   let clipContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
+  let rangeDrag = $state<{
+    anchorFrame: number;
+    currentFrame: number;
+    moved: boolean;
+    startX: number;
+    fromRuler: boolean;
+  } | null>(null);
+  let rangeSpeed = $state(1);
+  let rangeVolumeDb = $state(0);
+  let rangeStyle = $state('필름');
+  let rangeStyleStrength = $state(0.7);
 
   const fps: JsonFps = $derived(project.timeline.sequence.fps);
   const fpsVal = $derived(fpsToFloat(fps));
   const totalFrames = $derived(Math.max(1, project.timeline.sequence.target_duration.num));
+  const effectiveRange = $derived.by((): RangeFrames | null => {
+    if (rangeDrag) {
+      return resolveRangeDrag({
+        anchorFrame: rangeDrag.anchorFrame,
+        currentFrame: rangeDrag.currentFrame,
+        totalFrames,
+      });
+    }
+    return rangeSelection;
+  });
   const currentLod = $derived(selectWaveformLod(pxPerSec));
   const sortedTracks = $derived(
     [...project.timeline.tracks].sort((a, b) => a.order - b.order)
@@ -297,6 +332,38 @@
     return true;
   }
 
+  function laneFrameFromClientX(clientX: number): number {
+    if (!focusRef) return 0;
+    const rect = focusRef.getBoundingClientRect();
+    const relX = clientX - rect.left - 190;
+    return Math.max(0, Math.min(totalFrames, xToFrame(relX, pxPerSec, fps, scrollPx)));
+  }
+
+  function startRangeDrag(ev: PointerEvent, trackId: string | null, fromRuler = false) {
+    if (ev.button !== 0) return;
+    const target = ev.target as HTMLElement | null;
+    if (
+      !fromRuler &&
+      !target?.classList.contains('range-rail') &&
+      target?.closest('.clip-box, .edge-handle, .roll-handle, button, input, select, .tl-overlay-lock')
+    ) {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    const raw = laneFrameFromClientX(ev.clientX);
+    const snap = snapFrame(raw, snapTargets, snapToleranceFrames, snapEnabled);
+    rangeDrag = {
+      anchorFrame: snap.frame,
+      currentFrame: snap.frame,
+      moved: false,
+      startX: ev.clientX,
+      fromRuler,
+    };
+    if (trackId) onSelectTrack(trackId);
+    focusRef?.focus();
+  }
+
   function startEdgeDrag(ev: PointerEvent, clip: JsonClip, edge: 'Start' | 'End') {
     ev.stopPropagation();
     const origFrame = edge === 'Start' ? clip.tl_range.start.num : clip.tl_range.end.num;
@@ -330,6 +397,11 @@
   }
 
   function startMoveDrag(ev: PointerEvent, clip: JsonClip) {
+    ev.stopPropagation();
+    if (ev.shiftKey && toolMode !== 'razor') {
+      startRangeDrag(ev, clip.track_id);
+      return;
+    }
     if (toolMode === 'razor') return; // razor click handles splitting
     if (clipLockStrength(clip) === 'HARD_LOCK') {
       moveRejectNote = `잠긴 클립은 이동할 수 없습니다: ${clip.clip_id}`;
@@ -357,6 +429,16 @@
       const relX = ev.clientX - rect.left - 190;
       const frame = Math.max(0, Math.min(totalFrames, xToFrame(relX, pxPerSec, fps, scrollPx)));
       onSeek(frame);
+    }
+    if (rangeDrag) {
+      const raw = laneFrameFromClientX(ev.clientX);
+      const snap = snapFrame(raw, snapTargets, snapToleranceFrames, snapEnabled);
+      rangeDrag = {
+        ...rangeDrag,
+        currentFrame: snap.frame,
+        moved: rangeDrag.moved || Math.abs(ev.clientX - rangeDrag.startX) > 2,
+      };
+      return;
     }
     if (!dragState) return;
     const dx = ev.clientX - dragState.startX;
@@ -391,6 +473,25 @@
 
   function handleWindowPointerUp() {
     scrubbing = false;
+    if (rangeDrag) {
+      const finished = rangeDrag;
+      rangeDrag = null;
+      if (!finished.moved && finished.anchorFrame === finished.currentFrame) {
+        if (finished.fromRuler) {
+          onSeek(finished.anchorFrame);
+        } else {
+          onRangeChange(null);
+        }
+        return;
+      }
+      const next = resolveRangeDrag({
+        anchorFrame: finished.anchorFrame,
+        currentFrame: finished.currentFrame,
+        totalFrames,
+      });
+      onRangeChange(next);
+      return;
+    }
     if (!dragState) return;
     const finished = dragState;
     dragState = null;
@@ -665,6 +766,24 @@
   function handleViewportKeydown(ev: KeyboardEvent) {
     // Only handle keys when the viewport itself owns focus; child controls handle their own.
     if (ev.target !== ev.currentTarget) return;
+    if (ev.key === 'Escape' && effectiveRange) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onRangeChange(null);
+      return;
+    }
+    if (effectiveRange && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') && !ev.metaKey && !ev.ctrlKey) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onRangeChange(
+        nudgeRange(effectiveRange, ev.key, {
+          totalFrames,
+          shiftKey: ev.shiftKey,
+          altKey: ev.altKey,
+        })
+      );
+      return;
+    }
     if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.shiftKey) return;
     const move = keyToClipMove(ev.key);
     if (!move) return;
@@ -884,6 +1003,48 @@
     </div>
   {/if}
 
+  {#if effectiveRange}
+    <div class="range-bar" data-testid="range-toolbar" role="toolbar" aria-label="선택 구간 편집">
+      <span class="range-summary" data-testid="range-summary">
+        {formatRangeLabel(effectiveRange, fps)}
+      </span>
+      <div class="tool-group">
+        <button type="button" class="tbtn" data-testid="range-split-btn" onclick={() => onRangeAction('split')}>분할</button>
+        <button type="button" class="tbtn" data-testid="range-delete-btn" onclick={() => onRangeAction('delete', { ripple: false })}>삭제(갭)</button>
+        <button type="button" class="tbtn" data-testid="range-ripple-delete-btn" onclick={() => onRangeAction('delete', { ripple: true })}>리플 삭제</button>
+        <button type="button" class="tbtn" data-testid="range-copy-btn" onclick={() => onRangeAction('copy')}>복사</button>
+        <button type="button" class="tbtn" data-testid="range-paste-btn" disabled={!rangeClipboardAvailable} onclick={() => onRangeAction('paste')}>붙여넣기</button>
+      </div>
+      <div class="tool-group">
+        <label class="range-field">속도
+          <input type="number" min="0.1" max="8" step="0.05" bind:value={rangeSpeed} data-testid="range-speed-input" />
+        </label>
+        <button type="button" class="tbtn" data-testid="range-speed-apply-btn" onclick={() => onRangeAction('batch', { speed: rangeSpeed, speed_ripple: true })}>속도 적용</button>
+        <label class="range-field">볼륨(dB)
+          <input type="number" min="-60" max="24" step="0.5" bind:value={rangeVolumeDb} data-testid="range-volume-input" />
+        </label>
+        <button type="button" class="tbtn" data-testid="range-volume-apply-btn" onclick={() => onRangeAction('batch', { volume_milli_db: Math.round(rangeVolumeDb * 1000) })}>볼륨 적용</button>
+        <label class="range-field">스타일
+          <select bind:value={rangeStyle} data-testid="range-style-select">
+            <option value="필름">필름</option>
+            <option value="90년대">90년대</option>
+            <option value="빈티지">빈티지</option>
+            <option value="흑백">흑백</option>
+            <option value="네온">네온</option>
+            <option value="없음">없음</option>
+          </select>
+        </label>
+        <button type="button" class="tbtn" data-testid="range-style-apply-btn" onclick={() => onRangeAction('batch', { style: rangeStyle, style_strength: rangeStyleStrength })}>스타일 적용</button>
+      </div>
+      <div class="tool-group">
+        <button type="button" class="tbtn primary" data-testid="range-export-btn" onclick={() => onRangeAction('export')}>구간 출력</button>
+        <button type="button" class="tbtn" data-testid="range-clear-btn" onclick={() => onRangeChange(null)}>해제</button>
+      </div>
+    </div>
+  {:else}
+    <div class="range-hint" data-testid="range-hint">트랙 빈 영역을 마우스로 드래그해 시간 구간 선택 · I/O 인·아웃 · Esc 해제 · 화살표 미세 조정</div>
+  {/if}
+
   <div
     bind:this={focusRef}
     bind:clientWidth={viewportWidthPx}
@@ -915,16 +1076,28 @@
         aria-valuemax={totalFrames}
         aria-valuetext={formatTimecode(playheadFrame, fps)}
         onkeydown={handleRulerKeydown}
-        onpointerdown={(e) => {
-          scrubbing = true;
-          handleWindowPointerMove(e);
-        }}
+        onpointerdown={(e) => startRangeDrag(e, null, true)}
       >
         {#each rulerTicks() as f (f)}
           <div class="tick" style="left: {frameToX(f, pxPerSec, fps, scrollPx)}px">
             <span>{formatTimecode(f, fps)}</span>
           </div>
         {/each}
+        {#if effectiveRange}
+          {@const rsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
+          {@const rex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
+          <div
+            class="range-band ruler-band"
+            style="left:{rsx}px;width:{Math.max(2, rex - rsx)}px"
+            data-testid="timeline-range-selection"
+            data-start-frame={effectiveRange.startFrame}
+            data-end-frame={effectiveRange.endFrame}
+            aria-hidden="true"
+          >
+            <span class="range-frame-tag start" data-testid="range-start-frame">F:{effectiveRange.startFrame}</span>
+            <span class="range-frame-tag end" data-testid="range-end-frame">F:{effectiveRange.endFrame}</span>
+          </div>
+        {/if}
 
         <!-- Song sections -->
         {#each project.timeline.markers.song_sections as sec (sec.section_id)}
@@ -1060,7 +1233,23 @@
           </div>
         </div>
 
-        <div class="track-lane">
+        <div class="track-lane" onpointerdown={(e) => startRangeDrag(e, track.track_id)}>
+          <div
+            class="range-rail"
+            data-testid={`range-rail-${track.track_id}`}
+            title="드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)"
+            onpointerdown={(e) => startRangeDrag(e, track.track_id)}
+          ></div>
+          {#if effectiveRange}
+            {@const trsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
+            {@const trex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
+            <div
+              class="range-band track-band"
+              style="left:{trsx}px;width:{Math.max(2, trex - trsx)}px"
+              data-testid={`range-track-band-${track.track_id}`}
+              aria-hidden="true"
+            ></div>
+          {/if}
           {#if track.kind === 'subtitle'}
             {#each project.timeline.subtitles as sub (sub.subtitle_id)}
               {@const sx = frameToX(sub.tl_range.start.num, pxPerSec, fps, scrollPx)}
@@ -1069,6 +1258,7 @@
                 type="button"
                 class="clip-box subtitle-box"
                 style="left:{sx}px;width:{sw}px"
+                onpointerdown={(e) => e.stopPropagation()}
                 onclick={() => onSelectSubtitle(sub.subtitle_id)}
               >
                 {sub.text}
@@ -1385,6 +1575,97 @@
   .tl-context-menu button:focus-visible {
     background: #263145;
     outline: none;
+  }
+  .range-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 5px 10px;
+    background: #102033;
+    border-bottom: 1px solid #2563eb;
+    font-size: 11px;
+    color: #dbeafe;
+  }
+  .range-summary {
+    font-family: ui-monospace, Menlo, monospace;
+    color: #fde68a;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .range-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #93c5fd;
+  }
+  .range-field input,
+  .range-field select {
+    width: 64px;
+    background: #0b1220;
+    color: #e2e8f0;
+    border: 1px solid #2e4a6b;
+    border-radius: 4px;
+    padding: 2px 4px;
+    font-size: 11px;
+  }
+  .range-hint {
+    padding: 3px 10px;
+    font-size: 10px;
+    color: #64748b;
+    background: #0d131f;
+    border-bottom: 1px solid #1c2637;
+  }
+  .range-rail {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 10px;
+    z-index: 6;
+    cursor: crosshair;
+    background: rgba(148, 163, 184, 0.1);
+    border-top: 1px dashed rgba(148, 163, 184, 0.25);
+  }
+  .range-rail:hover {
+    background: rgba(250, 204, 21, 0.22);
+  }
+  .range-band {
+    position: absolute;
+    pointer-events: none;
+    box-sizing: border-box;
+  }
+  .range-band.ruler-band {
+    top: 0;
+    bottom: 0;
+    background: rgba(250, 204, 21, 0.16);
+    border-left: 2px solid #facc15;
+    border-right: 2px solid #facc15;
+    z-index: 7;
+  }
+  .range-band.track-band {
+    top: 0;
+    bottom: 0;
+    background: rgba(250, 204, 21, 0.13);
+    border-left: 1px solid rgba(250, 204, 21, 0.85);
+    border-right: 1px solid rgba(250, 204, 21, 0.85);
+    z-index: 1;
+  }
+  .range-frame-tag {
+    position: absolute;
+    top: 1px;
+    background: #713f12;
+    color: #fef08a;
+    font-size: 9px;
+    padding: 0 3px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+  .range-frame-tag.start {
+    left: 0;
+  }
+  .range-frame-tag.end {
+    right: 0;
   }
   .tl-toolbar {
     display: flex;

@@ -110,8 +110,13 @@
       <span class="badge">{fpsToFloat(fps).toFixed(fps.den === 1 ? 0 : 2)} fps</span>
       <span class="badge tc">F:{String(playheadFrame).padStart(5, '0')} · {formatTimecode(playheadFrame, fps)}</span>
       {#if viewState.in_point !== null || viewState.out_point !== null}
-        <span class="badge io">
+        <span class="badge io" data-testid="viewer-io-badge">
           I:{viewState.in_point ? viewState.in_point.num : '-'} / O:{viewState.out_point ? viewState.out_point.num : '-'}
+        </span>
+      {/if}
+      {#if viewState.range_selection}
+        <span class="badge io" data-testid="viewer-range-badge">
+          구간 F:{viewState.range_selection.start.num}–{viewState.range_selection.end.num}
         </span>
       {/if}
     </div>

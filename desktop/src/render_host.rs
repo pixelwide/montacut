@@ -76,6 +76,11 @@ pub struct LocalRenderRequest {
     /// Per-clip effect recipes; same JSON an AI caller sends to the API.
     #[serde(default)]
     pub effect_recipes: Option<Vec<EffectRecipeInput>>,
+    /// Optional timeline range export (half-open [start_frame, end_frame)).
+    #[serde(default)]
+    pub range_start_frame: Option<i64>,
+    #[serde(default)]
+    pub range_end_frame: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -824,6 +829,49 @@ pub fn execute_local_render(
     req: &LocalRenderRequest,
 ) -> (u16, LocalRenderResponse) {
     let t0 = Instant::now();
+    let trimmed_project;
+    let project = match (req.range_start_frame, req.range_end_frame) {
+        (Some(s), Some(e)) => match crate::range_host::trim_project_to_range(project, s, e) {
+            Ok(p) => {
+                trimmed_project = p;
+                &trimmed_project
+            }
+            Err(err) => {
+                return (
+                    400,
+                    LocalRenderResponse {
+                        ok: false,
+                        blocked: false,
+                        compare_mode: req.compare_mode.clone().unwrap_or_else(|| "sw-bitexact".into()),
+                        preset: req.preset.clone().unwrap_or_else(|| "medium".into()),
+                        out_dir: default_out_dir.to_string_lossy().into_owned(),
+                        run_a_mp4: String::new(),
+                        run_a_wav: String::new(),
+                        run_b_mp4: None,
+                        run_b_wav: None,
+                        recipe_path: String::new(),
+                        recipe_hash: String::new(),
+                        mp4_sha256: String::new(),
+                        wav_sha256: String::new(),
+                        mp4_bytes_equal: None,
+                        wav_bytes_equal: None,
+                        decoded_video_framemd5_equal: None,
+                        decoded_audio_pcm_equal: None,
+                        master_pcm_max_abs_diff: None,
+                        nb_frames: None,
+                        wav_sample_count: None,
+                        replay_matches_run_a: None,
+                        preview_vs_output: None,
+                        verify_report: None,
+                        diagnostics: Vec::new(),
+                        elapsed_ms: 0,
+                        error: Some(format!("range export: {err}")),
+                    },
+                );
+            }
+        },
+        _ => project,
+    };
     let mode = req
         .compare_mode
         .as_deref()

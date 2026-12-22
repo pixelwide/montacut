@@ -13,6 +13,7 @@
     fetchBootstrap,
     fetchReviewState,
     importMediaFiles,
+    editRange,
     compareProjectSummaries,
     loadReviewPack,
     loadSpecimen,
@@ -75,6 +76,13 @@
   } from '../../lib/editor/timelineMath';
   import type { AlignPlan } from '../../lib/editor/audioAlign';
   import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
+  import {
+    formatRangeLabel,
+    rangeFromViewState,
+    rangeToJson,
+    type RangeFrames,
+  } from '../../lib/editor/rangeSelection';
+  import { defaultEffectRecipe, normalizeEffectRecipe } from '../../lib/editor/effectPlan';
   import type {
     BootstrapResp,
     DiagnosticEnvelope,
@@ -84,6 +92,8 @@
     ReviewApplyHttpResp,
     ReviewDiffResponse,
     ReviewStateDto,
+    RangeClipboardClip,
+    RangeEffectAssignment,
     ToolMode,
   } from '../../lib/editor/types';
   import CandidateReviewPanel from './CandidateReviewPanel.svelte';
@@ -219,6 +229,9 @@
     return reviewState.draft_selections[brId] ?? [];
   });
   const activeSelQuery = $derived(buildPreviewSelQueryParam(activeReviewSelectionIds));
+  const rangeSelection = $derived<RangeFrames | null>(
+    boot ? rangeFromViewState(boot.view_state) : null
+  );
 
   // IR-09 pre-modal restore snapshot
   let conflictState = $state<{
@@ -231,6 +244,8 @@
 
   let timelineComponent: ReturnType<typeof TimelineDom> | null = $state(null);
   let timelineFocusEl: HTMLDivElement | null = $state(null);
+  let rangeClipboard = $state<RangeClipboardClip[] | null>(null);
+  let exportRange = $state<{ startFrame: number; endFrame: number } | null>(null);
   const imeState = createImeGuardState();
   const hostOs = detectHostOs();
 
@@ -784,6 +799,126 @@
     exportModalOpen = true;
   }
 
+  function openExportModalWithRange(range: { startFrame: number; endFrame: number }) {
+    exportRange = range;
+    openExportModal();
+  }
+
+  async function setRangeSelection(next: RangeFrames | null) {
+    if (!boot) return;
+    const fps = boot.project.timeline.sequence.fps;
+    const res = await sendViewIntent({
+      intent: next ? { SetRange: rangeToJson(next, fps) } : { SetRange: null },
+    });
+    if (res.view_state) boot = { ...boot, view_state: res.view_state };
+    statusBanner = next
+      ? `구간 선택 · ${formatRangeLabel(next, fps)}`
+      : '구간 선택 해제';
+  }
+
+  function applyRangeEffectAssignments(
+    assignments: RangeEffectAssignment[],
+    fallbackStrength?: number
+  ) {
+    if (assignments.length === 0) return;
+    const KEY = 'montacut-effect-recipes';
+    let all: Record<string, ReturnType<typeof defaultEffectRecipe>> = {};
+    try {
+      all = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+    } catch {
+      all = {};
+    }
+    for (const a of assignments) {
+      const base = normalizeEffectRecipe({
+        ...defaultEffectRecipe(a.clip_id),
+        ...(all[a.clip_id] ?? {}),
+      });
+      const next = normalizeEffectRecipe({
+        ...base,
+        clipId: a.clip_id,
+        ...(a.style !== undefined
+          ? {
+              style: a.style,
+              styleStrength: a.style_strength ?? fallbackStrength ?? (a.style === '없음' ? 0 : 0.7),
+            }
+          : {}),
+        ...(a.preset !== undefined
+          ? {
+              preset: a.preset,
+              presetStrength: a.preset_strength ?? fallbackStrength ?? 0.7,
+            }
+          : {}),
+      });
+      all[a.clip_id] = next;
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(all));
+    } catch {
+      // storage unavailable; render still uses in-memory recipe after reload only if saved
+    }
+  }
+
+  async function runRangeAction(action: string, payload: Record<string, unknown> = {}) {
+    if (!boot || !rangeSelection) return;
+    const range = rangeSelection;
+    let operations: Array<Record<string, unknown>> = [];
+    let extra: Record<string, unknown> = {};
+    if (action === 'split') operations = [{ op: 'split' }];
+    else if (action === 'delete') operations = [{ op: 'delete', ripple: Boolean(payload.ripple) }];
+    else if (action === 'copy') operations = [{ op: 'copy' }];
+    else if (action === 'paste') {
+      operations = [
+        {
+          op: 'paste',
+          at_frame: playheadFrame,
+          ...(typeof payload.track_id === 'string' ? { track_id: payload.track_id } : {}),
+        },
+      ];
+      extra.clipboard = rangeClipboard;
+    } else if (action === 'batch') operations = [{ op: 'batch', ...payload }];
+    else if (action === 'export') operations = [{ op: 'export' }];
+    else return;
+    try {
+      const resp = await editRange({
+        range: { start_frame: range.startFrame, end_frame: range.endFrame },
+        operations,
+        ...extra,
+      });
+      boot = {
+        ...boot,
+        project: resp.project,
+        view_state: resp.view_state,
+        hashes: resp.hashes,
+        dirty: resp.dirty,
+        can_undo: resp.can_undo,
+        can_redo: resp.can_redo,
+        pre_render_gate: resp.pre_render_gate,
+      };
+      if (resp.clipboard) rangeClipboard = resp.clipboard;
+      if (resp.effect_recipes.length > 0) {
+        applyRangeEffectAssignments(
+          resp.effect_recipes,
+          typeof payload.style_strength === 'number' ? payload.style_strength : undefined
+        );
+      }
+      if (resp.export_range) {
+        openExportModalWithRange({
+          startFrame: resp.export_range.start_frame,
+          endFrame: resp.export_range.end_frame,
+        });
+      }
+      statusBanner =
+        action === 'copy'
+          ? `구간 복사 완료 (${resp.clipboard?.length ?? 0}클립)`
+          : action === 'export'
+            ? `구간 출력 준비 F:${range.startFrame}–${range.endFrame}`
+            : `구간 편집 완료 (${action} · ${resp.applied.length}단계 · rev=${resp.project.current_rev})`;
+      void presentAt(playheadFrame);
+    } catch (err) {
+      statusBanner = `구간 편집 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+    }
+  }
+
   async function handleSave(rethrow = false) {
     if (!boot || saveBusy) return;
     saveBusy = true;
@@ -1323,6 +1458,10 @@
         if (keymapModalOpen) {
           keymapModalOpen = false;
           timelineFocusEl?.focus();
+          return;
+        }
+        if (rangeSelection) {
+          await setRangeSelection(null);
           return;
         }
         if (timelineComponent?.cancelActiveDrag()) {
@@ -1924,6 +2063,11 @@
         }}
         onToolModeChange={(m) => (toolMode = m)}
         onToggleSnap={() => executeAction('ACT-23')}
+        {rangeSelection}
+        rangeClipboardAvailable={Boolean(rangeClipboard && rangeClipboard.length > 0)}
+        onRangeChange={(range) => void setRangeSelection(range)}
+        onRangeAction={(action, payload) =>
+          void runRangeAction(action, (payload ?? {}) as Record<string, unknown>)}
       />
     </main>
 
@@ -1982,8 +2126,10 @@
       sequenceKind={boot.project.timeline.sequence.kind}
       clips={boot.project.timeline.clips}
       subtitleCount={boot.project.timeline.subtitles.length}
+      range={exportRange}
       onClose={() => {
         exportModalOpen = false;
+        exportRange = null;
       }}
       onJumpToDiagnostic={async (frame, clipId) => {
         exportModalOpen = false;

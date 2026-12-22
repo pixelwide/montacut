@@ -57,6 +57,7 @@ impl LockEngine {
         is_manual: bool,
         is_delete_op: bool,
         is_split_op: bool,
+        is_range_op: bool,
         shortage_hints: &[(Id, i64, i64)], // (asset_id, required_frames, available_frames)
     ) -> Result<LockEvalDecision, CoreError> {
         let fps = after.timeline.sequence.fps;
@@ -117,7 +118,7 @@ impl LockEngine {
             });
         }
 
-        if let Some(diag) = check_speed_and_output_and_gaps(before, after, impact, fps)? {
+        if let Some(diag) = check_speed_and_output_and_gaps(before, after, impact, fps, is_range_op)? {
             return Ok(LockEvalDecision::Reject {
                 diagnostics: vec![diag],
             });
@@ -998,6 +999,7 @@ fn check_speed_and_output_and_gaps(
     after: &Project,
     impact: &ImpactPlan,
     fps: Fps,
+    is_range_op: bool,
 ) -> Result<Option<DiagnosticEnvelope>, CoreError> {
     let seq = &after.timeline.sequence;
     let policy = &seq.output_policy;
@@ -1076,8 +1078,8 @@ fn check_speed_and_output_and_gaps(
         }
     }
 
-    // Reverse ripple check
-    if impact.ripple_shifts.iter().any(|s| s.shift_frames < 0) {
+    // Reverse ripple check (range delete/speed ops may compact or open gaps explicitly)
+    if !is_range_op && impact.ripple_shifts.iter().any(|s| s.shift_frames < 0) {
         let mut d = empty_detail();
         d.at_time = impact
             .ripple_shifts
@@ -1113,7 +1115,7 @@ fn check_speed_and_output_and_gaps(
     // were fully covered before keep the strict gapless/full-duration invariant.
     let target_frames = to_frame(&seq.target_duration, fps)?;
     for t in &after.timeline.tracks {
-        if t.kind != TrackKind::VideoPrimary {
+        if is_range_op || t.kind != TrackKind::VideoPrimary {
             continue;
         }
         let require_full_coverage =

@@ -23,6 +23,7 @@
     sequenceKind?: 'mv' | 'shorts';
     clips?: JsonClip[];
     subtitleCount?: number;
+    range?: { startFrame: number; endFrame: number } | null;
     onClose: () => void;
     onRendered?: (resp: LocalRenderResponse) => void;
     onJumpToDiagnostic?: (frame: number, clipId: string | null) => void;
@@ -36,6 +37,7 @@
     sequenceKind = 'mv',
     clips = [],
     subtitleCount = 0,
+    range = null,
     onClose,
     onRendered,
     onJumpToDiagnostic,
@@ -132,6 +134,9 @@
           fps: renderPlan.fps, bitrate_mbps: exportSettings.bitrateMbps,
         },
         effect_recipes: effectRecipes,
+        ...(range
+          ? { range_start_frame: range.startFrame, range_end_frame: range.endFrame }
+          : {}),
       });
       httpStatus = status;
       result = data;
@@ -169,6 +174,12 @@
         <button type="button" class="close-btn" onclick={onClose} disabled={running}>닫기</button>
       </header>
 
+      {#if range}
+        <div class="range-export-note" data-testid="export-range-note">
+          선택 구간 출력: <strong>F:{range.startFrame} → F:{range.endFrame}</strong>
+          ({range.endFrame - range.startFrame}프레임)
+        </div>
+      {/if}
       <section class="gate-box" class:blocked={!preRenderGate.ok} data-gate-state={preRenderGate.ok ? 'PASS' : 'BLOCKED'}>
         <div class="gate-title">
           <strong>{preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}</strong> — {preRenderGate.ok ? '모든 사전 검사를 통과했습니다.' : preRenderGate.note}
@@ -409,6 +420,15 @@
     border-radius: 6px;
     padding: 4px 10px;
     cursor: pointer;
+  }
+  .range-export-note {
+    background: #1e293b;
+    border: 1px solid #2563eb;
+    color: #bfdbfe;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    margin-bottom: 8px;
   }
   .gate-box {
     background: #11241c;

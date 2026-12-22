@@ -140,6 +140,7 @@ export * as privacyBlurTrack from './modules/privacy-blur-track-ui.mjs';
 export * as projectMediaConsolidate from './modules/project-media-consolidate-ui.mjs';
 export * as projectSnapshot from './modules/project-snapshot-ui.mjs';
 export * as rangeLiftExtract from './modules/range-lift-extract-ui.mjs';
+export * as rangeSelectEdit from './modules/monta-range-select-edit.mjs';
 export * as renderCacheRange from './modules/render-cache-range-ui.mjs';
 export * as safeAreaGuide from './modules/safe-area-guide-ui.mjs';
 export * as safeMarginGuides from './modules/monta-safe-margin-guides-ui.mjs';

@@ -91,6 +91,10 @@ pub struct SessionViewState {
     pub playhead: RationalTime,
     pub in_point: Option<RationalTime>,
     pub out_point: Option<RationalTime>,
+    /// Explicit timeline track-area range selection (half-open [start, end)).
+    /// Mirrors in_point/out_point while dragging; SetRange keeps them atomic.
+    #[serde(default)]
+    pub range_selection: Option<TimeRange>,
     pub selected_clip_ids: Vec<Id>,
     pub selected_track_id: Option<Id>,
     pub snap_enabled: bool,
@@ -108,6 +112,7 @@ impl SessionViewState {
             playhead: RationalTime::new(0, fps.num, fps.den),
             in_point: None,
             out_point: None,
+            range_selection: None,
             selected_clip_ids: Vec::new(),
             selected_track_id: p.timeline.tracks.first().map(|t| t.track_id.clone()),
             snap_enabled: true,
@@ -136,6 +141,8 @@ pub enum TransportAction {
 pub enum SessionViewIntent {
     SetInPoint(Option<RationalTime>),
     SetOutPoint(Option<RationalTime>),
+    /// Atomically selects/clears a timeline range. `None` clears in/out points too.
+    SetRange(Option<TimeRange>),
     Transport(TransportAction),
     SelectClips(Vec<Id>),
     SelectTrack(Option<Id>),
@@ -321,6 +328,13 @@ pub enum ManualCommand {
         clip_id: Id,
         ripple: bool,
     },
+    /// Deletes a set of already-isolated range clips. Range delete may leave a
+    /// gap (non-ripple) or shift later clips (ripple) without the strict
+    /// continuous VideoPrimary coverage rejection.
+    RangeDelete {
+        clip_ids: Vec<Id>,
+        ripple: bool,
+    },
     SetClipAttachment {
         clip_id: Id,
         transition_in: Option<Transition>,
@@ -345,6 +359,13 @@ pub enum ManualCommand {
         muted: bool,
         fade_in_frames: u32,
         fade_out_frames: u32,
+    },
+    /// Changes a clip's playback speed by preserving source coverage and
+    /// recomputing the timeline duration (optionally ripple-shifting later clips).
+    SetClipSpeed {
+        clip_id: Id,
+        speed: Speed,
+        ripple: bool,
     },
     AddSubtitle {
         subtitle: Subtitle,

@@ -26,6 +26,7 @@ use montacut_ir::model::{
     DiagnosticEnvelope, EditIntent, Id, Project, RejectionEntry, RevisionRecord, SnapshotMeta,
     UndoPayload,
 };
+use montacut_ir::time::TimeRange;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -314,6 +315,10 @@ impl Session {
                     }
                 }
                 self.view.in_point = opt;
+                self.view.range_selection = match (self.view.in_point, self.view.out_point) {
+                    (Some(start), Some(end)) => Some(TimeRange { start, end }),
+                    _ => None,
+                };
             }
             SessionViewIntent::SetOutPoint(opt) => {
                 if let Some(t) = opt {
@@ -332,7 +337,30 @@ impl Session {
                     }
                 }
                 self.view.out_point = opt;
+                self.view.range_selection = match (self.view.in_point, self.view.out_point) {
+                    (Some(start), Some(end)) => Some(TimeRange { start, end }),
+                    _ => None,
+                };
             }
+            SessionViewIntent::SetRange(opt) => match opt {
+                Some(range) => {
+                    let sf = to_frame(&range.start, fps)?;
+                    let ef = to_frame(&range.end, fps)?;
+                    if sf < 0 || ef > dur_frames || ef <= sf {
+                        return Err(CoreError::InvalidOperation(
+                            "range selection outside sequence or empty".into(),
+                        ));
+                    }
+                    self.view.in_point = Some(range.start);
+                    self.view.out_point = Some(range.end);
+                    self.view.range_selection = Some(range);
+                }
+                None => {
+                    self.view.in_point = None;
+                    self.view.out_point = None;
+                    self.view.range_selection = None;
+                }
+            },
             SessionViewIntent::Transport(action) => match action {
                 TransportAction::JReverse => {
                     self.view.playback_direction = PlaybackDirection::Reverse;

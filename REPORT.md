@@ -1,42 +1,66 @@
-# 몬타컷 미리보기 일체형 기본값 변경 보고서
+# 몬타컷 트랙 영역 선택 편집 보고서
 
-- 작업: 맥2 / 브랜치 `fix/monta-preview-integrated` / 기준 main `6399d15` (main 직접 수정·push 없음)
-- 지시: "왜 미리보기가 분리형으로 되어 있는가? 프리뷰 분리도 가능해야 하지만 기본은 앱 일체형이어야해"
+- 작업: 맥2 / 브랜치 `feat/monta-range-select` / 기준 main `99b3680` (main 직접 수정·push 없음)
+- 지시: "클립 편집 영역에서 선택을 트랙 영역에서도 가능하게 해야해. 마우스로 빠르게 선택영역을 골라서 편집가능해야한다."
+- 작업 위치: `~/cb-work/monta-range-select`
 
-## 1. 현재 구조와 분리형 기본이 된 경위
+## 1. 구현 내용
 
-- U06 표면 선택 스파이크(`docs/ADR-05-SURFACE-SELECTION.md`)에서 `S4-DM`(분리 Metal 미리보기 창 + DOM 타임라인)이 프리뷰-출력 픽셀 일치·드롭/드리프트 지표 우위로 잠정 채택됐고, 이후 데스크톱 셸 기본값이 `--surface detached`로 고정됐다.
-- 일체형 경로 자체는 이미 있었다. `surface_mode=embedded`이면 `ViewerPanel`이 앱 창 안 `.embedded-stage`의 `<img src="/api/preview/frame.png?...">`로 프레임을 표시하고, 서버가 해당 프레임을 렌더링·PNG 인코딩해 반환한다.
-- 다만 기존 토글(`/api/detached/toggle`)은 이미 만들어진 분리 창의 표시/숨김만 바꿨고, 기본값이 분리형이라 일체형에서 분리형으로 전환하거나 선택을 저장하는 경로가 없었다.
+### 트랙 영역 마우스 구간 선택 + 하이라이트/프레임 표시
+- 타임라인 각 트랙 하단에 구간 레일(`range-rail-<track_id>`)을 두고 좌우 드래그로 시간 구간을 선택한다. 눈금자(ruler) 드래그와 클립 위 `Shift`+드래그도 같은 구간 선택으로 동작하며, 일반 클립 클릭/이동·트림·롤 편집은 기존 그대로 유지된다.
+- 선택 구간은 눈금자와 모든 트랙에 노란 하이라이트 밴드로 표시하고, 시작·끝 프레임(`F:start`, `F:end`)과 길이(`Nf · N.NNs`)를 함께 표시한다. 뷰어 배지에도 `구간 F:start–end`를 노출한다.
+- 구간은 `SessionViewState.range_selection`(반열림 `[start,end)`)에 저장되고 `in_point`/`out_point`와 동기화된다. 원자적 `SessionViewIntent::SetRange`를 추가해 드래그·해제 시 중간 상태가 깨지지 않는다.
+- 클립 선택(`selected_clip_ids`)과 구간 선택은 서로 독립적으로 공존한다.
 
-## 2. 변경 내용
+### 선택 구간 편집
+- 구간 툴바에서 **분할**(구간 경계에서 모든 트랙 클립 자르기), **삭제(갭)**, **리플 삭제**, **복사**, **붙여넣기**를 실행한다.
+- **속도**(`SetClipSpeed`, 소스 범위/타임라인 길이 재계산, 리플 지원), **볼륨**(`SetClipAudioMix`), **투명도/변형**(`SetClipTransform`), **효과·필름 후처리**(스타일 레시피)를 구간 내 클립에 일괄 적용한다. 효과 레시피는 기존 `montacut-effect-recipes` 저장소와 렌더 요청에 그대로 연결된다.
+- **구간 출력**: `export` 연산으로 `export_range`를 만들고 출력 모달에 선택 구간을 표시하며, `/api/render/local`의 `range_start_frame`/`range_end_frame`으로 구간만 잘라 실제 렌더한다.
+- 구간 삭제는 전용 `ManualCommand::RangeDelete`로 처리해 갭 유지/리플 삭제 모두 기존 연속 VideoPrimary 불변식에 막히지 않게 했다.
 
-- **기본값 앱 일체형**: `desktop/src/bin/montacut_desktop.rs`의 기본 `surface_mode`를 `embedded`로 변경. `--surface embedded|detached`를 명시하면 해당 값이 우선한다.
-- **선택 상태 저장/복원**: `cache_dir/preview_prefs.json`에 `surface_mode`를 원자적으로 저장(`server.rs`의 `load_saved_surface_mode`/`save_surface_mode`). `--surface` 미지정 시 저장값을 복원하고, 저장값이 없거나 손상되면 `embedded`로 폴백한다.
-- **분리형 옵션 유지·즉시 토글**: 분리 Metal 창은 시작 시 생성하되 일체형에서는 숨김 상태로 두고, 뷰어 토글 시 표시/숨김과 모드를 함께 전환·저장한다. 새 엔드포인트 `/api/preview/surface`(`{mode}`)도 추가했고, 기존 `/api/detached/toggle`과 `/api/host_window` 응답에 `surface_mode`를 포함했다. 창 닫기(X)도 일체형으로 복귀하며 저장한다.
-- **UI/WS 반영**: `ViewerPanel` 토글 버튼에 `data-testid="preview-surface-toggle"`, 스테이지에 `data-surface-mode`를 노출하고 라벨을 "앱 일체형 미리보기로 전환"/"분리 미리보기 창으로 보기"로 명확화. `EditorShell`은 토글·WS `detached_visibility` 이벤트에서 `surface_mode`를 갱신한다.
-- **중복 렌더 방지**: 일체형에서는 `<img>` URL이 플레이헤드에 반응해 프레임을 요청하므로, `presentAt()`의 추가 `/api/detached/present_frame` 렌더를 생략했다. 서버도 일체형에서는 숨겨진 Metal 표면으로의 `present_rgba`를 수행하지 않는다.
+### 키보드
+- `I`/`O`: 기존 시작점/끝점 지정이 `range_selection`까지 갱신된다.
+- `Esc`: 구간 선택을 먼저 해제한다(모달/드래그 취소보다 우선).
+- `←/→`: 구간 전체 미세 이동(1f, `Shift`=5f), `Alt+←/→` 시작 경계, `Shift+←/→` 끝 경계 미세 조정.
 
-## 3. 실제 클립 검증 및 성능 수치
+### AI API / 레시피
+- `POST /api/range/edit` 추가: `{ range: { start_frame, end_frame }, operations: [...] }`로 `split`/`delete`/`copy`/`paste`/`batch`/`export`를 순서대로 실행하고 `project`·`view_state`·`clipboard`·`effect_recipes`·`export_range`를 반환한다.
+- 순수 오프라인 레시피 모듈 `src/modules/monta-range-select-edit.mjs`를 추가해 `src/index.mjs`(`rangeSelectEdit`)로 노출하고, UI 타입 헬퍼 `src/lib/editor/rangeSelection.ts`를 추가했다.
+- 문서: `docs/RANGE-SELECT.md`(조작·레시피 스키마).
 
-테스트 소재는 `~/cb-work/mv-test-media/clips/part-167/`의 1920x1080·24fps·130f MP4 1개와 `master.wav`만 사용했다(프로젝트 30fps, 클립 150f 배치).
+## 2. 실제 클립 검증 증거
 
-| 조건 | 프레임 표시/스크럽 | 재생(WS 틱 기준) | 비고 |
-|---|---|---|---|
-| 일체형 320x180 (헤드리스) | PNG 프레임 6개 모두 200·서로 다른 해시, 스크럽 30회 p95 **33.8ms** | 121f, 드롭 **0**, 워밍업 드롭 0, 최대 A/V 드리프트 **10.7ms** | PNG 약 0.11~0.12MB |
-| 일체형 1280x720 (헤드리스) | PNG 프레임 6개 모두 200·서로 다른 해시, 스크럽 30회 p95 **41.7ms** | 121f, 드롭 **0**, 워밍업 드롭 0, 최대 A/V 드리프트 **8.2ms** | PNG 약 1.17~1.33MB |
-| 일체형 320x180 (실제 GUI+브라우저) | `<img>` naturalWidth 320 확인, 플레이헤드 0→35→71f 전진, 2초 샘플 60개 서로 다른 `src`(30fps), ArrowRight 5회 스텝 0→5f | 150f, 드롭 **0**, 최대 A/V 드리프트 **8.8ms**, 오디오 언더런 0 | 기본 기동 시 `surface_mode=embedded`, `detached_visible=false` |
-| 분리형 320x180 (동일 GUI, 비교) | Metal `present` p95 3.0ms | 150f, 드롭 **1**, 최대 A/V 드리프트 **25.8ms** | 토글 시 `surface_mode=detached`, `detached_visible=true` |
+테스트 소재는 `~/cb-work/mv-test-media/clips/part-167/`의 1920x1080·24fps·159f MP4 1개와 `master.wav`만 사용했다(임시 미디어 루트에 복사, 프로젝트 24fps·159f, 트랙 video_primary + audio_master).
 
-- **토글·저장 실기**: 기본 기동(embedded) → 분리형 전환(`detached`, present 200·9.0ms) → `preview_prefs.json=detached` 저장 → 재기동 시 분리형 복원 확인 → 일체형 복귀 저장 → 재기동 시 일체형 복원 확인.
-- **성능 해석**: 일체형은 프레임마다 HTTP PNG 렌더·인코딩·전송 비용이 붙는다(720p 스크럽 p95 41.7ms, PNG 약 1.2MB/프레임). 반면 150f 실제 재생 비교에서는 일체형이 드롭 0·최대 드리프트 8.8ms로 분리형(드롭 1·25.8ms)보다 나빠지지 않았다. 큰 캔버스에서 스크럽 지연이 더 커질 수 있으므로, 필요 시 프레임 캐시/바이너리 전송 최적화 여지가 있다.
+### API/레시피 실동작 (headless 데스크톱 호스트 + 실제 클립/마스터 WAV)
+| 단계 | 결과 |
+|---|---|
+| 초기 부트스트랩 | 클립 2개(`clp_real_video` [0,159), `clp_real_audio` [0,159)), Pre-Render Gate PASS |
+| `SetRange` [20,120) / 해제 | `range_selection`·`in_point`·`out_point` 모두 20/120 설정, 해제 시 null |
+| `copy` [20,60) | 클립보드 2클립(비디오+마스터 오디오), 각 40f |
+| `paste` at 100 | `clp_range_*` 2클립이 [100,140)에 생성, 기존 클립은 [0,100)·[140,159)로 분할 |
+| `split` [60,100) | 비디오·오디오 클립 모두 60f 경계에서 분할 |
+| `delete` [60,100) gap | 구간 클립 제거, [60,100) 갭 유지 |
+| `batch` [100,140) | 속도 0.5x(1/2), 볼륨 -600 milli-dB, 투명도 850000, 스타일 `필름` 0.8 → 클립 반영 + `effect_recipes` 2건 |
+| `export` [100,140) | `export_range` 100..140 (40f) |
+| `delete` [100,140) ripple | 구간 삭제 후 뒤 클립이 [140,159)→[100,119)로 당겨짐 |
+| 프리뷰 PNG | 10f·110f 모두 PNG 200, 서로 다른 해시(2.63MB / 2.50MB) |
+| 구간 실제 출력 | 640x360·24fps MP4 40프레임(1.666667s, 309,074 bytes), WAV 1.666667s(320,044 bytes), `ok=true`, 오류 0 |
 
-## 4. 테스트·게이트
+### 실제 브라우저 UI 조작 (앱 일체형 UI + headless 호스트)
+- 트랙 구간 레일을 마우스로 40px→120px 드래그: `timeline-range-selection` `start=20`, `end=60`, 요약 `F:20 → F:60 (40f · 1.67s)`, 시작/끝 라벨 `F:20`/`F:60`, 트랙 하이라이트 밴드 2개, 구간 툴바 표시 확인.
+- 화살표 `→`: 구간 `21 → 61`로 1f 미세 이동 확인.
+- `Esc`: 하이라이트/툴바 사라지고 힌트 표시 확인.
+- `I` → 눈금자 클릭(60f) → `O`: 구간 `0 → 60` 생성, 뷰어 배지 `I:0 / O:60`·`구간 F:0–60` 확인.
+- UI **분할** 클릭: `구간 편집 완료 (split · 2단계 · rev=2)`, 클립 4개 표시 확인.
+- UI **복사** 클릭: `구간 복사 완료 (2클립)`, 붙여넣기 버튼 활성화 확인.
 
-- `npm run check`: **0 errors** (기존 경고 8).
-- `npx vitest run src`: **137 passed / 0 failed** (21 files; `MONTACUT_RUNTIME_CACHE` 및 `CARGO_TARGET_DIR` 지정).
-- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,403 passed / 0 failed** (신규 `tests/preview-integrated-default.test.mjs` 2건 포함).
-- `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **50 passed / 0 failed** (lib 36 + platform_seam 7 + u12_integration 7; 신규 preview_prefs 테스트 포함).
-- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 로그상 전 패키지 테스트 그룹 36개 `ok`, `htp_46cuts_readonly`는 별도 실행 **1/1 passed** (전체 일괄 실행은 해당 장시간 테스트에서 360초 타임아웃 후 단독 재실행).
+## 3. 테스트·게이트
+
+- `npm run check`: **0 errors** (경고 10).
+- `npx vitest run src`: **142 passed / 0 failed** (22 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,409 passed / 0 failed** (신규 `tests/monta-range-select-edit.test.mjs` 4건, `tests/range-select-ui.test.mjs` 2건 포함).
+- `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **53 passed / 0 failed** (lib 36 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 테스트 통과, `htp_46cuts_readonly`는 별도 실행 **1/1 passed**.
 - 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
-- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **6.2Gi** (≥6Gi).
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **12Gi** (≥6Gi).

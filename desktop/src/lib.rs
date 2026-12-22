@@ -11,6 +11,7 @@ pub mod platform_drag_drop;
 pub mod platform_window;
 pub mod preview_surface;
 pub mod project_host;
+pub mod range_host;
 pub mod render_host;
 pub mod review_host;
 pub mod server;

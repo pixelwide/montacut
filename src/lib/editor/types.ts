@@ -245,6 +245,7 @@ export interface SessionViewState {
   playhead: JsonRationalTime;
   in_point: JsonRationalTime | null;
   out_point: JsonRationalTime | null;
+  range_selection?: JsonTimeRange | null;
   selected_clip_ids: string[];
   selected_track_id: string | null;
   snap_enabled: boolean;
@@ -505,6 +506,9 @@ export interface LocalRenderRequest {
   };
   /** Per-clip effect recipes (same JSON an AI caller sends to the API). */
   effect_recipes?: import('./effectPlan').EffectRecipe[];
+  /** Optional timeline range export (half-open [start_frame, end_frame)). */
+  range_start_frame?: number;
+  range_end_frame?: number;
 }
 
 export interface LocalRenderResponse {
@@ -848,4 +852,41 @@ export interface ReviewApplyHttpResp {
   can_redo: boolean;
   pre_render_gate: PreRenderStatusDto;
   state: ReviewStateDto;
+}
+
+
+export interface RangeEffectAssignment {
+  clip_id: string;
+  style?: string;
+  style_strength?: number;
+  preset?: string;
+  preset_strength?: number;
+}
+
+export interface RangeClipboardClip {
+  asset_id: string;
+  track_id: string;
+  role_hint: string | null;
+  src_range: JsonTimeRange;
+  tl_duration: JsonRationalTime;
+  relative_offset: JsonRationalTime;
+  speed: { num: number; den: number };
+  audio_gain_milli_db: number;
+  audio_muted: boolean;
+  opacity_micro: number;
+}
+
+export interface RangeEditResp {
+  ok: boolean;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+  applied: string[];
+  clipboard: RangeClipboardClip[] | null;
+  effect_recipes: RangeEffectAssignment[];
+  export_range: { start_frame: number; end_frame: number; duration_frames: number } | null;
 }

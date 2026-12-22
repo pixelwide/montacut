@@ -176,6 +176,7 @@ const namespaces = [
   'projectTemplateSaveApply',
   'proxyToggleQuality',
   'rangeLiftExtract',
+  'rangeSelectEdit',
   'recentProjectRecoveryBanner',
   'recentProjects',
   'renderCacheRange',

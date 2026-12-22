@@ -845,6 +845,8 @@ pub fn run_chorus_edit_and_negatives(
             compare_preview: Some(false),
         export_settings: None,
         effect_recipes: None,
+        range_start_frame: None,
+        range_end_frame: None,
 },
     );
     let zero_files = !neg_out_dir.join("sw_bitexact_a.mp4").exists()
@@ -1082,6 +1084,8 @@ pub fn run_u08_chorus_e2e(
             compare_preview: Some(true),
         export_settings: None,
         effect_recipes: None,
+        range_start_frame: None,
+        range_end_frame: None,
 },
     );
 
@@ -1102,6 +1106,8 @@ pub fn run_u08_chorus_e2e(
             compare_preview: Some(true),
         export_settings: None,
         effect_recipes: None,
+        range_start_frame: None,
+        range_end_frame: None,
 },
     );
 

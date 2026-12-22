@@ -660,6 +660,7 @@ pub fn apply_bundles_on_clone(
         false,
         has_delete_op,
         has_split_op,
+        false,
         &shortage_hints,
     )?;
 

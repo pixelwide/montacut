@@ -176,6 +176,19 @@ export function commitPointerIntent(intent: unknown): Promise<EditOutcomeResp> {
   return postJson('/api/session/pointer', intent);
 }
 
+/** Track-area range selection recipe API (split/delete/copy/paste/batch/export). */
+export function editRange(params: {
+  range?: { start_frame?: number; end_frame?: number; start?: number; end?: number };
+  start_frame?: number;
+  end_frame?: number;
+  operations: Array<Record<string, unknown>>;
+  clipboard?: import('./types').RangeClipboardClip[] | null;
+  paste_at_frame?: number;
+  target_track_id?: string;
+}): Promise<import('./types').RangeEditResp> {
+  return postJson('/api/range/edit', params);
+}
+
 export function commitUndo(): Promise<{
   changed: boolean;
   project: JsonProject;
