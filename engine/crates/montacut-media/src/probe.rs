@@ -121,6 +121,88 @@ struct FfprobeDisposition {
     attached_pic: Option<u32>,
 }
 
+/// Minimal video stream metadata for decoder registration without hashing or packet inspection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VideoProbeInfo {
+    pub width: u32,
+    pub height: u32,
+    pub r_frame_rate: Fps,
+    pub nb_frames: i64,
+}
+
+#[derive(Debug, Deserialize)]
+struct FfprobeVideoInfoOutput {
+    #[serde(default)]
+    streams: Vec<FfprobeVideoInfoStream>,
+}
+
+#[derive(Debug, Deserialize)]
+struct FfprobeVideoInfoStream {
+    width: Option<u32>,
+    height: Option<u32>,
+    r_frame_rate: Option<String>,
+    nb_frames: Option<String>,
+}
+
+/// Probes only video dimensions/fps/frame count via `ffprobe -show_streams`.
+/// Used by decoder registration on the import hot path; avoids re-reading the
+/// whole file for SHA-256 and per-packet VFR inspection already done at ingest.
+pub fn probe_video_info(path: &Path) -> Result<VideoProbeInfo, MediaError> {
+    if !path.exists() {
+        return Err(MediaError::FileNotFound(path.to_path_buf()));
+    }
+    let path_str = path
+        .to_str()
+        .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", path.display())))?;
+    let out = run_tool(
+        "ffprobe",
+        &[
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file,pipe",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height,r_frame_rate,nb_frames",
+            "-of",
+            "json",
+            path_str,
+        ],
+    )?;
+    let parsed: FfprobeVideoInfoOutput = serde_json::from_slice(&out.stdout)
+        .map_err(|e| MediaError::ProbeParse(format!("ffprobe video info JSON for {path_str}: {e}")))?;
+    let st = parsed.streams.into_iter().next().ok_or_else(|| {
+        MediaError::ProbeParse(format!("no video stream in {}", path.display()))
+    })?;
+    let width = st.width.unwrap_or(0);
+    let height = st.height.unwrap_or(0);
+    if width == 0 || height == 0 {
+        return Err(MediaError::ProbeParse(format!(
+            "video dimensions are zero in {}",
+            path.display()
+        )));
+    }
+    let r_frame_rate = st
+        .r_frame_rate
+        .as_deref()
+        .and_then(|s| parse_ratio_pair(s, "r_frame_rate").ok())
+        .filter(|(n, d)| *n > 0 && *d > 0)
+        .map(|(n, d)| Fps { num: n, den: d })
+        .unwrap_or(Fps { num: 1, den: 1 });
+    let nb_frames = st
+        .nb_frames
+        .as_deref()
+        .and_then(|s| if s == "N/A" { None } else { s.parse::<i64>().ok() })
+        .unwrap_or(0);
+    Ok(VideoProbeInfo {
+        width,
+        height,
+        r_frame_rate,
+        nb_frames,
+    })
+}
+
 /// Computes lowercase hex SHA-256 via buffered streaming (no full-file allocation).
 pub fn hash_file_streaming(path: &Path) -> Result<String, MediaError> {
     let f = File::open(path)?;

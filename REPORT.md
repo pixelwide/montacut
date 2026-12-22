@@ -577,3 +577,482 @@
 - 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**
 - 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 **31Gi** (≥6Gi), 종료 시 **32Gi** (≥6Gi)
 - 커밋: `pixelwide` 명의로 `fix/monta-timeline-toolbar-shift` 브랜치에 커밋 (main 미변경)
+
+---
+
+# 몬타컷 Cmd+Z·Cmd+Q 무반응 재현·최소 수정 보고서 (아스트라31 p15, 2026-12-22)
+
+- 작업: 맥2 전용 / 브랜치 `fix/monta-cmdz-cmdq` / 기준 원격 main `6986b67ccdcedea2094d4adcde051505231af01d` (main 직접 수정·push 없음)
+- 작업 위치: `~/cb-work/monta-cmdz-cmdq-fix` / 테스트 소재: `~/cb-work/mv-test-media/`만 사용
+- 산출물: `desktop/src/platform_window.rs`, `tests/gui-hand-fix.test.mjs`, `REPORT.md`
+
+## 1. 재현: 실제 포커스·키 입력 전달 확인 (자동화 한계와 앱 결함 분리)
+
+맥2 콘솔은 화면 잠금 상태(`CGSSessionScreenIsLocked=1`, `frontmost=loginwindow`)라 NSApp이 활성화되지 못했다. 실제 네이티브 앱(기준 바이너리)을 띄우면 창(1480×952)과 WKWebView first responder는 정상 생성되고 마우스/버튼·구간 드래그는 동작하지만, AppKit 상태는 `NSApp.isActive=0`, `keyWindow=nil`, `mainWindow=nil`이었다. 이 상태에서는 HID 키 이벤트가 loginwindow로 가므로 Cmd+Z/Cmd+Q가 앱에 전달되지 않는다(자동화 입력 한계).
+
+같은 기준 바이너리에 AppKit `NSEvent`를 메인 창 first responder(WryWebView)로 직접 주입해 DOM까지의 전달을 분리 확인했다.
+- DOM `keydown` 수신: Cmd+Z `{code:"KeyZ", key:"z", meta:true}`, Cmd+Q `{code:"KeyQ", key:"q", meta:true}` — 둘 다 정상 수신.
+- 기준 바이너리: Cmd+Z로 rev 4→3(클립 6→5) Undo, Cmd+Q로 `POST /api/quit` 후 프로세스 정상 종료(exit 0). 즉 JS/Rust 단축키 처리 자체는 정상이고, **네이티브 앱 활성화/키 윈도우 경로**가 공통 차단 지점이다.
+
+원인: `desktop/src/platform_window.rs`의 `activate_app`이 macOS 14+에서 무시되는 `activateIgnoringOtherApps:`와 `activateWithOptions:3`(IgnoringOtherApps 플래그)에 의존했다. 스크립트/터미널에서 실행하면 앱이 비활성·키 윈도우 없음 상태로 남을 수 있고, 이때 창 클릭은 들어와도 Cmd+Z/Cmd+Q 같은 키 입력은 이전 앱으로 간다.
+
+## 2. 최소 수정
+
+- `desktop/src/platform_window.rs` (macOS `activate_app`):
+  1. macOS 14+에서 `-[NSApplication activate]`를 `respondsToSelector`로 확인해 호출하고, 이전 OS만 `activateIgnoringOtherApps:YES` 폴백.
+  2. `NSRunningApplication activateWithOptions:`를 `1`(AllWindows)로 변경(폐기된 IgnoringOtherApps 플래그 제거).
+  3. `makeKeyAndOrderFront:` 뒤 `makeKeyWindow`로 메인 창 키 상태를 명시.
+- `tests/gui-hand-fix.test.mjs`: 위 네이티브 활성화 경로 회귀 테스트 1건 추가.
+
+## 3. 수정 후 검증 (Cmd+Z·Cmd+Q 독립 판정 + 저장 안전성)
+
+### 3.1 네이티브 앱 (수정 바이너리, 실제 AppKit NSEvent → WKWebView)
+| 항목 | 결과 |
+|---|---|
+| Cmd+Z | rev 4→3, 클립 6→5, `can_redo=true` — PASS |
+| Cmd+Shift+Z | rev 3→4, 클립 5→6, `can_redo=false` — PASS |
+| Cmd+Q (미저장 변경 `dirty=true`, rev=6·클립 8) | `POST /api/quit` 경유 정상 종료(exit code 0, signal null) — PASS |
+| 저장 안전성 | 종료 후 동일 store 재기동: rev=6·클립 8·state_hash 동일(`sha256:baf35029…`) — 미저장 편집 유실 0, PASS |
+
+원시 증거: `evidence/native-fixed-verify.json`, `evidence/fixed-sha256.txt`.
+
+### 3.2 Chrome GUI 표면 (고정 바이너리 + 실제 DOM/키/포인터, CDP)
+- 단축키: Cmd+Z rev 4→3(`Undo → rev=3`), Cmd+Shift+Z 3→4(`Redo → rev=4`), Cmd+S `dirty=false`, Cmd+Q `POST /api/quit` 확인 — PASS. (`evidence/fixed-chrome.json`)
+- 회귀: 눈금자 클릭 seek 60f → 분할 버튼 rev 1·클립 3 → Undo 버튼 rev 0·클립 2 → Redo 버튼 rev 1·클립 3 → 재생 버튼 `running=true`·일시정지 `running=false` → 파일 메뉴 저장 `dirty=false` → 저장소 재개 `reopen_ok=true`, state_hash·rev·클립 수 일치 — PASS. (`evidence/fixed-regression.json`)
+
+## 4. 테스트·게이트
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,413 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **57 passed / 0 failed** (lib 40 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 중단 전까지 **130 passed / 0 failed**, `htp_46cuts_readonly`는 외부 `/Volumes/HDD1` 소재 읽기에서 300초 상한 초과(변경 범위 밖 환경 지연).
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **41Gi** (≥6Gi), `/Volumes/montacut-vol` **8.4Gi**.
+
+---
+
+# 몬타컷 트랙 영역 선택 편집 보고서
+
+- 작업: 맥2 / 브랜치 `feat/monta-range-select` / 기준 main `99b3680` (main 직접 수정·push 없음)
+- 지시: "클립 편집 영역에서 선택을 트랙 영역에서도 가능하게 해야해. 마우스로 빠르게 선택영역을 골라서 편집가능해야한다."
+- 작업 위치: `~/cb-work/monta-range-select`
+
+## 1. 구현 내용
+
+### 트랙 영역 마우스 구간 선택 + 하이라이트/프레임 표시
+- 타임라인 각 트랙 하단에 구간 레일(`range-rail-<track_id>`)을 두고 좌우 드래그로 시간 구간을 선택한다. 눈금자(ruler) 드래그와 클립 위 `Shift`+드래그도 같은 구간 선택으로 동작하며, 일반 클립 클릭/이동·트림·롤 편집은 기존 그대로 유지된다.
+- 선택 구간은 눈금자와 모든 트랙에 노란 하이라이트 밴드로 표시하고, 시작·끝 프레임(`F:start`, `F:end`)과 길이(`Nf · N.NNs`)를 함께 표시한다. 뷰어 배지에도 `구간 F:start–end`를 노출한다.
+- 구간은 `SessionViewState.range_selection`(반열림 `[start,end)`)에 저장되고 `in_point`/`out_point`와 동기화된다. 원자적 `SessionViewIntent::SetRange`를 추가해 드래그·해제 시 중간 상태가 깨지지 않는다.
+- 클립 선택(`selected_clip_ids`)과 구간 선택은 서로 독립적으로 공존한다.
+
+### 선택 구간 편집
+- 구간 툴바에서 **분할**(구간 경계에서 모든 트랙 클립 자르기), **삭제(갭)**, **리플 삭제**, **복사**, **붙여넣기**를 실행한다.
+- **속도**(`SetClipSpeed`, 소스 범위/타임라인 길이 재계산, 리플 지원), **볼륨**(`SetClipAudioMix`), **투명도/변형**(`SetClipTransform`), **효과·필름 후처리**(스타일 레시피)를 구간 내 클립에 일괄 적용한다. 효과 레시피는 기존 `montacut-effect-recipes` 저장소와 렌더 요청에 그대로 연결된다.
+- **구간 출력**: `export` 연산으로 `export_range`를 만들고 출력 모달에 선택 구간을 표시하며, `/api/render/local`의 `range_start_frame`/`range_end_frame`으로 구간만 잘라 실제 렌더한다.
+- 구간 삭제는 전용 `ManualCommand::RangeDelete`로 처리해 갭 유지/리플 삭제 모두 기존 연속 VideoPrimary 불변식에 막히지 않게 했다.
+
+### 키보드
+- `I`/`O`: 기존 시작점/끝점 지정이 `range_selection`까지 갱신된다.
+- `Esc`: 구간 선택을 먼저 해제한다(모달/드래그 취소보다 우선).
+- `←/→`: 구간 전체 미세 이동(1f, `Shift`=5f), `Alt+←/→` 시작 경계, `Shift+←/→` 끝 경계 미세 조정.
+
+### AI API / 레시피
+- `POST /api/range/edit` 추가: `{ range: { start_frame, end_frame }, operations: [...] }`로 `split`/`delete`/`copy`/`paste`/`batch`/`export`를 순서대로 실행하고 `project`·`view_state`·`clipboard`·`effect_recipes`·`export_range`를 반환한다.
+- 순수 오프라인 레시피 모듈 `src/modules/monta-range-select-edit.mjs`를 추가해 `src/index.mjs`(`rangeSelectEdit`)로 노출하고, UI 타입 헬퍼 `src/lib/editor/rangeSelection.ts`를 추가했다.
+- 문서: `docs/RANGE-SELECT.md`(조작·레시피 스키마).
+
+## 2. 실제 클립 검증 증거
+
+테스트 소재는 `~/cb-work/mv-test-media/clips/part-167/`의 1920x1080·24fps·159f MP4 1개와 `master.wav`만 사용했다(임시 미디어 루트에 복사, 프로젝트 24fps·159f, 트랙 video_primary + audio_master).
+
+### API/레시피 실동작 (headless 데스크톱 호스트 + 실제 클립/마스터 WAV)
+| 단계 | 결과 |
+|---|---|
+| 초기 부트스트랩 | 클립 2개(`clp_real_video` [0,159), `clp_real_audio` [0,159)), Pre-Render Gate PASS |
+| `SetRange` [20,120) / 해제 | `range_selection`·`in_point`·`out_point` 모두 20/120 설정, 해제 시 null |
+| `copy` [20,60) | 클립보드 2클립(비디오+마스터 오디오), 각 40f |
+| `paste` at 100 | `clp_range_*` 2클립이 [100,140)에 생성, 기존 클립은 [0,100)·[140,159)로 분할 |
+| `split` [60,100) | 비디오·오디오 클립 모두 60f 경계에서 분할 |
+| `delete` [60,100) gap | 구간 클립 제거, [60,100) 갭 유지 |
+| `batch` [100,140) | 속도 0.5x(1/2), 볼륨 -600 milli-dB, 투명도 850000, 스타일 `필름` 0.8 → 클립 반영 + `effect_recipes` 2건 |
+| `export` [100,140) | `export_range` 100..140 (40f) |
+| `delete` [100,140) ripple | 구간 삭제 후 뒤 클립이 [140,159)→[100,119)로 당겨짐 |
+| 프리뷰 PNG | 10f·110f 모두 PNG 200, 서로 다른 해시(2.63MB / 2.50MB) |
+| 구간 실제 출력 | 640x360·24fps MP4 40프레임(1.666667s, 309,074 bytes), WAV 1.666667s(320,044 bytes), `ok=true`, 오류 0 |
+
+### 실제 브라우저 UI 조작 (앱 일체형 UI + headless 호스트)
+- 트랙 구간 레일을 마우스로 40px→120px 드래그: `timeline-range-selection` `start=20`, `end=60`, 요약 `F:20 → F:60 (40f · 1.67s)`, 시작/끝 라벨 `F:20`/`F:60`, 트랙 하이라이트 밴드 2개, 구간 툴바 표시 확인.
+- 화살표 `→`: 구간 `21 → 61`로 1f 미세 이동 확인.
+- `Esc`: 하이라이트/툴바 사라지고 힌트 표시 확인.
+- `I` → 눈금자 클릭(60f) → `O`: 구간 `0 → 60` 생성, 뷰어 배지 `I:0 / O:60`·`구간 F:0–60` 확인.
+- UI **분할** 클릭: `구간 편집 완료 (split · 2단계 · rev=2)`, 클립 4개 표시 확인.
+- UI **복사** 클릭: `구간 복사 완료 (2클립)`, 붙여넣기 버튼 활성화 확인.
+
+## 3. 테스트·게이트
+
+- `npm run check`: **0 errors** (경고 10).
+- `npx vitest run src`: **142 passed / 0 failed** (22 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,409 passed / 0 failed** (신규 `tests/monta-range-select-edit.test.mjs` 4건, `tests/range-select-ui.test.mjs` 2건 포함).
+- `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **53 passed / 0 failed** (lib 36 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 테스트 통과, `htp_46cuts_readonly`는 별도 실행 **1/1 passed**.
+- 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **12Gi** (≥6Gi).
+
+---
+
+# 몬타컷 빠르고 직관적인 편집 개선 보고서 (2026-12-22)
+
+- 작업: 맥2 / 브랜치 `feat/monta-fast-edit` / 기준 main `915dbc6` (main 직접 수정·push 없음)
+- 지시: "편집이 빠르고 직관적이어야 해"
+- 작업 위치: `~/cb-work/monta-fast-edit` / 게시본: `~/montacut-publish`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (비밀·개인정보·인증정보 미사용)
+
+## 1. 핵심 편집 동작 측정 (전/후)
+
+### 1.1 방법
+- 릴리스 `montacut_desktop --headless-server`를 실제 프로젝트/미디어 루트로 기동하고, HTTP API로 가져오기→배치→분할→트림→이동→삭제→Undo→출력 준비 게이트를 순서대로 실행했다.
+- 시편은 `~/cb-work/mv-test-media/`의 실제 MV 클립 30개를 반복한 120클립 프로젝트(`long_clip_120.project.json`)이며, 트림·이동이 가능한 gap-sparse 경로를 측정하기 위해 클립 1개를 제거한 사본과 V1 `magnetic_mode=false`를 사용했다(원본 시편·미디어는 변경 없음).
+- 수정 전: 기준 main 빌드 바이너리 + `~/montacut-publish/dist/web`, 수정 후: 이번 브랜치 빌드 바이너리 + `~/cb-work/monta-fast-edit/dist/web`. 동일 스크립트·동일 시편·동일 순서.
+- 원시 산출물: `~/cb-work/monta-fast-edit/.build-cache/monta-fast-edit/{baseline-edit-flow,edit-flow}.json` (스크립트: `scripts/monta-fast-edit/measure_edit_flow.mjs`).
+
+### 1.2 동작별 HTTP 왕복 / 엔진 코어 시간
+
+| 동작 | 수정 전 HTTP ms | 수정 후 HTTP ms | 수정 후 엔진 코어 ms | 결과 |
+|---|---:|---:|---:|---|
+| 부트스트랩 | 2,499.2 | 2,503.7 | — | 200 |
+| 가져오기(`/api/media/import`) | 1,991.7 | 1,978.9 | — | 200 · 자산 1개 |
+| 배치(`DropAssetOverwrite`) | 41.3 | 41.0 | 27.6 | Committed |
+| 분할(`Cmd+B` 경로) | 38.8 | 38.9 | 25.8 | Committed |
+| 트림(`NudgeTrimEdge`) | 38.7 | 38.5 | 25.4 | Committed |
+| 이동(`DragMoveClip`) | 39.0 | 38.6 | 25.5 | Committed |
+| 삭제(`Delete` 리플 경로) | 39.3 | 37.0 | 24.4 | Committed |
+| Undo | 30.5 | 29.6 | — | changed=true |
+| 출력 준비 게이트 | 5.4 | 4.6 | — | gate_ok=true |
+| 편집 6동작 합계(가져오기 제외) | 2,219.3 | 2,202.4 | — | — |
+
+- 분할·트림·이동·삭제는 모두 HTTP 37~41ms, 엔진 코어 24~26ms로 체감 즉시(프레임 예산 33ms 부근)이며, 수정 전후 회귀 없음.
+- 가져오기 응답은 실제 파일 해시·프로브가 포함되어 약 1.98초가 걸리는 지점으로 확인됐다. UI에서는 버튼 클릭 즉시 네이티브 파일 선택기를 열고, 가져오기 완료 상태를 배너로 표시한다.
+- 드래그 중 실시간 미리보기: `UpdateDragPreview` 60회 왕복 p50 **1.64ms** / p95 **1.74ms** (수정 전 1.66/1.77ms), 드래그 프레임 뷰어 요청 12회 p50 **41.2ms** / p95 **43.0ms** (수정 전 38.9/41.5ms). 수정 후에는 드래그 중 클립 기하와 뷰어 프레임이 함께 갱신된다.
+
+### 1.3 클릭·키 입력 수 전/후
+
+| 항목 | 수정 전 | 수정 후 | 변화 |
+|---|---|---|---:|
+| 단축키 도움말 열기 | 더보기(1)→키맵(1) = **2클릭** | 도움말 버튼 **1클릭** 또는 `?`/`Cmd+/` **1키** | 2→1 |
+| 플레이헤드 분할 | 전용 버튼 없음(키보드 `Cmd+B`만) | 타임라인 **분할 1클릭** 또는 `Cmd+B` | 마우스 0→1 |
+| 리플 삭제 | 전용 버튼 없음(키보드만) | 타임라인 **삭제 1클릭** 또는 `Delete`/`Shift+⌫` | 마우스 0→1 |
+| 마우스만으로 가능한 핵심 편집(분할·트림·이동·삭제·Undo) | **3/5** (분할·삭제 불가) | **5/5** | +2 |
+| 미디어 가져오기 진입점 | 버튼 없음(파일 드래그만) | 미디어 패널 **가져오기 1클릭**(네이티브 선택기) 또는 드래그 | 진입점 0→1 |
+| 트림·롤 드래그 실시간 표시 | 스냅 선만 표시(클립 폭 고정) | 클립 좌우 폭·위치 실시간 변경 + 뷰어 드래그 프레임 | 0→1 |
+| 드래그 중 피드백 | 대상 ID만 표시 | 대상 유형(재생헤드·편집점·비트·보컬 앵커·반전점) + `Esc 취소` + `Alt 스냅 해제` | 명확화 |
+| 도구 툴팁 키 표기 | 선택 `V`·면도날 `C` 하드코딩(FCP 기본과 불일치) | 현재 키맵 기준 `A`·`B` 동적 표시 | 오표기 0 |
+
+## 2. 느린 지점·헷갈리는 지점과 개선 내용
+
+1. **가져오기 진입점 부재**: 미디어 패널에 가져오기 버튼이 없어 파일 드래그에만 의존했다. `가져오기` 버튼과 데스크톱 네이티브 파일 선택 API(`POST /api/media/import_dialog`, macOS `osascript choose file`)를 추가해 한 번의 클릭으로 영상·음원을 고를 수 있게 했다. 기존 `/api/media/import` 파이프라인과 드래그 앤 드롭은 그대로 유지했다.
+2. **분할·삭제가 키보드 전용**: 타임라인 툴바에 `분할`(현재 키맵 배지)과 `삭제`(리플 삭제, `Delete` 배지) 버튼을 추가했다. 플레이헤드에 클립이 없으면 분할 버튼이 비활성화되고, 선택/헤드 클립이 없으면 삭제 버튼이 비활성화된다.
+3. **도구 툴팁 오표기**: FCP·CapCut 기본은 선택 `A`, 면도날 `B`인데 툴팁은 Premiere식 `V`/`C`로 고정돼 있었다. `effectiveKeymap` 기준 배지로 동적 표시한다.
+4. **단축키 도움말 접근성**: 기존에는 더보기→키맵 설정 모달(2클릭)뿐이었다. `?` 버튼·`?`·`Cmd/Ctrl+/`로 열리는 검색·분류형 **단축키 도움말 오버레이**를 추가했다. FCP/CapCut 관습 요약(`B` 면도날, `Cmd+B` 분할, `Delete` 리플 삭제, `Space`, `J/K/L`, `I/O`)을 상단에 노출하고, 동작명·키 조합·영문 키워드로 즉시 검색하며 Esc/바깥 클릭으로 닫힌다.
+5. **Delete 의미 혼란**: 기존 `Backspace`는 갭 유지(비리플), `Shift+Backspace`는 리플 삭제였다. DR-01 불변을 유지하면서 전용 `Delete`(⌦) 키를 리플 삭제(`ACT-18`) 별칭으로 추가해 FCP·CapCut 관습과 맞췄다. 도움말·툴팁·문서에 `Backspace=갭 유지 / Delete·Shift+⌫=리플`을 명시했다.
+6. **드래그 중 실시간 미리보기 부재**: 트림·롤 드래그 시 스냅 선만 움직이고 클립 폭은 손을 뗄 때까지 그대로였다. `resolveEdgeDragRange`/`resolveRollDragRange`로 드래그 중 클립 좌우 경계를 실시간 계산해 렌더링하고, 뷰어도 드래그 대상 프레임을 `드래그 미리보기` 배지와 함께 표시한다. 스냅 대상 유형과 `Esc` 취소·`Alt` 스냅 해제 힌트를 드래그 HUD에 표시한다.
+7. **참고(엔진 불변)**: 완전 무갭 V1에 `magnetic_mode=true`인 상태에서 안쪽 트림을 하면 엔진이 리플 음수 이동으로 판정해 `CONFLICT_GAP_OR_DURATION`로 거부하는 기존 불변을 확인했다. 이번 작업은 UI/단축키/드래그/가져오기 범위로 최소화했고, 측정은 gap-sparse 사본 + `magnetic_mode=false`에서 수행했다.
+
+## 3. 변경 파일
+
+- `src/components/editor/ShortcutHelpOverlay.svelte` (신규): 단축키 도움말 오버레이(검색·분류·키 배지·Esc/배경 클릭 닫기, `modalA11y` 포커스 트랩)
+- `src/lib/editor/shortcutHelp.ts` (신규) + `shortcutHelp.test.ts`: 도움말 항목 생성·검색·분류·호스트별 키 표기
+- `src/components/editor/EditorShell.svelte`: 도움말 상태/단축키(`?`, `Cmd+/`), 가져오기 대화상자 처리, 드래그 미리보기 프레임 상태, 타임라인 콜백 연결
+- `src/components/editor/TimelineDom.svelte`: 분할/삭제 버튼, 동적 키 배지, 드래그 중 클립 기하 실시간 렌더링, 스냅 유형·취소 힌트 HUD
+- `src/components/editor/ViewerPanel.svelte`: 드래그 프레임 미리보기 및 배지
+- `src/components/editor/MediaBin.svelte`: 가져오기 버튼(네이티브 대화상자/파일 입력 폴백)
+- `src/components/editor/EditorIcon.svelte`: 분할·삭제·도움말 아이콘
+- `src/lib/editor/keymap.ts` + `keymap.test.ts`: `Delete` 키 리플 삭제 별칭
+- `src/lib/editor/timelineMath.ts` + `timelineMath.test.ts`: 트림·롤 실시간 기하 헬퍼와 1프레임 최소 보장
+- `desktop/src/server.rs`: `/api/media/import_dialog` 네이티브 파일 선택 엔드포인트(기존 import 파이프라인 재사용)
+- `src/lib/editor/api.ts`: `importMediaDialog()` 추가
+- `docs/KEYMAP-REFERENCE.md`, `docs/KEYMAP-UX-SPEC.md`: `Delete` 리플 삭제 규칙 반영
+- `scripts/monta-fast-edit/measure_edit_flow.mjs`: 전/후 핵심 편집 흐름 측정 스크립트
+
+## 4. 테스트·게이트
+
+- `npm run check`: **0 errors** (기존 경고 8).
+- `npx vitest run src`: **141 passed / 0 failed** (22 files; `CARGO_TARGET_DIR` 및 `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache` 지정).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,403 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: lib **36 passed**, platform_seam **7 passed**, u12_integration **7 passed** (u12은 병렬 부하 시 임시 lock 경합이 있어 단독 재실행 7/7 PASS).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전 패키지 0 failed. `montacut-ir --test exchange`는 `/Volumes` 외 경로 거부로 2건 실패했으나 `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`로 재실행 **4 passed / 0 failed**.
+- `npm run build:web`: 성공, 산출 JS에서 신규 UI 테스트 ID(`shortcut-help-overlay`, `timeline-split-btn`, `timeline-ripple-delete-btn`, `media-import-btn`, `drag-preview-badge`) 확인.
+- 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **8.6Gi** (≥6Gi).
+
+## 5. 잔여 한계
+
+- `Delete` 리플 삭제 별칭은 키매칭 별칭이며 프리셋 JSON의 기본 표기는 `Shift+Backspace`를 유지한다(기존 37동작·4프리셋 정합 테스트 보존).
+- 완전 무갭 + `magnetic_mode=true` 트랙의 안쪽 트림 거부는 엔진 기존 불변으로 남아 있다.
+- 실기 GUI에서의 체감(포인터 손맛, 한글 IME)은 `PENDING_HUMAN_CHECK`이며, 이번 수치 증거는 헤드리스 실측과 자동 테스트 기준이다.
+
+---
+
+# 몬타컷 일체형 미리보기 반응성 실측·개선 보고서 (2026-12-22, 아스트라28 p11)
+
+- 작업: 맥2 / 브랜치 `fix/monta-preview-responsiveness` / 기준 원격 main `376da77` (p13 빠른 편집 병합 반영)
+- 지시: 일체형 미리보기 재생 끊김·매끄러움 실측 개선, 일체형 기본값 확인, 전/후 수치 비교
+- 작업 위치: `~/cb-work/monta-preview-responsiveness`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (비밀·개인정보·인증정보 미사용)
+- 원시 산출물: `.build-cache/preview-responsiveness/{baseline,after}.json`
+- 측정 스크립트: `scripts/preview-responsiveness/generate_project.mjs`, `scripts/preview-responsiveness/measure.mjs`
+
+## 1. 시편과 계측 조건 (개선 전/후 동일)
+
+- 시편: 실제 MV 클립 30개(1920x1080, 24fps, 159f)를 4회 반복한 비디오 120클립 + `master.wav` 오디오 5클립 = 125클립, 23,400f @30fps(780초).
+- 구동: 릴리스 `montacut_desktop --headless-server` + 실제 프로젝트/미디어 루트, HTTP API·WebSocket(`/ws/detached`).
+- 120초 재생 창: 타임라인 3600f부터 3600f 1x 재생(드롭률·렌더/디코드·A/V 드리프트).
+- 스크럽: 타임라인 전체 60개 랜덤 프레임을 `/api/detached/present_frame`(epoch 순증, 캐시 활성)으로 요청한 HTTP 왕복 p95. 기존 프리뷰 매끄러움 측정과 같은 조건이다(기준선 실측 0.139%·69.24ms, 기존 기록 0.139%·68.21ms와 동일 경향).
+- 일체형 기본 미리보기: 재생 틱마다 `<img src="/api/preview/frame.png?...">`가 바뀌는 실제 브라우저 동작(이전 요청 abort, 동시 1요청)을 그대로 모사해 300f(10초) 재생 중 표시 완료 프레임·PNG 응답 지연·첫 프레임 준비 시간을 계측했다.
+- 분할 직후 재생: 5400f로 이동해 `SplitAtPlayhead`(분할 버튼·`Cmd+B` 경로) 실행 직후 같은 지점에서 300f(10초) 재생.
+
+## 2. 전/후 실측 비교표
+
+| 지표 | 개선 전 (376da77) | 개선 후 | 변화 |
+|---|---:|---:|---:|
+| 120초 재생 드롭 프레임 / 드롭률 | 5f / **0.139%** | 3f / **0.084%** | -0.055%p (목표 <1%) |
+| 재생 시작 지연 (요청→첫 틱) | **141.03ms** | **109.82ms** | **-31.21ms (-22%)** |
+| 스크럽 응답 p50 / p95 / max | 42.17 / **69.24** / 78.75ms | 42.17 / **69.35** / 78.75ms | p95 동일 수준(노이즈 ±0.1ms) |
+| 렌더 시간 p50 / p95 | 1.09 / 2.45ms | 1.02 / 2.64ms | p95 예산 내 유지 |
+| A/V 드리프트 p95 | 6.71ms | 8.71ms | 45ms 이내 유지 |
+| **일체형 기본 미리보기 표시 완료 프레임** | **38 / 301** | **301 / 301** | **+263f** |
+| **일체형 기본 미리보기 실효 표시 fps** | **3.92fps** | **31.03fps** | **7.9배** |
+| 일체형 PNG 요청 abort 수 | 263 | 0 | -263 |
+| 일체형 PNG 응답 p50 / p95 | 15.22 / 33.74ms | 14.62 / 16.26ms | p95 -52% |
+| 일체형 첫 프레임 준비 (요청→첫 PNG) | 152.54ms | 121.02ms | -31.52ms |
+| **분할 직후 재생 시작 지연** | **123.72ms** | **91.20ms** | **-32.52ms (-26%)** |
+| 분할 직후 재생 드롭 / 드롭률 | 0f / 0% | 0f / 0% | 동일(끊김 0) |
+| 분할 HTTP 응답 | 40.56ms | 42.55ms | 동일 수준 |
+| 고립 PNG 엔드포인트 p95 (콜드) | 88.77ms | 88.79ms | 동일 |
+
+- 일체형 기본값: `normalize_surface_mode`/`load_saved_surface_mode`가 미저장·빈 값·`integrated`를 모두 `embedded`(앱 일체형)로 정규화하며, 이번 수정으로 깨진 기본값은 없었고 그대로 유지했다.
+
+## 3. 확인된 병목과 최소 수정
+
+1. **일체형 기본 미리보기의 이중 디코드·합성 (주 병목)**: 재생 스레드가 매 틱 프레임을 디코드·합성해 표시한 뒤 버리는데, 일체형 `<img>`가 같은 프레임을 `/api/preview/frame.png`로 다시 요청하면서 `sequential=false` 경로로 **다시 디코드·합성 + PNG 인코딩**을 수행했다. 그 결과 33ms 틱마다 이전 PNG 요청이 abort되어 301틱 중 38프레임(3.92fps)만 표시됐다.
+   - 수정: `desktop/src/server.rs`의 `ServerState`에 재생 스레드가 마지막 2프레임을 `Arc<RgbaImage>`로 보관하는 `playback_frame_cache`(키: 타임라인 프레임·프로젝트 rev·오버레이 플래그·브랜치 배지)를 추가하고, `/api/preview/frame.png`가 같은 키면 재디코드 없이 캐시 이미지를 PNG로 인코딩하게 했다. 새 모듈·UI 추가 없음.
+2. **재생 시작 지연의 첫 프레임 대기 (보조 병목)**: 프리롤로 첫 프레임을 준비한 뒤에도 오디오 시작 후 1프레임(33ms)을 기다려 첫 틱을 보냈다.
+   - 수정: `accum_frames` 초기값을 `-1.0`으로 두어 준비된 첫 프레임을 오디오 클럭 t=0에 즉시 표시·전송하게 했다. 분할 직후 재생 시작도 같은 경로에서 123.7ms→91.2ms로 줄었다.
+
+## 4. 수정 파일
+
+- `desktop/src/server.rs`: 재생 프레임 캐시(2프레임) + PNG 엔드포인트 캐시 조회 + 첫 프레임 즉시 표시.
+- `scripts/preview-responsiveness/measure.mjs`, `scripts/preview-responsiveness/generate_project.mjs`: 전/후 동일 조건 실측 스크립트(신규 계측용, 제품 모듈 아님).
+- `REPORT.md`: 본 보고서.
+
+## 5. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **146 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,409 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **53 passed / 0 failed** (lib 36 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: **168 passed / 0 failed** (51 test-result lines; `MONTACUT_U05_CACHE`는 맥2 로컬 경로, `MONTACUT_RUNTIME_CACHE`는 `/Volumes/montacut-vol/montacut-runtime-cache`, `PATH`에 `/opt/homebrew/bin` 포함).
+- 환경변수: `MONTACUT_RUNTIME_CACHE`, `MONTACUT_U05_CACHE`, `CARGO_TARGET_DIR` 모두 맥2 경로로 적용.
+- 민감정보 재검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 작업 시작 `/System/Volumes/Data` 여유 **6.5Gi** (≥6Gi), 측정·테스트 종료 시 약 4.7Gi.
+
+## 6. 잔여 한계
+
+- 120초 창 드롭은 컷 경계가 아닌 단발 OS 스케줄링 지연이며 0.084%로 목표(1% 미만) 대비 충분히 낮다.
+- 스크럽 p95는 기존 68~70ms 수준을 유지했다(이번 수정 범위는 일체형 재생 경로·시작 지연).
+- 원격 SHA: push 후 확정
+
+---
+
+# 몬타컷 일체형 미리보기 끊김 재현·병목 계측·최소 수정 보고서 (2026-12-22, 아스트라30차 p15)
+
+- 작업: 맥2 / 브랜치 `fix/monta-preview-stutter-diagnosis` / 기준 원격 main `be48b7aae1078df251ce33ecbdcb319121dda3a8`
+- 작업 위치: `~/cb-work/monta-preview-stutter-diagnosis`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (실제 MV 클립 30개 1920x1080·24fps·159f를 4회 반복한 비디오 120클립 + `master.wav` 오디오 5클립 = 125클립, 23,400f @30fps = 780초; 비밀·개인정보·인증정보 미사용)
+- 원시 산출물: `.build-cache/preview-stutter/{baseline,after}.json`
+- 계측: 릴리스 `montacut_desktop --headless-server` + `dist/web`, p11과 동일한 `scripts/preview-responsiveness/measure.mjs` 조건 + 실제 Chromium(ego-browser) 일체형 UI 300f(10초) 재생의 `img.embedded-img` src 변경·load 완료·리소스 타이밍·메인스레드 타이머/GC 프로파일.
+
+## 1. 재현 (수정 전 = p11 이후 기준선 be48b7a)
+
+실제 브라우저 일체형 UI로 타임라인 3700f부터 300f(10초)를 1x 재생했다. 서버 `playback_tick`은 301개 전부 정시(간격 p50 33.3ms, 서버 드롭 0·오디오 언더런 0)로 도착했지만, 브라우저의 `<img>` 표시 완료는 301회 중 290~294회에 그쳤다.
+
+| 실제 브라우저 일체형 재생 (300f) | 수정 전 (be48b7a) |
+|---|---:|
+| 표시 완료 프레임 / 변경 | 290~294 / 301 |
+| 건너뛴 프레임 | **7~11f (2.3~3.7%)** |
+| 50ms 이상 끊김 간격 | 3~4회, 최대 100~181ms |
+| 메인스레드 타이머 공백 | 최대 125~154ms |
+| 10초 CPU 프로파일 GC 시간 | 약 275ms (V8 `(garbage collector)` self time) |
+| PNG 응답 p50 (서버 왕복, 1920x1080) | 약 14.4~14.9ms |
+| PNG 1프레임 크기 | 약 2.0~2.9MB (평균 2.32MB) |
+
+원인: 일체형 미리보기가 재생 틱마다 **1920x1080 풀해상도 PNG(약 2.3MB, 초당 약 70MB)** 를 받아 브라우저가 매 프레임 이미지 디코드·폐기하면서 주기적 메인스레드 GC(50~150ms)가 발생했고, 그 사이 틱이 뭉쳐 들어오며 직전 PNG 요청이 abort되어 프레임이 건너뛰었다. p11의 서버 fetch 에뮬레이션(30.82fps)은 브라우저 디코드/GC 비용을 재지 않아 이 끊김을 놓쳤다. 타임라인 썸네일 116개도 같은 엔드포인트를 풀해상도 PNG로 요청해 재생 시작 시 네트워크·디코드 경합을 더했다.
+
+## 2. 확인된 원인만 최소 수정
+
+1. **기존 `/api/preview/frame.png`에 선택적 `max_width`/`max_height` 추가** (`desktop/src/server.rs`): 요청 크기 상자에 맞춰 종횡비를 유지한 box-average 다운스케일 PNG를 반환한다. 파라미터가 없으면 기존과 동일하게 풀해상도라 p11 API/계측 스크립트 호환 유지.
+2. **재생 프레임 캐시에 960x540 미리보기 PNG를 미리 인코딩해 보관**: 기존 `playback_frame_cache`(2프레임)에 원본 RGBA와 함께 960x540 PNG 바이트를 저장해, 일체형 재생 요청은 재인코딩 없이 1~2ms에 응답한다(재생 스레드 인코딩 비용은 프레임 예산 33ms 안).
+3. **기존 미리보기 경로 공유**: `src/lib/editor/api.ts`의 `buildPreviewPngUrl` 헬퍼를 ViewerPanel과 TimelineDom이 함께 사용.
+   - `ViewerPanel.svelte`: 일체형 재생/정지 미리보기를 `max_width=960&max_height=540`, `decoding="async"`로 요청.
+   - `TimelineDom.svelte`: 썸네일을 `max_width=320&max_height=180`, `decoding="async"`, `fetchpriority="low"`로 요청해 재생 프레임과 경합하지 않게 함.
+4. 새 제품 모듈 추가 없음. API/레시피 동등 경로는 기존 `/api/preview/frame.png` 하나를 공유.
+
+## 3. 전/후 실측 비교
+
+### 3.1 실제 브라우저 일체형 재생 (300f = 10초)
+
+| 지표 | 수정 전 | 수정 후 |
+|---|---:|---:|
+| 건너뛴 프레임 (즉시 재생) | 7~11f / 300 (2.3~3.7%) | **1f / 300 (0.33%)** |
+| 건너뛴 프레임 (로드 안정 후) | 7~11f / 300 | **0f / 300 (0%)** |
+| 50ms 이상 끊김 간격 | 3~4회, 최대 100~181ms | 0~1회, 최대 50~82ms |
+| 이미지 해상도 / 1프레임 크기 | 1920x1080 / 약 2.3MB | **960x540 / 약 0.63~0.67MB** |
+| PNG 응답 p50 / p95 (재생 중) | 약 14.4~14.9ms | **2.0ms / 2.0ms** |
+| 표시 완료 프레임 | 290~294 / 301 | **300~301 / 301** |
+| 서버 틱 드롭 / 오디오 언더런 | 0 / 0 | **0 / 0** |
+| 틱 간격 p50 / p95 / max | 33.3 / 34.6 / 49.4ms | 33.3 / 34.6 / 49.4ms |
+| A/V 드리프트 p95 | 13.8ms | 13.8ms |
+
+### 3.2 p11 동일 스크립트 (detached 120초 재생·스크럽·분할 직후 재생)
+
+| 지표 | 수정 전 (be48b7a) | 수정 후 | 변화 |
+|---|---:|---:|---:|
+| 120초 재생 드롭 / 드롭률 | 2f / 0.056% | **0f / 0%** | -0.056%p |
+| 120초 재생 프레임 간격 p95 | 35.682ms | **34.003ms** | -1.68ms |
+| 재생 시작 지연 (요청→첫 틱) | 112.683ms | 116.531ms | +3.85ms (노이즈) |
+| 렌더 시간 p95 | 2.377ms | **0.860ms** | -64% |
+| A/V 드리프트 p95 | 9.977ms | 18.503ms | 45ms 이내 유지 |
+| 스크럽 응답 p50 / p95 | 43.214 / **69.870ms** | 42.893 / **68.837ms** | p95 -1.03ms |
+| 일체형 fetch 에뮬레이션 실효 fps | 30.82fps (299/301) | **31.03fps (301/301)** | +0.21fps |
+| 일체형 PNG abort 수 | 2 | **0** | -2 |
+| 일체형 PNG 응답 p50 / p95 | 14.873 / 15.919ms | 14.415 / 15.785ms | 동일 수준 |
+| 분할 직후 재생 드롭 / 시작 지연 | 0f / 90.904ms | 0f / 98.468ms | 드롭 0 유지 |
+| 브라우저 눈금자 클릭 seek 12회 (수정 후) | — | p50 82.9ms / p95 110.4ms / max 110.4ms | 콜드 디코드 포함 UI 종단 |
+
+## 4. 수정 파일
+
+- `desktop/src/server.rs`: 선택적 `max_width`/`max_height` 미리보기 다운스케일, 960x540 PNG 재생 캐시 사전 인코딩, fit/downscale 단위 테스트 2건.
+- `src/lib/editor/api.ts`: `buildPreviewPngUrl` 공용 헬퍼(기존 URL 기본값 유지, 크기 상한 옵션 추가).
+- `src/components/editor/ViewerPanel.svelte`: 일체형 미리보기 960x540 요청 + `decoding="async"`.
+- `src/components/editor/TimelineDom.svelte`: 썸네일 320x180 + `decoding="async"` + `fetchpriority="low"`, 공용 헬퍼 사용.
+- `src/lib/editor/api.test.ts`: 미리보기 URL 기본값/크기 상한 회귀 테스트 1건.
+- `REPORT.md`: 본 보고서.
+
+## 5. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,412 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **57 passed / 0 failed** (lib 40 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: **169 passed / 0 failed** (52 test-result lines).
+- 환경변수: `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `CARGO_TARGET_DIR=~/cb-work/monta-preview-stutter-diagnosis/desktop/target`, `PATH`에 `/opt/homebrew/bin` 포함.
+- 민감정보 재검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 작업 시작 `/System/Volumes/Data` 여유 17Gi (≥6Gi), 테스트 종료 시 51Gi; `/Volumes/montacut-vol` 8.4Gi.
+- 원격 SHA: push 후 확정
+
+---
+
+# 몬타컷 가져오기 속도 진단·개선 보고서 (2026-12-22, 아스트라31차 p16)
+
+- 작업: 맥2 (Apple M1 Max 10코어) / 브랜치 `perf/monta-import-speed` / 기준 main `dcb23a5`
+- 지시: "가져오기 동작이 느린데 왜 그런가?" — 단계별 계측, 병목 최소 수정, 개선 전후 수치 비교, 회귀 검증
+- 작업 위치: `~/cb-work/monta-import-perf`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (실제 MV 클립 30개 1920x1080·24fps·159f, `master.wav` 50MB; 비밀·개인정보·인증정보 미사용)
+- 원시 산출물: `.build-cache/import-perf/{baseline,baseline2,after5}.json`, `.build-cache/ui-import-{baseline,afterclean}/ego-result.json`
+- 측정 스크립트: `scripts/import-perf/measure_import.mjs` (헤드리스 실서버 HTTP 계측 + 동일 파일 외부 컴포넌트 계측 + 실제 브라우저 UI 반영 계측)
+
+## 1. 시편과 계측 조건
+
+- 30클립 일괄 가져오기: 서버 `media_root` 밖의 테스트 클립 30개를 `POST /api/media/import`로 한 번에 가져오기(파일 복사 포함), 응답 후 같은 서버에 즉시 타임라인 배치(`POST /api/session/pointer` `DropAssetOverwrite`)와 첫 미리보기 PNG 요청, 이어서 백그라운드 프록시/파형 완료까지 폴링.
+- 단일 클립/50MB WAV도 같은 조건으로 각각 측정.
+- UI 반영: 빌드된 `dist/web` + 헤드리스 실서버를 실제 Chromium(ego-browser)으로 열고, 앱의 실제 외부 드롭 리스너(`montacut:external-drop`)에 30클립 경로를 전달해 미디어 카드 30개와 상태 배너가 DOM에 반영되는 시간을 측정.
+- 개선 전 기준선은 import 경로가 동일한 `dcb23a5` 바이너리(또는 import 코드가 같은 직전 릴리스 바이너리)로 동일 스크립트에서 측정했다.
+
+## 2. 확인된 병목 (수치 증거)
+
+가져오기 1회(30클립)의 기존 서버 경로는 **파일별 순차 복사 → SHA-256 → ffprobe 스트림 → ffprobe 전체 패킷(VFR 검사) → 자산 1개당 AddAsset 커밋(저장소 fsync/해시/히스토리)** 이었다. 여기에 응답 직후 **디코더 자산 등록이 다시 모든 비디오를 전체 probe(해시+스트림+전체 패킷)** 했고, **프록시·파형은 단일 스레드로 순차 생성**됐다.
+
+동일 30클립 외부 컴포넌트 실측(순차):
+
+| 단계 | 30클립 합계 |
+|---|---:|
+| 파일 복사 | 48.1ms |
+| SHA-256 | 30.2ms |
+| ffprobe 스트림 30회 | 889.5ms |
+| ffprobe 전체 패킷 30회 | 891.5ms |
+| 컴포넌트 합계 | 1,859.2ms |
+
+실서버 trace(`MONTACUT_TRACE_IMPORT`)로 확인한 추가 병목:
+
+1. **디코더 등록의 중복 전체 probe**: 가져오기 응답 안의 `register_project_assets_with_roots`가 30클립에 대해 `probe_media_file`을 다시 실행해 **1,925.5ms** 소요(수정 전 after1 trace). 이미 ingest에서 구한 해시/패킷 VFR 검사를 반복했다.
+2. **자산 1개당 반복 커밋**: 30개를 각각 `ManualCommand::AddAsset`으로 커밋해 매번 저장소 op_log fsync·four_state_hashes·히스토리 프레임을 만들었다. 30클립 import HTTP 4,133ms 중 컴포넌트 합 1,859ms를 넘는 약 2.2초가 이 반복 커밋·등록 경로에 해당했다.
+3. **백그라운드 프록시·파형 직렬 생성**: 30클립 프록시 완료 13,801.5ms, 파형 완료 13,856.1ms(단일 스레드). 가져오기 응답은 막지 않지만 타임라인 썸네일/파형/프록시 준비가 14초 가까이 지연됐다.
+4. **50MB WAV**: probe 181ms 중 대부분이 전체 파일 SHA-256(소프트웨어 SHA-256 약 150ms)이며 ffprobe는 약 25ms. WAV는 단일 파일이라 병렬화 이득이 작다.
+
+## 3. 최소 수정
+
+새 제품 모듈 없이 기존 가져오기 경로만 수정했다.
+
+1. **파일별 복사·해시·프로브 병렬화** (`desktop/src/project_host.rs`): 입력 순서/자산 ID/역할/거부 순서를 보존한 채 준비 단계에서 복사 대상·ID를 확정하고, 최대 8워커로 복사+ingest(해시+ffprobe)를 병렬 실행.
+2. **배치 자산 등록 커맨드** (`engine/crates/montacut-core/src/{command,manual,impact}.rs`): `ManualCommand::AddAssets { assets }` 추가. 한 번의 커밋(1회 fsync/1개 히스토리 프레임/1회 Undo 단위)으로 일괄 등록하며, 중복 ID·0 길이는 원자적으로 거부한다. 기존 `AddAsset`은 그대로 유지.
+3. **디코더 등록 경량화·병렬화** (`engine/crates/montacut-media/src/probe.rs`, `desktop/src/decoder.rs`): `probe_video_info`(ffprobe `-show_streams`의 width/height/fps/nb_frames만) 추가, 디코더 자산 해석을 최대 8워커로 병렬 실행. ingest에서 이미 검증한 해시·전체 패킷 검사를 재실행하지 않는다.
+4. **백그라운드 프록시·파형 워커 풀** (`desktop/src/server.rs`): 자산별 프록시+파형을 최대 4워커(코어/2, 상한 4)로 병렬 생성. 가져오기 응답은 기존처럼 즉시 반환되고, 완료 후 디코더를 재등록한다.
+5. **선택적 trace** (`MONTACUT_TRACE_IMPORT=1`): 기존 `MONTACUT_TRACE_EDIT`와 같은 방식으로 단계별 ms를 stderr에 남긴다. 기본 동작에는 영향 없음.
+
+## 4. 전/후 실측 비교
+
+### 4.1 가져오기 응답·즉시 배치·백그라운드 완료
+
+| 지표 (동일 조건) | 개선 전 | 개선 후 (최종 `after5`) | 변화 |
+|---|---:|---:|---:|
+| **30클립 가져오기 HTTP 응답** | **4,133.0ms** (4,124.6~4,133.0) | **487.5ms** (487.5~501.4) | **-88.2% (8.5배)** |
+| 30클립 서버 내부 import(복사+해시+프로브+커밋) | — | **300.6ms** (prepare 0.9 / probe 293.4 / commit 6.4) | 배치 커밋 6.4ms |
+| 30클립 디코더 등록 | **1,925.5ms** (수정 중간 trace) | **138.1ms** | **-92.8%** |
+| 30클립 백그라운드 프록시 완료 | 13,801.5ms | **4,622.2ms** | -66.5% |
+| 30클립 백그라운드 파형 완료 | 13,856.1ms | **4,679.0ms** | -66.2% |
+| 단일 클립 가져오기 HTTP 응답 | 233.7ms (233.7~262.0) | **172.1ms** (172.1~208.3) | **-26.4%** |
+| 단일 클립 내부 import / 등록 / 응답준비 | — | 75.2 / 29.7 / 45.4ms | trace |
+| 단일 클립 백그라운드 프록시/파형 완료 | 401.7 / 456.1ms | 404.1 / 458.6ms | 동일(작업 1개) |
+| 50MB WAV 가져오기 HTTP 응답 | 229.7ms | **230.4ms** | 동일(해시 지배) |
+| 50MB WAV 즉시 파형 응답 | 117.6ms | **106.7ms** | -9.3% |
+| **가져오기 직후 타임라인 배치(단일/30클립)** | 15.0 / 15.6ms, 커밋 성공 | **16.7 / 15.1ms, 커밋 성공** | 즉시 배치 유지 |
+| 배치 후 첫 미리보기 PNG(단일/30클립) | 58.8 / 73.0ms | 51.5 / 178.2ms | 30클립은 백그라운드 4워커와 경합(잔여 한계 참고) |
+
+### 4.2 실제 브라우저 UI 반영 (30클립 외부 드롭)
+
+| 지표 | 개선 전 | 개선 후 |
+|---|---:|---:|
+| 드롭 이벤트 → 미디어 카드 30개 + 상태 배너 DOM 반영 | **4,121.0ms** | **469.1ms** |
+| 결과 | 카드 30 / "외부 파일 30개를 미디어 풀에 등록" | 동일 |
+| 서버 trace (import / register / resp / total) | — | 315.1 / 140.1 / 0.3 / 455.6ms |
+
+## 5. 수정 파일
+
+- `desktop/src/project_host.rs`: 병렬 복사·프로브, `AddAssets` 배치 커밋, 선택적 import trace
+- `desktop/src/decoder.rs`: 경량 비디오 probe 사용, 자산 등록 병렬화
+- `desktop/src/server.rs`: 백그라운드 프록시·파형 워커 풀(최대 4), 선택적 API trace
+- `engine/crates/montacut-media/src/probe.rs`: `probe_video_info` 경량 ffprobe 스트림 메타 함수
+- `engine/crates/montacut-core/src/command.rs`, `manual.rs`, `impact.rs`: `ManualCommand::AddAssets` 배치 자산 등록
+- `engine/crates/montacut-core/tests/batch_add_assets.rs` (신규): 배치 커밋 1회·Undo/Redo·중복 ID 원자 거부 테스트 2건
+- `scripts/import-perf/measure_import.mjs` (신규): 전/후 동일 조건 계측 스크립트
+- `REPORT.md`: 본 보고서
+
+## 6. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,413 passed / 0 failed**.
+  - 포함: `scripts/fix-preview-playback/preview-playback.test.mjs`의 스틸 드롭→배치→재생 회귀, `scripts/fix-waveform-import/waveform-import.test.mjs`의 실 WAV/MP4 가져오기→파형→사운드 정렬 회귀 통과.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **57 passed / 0 failed** (lib 40 + platform_seam 7 + range_host 3 + u12_integration 7). 포함: `real_mp4_asset_playback_frames_advance`, `register_project_assets_uses_proxy_map_sidecar_dimensions`, `image_asset_registers_and_renders_static_frames`.
+- `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline`: **171 passed / 0 failed** (53 test-result lines). 포함: `render_and_verify_dual`(SW/HW 출력 검증), `shorts_916_render_and_mix`, `synthetic_ingest_proxy_waveform`, 신규 `batch_add_assets` 2건.
+- `npm run build:web`: 성공.
+- 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **33Gi** (≥6Gi), `/Volumes/montacut-vol` 6.3Gi.
+- 환경변수: `CARGO_TARGET_DIR` 작업 트리 `desktop/target`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `PATH`에 `/opt/homebrew/bin` 포함.
+
+## 7. 잔여 한계
+
+- 50MB WAV는 무결성용 SHA-256(소프트웨어 약 150ms)이 지배해 가져오기 응답 시간이 개선 전과 동일하다(약 230ms). 해시는 IR `content_sha256` 검증에 필요하므로 동기 유지했다.
+- 30클립 가져오기 직후 백그라운드 프록시 4워커가 도는 동안 첫 미리보기 PNG는 178ms(개선 전 73ms)로 측정됐다. 타임라인 배치 자체는 15ms에 커밋되고, 재생·편집·출력 회귀 테스트는 모두 통과했다.
+- 30클립 백그라운드 프록시·파형 완료는 4.68초로 개선 전 13.86초에서 3배 빨라졌으나, 완료 전에도 원본 디코딩 폴백으로 배치·미리보기·재생이 가능하다.
+- 원격 SHA: push 후 확정

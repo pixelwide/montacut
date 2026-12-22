@@ -391,6 +391,10 @@ pub enum ManualCommand {
     AddAsset {
         asset: MediaAsset,
     },
+    /// Registers a batch of newly ingested media assets in one commit/undo step.
+    AddAssets {
+        assets: Vec<MediaAsset>,
+    },
     VerifyVocalAnchor {
         anchor_id: Id,
     },

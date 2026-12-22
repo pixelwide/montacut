@@ -23,6 +23,9 @@ use serde::Serialize;
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct PreviewBranchSlot {
@@ -62,6 +65,44 @@ pub struct ImportedMediaReject {
 pub struct ImportedMediaResult {
     pub assets: Vec<MediaAsset>,
     pub rejected: Vec<ImportedMediaReject>,
+}
+
+struct PendingImport {
+    raw_path: String,
+    manifest: IngestManifest,
+    copied_target: Option<PathBuf>,
+    copy_src: Option<PathBuf>,
+}
+
+enum ImportItem {
+    Existing(MediaAsset),
+    Pending(usize),
+}
+
+fn probe_pending_import(p: &PendingImport) -> Result<MediaAsset, String> {
+    let res = (|| -> Result<MediaAsset, String> {
+        if let Some(src) = &p.copy_src {
+            let target = p
+                .copied_target
+                .as_ref()
+                .ok_or_else(|| "복사 대상 경로가 없습니다".to_string())?;
+            fs::copy(src, target)
+                .map_err(|e| format!("파일 복사 실패 ({}): {e}", src.display()))?;
+        }
+        let report = ingest_manifest(&p.manifest)
+            .map_err(|e| format!("미디어 분석 실패: {e}"))?;
+        report
+            .assets
+            .into_iter()
+            .next()
+            .ok_or_else(|| "미디어 분석 결과가 비어 있습니다".to_string())
+    })();
+    if res.is_err()
+        && let Some(target) = &p.copied_target
+    {
+        let _ = fs::remove_file(target);
+    }
+    res
 }
 
 /// True when the asset carries decodable audio that can back a waveform.
@@ -147,9 +188,13 @@ fn sanitize_asset_stem(raw: &str) -> String {
     }
 }
 
-fn unique_import_target(dir: &Path, file_name: &str) -> PathBuf {
+fn unique_import_target(
+    dir: &Path,
+    file_name: &str,
+    reserved: &BTreeSet<PathBuf>,
+) -> PathBuf {
     let candidate = dir.join(file_name);
-    if !candidate.exists() {
+    if !candidate.exists() && !reserved.contains(&candidate) {
         return candidate;
     }
     let path = Path::new(file_name);
@@ -165,7 +210,7 @@ fn unique_import_target(dir: &Path, file_name: &str) -> PathBuf {
             _ => format!("{stem}_{n}"),
         };
         let candidate = dir.join(name);
-        if !candidate.exists() {
+        if !candidate.exists() && !reserved.contains(&candidate) {
             return candidate;
         }
         n += 1;
@@ -705,6 +750,8 @@ impl ProjectHost {
         role_hints: &HashMap<String, AssetRole>,
         cache_dir: &Path,
     ) -> Result<ImportedMediaResult, String> {
+        let trace = std::env::var_os("MONTACUT_TRACE_IMPORT").is_some();
+        let t_start = Instant::now();
         let root = match self.media_root.clone() {
             Some(r) => r,
             None => {
@@ -718,8 +765,22 @@ impl ProjectHost {
         let root_canon = fs::canonicalize(&root)
             .map_err(|e| format!("canonicalize media_root {}: {e}", root.display()))?;
 
-        let mut assets = Vec::new();
-        let mut rejected = Vec::new();
+        let project_snapshot = self.session.project().clone();
+        let existing_by_rel: HashMap<String, MediaAsset> = project_snapshot
+            .assets
+            .iter()
+            .map(|a| (a.rel_path.clone(), a.clone()))
+            .collect();
+        let existing_ids: BTreeSet<String> = project_snapshot
+            .assets
+            .iter()
+            .map(|a| a.asset_id.clone())
+            .collect();
+        let mut planned_ids = existing_ids.clone();
+        let mut reserved_targets: BTreeSet<PathBuf> = BTreeSet::new();
+        let mut items: Vec<ImportItem> = Vec::with_capacity(paths.len());
+        let mut pending: Vec<PendingImport> = Vec::new();
+        let mut rejected: Vec<ImportedMediaReject> = Vec::new();
 
         for raw in paths {
             let raw_path = raw.trim().to_string();
@@ -772,14 +833,8 @@ impl ProjectHost {
                     .file_name()
                     .and_then(|s| s.to_str())
                     .unwrap_or("dropped");
-                let target = unique_import_target(&imported_dir, file_name);
-                if let Err(e) = fs::copy(&src, &target) {
-                    reject(
-                        &mut rejected,
-                        format!("파일 복사 실패 ({}): {e}", src.display()),
-                    );
-                    continue;
-                }
+                let target = unique_import_target(&imported_dir, file_name, &reserved_targets);
+                reserved_targets.insert(target.clone());
                 copied_target = Some(target.clone());
                 target
                     .strip_prefix(&root)
@@ -799,25 +854,11 @@ impl ProjectHost {
                 continue;
             }
 
-            if let Some(existing) = self
-                .session
-                .project()
-                .assets
-                .iter()
-                .find(|a| a.rel_path == rel_path)
-                .cloned()
-            {
-                assets.push(existing);
+            if let Some(existing) = existing_by_rel.get(&rel_path) {
+                items.push(ImportItem::Existing(existing.clone()));
                 continue;
             }
 
-            let existing_ids: BTreeSet<String> = self
-                .session
-                .project()
-                .assets
-                .iter()
-                .map(|a| a.asset_id.clone())
-                .collect();
             let stem = sanitize_asset_stem(
                 Path::new(&rel_path)
                     .file_stem()
@@ -826,12 +867,12 @@ impl ProjectHost {
             );
             let mut asset_id = format!("ast_drop_{stem}");
             let mut n = 2u32;
-            while existing_ids.contains(&asset_id) {
+            while planned_ids.contains(&asset_id) {
                 asset_id = format!("ast_drop_{stem}_{n}");
                 n += 1;
             }
+            planned_ids.insert(asset_id.clone());
 
-            let project_snapshot = self.session.project().clone();
             let hinted_role = role_hints
                 .get(&raw_path)
                 .or_else(|| role_hints.get(&rel_path))
@@ -868,44 +909,137 @@ impl ProjectHost {
                     rights_note: "dropped_external_file".into(),
                 }],
             };
-            let report = match ingest_manifest(&manifest) {
-                Ok(r) => r,
-                Err(e) => {
-                    if let Some(target) = copied_target {
-                        let _ = fs::remove_file(target);
+            let copy_src = copied_target.as_ref().map(|_| src.clone());
+            let idx = pending.len();
+            pending.push(PendingImport {
+                raw_path,
+                manifest,
+                copied_target,
+                copy_src,
+            });
+            items.push(ImportItem::Pending(idx));
+        }
+
+        let t_prepare = t_start.elapsed();
+        let mut probe_results: Vec<Option<Result<MediaAsset, String>>> =
+            (0..pending.len()).map(|_| None).collect();
+        if !pending.is_empty() {
+            let workers = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .clamp(1, 8)
+                .min(pending.len());
+            if workers <= 1 {
+                for (idx, p) in pending.iter().enumerate() {
+                    probe_results[idx] = Some(probe_pending_import(p));
+                }
+            } else {
+                let next = AtomicUsize::new(0);
+                let results = Mutex::new(&mut probe_results);
+                std::thread::scope(|scope| {
+                    for _ in 0..workers {
+                        scope.spawn(|| loop {
+                            let idx = next.fetch_add(1, Ordering::Relaxed);
+                            if idx >= pending.len() {
+                                break;
+                            }
+                            let res = probe_pending_import(&pending[idx]);
+                            if let Ok(mut guard) = results.lock() {
+                                guard[idx] = Some(res);
+                            }
+                        });
                     }
-                    reject(&mut rejected, format!("미디어 분석 실패: {e}"));
-                    continue;
-                }
-            };
-            let Some(asset) = report.assets.into_iter().next() else {
-                if let Some(target) = copied_target {
-                    let _ = fs::remove_file(target);
-                }
-                reject(&mut rejected, "미디어 분석 결과가 비어 있습니다".into());
-                continue;
-            };
-            // Waveform/proxy generation runs in the background after import returns so
-            // editing is not blocked; `/api/waveform` lazily generates on demand.
-            match self.commit_manual(ManualCommand::AddAsset {
-                asset: asset.clone(),
-            }) {
-                Ok(CommandOutcome::Committed { .. }) => assets.push(asset),
-                Ok(CommandOutcome::Rejected { diagnostics, .. }) => {
-                    let code = diagnostics
-                        .first()
-                        .map(|d| d.diagnostic.primary_code.as_str())
-                        .unwrap_or("CONFLICT");
-                    reject(&mut rejected, format!("자산 등록 거부: {code}"));
-                }
-                Ok(other) => {
-                    reject(
-                        &mut rejected,
-                        format!("자산 등록이 커밋되지 않았습니다: {other:?}"),
-                    );
-                }
-                Err(e) => reject(&mut rejected, format!("자산 등록 실패: {e}")),
+                });
             }
+        }
+        let t_probe = t_start.elapsed();
+
+        let item_count = items.len();
+        let mut ordered: Vec<Option<MediaAsset>> = Vec::with_capacity(items.len());
+        let mut new_assets: Vec<MediaAsset> = Vec::new();
+        let mut new_positions: Vec<(usize, usize)> = Vec::new();
+        for item in items {
+            match item {
+                ImportItem::Existing(asset) => ordered.push(Some(asset)),
+                ImportItem::Pending(idx) => {
+                    let res = probe_results[idx]
+                        .take()
+                        .unwrap_or_else(|| Err("미디어 분석 결과가 비어 있습니다".into()));
+                    match res {
+                        Ok(asset) => {
+                            new_positions.push((ordered.len(), idx));
+                            new_assets.push(asset);
+                            ordered.push(None);
+                        }
+                        Err(reason) => {
+                            rejected.push(ImportedMediaReject {
+                                path: pending[idx].raw_path.clone(),
+                                reason,
+                            });
+                            ordered.push(None);
+                        }
+                    }
+                }
+            }
+        }
+        if !new_assets.is_empty() {
+            let batch_outcome = self.commit_manual(ManualCommand::AddAssets {
+                assets: new_assets.clone(),
+            });
+            let batch_committed = matches!(batch_outcome, Ok(CommandOutcome::Committed { .. }));
+            if batch_committed {
+                for ((pos, _), asset) in new_positions.iter().zip(new_assets.into_iter()) {
+                    ordered[*pos] = Some(asset);
+                }
+            } else {
+                for ((pos, pending_idx), asset) in
+                    new_positions.iter().zip(new_assets.into_iter())
+                {
+                    match self.commit_manual(ManualCommand::AddAsset {
+                        asset: asset.clone(),
+                    }) {
+                        Ok(CommandOutcome::Committed { .. }) => ordered[*pos] = Some(asset),
+                        Ok(CommandOutcome::Rejected { diagnostics, .. }) => {
+                            let code = diagnostics
+                                .first()
+                                .map(|d| d.diagnostic.primary_code.as_str())
+                                .unwrap_or("CONFLICT");
+                            rejected.push(ImportedMediaReject {
+                                path: pending[*pending_idx].raw_path.clone(),
+                                reason: format!("자산 등록 거부: {code}"),
+                            });
+                        }
+                        Ok(other) => {
+                            rejected.push(ImportedMediaReject {
+                                path: pending[*pending_idx].raw_path.clone(),
+                                reason: format!(
+                                    "자산 등록이 커밋되지 않았습니다: {other:?}"
+                                ),
+                            });
+                        }
+                        Err(e) => {
+                            rejected.push(ImportedMediaReject {
+                                path: pending[*pending_idx].raw_path.clone(),
+                                reason: format!("자산 등록 실패: {e}"),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        let assets: Vec<MediaAsset> = ordered.into_iter().flatten().collect();
+        if trace {
+            let total = t_start.elapsed();
+            eprintln!(
+                "[import-trace] prepare={:.1} probe={:.1} commit={:.1} total={:.1} items={} new={} rejected={}",
+                t_prepare.as_secs_f64() * 1000.0,
+                (t_probe - t_prepare).as_secs_f64() * 1000.0,
+                (total - t_probe).as_secs_f64() * 1000.0,
+                total.as_secs_f64() * 1000.0,
+                item_count,
+                assets.len(),
+                rejected.len()
+            );
         }
 
         Ok(ImportedMediaResult { assets, rejected })

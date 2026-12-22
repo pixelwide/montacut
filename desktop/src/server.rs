@@ -72,7 +72,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tao::event_loop::EventLoopProxy;
@@ -1462,23 +1462,29 @@ async fn import_media_paths_response_with_hints(
     role_hints: &HashMap<String, montacut_ir::model::AssetRole>,
 ) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
     state.touch_activity();
+    let trace = std::env::var_os("MONTACUT_TRACE_IMPORT").is_some();
+    let t0 = Instant::now();
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let t_lock = t0.elapsed();
     let result = host
         .import_media_files_with_role_hints(&paths, role_hints, &state.config.cache_dir)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let t_import = t0.elapsed();
     let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
     state.compositor.decoders.register_project_assets_with_roots(
         host.session.project(),
         host.media_root.as_deref(),
         &extra,
     );
+    let t_register = t0.elapsed();
     let hashes = host
         .session
         .four_state_hashes()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let t_hashes = t0.elapsed();
     let media_root = host.media_root.clone();
     let project_fps = host.session.project().timeline.sequence.fps;
     let assets_for_bg = result.assets.clone();
@@ -1494,19 +1500,47 @@ async fn import_media_paths_response_with_hints(
         can_redo: !host.session.redo_stack().is_empty(),
         pre_render_gate: host.pre_render_status(),
     };
+    let t_resp = t0.elapsed();
+    if trace {
+        eprintln!(
+            "[import-api-trace] lock={:.1} import={:.1} register={:.1} hashes={:.1} resp={:.1} total={:.1}",
+            t_lock.as_secs_f64() * 1000.0,
+            (t_import - t_lock).as_secs_f64() * 1000.0,
+            (t_register - t_import).as_secs_f64() * 1000.0,
+            (t_hashes - t_register).as_secs_f64() * 1000.0,
+            (t_resp - t_hashes).as_secs_f64() * 1000.0,
+            t_resp.as_secs_f64() * 1000.0,
+        );
+    }
     if let Some(root) = media_root {
         let cache_dir = state.config.cache_dir.clone();
         let state_bg = Arc::clone(&state);
         std::thread::spawn(move || {
-            for asset in assets_for_bg {
-                let abs = root.join(&asset.rel_path);
-                if asset.media_kind == MediaKind::Video {
-                    let _ = generate_proxy(&abs, &asset, project_fps, &cache_dir);
+            let cores = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4);
+            let workers = (cores / 2)
+                .clamp(1, 4)
+                .min(assets_for_bg.len().max(1));
+            let next = AtomicUsize::new(0);
+            std::thread::scope(|scope| {
+                for _ in 0..workers {
+                    scope.spawn(|| loop {
+                        let idx = next.fetch_add(1, Ordering::Relaxed);
+                        if idx >= assets_for_bg.len() {
+                            break;
+                        }
+                        let asset = &assets_for_bg[idx];
+                        let abs = root.join(&asset.rel_path);
+                        if asset.media_kind == MediaKind::Video {
+                            let _ = generate_proxy(&abs, asset, project_fps, &cache_dir);
+                        }
+                        if asset_has_audio_for_waveform(asset) {
+                            let _ = ensure_asset_waveform(asset, &abs, &cache_dir);
+                        }
+                    });
                 }
-                if asset_has_audio_for_waveform(&asset) {
-                    let _ = ensure_asset_waveform(&asset, &abs, &cache_dir);
-                }
-            }
+            });
             let (project, media_root, extra) = {
                 let Ok(host) = state_bg.host.lock() else {
                     return;
