@@ -96,6 +96,58 @@ pub struct HostRuntimeConfig {
     pub u12_shorts_copy: Option<PathBuf>,
 }
 
+/// Normalizes a preview surface mode. Unknown or legacy values fall back to the
+/// app-integrated preview (the product default).
+pub fn normalize_surface_mode(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "detached" => "detached",
+        "integrated" | "embedded" | "" => "embedded",
+        _ => "embedded",
+    }
+}
+
+pub fn preview_prefs_path(cache_dir: &Path) -> PathBuf {
+    cache_dir.join("preview_prefs.json")
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct PreviewPrefsFile {
+    #[serde(default)]
+    surface_mode: Option<String>,
+}
+
+/// Loads the saved preview surface mode. Missing/corrupt files are treated as
+/// "no preference" so the product default (embedded) stays in effect.
+pub fn load_saved_surface_mode(cache_dir: &Path) -> Option<String> {
+    let bytes = fs::read(preview_prefs_path(cache_dir)).ok()?;
+    let parsed: PreviewPrefsFile = serde_json::from_slice(&bytes).ok()?;
+    let raw = parsed.surface_mode?;
+    let normalized = normalize_surface_mode(&raw);
+    if raw.trim().eq_ignore_ascii_case("detached")
+        || raw.trim().eq_ignore_ascii_case("embedded")
+        || raw.trim().eq_ignore_ascii_case("integrated")
+    {
+        Some(normalized.to_string())
+    } else {
+        None
+    }
+}
+
+/// Persists the user's preview surface choice atomically.
+pub fn save_surface_mode(cache_dir: &Path, mode: &str) -> Result<(), String> {
+    let normalized = normalize_surface_mode(mode);
+    fs::create_dir_all(cache_dir).map_err(|e| e.to_string())?;
+    let path = preview_prefs_path(cache_dir);
+    let tmp = path.with_extension("json.tmp");
+    let body = serde_json::to_vec_pretty(&serde_json::json!({
+        "schema": "montacut.preview_prefs.v1",
+        "surface_mode": normalized,
+    }))
+    .map_err(|e| e.to_string())?;
+    fs::write(&tmp, body).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct WindowActionReport {
     pub ok: bool,
@@ -103,6 +155,7 @@ pub struct WindowActionReport {
     pub height: u32,
     pub scale_factor: f64,
     pub fullscreen: bool,
+    pub surface_mode: String,
     pub detached_visible: bool,
     pub focus_ok: bool,
     pub reopen_ms: Option<f64>,
@@ -161,6 +214,8 @@ pub struct ServerState {
     pub compositor: Arc<CompositorContext>,
     pub audio_player: Arc<AudioPlayer>,
     pub detached_surface: Arc<Mutex<Option<Box<dyn PreviewSurface>>>>,
+    /// Active preview surface mode: "embedded" (in-app) or "detached" (separate Metal window).
+    pub preview_mode: Mutex<String>,
     pub detached_visible: AtomicBool,
     pub show_safe_area: AtomicBool,
     pub show_timecode: AtomicBool,
@@ -235,6 +290,24 @@ impl ServerState {
         self.config.cache_dir.join("keymap.user.json")
     }
 
+    pub fn current_surface_mode(&self) -> String {
+        self.preview_mode
+            .lock()
+            .map(|g| normalize_surface_mode(&g).to_string())
+            .unwrap_or_else(|_| "embedded".to_string())
+    }
+
+    pub fn apply_surface_mode(&self, mode: &str) -> String {
+        let normalized = normalize_surface_mode(mode).to_string();
+        if let Ok(mut g) = self.preview_mode.lock() {
+            *g = normalized.clone();
+        }
+        self.detached_visible
+            .store(normalized == "detached", Ordering::Release);
+        let _ = save_surface_mode(&self.config.cache_dir, &normalized);
+        normalized
+    }
+
     pub fn build(
         config: HostRuntimeConfig,
         detached_surface: Arc<Mutex<Option<Box<dyn PreviewSurface>>>>,
@@ -292,7 +365,8 @@ impl ServerState {
 
         let _ = host.scan_media();
         let (detached_tx, _) = broadcast::channel(512);
-        let initial_detached = config.surface_mode == "detached";
+        let initial_mode = normalize_surface_mode(&config.surface_mode).to_string();
+        let initial_detached = initial_mode == "detached";
 
         Ok(Arc::new(Self {
             config,
@@ -302,6 +376,7 @@ impl ServerState {
             compositor,
             audio_player,
             detached_surface,
+            preview_mode: Mutex::new(initial_mode),
             detached_visible: AtomicBool::new(initial_detached),
             show_safe_area: AtomicBool::new(true),
             show_timecode: AtomicBool::new(true),
@@ -409,6 +484,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
             get(api_detached_playback_status),
         )
         .route("/api/detached/toggle", post(api_detached_toggle))
+        .route("/api/preview/surface", post(api_preview_surface))
         .route("/api/host_window", post(api_host_window))
         .route("/api/sys_metrics", get(api_sys_metrics))
         .route("/api/telemetry", post(api_telemetry))
@@ -689,7 +765,7 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         open_report,
         pre_render_gate,
         media_scan,
-        surface_mode: state.config.surface_mode.clone(),
+        surface_mode: state.current_surface_mode(),
         detached_visible: state.detached_visible.load(Ordering::Acquire),
         scrub_cache_enabled: state.compositor.decoders.scrub_cache_enabled(),
         keymap_raw,
@@ -1712,10 +1788,14 @@ async fn api_detached_present_frame(
         }
     }
 
-    let present_ms = if let Ok(mut sg) = state.detached_surface.lock() {
-        if let Some(ref mut surf) = *sg {
-            surf.present_rgba(&img)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?
+    let present_ms = if state.current_surface_mode() == "detached" {
+        if let Ok(mut sg) = state.detached_surface.lock() {
+            if let Some(ref mut surf) = *sg {
+                surf.present_rgba(&img)
+                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?
+            } else {
+                0.0
+            }
         } else {
             0.0
         }
@@ -2159,9 +2239,13 @@ async fn api_detached_playback(
                 }
             };
 
-            let present_ms = if let Ok(mut sg) = st.detached_surface.lock() {
-                if let Some(ref mut surf) = *sg {
-                    surf.present_rgba(&img).unwrap_or(0.0)
+            let present_ms = if st.current_surface_mode() == "detached" {
+                if let Ok(mut sg) = st.detached_surface.lock() {
+                    if let Some(ref mut surf) = *sg {
+                        surf.present_rgba(&img).unwrap_or(0.0)
+                    } else {
+                        0.0
+                    }
                 } else {
                     0.0
                 }
@@ -2265,6 +2349,24 @@ async fn api_detached_toggle(
     Json(req): Json<ToggleDetachedReq>,
 ) -> Result<Json<WindowActionReport>, (StatusCode, String)> {
     let action = if req.visible {
+        "reopen_detached"
+    } else {
+        "hide_detached"
+    }
+    .to_string();
+    dispatch_host_window_action(&state, action, None, None).await
+}
+
+#[derive(Deserialize)]
+struct PreviewSurfaceReq {
+    mode: String,
+}
+
+async fn api_preview_surface(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<PreviewSurfaceReq>,
+) -> Result<Json<WindowActionReport>, (StatusCode, String)> {
+    let action = if normalize_surface_mode(&req.mode) == "detached" {
         "reopen_detached"
     } else {
         "hide_detached"
@@ -3775,6 +3877,29 @@ async fn handle_ws_detached(mut socket: WebSocket, state: Arc<ServerState>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn preview_surface_mode_defaults_to_embedded_and_persists_choice() {
+        assert_eq!(normalize_surface_mode(""), "embedded");
+        assert_eq!(normalize_surface_mode("integrated"), "embedded");
+        assert_eq!(normalize_surface_mode("embedded"), "embedded");
+        assert_eq!(normalize_surface_mode("detached"), "detached");
+        assert_eq!(normalize_surface_mode("unknown"), "embedded");
+
+        let dir = std::env::temp_dir().join(format!(
+            "montacut-preview-prefs-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(load_saved_surface_mode(&dir), None);
+        save_surface_mode(&dir, "detached").expect("save detached");
+        assert_eq!(load_saved_surface_mode(&dir).as_deref(), Some("detached"));
+        save_surface_mode(&dir, "embedded").expect("save embedded");
+        assert_eq!(load_saved_surface_mode(&dir).as_deref(), Some("embedded"));
+        fs::write(preview_prefs_path(&dir), b"{not-json").expect("write corrupt");
+        assert_eq!(load_saved_surface_mode(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn static_path_guard_rejects_traversal_and_absolute_paths() {
