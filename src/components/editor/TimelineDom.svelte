@@ -1135,6 +1135,7 @@
     </div>
   {/if}
 
+  <div class="range-slot" data-testid="range-slot">
   {#if effectiveRange}
     <div class="range-bar" data-testid="range-toolbar" role="toolbar" aria-label="선택 구간 편집">
       <span class="range-summary" data-testid="range-summary">
@@ -1176,6 +1177,7 @@
   {:else}
     <div class="range-hint" data-testid="range-hint">트랙 빈 영역을 마우스로 드래그해 시간 구간 선택 · I/O 인·아웃 · Esc 해제 · 화살표 미세 조정</div>
   {/if}
+  </div>
 
   <div
     bind:this={focusRef}
@@ -1718,16 +1720,40 @@
     background: #263145;
     outline: none;
   }
+  .range-slot {
+    flex: 0 0 auto;
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    display: flex;
+    align-items: stretch;
+    box-sizing: border-box;
+    background: #0d131f;
+    border-bottom: 1px solid #1c2637;
+    overflow: hidden;
+  }
   .range-bar {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
     padding: 5px 10px;
     background: #102033;
     border-bottom: 1px solid #2563eb;
     font-size: 11px;
     color: #dbeafe;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .range-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .range-bar > .tool-group {
+    flex: 0 0 auto;
   }
   .range-summary {
     font-family: ui-monospace, Menlo, monospace;
@@ -1752,11 +1778,18 @@
     font-size: 11px;
   }
   .range-hint {
-    padding: 3px 10px;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 0 10px;
     font-size: 10px;
     color: #64748b;
     background: #0d131f;
-    border-bottom: 1px solid #1c2637;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .range-rail {
     position: absolute;
