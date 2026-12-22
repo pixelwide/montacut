@@ -4,7 +4,6 @@
 use crate::decoder::{CompositorContext, PreviewRenderFlags};
 use montacut_ir::model::{AssetRole, MediaKind, Project, SequenceKind, TrackKind, TransitionKind};
 use montacut_ir::time::Fps;
-use montacut_ir::synthetic::wav_bytes;
 use montacut_media::MediaError;
 use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::probe::hash_file_streaming;
@@ -228,6 +227,31 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
     None
 }
 
+/// Writes a canonical 16-bit stereo PCM WAV. Preview playback loads stereo PCM
+/// (`load_wav_pcm_f32_stereo`), so the deterministic mix must be interleaved
+/// stereo rather than mono.
+fn stereo_wav_bytes_i16(samples_mono: &[i16], sample_rate: u32) -> Vec<u8> {
+    let data_len = (samples_mono.len() * 4) as u32;
+    let mut out = Vec::with_capacity(44 + samples_mono.len() * 4);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data_len).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&sample_rate.to_le_bytes());
+    out.extend_from_slice(&(sample_rate * 4).to_le_bytes());
+    out.extend_from_slice(&4u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_len.to_le_bytes());
+    for s in samples_mono {
+        out.extend_from_slice(&s.to_le_bytes());
+        out.extend_from_slice(&s.to_le_bytes());
+    }
+    out
+}
+
 fn project_has_preview_guide(project: &Project) -> bool {
     let tracks: BTreeMap<&str, &montacut_ir::model::Track> = project
         .timeline
@@ -321,10 +345,7 @@ pub fn resolve_preview_audio_wav(
             .map(|t| t.kind)
             .unwrap_or(TrackKind::AudioBgm);
         let Some(asset) = project.assets.iter().find(|a| {
-            a.asset_id == clip.asset_id
-                && a.media_kind == MediaKind::Audio
-                && (a.role.is_guide_audio()
-                    || seq.output_policy.allowed_audio_roles.contains(&a.role))
+            a.asset_id == clip.asset_id && a.media_kind == MediaKind::Audio
         }) else {
             continue;
         };
@@ -430,7 +451,7 @@ pub fn resolve_preview_audio_wav(
     let out_dir = cache_dir.join("preview_mix");
     let _ = std::fs::create_dir_all(&out_dir);
     let out_wav = out_dir.join(format!("mix_{}_r{}.wav", project.project_id, project.current_rev));
-    if std::fs::write(&out_wav, wav_bytes(&pcm_i16, sr)).is_ok() {
+    if std::fs::write(&out_wav, stereo_wav_bytes_i16(&pcm_i16, sr)).is_ok() {
         Some(out_wav)
     } else {
         None
@@ -1703,13 +1724,80 @@ mod tests {
     }
 
     #[test]
-    fn preview_mix_includes_guide_audio_with_master() {
+    fn preview_mix_includes_master_normal_and_guide_and_loader_accepts_stereo() {
         let (mut proj, base) = test_project_for_audio_and_cuts();
         let media = base.join("media");
         let cache = base.join("cache");
         std::fs::create_dir_all(&cache).unwrap();
         write_test_tone_wav(&media.join("audio/original_30s.wav"), 440.0, 2.0);
         write_test_tone_wav(&media.join("audio/vocal_30s.wav"), 880.0, 2.0);
+        write_test_tone_wav(&media.join("audio/bgm_30s.wav"), 660.0, 2.0);
+        proj.timeline
+            .sequence
+            .output_policy
+            .allowed_audio_roles
+            .push(AssetRole::Bgm);
+
+        // Normal (non-guide) BGM track must stay audible in preview and output.
+        let mut bgm_asset = proj
+            .assets
+            .iter()
+            .find(|a| a.asset_id == "master")
+            .unwrap()
+            .clone();
+        bgm_asset.asset_id = "bgm".into();
+        bgm_asset.rel_path = "audio/bgm_30s.wav".into();
+        bgm_asset.role = AssetRole::Bgm;
+        proj.assets.push(bgm_asset);
+        proj.timeline.tracks.push(Track {
+            track_id: "trk_a_bgm".into(),
+            kind: TrackKind::AudioBgm,
+            order: 3,
+            magnetic_mode: false,
+            muted: false,
+            export_enabled: true,
+        });
+        let bgm_clip = Clip {
+            clip_id: "c_bgm".into(),
+            track_id: "trk_a_bgm".into(),
+            asset_id: "bgm".into(),
+            role_hint: Some(AssetRole::Bgm),
+            sub_role_hint: None,
+            src_range: TimeRange {
+                start: RationalTime::new(0, 48_000, 1),
+                end: RationalTime::new(1_440_000, 48_000, 1),
+            },
+            tl_range: TimeRange {
+                start: RationalTime::new(0, 24, 1),
+                end: RationalTime::new(720, 24, 1),
+            },
+            speed: Speed::ONE,
+            speed_approved: true,
+            freeze_pad_frames: 0,
+            freeze_pad_approved: false,
+            transform: montacut_ir::model::Transform::identity(),
+            audio_link: montacut_ir::model::AudioLink {
+                linked_audio_clip_id: None,
+                gain_milli_db: -6000,
+                muted: false,
+                l_cut_offset: RationalTime::new(0, 24, 1),
+                audio_tail_range: None,
+            },
+            sync_parent: montacut_ir::model::SyncParent {
+                parent_clip_id: None,
+                offset: RationalTime::new(0, 24, 1),
+            },
+            transition_in: None,
+            transition_out: None,
+            speed_ramp: None,
+            origin: ClipOrigin {
+                created_by: CreatedBy::Human,
+                created_at_rev: 1,
+                split_from_clip_id: None,
+            },
+        };
+        proj.timeline.clips.push(bgm_clip);
+
         // Preview-only guide track (export disabled) with a muted clip flag still audible in preview.
         proj.timeline
             .tracks
@@ -1744,7 +1832,7 @@ mod tests {
             transform: montacut_ir::model::Transform::identity(),
             audio_link: montacut_ir::model::AudioLink {
                 linked_audio_clip_id: None,
-                gain_milli_db: 0,
+                gain_milli_db: -6000,
                 muted: true,
                 l_cut_offset: RationalTime::new(0, 24, 1),
                 audio_tail_range: None,
@@ -1771,22 +1859,46 @@ mod tests {
             "expected preview mix WAV, got {}",
             preview.display()
         );
+        let (loaded_sr, loaded_pcm) = crate::decoder::load_wav_pcm_f32_stereo(&preview)
+            .expect("preview mix must be accepted by playback WAV loader");
+        assert_eq!(loaded_sr, 48_000);
+        assert_eq!(loaded_pcm.len(), 1_440_000 * 2);
+        let loaded_peak = loaded_pcm
+            .iter()
+            .fold(0.0_f32, |acc, s| acc.max(s.abs()));
+        let loaded_rms = (loaded_pcm
+            .iter()
+            .map(|s| (*s as f64) * (*s as f64))
+            .sum::<f64>()
+            / loaded_pcm.len() as f64)
+            .sqrt();
+        assert!(loaded_rms > 0.05, "loaded playback PCM is silent: rms={loaded_rms}");
+        assert!(loaded_peak > 0.1, "loaded playback PCM peak too low: {loaded_peak}");
+
         let (sr, channels, pcm) = montacut_media::verify::extract_wav_pcm_bytes(&preview).unwrap();
-        let stereo_pcm = if channels == 1 {
-            let mut out = Vec::with_capacity(pcm.len() * 2);
-            for sample in pcm.chunks_exact(2) {
-                out.extend_from_slice(sample);
-                out.extend_from_slice(sample);
-            }
-            out
-        } else {
-            pcm
-        };
+        assert_eq!(channels, 2, "preview mix WAV must be stereo");
         let master_amp =
-            montacut_media::verify::measure_goertzel_amplitude(&stereo_pcm, sr, 440.0);
-        let guide_amp = montacut_media::verify::measure_goertzel_amplitude(&stereo_pcm, sr, 880.0);
+            montacut_media::verify::measure_goertzel_amplitude(&pcm, sr, 440.0);
+        let bgm_amp =
+            montacut_media::verify::measure_goertzel_amplitude(&pcm, sr, 660.0);
+        let guide_amp =
+            montacut_media::verify::measure_goertzel_amplitude(&pcm, sr, 880.0);
         assert!(master_amp > 0.02, "master 440Hz missing from preview: {master_amp}");
+        assert!(bgm_amp > 0.02, "normal BGM 660Hz missing from preview: {bgm_amp}");
         assert!(guide_amp > 0.02, "guide 880Hz missing from preview: {guide_amp}");
+
+        let mut recipe_proj = proj.clone();
+        recipe_proj
+            .timeline
+            .clips
+            .retain(|c| c.track_id != "trk_v1");
+        let recipe = build_render_recipe(&recipe_proj).expect("output recipe");
+        assert!(recipe.assets.iter().any(|a| a.asset_id == "master"));
+        assert!(recipe.assets.iter().any(|a| a.asset_id == "bgm"));
+        assert!(recipe.assets.iter().all(|a| a.asset_id != "vocal"));
+        assert!(recipe.mix_graph.iter().any(|n| n.track_id == "trk_a_master"));
+        assert!(recipe.mix_graph.iter().any(|n| n.track_id == "trk_a_bgm"));
+        assert!(recipe.mix_graph.iter().all(|n| n.track_id != "trk_a_vocal"));
         let _ = std::fs::remove_dir_all(&base);
     }
 
