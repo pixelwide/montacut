@@ -25,6 +25,27 @@ async function postJson<T>(url: string, body?: unknown, signal?: AbortSignal): P
   return (await res.json()) as T;
 }
 
+export function buildPreviewPngUrl(params: {
+  timelineFrame: number;
+  showSafeArea?: boolean;
+  showTimecode?: boolean;
+  showSubtitles?: boolean;
+  branch?: string | null;
+  selQuery?: string;
+  maxWidth?: number;
+  maxHeight?: number;
+}): string {
+  const sel = params.selQuery ? `&sel=${encodeURIComponent(params.selQuery)}` : '';
+  const size =
+    (params.maxWidth && params.maxWidth > 0
+      ? `&max_width=${Math.round(params.maxWidth)}`
+      : '') +
+    (params.maxHeight && params.maxHeight > 0
+      ? `&max_height=${Math.round(params.maxHeight)}`
+      : '');
+  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? true}&show_timecode=${params.showTimecode ?? true}&show_subtitles=${params.showSubtitles ?? true}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}`;
+}
+
 export async function fetchBootstrap(): Promise<BootstrapResp> {
   const res = await fetch('/api/bootstrap', { cache: 'no-store' });
   if (!res.ok) {

@@ -227,3 +227,91 @@
 - 120초 창 드롭은 컷 경계가 아닌 단발 OS 스케줄링 지연이며 0.084%로 목표(1% 미만) 대비 충분히 낮다.
 - 스크럽 p95는 기존 68~70ms 수준을 유지했다(이번 수정 범위는 일체형 재생 경로·시작 지연).
 - 원격 SHA: push 후 확정
+
+---
+
+# 몬타컷 일체형 미리보기 끊김 재현·병목 계측·최소 수정 보고서 (2026-12-22, 아스트라30차 p15)
+
+- 작업: 맥2 / 브랜치 `fix/monta-preview-stutter-diagnosis` / 기준 원격 main `be48b7aae1078df251ce33ecbdcb319121dda3a8`
+- 작업 위치: `~/cb-work/monta-preview-stutter-diagnosis`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (실제 MV 클립 30개 1920x1080·24fps·159f를 4회 반복한 비디오 120클립 + `master.wav` 오디오 5클립 = 125클립, 23,400f @30fps = 780초; 비밀·개인정보·인증정보 미사용)
+- 원시 산출물: `.build-cache/preview-stutter/{baseline,after}.json`
+- 계측: 릴리스 `montacut_desktop --headless-server` + `dist/web`, p11과 동일한 `scripts/preview-responsiveness/measure.mjs` 조건 + 실제 Chromium(ego-browser) 일체형 UI 300f(10초) 재생의 `img.embedded-img` src 변경·load 완료·리소스 타이밍·메인스레드 타이머/GC 프로파일.
+
+## 1. 재현 (수정 전 = p11 이후 기준선 be48b7a)
+
+실제 브라우저 일체형 UI로 타임라인 3700f부터 300f(10초)를 1x 재생했다. 서버 `playback_tick`은 301개 전부 정시(간격 p50 33.3ms, 서버 드롭 0·오디오 언더런 0)로 도착했지만, 브라우저의 `<img>` 표시 완료는 301회 중 290~294회에 그쳤다.
+
+| 실제 브라우저 일체형 재생 (300f) | 수정 전 (be48b7a) |
+|---|---:|
+| 표시 완료 프레임 / 변경 | 290~294 / 301 |
+| 건너뛴 프레임 | **7~11f (2.3~3.7%)** |
+| 50ms 이상 끊김 간격 | 3~4회, 최대 100~181ms |
+| 메인스레드 타이머 공백 | 최대 125~154ms |
+| 10초 CPU 프로파일 GC 시간 | 약 275ms (V8 `(garbage collector)` self time) |
+| PNG 응답 p50 (서버 왕복, 1920x1080) | 약 14.4~14.9ms |
+| PNG 1프레임 크기 | 약 2.0~2.9MB (평균 2.32MB) |
+
+원인: 일체형 미리보기가 재생 틱마다 **1920x1080 풀해상도 PNG(약 2.3MB, 초당 약 70MB)** 를 받아 브라우저가 매 프레임 이미지 디코드·폐기하면서 주기적 메인스레드 GC(50~150ms)가 발생했고, 그 사이 틱이 뭉쳐 들어오며 직전 PNG 요청이 abort되어 프레임이 건너뛰었다. p11의 서버 fetch 에뮬레이션(30.82fps)은 브라우저 디코드/GC 비용을 재지 않아 이 끊김을 놓쳤다. 타임라인 썸네일 116개도 같은 엔드포인트를 풀해상도 PNG로 요청해 재생 시작 시 네트워크·디코드 경합을 더했다.
+
+## 2. 확인된 원인만 최소 수정
+
+1. **기존 `/api/preview/frame.png`에 선택적 `max_width`/`max_height` 추가** (`desktop/src/server.rs`): 요청 크기 상자에 맞춰 종횡비를 유지한 box-average 다운스케일 PNG를 반환한다. 파라미터가 없으면 기존과 동일하게 풀해상도라 p11 API/계측 스크립트 호환 유지.
+2. **재생 프레임 캐시에 960x540 미리보기 PNG를 미리 인코딩해 보관**: 기존 `playback_frame_cache`(2프레임)에 원본 RGBA와 함께 960x540 PNG 바이트를 저장해, 일체형 재생 요청은 재인코딩 없이 1~2ms에 응답한다(재생 스레드 인코딩 비용은 프레임 예산 33ms 안).
+3. **기존 미리보기 경로 공유**: `src/lib/editor/api.ts`의 `buildPreviewPngUrl` 헬퍼를 ViewerPanel과 TimelineDom이 함께 사용.
+   - `ViewerPanel.svelte`: 일체형 재생/정지 미리보기를 `max_width=960&max_height=540`, `decoding="async"`로 요청.
+   - `TimelineDom.svelte`: 썸네일을 `max_width=320&max_height=180`, `decoding="async"`, `fetchpriority="low"`로 요청해 재생 프레임과 경합하지 않게 함.
+4. 새 제품 모듈 추가 없음. API/레시피 동등 경로는 기존 `/api/preview/frame.png` 하나를 공유.
+
+## 3. 전/후 실측 비교
+
+### 3.1 실제 브라우저 일체형 재생 (300f = 10초)
+
+| 지표 | 수정 전 | 수정 후 |
+|---|---:|---:|
+| 건너뛴 프레임 (즉시 재생) | 7~11f / 300 (2.3~3.7%) | **1f / 300 (0.33%)** |
+| 건너뛴 프레임 (로드 안정 후) | 7~11f / 300 | **0f / 300 (0%)** |
+| 50ms 이상 끊김 간격 | 3~4회, 최대 100~181ms | 0~1회, 최대 50~82ms |
+| 이미지 해상도 / 1프레임 크기 | 1920x1080 / 약 2.3MB | **960x540 / 약 0.63~0.67MB** |
+| PNG 응답 p50 / p95 (재생 중) | 약 14.4~14.9ms | **2.0ms / 2.0ms** |
+| 표시 완료 프레임 | 290~294 / 301 | **300~301 / 301** |
+| 서버 틱 드롭 / 오디오 언더런 | 0 / 0 | **0 / 0** |
+| 틱 간격 p50 / p95 / max | 33.3 / 34.6 / 49.4ms | 33.3 / 34.6 / 49.4ms |
+| A/V 드리프트 p95 | 13.8ms | 13.8ms |
+
+### 3.2 p11 동일 스크립트 (detached 120초 재생·스크럽·분할 직후 재생)
+
+| 지표 | 수정 전 (be48b7a) | 수정 후 | 변화 |
+|---|---:|---:|---:|
+| 120초 재생 드롭 / 드롭률 | 2f / 0.056% | **0f / 0%** | -0.056%p |
+| 120초 재생 프레임 간격 p95 | 35.682ms | **34.003ms** | -1.68ms |
+| 재생 시작 지연 (요청→첫 틱) | 112.683ms | 116.531ms | +3.85ms (노이즈) |
+| 렌더 시간 p95 | 2.377ms | **0.860ms** | -64% |
+| A/V 드리프트 p95 | 9.977ms | 18.503ms | 45ms 이내 유지 |
+| 스크럽 응답 p50 / p95 | 43.214 / **69.870ms** | 42.893 / **68.837ms** | p95 -1.03ms |
+| 일체형 fetch 에뮬레이션 실효 fps | 30.82fps (299/301) | **31.03fps (301/301)** | +0.21fps |
+| 일체형 PNG abort 수 | 2 | **0** | -2 |
+| 일체형 PNG 응답 p50 / p95 | 14.873 / 15.919ms | 14.415 / 15.785ms | 동일 수준 |
+| 분할 직후 재생 드롭 / 시작 지연 | 0f / 90.904ms | 0f / 98.468ms | 드롭 0 유지 |
+| 브라우저 눈금자 클릭 seek 12회 (수정 후) | — | p50 82.9ms / p95 110.4ms / max 110.4ms | 콜드 디코드 포함 UI 종단 |
+
+## 4. 수정 파일
+
+- `desktop/src/server.rs`: 선택적 `max_width`/`max_height` 미리보기 다운스케일, 960x540 PNG 재생 캐시 사전 인코딩, fit/downscale 단위 테스트 2건.
+- `src/lib/editor/api.ts`: `buildPreviewPngUrl` 공용 헬퍼(기존 URL 기본값 유지, 크기 상한 옵션 추가).
+- `src/components/editor/ViewerPanel.svelte`: 일체형 미리보기 960x540 요청 + `decoding="async"`.
+- `src/components/editor/TimelineDom.svelte`: 썸네일 320x180 + `decoding="async"` + `fetchpriority="low"`, 공용 헬퍼 사용.
+- `src/lib/editor/api.test.ts`: 미리보기 URL 기본값/크기 상한 회귀 테스트 1건.
+- `REPORT.md`: 본 보고서.
+
+## 5. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,412 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **57 passed / 0 failed** (lib 40 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: **169 passed / 0 failed** (52 test-result lines).
+- 환경변수: `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `CARGO_TARGET_DIR=~/cb-work/monta-preview-stutter-diagnosis/desktop/target`, `PATH`에 `/opt/homebrew/bin` 포함.
+- 민감정보 재검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 작업 시작 `/System/Volumes/Data` 여유 17Gi (≥6Gi), 테스트 종료 시 51Gi; `/Volumes/montacut-vol` 8.4Gi.
+- 원격 SHA: push 후 확정

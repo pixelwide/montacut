@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { fetchWaveformLod } from '../../lib/editor/api';
+  import { buildPreviewPngUrl, fetchWaveformLod } from '../../lib/editor/api';
   import {
     computeZoomAnchorScroll,
     formatTimecode,
@@ -169,7 +169,15 @@
     return planClipStrip({ clipWidthPx, clipHeightPx, pxPerSec, aspectRatio: seqAspect });
   }
   function thumbUrl(frame: number): string {
-    return `/api/preview/frame.png?timeline_frame=${frame}&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=`;
+    return buildPreviewPngUrl({
+      timelineFrame: frame,
+      showSafeArea: false,
+      showTimecode: false,
+      showSubtitles: false,
+      branch: '',
+      maxWidth: 320,
+      maxHeight: 180,
+    });
   }
 
   // Magnetic toggle preview state (DR-01 explicit confirmation)
@@ -1450,7 +1458,7 @@
                   >
                     {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (idx)}
                       <span class="thumb-slot" style="width:{plan.thumbWidthPx}px">
-                        <img src={thumbUrl(frame)} alt="" loading="lazy" draggable="false" />
+                        <img src={thumbUrl(frame)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" />
                       </span>
                     {/each}
                   </div>

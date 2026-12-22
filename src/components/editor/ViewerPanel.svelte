@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buildPreviewPngUrl } from '../../lib/editor/api';
   import { detectHostOs, previewBackendLabel, type HostOs } from '../../lib/editor/hostPlatform';
   import { formatBindingBadge } from '../../lib/editor/keymap';
   import { ACTION_CATALOG, type ActionId, type KeyBinding } from '../../lib/editor/keymapPresets';
@@ -99,7 +100,16 @@
   );
   const previewFrameValue = $derived(previewFrame ?? playheadFrame);
   const previewPngUrl = $derived(
-    `/api/preview/frame.png?timeline_frame=${previewFrameValue}&show_safe_area=${showSafeArea}&show_timecode=${showTimecode}&show_subtitles=${showSubtitles}&branch=${encodeURIComponent(viewState.preview_branch_id ?? '')}${selQuery ? `&sel=${encodeURIComponent(selQuery)}` : ''}`
+    buildPreviewPngUrl({
+      timelineFrame: previewFrameValue,
+      showSafeArea,
+      showTimecode,
+      showSubtitles,
+      branch: viewState.preview_branch_id ?? '',
+      selQuery,
+      maxWidth: 960,
+      maxHeight: 540,
+    })
   );
 </script>
 
@@ -201,6 +211,7 @@
           alt="Preview Frame"
           class="embedded-img"
           class:vertical-916={seq.height > seq.width}
+          decoding="async"
         />
         {#if previewFrame !== null}
           <span class="drag-preview-badge" data-testid="drag-preview-badge">드래그 미리보기 · {previewFrameValue}f</span>

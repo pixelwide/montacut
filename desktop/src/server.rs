@@ -224,9 +224,12 @@ struct PlaybackFrameKey {
 struct CachedPlaybackFrame {
     key: PlaybackFrameKey,
     image: Arc<RgbaImage>,
+    preview_png: Option<(u32, u32, Arc<Vec<u8>>)>,
 }
 
 const PLAYBACK_FRAME_CACHE_CAPACITY: usize = 2;
+const EMBEDDED_PREVIEW_MAX_WIDTH: u32 = 960;
+const EMBEDDED_PREVIEW_MAX_HEIGHT: u32 = 540;
 
 pub struct ServerState {
     pub config: HostRuntimeConfig,
@@ -334,7 +337,12 @@ impl ServerState {
     /// Keeps the last few frames rendered by the playback thread so the
     /// app-integrated PNG preview can reuse them instead of decoding and
     /// compositing every playback frame a second time.
-    fn store_playback_frame(&self, key: PlaybackFrameKey, image: Arc<RgbaImage>) {
+    fn store_playback_frame(
+        &self,
+        key: PlaybackFrameKey,
+        image: Arc<RgbaImage>,
+        preview_png: Option<(u32, u32, Arc<Vec<u8>>)>,
+    ) {
         if let Ok(mut cache) = self.playback_frame_cache.lock() {
             if let Some(pos) = cache.iter().position(|entry| entry.key == key) {
                 cache.remove(pos);
@@ -342,16 +350,23 @@ impl ServerState {
             while cache.len() >= PLAYBACK_FRAME_CACHE_CAPACITY {
                 cache.pop_front();
             }
-            cache.push_back(CachedPlaybackFrame { key, image });
+            cache.push_back(CachedPlaybackFrame {
+                key,
+                image,
+                preview_png,
+            });
         }
     }
 
-    fn lookup_playback_frame(&self, key: &PlaybackFrameKey) -> Option<Arc<RgbaImage>> {
+    fn lookup_playback_frame(
+        &self,
+        key: &PlaybackFrameKey,
+    ) -> Option<(Arc<RgbaImage>, Option<(u32, u32, Arc<Vec<u8>>)>)> {
         let cache = self.playback_frame_cache.lock().ok()?;
         cache
             .iter()
             .find(|entry| &entry.key == key)
-            .map(|entry| Arc::clone(&entry.image))
+            .map(|entry| (Arc::clone(&entry.image), entry.preview_png.clone()))
     }
 
     pub fn build(
@@ -1986,6 +2001,109 @@ struct PreviewPngQuery {
     show_subtitles: Option<bool>,
     branch: Option<String>,
     sel: Option<String>,
+    max_width: Option<u32>,
+    max_height: Option<u32>,
+}
+
+/// Fits the preview PNG into an optional display-sized box while preserving the
+/// sequence aspect ratio. Without caps the full sequence resolution is kept.
+fn fit_preview_png_dims(
+    width: u32,
+    height: u32,
+    max_width: Option<u32>,
+    max_height: Option<u32>,
+) -> (u32, u32) {
+    let width = width.max(2);
+    let height = height.max(2);
+    let cap_w = max_width
+        .filter(|v| *v > 0)
+        .map(|v| v.min(width))
+        .unwrap_or(width);
+    let cap_h = max_height
+        .filter(|v| *v > 0)
+        .map(|v| v.min(height))
+        .unwrap_or(height);
+    if cap_w >= width && cap_h >= height {
+        return (width, height);
+    }
+    let scale = (cap_w as f64 / width as f64).min(cap_h as f64 / height as f64);
+    let w = ((width as f64 * scale).round() as u32).clamp(2, width);
+    let h = ((height as f64 * scale).round() as u32).clamp(2, height);
+    (w, h)
+}
+
+/// Box-averaged downscale for preview delivery. Keeps edge pixels stable while
+/// shrinking the PNG payload and browser decode/GC pressure during playback.
+fn downscale_rgba(src: &RgbaImage, dst_w: u32, dst_h: u32) -> RgbaImage {
+    if dst_w == src.width && dst_h == src.height {
+        return src.clone();
+    }
+    let sw = src.width.max(1);
+    let sh = src.height.max(1);
+    let mut out = vec![0u8; (dst_w as usize).saturating_mul(dst_h as usize).saturating_mul(4)];
+    for dy in 0..dst_h {
+        let y0 = (dy as u64 * sh as u64 / dst_h as u64) as u32;
+        let y1 = ((((dy as u64 + 1) * sh as u64 + dst_h as u64 - 1) / dst_h as u64) as u32)
+            .max(y0 + 1)
+            .min(sh);
+        for dx in 0..dst_w {
+            let x0 = (dx as u64 * sw as u64 / dst_w as u64) as u32;
+            let x1 = ((((dx as u64 + 1) * sw as u64 + dst_w as u64 - 1) / dst_w as u64) as u32)
+                .max(x0 + 1)
+                .min(sw);
+            let mut sum = [0u64; 4];
+            let mut count = 0u64;
+            for y in y0..y1 {
+                let row = (y as usize) * (sw as usize) * 4;
+                for x in x0..x1 {
+                    let i = row + (x as usize) * 4;
+                    sum[0] += src.data[i] as u64;
+                    sum[1] += src.data[i + 1] as u64;
+                    sum[2] += src.data[i + 2] as u64;
+                    sum[3] += src.data[i + 3] as u64;
+                    count += 1;
+                }
+            }
+            let o = ((dy as usize) * (dst_w as usize) + dx as usize) * 4;
+            let c = count.max(1);
+            out[o] = (sum[0] / c) as u8;
+            out[o + 1] = (sum[1] / c) as u8;
+            out[o + 2] = (sum[2] / c) as u8;
+            out[o + 3] = (sum[3] / c) as u8;
+        }
+    }
+    RgbaImage {
+        width: dst_w,
+        height: dst_h,
+        data: out,
+    }
+}
+
+fn encode_rgba_png(img: &RgbaImage) -> Result<Vec<u8>, String> {
+    let mut png_bytes = Vec::new();
+    {
+        let mut enc = png::Encoder::new(&mut png_bytes, img.width, img.height);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut writer = enc.write_header().map_err(|e| e.to_string())?;
+        writer.write_image_data(&img.data).map_err(|e| e.to_string())?;
+    }
+    Ok(png_bytes)
+}
+
+fn render_preview_png(
+    img: &RgbaImage,
+    max_width: Option<u32>,
+    max_height: Option<u32>,
+) -> Result<(u32, u32, Vec<u8>), String> {
+    let (dst_w, dst_h) = fit_preview_png_dims(img.width, img.height, max_width, max_height);
+    let scaled = if dst_w != img.width || dst_h != img.height {
+        Some(downscale_rgba(img, dst_w, dst_h))
+    } else {
+        None
+    };
+    let out_img = scaled.as_ref().unwrap_or(img);
+    Ok((dst_w, dst_h, encode_rgba_png(out_img)?))
 }
 
 async fn api_preview_frame_png(
@@ -2037,7 +2155,11 @@ async fn api_preview_frame_png(
         show_subtitles: flags.show_subtitles,
         branch_badge: branch_badge.clone(),
     };
-    let img = if let Some(cached) = state.lookup_playback_frame(&cache_key) {
+    let (cached_img, cached_png) = match state.lookup_playback_frame(&cache_key) {
+        Some((img, png)) => (Some(img), png),
+        None => (None, None),
+    };
+    let img = if let Some(cached) = cached_img {
         cached
     } else {
         match state
@@ -2048,18 +2170,17 @@ async fn api_preview_frame_png(
             Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
         }
     };
-    let mut png_bytes = Vec::new();
+    let (dst_w, dst_h) = fit_preview_png_dims(img.width, img.height, q.max_width, q.max_height);
+    let png_bytes = if let Some((pw, ph, bytes)) = cached_png
+        && (pw, ph) == (dst_w, dst_h)
     {
-        let mut enc = png::Encoder::new(&mut png_bytes, img.width, img.height);
-        enc.set_color(png::ColorType::Rgba);
-        enc.set_depth(png::BitDepth::Eight);
-        let Ok(mut writer) = enc.write_header() else {
-            return (StatusCode::INTERNAL_SERVER_ERROR, "png header").into_response();
-        };
-        if writer.write_image_data(&img.data).is_err() {
-            return (StatusCode::INTERNAL_SERVER_ERROR, "png encode").into_response();
+        bytes.as_ref().clone()
+    } else {
+        match render_preview_png(&img, q.max_width, q.max_height) {
+            Ok((_, _, bytes)) => bytes,
+            Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
         }
-    }
+    };
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
     headers.insert(
@@ -2427,7 +2548,14 @@ async fn api_detached_playback(
                 show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                 branch_badge: branch_badge.clone(),
             };
-            st.store_playback_frame(cache_key, Arc::clone(&cached_img));
+            let preview_png = render_preview_png(
+                cached_img.as_ref(),
+                Some(EMBEDDED_PREVIEW_MAX_WIDTH),
+                Some(EMBEDDED_PREVIEW_MAX_HEIGHT),
+            )
+            .ok()
+            .map(|(w, h, bytes)| (w, h, Arc::new(bytes)));
+            st.store_playback_frame(cache_key, Arc::clone(&cached_img), preview_png);
             let present_ms = if st.current_surface_mode() == "detached" {
                 if let Ok(mut sg) = st.detached_surface.lock() {
                     if let Some(ref mut surf) = *sg {
@@ -4130,6 +4258,59 @@ mod tests {
         );
         // Negative/zero audio clock cannot move playback backwards.
         assert_eq!(playback_catch_up_target(10, 10, -5.0, 30.0, 240), None);
+    }
+
+    #[test]
+    fn preview_png_dims_fit_optional_display_caps_without_upscaling() {
+        assert_eq!(fit_preview_png_dims(1920, 1080, None, None), (1920, 1080));
+        assert_eq!(
+            fit_preview_png_dims(1920, 1080, Some(1280), Some(720)),
+            (1280, 720)
+        );
+        assert_eq!(
+            fit_preview_png_dims(1920, 1080, Some(960), None),
+            (960, 540)
+        );
+        assert_eq!(
+            fit_preview_png_dims(1080, 1920, Some(1280), Some(720)),
+            (405, 720)
+        );
+        assert_eq!(
+            fit_preview_png_dims(640, 360, Some(1280), Some(720)),
+            (640, 360)
+        );
+        assert_eq!(fit_preview_png_dims(1920, 1080, Some(0), Some(0)), (1920, 1080));
+    }
+
+    #[test]
+    fn preview_png_downscale_box_averages_source_pixels() {
+        let mut src = RgbaImage::new(4, 4, [0, 0, 0, 255]);
+        for y in 0..4 {
+            for x in 0..4 {
+                let i = (y * 4 + x) * 4;
+                let v = if x < 2 && y < 2 {
+                    10
+                } else if x >= 2 && y < 2 {
+                    30
+                } else if x < 2 && y >= 2 {
+                    50
+                } else {
+                    70
+                };
+                src.data[i] = v;
+                src.data[i + 1] = v;
+                src.data[i + 2] = v;
+                src.data[i + 3] = 200;
+            }
+        }
+        let out = downscale_rgba(&src, 2, 2);
+        assert_eq!((out.width, out.height), (2, 2));
+        assert_eq!(&out.data[0..4], &[10, 10, 10, 200]);
+        assert_eq!(&out.data[4..8], &[30, 30, 30, 200]);
+        assert_eq!(&out.data[8..12], &[50, 50, 50, 200]);
+        assert_eq!(&out.data[12..16], &[70, 70, 70, 200]);
+        let same = downscale_rgba(&src, 4, 4);
+        assert_eq!(same.data, src.data);
     }
 
     #[test]

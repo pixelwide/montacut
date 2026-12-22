@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildPreviewPngUrl,
   classifyProjectOpenError,
   compareProjectSummaries,
   summarizeProject,
@@ -24,6 +25,36 @@ function fakeBoot(over: Partial<ProjectSummary> = {}): BootstrapResp {
     },
   } as unknown as BootstrapResp;
 }
+
+describe('integrated preview PNG URL', () => {
+  it('keeps full-resolution defaults and adds optional display-size caps', () => {
+    expect(
+      buildPreviewPngUrl({
+        timelineFrame: 120,
+        showSafeArea: true,
+        showTimecode: true,
+        showSubtitles: true,
+        branch: '',
+      })
+    ).toBe(
+      '/api/preview/frame.png?timeline_frame=120&show_safe_area=true&show_timecode=true&show_subtitles=true&branch='
+    );
+    expect(
+      buildPreviewPngUrl({
+        timelineFrame: 121,
+        showSafeArea: false,
+        showTimecode: false,
+        showSubtitles: false,
+        branch: 'br/1',
+        selQuery: 'a,b',
+        maxWidth: 1280,
+        maxHeight: 720,
+      })
+    ).toBe(
+      '/api/preview/frame.png?timeline_frame=121&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=br%2F1&sel=a%2Cb&max_width=1280&max_height=720'
+    );
+  });
+});
 
 describe('Astra 02 project open helpers', () => {
   it('summarizes name/rev/clips/locks/dirty for before-after compare', () => {
