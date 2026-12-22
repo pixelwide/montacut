@@ -367,3 +367,88 @@
 - 민감정보 재검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
 - 디스크 게이트: 작업 시작 `/System/Volumes/Data` 여유 17Gi (≥6Gi), 테스트 종료 시 51Gi; `/Volumes/montacut-vol` 8.4Gi.
 - 원격 SHA: push 후 확정
+
+---
+
+# 몬타컷 MP4 출력 GUI 검증 실패 수정 보고서 (2026-12-22, 아스트라32 p16)
+
+- 작업: 맥2 / 브랜치 `fix/monta-export-gui-verify-fail` / 기준 main `dcb23a5` (p15 반영)
+- 작업 위치: `~/cb-work/monta-export-gui-verify-fail`
+- 지시: p14 Finder GUI 완주 검증에서 기본 30fps 출력 시 `verify_render_pair`가 `time error: value is not exactly representable` HTTP 500을 반환한 결함의 원인 확정·최소 수정·회귀 검증
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (`master.wav`, `모라_가창3_씬01_러다이트.mp4`, `모라_가창3_씬02_러다이트.mp4`; 비밀·개인정보·인증정보 미사용)
+- 재현 프로젝트: p14 최종 저장 상태(24fps, 150f=6.25s, 비디오 클립 0–138f, 마스터 오디오 0–150f, 사운드 정렬 적용)
+
+## 1. 재현 및 범위 확정 (수정 전 기준 main 바이너리)
+
+수정 전 바이너리로 동일 프로젝트·미디어를 `--headless-server`로 띄워 `/api/render/local`을 호출했다.
+
+| 프로젝트 fps → 출력 fps | 결과 | 증거 |
+|---|---|---|
+| 24 → 24 | HTTP 200, `verify_render_pair` 통과, preview cut 0f | `nb_frames=150`, `wav_sample_count=300000` |
+| 24 → 30 (GUI 기본) | **HTTP 500** `verify_render_pair error: core error: time error: value is not exactly representable` | `nb_frames=None`, elapsed 31691ms; 산출 MP4는 생성됨(188f) |
+| 24 → 60 | `verify_render_pair`는 통과했으나 preview↔output cut offset 1f로 HTTP 500 | `nb_frames=375`, `boundary_frame=138`에서 `max_offset_frames=1` |
+
+24→30은 `verify_render_pair`의 메타 검증에서 실패하고, 24→60은 그 다음 단계인 preview↔output 컷 대조에서 실패했다. 두 증상 모두 출력 fps 격자 변환을 검증 코드가 반영하지 않은 동일 계열 원인이다.
+
+## 2. 원인 확정
+
+1. **`verify_render_pair`의 기대 프레임 수 계산 오류**
+   - `desktop/src/render_host.rs`는 export plan이 있으면 `verify_project.timeline.sequence.fps`만 출력 fps(30/1)로 바꾸고 `target_duration`은 원본 24fps 시간값(`150 @24/1 = 6.25s`)을 그대로 둔다.
+   - `engine/crates/montacut-media/src/verify.rs`는 `expected_frames = target_duration.frame_index(seq.fps.num, seq.fps.den)?`로 **정확히 정수인 프레임**만 허용했다. 150f@24를 30fps로 환산하면 `150 × 30 / 24 = 187.5`라 `TimeError::NotRepresentable`이 발생한다.
+   - 실제 렌더러는 출력 단계에서 `fps=30:round=near`를 사용하므로 187.5는 188f로 렌더된다(FFmpeg 실측: 150f@24→30fps=188f, 149f→30fps=186f, 151f→30fps=189f, 150f→25fps=156f). 따라서 검증의 기대 프레임 수만 정확 정수 요구로 남아 불일치가 났다.
+2. **preview↔output 컷 대조의 프레임 인덱스 매핑 누락**
+   - `compare_preview_vs_output_cuts`가 타임라인 컷 프레임 `b`를 출력 MP4의 같은 인덱스 `b`로 그대로 디코드했다. 24→60에서 타임라인 138f(5.75s)는 출력 345f인데 출력 138f(2.3s)와 비교해 1f 오프셋으로 오판했다.
+   - FFmpeg `fps=...:round=near`의 입력 프레임 i → 출력 첫 프레임 매핑은 `round_half_up(i × out_fps / seq_fps)`와 일치함을 실측 확인했다(24→30: i=138→173, i=137→171; 24→60: i=138→345, i=137→343).
+
+## 3. 최소 수정
+
+1. `engine/crates/montacut-ir/src/time.rs`: `RationalTime::frame_index_rounded(fps_num, fps_den)` 추가 — 정확 유리수 연산으로 가장 가까운 프레임 인덱스(정확히 .5는 올림)를 반환. FFmpeg `fps=...:round=near` 출력 프레임 수/매핑과 일치.
+2. `engine/crates/montacut-media/src/verify.rs`: `expected_frames`를 `frame_index_rounded`로 계산. 기존 동일 fps(정수 격자)는 값이 동일하며, fps 변환 출력만 반올림 규칙을 적용한다.
+3. `desktop/src/render_host.rs`: `compare_preview_vs_output_cuts`에 `output_fps`를 전달하고, 컷 경계 `b-1`,`b`를 `round_half_up(i × output_fps / seq_fps)`로 출력 프레임 인덱스에 매핑해 디코드·대조한다. `execute_local_render`는 effect plan의 출력 fps(없으면 시퀀스 fps)를 넘긴다. verify 생략·오류 무시·성공 표시 강제 변경 없음. GUI/API/레시피는 기존 동일 경로 유지.
+
+## 4. 검증 결과 (수정 후)
+
+### 4.1 fps 조합별 API 출력 검증 (동일 프로젝트/미디어, `/api/render/local`)
+
+| 프로젝트 fps → 출력 fps | HTTP | 출력 프레임 | WAV 샘플 | verify_render_pair | preview↔output |
+|---|---:|---:|---:|---|---|
+| 24 → 24 | 200 | 150 | 300000 | PASS (`meta_equal=true`) | PASS (0f, cuts=1) |
+| 24 → 30 (기본) | 200 | 188 | 300000 | PASS (`meta_equal=true`) | PASS (0f, cuts=1) |
+| 24 → 60 | 200 | 375 | 300000 | PASS (`meta_equal=true`) | PASS (0f, cuts=1) |
+| 30 → 30 | 200 | 180 | 288000 | PASS (`meta_equal=true`) | PASS (0f, cuts=1) |
+| 30 → 24 | 200 | 144 | 288000 | PASS (`meta_equal=true`) | PASS (0f, cuts=1) |
+
+30fps 프로젝트는 동일 소재로 6초(180f@30, 내부 컷 90f) 유효 프로젝트를 구성해 확인했다.
+
+### 4.2 실제 GUI 출력 성공 표시 및 파일 확인 (24fps 프로젝트 → 기본 30fps)
+
+- 실제 데스크톱 창에서 `출력` 버튼·`출력 실행` 버튼을 NSEvent 클릭으로 실행(모달 기본 요약 `MP4 · 1920×1080 · 30fps · 16Mbps`).
+- UI 최종 표시: **`LOCAL RENDER VERIFIED mode=sw-bitexact · elapsed=54218ms`**
+  - `nb_frames: 188`, `wav_sample_count: 300000`
+  - `mp4_bytes_equal: true`, `wav_bytes_equal: true`, `framemd5_equal: true`, `audio_pcm_equal: true`
+  - `replay_matches_run_a: true`, `preview_vs_output_0f: true (max_offset=0f, cuts=1)`
+  - `mp4_sha256: 429c9d5f2312183ae40e1067875d6ba33a93a704eedee26b5b2fe09abcd8dd8f` (p14 실패 시 생성 파일과 동일 해시), `wav_sha256: e0f2f317ae2c0e2407350fa6854013a8d83e4559dfcb68bd4143d52254404d0c`
+- ffprobe: h264 1920×1080 30/1 188f, duration 6.266016s, start_time 0; aac 48000Hz stereo duration 6.250000s, start_time 0; format duration 6.266016s, size 3855282 bytes.
+- A/V 동기: 오디오/비디오 모두 0s 시작, WAV는 정확히 6.25s(300000 samples), 출력 비디오는 `round=near`로 188f(마지막 프레임 16.7ms 연장)이며 차이는 1 출력 프레임 미만. 마지막 비디오 PTS 6.2s.
+- 재생 확인: `ffmpeg -v error -i out.mp4 -f null -` exit 0, `afplay -t 1 out.mp4` exit 0.
+
+## 5. 변경 파일
+
+- `engine/crates/montacut-ir/src/time.rs`: `frame_index_rounded` + 단위 테스트
+- `engine/crates/montacut-media/src/verify.rs`: 기대 프레임 수 계산에 `frame_index_rounded` 적용
+- `desktop/src/render_host.rs`: 출력 fps 기준 컷 프레임 매핑 + 매핑 단위 테스트
+- `engine/crates/montacut-media/tests/fps_export_verify.rs` (신규): 24fps 150f 프로젝트를 30fps로 실제 렌더(A/B) 후 `verify_render_pair` 통과(188f, 300000 samples) 회귀 테스트
+- `REPORT.md`: 본 보고서
+
+## 6. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10)
+- `npx vitest run src`: **148 passed / 0 failed** (23 files)
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,413 passed / 0 failed**
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: **171 passed / 0 failed** (신규 `fps_export_verify` 포함)
+- `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **58 passed / 0 failed** (lib 41 + platform_seam 7 + range_host 3 + u12_integration 7)
+- `npm run build:web`: 성공
+- 환경변수: `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `PATH`에 `/opt/homebrew/bin` 포함
+- 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**
+- 디스크 게이트: 작업 시작 `/System/Volumes/Data` 여유 **31Gi**, 종료 시 **31Gi** (≥6Gi)
+- 커밋: `fix/monta-export-gui-verify-fail` 브랜치에 로컬 커밋 (main 직접 수정·push 없음; push/병합은 분리 검수 단위)
