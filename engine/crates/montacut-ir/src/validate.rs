@@ -284,17 +284,6 @@ pub fn validate_project(p: &Project) -> Vec<Violation> {
         }
     }
 
-    for t in &p.timeline.tracks {
-        let guide = matches!(t.kind, TrackKind::AudioVocalGuide | TrackKind::AudioMrGuide);
-        if guide && t.export_enabled {
-            ctx.push(
-                ViolationKind::GuideAudioLeak,
-                format!("/timeline/tracks/{}/export_enabled", t.track_id),
-                "guide track must not be exported",
-            );
-        }
-    }
-
     for c in &p.timeline.clips {
         let base = format!("/timeline/clips/{}", c.clip_id);
         let track = tracks.get(c.track_id.as_str()).copied();
@@ -366,26 +355,17 @@ pub fn validate_project(p: &Project) -> Vec<Violation> {
                     "asset kind does not fit the track",
                 );
             }
-            if is_audio_kind(t.kind) && t.export_enabled && !t.muted {
-                if matches!(a.role, AssetRole::VocalGuide | AssetRole::MrGuide) {
-                    ctx.push(
-                        ViolationKind::GuideAudioLeak,
-                        format!("{base}/asset_id"),
-                        "guide audio on an exported track",
-                    );
-                } else if !policy.allowed_audio_roles.contains(&a.role) {
-                    ctx.push(
-                        ViolationKind::AudioSourceNotAllowed,
-                        format!("{base}/asset_id"),
-                        "audio role is not allowed for this sequence",
-                    );
-                }
-            }
-            if is_video_kind(t.kind) && !c.audio_link.muted && !policy.embedded_audio_allowed {
+            if is_audio_kind(t.kind)
+                && t.export_enabled
+                && !t.muted
+                && !t.kind.is_guide_audio()
+                && !a.role.is_guide_audio()
+                && !policy.allowed_audio_roles.contains(&a.role)
+            {
                 ctx.push(
-                    ViolationKind::GuideAudioLeak,
-                    format!("{base}/audio_link/muted"),
-                    "embedded audio of a video clip must be muted",
+                    ViolationKind::AudioSourceNotAllowed,
+                    format!("{base}/asset_id"),
+                    "audio role is not allowed for this sequence",
                 );
             }
         }
@@ -782,25 +762,6 @@ pub fn validate_recipe(p: &Project, r: &RenderRecipe) -> Vec<Violation> {
                         "hash differs from the asset list",
                     );
                 }
-            }
-        }
-    }
-    let tracks: BTreeMap<&str, &Track> = p
-        .timeline
-        .tracks
-        .iter()
-        .map(|t| (t.track_id.as_str(), t))
-        .collect();
-    for n in &r.mix_graph {
-        if let Some(t) = tracks.get(n.track_id.as_str()) {
-            if matches!(t.kind, TrackKind::AudioVocalGuide | TrackKind::AudioMrGuide)
-                && n.export_enabled
-            {
-                ctx.push(
-                    ViolationKind::GuideAudioLeak,
-                    format!("/render_recipe/mix_graph/{}/export_enabled", n.node_id),
-                    "guide track in exported mix",
-                );
             }
         }
     }

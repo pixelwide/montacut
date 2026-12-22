@@ -7,7 +7,7 @@ use montacut_core::command::{empty_detail, make_diagnostic};
 use montacut_ir::canon::recipe_hash;
 use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
-    AssetRole, AssetStatus, ConflictCode, DiagnosticEnvelope, MediaAsset, MixNode, PoolStatus,
+    AssetStatus, ConflictCode, DiagnosticEnvelope, MediaAsset, MixNode, PoolStatus,
     Project, RecipeAsset, RecipeBoundary, RecipeFont, RenderRecipe, TrackKind, Transform,
     TransitionKind,
 };
@@ -251,7 +251,7 @@ fn exported_track_ids(project: &Project) -> BTreeSet<&str> {
         .timeline
         .tracks
         .iter()
-        .filter(|t| t.export_enabled && !t.muted)
+        .filter(|t| t.export_enabled && !t.muted && !t.kind.is_guide_audio())
         .map(|t| t.track_id.as_str())
         .collect()
 }
@@ -274,6 +274,11 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
         .clips
         .iter()
         .filter(|c| exported_tracks.contains(c.track_id.as_str()))
+        .filter(|c| {
+            !assets_map
+                .get(c.asset_id.as_str())
+                .is_some_and(|a| a.role.is_guide_audio())
+        })
         .collect();
     clips_sorted.sort_by(|a, b| {
         let ord = match (a.tl_range.start.seconds(), b.tl_range.start.seconds()) {
@@ -327,11 +332,35 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
         });
     }
 
+    let guide_only_tracks: BTreeSet<&str> = project
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| {
+            let track_clips: Vec<_> = project
+                .timeline
+                .clips
+                .iter()
+                .filter(|c| c.track_id == t.track_id)
+                .collect();
+            !track_clips.is_empty()
+                && track_clips.iter().all(|c| {
+                    assets_map
+                        .get(c.asset_id.as_str())
+                        .is_some_and(|a| a.role.is_guide_audio())
+                })
+        })
+        .map(|t| t.track_id.as_str())
+        .collect();
     let mut mix_graph: Vec<MixNode> = project
         .timeline
         .tracks
         .iter()
-        .filter(|t| is_audio_kind(t.kind))
+        .filter(|t| {
+            is_audio_kind(t.kind)
+                && !t.kind.is_guide_audio()
+                && !guide_only_tracks.contains(t.track_id.as_str())
+        })
         .map(|t| MixNode {
             node_id: format!("mix_{}", t.track_id),
             track_id: t.track_id.clone(),
@@ -445,31 +474,15 @@ pub fn check_pre_render_gate(
         .map(|a| (a.asset_id.as_str(), a))
         .collect();
 
-    for t in &project.timeline.tracks {
-        if matches!(t.kind, TrackKind::AudioVocalGuide | TrackKind::AudioMrGuide)
-            && t.export_enabled
-        {
-            diags.push(gate_diag(
-                ConflictCode::GuideAudioLeak,
-                None,
-                Some(&t.track_id),
-                None,
-                format!(
-                    "guide track '{}' ({}) has export_enabled=true",
-                    t.track_id,
-                    t.kind.as_str()
-                ),
-            ));
-        }
-    }
-
     for c in &project.timeline.clips {
         let Some(tr) = tracks_map.get(c.track_id.as_str()) else {
             continue;
         };
         let asset = assets_map.get(c.asset_id.as_str());
+        let clip_is_guide = tr.kind.is_guide_audio()
+            || asset.is_some_and(|a| a.role.is_guide_audio());
 
-        if tr.export_enabled && !tr.muted {
+        if tr.export_enabled && !tr.muted && !clip_is_guide {
             if let Some(a) = asset {
                 if a.pool_status != PoolStatus::ActiveValid {
                     diags.push(gate_diag(
@@ -486,8 +499,8 @@ pub fn check_pre_render_gate(
                     ));
                 }
                 if is_audio_kind(tr.kind)
-                    && (matches!(a.role, AssetRole::VocalGuide | AssetRole::MrGuide)
-                        || !seq.output_policy.allowed_audio_roles.contains(&a.role))
+                    && !a.role.is_guide_audio()
+                    && !seq.output_policy.allowed_audio_roles.contains(&a.role)
                 {
                     diags.push(gate_diag(
                         ConflictCode::GuideAudioLeak,
@@ -501,21 +514,6 @@ pub fn check_pre_render_gate(
                         ),
                     ));
                 }
-            }
-            if is_video_kind(tr.kind)
-                && !seq.output_policy.embedded_audio_allowed
-                && !c.audio_link.muted
-            {
-                diags.push(gate_diag(
-                    ConflictCode::GuideAudioLeak,
-                    Some(&c.asset_id),
-                    Some(&c.track_id),
-                    Some(&c.clip_id),
-                    format!(
-                        "video clip '{}' has audio_link.muted=false while embedded_audio_allowed=false",
-                        c.clip_id
-                    ),
-                ));
             }
         }
     }
@@ -573,6 +571,11 @@ pub fn check_pre_render_gate(
         .clips
         .iter()
         .filter(|c| exported_tracks.contains(c.track_id.as_str()))
+        .filter(|c| {
+            !assets_map
+                .get(c.asset_id.as_str())
+                .is_some_and(|a| a.role.is_guide_audio())
+        })
     {
         required_asset_ids.insert(c.asset_id.clone());
         if !recipe_asset_ids.contains_key(c.asset_id.as_str()) {
@@ -783,7 +786,7 @@ pub fn build_render_plan(
         let Some(tr) = tracks_map.get(c.track_id.as_str()) else {
             continue;
         };
-        if !tr.export_enabled || tr.muted {
+        if !tr.export_enabled || tr.muted || tr.kind.is_guide_audio() {
             continue;
         }
         let asset = assets_map.get(c.asset_id.as_str()).ok_or_else(|| {
@@ -792,6 +795,9 @@ pub fn build_render_plan(
                 c.clip_id, c.asset_id
             ))
         })?;
+        if asset.role.is_guide_audio() {
+            continue;
+        }
 
         if is_video_kind(tr.kind) {
             let tl_start_frame = c.tl_range.start.frame_index(seq.fps.num, seq.fps.den)?;

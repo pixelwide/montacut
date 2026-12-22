@@ -372,14 +372,20 @@ export function trackKindSupportsMedia(trackKind: string, mediaKind: ExternalMed
   return trackKind.startsWith('video');
 }
 
+export function isGuideAudioRole(role: string | null | undefined): boolean {
+  return role === 'vocal_guide' || role === 'mr_guide';
+}
+
 /**
  * Prefers the track under the pointer when compatible. Otherwise falls back to
- * the first compatible non-guide track in timeline order.
+ * the matching guide track for guide-role assets, then the first compatible
+ * non-guide track in timeline order.
  */
 export function resolveCompatibleTrackId(
   project: ExternalDropProjectLike,
   targetTrackId: string | null | undefined,
-  mediaKind: ExternalMediaKind
+  mediaKind: ExternalMediaKind,
+  role?: string | null
 ): string | null {
   const tracks = [...project.timeline.tracks].sort((a, b) => a.order - b.order);
   if (targetTrackId) {
@@ -391,6 +397,13 @@ export function resolveCompatibleTrackId(
   const compatible = tracks.filter((t) => trackKindSupportsMedia(t.kind, mediaKind));
   if (compatible.length === 0) return null;
   if (mediaKind === 'audio') {
+    if (isGuideAudioRole(role)) {
+      const exactKind = role === 'mr_guide' ? 'audio_mr_guide' : 'audio_vocal_guide';
+      const exact = compatible.find((t) => t.kind === exactKind);
+      if (exact) return exact.track_id;
+      const anyGuide = compatible.find((t) => t.kind.includes('guide'));
+      if (anyGuide) return anyGuide.track_id;
+    }
     const nonGuide = compatible.find((t) => !t.kind.includes('guide'));
     if (nonGuide) return nonGuide.track_id;
   }
@@ -442,7 +455,12 @@ export function buildExternalDropPlacements(
       });
       return;
     }
-    const trackId = resolveCompatibleTrackId(params.project, params.target.trackId, mediaKind);
+    const trackId = resolveCompatibleTrackId(
+      params.project,
+      params.target.trackId,
+      mediaKind,
+      asset.role
+    );
     if (!trackId) {
       skipped.push({
         path: asset.asset_id,

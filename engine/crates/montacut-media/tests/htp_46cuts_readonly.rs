@@ -735,10 +735,10 @@ fn htp_46cuts_readonly_ingest_dual_render_and_audit() {
         .unwrap()
         .audio_link
         .muted = false;
-    assert!(matches!(
-        render_project_local(&bad_emb, &copy_root, &blk_mp4, &blk_wav, None, sw_opts.clone()),
-        Err(MediaError::PreRenderBlocked(d)) if d.iter().any(|x| x.diagnostic.primary_code == ConflictCode::GuideAudioLeak)
-    ));
+    render_project_local(&bad_emb, &copy_root, &blk_mp4, &blk_wav, None, sw_opts.clone())
+        .expect("embedded video audio flag must auto-exclude, not block");
+    let _ = fs::remove_file(&blk_mp4);
+    let _ = fs::remove_file(&blk_wav);
 
     // SwBitExact dual render & verify against original_30s.wav.
     let recipe_path = out_dir.join("htp.recipe.json");

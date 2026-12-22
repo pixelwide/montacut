@@ -8,7 +8,7 @@ use montacut_ir::canon::{payload_hash, state_hash};
 use montacut_ir::model::{
     ApplyRequest, ApprovalSource, AssetStatus, BranchStatus, CandidateBranch, ConflictCode,
     Decision, EditIntent, EditOp, LockCode, LockEntry, LockStrength, LockType, OpType, PoolStatus,
-    Project, ReviewBundle, SpeedRamp, SpeedRampKind, SyncPolicy, TrackKind, Transition,
+    Project, ReviewBundle, SpeedRamp, SpeedRampKind, SyncPolicy, Transition,
     TransitionKind, VerifiedBy,
 };
 use montacut_ir::time::{Speed, TimeRange};
@@ -1080,21 +1080,19 @@ fn u03_inputs_registry_and_all_counterexamples() {
 
     // Extra coverage to emit ALL 13 ConflictCodes
     {
-        // GuideAudioLeak: enable export on vocal guide track
-        let mut s_g = Session::new(mv_v0.clone());
-        let guide_trk = s_g
-            .project()
-            .timeline
-            .tracks
-            .iter()
-            .find(|t| matches!(t.kind, TrackKind::AudioVocalGuide | TrackKind::AudioMrGuide))
+        // GuideAudioLeak: disallowed non-guide audio role on an exported track
+        let mut p_role = mv_v0.clone();
+        p_role
+            .assets
+            .iter_mut()
+            .find(|a| a.asset_id == "ast_master_audio")
             .unwrap()
-            .track_id
-            .clone();
+            .role = montacut_ir::model::AssetRole::Bgm;
+        let mut s_g = Session::new(p_role);
         let out_g = s_g
             .execute_manual(ManualCommand::SetTrackExportEnabled {
-                track_id: guide_trk,
-                enabled: true,
+                track_id: "trk_a_vocal_guide".into(),
+                enabled: false,
             })
             .unwrap();
         match out_g {

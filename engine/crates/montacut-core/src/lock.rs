@@ -3,7 +3,7 @@
 
 use crate::command::{CoreError, PendingReason, empty_detail, make_diagnostic};
 use crate::impact::{ImpactPlan, ceil_to_frame, floor_to_frame, to_frame};
-use montacut_ir::framemap::{is_audio_kind, is_video_kind};
+use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{
     AssetStatus, Clip, ConflictCode, ConflictDiagnostic, DiagnosticEnvelope, Id, LockCode,
     LockEntry, LockStrength, MediaAsset, PoolStatus, Project, RelativeAnchorKind, SyncPolicy,
@@ -1030,39 +1030,15 @@ fn check_speed_and_output_and_gaps(
         }
     }
 
-    // Guide audio leak
-    for t in &after.timeline.tracks {
-        if matches!(t.kind, TrackKind::AudioVocalGuide | TrackKind::AudioMrGuide)
-            && t.export_enabled
-        {
-            let mut d = empty_detail();
-            d.suggested_resolutions = vec!["DISABLE_GUIDE_EXPORT".into()];
-            return Ok(Some(make_diagnostic(
-                ConflictCode::GuideAudioLeak,
-                vec![],
-                None,
-                d,
-            )));
-        }
-    }
+    // Disallowed audio roles (guide stems are auto-excluded from output).
     for c in &after.timeline.clips {
         if let Some(t) = tracks.get(c.track_id.as_str()).copied() {
-            if is_video_kind(t.kind) && !c.audio_link.muted && !policy.embedded_audio_allowed {
-                let mut d = empty_detail();
-                d.at_time = Some(c.tl_range.start);
-                d.affected_ranges = vec![c.tl_range];
-                d.suggested_resolutions = vec!["MUTE_EMBEDDED_VIDEO_AUDIO".into()];
-                return Ok(Some(make_diagnostic(
-                    ConflictCode::GuideAudioLeak,
-                    vec![],
-                    None,
-                    d,
-                )));
-            }
             if is_audio_kind(t.kind)
                 && t.export_enabled
                 && !t.muted
+                && !t.kind.is_guide_audio()
                 && let Some(a) = assets.get(c.asset_id.as_str()).copied()
+                && !a.role.is_guide_audio()
                 && !policy.allowed_audio_roles.contains(&a.role)
             {
                 let mut d = empty_detail();

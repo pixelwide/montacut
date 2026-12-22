@@ -195,10 +195,9 @@ fn shorts_lock05_paths_positive_edit_and_undo() {
         passed_subcases += 1;
     }
 
-    // 5. Guide track export leak rejection
+    // 5. Guide track export flag is allowed (guide is auto-excluded from output)
     {
         let mut s = Session::new(shorts.clone());
-        let before = s.clone();
         let guide_trk = shorts
             .timeline
             .tracks
@@ -212,15 +211,19 @@ fn shorts_lock05_paths_positive_edit_and_undo() {
             })
             .unwrap()
         {
-            CommandOutcome::Rejected { diagnostics, .. } => {
-                assert_eq!(
-                    diagnostics[0].diagnostic.primary_code,
-                    ConflictCode::GuideAudioLeak
+            CommandOutcome::Committed { .. } => {
+                assert!(
+                    s.project()
+                        .timeline
+                        .tracks
+                        .iter()
+                        .find(|t| t.track_id == guide_trk.track_id)
+                        .unwrap()
+                        .export_enabled
                 );
             }
-            other => panic!("expected GuideAudioLeak, got {other:?}"),
+            other => panic!("expected guide export commit, got {other:?}"),
         }
-        assert_6state_immutable(&before, &s);
         passed_subcases += 1;
     }
 

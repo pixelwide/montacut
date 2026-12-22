@@ -1368,6 +1368,10 @@ async fn api_relink(
 #[derive(Deserialize)]
 struct MediaImportReq {
     paths: Vec<String>,
+    #[serde(default, alias = "roles")]
+    role_hints: HashMap<String, montacut_ir::model::AssetRole>,
+    #[serde(default)]
+    role_hint: Option<montacut_ir::model::AssetRole>,
 }
 
 #[derive(Serialize)]
@@ -1388,7 +1392,13 @@ async fn api_media_import(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<MediaImportReq>,
 ) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
-    import_media_paths_response(state, req.paths).await
+    let mut role_hints = req.role_hints;
+    if let Some(role) = req.role_hint {
+        for path in &req.paths {
+            role_hints.entry(path.clone()).or_insert(role);
+        }
+    }
+    import_media_paths_response_with_hints(state, req.paths, &role_hints).await
 }
 
 fn pick_import_paths_with_native_dialog() -> Vec<String> {
@@ -1428,13 +1438,21 @@ async fn import_media_paths_response(
     state: Arc<ServerState>,
     paths: Vec<String>,
 ) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
+    import_media_paths_response_with_hints(state, paths, &HashMap::new()).await
+}
+
+async fn import_media_paths_response_with_hints(
+    state: Arc<ServerState>,
+    paths: Vec<String>,
+    role_hints: &HashMap<String, montacut_ir::model::AssetRole>,
+) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
     state.touch_activity();
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     let result = host
-        .import_media_files(&paths, &state.config.cache_dir)
+        .import_media_files_with_role_hints(&paths, role_hints, &state.config.cache_dir)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
     state.compositor.decoders.register_project_assets_with_roots(

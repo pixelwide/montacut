@@ -48,6 +48,20 @@ string_enum!(TrackKind {
     AudioVocalGuide = "audio_vocal_guide", AudioMrGuide = "audio_mr_guide", AudioSfx = "audio_sfx",
     AudioDialogue = "audio_dialogue", AudioBgm = "audio_bgm", Subtitle = "subtitle",
 });
+
+impl AssetRole {
+    /// Guide stems are preview-only: they are audible in preview and auto-excluded from exports.
+    pub fn is_guide_audio(self) -> bool {
+        matches!(self, AssetRole::VocalGuide | AssetRole::MrGuide)
+    }
+}
+
+impl TrackKind {
+    /// Guide tracks are preview-only: they are audible in preview and auto-excluded from exports.
+    pub fn is_guide_audio(self) -> bool {
+        matches!(self, TrackKind::AudioVocalGuide | TrackKind::AudioMrGuide)
+    }
+}
 string_enum!(CreatedBy { Human = "human", AiSolver = "ai_solver", SplitPreserve = "split_preserve" });
 string_enum!(TransitionKind { Dissolve = "dissolve", Wipe = "wipe", FadeIn = "fade_in", FadeOut = "fade_out" });
 string_enum!(SpeedRampKind { Interpolated = "interpolated", OpticalFlow = "optical_flow" });

@@ -148,6 +148,36 @@ fn fr30(a: i64, b: i64) -> TimeRange {
     TimeRange::new(RationalTime::frames(a, 30), RationalTime::frames(b, 30)).unwrap()
 }
 
+fn check_committed_u11(
+    case_id: &str,
+    base_project: &Project,
+    cmd: ManualCommand,
+    detail: &str,
+) -> Result<NegativeCaseResult, String> {
+    let mut sess = Session::new(base_project.clone());
+    let before = sess.four_state_hashes().map_err(|e| e.to_string())?;
+    let outcome = sess.execute_manual(cmd).map_err(|e| e.to_string())?;
+    let after = sess.four_state_hashes().map_err(|e| e.to_string())?;
+    match outcome {
+        CommandOutcome::Committed { .. } => Ok(NegativeCaseResult {
+            case_id: case_id.into(),
+            ok: before != after,
+            expected_code: "COMMITTED".into(),
+            observed_codes: vec!["COMMITTED".into()],
+            state_unchanged: false,
+            detail: detail.into(),
+        }),
+        other => Ok(NegativeCaseResult {
+            case_id: case_id.into(),
+            ok: false,
+            expected_code: "COMMITTED".into(),
+            observed_codes: vec![format!("unexpected:{other:?}")],
+            state_unchanged: before == after,
+            detail: detail.into(),
+        }),
+    }
+}
+
 fn check_rejected_u11(
     case_id: &str,
     base_project: &Project,
@@ -436,10 +466,9 @@ pub fn run_shorts_s0_s2_and_negatives(
             },
             "LOCK-05 protects reversal cut [180, 210)",
         )?,
-        check_rejected_u11(
-            "NEG-5-GUIDE-AUDIO-UNMUTE",
+        check_committed_u11(
+            "POS-5-GUIDE-AUDIO-UNMUTE",
             &s2_project,
-            Some(ConflictCode::GuideAudioLeak),
             ManualCommand::SetClipAudioMix {
                 clip_id: "clp_vocal_guide".into(),
                 gain_milli_db: 0,
@@ -447,7 +476,7 @@ pub fn run_shorts_s0_s2_and_negatives(
                 fade_in_frames: 0,
                 fade_out_frames: 0,
             },
-            "Unmuting AudioVocalGuide rejected with CONFLICT_GUIDE_AUDIO_LEAK",
+            "Unmuting AudioVocalGuide commits (preview-only guide, auto-excluded from output)",
         )?,
         check_rejected_u11(
             "NEG-6-EXCESSIVE-GAIN",

@@ -227,30 +227,6 @@ fn mv_counterexamples_report_kind_and_path() {
             |j| clip(j, "clp_dance_D")["asset_id"] = "ast_ref_final".into(),
         ),
         case(
-            "guide track exported",
-            GuideAudioLeak,
-            "/timeline/tracks/trk_a_vocal_guide/export_enabled",
-            |j| track(j, "trk_a_vocal_guide")["export_enabled"] = true.into(),
-        ),
-        case(
-            "mr guide track exported",
-            GuideAudioLeak,
-            "/timeline/tracks/trk_a_mr_guide/export_enabled",
-            |j| track(j, "trk_a_mr_guide")["export_enabled"] = true.into(),
-        ),
-        case(
-            "embedded MV audio active",
-            GuideAudioLeak,
-            "/timeline/clips/clp_intro_I/audio_link/muted",
-            |j| clip(j, "clp_intro_I")["audio_link"]["muted"] = false.into(),
-        ),
-        case(
-            "guide asset on an exported track",
-            GuideAudioLeak,
-            "/timeline/clips/clp_master_audio/asset_id",
-            |j| clip(j, "clp_master_audio")["asset_id"] = "ast_vocal_guide".into(),
-        ),
-        case(
             "unapproved speed",
             UnapprovedSpeed,
             "/timeline/clips/clp_expr_F/speed",
@@ -366,7 +342,7 @@ fn mv_counterexamples_report_kind_and_path() {
     ];
     let n = run_cases(&p, cases);
     println!("COUNTEREXAMPLES specimen=mv detected={n}/{n}");
-    assert!(n >= 38);
+    assert!(n >= 34);
 }
 
 #[test]
@@ -382,24 +358,6 @@ fn shorts_counterexamples_report_kind_and_path() {
                 j["timeline"]["sequence"]["output_policy"]["allowed_audio_roles"] =
                     json!(["bgm", "dialogue"])
             },
-        ),
-        case(
-            "guide track exported",
-            GuideAudioLeak,
-            "/timeline/tracks/trk_a_guide/export_enabled",
-            |j| track(j, "trk_a_guide")["export_enabled"] = true.into(),
-        ),
-        case(
-            "guide asset in the dialogue track",
-            GuideAudioLeak,
-            "/timeline/clips/clp_dialogue/asset_id",
-            |j| clip(j, "clp_dialogue")["asset_id"] = "ast_vocal_guide".into(),
-        ),
-        case(
-            "embedded speaker audio active",
-            GuideAudioLeak,
-            "/timeline/clips/clp_speaker/audio_link/muted",
-            |j| clip(j, "clp_speaker")["audio_link"]["muted"] = false.into(),
         ),
         case(
             "dialogue source overrun",
@@ -608,6 +566,24 @@ fn positive_controls_are_accepted() {
             .iter()
             .any(|c| c["asset_id"] == "ast_vocal_guide")
     );
+    n += 1;
+    // Guide stems are auto-excluded from output, so guide export flags and embedded audio
+    // no longer invalidate a project.
+    let guide_export = mutated(&p, |j| {
+        track(j, "trk_a_vocal_guide")["export_enabled"] = true.into();
+        track(j, "trk_a_mr_guide")["export_enabled"] = true.into();
+    });
+    assert!(validate_project(&guide_export).is_empty());
+    n += 1;
+    let guide_on_normal = mutated(&p, |j| {
+        clip(j, "clp_master_audio")["asset_id"] = "ast_vocal_guide".into();
+    });
+    assert!(validate_project(&guide_on_normal).is_empty());
+    n += 1;
+    let embedded_unmuted = mutated(&p, |j| {
+        clip(j, "clp_intro_I")["audio_link"]["muted"] = false.into();
+    });
+    assert!(validate_project(&embedded_unmuted).is_empty());
     n += 1;
     println!("POSITIVE_CONTROLS accepted={n}");
 }
