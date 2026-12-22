@@ -14,9 +14,12 @@ pub struct RgbaImage {
 
 impl RgbaImage {
     pub fn new(width: u32, height: u32, fill: [u8; 4]) -> Self {
-        let mut data = Vec::with_capacity((width * height * 4) as usize);
-        for _ in 0..(width * height) {
-            data.extend_from_slice(&fill);
+        let pixels = (width as usize).saturating_mul(height as usize);
+        let mut data = vec![0u8; pixels.saturating_mul(4)];
+        if fill != [0, 0, 0, 0] {
+            for chunk in data.chunks_exact_mut(4) {
+                chunk.copy_from_slice(&fill);
+            }
         }
         Self {
             width,
@@ -335,14 +338,29 @@ pub fn composite_canvas_frame(
 ) -> RgbaImage {
     let cw = opts.canvas.width.max(16);
     let ch = opts.canvas.height.max(16);
-    let mut out = RgbaImage::new(cw, ch, [10, 12, 16, 255]);
+    let identity_transform = opts
+        .v1_transform
+        .map(is_identity_transform)
+        .unwrap_or(true);
+    let fit = compute_fit_rect(v1_w, v1_h, cw, ch);
+    let v1_covers_canvas = identity_transform && fit == [0, 0, cw, ch];
+    // When V1 covers the full canvas, every output pixel is overwritten by the blit
+    // below; skip the full-canvas background fill pass.
+    let mut out = if v1_covers_canvas {
+        RgbaImage {
+            width: cw,
+            height: ch,
+            data: vec![0u8; (cw as usize).saturating_mul(ch as usize).saturating_mul(4)],
+        }
+    } else {
+        RgbaImage::new(cw, ch, [10, 12, 16, 255])
+    };
 
     if let Some(tf) = opts.v1_transform
         && !is_identity_transform(tf)
     {
         out.blit_transformed_rgb_into(v1_rgb, v1_w, v1_h, tf);
     } else {
-        let fit = compute_fit_rect(v1_w, v1_h, cw, ch);
         out.blit_scaled_rgb_into(v1_rgb, v1_w, v1_h, fit);
     }
 
