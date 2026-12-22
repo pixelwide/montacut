@@ -1079,7 +1079,10 @@ impl Session {
         }
         let structural: Vec<_> = montacut_ir::validate::validate_project(&self.project)
             .into_iter()
-            .filter(|v| v.kind != montacut_ir::validate::ViolationKind::AssetOffline)
+            .filter(|v| {
+                v.kind != montacut_ir::validate::ViolationKind::AssetOffline
+                    && !v.kind.is_output_gate_only()
+            })
             .collect();
         if !structural.is_empty() {
             return Err(CoreError::InvalidOperation(format!(

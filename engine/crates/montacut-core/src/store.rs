@@ -215,7 +215,10 @@ impl ProjectStore {
         dir: &Path,
         session: &Session,
     ) -> Result<(Self, GenerationMeta), StoreError> {
-        let violations = validate_project(session.project());
+        let violations: Vec<_> = validate_project(session.project())
+            .into_iter()
+            .filter(|v| !v.kind.is_output_gate_only())
+            .collect();
         if !violations.is_empty() {
             return Err(StoreError::UnrecoverableCorruption(format!(
                 "cannot initialize store with invalid project: {:?}",
@@ -275,7 +278,10 @@ impl ProjectStore {
         check_ir_schema_version(&ver_str)?;
 
         let (project, migrated_from) = parse_project_bytes_with_version_gate(&raw_bytes)?;
-        let violations = validate_project(&project);
+        let violations: Vec<_> = validate_project(&project)
+            .into_iter()
+            .filter(|v| !v.kind.is_output_gate_only())
+            .collect();
         if !violations.is_empty() {
             return Err(StoreError::UnrecoverableCorruption(format!(
                 "project validation failed: {:?}",
@@ -317,7 +323,10 @@ impl ProjectStore {
         // Gate schema version BEFORE creating any directory or writing any byte!
         let raw_bytes = fs::read(project_path)?;
         let (project, migrated_from) = parse_project_bytes_with_version_gate(&raw_bytes)?;
-        let violations = validate_project(&project);
+        let violations: Vec<_> = validate_project(&project)
+            .into_iter()
+            .filter(|v| !v.kind.is_output_gate_only())
+            .collect();
         if !violations.is_empty() {
             return Err(StoreError::UnrecoverableCorruption(format!(
                 "project validation failed: {:?}",
@@ -1200,6 +1209,12 @@ fn load_and_verify_snapshot(
                 report
                     .warnings
                     .push(format!("offline asset on open: {}: {}", v.path, v.detail));
+                false
+            } else if v.kind.is_output_gate_only() {
+                report.warnings.push(format!(
+                    "output gate diagnostic on open: {}: {}",
+                    v.path, v.detail
+                ));
                 false
             } else {
                 true

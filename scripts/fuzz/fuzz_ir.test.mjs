@@ -166,6 +166,29 @@ test('split, roll and replace respect HARD_LOCK until unlocked', () => {
   assert.ok(quarantined.diagnostics.some((d) => d.kind === 'asset_policy' || d.primary_code === 'UNUSABLE_OR_ISOLATED'));
 });
 
+test('guide/disallowed audio role output policy does not reject edit commands', () => {
+  const shorts = loadBaseProject(path.resolve('fixtures/synthetic/exchange/shorts.project.json'));
+  const project = cloneProject(shorts);
+  // Keep the pre-existing shorts lock scope consistent with its speaker clip [0,180).
+  const pauseLock = project.lock_table.find((l) => l.lock_id === 'lck_pause');
+  pauseLock.scope.tl_range = {
+    start: timeOfFrame(0, project.timeline.sequence.fps),
+    end: timeOfFrame(180, project.timeline.sequence.fps),
+  };
+  project.assets.find((a) => a.asset_id === 'ast_bgm').role = 'master_audio';
+  const edited = applyOk(project, {
+    type: 'SetClipAudioMix',
+    clip_id: 'clp_bgm',
+    gain_milli_db: -600,
+    muted: false,
+    fade_in_frames: 0,
+    fade_out_frames: 0,
+  });
+  const bgm = edited.timeline.clips.find((c) => c.clip_id === 'clp_bgm');
+  assert.equal(bgm.audio_link.muted, false);
+  assert.equal(bgm.audio_link.gain_milli_db, -600);
+});
+
 test('trim/delete on an unlocked guide clip then insert accepts and stays invariant-clean', () => {
   let project = base();
   project = applyOk(project, {

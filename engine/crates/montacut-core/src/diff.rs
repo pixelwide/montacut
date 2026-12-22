@@ -534,21 +534,18 @@ impl DiffEngine {
                 0
             };
 
-        let mut guide_audio_export_leaks = after
-            .timeline
-            .tracks
-            .iter()
-            .filter(|t| {
-                matches!(t.kind, TrackKind::AudioVocalGuide | TrackKind::AudioMrGuide)
-                    && t.export_enabled
-            })
-            .count() as i64;
+        // Guide tracks/roles are auto-excluded from output, so their export flags
+        // and mute state are not leaks. Only exported non-guide audio clips with
+        // roles outside the sequence output policy count.
+        let mut guide_audio_export_leaks = 0i64;
         for c in &after.timeline.clips {
             if let Some(t) = after_tracks.get(c.track_id.as_str()).copied() {
                 if is_audio_kind(t.kind)
                     && t.export_enabled
                     && !t.muted
+                    && !t.kind.is_guide_audio()
                     && let Some(a) = after_assets.get(c.asset_id.as_str()).copied()
+                    && !a.role.is_guide_audio()
                     && !after
                         .timeline
                         .sequence

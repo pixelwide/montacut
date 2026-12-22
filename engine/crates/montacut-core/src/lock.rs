@@ -3,7 +3,6 @@
 
 use crate::command::{CoreError, PendingReason, empty_detail, make_diagnostic};
 use crate::impact::{ImpactPlan, ceil_to_frame, floor_to_frame, to_frame};
-use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{
     AssetStatus, Clip, ConflictCode, ConflictDiagnostic, DiagnosticEnvelope, Id, LockCode,
     LockEntry, LockStrength, MediaAsset, PoolStatus, Project, RelativeAnchorKind, SyncPolicy,
@@ -1002,18 +1001,6 @@ fn check_speed_and_output_and_gaps(
     is_range_op: bool,
 ) -> Result<Option<DiagnosticEnvelope>, CoreError> {
     let seq = &after.timeline.sequence;
-    let policy = &seq.output_policy;
-    let assets: BTreeMap<&str, &MediaAsset> = after
-        .assets
-        .iter()
-        .map(|a| (a.asset_id.as_str(), a))
-        .collect();
-    let tracks: BTreeMap<&str, &montacut_ir::model::Track> = after
-        .timeline
-        .tracks
-        .iter()
-        .map(|t| (t.track_id.as_str(), t))
-        .collect();
 
     // Unapproved speed
     for c in &after.timeline.clips {
@@ -1030,29 +1017,10 @@ fn check_speed_and_output_and_gaps(
         }
     }
 
-    // Disallowed audio roles (guide stems are auto-excluded from output).
-    for c in &after.timeline.clips {
-        if let Some(t) = tracks.get(c.track_id.as_str()).copied() {
-            if is_audio_kind(t.kind)
-                && t.export_enabled
-                && !t.muted
-                && !t.kind.is_guide_audio()
-                && let Some(a) = assets.get(c.asset_id.as_str()).copied()
-                && !a.role.is_guide_audio()
-                && !policy.allowed_audio_roles.contains(&a.role)
-            {
-                let mut d = empty_detail();
-                d.asset_id = Some(a.asset_id.clone());
-                d.at_time = Some(c.tl_range.start);
-                return Ok(Some(make_diagnostic(
-                    ConflictCode::GuideAudioLeak,
-                    vec![],
-                    None,
-                    d,
-                )));
-            }
-        }
-    }
+    // Output-only guide/audio-role policy is enforced by the render recipe /
+    // pre-render gate, never by edit commands: guide stems are auto-excluded
+    // from output, and edits (insert/overwrite/move/mix) must not be blocked
+    // with CONFLICT_GUIDE_AUDIO_LEAK.
 
     // Reverse ripple check (range delete/speed ops may compact or open gaps explicitly)
     if !is_range_op && impact.ripple_shifts.iter().any(|s| s.shift_frames < 0) {
@@ -1154,6 +1122,9 @@ fn check_speed_and_output_and_gaps(
 
     // Remaining structural checks from validate_project
     for v in validate_project(after) {
+        if v.kind.is_output_gate_only() {
+            continue;
+        }
         if let Some(code) = v.kind.conflict_code() {
             let mut d = empty_detail();
             d.suggested_resolutions = vec![v.path];

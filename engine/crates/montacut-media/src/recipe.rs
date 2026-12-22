@@ -446,6 +446,12 @@ pub fn check_pre_render_gate(
 
     // 1. IR validate_project violations.
     for v in validate_project(project) {
+        // AudioSourceNotAllowed is emitted below with clip/asset context so the
+        // output gate reports it as CONFLICT_GUIDE_AUDIO_LEAK without a duplicate
+        // stale-revision diagnostic.
+        if v.kind == ViolationKind::AudioSourceNotAllowed {
+            continue;
+        }
         let code = v.kind.conflict_code().unwrap_or(match v.kind {
             ViolationKind::ProtectedSetMismatch | ViolationKind::LockShape => {
                 ConflictCode::LockViolation

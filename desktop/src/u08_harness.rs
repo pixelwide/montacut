@@ -815,18 +815,17 @@ pub fn run_chorus_edit_and_negatives(
         "Unapproved speed change rejected with CONFLICT_UNAPPROVED_SPEED",
     )?);
 
-    // Negative 6: Pre-render gate blocks VocalGuide export with 409 & zero output bytes.
+    // Negative 6: Pre-render gate blocks a disallowed non-guide audio role with
+    // 409 & zero output bytes (guide track export flags themselves are auto-excluded).
     let neg_out_dir = store_dir.join("neg_blocked_render");
     let _ = std::fs::remove_dir_all(&neg_out_dir);
     let mut bad_guide_proj = v2_project.clone();
-    if let Some(trk) = bad_guide_proj
-        .timeline
-        .tracks
+    if let Some(asset) = bad_guide_proj
+        .assets
         .iter_mut()
-        .find(|t| t.track_id == "trk_a_vocal_guide")
+        .find(|a| a.role == AssetRole::MasterAudio)
     {
-        trk.export_enabled = true;
-        trk.muted = false;
+        asset.role = AssetRole::Bgm;
     }
     let diags_before = check_project_pre_render_diagnostics(&bad_guide_proj, media_root);
     let compositor = CompositorContext::empty(false);

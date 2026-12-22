@@ -1,3 +1,80 @@
+# 몬타컷 가이드 누출 게이트 분리 검수·병합 보고서 (2026-12-23)
+
+- 작업: 맥2 전용 / 브랜치 `fix/monta-guide-leak-edit-block` / 기준·병합 대상 main `980508b` (원격 `pixelwide/montacut`)
+- 작업 위치: `~/cb-work/monta-guide-leak-edit-block` / 검수·병합 기록: `~/cb-work/monta-guide-leak-merge/REPORT.md`
+
+## 1. 분리 검수 (569f4b7 독립 검토 + 후속 수정 1bc3081)
+
+- 편집 명령 차단 제거 확인: `InsertClip`·`OverwriteClip`·`MoveClip`·`SetClipAudioMix`가 `CONFLICT_GUIDE_AUDIO_LEAK` 없이 커밋됨(`lock.rs`, `manual.rs`). 가이드 트랙/역할은 `recipe.rs`의 `exported_track_ids`·`build_render_recipe`·`build_render_plan`과 `render_host.rs` 미리보기 믹스에서 각각 출력 제외·미리보기 유지로 일관됨.
+- 출력 게이트 확인: `check_pre_render_gate`가 `AudioSourceNotAllowed`를 클립 문맥의 단일 `CONFLICT_GUIDE_AUDIO_LEAK`로 보고하며 가이드 트랙/역할 자체는 자동 제외로 통과. `diff.rs` 누출 카운트도 가이드 자동 제외 기준과 일치.
+- 검수 중 발견·수정한 결함: (1) 편집으로 허용 역할 밖 오디오 클립을 커밋한 프로젝트가 `ProjectStore` op_log 재생/스냅샷 재열기에서 `AudioSourceNotAllowed`를 구조 손상으로 오판해 열기 실패 → `ViolationKind::is_output_gate_only`로 출력 게이트 전용 진단을 재생·스냅샷·로드 검증에서 허용하고 경고로 기록. (2) fuzz 편집 시뮬레이션 `scripts/fuzz/model.mjs`의 `checkOutputPolicy`가 같은 역할을 편집 불변식으로 계속 거부 → 출력 게이트 전용으로 정리. (3) GUI 오류 문구·가이드 배지/안내가 "출력 끄기/차단"으로 남아 있던 부분을 자동 제외 규칙에 맞게 갱신.
+- 회귀 테스트 추가: `guide_edit_no_block.rs`에 저장소 재열기(로그 재생·스냅샷) 왕복 테스트, `fuzz_ir.test.mjs`에 허용 역할 밖 오디오 역할 믹스 편집 커밋 테스트, `audioAlign.test.ts`에 가이드 문구 테스트 추가.
+
+## 2. 병합 전 게이트 (수정 커밋 1bc3081 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10)
+- `npx vitest run src`: **149 passed / 0 failed** (23 files)
+- `node --test "tests/**/*.test.mjs"`: **6,653 passed / 0 failed**
+- `npm run test:scripts`: **6,762 passed / 0 failed** (빌드된 desktop 바이너리·`dist/web` 사용)
+- `npm run build:web`: **성공**
+- engine `cargo test --workspace --offline`: **176 passed / 0 failed**
+- desktop `cargo test --locked --offline`: **59 passed / 0 failed**
+- 민감정보 재검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**
+- 디스크 게이트: 테스트 종료 시 `/System/Volumes/Data` 여유 **24Gi**(≥6Gi)
+
+---
+
+# 몬타컷 가이드 오디오 누출 게이트 편집 차단 결함 수정 보고서 (2026-12-23)
+
+- 작업: 맥2 전용 / 브랜치 `fix/monta-guide-leak-edit-block` / 기준 게시본 main `980508b` (main 직접 수정·push 없음)
+- 작업 위치: `~/cb-work/monta-guide-leak-edit-block` / 테스트 소재: `~/cb-work/mv-test-media/` 외 외부 소재 미사용(회귀 테스트는 저장소 합성 fixture 사용)
+- 산출물: `engine/crates/montacut-core/src/lock.rs`, `engine/crates/montacut-core/src/manual.rs`, `engine/crates/montacut-core/src/diff.rs`, `engine/crates/montacut-media/src/recipe.rs`, `scripts/fuzz/commands.mjs`, `engine/crates/montacut-core/tests/guide_edit_no_block.rs`, 관련 테스트 기대값 갱신, `REPORT.md`
+
+## 1. 재현: 가이드 트랙 프로젝트에서 미디어→타임라인 삽입/이동이 `CONFLICT_GUIDE_AUDIO_LEAK`로 차단
+
+기준 `980508b`에서 가이드 트랙이 있는 `shorts` 프로젝트(가이드 트랙 `export_enabled=true`, `muted=false`)에 출력 정책 `allowed_audio_roles=[bgm,dialogue,sfx]` 밖의 오디오 역할(`master_audio`) 자산을 두고 편집 명령을 실행하면 모두 거부됐다.
+
+| 편집 명령 | 기준 결과 |
+|---|---|
+| `InsertClip` (미디어→타임라인 삽입) | REJECTED `[GuideAudioLeak]` |
+| `OverwriteClip` (미디어→타임라인 배치) | REJECTED `[GuideAudioLeak]` |
+| `MoveClip` (타임라인 이동) | REJECTED `[GuideAudioLeak]` |
+| `SetClipAudioMix` (가이드/오디오 언뮤트) | REJECTED `[GuideAudioLeak]` |
+
+원인: `0cc6def`로 출력 레시피/믹스에서 가이드 자동 제외는 적용됐지만, 편집 명령을 평가하는 `LockEngine::check_speed_and_output_and_gaps`와 `manual.rs`의 `SetClipAudioMix`가 출력 정책(가이드/허용 오디오 역할)을 편집 시점에 함께 검사해 `GuideAudioLeak`로 거부하고 있었다. 또한 `diff.rs`의 `guide_audio_export_leaks`는 가이드 트랙 `export_enabled` 자체를 누출로 세어 자동 제외 정본과 어긋났다.
+
+## 2. 수정: 편집은 항상 통과, 가이드 제외·누출 게이트는 출력 시점에만 적용
+
+- `lock.rs`: `check_speed_and_output_and_gaps`에서 편집 시점 `GuideAudioLeak` 오디오 역할 검사를 제거. 삽입·덮어쓰기·이동·배치·믹스는 출력 정책과 무관하게 커밋된다.
+- `manual.rs`: `SetClipAudioMix`의 가이드/역할 `GuideAudioLeak` 거부 제거(마스터/자막 트랙 및 게인·페이드 유효성 검사는 유지).
+- `diff.rs`: `guide_audio_export_leaks`는 가이드 트랙/가이드 역할을 자동 제외로 간주하고, 내보내는 비가이드 오디오 클립의 역할이 출력 정책 밖일 때만 누출로 센다.
+- `recipe.rs`: 사전 렌더 게이트에서 `AudioSourceNotAllowed`를 클립 문맥과 함께 아래 출력 게이트에서 한 번만 `CONFLICT_GUIDE_AUDIO_LEAK`로 보고하도록 중복 `STALE_REVISION` 진단 제거. 출력 레시피·믹스 그래프·렌더 플랜의 가이드 자동 제외는 `0cc6def` 규칙 그대로 유지.
+- `scripts/fuzz/commands.mjs`: 편집 명령 시뮬레이션의 `GUIDE_AUDIO_LEAK` 거부 제거로 API/엔진과 동일 규칙 적용.
+- GUI·API·레시피는 모두 동일한 `Session::execute_manual`/`ManualCommand`와 `build_render_recipe`/`check_pre_render_gate`를 공유하므로 별도 UI 분기 없이 동일하게 동작한다. 미리보기는 기존 `resolve_preview_audio_wav` 경로에서 가이드를 계속 포함한다.
+
+## 3. 회귀 테스트
+
+- 신규 `engine/crates/montacut-core/tests/guide_edit_no_block.rs` (2 tests):
+  - 가이드 트랙 `export_enabled=true` 프로젝트에서 허용 역할 밖 오디오 자산의 `InsertClip`·`MoveClip`·`SetClipAudioMix`·`OverwriteClip` 모두 커밋(편집 차단 없음).
+  - 가이드 클립 자체의 `MoveClip`·`InsertClip` 모두 커밋, `guide_audio_export_leaks=0` (가이드 자동 제외 정본 반영).
+- 기존 `engine/crates/montacut-media/tests/guide_audio_exclude.rs` 통과: 출력 WAV/MP4에서 가이드 880Hz 미포함(Goertzel < 임계), 마스터 440Hz 유지, `recipe.assets`/`mix_graph`에서 가이드 제외.
+- 기존 `desktop/src/render_host.rs` `preview_mix_includes_master_normal_and_guide_and_loader_accepts_stereo` 통과: 미리보기 믹스에 가이드 880Hz 포함 및 stereo 로더 재생 유지.
+- 기존 기대값 정합성 갱신: `u03_counterexamples.rs`(편집 시점 12개 코드, `GuideAudioLeak`는 출력 게이트 전용), `diff_and_invariants.rs`/`cli_diff_golden.rs`(비가이드 허용 밖 역할로 누출 검증), `desktop/src/u08_harness.rs` NEG-6(비가이드 허용 밖 역할을 사전 렌더 게이트가 409로 차단).
+
+## 4. 전수 테스트·민감정보·디스크 게이트
+
+- `npm run check`: **0 errors**, 기존 경고 10.
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs"`: **6,653 passed / 0 failed**.
+- `npm run test:scripts`: **6,761 passed / 0 failed**.
+- `npm run build:web`: **성공**.
+- `engine`: `cargo test --workspace --offline`: **175 passed / 0 failed** (55 test binaries/doc-tests).
+- `desktop`: `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **59 passed / 0 failed** (lib 42 + platform_seam 7 + range_host 3 + u12_integration 7).
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **28Gi**(≥6Gi), 빌드 산출물 정리 완료.
+
+---
+
 # 몬타컷 미리보기 재생 사운드 무음 수정 보고서 (2026-12-22)
 
 - 작업: 맥2 전용 / 브랜치 `fix/monta-preview-audio-silent` / 기준 main `dcb23a5` (6986b67 이후, main 직접 수정·push 없음)

@@ -185,16 +185,14 @@ fn cli_diff_golden_v0_v1_v2_and_6_fault_injections() {
         );
     }
 
-    // Fault 3: guide_audio_export_leaks (trk_a_vocal_guide.export_enabled = true)
+    // Fault 3: guide_audio_export_leaks (disallowed non-guide audio role on exported track)
     {
         let mut f3 = v1.clone();
-        let guide = f3
-            .timeline
-            .tracks
+        f3.assets
             .iter_mut()
-            .find(|t| t.track_id == "trk_a_vocal_guide")
-            .unwrap();
-        guide.export_enabled = true;
+            .find(|a| a.asset_id == "ast_master_audio")
+            .unwrap()
+            .role = montacut_ir::model::AssetRole::Bgm;
         let fp = tmp.join("fault3_guide_leak.json");
         fs::write(&fp, serde_json::to_vec(&f3).unwrap()).unwrap();
         let (c, out, _) = run_cli(&[

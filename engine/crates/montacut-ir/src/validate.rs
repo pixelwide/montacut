@@ -79,6 +79,15 @@ impl ViolationKind {
             _ => None,
         }
     }
+
+    /// Output-policy diagnostics are enforced by the pre-render gate at render
+    /// time; they are not structural corruption when a project is loaded or replayed.
+    pub fn is_output_gate_only(self) -> bool {
+        matches!(
+            self,
+            ViolationKind::AudioSourceNotAllowed | ViolationKind::GuideAudioLeak
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
