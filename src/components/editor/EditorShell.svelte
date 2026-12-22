@@ -12,6 +12,7 @@
     analyzeSoundAlign,
     fetchBootstrap,
     fetchReviewState,
+    importMediaDialog,
     importMediaFiles,
     compareProjectSummaries,
     loadReviewPack,
@@ -92,6 +93,7 @@
   import HumanCheckDrawer from './HumanCheckDrawer.svelte';
   import InspectorPanel from './InspectorPanel.svelte';
   import KeymapSettingsModal from './KeymapSettingsModal.svelte';
+  import ShortcutHelpOverlay from './ShortcutHelpOverlay.svelte';
   import StorageSettingsModal from './StorageSettingsModal.svelte';
   import AiLiveOverlay from './AiLiveOverlay.svelte';
   import MediaBin from './MediaBin.svelte';
@@ -141,6 +143,8 @@
   let moreMenuOpen = $state(false);
   let saveBusy = $state(false);
   let keymapModalOpen = $state(false);
+  let helpOverlayOpen = $state(false);
+  let dragPreviewFrame = $state<number | null>(null);
   let storageModalOpen = $state(false);
   let aiViewMode = $state<'live' | 'background'>('background');
   let aiEvents = $state<import('../../lib/editor/aiLive').AiWorkEvent[]>([]);
@@ -481,6 +485,34 @@
       rejected,
       skipped,
     });
+  }
+
+  async function handleImportDialog() {
+    if (!boot) return;
+    try {
+      const resp = await importMediaDialog();
+      boot = {
+        ...boot,
+        project: resp.project,
+        view_state: resp.view_state,
+        hashes: resp.hashes,
+        dirty: resp.dirty,
+        can_undo: resp.can_undo,
+        can_redo: resp.can_redo,
+        pre_render_gate: resp.pre_render_gate,
+      };
+      if (resp.assets.length > 0) {
+        sourceAssetId = resp.assets[0].asset_id;
+        sourceRangeFrames = null;
+        statusBanner = `파일 ${resp.assets.length}개를 미디어 풀에 가져왔습니다`;
+      } else if (resp.rejected.length > 0) {
+        statusBanner = `가져오기 제외 ${resp.rejected.length}개 — ${resp.rejected[0].reason}`;
+      } else {
+        statusBanner = '가져오기 취소';
+      }
+    } catch (err) {
+      statusBanner = `가져오기 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+    }
   }
 
   onMount(async () => {
@@ -1381,7 +1413,25 @@
       return;
     }
     // While any modal is open, modalA11y owns Escape/Tab/focus; block background shortcuts.
-    if (conflictState?.open || keymapModalOpen || exportModalOpen || humanDrawerOpen || projectOpenDialogOpen) {
+    if (conflictState?.open || keymapModalOpen || helpOverlayOpen || exportModalOpen || humanDrawerOpen || projectOpenDialogOpen) {
+      return;
+    }
+
+    // 단축키 도움말 오버레이: ? (Shift+/) 또는 Cmd/Ctrl+/ — 한 번에 열기.
+    if (
+      boot &&
+      ev.code === 'Slash' &&
+      !ev.isComposing &&
+      !ev.altKey &&
+      (ev.metaKey || ev.ctrlKey || ev.shiftKey) &&
+      !(ev.target instanceof HTMLInputElement) &&
+      !(ev.target instanceof HTMLTextAreaElement) &&
+      !(ev.target instanceof HTMLSelectElement)
+    ) {
+      ev.preventDefault();
+      fileMenuOpen = false;
+      moreMenuOpen = false;
+      helpOverlayOpen = true;
       return;
     }
 
@@ -1599,6 +1649,16 @@
         >
           <EditorIcon name="export" size={15} /> 출력
         </button>
+        <button
+          type="button"
+          class="tbtn icon-only"
+          aria-label="단축키 도움말"
+          title={`단축키 도움말 (${hostOs === 'macos' ? '?' : '?'} / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`}
+          data-testid="shortcut-help-btn"
+          onclick={() => (helpOverlayOpen = true)}
+        >
+          <EditorIcon name="help" size={16} />
+        </button>
         <div class="more-menu-wrap">
           <button
             type="button"
@@ -1623,6 +1683,17 @@
                 }}
               >
                 키맵: {PRESET_LABELS[activePreset]}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="more-menu-shortcut-help"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  helpOverlayOpen = true;
+                }}
+              >
+                단축키 도움말 (? / Cmd+/)
               </button>
               <button
                 type="button"
@@ -1715,6 +1786,8 @@
           onReplaceSelected={() => executeAction('ACT-16')}
           onCommand={runCommand}
           onSoundAlign={(ids) => void openSoundAlign(ids)}
+          onImportPaths={(paths) => void handleExternalDropPaths(paths, { x: 0, y: 0 }, null)}
+          onImportDialog={() => void handleImportDialog()}
           onRelink={async (assetId, path, dryRun, acceptHashMismatch = false) => {
             try {
               const res = await relinkAsset({
@@ -1742,6 +1815,7 @@
           project={boot.project}
           viewState={boot.view_state}
           {playheadFrame}
+          previewFrame={dragPreviewFrame}
           detachedVisible={boot.detached_visible}
           surfaceMode={boot.surface_mode}
           {isPlaying}
@@ -1910,8 +1984,10 @@
         onDragDraftUpdate={(clipId, targetFrame) => {
           if (!boot) return;
           if (targetFrame === null) {
+            dragPreviewFrame = null;
             void sendViewIntent({ intent: 'CancelDraft' });
           } else {
+            dragPreviewFrame = targetFrame;
             void sendViewIntent({
               intent: {
                 UpdateDragPreview: {
@@ -1924,6 +2000,10 @@
         }}
         onToolModeChange={(m) => (toolMode = m)}
         onToggleSnap={() => executeAction('ACT-23')}
+        keymap={effectiveKeymap}
+        {hostOs}
+        onSplitAtPlayhead={() => void executeAction('ACT-11')}
+        onDeleteRipple={() => void executeAction('ACT-18')}
       />
     </main>
 
@@ -1960,6 +2040,16 @@
       onApply={handleSaveKeymap}
       onClose={() => {
         keymapModalOpen = false;
+      }}
+    />
+
+    <ShortcutHelpOverlay
+      open={helpOverlayOpen}
+      keymap={effectiveKeymap}
+      {hostOs}
+      presetLabel={PRESET_LABELS[activePreset]}
+      onClose={() => {
+        helpOverlayOpen = false;
       }}
     />
 

@@ -42,7 +42,7 @@
 | `ACT-15` | edit | 덮어쓰기 편집 (Overwrite) | `D` | `.` | `F10` | `D` |
 | `ACT-16` | edit | 동일길이 교체 (Replace) | `Shift+R` | `Shift+R` | `F11` | `Shift+R` |
 | `ACT-17` | edit | 삭제 (비리플·갭 유지) | `Backspace` | `Backspace` | `Backspace` | `Backspace` |
-| `ACT-18` | edit | 리플 삭제 (명시 선택) | `Shift+Backspace` | `Shift+Backspace` | `Shift+Backspace` | `Shift+Backspace` |
+| `ACT-18` | edit | 리플 삭제 (명시 선택) | `Shift+Backspace` / `Delete` | `Shift+Backspace` / `Delete` | `Shift+Backspace` / `Delete` | `Shift+Backspace` / `Delete` |
 | `ACT-19` | edit | 에지 -1f 트림 | `[` | `[` | `[` | `[` |
 | `ACT-20` | edit | 에지 +1f 트림 | `]` | `]` | `]` | `]` |
 | `ACT-21` | edit | 인접 경계 롤 -1f | `Shift+[` | `Shift+[` | `Shift+[` | `Shift+[` |
@@ -98,6 +98,6 @@
 
 ## 동작 불변 규칙
 
-- `ACT-17`(`Backspace`)은 항상 비리플 삭제(갭 유지)다. 리플 삭제는 `ACT-18`(`Shift+Backspace`)로 명시해야 한다.
+- `ACT-17`(`Backspace`)은 항상 비리플 삭제(갭 유지)다. 리플 삭제는 `ACT-18`(`Shift+Backspace` 또는 전용 `Delete` 키 ⌦)로 명시해야 한다.
 - 프리셋 전환은 바인딩만 바꾸며 `magnetic_mode`(기본 OFF)와 위 비리플 기본 삭제를 바꾸지 않는다.
 - `REV-ORIG`/`REV-A`/`REV-B`는 읽기 전용 미리보기 전환이며 개정·선택·플레이헤드를 바꾸지 않는다. `SingleSolution`에서는 후보 B 슬롯이 비활성이다.

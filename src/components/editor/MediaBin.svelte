@@ -23,6 +23,8 @@
     onCommand: (cmd: unknown) => void;
     onRelink: (assetId: string, candidatePath: string, dryRun: boolean, acceptHashMismatch?: boolean) => void;
     onSoundAlign?: (clipIds: string[]) => void;
+    onImportPaths?: (paths: string[]) => void;
+    onImportDialog?: () => void;
   }
 
   let {
@@ -38,7 +40,31 @@
     onCommand,
     onRelink,
     onSoundAlign,
+    onImportPaths,
+    onImportDialog,
   }: Props = $props();
+
+  let importInputEl = $state<HTMLInputElement | null>(null);
+
+  function triggerImportPicker() {
+    if (onImportDialog) {
+      onImportDialog();
+      return;
+    }
+    importInputEl?.click();
+  }
+
+  function handleImportPicked(ev: Event) {
+    const input = ev.currentTarget as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (files.length === 0) return;
+    const paths = files.map((file) => {
+      const nativePath = (file as File & { path?: string }).path;
+      return nativePath || file.name;
+    });
+    onImportPaths?.(paths);
+  }
 
   let search = $state('');
   let roleFilter = $state('all');
@@ -234,7 +260,27 @@
 <aside class="panel media-bin" data-testid="media-bin">
   <header class="panel-header">
     <h3>미디어</h3>
-    <span class="count-pill">{filteredAssets.length} / {project.assets.length}</span>
+    <div class="panel-head-actions">
+      <span class="count-pill">{filteredAssets.length} / {project.assets.length}</span>
+      <button
+        type="button"
+        class="btn import-btn"
+        data-testid="media-import-btn"
+        title="영상·음원 가져오기 (파일을 여기로 끌어다 놓아도 됩니다)"
+        onclick={triggerImportPicker}
+      >
+        가져오기
+      </button>
+      <input
+        bind:this={importInputEl}
+        type="file"
+        multiple
+        accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.wav,.mp3,.m4a"
+        class="import-input"
+        data-testid="media-import-input"
+        onchange={handleImportPicked}
+      />
+    </div>
   </header>
 
   <div class="filters">
@@ -466,6 +512,18 @@
     margin: 0;
     font-size: 13px;
     color: #e2e8f0;
+  }
+  .panel-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .import-btn {
+    padding: 3px 7px;
+    font-size: 10px;
+  }
+  .import-input {
+    display: none;
   }
   .count-pill {
     font-size: 11px;

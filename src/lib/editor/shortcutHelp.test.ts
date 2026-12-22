@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { buildShortcutHelpEntries, buildShortcutHelpView } from './shortcutHelp';
+import { resolveEffectiveKeymap } from './keymap';
+
+describe('shortcut help overlay model', () => {
+  it('lists every action plus the help shortcut with current effective keys', () => {
+    const keymap = resolveEffectiveKeymap('fcp', {}, 'macos');
+    const entries = buildShortcutHelpEntries(keymap, 'macos');
+    expect(entries.length).toBeGreaterThanOrEqual(38);
+    expect(entries.find((e) => e.id === 'ACT-11')?.keys).toBe('Cmd+B');
+    expect(entries.find((e) => e.id === 'ACT-13')?.keys).toBe('B');
+    expect(entries.find((e) => e.id === 'ACT-18')?.description).toContain('Delete');
+    expect(entries.find((e) => e.id === 'HELP-OPEN')?.keys).toContain('Cmd+/');
+    expect(entries.every((e) => e.keys.length > 0)).toBe(true);
+  });
+
+  it('filters by Korean/English query and category', () => {
+    const keymap = resolveEffectiveKeymap('capcut', {}, 'macos');
+    const split = buildShortcutHelpView(keymap, 'macos', { query: '분할' });
+    expect(split.matched).toBeGreaterThan(0);
+    expect(split.groups.some((g) => g.entries.some((e) => e.id === 'ACT-11'))).toBe(true);
+
+    const english = buildShortcutHelpView(keymap, 'macos', { query: 'undo' });
+    expect(english.groups.some((g) => g.entries.some((e) => e.id === 'ACT-26'))).toBe(true);
+
+    const editOnly = buildShortcutHelpView(keymap, 'macos', { category: 'edit' });
+    expect(editOnly.groups).toHaveLength(1);
+    expect(editOnly.groups[0].id).toBe('edit');
+    expect(editOnly.matched).toBeGreaterThan(5);
+
+    const none = buildShortcutHelpView(keymap, 'macos', { query: '존재하지않는키워드' });
+    expect(none.matched).toBe(0);
+    expect(none.groups).toEqual([]);
+  });
+
+  it('adapts help key label to non-macOS hosts', () => {
+    const keymap = resolveEffectiveKeymap('fcp', {}, 'windows');
+    const entries = buildShortcutHelpEntries(keymap, 'windows');
+    expect(entries.find((e) => e.id === 'ACT-11')?.keys).toBe('Ctrl+B');
+    expect(entries.find((e) => e.id === 'HELP-OPEN')?.keys).toBe('? / Ctrl+/');
+  });
+});

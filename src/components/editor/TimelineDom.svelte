@@ -8,13 +8,18 @@
     makeRationalTime,
     filterRazorSnapTargets,
     makeTimeRange,
+    resolveEdgeDragRange,
     resolveRazorSplitFrame,
+    resolveRollDragRange,
     selectWaveformLod,
     sliceAudioWaveformBins,
     snapFrame,
     snapFrameMagnetic,
     xToFrame,
   } from '../../lib/editor/timelineMath';
+  import { formatBindingBadge } from '../../lib/editor/keymap';
+  import { detectHostOs, type HostOs } from '../../lib/editor/hostPlatform';
+  import type { ActionId, KeyBinding } from '../../lib/editor/keymapPresets';
   import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
   import EditorIcon from './EditorIcon.svelte';
 
@@ -77,6 +82,10 @@
     onToolModeChange: (mode: ToolMode) => void;
     onToggleSnap: () => void;
     onSoundAlign?: (clipIds: string[]) => void;
+    keymap?: Partial<Record<ActionId, KeyBinding | null>>;
+    hostOs?: HostOs;
+    onSplitAtPlayhead?: () => void;
+    onDeleteRipple?: () => void;
   }
 
   let {
@@ -109,7 +118,28 @@
     onToolModeChange,
     onToggleSnap,
     onSoundAlign,
+    keymap = {},
+    hostOs: hostOsProp,
+    onSplitAtPlayhead,
+    onDeleteRipple,
   }: Props = $props();
+
+  const hostOs = $derived(hostOsProp ?? detectHostOs());
+
+  function keyHint(actionId: ActionId, fallback = ''): string {
+    const badge = formatBindingBadge(keymap[actionId], hostOs);
+    return badge === '미할당' ? fallback : badge;
+  }
+
+  function snapTargetLabel(targetId: string | null): string {
+    if (!targetId) return '';
+    if (targetId === 'playhead') return '재생헤드';
+    if (targetId.startsWith('beat:')) return '비트';
+    if (targetId.startsWith('anchor:')) return '보컬 앵커';
+    if (targetId.startsWith('rev:')) return '반전점';
+    if (targetId.endsWith(':start') || targetId.endsWith(':end')) return '편집점';
+    return targetId;
+  }
 
   let viewportWidthPx = $state(960);
   let scrubbing = $state(false);
@@ -428,6 +458,62 @@
     }
   }
 
+  function clipBoxGeometry(clip: JsonClip, baseLeftPx: number, baseWidthPx: number) {
+    const drag = dragState;
+    if (!drag) return { leftPx: baseLeftPx, widthPx: baseWidthPx, transform: undefined as string | undefined };
+    if (drag.mode === 'move' && drag.clipId === clip.clip_id) {
+      return {
+        leftPx: baseLeftPx,
+        widthPx: baseWidthPx,
+        transform: `translateX(${((drag.snappedFrame - drag.origFrame) / fpsVal) * pxPerSec}px)`,
+      };
+    }
+    if (drag.mode === 'edge' && drag.clipId === clip.clip_id) {
+      const range = resolveEdgeDragRange(
+        clip.tl_range.start.num,
+        clip.tl_range.end.num,
+        drag.edge,
+        drag.snappedFrame
+      );
+      return {
+        leftPx: frameToX(range.start, pxPerSec, fps, scrollPx),
+        widthPx: Math.max(8, ((range.end - range.start) / fpsVal) * pxPerSec),
+        transform: undefined,
+      };
+    }
+    if (drag.mode === 'roll') {
+      if (clip.clip_id === drag.leftClipId) {
+        const right = project.timeline.clips.find((c) => c.clip_id === drag.rightClipId);
+        const range = resolveRollDragRange(
+          clip.tl_range.start.num,
+          clip.tl_range.end.num,
+          right?.tl_range.end.num ?? clip.tl_range.end.num + 1,
+          drag.snappedFrame
+        );
+        return {
+          leftPx: baseLeftPx,
+          widthPx: Math.max(8, ((range.leftEnd - clip.tl_range.start.num) / fpsVal) * pxPerSec),
+          transform: undefined,
+        };
+      }
+      if (clip.clip_id === drag.rightClipId) {
+        const left = project.timeline.clips.find((c) => c.clip_id === drag.leftClipId);
+        const range = resolveRollDragRange(
+          left?.tl_range.start.num ?? clip.tl_range.start.num - 1,
+          left?.tl_range.end.num ?? clip.tl_range.start.num,
+          clip.tl_range.end.num,
+          drag.snappedFrame
+        );
+        return {
+          leftPx: frameToX(range.rightStart, pxPerSec, fps, scrollPx),
+          widthPx: Math.max(8, ((clip.tl_range.end.num - range.rightStart) / fpsVal) * pxPerSec),
+          transform: undefined,
+        };
+      }
+    }
+    return { leftPx: baseLeftPx, widthPx: baseWidthPx, transform: undefined as string | undefined };
+  }
+
   function handleClipClick(ev: MouseEvent, clip: JsonClip) {
     ev.stopPropagation();
     onSelectTrack(clip.track_id);
@@ -584,6 +670,12 @@
   const selectedClipForStatus = $derived(
     project.timeline.clips.find((clip) => selectedClipIds.includes(clip.clip_id)) ?? null
   );
+  const canSplitAtPlayhead = $derived(
+    project.timeline.clips.some(
+      (clip) => clip.tl_range.start.num < playheadFrame && playheadFrame < clip.tl_range.end.num
+    )
+  );
+  const canDeleteClip = $derived(Boolean(keyboardClipId || selectedClipForStatus));
 
   function clipAriaLabel(clip: JsonClip): string {
     const base = formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
@@ -749,7 +841,7 @@
         class:active={toolMode === 'select'}
         aria-pressed={toolMode === 'select'}
         aria-label="선택 도구"
-        title="선택 도구 (V)"
+        title={`선택 도구 (${keyHint('ACT-12', 'A')})`}
         onclick={() => onToolModeChange('select')}
       >
         <EditorIcon name="cursor" size={15} />
@@ -760,10 +852,32 @@
         class:active={toolMode === 'razor'}
         aria-pressed={toolMode === 'razor'}
         aria-label="면도날 도구"
-        title="면도날 도구 (C)"
+        title={`면도날 도구 (${keyHint('ACT-13', 'B')})`}
         onclick={() => onToolModeChange('razor')}
       >
         <EditorIcon name="razor" size={15} />
+      </button>
+      <button
+        type="button"
+        class="tbtn icon-text"
+        data-testid="timeline-split-btn"
+        disabled={!canSplitAtPlayhead}
+        aria-label={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+        title={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+        onclick={() => onSplitAtPlayhead?.()}
+      >
+        <EditorIcon name="split" size={14} /> 분할 <kbd class="key-badge">{keyHint('ACT-11', 'Cmd+B')}</kbd>
+      </button>
+      <button
+        type="button"
+        class="tbtn icon-text"
+        data-testid="timeline-ripple-delete-btn"
+        disabled={!canDeleteClip}
+        aria-label="리플 삭제 (Delete)"
+        title={`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+        onclick={() => onDeleteRipple?.()}
+      >
+        <EditorIcon name="trash" size={14} /> 삭제 <kbd class="key-badge">Delete</kbd>
       </button>
       <button
         type="button"
@@ -771,7 +885,7 @@
         class:active={snapEnabled}
         aria-pressed={snapEnabled}
         aria-label={`스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
-        title={`자석 스냅 ${snapEnabled ? 'ON' : 'OFF'}`}
+        title={`자석 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`}
         onclick={onToggleSnap}
       >
         <EditorIcon name="snap" size={15} />
@@ -1082,12 +1196,18 @@
               {@const rightAdj = adjacentRightClip(clip)}
               {@const peaks = waveformPeaks[`${clip.clip_id}:${currentLod}`]}
               {@const plan = stripPlan(cw)}
+              {@const geom = clipBoxGeometry(clip, cx, cw)}
               <div
                 class="clip-box"
                 class:selected={selectedClipIds.includes(clip.clip_id)}
                 class:hard-lock={lock === 'HARD_LOCK'}
                 class:ai-guard={lock === 'AI_GUARD'}
-                style="left:{cx}px;width:{cw}px"
+                class:dragging={dragState !== null && (
+                  (dragState.mode === 'move' && dragState.clipId === clip.clip_id) ||
+                  (dragState.mode === 'edge' && dragState.clipId === clip.clip_id) ||
+                  (dragState.mode === 'roll' && (dragState.leftClipId === clip.clip_id || dragState.rightClipId === clip.clip_id))
+                )}
+                style="left:{geom.leftPx}px;width:{geom.widthPx}px"
                 id={`tl-clip-${clip.clip_id}`}
                 role="button"
                 tabindex={keyboardClipId === clip.clip_id ? 0 : -1}
@@ -1095,9 +1215,7 @@
                 aria-pressed={selectedClipIds.includes(clip.clip_id)}
                 data-clip-id={clip.clip_id}
                 data-testid={`clip-body-${clip.clip_id}`}
-                style:transform={dragState?.mode === 'move' && dragState.clipId === clip.clip_id
-                  ? `translateX(${((dragState.snappedFrame - dragState.origFrame) / fpsVal) * pxPerSec}px)`
-                  : undefined}
+                style:transform={geom.transform}
                 onpointerdown={(e) => startMoveDrag(e, clip)}
                 onclick={(e) => handleClipClick(e, clip)}
                 oncontextmenu={(e) => openClipContextMenu(e, clip)}
@@ -1303,8 +1421,11 @@
         class:snapped={dragState.snapTargetId !== null}
         style="left: {190 + frameToX(dragState.snappedFrame, pxPerSec, fps, scrollPx)}px"
       >
-        <span class="ghost-tag">
-          {dragState.snappedFrame}f {dragState.snapTargetId ? `(${dragState.snapTargetId})` : ''}
+        <span class="ghost-tag" data-testid="timeline-drag-hud">
+          {dragState.mode === 'edge' ? '트림' : dragState.mode === 'roll' ? '롤' : '이동'}
+          → {dragState.snappedFrame}f
+          {#if dragState.snapTargetId} · {snapTargetLabel(dragState.snapTargetId)} 스냅{/if}
+          · Esc 취소 · Alt 스냅 해제
         </span>
       </div>
     {/if}
@@ -1420,6 +1541,20 @@
     background: #1d4ed8;
     border-color: #60a5fa;
     color: #fff;
+  }
+  .key-badge {
+    background: #0f172a;
+    border: 1px solid #475569;
+    border-radius: 3px;
+    padding: 0 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    color: #cbd5e1;
+  }
+  .clip-box.dragging {
+    outline: 2px solid #60a5fa;
+    outline-offset: -2px;
+    z-index: 5;
   }
   .lod-pill {
     font-size: 11px;

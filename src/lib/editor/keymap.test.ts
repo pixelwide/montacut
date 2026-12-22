@@ -112,6 +112,10 @@ describe('keymap 30+7 actions x 4 presets 0-conflict & physical key matching', (
       expect(deleteActionIsRipple(defaultDel!)).toBe(false);
       expect(explicitRippleDel).toBe('ACT-18');
       expect(deleteActionIsRipple(explicitRippleDel!)).toBe(true);
+      // FCP/CapCut dedicated Delete (forward delete) is explicit ripple delete too.
+      const forwardDel = matchAction({ code: 'Delete' }, resolved);
+      expect(forwardDel).toBe('ACT-18');
+      expect(deleteActionIsRipple(forwardDel!)).toBe(true);
     }
   });
 

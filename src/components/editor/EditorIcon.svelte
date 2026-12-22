@@ -19,6 +19,9 @@
     | 'cursor'
     | 'razor'
     | 'snap'
+    | 'split'
+    | 'trash'
+    | 'help'
     | 'zoom-in'
     | 'zoom-out'
     | 'detach'
@@ -103,6 +106,19 @@
   {:else if name === 'snap'}
     <path d="M6 4v8a6 6 0 0 0 12 0V4" />
     <path d="M6 8h4M14 8h4" />
+  {:else if name === 'split'}
+    <path d="M12 3v18" />
+    <path d="M4 12h6M14 12h6" />
+    <path d="M8 8l4 4-4 4M16 8l-4 4 4 4" />
+  {:else if name === 'trash'}
+    <path d="M5 7h14" />
+    <path d="M9 7V4h6v3" />
+    <path d="M7 7l1 13h8l1-13" />
+    <path d="M10 11v5M14 11v5" />
+  {:else if name === 'help'}
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9a2.5 2.5 0 1 1 4 2c-.9.6-1.5 1.1-1.5 2.2" />
+    <circle cx="12" cy="17" r="0.8" fill="currentColor" stroke="none" />
   {:else if name === 'zoom-in'}
     <circle cx="11" cy="11" r="6" />
     <path d="M20 20l-4.5-4.5" />

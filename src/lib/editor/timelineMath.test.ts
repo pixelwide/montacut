@@ -4,7 +4,9 @@ import {
   formatTimecode,
   makeRationalTime,
   filterRazorSnapTargets,
+  resolveEdgeDragRange,
   resolveRazorSplitFrame,
+  resolveRollDragRange,
   resolveSplitClipIdAtPlayhead,
   selectWaveformLod,
   sliceAudioWaveformBins,
@@ -163,5 +165,18 @@ describe('timelineMath', () => {
       'c2:start',
       'playhead',
     ]);
+  });
+
+  it('computes live edge trim and roll geometry with a one-frame minimum', () => {
+    expect(resolveEdgeDragRange(100, 200, 'Start', 130)).toEqual({ start: 130, end: 200 });
+    expect(resolveEdgeDragRange(100, 200, 'End', 170)).toEqual({ start: 100, end: 170 });
+    // Dragging past the opposite edge clamps to keep at least one frame.
+    expect(resolveEdgeDragRange(100, 200, 'Start', 250)).toEqual({ start: 199, end: 200 });
+    expect(resolveEdgeDragRange(100, 200, 'End', 20)).toEqual({ start: 100, end: 101 });
+    expect(resolveEdgeDragRange(100, 200, 'Start', -20)).toEqual({ start: 0, end: 200 });
+
+    expect(resolveRollDragRange(100, 200, 300, 230)).toEqual({ leftEnd: 230, rightStart: 230 });
+    expect(resolveRollDragRange(100, 200, 300, 50)).toEqual({ leftEnd: 101, rightStart: 101 });
+    expect(resolveRollDragRange(100, 200, 300, 500)).toEqual({ leftEnd: 299, rightStart: 299 });
   });
 });

@@ -231,6 +231,11 @@ export function importMediaFiles(paths: string[]): Promise<ImportMediaResp> {
   return postJson('/api/media/import', { paths });
 }
 
+/** Native OS file picker (desktop host) feeding the same import pipeline. */
+export function importMediaDialog(): Promise<ImportMediaResp> {
+  return postJson('/api/media/import_dialog', {});
+}
+
 export function relinkAsset(params: {
   asset_id: string;
   candidate_rel_path: string;
