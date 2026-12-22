@@ -1,5 +1,6 @@
 use crate::audio_out::AudioPlayer;
 use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
+use crate::overlay::RgbaImage;
 use crate::platform_drag_drop::ExternalDropPayload;
 use crate::preview_surface::{PreviewSurface, last_rgba_source_label};
 use crate::project_host::{
@@ -66,7 +67,7 @@ use montacut_ir::model::{
 };
 use montacut_media::proxy::{WaveformBin, WaveformIndex, generate_proxy, load_waveform_lod};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -210,6 +211,23 @@ pub struct PendingHumanCheckItem {
     pub status: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct PlaybackFrameKey {
+    timeline_frame: i64,
+    project_rev: i64,
+    show_safe_area: bool,
+    show_timecode: bool,
+    show_subtitles: bool,
+    branch_badge: Option<String>,
+}
+
+struct CachedPlaybackFrame {
+    key: PlaybackFrameKey,
+    image: Arc<RgbaImage>,
+}
+
+const PLAYBACK_FRAME_CACHE_CAPACITY: usize = 2;
+
 pub struct ServerState {
     pub config: HostRuntimeConfig,
     pub manifest: Option<PlaybackManifest>,
@@ -231,6 +249,7 @@ pub struct ServerState {
     pub playback_running: Arc<AtomicBool>,
     pub playback_generation: Arc<AtomicU64>,
     pub playback_error: Mutex<Option<String>>,
+    pub playback_frame_cache: Mutex<VecDeque<CachedPlaybackFrame>>,
     pub detached_tx: broadcast::Sender<String>,
     pub start_instant: Instant,
     pub last_activity_ms: Arc<AtomicU64>,
@@ -310,6 +329,29 @@ impl ServerState {
             .store(normalized == "detached", Ordering::Release);
         let _ = save_surface_mode(&self.config.cache_dir, &normalized);
         normalized
+    }
+
+    /// Keeps the last few frames rendered by the playback thread so the
+    /// app-integrated PNG preview can reuse them instead of decoding and
+    /// compositing every playback frame a second time.
+    fn store_playback_frame(&self, key: PlaybackFrameKey, image: Arc<RgbaImage>) {
+        if let Ok(mut cache) = self.playback_frame_cache.lock() {
+            if let Some(pos) = cache.iter().position(|entry| entry.key == key) {
+                cache.remove(pos);
+            }
+            while cache.len() >= PLAYBACK_FRAME_CACHE_CAPACITY {
+                cache.pop_front();
+            }
+            cache.push_back(CachedPlaybackFrame { key, image });
+        }
+    }
+
+    fn lookup_playback_frame(&self, key: &PlaybackFrameKey) -> Option<Arc<RgbaImage>> {
+        let cache = self.playback_frame_cache.lock().ok()?;
+        cache
+            .iter()
+            .find(|entry| &entry.key == key)
+            .map(|entry| Arc::clone(&entry.image))
     }
 
     pub fn build(
@@ -392,6 +434,9 @@ impl ServerState {
             playback_running: Arc::new(AtomicBool::new(false)),
             playback_generation: Arc::new(AtomicU64::new(0)),
             playback_error: Mutex::new(None),
+            playback_frame_cache: Mutex::new(VecDeque::with_capacity(
+                PLAYBACK_FRAME_CACHE_CAPACITY,
+            )),
             detached_tx,
             start_instant: Instant::now(),
             last_activity_ms: Arc::new(AtomicU64::new(0)),
@@ -1966,12 +2011,24 @@ async fn api_preview_frame_png(
         show_subtitles: q.show_subtitles.unwrap_or_else(|| state.show_subtitles.load(Ordering::Acquire)),
         active_branch_badge: branch_badge.as_deref(),
     };
-    let (img, _decode_ms, _hit) = match state
-        .compositor
-        .render_timeline_frame(&proj, q.timeline_frame, flags)
-    {
-        Ok(v) => v,
-        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    let cache_key = PlaybackFrameKey {
+        timeline_frame: q.timeline_frame,
+        project_rev: proj.current_rev,
+        show_safe_area: flags.show_safe_area,
+        show_timecode: flags.show_timecode,
+        show_subtitles: flags.show_subtitles,
+        branch_badge: branch_badge.clone(),
+    };
+    let img = if let Some(cached) = state.lookup_playback_frame(&cache_key) {
+        cached
+    } else {
+        match state
+            .compositor
+            .render_timeline_frame(&proj, q.timeline_frame, flags)
+        {
+            Ok((img, _decode_ms, _hit)) => Arc::new(img),
+            Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        }
     };
     let mut png_bytes = Vec::new();
     {
@@ -2169,7 +2226,8 @@ async fn api_detached_playback(
         let mut current_f = start_f.clamp(0, max_frame);
         let mut seq_num = 1u64;
         let mut prev_underruns = 0u64;
-        let mut accum_frames = 0.0_f64;
+        // The first prepared frame is presented immediately at audio clock t=0.
+        let mut accum_frames = -1.0_f64;
         let mut playback_error: Option<String> = None;
         let mut prewarmed_cut: Option<i64> = None;
 
@@ -2340,10 +2398,20 @@ async fn api_detached_playback(
                 }
             };
 
+            let cached_img = Arc::new(img);
+            let cache_key = PlaybackFrameKey {
+                timeline_frame: current_f,
+                project_rev: proj.current_rev,
+                show_safe_area: st.show_safe_area.load(Ordering::Acquire),
+                show_timecode: st.show_timecode.load(Ordering::Acquire),
+                show_subtitles: st.show_subtitles.load(Ordering::Acquire),
+                branch_badge: branch_badge.clone(),
+            };
+            st.store_playback_frame(cache_key, Arc::clone(&cached_img));
             let present_ms = if st.current_surface_mode() == "detached" {
                 if let Ok(mut sg) = st.detached_surface.lock() {
                     if let Some(ref mut surf) = *sg {
-                        surf.present_rgba(&img).unwrap_or(0.0)
+                        surf.present_rgba(cached_img.as_ref()).unwrap_or(0.0)
                     } else {
                         0.0
                     }
@@ -2412,7 +2480,7 @@ async fn api_detached_playback(
             prepared_render_ms = next_prepared_render_ms;
             if tick_origin.elapsed() > Duration::from_secs(600) {
                 tick_origin = Instant::now();
-                accum_frames = 0.0;
+                accum_frames = -1.0;
             }
         }
 

@@ -156,3 +156,74 @@
 - `Delete` 리플 삭제 별칭은 키매칭 별칭이며 프리셋 JSON의 기본 표기는 `Shift+Backspace`를 유지한다(기존 37동작·4프리셋 정합 테스트 보존).
 - 완전 무갭 + `magnetic_mode=true` 트랙의 안쪽 트림 거부는 엔진 기존 불변으로 남아 있다.
 - 실기 GUI에서의 체감(포인터 손맛, 한글 IME)은 `PENDING_HUMAN_CHECK`이며, 이번 수치 증거는 헤드리스 실측과 자동 테스트 기준이다.
+
+---
+
+# 몬타컷 일체형 미리보기 반응성 실측·개선 보고서 (2026-12-22, 아스트라28 p11)
+
+- 작업: 맥2 / 브랜치 `fix/monta-preview-responsiveness` / 기준 원격 main `376da77` (p13 빠른 편집 병합 반영)
+- 지시: 일체형 미리보기 재생 끊김·매끄러움 실측 개선, 일체형 기본값 확인, 전/후 수치 비교
+- 작업 위치: `~/cb-work/monta-preview-responsiveness`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (비밀·개인정보·인증정보 미사용)
+- 원시 산출물: `.build-cache/preview-responsiveness/{baseline,after}.json`
+- 측정 스크립트: `scripts/preview-responsiveness/generate_project.mjs`, `scripts/preview-responsiveness/measure.mjs`
+
+## 1. 시편과 계측 조건 (개선 전/후 동일)
+
+- 시편: 실제 MV 클립 30개(1920x1080, 24fps, 159f)를 4회 반복한 비디오 120클립 + `master.wav` 오디오 5클립 = 125클립, 23,400f @30fps(780초).
+- 구동: 릴리스 `montacut_desktop --headless-server` + 실제 프로젝트/미디어 루트, HTTP API·WebSocket(`/ws/detached`).
+- 120초 재생 창: 타임라인 3600f부터 3600f 1x 재생(드롭률·렌더/디코드·A/V 드리프트).
+- 스크럽: 타임라인 전체 60개 랜덤 프레임을 `/api/detached/present_frame`(epoch 순증, 캐시 활성)으로 요청한 HTTP 왕복 p95. 기존 프리뷰 매끄러움 측정과 같은 조건이다(기준선 실측 0.139%·69.24ms, 기존 기록 0.139%·68.21ms와 동일 경향).
+- 일체형 기본 미리보기: 재생 틱마다 `<img src="/api/preview/frame.png?...">`가 바뀌는 실제 브라우저 동작(이전 요청 abort, 동시 1요청)을 그대로 모사해 300f(10초) 재생 중 표시 완료 프레임·PNG 응답 지연·첫 프레임 준비 시간을 계측했다.
+- 분할 직후 재생: 5400f로 이동해 `SplitAtPlayhead`(분할 버튼·`Cmd+B` 경로) 실행 직후 같은 지점에서 300f(10초) 재생.
+
+## 2. 전/후 실측 비교표
+
+| 지표 | 개선 전 (376da77) | 개선 후 | 변화 |
+|---|---:|---:|---:|
+| 120초 재생 드롭 프레임 / 드롭률 | 5f / **0.139%** | 3f / **0.084%** | -0.055%p (목표 <1%) |
+| 재생 시작 지연 (요청→첫 틱) | **141.03ms** | **109.82ms** | **-31.21ms (-22%)** |
+| 스크럽 응답 p50 / p95 / max | 42.17 / **69.24** / 78.75ms | 42.17 / **69.35** / 78.75ms | p95 동일 수준(노이즈 ±0.1ms) |
+| 렌더 시간 p50 / p95 | 1.09 / 2.45ms | 1.02 / 2.64ms | p95 예산 내 유지 |
+| A/V 드리프트 p95 | 6.71ms | 8.71ms | 45ms 이내 유지 |
+| **일체형 기본 미리보기 표시 완료 프레임** | **38 / 301** | **301 / 301** | **+263f** |
+| **일체형 기본 미리보기 실효 표시 fps** | **3.92fps** | **31.03fps** | **7.9배** |
+| 일체형 PNG 요청 abort 수 | 263 | 0 | -263 |
+| 일체형 PNG 응답 p50 / p95 | 15.22 / 33.74ms | 14.62 / 16.26ms | p95 -52% |
+| 일체형 첫 프레임 준비 (요청→첫 PNG) | 152.54ms | 121.02ms | -31.52ms |
+| **분할 직후 재생 시작 지연** | **123.72ms** | **91.20ms** | **-32.52ms (-26%)** |
+| 분할 직후 재생 드롭 / 드롭률 | 0f / 0% | 0f / 0% | 동일(끊김 0) |
+| 분할 HTTP 응답 | 40.56ms | 42.55ms | 동일 수준 |
+| 고립 PNG 엔드포인트 p95 (콜드) | 88.77ms | 88.79ms | 동일 |
+
+- 일체형 기본값: `normalize_surface_mode`/`load_saved_surface_mode`가 미저장·빈 값·`integrated`를 모두 `embedded`(앱 일체형)로 정규화하며, 이번 수정으로 깨진 기본값은 없었고 그대로 유지했다.
+
+## 3. 확인된 병목과 최소 수정
+
+1. **일체형 기본 미리보기의 이중 디코드·합성 (주 병목)**: 재생 스레드가 매 틱 프레임을 디코드·합성해 표시한 뒤 버리는데, 일체형 `<img>`가 같은 프레임을 `/api/preview/frame.png`로 다시 요청하면서 `sequential=false` 경로로 **다시 디코드·합성 + PNG 인코딩**을 수행했다. 그 결과 33ms 틱마다 이전 PNG 요청이 abort되어 301틱 중 38프레임(3.92fps)만 표시됐다.
+   - 수정: `desktop/src/server.rs`의 `ServerState`에 재생 스레드가 마지막 2프레임을 `Arc<RgbaImage>`로 보관하는 `playback_frame_cache`(키: 타임라인 프레임·프로젝트 rev·오버레이 플래그·브랜치 배지)를 추가하고, `/api/preview/frame.png`가 같은 키면 재디코드 없이 캐시 이미지를 PNG로 인코딩하게 했다. 새 모듈·UI 추가 없음.
+2. **재생 시작 지연의 첫 프레임 대기 (보조 병목)**: 프리롤로 첫 프레임을 준비한 뒤에도 오디오 시작 후 1프레임(33ms)을 기다려 첫 틱을 보냈다.
+   - 수정: `accum_frames` 초기값을 `-1.0`으로 두어 준비된 첫 프레임을 오디오 클럭 t=0에 즉시 표시·전송하게 했다. 분할 직후 재생 시작도 같은 경로에서 123.7ms→91.2ms로 줄었다.
+
+## 4. 수정 파일
+
+- `desktop/src/server.rs`: 재생 프레임 캐시(2프레임) + PNG 엔드포인트 캐시 조회 + 첫 프레임 즉시 표시.
+- `scripts/preview-responsiveness/measure.mjs`, `scripts/preview-responsiveness/generate_project.mjs`: 전/후 동일 조건 실측 스크립트(신규 계측용, 제품 모듈 아님).
+- `REPORT.md`: 본 보고서.
+
+## 5. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **146 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,409 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **53 passed / 0 failed** (lib 36 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: **168 passed / 0 failed** (51 test-result lines; `MONTACUT_U05_CACHE`는 맥2 로컬 경로, `MONTACUT_RUNTIME_CACHE`는 `/Volumes/montacut-vol/montacut-runtime-cache`, `PATH`에 `/opt/homebrew/bin` 포함).
+- 환경변수: `MONTACUT_RUNTIME_CACHE`, `MONTACUT_U05_CACHE`, `CARGO_TARGET_DIR` 모두 맥2 경로로 적용.
+- 민감정보 재검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 작업 시작 `/System/Volumes/Data` 여유 **6.5Gi** (≥6Gi), 측정·테스트 종료 시 약 4.7Gi.
+
+## 6. 잔여 한계
+
+- 120초 창 드롭은 컷 경계가 아닌 단발 OS 스케줄링 지연이며 0.084%로 목표(1% 미만) 대비 충분히 낮다.
+- 스크럽 p95는 기존 68~70ms 수준을 유지했다(이번 수정 범위는 일체형 재생 경로·시작 지연).
+- 원격 SHA: push 후 확정
