@@ -367,3 +367,110 @@
 - 민감정보 재검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
 - 디스크 게이트: 작업 시작 `/System/Volumes/Data` 여유 17Gi (≥6Gi), 테스트 종료 시 51Gi; `/Volumes/montacut-vol` 8.4Gi.
 - 원격 SHA: push 후 확정
+
+---
+
+# 몬타컷 가져오기 속도 진단·개선 보고서 (2026-12-22, 아스트라31차 p16)
+
+- 작업: 맥2 (Apple M1 Max 10코어) / 브랜치 `perf/monta-import-speed` / 기준 main `dcb23a5`
+- 지시: "가져오기 동작이 느린데 왜 그런가?" — 단계별 계측, 병목 최소 수정, 개선 전후 수치 비교, 회귀 검증
+- 작업 위치: `~/cb-work/monta-import-perf`
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용 (실제 MV 클립 30개 1920x1080·24fps·159f, `master.wav` 50MB; 비밀·개인정보·인증정보 미사용)
+- 원시 산출물: `.build-cache/import-perf/{baseline,baseline2,after5}.json`, `.build-cache/ui-import-{baseline,afterclean}/ego-result.json`
+- 측정 스크립트: `scripts/import-perf/measure_import.mjs` (헤드리스 실서버 HTTP 계측 + 동일 파일 외부 컴포넌트 계측 + 실제 브라우저 UI 반영 계측)
+
+## 1. 시편과 계측 조건
+
+- 30클립 일괄 가져오기: 서버 `media_root` 밖의 테스트 클립 30개를 `POST /api/media/import`로 한 번에 가져오기(파일 복사 포함), 응답 후 같은 서버에 즉시 타임라인 배치(`POST /api/session/pointer` `DropAssetOverwrite`)와 첫 미리보기 PNG 요청, 이어서 백그라운드 프록시/파형 완료까지 폴링.
+- 단일 클립/50MB WAV도 같은 조건으로 각각 측정.
+- UI 반영: 빌드된 `dist/web` + 헤드리스 실서버를 실제 Chromium(ego-browser)으로 열고, 앱의 실제 외부 드롭 리스너(`montacut:external-drop`)에 30클립 경로를 전달해 미디어 카드 30개와 상태 배너가 DOM에 반영되는 시간을 측정.
+- 개선 전 기준선은 import 경로가 동일한 `dcb23a5` 바이너리(또는 import 코드가 같은 직전 릴리스 바이너리)로 동일 스크립트에서 측정했다.
+
+## 2. 확인된 병목 (수치 증거)
+
+가져오기 1회(30클립)의 기존 서버 경로는 **파일별 순차 복사 → SHA-256 → ffprobe 스트림 → ffprobe 전체 패킷(VFR 검사) → 자산 1개당 AddAsset 커밋(저장소 fsync/해시/히스토리)** 이었다. 여기에 응답 직후 **디코더 자산 등록이 다시 모든 비디오를 전체 probe(해시+스트림+전체 패킷)** 했고, **프록시·파형은 단일 스레드로 순차 생성**됐다.
+
+동일 30클립 외부 컴포넌트 실측(순차):
+
+| 단계 | 30클립 합계 |
+|---|---:|
+| 파일 복사 | 48.1ms |
+| SHA-256 | 30.2ms |
+| ffprobe 스트림 30회 | 889.5ms |
+| ffprobe 전체 패킷 30회 | 891.5ms |
+| 컴포넌트 합계 | 1,859.2ms |
+
+실서버 trace(`MONTACUT_TRACE_IMPORT`)로 확인한 추가 병목:
+
+1. **디코더 등록의 중복 전체 probe**: 가져오기 응답 안의 `register_project_assets_with_roots`가 30클립에 대해 `probe_media_file`을 다시 실행해 **1,925.5ms** 소요(수정 전 after1 trace). 이미 ingest에서 구한 해시/패킷 VFR 검사를 반복했다.
+2. **자산 1개당 반복 커밋**: 30개를 각각 `ManualCommand::AddAsset`으로 커밋해 매번 저장소 op_log fsync·four_state_hashes·히스토리 프레임을 만들었다. 30클립 import HTTP 4,133ms 중 컴포넌트 합 1,859ms를 넘는 약 2.2초가 이 반복 커밋·등록 경로에 해당했다.
+3. **백그라운드 프록시·파형 직렬 생성**: 30클립 프록시 완료 13,801.5ms, 파형 완료 13,856.1ms(단일 스레드). 가져오기 응답은 막지 않지만 타임라인 썸네일/파형/프록시 준비가 14초 가까이 지연됐다.
+4. **50MB WAV**: probe 181ms 중 대부분이 전체 파일 SHA-256(소프트웨어 SHA-256 약 150ms)이며 ffprobe는 약 25ms. WAV는 단일 파일이라 병렬화 이득이 작다.
+
+## 3. 최소 수정
+
+새 제품 모듈 없이 기존 가져오기 경로만 수정했다.
+
+1. **파일별 복사·해시·프로브 병렬화** (`desktop/src/project_host.rs`): 입력 순서/자산 ID/역할/거부 순서를 보존한 채 준비 단계에서 복사 대상·ID를 확정하고, 최대 8워커로 복사+ingest(해시+ffprobe)를 병렬 실행.
+2. **배치 자산 등록 커맨드** (`engine/crates/montacut-core/src/{command,manual,impact}.rs`): `ManualCommand::AddAssets { assets }` 추가. 한 번의 커밋(1회 fsync/1개 히스토리 프레임/1회 Undo 단위)으로 일괄 등록하며, 중복 ID·0 길이는 원자적으로 거부한다. 기존 `AddAsset`은 그대로 유지.
+3. **디코더 등록 경량화·병렬화** (`engine/crates/montacut-media/src/probe.rs`, `desktop/src/decoder.rs`): `probe_video_info`(ffprobe `-show_streams`의 width/height/fps/nb_frames만) 추가, 디코더 자산 해석을 최대 8워커로 병렬 실행. ingest에서 이미 검증한 해시·전체 패킷 검사를 재실행하지 않는다.
+4. **백그라운드 프록시·파형 워커 풀** (`desktop/src/server.rs`): 자산별 프록시+파형을 최대 4워커(코어/2, 상한 4)로 병렬 생성. 가져오기 응답은 기존처럼 즉시 반환되고, 완료 후 디코더를 재등록한다.
+5. **선택적 trace** (`MONTACUT_TRACE_IMPORT=1`): 기존 `MONTACUT_TRACE_EDIT`와 같은 방식으로 단계별 ms를 stderr에 남긴다. 기본 동작에는 영향 없음.
+
+## 4. 전/후 실측 비교
+
+### 4.1 가져오기 응답·즉시 배치·백그라운드 완료
+
+| 지표 (동일 조건) | 개선 전 | 개선 후 (최종 `after5`) | 변화 |
+|---|---:|---:|---:|
+| **30클립 가져오기 HTTP 응답** | **4,133.0ms** (4,124.6~4,133.0) | **487.5ms** (487.5~501.4) | **-88.2% (8.5배)** |
+| 30클립 서버 내부 import(복사+해시+프로브+커밋) | — | **300.6ms** (prepare 0.9 / probe 293.4 / commit 6.4) | 배치 커밋 6.4ms |
+| 30클립 디코더 등록 | **1,925.5ms** (수정 중간 trace) | **138.1ms** | **-92.8%** |
+| 30클립 백그라운드 프록시 완료 | 13,801.5ms | **4,622.2ms** | -66.5% |
+| 30클립 백그라운드 파형 완료 | 13,856.1ms | **4,679.0ms** | -66.2% |
+| 단일 클립 가져오기 HTTP 응답 | 233.7ms (233.7~262.0) | **172.1ms** (172.1~208.3) | **-26.4%** |
+| 단일 클립 내부 import / 등록 / 응답준비 | — | 75.2 / 29.7 / 45.4ms | trace |
+| 단일 클립 백그라운드 프록시/파형 완료 | 401.7 / 456.1ms | 404.1 / 458.6ms | 동일(작업 1개) |
+| 50MB WAV 가져오기 HTTP 응답 | 229.7ms | **230.4ms** | 동일(해시 지배) |
+| 50MB WAV 즉시 파형 응답 | 117.6ms | **106.7ms** | -9.3% |
+| **가져오기 직후 타임라인 배치(단일/30클립)** | 15.0 / 15.6ms, 커밋 성공 | **16.7 / 15.1ms, 커밋 성공** | 즉시 배치 유지 |
+| 배치 후 첫 미리보기 PNG(단일/30클립) | 58.8 / 73.0ms | 51.5 / 178.2ms | 30클립은 백그라운드 4워커와 경합(잔여 한계 참고) |
+
+### 4.2 실제 브라우저 UI 반영 (30클립 외부 드롭)
+
+| 지표 | 개선 전 | 개선 후 |
+|---|---:|---:|
+| 드롭 이벤트 → 미디어 카드 30개 + 상태 배너 DOM 반영 | **4,121.0ms** | **469.1ms** |
+| 결과 | 카드 30 / "외부 파일 30개를 미디어 풀에 등록" | 동일 |
+| 서버 trace (import / register / resp / total) | — | 315.1 / 140.1 / 0.3 / 455.6ms |
+
+## 5. 수정 파일
+
+- `desktop/src/project_host.rs`: 병렬 복사·프로브, `AddAssets` 배치 커밋, 선택적 import trace
+- `desktop/src/decoder.rs`: 경량 비디오 probe 사용, 자산 등록 병렬화
+- `desktop/src/server.rs`: 백그라운드 프록시·파형 워커 풀(최대 4), 선택적 API trace
+- `engine/crates/montacut-media/src/probe.rs`: `probe_video_info` 경량 ffprobe 스트림 메타 함수
+- `engine/crates/montacut-core/src/command.rs`, `manual.rs`, `impact.rs`: `ManualCommand::AddAssets` 배치 자산 등록
+- `engine/crates/montacut-core/tests/batch_add_assets.rs` (신규): 배치 커밋 1회·Undo/Redo·중복 ID 원자 거부 테스트 2건
+- `scripts/import-perf/measure_import.mjs` (신규): 전/후 동일 조건 계측 스크립트
+- `REPORT.md`: 본 보고서
+
+## 6. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors** (기존 경고 10).
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,413 passed / 0 failed**.
+  - 포함: `scripts/fix-preview-playback/preview-playback.test.mjs`의 스틸 드롭→배치→재생 회귀, `scripts/fix-waveform-import/waveform-import.test.mjs`의 실 WAV/MP4 가져오기→파형→사운드 정렬 회귀 통과.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **57 passed / 0 failed** (lib 40 + platform_seam 7 + range_host 3 + u12_integration 7). 포함: `real_mp4_asset_playback_frames_advance`, `register_project_assets_uses_proxy_map_sidecar_dimensions`, `image_asset_registers_and_renders_static_frames`.
+- `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline`: **171 passed / 0 failed** (53 test-result lines). 포함: `render_and_verify_dual`(SW/HW 출력 검증), `shorts_916_render_and_mix`, `synthetic_ingest_proxy_waveform`, 신규 `batch_add_assets` 2건.
+- `npm run build:web`: 성공.
+- 민감정보 검사: 변경/추가 라인에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **33Gi** (≥6Gi), `/Volumes/montacut-vol` 6.3Gi.
+- 환경변수: `CARGO_TARGET_DIR` 작업 트리 `desktop/target`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `PATH`에 `/opt/homebrew/bin` 포함.
+
+## 7. 잔여 한계
+
+- 50MB WAV는 무결성용 SHA-256(소프트웨어 약 150ms)이 지배해 가져오기 응답 시간이 개선 전과 동일하다(약 230ms). 해시는 IR `content_sha256` 검증에 필요하므로 동기 유지했다.
+- 30클립 가져오기 직후 백그라운드 프록시 4워커가 도는 동안 첫 미리보기 PNG는 178ms(개선 전 73ms)로 측정됐다. 타임라인 배치 자체는 15ms에 커밋되고, 재생·편집·출력 회귀 테스트는 모두 통과했다.
+- 30클립 백그라운드 프록시·파형 완료는 4.68초로 개선 전 13.86초에서 3배 빨라졌으나, 완료 전에도 원본 디코딩 폴백으로 배치·미리보기·재생이 가능하다.
+- 원격 SHA: push 후 확정

@@ -901,6 +901,7 @@ pub fn compute_manual_impact(
         }
         ManualCommand::PromoteAsset { .. }
         | ManualCommand::AddAsset { .. }
+        | ManualCommand::AddAssets { .. }
         | ManualCommand::VerifyVocalAnchor { .. }
         | ManualCommand::UpsertBeatMarker { .. }
         | ManualCommand::DeleteBeatMarker { .. } => {}

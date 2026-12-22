@@ -6,7 +6,7 @@ use crate::{
 use montacut_ir::model::{MediaAsset, MediaKind, Project, TrackKind};
 use montacut_ir::time::Fps;
 use montacut_media::path_escape::resolve_tool_bin;
-use montacut_media::probe::probe_media_file;
+use montacut_media::probe::probe_video_info;
 use montacut_media::proxy::ProxyMapSidecar;
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
@@ -433,6 +433,52 @@ impl ProxyDecoderPool {
         let fps = project.timeline.sequence.fps;
         let seq_w = project.timeline.sequence.width;
         let seq_h = project.timeline.sequence.height;
+        let video_assets: Vec<&MediaAsset> = project
+            .assets
+            .iter()
+            .filter(|a| matches!(a.media_kind, MediaKind::Video | MediaKind::Image))
+            .collect();
+        let mut resolved_list: Vec<Option<ProxyFileSpec>> = (0..video_assets.len())
+            .map(|_| None)
+            .collect();
+        if !video_assets.is_empty() {
+            let workers = std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .clamp(1, 8)
+                .min(video_assets.len());
+            if workers <= 1 {
+                for (idx, asset) in video_assets.iter().enumerate() {
+                    resolved_list[idx] = resolve_video_spec_for_asset(
+                        asset, media_root, extra_roots, seq_w, seq_h, fps,
+                    );
+                }
+            } else {
+                let next = std::sync::atomic::AtomicUsize::new(0);
+                let results = std::sync::Mutex::new(&mut resolved_list);
+                std::thread::scope(|scope| {
+                    for _ in 0..workers {
+                        scope.spawn(|| loop {
+                            let idx = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                            if idx >= video_assets.len() {
+                                break;
+                            }
+                            let spec = resolve_video_spec_for_asset(
+                                video_assets[idx],
+                                media_root,
+                                extra_roots,
+                                seq_w,
+                                seq_h,
+                                fps,
+                            );
+                            if let Ok(mut guard) = results.lock() {
+                                guard[idx] = spec;
+                            }
+                        });
+                    }
+                });
+            }
+        }
         let Ok(mut specs) = self.specs.lock() else {
             return;
         };
@@ -442,12 +488,7 @@ impl ProxyDecoderPool {
         let Ok(mut errors) = self.registration_errors.lock() else {
             return;
         };
-        for asset in &project.assets {
-            if !matches!(asset.media_kind, MediaKind::Video | MediaKind::Image) {
-                continue;
-            }
-            let resolved =
-                resolve_video_spec_for_asset(asset, media_root, extra_roots, seq_w, seq_h, fps);
+        for (asset, resolved) in video_assets.iter().zip(resolved_list.into_iter()) {
             match resolved {
                 Some(spec) => {
                     specs.insert(asset.asset_id.clone(), spec);
@@ -1328,9 +1369,8 @@ fn resolve_video_spec_for_asset(
             .as_deref()
             .and_then(|r| resolve_path_under_roots(r, media_root, extra_roots))
             .or_else(|| resolve_path_under_roots(&asset.rel_path, media_root, extra_roots))?;
-        let dims = probe_media_file(&path)
+        let dims = probe_video_info(&path)
             .ok()
-            .and_then(|p| p.video)
             .map(|v| (v.width.max(2), v.height.max(2)))
             .unwrap_or((seq_width.max(2), seq_height.max(2)));
         return Some(ProxyFileSpec {
@@ -1380,9 +1420,7 @@ fn resolve_video_spec_for_asset(
         .or_else(|| resolve_path_under_roots(&asset.rel_path, media_root, extra_roots))?;
 
     let fallback_frames = asset.duration.num.max(1);
-    if let Ok(probe) = probe_media_file(&fallback_path)
-        && let Some(video) = probe.video
-    {
+    if let Ok(video) = probe_video_info(&fallback_path) {
         let (preview_w, preview_h) =
             fit_preview_dims(video.width, video.height, seq_width, seq_height);
         return Some(ProxyFileSpec {
