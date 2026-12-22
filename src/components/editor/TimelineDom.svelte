@@ -5,6 +5,7 @@
     formatTimecode,
     fpsToFloat,
     frameToX,
+    isTimelineClick,
     makeRationalTime,
     filterRazorSnapTargets,
     makeTimeRange,
@@ -213,6 +214,7 @@
     | null
   >(null);
   let moveRejectNote = $state('');
+  let suppressClipClick = false;
   let clipContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
   let rangeDrag = $state<{
     anchorFrame: number;
@@ -381,6 +383,7 @@
     }
     ev.preventDefault();
     ev.stopPropagation();
+    suppressClipClick = false;
     const raw = laneFrameFromClientX(ev.clientX);
     const snap = snapFrame(raw, snapTargets, snapToleranceFrames, snapEnabled);
     rangeDrag = {
@@ -396,6 +399,7 @@
 
   function startEdgeDrag(ev: PointerEvent, clip: JsonClip, edge: 'Start' | 'End') {
     ev.stopPropagation();
+    suppressClipClick = false;
     const origFrame = edge === 'Start' ? clip.tl_range.start.num : clip.tl_range.end.num;
     dragState = {
       mode: 'edge',
@@ -412,6 +416,7 @@
 
   function startRollDrag(ev: PointerEvent, leftClip: JsonClip, rightClip: JsonClip) {
     ev.stopPropagation();
+    suppressClipClick = false;
     const origFrame = leftClip.tl_range.end.num;
     dragState = {
       mode: 'roll',
@@ -428,6 +433,7 @@
 
   function startMoveDrag(ev: PointerEvent, clip: JsonClip) {
     ev.stopPropagation();
+    suppressClipClick = false;
     if (ev.shiftKey && toolMode !== 'razor') {
       startRangeDrag(ev, clip.track_id);
       return;
@@ -466,12 +472,13 @@
       rangeDrag = {
         ...rangeDrag,
         currentFrame: snap.frame,
-        moved: rangeDrag.moved || Math.abs(ev.clientX - rangeDrag.startX) > 2,
+        moved: rangeDrag.moved || !isTimelineClick(rangeDrag.startX, ev.clientX, 2),
       };
       return;
     }
     if (!dragState) return;
     const dx = ev.clientX - dragState.startX;
+    if (!isTimelineClick(dragState.startX, ev.clientX)) suppressClipClick = true;
     const dFrames = Math.round((dx / Math.max(1, pxPerSec)) * fpsVal);
     const raw = Math.max(0, Math.min(totalFrames, dragState.origFrame + dFrames));
     const moveClipId = dragState.mode === 'move' ? dragState.clipId : null;
@@ -493,7 +500,7 @@
       rawFrame: raw,
       snappedFrame: snap.frame,
       snapTargetId: snap.targetId,
-      ...(dragState.mode === 'move' ? { moved: dragState.moved || Math.abs(dx) > 3 } : {}),
+      ...(dragState.mode === 'move' ? { moved: dragState.moved || !isTimelineClick(dragState.startX, ev.clientX) } : {}),
     };
     onDragDraftUpdate(
       dragState.mode === 'roll' ? dragState.leftClipId : dragState.clipId,
@@ -506,12 +513,9 @@
     if (rangeDrag) {
       const finished = rangeDrag;
       rangeDrag = null;
-      if (!finished.moved && finished.anchorFrame === finished.currentFrame) {
-        if (finished.fromRuler) {
-          onSeek(finished.anchorFrame);
-        } else {
-          onRangeChange(null);
-        }
+      if (!finished.moved) {
+        onSeek(finished.anchorFrame);
+        if (!finished.fromRuler) onRangeChange(null);
         return;
       }
       const next = resolveRangeDrag({
@@ -617,6 +621,10 @@
 
   function handleClipClick(ev: MouseEvent, clip: JsonClip) {
     ev.stopPropagation();
+    if (suppressClipClick) {
+      suppressClipClick = false;
+      return;
+    }
     onSelectTrack(clip.track_id);
     if (toolMode === 'razor') {
       let rawFrame: number;
@@ -654,6 +662,7 @@
           snap_targets: filterRazorSnapTargets(clip.clip_id, snapTargets),
         },
       });
+      onSeek(rawFrame);
       return;
     }
 
@@ -665,6 +674,7 @@
     } else {
       onSelectClips([clip.clip_id]);
     }
+    onSeek(laneFrameFromClientX(ev.clientX));
   }
 
   function openClipContextMenu(ev: MouseEvent, clip: JsonClip) {
@@ -1373,7 +1383,10 @@
                 class="clip-box subtitle-box"
                 style="left:{sx}px;width:{sw}px"
                 onpointerdown={(e) => e.stopPropagation()}
-                onclick={() => onSelectSubtitle(sub.subtitle_id)}
+                onclick={(e) => {
+                  onSelectSubtitle(sub.subtitle_id);
+                  onSeek(laneFrameFromClientX(e.clientX));
+                }}
               >
                 {sub.text}
               </button>

@@ -677,6 +677,8 @@
     }
   }
 
+  let playbackRestartSeq = 0;
+
   async function seekTo(frame: number) {
     if (!boot) return;
     const maxF = boot.project.timeline.sequence.target_duration.num;
@@ -684,6 +686,17 @@
     playheadFrame = clamped;
     scrubEpoch += 1;
     void sendViewIntent({ seek_frame: clamped, epoch: scrubEpoch });
+    if (isPlaying) {
+      const restartSeq = ++playbackRestartSeq;
+      try {
+        await controlPlayback({ action: 'stop' });
+        if (restartSeq !== playbackRestartSeq || !isPlaying) return;
+        await controlPlayback({ action: 'play', start_frame: clamped, rate: playbackRate });
+      } catch (err) {
+        isPlaying = false;
+        statusBanner = `재생 위치 이동 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+      }
+    }
     await presentAt(clamped);
   }
 

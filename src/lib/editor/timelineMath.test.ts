@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeZoomAnchorScroll,
   formatTimecode,
+  isTimelineClick,
   makeRationalTime,
   filterRazorSnapTargets,
   resolveEdgeDragRange,
@@ -22,6 +23,18 @@ describe('timelineMath', () => {
   it('formats timecode dynamically per rational sequence fps', () => {
     expect(formatTimecode(9015, FPS30)).toBe('00:05:00:15');
     expect(formatTimecode(240, FPS24)).toBe('00:00:10:00');
+  });
+
+  it('distinguishes simple timeline clicks from drags by pointer threshold', () => {
+    expect(isTimelineClick(100, 100)).toBe(true);
+    expect(isTimelineClick(100, 103)).toBe(true);
+    expect(isTimelineClick(100, 97)).toBe(true);
+    expect(isTimelineClick(100, 104)).toBe(false);
+    expect(isTimelineClick(100, 96)).toBe(false);
+    // Range selection drag uses its existing tighter 2px threshold.
+    expect(isTimelineClick(100, 102, 2)).toBe(true);
+    expect(isTimelineClick(100, 98, 2)).toBe(true);
+    expect(isTimelineClick(100, 103, 2)).toBe(false);
   });
 
   it('selects waveform LOD monotonically across zoom thresholds', () => {

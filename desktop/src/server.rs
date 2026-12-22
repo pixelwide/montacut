@@ -2140,6 +2140,7 @@ async fn api_detached_playback(
 ) -> Result<Json<SimpleOk>, (StatusCode, String)> {
     state.touch_activity();
     if req.action == "pause" || req.action == "stop" {
+        state.playback_generation.fetch_add(1, Ordering::AcqRel);
         state.playback_running.store(false, Ordering::Release);
         if let Ok(mut err) = state.playback_error.lock() {
             *err = None;
@@ -2149,6 +2150,7 @@ async fn api_detached_playback(
         return Ok(Json(SimpleOk { ok: true }));
     }
     if req.action == "toggle" && state.playback_running.load(Ordering::Acquire) {
+        state.playback_generation.fetch_add(1, Ordering::AcqRel);
         state.playback_running.store(false, Ordering::Release);
         if let Ok(mut err) = state.playback_error.lock() {
             *err = None;

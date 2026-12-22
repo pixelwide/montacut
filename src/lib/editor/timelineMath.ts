@@ -4,6 +4,17 @@ export function fpsToFloat(fps: JsonFps): number {
   return Math.max(1, fps.num / Math.max(1, fps.den));
 }
 
+/** Pointer travel within this threshold counts as a simple timeline click, not a drag. */
+export const TIMELINE_CLICK_DRAG_THRESHOLD_PX = 3;
+
+export function isTimelineClick(
+  startX: number,
+  currentX: number,
+  thresholdPx: number = TIMELINE_CLICK_DRAG_THRESHOLD_PX,
+): boolean {
+  return Math.abs(currentX - startX) <= Math.max(0, thresholdPx);
+}
+
 
 /**
  * Resolves the clip that a keyboard split (ACT-11) should target at the playhead.
