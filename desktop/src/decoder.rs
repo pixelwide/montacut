@@ -1160,15 +1160,44 @@ pub fn load_wav_pcm_f32_stereo(wav_path: &Path) -> Result<(u32, Vec<f32>), Strin
     }
 
     let raw = data_slice.ok_or_else(|| "missing WAV data chunk".to_string())?;
-    if bits_per_sample != 16 || channels != 2 {
+    if !matches!(bits_per_sample, 16 | 24) || !matches!(channels, 1 | 2) {
         return Err(format!(
             "unexpected WAV format channels={channels} bits={bits_per_sample}"
         ));
     }
-    let mut out = Vec::with_capacity(raw.len() / 2);
-    for c in raw.chunks_exact(2) {
-        let s = i16::from_le_bytes([c[0], c[1]]);
-        out.push((s as f32) / 32768.0);
+    let bytes_per_sample = (bits_per_sample / 8) as usize;
+    let frame_bytes = bytes_per_sample * channels as usize;
+    if frame_bytes == 0 || raw.len() < frame_bytes {
+        return Err(format!(
+            "unexpected WAV format channels={channels} bits={bits_per_sample}"
+        ));
+    }
+    let frames = raw.len() / frame_bytes;
+    let mut out = Vec::with_capacity(frames * 2);
+    for frame in raw.chunks_exact(frame_bytes) {
+        let mut left = 0.0_f32;
+        let mut right = 0.0_f32;
+        for ch_idx in 0..channels as usize {
+            let off = ch_idx * bytes_per_sample;
+            let sample = if bits_per_sample == 16 {
+                let s = i16::from_le_bytes([frame[off], frame[off + 1]]);
+                (s as f32) / 32768.0
+            } else {
+                let v = (frame[off] as i32)
+                    | ((frame[off + 1] as i32) << 8)
+                    | ((frame[off + 2] as i32) << 16);
+                let s = if v & 0x80_0000 != 0 { v - 0x100_0000 } else { v };
+                (s as f32) / 8_388_608.0
+            };
+            if ch_idx == 0 {
+                left = sample;
+                right = sample;
+            } else {
+                right = sample;
+            }
+        }
+        out.push(left);
+        out.push(right);
     }
     Ok((sample_rate, out))
 }
@@ -1860,6 +1889,76 @@ mod tests {
             .render_timeline_frame(&project, 60, scrub_flags)
             .expect("image scrub frame 60");
         assert_eq!(s60.data, f0.data, "scrub and sequential image frames must match");
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn write_pcm_wav(path: &Path, sample_rate: u32, channels: u16, bits: u16, samples: &[i32]) {
+        let bytes_per_sample = (bits / 8) as usize;
+        let mut data = Vec::with_capacity(samples.len() * bytes_per_sample);
+        for &s in samples {
+            match bits {
+                16 => data.extend_from_slice(&(s as i16).to_le_bytes()),
+                24 => {
+                    let b = (s as i32).to_le_bytes();
+                    data.extend_from_slice(&b[0..3]);
+                }
+                _ => unreachable!(),
+            }
+        }
+        let mut wav = Vec::with_capacity(44 + data.len());
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&((36 + data.len()) as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&channels.to_le_bytes());
+        wav.extend_from_slice(&sample_rate.to_le_bytes());
+        wav.extend_from_slice(&(sample_rate * channels as u32 * bytes_per_sample as u32).to_le_bytes());
+        wav.extend_from_slice(&((channels as u16) * bits / 8).to_le_bytes());
+        wav.extend_from_slice(&bits.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(&data);
+        std::fs::write(path, wav).unwrap();
+    }
+
+    #[test]
+    fn load_wav_pcm_supports_24bit_stereo_and_16bit_mono_for_preview_audio() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_wav_loader_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+
+        // 24-bit stereo master (matches mv-test-media/master.wav).
+        let stereo24 = base.join("master24.wav");
+        write_pcm_wav(
+            &stereo24,
+            48_000,
+            2,
+            24,
+            &[1_048_576, -524_288, 4_194_304, -2_097_152],
+        );
+        let (sr, pcm) = load_wav_pcm_f32_stereo(&stereo24).expect("24-bit stereo must load");
+        assert_eq!(sr, 48_000);
+        assert_eq!(pcm.len(), 4);
+        assert!((pcm[0] - 0.125).abs() < 1e-5);
+        assert!((pcm[1] + 0.0625).abs() < 1e-5);
+        assert!((pcm[2] - 0.5).abs() < 1e-5);
+        assert!((pcm[3] + 0.25).abs() < 1e-5);
+
+        // 16-bit mono preview mix must be duplicated to stereo, not rejected.
+        let mono16 = base.join("mix_mono16.wav");
+        write_pcm_wav(&mono16, 48_000, 1, 16, &[16384, -8192]);
+        let (sr, pcm) = load_wav_pcm_f32_stereo(&mono16).expect("16-bit mono must load");
+        assert_eq!(sr, 48_000);
+        assert_eq!(pcm.len(), 4);
+        assert!((pcm[0] - 0.5).abs() < 1e-5);
+        assert!((pcm[1] - 0.5).abs() < 1e-5);
+        assert!((pcm[2] + 0.25).abs() < 1e-5);
+        assert!((pcm[3] + 0.25).abs() < 1e-5);
 
         let _ = std::fs::remove_dir_all(&base);
     }

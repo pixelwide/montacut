@@ -1,3 +1,66 @@
+# 몬타컷 미리보기 재생 사운드 무음 수정 보고서 (2026-12-22)
+
+- 작업: 맥2 전용 / 브랜치 `fix/monta-preview-audio-silent` / 기준 main `dcb23a5` (6986b67 이후, main 직접 수정·push 없음)
+- 작업 위치: `~/cb-work/monta-preview-audio-silent` / 테스트 소재: `~/cb-work/mv-test-media/`만 사용
+- 산출물: `desktop/src/decoder.rs`, `desktop/src/render_host.rs`, `REPORT.md`
+- 원시 증거: `evidence/baseline-*.json`, `evidence/fixed-*.json`, `evidence/fixed-e2e.json`, `evidence/fixed-signal-summary.json`
+
+## 1. 재현: 마스터 단독과 마스터+가이드 모두 실제 재생 PCM 무음
+
+기준 바이너리(`dcb23a5`, 6986b67과 `render_host.rs` 동일)로 `~/cb-work/mv-test-media/`의 `master.wav`(48kHz·24-bit stereo, 180.76s)와 `clips/part-167/` MP4 1개를 사용해 1초 프로젝트 2종을 만들었다.
+
+| 프로젝트 | resolve_preview_audio_wav 결과 | WAV 포맷 | 재생 로더 결과 | 실제 AudioPlayer PCM |
+|---|---|---|---|---|
+| `master_only` (비디오+마스터 오디오) | `master.wav` 직접 반환 | 48kHz·24-bit stereo | **실패** `unexpected WAV format channels=2 bits=24` | 0 프레임 → `silent_default` |
+| `master_guide_normal` (마스터 + 일반 BGM + 가이드) | `cache/preview_mix/mix_*.wav` | 48kHz·16-bit **mono** | **실패** `unexpected WAV format channels=1 bits=16` | 0 프레임 → `silent_default` |
+
+- `swap_audio_player_for_project`와 초기 `ServerState::build`는 `load_wav_pcm_f32_stereo` 실패 시 조용히 `silent_default`(1초 무음 버퍼)로 폴백하므로, 마스터/일반 오디오까지 전부 무음이 된다.
+- 가이드가 있는 프로젝트는 0cc6def 이후 미리보기 믹스 경로로 진입하는데, 믹스 WAV 자체는 신호가 있었다(파일 RMS 0.1489, peak 0.7227). 그러나 믹스를 **mono 16-bit**로 써서 재생 로더가 거부했다.
+- 가이드가 없어도 `~/cb-work/mv-test-media/master.wav`가 24-bit PCM이라 로더가 거부했다. 즉 원인은 "가이드 제외"가 아니라 **미리보기 WAV 생성/로더 포맷 불일치**였다. 0cc6def 이전에는 가이드가 있으면 마스터 WAV를 직접 썼지만, 이후 가이드 포함 믹스를 거치며 mono WAV가 재생 경로에 들어왔다.
+
+## 2. 수정: 미리보기=마스터·일반·가이드, 출력=가이드 제외로 통일
+
+- `desktop/src/decoder.rs` `load_wav_pcm_f32_stereo`: 16/24-bit PCM, mono/stereo WAV를 모두 재생용 stereo f32 PCM으로 디코드. mono는 L/R 복제, 24-bit는 부호 확장해 정규화. 24-bit 마스터 직접 재생과 mono 믹스 모두 로더에서 수용.
+- `desktop/src/render_host.rs` `resolve_preview_audio_wav`:
+  - 미리보기 믹스 WAV를 16-bit **stereo** 인터리브 PCM으로 기록(`stereo_wav_bytes_i16`).
+  - 미리보기 믹스 자산 선택에서 `output_policy.allowed_audio_roles` 필터를 제거해 일반 오디오가 미리보기에서 과도하게 제외되지 않게 함.
+  - 미리보기 트랙 규칙은 마스터·일반 오디오(export_enabled·비뮤트) + 가이드 트랙/가이드 역할 자산 포함으로 유지.
+- 출력은 기존 `build_render_recipe`/`build_render_plan` 규칙 그대로 가이드 트랙·가이드 역할 자산을 자동 제외하고 마스터·일반 오디오는 유지한다.
+- GUI 재생·API 재생 모두 `swap_audio_player_for_project` → `resolve_preview_audio_wav` → `load_wav_pcm_f32_stereo` 경로를 공유하고, 출력 API/레시피는 `build_render_recipe`를 공유하므로 세 경로 규칙이 동일하다.
+
+## 3. 회귀 테스트와 실제 신호 증거
+
+### 3.1 코드 회귀 테스트
+- `decoder::tests::load_wav_pcm_supports_24bit_stereo_and_16bit_mono_for_preview_audio`: 24-bit stereo 마스터와 16-bit mono 믹스를 로더가 수용하고 값이 보존됨.
+- `render_host::tests::preview_mix_includes_master_normal_and_guide_and_loader_accepts_stereo`:
+  - 미리보기 믹스에 마스터 440Hz + 일반 BGM 660Hz + 가이드 880Hz가 모두 존재(Goertzel > 0.02).
+  - 믹스 WAV가 stereo이고 재생 로더로 1,440,000프레임 로드되며 RMS/peak > 0.
+  - 출력 레시피 `assets`에 master·bgm 포함, vocal(가이드) 미포함 / `mix_graph`에 master·bgm 트랙 포함, guide 트랙 미포함.
+
+### 3.2 실제 소재 신호 측정 (`~/cb-work/mv-test-media/`)
+| 측정 | 기준(무음) | 수정 후 |
+|---|---|---|
+| master_only 로더 | 실패(channels=2 bits=24), 0프레임 | 성공, 8,676,480프레임, RMS 0.146234, peak 0.891632 |
+| master_guide_normal 로더 | 실패(channels=1 bits=16), 0프레임 | 성공, 48,000프레임, RMS 0.148915, peak 0.722656 |
+| 미리보기 믹스 파일 | mono 16-bit | stereo 16-bit, 48kHz, 48,000프레임 |
+| 출력 WAV 첫 1초 | - | RMS 0.128385 (마스터 대비 0.7524 = 마스터 -6dB + BGM -12dB 기대값 0.7524와 정확히 일치) |
+| 미리보기 믹스 첫 1초 | - | RMS 0.148915 (마스터 대비 0.8727, 마스터 -6dB + BGM -12dB + 가이드 -18dB 기대값 0.8783과 일치 → 가이드 포함) |
+| 출력 레시피 | - | assets `[ast_bgm, ast_master, ast_video]`, mix_graph `[trk_a_bgm, trk_a_master]`, guide 누출 0 |
+| 재생 API | - | `running=true`, `error=null`, 400ms 후 playhead 9프레임 전진 |
+| 출력 렌더 API | - | `ok=true`, 1초 MP4/WAV 실제 생성(1,206ms), 오류 0 |
+
+## 4. 전수 테스트·게이트
+
+- `npm run check`: **0 errors**, 기존 경고 10.
+- `npx vitest run src`: **148 passed / 0 failed** (23 files).
+- `node --test "tests/**/*.test.mjs" "scripts/**/*.test.mjs"`: **13,413 passed / 0 failed**.
+- `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **58 passed / 0 failed** (lib 41 + platform_seam 7 + range_host 3 + u12_integration 7).
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: **169 passed / 0 failed** (52 test binaries, doc-tests 포함).
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **32Gi**(≥6Gi), `/Volumes/montacut-vol` 여유 **7.9Gi**.
+
+---
+
 # 몬타컷 Cmd+Z·Cmd+Q 무반응 재현·최소 수정 보고서 (아스트라31 p15, 2026-12-22)
 
 - 작업: 맥2 전용 / 브랜치 `fix/monta-cmdz-cmdq` / 기준 원격 main `6986b67ccdcedea2094d4adcde051505231af01d` (main 직접 수정·push 없음)
