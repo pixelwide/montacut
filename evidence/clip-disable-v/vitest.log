@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-clip-disable-v
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  01:40:24
+   Duration  5.78s (tests 67%, transform 19%, import 13%, worker 2%)
+
+    Isolate  26 workers spawned · ~246ms startup each (spawn + environment, per file)
+             at least ~465ms faster with isolate: false — reuses workers across files instead of one per file
+
