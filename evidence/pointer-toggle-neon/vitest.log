@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 ~/cb-work/monta-pointer-toggle-neon
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  19:42:27
+   Duration  3.21s (tests 89%, import 5%, transform 4%, worker 2%)
+

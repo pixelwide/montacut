@@ -52,8 +52,10 @@ test('timeline toolbar uses icon buttons with aria-labels for tools, snap, and z
   assert.match(tl, /aria-label="클립 높이"/);
   assert.match(tl, /function trackKindLabel/);
   assert.ok(tl.includes("audio_master: '오디오'"));
-  assert.ok(tl.includes("출력 {track.export_enabled ? 'ON' : 'OFF'}"));
-  assert.ok(tl.includes("자석 {track.magnetic_mode ? 'ON' : 'OFF'}"));
+  // Neon §2-3 / M-03: track header toggles are icon buttons with tooltip + aria state.
+  assert.match(tl, /data-testid=\{`track-export-toggle-\$\{track\.track_id\}`\}[\s\S]*?<EditorIcon name="export"/);
+  assert.match(tl, /data-testid=\{`track-magnetic-toggle-\$\{track\.track_id\}`\}[\s\S]*?<EditorIcon name="magnet"/);
+  assert.ok(tl.includes('aria-label={`트랙 마그네틱 모드 ${track.magnetic_mode ? \'켜짐\' : \'꺼짐\'}`}'));
   assert.ok(!tl.includes('Export ON'));
   assert.ok(!tl.includes('Mag OFF'));
 });
