@@ -1,0 +1,911 @@
+{
+  "generatedAt": "2026-12-23T07:28:48.861Z",
+  "build": {
+    "gitCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+    "binaryPath": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+    "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+    "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f"
+  },
+  "language": {
+    "default": "ko",
+    "note": "f1cf395 기준본은 언어 선택 통합(c224644a) 이전이므로 UI/문서 언어는 한국어(ko) 고정"
+  },
+  "shots": [
+    {
+      "file": "b00-main-initial-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b00-main-initial-1480x920.png",
+      "bytes": 159367,
+      "sha256": "543fa7ea7203d346c1409b6e792341dc9d7b8fe90152dd10a2637ee372d11fa5",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "초기 메인 편집기 (1480x920, ko)",
+      "capturedAt": "2026-12-23T07:28:57.283Z"
+    },
+    {
+      "file": "b03-01-before-move-00.png",
+      "path": "evidence/astra41-neon-evidence/b03-01-before-move-00.png",
+      "bytes": 334638,
+      "sha256": "b6d58ab2bad9e973e0be69574fecc7033231254e9cb03e178abf2e091d73b894",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 전 연속 프레임 1/3 (프레임 24)",
+      "capturedAt": "2026-12-23T07:29:00.580Z"
+    },
+    {
+      "file": "b03-01-before-move-01.png",
+      "path": "evidence/astra41-neon-evidence/b03-01-before-move-01.png",
+      "bytes": 334593,
+      "sha256": "dfca64e9f1d8a098e0529a9e14c8989d58619a1065c9262c3cb410138af5cad7",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 전 연속 프레임 2/3 (프레임 24)",
+      "capturedAt": "2026-12-23T07:29:00.868Z"
+    },
+    {
+      "file": "b03-01-before-move-02.png",
+      "path": "evidence/astra41-neon-evidence/b03-01-before-move-02.png",
+      "bytes": 334593,
+      "sha256": "dfca64e9f1d8a098e0529a9e14c8989d58619a1065c9262c3cb410138af5cad7",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 전 연속 프레임 3/3 (프레임 24)",
+      "capturedAt": "2026-12-23T07:29:01.148Z"
+    },
+    {
+      "file": "b03-02-after-move-00.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-00.png",
+      "bytes": 182299,
+      "sha256": "6ecaab71dc83bd015b76d32c8cb3d27fcbf85f53f105f2f986eba7418224cb02",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 1/12",
+      "capturedAt": "2026-12-23T07:29:04.299Z"
+    },
+    {
+      "file": "b03-02-after-move-01.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-01.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 2/12",
+      "capturedAt": "2026-12-23T07:29:04.549Z"
+    },
+    {
+      "file": "b03-02-after-move-02.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-02.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 3/12",
+      "capturedAt": "2026-12-23T07:29:04.797Z"
+    },
+    {
+      "file": "b03-02-after-move-03.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-03.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 4/12",
+      "capturedAt": "2026-12-23T07:29:05.042Z"
+    },
+    {
+      "file": "b03-02-after-move-04.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-04.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 5/12",
+      "capturedAt": "2026-12-23T07:29:05.296Z"
+    },
+    {
+      "file": "b03-02-after-move-05.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-05.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 6/12",
+      "capturedAt": "2026-12-23T07:29:05.540Z"
+    },
+    {
+      "file": "b03-02-after-move-06.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-06.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 7/12",
+      "capturedAt": "2026-12-23T07:29:05.791Z"
+    },
+    {
+      "file": "b03-02-after-move-07.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-07.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 8/12",
+      "capturedAt": "2026-12-23T07:29:06.049Z"
+    },
+    {
+      "file": "b03-02-after-move-08.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-08.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 9/12",
+      "capturedAt": "2026-12-23T07:29:06.298Z"
+    },
+    {
+      "file": "b03-02-after-move-09.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-09.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 10/12",
+      "capturedAt": "2026-12-23T07:29:06.548Z"
+    },
+    {
+      "file": "b03-02-after-move-10.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-10.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 11/12",
+      "capturedAt": "2026-12-23T07:29:06.799Z"
+    },
+    {
+      "file": "b03-02-after-move-11.png",
+      "path": "evidence/astra41-neon-evidence/b03-02-after-move-11.png",
+      "bytes": 335615,
+      "sha256": "3cd4d27c5cf5f3d9f8b22139909e72c7d9f056fdec0b60c881c8c3f60720239b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 직후 연속 프레임 12/12",
+      "capturedAt": "2026-12-23T07:29:07.047Z"
+    },
+    {
+      "file": "b03-03-play-resume-00.png",
+      "path": "evidence/astra41-neon-evidence/b03-03-play-resume-00.png",
+      "bytes": 183829,
+      "sha256": "f00b592a422739846dd7bcd6a12f8a27226aa6ea55c118fd93e215b40cc7ae53",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 후 재생 재개 연속 프레임 1/7",
+      "capturedAt": "2026-12-23T07:29:07.465Z"
+    },
+    {
+      "file": "b03-03-play-resume-01.png",
+      "path": "evidence/astra41-neon-evidence/b03-03-play-resume-01.png",
+      "bytes": 183932,
+      "sha256": "2fc513c2a35a82351c1dbc35d85f61561a57d59bca12fccb31d51cafa1754546",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 후 재생 재개 연속 프레임 2/7",
+      "capturedAt": "2026-12-23T07:29:07.734Z"
+    },
+    {
+      "file": "b03-03-play-resume-02.png",
+      "path": "evidence/astra41-neon-evidence/b03-03-play-resume-02.png",
+      "bytes": 183836,
+      "sha256": "f7044f72ad055a727288cd8bb7566de7253bc50a7893db85309e2a55f2ff33b5",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 후 재생 재개 연속 프레임 3/7",
+      "capturedAt": "2026-12-23T07:29:08.033Z"
+    },
+    {
+      "file": "b03-03-play-resume-03.png",
+      "path": "evidence/astra41-neon-evidence/b03-03-play-resume-03.png",
+      "bytes": 184168,
+      "sha256": "dcec160ccce94f83ea01e26a857de8f3a8c64cf1f2881cc41ef35c42f4320b26",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 후 재생 재개 연속 프레임 4/7",
+      "capturedAt": "2026-12-23T07:29:08.298Z"
+    },
+    {
+      "file": "b03-03-play-resume-04.png",
+      "path": "evidence/astra41-neon-evidence/b03-03-play-resume-04.png",
+      "bytes": 184135,
+      "sha256": "df71f97f9231be7d1f5fffafe835f8cd20943fac97897f2be007a4006574f9ac",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 후 재생 재개 연속 프레임 5/7",
+      "capturedAt": "2026-12-23T07:29:08.568Z"
+    },
+    {
+      "file": "b03-03-play-resume-05.png",
+      "path": "evidence/astra41-neon-evidence/b03-03-play-resume-05.png",
+      "bytes": 184253,
+      "sha256": "497e91b1da5044e377391af1d3f68f7bdeb8d0f4d91a79e1b473739f658ae9df",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 후 재생 재개 연속 프레임 6/7",
+      "capturedAt": "2026-12-23T07:29:08.866Z"
+    },
+    {
+      "file": "b03-03-play-resume-06.png",
+      "path": "evidence/astra41-neon-evidence/b03-03-play-resume-06.png",
+      "bytes": 339838,
+      "sha256": "42211a2df48ae36fb7e82a2e88694a6a308637935a38641b9929f0f48fad86a9",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-03 이동 후 재생 재개 연속 프레임 7/7",
+      "capturedAt": "2026-12-23T07:29:09.190Z"
+    },
+    {
+      "file": "b02-01-replace-area-full-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b02-01-replace-area-full-1480x920.png",
+      "bytes": 338094,
+      "sha256": "626f216abe4ba6960b6f42b8ff2f6afbe163191b9555278a4cf0bbf88d1f71b4",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-02 교체 버튼 주변 전체 영역 (전체 화면)",
+      "capturedAt": "2026-12-23T07:29:09.972Z"
+    },
+    {
+      "file": "b02-02-timeline-range-hint-crop.png",
+      "path": "evidence/astra41-neon-evidence/b02-02-timeline-range-hint-crop.png",
+      "bytes": 30735,
+      "sha256": "e2cc4c871fa4e143b8d4bda74cecb2e863354e290ca3a68b3d76f26fc0abadf3",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-02 타임라인 안내 문구/교체 충돌 영역 (crop 0,428 1480x179)",
+      "capturedAt": "2026-12-23T07:29:10.047Z"
+    },
+    {
+      "file": "b02-03-source-inspector-crop.png",
+      "path": "evidence/astra41-neon-evidence/b02-03-source-inspector-crop.png",
+      "bytes": 24644,
+      "sha256": "0c483c02c485c6a3cfbf8290d758bb25c9910116d2a3d46598584fcbb0b9ebe4",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-02 소스 인스펙터 교체 버튼 영역 (crop 2,272 275x180)",
+      "capturedAt": "2026-12-23T07:29:10.113Z"
+    },
+    {
+      "file": "b02-03b-inspector-replace-crop.png",
+      "path": "evidence/astra41-neon-evidence/b02-03b-inspector-replace-crop.png",
+      "bytes": 5006,
+      "sha256": "74deb1805fbaef7ccdd9364b67f0ef586da62468e992c8fee87f401d320f070e",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-02 인스펙터 교체 버튼 영역 (crop 1150,281 212x84)",
+      "capturedAt": "2026-12-23T07:29:10.157Z"
+    },
+    {
+      "file": "b02-04-context-menu-open-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b02-04-context-menu-open-1480x920.png",
+      "bytes": 342388,
+      "sha256": "30f20d2c98cddc44c6611d4216de85e422118568eb12d897a004899d75cd6063",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-02 클립 우클릭 컨텍스트 메뉴 (교체 항목)",
+      "capturedAt": "2026-12-23T07:29:10.487Z"
+    },
+    {
+      "file": "b02-05-after-context-replace-click-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b02-05-after-context-replace-click-1480x920.png",
+      "bytes": 335597,
+      "sha256": "2b433f788753e34fc440f75b1b880a60604118aa7c03241fbb26a700daee0b68",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-02 컨텍스트 메뉴 교체 실제 클릭 결과",
+      "capturedAt": "2026-12-23T07:29:11.139Z"
+    },
+    {
+      "file": "b02-06-after-inspector-replace-click-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b02-06-after-inspector-replace-click-1480x920.png",
+      "bytes": 327649,
+      "sha256": "2260400ddbaf53933864c1b47d8405c014e8869eff60a84674a2851b340e37ad",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-02 인스펙터 교체 버튼 실제 클릭 결과",
+      "capturedAt": "2026-12-23T07:29:15.203Z"
+    },
+    {
+      "file": "b05-01-normal-output-state-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b05-01-normal-output-state-1480x920.png",
+      "bytes": 327164,
+      "sha256": "7d02c7b663255aad874754123b41bb9591bbafae62080b4e2422b56bfa970a26",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-05 정상 프로젝트 출력 버튼/배지 상태",
+      "capturedAt": "2026-12-23T07:29:18.138Z"
+    },
+    {
+      "file": "b05-01b-normal-header-crop.png",
+      "path": "evidence/astra41-neon-evidence/b05-01b-normal-header-crop.png",
+      "bytes": 7494,
+      "sha256": "018cf676b7a1187bd21b8d7717e61ea66ec0fe9ce6a94355a7a9e9e2faa3896e",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-05 정상 프로젝트 헤더/출력 버튼 영역 (crop 10,8 510x24)",
+      "capturedAt": "2026-12-23T07:29:18.191Z"
+    },
+    {
+      "file": "b04-01-modal-idle-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b04-01-modal-idle-1480x920.png",
+      "bytes": 203521,
+      "sha256": "c05fad5f372d888bfafcccbbc8b1be956b0dcec618189585a93b28c6798fa9cc",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 모달 전체 (1480x920, idle)",
+      "capturedAt": "2026-12-23T07:29:18.681Z"
+    },
+    {
+      "file": "b04-01b-modal-idle-crop.png",
+      "path": "evidence/astra41-neon-evidence/b04-01b-modal-idle-crop.png",
+      "bytes": 57838,
+      "sha256": "7c577f4d9034ed09266e46d20f5a3549f63d904a3551030d7f847d6818b27544",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 모달 크롭 (idle) (crop 290,140 900x639)",
+      "capturedAt": "2026-12-23T07:29:18.780Z"
+    },
+    {
+      "file": "b04-02-modal-qa-expanded-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b04-02-modal-qa-expanded-1480x920.png",
+      "bytes": 209904,
+      "sha256": "9aa439596f1ad46e0caf7a4b2ed95c9f3099a4449e228a0b6623b3cb2dad446b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 고급 QA 펼친 상태",
+      "capturedAt": "2026-12-23T07:29:19.104Z"
+    },
+    {
+      "file": "b04-03-error-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b04-03-error-1480x920.png",
+      "bytes": 207791,
+      "sha256": "185263f15016281bbe91758b395ccc2ea33316785a25a8e11775d85c22a0d5c6",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 오류 화면",
+      "capturedAt": "2026-12-23T07:29:19.930Z"
+    },
+    {
+      "file": "b04-04-running-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b04-04-running-1480x920.png",
+      "bytes": 204887,
+      "sha256": "27ca0967fb05a11dfb9402443921fd745cce296c17c6c6ddb9d672531334fdf1",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 진행 중 화면",
+      "capturedAt": "2026-12-23T07:29:21.180Z"
+    },
+    {
+      "file": "b04-05-success-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b04-05-success-1480x920.png",
+      "bytes": 222316,
+      "sha256": "89729c4097285c84118c41732ba090d59779d96142418ef37bc06e0cdfbaf674",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 완료/결과 화면 (1480x920)",
+      "capturedAt": "2026-12-23T07:29:29.706Z"
+    },
+    {
+      "file": "b04-05b-result-crop-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b04-05b-result-crop-1480x920.png",
+      "bytes": 66236,
+      "sha256": "f2553972ad6f0f0f13619a6dff3342190c041e7b354a942ecd0d61aa19b553e3",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 결과 카드 크롭 (1480x920) (crop 315,231 850x485)",
+      "capturedAt": "2026-12-23T07:29:29.775Z"
+    },
+    {
+      "file": "b04-06-success-qa-expanded-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b04-06-success-qa-expanded-1480x920.png",
+      "bytes": 258171,
+      "sha256": "30e9896566ae808149895769589445dfd58f1f951c906ccf2e6a7e11080cfd92",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 결과 QA 상세 펼침",
+      "capturedAt": "2026-12-23T07:29:30.118Z"
+    },
+    {
+      "file": "b04-07-success-min-900x700.png",
+      "path": "evidence/astra41-neon-evidence/b04-07-success-min-900x700.png",
+      "bytes": 119427,
+      "sha256": "7c55f2a46dcd872167028626a40b2baf084e994a69d0506529b50e8c811cf5f6",
+      "viewport": {
+        "width": 900,
+        "height": 700
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 완료 화면 @ 최소 지원 창 크기 900x700",
+      "capturedAt": "2026-12-23T07:29:30.978Z"
+    },
+    {
+      "file": "b04-07b-success-min-900x700-crop.png",
+      "path": "evidence/astra41-neon-evidence/b04-07b-success-min-900x700-crop.png",
+      "bytes": 75847,
+      "sha256": "7f1b8cd287fd49beaa4ad24f7574cd24ac16f955958fae11de8b9dfca105c9bc",
+      "viewport": {
+        "width": 900,
+        "height": 700
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 완료 모달 크롭 @ 900x700 (crop 27,42 846x616)",
+      "capturedAt": "2026-12-23T07:29:31.043Z"
+    },
+    {
+      "file": "b04-08-idle-min-900x700.png",
+      "path": "evidence/astra41-neon-evidence/b04-08-idle-min-900x700.png",
+      "bytes": 101946,
+      "sha256": "aa2715519484930945b75e7a8bf19eb481133785b54dcb701f0f66df5ea797b1",
+      "viewport": {
+        "width": 900,
+        "height": 700
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 모달 idle @ 최소 지원 창 크기 900x700",
+      "capturedAt": "2026-12-23T07:29:31.440Z"
+    },
+    {
+      "file": "b04-08b-idle-min-900x700-crop.png",
+      "path": "evidence/astra41-neon-evidence/b04-08b-idle-min-900x700-crop.png",
+      "bytes": 57164,
+      "sha256": "4c3ac4afdf8f80269007d1890849a612c2779545cdc52184d8e81560146b6e2e",
+      "viewport": {
+        "width": 900,
+        "height": 700
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-04 출력 모달 idle 크롭 @ 900x700 (crop 27,42 846x616)",
+      "capturedAt": "2026-12-23T07:29:31.506Z"
+    },
+    {
+      "file": "b01-01-before-save-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b01-01-before-save-1480x920.png",
+      "bytes": 328479,
+      "sha256": "abc88d60c1d01e7566f3d92a0f88cf2f3d78f4177ed6a42ac8bd78d9dbd7e8f1",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 저장 직전 동일 장면",
+      "capturedAt": "2026-12-23T07:29:32.173Z"
+    },
+    {
+      "file": "b01-01b-before-save-preview-crop.png",
+      "path": "evidence/astra41-neon-evidence/b01-01b-before-save-preview-crop.png",
+      "bytes": 147776,
+      "sha256": "b34c94f403c7710d3ec6ea7a3f5a24b8812aaeec2cda148b644ad236de31be1d",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 저장 직전 프리뷰 크롭 (crop 288,121 874x271)",
+      "capturedAt": "2026-12-23T07:29:32.253Z"
+    },
+    {
+      "file": "b01-02-after-save-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b01-02-after-save-1480x920.png",
+      "bytes": 330103,
+      "sha256": "f45a137bbf4396b3f25e23a205a8c990ff4b57bba3606fcb3457322b1e470a1e",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 저장 완료 직후",
+      "capturedAt": "2026-12-23T07:29:35.604Z"
+    },
+    {
+      "file": "b01-02b-after-save-preview-crop.png",
+      "path": "evidence/astra41-neon-evidence/b01-02b-after-save-preview-crop.png",
+      "bytes": 147776,
+      "sha256": "b34c94f403c7710d3ec6ea7a3f5a24b8812aaeec2cda148b644ad236de31be1d",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 저장 완료 직후 프리뷰 크롭 (crop 288,121 874x271)",
+      "capturedAt": "2026-12-23T07:29:35.686Z"
+    },
+    {
+      "file": "b01-03-resumed-skeleton-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b01-03-resumed-skeleton-1480x920.png",
+      "bytes": 269167,
+      "sha256": "f9207a3535770a81faec78de80870c58546124b8c72c02fd5044ed58cb809580",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 앱 재실행/프로젝트 재개 중 스켈레톤",
+      "capturedAt": "2026-12-23T07:29:46.062Z"
+    },
+    {
+      "file": "b01-04-resumed-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b01-04-resumed-1480x920.png",
+      "bytes": 302609,
+      "sha256": "78bfd1716458b31966479c734128089de13e7ab093322188f3a573614d85d9bf",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 앱 재실행·프로젝트 재개 직후 동일 장면",
+      "capturedAt": "2026-12-23T07:29:50.585Z"
+    },
+    {
+      "file": "b01-04b-resumed-preview-crop.png",
+      "path": "evidence/astra41-neon-evidence/b01-04b-resumed-preview-crop.png",
+      "bytes": 139649,
+      "sha256": "95e8b12fa2a816994afea803148b99a98547e268513cefc5a0809444d7d1ccf1",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 재개 직후 프리뷰 크롭 (crop 288,121 874x271)",
+      "capturedAt": "2026-12-23T07:29:50.661Z"
+    },
+    {
+      "file": "b01-05-resumed-first-paint-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b01-05-resumed-first-paint-1480x920.png",
+      "bytes": 5984,
+      "sha256": "8909e5c34ba469d08a879ed72df8eae3b82d8c3d2a2d9c2113751d067e0d2b20",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-01 앱 재실행 첫 페인트(다크)",
+      "capturedAt": "2026-12-23T07:29:54.754Z"
+    },
+    {
+      "file": "b05-02-empty-project-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b05-02-empty-project-1480x920.png",
+      "bytes": 101715,
+      "sha256": "727b7c7449d6d335cbf5c8fabb27ca1a2a841fb3e20456def277ee5cb4070b2d",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-05 빈 프로젝트 메인 화면",
+      "capturedAt": "2026-12-23T07:29:57.246Z"
+    },
+    {
+      "file": "b05-02b-empty-header-crop.png",
+      "path": "evidence/astra41-neon-evidence/b05-02b-empty-header-crop.png",
+      "bytes": 7264,
+      "sha256": "111df5e0dc53facbc343c2d10ee274e6d14d6beffd42647a871247c4ade89449",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-05 빈 프로젝트 헤더/출력 버튼 영역 (crop 10,8 455x24)",
+      "capturedAt": "2026-12-23T07:29:57.299Z"
+    },
+    {
+      "file": "b05-03-empty-export-modal-1480x920.png",
+      "path": "evidence/astra41-neon-evidence/b05-03-empty-export-modal-1480x920.png",
+      "bytes": 153264,
+      "sha256": "99bc1ecfc12bcd80e01ece210e0a4222b60bbc1de1492565a1060cf169a78e26",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-05 빈 프로젝트 출력 모달",
+      "capturedAt": "2026-12-23T07:29:57.746Z"
+    },
+    {
+      "file": "b05-03b-empty-export-modal-crop.png",
+      "path": "evidence/astra41-neon-evidence/b05-03b-empty-export-modal-crop.png",
+      "bytes": 61496,
+      "sha256": "7e45efab26a0bcf4c58e2c9c4dc18a9cb0434f6d18e1637bd8716e1e4704be44",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "language": "ko",
+      "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+      "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+      "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+      "note": "B-05 빈 프로젝트 출력 모달 크롭 (crop 290,125 900x669)",
+      "capturedAt": "2026-12-23T07:29:57.822Z"
+    }
+  ]
+}

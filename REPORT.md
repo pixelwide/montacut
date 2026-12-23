@@ -1,3 +1,151 @@
+# 몬타컷 아스트라41 Neon B-01~05 실앱 증거 확보 보고서 (p23, 맥2)
+
+- 작업 위치: `~/cb-work/monta-astra41-neon-evidence`
+- 브랜치: `feat/monta-astra41-neon-evidence` (main 직접 수정·병합·push 없음)
+- 기준본: `pixelwide/montacut` main `f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b` (언어 통합 `c224644a` 병합 전 기준본)
+- 빌드 기록
+  - git commit: `f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b`
+  - 실행 바이너리 `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd`
+  - 웹 빌드 `dist/web/index.html` SHA-256 `b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f`
+- 언어: `ko` 고정. 기준본 `f1cf395`는 언어 선택 통합 이전이므로 UI/문서 언어는 한국어이며, 각 캡처의 언어·빌드 SHA·창 크기는 `evidence/astra41-neon-evidence/shots-manifest.json`에 샷별로 기록했다.
+- 창 크기: 기본 `1480×920`, 최소 지원 창 크기 검증 `900×700`(p13/p20 레이아웃 회귀 기준, 1280×720보다 작은 크기).
+- 실제 앱 화면: 기준본 `dist/web`을 `montacut_desktop --headless-server`로 기동하고 Chromium CDP로 실제 UI를 조작·캡처했다. 동작 항목(이동·교체·재생·출력·저장·재개)은 정지 캡처만으로 판정하지 않고 연속 프레임/스크린캐스트와 DOM·API 상태를 함께 기록했다.
+- 디자인 PASS/재작업 최종 판정은 Neon이 한다. 이 단위에서는 방향을 확정하지 않았고 신규 디자인 확장·후속 단위(포인터·인스펙터·아이콘·Unit4, hold)도 건드리지 않았다.
+
+## 1. Neon 재검수 패키지 위치
+
+- 패키지 루트: `~/cb-work/monta-astra41-neon-evidence/evidence/astra41-neon-evidence/`
+- 보고서: `~/cb-work/monta-astra41-neon-evidence/REPORT.md`
+- 원시 결과: `evidence/astra41-neon-evidence/verification.json`, `shots-manifest.json`
+- B-03 연속 스크린캐스트: `evidence/astra41-neon-evidence/b03-screencast.json`(+ 재현 1차 `b03-screencast-run1.json`), `b03-continuous-recording.mp4`, `b03-screencast-frames/frame-*.jpg`
+- 재현 스크립트: `evidence/astra41-neon-evidence/verify.mjs`, `evidence/astra41-neon-evidence/b03-screencast.mjs`
+- 빌드/산출물 SHA: `evidence/astra41-neon-evidence/binary-sha256.txt`
+- 출력물 사본: `evidence/astra41-neon-evidence/output/sw_bitexact_a.mp4`
+
+## 2. 증거 파일 경로 목록
+
+모든 샷의 빌드 SHA·창 크기·언어·파일 SHA-256은 `evidence/astra41-neon-evidence/shots-manifest.json`에 있다.
+
+### 공통
+- `evidence/astra41-neon-evidence/b00-main-initial-1480x920.png`
+- `evidence/astra41-neon-evidence/shots-manifest.json`
+- `evidence/astra41-neon-evidence/verification.json`
+- `evidence/astra41-neon-evidence/binary-sha256.txt`
+
+### B-01 재개 백지 (저장 직전 / 저장 / 재실행·재개 / 첫 페인트)
+- `evidence/astra41-neon-evidence/b01-01-before-save-1480x920.png`
+- `evidence/astra41-neon-evidence/b01-01b-before-save-preview-crop.png`
+- `evidence/astra41-neon-evidence/b01-02-after-save-1480x920.png`
+- `evidence/astra41-neon-evidence/b01-02b-after-save-preview-crop.png`
+- `evidence/astra41-neon-evidence/b01-03-resumed-skeleton-1480x920.png`
+- `evidence/astra41-neon-evidence/b01-04-resumed-1480x920.png`
+- `evidence/astra41-neon-evidence/b01-04b-resumed-preview-crop.png`
+- `evidence/astra41-neon-evidence/b01-05-resumed-first-paint-1480x920.png`
+
+### B-02 교체 버튼 충돌 (주변 전체 영역 / 실제 클릭 결과)
+- `evidence/astra41-neon-evidence/b02-01-replace-area-full-1480x920.png`
+- `evidence/astra41-neon-evidence/b02-02-timeline-range-hint-crop.png`
+- `evidence/astra41-neon-evidence/b02-03-source-inspector-crop.png`
+- `evidence/astra41-neon-evidence/b02-03b-inspector-replace-crop.png`
+- `evidence/astra41-neon-evidence/b02-04-context-menu-open-1480x920.png`
+- `evidence/astra41-neon-evidence/b02-05-after-context-replace-click-1480x920.png`
+- `evidence/astra41-neon-evidence/b02-06-after-inspector-replace-click-1480x920.png`
+
+### B-03 이동 후 프리뷰 블랙아웃 (이동 전 / 직후 / 재생 재개 연속)
+- `evidence/astra41-neon-evidence/b03-01-before-move-00.png` ~ `b03-01-before-move-02.png`
+- `evidence/astra41-neon-evidence/b03-02-after-move-00.png` ~ `b03-02-after-move-11.png`
+- `evidence/astra41-neon-evidence/b03-03-play-resume-00.png` ~ `b03-03-play-resume-06.png`
+- `evidence/astra41-neon-evidence/b03-continuous-recording.mp4`
+- `evidence/astra41-neon-evidence/b03-cont-before-move.png`
+- `evidence/astra41-neon-evidence/b03-cont-after-move-first.png`
+- `evidence/astra41-neon-evidence/b03-cont-after-move-black.png`
+- `evidence/astra41-neon-evidence/b03-cont-after-move-loaded.png`
+- `evidence/astra41-neon-evidence/b03-cont-playback-first.png`
+- `evidence/astra41-neon-evidence/b03-cont-playback-black.png`
+- `evidence/astra41-neon-evidence/b03-cont-playback-loaded.png`
+- `evidence/astra41-neon-evidence/b03-screencast.json`
+- `evidence/astra41-neon-evidence/b03-screencast-run1.json`
+- `evidence/astra41-neon-evidence/b03-screencast-frames/frame-*.jpg` (연속 프레임 원본)
+
+### B-04 출력 모달 잘림 + QA 로그 덤프 (전체 / 최소 창 / 진행·완료·오류)
+- `evidence/astra41-neon-evidence/b04-01-modal-idle-1480x920.png`
+- `evidence/astra41-neon-evidence/b04-01b-modal-idle-crop.png`
+- `evidence/astra41-neon-evidence/b04-02-modal-qa-expanded-1480x920.png`
+- `evidence/astra41-neon-evidence/b04-03-error-1480x920.png`
+- `evidence/astra41-neon-evidence/b04-04-running-1480x920.png`
+- `evidence/astra41-neon-evidence/b04-05-success-1480x920.png`
+- `evidence/astra41-neon-evidence/b04-05b-result-crop-1480x920.png`
+- `evidence/astra41-neon-evidence/b04-06-success-qa-expanded-1480x920.png`
+- `evidence/astra41-neon-evidence/b04-07-success-min-900x700.png`
+- `evidence/astra41-neon-evidence/b04-07b-success-min-900x700-crop.png`
+- `evidence/astra41-neon-evidence/b04-08-idle-min-900x700.png`
+- `evidence/astra41-neon-evidence/b04-08b-idle-min-900x700-crop.png`
+- `evidence/astra41-neon-evidence/output/sw_bitexact_a.mp4`
+
+### B-05 빈 프로젝트 출력 가능 오표시 (빈/정상 비교)
+- `evidence/astra41-neon-evidence/b05-01-normal-output-state-1480x920.png`
+- `evidence/astra41-neon-evidence/b05-01b-normal-header-crop.png`
+- `evidence/astra41-neon-evidence/b05-02-empty-project-1480x920.png`
+- `evidence/astra41-neon-evidence/b05-02b-empty-header-crop.png`
+- `evidence/astra41-neon-evidence/b05-03-empty-export-modal-1480x920.png`
+- `evidence/astra41-neon-evidence/b05-03b-empty-export-modal-crop.png`
+
+## 3. B-01~05별 관찰 결과
+
+### B-01 재개 백지
+- 저장 직전: rev=3, dirty=true, `stateHash=sha256:60a3f049…`, 플레이헤드 `F:00065`, 프리뷰 프레임 65 로드.
+- 저장 직후: `저장 완료`, dirty=false, 같은 `stateHash`, 자산 32·클립 3.
+- 재실행/재개: 첫 페인트 `rgb(11,15,23)`(html/body/#app), 스켈레톤 `마지막 작업을 불러오는 중…` 다크, 이후 에디터 정상 마운트, `로드 완료 · rev=3`, 자산 32·클립 3·프리뷰 로드, `stateHash` 동일. **백지 없음.**
+- 다만 재개 후 플레이헤드가 `F:00065 → F:00000`으로 초기화되어 프리뷰 프레임이 달라졌다. 저장 직전/재개 프리뷰 크롭 SSIM `0.6236`(PSNR 13.9). 프로젝트 데이터는 같지만 “저장 직전과 동일 장면”은 아니다(신규 후보 N-01).
+
+### B-02 교체 버튼 충돌
+- 플로팅 `replace-selected-btn` 없음, 소스 인스펙터는 미디어 풀 내부에 포함(`sourceContained=true`), 타임라인 `range-hint` 중앙 최상위 요소도 `range-hint`(충돌 0).
+- 실제 우클릭 컨텍스트 메뉴 → `선택 클립 교체 (동일길이)` 실제 클릭: 커밋 rev=2, 클립 자산 `ast_v_01`, 프리뷰 로드.
+- 인스펙터 `선택 클립 교체 (동일길이)` 실제 클릭: 커밋 rev=3, 클립 자산 `ast_v_00`, 프리뷰 로드.
+- 참고: 컨텍스트 메뉴 교체 직후 새 클립이 자동 선택되지 않아 인스펙터 교체 버튼을 쓰려면 클립을 한 번 선택해야 했다(차단은 아님).
+
+### B-03 이동 후 프리뷰 블랙아웃
+- 정지 연속 프레임(1480×920): 이동 전 프레임 25 비디오 표시(프리뷰 영역 스크린샷 휘도 61.33). 드래그/커밋 직후 첫 프레임은 블랙(13.89), 다음 프레임부터 비디오 복귀(60.72). 이동 커밋 rev=0→1, 클립 left `24px→0px`.
+- 연속 스크린캐스트(약 30fps, 2회 재현):
+  - 2차: 전체 58프레임 중 45프레임 블랙. 이동 전 13프레임 중 3프레임(드래그 중) 블랙, 이동 직후 3프레임 중 2프레임 블랙 후 로드, **재생 재개 구간 43프레임 중 40프레임 블랙**(최소 휘도 12.7).
+  - 1차: 전체 58프레임 중 46프레임 블랙. 재생 구간 42프레임 중 41프레임 블랙.
+  - 즉 이동 커밋 후 프리뷰는 약 0.07초 내 복귀하지만, 드래그 중/직후 순간 블랙이 남아 있고 **재생 재개 동안 프리뷰가 지속적으로 블랙**이다(재생 정지 후에야 로드). 연속 영상 `b03-continuous-recording.mp4`에 그대로 기록됨.
+
+### B-04 출력 모달 잘림 + QA 로그 덤프
+- 1480×920: 모달 900×639, 뷰포트 내. idle 본문 스크롤 없음(496=496), 고급 QA 기본 닫힘(높이 40). 오류 화면 `출력 실패` HTTP 400 + `다시 시도` 확인. 진행 화면 `출력 중`·진행 문구·`출력 취소` 확인.
+- 완료: 결과 카드 `231–716`, footer 상단 `736`(겹침 없음), 본문 스크롤 없음, QA 상세 기본 닫힘(높이 23), `재생`/`폴더 열기`/`경로 복사` 모두 뷰포트 내. 출력 파일 1,519,786 bytes, ffprobe MP4 h264 720×1280 24/1 150f + AAC 48kHz stereo, SHA-256 `c0a173d6…`.
+- 최소 지원 창 900×700: idle 모달 846×616, 뷰포트 내(본문 내부 스크롤 496>473, footer 하단 657). 완료 화면은 결과 카드 하단 `631`이 고정 footer 상단 `601`보다 **30px 아래로 겹침**(내용·버튼은 노출). 최소 창에서 결과 카드 하단 겹침 신규 후보 N-03.
+
+### B-05 빈 프로젝트 출력 가능 오표시
+- 정상 프로젝트: 헤더 `출력 가능`, 인스펙터 `출력 준비 PASS`, 모달 `출력 준비 완료`/PASS, 출력 실행 활성.
+- 빈 프로젝트: 헤더 `클립 없음`(ok 배지 없음), 인스펙터 게이트 `클립 없음`/EMPTY, 드롭존 표시, 모달 배지 `클립 없음`, 게이트 EMPTY, 사유 `타임라인에 클립이 없어 출력할 수 없습니다.`, 출력 실행 버튼 `disabled=true`.
+- 두 경우 모두 툴바 `출력` 버튼 자체는 활성(빈 프로젝트에서는 모달로 사유 확인)으로 관찰됨.
+
+## 4. 기존 5건 해소 여부와 신규 차단 후보 구분
+
+### 4.1 기존 5건 해소 여부
+
+| 기존 항목 | 판정 | 근거 |
+|---|---|---|
+| B-01 재개 백지 | **해소(백지 없음)** | 첫 페인트/스켈레톤 다크 `rgb(11,15,23)`, 재개 후 에디터·자산 32·클립 3·프리뷰 정상 마운트, `stateHash` 동일. 단 플레이헤드 미복원은 신규 후보 N-01 |
+| B-02 교체 버튼 충돌 | **해소** | 플로팅 버튼 없음, `range-hint` 최상위=`range-hint`, 우클릭·인스펙터 실제 클릭 모두 커밋·프리뷰 로드 확인(rev=2→3) |
+| B-03 이동 후 프리뷰 블랙아웃 | **부분 해소(잔존)** | 이동 커밋 직후 약 0.07초 내 복귀하나 드래그 중/직후 순간 블랙, 재생 재개 구간은 40/43·41/42 프레임 블랙(2회 재현) |
+| B-04 출력 모달 잘림+QA 로그 덤프 | **해소(1480×920)** | 모달/결과 카드 뷰포트 내·footer 비겹침, QA 기본 닫힘, 진행·완료·오류 화면 확인. 최소 창 900×700 결과 카드 하단 30px 겹침은 신규 후보 N-03 |
+| B-05 빈 프로젝트 출력 가능 오표시 | **해소** | 빈 프로젝트 헤더·인스펙터·모달 모두 `클립 없음`/EMPTY·사유·출력 실행 비활성, 정상 프로젝트는 `출력 가능`/PASS·활성 |
+
+### 4.2 신규 차단 후보 (Neon 판정 대기, 이 단위에서 수정하지 않음)
+
+| 후보 | 내용 | 근거 파일 |
+|---|---|---|
+| N-01 | 프로젝트 재개 시 플레이헤드가 저장 직전 `F:00065`에서 `F:00000`으로 초기화되어 저장 직전과 동일 장면이 아님(데이터/해시는 동일) | `b01-01-before-save-1480x920.png`, `b01-04-resumed-1480x920.png`, `verification.json` `b01.match/previewCropSsim` |
+| N-02 | B-03 잔존: 클립 드래그 중/이동 커밋 직후 순간 블랙 + 이동 후 재생 재개 동안 프리뷰 지속 블랙(스크린캐스트 2회 재현) | `b03-continuous-recording.mp4`, `b03-screencast.json`, `b03-screencast-run1.json`, `b03-cont-*.png` |
+| N-03 | 최소 지원 창 900×700에서 출력 완료 결과 카드 하단(631)이 고정 footer 상단(601)과 30px 겹침(내용·버튼은 노출) | `b04-07-success-min-900x700.png`, `b04-07b-success-min-900x700-crop.png`, `verification.json` `b04.success900` |
+
+- 참고(차단 후보 아님): B-02 컨텍스트 메뉴 교체 직후 새 클립 미자동 선택, B-05 툴바 출력 버튼은 빈 프로젝트에서도 활성(모달에서 사유 표시).
+- 모든 수치는 원시 `verification.json`과 `b03-screencast*.json`에 있으며, 민감정보·홈 절대경로는 런타임 경로 기록 외 추가하지 않았다.
+
+---
+
 # 몬타컷 아스트라40 Unit0·출력 모달 분리 검수·병합·통합 완주 검증 보고서 (맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-astra40-integrate`
