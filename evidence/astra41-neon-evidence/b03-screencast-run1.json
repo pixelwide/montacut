@@ -1,0 +1,578 @@
+{
+  "generatedAt": "2026-12-23T07:27:13.764Z",
+  "buildCommit": "f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b",
+  "binarySha256": "a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd",
+  "webIndexSha256": "b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f",
+  "language": "ko",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "phases": {
+    "beforeStart": 1798010838.108,
+    "dragStart": 1798010838.611,
+    "moveRelease": 1798010838.84,
+    "moveCommitted": 1798010838.944,
+    "playClick": 1798010840.146,
+    "playEnd": 1798010841.959,
+    "captureEnd": 1798010842.465
+  },
+  "frames": [
+    {
+      "idx": 0,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00000.jpg",
+      "timestamp": 1798010838.155969,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 1,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00001.jpg",
+      "timestamp": 1798010838.1893,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 2,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00002.jpg",
+      "timestamp": 1798010838.222633,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 3,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00003.jpg",
+      "timestamp": 1798010838.255965,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 4,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00004.jpg",
+      "timestamp": 1798010838.289298,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 5,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00005.jpg",
+      "timestamp": 1798010838.32263,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 6,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00006.jpg",
+      "timestamp": 1798010838.355963,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 7,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00007.jpg",
+      "timestamp": 1798010838.389296,
+      "phase": "before-move",
+      "previewLuma": 61.32,
+      "black": false
+    },
+    {
+      "idx": 8,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00008.jpg",
+      "timestamp": 1798010838.639289,
+      "phase": "before-move",
+      "previewLuma": 62.08,
+      "black": false
+    },
+    {
+      "idx": 9,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00009.jpg",
+      "timestamp": 1798010838.672621,
+      "phase": "before-move",
+      "previewLuma": 62.08,
+      "black": false
+    },
+    {
+      "idx": 10,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00010.jpg",
+      "timestamp": 1798010838.705953,
+      "phase": "before-move",
+      "previewLuma": 12.94,
+      "black": true
+    },
+    {
+      "idx": 11,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00011.jpg",
+      "timestamp": 1798010838.739285,
+      "phase": "before-move",
+      "previewLuma": 12.94,
+      "black": true
+    },
+    {
+      "idx": 12,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00012.jpg",
+      "timestamp": 1798010838.772618,
+      "phase": "before-move",
+      "previewLuma": 12.94,
+      "black": true
+    },
+    {
+      "idx": 13,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00013.jpg",
+      "timestamp": 1798010838.872615,
+      "phase": "after-move",
+      "previewLuma": 13.92,
+      "black": true
+    },
+    {
+      "idx": 14,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00014.jpg",
+      "timestamp": 1798010838.905947,
+      "phase": "after-move",
+      "previewLuma": 13.92,
+      "black": true
+    },
+    {
+      "idx": 15,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00015.jpg",
+      "timestamp": 1798010838.955947,
+      "phase": "after-move",
+      "previewLuma": 60.71,
+      "black": false
+    },
+    {
+      "idx": 16,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00016.jpg",
+      "timestamp": 1798010840.17258,
+      "phase": "playback",
+      "previewLuma": 61.07,
+      "black": false
+    },
+    {
+      "idx": 17,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00017.jpg",
+      "timestamp": 1798010840.339241,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 18,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00018.jpg",
+      "timestamp": 1798010840.372573,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 19,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00019.jpg",
+      "timestamp": 1798010840.422572,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 20,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00020.jpg",
+      "timestamp": 1798010840.455904,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 21,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00021.jpg",
+      "timestamp": 1798010840.489237,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 22,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00022.jpg",
+      "timestamp": 1798010840.539234,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 23,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00023.jpg",
+      "timestamp": 1798010840.589234,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 24,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00024.jpg",
+      "timestamp": 1798010840.622567,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 25,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00025.jpg",
+      "timestamp": 1798010840.655899,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 26,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00026.jpg",
+      "timestamp": 1798010840.705898,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 27,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00027.jpg",
+      "timestamp": 1798010840.73923,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 28,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00028.jpg",
+      "timestamp": 1798010840.789229,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 29,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00029.jpg",
+      "timestamp": 1798010840.822562,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 30,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00030.jpg",
+      "timestamp": 1798010840.87256,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 31,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00031.jpg",
+      "timestamp": 1798010840.922558,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 32,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00032.jpg",
+      "timestamp": 1798010840.95589,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 33,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00033.jpg",
+      "timestamp": 1798010840.989223,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 34,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00034.jpg",
+      "timestamp": 1798010841.039222,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 35,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00035.jpg",
+      "timestamp": 1798010841.072554,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 36,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00036.jpg",
+      "timestamp": 1798010841.122553,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 37,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00037.jpg",
+      "timestamp": 1798010841.155885,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 38,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00038.jpg",
+      "timestamp": 1798010841.205883,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 39,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00039.jpg",
+      "timestamp": 1798010841.255882,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 40,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00040.jpg",
+      "timestamp": 1798010841.289215,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 41,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00041.jpg",
+      "timestamp": 1798010841.322547,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 42,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00042.jpg",
+      "timestamp": 1798010841.372546,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 43,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00043.jpg",
+      "timestamp": 1798010841.405878,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 44,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00044.jpg",
+      "timestamp": 1798010841.455877,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 45,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00045.jpg",
+      "timestamp": 1798010841.489209,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 46,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00046.jpg",
+      "timestamp": 1798010841.539208,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 47,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00047.jpg",
+      "timestamp": 1798010841.572541,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 48,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00048.jpg",
+      "timestamp": 1798010841.622539,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 49,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00049.jpg",
+      "timestamp": 1798010841.655871,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 50,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00050.jpg",
+      "timestamp": 1798010841.70587,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 51,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00051.jpg",
+      "timestamp": 1798010841.739203,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 52,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00052.jpg",
+      "timestamp": 1798010841.789201,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 53,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00053.jpg",
+      "timestamp": 1798010841.822534,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 54,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00054.jpg",
+      "timestamp": 1798010841.872532,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 55,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00055.jpg",
+      "timestamp": 1798010841.905865,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 56,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00056.jpg",
+      "timestamp": 1798010841.955863,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    },
+    {
+      "idx": 57,
+      "file": "evidence/astra41-neon-evidence/b03-screencast-frames/frame-00057.jpg",
+      "timestamp": 1798010841.989194,
+      "phase": "playback",
+      "previewLuma": 12.7,
+      "black": true
+    }
+  ],
+  "preMove": {
+    "playhead": "F:00025 · 00:00:01:01",
+    "src": "/api/preview/frame.png?timeline_frame=25&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+    "loaded": true
+  },
+  "summary": {
+    "totalFrames": 58,
+    "phases": {
+      "before-move": {
+        "frames": 13,
+        "blackFrames": 3,
+        "blackIndices": [
+          10,
+          11,
+          12
+        ],
+        "minLuma": 12.94,
+        "maxLuma": 62.08,
+        "firstLuma": 61.32,
+        "lastLuma": 12.94
+      },
+      "after-move": {
+        "frames": 3,
+        "blackFrames": 2,
+        "blackIndices": [
+          13,
+          14
+        ],
+        "minLuma": 13.92,
+        "maxLuma": 60.71,
+        "firstLuma": 13.92,
+        "lastLuma": 60.71
+      },
+      "playback": {
+        "frames": 42,
+        "blackFrames": 41,
+        "blackIndices": [
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46
+        ],
+        "minLuma": 12.7,
+        "maxLuma": 61.07,
+        "firstLuma": 61.07,
+        "lastLuma": 12.7
+      }
+    },
+    "blackFrameCount": 46,
+    "minPreviewLuma": 12.7
+  },
+  "picks": {
+    "b03-cont-before-move": "evidence/astra41-neon-evidence/b03-cont-before-move.png",
+    "b03-cont-after-move-first": "evidence/astra41-neon-evidence/b03-cont-after-move-first.png",
+    "b03-cont-after-move-black": "evidence/astra41-neon-evidence/b03-cont-after-move-black.png",
+    "b03-cont-after-move-loaded": "evidence/astra41-neon-evidence/b03-cont-after-move-loaded.png",
+    "b03-cont-playback-first": "evidence/astra41-neon-evidence/b03-cont-playback-first.png",
+    "b03-cont-playback-black": "evidence/astra41-neon-evidence/b03-cont-playback-black.png",
+    "b03-cont-playback-loaded": "evidence/astra41-neon-evidence/b03-cont-playback-loaded.png"
+  },
+  "recording": {
+    "file": "evidence/astra41-neon-evidence/b03-continuous-recording.mp4",
+    "bytes": 144926,
+    "sha256": "5e1b2af51cca9313878c71e9344ecaf822a471fa3b46b15bd507e89195cd079f",
+    "probe": "{\n    \"streams\": [\n        {\n            \"index\": 0,\n            \"codec_name\": \"h264\",\n            \"codec_long_name\": \"H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10\",\n            \"profile\": \"High\",\n            \"codec_type\": \"video\",\n            \"codec_tag_string\": \"avc1\",\n            \"codec_tag\": \"0x31637661\",\n            \"width\": 1480,\n            \"height\": 920,\n            \"coded_width\": 1480,\n            \"coded_height\": 920,\n            \"has_b_frames\": 2,\n            \"sample_aspect_ratio\": \"1:1\",\n            \"display_aspect_ratio\": \"37:23\",\n            \"pix_fmt\": \"yuvj420p\",\n            \"level\": 40,\n            \"color_range\": \"pc\",\n            \"color_space\": \"bt470bg\",\n            \"chroma_location\": \"left\",\n            \"field_order\": \"progressive\",\n            \"refs\": 1,\n            \"is_avc\": \"true\",\n            \"nal_length_size\": \"4\",\n            \"id\": \"0x1\",\n            \"r_frame_rate\": \"30/1\",\n            \"avg_frame_rate\": \"30/1\",\n            \"time_base\": \"1/15360\",\n            \"start_pts\": 0,\n            \"start_time\": \"0.000000\",\n            \"duration_ts\": 29696,\n            \"duration\": \"1.933333\",\n            \"bit_rate\": \"593238\",\n            \"bits_per_raw_sample\": \"8\",\n            \"nb_frames\": \"58\",\n            \"extradata_size\": 52,\n            \"disposition\": {\n                \"default\": 1,\n                \"dub\": 0,\n                \"original\": 0,\n                \"comment\": 0,\n                \"lyrics\": 0,\n                \"karaoke\": 0,\n                \"forced\": 0,\n                \"hearing_impaired\": 0,\n                \"visual_impaired\": 0,\n                \"clean_effects\": 0,\n                \"attached_pic\": 0,\n                \"timed_thumbnails\": 0,\n                \"non_diegetic\": 0,\n                \"captions\": 0,\n                \"descriptions\": 0,\n                \"metadata\": 0,\n                \"dependent\": 0,\n                \"still_image\": 0,\n                \"multilayer\": 0\n            },\n            \"tags\": {\n                \"language\": \"und\",\n                \"handler_name\": \"VideoHandler\",\n                \"vendor_id\": \"[0][0][0][0]\",\n                \"encoder\": \"Lavc62.11.100 libx264\"\n            }\n        }\n    ],\n    \"format\": {\n        \"filename\": \"/Users/gudossi/cb-work/monta-astra41-neon-evidence/evidence/astra41-neon-evidence/b03-continuous-recording.mp4\",\n        \"nb_streams\": 1,\n        \"nb_programs\": 0,\n        \"nb_stream_groups\": 0,\n        \"format_name\": \"mov,mp4,m4a,3gp,3g2,mj2\",\n        \"format_long_name\": \"QuickTime / MOV\",\n        \"start_time\": \"0.000000\",\n        \"duration\": \"1.933333\",\n        \"size\": \"144926\",\n        \"bit_rate\": \"599693\",\n        \"probe_score\": 100,\n        \"tags\": {\n            \"major_brand\": \"isom\",\n            \"minor_version\": \"512\",\n            \"compatible_brands\": \"isomiso2avc1mp41\",\n            \"encoder\": \"Lavf62.3.100\"\n        }\n    }\n}\n"
+  }
+}
