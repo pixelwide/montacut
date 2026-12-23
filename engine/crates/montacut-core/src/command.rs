@@ -5,9 +5,10 @@ use montacut_ir::canon::CanonError;
 use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
     AssetRole, Beat, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope,
-    DiffReport, Id, LockEntry, MediaAsset, Project, RevisionRecord, SpeedRamp, Subtitle, Track, Transform,
-    Transition,
+    DiffReport, EffectApplyMode, EffectKind, EffectLayer, Id, LockEntry, MediaAsset, Project,
+    RevisionRecord, SpeedRamp, Subtitle, Track, Transform, Transition,
 };
+use std::collections::BTreeMap;
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -370,6 +371,76 @@ pub enum ManualCommand {
         muted: bool,
         fade_in_frames: u32,
         fade_out_frames: u32,
+    },
+    /// Replaces one clip's ordered, non-destructive effect stack.
+    SetClipEffects {
+        clip_id: Id,
+        effects: Vec<EffectLayer>,
+    },
+    /// Appends (or inserts) one effect layer without touching source media.
+    AddClipEffect {
+        clip_id: Id,
+        effect: EffectLayer,
+        #[serde(default)]
+        index: Option<usize>,
+    },
+    /// Removes one layer by id; the clip's remaining stack/source stay intact.
+    RemoveClipEffect {
+        clip_id: Id,
+        effect_id: Id,
+    },
+    /// Reorders one layer within a clip's stack.
+    MoveClipEffect {
+        clip_id: Id,
+        effect_id: Id,
+        to_index: usize,
+    },
+    /// Toggles one layer on/off (bypass) without deleting it.
+    SetClipEffectEnabled {
+        clip_id: Id,
+        effect_id: Id,
+        enabled: bool,
+    },
+    /// Replaces one layer's params (type/order/id preserved).
+    SetClipEffectParams {
+        clip_id: Id,
+        effect_id: Id,
+        params: BTreeMap<String, serde_json::Value>,
+    },
+    /// Copies a source clip's whole stack to selected clips, or to every clip
+    /// when `target_clip_ids` is empty. Append gives target clips fresh ids.
+    ApplyClipEffects {
+        source_clip_id: Id,
+        #[serde(default)]
+        target_clip_ids: Vec<Id>,
+        #[serde(default)]
+        mode: EffectApplyMode,
+    },
+    /// Pastes a copied stack (AI/API clipboard) onto selected/all clips.
+    PasteClipEffects {
+        #[serde(default)]
+        clipboard: Vec<EffectLayer>,
+        #[serde(default)]
+        target_clip_ids: Vec<Id>,
+        #[serde(default)]
+        mode: EffectApplyMode,
+    },
+    /// Removes matching layers from selected/all clips. With no matcher it is
+    /// rejected; use ClearClipEffects to clear whole stacks.
+    RemoveEffectFromClips {
+        #[serde(default)]
+        effect_id: Option<Id>,
+        #[serde(default)]
+        effect_type: Option<String>,
+        #[serde(default)]
+        kind: Option<EffectKind>,
+        #[serde(default)]
+        clip_ids: Vec<Id>,
+    },
+    /// Clears effect stacks from selected clips, or all clips when empty.
+    ClearClipEffects {
+        #[serde(default)]
+        clip_ids: Vec<Id>,
     },
     /// Changes a clip's playback speed by preserving source coverage and
     /// recomputing the timeline duration (optionally ripple-shifting later clips).

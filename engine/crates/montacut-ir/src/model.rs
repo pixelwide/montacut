@@ -4,7 +4,8 @@
 
 use crate::time::{Fps, Fraction, OriginBinding, RationalTime, Speed, TimeRange};
 use crate::wire;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+use std::collections::BTreeMap;
 
 pub const SCHEMA_VERSION: &str = "montacut-ir/0.2.1";
 
@@ -313,6 +314,74 @@ fn default_clip_enabled() -> bool {
     true
 }
 
+string_enum!(EffectKind { Video = "video", Audio = "audio" });
+string_enum!(EffectApplyMode { Append = "append", Replace = "replace" });
+impl Default for EffectApplyMode {
+    fn default() -> Self { EffectApplyMode::Append }
+}
+
+fn normalize_effect_param_value(value: serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                serde_json::Value::Number(i.into())
+            } else if let Some(u) = n.as_u64() {
+                serde_json::Value::Number(u.into())
+            } else if let Some(f) = n.as_f64() {
+                if f.is_finite() && f.fract() == 0.0 && f >= i64::MIN as f64 && f <= i64::MAX as f64 {
+                    serde_json::Value::Number((f as i64).into())
+                } else if f.is_finite() {
+                    serde_json::Value::String(format!("{f}"))
+                } else {
+                    serde_json::Value::String("0".into())
+                }
+            } else {
+                serde_json::Value::Null
+            }
+        }
+        serde_json::Value::Array(items) => serde_json::Value::Array(
+            items.into_iter().map(normalize_effect_param_value).collect(),
+        ),
+        serde_json::Value::Object(map) => serde_json::Value::Object(
+            map.into_iter()
+                .map(|(k, v)| (k, normalize_effect_param_value(v)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+fn deserialize_effect_params<'de, D>(
+    deserializer: D,
+) -> Result<BTreeMap<String, serde_json::Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = BTreeMap::<String, serde_json::Value>::deserialize(deserializer)?;
+    Ok(raw
+        .into_iter()
+        .map(|(k, v)| (k, normalize_effect_param_value(v)))
+        .collect())
+}
+
+/// One non-destructive effect layer stacked on a clip. The clip's source media
+/// and original clip data are never rewritten; disabling or removing a layer
+/// restores the original clip output exactly.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectLayer {
+    pub id: Id,
+    pub kind: EffectKind,
+    #[serde(rename = "type")]
+    pub effect_type: String,
+    #[serde(default = "default_clip_enabled")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub bypass: bool,
+    #[serde(default, deserialize_with = "deserialize_effect_params")]
+    pub params: BTreeMap<String, serde_json::Value>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Clip {
@@ -338,6 +407,11 @@ pub struct Clip {
     pub transition_out: Option<Transition>,
     pub speed_ramp: Option<SpeedRamp>,
     pub origin: ClipOrigin,
+    /// Non-destructive ordered effect stack (video and audio layers). Missing in
+    /// older 0.2.1 files defaults to an empty stack and serializes only when set
+    /// so canonical hashes of untouched projects stay stable.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<EffectLayer>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -9,9 +9,10 @@ use crate::impact::{
 use crate::lock::{LockEngine, LockEvalDecision};
 use montacut_ir::framemap::is_video_kind;
 use montacut_ir::model::{
-    AssetStatus, AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope, Id,
-    LockCode, LockEntry, LockStrength, MediaKind, PoolStatus, Project, ProtectedEntry, SyncParent, Track,
-    TrackKind, Transform, Transition, TransitionKind, VerifiedBy,
+    AssetStatus, AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope,
+    EffectApplyMode, EffectLayer, Id, LockCode, LockEntry, LockStrength, MediaKind,
+    PoolStatus, Project, ProtectedEntry, SyncParent, Track, TrackKind, Transform, Transition,
+    TransitionKind, VerifiedBy,
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{Ratio, RationalTime, Speed, TimeRange};
@@ -204,6 +205,106 @@ fn clamp_src_to_asset(src: TimeRange, asset: &montacut_ir::model::MediaAsset) ->
         src.end
     };
     TimeRange { start, end }
+}
+
+
+fn normalize_effect_value(value: &serde_json::Value) -> serde_json::Value {
+    match value {
+        serde_json::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                serde_json::Value::Number(i.into())
+            } else if let Some(u) = n.as_u64() {
+                serde_json::Value::Number(u.into())
+            } else if let Some(f) = n.as_f64() {
+                if f.is_finite() && f.fract() == 0.0 && f >= i64::MIN as f64 && f <= i64::MAX as f64 {
+                    serde_json::Value::Number((f as i64).into())
+                } else if f.is_finite() {
+                    // IR canonical hashing allows integers only; keep fractional
+                    // effect parameters as decimal strings (parsers accept both).
+                    serde_json::Value::String(format!("{f}"))
+                } else {
+                    serde_json::Value::String("0".into())
+                }
+            } else {
+                value.clone()
+            }
+        }
+        serde_json::Value::Array(items) => {
+            serde_json::Value::Array(items.iter().map(normalize_effect_value).collect())
+        }
+        serde_json::Value::Object(map) => {
+            let mut out = serde_json::Map::new();
+            for (k, v) in map {
+                out.insert(k.clone(), normalize_effect_value(v));
+            }
+            serde_json::Value::Object(out)
+        }
+        _ => value.clone(),
+    }
+}
+
+fn normalize_effect_layer(layer: &EffectLayer) -> EffectLayer {
+    let mut out = layer.clone();
+    out.params = layer
+        .params
+        .iter()
+        .map(|(k, v)| (k.clone(), normalize_effect_value(v)))
+        .collect();
+    out
+}
+
+fn normalize_effect_layers(layers: &[EffectLayer]) -> Vec<EffectLayer> {
+    layers.iter().map(normalize_effect_layer).collect()
+}
+
+fn effect_layer_valid(layer: &EffectLayer) -> bool {
+    !layer.id.trim().is_empty() && !layer.effect_type.trim().is_empty()
+}
+
+fn effect_stack_valid(effects: &[EffectLayer]) -> bool {
+    let mut seen = BTreeSet::new();
+    effects
+        .iter()
+        .all(|layer| effect_layer_valid(layer) && seen.insert(layer.id.clone()))
+}
+
+fn next_effect_id(base: &str, used: &mut BTreeSet<String>) -> String {
+    let candidate = format!("{base}-copy");
+    if used.insert(candidate.clone()) {
+        return candidate;
+    }
+    let mut n = 2usize;
+    loop {
+        let candidate = format!("{base}-copy-{n}");
+        if used.insert(candidate.clone()) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
+fn clone_effect_for_target(layer: &EffectLayer, used: &mut BTreeSet<String>) -> EffectLayer {
+    let mut copy = layer.clone();
+    copy.id = next_effect_id(&layer.id, used);
+    copy
+}
+
+fn resolve_effect_targets(after: &Project, target_clip_ids: &[Id]) -> Option<Vec<usize>> {
+    if target_clip_ids.is_empty() {
+        return Some((0..after.timeline.clips.len()).collect());
+    }
+    let mut positions = Vec::with_capacity(target_clip_ids.len());
+    for id in target_clip_ids {
+        let pos = after
+            .timeline
+            .clips
+            .iter()
+            .position(|c| c.clip_id == *id)?;
+        if !positions.contains(&pos) {
+            positions.push(pos);
+        }
+    }
+    Some(positions)
 }
 
 pub fn execute_manual_on_clone(
@@ -684,6 +785,7 @@ pub fn execute_manual_on_clone(
                     created_at_rev: new_rev,
                     split_from_clip_id: None,
                 },
+                effects: Vec::new(),
             });
         }
         ManualCommand::OverwriteClip {
@@ -783,6 +885,7 @@ pub fn execute_manual_on_clone(
                         created_at_rev: new_rev,
                         split_from_clip_id: None,
                     },
+                    effects: Vec::new(),
                 });
             } else {
                 let mut updated_clips = Vec::new();
@@ -859,6 +962,7 @@ pub fn execute_manual_on_clone(
                         created_at_rev: new_rev,
                         split_from_clip_id: None,
                     },
+                    effects: Vec::new(),
                 });
                 after.timeline.clips = updated_clips;
             }
@@ -1785,6 +1889,7 @@ pub fn execute_manual_on_clone(
                     created_at_rev: new_rev,
                     split_from_clip_id: None,
                 },
+                effects: old.effects.clone(),
             };
         }
         ManualCommand::RangeDelete { clip_ids, ripple } => {
@@ -2378,6 +2483,384 @@ pub fn execute_manual_on_clone(
                     approved: true,
                 })
             };
+        }
+        ManualCommand::SetClipEffects { clip_id, effects } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if !effect_stack_valid(effects) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            c.effects = normalize_effect_layers(effects);
+        }
+        ManualCommand::AddClipEffect {
+            clip_id,
+            effect,
+            index,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if !effect_layer_valid(effect) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            if c.effects.iter().any(|e| e.id == effect.id) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            let at = index.unwrap_or(c.effects.len());
+            if at > c.effects.len() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            c.effects.insert(at, normalize_effect_layer(effect));
+        }
+        ManualCommand::RemoveClipEffect { clip_id, effect_id } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            let Some(pos) = c.effects.iter().position(|e| e.id == *effect_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            c.effects.remove(pos);
+        }
+        ManualCommand::MoveClipEffect {
+            clip_id,
+            effect_id,
+            to_index,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            let Some(from) = c.effects.iter().position(|e| e.id == *effect_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            if *to_index >= c.effects.len() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            }
+            if from != *to_index {
+                let moved = c.effects.remove(from);
+                c.effects.insert(*to_index, moved);
+            }
+        }
+        ManualCommand::SetClipEffectEnabled {
+            clip_id,
+            effect_id,
+            enabled,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            let Some(layer) = c.effects.iter_mut().find(|e| e.id == *effect_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            layer.enabled = *enabled;
+        }
+        ManualCommand::SetClipEffectParams {
+            clip_id,
+            effect_id,
+            params,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(c) = after
+                .timeline
+                .clips
+                .iter_mut()
+                .find(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            let Some(layer) = c.effects.iter_mut().find(|e| e.id == *effect_id) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(clip_id.clone()),
+                    None,
+                ));
+            };
+            layer.params = params
+                .iter()
+                .map(|(k, v)| (k.clone(), normalize_effect_value(v)))
+                .collect();
+        }
+        ManualCommand::ApplyClipEffects {
+            source_clip_id,
+            target_clip_ids,
+            mode,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(source) = after
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == *source_clip_id)
+                .map(|c| c.effects.clone())
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(source_clip_id.clone()),
+                    None,
+                ));
+            };
+            if !effect_stack_valid(&source) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(source_clip_id.clone()),
+                    None,
+                ));
+            }
+            let Some(positions) = resolve_effect_targets(&after, target_clip_ids) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    Some(source_clip_id.clone()),
+                    None,
+                ));
+            };
+            for pos in positions {
+                if *mode == EffectApplyMode::Append
+                    && after.timeline.clips[pos].clip_id == *source_clip_id
+                {
+                    continue;
+                }
+                match mode {
+                    EffectApplyMode::Replace => {
+                        let mut used = BTreeSet::new();
+                        let copied = source
+                            .iter()
+                            .map(|layer| clone_effect_for_target(layer, &mut used))
+                            .collect();
+                        after.timeline.clips[pos].effects = copied;
+                    }
+                    EffectApplyMode::Append => {
+                        let mut used: BTreeSet<String> = after.timeline.clips[pos]
+                            .effects
+                            .iter()
+                            .map(|e| e.id.clone())
+                            .collect();
+                        for layer in &source {
+                            let copy = clone_effect_for_target(layer, &mut used);
+                            after.timeline.clips[pos].effects.push(copy);
+                        }
+                    }
+                }
+            }
+        }
+        ManualCommand::PasteClipEffects {
+            clipboard,
+            target_clip_ids,
+            mode,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if clipboard.is_empty() || !effect_stack_valid(clipboard) {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let Some(positions) = resolve_effect_targets(&after, target_clip_ids) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            for pos in positions {
+                match mode {
+                    EffectApplyMode::Replace => {
+                        let mut used = BTreeSet::new();
+                        after.timeline.clips[pos].effects = clipboard
+                            .iter()
+                            .map(|layer| clone_effect_for_target(&normalize_effect_layer(layer), &mut used))
+                            .collect();
+                    }
+                    EffectApplyMode::Append => {
+                        let mut used: BTreeSet<String> = after.timeline.clips[pos]
+                            .effects
+                            .iter()
+                            .map(|e| e.id.clone())
+                            .collect();
+                        for layer in clipboard {
+                            let copy = clone_effect_for_target(&normalize_effect_layer(layer), &mut used);
+                            after.timeline.clips[pos].effects.push(copy);
+                        }
+                    }
+                }
+            }
+        }
+        ManualCommand::RemoveEffectFromClips {
+            effect_id,
+            effect_type,
+            kind,
+            clip_ids,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if effect_id.is_none() && effect_type.is_none() && kind.is_none() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let Some(positions) = resolve_effect_targets(&after, clip_ids) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            for pos in positions {
+                after.timeline.clips[pos].effects.retain(|layer| {
+                    let id_matches = effect_id.as_ref().is_none_or(|id| layer.id == *id);
+                    let type_matches = effect_type
+                        .as_ref()
+                        .is_none_or(|ty| layer.effect_type == *ty);
+                    let kind_matches = kind.is_none_or(|k| layer.kind == k);
+                    !(id_matches && type_matches && kind_matches)
+                });
+            }
+        }
+        ManualCommand::ClearClipEffects { clip_ids } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(positions) = resolve_effect_targets(&after, clip_ids) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            for pos in positions {
+                after.timeline.clips[pos].effects.clear();
+            }
         }
         ManualCommand::AddSubtitle { subtitle } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;

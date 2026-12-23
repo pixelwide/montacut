@@ -114,6 +114,7 @@ export * as cropTransform from './modules/crop-transform-ui.mjs';
 export * as denoise from './modules/denoise-ui.mjs';
 export * as detachAudio from './modules/detach-audio-ui.mjs';
 export * as effectStackPanel from './modules/effect-stack-panel-ui.mjs';
+export * as effectStack from './modules/effect-stack.mjs';
 export * as exportQueue from './modules/export-queue-ui.mjs';
 export * as frameExtract from './modules/frame-extract-ui.mjs';
 export * as freezeReverse from './modules/freeze-reverse-ui.mjs';

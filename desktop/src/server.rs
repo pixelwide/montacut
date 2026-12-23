@@ -65,7 +65,8 @@ use crate::sound_align::{
     plan_sound_align,
 };
 use montacut_ir::model::{
-    Clip, LockStrength, MediaAsset, MediaKind, Project, SequenceKind, TrackKind, Transform,
+    Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, Project,
+    SequenceKind, TrackKind, Transform,
 };
 use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_and_progress, load_waveform_lod};
@@ -1656,6 +1657,17 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/session/undo", post(api_session_undo))
         .route("/api/session/redo", post(api_session_redo))
         .route("/api/session/branches/select", post(api_select_branch))
+        .route("/api/effects/state", get(api_effects_state))
+        .route("/api/effects/set", post(api_effects_set))
+        .route("/api/effects/apply", post(api_effects_apply))
+        .route("/api/effects/remove", post(api_effects_remove))
+        .route("/api/effects/move", post(api_effects_move))
+        .route("/api/effects/enable", post(api_effects_enable))
+        .route("/api/effects/params", post(api_effects_params))
+        .route("/api/effects/copy", post(api_effects_copy))
+        .route("/api/effects/paste", post(api_effects_paste))
+        .route("/api/effects/remove_all", post(api_effects_remove_all))
+        .route("/api/effects/clear", post(api_effects_clear))
         .route("/api/relink", post(api_relink))
         .route("/api/media/import", post(api_media_import))
         .route("/api/media/import_dialog", post(api_media_import_dialog))
@@ -2366,6 +2378,295 @@ async fn api_session_edit(
         return Ok(([(header::CONTENT_TYPE, "application/json")], bytes).into_response());
     }
     Ok(Json(resp).into_response())
+}
+
+#[derive(Serialize)]
+struct EffectsStateResp {
+    ok: bool,
+    stacks: std::collections::BTreeMap<String, Vec<EffectLayer>>,
+    rev: i64,
+}
+
+async fn api_effects_state(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<EffectsStateResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut stacks = std::collections::BTreeMap::new();
+    for clip in &host.session.project().timeline.clips {
+        if !clip.effects.is_empty() {
+            stacks.insert(clip.clip_id.clone(), clip.effects.clone());
+        }
+    }
+    Ok(Json(EffectsStateResp {
+        ok: true,
+        stacks,
+        rev: host.session.project().current_rev,
+    }))
+}
+
+async fn commit_effect_command(
+    state: &Arc<ServerState>,
+    cmd: ManualCommand,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let t0 = Instant::now();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let outcome = host
+        .commit_manual(cmd)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if matches!(outcome, CommandOutcome::Committed { .. }) {
+        if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+            swap_audio_player_for_project(
+                &state.audio_player,
+                &state.audio_preview_source,
+                host.session.project(),
+                host.media_root.as_deref(),
+                &state.config.cache_dir,
+            );
+            state.proxy_manager.on_settings_changed();
+            state.proxy_manager.wake();
+        }
+        schedule_audio_refresh(state);
+    }
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map(Json)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+}
+
+#[derive(Deserialize)]
+struct EffectsSetReq {
+    clip_id: String,
+    #[serde(default)]
+    effects: Vec<EffectLayer>,
+}
+
+async fn api_effects_set(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsSetReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::SetClipEffects {
+            clip_id: req.clip_id,
+            effects: req.effects,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsApplyReq {
+    clip_id: String,
+    effect: EffectLayer,
+    #[serde(default)]
+    index: Option<usize>,
+}
+
+async fn api_effects_apply(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsApplyReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::AddClipEffect {
+            clip_id: req.clip_id,
+            effect: req.effect,
+            index: req.index,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsRemoveReq {
+    clip_id: String,
+    effect_id: String,
+}
+
+async fn api_effects_remove(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsRemoveReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::RemoveClipEffect {
+            clip_id: req.clip_id,
+            effect_id: req.effect_id,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsMoveReq {
+    clip_id: String,
+    effect_id: String,
+    to_index: usize,
+}
+
+async fn api_effects_move(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsMoveReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::MoveClipEffect {
+            clip_id: req.clip_id,
+            effect_id: req.effect_id,
+            to_index: req.to_index,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsEnableReq {
+    clip_id: String,
+    effect_id: String,
+    enabled: bool,
+}
+
+async fn api_effects_enable(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsEnableReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::SetClipEffectEnabled {
+            clip_id: req.clip_id,
+            effect_id: req.effect_id,
+            enabled: req.enabled,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsParamsReq {
+    clip_id: String,
+    effect_id: String,
+    #[serde(default)]
+    params: std::collections::BTreeMap<String, serde_json::Value>,
+}
+
+async fn api_effects_params(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsParamsReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::SetClipEffectParams {
+            clip_id: req.clip_id,
+            effect_id: req.effect_id,
+            params: req.params,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsCopyReq {
+    source_clip_id: String,
+    #[serde(default)]
+    target_clip_ids: Vec<String>,
+    #[serde(default)]
+    mode: EffectApplyMode,
+}
+
+async fn api_effects_copy(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsCopyReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::ApplyClipEffects {
+            source_clip_id: req.source_clip_id,
+            target_clip_ids: req.target_clip_ids,
+            mode: req.mode,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsPasteReq {
+    #[serde(default)]
+    clipboard: Vec<EffectLayer>,
+    #[serde(default)]
+    target_clip_ids: Vec<String>,
+    #[serde(default)]
+    mode: EffectApplyMode,
+}
+
+async fn api_effects_paste(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsPasteReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::PasteClipEffects {
+            clipboard: req.clipboard,
+            target_clip_ids: req.target_clip_ids,
+            mode: req.mode,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsRemoveAllReq {
+    #[serde(default)]
+    effect_id: Option<String>,
+    #[serde(default)]
+    effect_type: Option<String>,
+    #[serde(default)]
+    kind: Option<EffectKind>,
+    #[serde(default)]
+    clip_ids: Vec<String>,
+}
+
+async fn api_effects_remove_all(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsRemoveAllReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::RemoveEffectFromClips {
+            effect_id: req.effect_id,
+            effect_type: req.effect_type,
+            kind: req.kind,
+            clip_ids: req.clip_ids,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct EffectsClearReq {
+    #[serde(default)]
+    clip_ids: Vec<String>,
+}
+
+async fn api_effects_clear(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<EffectsClearReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::ClearClipEffects {
+            clip_ids: req.clip_ids,
+        },
+    )
+    .await
 }
 
 async fn api_session_keyboard(

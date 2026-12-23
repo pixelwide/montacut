@@ -3,14 +3,21 @@
     COLOR_PRESETS, STICKERS, STYLE_LOOKS, defaultEffectRecipe, normalizeEffectRecipe,
     renderFilterPlan, type EffectRecipe,
   } from '../../lib/editor/effectPlan';
-  import type { JsonClip } from '../../lib/editor/types';
+  import {
+    AUDIO_EFFECT_TYPES, EFFECT_KINDS, EFFECT_TEMPLATES, VIDEO_EFFECT_TYPES,
+    copyEffectStack, createEffectLayer, effectStackAudioFilters, effectStackVideoFilters,
+    normalizeEffectStack, stackSummary,
+  } from '../../modules/effect-stack.mjs';
+  import type { EffectLayer, JsonClip, JsonProject } from '../../lib/editor/types';
 
   interface Props {
     clip: JsonClip | null;
     fps: { num: number; den: number };
     onCommand: (cmd: unknown) => void;
+    project?: JsonProject | null;
+    selectedClipIds?: string[];
   }
-  let { clip, fps, onCommand }: Props = $props();
+  let { clip, fps, onCommand, project = null, selectedClipIds = [] }: Props = $props();
   const KEY = 'montacut-effect-recipes';
   let recipe = $state<EffectRecipe>(defaultEffectRecipe(''));
   let transitionKind = $state<'dissolve' | 'wipe' | 'fade_in' | 'fade_out'>('dissolve');
@@ -76,6 +83,84 @@
     textHistory = [...textHistory, recipe.textOverlay.text];
     recipe = { ...recipe, textOverlay: { ...recipe.textOverlay, text: next } };
   }
+  let newKind = $state<'video' | 'audio'>('video');
+  let newType = $state('color');
+  let stackNote = $state('');
+  let effectClipboard = $state<EffectLayer[]>([]);
+  let openParamId = $state<string | null>(null);
+
+  const effectStack = $derived(normalizeEffectStack(clip?.effects ?? []));
+  const effectSummary = $derived(stackSummary(effectStack));
+  const typeChoices = $derived(newKind === 'audio' ? AUDIO_EFFECT_TYPES : VIDEO_EFFECT_TYPES);
+
+  function templateLabel(type: string): string {
+    const templates = EFFECT_TEMPLATES as unknown as Record<string, { label?: string }>;
+    return templates[type]?.label ?? type;
+  }
+  function addStackEffect() {
+    if (!clip) return;
+    const effect = (createEffectLayer as unknown as (input: Record<string, unknown>, existing: EffectLayer[]) => EffectLayer)(
+      { kind: newKind, type: newType, params: {} },
+      effectStack,
+    );
+    onCommand({ AddClipEffect: { clip_id: clip.clip_id, effect } });
+    stackNote = `효과 추가: ${newKind}/${newType}`;
+  }
+  function removeStackEffect(effectId: string) {
+    if (!clip) return;
+    onCommand({ RemoveClipEffect: { clip_id: clip.clip_id, effect_id: effectId } });
+  }
+  function moveStackEffect(effectId: string, toIndex: number) {
+    if (!clip) return;
+    onCommand({ MoveClipEffect: { clip_id: clip.clip_id, effect_id: effectId, to_index: toIndex } });
+  }
+  function toggleStackEffect(layer: EffectLayer) {
+    if (!clip) return;
+    onCommand({ SetClipEffectEnabled: { clip_id: clip.clip_id, effect_id: layer.id, enabled: !(layer.enabled !== false) } });
+  }
+  function updateStackParam(layer: EffectLayer, key: string, raw: string | number | boolean) {
+    if (!clip) return;
+    const params = { ...(layer.params ?? {}), [key]: raw };
+    onCommand({ SetClipEffectParams: { clip_id: clip.clip_id, effect_id: layer.id, params } });
+  }
+  function copyStack() {
+    if (!clip) return;
+    effectClipboard = copyEffectStack(effectStack);
+    stackNote = `효과 스택 복사됨 (${effectClipboard.length}개)`;
+  }
+  function pasteStack(target: 'clip' | 'selected' | 'all') {
+    if (!clip || effectClipboard.length === 0) return;
+    const targets = target === 'all' ? [] : target === 'selected' ? (selectedClipIds.length > 0 ? selectedClipIds : [clip.clip_id]) : [clip.clip_id];
+    onCommand({ PasteClipEffects: { clipboard: effectClipboard, target_clip_ids: targets, mode: 'append' } });
+    stackNote = target === 'all' ? '붙여넣기: 전체 클립' : target === 'selected' ? '붙여넣기: 선택 클립' : '붙여넣기: 현재 클립';
+  }
+  function applyStackTo(target: 'selected' | 'all', mode: 'append' | 'replace') {
+    if (!clip) return;
+    const targets = target === 'all' ? [] : (selectedClipIds.length > 0 ? selectedClipIds : [clip.clip_id]);
+    onCommand({ ApplyClipEffects: { source_clip_id: clip.clip_id, target_clip_ids: targets, mode } });
+    stackNote = `${mode === 'replace' ? '교체' : '추가'} 적용: ${target === 'all' ? '전체 클립' : '선택 클립'}`;
+  }
+  function removeTypeFromAll(layer: EffectLayer) {
+    onCommand({ RemoveEffectFromClips: { effect_type: layer.type, kind: layer.kind, clip_ids: [] } });
+    stackNote = `전체 클립에서 ${layer.type} 제거`;
+  }
+  function clearAllStacks() {
+    onCommand({ ClearClipEffects: { clip_ids: [] } });
+    stackNote = '전체 클립 효과 비우기';
+  }
+  function paramValueText(value: unknown): string {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'object') return JSON.stringify(value);
+    return String(value);
+  }
+  function parseParamInput(original: unknown, raw: string): string | number | boolean {
+    if (typeof original === 'number') {
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : 0;
+    }
+    if (typeof original === 'boolean') return raw === 'true' || raw === 'on';
+    return raw;
+  }
   const slider = (label: string) => label;
 </script>
 
@@ -84,6 +169,80 @@
   {#if !clip}
     <div class="empty">클립을 선택하세요.</div>
   {:else}
+    <div class="group" data-testid="effect-stack-section">
+      <strong>효과 스택 (비파괴 · {effectSummary.count}개 / 활성 {effectSummary.active})</strong>
+      <div class="row">
+        <select bind:value={newKind} data-testid="effect-stack-kind" aria-label="효과 종류">
+          <option value="video">영상</option>
+          <option value="audio">사운드</option>
+        </select>
+        <select bind:value={newType} data-testid="effect-stack-type" aria-label="효과 타입">
+          {#each typeChoices as type (type)}<option value={type}>{templateLabel(type)}</option>{/each}
+        </select>
+        <button type="button" class="btn primary" data-testid="effect-stack-add" onclick={addStackEffect}>+ 효과 추가</button>
+      </div>
+      {#if effectStack.length === 0}
+        <div class="empty" data-testid="effect-stack-empty">효과 레이어 없음 (원본 그대로)</div>
+      {:else}
+        <ol class="fx-list" data-testid="effect-stack-list">
+          {#each effectStack as layer, index (layer.id)}
+            <li class="fx-item" class:fx-off={layer.enabled === false || layer.bypass === true} data-testid={`effect-layer-${layer.id}`}>
+              <div class="row">
+                <span class="fx-kind">{layer.kind === 'audio' ? '사운드' : '영상'}</span>
+                <strong>{templateLabel(layer.type)}</strong>
+                <code>{layer.type}</code>
+                <span class="hint">#{index + 1}</span>
+                <span class="fx-spacer"></span>
+                <button type="button" class="btn" disabled={index === 0} onclick={() => moveStackEffect(layer.id, index - 1)} aria-label="위로">↑</button>
+                <button type="button" class="btn" disabled={index === effectStack.length - 1} onclick={() => moveStackEffect(layer.id, index + 1)} aria-label="아래로">↓</button>
+                <label class="fx-toggle"><input type="checkbox" checked={layer.enabled !== false && layer.bypass !== true} onchange={() => toggleStackEffect(layer)} /> 켜기</label>
+                <button type="button" class="btn" onclick={() => (openParamId = openParamId === layer.id ? null : layer.id)}>파라미터</button>
+                <button type="button" class="btn danger" onclick={() => removeStackEffect(layer.id)}>삭제</button>
+                <button type="button" class="btn" onclick={() => removeTypeFromAll(layer)}>전체에서 제거</button>
+              </div>
+              {#if openParamId === layer.id}
+                <div class="fx-params" data-testid={`effect-params-${layer.id}`}>
+                  {#each Object.entries(layer.params ?? {}) as [key, value] (key)}
+                    <label class="fx-param">
+                      <span>{key}</span>
+                      {#if typeof value === 'boolean'}
+                        <select value={String(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))}>
+                          <option value="true">켜짐</option>
+                          <option value="false">꺼짐</option>
+                        </select>
+                      {:else if typeof value === 'number'}
+                        <input type="number" step="0.01" value={value} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
+                      {:else}
+                        <input type="text" value={paramValueText(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
+                      {/if}
+                    </label>
+                  {/each}
+                </div>
+              {/if}
+            </li>
+          {/each}
+        </ol>
+      {/if}
+      <div class="row wrap">
+        <button type="button" class="btn" data-testid="effect-stack-copy" onclick={copyStack}>스택 복사</button>
+        <button type="button" class="btn" data-testid="effect-stack-paste" disabled={effectClipboard.length === 0} onclick={() => pasteStack('clip')}>현재 클립에 붙여넣기</button>
+        <button type="button" class="btn" disabled={effectClipboard.length === 0} onclick={() => pasteStack('selected')}>선택 클립에 붙여넣기</button>
+        <button type="button" class="btn" data-testid="effect-stack-paste-all" disabled={effectClipboard.length === 0} onclick={() => pasteStack('all')}>전체에 붙여넣기</button>
+      </div>
+      <div class="row wrap">
+        <button type="button" class="btn primary" data-testid="effect-stack-apply-all" onclick={() => applyStackTo('all', 'append')}>이 스택 전체 클립에 추가</button>
+        <button type="button" class="btn" data-testid="effect-stack-apply-selected" onclick={() => applyStackTo('selected', 'append')}>선택 클립에 추가</button>
+        <button type="button" class="btn" onclick={() => applyStackTo('all', 'replace')}>전체 클립 교체</button>
+        <button type="button" class="btn danger" data-testid="effect-stack-clear-all" onclick={clearAllStacks}>전체 효과 비우기</button>
+      </div>
+      {#if stackNote}<div class="note" data-testid="effect-stack-note">{stackNote}</div>{/if}
+      <details>
+        <summary>렌더 필터 계획 (영상/사운드)</summary>
+        <code data-testid="effect-stack-video-filters">{effectStackVideoFilters(effectStack).join(' → ') || '(영상 필터 없음)'}</code>
+        <code data-testid="effect-stack-audio-filters">{effectStackAudioFilters(effectStack).join(' → ') || '(사운드 필터 없음)'}</code>
+      </details>
+    </div>
+
     <div class="group">
       <strong>전환 효과</strong>
       <div class="row">
@@ -199,5 +358,15 @@
   .sticker-btn { font-size:16px; }
   .empty, .hint, .note { color:#94a3b8; }
   .note { color:var(--mc-ok, #57c98a); }
+  .fx-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+  .fx-item { border:1px solid #26354d; border-radius:5px; padding:4px 6px; background:#0b1220; }
+  .fx-item.fx-off { opacity:0.55; }
+  .fx-kind { font-size:10px; color:#94a3b8; border:1px solid #334155; border-radius:3px; padding:0 3px; }
+  .fx-spacer { flex:1; }
+  .fx-toggle { flex-direction:row; align-items:center; gap:3px; color:#e2e8f0; }
+  .fx-params { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:4px; }
+  .fx-param { display:flex; flex-direction:column; gap:2px; color:#94a3b8; }
+  .btn.danger { border-color:#7f1d1d; color:#fca5a5; }
+  .btn:disabled { opacity:0.45; cursor:default; }
   code { word-break:break-all; color:var(--mc-tungsten-amber, #f2a33c); }
 </style>

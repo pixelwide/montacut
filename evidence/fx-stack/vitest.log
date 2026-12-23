@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 ~/cb-work/monta-fx-stack/repo
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  08:26:05
+   Duration  3.38s (tests 60%, transform 24%, import 12%, worker 3%)
+
+    Isolate  26 workers spawned · ~152ms startup each (spawn + environment, per file)
+             at least ~288ms faster with isolate: false — reuses workers across files instead of one per file
+

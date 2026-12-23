@@ -88,6 +88,7 @@ fn mk_audio_clip(clip_id: &str, track_id: &str, asset: &MediaAsset) -> Clip {
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     }
 }
 
@@ -125,6 +126,7 @@ fn mk_video_clip(clip_id: &str, track_id: &str, asset: &MediaAsset) -> Clip {
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     }
 }
 

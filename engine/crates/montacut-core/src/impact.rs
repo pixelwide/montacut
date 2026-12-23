@@ -846,6 +846,30 @@ pub fn compute_manual_impact(
         | ManualCommand::SetClipSpeed {
             clip_id: target_clip_id,
             ..
+        }
+        | ManualCommand::SetClipEffects {
+            clip_id: target_clip_id,
+            ..
+        }
+        | ManualCommand::AddClipEffect {
+            clip_id: target_clip_id,
+            ..
+        }
+        | ManualCommand::RemoveClipEffect {
+            clip_id: target_clip_id,
+            ..
+        }
+        | ManualCommand::MoveClipEffect {
+            clip_id: target_clip_id,
+            ..
+        }
+        | ManualCommand::SetClipEffectEnabled {
+            clip_id: target_clip_id,
+            ..
+        }
+        | ManualCommand::SetClipEffectParams {
+            clip_id: target_clip_id,
+            ..
         } => {
             direct_clips.push(target_clip_id.clone());
             if let Some(c) = before
@@ -862,6 +886,56 @@ pub fn compute_manual_impact(
             for id in clip_ids {
                 direct_clips.push(id.clone());
                 if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == *id) {
+                    tracks.insert(c.track_id.clone());
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                }
+            }
+        }
+        ManualCommand::ApplyClipEffects {
+            source_clip_id,
+            target_clip_ids,
+            ..
+        } => {
+            let mut ids = vec![source_clip_id.clone()];
+            ids.extend(target_clip_ids.iter().cloned());
+            if target_clip_ids.is_empty() {
+                ids.extend(before.timeline.clips.iter().map(|c| c.clip_id.clone()));
+            }
+            for id in ids {
+                if !direct_clips.contains(&id) {
+                    direct_clips.push(id.clone());
+                }
+                if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == id) {
+                    tracks.insert(c.track_id.clone());
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                }
+            }
+        }
+        ManualCommand::PasteClipEffects {
+            target_clip_ids, ..
+        }
+        | ManualCommand::RemoveEffectFromClips {
+            clip_ids: target_clip_ids,
+            ..
+        }
+        | ManualCommand::ClearClipEffects {
+            clip_ids: target_clip_ids,
+        } => {
+            let ids: Vec<String> = if target_clip_ids.is_empty() {
+                before
+                    .timeline
+                    .clips
+                    .iter()
+                    .map(|c| c.clip_id.clone())
+                    .collect()
+            } else {
+                target_clip_ids.clone()
+            };
+            for id in ids {
+                if !direct_clips.contains(&id) {
+                    direct_clips.push(id.clone());
+                }
+                if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == id) {
                     tracks.insert(c.track_id.clone());
                     affected_ranges.push((c.track_id.clone(), c.tl_range));
                 }

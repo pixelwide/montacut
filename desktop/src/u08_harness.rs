@@ -226,6 +226,7 @@ fn make_u08_clip(
             created_at_rev: 1,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     }
 }
 

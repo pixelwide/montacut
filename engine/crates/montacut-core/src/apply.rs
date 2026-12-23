@@ -537,6 +537,7 @@ pub fn apply_bundles_on_clone(
                             created_at_rev: new_rev,
                             split_from_clip_id: None,
                         },
+                        effects: Vec::new(),
                     };
                 }
                 OpType::DeleteClip => {

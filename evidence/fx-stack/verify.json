@@ -1,0 +1,183 @@
+{
+  "generatedAt": "2026-12-23T23:33:13.757Z",
+  "binary": "~/monta-target-fx-stack/release/montacut_desktop",
+  "binarySha256": "30f1d87f104d57ede0301b79db5d12d2fab654795ea24925264fc39469b4f832",
+  "distIndexSha256": "e29bf185d97127574ee2ebed4e61f90c1c3c105248d5b183603cbe6324de7c23",
+  "checks": {
+    "applyColorCommitted": true,
+    "applyGainCommitted": true,
+    "multiLayerOrder": true,
+    "otherClipsUntouched": true,
+    "reorderAndToggle": true,
+    "pasteSelectedClip": true,
+    "applyAllViaUi": true,
+    "timelineFxBadgesAllClips": true,
+    "undoEffectStack": true,
+    "redoEffectStack": true,
+    "saveReopenPersists": true,
+    "originalClipDataUntouched": true,
+    "previewReflectsEffect": true,
+    "mp4ReflectsEffect": true,
+    "previewReflectsEffectAllClips": true,
+    "mp4ReflectsEffectAllClips": true,
+    "previewMatchesMp4AfterEffect": true,
+    "previewMatchesMp4AllClips": true,
+    "audioGainAppliedInPreviewAndMp4": true,
+    "removeTypeFromAll": true,
+    "clearAll": true,
+    "previewRestoredAfterRemoval": true,
+    "mp4RestoredAfterRemoval": true,
+    "previewRestoredAllClips": true,
+    "mp4RestoredAllClips": true,
+    "audioRestoredAfterRemoval": true,
+    "removedMp4BytesMatchBaseline": true
+  },
+  "evidence": {
+    "beforePreview": "before-preview-frame10.png",
+    "afterPreview": "after-preview-frame10.png",
+    "removedPreview": "removed-preview-frame10.png",
+    "beforeExportFrame": "before-export-frame10.png",
+    "afterExportFrame": "after-export-frame10.png",
+    "removedExportFrame": "removed-export-frame10.png",
+    "beforeUi": "before-ui.png",
+    "afterUiSingleClip": "after-ui-single-clip.png",
+    "afterUiAllClips": "after-ui-all-clips.png",
+    "afterUiCleared": "after-ui-cleared.png"
+  },
+  "preview": {
+    "before": {
+      "10": [
+        184,
+        74,
+        68
+      ],
+      "40": [
+        80,
+        186,
+        66
+      ],
+      "70": [
+        69,
+        73,
+        188
+      ]
+    },
+    "after": {
+      "10": [
+        255,
+        144,
+        131
+      ],
+      "40": [
+        147,
+        255,
+        119
+      ],
+      "70": [
+        153,
+        152,
+        255
+      ]
+    },
+    "removed": {
+      "10": [
+        184,
+        74,
+        68
+      ],
+      "40": [
+        80,
+        186,
+        66
+      ],
+      "70": [
+        69,
+        73,
+        188
+      ]
+    }
+  },
+  "export": {
+    "before": {
+      "10": [
+        187,
+        69,
+        54
+      ],
+      "40": [
+        49,
+        159,
+        54
+      ],
+      "70": [
+        55,
+        65,
+        183
+      ]
+    },
+    "after": {
+      "10": [
+        254,
+        151,
+        129
+      ],
+      "40": [
+        122,
+        231,
+        122
+      ],
+      "70": [
+        141,
+        151,
+        243
+      ]
+    },
+    "removed": {
+      "10": [
+        187,
+        69,
+        54
+      ],
+      "40": [
+        49,
+        159,
+        54
+      ],
+      "70": [
+        55,
+        65,
+        183
+      ]
+    }
+  },
+  "audio": {
+    "beforeMeanVolumeDb": -24,
+    "afterMeanVolumeDb": -36,
+    "removedMeanVolumeDb": -24
+  },
+  "ui": {
+    "before": {
+      "layers": 0,
+      "empty": "효과 레이어 없음 (원본 그대로)"
+    },
+    "afterClear": {
+      "layers": 0,
+      "empty": "효과 레이어 없음 (원본 그대로)"
+    }
+  },
+  "render": {
+    "before": {
+      "mp4": "run/out/before/sw_bitexact_a.mp4",
+      "mp4_sha256": "ef6f9859a2d3304c1d8df4663feb807b2a3cf73b51b1d86dc5303ecbe3326218"
+    },
+    "after": {
+      "mp4": "run/out/after/sw_bitexact_a.mp4",
+      "mp4_sha256": "9fe0ba819277944e1a98c88f3e319a83387599bef1e3eb32e9458e57ab1fc55e"
+    },
+    "removed": {
+      "mp4": "run/out/removed/sw_bitexact_a.mp4",
+      "mp4_sha256": "ef6f9859a2d3304c1d8df4663feb807b2a3cf73b51b1d86dc5303ecbe3326218"
+    }
+  },
+  "allChecksPass": true
+}

@@ -55,6 +55,7 @@ fn mk_clip(clip_id: &str, track_id: &str, asset: &MediaAsset, enabled: bool) -> 
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     }
 }
 

@@ -3,6 +3,8 @@
  * plan. Same recipe => same preview filter and same render filter plan.
  */
 export interface ColorGrade { brightness: number; contrast: number; saturation: number; temperature: number; tint: number; lut: string; }
+import { effectStackAudioFilters, effectStackVideoFilters } from '../../modules/effect-stack.mjs';
+
 export interface EffectRecipe {
   clipId: string;
   color: ColorGrade;
@@ -13,6 +15,8 @@ export interface EffectRecipe {
   chroma: { enabled: boolean; keyColor: string; tolerance: number; edgeSoftness: number; spill: number };
   sticker: { label: string; xPct: number; yPct: number; scale: number; rotation: number; opacity: number };
   textOverlay: { text: string; xPct: number; yPct: number; sizePx: number; color: string; font: string };
+  /** Optional ordered non-destructive effect stack (video/audio). */
+  effectStack?: import('./types').EffectLayer[];
 }
 export const COLOR_PRESETS: Record<string, Partial<ColorGrade>> = {
   '자연스럽게': { brightness: 0.02, contrast: 0.05, saturation: 0.05, temperature: 0, tint: 0 },
@@ -106,6 +110,9 @@ export function renderFilterPlan(r: EffectRecipe): string[] {
     if (r.chroma.spill > 0) plan.push(`despill=type=green:mix=${clamp(r.chroma.spill, 0, 1).toFixed(3)}:expand=0`);
   }
   plan.push(...styleFilters(r.style, r.styleStrength));
+  if (Array.isArray(r.effectStack) && r.effectStack.length > 0) {
+    plan.push(...(effectStackVideoFilters(r.effectStack) as string[]));
+  }
   return plan;
 }
 export interface ExportSettings { format: 'mp4' | 'mov' | 'gif'; aspect: '16:9' | '9:16' | '1:1'; width: number; height: number; fps: number; bitrateMbps: number; }
@@ -122,6 +129,7 @@ export interface ExportRenderPlan {
   outputFilter: string;
   encodeArgs: string[];
   clipFilters: { clipId: string; filters: string[] }[];
+  audioFilters: { clipId: string; filters: string[] }[];
   textOverlays: { clipId: string; kind: 'text' | 'sticker'; text: string }[];
   planHash: string;
 }
@@ -144,14 +152,36 @@ export function buildExportRenderPlan(settings: ExportSettings, recipes: EffectR
   const fps = Math.max(1, Math.min(120, Math.round(settings.fps)));
   const bitrateKbps = Math.round(clamp(settings.bitrateMbps, 0.1, 200) * 1000);
   const byClip = new Map<string, string[]>();
-  for (const r of recipes) byClip.set(r.clipId, renderFilterPlan(normalizeEffectRecipe(r)));
+  const audioByClip = new Map<string, string[]>();
+  for (const r of recipes) {
+    const normalized = normalizeEffectRecipe(r);
+    byClip.set(r.clipId, renderFilterPlan(normalized));
+    const audio = effectStackAudioFilters(normalized.effectStack ?? []) as string[];
+    if (audio.length > 0) audioByClip.set(r.clipId, audio);
+  }
   const clipFilters = [...byClip.entries()].sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([clipId, filters]) => ({ clipId, filters }));
+  const audioFilters = [...audioByClip.entries()].sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([clipId, filters]) => ({ clipId, filters }));
   // Text/sticker render as PNG overlays in the engine (no drawtext locally).
-  const textOverlays = recipes.flatMap((r) => [
-    ...(r.textOverlay.text.trim() ? [{ clipId: r.clipId, kind: 'text' as const, text: r.textOverlay.text.trim() }] : []),
-    ...(r.sticker.label.trim() ? [{ clipId: r.clipId, kind: 'sticker' as const, text: r.sticker.label.trim() }] : []),
-  ]).sort((a, b) => (a.clipId < b.clipId ? -1 : a.clipId > b.clipId ? 1 : a.kind < b.kind ? -1 : 1));
+  type OverlayEntry = { clipId: string; kind: 'text' | 'sticker'; text: string };
+  const textOverlays: OverlayEntry[] = [];
+  for (const r of recipes) {
+    if (r.textOverlay.text.trim()) textOverlays.push({ clipId: r.clipId, kind: 'text', text: r.textOverlay.text.trim() });
+    if (r.sticker.label.trim()) textOverlays.push({ clipId: r.clipId, kind: 'sticker', text: r.sticker.label.trim() });
+    for (const layer of r.effectStack ?? []) {
+      if (layer.enabled === false || layer.bypass === true || layer.kind === 'audio') continue;
+      const p = (layer.params ?? {}) as Record<string, unknown>;
+      if (layer.type === 'text') {
+        const text = String(p.text ?? '').trim();
+        if (text) textOverlays.push({ clipId: r.clipId, kind: 'text', text });
+      } else if (layer.type === 'sticker') {
+        const text = String(p.label ?? p.text ?? '').trim();
+        if (text) textOverlays.push({ clipId: r.clipId, kind: 'sticker', text });
+      }
+    }
+  }
+  textOverlays.sort((a, b) => (a.clipId < b.clipId ? -1 : a.clipId > b.clipId ? 1 : a.kind < b.kind ? -1 : 1));
   const outputFilter = `scale=w=${width}:h=${height}:flags=bicubic+accurate_rnd+bitexact,setsar=1,fps=${fps}:round=near`;
   const encodeArgs = ['-r', String(fps), '-b:v', `${bitrateKbps}k`, '-maxrate', `${bitrateKbps}k`, '-bufsize', `${bitrateKbps * 2}k`];
   if (settings.format === 'mov') encodeArgs.push('-f', 'mov');
@@ -159,8 +189,9 @@ export function buildExportRenderPlan(settings: ExportSettings, recipes: EffectR
   else encodeArgs.push('-movflags', '+faststart', '-f', 'mp4');
   const canonical = `${settings.format}|${width}x${height}|${fps}|${bitrateKbps}|${outputFilter}`
     + clipFilters.map((c) => `|${c.clipId}=${c.filters.join(',')}`).join('')
+    + audioFilters.map((c) => `|a:${c.clipId}=${c.filters.join(',')}`).join('')
     + textOverlays.map((o) => `|${o.clipId}:${o.kind}=${o.text}`).join('');
-  return { format: settings.format, width, height, fps, bitrateKbps, outputFilter, encodeArgs, clipFilters, textOverlays, planHash: fnv1aHex(canonical) };
+  return { format: settings.format, width, height, fps, bitrateKbps, outputFilter, encodeArgs, clipFilters, audioFilters, textOverlays, planHash: fnv1aHex(canonical) };
 }
 /** Saved effect recipes (EffectsPanel localStorage), for render requests. */
 export function loadSavedEffectRecipes(): EffectRecipe[] {

@@ -1,3 +1,99 @@
+# 몬타컷 효과 다중 적용·전체 적용·비파괴 스택 보고서 (사장님 2026-12-24 07:51 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-fx-stack/repo` (브랜치 `feat/monta-fx-stack`)
+- 기준 main: `b70b7d8` (`b70b7d8cc7987d1929d5ab592cbe24de74f95fba`, MV 원본 수정 없음·합성 소재만 사용)
+- 실행 바이너리: `~/monta-target-fx-stack/release/montacut_desktop` SHA-256 `30f1d87f104d57ede0301b79db5d12d2fab654795ea24925264fc39469b4f832`
+- 웹 빌드: `dist/web/index.html` SHA-256 `e29bf185d97127574ee2ebed4e61f90c1c3c105248d5b183603cbe6324de7c23`
+- 증거: `evidence/fx-stack/**` (전후 프리뷰·MP4 프레임·UI 스크린샷·실측 JSON·재현 스크립트·테스트 로그)
+
+## 1. 요구와 구현
+
+- 사장님 원칙: "이런 효과는 다중 적용이 가능하도록 하자. 특정 클립에 적용된 효과를 전체클립에 적용할 수도 있게 하고 제거할 수있게도 하자. 그리고 이런 효과는 되돌릴 수있도록 원본을 손대는 것이 아니라 효과를 적용하는 개념으로 하자?"
+- **비파괴 스택**: 원본 미디어 파일과 클립의 소스 구간·타임라인 구간·변형 데이터는 그대로 두고, 클립 위에 순서 있는 효과 레이어 배열(`clip.effects`)만 쌓는다. 레이어를 끄거나(off/bypass) 제거하면 원본 클립 출력으로 정확히 돌아온다.
+- **영상 + 사운드 공통 모델**: `kind: "video" | "audio"` 레이어를 같은 스택에 순서대로 쌓는다. 영상은 `color`, `style`, `chromaKey`, `lut`, `sharpen`, `blur`, `noiseReduce`, `vignette`, `text`, `sticker`, 사운드는 `gain`, `fade`, `highpass`, `lowpass`, `compressor`, `limiter`, `noiseGate`, `echo`, `reverb`, `pan`을 지원한다.
+- **다중 적용/관리**: 한 클립에 여러 레이어 추가, 순서 변경, 개별 on/off, 파라미터 수정, 개별 삭제, 스택 복사·붙여넣기, 선택 클립/전체 클립에 추가 또는 교체 적용, 특정 효과 타입 전체 제거, 전체 스택 비우기를 지원한다.
+- **프로젝트 저장·재개·Undo/Redo**: 효과 스택을 IR `Clip.effects`에 저장한다. 모든 변경은 `ManualCommand`로 커밋되어 기존 프로젝트 저장/재개(`ProjectStore` 스냅샷)와 Undo/Redo 히스토리에 그대로 포함된다. 분할(`SplitClip`)은 양쪽 클립에 스택을 보존하고, 동일길이 교체(`ReplaceSameLength`)도 스택을 보존한다.
+- **미리보기 = MP4 출력**:
+  - 프리뷰: 디코더가 최상위 클립의 영상 스택(색감/스타일/크로마키 등)을 RGB 프레임에 적용하고, 프리뷰 오디오 믹서가 클립별 사운드 스택(게인/페이드/필터/컴프레서/리미터/게이트/에코/팬)을 적용한다.
+  - MP4/WAV: 엔진 `effect_render`가 같은 스택 레이어를 순서대로 ffmpeg 영상/오디오 필터로 변환하고, `render_host`가 프로젝트에 저장된 스택을 요청 레시피와 병합한다. 직접 엔진 렌더도 프로젝트 스택을 자동 반영한다.
+- **AI 자율 편집 API/레시피**: `/api/effects/state|set|apply|remove|move|enable|params|copy|paste|remove_all|clear` 엔드포인트와 `/api/session/edit`의 `ManualCommand` 변형을 추가했고, 렌더 레시피 `effect_recipes[].effectStack`으로도 동일 스택을 호출할 수 있다. 문서: `docs/EFFECT-STACK-API.md`.
+- **UI**: 인스펙터 `색감·효과` 탭에 비파괴 효과 스택 섹션을 추가했다(영상/사운드 선택·추가, 순서 ↑↓, on/off, 파라미터 편집, 삭제, 전체에서 제거, 스택 복사/붙여넣기, 전체/선택 클립 적용, 전체 비우기, 렌더 필터 계획 표시). 타임라인 클립에는 활성/전체 레이어 수 `FX n/m` 배지를 표시한다.
+
+## 2. 수정 파일
+
+- IR/엔진: `engine/crates/montacut-ir/src/model.rs`(`EffectLayer`/`EffectKind`/`EffectApplyMode`, `Clip.effects`), `engine/crates/montacut-core/src/command.rs`, `manual.rs`, `impact.rs`, `engine/crates/montacut-media/src/effect_render.rs`, `render.rs`
+- 데스크톱: `desktop/src/server.rs`(효과 API), `desktop/src/render_host.rs`(프로젝트 스택 병합·프리뷰 오디오 스택), `desktop/src/decoder.rs`(프리뷰 영상 스택)
+- 프론트엔드: `src/modules/effect-stack.mjs`(순수 스택 코어), `src/lib/editor/api.ts`, `src/lib/editor/types.ts`, `src/lib/editor/effectPlan.ts`, `src/components/editor/EffectsPanel.svelte`, `InspectorPanel.svelte`, `TimelineDom.svelte`, `src/index.mjs`
+- 테스트/문서: `tests/effect-stack.test.mjs`, `engine/crates/montacut-core/tests/effect_stack.rs`, `docs/EFFECT-STACK-API.md`, `tests/index.test.mjs`(새 namespace 등록)
+- 기존 `Clip { .. }` 리터럴에는 `effects: Vec::new()`만 추가했고, `desktop/Cargo.lock`·`package-lock.json`은 변경하지 않았다.
+
+## 3. 동작 검증 (합성 3클립 프로젝트, 재현: `evidence/fx-stack/verify.mjs`)
+
+`evidence/fx-stack/verify.json`의 27개 체크가 전부 `true`(`allChecksPass: true`)다.
+
+| 검증 | 결과 |
+|---|---|
+| 다중 적용: `clp1`에 영상 `color` + 사운드 `gain` 두 레이어 순서대로 추가 | PASS (`multiLayerOrder`) |
+| 순서 변경·개별 on/off·파라미터 수정·개별 삭제 | PASS (`reorderAndToggle`, `pasteSelectedClip`) |
+| 복사/붙여넣기(선택 클립 `clp2`), 전체 적용(UI `이 스택 전체 클립에 추가` 버튼) | PASS (`pasteSelectedClip`, `applyAllViaUi`, `timelineFxBadgesAllClips`) |
+| 전체 적용 후 3클립 모두 2레이어 보유, 원본 클립 소스/구간/변형 불변 | PASS (`originalClipDataUntouched`) |
+| Undo/Redo가 효과 스택 커밋을 되돌리고 복원 | PASS (`undoEffectStack`, `redoEffectStack`) |
+| 프로젝트 저장 후 저장소 재개 시 스택 유지 | PASS (`saveReopenPersists`) |
+| 프리뷰 3클립(10f/40f/70f) 모두 효과 반영, MP4 3클립 모두 효과 반영 | PASS (`previewReflectsEffectAllClips`, `mp4ReflectsEffectAllClips`) |
+| 프리뷰 RGB와 MP4 프레임 RGB 일치(3클립, 최대 채널차 ≤ 30) | PASS (`previewMatchesMp4AllClips`) |
+| 사운드 gain -12dB: WAV 평균 볼륨 -24dB → -36dB | PASS (`audioGainAppliedInPreviewAndMp4`) |
+| 타입 전체 제거(`color`) 후 gain만 남음, 전체 비우기 후 3클립 스택 0개 | PASS (`removeTypeFromAll`, `clearAll`) |
+| 제거 후 프리뷰 3클립 RGB가 적용 전과 완전 동일 | PASS (`previewRestoredAllClips`) |
+| 제거 후 MP4 3클립 프레임 RGB가 적용 전과 완전 동일 | PASS (`mp4RestoredAllClips`) |
+| 제거 후 WAV 평균 볼륨 -24dB로 원본 복귀 | PASS (`audioRestoredAfterRemoval`) |
+| 제거 후 MP4 파일 SHA-256이 적용 전 기준과 바이트 동일(`ef6f9859…`) | PASS (`removedMp4BytesMatchBaseline`) |
+
+실측 RGB(3클립 평균, 10f/40f/70f):
+
+| 클립 프레임 | 적용 전 프리뷰 | 적용 후 프리뷰 | 제거 후 프리뷰 | 적용 전 MP4 | 적용 후 MP4 | 제거 후 MP4 |
+|---|---|---|---|---|---|---|
+| 10f (빨강) | 184,74,68 | 255,144,131 | 184,74,68 | 187,69,54 | 254,151,129 | 187,69,54 |
+| 40f (초록) | 80,186,66 | 147,255,119 | 80,186,66 | 49,159,54 | 122,231,122 | 49,159,54 |
+| 70f (파랑) | 69,73,188 | 153,152,255 | 69,73,188 | 55,65,183 | 141,151,243 | 55,65,183 |
+
+## 4. 전후 스크린샷 증거 (`evidence/fx-stack/`)
+
+- 프리뷰(320×180): `before-preview-frame{10,40,70}.png` → `after-preview-frame{10,40,70}.png` → `removed-preview-frame{10,40,70}.png`
+- MP4 출력 프레임: `before-export-frame{10,40,70}.png` → `after-export-frame{10,40,70}.png` → `removed-export-frame{10,40,70}.png`
+- 편집기 UI(1480×920): `before-ui.png`(효과 없음) → `after-ui-single-clip.png`(단일 클립 2레이어 스택) → `after-ui-all-clips.png`(전체 적용 후 3클립 FX 배지 + 스택) → `after-ui-cleared.png`(전체 제거 후 원본 상태)
+- 실측 JSON/로그: `verify.json`, `verify.log`, `check.log`, `vitest.log`, `node-tests.log`, `script-tests.log`, `engine-tests.log`, `desktop-tests.log`
+
+## 5. 테스트·게이트
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/fx-stack/check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/fx-stack/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,693 passed / 0 failed** (신규 효과 스택 4건 포함) | `evidence/fx-stack/node-tests.log` |
+| `MONTACUT_DESKTOP_BIN=~/monta-target-fx-stack/release/montacut_desktop npm run test:scripts` | **6,763 passed / 0 failed** | `evidence/fx-stack/script-tests.log` |
+| `npm run build:web` | 성공 (`dist/web/index.html` SHA-256 `e29bf185…`) | `evidence/fx-stack/build-web.log` |
+| engine `cargo test --workspace --release --locked --offline` | **193 passed / 0 failed** (신규 효과 스택 2건·렌더 1건 포함) | `evidence/fx-stack/engine-tests.log` |
+| desktop `cargo test --release --locked --offline` | **72 passed / 0 failed** | `evidence/fx-stack/desktop-tests.log` |
+| 동작·전후 실측 | `verify.json` 27/27 체크 PASS (`allChecksPass: true`) | `evidence/fx-stack/verify.log` |
+| 민감정보 검사 | 변경·추가 소스·테스트·증거 JSON/스크립트/로그에서 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** | — |
+
+- 비밀·인증정보 탐색은 하지 않았고, MV 원본은 수정하지 않았다(합성 ffmpeg 소재만 사용).
+
+## 6. 분리 검수
+
+- `git diff`를 테스트와 별도로 재검토했다. 변경 범위는 효과 스택 IR/커맨드/렌더/프리뷰/API/UI/테스트/문서/증거뿐이며 무관 수정 혼입은 없다.
+- 비파괴 확인: 효과 적용 전후 클립의 `asset_id`·`src_range`·`tl_range`·`transform` JSON이 완전히 동일했고, 전체 제거 후 MP4 SHA-256이 적용 전과 바이트 동일했다.
+- 프리뷰와 MP4가 같은 레이어 순서/파라미터를 사용하며, 3클립 모두에서 색감·사운드 변화가 일치하고 제거 시 원본으로 복귀함을 실측했다.
+- 효과 파라미터의 소수값은 IR 정수 전용 캐노니컬 해시 규칙을 깨지 않도록 decimal 문자열로 정규화되며, Rust/TS 렌더·프리뷰 파서가 숫자와 문자열을 모두 동일하게 해석한다.
+
+## 7. 병합·push 결과
+
+- 브랜치 커밋: `feat/monta-fx-stack` (기능·테스트·보고서 커밋)
+- 병합 전 원격 main: `b70b7d8cc7987d1929d5ab592cbe24de74f95fba`
+- 병합·push 결과는 병합 직후 이 절에 기록한다.
+
+---
+
 # 몬타컷 겹친 클립 미리보기 동시재생(PIP) 제거 보고서 (사장님 2026-12-24 05:12 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-no-pip-overlap` (브랜치 `feat/monta-no-pip-overlap`)

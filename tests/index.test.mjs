@@ -77,6 +77,7 @@ const namespaces = [
   'denoise',
   'detachAudio',
   'effectFavoritesRecent',
+  'effectStack',
   'effectStackPanel',
   'emptyProjectImportCta',
   'exportAudioOnlyFormat',

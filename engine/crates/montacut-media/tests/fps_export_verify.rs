@@ -93,6 +93,7 @@ fn mk_clip(
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     }
 }
 

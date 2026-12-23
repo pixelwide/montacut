@@ -10,6 +10,7 @@
 //! are appended to the final graph.
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -160,6 +161,27 @@ impl Default for TextOverlayInput {
 
 /// One clip's effect recipe, byte-compatible with the editor UI JSON
 /// (`src/lib/editor/effectPlan.ts` `EffectRecipe`).
+/// One non-destructive effect layer (mirrors `montacut_ir::model::EffectLayer`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EffectLayerInput {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub kind: String, // "video" | "audio"
+    #[serde(rename = "type", default)]
+    pub effect_type: String,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub bypass: bool,
+    #[serde(default)]
+    pub params: BTreeMap<String, Value>,
+}
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EffectRecipeInput {
@@ -180,10 +202,19 @@ pub struct EffectRecipeInput {
     pub sticker: StickerInput,
     #[serde(default)]
     pub text_overlay: TextOverlayInput,
+    /// Ordered non-destructive effect stack. Empty for legacy recipe JSON.
+    #[serde(default)]
+    pub effect_stack: Vec<EffectLayerInput>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClipEffectFilters {
+    pub clip_id: String,
+    pub filters: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipAudioFilters {
     pub clip_id: String,
     pub filters: Vec<String>,
 }
@@ -210,6 +241,8 @@ pub struct EffectRenderPlan {
     pub encode_args: Vec<String>,
     /// Per-clip filters sorted by clip_id.
     pub clip_filters: Vec<ClipEffectFilters>,
+    /// Per-clip audio filters (from audio effect stack layers) sorted by clip_id.
+    pub audio_filters: Vec<ClipAudioFilters>,
     /// Text/sticker PNG overlays sorted by (clip_id, kind).
     pub text_overlays: Vec<ClipTextOverlay>,
     pub plan_hash: String,
@@ -218,6 +251,13 @@ pub struct EffectRenderPlan {
 impl EffectRenderPlan {
     pub fn filters_for_clip(&self, clip_id: &str) -> Option<&[String]> {
         self.clip_filters
+            .iter()
+            .find(|c| c.clip_id == clip_id)
+            .map(|c| c.filters.as_slice())
+    }
+
+    pub fn audio_filters_for_clip(&self, clip_id: &str) -> Option<&[String]> {
+        self.audio_filters
             .iter()
             .find(|c| c.clip_id == clip_id)
             .map(|c| c.filters.as_slice())
@@ -305,16 +345,81 @@ fn style_filters(style: &str, strength: f64) -> Vec<String> {
     }
 }
 
-/// Deterministic ffmpeg filter list for one clip recipe (render path).
-pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
-    let (pb, pc, ps, pt, ptint) = preset_grade(&r.preset);
-    let k = clamp(r.preset_strength, 0.0, 1.0);
-    let brightness = clamp(r.color.brightness, -1.0, 1.0) + pb * k;
-    let contrast = clamp(r.color.contrast, -1.0, 1.0) + pc * k;
-    let saturation = clamp(r.color.saturation, -1.0, 2.0) + ps * k;
-    let temperature = clamp(r.color.temperature, -1.0, 1.0) + pt * k;
-    let tint = clamp(r.color.tint, -1.0, 1.0) + ptint * k;
+fn param_f64(params: &BTreeMap<String, Value>, keys: &[&str], default: f64) -> f64 {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(n) = v.as_f64() {
+                return n;
+            }
+            if let Some(s) = v.as_str() {
+                if let Ok(n) = s.trim().parse::<f64>() {
+                    return n;
+                }
+            }
+        }
+    }
+    default
+}
 
+fn param_str(params: &BTreeMap<String, Value>, keys: &[&str], default: &str) -> String {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(s) = v.as_str() {
+                return s.to_string();
+            }
+            if let Some(n) = v.as_f64() {
+                return format!("{n}");
+            }
+            if let Some(b) = v.as_bool() {
+                return if b { "true".into() } else { "false".into() };
+            }
+        }
+    }
+    default.to_string()
+}
+
+fn param_bool(params: &BTreeMap<String, Value>, keys: &[&str], default: bool) -> bool {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(b) = v.as_bool() {
+                return b;
+            }
+            if let Some(s) = v.as_str() {
+                match s.trim().to_ascii_lowercase().as_str() {
+                    "true" | "1" | "on" | "yes" => return true,
+                    "false" | "0" | "off" | "no" => return false,
+                    _ => {}
+                }
+            }
+            if let Some(n) = v.as_f64() {
+                return n != 0.0;
+            }
+        }
+    }
+    default
+}
+
+fn layer_active(layer: &EffectLayerInput) -> bool {
+    layer.enabled && !layer.bypass
+}
+
+fn layer_kind_is_audio(layer: &EffectLayerInput) -> bool {
+    layer.kind.eq_ignore_ascii_case("audio")
+}
+
+fn color_filters(
+    brightness: f64,
+    contrast: f64,
+    saturation: f64,
+    temperature: f64,
+    tint: f64,
+    lut: &str,
+) -> Vec<String> {
+    let brightness = clamp(brightness, -1.0, 1.0);
+    let contrast = clamp(contrast, -1.0, 1.0);
+    let saturation = clamp(saturation, -2.0, 2.0);
+    let temperature = clamp(temperature, -1.0, 1.0);
+    let tint = clamp(tint, -1.0, 1.0);
     let mut plan = vec![format!(
         "eq=brightness={}:contrast={}:saturation={}",
         f3(brightness),
@@ -330,9 +435,24 @@ pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
     if tint != 0.0 {
         plan.push(format!("hue=h={}", f3(tint * 12.0)));
     }
-    if !r.color.lut.trim().is_empty() {
-        plan.push(format!("lut3d=file={}", escape_filter_value(r.color.lut.trim())));
+    if !lut.trim().is_empty() {
+        plan.push(format!("lut3d=file={}", escape_filter_value(lut.trim())));
     }
+    plan
+}
+
+/// Deterministic ffmpeg filter list for one legacy recipe (render path).
+pub fn base_recipe_filters(r: &EffectRecipeInput) -> Vec<String> {
+    let (pb, pc, ps, pt, ptint) = preset_grade(&r.preset);
+    let k = clamp(r.preset_strength, 0.0, 1.0);
+    let mut plan = color_filters(
+        r.color.brightness + pb * k,
+        r.color.contrast + pc * k,
+        r.color.saturation + ps * k,
+        r.color.temperature + pt * k,
+        r.color.tint + ptint * k,
+        &r.color.lut,
+    );
     if r.chroma.enabled {
         let key = r.chroma.key_color.trim().trim_start_matches('#');
         plan.push(format!(
@@ -347,6 +467,194 @@ pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
         }
     }
     plan.extend(style_filters(&r.style, r.style_strength));
+    plan
+}
+
+fn stack_video_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
+    if layer_kind_is_audio(layer) || !layer_active(layer) {
+        return Vec::new();
+    }
+    let ty = layer.effect_type.trim();
+    let p = &layer.params;
+    match ty {
+        "color" | "colorCorrect" | "colorGrade" | "colorAdjust" => color_filters(
+            param_f64(p, &["brightness"], 0.0),
+            param_f64(p, &["contrast"], 0.0),
+            param_f64(p, &["saturation"], 0.0),
+            param_f64(p, &["temperature"], 0.0),
+            param_f64(p, &["tint"], 0.0),
+            &param_str(p, &["lut"], ""),
+        ),
+        "brightness" => color_filters(param_f64(p, &["value", "brightness"], 0.0), 0.0, 0.0, 0.0, 0.0, ""),
+        "contrast" => color_filters(0.0, param_f64(p, &["value", "contrast"], 0.0), 0.0, 0.0, 0.0, ""),
+        "saturation" => color_filters(0.0, 0.0, param_f64(p, &["value", "saturation"], 0.0), 0.0, 0.0, ""),
+        "temperature" => color_filters(0.0, 0.0, 0.0, param_f64(p, &["value", "temperature"], 0.0), 0.0, ""),
+        "lut" => {
+            let file = param_str(p, &["file", "lut", "path"], "");
+            if file.trim().is_empty() {
+                Vec::new()
+            } else {
+                vec![format!("lut3d=file={}", escape_filter_value(file.trim()))]
+            }
+        }
+        "style" | "look" => {
+            let style = param_str(p, &["style", "name", "look"], "");
+            let strength = param_f64(p, &["strength", "styleStrength", "style_strength"], 1.0);
+            style_filters(&style, strength)
+        }
+        "chromaKey" | "chroma" => {
+            if !param_bool(p, &["enabled"], true) {
+                return Vec::new();
+            }
+            let key = param_str(p, &["keyColor", "key_color", "color"], "#00ff00");
+            let key = key.trim().trim_start_matches('#');
+            let tolerance = param_f64(p, &["tolerance"], 0.35);
+            let edge = param_f64(p, &["edgeSoftness", "edge_softness"], 0.2);
+            let spill = param_f64(p, &["spill"], 0.5);
+            let mut out = vec![format!(
+                "chromakey=0x{}:{}:{}",
+                if key.is_empty() { "00ff00" } else { key },
+                f3(clamp(tolerance, 0.0, 1.0)),
+                f3(clamp(edge, 0.0, 1.0))
+            )];
+            if spill > 0.0 {
+                out.push(format!("despill=type=green:mix={}:expand=0", f3(clamp(spill, 0.0, 1.0))));
+            }
+            out
+        }
+        "sharpen" => {
+            let amount = clamp(param_f64(p, &["amount", "strength"], 0.4), 0.0, 5.0);
+            vec![format!("unsharp=5:5:{}", f3(amount))]
+        }
+        "blur" => {
+            let radius = clamp(param_f64(p, &["radius", "strength", "sigma"], 5.0), 0.0, 100.0);
+            vec![format!("gblur=sigma={}", f3(radius))]
+        }
+        "noiseReduce" | "denoise" => {
+            let strength = clamp(param_f64(p, &["strength"], 0.3), 0.0, 1.0);
+            vec![format!(
+                "hqdn3d={}:{}:{}:{}",
+                f3(1.0 + strength * 4.0),
+                f3(1.0 + strength * 3.0),
+                f3(2.0 + strength * 6.0),
+                f3(2.0 + strength * 5.0)
+            )]
+        }
+        "vignette" => {
+            let angle = clamp(param_f64(p, &["angle", "strength"], 0.5), 0.0, 1.5);
+            vec![format!("vignette=angle={}", f3(angle))]
+        }
+        "overlay" => Vec::new(),
+        // sticker/text render as PNG overlays in build_effect_render_plan
+        _ => Vec::new(),
+    }
+}
+
+/// Audio stack layer -> ffmpeg audio filters. Fade-out is implemented with a
+/// reverse/fade/reverse chain so no clip duration is needed here.
+fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
+    if !layer_kind_is_audio(layer) || !layer_active(layer) {
+        return Vec::new();
+    }
+    let ty = layer.effect_type.trim();
+    let p = &layer.params;
+    match ty {
+        "gain" | "volume" => {
+            let db = param_f64(p, &["gainDb", "gain_db", "db", "gain"], 0.0);
+            if db == 0.0 {
+                Vec::new()
+            } else {
+                vec![format!("volume={}dB", f3(db))]
+            }
+        }
+        "fade" => {
+            let mut out = Vec::new();
+            let in_sec = param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0);
+            let out_sec = param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0);
+            if in_sec > 0.0 {
+                out.push(format!("afade=t=in:st=0:d={}", f3(in_sec)));
+            }
+            if out_sec > 0.0 {
+                out.push("areverse".into());
+                out.push(format!("afade=t=in:st=0:d={}", f3(out_sec)));
+                out.push("areverse".into());
+            }
+            out
+        }
+        "highpass" => {
+            let f = param_f64(p, &["frequency", "freq", "hz"], 80.0).max(1.0);
+            vec![format!("highpass=f={}", f.round() as i64)]
+        }
+        "lowpass" => {
+            let f = param_f64(p, &["frequency", "freq", "hz"], 12000.0).max(1.0);
+            vec![format!("lowpass=f={}", f.round() as i64)]
+        }
+        "compressor" => {
+            let threshold_db = param_f64(p, &["thresholdDb", "threshold_db", "threshold"], -18.0);
+            let threshold = 10f64.powf(threshold_db / 20.0).clamp(0.000976, 1.0);
+            let ratio = param_f64(p, &["ratio"], 4.0).clamp(1.0, 20.0);
+            let attack = param_f64(p, &["attackMs", "attack_ms", "attack"], 20.0).max(0.01);
+            let release = param_f64(p, &["releaseMs", "release_ms", "release"], 250.0).max(0.01);
+            vec![format!(
+                "acompressor=threshold={}:ratio={}:attack={}:release={}",
+                f3(threshold),
+                f3(ratio),
+                f3(attack),
+                f3(release)
+            )]
+        }
+        "limiter" => {
+            let limit_db = param_f64(p, &["limitDb", "limit_db", "limit"], -1.0);
+            let limit = 10f64.powf(limit_db / 20.0).clamp(0.001, 1.0);
+            vec![format!("alimiter=limit={}", f3(limit))]
+        }
+        "noiseGate" | "gate" => {
+            let threshold_db = param_f64(p, &["thresholdDb", "threshold_db", "threshold"], -40.0);
+            let threshold = 10f64.powf(threshold_db / 20.0).clamp(0.000976, 1.0);
+            let ratio = param_f64(p, &["ratio"], 2.0).clamp(1.0, 20.0);
+            let attack = param_f64(p, &["attackMs", "attack_ms", "attack"], 10.0).max(0.01);
+            let release = param_f64(p, &["releaseMs", "release_ms", "release"], 100.0).max(0.01);
+            vec![format!(
+                "agate=threshold={}:ratio={}:attack={}:release={}",
+                f3(threshold),
+                f3(ratio),
+                f3(attack),
+                f3(release)
+            )]
+        }
+        "echo" | "reverb" => {
+            let delay = param_f64(p, &["delayMs", "delay_ms", "delay"], 120.0).clamp(1.0, 900.0);
+            let decay = param_f64(p, &["decay"], 0.4).clamp(0.0, 0.95);
+            vec![format!("aecho=0.8:{}:{}:{}", f3(delay), f3(decay), f3(decay))]
+        }
+        "pan" => {
+            let pan = param_f64(p, &["pan"], 0.0).clamp(-1.0, 1.0);
+            let l = ((1.0 - pan) / 2.0).sqrt();
+            let r = ((1.0 + pan) / 2.0).sqrt();
+            vec![format!(
+                "pan=stereo|c0={}:c1={}",
+                f3(l),
+                f3(r)
+            )]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Deterministic ffmpeg filter list for one clip recipe + effect stack.
+pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
+    let mut plan = base_recipe_filters(r);
+    for layer in &r.effect_stack {
+        plan.extend(stack_video_layer_filters(layer));
+    }
+    plan
+}
+
+pub fn clip_audio_filters(r: &EffectRecipeInput) -> Vec<String> {
+    let mut plan = Vec::new();
+    for layer in &r.effect_stack {
+        plan.extend(stack_audio_layer_filters(layer));
+    }
     plan
 }
 
@@ -379,9 +687,14 @@ pub fn build_effect_render_plan(
     let bitrate_kbps = (bitrate_mbps * 1000.0).round() as u32;
 
     let mut by_clip: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut audio_by_clip: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut text_overlays: Vec<ClipTextOverlay> = Vec::new();
     for r in recipes {
         by_clip.insert(r.clip_id.clone(), clip_effect_filters(r));
+        let audio_filters = clip_audio_filters(r);
+        if !audio_filters.is_empty() {
+            audio_by_clip.insert(r.clip_id.clone(), audio_filters);
+        }
         if !r.text_overlay.text.trim().is_empty() {
             text_overlays.push(ClipTextOverlay {
                 clip_id: r.clip_id.clone(),
@@ -396,12 +709,41 @@ pub fn build_effect_render_plan(
                 text: r.sticker.label.trim().to_string(),
             });
         }
+        for layer in &r.effect_stack {
+            if !layer_active(layer) || layer_kind_is_audio(layer) {
+                continue;
+            }
+            let ty = layer.effect_type.trim();
+            if ty == "text" || ty == "textOverlay" {
+                let text = param_str(&layer.params, &["text"], "");
+                if !text.trim().is_empty() {
+                    text_overlays.push(ClipTextOverlay {
+                        clip_id: r.clip_id.clone(),
+                        kind: "text".into(),
+                        text: text.trim().to_string(),
+                    });
+                }
+            } else if ty == "sticker" {
+                let label = param_str(&layer.params, &["label", "text", "sticker"], "");
+                if !label.trim().is_empty() {
+                    text_overlays.push(ClipTextOverlay {
+                        clip_id: r.clip_id.clone(),
+                        kind: "sticker".into(),
+                        text: label.trim().to_string(),
+                    });
+                }
+            }
+        }
     }
     text_overlays.sort_by(|a, b| a.clip_id.cmp(&b.clip_id).then(a.kind.cmp(&b.kind)));
     text_overlays.dedup();
     let clip_filters: Vec<ClipEffectFilters> = by_clip
         .into_iter()
         .map(|(clip_id, filters)| ClipEffectFilters { clip_id, filters })
+        .collect();
+    let audio_filters: Vec<ClipAudioFilters> = audio_by_clip
+        .into_iter()
+        .map(|(clip_id, filters)| ClipAudioFilters { clip_id, filters })
         .collect();
 
     let output_filter = format!(
@@ -430,6 +772,12 @@ pub fn build_effect_render_plan(
         canonical.push('=');
         canonical.push_str(&c.filters.join(","));
     }
+    for c in &audio_filters {
+        canonical.push_str("|a:");
+        canonical.push_str(&c.clip_id);
+        canonical.push('=');
+        canonical.push_str(&c.filters.join(","));
+    }
     for o in &text_overlays {
         canonical.push('|');
         canonical.push_str(&o.clip_id);
@@ -449,9 +797,60 @@ pub fn build_effect_render_plan(
         output_filter,
         encode_args,
         clip_filters,
+        audio_filters,
         text_overlays,
         plan_hash,
     })
+}
+
+fn project_layer_to_input(layer: &montacut_ir::model::EffectLayer) -> EffectLayerInput {
+    EffectLayerInput {
+        id: layer.id.clone(),
+        kind: match layer.kind {
+            montacut_ir::model::EffectKind::Video => "video".into(),
+            montacut_ir::model::EffectKind::Audio => "audio".into(),
+        },
+        effect_type: layer.effect_type.clone(),
+        enabled: layer.enabled,
+        bypass: layer.bypass,
+        params: layer.params.clone(),
+    }
+}
+
+/// Builds a deterministic effect plan directly from persisted project clip
+/// stacks (used by direct engine renders and as the server baseline).
+pub fn build_project_effect_render_plan(project: &montacut_ir::model::Project) -> Option<EffectRenderPlan> {
+    let recipes: Vec<EffectRecipeInput> = project
+        .timeline
+        .clips
+        .iter()
+        .filter(|c| !c.effects.is_empty())
+        .map(|c| EffectRecipeInput {
+            clip_id: c.clip_id.clone(),
+            color: ColorGradeInput::default(),
+            preset: String::new(),
+            preset_strength: 0.0,
+            style: String::new(),
+            style_strength: 0.0,
+            chroma: ChromaInput::default(),
+            sticker: StickerInput::default(),
+            text_overlay: TextOverlayInput::default(),
+            effect_stack: c.effects.iter().map(project_layer_to_input).collect(),
+        })
+        .collect();
+    if recipes.is_empty() {
+        return None;
+    }
+    let seq = &project.timeline.sequence;
+    let settings = ExportSettingsInput {
+        format: "mp4".into(),
+        aspect: None,
+        width: seq.width,
+        height: seq.height,
+        fps: seq.fps.num,
+        bitrate_mbps: 8.0,
+    };
+    build_effect_render_plan(&settings, &recipes).ok()
 }
 
 #[cfg(test)]
@@ -526,6 +925,38 @@ mod tests {
         assert!(plan.encode_args.windows(2).any(|w| w == ["-f", "mov"]));
         let other = build_effect_render_plan(&settings(), &[]).unwrap();
         assert_ne!(plan.plan_hash, other.plan_hash);
+    }
+
+    #[test]
+    fn effect_stack_layers_generate_ordered_video_and_audio_filters() {
+        let mut r: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "effectStack": [
+                {"id": "fx-color-1", "kind": "video", "type": "color",
+                 "enabled": true, "params": {"brightness": "0.25", "saturation": "0.2"}},
+                {"id": "fx-style-1", "kind": "video", "type": "style",
+                 "enabled": true, "params": {"style": "필름", "strength": "0.5"}},
+                {"id": "fx-text-1", "kind": "video", "type": "text",
+                 "enabled": true, "params": {"text": "효과 스택"}},
+                {"id": "fx-gain-1", "kind": "audio", "type": "gain",
+                 "enabled": true, "params": {"gainDb": "-6"}},
+                {"id": "fx-gate-1", "kind": "audio", "type": "noiseGate",
+                 "enabled": true, "params": {"thresholdDb": "-40", "ratio": "2"}},
+                {"id": "fx-off", "kind": "audio", "type": "gain",
+                 "enabled": false, "params": {"gainDb": "6"}}
+            ]
+        }))
+        .unwrap();
+        r.clip_id = "c1".into();
+        let plan = build_effect_render_plan(&settings(), &[r]).unwrap();
+        let video = plan.clip_filters[0].filters.join(",");
+        assert!(video.contains("eq=brightness=0.250:contrast=1.000:saturation=1.200"), "{video}");
+        assert!(video.contains("noise=alls=9"), "{video}");
+        assert!(plan.text_overlays.iter().any(|o| o.kind == "text" && o.text == "효과 스택"));
+        let audio = plan.audio_filters[0].filters.join(",");
+        assert!(audio.contains("volume=-6.000dB"), "{audio}");
+        assert!(audio.contains("agate="), "{audio}");
+        assert!(!audio.contains("volume=6.000dB"), "disabled layer excluded: {audio}");
     }
 
     #[test]

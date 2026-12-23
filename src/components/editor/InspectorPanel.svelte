@@ -575,7 +575,7 @@
         aria-labelledby="inspector-tab-effects"
         data-testid="inspector-panel-effects"
       >
-        <EffectsPanel clip={primaryClip} {fps} {onCommand} />
+        <EffectsPanel clip={primaryClip} {fps} {onCommand} {project} {selectedClipIds} />
       </div>
     {:else if activeTab === 'subtitle'}
       <div

@@ -67,6 +67,18 @@ export interface SubtitleCheckMetrics {
   missing_glyphs: string[];
 }
 
+export type EffectKind = 'video' | 'audio';
+
+/** Non-destructive ordered effect layer persisted on a clip (video or audio). */
+export interface EffectLayer {
+  id: string;
+  kind: EffectKind;
+  type: string;
+  enabled?: boolean;
+  bypass?: boolean;
+  params?: Record<string, unknown>;
+}
+
 export interface JsonClip {
   clip_id: string;
   track_id: string;
@@ -94,6 +106,8 @@ export interface JsonClip {
   };
   transition_in?: JsonTransition | null;
   transition_out?: JsonTransition | null;
+  /** Non-destructive effect stack persisted with the project. */
+  effects?: EffectLayer[];
   origin: {
     created_by: string;
     created_at_rev: number;

@@ -9,7 +9,8 @@ use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::probe::hash_file_streaming;
 use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
 use montacut_media::effect_render::{
-    EffectRecipeInput, ExportSettingsInput, build_effect_render_plan,
+    ChromaInput, ColorGradeInput, EffectLayerInput, EffectRecipeInput, ExportSettingsInput,
+    StickerInput, TextOverlayInput, build_effect_render_plan,
 };
 use montacut_media::render::{
     EncodePreset, RenderOptions, render_project_local, render_project_local_with_effects, replay_recipe_local,
@@ -335,13 +336,7 @@ fn build_preview_audio_mix_stereo_f32(
     struct PreparedClip {
         tl_start: i64,
         tl_end: i64,
-        src_start: i64,
-        fade_in: usize,
-        fade_out: usize,
-        gain: f32,
-        ch: usize,
-        total_src_frames: usize,
-        pcm: Arc<Vec<u8>>,
+        samples: Vec<f32>,
     }
 
     let seq = &project.timeline.sequence;
@@ -414,16 +409,39 @@ fn build_preview_audio_mix_stereo_f32(
             _ => 0,
         };
         let gain = 10.0f64.powf((clip.audio_link.gain_milli_db as f64) / 20_000.0) as f32;
+        let mut samples = vec![0.0_f32; seg_len * 2];
+        for i in 0..seg_len {
+            let src_idx = src_start + i as i64;
+            if src_idx < 0 || src_idx as usize >= total_src_frames {
+                continue;
+            }
+            let src_u = src_idx as usize;
+            let mut sum_ch = 0.0_f32;
+            for c_idx in 0..ch {
+                let off = (src_u * ch + c_idx) * 2;
+                let s = i16::from_le_bytes([pcm[off], pcm[off + 1]]) as f32 / 32768.0;
+                sum_ch += s;
+            }
+            let sample = sum_ch / ch as f32;
+            let env_in = if fade_in > 0 && i < fade_in {
+                i as f32 / fade_in as f32
+            } else {
+                1.0
+            };
+            let env_out = if fade_out > 0 && i + fade_out >= seg_len {
+                (seg_len - i) as f32 / fade_out as f32
+            } else {
+                1.0
+            };
+            let v = sample * gain * env_in.min(env_out);
+            samples[i * 2] = v;
+            samples[i * 2 + 1] = v;
+        }
+        apply_audio_effect_layers(&mut samples, sr, &clip.effects);
         prepared.push(PreparedClip {
             tl_start,
             tl_end,
-            src_start,
-            fade_in,
-            fade_out,
-            gain,
-            ch,
-            total_src_frames,
-            pcm,
+            samples,
         });
     }
     if prepared.is_empty() {
@@ -431,103 +449,26 @@ fn build_preview_audio_mix_stereo_f32(
     }
 
     let mut mix_stereo = vec![0.0_f32; total_samples * 2];
-    let threads = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
-        .clamp(1, 4)
-        .min((total_samples / 48_000).max(1));
-    let chunk_frames = total_samples.div_ceil(threads).max(1);
-    let prepared_ref = &prepared;
-    std::thread::scope(|scope| {
-        for (chunk_idx, chunk) in mix_stereo.chunks_mut(chunk_frames * 2).enumerate() {
-            let chunk_start = (chunk_idx * chunk_frames) as i64;
-            let chunk_len = chunk.len() / 2;
-            scope.spawn(move || {
-                let chunk_end = chunk_start + chunk_len as i64;
-                for pc in prepared_ref {
-                    let ov_start = pc.tl_start.max(chunk_start);
-                    let ov_end = pc.tl_end.min(chunk_end);
-                    if ov_end <= ov_start {
-                        continue;
-                    }
-                    let i_start = (ov_start - pc.tl_start) as usize;
-                    let i_end = (ov_end - pc.tl_start) as usize;
-                    let seg_len = (pc.tl_end - pc.tl_start) as usize;
-                    let ch = pc.ch;
-                    let pcm = pc.pcm.as_slice();
-                    if pc.fade_in == 0 && pc.fade_out == 0 {
-                        for i in i_start..i_end {
-                            let tl_idx = pc.tl_start + i as i64;
-                            let src_idx = pc.src_start + i as i64;
-                            if tl_idx < 0 || src_idx < 0 {
-                                continue;
-                            }
-                            let (tl_u, src_u) = (tl_idx as usize, src_idx as usize);
-                            if src_u >= pc.total_src_frames || tl_u < chunk_start as usize {
-                                continue;
-                            }
-                            let local = tl_u - chunk_start as usize;
-                            if local >= chunk_len {
-                                continue;
-                            }
-                            let mut sum_ch = 0.0_f32;
-                            for c_idx in 0..ch {
-                                let off = (src_u * ch + c_idx) * 2;
-                                let s = i16::from_le_bytes([pcm[off], pcm[off + 1]]) as f32
-                                    / 32768.0;
-                                sum_ch += s;
-                            }
-                            let v = (sum_ch / ch as f32) * pc.gain;
-                            let out = local * 2;
-                            chunk[out] += v;
-                            chunk[out + 1] += v;
-                        }
-                    } else {
-                        for i in i_start..i_end {
-                            let tl_idx = pc.tl_start + i as i64;
-                            let src_idx = pc.src_start + i as i64;
-                            if tl_idx < 0 || src_idx < 0 {
-                                continue;
-                            }
-                            let (tl_u, src_u) = (tl_idx as usize, src_idx as usize);
-                            if src_u >= pc.total_src_frames || tl_u < chunk_start as usize {
-                                continue;
-                            }
-                            let local = tl_u - chunk_start as usize;
-                            if local >= chunk_len {
-                                continue;
-                            }
-                            let mut sum_ch = 0.0_f32;
-                            for c_idx in 0..ch {
-                                let off = (src_u * ch + c_idx) * 2;
-                                let s = i16::from_le_bytes([pcm[off], pcm[off + 1]]) as f32
-                                    / 32768.0;
-                                sum_ch += s;
-                            }
-                            let sample = sum_ch / ch as f32;
-                            let env_in = if pc.fade_in > 0 && i < pc.fade_in {
-                                (i as f32) / (pc.fade_in as f32)
-                            } else {
-                                1.0
-                            };
-                            let env_out = if pc.fade_out > 0 && i + pc.fade_out >= seg_len {
-                                ((seg_len - i) as f32) / (pc.fade_out as f32)
-                            } else {
-                                1.0
-                            };
-                            let v = sample * pc.gain * env_in.min(env_out);
-                            let out = local * 2;
-                            chunk[out] += v;
-                            chunk[out + 1] += v;
-                        }
-                    }
-                }
-            });
+    for pc in &prepared {
+        let start = pc.tl_start.max(0) as usize;
+        let end = pc.tl_end.min(total_samples as i64).max(0) as usize;
+        if end <= start {
+            continue;
         }
-    });
-
+        for tl_u in start..end {
+            let i = tl_u as i64 - pc.tl_start;
+            if i < 0 || (i as usize) * 2 + 1 >= pc.samples.len() {
+                continue;
+            }
+            let src = i as usize * 2;
+            let out = tl_u * 2;
+            mix_stereo[out] += pc.samples[src];
+            mix_stereo[out + 1] += pc.samples[src + 1];
+        }
+    }
     Some((sr, mix_stereo))
 }
+
 
 /// Resolves master audio WAV when present (`AudioMaster`) with no guide stems, or renders a
 /// deterministic multi-track preview WAV mix (master/dialogue/SFX/BGM plus preview-only guide
@@ -541,6 +482,7 @@ pub fn resolve_preview_audio_wav(
 ) -> Option<PathBuf> {
     let preview_audio_clips = preview_audio_clip_refs(project);
     if !project_has_preview_guide(project)
+        && !project_has_audio_effects(project)
         && preview_audio_clips.len() <= 1
         && let Some(master) = resolve_master_audio_wav(project, media_root)
     {
@@ -570,9 +512,179 @@ pub fn resolve_preview_audio_wav(
     }
 }
 
-/// Direct in-memory preview PCM for the audio player. Fast-paths a single
-/// master WAV exactly like `resolve_preview_audio_wav`, otherwise mixes once
-/// without writing/re-reading a WAV file.
+fn audio_layer_param_f64(
+    params: &std::collections::BTreeMap<String, serde_json::Value>,
+    keys: &[&str],
+    default: f64,
+) -> f64 {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(n) = v.as_f64() {
+                return n;
+            }
+            if let Some(s) = v.as_str() {
+                if let Ok(n) = s.trim().parse::<f64>() {
+                    return n;
+                }
+            }
+        }
+    }
+    default
+}
+
+fn project_has_audio_effects(project: &Project) -> bool {
+    project.timeline.clips.iter().any(|c| {
+        c.effects.iter().any(|l| {
+            l.enabled && !l.bypass && l.kind == montacut_ir::model::EffectKind::Audio
+        })
+    })
+}
+
+fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir::model::EffectLayer]) {
+    let frames = samples.len() / 2;
+    if frames == 0 {
+        return;
+    }
+    let sr_f = sr.max(1) as f64;
+    for layer in layers {
+        if !layer.enabled || layer.bypass || layer.kind != montacut_ir::model::EffectKind::Audio {
+            continue;
+        }
+        let ty = layer.effect_type.trim();
+        let p = &layer.params;
+        match ty {
+            "gain" | "volume" => {
+                let db = audio_layer_param_f64(p, &["gainDb", "gain_db", "db", "gain"], 0.0);
+                let lin = 10.0f64.powf(db / 20.0) as f32;
+                for s in samples.iter_mut() {
+                    *s *= lin;
+                }
+            }
+            "fade" => {
+                let in_sec = audio_layer_param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0);
+                let out_sec = audio_layer_param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0);
+                let in_frames = (in_sec * sr_f).round().max(0.0) as usize;
+                let out_frames = (out_sec * sr_f).round().max(0.0) as usize;
+                if in_frames > 0 {
+                    for i in 0..frames.min(in_frames) {
+                        let g = i as f32 / in_frames as f32;
+                        samples[i * 2] *= g;
+                        samples[i * 2 + 1] *= g;
+                    }
+                }
+                if out_frames > 0 {
+                    for i in 0..frames.min(out_frames) {
+                        let idx = frames - 1 - i;
+                        let g = i as f32 / out_frames as f32;
+                        samples[idx * 2] *= g;
+                        samples[idx * 2 + 1] *= g;
+                    }
+                }
+            }
+            "highpass" => {
+                let f = audio_layer_param_f64(p, &["frequency", "freq", "hz"], 80.0).clamp(1.0, sr_f * 0.49);
+                let rc = 1.0 / (2.0 * std::f64::consts::PI * f);
+                let dt = 1.0 / sr_f;
+                let a = (rc / (rc + dt)) as f32;
+                let mut prev_x = [0.0f32; 2];
+                let mut prev_y = [0.0f32; 2];
+                for i in 0..frames {
+                    for c in 0..2 {
+                        let x = samples[i * 2 + c];
+                        let y = a * (prev_y[c] + x - prev_x[c]);
+                        prev_x[c] = x;
+                        prev_y[c] = y;
+                        samples[i * 2 + c] = y;
+                    }
+                }
+            }
+            "lowpass" => {
+                let f = audio_layer_param_f64(p, &["frequency", "freq", "hz"], 12000.0).clamp(1.0, sr_f * 0.49);
+                let rc = 1.0 / (2.0 * std::f64::consts::PI * f);
+                let dt = 1.0 / sr_f;
+                let alpha = (dt / (rc + dt)) as f32;
+                let mut y = [0.0f32; 2];
+                for i in 0..frames {
+                    for c in 0..2 {
+                        let x = samples[i * 2 + c];
+                        y[c] += alpha * (x - y[c]);
+                        samples[i * 2 + c] = y[c];
+                    }
+                }
+            }
+            "compressor" => {
+                let threshold_db = audio_layer_param_f64(p, &["thresholdDb", "threshold_db", "threshold"], -18.0);
+                let ratio = audio_layer_param_f64(p, &["ratio"], 4.0).clamp(1.0, 20.0);
+                let attack_ms = audio_layer_param_f64(p, &["attackMs", "attack_ms", "attack"], 20.0).max(0.01);
+                let release_ms = audio_layer_param_f64(p, &["releaseMs", "release_ms", "release"], 250.0).max(0.01);
+                let attack = (1.0 - (-1.0 / (attack_ms * 0.001 * sr_f)).exp()) as f32;
+                let release = (1.0 - (-1.0 / (release_ms * 0.001 * sr_f)).exp()) as f32;
+                let threshold_lin = 10.0f64.powf(threshold_db / 20.0) as f32;
+                let mut env = 0.0f32;
+                for i in 0..frames {
+                    let peak = samples[i * 2].abs().max(samples[i * 2 + 1].abs());
+                    env = if peak > env { env + attack * (peak - env) } else { env + release * (peak - env) };
+                    let gain = if env > threshold_lin && env > 0.0 {
+                        let over_db = 20.0 * (env / threshold_lin).log10();
+                        let reduce_db = over_db * (1.0 - 1.0 / ratio as f32);
+                        10.0f32.powf(-reduce_db / 20.0)
+                    } else {
+                        1.0
+                    };
+                    samples[i * 2] *= gain;
+                    samples[i * 2 + 1] *= gain;
+                }
+            }
+            "limiter" => {
+                let limit_db = audio_layer_param_f64(p, &["limitDb", "limit_db", "limit"], -1.0);
+                let limit = 10.0f64.powf(limit_db / 20.0) as f32;
+                for s in samples.iter_mut() {
+                    *s = s.clamp(-limit, limit);
+                }
+            }
+            "noiseGate" | "gate" => {
+                let threshold_db = audio_layer_param_f64(p, &["thresholdDb", "threshold_db", "threshold"], -40.0);
+                let threshold = 10.0f64.powf(threshold_db / 20.0) as f32;
+                let ratio = audio_layer_param_f64(p, &["ratio"], 2.0).clamp(1.0, 20.0) as f32;
+                for i in 0..frames {
+                    let peak = samples[i * 2].abs().max(samples[i * 2 + 1].abs());
+                    if peak < threshold && peak > 0.0 {
+                        let g = (peak / threshold).powf(1.0 - 1.0 / ratio);
+                        samples[i * 2] *= g;
+                        samples[i * 2 + 1] *= g;
+                    } else if peak == 0.0 {
+                        samples[i * 2] = 0.0;
+                        samples[i * 2 + 1] = 0.0;
+                    }
+                }
+            }
+            "echo" | "reverb" => {
+                let delay_ms = audio_layer_param_f64(p, &["delayMs", "delay_ms", "delay"], 120.0).clamp(1.0, 900.0);
+                let decay = audio_layer_param_f64(p, &["decay"], 0.4).clamp(0.0, 0.95) as f32;
+                let delay_frames = ((delay_ms * 0.001 * sr_f).round() as usize).max(1);
+                let mut out = samples.to_vec();
+                for i in delay_frames..frames {
+                    for c in 0..2 {
+                        out[i * 2 + c] += decay * out[(i - delay_frames) * 2 + c];
+                    }
+                }
+                samples.copy_from_slice(&out);
+            }
+            "pan" => {
+                let pan = audio_layer_param_f64(p, &["pan"], 0.0).clamp(-1.0, 1.0) as f32;
+                let l = ((1.0 - pan) * 0.5).max(0.0).sqrt();
+                let r = ((1.0 + pan) * 0.5).max(0.0).sqrt();
+                for i in 0..frames {
+                    let mono = (samples[i * 2] + samples[i * 2 + 1]) * 0.5;
+                    samples[i * 2] = mono * l;
+                    samples[i * 2 + 1] = mono * r;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 pub fn resolve_preview_audio_pcm(
     project: &Project,
     media_root: Option<&Path>,
@@ -1240,6 +1352,67 @@ pub fn compare_preview_vs_output_cuts(
     })
 }
 
+
+fn project_layer_to_input(layer: &montacut_ir::model::EffectLayer) -> EffectLayerInput {
+    EffectLayerInput {
+        id: layer.id.clone(),
+        kind: match layer.kind {
+            montacut_ir::model::EffectKind::Video => "video".into(),
+            montacut_ir::model::EffectKind::Audio => "audio".into(),
+        },
+        effect_type: layer.effect_type.clone(),
+        enabled: layer.enabled,
+        bypass: layer.bypass,
+        params: layer.params.clone(),
+    }
+}
+
+fn default_recipe_for_clip(clip_id: &str, stack: Vec<EffectLayerInput>) -> EffectRecipeInput {
+    EffectRecipeInput {
+        clip_id: clip_id.to_string(),
+        color: ColorGradeInput::default(),
+        preset: String::new(),
+        preset_strength: 0.0,
+        style: String::new(),
+        style_strength: 0.0,
+        chroma: ChromaInput::default(),
+        sticker: StickerInput::default(),
+        text_overlay: TextOverlayInput::default(),
+        effect_stack: stack,
+    }
+}
+
+/// Merges persisted project clip effect stacks into request recipes. Project
+/// stacks are authoritative and appended after any legacy recipe layers so
+/// preview, saved project, and MP4 render all consume the same ordered stack.
+fn recipes_with_project_effects(
+    project: &Project,
+    req_recipes: Option<&Vec<EffectRecipeInput>>,
+) -> Vec<EffectRecipeInput> {
+    let mut recipes: Vec<EffectRecipeInput> = req_recipes.cloned().unwrap_or_default();
+    for clip in &project.timeline.clips {
+        if clip.effects.is_empty() {
+            continue;
+        }
+        let stack: Vec<EffectLayerInput> = clip.effects.iter().map(project_layer_to_input).collect();
+        if let Some(existing) = recipes.iter_mut().find(|r| r.clip_id == clip.clip_id) {
+            let mut seen: BTreeSet<String> = existing
+                .effect_stack
+                .iter()
+                .map(|l| l.id.clone())
+                .collect();
+            for layer in stack {
+                if layer.id.is_empty() || seen.insert(layer.id.clone()) {
+                    existing.effect_stack.push(layer);
+                }
+            }
+        } else {
+            recipes.push(default_recipe_for_clip(&clip.clip_id, stack));
+        }
+    }
+    recipes
+}
+
 pub fn execute_local_render(
     project: &Project,
     media_root: &Path,
@@ -1514,10 +1687,22 @@ pub fn execute_local_render(
         compare_mode: mode,
         preset,
     };
-    // Deterministic effect/export plan from UI or AI recipe JSON.
-    let effect_plan = match (&req.export_settings, &req.effect_recipes) {
-        (Some(settings), recipes) => {
-            match build_effect_render_plan(settings, recipes.as_deref().unwrap_or(&[])) {
+    // Deterministic effect/export plan from UI/AI recipes plus persisted
+    // non-destructive clip effect stacks.
+    let merged_recipes = recipes_with_project_effects(project, req.effect_recipes.as_ref());
+    let default_settings = ExportSettingsInput {
+        format: "mp4".into(),
+        aspect: None,
+        width: project.timeline.sequence.width,
+        height: project.timeline.sequence.height,
+        fps: project.timeline.sequence.fps.num,
+        bitrate_mbps: 8.0,
+    };
+    let effective_settings = req.export_settings.as_ref().unwrap_or(&default_settings);
+    let has_effects = req.export_settings.is_some() || !merged_recipes.is_empty();
+    let effect_plan = match has_effects {
+        true => {
+            match build_effect_render_plan(effective_settings, &merged_recipes) {
                 Ok(plan) => Some(plan),
                 Err(e) => {
                     return (
@@ -1554,7 +1739,7 @@ pub fn execute_local_render(
                 }
             }
         }
-        (None, _) => None,
+        false => None,
     };
 
     let art_a = match render_project_local_with_effects(
@@ -1932,6 +2117,7 @@ mod tests {
                 created_at_rev: 1,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         };
         let mk_audio_asset = |id: &str, rel: &str, role: AssetRole| MediaAsset {
             asset_id: id.into(),
@@ -2164,6 +2350,7 @@ mod tests {
                 created_at_rev: 1,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         };
         proj.timeline.clips.push(bgm_clip);
 
@@ -2219,6 +2406,7 @@ mod tests {
                 created_at_rev: 1,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         };
         proj.timeline.clips.push(guide_clip);
 

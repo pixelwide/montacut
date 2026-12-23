@@ -378,6 +378,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         Clip {
             clip_id: "clp_vocal_guide".into(),
@@ -406,6 +407,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         // Locked opener [0, 96)
         Clip {
@@ -432,6 +434,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         // Unlocked Dance [96, 192)
         Clip {
@@ -458,6 +461,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         // Unlocked Singer1 [192, 288)
         Clip {
@@ -484,6 +488,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         // Tail [288, 360)
         Clip {
@@ -510,6 +515,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
     ];
     clips.sort_by(|a, b| a.clip_id.cmp(&b.clip_id));
