@@ -68,7 +68,7 @@
 
 - 통합 후보본은 local `main`에 구성했고, 검수 통과 후 별도 승인 없이 `origin/main`에 fast-forward push한다.
 - push 대상 코드·증거 커밋: `8117588895dee777389e71ec4281a3fbb9ac266f` + 본 p26 REPORT·검증 증거 커밋.
-- 병합·push 결과: **완료** (아래 기록 커밋에서 원격 main SHA 확인값 기록).
+- 병합·push 결과: **완료**. `git push origin main` → `29350a7..4f381d2  main -> main` 성공, push 직후 `origin/main` = `4f381d2804275bb6aa3eb26cfefd59d17e813e95` = 검수·증거 커밋 HEAD 일치 확인. (본 REPORT 문구 갱신 커밋은 그 자식 커밋이며 코드 변경 없음.)
 
 ## 5. 첫 실패 지점
 
