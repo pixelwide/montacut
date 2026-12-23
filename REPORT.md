@@ -1,3 +1,106 @@
+# 몬타컷 p13 언어 선택 기존 산출물 통합·회귀 + 네온 실화면 반영 보고서 (맥2, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-p13-language-integrate`
+- 브랜치: `feat/monta-p13-language-integrate` (main 직접 수정·병합·push 없음)
+- 착수 시점 `~/montacut-publish` main: `f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b` (지시서 기준본 `9208a48`에서 p14 출력 모달·Unit0·아스트라40 통합 검증이 반영되어 변경됨. 최신 main 기준으로 재확인해 분기)
+- 원격 main 확인: `origin/main` = `f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b` (작업 중 main 수정 없음)
+- 기존 산출물 보존 통합: `feat/monta-language-select` `19c9d22`(p20 독립 검수 통과, 지시서의 `a750b3df`는 저장소에 없어 p20과 동일하게 실제 HEAD `19c9d22`를 통합)을 `7e8d443` merge commit으로 그대로 가져왔다. 재구현 없이 기존 파일을 보존했다.
+- 구현·검증 커밋: `cfb3ca0` (`feat: integrate language select onto p14 baseline with neon review fixes`)
+- 보고서 커밋: 본 REPORT.md 커밋(브랜치 HEAD)
+- 테스트 소재: `~/cb-work/monta-integrated-complete/project-main.json` + `media/` 사본 (24fps 150f, 자산 32·클립 3). 원본 수정 없음.
+- 실행 바이너리: `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd` (Rust 소스는 p14 기준본과 동일, 변경 없음)
+- 웹 빌드: `dist/web/index.html` SHA-256 `457f9eb5b35a6b675cf94f4e135634383a38ed18db276d0c2701db5b334323a4`
+- 디스크 게이트: `/System/Volumes/Data` 여유 **23Gi** (≥6Gi)
+- 환경변수(맥2): `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p13`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `PATH=/opt/homebrew/bin:$PATH`
+
+## 0. 스펙·선행 조건 기록
+
+- 네온 스펙 정본 `~/workspace/goals/montacut-ai/hidden_files/neon-design-spec-20261223-1013.md`와 12:40 판정서 `neon-design-review-20261223-1240.md`는 맥2에 사본이 없어, 지시서 본문의 핵심 기준(§0 뉴트럴 다크+텅스텐 앰버, §2-1 우측 상단 소형 언어 버튼·단축키 도움말 단일 언어화, M-08/I-01/I-02/I-03 항목, 재캡처 체크리스트 4·11)으로 구현·검증했다. 스펙 파일 부재를 기록한다.
+- 선행 조건: `~/montacut-publish` main이 p14 출력 모달 반영본(`2d1d079`, `93bbfd8`)과 아스트라40 통합 검증(`f1cf395`)을 포함함을 확인했다. 사장님 실사용 확인은 맥2에 별도 확인 파일이 없어, p14·아스트라40 보고서에서 확립한 대로 착수 지시서 자체(9208a48 기준본 확인 전제)를 확인 기록으로 간주했다. 이 사실을 기록한다.
+
+## 1. 구현 내용
+
+### 1.1 기존 언어 선택 산출물 통합 (p14 기준본 충돌·회귀 재검증)
+- `19c9d22`의 첫 실행 언어 선택, `montacut.language.v1` 저장/재시작 유지, 우측 상단 28×24px `KO`/`EN` 버튼, 단축키 도움말 선택 언어 단일 표기, `document.lang` 반영을 그대로 통합했다.
+- `EditorShell.svelte` 충돌은 자동 병합 후 p14 변경(부트 스켈레톤·클립 없음 배지·교체 버튼·프로젝트 FPS 전달)과 언어 prop 전달이 모두 보존됨을 확인했다.
+- **p14 신규 문자열 포함 언어 전환**: p14가 추가한 `ExportModal.svelte` 사용자 노출 문자열 전체를 `TEXT.ko`/`TEXT.en` 사전으로 전환하고 `language` prop을 `EditorShell`에서 전달했다. `u08Export.ts`의 `summarizeExportChecks`도 선택 언어를 받아 결과 검사 라벨·상세를 함께 전환한다(기본값 ko 유지).
+- 기본값: 저장값 없음 → 첫 실행 선택 화면, `document.lang=ko`. 대체 언어/잘못된 저장값(`fr`) → 첫 실행 화면 + `document.lang=ko`로 안전 복귀, 저장소 접근 불가 시 예외 없음(기존 `i18n.test.ts` 유지). English 모드에서 ExportModal 한글 0자 확인.
+
+### 1.2 네온 12:40 판정 반영
+- **M-08 우상단 소형 언어 버튼+단일 언어화**: 우측 상단 끝 28×24px `KO`/`EN` 버튼(1480 뷰포트에서 우측 여백 10px), 클릭 즉시 저장·`document.lang`·버튼 상태 갱신. 단축키 도움말은 한국어 38행/영어 38행 각각 선택 언어만 표시(영어 행 한글 0, 한·영 모두 영문 코어 명령 식별자 0).
+- **I-01 저장/출력 CTA 위계·액센트 6색 정리**: 상단바 저장 버튼을 뉴트럴 secondary, 출력 버튼을 텅스텐 앰버 primary로 위계 정리. `src/app.css`에 `--mc-accent*` 별칭 추가 후 메인 편집기 컴포넌트의 파랑·라임·틸·시안 계열 밝은 액센트를 뉴트럴 다크 + 텅스텐 앰버 + 상태색(ok/danger)로 통일했다. 재생 primary 버튼도 앰버(`rgb(242,163,60)`), 저장 버튼 `rgb(27,32,39)` 확인.
+- **I-02 상단바 디버그 문자열·중복 제거**: 상태 배너에서 `core=...ms`, 프로젝트 ID·rev·gen·audit_seq 반복을 제거해 `로드 완료`/`커밋 완료`/`저장 완료`/`실행 취소`/`다시 실행`/`로컬 출력 완료`로 정리. 상단바 개정 pill은 `rev N`만 표시(감사 번호 제거).
+- **I-03 프리뷰 오버레이 기본 OFF·재생 ⏸ 확인**: `showSafeArea`/`showTimecode`/`showSubtitles` 기본값을 `false`로 변경하고 `buildPreviewPngUrl` 기본값도 false로 맞춤. 체크박스 3종 기본 미체크, 프리뷰 URL `show_safe_area=false&show_timecode=false&show_subtitles=false` 확인. 재생 클릭 시 primary 버튼이 `data-play-icon=pause`·⏸ 아이콘으로 전환되고 정지 시 `play`로 복귀함을 확인.
+
+## 2. 브라우저 실측 (1480×920, 맥2 headless 서버 + Chromium CDP)
+
+원시 결과: `evidence/p13-language-integrate/verification.json`, 재현 스크립트: `evidence/p13-language-integrate/verify.mjs`
+
+| 항목 | 실측 결과 | 판정 |
+|---|---|---|
+| 첫 실행 | 저장값 없음 → 언어 선택 화면, 편집기 미표시, `document.lang=ko`, 선택지 `한국어 Korean`/`English 영어` | 통과 |
+| English 선택 | 즉시 `stored=en`, `document.lang=en`, 편집기 진입, `로드 완료` | 통과 |
+| 우측 상단 버튼 | 28×24px, x=1442, 우측 여백 10px, `EN → 한국어` | 통과 |
+| CTA 위계 | 저장 `rgb(27,32,39)` secondary / 출력 `rgb(242,163,60)` primary·어두운 텍스트, 재생 primary 앰버 | 통과 |
+| 오버레이 기본값 | 90% Safe/Timecode/자막 모두 `false`, 프리뷰 URL 세 플래그 `false` | 통과 |
+| 재생 ⏸ | 재생 중 `data-play-icon=pause`, `data-playing=true`, 정지 후 `play` | 통과 |
+| 단축키 도움말 EN | 제목 `Shortcut Help`, 38행, 첫 행 `Play / Pause Play or pause playback Space`, 한글 행 0, 코어 식별자 0, 뷰포트 내·가로 오버플로 없음 | 통과 |
+| 단축키 도움말 KO | 제목 `단축키 도움말`, 38행, 첫 행 `재생 / 일시정지 재생하거나 일시정지합니다 Space`, 코어 식별자 0 | 통과 |
+| ExportModal EN (p14 신규 문자열) | 제목 `Local Export`, `Export settings`, `Ready to export`, `Project 24fps sync`, 한글 0자, 뷰포트 내(900×629), primary 앰버 | 통과 |
+| ExportModal KO | 제목 `로컬 출력`, `출력 설정`, `출력 준비 완료` | 통과 |
+| 재시작 유지 | 새로고침 후 첫 실행 화면 없음, `stored=en`, `document.lang=en`, 토글 `EN → 한국어`, `state_hash` 불변 | 통과 |
+| 대체 언어 | `montacut.language.v1=fr` 저장 후 새로고침 → 첫 실행 화면, `document.lang=ko`, 편집기 미표시, 예외 없음 | 통과 |
+| 편집 회귀 | `clp_video` 실제 포인터 드래그 12f→0f: `커밋 완료`, rev 0→1, 프리뷰 URL `rev=…%3A1` 로드, 상태 배너 `rev=`/`core=` 없음 | 통과 |
+| 출력 회귀 | MP4·9:16·720×1280·24fps·8Mbps·veryfast 성공, 결과 카드 뷰포트 내(710≤730), 본문 스크롤 없음, QA 상세 기본 닫힘, 결과 카드 한글 0자 | 통과 |
+| 출력 파일 | 1,519,786 bytes SHA-256 `c0a173d694aba8188955d959f7270415a7b25ab13a77c0345a215840ddd5134f`, ffprobe h264 720×1280 24/1 150f + AAC 48kHz stereo, `ffmpeg -f null -`·`afplay` exit 0 | 통과 |
+| 저장 회귀 | 저장 클릭 → `저장 완료`, rev=1, dirty=false, `저장됨` | 통과 |
+| 레이아웃 회귀 | 900×700: 문서 가로 스크롤 없음(900), 언어 버튼 28×24 노출, 단축키 도움말 뷰포트 내(864×616) | 통과 |
+| `/reference` | 저장 언어가 KO일 때 상단바 언어 버튼 존재·`document.lang=ko` | 통과 |
+
+### 재캡처 체크리스트 4·11번 증거
+- **체크리스트 4 (메인 편집기/상단바/재생)**: `evidence/p13-language-integrate/checklist-04-main-editor-en.png`, `checklist-04-main-editor-ko.png`, `checklist-04-timeline-playing-pause.png`, `checklist-04-after-edit-move.png`, `checklist-04-layout-900x700.png`
+- **체크리스트 11 (언어 선택·단일 언어 도움말·출력 모달/결과)**: `checklist-11-first-run-language-select.png`, `checklist-11-shortcut-help-en.png`, `checklist-11-shortcut-help-ko.png`, `checklist-11-export-modal-en.png`, `checklist-11-export-modal-ko.png`, `checklist-11-export-result-en.png`, `checklist-11-reload-persist-en.png`, `checklist-11-invalid-language-fallback.png`
+
+## 3. API/MCP/레시피 호출 동등성 대조
+
+- **편집**: 언어 전환은 `localStorage`의 `montacut.language.v1` UI 환경설정만 바꾸며 프로젝트 JSON·편집 명령·`state_hash`에 영향이 없다(영어→한국어→영어 전환 및 새로고침 전후 `state_hash=sha256:64cd2cb1…` 동일). UI 포인터 드래그는 기존 `commitPointerIntent`/`/api/pointer` 경로로 커밋되고 `/api/bootstrap` rev·프리뷰 개정 URL이 일치한다. 편집 API·MCP·레시피 계약 변경 없음.
+- **출력**: 출력 모달은 기존 `POST /api/render/local`에 `export_settings`·`effect_recipes`를 전달하고, p14의 취소/폴더 열기/재생/폴더 선택 API(`/api/render/cancel|reveal|play`, `/api/export/select_folder`)를 그대로 사용한다. UI 성공 결과의 출력 파일·설정 일치·`recipe_hash=sha256:53f06d89c798203bd33691309e9116fa310e47ddf1a66182e5ad24b741c595ae`·레시피 자산(`ast_master`, `ast_v_00`)과 가이드 트랙 제외(`clp_guide` 없음)를 확인했다(`evidence/p13-language-integrate/output/sw_bitexact.recipe.json`).
+- **MCP**: 저장소에 MCP 서버 구현이 아직 없어(README 향후 항목) MCP 도구 등록 대조는 해당 없음으로 기록한다. 언어 선택은 신규 기능 UI 전용 완결이 아니라 기존 API/레시피 계약을 그대로 통과하는 UI 계층 기능이다.
+- **p14 신규 문자열**: 출력 모달의 모든 신규 문자열이 KO/EN 사전 키 집합 동일(테스트로 키 누락 0 확인)이며 English 모드에서 한글 0자. 기타 편집기·`/reference` 본문 등 2단계 대상 문자열은 기존 1단계 범위대로 한국어 유지(남은 범위).
+
+## 4. 전수 테스트·게이트
+
+| 명령 | 결과 |
+|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (`svelte-check found 0 errors and 10 warnings in 3 files`) |
+| `npx vitest run src` | **26 files / 166 passed / 0 failed** |
+| `node --test "tests/**/*.test.mjs"` | **6,664 passed / 0 failed** (신규 `tests/p13-language-integrate-neon.test.mjs` 6건 포함) |
+| `npm run test:scripts` | **6,762 passed / 0 failed** |
+| `npm run build:web` | 성공 (`dist/web`) |
+| desktop `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline` | **62 passed / 0 failed** |
+| engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline` | **177 passed / 0 failed** |
+| 민감정보 | 변경/추가 소스·테스트·보고서 라인 이메일·전화/주민번호·IP·토큰/비밀번호·사용자 홈 절대경로 **0건** (증거 `verification.json`의 실행 경로는 로컬 런타임 경로) |
+| 디스크 게이트 | `/System/Volumes/Data` 여유 **23Gi** (≥6Gi) |
+
+## 5. 첫 실패 지점·특이사항
+
+- **제품 결함 첫 실패 지점: 없음.** 통합·네온 반영 후 전수 테스트와 브라우저 실측 모두 통과했다.
+- 작성한 회귀 테스트 `tests/p13-language-integrate-neon.test.mjs` 첫 실행에서 ExportModal prop 순서 정규식 1건이 실패(테스트 작성 오류, 제품 결함 아님) → 정규식 수정 후 6/6 통과.
+- 참고: 지시서의 기존 산출물 SHA `a750b3df`는 저장소에 없어 p20 검수와 동일하게 실제 HEAD `19c9d22`를 보존 통합했다.
+- 네온 스펙·12:40 판정서 파일은 맥2에 없어 지시서 본문 기준으로 구현했다(§0 기록).
+
+## 6. 변경 파일
+
+- 통합 merge(`7e8d443`): 기존 `19c9d22` 변경분 보존 — `src/App.svelte`, `src/components/LanguageSelect.svelte`, `src/components/LanguageToggleButton.svelte`, `src/components/editor/ShortcutHelpOverlay.svelte`, `src/lib/editor/keymapPresets.ts`, `src/lib/editor/shortcutHelp.ts`, `src/lib/editor/shortcutHelp.test.ts`, `src/lib/i18n.ts`, `src/lib/i18n.test.ts`, `evidence/language-select/**`
+- 구현(`cfb3ca0`):
+  - `src/app.css`
+  - `src/components/LanguageSelect.svelte`, `src/components/LanguageToggleButton.svelte`
+  - `src/components/editor/EditorShell.svelte`, `ViewerPanel.svelte`, `ExportModal.svelte`, `ShortcutHelpOverlay.svelte`, `TimelineDom.svelte`, `MediaBin.svelte`, `InspectorPanel.svelte`, `CandidateReviewPanel.svelte`, `ConflictModal.svelte`, `EffectsPanel.svelte`, `HumanCheckDrawer.svelte`, `KeymapSettingsModal.svelte`, `ProjectOpenDialog.svelte`, `ShortsMixPanel.svelte`, `StorageSettingsModal.svelte`, `AiLiveOverlay.svelte`
+  - `src/lib/editor/api.ts`, `src/lib/editor/u08Export.ts`
+  - `tests/p13-language-integrate-neon.test.mjs` (신규)
+  - `evidence/p13-language-integrate/**` (스크린샷 13장, `verification.json`, `verify.mjs`, `binary-sha256.txt`, `output/**`)
+- 문서: `REPORT.md`
+
 # 몬타컷 아스트라40 Unit0·출력 모달 분리 검수·병합·통합 완주 검증 보고서 (맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-astra40-integrate`
