@@ -93,8 +93,9 @@
 
 - 브랜치 커밋: `c31fcf6` (`feat/monta-no-pip-overlap`, `perf: show only topmost clip in overlap preview and export`)
 - 병합 전 원격 main: `cc6fd77690409dcdd174c568e113ce46a415c559`
-- 병합: `--no-ff` merge commit (아래 후속 기록 커밋에 최종 해시 기록)
-- push: `git push https://github.com/pixelwide/montacut.git main:main` (검증 완료 후 승인 반복 없이 병합·push)
+- 병합: `--no-ff` merge commit `0c5475f91babec01e2bdb0150e8c304f249f77f1` (`merge: remove overlap PIP preview and align export to topmost clip`)
+- push: `git push https://github.com/pixelwide/montacut.git main:main` → `cc6fd77..0c5475f main -> main` 성공
+- 검증 완료 후 승인 반복 없이 병합·push 완료.
 
 ---
 
