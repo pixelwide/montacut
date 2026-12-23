@@ -401,8 +401,8 @@ pub fn run_core_parity_suite(
         true,
     )?);
 
-    // KP-04: HARD_LOCK clp_expr_F [240,300) trim end -2f -> CONFLICT_LOCK_VIOLATION + IR-09
-    let mut kp04 = check_key_pointer_case(
+    // KP-04: direct human trim of HARD_LOCK clp_expr_F [240,300) commits and refreshes the lock + IR-09 Undo
+    let kp04 = check_key_pointer_case(
         "KP-04",
         "mv_v0",
         &mv_v0,
@@ -424,12 +424,9 @@ pub fn run_core_parity_suite(
             ripple: false,
             snap_targets: Vec::new(),
         },
-        false,
+        true,
         true,
     )?;
-    if !kp04.keyboard_outcome_kind.contains("CONFLICT_LOCK_VIOLATION") {
-        kp04.ok = false;
-    }
     cases.push(kp04);
 
     // KP-05: clp_conn_B +6f ripple trim -> CONFLICT_RIPPLE_BLOCKED @ 600
@@ -631,8 +628,8 @@ pub fn run_core_parity_suite(
         detail: "MV-X4-PROD cross-handle ProjectStore::open_store Undo/Redo".into(),
     });
 
-    // KP-09: Shorts (450f, 9:16) LOCK-05 reversal guard @ 180f blocks pre-180 ripple insert
-    let mut kp09 = check_key_pointer_case(
+    // KP-09: Shorts (450f, 9:16) insert inside a clip auto-resolves onto a new track (no modal)
+    let kp09 = check_key_pointer_case(
         "KP-09",
         "shorts",
         &shorts,
@@ -658,12 +655,9 @@ pub fn run_core_parity_suite(
             ripple_override: Some(true),
             snap_targets: Vec::new(),
         },
-        false,
+        true,
         true,
     )?;
-    if !kp09.keyboard_outcome_kind.contains("CONFLICT_RIPPLE_BLOCKED") {
-        kp09.ok = false;
-    }
     cases.push(kp09);
 
     // KP-10: Shorts replace [210,270) + subtitle Korean text update + Undo

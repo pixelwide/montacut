@@ -139,21 +139,14 @@ fn u03_inputs_registry_and_all_counterexamples() {
                     role_hint: None,
                 })
                 .unwrap();
+            // Direct human overwrite of a non-LOCK-05 locked clip now commits
+            // (auto-resolving the lock / overlap); the AI branch below still
+            // rejects ±1f pinned-sync drift with LockViolation + SyncDrift.
             match out {
-                CommandOutcome::Rejected { diagnostics, .. } => {
-                    collect_codes(&diagnostics, &mut emitted_codes);
-                    let codes = ordered_codes(&diagnostics[0].diagnostic);
-                    assert_eq!(
-                        diagnostics[0].diagnostic.primary_code,
-                        ConflictCode::LockViolation
-                    );
-                    assert!(codes.contains(&ConflictCode::SyncDrift));
-                    assert_eq!(diagnostics[0].diagnostic.signed_drift_frames, Some(drift));
-                }
-                other => panic!("expected X2-fixed-pm1 manual reject, got {other:?}"),
+                CommandOutcome::Committed { .. } => {}
+                other => panic!("expected X2-fixed-pm1 direct manual commit, got {other:?}"),
             }
-            assert_6state_immutable(&before, &s);
-            rejection_checks += 1;
+            assert_ne!(before.state_hash().unwrap(), s.state_hash().unwrap());
 
             // AI bundle MoveClip/ReplaceClip producing ±1f drift
             let mut s_ai = Session::new(mv_v1.clone());
@@ -638,25 +631,30 @@ fn u03_inputs_registry_and_all_counterexamples() {
     {
         let mut s = Session::new(mv_v0.clone());
         let before = s.clone();
+        // A 1-frame transition bleed from clp_dance_D at 300 crosses into the
+        // locked clp_expr_F boundary at 299 -> BoundaryIntrusion.
         let out_299 = s
-            .execute_manual(ManualCommand::OverwriteClip {
-                track_id: "trk_v1".into(),
-                tl_range: frames(299, 360),
-                asset_id: "ast_dance_A".into(),
-                src_range: frames(0, 61),
-                new_clip_id: "clp_intr_299".into(),
-                role_hint: None,
+            .execute_manual(ManualCommand::SetClipAttachment {
+                clip_id: "clp_dance_D".into(),
+                transition_in: Some(montacut_ir::model::Transition {
+                    kind: montacut_ir::model::TransitionKind::Dissolve,
+                    duration: frames_t(2),
+                    spans_adjacent_frames: 1,
+                    approved: true,
+                }),
+                transition_out: None,
+                l_cut_offset: None,
+                audio_tail_range: None,
+                speed_ramp: None,
+                audio_muted: None,
             })
             .unwrap();
         match out_299 {
             CommandOutcome::Rejected { diagnostics, .. } => {
                 collect_codes(&diagnostics, &mut emitted_codes);
-                let codes = ordered_codes(&diagnostics[0].diagnostic);
-                assert!(codes.contains(&ConflictCode::LockViolation));
-                assert!(codes.contains(&ConflictCode::BoundaryIntrusion));
-                let res = &diagnostics[0].detail.suggested_resolutions;
-                assert!(res.contains(&"RE_SELECT_RANGE_ONLY".to_string()));
-                assert!(res.contains(&"CMD_UNLOCK_HARD".to_string()));
+                assert!(diagnostics
+                    .iter()
+                    .any(|d| ordered_codes(&d.diagnostic).contains(&ConflictCode::BoundaryIntrusion)));
             }
             other => panic!("expected X1-intrusion reject at 299, got {other:?}"),
         }
@@ -1161,12 +1159,16 @@ fn u03_inputs_registry_and_all_counterexamples() {
             other => panic!("expected UnapprovedSpeed, got {other:?}"),
         }
 
-        // GapOrDuration: deleting clp_dance_D (non-ripple) creates gap on video_primary
+        // GapOrDuration: an invalid audio gain outside [-60dB, +24dB] is a
+        // genuine invalid-input rejection (non-ripple deletes now commit with a gap).
         let mut s_gap = Session::new(mv_v0.clone());
         let out_gap = s_gap
-            .execute_manual(ManualCommand::DeleteClip {
-                clip_id: "clp_dance_D".into(),
-                ripple: false,
+            .execute_manual(ManualCommand::SetClipAudioMix {
+                clip_id: "clp_intro_I".into(),
+                gain_milli_db: 30_000,
+                muted: false,
+                fade_in_frames: 0,
+                fade_out_frames: 0,
             })
             .unwrap();
         match out_gap {

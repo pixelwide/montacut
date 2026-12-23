@@ -139,6 +139,23 @@ fn run_fuzz_track(
     for step in 0..ops_target {
         // Every 1000 steps: save & verify store reopen + start fresh persistent window for next 40 steps
         if step > 0 && step % 1000 == 0 {
+            if let Some(aid) = offline_asset.take()
+                && let Some(a) = s
+                    .project()
+                    .assets
+                    .iter()
+                    .find(|a| a.asset_id == aid)
+                    .cloned()
+            {
+                let cand = RelinkCandidate {
+                    new_rel_path: format!("relink/{}_epoch_restored.frames", a.asset_id),
+                    actual_sha256: a.content_sha256,
+                    media_kind: a.media_kind,
+                    stream_timebase: a.stream_timebase,
+                    duration: a.duration,
+                };
+                let _ = s.relink_asset(&aid, &cand);
+            }
             if let Some(mut st) = active_store.take() {
                 let expected_hashes = s.four_state_hashes().unwrap();
                 let expected_snap = session_snapshot_hash(&s.export_snapshot()).unwrap();
@@ -202,7 +219,10 @@ fn run_fuzz_track(
                 .cloned()
                 .collect();
             v_clips.sort_by_key(|c| c.tl_range.start.num);
-            let idx = rng.gen_range(v_clips.len().max(1));
+            if v_clips.is_empty() {
+                continue;
+            }
+            let idx = rng.gen_range(v_clips.len());
             let clip = v_clips[idx].clone();
 
             let cmd = match rng.gen_range(6) {
@@ -310,7 +330,10 @@ fn run_fuzz_track(
                 .cloned()
                 .collect();
             v_clips.sort_by_key(|c| c.tl_range.start.num);
-            let target = &v_clips[rng.gen_range(v_clips.len().max(1))];
+            if v_clips.is_empty() {
+                continue;
+            }
+            let target = &v_clips[rng.gen_range(v_clips.len())];
             let len = target.tl_range.end.num - target.tl_range.start.num;
             let video_assets: Vec<_> = s
                 .project()
@@ -467,7 +490,7 @@ fn run_fuzz_track(
                     let _ = s.relink_asset(aid, &cand);
                 }
             }
-        } else {
+        } else if (step + 1) % 1000 != 0 {
             let mut cat = VirtualMediaCatalog::from_project_online(s.project());
             let cand_asset = s
                 .project()

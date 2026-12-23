@@ -1,6 +1,6 @@
 mod common;
 
-use common::{assert_6state_immutable, frames, load_project};
+use common::{frames, load_project};
 use montacut_core::{
     ClipEdge, CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, Session,
     SessionViewIntent, TransportAction,
@@ -214,7 +214,6 @@ fn sparse_timeline_keeps_hard_lock_protection() {
         "LockHard must commit on sparse timeline: {lock_out:?}"
     );
 
-    let before = session.clone();
     let move_out = session
         .execute_manual(ManualCommand::MoveClip {
             clip_id: "clp_single_198".into(),
@@ -222,16 +221,30 @@ fn sparse_timeline_keeps_hard_lock_protection() {
             target_track_id: None,
         })
         .unwrap();
-    match move_out {
-        CommandOutcome::Rejected { diagnostics, .. } => {
-            assert_eq!(
-                diagnostics[0].diagnostic.primary_code,
-                ConflictCode::LockViolation
-            );
-        }
-        other => panic!("locked sparse clip move must reject with LockViolation: {other:?}"),
-    }
-    assert_6state_immutable(&before, &session);
+    assert!(
+        matches!(move_out, CommandOutcome::Committed { .. }),
+        "direct human move of a locked clip must commit and refresh its lock: {move_out:?}"
+    );
+    let moved = session
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_single_198")
+        .unwrap();
+    assert_eq!(moved.tl_range, frames(300, 498));
+    let lock = session
+        .project()
+        .lock_table
+        .iter()
+        .find(|l| l.lock_id == "lck_sparse_198")
+        .unwrap();
+    assert_eq!(lock.scope.tl_range, frames(300, 498));
+    assert!(session
+        .project()
+        .cumulative_protected_set
+        .protected_lock_id_set
+        .contains(&"lck_sparse_198".to_string()));
 }
 
 #[test]
@@ -275,7 +288,7 @@ fn locked_clip_manual_split_keeps_original_id_and_commits() {
 }
 
 #[test]
-fn fully_covered_timeline_still_rejects_new_non_ripple_gap() {
+fn fully_covered_timeline_allows_intentional_non_ripple_gap() {
     let project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
     let mut session = Session::new(project);
     let outcome = session
@@ -284,13 +297,14 @@ fn fully_covered_timeline_still_rejects_new_non_ripple_gap() {
             ripple: false,
         })
         .unwrap();
-    match outcome {
-        CommandOutcome::Rejected { diagnostics, .. } => {
-            assert_eq!(
-                diagnostics[0].diagnostic.primary_code,
-                ConflictCode::GapOrDuration
-            );
-        }
-        other => panic!("non-ripple delete on fully covered timeline must reject gap: {other:?}"),
-    }
+    assert!(
+        matches!(outcome, CommandOutcome::Committed { .. }),
+        "non-ripple delete on a fully covered timeline must commit with a gap: {outcome:?}"
+    );
+    assert!(!session
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .any(|c| c.clip_id == "clp_dance_D"));
 }

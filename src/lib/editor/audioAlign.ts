@@ -1,3 +1,5 @@
+import type { DiagnosticEnvelope } from './types';
+
 // 사운드 위치 정렬 UI 계획 모듈 (순수·결정적).
 // scripts/audio-match 와 같은 규칙: 반복 구간 모호성 가드, 프레임 경계 스냅,
 // 잠긴 클립 제외, 겹침마다 새 트랙, 메인 트랙 선택, 되돌리기 스냅샷.
@@ -131,8 +133,11 @@ export function reconcileAssetStatus(status: string, diagnosticCodes: string[]):
   return { status, label: labels[status] ?? status, inconsistent: false };
 }
 
-// Astra 개선: 오류 코드 가독성 — 코드만 보여주지 않고 다음 행동을 붙인다.
-export function friendlyConflictMessage(code: string): string {
+// Astra 개선: 오류 코드 가독성 — 코드만 보여주지 않고 무엇이 왜 막혔는지 구체적으로 붙인다.
+export function friendlyConflictMessage(
+  code: string,
+  detail?: DiagnosticEnvelope['detail']
+): string {
   const map: Record<string, string> = {
     CONFLICT_ASSET_OFFLINE: '원본 파일을 찾을 수 없습니다. 미디어 풀에서 재연결한 뒤 다시 시도하세요.',
     CONFLICT_LOCK_VIOLATION: '잠긴 구간과 겹쳐 적용할 수 없습니다. 잠금을 풀거나 다른 위치를 고르세요.',
@@ -148,7 +153,21 @@ export function friendlyConflictMessage(code: string): string {
     CONFLICT_UNUSABLE_OR_ISOLATED: '격리되었거나 사용할 수 없는 소재입니다. 미디어 풀에서 승격하거나 다시 연결하세요.',
     CONFLICT_GUIDE_AUDIO_LEAK: '가이드/허용되지 않은 오디오 역할이 출력 게이트에서 확인됩니다. 가이드 트랙은 출력에서 자동 제외됩니다.',
   };
-  return map[code] ?? `적용할 수 없습니다 (${code}). 위치와 잠금을 확인하세요.`;
+  const base = map[code] ?? `적용할 수 없습니다 (${code}). 위치와 잠금을 확인하세요.`;
+  if (!detail) return base;
+  const extras: string[] = [];
+  if (detail.asset_id) extras.push(`소재 ${detail.asset_id}`);
+  if (detail.shortage_frames !== null && detail.shortage_frames > 0) {
+    extras.push(`${detail.shortage_frames}프레임 부족`);
+  }
+  if (detail.at_time) extras.push(`위치 ${detail.at_time.num}f`);
+  if (detail.violated_lock_ids.length > 0) {
+    extras.push(`걸린 잠금 ${detail.violated_lock_ids.join(', ')}`);
+  }
+  if (detail.suggested_resolutions.length > 0) {
+    extras.push(`해결 ${detail.suggested_resolutions.join(' | ')}`);
+  }
+  return extras.length > 0 ? `${base} (${extras.join(' · ')})` : base;
 }
 
 // Astra 개선: 후보 적용 버튼 상태 — 왜 비활성인지 문구로 반환.

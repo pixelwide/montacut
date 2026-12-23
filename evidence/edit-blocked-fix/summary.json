@@ -1,0 +1,205 @@
+{
+  "before_file": "evidence/edit-blocked-fix/before.txt",
+  "after_file": "evidence/edit-blocked-fix/after.txt",
+  "baseline_cases": 37,
+  "before_rejected": 30,
+  "after_committed": 36,
+  "cases": [
+    {
+      "case": "trim_end_inward_video",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "trim_start_inward_video",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "trim_end_outward_overlap_video",
+      "before": "SourceShortage",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "trim_end_outward_last_outside",
+      "before": "SourceShortage",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "delete_gap_video",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "delete_ripple_video",
+      "before": "RippleBlocked[lck_expr_F,lck_expr_edges,lck_vocal_S]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "delete_ripple_dance",
+      "before": "RippleBlocked[lck_vocal_S]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "delete_hard_locked_expr",
+      "before": "LockViolation[lck_expr_F,lck_expr_edges]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "delete_hard_locked_vocal",
+      "before": "LockViolation+SyncDrift[lck_vocal_S]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "move_same_track_intro_to_500",
+      "before": "LockViolation+BoundaryIntrusion[lck_expr_F,lck_expr_edges,lck_vocal_S]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "move_same_track_dance_to_10",
+      "before": "LockViolation+BoundaryIntrusion[lck_expr_F,lck_expr_edges]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "move_cross_track_to_master_overlap",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "move_cross_track_to_guide_overlap",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "move_cross_track_to_guide_beyond_end",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "insert_video_at_60_ripple_default",
+      "before": "RippleBlocked[lck_expr_F,lck_expr_edges,lck_vocal_S]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "insert_video_at_60_no_ripple",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "insert_video_at_60_ripple_before_locks",
+      "before": "RippleBlocked[lck_expr_F,lck_expr_edges,lck_vocal_S]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "insert_audio_at_0_guide_ripple",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "insert_beyond_sequence",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "overwrite_video_on_locked_expr",
+      "before": "LockViolation[lck_expr_F,lck_expr_edges]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "overwrite_video_on_intro_middle",
+      "before": "Committed(rev=1)",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "overwrite_audio_on_locked_master",
+      "before": "LockViolation[lck_master_audio]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "overwrite_video_beyond_sequence",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "replace_same_length_locked",
+      "before": "LockViolation[lck_expr_F,lck_expr_edges]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "replace_same_length_short_source",
+      "before": "SourceShortage",
+      "after": "SourceShortage"
+    },
+    {
+      "case": "split_locked_expr_at_270",
+      "before": "Committed(rev=1)",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "split_locked_vocal_at_660",
+      "before": "Committed(rev=1)",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "split_locked_vocal_at_620",
+      "before": "Committed(rev=1)",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "roll_expr_dance_298",
+      "before": "LockViolation[lck_expr_F,lck_expr_edges]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "roll_intro_expr_238",
+      "before": "LockViolation[lck_expr_F,lck_expr_edges]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "mix_on_master_audio_track",
+      "before": "LockViolation",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "mix_on_video_clip",
+      "before": "Committed(rev=1)",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "speed_video_2x_no_ripple",
+      "before": "Committed(rev=1)",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "speed_video_2x_ripple",
+      "before": "RippleBlocked[lck_vocal_S]",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "pointer_drag_move_cross_overlap",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "pointer_drag_edge_inward",
+      "before": "GapOrDuration",
+      "after": "Committed(rev=1)"
+    },
+    {
+      "case": "pointer_razor_locked_vocal",
+      "before": "Committed(rev=1)",
+      "after": "Committed(rev=1)"
+    }
+  ],
+  "added_after_cases": [
+    "trim_hard_locked_expr",
+    "move_pinned_vocal_direct",
+    "unrelated_edit_after_pinned_move",
+    "delete_hard_locked_expr_lock_removed",
+    "pointer_media_drop_beyond_end",
+    "pointer_media_drop_on_locked_master",
+    "keyboard_insert_range",
+    "keyboard_overwrite_range_locked",
+    "keyboard_replace_locked"
+  ]
+}

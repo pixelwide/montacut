@@ -618,11 +618,12 @@ fn trim_edge_handles_cross_fps_isolated_and_shortage_without_time_error() {
         assert_6state_immutable(&before, &s);
     }
 
-    // 3. ActiveValid 48kHz audio (45744 samples = 0.953s) trimmed to 1.0s (25f) -> SourceShortage
+    // 3. ActiveValid 48kHz audio (45744 samples = 0.953s) trimmed to 1.0s (25f)
+    //    now auto-clamps to the largest representable source frame (23f = 44160 samples)
+    //    instead of blocking the normal trim with SourceShortage.
     {
         let base = build_25fps_project_with_30fps_assets();
         let mut s = Session::new(base);
-        let before = s.clone();
         let out = s
             .execute_manual(ManualCommand::TrimEdge {
                 clip_id: "clp_sfx_48k".into(),
@@ -630,17 +631,27 @@ fn trim_edge_handles_cross_fps_isolated_and_shortage_without_time_error() {
                 new_time: sr48_t(48_000),
                 ripple: false,
             })
-            .expect("TrimEdge past 48kHz audio bounds must return SourceShortage");
+            .expect("TrimEdge past 48kHz audio bounds must auto-clamp");
         match out {
-            CommandOutcome::Rejected { diagnostics, .. } => {
+            CommandOutcome::Committed { .. } => {
+                let clip = s
+                    .project()
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == "clp_sfx_48k")
+                    .unwrap();
                 assert_eq!(
-                    diagnostics[0].diagnostic.primary_code,
-                    ConflictCode::SourceShortage
+                    clip.tl_range.end.cmp_time(&fr25_t(23)).unwrap(),
+                    std::cmp::Ordering::Equal
+                );
+                assert_eq!(
+                    clip.src_range.end.cmp_time(&sr48_t(44_160)).unwrap(),
+                    std::cmp::Ordering::Equal
                 );
             }
-            other => panic!("expected SourceShortage, got {other:?}"),
+            other => panic!("expected Committed clamped trim, got {other:?}"),
         }
-        assert_6state_immutable(&before, &s);
     }
 }
 

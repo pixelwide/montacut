@@ -1,3 +1,93 @@
+# 몬타컷 "편집할 수 없습니다" 빈발 해결 보고서 (2026-12-23)
+
+- 작업: 맥2 / 브랜치 `fix/monta-edit-blocked-fix` / 기준 main `f1cf395`
+- 작업 위치: `~/cb-work/monta-edit-blocked-fix` / 테스트 소재: 저장소 합성 fixture(`mv_v0`, `mv_v1`, `shorts`, 25fps/30fps/48kHz 합성)만 사용
+- 원본 보존: MV 원본·미디어 원본 수정 없음, 비밀·인증정보 탐색 없음
+
+## 1. "편집할 수 없습니다" 전수 경로 조사
+
+문구 자체는 `src/components/editor/ConflictModal.svelte`의 `kind === 'Rejected'` 제목 한 곳에서만 표시된다. 이 모달은 `EditorShell.svelte`의 `applyEditOutcome()`(모든 `ManualCommand`·`KeyboardIntent`·`PointerIntent` → `Session::execute_manual`)과 `handleReviewApply()`(`apply_bundles`)가 `CommandOutcome::Rejected`를 받을 때 열린다. 즉 편집 거부 진단을 내는 모든 경로가 대상이다.
+
+| 코드 | 발생 경로(코드) | 정상 편집 오차단 여부 / 처리 |
+|---|---|---|
+| `CONFLICT_LOCK_VIOLATION` | `lock.rs` `check_locks_and_boundaries`(HARD/AI_GUARD, LOCK-05 상대 타이밍, 경계), `manual.rs` LockHard/SetAiGuard 중복 id·UnlockHard 없음·SetClipAudioMix 자막 트랙 | **수정**: 직접 편집한 비-LOCK-05 잠금 클립은 잠금 범위를 갱신/삭제 후 진행, 마스터 오디오 트랙 믹스 허용. LOCK-05 상대 타이밍·실제 경계 침범은 유지 |
+| `CONFLICT_BOUNDARY_INTRUSION` | `lock.rs` `impact.adjacent_intrusions`(전환/L컷/스피드램프 블리드), `apply.rs` 허용 범위 밖 번들 | 유지(전환 1f 블리드 등 실제 경계 침범은 구체 진단) |
+| `CONFLICT_RIPPLE_BLOCKED` | `lock.rs` `check_ripple_blocked`(뒤 클립 잠금으로 리플 불가) | **수정**: 수동 삭제·트림·삽입·속도·이동은 잠금 클립을 밀지 않는 대체(갭/새 트랙)로 자동 해소. LOCK-05 리플 제약은 유지 |
+| `CONFLICT_GAP_OR_DURATION` | `manual.rs` 사전 검증(잘못된 범위/클립·트랙 없음·자르기/게인/페이드 입력 오류), `lock.rs` 역방향 리플·빈 구간·프리즈 패드·`validate_project` 구조 오류 | **수정**: 완전 무갭 트랙의 수동 트림/삭제/속도로 생기는 의도적 갭·음수 리플 허용, 시퀀스 끝/소스 범위 자동 클램프. 잘못된 입력값은 유지 |
+| `CONFLICT_SOURCE_SHORTAGE` | `lock.rs` `check_source_shortage`(힌트·클립 소스 범위 초과), `manual.rs` ReplaceSameLength/TrimEdge 힌트 | **수정**: 트림·삽입·덮어쓰기는 소스/시퀀스에 맞춰 자동 클램프. 동일길이 교체의 짧은 소스는 실제 불가로 유지(소재·부족 프레임 명시) |
+| `CONFLICT_UNAPPROVED_SPEED` | `lock.rs` `check_speed_and_output_and_gaps`, `apply.rs` allowed_properties 검사 | 유지(AI 번들 미승인 배속), 수동 `SetClipSpeed`는 승인 처리 |
+| `CONFLICT_UNUSABLE_OR_ISOLATED` | `manual.rs` AddAsset/AddAssets 중복·0길이, PromoteAsset, Insert/Overwrite/Replace 소재 없음/비활성, `lock.rs` 자산 자격, `apply.rs` 자산 자격/브랜치 검증 | 유지(사용 불가 소재는 실제 불가, 소재 id 명시) |
+| `CONFLICT_ASSET_OFFLINE` | `lock.rs` 자산 자격(Offline/HashMismatch), `manual.rs` ReplaceSameLength 오프라인 검사 | 유지(재연결 안내 + 소재 id) |
+| `CONFLICT_SYNC_DRIFT` | `lock.rs` LOCK-02 PinnedFixed/TrialSync, `manual.rs` VerifyVocalAnchor 없음 | **수정**: 고정 싱크 클립 직접 편집 시 잠금 범위 갱신 및 이전 앵커 고정 해제. AI ±1f/±3f 드리프트는 유지 |
+| `CONFLICT_FLASH_FRAME` | `lock.rs` 수동 ≤3f 경고, `apply.rs` 플래시 확인 대기 | 수동은 비차단 경고, ReviewPending은 "확인 후 적용" 모달 |
+| `CONFLICT_DEPENDENT_BUNDLE` | `apply.rs` 교차 경계 의존 번들 | 유지(함께 선택 안내) |
+| `CONFLICT_STALE_REVISION` | `apply.rs` rev/id/payload/빈 번들 검증, `session.rs` idempotency payload 불일치 | 유지(재비교 CTA·해결 방법 명시) |
+| `CONFLICT_GUIDE_AUDIO_LEAK` | `recipe.rs` 사전 렌더 게이트(출력 전용, 기존 정본) | 편집 차단 없음(기존 유지) |
+
+추가로 `SetClipAudioMix`가 `AudioMaster` 트랙을 잠금 충돌로 거부하던 버그, 미디어 드래그를 시퀀스 끝/잠긴 트랙에 놓으면 거부되던 경로, 클립 내부에 삽입하면 겹침으로 거부되던 경로를 재현·수정했다.
+
+## 2. 재현 → 수정 → 증거
+
+재현 매트릭스는 `engine/crates/montacut-core/tests/edit_blocked_fix.rs`로 고정했고, 수정 전/후 원시 출력은 `evidence/edit-blocked-fix/before.txt`, `evidence/edit-blocked-fix/after.txt`, 요약은 `evidence/edit-blocked-fix/summary.json`에 남겼다.
+
+- 기준선(수정 전) 37개 정상 편집 케이스 중 **30개가 `Rejected`**.
+- 수정 후 같은 37개 중 **36개가 `Committed`**, 남은 1개는 의도적으로 진짜 불가인 `replace_same_length_short_source => SourceShortage`.
+
+대표 전/후:
+
+| 정상 편집 케이스 | 수정 전 | 수정 후 |
+|---|---|---|
+| 무갭 영상 트랙 안쪽 트림 | `GapOrDuration` | `Committed` |
+| 바깥 트림(이웃/시퀀스/소스 초과) | `SourceShortage`/`GapOrDuration` | `Committed`(밀어내기/클램프) |
+| 비리플 삭제 | `GapOrDuration` | `Committed` |
+| 리플 삭제(뒤에 잠금 클립) | `RippleBlocked` | `Committed`(갭 대체) |
+| HARD_LOCK 클립 삭제/이동/트림/롤 | `LockViolation` | `Committed`(잠금 범위 갱신·삭제) |
+| 다른 트랙으로 이동(겹침/끝 초과) | `GapOrDuration`/`LockViolation` | `Committed`(밀어내기/새 트랙/클램프) |
+| 클립 내부/시퀀스 끝 삽입 | `RippleBlocked`/`GapOrDuration` | `Committed`(새 트랙/클램프) |
+| 잠긴 클립/마스터 트랙 덮어쓰기·미디어 드롭 | `LockViolation` | `Committed`(원본 보존 + 새 트랙/클램프) |
+| 마스터 오디오 트랙 볼륨 조정 | `LockViolation` | `Committed` |
+| 고정 싱크 클립 직접 이동 | `LockViolation+SyncDrift` | `Committed`(잠금 갱신) |
+| 동일길이 교체(잠긴 대상) | `LockViolation` | `Committed` |
+| 미디어 드래그를 시퀀스 끝/잠긴 오디오 트랙에 배치 | `GapOrDuration`/`LockViolation` | `Committed` |
+
+## 3. 수정 내용
+
+- `engine/crates/montacut-core/src/manual.rs`
+  - `TrimEdge`: 소스/시퀀스 범위 클램프, 이웃 클립 자동 밀어내기(또는 이웃 경계로 클램프), 잠금 클립 리플 시 비리플 대체, 교차 fps에서 표현 불가한 소스 끝은 기존 진단 유지.
+  - `MoveClip`: 시작 프레임 0/시퀀스 끝 클램프, 동일 트랙 연속 재배치 유지, 갭/교차 트랙 겹침은 밀어내기 후 잠금·범위상 불가하면 자동 결합 트랙(`trk_auto_N`) 생성.
+  - `InsertClip`: 소스/시퀀스 클램프, 클립 내부 삽입·잠금 리플·시퀀스 초과 시 자동 트랙, 아니면 리플/비리플 처리.
+  - `OverwriteClip`: 소스/시퀀스 클램프, HARD_LOCK 구간은 원본 보존 + 자동 트랙, AI_GUARD는 직접 덮어쓰기 후 잠금 갱신.
+  - `DeleteClip`: 잠금 클립 직접 삭제 허용(잠금 제거), 리플 잠금 시 갭 대체.
+  - `SetClipSpeed`: 잠금 리플 시 갭 대체, 프레임 반올림·겹침 자동 해소.
+  - `SetClipAudioMix`: `AudioMaster` 트랙 허용(자막/없는 트랙만 거부).
+  - `update_directly_edited_locks`: 직접 편집 잠금의 클립/트랙/범위/엣지 갱신, 삭제 시 잠금·CPS 정리, 고정 싱크 앵커 고정 해제.
+- `engine/crates/montacut-core/src/lock.rs`
+  - 직접 수동 편집한 비-LOCK-05 잠금은 잠금 범위를 갱신해 통과, 클립 범위와 일치하는 잠금은 범위 밖 자동 트랙 배치에 영향받지 않음, 경계 침범 진단 유지.
+  - 수동 편집은 의도적 갭·음수 리플 허용(완전 무갭 불변은 AI 적용 경로에 유지).
+- `src/lib/editor/audioAlign.ts`, `src/components/editor/ConflictModal.svelte`, `src/components/editor/EditorShell.svelte`
+  - 거부 메시지에 소재 id·부족 프레임·위치·걸린 잠금·해결 방법을 구체적으로 표시하고 상태 배너도 같은 문구 사용.
+- 테스트/하네스 갱신: `edit_blocked_fix.rs` 신규, 기존 기대값을 새 자동 해소 규칙에 맞게 갱신(하네스 `u07/u10/u11/u12` 포함), `audioAlign.test.ts` 상세 메시지 테스트 추가.
+
+## 4. 회귀 테스트·게이트
+
+- `npm run check`: **0 errors**, 기존 경고 10.
+- `npx vitest run src`: **25 files / 159 passed / 0 failed**.
+- `node --test "tests/**/*.test.mjs"`: **6,658 passed / 0 failed**.
+- `npm run test:scripts`: **6,762 passed / 0 failed**.
+- `npm run build:web`: 성공.
+- engine `cargo test --workspace --offline`: **181 passed / 0 failed**.
+- desktop `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **62 passed / 0 failed** (lib 45 + platform_seam 7 + range_host 3 + u12_integration 7).
+- 신규 회귀 `engine/crates/montacut-core/tests/edit_blocked_fix.rs`: 정상 편집 37케이스 + 포인터/키보드/미디어 드롭/잠금 갱신 + 진짜 불가 5케이스 통과.
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: `/System/Volumes/Data` 여유 **23Gi**(≥6Gi).
+
+## 5. 병합·push
+
+- 브랜치 커밋: (아래 병합 기록 참조)
+- 병합 전 main: `f1cf395`
+- 병합: `fix/monta-edit-blocked-fix`를 `--no-ff`로 main에 병합
+- push: `git push origin main` 성공
+
 # 몬타컷 아스트라40 Unit0·출력 모달 분리 검수·병합·통합 완주 검증 보고서 (맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-astra40-integrate`

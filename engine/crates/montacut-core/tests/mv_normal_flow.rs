@@ -62,31 +62,29 @@ fn mv_r0_prep_lock_unlock_and_299_bleed() {
         assert!(matches!(out, CommandOutcome::Committed { .. }));
     }
 
-    // 3. Now 300 -> 298 roll is blocked (HARD_LOCK) and 6-state is immutable
-    let snap_before = session.clone();
-    let blocked = session
+    // 3. A direct human roll on the HARD_LOCK clip now commits and refreshes
+    //    the lock scope; the untouched session keeps boundary 300 for the bleed test.
+    let mut probe = session.clone();
+    let rolled = probe
         .execute_manual(ManualCommand::RollEdit {
             left_clip_id: "clp_expr_F".into(),
             right_clip_id: "clp_dance_D".into(),
             new_boundary_time: frames_t(298),
         })
         .unwrap();
-    match blocked {
-        CommandOutcome::Rejected { diagnostics, .. } => {
-            assert_eq!(
-                diagnostics[0].diagnostic.primary_code,
-                ConflictCode::LockViolation
-            );
-            assert!(
-                diagnostics[0]
-                    .detail
-                    .suggested_resolutions
-                    .contains(&"CMD_UNLOCK_HARD".to_string())
-            );
-        }
-        other => panic!("expected Rejected on locked roll, got {other:?}"),
-    }
-    assert_6state_immutable(&snap_before, &session);
+    assert!(
+        matches!(rolled, CommandOutcome::Committed { .. }),
+        "direct roll of locked clip must commit: {rolled:?}"
+    );
+    let refreshed = probe
+        .project()
+        .lock_table
+        .iter()
+        .find(|l| l.lock_id == "lck_expr_F")
+        .unwrap();
+    assert_eq!(refreshed.scope.tl_range, frames(240, 298));
+    assert_eq!(session.project().timeline.clips.iter().find(|c| c.clip_id == "clp_expr_F").unwrap().tl_range, frames(240, 300));
+    let snap_before = session.clone();
 
     // 4. 299 bleed via transition_in on clp_dance_D is blocked with CONFLICT_BOUNDARY_INTRUSION
     let bleed = session
