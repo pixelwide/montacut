@@ -88,9 +88,11 @@
 
 ## 7. 병합·push 결과
 
-- 브랜치 커밋: `feat/monta-fx-stack` (기능·테스트·보고서 커밋)
+- 브랜치 커밋: `ef012f86d9ce2328c6bc9bdeb266d36fcb72b307` (`feat/monta-fx-stack`, `feat(effects): add non-destructive multi-apply effect stack for video and audio`)
 - 병합 전 원격 main: `b70b7d8cc7987d1929d5ab592cbe24de74f95fba`
-- 병합·push 결과는 병합 직후 이 절에 기록한다.
+- 병합: `--no-ff` merge commit `be81a545d6612543f7207f962e080b82ae8695fc` (`merge: add non-destructive multi-apply effect stack for video and audio`)
+- push: `git push https://github.com/pixelwide/montacut.git main:main` → `b70b7d8..be81a54 main -> main` 성공
+- 검증 완료 후 승인 반복 없이 병합·push 완료.
 
 ---
 
