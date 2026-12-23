@@ -3,6 +3,9 @@
 - 작업 위치: `~/cb-work/monta-timeline-bottom-seek/repo`
 - 브랜치: `feat/monta-timeline-bottom-seek`
 - 기준본: `origin/main` `23ac0f4229e885d2f8bc248959587c3a6a1793ed`에서 분기
+- 구현 커밋: `098390e` (`feat: seek on timeline bottom click, preserve gaps with black frames, razor hover scrub`)
+- main 병합 커밋·원격 push: `960f06770c987459287b3576a857995e9abc47a3` (`refs/heads/main`, `23ac0f4..960f067`)
+- 분리 검수: 제품 소스·테스트·증거·보고서 diff 확인, 신규 테스트 5건 및 엔진/데스크톱/웹 전수 테스트 통과, `git diff --check` 소스 오류 0(로그 파일 공백 경고만 존재)
 - 실행 바이너리: `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `de6fe62a5eb37b4f9480cdb90f49ee17e4a92eb6486a9044e62e45272aa7d848`
 - 웹 빌드: `dist/web/index.html` SHA-256 `d535e3c2a86a11c459a23300dd787b6aaf49748ca8340c0e67f64921f49bc7b9`
 - 테스트 소재: `~/cb-work/monta-integrated-complete`의 `project-main.json`과 `media/`를 작업 실행 폴더에 복사해 사용. MV 원본 수정 없음.
