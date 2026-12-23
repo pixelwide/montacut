@@ -16,7 +16,7 @@ test('§2-2: tool-mode pointer system aligns select grab/trim/roll and razor ver
   assert.match(tl, /\.timeline-shell\[data-tool-mode='select'\] \.clip-box \.roll-handle\s*\{[^}]*cursor:\s*ew-resize;/s);
   assert.match(tl, /\.timeline-shell\[data-tool-mode='select'\] \.track-lane\s*\{[^}]*cursor:\s*default;/s);
   assert.match(tl, /\.timeline-shell\[data-tool-mode='select'\] \.ruler-lane\s*\{[^}]*cursor:\s*ew-resize;/s);
-  assert.match(tl, /\.timeline-shell\[data-tool-mode='razor'\] \.clip-box,[\s\S]*?\.timeline-shell\[data-tool-mode='razor'\] \.ruler-lane,[\s\S]*?\.timeline-shell\[data-tool-mode='razor'\] \.range-rail\s*\{[^}]*cursor:\s*var\(--mc-razor-cursor\);/s);
+  assert.match(tl, /\.timeline-shell\[data-tool-mode='razor'\] \.clip-box,[\s\S]*?\.timeline-shell\[data-tool-mode='razor'\] \.ruler-lane,[\s\S]*?\.timeline-shell\[data-tool-mode='razor'\] \.range-rail,[\s\S]*?cursor:\s*var\(--mc-razor-cursor\);/s);
   assert.match(tl, /aria-pressed=\{toolMode === 'select'\}/);
   assert.match(tl, /aria-pressed=\{toolMode === 'razor'\}/);
 });
