@@ -362,7 +362,8 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
             let has_audio = a.media_kind == MediaKind::Audio
                 || (a.media_kind == MediaKind::Video
                     && a.embedded_audio_present
-                    && !c.audio_link.muted);
+                    && !c.audio_link.muted
+                    && project.timeline.sequence.output_policy.embedded_audio_allowed);
             has_audio.then_some(c.track_id.as_str())
         })
         .collect();
@@ -877,7 +878,8 @@ pub fn build_render_plan(
         let clip_has_audio = asset.media_kind == MediaKind::Audio
             || (asset.media_kind == MediaKind::Video
                 && asset.embedded_audio_present
-                && !c.audio_link.muted);
+                && !c.audio_link.muted
+                && seq.output_policy.embedded_audio_allowed);
         if clip_has_audio {
             let sr = seq.audio_sample_rate;
             let tl_start_sample = c.tl_range.start.samples_exact(sr)?;
