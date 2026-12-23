@@ -115,6 +115,7 @@
   import MediaBin from './MediaBin.svelte';
   import AudioAlignModal from './AudioAlignModal.svelte';
   import ProjectOpenDialog from './ProjectOpenDialog.svelte';
+  import EditorStatusBar from './EditorStatusBar.svelte';
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
@@ -332,6 +333,10 @@
   }
   const rangeSelection = $derived<RangeFrames | null>(
     boot ? rangeFromViewState(boot.view_state) : null
+  );
+  let liveRangeSelection = $state<RangeFrames | null>(null);
+  const statusRangeSelection = $derived<RangeFrames | null>(
+    liveRangeSelection ?? rangeSelection
   );
 
   // IR-09 pre-modal restore snapshot
@@ -2352,10 +2357,8 @@
         onToolModeChange={(m) => (toolMode = m)}
         onToggleSnap={() => executeAction('ACT-23')}
         {rangeSelection}
-        rangeClipboardAvailable={Boolean(rangeClipboard && rangeClipboard.length > 0)}
         onRangeChange={(range) => void setRangeSelection(range)}
-        onRangeAction={(action, payload) =>
-          void runRangeAction(action, (payload ?? {}) as Record<string, unknown>)}
+        onEffectiveRangeChange={(range) => (liveRangeSelection = range)}
         keymap={effectiveKeymap}
         {hostOs}
         onSplitAtPlayhead={() => void executeAction('ACT-11')}
@@ -2363,6 +2366,19 @@
         onReplaceSelected={(clipIds) => void replaceSelectedFromContext(clipIds)}
       />
     </main>
+
+    <EditorStatusBar
+      project={boot.project}
+      {playheadFrame}
+      selectedClipIds={boot.view_state.selected_clip_ids}
+      rangeSelection={statusRangeSelection}
+      rangeClipboardAvailable={Boolean(rangeClipboard && rangeClipboard.length > 0)}
+      onRangeChange={(range) => void setRangeSelection(range)}
+      onRangeAction={(action, payload) =>
+        void runRangeAction(action, (payload ?? {}) as Record<string, unknown>)}
+      onSplitAtPlayhead={() => void executeAction('ACT-11')}
+      onDeleteRipple={() => void executeAction('ACT-18')}
+    />
 
     {#if conflictState}
       <ConflictModal

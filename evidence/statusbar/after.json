@@ -1,0 +1,454 @@
+{
+  "generatedAt": "2026-12-23T20:49:50.376Z",
+  "label": "after",
+  "baseCommit": "00c7d4bdf99bdd2a6e92903f8183f83f0e4cd70f",
+  "build": {
+    "binary": "~/monta-target-00c/release/montacut_desktop",
+    "binarySha256": "de895605e1cc971c557d21051b2b4ea4b88144388362beb80ec5616aa274d8ad",
+    "distIndexSha256": "385370ec4b709b4e5f1a8243221dfcd97fb0fd7b5350d4183d059ad661b18093"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "initial": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 424.72,
+        "w": 1480,
+        "h": 449.28,
+        "bottom": 874
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 425.72,
+        "w": 1480,
+        "h": 40,
+        "bottom": 465.72
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 465.72,
+        "w": 1480,
+        "h": 408.28,
+        "bottom": 874
+      },
+      "ruler": {
+        "x": 190,
+        "y": 465.72,
+        "w": 1290,
+        "h": 45,
+        "bottom": 510.72
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 515.72,
+        "w": 260,
+        "h": 55,
+        "bottom": 570.72
+      },
+      "rangeToolbar": {
+        "x": 169.56,
+        "y": 875,
+        "w": 1300.44,
+        "h": 45,
+        "bottom": 920
+      },
+      "rangeSummary": null,
+      "statusBar": {
+        "x": 0,
+        "y": 874,
+        "w": 1480,
+        "h": 46,
+        "bottom": 920
+      },
+      "selectionStatus": "선택 없음 F:0 · 00:00:00:00",
+      "statusClipSummary": null,
+      "statusIdleSummary": "F:0 · 00:00:00:00",
+      "statusActions": "플레이헤드 분할 클립 리플 삭제 구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다",
+      "statusBarRole": null,
+      "statusBanner": "로드 완료",
+      "selectedClipPressed": "false",
+      "playhead": "0",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": 0,
+      "statusBarGapToAppBottom": 0,
+      "rangeSplitDisabled": null
+    },
+    "clipSelected": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 424.72,
+        "w": 1480,
+        "h": 449.28,
+        "bottom": 874
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 425.72,
+        "w": 1480,
+        "h": 40,
+        "bottom": 465.72
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 465.72,
+        "w": 1480,
+        "h": 408.28,
+        "bottom": 874
+      },
+      "ruler": {
+        "x": 190,
+        "y": 465.72,
+        "w": 1290,
+        "h": 45,
+        "bottom": 510.72
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 515.72,
+        "w": 260,
+        "h": 55,
+        "bottom": 570.72
+      },
+      "rangeToolbar": {
+        "x": 179.55,
+        "y": 875,
+        "w": 1290.45,
+        "h": 45,
+        "bottom": 920
+      },
+      "rangeSummary": null,
+      "statusBar": {
+        "x": 0,
+        "y": 874,
+        "w": 1480,
+        "h": 46,
+        "bottom": 920
+      },
+      "selectionStatus": "클립 clp_video · 130f · 5.42s",
+      "statusClipSummary": "clp_video · 130f · 5.42s",
+      "statusIdleSummary": null,
+      "statusActions": "플레이헤드 분할 클립 리플 삭제 구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다",
+      "statusBarRole": null,
+      "statusBanner": "로드 완료",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": 0,
+      "statusBarGapToAppBottom": 0,
+      "rangeSplitDisabled": null
+    },
+    "rangeSelected": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 424.72,
+        "w": 1480,
+        "h": 449.28,
+        "bottom": 874
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 425.72,
+        "w": 1480,
+        "h": 40,
+        "bottom": 465.72
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 465.72,
+        "w": 1480,
+        "h": 408.28,
+        "bottom": 874
+      },
+      "ruler": {
+        "x": 190,
+        "y": 465.72,
+        "w": 1290,
+        "h": 45,
+        "bottom": 510.72
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 515.72,
+        "w": 260,
+        "h": 55,
+        "bottom": 570.72
+      },
+      "rangeToolbar": {
+        "x": 388.44,
+        "y": 875,
+        "w": 1081.56,
+        "h": 45,
+        "bottom": 920
+      },
+      "rangeSummary": "F:24 → F:96 (72f · 3.00s)",
+      "statusBar": {
+        "x": 0,
+        "y": 874,
+        "w": 1480,
+        "h": 46,
+        "bottom": 920
+      },
+      "selectionStatus": "구간 F:24 → F:96 (72f · 3.00s) 클립 clp_video · 130f · 5.42s",
+      "statusClipSummary": "clp_video · 130f · 5.42s",
+      "statusIdleSummary": null,
+      "statusActions": "분할 삭제(갭) 리플 삭제 복사 붙여넣기 속도 속도 적용 볼륨(dB) 볼륨 적용 스타일 필름90년대빈티지흑백네온없음 스타일 적용 구간 출력 해제",
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 · F:24 → F:96 (72f · 3.00s)",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": 0,
+      "statusBarGapToAppBottom": 0,
+      "rangeSplitDisabled": false
+    },
+    "rangeSplit": {
+      "before": {
+        "rev": 0,
+        "clips": 3
+      },
+      "after": {
+        "rev": 6,
+        "clips": 9
+      },
+      "button": {
+        "x": 406.953125,
+        "y": 897.5,
+        "visible": true
+      }
+    },
+    "rangeClearedByEsc": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 424.72,
+        "w": 1480,
+        "h": 449.28,
+        "bottom": 874
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 425.72,
+        "w": 1480,
+        "h": 40,
+        "bottom": 465.72
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 465.72,
+        "w": 1480,
+        "h": 408.28,
+        "bottom": 874
+      },
+      "ruler": {
+        "x": 190,
+        "y": 465.72,
+        "w": 1290,
+        "h": 45,
+        "bottom": 510.72
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 515.72,
+        "w": 24,
+        "h": 55,
+        "bottom": 570.72
+      },
+      "rangeToolbar": {
+        "x": 172.36,
+        "y": 875,
+        "w": 1297.64,
+        "h": 45,
+        "bottom": 920
+      },
+      "rangeSummary": null,
+      "statusBar": {
+        "x": 0,
+        "y": 874,
+        "w": 1480,
+        "h": 46,
+        "bottom": 920
+      },
+      "selectionStatus": "클립 clp_video · 12f · 0.50s",
+      "statusClipSummary": "clp_video · 12f · 0.50s",
+      "statusIdleSummary": null,
+      "statusActions": "플레이헤드 분할 클립 리플 삭제 구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다",
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 해제",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": 0,
+      "statusBarGapToAppBottom": 0,
+      "rangeSplitDisabled": null
+    },
+    "narrowInitial": {
+      "window": {
+        "w": 1024,
+        "h": 768
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 354.8,
+        "w": 1024,
+        "h": 367.2,
+        "bottom": 722
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 355.8,
+        "w": 1024,
+        "h": 40,
+        "bottom": 395.8
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 395.8,
+        "w": 1024,
+        "h": 326.2,
+        "bottom": 722
+      },
+      "ruler": {
+        "x": 190,
+        "y": 395.8,
+        "w": 834,
+        "h": 45,
+        "bottom": 440.8
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 445.8,
+        "w": 24,
+        "h": 55,
+        "bottom": 500.8
+      },
+      "rangeToolbar": {
+        "x": 172.36,
+        "y": 723,
+        "w": 841.64,
+        "h": 45,
+        "bottom": 768
+      },
+      "rangeSummary": null,
+      "statusBar": {
+        "x": 0,
+        "y": 722,
+        "w": 1024,
+        "h": 46,
+        "bottom": 768
+      },
+      "selectionStatus": "클립 clp_video · 12f · 0.50s",
+      "statusClipSummary": "clp_video · 12f · 0.50s",
+      "statusIdleSummary": null,
+      "statusActions": "플레이헤드 분할 클립 리플 삭제 구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다",
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 해제",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": 0,
+      "statusBarGapToAppBottom": 0,
+      "rangeSplitDisabled": null
+    },
+    "narrowRangeSelected": {
+      "window": {
+        "w": 1024,
+        "h": 768
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 354.8,
+        "w": 1024,
+        "h": 367.2,
+        "bottom": 722
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 355.8,
+        "w": 1024,
+        "h": 40,
+        "bottom": 395.8
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 395.8,
+        "w": 1024,
+        "h": 326.2,
+        "bottom": 722
+      },
+      "ruler": {
+        "x": 190,
+        "y": 395.8,
+        "w": 834,
+        "h": 45,
+        "bottom": 440.8
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 445.8,
+        "w": 24,
+        "h": 55,
+        "bottom": 500.8
+      },
+      "rangeToolbar": {
+        "x": 299.58,
+        "y": 723,
+        "w": 714.42,
+        "h": 45,
+        "bottom": 768
+      },
+      "rangeSummary": "F:24 → F:96 (72f · 3.00s)",
+      "statusBar": {
+        "x": 0,
+        "y": 722,
+        "w": 1024,
+        "h": 46,
+        "bottom": 768
+      },
+      "selectionStatus": "구간 F:24 → F:96 (72f · 3.00s) 클립 clp_video · 12f · 0.50s",
+      "statusClipSummary": "clp_video · 12f · 0.50s",
+      "statusIdleSummary": null,
+      "statusActions": "분할 삭제(갭) 리플 삭제 복사 붙여넣기 속도 속도 적용 볼륨(dB) 볼륨 적용 스타일 필름90년대빈티지흑백네온없음 스타일 적용 구간 출력 해제",
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 · F:24 → F:96 (72f · 3.00s)",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": 0,
+      "statusBarGapToAppBottom": 0,
+      "rangeSplitDisabled": false
+    }
+  },
+  "checks": {
+    "initialNoSelectionStatusVisible": true,
+    "rangeToolbarAtAppBottom": true,
+    "statusBarAtAppBottom": true,
+    "rangeToolbarNotInTimeline": true,
+    "statusBarAlwaysVisible": true,
+    "statusBarHeightStableDesktop": true,
+    "timelineViewportStableDesktop": true,
+    "timelineViewportStableNarrow": true,
+    "clipStatusShown": true,
+    "rangeStatusShown": true,
+    "clipClickSelectsAndSeeks": true,
+    "rangeSplitActionWorks": true,
+    "escapeClearsRange": true
+  }
+}

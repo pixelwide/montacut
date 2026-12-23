@@ -1,0 +1,393 @@
+{
+  "generatedAt": "2026-12-23T20:35:47.455Z",
+  "label": "before",
+  "baseCommit": "00c7d4bdf99bdd2a6e92903f8183f83f0e4cd70f",
+  "build": {
+    "binary": "~/monta-target-00c/release/montacut_desktop",
+    "binarySha256": "de895605e1cc971c557d21051b2b4ea4b88144388362beb80ec5616aa274d8ad",
+    "distIndexSha256": "0882ffa6612c0823d2c7334bc24bb9fcf05e4936df6ca3ba3b2991a1ead049b4"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "initial": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 445.88,
+        "w": 1480,
+        "h": 474.13,
+        "bottom": 920
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 446.88,
+        "w": 1480,
+        "h": 40,
+        "bottom": 486.88
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 486.88,
+        "w": 1480,
+        "h": 433.13,
+        "bottom": 920
+      },
+      "ruler": {
+        "x": 190,
+        "y": 486.88,
+        "w": 1290,
+        "h": 45,
+        "bottom": 531.88
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 536.88,
+        "w": 260,
+        "h": 55,
+        "bottom": 591.88
+      },
+      "rangeToolbar": null,
+      "rangeSummary": null,
+      "statusBar": null,
+      "selectionStatus": null,
+      "statusClipSummary": null,
+      "statusIdleSummary": null,
+      "statusActions": null,
+      "statusBarRole": null,
+      "statusBanner": "로드 완료",
+      "selectedClipPressed": "false",
+      "playhead": "0",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": null,
+      "statusBarGapToAppBottom": null,
+      "rangeSplitDisabled": null
+    },
+    "clipSelected": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 445.88,
+        "w": 1480,
+        "h": 474.13,
+        "bottom": 920
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 446.88,
+        "w": 1480,
+        "h": 40,
+        "bottom": 486.88
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 486.88,
+        "w": 1480,
+        "h": 433.13,
+        "bottom": 920
+      },
+      "ruler": {
+        "x": 190,
+        "y": 486.88,
+        "w": 1290,
+        "h": 45,
+        "bottom": 531.88
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 536.88,
+        "w": 260,
+        "h": 55,
+        "bottom": 591.88
+      },
+      "rangeToolbar": null,
+      "rangeSummary": null,
+      "statusBar": null,
+      "selectionStatus": null,
+      "statusClipSummary": null,
+      "statusIdleSummary": null,
+      "statusActions": null,
+      "statusBarRole": null,
+      "statusBanner": "로드 완료",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": null,
+      "statusBarGapToAppBottom": null,
+      "rangeSplitDisabled": null
+    },
+    "rangeSelected": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 445.88,
+        "w": 1480,
+        "h": 474.13,
+        "bottom": 920
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 446.88,
+        "w": 1480,
+        "h": 40,
+        "bottom": 486.88
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 486.88,
+        "w": 1480,
+        "h": 433.13,
+        "bottom": 920
+      },
+      "ruler": {
+        "x": 190,
+        "y": 486.88,
+        "w": 1290,
+        "h": 45,
+        "bottom": 531.88
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 536.88,
+        "w": 260,
+        "h": 55,
+        "bottom": 591.88
+      },
+      "rangeToolbar": {
+        "x": 10,
+        "y": 446.88,
+        "w": 1460,
+        "h": 39,
+        "bottom": 485.88
+      },
+      "rangeSummary": "F:24 → F:96 (72f · 3.00s)",
+      "statusBar": null,
+      "selectionStatus": null,
+      "statusClipSummary": null,
+      "statusIdleSummary": null,
+      "statusActions": "F:24 → F:96 (72f · 3.00s) 분할 삭제(갭) 리플 삭제 복사 붙여넣기 속도 속도 적용 볼륨(dB) 볼륨 적용 스타일 필름90년대빈티지흑백네온없음 스타일 적용 구간 출력 해제",
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 · F:24 → F:96 (72f · 3.00s)",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": true,
+      "rangeToolbarGapToAppBottom": 434.12,
+      "statusBarGapToAppBottom": null,
+      "rangeSplitDisabled": false
+    },
+    "rangeSplit": {
+      "before": {
+        "rev": 0,
+        "clips": 3
+      },
+      "after": {
+        "rev": 6,
+        "clips": 9
+      },
+      "button": {
+        "x": 202.09375,
+        "y": 466.375,
+        "visible": true
+      }
+    },
+    "rangeClearedByEsc": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 445.88,
+        "w": 1480,
+        "h": 474.13,
+        "bottom": 920
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 446.88,
+        "w": 1480,
+        "h": 40,
+        "bottom": 486.88
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 486.88,
+        "w": 1480,
+        "h": 433.13,
+        "bottom": 920
+      },
+      "ruler": {
+        "x": 190,
+        "y": 486.88,
+        "w": 1290,
+        "h": 45,
+        "bottom": 531.88
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 536.88,
+        "w": 24,
+        "h": 55,
+        "bottom": 591.88
+      },
+      "rangeToolbar": null,
+      "rangeSummary": null,
+      "statusBar": null,
+      "selectionStatus": null,
+      "statusClipSummary": null,
+      "statusIdleSummary": null,
+      "statusActions": null,
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 해제",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": null,
+      "statusBarGapToAppBottom": null,
+      "rangeSplitDisabled": null
+    },
+    "narrowInitial": {
+      "window": {
+        "w": 1024,
+        "h": 768
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 375.95,
+        "w": 1024,
+        "h": 392.05,
+        "bottom": 768
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 376.95,
+        "w": 1024,
+        "h": 40,
+        "bottom": 416.95
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 416.95,
+        "w": 1024,
+        "h": 351.05,
+        "bottom": 768
+      },
+      "ruler": {
+        "x": 190,
+        "y": 416.95,
+        "w": 834,
+        "h": 45,
+        "bottom": 461.95
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 466.95,
+        "w": 24,
+        "h": 55,
+        "bottom": 521.95
+      },
+      "rangeToolbar": null,
+      "rangeSummary": null,
+      "statusBar": null,
+      "selectionStatus": null,
+      "statusClipSummary": null,
+      "statusIdleSummary": null,
+      "statusActions": null,
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 해제",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": false,
+      "rangeToolbarGapToAppBottom": null,
+      "statusBarGapToAppBottom": null,
+      "rangeSplitDisabled": null
+    },
+    "narrowRangeSelected": {
+      "window": {
+        "w": 1024,
+        "h": 768
+      },
+      "timelinePanel": {
+        "x": 0,
+        "y": 375.95,
+        "w": 1024,
+        "h": 392.05,
+        "bottom": 768
+      },
+      "timelineToolbar": {
+        "x": 0,
+        "y": 376.95,
+        "w": 1024,
+        "h": 40,
+        "bottom": 416.95
+      },
+      "timelineViewport": {
+        "x": 0,
+        "y": 416.95,
+        "w": 1024,
+        "h": 351.05,
+        "bottom": 768
+      },
+      "ruler": {
+        "x": 190,
+        "y": 416.95,
+        "w": 834,
+        "h": 45,
+        "bottom": 461.95
+      },
+      "videoClip": {
+        "x": 214,
+        "y": 466.95,
+        "w": 24,
+        "h": 55,
+        "bottom": 521.95
+      },
+      "rangeToolbar": {
+        "x": 10,
+        "y": 376.95,
+        "w": 1004,
+        "h": 39,
+        "bottom": 415.95
+      },
+      "rangeSummary": "F:24 → F:96 (72f · 3.00s)",
+      "statusBar": null,
+      "selectionStatus": null,
+      "statusClipSummary": null,
+      "statusIdleSummary": null,
+      "statusActions": "F:24 → F:96 (72f · 3.00s) 분할 삭제(갭) 리플 삭제 복사 붙여넣기 속도 속도 적용 볼륨(dB) 볼륨 적용 스타일 필름90년대빈티지흑백네온없음 스타일 적용 구간 출력 해제",
+      "statusBarRole": null,
+      "statusBanner": "구간 선택 · F:24 → F:96 (72f · 3.00s)",
+      "selectedClipPressed": "true",
+      "playhead": "33",
+      "rangeToolbarInTimeline": true,
+      "rangeToolbarGapToAppBottom": 352.05,
+      "statusBarGapToAppBottom": null,
+      "rangeSplitDisabled": false
+    }
+  },
+  "checks": {
+    "initialNoSelectionStatusVisible": false,
+    "rangeToolbarAtAppBottom": false,
+    "rangeToolbarNotInTimeline": false,
+    "statusBarAlwaysVisible": false,
+    "statusBarHeightStableDesktop": false,
+    "timelineViewportStableDesktop": true,
+    "timelineViewportStableNarrow": true,
+    "clipStatusShown": false,
+    "rangeStatusShown": true,
+    "clipClickSelectsAndSeeks": true,
+    "rangeSplitActionWorks": true,
+    "escapeClearsRange": true
+  }
+}
