@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import EditorShell from './components/editor/EditorShell.svelte';
+  import LanguageSelect from './components/LanguageSelect.svelte';
+  import LanguageToggleButton from './components/LanguageToggleButton.svelte';
+  import { applyDocumentLanguage, readStoredLanguage, writeStoredLanguage, type Language } from './lib/i18n';
   import { decodeSnapshot, encodeSnapshot, getRuntimeState, parseRoute, SNAPSHOT_KEY, type Route, type SnapshotRead } from './lib/reference';
 
   function isReferencePath(pathname: string): boolean {
@@ -12,6 +15,7 @@
     return pathname.startsWith('/reference/') ? pathname.slice('/reference'.length) : pathname;
   }
 
+  let language = $state<Language | null>(readStoredLanguage());
   let mode = $state<'editor' | 'reference'>(isReferencePath(location.pathname) ? 'reference' : 'editor');
   let route = $state<Route>(parseRoute(stripReferencePrefix(location.pathname)));
   let draft = $state('');
@@ -23,6 +27,16 @@
 
   function updateRuntime() {
     runtime = getRuntimeState(!document.hidden, navigator.onLine);
+  }
+
+  function chooseLanguage(next: Language) {
+    language = next;
+    writeStoredLanguage(next);
+    applyDocumentLanguage(next);
+  }
+
+  function toggleLanguage() {
+    chooseLanguage((language ?? 'ko') === 'ko' ? 'en' : 'ko');
   }
 
   function refresh() {
@@ -112,6 +126,7 @@
 
   onMount(() => {
     updateRuntime();
+    applyDocumentLanguage(language ?? 'ko');
     if (mode === 'reference') {
       refresh();
     }
@@ -134,9 +149,11 @@
   <meta name="description" content="Montacut Desktop Manual Editor & U01 Reference" />
 </svelte:head>
 
-{#if mode === 'editor'}
+{#if language === null}
+  <LanguageSelect onSelect={chooseLanguage} />
+{:else if mode === 'editor'}
   <div class="montacut-app-root">
-    <EditorShell onOpenReference={openReference} />
+    <EditorShell {language} onLanguageChange={chooseLanguage} onOpenReference={openReference} />
   </div>
 {:else}
 <main class="shell">
@@ -146,6 +163,7 @@
       <button class="quiet" onclick={openEditor}>← 에디터로</button>
       <span class="life-status">{runtime.activity === 'active' ? '실행 중' : '일시 정지'}</span>
       <span class="platform">{platform}</span>
+      <LanguageToggleButton {language} onToggle={toggleLanguage} testId="language-toggle-btn-reference" />
       <button class="quiet" onclick={() => navigate(route === 'settings' ? '/' : '/settings')}>{route === 'settings' ? '저장 화면' : '환경 정보'}</button>
     </div>
   </header>
