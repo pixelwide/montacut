@@ -1,0 +1,856 @@
+{
+  "generatedAt": "2026-12-23T13:08:43.171Z",
+  "baseCommit": "d94868e2c7ccbe6feb7d75d6bdd3d789a40c4c43",
+  "branch": "feat/monta-p12-inspector-neon",
+  "build": {
+    "binaryPath": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+    "binarySha256": "7e8a3dcef8adc835111d4831536491e29127dd2dc148e570838d71617ba81105",
+    "webIndexSha256": "e97c225f6943133fd1f4acacbc75a288b4a6f28652016493d828dcc4b2833bde"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "initial": {
+      "selectedClipIds": [],
+      "rev": 0,
+      "clips": 3
+    },
+    "tabs": {
+      "role": "tablist",
+      "tabCount": 4,
+      "tabs": [
+        {
+          "testid": "inspector-tab-clip",
+          "label": "클립",
+          "selected": "true",
+          "hasIcon": true,
+          "x": 1184,
+          "y": 82,
+          "w": 66.75,
+          "h": 26
+        },
+        {
+          "testid": "inspector-tab-effects",
+          "label": "색감·효과",
+          "selected": "false",
+          "hasIcon": true,
+          "x": 1254.75,
+          "y": 82,
+          "w": 66.75,
+          "h": 26
+        },
+        {
+          "testid": "inspector-tab-subtitle",
+          "label": "자막",
+          "selected": "false",
+          "hasIcon": true,
+          "x": 1325.5,
+          "y": 82,
+          "w": 66.75,
+          "h": 26
+        },
+        {
+          "testid": "inspector-tab-marker",
+          "label": "마커",
+          "selected": "false",
+          "hasIcon": true,
+          "x": 1396.25,
+          "y": 82,
+          "w": 66.75,
+          "h": 26
+        }
+      ],
+      "sameRow": true,
+      "equalHeight": true,
+      "activeTab": "clip",
+      "initialSourceBlock": false,
+      "rawCodeHits": [],
+      "tablistWidth": 285
+    },
+    "tabLayouts": {
+      "clip": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 317,
+        "bodyScrollbarGutter": "stable",
+        "panelVisible": true,
+        "selectedAria": "true"
+      },
+      "effects": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 317,
+        "bodyScrollbarGutter": "stable",
+        "panelVisible": true,
+        "selectedAria": "true"
+      },
+      "subtitle": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 317,
+        "bodyScrollbarGutter": "stable",
+        "panelVisible": true,
+        "selectedAria": "true"
+      },
+      "marker": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 317,
+        "bodyScrollbarGutter": "stable",
+        "panelVisible": true,
+        "selectedAria": "true"
+      }
+    },
+    "layoutDeltaMaxPx": {
+      "inspector": 0,
+      "tabs": 0,
+      "tabBody": 0,
+      "upperRow": 0,
+      "workspace": 0,
+      "timeline": 0
+    },
+    "selectClip": {
+      "activeTab": "clip",
+      "sourceBlock": true,
+      "audioText": "음소거",
+      "audioMuted": "true",
+      "rawCodeHits": []
+    },
+    "selectionRules": {
+      "subtitleAuto": {
+        "activeTab": "subtitle",
+        "hasSubtitlePanel": true,
+        "applyLabel": "자막 적용",
+        "hasUpdateSubtitleCode": false
+      },
+      "markerAuto": {
+        "activeTab": "marker",
+        "hasMarkerPanel": true,
+        "kindOptions": [
+          "박자 그리드",
+          "안무 큐",
+          "파트 경계"
+        ],
+        "rawKindHits": []
+      }
+    },
+    "filledTabLayouts": {
+      "clip": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 317,
+        "internalScroll": false,
+        "inspectorOverflow": "hidden"
+      },
+      "effects": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 1672,
+        "internalScroll": true,
+        "inspectorOverflow": "hidden"
+      },
+      "subtitle": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 317,
+        "internalScroll": false,
+        "inspectorOverflow": "hidden"
+      },
+      "marker": {
+        "inspector": {
+          "x": 1170,
+          "y": 42,
+          "w": 310,
+          "h": 403.88
+        },
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32
+        },
+        "tabBody": {
+          "x": 1181,
+          "y": 119,
+          "w": 285,
+          "h": 316.88
+        },
+        "upperRow": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 403.88
+        },
+        "workspace": {
+          "x": 0,
+          "y": 42,
+          "w": 1480,
+          "h": 878
+        },
+        "timeline": {
+          "x": 0,
+          "y": 445.88,
+          "w": 1480,
+          "h": 474.13
+        },
+        "bodyClientHeight": 317,
+        "bodyScrollHeight": 317,
+        "internalScroll": false,
+        "inspectorOverflow": "hidden"
+      }
+    },
+    "filledLayoutDeltaMaxPx": {
+      "inspector": 0,
+      "tabs": 0,
+      "tabBody": 0,
+      "upperRow": 0,
+      "workspace": 0,
+      "timeline": 0
+    },
+    "effectsInitial": {
+      "present": true,
+      "fakePreviewPresent": false,
+      "panelHasGradient": false
+    },
+    "effectsSaved": {
+      "note": "레시피 저장됨 (AI 호출용 JSON과 동일)",
+      "storedClip": {
+        "clipId": "clp_video",
+        "color": {
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "tint": 0,
+          "lut": ""
+        },
+        "preset": "따뜻하게",
+        "presetStrength": 0.6,
+        "style": "필름",
+        "styleStrength": 0.7,
+        "chroma": {
+          "enabled": false,
+          "keyColor": "#00ff00",
+          "tolerance": 0.35,
+          "edgeSoftness": 0.2,
+          "spill": 0.5
+        },
+        "sticker": {
+          "label": "",
+          "xPct": 82,
+          "yPct": 16,
+          "scale": 1,
+          "rotation": 0,
+          "opacity": 1
+        },
+        "textOverlay": {
+          "text": "",
+          "xPct": 50,
+          "yPct": 82,
+          "sizePx": 42,
+          "color": "#ffffff",
+          "font": "sans-serif"
+        }
+      },
+      "activeStyle": [
+        "필름"
+      ],
+      "presetValue": "따뜻하게"
+    },
+    "effectsApplied": {
+      "revBefore": 0,
+      "revAfter": 1,
+      "transitionIn": {
+        "kind": "wipe",
+        "duration": {
+          "num": 12,
+          "timebase": 24,
+          "rate_den": 1
+        },
+        "spans_adjacent_frames": 12,
+        "approved": true
+      },
+      "status": "커밋 완료"
+    },
+    "effectsRestored": {
+      "activeStyle": [
+        "필름"
+      ],
+      "presetValue": "따뜻하게",
+      "presetStrength": "0.6",
+      "stored": {
+        "clipId": "clp_video",
+        "color": {
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "temperature": 0,
+          "tint": 0,
+          "lut": ""
+        },
+        "preset": "따뜻하게",
+        "presetStrength": 0.6,
+        "style": "필름",
+        "styleStrength": 0.7,
+        "chroma": {
+          "enabled": false,
+          "keyColor": "#00ff00",
+          "tolerance": 0.35,
+          "edgeSoftness": 0.2,
+          "spill": 0.5
+        },
+        "sticker": {
+          "label": "",
+          "xPct": 82,
+          "yPct": 16,
+          "scale": 1,
+          "rotation": 0,
+          "opacity": 1
+        },
+        "textOverlay": {
+          "text": "",
+          "xPct": 50,
+          "yPct": 82,
+          "sizePx": 42,
+          "color": "#ffffff",
+          "font": "sans-serif"
+        }
+      }
+    },
+    "locks": {
+      "hardLock": {
+        "rev": null,
+        "warning": "이 클립은 하드 잠금으로 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을 표시하고 상태는 바뀌지 않습니다. 해제는 아래 해제 버튼으로만 합니다.",
+        "lockBadge": "하드 잠금",
+        "rawHits": [],
+        "hasLockIcon": true,
+        "revBefore": 1,
+        "revAfter": 2,
+        "lockStrength": "HARD_LOCK"
+      },
+      "aiGuard": {
+        "badges": [
+          {
+            "text": "AI 보호",
+            "hasIcon": true
+          }
+        ],
+        "rawHits": []
+      }
+    },
+    "layout900": {
+      "docScrollWidth": 900,
+      "innerWidth": 900,
+      "tabs": [
+        {
+          "label": "클립",
+          "w": 215,
+          "h": 26,
+          "inViewport": true
+        },
+        {
+          "label": "색감·효과",
+          "w": 215,
+          "h": 26,
+          "inViewport": true
+        },
+        {
+          "label": "자막",
+          "w": 215,
+          "h": 26,
+          "inViewport": true
+        },
+        {
+          "label": "마커",
+          "w": 215,
+          "h": 26,
+          "inViewport": true
+        }
+      ],
+      "sameRow": true
+    },
+    "exportRegression": {
+      "state": "success",
+      "outputPath": "/Users/gudossi/cb-work/monta-p12-inspector-neon/evidence/inspector-neon/run/main/out/renders/sw_bitexact_a.mp4",
+      "resultCardInViewport": true,
+      "resultCardBottomVsFooter": "710 <= 730",
+      "bodyScrollable": false,
+      "qaClosedByDefault": true,
+      "calls": [
+        {
+          "url": "/api/render/local",
+          "effectRecipes": [
+            {
+              "clipId": "clp_video",
+              "color": {
+                "brightness": 0,
+                "contrast": 0,
+                "saturation": 0,
+                "temperature": 0,
+                "tint": 0,
+                "lut": ""
+              },
+              "preset": "따뜻하게",
+              "presetStrength": 0.6,
+              "style": "필름",
+              "styleStrength": 0.7,
+              "chroma": {
+                "enabled": false,
+                "keyColor": "#00ff00",
+                "tolerance": 0.35,
+                "edgeSoftness": 0.2,
+                "spill": 0.5
+              },
+              "sticker": {
+                "label": "",
+                "xPct": 82,
+                "yPct": 16,
+                "scale": 1,
+                "rotation": 0,
+                "opacity": 1
+              },
+              "textOverlay": {
+                "text": "",
+                "xPct": 50,
+                "yPct": 82,
+                "sizePx": 42,
+                "color": "#ffffff",
+                "font": "sans-serif"
+              }
+            }
+          ],
+          "exportSettings": {
+            "format": "mp4",
+            "aspect": "9:16",
+            "width": 720,
+            "height": 1280,
+            "fps": 24,
+            "bitrate_mbps": 8
+          }
+        }
+      ],
+      "wallMs": 11542
+    },
+    "outputFile": {
+      "path": "evidence/inspector-neon/output/sw_bitexact_a.mp4",
+      "exists": true,
+      "size": 6807854,
+      "sha256": "24bdceb3907630fb9d4a13c296946718766ba568d6e87618d7d1fbc120c0a4c5",
+      "ffprobeOk": true,
+      "width": 720,
+      "height": 1280,
+      "fps": "24/1",
+      "nb_frames": "150",
+      "audioCodec": "aac",
+      "audioRate": "48000",
+      "audioChannels": 2,
+      "decode": true,
+      "recipeExists": true,
+      "recipePath": "evidence/inspector-neon/output/sw_bitexact.recipe.json",
+      "recipeHash": "sha256:23616dd1241efadfbc0c5f0846e49468306a09305faa3a8900c23e8e6bf42bf5"
+    }
+  },
+  "shots": [
+    {
+      "file": "checklist-07-inspector-initial-1480x920.png",
+      "bytes": 150793,
+      "sha256": "c837d20f1a1cbb16a9abe5105156a435d2ca64ee3fcbf69a2a4ffb83ba34b5bc",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "M-02: 인스펙터 4탭 초기 상태(미선택, 중복 소스 블록 제거)",
+      "capturedAt": "2026-12-23T13:08:57.907Z"
+    },
+    {
+      "file": "checklist-07-inspector-tabs-crop.png",
+      "bytes": 11524,
+      "sha256": "9e5a6c470a138c8af73e7c037984b65d9700c89446cd10478eb1e0018b6c4cd1",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "M-02: 인스펙터 가로 4탭 클립|색감·효과|자막|마커 (crop 1170,42 310x404)",
+      "capturedAt": "2026-12-23T13:08:57.965Z"
+    },
+    {
+      "file": "checklist-07-inspector-tab-clip-1480x920.png",
+      "bytes": 169719,
+      "sha256": "7e64c949e099efa97899b5430fcf69ac8b670b0188ceb8bf549f21cc79b5f9a3",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "M-02: 인스펙터 clip 탭 전환(레이아웃 이동 0)",
+      "capturedAt": "2026-12-23T13:08:58.189Z"
+    },
+    {
+      "file": "checklist-07-inspector-tab-effects-1480x920.png",
+      "bytes": 168823,
+      "sha256": "59c9a0a34c7b317e151b36083ef392ba966e57338b24492e1a2debcbaa376ded",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "M-02: 인스펙터 effects 탭 전환(레이아웃 이동 0)",
+      "capturedAt": "2026-12-23T13:08:58.424Z"
+    },
+    {
+      "file": "checklist-07-inspector-tab-subtitle-1480x920.png",
+      "bytes": 179868,
+      "sha256": "6fe18c625ae3f242f27cb395b2d8fac23d99918534e85c17bf8dfd4a3dbf5ab2",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "M-02: 인스펙터 subtitle 탭 전환(레이아웃 이동 0)",
+      "capturedAt": "2026-12-23T13:08:58.655Z"
+    },
+    {
+      "file": "checklist-07-inspector-tab-marker-1480x920.png",
+      "bytes": 176941,
+      "sha256": "f7ec8b2444716ee0ddc01957256cef96f7bb732ed777886a1ecbc5eaae43082f",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "M-02: 인스펙터 marker 탭 전환(레이아웃 이동 0)",
+      "capturedAt": "2026-12-23T13:08:58.893Z"
+    },
+    {
+      "file": "checklist-07-inspector-selection-clip-1480x920.png",
+      "bytes": 347477,
+      "sha256": "643ea35ebd93471eab75eb082f5584dca6814406b65ac4e5db6b0c1d8f0cc528",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "선택 객체별 표시 규칙: 클립 선택 시 클립 탭 자동 활성·소스 블록 표시",
+      "capturedAt": "2026-12-23T13:08:59.387Z"
+    },
+    {
+      "file": "checklist-07-inspector-tab-subtitle-selected-1480x920.png",
+      "bytes": 332739,
+      "sha256": "1b264fa246769e6681faa3329fbaeb5a784a7710b242f7992429b0349f0f3598",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "선택 객체별 표시 규칙: 자막 선택 시 자막 탭 자동 활성",
+      "capturedAt": "2026-12-23T13:08:59.653Z"
+    },
+    {
+      "file": "checklist-07-inspector-tab-marker-selected-1480x920.png",
+      "bytes": 330654,
+      "sha256": "f5ba44218f6ecfd488766c40761f6bc21e3ae506dc74247b090e872fd3f6ff24",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "선택 객체별 표시 규칙: 마커 선택 시 마커 탭 자동 활성",
+      "capturedAt": "2026-12-23T13:08:59.927Z"
+    },
+    {
+      "file": "checklist-07-inspector-effects-applied-1480x920.png",
+      "bytes": 330067,
+      "sha256": "00d0f916725c60fc3b97d81b4e6ddf086f682a71d8f457f62abd8e3909abfea3",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "색감·효과 탭: 실제 전환 적용 커밋 + 효과 레시피 저장",
+      "capturedAt": "2026-12-23T13:09:07.460Z"
+    },
+    {
+      "file": "checklist-07-inspector-restored-1480x920.png",
+      "bytes": 329395,
+      "sha256": "985f633d57cf9a4e8b749622ed8ac4ee198f57c5ed2caa3c1cc168f7deac8371",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "저장·복원: 새로고침 후 클립 효과 레시피 복원",
+      "capturedAt": "2026-12-23T13:09:11.470Z"
+    },
+    {
+      "file": "checklist-07-inspector-locks-1480x920.png",
+      "bytes": 361135,
+      "sha256": "e6fb9e82e960431999e5b5d6798b987132e2de162cf8ca391d74cc92aaaef223",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "M-02: 하드 잠금/AI 보호 사용자 언어·아이콘 치환(원시 코드 0)",
+      "capturedAt": "2026-12-23T13:09:17.530Z"
+    },
+    {
+      "file": "checklist-07-inspector-layout-900x700.png",
+      "bytes": 264532,
+      "sha256": "c54c7a74014b029c54968801f8a5390f8f4ad183a61d5b2ca07a5e133e6018ad",
+      "viewport": {
+        "width": 900,
+        "height": 700
+      },
+      "note": "최소 창 900x700: 인스펙터 4탭 가로 유지·가로 스크롤 없음",
+      "capturedAt": "2026-12-23T13:09:18.893Z"
+    },
+    {
+      "file": "checklist-07-export-result-1480x920.png",
+      "bytes": 241433,
+      "sha256": "ee413c307b669e622dff761a7276c5f7396186c8099f7953a5e5b29a43970225",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "출력 회귀: 로컬 MP4 출력 성공 결과 카드",
+      "capturedAt": "2026-12-23T13:09:32.409Z"
+    }
+  ]
+}

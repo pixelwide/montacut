@@ -1,3 +1,127 @@
+# 몬타컷 p12 인스펙터 탭 네온 스펙 구현 보고서 (아스트라39 조건부 등록 4순위, 맥2, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-p12-inspector-neon`
+- 브랜치: `feat/monta-p12-inspector-neon` (기준본 `d94868e2c7ccbe6feb7d75d6bdd3d789a40c4c43`에서 분기, main 직접 수정·병합·push 없음)
+- 지시서 기준본: `9208a481960ebe59d630bd35c2bad7b085cca420` → 착수 시점 최신 main `d94868e2c7ccbe6feb7d75d6bdd3d789a40c4c43` (`~/montacut-publish` main = origin/main, p16 포인터·토글 `6694464`/`bfcba7f` 및 p27 하단 seek 포함본)을 확인하고 최신 main 기준으로 구현·검증했다.
+- 코드·증거 커밋: `217298f1ff1a2b5e623da9eec26df9812c439ddc` (`feat: implement neon inspector 4-tab structure and review fixes`)
+- 보고서 커밋: 본 `REPORT.md` 커밋(`217298f`의 자식 커밋)
+- 웹 빌드: `dist/web/index.html` SHA-256 `e97c225f6943133fd1f4acacbc75a288b4a6f28652016493d828dcc4b2833bde`
+- 실행 바이너리: `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `7e8a3dcef8adc835111d4831536491e29127dd2dc148e570838d71617ba81105` (Rust 소스 변경 없음)
+- 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p26`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`
+- 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 14Gi, 종료 시 13Gi(≥6Gi); `/Volumes/montacut-vol` 8.0Gi→5.1Gi
+- 테스트 소재: `~/cb-work/monta-integrated-complete/project-main.json` + `media/` 사본(24fps 150f, 자산 32·클립 3). 검증용 사본에만 자막 트랙·자막 1개·비트 마커 1개를 추가해 자막/마커 선택 표시 규칙을 실측했다(원본 수정 없음).
+
+## 0. 스펙·선행 조건 기록
+
+- 네온 스펙 정본 `~/workspace/goals/montacut-ai/hidden_files/neon-design-spec-20261223-1013.md`와 12:40 판정서 `neon-design-review-20261223-1240.md`는 맥2에 사본이 없어, 지시서 본문의 핵심 기준(§3 인스펙터 탭 구조·3탭 고정·필름 후처리 전면·선택 객체별 표시 규칙·레이아웃 변동 방지 5원칙)과 12:40 반영 M-02(가로 탭 4개 클립|색감·효과|자막|마커, 가짜 무지개 프리뷰 제거, HARD_LOCK/AI_GUARD/muted=true 등 코드 문자열 사용자 언어·아이콘 치환, 미선택 시 중복 소스 블록 제거)로 구현·검증했다. 스펙 파일 부재를 기록한다.
+- 선행 순서: 포인터·토글(p16) 완료 확인 — `6388573` 구현, `6694464` 병합, `bfcba7f` 테스트 정합이 최신 main `d94868e`에 포함됨.
+- 사장님 실사용 확인: 맥2에 별도 확인 기록 파일은 없고 `~/cb-work/monta-astra43-neon-boss-p28/boss-package/checklist/trial-record.json`은 `PENDING_BOSS_USE` 상태다. p13·p14·p16 보고서에서 확립한 대로 9208a48 기준본 확인 전제의 착수 지시서 자체를 확인 기록으로 간주해 착수했으며, 이 사실을 기록한다.
+
+## 1. 구현 내용
+
+### 1.1 M-02 가로 탭 4개 고정(클립|색감·효과|자막|마커)
+- `InspectorPanel.svelte`: `role="tablist"` / `role="tab"` / `role="tabpanel"` 구조로 가로 4탭을 고정 배치했다. 탭 순서·라벨은 `클립`, `색감·효과`, `자막`, `마커`이며 각 탭에 `EditorIcon` 아이콘(클립/효과/자막/마커)과 `aria-selected`, `aria-controls`, `data-testid="inspector-tab-*"`, `data-testid="inspector-panel-*"`를 제공한다.
+- 탭 바는 4등분 그리드(`repeat(4, minmax(0, 1fr))`), 고정 높이 32px, 버튼 26px로 폭·높이가 탭 전환에도 변하지 않는다.
+- `색감·효과` 탭은 기존 `EffectsPanel`을 전면 배치하고, 클립 탭에는 선택 클립·잠금·교체 소스·쇼츠 작업을, 자막/마커 탭에는 각각 자막·마커 편집을 배치했다.
+
+### 1.2 레이아웃 변동 방지 5원칙(CLS 방지)
+1. 인스펙터 헤더·탭 바는 고정 높이(`flex: none`)로 항상 같은 위치에 둔다.
+2. 탭 본문은 `flex: 1 1 auto; min-height: 0`으로 고정된 나머지 영역을 차지한다.
+3. 탭 콘텐츠는 본문 내부 스크롤(`overflow-y: auto`, `scrollbar-gutter: stable`)로만 넘치며 바깥 레이아웃을 밀지 않는다.
+4. 각 탭 패널은 `min-height: 100%`로 내용이 짧아도 동일 영역을 채운다.
+5. 인스펙터 루트는 `overflow: hidden`으로 탭 전환 시 상위 그리드/타임라인/뷰포트 치수를 바꾸지 않는다.
+- 실측(선택 클립 있음·효과 패널 전체 1672px 콘텐츠): 탭 전환 시 인스펙터·탭 바·탭 본문·upper-row·workspace·timeline의 x/y/w/h 최대 변화 **0px**, 효과 탭만 내부 스크롤(`317 / 1672`).
+
+### 1.3 선택 객체별 표시 규칙·미선택 중복 소스 블록 제거
+- 새 클립 선택 → `클립` 탭, 새 자막 선택 → `자막` 탭, 새 비트 마커 선택 → `마커` 탭으로 자동 전환한다(수동 탭 전환은 유지).
+- 클립 미선택 시 `교체 소스` 블록(`inspector-source-summary`)을 숨겨 미디어 풀 소스 미리보기와 중복되지 않게 했다. 클립 선택 시에만 교체 소스·교체 버튼을 표시한다.
+- 자막/마커 탭은 빈 상태에서도 동일 레이아웃을 유지하며, 자막 선택 시 `자막 적용` 버튼·자막 편집, 마커 선택 시 마커 편집을 표시한다.
+
+### 1.4 가짜 무지개 프리뷰 제거
+- `EffectsPanel.svelte`의 그라데이션 가짜 미리보기(`data-testid="effect-preview"`, `.preview` 및 관련 CSS/`previewCssFilter` import)를 제거했다. 효과 탭에는 실제 편집 컨트롤(전환·색감·스타일·크로마키·스티커·화면 텍스트·레시피 저장)만 남긴다.
+- 실측: `fakePreviewPresent=false`, 효과 패널 및 하위 요소 그라데이션 배경 `false`.
+
+### 1.5 HARD_LOCK/AI_GUARD/muted=true 등 코드 문자열 사용자 언어·아이콘 치환
+- `InspectorPanel.svelte`: `muted=true` → 음소거 아이콘+`음소거` / 볼륨 아이콘+`소리 켜짐`; `HARD_LOCK` → 잠금 아이콘+`하드 잠금`; `AI_GUARD` → 방패 아이콘+`AI 보호`; `policy=`/`tol=` → `동기화 없음 · 허용 오차 0프레임`; 잠금 경고·버튼·목록 배지 모두 사람용 문구와 아이콘으로 표시한다.
+- 마커 유형 `downbeat_grid/choreo_cue/part_boundary` → `박자 그리드/안무 큐/파트 경계`, 자막 버튼 `(UpdateSubtitle)` 제거, 자막 검사 사유의 `line=/clipped=/safe=/missing=` 코드 문자열을 사람용 문구로 치환했다.
+- `ShortsMixPanel.svelte`의 `SetClipTransform`, `Dialogue/SFX/BGM`, `Scale (micro)` 등 인스펙터 내 원시 코드/영문 라벨도 사람용 문구로 정리했다.
+- 화면 전반 일관성을 위해 `TimelineDom.svelte`(오버레이 범례·잠금 태그·마커 툴팁), `MediaBin.svelte`(하드 잠금 보호 문구), `EditorShell.svelte`(AI 보호 잠금 상태 문구)의 `HARD_LOCK`/`AI_GUARD` 표시도 사람용 문구로 치환했다.
+- `EditorIcon.svelte`에 `clip`, `effects`, `subtitle`, `marker`, `lock`, `shield`, `volume`, `mute` 아이콘을 추가했다.
+
+## 2. 실측 검증 (1480×920·900×700 headless 서버 + Chromium CDP)
+
+원시 결과: `evidence/inspector-neon/verification.json`, 재현 스크립트: `evidence/inspector-neon/verify.mjs`, 서버 로그: `evidence/inspector-neon/main-server.log`
+
+| 항목 | 실측 결과 |
+|---|---|
+| 4탭 구조 | `tabCount=4`, 순서 `클립·색감·효과·자막·마커`(라벨 `클립`, `색감·효과`, `자막`, `마커`), 전 탭 같은 행·높이 26px·아이콘 보유, `role=tablist/tab`, `aria-selected` 일치 |
+| 미선택 초기 | `클립` 탭 활성, `inspector-source-summary` 없음(중복 소스 블록 제거), 원시 코드 문자열 `0건` |
+| 탭 전환 CLS | 빈 상태·선택 클립+효과 전체 콘텐츠 모두 6개 레이아웃 박스 x/y/w/h 최대 변화 **0px**; 효과 탭 내부 스크롤 `317 / 1672` |
+| 선택 객체 규칙 | 클립 선택 → `클립` 탭·소스 블록 표시, 자막 박스 클릭 → `자막` 탭, 비트 마커 클릭 → `마커` 탭 자동 활성 |
+| 가짜 프리뷰 제거 | `effect-preview` 없음, 패널·하위 요소 그라데이션 배경 없음 |
+| 효과 실제 적용 | `EffectsPanel` 전환 `wipe` 12f 적용 → `POST /api/session/edit` 커밋 `rev 0→1`, `transition_in.kind=wipe`, `duration.num=12`, 상태 `커밋 완료` |
+| 효과 저장·복원 | 스타일 `필름`, 프리셋 `따뜻하게` 강도 `0.6` 저장 → `montacut-effect-recipes.clp_video` 저장 확인, 페이지 새로고침 후 `activeStyle=['필름']`, `preset=따뜻하게`, `presetStrength=0.6` 복원 |
+| 코드 문자열 치환 | 하드 잠금 적용 시 배지 `하드 잠금`+아이콘·경고 문구, AI 보호 적용 시 배지 `AI 보호`+아이콘, 인스펙터 원시 `HARD_LOCK/AI_GUARD/muted=true/policy=/tol=` **0건** |
+| 자막/마커 표시 | 자막 탭 버튼 `자막 적용`(`UpdateSubtitle` 0건), 마커 유형 옵션 `박자 그리드/안무 큐/파트 경계`, 원시 kind 문자열 0건 |
+| 최소 창 900×700 | 문서 가로 스크롤 없음(`scrollWidth=900`), 4탭 같은 행·각 폭 215px·뷰포트 내 |
+| 출력 회귀 | 로컬 출력 성공(11,442ms), 결과 카드 뷰포트 내(`710<=730`), 본문 스크롤 없음, QA 기본 닫힘 |
+| 출력 파일 | `evidence/inspector-neon/output/sw_bitexact_a.mp4` 6,807,854 bytes SHA-256 `24bdceb3907630fb9d4a13c296946718766ba568d6e87618d7d1fbc120c0a4c5`, ffprobe H.264 720×1280 24/1 150f + AAC 48kHz stereo, `ffmpeg -f null -` 통과 |
+| 출력 레시피 | `evidence/inspector-neon/output/sw_bitexact.recipe.json`, `recipe_hash=sha256:23616dd1241efadfbc0c5f0846e49468306a09305faa3a8900c23e8e6bf42bf5` |
+
+### 재캡처 체크리스트 7번 증거 (`evidence/inspector-neon/`)
+
+- `checklist-07-inspector-initial-1480x920.png` — 4탭 초기(미선택, 중복 소스 블록 제거)
+- `checklist-07-inspector-tabs-crop.png` — 인스펙터 가로 4탭 클립|색감·효과|자막|마커 크롭
+- `checklist-07-inspector-tab-clip-1480x920.png`, `checklist-07-inspector-tab-effects-1480x920.png`, `checklist-07-inspector-tab-subtitle-1480x920.png`, `checklist-07-inspector-tab-marker-1480x920.png` — 탭별 전환 화면
+- `checklist-07-inspector-selection-clip-1480x920.png`, `checklist-07-inspector-tab-subtitle-selected-1480x920.png`, `checklist-07-inspector-tab-marker-selected-1480x920.png` — 선택 객체별 자동 탭 표시
+- `checklist-07-inspector-effects-applied-1480x920.png`, `checklist-07-inspector-restored-1480x920.png` — 효과 적용·저장·복원
+- `checklist-07-inspector-locks-1480x920.png` — 하드 잠금/AI 보호 사용자 언어·아이콘
+- `checklist-07-inspector-layout-900x700.png` — 최소 창 4탭 레이아웃
+- `checklist-07-export-result-1480x920.png` — 출력 회귀 결과 카드
+
+## 3. API/MCP/레시피 호출 동등성 대조
+
+- **편집**: 인스펙터 탭은 UI 표시 계층이며 기존 `POST /api/session/edit`(`SetClipAttachment`, `LockHard`, `SetAiGuard`, `UpdateSubtitle`, `UpsertBeatMarker` 등)와 `POST /api/session/intent`(`SelectClips`, `SetRange`, seek) 경로를 그대로 사용한다. 실측에서 전환 적용이 `rev 0→1`, 하드 잠금이 `rev 1→2`로 커밋됨을 확인했다.
+- **효과 레시피**: 효과 저장은 기존 `localStorage['montacut-effect-recipes']` JSON 형식을 유지하고, 출력 시 `POST /api/render/local`의 `effect_recipes` 필드로 동일 JSON이 전달됨을 요청 본문 캡처로 확인했다(`clipId=clp_video`, `style=필름`, `preset=따뜻하게`, `presetStrength=0.6`). 저장소의 `loadSavedEffectRecipes`·`buildExportRenderPlan`·엔진 `effect_render` 경로 변경 없음.
+- **출력**: 기존 출력 모달에서 `POST /api/render/local`로 성공 출력·자동 검사·레시피 생성이 완료됐고, 출력 파일·설정·레시피 해시가 UI 결과와 일치한다.
+- **MCP**: 저장소에 MCP 서버 구현이 아직 없어(README 향후 항목, 기존 보고와 동일) MCP 도구 대조는 해당 없음으로 기록한다. 이번 변경은 신규 기능 UI 전용 완결이 아니라 기존 편집·출력 API/레시피 계약을 그대로 통과하는 UI 계층 변경이다.
+
+## 4. 전수 테스트·게이트
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/inspector-neon/check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/inspector-neon/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,678 passed / 0 failed** (신규 `p12-inspector-neon.test.mjs` 5건 포함) | `evidence/inspector-neon/node-tests.log` |
+| `npm run test:scripts` | **6,762 passed / 0 failed** | `evidence/inspector-neon/script-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`, SHA-256 `e97c225f…`) | `evidence/inspector-neon/build-web.log` |
+| engine `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **182 passed / 0 failed** (56 test-result lines, doc-tests 포함) | `evidence/inspector-neon/engine-tests.log` |
+| desktop `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **63 passed / 0 failed** (lib 46 + platform_seam 7 + range_host 3 + u12_integration 7) | `evidence/inspector-neon/desktop-tests.log` |
+| 민감정보 검사 | 변경·추가 소스·테스트·보고서 라인 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** (증거 JSON·로그의 로컬 런타임 경로는 기존 관례) | — |
+| 디스크 게이트 | 종료 시 `/System/Volumes/Data` 여유 **13Gi**(≥6Gi) | — |
+
+## 5. 첫 실패 지점
+
+- **제품 결함 첫 실패 지점: 없음.**
+- 환경 실패 1: `npx vitest run src` 최초 1건 실패 — `CARGO_TARGET_DIR` 미지정으로 가득 찬 `/Volumes/HDD1`에 쓰다 `No space left on device`. 맥2 `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target` 지정 후 26 files / 167 passed.
+- 환경 실패 2: `npm run test:scripts` 최초 `desktop/target/debug/montacut_desktop` 부재(ENOENT). 맥2 `CARGO_TARGET_DIR`로 `desktop/target` 임시 링크 후 재실행 6,762/6,762 통과(실행 후 링크 제거).
+- 환경 실패 3: engine `cargo test` 최초 `MONTACUT_RUNTIME_CACHE` 미지정으로 `/Volumes/HDD1` 기본 캐시에 쓰다 ENOSPC. 맥2 `/Volumes/montacut-vol/montacut-runtime-cache-p26` 지정 후 182/182 통과.
+- 검증 스크립트 실패 1: `verify.mjs` 최초 실행에서 이미 선택된 클립을 다시 클릭한 뒤 `clip` 탭 자동 전환을 기다리다 타임아웃(자동 전환은 새 선택 변경 시에만 동작). 클립이 이미 선택된 상태였으므로 검증 스크립트에서 클립 탭을 직접 클릭하도록 수정 후 전체 통과. 제품 결함 아님.
+- 그 외 전수 테스트·빌드·실앱 검증 실패 없음.
+
+## 6. 변경 파일
+
+- `src/components/editor/InspectorPanel.svelte` — 4탭 구조·고정 레이아웃·선택 객체별 표시 규칙·소스 블록 조건·코드 문자열 치환
+- `src/components/editor/EffectsPanel.svelte` — 가짜 그라데이션 프리뷰 제거
+- `src/components/editor/EditorIcon.svelte` — 탭·잠금·보호·오디오 아이콘 8종 추가
+- `src/components/editor/ShortsMixPanel.svelte` — 인스펙터 내 원시 코드/영문 라벨 사람용 문구化
+- `src/components/editor/TimelineDom.svelte`, `src/components/editor/MediaBin.svelte`, `src/components/editor/EditorShell.svelte` — `HARD_LOCK`/`AI_GUARD` 화면 표시 사람용 문구化
+- `tests/p12-inspector-neon.test.mjs` — 4탭·레이아웃·선택 규칙·프리뷰 제거·문자열 치환 테스트 5건
+- `evidence/inspector-neon/**` — 검증 스크립트·원시 결과·스크린샷 14장·테스트/빌드 로그·출력 MP4/레시피 사본
+- `REPORT.md`
+
+---
+
 # 몬타컷 클립 V키 비활성화/활성화 보고서 (2026-12-24, 사장님 2026-12-23 21:19 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-clip-disable-v` (브랜치 `feat/monta-clip-disable-v`)

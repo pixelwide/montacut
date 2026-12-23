@@ -969,8 +969,8 @@
     const base = formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
     const lock = clipLockStrength(clip);
     const disabled = clip.enabled === false ? ', 비활성화됨' : '';
-    if (lock === 'HARD_LOCK') return `${base}${disabled}, HARD_LOCK 보호 중`;
-    if (lock === 'AI_GUARD') return `${base}${disabled}, AI_GUARD 보호 중`;
+    if (lock === 'HARD_LOCK') return `${base}${disabled}, 하드 잠금 보호 중`;
+    if (lock === 'AI_GUARD') return `${base}${disabled}, AI 보호 중`;
     return `${base}${disabled}`;
   }
 
@@ -1320,7 +1320,7 @@
           <span class="ov-pill removed">경계 제거 {overlayModel.summary.removedBoundaryCount}</span>
         {/if}
         {#if overlayModel.summary.predictedAiGuardCount > 0}
-          <span class="ov-pill pred-ai">예고 AI_GUARD {overlayModel.summary.predictedAiGuardCount}</span>
+          <span class="ov-pill pred-ai">예고 AI 보호 {overlayModel.summary.predictedAiGuardCount}</span>
         {/if}
         {#if overlayModel.outsideAllowedDiffs !== null}
           <span class="ov-pill" class:ok={overlayModel.outsideAllowedDiffs === 0}>
@@ -1331,10 +1331,10 @@
         <span class="ov-pill base">원안 (Orig · 읽기 전용 잠금 표시)</span>
       {/if}
       {#if overlayModel.summary.hardLockCount > 0}
-        <span class="ov-pill hard">HARD_LOCK {overlayModel.summary.hardLockCount}</span>
+        <span class="ov-pill hard">하드 잠금 {overlayModel.summary.hardLockCount}</span>
       {/if}
       {#if overlayModel.summary.aiGuardCount > 0}
-        <span class="ov-pill ai">AI_GUARD {overlayModel.summary.aiGuardCount}</span>
+        <span class="ov-pill ai">AI 보호 {overlayModel.summary.aiGuardCount}</span>
       {/if}
     </div>
   {/if}
@@ -1433,7 +1433,7 @@
             class="marker-pin beat"
             class:verified={beat.human_verified}
             style="left: {frameToX(beat.time.num, pxPerSec, fps, scrollPx)}px"
-            title={`${beat.beat_id} (${beat.kind}) @ ${beat.time.num}f`}
+            title={`${beat.beat_id} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind}) @ ${beat.time.num}f`}
             onclick={(e) => {
               e.stopPropagation();
               onSelectBeat(beat.beat_id);
@@ -1644,9 +1644,9 @@
                     <span class="disabled-tag">OFF</span>
                   {/if}
                   {#if lock === 'HARD_LOCK'}
-                    <span class="lock-tag hard">🔒 HARD</span>
+                    <span class="lock-tag hard">🔒 하드</span>
                   {:else if lock === 'AI_GUARD'}
-                    <span class="lock-tag ai">🛡 AI</span>
+                    <span class="lock-tag ai">🛡 AI 보호</span>
                   {/if}
                 </div>
 
@@ -1710,7 +1710,7 @@
                 aria-hidden="true"
                 data-testid={`tl-lock-overlay-${lz.lockId}`}
               >
-                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? '🔒 HARD' : '🛡 AI_GUARD'}</span>
+                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? '🔒 하드 잠금' : '🛡 AI 보호'}</span>
               </div>
             {/each}
 

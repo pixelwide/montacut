@@ -5,6 +5,7 @@
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
+  import EditorIcon from './EditorIcon.svelte';
   import type {
     AssetPreviewInfo,
     EditOutcomeResp,
@@ -117,6 +118,57 @@
       null
   );
 
+  type InspectorTab = 'clip' | 'effects' | 'subtitle' | 'marker';
+  const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string; icon: 'clip' | 'effects' | 'subtitle' | 'marker' }> = [
+    { id: 'clip', label: '클립', icon: 'clip' },
+    { id: 'effects', label: '색감·효과', icon: 'effects' },
+    { id: 'subtitle', label: '자막', icon: 'subtitle' },
+    { id: 'marker', label: '마커', icon: 'marker' },
+  ];
+  let activeTab = $state<InspectorTab>('clip');
+  let prevClipId: string | null = null;
+  let prevSubtitleId: string | null = null;
+  let prevBeatId: string | null = null;
+
+  // 선택 객체별 표시 규칙: 새로 선택된 객체의 탭으로 전환한다.
+  $effect(() => {
+    const clipId = selectedClipIds[0] ?? null;
+    if (clipId && clipId !== prevClipId) activeTab = 'clip';
+    prevClipId = clipId;
+  });
+  $effect(() => {
+    if (selectedSubtitleId && selectedSubtitleId !== prevSubtitleId) activeTab = 'subtitle';
+    prevSubtitleId = selectedSubtitleId;
+  });
+  $effect(() => {
+    if (selectedBeatId && selectedBeatId !== prevBeatId) activeTab = 'marker';
+    prevBeatId = selectedBeatId;
+  });
+
+  function lockStrengthLabel(strength: string): string {
+    if (strength === 'HARD_LOCK') return '하드 잠금';
+    if (strength === 'AI_GUARD') return 'AI 보호';
+    return strength;
+  }
+
+  function syncPolicyLabel(policy: string | null): string {
+    if (!policy) return '없음';
+    if (policy === 'sync_audio') return '오디오 동기화';
+    if (policy === 'sync_visual') return '화면 동기화';
+    return policy;
+  }
+
+  function lockSummary(lock: (typeof activeLocks)[number]): string {
+    return `동기화 ${syncPolicyLabel(lock.constraints.sync_policy)} · 허용 오차 ${lock.constraints.tolerance_frames}프레임`;
+  }
+
+  function markerKindLabel(kind: string): string {
+    if (kind === 'downbeat_grid') return '박자 그리드';
+    if (kind === 'choreo_cue') return '안무 큐';
+    if (kind === 'part_boundary') return '파트 경계';
+    return kind;
+  }
+
   let subTextDraft = $state('');
   let subStartDraft = $state(0);
   let subEndDraft = $state(30);
@@ -171,7 +223,7 @@
           },
           created_at_rev: project.current_rev,
           created_by: 'human',
-          reason: '수동 인스펙터 HARD_LOCK 지정',
+          reason: '수동 인스펙터 하드 잠금 지정',
         },
       },
     });
@@ -207,7 +259,7 @@
           },
           created_at_rev: project.current_rev,
           created_by: 'human',
-          reason: '수동 인스펙터 AI_GUARD 설정',
+          reason: '수동 인스펙터 AI 보호 설정',
         },
       },
     });
@@ -346,225 +398,312 @@
     </div>
   {/if}
 
-  <section class="card">
-    <h4>선택 클립</h4>
-    {#if primaryClip}
-      <div class="kv"><span>ID</span><code>{primaryClip.clip_id}</code></div>
-      <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
-      <div class="kv"><span>TL 범위</span><code>[{primaryClip.tl_range.start.num}, {primaryClip.tl_range.end.num})</code></div>
-      <div class="kv"><span>내장 오디오</span><code>{primaryClip.audio_link.muted ? 'muted=true' : 'active'}</code></div>
-      {#if activeLocks.some((l) => l.strength === 'HARD_LOCK')}
-        <div class="lock-warning" data-testid="inspector-lock-warning" role="status">
-          이 클립은 HARD_LOCK 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을
-          표시하고 상태는 바뀌지 않습니다. 해제는 아래 해제 버튼으로만 합니다.
-        </div>
-      {/if}
+  <div class="inspector-tabs" role="tablist" aria-label="인스펙터 탭" data-testid="inspector-tabs">
+    {#each INSPECTOR_TABS as tab (tab.id)}
+      <button
+        type="button"
+        role="tab"
+        id={`inspector-tab-${tab.id}`}
+        aria-controls={`inspector-panel-${tab.id}`}
+        aria-selected={activeTab === tab.id}
+        class="inspector-tab"
+        class:active={activeTab === tab.id}
+        data-testid={`inspector-tab-${tab.id}`}
+        onclick={() => (activeTab = tab.id)}
+      >
+        <EditorIcon name={tab.icon} size={14} />
+        <span>{tab.label}</span>
+      </button>
+    {/each}
+  </div>
 
-      <div class="btn-row">
-        <button type="button" class="btn danger" onclick={applyHardLock}>HARD_LOCK 설정</button>
-        <button type="button" class="btn guard" onclick={applyAiGuard}>AI_GUARD 설정</button>
-      </div>
-
-      {#if activeLocks.length > 0}
-        <div class="locks-list">
-          {#each activeLocks as lk (lk.lock_id)}
-            <div class="lock-item" class:hard={lk.strength === 'HARD_LOCK'}>
-              <div>
-                <strong>{lk.strength}</strong> ({lk.lock_code}) · <code>{lk.lock_id}</code>
-                <div class="lock-sub">
-                  policy={lk.constraints.sync_policy ?? 'none'} · tol={lk.constraints.tolerance_frames}f
-                </div>
-              </div>
-              {#if lk.strength === 'HARD_LOCK'}
-                <button type="button" class="btn" onclick={() => unlockHard(lk.lock_id)}>해제</button>
-              {/if}
-            </div>
-          {/each}
-        </div>
-      {/if}
-    {:else}
-      <div class="empty">타임라인에서 클립을 선택하세요.</div>
-    {/if}
-    {#if sourceAssetId}
-      <div class="source-card" data-testid="inspector-source-summary">
-        <div class="source-card-head">
-          <img
-            class="source-thumb"
-            src={sourcePreviewInfo?.thumbnail_url ??
-              buildAssetThumbnailUrl(sourceAssetId, sourceAsset?.content_sha256.slice(0, 12))}
-            alt=""
-            loading="lazy"
-            decoding="async"
-          />
-          <div class="source-card-body">
-            <div class="kv"><span>교체 소스</span><code>{sourceAssetId}</code></div>
+  <div class="inspector-tab-body" data-testid="inspector-tab-body" data-active-tab={activeTab}>
+    {#if activeTab === 'clip'}
+      <div
+        class="tab-panel"
+        role="tabpanel"
+        id="inspector-panel-clip"
+        aria-labelledby="inspector-tab-clip"
+        data-testid="inspector-panel-clip"
+      >
+        <section class="card">
+          <h4>선택 클립</h4>
+          {#if primaryClip}
+            <div class="kv"><span>클립</span><code>{primaryClip.clip_id}</code></div>
+            <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
+            <div class="kv"><span>타임라인 범위</span><code>{primaryClip.tl_range.start.num}–{primaryClip.tl_range.end.num}프레임</code></div>
             <div class="kv">
-              <span>범위</span>
-              <code>
-                {sourceRangeFrames
-                  ? `${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
-                  : '전체 범위'}
-              </code>
+              <span>내장 오디오</span>
+              <span
+                class="audio-state"
+                data-testid="inspector-audio-state"
+                data-muted={primaryClip.audio_link.muted}
+              >
+                <EditorIcon name={primaryClip.audio_link.muted ? 'mute' : 'volume'} size={13} />
+                {primaryClip.audio_link.muted ? '음소거' : '소리 켜짐'}
+              </span>
             </div>
-          </div>
-        </div>
-        {#if sourcePreviewInfo}
-          <div class="kv" data-testid="inspector-source-preview-info">
-            <span>소스 미리보기</span>
-            <code>
-              {buildAssetPreviewMeta(sourcePreviewInfo).duration} ·
-              {buildAssetPreviewMeta(sourcePreviewInfo).resolution} ·
-              {buildAssetPreviewMeta(sourcePreviewInfo).audio}
-            </code>
-          </div>
-        {:else if sourcePreviewError}
-          <div class="kv"><span>소스 미리보기</span><code>정보 없음</code></div>
-        {:else}
-          <div class="kv"><span>소스 미리보기</span><code>불러오는 중…</code></div>
-        {/if}
-        {#if sourceAsset}
-          <div class="kv">
-            <span>종류 / 역할</span>
-            <code>{sourceAsset.media_kind} · {sourceAsset.role}</code>
-          </div>
-        {/if}
-        <div class="btn-row">
-          <button
-            type="button"
-            class="btn primary"
-            data-testid="inspector-replace-btn"
-            disabled={!primaryClip}
-            onclick={() => onReplaceSelected?.()}
-          >
-            선택 클립 교체 (동일길이)
-          </button>
-        </div>
-      </div>
-    {/if}
-  </section>
-
-  <EffectsPanel clip={primaryClip} {fps} {onCommand} />
-
-  {#if project.timeline.sequence.kind === 'shorts'}
-    <ShortsMixPanel
-      {project}
-      {selectedClipIds}
-      onOutcome={(resp) => onOutcome?.(resp)}
-      onError={(msg) => onStatusError?.(msg)}
-      {onOpenExport}
-    />
-  {/if}
-
-  <section class="card">
-    <div class="row-head">
-      <h4>자막</h4>
-      <button type="button" class="btn" onclick={addSubtitleAtPlayhead}>+ 새 자막</button>
-    </div>
-    {#if project.timeline.subtitles.length > 0}
-      <div class="subtitle-list" data-testid="subtitle-list">
-        {#each project.timeline.subtitles as sub (sub.subtitle_id)}
-          <button
-            type="button"
-            class="btn subtitle-item"
-            class:active={selectedSubtitle?.subtitle_id === sub.subtitle_id}
-            onclick={() => onSelectSubtitle?.(sub.subtitle_id)}
-          >
-            {sub.tl_range.start.num}f · {sub.text.slice(0, 18)}
-          </button>
-        {/each}
-      </div>
-    {/if}
-    {#if project.timeline.sequence.kind === 'shorts'}
-      <div class="empty">세로 화면 자막은 최대 3줄, 좌우 6%·상단 12%·하단 82% Safe Area 안에 둡니다. 적용 전 아래 검사로 확인하세요.</div>
-    {/if}
-    {#if selectedSubtitle}
-      <div class="kv"><span>자막 ID</span><code>{selectedSubtitle.subtitle_id}</code></div>
-      <div class="io-grid">
-        <label>시작(f) <input type="number" bind:value={subStartDraft} min="0" /></label>
-        <label>끝(f) <input type="number" bind:value={subEndDraft} min="1" /></label>
-      </div>
-      <textarea
-        rows="3"
-        class="sub-textarea"
-        bind:value={subTextDraft}
-        oncompositionstart={onImeCompositionStart}
-        oncompositionend={onImeCompositionEnd}
-        onkeydown={handleSubtitleTextareaKeydown}
-        placeholder="한글 자막 입력 (Cmd/Ctrl+Enter 확정 / Esc 블러)"
-      ></textarea>
-      <div class="btn-row">
-        <button type="button" class="btn primary" onclick={saveSubtitle}>자막 적용 (UpdateSubtitle)</button>
-        <button type="button" class="btn" onclick={inspectSubtitleLayout}>줄수/Safe Area 검사</button>
-        <button type="button" class="btn danger" onclick={deleteSelectedSubtitle}>삭제</button>
-      </div>
-      {#if subCheck}
-        <div
-          class="lock-item"
-          class:hard={subCheck.clipped || subCheck.out_of_safe_area || subCheck.line_count > 3 || subCheck.missing_glyph_count > 0}
-        >
-          <div>
-            <strong>{subCheck.line_count}줄</strong> · {subCheck.box_w}×{subCheck.box_h}px
-            {#if subCheck.clipped || subCheck.out_of_safe_area || subCheck.line_count > 3 || subCheck.missing_glyph_count > 0}
-              <div class="lock-sub">
-                차단 사유: line={subCheck.line_count}, clipped={subCheck.clipped}, safe={subCheck.out_of_safe_area}, missing={subCheck.missing_glyph_count}
+            {#if activeLocks.some((l) => l.strength === 'HARD_LOCK')}
+              <div class="lock-warning" data-testid="inspector-lock-warning" role="status">
+                <EditorIcon name="lock" size={13} />
+                <span>
+                  이 클립은 하드 잠금으로 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을
+                  표시하고 상태는 바뀌지 않습니다. 해제는 아래 해제 버튼으로만 합니다.
+                </span>
               </div>
-            {:else}
-              <div class="lock-sub">Safe Area PASS ({subCheck.font_id})</div>
             {/if}
-          </div>
-        </div>
-      {/if}
-    {:else}
-      <div class="empty">프로젝트에 자막 항목이 없습니다. 상단 [+ 새 자막]으로 추가하세요.</div>
-    {/if}
-  </section>
 
-  <section class="card">
-    <div class="row-head">
-      <h4>마커</h4>
-      <button type="button" class="btn" onclick={addBeatAtPlayhead}>+ 현재 헤드 마커</button>
-    </div>
-    {#if selectedBeat}
-      <div class="kv"><span>Beat</span><code>{selectedBeat.beat_id}</code></div>
-      <div class="io-grid">
-        <label>프레임 <input type="number" bind:value={beatFrameDraft} min="0" /></label>
-        <label>
-          유형
-          <select bind:value={beatKindDraft}>
-            <option value="downbeat_grid">downbeat_grid</option>
-            <option value="choreo_cue">choreo_cue</option>
-            <option value="part_boundary">part_boundary</option>
-          </select>
-        </label>
-      </div>
-      <label class="chk-row">
-        <input type="checkbox" bind:checked={beatCutIntentDraft} /> cut_intent 활성화
-      </label>
-      <div class="btn-row">
-        <button type="button" class="btn" onclick={saveBeatMove}>마커 저장/이동</button>
-        <button type="button" class="btn danger" onclick={deleteBeat}>마커 삭제</button>
-      </div>
-    {/if}
-
-    {#if project.timeline.markers.vocal_sync_anchors.length > 0}
-      <div class="anchors-list">
-        {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
-          <div class="anchor-item">
-            <span>{anchor.anchor_id} @ {anchor.song_time.num}f ({anchor.verified_by})</span>
-            {#if anchor.verified_by !== 'human'}
+            <div class="btn-row">
               <button
                 type="button"
-                class="btn"
-                onclick={() => onCommand({ VerifyVocalAnchor: { anchor_id: anchor.anchor_id } })}
+                class="btn danger"
+                data-testid="inspector-hard-lock-btn"
+                onclick={applyHardLock}
               >
-                사람 검증
+                <EditorIcon name="lock" size={13} />
+                하드 잠금 설정
               </button>
+              <button
+                type="button"
+                class="btn guard"
+                data-testid="inspector-ai-guard-btn"
+                onclick={applyAiGuard}
+              >
+                <EditorIcon name="shield" size={13} />
+                AI 보호 설정
+              </button>
+            </div>
+
+            {#if activeLocks.length > 0}
+              <div class="locks-list">
+                {#each activeLocks as lk (lk.lock_id)}
+                  <div
+                    class="lock-item"
+                    class:hard={lk.strength === 'HARD_LOCK'}
+                    data-lock-strength={lk.strength}
+                    data-lock-id={lk.lock_id}
+                  >
+                    <div class="lock-main">
+                      <span class="lock-badge" class:hard={lk.strength === 'HARD_LOCK'}>
+                        <EditorIcon name={lk.strength === 'HARD_LOCK' ? 'lock' : 'shield'} size={13} />
+                        {lockStrengthLabel(lk.strength)}
+                      </span>
+                      <span class="lock-sub">{lockSummary(lk)}</span>
+                    </div>
+                    {#if lk.strength === 'HARD_LOCK'}
+                      <button type="button" class="btn" onclick={() => unlockHard(lk.lock_id)}>해제</button>
+                    {/if}
+                  </div>
+                {/each}
+              </div>
             {/if}
+          {:else}
+            <div class="empty">타임라인에서 클립을 선택하세요.</div>
+          {/if}
+          {#if primaryClip && sourceAssetId}
+            <div class="source-card" data-testid="inspector-source-summary">
+              <div class="source-card-head">
+                <img
+                  class="source-thumb"
+                  src={sourcePreviewInfo?.thumbnail_url ??
+                    buildAssetThumbnailUrl(sourceAssetId, sourceAsset?.content_sha256.slice(0, 12))}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
+                <div class="source-card-body">
+                  <div class="kv"><span>교체 소스</span><code>{sourceAssetId}</code></div>
+                  <div class="kv">
+                    <span>범위</span>
+                    <code>
+                      {sourceRangeFrames
+                        ? `${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
+                        : '전체 범위'}
+                    </code>
+                  </div>
+                </div>
+              </div>
+              {#if sourcePreviewInfo}
+                <div class="kv" data-testid="inspector-source-preview-info">
+                  <span>소스 미리보기</span>
+                  <code>
+                    {buildAssetPreviewMeta(sourcePreviewInfo).duration} ·
+                    {buildAssetPreviewMeta(sourcePreviewInfo).resolution} ·
+                    {buildAssetPreviewMeta(sourcePreviewInfo).audio}
+                  </code>
+                </div>
+              {:else if sourcePreviewError}
+                <div class="kv"><span>소스 미리보기</span><code>정보 없음</code></div>
+              {:else}
+                <div class="kv"><span>소스 미리보기</span><code>불러오는 중…</code></div>
+              {/if}
+              {#if sourceAsset}
+                <div class="kv">
+                  <span>종류 / 역할</span>
+                  <code>{sourceAsset.media_kind} · {sourceAsset.role}</code>
+                </div>
+              {/if}
+              <div class="btn-row">
+                <button
+                  type="button"
+                  class="btn primary"
+                  data-testid="inspector-replace-btn"
+                  onclick={() => onReplaceSelected?.()}
+                >
+                  선택 클립 교체 (동일길이)
+                </button>
+              </div>
+            </div>
+          {/if}
+        </section>
+
+        {#if project.timeline.sequence.kind === 'shorts'}
+          <ShortsMixPanel
+            {project}
+            {selectedClipIds}
+            onOutcome={(resp) => onOutcome?.(resp)}
+            onError={(msg) => onStatusError?.(msg)}
+            {onOpenExport}
+          />
+        {/if}
+      </div>
+    {:else if activeTab === 'effects'}
+      <div
+        class="tab-panel"
+        role="tabpanel"
+        id="inspector-panel-effects"
+        aria-labelledby="inspector-tab-effects"
+        data-testid="inspector-panel-effects"
+      >
+        <EffectsPanel clip={primaryClip} {fps} {onCommand} />
+      </div>
+    {:else if activeTab === 'subtitle'}
+      <div
+        class="tab-panel"
+        role="tabpanel"
+        id="inspector-panel-subtitle"
+        aria-labelledby="inspector-tab-subtitle"
+        data-testid="inspector-panel-subtitle"
+      >
+        <section class="card">
+          <div class="row-head">
+            <h4>자막</h4>
+            <button type="button" class="btn" onclick={addSubtitleAtPlayhead}>+ 새 자막</button>
           </div>
-        {/each}
+          {#if project.timeline.subtitles.length > 0}
+            <div class="subtitle-list" data-testid="subtitle-list">
+              {#each project.timeline.subtitles as sub (sub.subtitle_id)}
+                <button
+                  type="button"
+                  class="btn subtitle-item"
+                  class:active={selectedSubtitle?.subtitle_id === sub.subtitle_id}
+                  onclick={() => onSelectSubtitle?.(sub.subtitle_id)}
+                >
+                  {sub.tl_range.start.num}f · {sub.text.slice(0, 18)}
+                </button>
+              {/each}
+            </div>
+          {/if}
+          {#if project.timeline.sequence.kind === 'shorts'}
+            <div class="empty">세로 화면 자막은 최대 3줄, 좌우 6%·상단 12%·하단 82% Safe Area 안에 둡니다. 적용 전 아래 검사로 확인하세요.</div>
+          {/if}
+          {#if selectedSubtitle}
+            <div class="kv"><span>자막</span><code>{selectedSubtitle.subtitle_id}</code></div>
+            <div class="io-grid">
+              <label>시작(프레임) <input type="number" bind:value={subStartDraft} min="0" /></label>
+              <label>끝(프레임) <input type="number" bind:value={subEndDraft} min="1" /></label>
+            </div>
+            <textarea
+              rows="3"
+              class="sub-textarea"
+              bind:value={subTextDraft}
+              oncompositionstart={onImeCompositionStart}
+              oncompositionend={onImeCompositionEnd}
+              onkeydown={handleSubtitleTextareaKeydown}
+              placeholder="한글 자막 입력 (Cmd/Ctrl+Enter 확정 / Esc 블러)"
+            ></textarea>
+            <div class="btn-row">
+              <button type="button" class="btn primary" onclick={saveSubtitle}>자막 적용</button>
+              <button type="button" class="btn" onclick={inspectSubtitleLayout}>줄수/Safe Area 검사</button>
+              <button type="button" class="btn danger" onclick={deleteSelectedSubtitle}>삭제</button>
+            </div>
+            {#if subCheck}
+              {@const subBlocked = subCheck.clipped || subCheck.out_of_safe_area || subCheck.line_count > 3 || subCheck.missing_glyph_count > 0}
+              <div class="lock-item" class:hard={subBlocked}>
+                <div>
+                  <strong>{subCheck.line_count}줄</strong> · {subCheck.box_w}×{subCheck.box_h}px
+                  {#if subBlocked}
+                    <div class="lock-sub">
+                      차단 사유: 줄 수 {subCheck.line_count} · 잘림 {subCheck.clipped ? '예' : '아니오'} · 안전 영역 이탈 {subCheck.out_of_safe_area ? '예' : '아니오'} · 누락 글자 {subCheck.missing_glyph_count}
+                    </div>
+                  {:else}
+                    <div class="lock-sub">Safe Area PASS ({subCheck.font_id})</div>
+                  {/if}
+                </div>
+              </div>
+            {/if}
+          {:else}
+            <div class="empty">프로젝트에 자막 항목이 없습니다. 상단 [+ 새 자막]으로 추가하세요.</div>
+          {/if}
+        </section>
+      </div>
+    {:else}
+      <div
+        class="tab-panel"
+        role="tabpanel"
+        id="inspector-panel-marker"
+        aria-labelledby="inspector-tab-marker"
+        data-testid="inspector-panel-marker"
+      >
+        <section class="card">
+          <div class="row-head">
+            <h4>마커</h4>
+            <button type="button" class="btn" onclick={addBeatAtPlayhead}>+ 현재 헤드 마커</button>
+          </div>
+          {#if selectedBeat}
+            <div class="kv"><span>마커</span><code>{selectedBeat.beat_id}</code></div>
+            <div class="io-grid">
+              <label>프레임 <input type="number" bind:value={beatFrameDraft} min="0" /></label>
+              <label>
+                유형
+                <select bind:value={beatKindDraft}>
+                  <option value="downbeat_grid">{markerKindLabel('downbeat_grid')}</option>
+                  <option value="choreo_cue">{markerKindLabel('choreo_cue')}</option>
+                  <option value="part_boundary">{markerKindLabel('part_boundary')}</option>
+                </select>
+              </label>
+            </div>
+            <label class="chk-row">
+              <input type="checkbox" bind:checked={beatCutIntentDraft} /> 컷 기준으로 사용
+            </label>
+            <div class="btn-row">
+              <button type="button" class="btn" onclick={saveBeatMove}>마커 저장/이동</button>
+              <button type="button" class="btn danger" onclick={deleteBeat}>마커 삭제</button>
+            </div>
+          {/if}
+
+          {#if project.timeline.markers.vocal_sync_anchors.length > 0}
+            <div class="anchors-list">
+              {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
+                <div class="anchor-item">
+                  <span>{anchor.anchor_id} @ {anchor.song_time.num}프레임 ({anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})</span>
+                  {#if anchor.verified_by !== 'human'}
+                    <button
+                      type="button"
+                      class="btn"
+                      onclick={() => onCommand({ VerifyVocalAnchor: { anchor_id: anchor.anchor_id } })}
+                    >
+                      사람 검증
+                    </button>
+                  {/if}
+                </div>
+              {/each}
+            </div>
+          {/if}
+        </section>
       </div>
     {/if}
-  </section>
+  </div>
 </aside>
 
 <style>
@@ -575,9 +714,69 @@
     padding: 10px 14px 10px 10px;
     background: #141923;
     border-left: 1px solid #263042;
+    overflow: hidden;
+    min-height: 0;
+  }
+  .panel-header,
+  .inspector-tabs {
+    flex: none;
+  }
+  .inspector-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    height: 32px;
+    padding: 2px;
+    background: #0d121c;
+    border: 1px solid #253145;
+    border-radius: 7px;
+    box-sizing: border-box;
+  }
+  .inspector-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    height: 26px;
+    padding: 0 3px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    color: #94a3b8;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .inspector-tab span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .inspector-tab:hover {
+    color: #e2e8f0;
+    background: #182234;
+  }
+  .inspector-tab.active {
+    color: var(--mc-tungsten-amber, #f2a33c);
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+  }
+  .inspector-tab-body {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
-    min-height: 0;
+    scrollbar-gutter: stable;
+    padding-right: 2px;
+  }
+  .tab-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 100%;
   }
   .panel-header,
   .row-head {
@@ -677,6 +876,10 @@
     flex-wrap: wrap;
   }
   .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     background: #222e42;
     color: #e2e8f0;
     border: 1px solid #394b6b;
@@ -703,6 +906,9 @@
     border-color: var(--mc-tungsten-amber, #f2a33c);
   }
   .lock-warning {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
     font-size: 11px;
     line-height: 1.5;
     color: #fca5a5;
@@ -710,6 +916,29 @@
     border-radius: 6px;
     padding: 6px 8px;
     margin: 6px 0;
+  }
+  .audio-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: #e2e8f0;
+  }
+  .lock-main {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .lock-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .lock-badge.hard {
+    color: var(--mc-danger, #ef6b6b);
   }
   .locks-list,
   .anchors-list {

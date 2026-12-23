@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     COLOR_PRESETS, STICKERS, STYLE_LOOKS, defaultEffectRecipe, normalizeEffectRecipe,
-    previewCssFilter, renderFilterPlan, type EffectRecipe,
+    renderFilterPlan, type EffectRecipe,
   } from '../../lib/editor/effectPlan';
   import type { JsonClip } from '../../lib/editor/types';
 
@@ -84,16 +84,6 @@
   {#if !clip}
     <div class="empty">클립을 선택하세요.</div>
   {:else}
-    <div class="preview" style="filter:{previewCssFilter(recipe)}" data-testid="effect-preview">
-      <span class="preview-label">{clip.clip_id} 미리보기</span>
-      {#if recipe.sticker.label}
-        <span class="sticker" style="left:{recipe.sticker.xPct}%;top:{recipe.sticker.yPct}%;transform:translate(-50%,-50%) rotate({recipe.sticker.rotation}deg) scale({recipe.sticker.scale});opacity:{recipe.sticker.opacity}">{recipe.sticker.label}</span>
-      {/if}
-      {#if recipe.textOverlay.text}
-        <span class="overlay-text" style="left:{recipe.textOverlay.xPct}%;top:{recipe.textOverlay.yPct}%;font-size:{recipe.textOverlay.sizePx / 2}px;color:{recipe.textOverlay.color};font-family:{recipe.textOverlay.font}">{recipe.textOverlay.text}</span>
-      {/if}
-    </div>
-
     <div class="group">
       <strong>전환 효과</strong>
       <div class="row">
@@ -195,10 +185,6 @@
 <style>
   .card { background:#101827; border:1px solid #26354d; border-radius:7px; padding:8px; display:flex; flex-direction:column; gap:8px; font-size:11px; color:#e2e8f0; }
   h4 { margin:0; font-size:12px; color:var(--mc-tungsten-amber, #f2a33c); }
-  .preview { position:relative; height:110px; border-radius:6px; background:linear-gradient(135deg,var(--mc-tungsten-amber, #f2a33c),var(--mc-tungsten-amber-press, #d98a24) 55%,var(--mc-tungsten-amber, #f2a33c)); overflow:hidden; }
-  .preview-label { position:absolute; left:8px; top:6px; font-size:10px; background:rgba(0,0,0,.45); padding:2px 6px; border-radius:4px; }
-  .sticker { position:absolute; font-size:34px; }
-  .overlay-text { position:absolute; transform:translate(-50%,-50%); font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.7); white-space:nowrap; }
   .group { display:flex; flex-direction:column; gap:5px; border-top:1px solid #1e293b; padding-top:6px; }
   .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   .wrap { flex-wrap:wrap; }

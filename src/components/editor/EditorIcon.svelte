@@ -26,7 +26,15 @@
     | 'zoom-in'
     | 'zoom-out'
     | 'detach'
-    | 'focus';
+    | 'focus'
+    | 'clip'
+    | 'effects'
+    | 'subtitle'
+    | 'marker'
+    | 'lock'
+    | 'shield'
+    | 'volume'
+    | 'mute';
 
   interface Props {
     name: EditorIconName;
@@ -137,6 +145,33 @@
   {:else if name === 'focus'}
     <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" />
     <circle cx="12" cy="12" r="2.5" />
+  {:else if name === 'clip'}
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <path d="M8 6v12M16 6v12M3 10h18M3 14h18" stroke-width="1.4" />
+  {:else if name === 'effects'}
+    <path d="M4 7h10M18 7h2M4 12h2M10 12h10M4 17h6M14 17h6" />
+    <circle cx="16" cy="7" r="2" />
+    <circle cx="8" cy="12" r="2" />
+    <circle cx="12" cy="17" r="2" />
+  {:else if name === 'subtitle'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M7 12h4M13 12h4M7 16h10" stroke-width="1.8" />
+  {:else if name === 'marker'}
+    <path d="M6 3v18" />
+    <path d="M6 4h12l-2.5 4L18 12H6" />
+  {:else if name === 'lock'}
+    <rect x="5" y="10" width="14" height="10" rx="2" />
+    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    <circle cx="12" cy="15" r="1.2" fill="currentColor" stroke="none" />
+  {:else if name === 'shield'}
+    <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
+    <path d="M9 12l2 2 4-4" />
+  {:else if name === 'volume'}
+    <path d="M4 10v4h3l4 3V7l-4 3H4z" />
+    <path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" />
+  {:else if name === 'mute'}
+    <path d="M4 10v4h3l4 3V7l-4 3H4z" />
+    <path d="M15 9l5 6M20 9l-5 6" />
   {/if}
 </svg>
 

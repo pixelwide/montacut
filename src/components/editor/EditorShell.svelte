@@ -1362,7 +1362,7 @@
         pendingApplyContext = null;
         confirmedFlashKeys = [];
         reviewDiffResult = null;
-        statusBanner = '후보 번들 적용 완료 (AI_GUARD 잠금 등록됨)';
+        statusBanner = '후보 번들 적용 완료 (AI 보호 잠금 등록됨)';
         await presentAt(playheadFrame);
       } else {
         pendingApplyContext = {
