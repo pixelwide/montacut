@@ -75,7 +75,8 @@
 
 - 통합 후보본은 local `main`에 구성했고, 전수 게이트 통과 후 별도 승인 없이 `origin/main`에 fast-forward push한다.
 - push 대상 코드·증거 커밋: `bfcba7fa77aabf3025602be7561739046d6a7c56` + 본 p30 REPORT·증거 커밋.
-- 병합·push 결과: **완료** (아래 기록 커밋에서 원격 main SHA 확인값 기록).
+- 병합·push 결과: **완료**. `git push origin main` → `2fa8458..6735765  main -> main` 성공, push 직후 `origin/main` = `673576517c7ce97f3d1c79c1a670b01d64c84667` = 검수·증거 커밋 HEAD 일치 확인. (본 REPORT 문구 갱신 커밋은 그 자식 커밋이며 코드 변경 없음.)
+- 게시본 후속 동기화: p30 최종 push 후 `~/montacut-publish`도 `origin/main` 최종 SHA까지 `--ff-only`로 동기화하고 기존 사용자 변경 2건을 보존한다.
 
 ## 5. 첫 실패 지점
 
