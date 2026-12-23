@@ -1,3 +1,98 @@
+# 몬타컷 아스트라43 p16·p27 분리검수 및 최신 main 통합·공개 반영 보고서 (p30, 맥2, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-astra43-integrate-p30`
+- 착수 기준 원격 main: `2fa84589e20cc4a2ba12c7ec68197d484ac71d37` (`23ac0f4` 이후 p27 병합 `960f067`, 검증 기록 `2a1391e`, 디스크 기록 `2fa8458` 반영 상태)
+- p30 통합 후보본: merge `6694464fcc3973e67d6a0302f3774e5b3c15e9cb` + p16 테스트 정합 `bfcba7fa77aabf3025602be7561739046d6a7c56` (제품 코드는 두 커밋에서 동일, `bfcba7f`는 p15 테스트 정규식 1줄 정합)
+- 최종 빌드: 웹 `dist/web/index.html` SHA-256 `c33294b28d06c7346c002379bd7be9771d4dfb4eff09784d615f41fa7aa80a1b`; 데스크톱 release `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `64174c37fc5c138583d0c52f5505e143fab63ef9392070590f469000f7c5db3c`
+- 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p26`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`
+- 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 17Gi, 종료 시 16Gi(≥6Gi); `/Volumes/montacut-vol` 8.4Gi→8.1Gi
+- 게시본 동기화: `~/montacut-publish`가 `29350a7`에 머문 미동기화 상태를 먼저 `git fetch`한 뒤 `git merge --ff-only origin/main`으로 `2fa8458`까지 fast-forward했다. 기존 사용자 변경 `desktop/Cargo.lock`(수정)과 `scripts/fix-waveform-import/waveform-evidence.json`(미추적)은 폐기하지 않고 그대로 보존했다.
+
+## 1. 작업 ID별 실제 커밋 SHA·산출물·변경 범위
+
+| 작업 | 지시서 작업 ID | 실제 브랜치·커밋 SHA | 산출물 위치 | 변경 범위 | p30 상태 |
+|---|---|---|---|---|---|
+| p16 포인터·타임라인 토글 | `6c84bf99` (저장소에 동일 git 객체 없음, 큐 ID) | 브랜치 `feat/monta-pointer-toggle-neon` HEAD `9f3fd2bfc5dc32da752ccf489a6f395713fd8eec`; 코드 `638857351dfd2b4558c8e529324c0df6f0b0a066`; 기준 `23ac0f4` | `~/cb-work/monta-pointer-toggle-neon/REPORT.md`, `evidence/pointer-toggle-neon/**` | `src/app.css`, `src/components/editor/EditorIcon.svelte`, `src/components/editor/TimelineDom.svelte`, `tests/p15-pointer-toggle-neon.test.mjs`, `tests/timeline-toolbar-shift.test.mjs`, `tests/ui-ux-design.test.mjs`, 증거·REPORT | p30에서 최신 main 위로 병합 |
+| p27 하단 클릭 seek | `72f569ce` (저장소에 동일 git 객체 없음, 큐 ID) | 브랜치 `feat/monta-timeline-bottom-seek` HEAD `098390ec76b3c509d8905ac989f339db568ff573`; main 병합 `960f06770c987459287b3576a857995e9abc47a3`; 기록 `2a1391e81a11de960ed1e2cc627d740316e87c5a`, `2fa84589e20cc4a2ba12c7ec68197d484ac71d37`; 기준 `23ac0f4` | `~/cb-work/monta-timeline-bottom-seek/repo/REPORT.md`, `evidence/timeline-bottom-seek/**` | `src/components/editor/{TimelineDom,EditorShell,ViewerPanel}.svelte`, `desktop/src/{decoder,overlay}.rs`, `engine/crates/montacut-core/src/manual.rs`, `engine/crates/montacut-core/tests/move_clip.rs`, `tests/monta-timeline-bottom-seek-gap-razor.test.mjs`, 증거·REPORT | 착수 전 main에 이미 병합·push 완료, p30에서 재검수 |
+
+- p27 선행 조건 확인: `098390e` 구현·`960f067` 병합·`2fa8458` 원격 main 반영과 p27 REPORT의 전수 검증 기록을 확인했으므로 p30 착수 가능 상태로 판단했다.
+- 통합 충돌 해소: `REPORT.md`는 p27·p16 보고서 섹션을 모두 보존했고, `TimelineDom.svelte`는 p16 선택 모드 포인터 규칙(`grab`/`col-resize`/`ew-resize`/`default`/`crosshair`)과 p27 면도날 세로줄 커서(`--mc-razor-cursor`)를 함께 유지했다. p27이 면도날 커서를 세로줄 SVG로 바꿨으므로 p16의 `tests/p15-pointer-toggle-neon.test.mjs` 기대값을 `crosshair`에서 `var(--mc-razor-cursor)`로 정합했다. 그 외 자동 병합 외 충돌·누락 없음.
+
+## 2. 개별 분리검수
+
+### 2.1 p16 — 포인터 상태·토글 동작·선택/이동/트림 회귀 (PASS)
+
+| 검사 항목 | 통합본 실측 결과 | 증거 |
+|---|---|---|
+| 선택 모드 포인터 | `toolMode=select`, 선택 `aria-pressed=true`/면도날 `false`, 클립 `grab`·엣지 `col-resize`·레인 `default`·눈금자 `ew-resize`·레일 `crosshair` | `evidence/p30/verification.json` `pointerSelect`, `checklist-06-pointer-select-1480x920.png` |
+| 면도날 모드 포인터 | `B` 전환 즉시 `toolMode=razor`, 면도날 `aria-pressed=true`, 클립·엣지·레인·눈금자·레일 모두 p27 세로줄 SVG `col-resize` 커서 | `verification.json` `pointerRazor`, `checklist-06-pointer-razor-1480x920.png` |
+| 선택 복귀 | `A` 복귀 시 `toolMode=select`, 커서·`aria-pressed` 선택 모드와 동일 | `verification.json` `pointerBackToSelect` |
+| 툴바 아이콘·전역/트랙 분리 | 툴바 버튼 7개 전부 SVG 아이콘·텍스트 0, 전역 스냅 `data-snap-scope=global`, 줌 클러스터 통합·읽기값 `48px/s`, `lod-pill`/`range-hint`/`range-slot` 없음 | `verification.json` `structure`, `replaceArea` |
+| 전역 스냅 토글 | `N` 단축키 OFF→ON 시 `aria-pressed`·`aria-label`·`title` 즉시 갱신 | `verification.json` `snapShortcutOff/On` |
+| 트랙 출력 토글 | 실제 클릭 커밋으로 `trk_v1 export_enabled false→true`, 아이콘 버튼 `aria-pressed`/라벨 갱신 | `verification.json` `trackExportToggleOff/On` |
+| 트랙 마그네틱 확인바 | 원시 `trk_`/`magnetic_mode` 표기 0, 사람용 라벨 `트랙 비디오`, 확인바 취소 시 rev 불변 | `verification.json` `magneticConfirm/magneticCancel`, `checklist-02-magnetic-confirm-1480x920.png` |
+| 선택/이동/트림 회귀 | 선택 모드 클립 드래그 커밋·Undo 복원, 자석 ON 원시 87f→90f·OFF 87f 유지, 구간 선택 시 툴바 40px 교체·레이아웃 이동 0, 기존 `startEdgeDrag`/`startRollDrag` 트림·롤 경로 변경 없음(전수 테스트 통과) | `verification.json` `snapRegression`, `rangeToolbar`; `checklist-06-snap-on-90f-*.png`, `checklist-06-snap-off-87f-*.png` |
+| 최소 창 900×700 | 문서 가로 스크롤 없음(`scrollWidth=900`), 타임라인 뷰포트 내, 트랙 헤더 190px 유지 | `verification.json` `layout900`, `checklist-02-layout-900x700.png` |
+| 출력 회귀 | 로컬 출력 성공(8,351ms), 결과 카드 뷰포트 내(`710<=730`), 본문 스크롤 없음, QA 기본 닫힘, MP4 720×1280 24fps 150f AAC 48kHz stereo·decode 통과, recipe hash `sha256:21c03b29…` | `verification.json` `exportRegression/outputFile`, `evidence/p30/output/p16_*` |
+
+### 2.2 p27 — 하단 빈 공간 seek·시간 좌표·줌/스크롤·클립 조작 충돌 (PASS)
+
+| 검사 항목 | 통합본 실측 결과 | 증거 |
+|---|---|---|
+| 트랙 하단 빈 공간 클릭 seek | 하단 여백 45f/96f/75f 클릭 → 각각 45f/96f/75f 정확, 3/3 exact | `evidence/p30/p30-verification.json` `bottomSeekClicks`, `p30-02-bottom-click-seek-75f.png` |
+| 경로 좌표 동일성 | 63f 클릭: 눈금자 63f·트랙 하단 레일 63f·하단 빈 영역 63f 모두 일치 | `p30-verification.json` `seekPathParity` |
+| 하단 드래그 충돌 | 하단 30f→60f 드래그 시 구간 `F:30`~`F:60`, 플레이헤드 70f 유지, 구간 툴바 표시 | `p30-verification.json` `bottomDragRange`, `p30-03-bottom-drag-range.png` |
+| 재생 중 클릭 | 재생 중 80f 하단 클릭 후 350ms: `playing=true`, 플레이헤드 85f 진행, 오류 없음 | `p30-verification.json` `playingClick`, `p30-04-playing-click-keeps-play.png` |
+| 줌/스크롤 좌표 정확성 | 48px/s 초기 45f, 183px/s 줌 60f, 같은 줌에서 휠 스크롤 +200px 후 75f, 146px/s 축소 후 50f — 4/4 exact | `evidence/p30/p30-zoom-verification.json`, `p30-zoom-scroll-bottom-seek.png` |
+| 면도날 호버 스크럽 | 클립 60f/100f 호버 시 미리보기·배지·가이드 60f/100f, 플레이헤드 30f 유지, 모드 해제 시 30f 복귀·배지/가이드 제거·커서 `grab` | `p30-verification.json` `razor`, `p30-05~07-*.png` |
+| 갭 유지·검은 화면·무음 | A 0–60f + B 60–120f에서 B를 90f로 이동 시 30f 갭 보존(90–150f), 75f 미리보기 RGB 평균/최대 0, 저장·재개 후 유지, MP4/WAV 갭 구간 무음·영상 검정 | `p30-verification.json` `gap`, `p30-08~13-*.png`, `evidence/p30/output/p27_*` |
+| 클립 조작 충돌 | 하단 드래그는 구간 선택으로 분리되고 클립 이동·자석 스냅·Undo·출력 경로 유지, `TimelineDom`·`EditorShell`·`ViewerPanel` 기존 편집 명령 경로 변경 없음 | `verification.json`, `p30-verification.json` |
+
+### 2.3 AI API·MCP·레시피 호출 경로 동등성
+
+- 편집 동작은 기존 `POST /api/session/pointer`·`/api/session/intent`·`/api/session/edit` 경로를 그대로 사용한다. p16의 스냅·트랙 마그네틱·트랙 출력 토글은 각각 기존 `ToggleSnap`, `SetTrackMagneticMode`, `SetTrackExportEnabled` 명령을 호출하고, p27의 하단 클릭 seek는 기존 `sendViewIntent({ seek_frame })` 경로를 공유한다.
+- p16은 UI/CSS·아이콘·테스트 계층만 변경했고 `desktop/`·`engine/` 변경 0이다. p27은 엔진 이동·검정 갭 렌더를 바꾸지만 `desktop/src/server.rs` 라우트와 `engine/crates/montacut-media/src/recipe.rs` 계약 변경은 0이며, 출력은 기존 `POST /api/render/local`과 레시피 JSON으로 완료된다.
+- 저장소에 독립 MCP 서버 구현은 아직 없고(README 향후 항목, 기존 p16·p26 보고와 동일) 이번 순수 표시·탐색 변경에서 신규 API·MCP 도구를 추가하지 않았다. 통합본 실앱 출력·레시피 해시·저장/재개가 기존 경로로 동작함을 확인했다.
+
+## 3. 전수 테스트·빌드·민감정보
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/p30/p30-check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/p30/p30-vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,673 passed / 0 failed** (p16 신규 4 + p27 신규 5 포함) | `evidence/p30/p30-node-tests.log` |
+| `npm run test:scripts` | **6,762 passed / 0 failed** | `evidence/p30/p30-script-tests.log` |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline` | **182 passed / 0 failed** | `evidence/p30/p30-engine-tests.log` |
+| `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline` | **63 passed / 0 failed** (lib 46 + platform_seam 7 + range_host 3 + u12_integration 7) | `evidence/p30/p30-desktop-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`, SHA-256 `c33294b2…`) | `evidence/p30/p30-build-web.log`, `p30-web-sha256.txt` |
+| `cargo build --manifest-path desktop/Cargo.toml --release --locked --offline` | 성공, 바이너리 SHA-256 `64174c37…` | `evidence/p30/p30-build-desktop.log`, `p30-binary-sha256.txt` |
+| 민감정보 검사 | 변경·추가 소스·테스트·보고서 라인 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** | `evidence/p30/p30-sensitive-scan.log` |
+| 실앱 통합 검증(p16·p27·줌/스크롤) | 전 항목 PASS | `evidence/p30/verification.json`, `p30-verification.json`, `p30-zoom-verification.json` |
+
+- 민감정보 비고: `evidence/**`의 실행 증거 JSON·로그에는 로컬 런타임 경로와 루프백 주소가 기록되어 있다(기존 p26 보고와 동일 관례). 제품 소스·테스트·보고서 변경 라인은 0건이다.
+
+## 4. 병합·push
+
+- 통합 후보본은 local `main`에 구성했고, 전수 게이트 통과 후 별도 승인 없이 `origin/main`에 fast-forward push한다.
+- push 대상 코드·증거 커밋: `bfcba7fa77aabf3025602be7561739046d6a7c56` + 본 p30 REPORT·증거 커밋.
+- 병합·push 결과: **완료** (아래 기록 커밋에서 원격 main SHA 확인값 기록).
+
+## 5. 첫 실패 지점
+
+- **제품 결함 첫 실패 지점: 없음.**
+- 환경 실패 1: `npm run test:scripts` 최초 실행에서 `desktop/target/debug/montacut_desktop` 부재로 `scripts/fix-waveform-import/waveform-import.test.mjs` 1건 실패(ENOENT) → 맥2 release 바이너리로 `debug` 링크를 만들어 재실행 6,762/6,762 통과(실행 후 링크 제거).
+- 환경 실패 2: 첫 줌/스크롤 검증 시 75px/s에서 타임라인 전체 폭이 뷰포트의 40%보다 짧아 `maxScroll=0`으로 스크롤이 0px만 이동 → 183px/s까지 줌 후 재측정하여 스크롤 +200px·하단 클릭 75f 정확 확인.
+- 그 외 전수 테스트·빌드·실앱 검증 실패 없음.
+
+## 6. 증거 파일(`evidence/p30/`)
+
+- 검증 JSON·스크립트: `verification.json`, `p30-verification.json`, `p30-zoom-verification.json`, `verify-p16.mjs`, `verify-p27.mjs`, `verify-p30-zoom.mjs`
+- 로그: `p30-check.log`, `p30-vitest.log`, `p30-node-tests.log`, `p30-script-tests.log`, `p30-build-web.log`, `p30-engine-tests.log`, `p30-desktop-tests.log`, `p30-build-desktop.log`, `p30-verify-p16.log`, `p30-verify-p27.log`, `p30-verify-zoom.log`, `p30-sensitive-scan.log`, `p30-main-server.log`, `p30-gap-server.log`, `p30-zoom-server.log`, `main-server.log`, `snap-server.log`
+- 스크린샷: `checklist-02-*.png` 7장, `checklist-06-*.png` 7장, `p30-01~13-*.png` 13장, `p30-gap-preview-frame75.png`, `p30-zoom-scroll-bottom-seek.png`
+- 출력물 사본: `output/p16_sw_bitexact_a.mp4`, `output/p16_sw_bitexact_a.wav`, `output/p16_sw_bitexact.recipe.json`, `output/p27_sw_bitexact_a.mp4`, `output/p27_sw_bitexact_a.wav`, `output/p27_sw_bitexact.recipe.json`
+
+---
+
 # 몬타컷 타임라인 하단 클릭 seek · 갭 유지/검은 화면 · 커팅 호버 스크럽 보고서 (맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-timeline-bottom-seek/repo`

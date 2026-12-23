@@ -1,0 +1,450 @@
+{
+  "generatedAt": "2026-12-23T11:51:33.936Z",
+  "phase": "p30",
+  "baseCommit": "6694464fcc3973e67d6a0302f3774e5b3c15e9cb",
+  "branch": "main",
+  "build": {
+    "binaryPath": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+    "binarySha256": "64174c37fc5c138583d0c52f5505e143fab63ef9392070590f469000f7c5db3c",
+    "distDir": "/Users/gudossi/cb-work/monta-astra43-integrate-p30/dist/web",
+    "webIndexSha256": "c33294b28d06c7346c002379bd7be9771d4dfb4eff09784d615f41fa7aa80a1b"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "bottomSeekClicks": {
+      "geometry": {
+        "viewport": {
+          "x": 0,
+          "y": 486.875,
+          "w": 1480,
+          "h": 433.125
+        },
+        "bottomSpace": {
+          "x": 0,
+          "y": 724.875,
+          "w": 1480,
+          "h": 195.125
+        },
+        "pxPerSec": 48,
+        "fps": 24
+      },
+      "clicks": [
+        {
+          "target": 45,
+          "playhead": 45,
+          "exact": true
+        },
+        {
+          "target": 96,
+          "playhead": 96,
+          "exact": true
+        },
+        {
+          "target": 75,
+          "playhead": 75,
+          "exact": true
+        }
+      ],
+      "allExact": true
+    },
+    "seekPathParity": {
+      "target": 63,
+      "ruler": 63,
+      "trackBottomRail": 63,
+      "bottomSpace": 63,
+      "allExact": true
+    },
+    "bottomDragRange": {
+      "playhead": 70,
+      "rangeStart": "F:30",
+      "rangeEnd": "F:60",
+      "rangeToolbar": true
+    },
+    "playingClick": {
+      "playing": true,
+      "playhead": 85,
+      "status": "구간 선택 해제",
+      "keptPlaying": true
+    },
+    "razor": {
+      "cursor": {
+        "toolMode": "razor",
+        "cursors": {
+          "clip": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "edge": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "lane": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "ruler": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "rail": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize"
+        },
+        "allVerticalLine": true
+      },
+      "hover60": {
+        "previewSrc": "http://127.0.0.1:49707/api/preview/frame.png?timeline_frame=60&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+        "previewFrame": "60",
+        "badgeText": "호버 스크럽 · 60f",
+        "badgeKind": "hover",
+        "guideFrame": "60",
+        "guideLeft": 310,
+        "playhead": 30
+      },
+      "hover100": {
+        "previewSrc": "http://127.0.0.1:49707/api/preview/frame.png?timeline_frame=100&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+        "previewFrame": "100",
+        "badgeText": "호버 스크럽 · 100f",
+        "badgeKind": "hover",
+        "guideFrame": "100",
+        "guideLeft": 390,
+        "playhead": 30
+      },
+      "hoverHeld": {
+        "previewFrame": "100",
+        "playhead": 30,
+        "badge": "호버 스크럽 · 100f"
+      },
+      "restored": {
+        "previewFrame": "30",
+        "badgePresent": false,
+        "guidePresent": false,
+        "cursor": "grab",
+        "playhead": 30
+      },
+      "originalPlayhead": 30,
+      "pass": true
+    },
+    "gap": {
+      "initialClips": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 60,
+          "end": 120
+        }
+      },
+      "movedClips": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 90,
+          "end": 150
+        }
+      },
+      "dragHud": "이동 → 90f · Esc 취소 · Alt 스냅 해제",
+      "moveExact": true,
+      "preview": {
+        "f30": {
+          "width": 1920,
+          "height": 1080,
+          "avg": 105.277,
+          "max": 253,
+          "nonBlackPixels": 2073600,
+          "totalPixels": 2073600
+        },
+        "f75_gap": {
+          "width": 1920,
+          "height": 1080,
+          "avg": 0,
+          "max": 0,
+          "nonBlackPixels": 0,
+          "totalPixels": 2073600
+        },
+        "f100": {
+          "width": 1920,
+          "height": 1080,
+          "avg": 103.269,
+          "max": 252,
+          "nonBlackPixels": 2073589,
+          "totalPixels": 2073600
+        }
+      },
+      "previewGapBlack": true,
+      "saveResp": {
+        "ok": true,
+        "generation": 3,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-astra43-integrate-p30/evidence/p30/run-p30/gap/store/generations/gen-000003/snapshot.json",
+        "dirty": false
+      },
+      "reopenResp": {
+        "ok": true,
+        "store_dir": "/Users/gudossi/cb-work/monta-astra43-integrate-p30/evidence/p30/run-p30/gap/store",
+        "current_rev": 1,
+        "state_hash": "sha256:6b7e7c5dfe3fc0ea1234689514abde43d09a77d607092bcb3ed9579dcbc0ef23",
+        "frame_map_hash": "sha256:b308dfb8d6c9ba7ef653ecd37352980f29dd511b79cc15d0170824bd3e1223bb",
+        "can_undo": true,
+        "can_redo": false,
+        "open_report": {
+          "active_generation": 3,
+          "fallback_used": false,
+          "migrated_from": null,
+          "replayed_tail_entries": 0,
+          "truncated_corrupt_tail": false,
+          "quarantined_files": [],
+          "backup_files": [],
+          "warnings": []
+        }
+      },
+      "resumedClips": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 90,
+          "end": 150
+        }
+      },
+      "resumeExact": true,
+      "resumedPreviewGapBlack": true,
+      "export": {
+        "outPath": "/Users/gudossi/cb-work/monta-astra43-integrate-p30/evidence/p30/run-p30/gap/out/renders/sw_bitexact_a.mp4",
+        "exists": true,
+        "size": 790385,
+        "sha256": "19afaf4836890314300327005dc27e2f98d3a3288fbb14893bf28d2d9372e5d0",
+        "ffprobeOk": true,
+        "width": 854,
+        "height": 480,
+        "fps": "24/1",
+        "nb_frames": "150",
+        "audioCodec": "aac",
+        "audioRate": "48000",
+        "audioChannels": 2,
+        "decode": true,
+        "frames": {
+          "f30": {
+            "ok": true,
+            "bytes": 3072,
+            "avg": 103.932,
+            "max": 245
+          },
+          "f75_gap": {
+            "ok": true,
+            "bytes": 3072,
+            "avg": 0,
+            "max": 0
+          },
+          "f100": {
+            "ok": true,
+            "bytes": 3072,
+            "avg": 101.817,
+            "max": 245
+          }
+        },
+        "wav": {
+          "ok": true,
+          "wavPath": "/Users/gudossi/cb-work/monta-astra43-integrate-p30/evidence/p30/run-p30/gap/out/renders/sw_bitexact_a.wav",
+          "wavSize": 1200044,
+          "dataStart": 44,
+          "gap": {
+            "startFrame": 60,
+            "endFrame": 90,
+            "maxAbsSample": 0,
+            "avgAbsSample": 0,
+            "samples": 120000
+          },
+          "clipA": {
+            "startFrame": 10,
+            "endFrame": 50,
+            "maxAbsSample": 28936,
+            "avgAbsSample": 3651.903,
+            "samples": 160000
+          },
+          "clipB": {
+            "startFrame": 95,
+            "endFrame": 140,
+            "maxAbsSample": 28253,
+            "avgAbsSample": 2266.945,
+            "samples": 180000
+          }
+        },
+        "mp4GapAudio": {
+          "ok": true,
+          "maxAbsSample": 0,
+          "avgAbsSample": 0,
+          "samples": 58080
+        },
+        "files": [
+          {
+            "name": "sw_bitexact.recipe.json",
+            "size": 1521
+          },
+          {
+            "name": "sw_bitexact_a.mp4",
+            "size": 790385
+          },
+          {
+            "name": "sw_bitexact_a.wav",
+            "size": 1200044
+          },
+          {
+            "name": "sw_bitexact_b.mp4",
+            "size": 790385
+          },
+          {
+            "name": "sw_bitexact_b.wav",
+            "size": 1200044
+          },
+          {
+            "name": "sw_bitexact_replay.mp4",
+            "size": 790385
+          },
+          {
+            "name": "sw_bitexact_replay.wav",
+            "size": 1200044
+          }
+        ],
+        "wallMs": 4056
+      }
+    }
+  },
+  "shots": [
+    {
+      "file": "p30-01-main-loaded.png",
+      "bytes": 168010,
+      "sha256": "21ac8a06dbe873ad476f2bda2010981c74597331ca735eb67402cf16239f2cf4",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "메인 편집기 로드 상태 (수정 후)",
+      "capturedAt": "2026-12-23T11:51:42.142Z"
+    },
+    {
+      "file": "p30-02-bottom-click-seek-75f.png",
+      "bytes": 342283,
+      "sha256": "b7d7a6d0fed10ddf860f55ad11a0c9ccdec40096e80a9df32852ec2ed36e3fff",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "트랙 아래 빈 영역 클릭 후 플레이헤드 75f 정확 이동",
+      "capturedAt": "2026-12-23T11:51:51.103Z"
+    },
+    {
+      "file": "p30-03-bottom-drag-range.png",
+      "bytes": 356685,
+      "sha256": "9e8373896a59fb26b0308c7e822bb5d58ba79aaa40ffb0bea65a40c1b5b58580",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "하단 빈 영역 드래그 시 구간 선택(30f~60f) 및 플레이헤드 70f 유지",
+      "capturedAt": "2026-12-23T11:52:02.973Z"
+    },
+    {
+      "file": "p30-04-playing-click-keeps-play.png",
+      "bytes": 191101,
+      "sha256": "a940fef7b2514242b0f6b801980632bcccbf1c72ffe6af1ae0450d8601fa3635",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "재생 중 하단 클릭: 80f로 이동 후 재생 유지",
+      "capturedAt": "2026-12-23T11:52:06.494Z"
+    },
+    {
+      "file": "p30-05-razor-hover-scrub-60f.png",
+      "bytes": 346592,
+      "sha256": "48f1dd93d81894c8bf144954a907c56e4cb08ce24b57e45fa712f3c14bafe2be",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "면도날 모드: 클립 60f 호버 시 세로 가이드·호버 스크럽 배지·미리보기 60f",
+      "capturedAt": "2026-12-23T11:52:10.024Z"
+    },
+    {
+      "file": "p30-06-razor-hover-scrub-100f.png",
+      "bytes": 343829,
+      "sha256": "a30d9e24c4336b3ca40ac11925cdd4c5594af6a1c60b68fd12466f4e884092e0",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "면도날 모드: 클립 100f로 이동 시 미리보기 100f 스크럽",
+      "capturedAt": "2026-12-23T11:52:10.390Z"
+    },
+    {
+      "file": "p30-07-razor-exit-restores-playhead.png",
+      "bytes": 346047,
+      "sha256": "88fd75d26b2068ebbc064577580e5f1ba60786b2351a9b56c026f3b404d1bfec",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "선택 모드 복귀(A): 호버 스크럽 해제, 원래 플레이헤드 30f 미리보기 복귀",
+      "capturedAt": "2026-12-23T11:52:11.424Z"
+    },
+    {
+      "file": "p30-08-gap-before-contiguous.png",
+      "bytes": 302268,
+      "sha256": "f433078a14bc80b7afec563e073982ba92f09854b1997d446ac8f80b9d6d57b7",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "이동 전: 클립 A(0-60f) + B(60-120f) 연속 배치",
+      "capturedAt": "2026-12-23T11:52:25.156Z"
+    },
+    {
+      "file": "p30-09-gap-drag-preview-90f.png",
+      "bytes": 319168,
+      "sha256": "56ca283ca38202f680deb20d6ed34d3a8f82f4b1eee0158f7d789f62271936db",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "클립 B를 90f로 드래그 중 HUD(이동 → 90f)",
+      "capturedAt": "2026-12-23T11:52:25.810Z"
+    },
+    {
+      "file": "p30-10-gap-moved-exact-90f.png",
+      "bytes": 306607,
+      "sha256": "2f915c52a30e5f75c878012924752ee0b3ca0ff8cdc5ff03b5f1a195cd1aa6f6",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "클립 B 이동 후: A(0-60f), 갭(60-90f), B(90-150f) 위치 그대로 유지",
+      "capturedAt": "2026-12-23T11:52:32.105Z"
+    },
+    {
+      "file": "p30-11-gap-preview-black-75f.png",
+      "bytes": 165302,
+      "sha256": "95153ba9f565c27ea125ebc415ab33c6e13fc3132e5ca0f9c5f631dda27d5ba0",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "갭 75f 미리보기: 검은 화면 (A 30f/B 100f는 영상 표시)",
+      "capturedAt": "2026-12-23T11:52:32.732Z"
+    },
+    {
+      "file": "p30-12-gap-resumed-after-save.png",
+      "bytes": 302524,
+      "sha256": "9e5ece37a318714bd77d6293450483270fe87ed7c9d6ddaf08e94dcbf380ace3",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "저장·저장소 재개·새로고침 후에도 A(0-60f)/갭(60-90f)/B(90-150f) 유지",
+      "capturedAt": "2026-12-23T11:52:45.004Z"
+    },
+    {
+      "file": "p30-13-gap-export-result.png",
+      "bytes": 203661,
+      "sha256": "1f7e375323e7ad5f8592876e704abf69011749165bc5d61189d36ad3721d4c14",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "갭 상태 MP4 출력 성공 결과 카드",
+      "capturedAt": "2026-12-23T11:52:50.670Z"
+    }
+  ]
+}

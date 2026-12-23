@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-23T11:55:26.099Z",
+  "phase": "after",
+  "baseCommit": "bfcba7fa77aabf3025602be7561739046d6a7c56",
+  "branch": "main",
+  "build": {
+    "binaryPath": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+    "binarySha256": "64174c37fc5c138583d0c52f5505e143fab63ef9392070590f469000f7c5db3c",
+    "distDir": "/Users/gudossi/cb-work/monta-astra43-integrate-p30/dist/web",
+    "webIndexSha256": "c33294b28d06c7346c002379bd7be9771d4dfb4eff09784d615f41fa7aa80a1b"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "zoomScrollBottomSeek": {
+      "zoomInReadout": "183px/s",
+      "scrollZoom": 123.9375,
+      "scrollAfter": 323.9375,
+      "scrollDelta": 200,
+      "results": [
+        {
+          "label": "initial-48pxs",
+          "target": 45,
+          "playhead": 45,
+          "exact": true,
+          "pxPerSec": 48,
+          "scrollPx": 0,
+          "x": 280,
+          "readout": "48px/s"
+        },
+        {
+          "label": "zoomed",
+          "target": 60,
+          "playhead": 60,
+          "exact": true,
+          "pxPerSec": 183,
+          "scrollPx": 123.9375,
+          "x": 523.56,
+          "readout": "183px/s"
+        },
+        {
+          "label": "zoomed-scrolled",
+          "target": 75,
+          "playhead": 75,
+          "exact": true,
+          "pxPerSec": 183,
+          "scrollPx": 323.9375,
+          "x": 437.94,
+          "readout": "183px/s"
+        },
+        {
+          "label": "zoom-out",
+          "target": 50,
+          "playhead": 50,
+          "exact": true,
+          "pxPerSec": 146,
+          "scrollPx": 175.75,
+          "x": 318.42,
+          "readout": "146px/s"
+        }
+      ],
+      "allExact": true
+    }
+  },
+  "shots": [
+    {
+      "file": "p30-zoom-scroll-bottom-seek.png",
+      "bytes": 156640,
+      "sha256": "47c9ea596c0037e7a2337373e0656df59d2c9a7add0cc5eee746226ecf8e3323",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "줌/스크롤 후 하단 빈 영역 클릭 seek 좌표 정확성",
+      "capturedAt": "2026-12-23T11:55:30.006Z"
+    }
+  ]
+}
