@@ -64,4 +64,18 @@ body:has(.shell) {
   --mc-radius-md: 10px;
   --mc-radius-lg: 14px;
   --mc-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
+  /* Timeline track 3-color coding (Neon M-05): video indigo / master teal / guide muted amber. */
+  --mc-track-video: #818cf8;
+  --mc-track-video-border: #6366f1;
+  --mc-track-video-soft: rgba(99, 102, 241, 0.12);
+  --mc-track-video-clip: #1c2450;
+  --mc-track-master: #2dd4bf;
+  --mc-track-master-border: #5eead4;
+  --mc-track-master-soft: rgba(45, 212, 191, 0.10);
+  --mc-track-master-clip: #123c3b;
+  --mc-track-guide: #c49a5a;
+  --mc-track-guide-border: #a67c3d;
+  --mc-track-guide-soft: rgba(196, 154, 90, 0.10);
+  --mc-track-guide-clip: #332a1d;
+  --mc-track-guide-stripe: rgba(196, 154, 90, 0.17);
 }

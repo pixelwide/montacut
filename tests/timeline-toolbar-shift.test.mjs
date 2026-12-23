@@ -7,28 +7,26 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('타임라인 선택 툴바는 고정 높이 슬롯에 상시 예약되어 선택/해제 시 레이아웃을 밀지 않는다', () => {
+test('타임라인 툴바는 고정 높이 슬롯에서 선택 툴바로 교체되어 레이아웃을 밀지 않고 힌트바를 제거한다', () => {
   const tl = read('src/components/editor/TimelineDom.svelte');
-  const slotStart = tl.indexOf('<div class="range-slot" data-testid="range-slot">');
-  assert.notEqual(slotStart, -1, 'range-slot wrapper must exist');
-  const viewportStart = tl.indexOf('data-testid="timeline-focus-target"', slotStart);
-  assert.ok(viewportStart > slotStart);
-  const slotMarkup = tl.slice(slotStart, viewportStart);
-  assert.match(slotMarkup, /data-testid="range-toolbar"/);
-  assert.match(slotMarkup, /data-testid="range-hint"/);
+  const toolbarStart = tl.indexOf('<div class="tl-toolbar" data-testid="timeline-toolbar">');
+  assert.notEqual(toolbarStart, -1, 'timeline toolbar must exist');
+  const viewportStart = tl.indexOf('data-testid="timeline-focus-target"', toolbarStart);
+  assert.ok(viewportStart > toolbarStart);
+  const toolbarMarkup = tl.slice(toolbarStart, viewportStart);
+  assert.match(toolbarMarkup, /data-testid="range-toolbar"/);
+  assert.ok(!toolbarMarkup.includes('data-testid="range-hint"'), 'hint bar must be removed');
+  assert.ok(!tl.includes('class="range-hint"'), 'hint bar css/markup must be removed');
+  assert.ok(!tl.includes('class="range-slot"'), 'separate range slot must be removed');
 
-  const slotCss = tl.match(/\.range-slot\s*\{([^}]*)\}/s)?.[1] ?? '';
-  assert.match(slotCss, /height:\s*40px;/);
-  assert.match(slotCss, /min-height:\s*40px;/);
-  assert.match(slotCss, /max-height:\s*40px;/);
-  assert.match(slotCss, /overflow:\s*hidden;/);
+  const barCss = tl.match(/\.tl-toolbar\s*\{([^}]*)\}/s)?.[1] ?? '';
+  assert.match(barCss, /height:\s*40px;/);
+  assert.match(barCss, /min-height:\s*40px;/);
+  assert.match(barCss, /max-height:\s*40px;/);
+  assert.match(barCss, /overflow:\s*hidden;/);
 
-  const barCss = tl.match(/\.range-bar\s*\{([^}]*)\}/s)?.[1] ?? '';
-  assert.match(barCss, /flex-wrap:\s*nowrap;/);
-  assert.match(barCss, /overflow-x:\s*auto;/);
-  assert.match(barCss, /height:\s*100%;/);
-
-  const hintCss = tl.match(/\.range-hint\s*\{([^}]*)\}/s)?.[1] ?? '';
-  assert.match(hintCss, /height:\s*100%;/);
-  assert.match(hintCss, /white-space:\s*nowrap;/);
+  const rangeCss = tl.match(/\.range-bar\s*\{([^}]*)\}/s)?.[1] ?? '';
+  assert.match(rangeCss, /flex-wrap:\s*nowrap;/);
+  assert.match(rangeCss, /overflow-x:\s*auto;/);
+  assert.match(rangeCss, /height:\s*100%;/);
 });

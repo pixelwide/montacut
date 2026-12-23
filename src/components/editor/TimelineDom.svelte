@@ -40,6 +40,37 @@
     };
     return map[kind] ?? kind;
   }
+  function trackDisplayLabel(track: JsonTrack): string {
+    switch (track.kind) {
+      case 'video_primary':
+        return '비디오';
+      case 'video_overlay':
+        return '오버레이';
+      case 'audio_master':
+        return '마스터 오디오';
+      case 'audio_vocal_guide':
+        return '보컬 가이드';
+      case 'audio_mr_guide':
+        return 'MR 가이드';
+      case 'audio_sfx':
+        return '효과음';
+      case 'audio_dialogue':
+        return '대사';
+      case 'audio_bgm':
+        return '배경음';
+      case 'subtitle':
+        return '자막';
+      default:
+        return trackKindLabel(track.kind);
+    }
+  }
+  function trackTone(kind: string): 'video' | 'master' | 'guide' | 'subtitle' | 'other' {
+    if (kind === 'video_primary' || kind === 'video_overlay') return 'video';
+    if (kind === 'audio_master') return 'master';
+    if (kind === 'audio_vocal_guide' || kind === 'audio_mr_guide') return 'guide';
+    if (kind === 'subtitle') return 'subtitle';
+    return 'other';
+  }
   import { filmstripFrames, planClipStrip, resamplePeaks } from '../../lib/editor/clipStrip';
   import {
     formatClipAccessibleLabel,
@@ -259,6 +290,12 @@
   const sortedTracks = $derived(
     [...project.timeline.tracks].sort((a, b) => a.order - b.order)
   );
+  const magneticPreviewTrackLabel = $derived.by(() => {
+    const preview = magneticPreview;
+    if (!preview) return '';
+    const track = sortedTracks.find((t) => t.track_id === preview.trackId);
+    return track ? trackDisplayLabel(track) : '선택 트랙';
+  });
   const overlayModel = $derived(
     buildTimelineCandidateOverlayModel({
       project,
@@ -847,11 +884,17 @@
     magneticPreview = null;
   }
 
-  function rulerTicks(): number[] {
-    const stepFrames = Math.max(
+  function rulerMajorStepFrames(): number {
+    return Math.max(
       15,
       Math.round((fpsVal * (pxPerSec < 25 ? 5 : pxPerSec < 80 ? 2 : 1)))
     );
+  }
+  function rulerMinorStepFrames(): number {
+    return Math.max(1, Math.round(rulerMajorStepFrames() / 5));
+  }
+  function rulerTicks(): number[] {
+    const stepFrames = rulerMajorStepFrames();
     const first = Math.floor(visibleWindow.startF / stepFrames) * stepFrames;
     const ticks: number[] = [];
     for (let f = Math.max(0, first); f <= visibleWindow.endF; f += stepFrames) {
@@ -1053,121 +1096,169 @@
 />
 
 <section class="timeline-shell" data-testid="timeline-panel" data-tool-mode={toolMode}>
-  <div class="tl-toolbar">
-    <div class="tool-group">
-      <button
-        type="button"
-        class="tbtn icon-only"
-        class:active={toolMode === 'select'}
-        aria-pressed={toolMode === 'select'}
-        aria-label="선택 도구"
-        title={`선택 도구 (${keyHint('ACT-12', 'A')})`}
-        onclick={() => onToolModeChange('select')}
-      >
-        <EditorIcon name="cursor" size={15} />
-      </button>
-      <button
-        type="button"
-        class="tbtn icon-only"
-        class:active={toolMode === 'razor'}
-        aria-pressed={toolMode === 'razor'}
-        aria-label="면도날 도구"
-        title={`면도날 도구 (${keyHint('ACT-13', 'B')})`}
-        onclick={() => onToolModeChange('razor')}
-      >
-        <EditorIcon name="razor" size={15} />
-      </button>
-      <button
-        type="button"
-        class="tbtn icon-text"
-        data-testid="timeline-split-btn"
-        disabled={!canSplitAtPlayhead}
-        aria-label={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
-        title={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
-        onclick={() => onSplitAtPlayhead?.()}
-      >
-        <EditorIcon name="split" size={14} /> 분할 <kbd class="key-badge">{keyHint('ACT-11', 'Cmd+B')}</kbd>
-      </button>
-      <button
-        type="button"
-        class="tbtn icon-text"
-        data-testid="timeline-ripple-delete-btn"
-        disabled={!canDeleteClip}
-        aria-label="리플 삭제 (Delete)"
-        title={`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
-        onclick={() => onDeleteRipple?.()}
-      >
-        <EditorIcon name="trash" size={14} /> 삭제 <kbd class="key-badge">Delete</kbd>
-      </button>
-      <button
-        type="button"
-        class="tbtn icon-only"
-        class:active={snapEnabled}
-        aria-pressed={snapEnabled}
-        aria-label={`스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
-        title={`자석 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`}
-        onclick={onToggleSnap}
-      >
-        <EditorIcon name="snap" size={15} />
-      </button>
-      {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
-      <span class="lod-pill" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>{pxPerSec.toFixed(0)}px/s</span>
-      <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
-        <input
-          type="range"
-          min="36"
-          max="96"
-          step="4"
-          bind:value={clipHeightPx}
-          aria-label="클립 높이"
-          data-testid="clip-height-slider"
-        />
-        <span>{clipHeightPx}px</span>
-      </label>
-    </div>
+  <div class="tl-toolbar" data-testid="timeline-toolbar">
+    {#if effectiveRange}
+      <div class="range-bar" data-testid="range-toolbar" role="toolbar" aria-label="선택 구간 편집">
+        <span class="range-summary" data-testid="range-summary">
+          {formatRangeLabel(effectiveRange, fps)}
+        </span>
+        <div class="tool-group">
+          <button type="button" class="tbtn" data-testid="range-split-btn" onclick={() => onRangeAction('split')}>분할</button>
+          <button type="button" class="tbtn" data-testid="range-delete-btn" onclick={() => onRangeAction('delete', { ripple: false })}>삭제(갭)</button>
+          <button type="button" class="tbtn" data-testid="range-ripple-delete-btn" onclick={() => onRangeAction('delete', { ripple: true })}>리플 삭제</button>
+          <button type="button" class="tbtn" data-testid="range-copy-btn" onclick={() => onRangeAction('copy')}>복사</button>
+          <button type="button" class="tbtn" data-testid="range-paste-btn" disabled={!rangeClipboardAvailable} onclick={() => onRangeAction('paste')}>붙여넣기</button>
+        </div>
+        <div class="tool-group">
+          <label class="range-field">속도
+            <input type="number" min="0.1" max="8" step="0.05" bind:value={rangeSpeed} data-testid="range-speed-input" />
+          </label>
+          <button type="button" class="tbtn" data-testid="range-speed-apply-btn" onclick={() => onRangeAction('batch', { speed: rangeSpeed, speed_ripple: true })}>속도 적용</button>
+          <label class="range-field">볼륨(dB)
+            <input type="number" min="-60" max="24" step="0.5" bind:value={rangeVolumeDb} data-testid="range-volume-input" />
+          </label>
+          <button type="button" class="tbtn" data-testid="range-volume-apply-btn" onclick={() => onRangeAction('batch', { volume_milli_db: Math.round(rangeVolumeDb * 1000) })}>볼륨 적용</button>
+          <label class="range-field">스타일
+            <select bind:value={rangeStyle} data-testid="range-style-select">
+              <option value="필름">필름</option>
+              <option value="90년대">90년대</option>
+              <option value="빈티지">빈티지</option>
+              <option value="흑백">흑백</option>
+              <option value="네온">네온</option>
+              <option value="없음">없음</option>
+            </select>
+          </label>
+          <button type="button" class="tbtn" data-testid="range-style-apply-btn" onclick={() => onRangeAction('batch', { style: rangeStyle, style_strength: rangeStyleStrength })}>스타일 적용</button>
+        </div>
+        <div class="tool-group">
+          <button type="button" class="tbtn primary" data-testid="range-export-btn" onclick={() => onRangeAction('export')}>구간 출력</button>
+          <button type="button" class="tbtn" data-testid="range-clear-btn" onclick={() => onRangeChange(null)}>해제</button>
+        </div>
+      </div>
+    {:else}
+      <div class="tool-group">
+        <button
+          type="button"
+          class="tbtn icon-only"
+          class:active={toolMode === 'select'}
+          aria-pressed={toolMode === 'select'}
+          aria-label="선택 도구"
+          title={`선택 도구 (${keyHint('ACT-12', 'A')})`}
+          onclick={() => onToolModeChange('select')}
+        >
+          <EditorIcon name="cursor" size={15} />
+        </button>
+        <button
+          type="button"
+          class="tbtn icon-only"
+          class:active={toolMode === 'razor'}
+          aria-pressed={toolMode === 'razor'}
+          aria-label="면도날 도구"
+          title={`면도날 도구 (${keyHint('ACT-13', 'B')})`}
+          onclick={() => onToolModeChange('razor')}
+        >
+          <EditorIcon name="razor" size={15} />
+        </button>
+        <span class="tool-divider" aria-hidden="true"></span>
+        <button
+          type="button"
+          class="tbtn icon-only"
+          data-testid="timeline-split-btn"
+          disabled={!canSplitAtPlayhead}
+          aria-label={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+          title={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+          onclick={() => onSplitAtPlayhead?.()}
+        >
+          <EditorIcon name="split" size={15} />
+        </button>
+        <button
+          type="button"
+          class="tbtn icon-only"
+          data-testid="timeline-ripple-delete-btn"
+          disabled={!canDeleteClip}
+          aria-label={`선택 클립 리플 삭제 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+          title={`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+          onclick={() => onDeleteRipple?.()}
+        >
+          <EditorIcon name="trash" size={15} />
+        </button>
+        <span class="tool-divider" aria-hidden="true"></span>
+        <button
+          type="button"
+          class="tbtn icon-only"
+          data-testid="timeline-snap-toggle"
+          data-snap-scope="global"
+          class:active={snapEnabled}
+          aria-pressed={snapEnabled}
+          aria-label={`전역 스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
+          title={`전역 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`}
+          onclick={onToggleSnap}
+        >
+          <EditorIcon name="snap" size={15} />
+        </button>
+        {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
+        <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
+          <input
+            type="range"
+            min="36"
+            max="96"
+            step="4"
+            bind:value={clipHeightPx}
+            aria-label="클립 높이"
+            data-testid="clip-height-slider"
+          />
+          <span>{clipHeightPx}px</span>
+        </label>
+      </div>
 
-    <div class="tool-group">
-      <button
-        type="button"
-        class="tbtn icon-only"
-        aria-label="타임라인 축소"
-        title="축소"
-        onclick={() => {
-          const next = computeZoomAnchorScroll({
-            oldPxPerSec: pxPerSec,
-            newPxPerSec: pxPerSec * 0.8,
-            oldScrollPx: scrollPx,
-            anchorFrame: playheadFrame,
-            fps,
-            viewportWidthPx,
-            maxDurationFrames: totalFrames,
-          });
-          onZoomScrollChange(next.pxPerSec, next.scrollPx);
-        }}
-      >
-        <EditorIcon name="zoom-out" size={15} />
-      </button>
-      <button
-        type="button"
-        class="tbtn icon-only"
-        aria-label="타임라인 확대"
-        title="확대"
-        onclick={() => {
-          const next = computeZoomAnchorScroll({
-            oldPxPerSec: pxPerSec,
-            newPxPerSec: pxPerSec * 1.25,
-            oldScrollPx: scrollPx,
-            anchorFrame: playheadFrame,
-            fps,
-            viewportWidthPx,
-            maxDurationFrames: totalFrames,
-          });
-          onZoomScrollChange(next.pxPerSec, next.scrollPx);
-        }}
-      >
-        <EditorIcon name="zoom-in" size={15} />
-      </button>
-    </div>
+      <div class="tool-group">
+        <div class="zoom-cluster" role="group" aria-label="타임라인 줌" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
+          <button
+            type="button"
+            class="tbtn icon-only zoom-btn"
+            aria-label="타임라인 축소"
+            title="축소"
+            onclick={() => {
+              const next = computeZoomAnchorScroll({
+                oldPxPerSec: pxPerSec,
+                newPxPerSec: pxPerSec * 0.8,
+                oldScrollPx: scrollPx,
+                anchorFrame: playheadFrame,
+                fps,
+                viewportWidthPx,
+                maxDurationFrames: totalFrames,
+              });
+              onZoomScrollChange(next.pxPerSec, next.scrollPx);
+            }}
+          >
+            <EditorIcon name="zoom-out" size={15} />
+          </button>
+          <span class="zoom-readout" data-testid="timeline-zoom-readout" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
+            {pxPerSec.toFixed(0)}px/s
+          </span>
+          <button
+            type="button"
+            class="tbtn icon-only zoom-btn"
+            aria-label="타임라인 확대"
+            title="확대"
+            onclick={() => {
+              const next = computeZoomAnchorScroll({
+                oldPxPerSec: pxPerSec,
+                newPxPerSec: pxPerSec * 1.25,
+                oldScrollPx: scrollPx,
+                anchorFrame: playheadFrame,
+                fps,
+                viewportWidthPx,
+                maxDurationFrames: totalFrames,
+              });
+              onZoomScrollChange(next.pxPerSec, next.scrollPx);
+            }}
+          >
+            <EditorIcon name="zoom-in" size={15} />
+          </button>
+        </div>
+      </div>
+    {/if}
   </div>
 
   {#if overlayModel.active || overlayModel.lockZones.length > 0}
@@ -1207,8 +1298,8 @@
   {#if magneticPreview}
     <div class="mag-confirm" data-testid="magnetic-confirm-bar">
       <span>
-        트랙 <code>{magneticPreview.trackId}</code> magnetic_mode →
-        <strong>{magneticPreview.nextEnabled ? 'ON' : 'OFF'}</strong> 확인
+        트랙 <strong>{magneticPreviewTrackLabel}</strong>
+        마그네틱 모드 → <strong>{magneticPreview.nextEnabled ? '켜짐' : '꺼짐'}</strong> 확인
         (잠금 영향 {magneticPreview.plan.lock_impacts.length}건 · 리플 이동 {magneticPreview.plan.ripple_shifts.length}건)
       </span>
       <div class="tool-group">
@@ -1217,50 +1308,6 @@
       </div>
     </div>
   {/if}
-
-  <div class="range-slot" data-testid="range-slot">
-  {#if effectiveRange}
-    <div class="range-bar" data-testid="range-toolbar" role="toolbar" aria-label="선택 구간 편집">
-      <span class="range-summary" data-testid="range-summary">
-        {formatRangeLabel(effectiveRange, fps)}
-      </span>
-      <div class="tool-group">
-        <button type="button" class="tbtn" data-testid="range-split-btn" onclick={() => onRangeAction('split')}>분할</button>
-        <button type="button" class="tbtn" data-testid="range-delete-btn" onclick={() => onRangeAction('delete', { ripple: false })}>삭제(갭)</button>
-        <button type="button" class="tbtn" data-testid="range-ripple-delete-btn" onclick={() => onRangeAction('delete', { ripple: true })}>리플 삭제</button>
-        <button type="button" class="tbtn" data-testid="range-copy-btn" onclick={() => onRangeAction('copy')}>복사</button>
-        <button type="button" class="tbtn" data-testid="range-paste-btn" disabled={!rangeClipboardAvailable} onclick={() => onRangeAction('paste')}>붙여넣기</button>
-      </div>
-      <div class="tool-group">
-        <label class="range-field">속도
-          <input type="number" min="0.1" max="8" step="0.05" bind:value={rangeSpeed} data-testid="range-speed-input" />
-        </label>
-        <button type="button" class="tbtn" data-testid="range-speed-apply-btn" onclick={() => onRangeAction('batch', { speed: rangeSpeed, speed_ripple: true })}>속도 적용</button>
-        <label class="range-field">볼륨(dB)
-          <input type="number" min="-60" max="24" step="0.5" bind:value={rangeVolumeDb} data-testid="range-volume-input" />
-        </label>
-        <button type="button" class="tbtn" data-testid="range-volume-apply-btn" onclick={() => onRangeAction('batch', { volume_milli_db: Math.round(rangeVolumeDb * 1000) })}>볼륨 적용</button>
-        <label class="range-field">스타일
-          <select bind:value={rangeStyle} data-testid="range-style-select">
-            <option value="필름">필름</option>
-            <option value="90년대">90년대</option>
-            <option value="빈티지">빈티지</option>
-            <option value="흑백">흑백</option>
-            <option value="네온">네온</option>
-            <option value="없음">없음</option>
-          </select>
-        </label>
-        <button type="button" class="tbtn" data-testid="range-style-apply-btn" onclick={() => onRangeAction('batch', { style: rangeStyle, style_strength: rangeStyleStrength })}>스타일 적용</button>
-      </div>
-      <div class="tool-group">
-        <button type="button" class="tbtn primary" data-testid="range-export-btn" onclick={() => onRangeAction('export')}>구간 출력</button>
-        <button type="button" class="tbtn" data-testid="range-clear-btn" onclick={() => onRangeChange(null)}>해제</button>
-      </div>
-    </div>
-  {:else}
-    <div class="range-hint" data-testid="range-hint">트랙 빈 영역을 마우스로 드래그해 시간 구간 선택 · I/O 인·아웃 · Esc 해제 · 화살표 미세 조정</div>
-  {/if}
-  </div>
 
   <div
     bind:this={focusRef}
@@ -1285,6 +1332,7 @@
       </div>
       <div
         class="track-lane ruler-lane"
+        style={`--ruler-x0:${frameToX(0, pxPerSec, fps, scrollPx)}px;--ruler-major:${Math.max(4, frameToX(rulerMajorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;--ruler-minor:${Math.max(2, frameToX(rulerMinorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;`}
         role="slider"
         tabindex="0"
         aria-label="플레이헤드 위치"
@@ -1389,39 +1437,55 @@
     {#each sortedTracks as track (track.track_id)}
       <div
         class="tl-row"
+        class:track-tone-video={trackTone(track.kind) === 'video'}
+        class:track-tone-master={trackTone(track.kind) === 'master'}
+        class:track-tone-guide={trackTone(track.kind) === 'guide'}
+        class:track-tone-subtitle={trackTone(track.kind) === 'subtitle'}
         style="min-height:{clipHeightPx + 8}px"
         class:active-track={selectedTrackId === track.track_id}
         class:drop-target={dragState?.mode === 'move' && dragState.targetTrackId === track.track_id && dragState.targetTrackId !== dragState.originTrackId}
         data-track-id={track.track_id}
         data-track-kind={track.kind}
+        data-track-tone={trackTone(track.kind)}
         ondragover={(e) => e.preventDefault()}
         ondrop={(e) => handleTrackDrop(e, track)}
         role="region"
-        aria-label={track.track_id}
+        aria-label={trackDisplayLabel(track)}
       >
         <div
           class="track-header"
           role="button"
           tabindex="0"
-          aria-label={`트랙 ${track.track_id} (${track.kind}) 선택`}
+          aria-label={`${trackDisplayLabel(track)} 트랙 선택`}
           aria-pressed={selectedTrackId === track.track_id}
           onclick={() => onSelectTrack(track.track_id)}
           onkeydown={(e) => handleTrackHeaderKeydown(e, track)}
         >
           <div class="th-top">
-            <strong>{track.track_id}</strong>
-            <span class="th-kind">{trackKindLabel(track.kind)}{track.kind !== 'subtitle' ? ' · 영상+음성' : ''}</span>
+            <strong>{trackDisplayLabel(track)}</strong>
           </div>
           <div class="th-badges">
             {#if isGuideTrack(track)}
-              <span class="badge blocked" title="가이드 트랙은 출력에서 자동 제외">가이드</span>
+              <button
+                type="button"
+                class="th-icon-btn guide"
+                disabled
+                aria-label="가이드 트랙은 출력에서 자동 제외"
+                title="가이드 트랙은 출력에서 자동 제외"
+                data-testid={`track-guide-badge-${track.track_id}`}
+              >
+                <EditorIcon name="export" size={13} />
+              </button>
             {:else}
               <button
                 type="button"
-                class="mini-btn"
+                class="th-icon-btn export-toggle"
+                class:on={track.export_enabled}
                 class:warn={!track.export_enabled}
                 aria-pressed={track.export_enabled}
+                aria-label={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
                 title={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+                data-testid={`track-export-toggle-${track.track_id}`}
                 onclick={(e) => {
                   e.stopPropagation();
                   onCommand({
@@ -1432,21 +1496,23 @@
                   });
                 }}
               >
-                출력 {track.export_enabled ? 'ON' : 'OFF'}
+                <EditorIcon name="export" size={13} />
               </button>
             {/if}
             <button
               type="button"
-              class="mini-btn"
+              class="th-icon-btn magnetic-toggle"
               class:on={track.magnetic_mode}
               aria-pressed={track.magnetic_mode}
-              title={`자석 스냅 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`}
+              aria-label={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`}
+              title={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'} — 리플 이동 기본`}
+              data-testid={`track-magnetic-toggle-${track.track_id}`}
               onclick={(e) => {
                 e.stopPropagation();
                 requestMagneticToggle(track);
               }}
             >
-              자석 {track.magnetic_mode ? 'ON' : 'OFF'}
+              <EditorIcon name="magnet" size={13} />
             </button>
           </div>
         </div>
@@ -1816,18 +1882,6 @@
     background: #263145;
     outline: none;
   }
-  .range-slot {
-    flex: 0 0 auto;
-    height: 40px;
-    min-height: 40px;
-    max-height: 40px;
-    display: flex;
-    align-items: stretch;
-    box-sizing: border-box;
-    background: #0d131f;
-    border-bottom: 1px solid #1c2637;
-    overflow: hidden;
-  }
   .range-bar {
     display: flex;
     align-items: center;
@@ -1836,9 +1890,8 @@
     width: 100%;
     height: 100%;
     box-sizing: border-box;
-    padding: 5px 10px;
-    background: #102033;
-    border-bottom: 1px solid var(--mc-tungsten-amber, #f2a33c);
+    padding: 0;
+    background: transparent;
     font-size: 11px;
     color: var(--mc-text, #e9edf2);
     overflow-x: auto;
@@ -1872,20 +1925,6 @@
     border-radius: 4px;
     padding: 2px 4px;
     font-size: 11px;
-  }
-  .range-hint {
-    display: flex;
-    align-items: center;
-    width: 100%;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 0 10px;
-    font-size: 10px;
-    color: #64748b;
-    background: #0d131f;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
   .range-rail {
     position: absolute;
@@ -1942,14 +1981,56 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 10px;
+    height: 40px;
+    min-height: 40px;
+    max-height: 40px;
+    box-sizing: border-box;
+    padding: 0 10px;
     border-bottom: 1px solid #202a3b;
     gap: 8px;
+    overflow: hidden;
+  }
+  .tl-toolbar:has(.range-bar) {
+    background: #102033;
+    border-bottom-color: var(--mc-tungsten-amber, #f2a33c);
   }
   .tool-group {
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .tool-divider {
+    width: 1px;
+    height: 18px;
+    background: #2e3a4f;
+    flex: none;
+  }
+  .zoom-cluster {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid #30405a;
+    border-radius: 6px;
+    background: #131b29;
+  }
+  .zoom-cluster .zoom-btn {
+    border-color: transparent;
+    background: transparent;
+    min-width: 24px;
+    min-height: 22px;
+  }
+  .zoom-cluster .zoom-btn:hover {
+    background: #1f2b3f;
+  }
+  .zoom-readout {
+    min-width: 48px;
+    padding: 0 4px;
+    text-align: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    color: #94a3b8;
+    white-space: nowrap;
   }
   .tbtn {
     background: #1c2536;
@@ -1968,26 +2049,21 @@
     min-height: 26px;
     padding: 0;
   }
+  .tbtn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
   .tbtn.active {
     background: var(--mc-tungsten-amber, #f2a33c);
     border-color: var(--mc-tungsten-amber, #f2a33c);
     color: var(--mc-neutral-950, #0a0c0f);
-  }
-  .key-badge {
-    background: #0f172a;
-    border: 1px solid #475569;
-    border-radius: 3px;
-    padding: 0 4px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 9px;
-    color: #cbd5e1;
   }
   .clip-box.dragging {
     outline: 2px solid var(--mc-tungsten-amber, #f2a33c);
     outline-offset: -2px;
     z-index: 20;
   }
-  /* Tool-mode cursors follow the active shortcut/toolbar mode immediately. */
+  /* Neon §2-2 tool-mode pointer system: select = grab/trim/roll, razor = crosshair everywhere. */
   .timeline-shell[data-tool-mode='select'] .clip-box {
     cursor: grab;
   }
@@ -2000,16 +2076,22 @@
   .timeline-shell[data-tool-mode='select'] .clip-box .roll-handle {
     cursor: ew-resize;
   }
+  .timeline-shell[data-tool-mode='select'] .track-lane {
+    cursor: default;
+  }
+  .timeline-shell[data-tool-mode='select'] .ruler-lane {
+    cursor: ew-resize;
+  }
+  .timeline-shell[data-tool-mode='select'] .range-rail {
+    cursor: crosshair;
+  }
   .timeline-shell[data-tool-mode='razor'] .clip-box,
   .timeline-shell[data-tool-mode='razor'] .clip-box .edge-handle,
   .timeline-shell[data-tool-mode='razor'] .clip-box .roll-handle,
   .timeline-shell[data-tool-mode='razor'] .track-lane,
+  .timeline-shell[data-tool-mode='razor'] .ruler-lane,
   .timeline-shell[data-tool-mode='razor'] .range-rail {
     cursor: crosshair;
-  }
-  .lod-pill {
-    font-size: 11px;
-    color: #94a3b8;
   }
   .mag-confirm {
     display: flex;
@@ -2041,6 +2123,34 @@
     display: flex;
     border-bottom: 1px solid #1b2433;
     min-height: 44px;
+    --track-accent: #475569;
+    --track-accent-border: #64748b;
+    --track-accent-soft: transparent;
+    --track-clip-bg: #1e3a5f;
+  }
+  .tl-row.track-tone-video {
+    --track-accent: var(--mc-track-video, #818cf8);
+    --track-accent-border: var(--mc-track-video-border, #6366f1);
+    --track-accent-soft: var(--mc-track-video-soft, rgba(99, 102, 241, 0.12));
+    --track-clip-bg: var(--mc-track-video-clip, #1c2450);
+  }
+  .tl-row.track-tone-master {
+    --track-accent: var(--mc-track-master, #2dd4bf);
+    --track-accent-border: var(--mc-track-master-border, #5eead4);
+    --track-accent-soft: var(--mc-track-master-soft, rgba(45, 212, 191, 0.10));
+    --track-clip-bg: var(--mc-track-master-clip, #123c3b);
+  }
+  .tl-row.track-tone-guide {
+    --track-accent: var(--mc-track-guide, #c49a5a);
+    --track-accent-border: var(--mc-track-guide-border, #a67c3d);
+    --track-accent-soft: var(--mc-track-guide-soft, rgba(196, 154, 90, 0.10));
+    --track-clip-bg: var(--mc-track-guide-clip, #332a1d);
+  }
+  .tl-row.track-tone-subtitle {
+    --track-accent: #a78bfa;
+    --track-accent-border: #a78bfa;
+    --track-accent-soft: rgba(167, 139, 250, 0.08);
+    --track-clip-bg: #2e2645;
   }
   .tl-row.active-track {
     background: rgba(242, 163, 60, 0.06);
@@ -2055,11 +2165,27 @@
     padding: 5px 8px;
     background: #141b27;
     border-right: 1px solid #263145;
+    border-left: 3px solid var(--track-accent, #475569);
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     font-size: 11px;
     z-index: 5;
+    cursor: pointer;
+  }
+  .tl-row.track-tone-video .track-header,
+  .tl-row.track-tone-master .track-header,
+  .tl-row.track-tone-guide .track-header {
+    background-image: linear-gradient(90deg, var(--track-accent-soft), transparent 72%);
+  }
+  .tl-row.track-tone-guide .track-header,
+  .tl-row.track-tone-guide .track-lane {
+    background-color: #17150f;
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--mc-track-guide-stripe, rgba(196, 154, 90, 0.17)) 0 5px,
+      transparent 5px 10px
+    );
   }
   .th-top {
     display: flex;
@@ -2067,7 +2193,13 @@
     gap: 4px;
     color: #e2e8f0;
   }
-  .th-kind,
+  .th-top strong {
+    color: var(--track-accent, #e2e8f0);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .sub-info {
     font-size: 10px;
     color: #64748b;
@@ -2077,35 +2209,49 @@
     gap: 4px;
     flex-wrap: wrap;
   }
-  .mini-btn {
+  .th-icon-btn {
+    width: 24px;
+    height: 22px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: #1f293b;
-    color: #cbd5e1;
+    color: #94a3b8;
     border: 1px solid #334155;
     border-radius: 4px;
-    padding: 1px 5px;
-    font-size: 10px;
     cursor: pointer;
   }
-  .mini-btn.on {
-    background: #7c2d12;
-    border-color: #f97316;
-    color: #ffedd5;
+  .th-icon-btn:hover:not(:disabled) {
+    background: #263145;
+    color: #e2e8f0;
   }
-  .mini-btn.warn {
-    background: #3f1d22;
+  .th-icon-btn.on {
+    background: var(--track-accent-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--track-accent, var(--mc-tungsten-amber, #f2a33c));
+    color: var(--track-accent, var(--mc-tungsten-amber, #f2a33c));
+  }
+  .th-icon-btn.export-toggle.on {
+    color: var(--track-accent, #e2e8f0);
+  }
+  .th-icon-btn.magnetic-toggle.on {
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .th-icon-btn.warn {
     border-color: var(--mc-danger, #ef6b6b);
+    color: var(--mc-danger, #ef6b6b);
   }
-  .badge.blocked {
-    font-size: 10px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: #450a0a;
-    color: #fca5a5;
+  .th-icon-btn.guide {
+    opacity: 0.62;
+    cursor: default;
   }
   .track-lane {
     position: relative;
     flex: 1;
     overflow: visible;
+    background: linear-gradient(180deg, var(--track-accent-soft, transparent), transparent 80%);
   }
   .ruler-row {
     min-height: 46px;
@@ -2113,12 +2259,18 @@
   }
   .ruler-lane {
     cursor: ew-resize;
+    border-bottom: 1px solid #2b3648;
+    background-image:
+      linear-gradient(to right, rgba(148, 163, 184, 0.32) 1px, transparent 1px),
+      linear-gradient(to right, rgba(148, 163, 184, 0.55) 1px, transparent 1px);
+    background-repeat: repeat-x;
+    background-size: var(--ruler-minor, 12px) 9px, var(--ruler-major, 60px) 100%;
+    background-position: var(--ruler-x0, 0px) 100%, var(--ruler-x0, 0px) 0;
   }
   .tick {
     position: absolute;
     top: 2px;
-    border-left: 1px solid #334155;
-    padding-left: 3px;
+    padding-left: 4px;
     font-size: 9px;
     color: #94a3b8;
     font-family: ui-monospace, Menlo, monospace;
@@ -2170,8 +2322,8 @@
     position: absolute;
     top: 4px;
     bottom: 4px;
-    background: #1e3a5f;
-    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
+    background: var(--track-clip-bg, #1e3a5f);
+    border: 1px solid var(--track-accent-border, var(--mc-tungsten-amber, #f2a33c));
     border-radius: 5px;
     color: #e2e8f0;
     font-size: 10px;
@@ -2182,6 +2334,13 @@
     box-sizing: border-box;
     overflow: hidden;
     user-select: none;
+  }
+  .tl-row.track-tone-guide .clip-box:not(.hard-lock):not(.subtitle-box) {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      var(--mc-track-guide-stripe, rgba(196, 154, 90, 0.17)) 0 6px,
+      transparent 6px 12px
+    );
   }
   .clip-box.selected {
     box-shadow: 0 0 0 2px var(--mc-tungsten-amber, #f2a33c);
@@ -2218,8 +2377,8 @@
     border-color: var(--mc-tungsten-amber, #f2a33c);
   }
   .subtitle-box {
-    background: #2e2645;
-    border-color: #a78bfa;
+    background: var(--track-clip-bg, #2e2645);
+    border-color: var(--track-accent-border, #a78bfa);
     justify-content: center;
     cursor: pointer;
   }

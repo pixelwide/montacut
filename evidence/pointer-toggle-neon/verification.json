@@ -1,0 +1,461 @@
+{
+  "generatedAt": "2026-12-23T10:56:52.606Z",
+  "baseCommit": "23ac0f4229e885d2f8bc248959587c3a6a1793ed",
+  "branch": "feat/monta-pointer-toggle-neon",
+  "build": {
+    "binaryPath": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+    "binarySha256": "1bae0d8b1e9206a87486faa825bb111963997428fb9575654e026998b493e80d",
+    "webIndexSha256": "ee16a1d2aa19208ee558b601df8cfa4335616b7bb3272f11bac3686a17c20d5d"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "structure": {
+      "toolbarButtons": [
+        {
+          "testid": null,
+          "aria": "선택 도구",
+          "title": "선택 도구 (A)",
+          "text": "",
+          "hasSvg": true
+        },
+        {
+          "testid": null,
+          "aria": "면도날 도구",
+          "title": "면도날 도구 (B)",
+          "text": "",
+          "hasSvg": true
+        },
+        {
+          "testid": "timeline-split-btn",
+          "aria": "플레이헤드에서 분할 (Cmd+B)",
+          "title": "플레이헤드에서 분할 (Cmd+B)",
+          "text": "",
+          "hasSvg": true
+        },
+        {
+          "testid": "timeline-ripple-delete-btn",
+          "aria": "선택 클립 리플 삭제 (Delete / Shift+⌫)",
+          "title": "선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / Shift+⌫)",
+          "text": "",
+          "hasSvg": true
+        },
+        {
+          "testid": "timeline-snap-toggle",
+          "aria": "전역 스냅 켜짐",
+          "title": "전역 스냅 ON (N)",
+          "text": "",
+          "hasSvg": true
+        },
+        {
+          "testid": null,
+          "aria": "타임라인 축소",
+          "title": "축소",
+          "text": "",
+          "hasSvg": true
+        },
+        {
+          "testid": null,
+          "aria": "타임라인 확대",
+          "title": "확대",
+          "text": "",
+          "hasSvg": true
+        }
+      ],
+      "iconOnly": true,
+      "snapScope": "global",
+      "snapLabel": "전역 스냅 켜짐",
+      "zoomCluster": true,
+      "zoomReadout": "48px/s",
+      "lodPillPresent": false,
+      "rangeHintPresent": false,
+      "rangeSlotPresent": false,
+      "rulerBgImage": "linear-gradient(90deg, rgba(148, 163, 184, 0.32) 1px, rgba(0, 0, 0, 0) 1px), linear-gradient(90deg, rgba(148, 163, 184, 0.55) 1px, rgba(0, 0, 0, 0) 1px)",
+      "rulerBgRepeat": "repeat-x",
+      "rulerBorderBottom": "1px solid rgb(43, 54, 72)",
+      "tickCount": 4,
+      "rows": [
+        {
+          "trackId": "trk_v1",
+          "kind": "video_primary",
+          "tone": "video",
+          "headerText": "비디오",
+          "headerAria": "비디오 트랙 선택",
+          "borderLeft": "rgb(129, 140, 248)",
+          "backgroundImage": "linear-gradient(90deg, rgba(99, 102, 241, 0.12), rgba(0, 0, 0, 0) 72%)",
+          "clipBackground": "rgb(28, 36, 80)",
+          "clipBackgroundImage": "none",
+          "toggles": [
+            {
+              "testid": "track-export-toggle-trk_v1",
+              "ariaLabel": "트랙 출력 켜짐",
+              "title": "트랙 출력 켜짐",
+              "ariaPressed": "true",
+              "hasSvg": true,
+              "text": ""
+            },
+            {
+              "testid": "track-magnetic-toggle-trk_v1",
+              "ariaLabel": "트랙 마그네틱 모드 꺼짐",
+              "title": "트랙 마그네틱 모드 꺼짐 — 리플 이동 기본",
+              "ariaPressed": "false",
+              "hasSvg": true,
+              "text": ""
+            }
+          ]
+        },
+        {
+          "trackId": "trk_a_master",
+          "kind": "audio_master",
+          "tone": "master",
+          "headerText": "마스터 오디오",
+          "headerAria": "마스터 오디오 트랙 선택",
+          "borderLeft": "rgb(45, 212, 191)",
+          "backgroundImage": "linear-gradient(90deg, rgba(45, 212, 191, 0.1), rgba(0, 0, 0, 0) 72%)",
+          "clipBackground": "rgb(18, 60, 59)",
+          "clipBackgroundImage": "none",
+          "toggles": [
+            {
+              "testid": "track-export-toggle-trk_a_master",
+              "ariaLabel": "트랙 출력 켜짐",
+              "title": "트랙 출력 켜짐",
+              "ariaPressed": "true",
+              "hasSvg": true,
+              "text": ""
+            },
+            {
+              "testid": "track-magnetic-toggle-trk_a_master",
+              "ariaLabel": "트랙 마그네틱 모드 꺼짐",
+              "title": "트랙 마그네틱 모드 꺼짐 — 리플 이동 기본",
+              "ariaPressed": "false",
+              "hasSvg": true,
+              "text": ""
+            }
+          ]
+        },
+        {
+          "trackId": "trk_a_vocal_guide",
+          "kind": "audio_vocal_guide",
+          "tone": "guide",
+          "headerText": "보컬 가이드",
+          "headerAria": "보컬 가이드 트랙 선택",
+          "borderLeft": "rgb(196, 154, 90)",
+          "backgroundImage": "repeating-linear-gradient(-45deg, rgba(196, 154, 90, 0.17) 0px, rgba(196, 154, 90, 0.17) 5px, rgba(0, 0, 0, 0) 5px, rgba(0, 0, 0, 0) 10px)",
+          "clipBackground": "rgb(51, 42, 29)",
+          "clipBackgroundImage": "repeating-linear-gradient(-45deg, rgba(196, 154, 90, 0.17) 0px, rgba(196, 154, 90, 0.17) 6px, rgba(0, 0, 0, 0) 6px, rgba(0, 0, 0, 0) 12px)",
+          "toggles": [
+            {
+              "testid": "track-guide-badge-trk_a_vocal_guide",
+              "ariaLabel": "가이드 트랙은 출력에서 자동 제외",
+              "title": "가이드 트랙은 출력에서 자동 제외",
+              "ariaPressed": null,
+              "hasSvg": true,
+              "text": ""
+            },
+            {
+              "testid": "track-magnetic-toggle-trk_a_vocal_guide",
+              "ariaLabel": "트랙 마그네틱 모드 꺼짐",
+              "title": "트랙 마그네틱 모드 꺼짐 — 리플 이동 기본",
+              "ariaPressed": "false",
+              "hasSvg": true,
+              "text": ""
+            }
+          ]
+        }
+      ]
+    },
+    "replaceArea": {
+      "floatingReplaceButton": false,
+      "sourceContained": true,
+      "inspectorReplaceVisible": true,
+      "inspectorReplaceInViewport": true,
+      "timelineTop": 446,
+      "rangeHintPresent": false
+    },
+    "pointerSelect": {
+      "toolMode": "select",
+      "selectPressed": "true",
+      "razorPressed": "false",
+      "clip": "grab",
+      "edge": "col-resize",
+      "lane": "default",
+      "ruler": "ew-resize",
+      "rail": "crosshair"
+    },
+    "pointerRazor": {
+      "toolMode": "razor",
+      "selectPressed": "false",
+      "razorPressed": "true",
+      "clip": "crosshair",
+      "edge": "crosshair",
+      "lane": "crosshair",
+      "ruler": "crosshair",
+      "rail": "crosshair"
+    },
+    "pointerBackToSelect": {
+      "toolMode": "select",
+      "selectPressed": "true",
+      "razorPressed": "false",
+      "clip": "grab",
+      "edge": "col-resize",
+      "lane": "default",
+      "ruler": "ew-resize",
+      "rail": "crosshair"
+    },
+    "snapShortcutOff": {
+      "pressed": "false",
+      "aria": "전역 스냅 꺼짐",
+      "title": "전역 스냅 OFF (N)"
+    },
+    "snapShortcutOn": {
+      "pressed": "true",
+      "aria": "전역 스냅 켜짐",
+      "title": "전역 스냅 ON (N)"
+    },
+    "magneticConfirm": {
+      "text": "트랙 비디오 마그네틱 모드 → 켜짐 확인 (잠금 영향 0건 · 리플 이동 0건) 전환 확정 취소",
+      "hasRawTrackId": false,
+      "hasRawMagneticMode": false,
+      "toggleAria": "트랙 마그네틱 모드 꺼짐",
+      "toggleTitle": "트랙 마그네틱 모드 꺼짐 — 리플 이동 기본",
+      "togglePressed": "false"
+    },
+    "magneticCancel": {
+      "revBefore": 0,
+      "revAfter": 0
+    },
+    "trackExportToggleOff": {
+      "pressed": "false",
+      "aria": "트랙 출력 꺼짐",
+      "title": "트랙 출력 꺼짐",
+      "svg": true
+    },
+    "trackExportToggleOn": {
+      "pressed": "true",
+      "aria": "트랙 출력 켜짐",
+      "title": "트랙 출력 켜짐"
+    },
+    "rangeToolbar": {
+      "rangeToolbar": true,
+      "rangeHintPresent": false,
+      "rangeSlotPresent": false,
+      "summary": "F:20 → F:60 (40f · 1.67s)",
+      "toolbarHeight": 40,
+      "layoutBefore": {
+        "y": 486.875,
+        "h": 433.125
+      },
+      "layoutAfter": {
+        "y": 486.875,
+        "h": 433.125
+      },
+      "layoutDelta": {
+        "y": 0,
+        "h": 0
+      }
+    },
+    "layout900": {
+      "docScrollWidth": 900,
+      "innerWidth": 900,
+      "timelineInViewport": true,
+      "headerWidth": 190,
+      "rangeHintPresent": false
+    },
+    "exportRegression": {
+      "state": "success",
+      "outputPath": "evidence/pointer-toggle-neon/output/sw_bitexact_a.mp4",
+      "resultCardInViewport": true,
+      "resultCardBottomVsFooter": "710 <= 730",
+      "bodyScrollable": false,
+      "qaClosedByDefault": true,
+      "wallMs": 8351
+    },
+    "outputFile": {
+      "path": "evidence/pointer-toggle-neon/output/sw_bitexact_a.mp4",
+      "exists": true,
+      "size": 1530616,
+      "sha256": "c637db145248dd803a9d49a412f5f09129c38e24ed171a6b438d8628f97a35d5",
+      "ffprobeOk": true,
+      "width": 720,
+      "height": 1280,
+      "fps": "24/1",
+      "nb_frames": "150",
+      "audioCodec": "aac",
+      "audioRate": "48000",
+      "audioChannels": 2,
+      "decode": true,
+      "recipeExists": true,
+      "recipePath": "evidence/pointer-toggle-neon/output/sw_bitexact.recipe.json",
+      "recipeHash": "sha256:21c03b2961c7c787e2cf0d8387ecc1a55bde1b204d5166bd347fdcaa3ab25b38"
+    },
+    "snapRegression": {
+      "playhead": 90,
+      "snapOn": {
+        "hud": "이동 → 90f · 재생헤드 스냅 · Esc 취소 · Alt 스냅 해제",
+        "committedStart": 90
+      },
+      "snapOff": {
+        "hud": "이동 → 87f · Esc 취소 · Alt 스냅 해제",
+        "committedStart": 87
+      }
+    }
+  },
+  "shots": [
+    {
+      "file": "checklist-02-main-editor-1480x920.png",
+      "bytes": 170594,
+      "sha256": "d9cf64c2ad88ad13afc8d6d24e6abb6786cf30622cd58f4ed8bb630e7a40a39f",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "메인 편집기 초기 (선택 모드, 아이콘 툴바, 트랙 3색, 연속 눈금자, 힌트바 제거)",
+      "capturedAt": "2026-12-23T10:57:01.293Z"
+    },
+    {
+      "file": "checklist-02-timeline-toolbar-rail-crop.png",
+      "bytes": 48145,
+      "sha256": "511665ac7949e72a1e759e02aba5f0cc4c95fa54fc8f34093201a28c0496b72e",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "타임라인 툴바·트랙 헤더·연속 눈금자 (crop 0,445 1480x240)",
+      "capturedAt": "2026-12-23T10:57:01.343Z"
+    },
+    {
+      "file": "checklist-02-track-headers-colors-crop.png",
+      "bytes": 34038,
+      "sha256": "70fc168d571bfeb0eb568126377c3c5317fa7fde8aac8dcb46863423b0bae70a",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "트랙 헤더 아이콘 토글·3색 코딩(비디오/마스터/가이드) (crop 0,485 560x210)",
+      "capturedAt": "2026-12-23T10:57:01.394Z"
+    },
+    {
+      "file": "checklist-02-replace-area-1480x920.png",
+      "bytes": 187634,
+      "sha256": "75e510e090b706298f0025ba5c5f7fccbca26a5c17329be98703cb0941bef6cd",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "B-02 교체 버튼 영역: 플로팅 교체 없음, 힌트바 제거 상태",
+      "capturedAt": "2026-12-23T10:57:01.831Z"
+    },
+    {
+      "file": "checklist-06-pointer-select-1480x920.png",
+      "bytes": 187599,
+      "sha256": "61bbdf57d14786399889c3e7e9f1062bd2dc822300cc4c1508682efe5a2669b1",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "선택 모드(A): 커서 grab/col-resize, 툴바 선택 active",
+      "capturedAt": "2026-12-23T10:57:01.940Z"
+    },
+    {
+      "file": "checklist-06-pointer-razor-1480x920.png",
+      "bytes": 187645,
+      "sha256": "2e07082b4d15873590e059648cb6aade4f0c865dc11702ce385bd8ca240f62a3",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "면도날 모드(B): 클립·핸들·레인·눈금자·레일 crosshair, 툴바 면도날 active",
+      "capturedAt": "2026-12-23T10:57:02.207Z"
+    },
+    {
+      "file": "checklist-02-magnetic-confirm-1480x920.png",
+      "bytes": 194980,
+      "sha256": "57867bb29f3c3a546e7177a7cc673c968447d4258efde9db3510e90a0cc730e2",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "트랙 헤더 마그네틱 아이콘 토글 확인바 (원시 ID/용어 제거)",
+      "capturedAt": "2026-12-23T10:57:05.920Z"
+    },
+    {
+      "file": "checklist-02-range-selected-1480x920.png",
+      "bytes": 201323,
+      "sha256": "35c6d6027d3323470f73308f10f3531584b228073e8e9ad95446487e970a658e",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "구간 선택 시 툴바 교체(힌트바 없음, 레이아웃 이동 0)",
+      "capturedAt": "2026-12-23T10:57:17.976Z"
+    },
+    {
+      "file": "checklist-02-layout-900x700.png",
+      "bytes": 64989,
+      "sha256": "56904d4080f6e878dfb5afc13285e2a0e5cb6d00d18e46355310ad5f654542f9",
+      "viewport": {
+        "width": 900,
+        "height": 700
+      },
+      "note": "최소 지원 창 900x700 타임라인/툴바/트랙 헤더",
+      "capturedAt": "2026-12-23T10:57:18.780Z"
+    },
+    {
+      "file": "checklist-06-export-result-regression.png",
+      "bytes": 219240,
+      "sha256": "817ff51a6aee41bb29f17a58f65b4fd0ee5964c09d0c66c9b6d4824dbeb4e9b4",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "출력 회귀: 로컬 출력 성공 결과 카드",
+      "capturedAt": "2026-12-23T10:57:29.101Z"
+    },
+    {
+      "file": "checklist-06-snap-on-90f-drag.png",
+      "bytes": 188551,
+      "sha256": "5f32ea8128b9bca17ca79ed0834deb4c0e306f45d71dfccff38c364e0361ed60",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "자석 ON: 원시 87f 드래그 중 재생헤드 90f 스냅 HUD",
+      "capturedAt": "2026-12-23T10:57:40.549Z"
+    },
+    {
+      "file": "checklist-06-snap-on-90f-after.png",
+      "bytes": 326233,
+      "sha256": "f12640ea69b8286cb4794d7eef7901ea4596c2a8872efada3d5046a32e1db05e",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "자석 ON: 커밋 후 시작 90f",
+      "capturedAt": "2026-12-23T10:57:43.972Z"
+    },
+    {
+      "file": "checklist-06-snap-off-87f-drag.png",
+      "bytes": 188035,
+      "sha256": "d89c2c10f6c2cdbac9262ba6477a9141082d290d5d10fa8abfc3bcfd47873ec1",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "자석 OFF(N): 원시 87f 그대로 유지 HUD",
+      "capturedAt": "2026-12-23T10:57:50.812Z"
+    },
+    {
+      "file": "checklist-06-snap-off-87f-after.png",
+      "bytes": 331100,
+      "sha256": "82c3b790db76ccefa74e3192912644add23c7a8987bafc328874aeb98dc009c0",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "자석 OFF: 커밋 후 시작 87f",
+      "capturedAt": "2026-12-23T10:57:54.207Z"
+    }
+  ]
+}

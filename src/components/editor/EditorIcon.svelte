@@ -19,6 +19,7 @@
     | 'cursor'
     | 'razor'
     | 'snap'
+    | 'magnet'
     | 'split'
     | 'trash'
     | 'help'
@@ -106,6 +107,9 @@
   {:else if name === 'snap'}
     <path d="M6 4v8a6 6 0 0 0 12 0V4" />
     <path d="M6 8h4M14 8h4" />
+  {:else if name === 'magnet'}
+    <path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" />
+    <path d="M6 7h4M14 7h4" />
   {:else if name === 'split'}
     <path d="M12 3v18" />
     <path d="M4 12h6M14 12h6" />
