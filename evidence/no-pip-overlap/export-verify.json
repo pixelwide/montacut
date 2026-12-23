@@ -1,0 +1,48 @@
+{
+  "binary": "~/monta-target-no-pip/release/montacut_desktop",
+  "binarySha256": "ff6e036fc1288b82f76c74f1c9973a68232ae5cf8eb267f40ffdf7d2e4e28499",
+  "render": {
+    "status": 200,
+    "ok": true,
+    "nb_frames": null,
+    "mp4": "run-export/out/renders/sw_bitexact_a.mp4",
+    "mp4_sha256": "96fe14933848289f62f7be5ce0992c1e7cbb301c1419736521ff70802e2a2415"
+  },
+  "frames": {
+    "frame10": {
+      "export_png": "after-export-frame10.png",
+      "preview_png": "after-export-preview-frame10.png",
+      "export_rgb": [
+        236,
+        57,
+        36
+      ],
+      "preview_rgb": [
+        219,
+        57,
+        43
+      ],
+      "max_channel_diff": 17
+    },
+    "frame75": {
+      "export_png": "after-export-frame75.png",
+      "preview_png": "after-export-preview-frame75.png",
+      "export_rgb": [
+        24,
+        66,
+        228
+      ],
+      "preview_rgb": [
+        43,
+        74,
+        223
+      ],
+      "max_channel_diff": 19
+    }
+  },
+  "checks": {
+    "overlapFrameShowsTopRedFullscreen": true,
+    "exposedFrameShowsLowerBlueAfterTopEnds": true,
+    "mp4MatchesPreviewColors": true
+  }
+}

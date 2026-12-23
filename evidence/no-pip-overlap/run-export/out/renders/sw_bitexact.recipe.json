@@ -1,0 +1,77 @@
+{
+  "project_id": "proj_no_pip_export",
+  "confirmed_rev": 0,
+  "assets": [
+    {
+      "asset_id": "ast_lower",
+      "content_sha256": "c99f457a9a0c3af0525a7da8a1556e8eee83df887ac72c309f8e2cc15d603920"
+    },
+    {
+      "asset_id": "ast_top",
+      "content_sha256": "1e6ed0bcdab58ab9eca44171f16f6292d2faaec4fb3cef14be65523143267782"
+    }
+  ],
+  "fonts": [],
+  "boundaries": [
+    {
+      "track_id": "trk_v1",
+      "clip_id": "clp_top",
+      "tl_start_frame": 0,
+      "tl_end_frame": 60,
+      "src_start_unit": 0,
+      "tl_start_sample": 0,
+      "tl_end_sample": 96000
+    },
+    {
+      "track_id": "trk_v2",
+      "clip_id": "clp_lower",
+      "tl_start_frame": 0,
+      "tl_end_frame": 90,
+      "src_start_unit": 0,
+      "tl_start_sample": 0,
+      "tl_end_sample": 144000
+    }
+  ],
+  "effect_order": [
+    "vfr_cfr_sync",
+    "scale_pad_letterbox",
+    "setparams_bt709",
+    "concat",
+    "audio_mix"
+  ],
+  "color_transform": "bt709_tv_yuv420p",
+  "mix_graph": [
+    {
+      "node_id": "mix_trk_v1",
+      "track_id": "trk_v1",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    },
+    {
+      "node_id": "mix_trk_v2",
+      "track_id": "trk_v2",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    }
+  ],
+  "tool_versions": [
+    {
+      "tool": "montacut-ir",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "montacut-media",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "ffmpeg",
+      "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    {
+      "tool": "ffprobe",
+      "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+    }
+  ],
+  "blind_normalization": null,
+  "recipe_hash": "sha256:5e8e625d4819c24f30fd8436cc3a98191e61b264874ba512021931ba88c315dd"
+}
