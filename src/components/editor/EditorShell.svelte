@@ -106,6 +106,7 @@
   import ShortcutHelpOverlay from './ShortcutHelpOverlay.svelte';
   import StorageSettingsModal from './StorageSettingsModal.svelte';
   import AiLiveOverlay from './AiLiveOverlay.svelte';
+  import { pauseOtherMediaPreviews } from '../../lib/editor/mediaPreview';
   import MediaBin from './MediaBin.svelte';
   import AudioAlignModal from './AudioAlignModal.svelte';
   import ProjectOpenDialog from './ProjectOpenDialog.svelte';
@@ -688,6 +689,7 @@
     void sendViewIntent({ seek_frame: clamped, epoch: scrubEpoch });
     if (isPlaying) {
       const restartSeq = ++playbackRestartSeq;
+      pauseOtherMediaPreviews(null);
       try {
         await controlPlayback({ action: 'stop' });
         if (restartSeq !== playbackRestartSeq || !isPlaying) return;
@@ -1025,6 +1027,7 @@
       } else {
         isPlaying = true;
         playbackRate = 1.0;
+        pauseOtherMediaPreviews(null);
         try {
           await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: 1.0 });
         } catch (err) {
@@ -1047,6 +1050,7 @@
     if (action === 'j_reverse') {
       isPlaying = true;
       playbackRate = -1.0;
+      pauseOtherMediaPreviews(null);
       try {
         await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: -1.0 });
       } catch (err) {
@@ -1058,6 +1062,7 @@
     if (action === 'l_forward') {
       playbackRate = isPlaying && playbackRate >= 1.0 ? 2.0 : 1.0;
       isPlaying = true;
+      pauseOtherMediaPreviews(null);
       try {
         await controlPlayback({ action: 'play', start_frame: playheadFrame, rate: playbackRate });
       } catch (err) {
@@ -1940,6 +1945,10 @@
           onSoundAlign={(ids) => void openSoundAlign(ids)}
           onImportPaths={(paths) => void handleExternalDropPaths(paths, { x: 0, y: 0 }, null)}
           onImportDialog={() => void handleImportDialog()}
+          {isPlaying}
+          onPreviewPlaybackStart={() => {
+            if (isPlaying) void handleTransport('k_stop');
+          }}
           onRelink={async (assetId, path, dryRun, acceptHashMismatch = false) => {
             try {
               const res = await relinkAsset({
@@ -2274,6 +2283,7 @@
           await controlPlayback({ action: 'stop' });
           isPlaying = false;
         } else {
+          pauseOtherMediaPreviews(null);
           await controlPlayback({
             action: 'play',
             start_frame: playheadFrame,

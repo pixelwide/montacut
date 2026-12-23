@@ -1,9 +1,11 @@
 <script lang="ts">
-  import { checkShortsSubtitle } from '../../lib/editor/api';
+  import { checkShortsSubtitle, fetchAssetPreviewInfo } from '../../lib/editor/api';
+  import { buildAssetPreviewMeta, buildAssetThumbnailUrl } from '../../lib/editor/mediaPreview';
   import { makeTimeRange } from '../../lib/editor/timelineMath';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
   import type {
+    AssetPreviewInfo,
     EditOutcomeResp,
     JsonBeat,
     JsonProject,
@@ -65,6 +67,40 @@
         )
       : []
   );
+
+  const sourceAsset = $derived(
+    sourceAssetId ? (project.assets.find((a) => a.asset_id === sourceAssetId) ?? null) : null
+  );
+  let sourcePreviewInfo = $state<AssetPreviewInfo | null>(null);
+  let sourcePreviewError = $state<string | null>(null);
+  const sourcePreviewKey = $derived(
+    sourceAsset ? `${sourceAsset.asset_id}:${sourceAsset.content_sha256}:${sourceAsset.rel_path}` : ''
+  );
+
+  $effect(() => {
+    const id = sourceAssetId;
+    const key = sourcePreviewKey;
+    if (!id || !key) {
+      sourcePreviewInfo = null;
+      sourcePreviewError = null;
+      return;
+    }
+    let cancelled = false;
+    sourcePreviewInfo = null;
+    sourcePreviewError = null;
+    fetchAssetPreviewInfo(id)
+      .then((info) => {
+        if (!cancelled) sourcePreviewInfo = info;
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          sourcePreviewError = err instanceof Error ? err.message : '미리보기 정보 오류';
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   const selectedSubtitle: JsonSubtitle | null = $derived(
     project.timeline.subtitles.find((s) => s.subtitle_id === selectedSubtitleId) ??
@@ -303,16 +339,6 @@
       <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
       <div class="kv"><span>TL 범위</span><code>[{primaryClip.tl_range.start.num}, {primaryClip.tl_range.end.num})</code></div>
       <div class="kv"><span>내장 오디오</span><code>{primaryClip.audio_link.muted ? 'muted=true' : 'active'}</code></div>
-      {#if sourceAssetId}
-        <div class="kv" data-testid="inspector-source-summary">
-          <span>교체 소스</span>
-          <code>
-            {sourceAssetId}{sourceRangeFrames
-              ? ` · ${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
-              : ' · 전체 범위'}
-          </code>
-        </div>
-      {/if}
       {#if activeLocks.some((l) => l.strength === 'HARD_LOCK')}
         <div class="lock-warning" data-testid="inspector-lock-warning" role="status">
           이 클립은 HARD_LOCK 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을
@@ -344,6 +370,51 @@
       {/if}
     {:else}
       <div class="empty">타임라인에서 클립을 선택하세요.</div>
+    {/if}
+    {#if sourceAssetId}
+      <div class="source-card" data-testid="inspector-source-summary">
+        <div class="source-card-head">
+          <img
+            class="source-thumb"
+            src={sourcePreviewInfo?.thumbnail_url ??
+              buildAssetThumbnailUrl(sourceAssetId, sourceAsset?.content_sha256.slice(0, 12))}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+          <div class="source-card-body">
+            <div class="kv"><span>교체 소스</span><code>{sourceAssetId}</code></div>
+            <div class="kv">
+              <span>범위</span>
+              <code>
+                {sourceRangeFrames
+                  ? `${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
+                  : '전체 범위'}
+              </code>
+            </div>
+          </div>
+        </div>
+        {#if sourcePreviewInfo}
+          <div class="kv" data-testid="inspector-source-preview-info">
+            <span>소스 미리보기</span>
+            <code>
+              {buildAssetPreviewMeta(sourcePreviewInfo).duration} ·
+              {buildAssetPreviewMeta(sourcePreviewInfo).resolution} ·
+              {buildAssetPreviewMeta(sourcePreviewInfo).audio}
+            </code>
+          </div>
+        {:else if sourcePreviewError}
+          <div class="kv"><span>소스 미리보기</span><code>정보 없음</code></div>
+        {:else}
+          <div class="kv"><span>소스 미리보기</span><code>불러오는 중…</code></div>
+        {/if}
+        {#if sourceAsset}
+          <div class="kv">
+            <span>종류 / 역할</span>
+            <code>{sourceAsset.media_kind} · {sourceAsset.role}</code>
+          </div>
+        {/if}
+      </div>
     {/if}
   </section>
 
@@ -540,6 +611,35 @@
   .kv code {
     color: #e2e8f0;
     overflow-wrap: anywhere;
+  }
+  .source-card {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid #253145;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .source-card-head {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+  }
+  .source-thumb {
+    width: 64px;
+    height: 38px;
+    flex: 0 0 64px;
+    object-fit: cover;
+    border-radius: 4px;
+    border: 1px solid #2a364b;
+    background: #0b1018;
+  }
+  .source-card-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
   }
   .btn-row {
     display: flex;
