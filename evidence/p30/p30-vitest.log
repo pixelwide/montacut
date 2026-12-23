@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-astra44-integrate-p30
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  02:22:42
+   Duration  2.95s (tests 86%, import 6%, transform 5%, worker 2%)
+

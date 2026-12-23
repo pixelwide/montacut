@@ -1,0 +1,281 @@
+{
+  "tabs": 4,
+  "layoutDeltaMaxPx": {
+    "inspector": 0,
+    "tabs": 0,
+    "tabBody": 0,
+    "upperRow": 0,
+    "workspace": 0,
+    "timeline": 0
+  },
+  "filledLayoutDeltaMaxPx": {
+    "inspector": 0,
+    "tabs": 0,
+    "tabBody": 0,
+    "upperRow": 0,
+    "workspace": 0,
+    "timeline": 0
+  },
+  "selectClip": {
+    "activeTab": "clip",
+    "sourceBlock": true,
+    "audioText": "음소거",
+    "audioMuted": "true",
+    "rawCodeHits": []
+  },
+  "selectionRules": {
+    "subtitleAuto": {
+      "activeTab": "subtitle",
+      "hasSubtitlePanel": true,
+      "applyLabel": "자막 적용",
+      "hasUpdateSubtitleCode": false
+    },
+    "markerAuto": {
+      "activeTab": "marker",
+      "hasMarkerPanel": true,
+      "kindOptions": [
+        "박자 그리드",
+        "안무 큐",
+        "파트 경계"
+      ],
+      "rawKindHits": []
+    }
+  },
+  "effectsSaved": {
+    "note": "레시피 저장됨 (AI 호출용 JSON과 동일)",
+    "storedClip": {
+      "clipId": "clp_video",
+      "color": {
+        "brightness": 0,
+        "contrast": 0,
+        "saturation": 0,
+        "temperature": 0,
+        "tint": 0,
+        "lut": ""
+      },
+      "preset": "따뜻하게",
+      "presetStrength": 0.6,
+      "style": "필름",
+      "styleStrength": 0.7,
+      "chroma": {
+        "enabled": false,
+        "keyColor": "#00ff00",
+        "tolerance": 0.35,
+        "edgeSoftness": 0.2,
+        "spill": 0.5
+      },
+      "sticker": {
+        "label": "",
+        "xPct": 82,
+        "yPct": 16,
+        "scale": 1,
+        "rotation": 0,
+        "opacity": 1
+      },
+      "textOverlay": {
+        "text": "",
+        "xPct": 50,
+        "yPct": 82,
+        "sizePx": 42,
+        "color": "#ffffff",
+        "font": "sans-serif"
+      }
+    },
+    "activeStyle": [
+      "필름"
+    ],
+    "presetValue": "따뜻하게"
+  },
+  "effectsApplied": {
+    "revBefore": 0,
+    "revAfter": 1,
+    "transitionIn": {
+      "kind": "wipe",
+      "duration": {
+        "num": 12,
+        "timebase": 24,
+        "rate_den": 1
+      },
+      "spans_adjacent_frames": 12,
+      "approved": true
+    },
+    "status": "커밋 완료"
+  },
+  "effectsRestored": {
+    "activeStyle": [
+      "필름"
+    ],
+    "presetValue": "따뜻하게",
+    "presetStrength": "0.6",
+    "stored": {
+      "clipId": "clp_video",
+      "color": {
+        "brightness": 0,
+        "contrast": 0,
+        "saturation": 0,
+        "temperature": 0,
+        "tint": 0,
+        "lut": ""
+      },
+      "preset": "따뜻하게",
+      "presetStrength": 0.6,
+      "style": "필름",
+      "styleStrength": 0.7,
+      "chroma": {
+        "enabled": false,
+        "keyColor": "#00ff00",
+        "tolerance": 0.35,
+        "edgeSoftness": 0.2,
+        "spill": 0.5
+      },
+      "sticker": {
+        "label": "",
+        "xPct": 82,
+        "yPct": 16,
+        "scale": 1,
+        "rotation": 0,
+        "opacity": 1
+      },
+      "textOverlay": {
+        "text": "",
+        "xPct": 50,
+        "yPct": 82,
+        "sizePx": 42,
+        "color": "#ffffff",
+        "font": "sans-serif"
+      }
+    }
+  },
+  "locks": {
+    "hardLock": {
+      "rev": null,
+      "warning": "이 클립은 하드 잠금으로 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을 표시하고 상태는 바뀌지 않습니다. 해제는 아래 해제 버튼으로만 합니다.",
+      "lockBadge": "하드 잠금",
+      "rawHits": [],
+      "hasLockIcon": true,
+      "revBefore": 1,
+      "revAfter": 2,
+      "lockStrength": "HARD_LOCK"
+    },
+    "aiGuard": {
+      "badges": [
+        {
+          "text": "AI 보호",
+          "hasIcon": true
+        }
+      ],
+      "rawHits": []
+    }
+  },
+  "layout900": {
+    "docScrollWidth": 900,
+    "innerWidth": 900,
+    "tabs": [
+      {
+        "label": "클립",
+        "w": 215,
+        "h": 26,
+        "inViewport": true
+      },
+      {
+        "label": "색감·효과",
+        "w": 215,
+        "h": 26,
+        "inViewport": true
+      },
+      {
+        "label": "자막",
+        "w": 215,
+        "h": 26,
+        "inViewport": true
+      },
+      {
+        "label": "마커",
+        "w": 215,
+        "h": 26,
+        "inViewport": true
+      }
+    ],
+    "sameRow": true
+  },
+  "exportRegression": {
+    "state": "success",
+    "outputPath": "/Users/gudossi/cb-work/monta-astra44-integrate-p30/evidence/p30/run/main/out/renders/sw_bitexact_a.mp4",
+    "resultCardInViewport": true,
+    "resultCardBottomVsFooter": "710 <= 730",
+    "bodyScrollable": false,
+    "qaClosedByDefault": true,
+    "calls": [
+      {
+        "url": "/api/render/local",
+        "effectRecipes": [
+          {
+            "clipId": "clp_video",
+            "color": {
+              "brightness": 0,
+              "contrast": 0,
+              "saturation": 0,
+              "temperature": 0,
+              "tint": 0,
+              "lut": ""
+            },
+            "preset": "따뜻하게",
+            "presetStrength": 0.6,
+            "style": "필름",
+            "styleStrength": 0.7,
+            "chroma": {
+              "enabled": false,
+              "keyColor": "#00ff00",
+              "tolerance": 0.35,
+              "edgeSoftness": 0.2,
+              "spill": 0.5
+            },
+            "sticker": {
+              "label": "",
+              "xPct": 82,
+              "yPct": 16,
+              "scale": 1,
+              "rotation": 0,
+              "opacity": 1
+            },
+            "textOverlay": {
+              "text": "",
+              "xPct": 50,
+              "yPct": 82,
+              "sizePx": 42,
+              "color": "#ffffff",
+              "font": "sans-serif"
+            }
+          }
+        ],
+        "exportSettings": {
+          "format": "mp4",
+          "aspect": "9:16",
+          "width": 720,
+          "height": 1280,
+          "fps": 24,
+          "bitrate_mbps": 8
+        }
+      }
+    ],
+    "wallMs": 11796
+  },
+  "outputFile": {
+    "path": "/Users/gudossi/cb-work/monta-astra44-integrate-p30/evidence/p30/run/main/out/renders/sw_bitexact_a.mp4",
+    "exists": true,
+    "size": 6807854,
+    "sha256": "24bdceb3907630fb9d4a13c296946718766ba568d6e87618d7d1fbc120c0a4c5",
+    "ffprobeOk": true,
+    "width": 720,
+    "height": 1280,
+    "fps": "24/1",
+    "nb_frames": "150",
+    "audioCodec": "aac",
+    "audioRate": "48000",
+    "audioChannels": 2,
+    "decode": true,
+    "recipeExists": true,
+    "recipePath": "/Users/gudossi/cb-work/monta-astra44-integrate-p30/evidence/p30/run/main/out/renders/sw_bitexact.recipe.json",
+    "recipeHash": "sha256:23616dd1241efadfbc0c5f0846e49468306a09305faa3a8900c23e8e6bf42bf5"
+  }
+}

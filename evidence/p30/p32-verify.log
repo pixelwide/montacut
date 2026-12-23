@@ -1,0 +1,102 @@
+{
+  "clickCases": [
+    {
+      "name": "bottom-left-15f",
+      "x": 220,
+      "y": 822.4375,
+      "expect": 15,
+      "playhead": 15,
+      "range": null,
+      "exact": true
+    },
+    {
+      "name": "bottom-middle-75f",
+      "x": 340,
+      "y": 822.4375,
+      "expect": 75,
+      "playhead": 75,
+      "range": null,
+      "exact": true
+    },
+    {
+      "name": "bottom-right-145f",
+      "x": 480,
+      "y": 822.4375,
+      "expect": 145,
+      "playhead": 145,
+      "range": null,
+      "exact": true
+    },
+    {
+      "name": "bottom-screen-right-150f",
+      "x": 1400,
+      "y": 822.4375,
+      "expect": 150,
+      "playhead": 150,
+      "range": null,
+      "exact": true
+    },
+    {
+      "name": "clip-below-rail-55f",
+      "x": 300,
+      "y": 590.875,
+      "expect": 55,
+      "playhead": 55,
+      "range": null,
+      "exact": true
+    },
+    {
+      "name": "bottom-under-clip-55f",
+      "x": 300,
+      "y": 822.4375,
+      "expect": 55,
+      "playhead": 55,
+      "range": null,
+      "exact": true
+    },
+    {
+      "name": "lane-empty-right-150f",
+      "x": 680,
+      "y": 564.875,
+      "expect": 150,
+      "playhead": 150,
+      "range": null,
+      "exact": true
+    }
+  ],
+  "allClicksExact": true,
+  "snapNearClick": {
+    "from": 30,
+    "target": 33,
+    "playhead": 33,
+    "range": null,
+    "exact": true
+  },
+  "jitterClick": {
+    "fromPlayhead": 75,
+    "target": 30,
+    "jitterPx": 3,
+    "playhead": 30,
+    "range": null,
+    "pass": true
+  },
+  "playingClick": {
+    "playing": true,
+    "playhead": 81,
+    "range": null,
+    "keptPlaying": true
+  },
+  "rangeDrag": {
+    "playhead": 30,
+    "rangeStart": "F:30",
+    "rangeEnd": "F:60",
+    "range": "F:30 → F:60 (30f · 1.25s)",
+    "pass": true
+  },
+  "playheadLine": {
+    "cssWidth": "1px",
+    "rectWidth": 1,
+    "left": 340,
+    "playhead": 75
+  }
+}

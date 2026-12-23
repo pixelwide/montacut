@@ -1,0 +1,5 @@
+SENSITIVE SCAN (added lines vs 86c4df5, non-evidence source/tests/REPORT)
+files: REPORT.md, src/components/editor/EditorIcon.svelte, src/components/editor/EditorShell.svelte, src/components/editor/EffectsPanel.svelte, src/components/editor/InspectorPanel.svelte, src/components/editor/MediaBin.svelte, src/components/editor/ShortsMixPanel.svelte, src/components/editor/TimelineDom.svelte, tests/p12-inspector-neon.test.mjs
+added_lines: 860
+patterns: email, phone, rrn, token_password, ipv4, home_path
+hits: 0

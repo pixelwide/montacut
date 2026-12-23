@@ -1,0 +1,26 @@
+{
+  "out": "/Users/gudossi/cb-work/monta-astra44-integrate-p30/evidence/p30/p33-overlap7-proxy-on.json",
+  "tracks": 7,
+  "drops": 0,
+  "drop_rate_pct": 0,
+  "frame_interval_p95_ms": 36.269,
+  "frame_interval_max_ms": 76.252,
+  "stalls_over_100ms": 0,
+  "decode_ms": {
+    "count": 291,
+    "p50_ms": 0.038,
+    "p95_ms": 0.07,
+    "p99_ms": 1.465,
+    "max_ms": 8.237,
+    "mean_ms": 0.102
+  },
+  "render_ms": {
+    "count": 291,
+    "p50_ms": 9.461,
+    "p95_ms": 12.198,
+    "p99_ms": 16.435,
+    "max_ms": 46.056,
+    "mean_ms": 9.256
+  },
+  "speed_ratio": 0.942
+}

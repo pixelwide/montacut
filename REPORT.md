@@ -1,3 +1,150 @@
+# 몬타컷 아스트라44 p15·p33·p32·p31·p34 분리검수·통합·전수검사·즉시 push 보고서 (p30, 맥2, 2026-12-24)
+
+- 작업 위치: `~/cb-work/monta-astra44-integrate-p30`
+- 착수 기준 원격 main: `86c4df5be134f61b2069639cfb347fe37cbbb00d` (`d94868e2c7ccbe6feb7d75d6bdd3d789a40c4c43` 이후 p33·p32 재확인·p34·p31 산출물과 기록 커밋이 반영된 상태)
+- p15 통합 merge 커밋: `d2840073705a8ddaa0c115d206405cbd46e07a36` (`86c4df5` + `92a69fc` feat/monta-p12-inspector-neon)
+- 최종 빌드: 웹 `dist/web/index.html` SHA-256 `9f39e4d951b8f039f5f9dbd0244daf58e4280f1743def6f9d2674e18bd50524f`; 데스크톱 release `montacut_desktop` SHA-256 `455314c577cc7b66364f2604d5f63c9abba25e81c02f7a37a16061e9efc7067f`
+- 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `TMPDIR=/Volumes/montacut-vol/tmp`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p26`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`
+- 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 16Gi, 종료 시 16Gi(≥6Gi); `/Volumes/montacut-vol` 여유 2.5Gi
+- 게시본 동기화: 착수 시 `~/montacut-publish`가 `0961a5d`에 머문 미동기화 상태였고 기존 사용자 변경 `desktop/Cargo.lock`(수정)·`scripts/fix-waveform-import/waveform-evidence.json`(미추적)을 확인했다. 최종 push 후 `origin/main`까지 `--ff-only` 동기화하고 두 사용자 변경을 그대로 보존한다.
+- 범위 준수: p14·p13 재hold 없음·미변경. 2분할·자막 트랙 p0 hold 유지. 3분할·PIP·분할 레시피/API/MCP 신규 착수 없음. 신규 효과·패널 확장 없음.
+
+## 1. 작업 ID별 실제 커밋 SHA·산출물·변경 범위와 중복 병합 확인
+
+지시서의 p15 `27b49437`·p33 `bd7917c3`·p32 `3dd3e1c4`·p31 `22ec1a16`·p34 `702291d2`는 저장소에 동일 git 객체가 없는 큐/작업 ID이며, 실제 커밋 SHA는 아래와 같다.
+
+| 작업 | 지시서 작업 ID | 실제 커밋 SHA(브랜치/병합/기록) | 산출물 위치 | 변경 범위 | 착수 전 main 포함 | p30 처리 |
+|---|---|---|---|---|---|---|
+| p15 인스펙터 탭 네온 | `27b49437` | 브랜치 `feat/monta-p12-inspector-neon` 코드 `217298f1ff1a2b5e623da9eec26df9812c439ddc`, 보고 `92a69fc4856877345e86bb051483d094083d61da`; 기준 `d94868e`; p30 merge `d284007` | `~/cb-work/monta-p12-inspector-neon/REPORT.md`, `evidence/inspector-neon/**` | `src/components/editor/{InspectorPanel,EffectsPanel,EditorIcon,ShortsMixPanel,TimelineDom,MediaBin,EditorShell}.svelte`, `tests/p12-inspector-neon.test.mjs`, 증거·REPORT | 미포함 | 최신 main 위로 1회 병합 |
+| p33 겹침 재생·자동 프록시 | `bd7917c3` | 브랜치 `perf/monta-overlap-proxy` 코드 `c65713dc4a9ef6205405236e7f093890b9f93cb5`, merge `205bfd47c9cf54ee37e0a9ae90bd013b2c105e1f`, 기록 `852bc664911761e5f824b528edcac06561812ced` | `~/cb-work/monta-overlap-perf/REPORT.md`, `scripts/overlap-perf/**` | `desktop/src/{decoder,overlay,server}.rs`, `engine/crates/montacut-media/src/proxy.rs`, `ProxySettingsModal.svelte`, `src/modules/monta-auto-proxy-settings.mjs`, API/UI/테스트 | 포함 | 재병합 없이 회귀검수 |
+| p32 하단 클릭 seek 재확인·1px 라인 | `3dd3e1c4` | 브랜치 `feat/monta-bottom-seek-recheck` 코드 `35eddc0223cd055ba90ecad4086ae342bfef9774`, merge `7783eb7233b338cda594479b058d22cd59cefcc3`, 기록 `0961a5d221f5ec2a6d19281f2628a29c0aeec290` | `~/cb-work/monta-bottom-seek-recheck/repo/REPORT.md`, `evidence/bottom-seek-recheck/**` | `TimelineDom.svelte` 클릭 원시 프레임·5px 임계값·1px 라인, 관련 테스트 | 포함 | 재병합 없이 회귀검수 |
+| p31 V키 클립 비활성/활성 | `22ec1a16` | 브랜치 `feat/monta-clip-disable-v` 코드 `b12193959930a658cd4dd4047b150b920997c1bf`, merge `f29e0e22ddb402289b72e1ed1e56d2dc679d96c1`, 기록 `86c4df5be134f61b2069639cfb347fe37cbbb00d` | `~/cb-work/monta-clip-disable-v/REPORT.md`, `evidence/clip-disable-v/**` | `Clip.enabled` IR/스키마/마이그레이션, `SetClipEnabled`, 미리보기·출력·레시피 제외, UI OFF 표시, 키맵 ACT-31, 테스트 | 포함 | 재병합 없이 회귀검수 |
+| p34 안정성 전수 수정 | `702291d2` | 코드 `7cd5db4a1df1b54a714597ddc839787f6be1b06c`, 기록 `7d9b05e605fec59d2074c30106c8d96e74d9b78d` | `~/cb-work/monta-stability-hardening/REPORT.md`, `evidence/stability-hardening/**` | IR 시간/검증, 코어 세션·저장·히스토리, 미디어 프록시·렌더·검증, 데스크톱 번들·서버·자동저장, 프런트 드롭, 테스트 | 포함 | 재병합 없이 회귀검수 |
+
+- 포함 관계 확인: `205bfd4`·`7783eb7`·`7cd5db4`·`f29e0e2`는 모두 착수 기준 `86c4df5`의 조상임을 확인했다. p30에서 재병합한 것은 p15 1건뿐이며 **중복 병합 0건**이다.
+- p15 통합 충돌 해소: `TimelineDom.svelte`의 접근성 라벨에서 p31 비활성 상태 문구(`비활성화됨`)와 p15 사람용 잠금 문구(`하드 잠금 보호 중`/`AI 보호 중`)를 합쳤고, `REPORT.md`는 기존 기록과 p15 보고를 모두 보존했다. 그 외 p15 제품 코드는 원 커밋과 동일하다.
+
+## 2. 개별 분리검수 (통합본 실측)
+
+### 2.1 p15 — 인스펙터 탭 네온 스펙 적합성 (PASS)
+
+`evidence/p30/verify-p15.mjs` → `evidence/p30/p15-verification.json` (1480×920·900×700 headless 서버 + Chromium CDP, 실제 편집·출력).
+
+| 검사 항목 | 통합본 실측 결과 |
+|---|---|
+| 가로 4탭 고정 | `tabCount=4`, 라벨 `클립`·`색감·효과`·`자막`·`마커`, 같은 행·높이 26px·전 탭 SVG 아이콘, `role=tablist/tab`, `aria-selected` 일치, 활성 탭 `clip` |
+| 미선택 초기 | `inspector-source-summary` 없음(중복 소스 블록 제거), 원시 코드 문자열 `0건` |
+| 탭 전환 CLS | 빈 상태·효과 전체 콘텐츠 모두 인스펙터·탭바·탭본문·upper-row·workspace·timeline의 x/y/w/h 최대 변화 **0px**, 효과 탭만 내부 스크롤 `317 / 1672` |
+| 선택 객체 자동 탭 | 클립 선택 → `clip` 탭·소스 블록 표시, 자막 클릭 → `subtitle` 탭(`자막 적용`, `UpdateSubtitle` 0건), 마커 클릭 → `marker` 탭(`박자 그리드/안무 큐/파트 경계`, 원시 kind 0건) |
+| 가짜 무지개 프리뷰 제거 | `effect-preview` 없음, 패널·하위 요소 그라데이션 배경 없음 |
+| 효과 실제 적용·저장·복원 | `wipe` 12f 적용 커밋 rev `0→1`, 스타일 `필름`·프리셋 `따뜻하게` 0.6 저장 후 새로고침 복원 확인 |
+| 코드 문자열 치환 | 하드 잠금 배지 `하드 잠금`+아이콘, AI 보호 `AI 보호`+아이콘, `HARD_LOCK/AI_GUARD/muted=true/policy=/tol=` 원시 표기 0건, 하드 잠금 커밋 rev `1→2` |
+| 최소 창 900×700 | 문서 가로 스크롤 없음(`scrollWidth=900`), 4탭 같은 행·각 폭 215px·뷰포트 내 |
+| 출력 회귀 | 로컬 출력 성공(11,796ms), 결과 카드 뷰포트 내(`710<=730`), 본문 스크롤 없음, QA 기본 닫힘, MP4 720×1280 24/1 150f AAC 48kHz stereo·decode 통과, SHA-256 `24bdceb3907630fb9d4a13c296946718766ba568d6e87618d7d1fbc120c0a4c5`, recipe hash `sha256:23616dd1241efadfbc0c5f0846e49468306a09305faa3a8900c23e8e6bf42bf5` |
+
+### 2.2 p33 — 동일 겹침 구간 프레임 지연·드롭·음성 동기 전후 + seek·출력 회귀 (PASS)
+
+원 p33 검수(동일 30f~330f 300프레임, 7트랙): 프록시 OFF 원본 드롭률 **1.031%(3)**, p95 34.537ms, 최대 92.386ms, 100ms 초과 정지 0, 실시간 속도비 0.883 → 프록시 540p ON 드롭률 **0%(0)**, p95 33.696ms, 최대 69.124ms, 정지 0, 속도비 0.935. 1/2/4/5/7트랙 모두 목표(드롭 <1%, 100ms 초과 정지 0회) 충족.
+
+통합본 재실측(`scripts/overlap-perf/measure.mjs`, `evidence/p30/p33-overlap7-proxy-{off,on}.json`, 동일 `p33-project-7.json`, 7트랙 30f~330f 300f, 프록시 OFF는 캐시 0 확인):
+
+| 지표 | 프록시 OFF(원본) | 프록시 540p ON | 판정 |
+|---|---:|---:|---|
+| 드롭 프레임/드롭률 | 2 / **0.687%** | **0 / 0%** | 개선, 목표 <1% |
+| 프레임 간격 p95 | 33.961ms | 36.269ms | 100ms 미만 |
+| 프레임 간격 최대 | 91.589ms | **76.252ms** | 개선 |
+| 100ms 초과 정지 | 0회 | **0회** | 충족 |
+| 음성 동기 `av_drift` p95 / 최대 | 9.342 / 31.995ms | **5.329 / 13.333ms** | 개선 |
+| 오디오 언더런 틱 | 0 | **0** | 충족 |
+| 실시간 속도비 | 0.914 | **0.942** | 개선 |
+| 프록시 상태 | OFF(0개) | 30/30 ready | 정상 |
+
+- seek 회귀: p32 하단 클릭 7/7 정확·지터/드래그/재생 중 클릭 유지 확인(2.3). 출력 회귀: p15·p31 로컬 MP4/WAV/레시피·decode PASS, 프록시는 원본 `rel_path` 출력 경로를 바꾸지 않음(원 p33 보고 및 통합 렌더 확인).
+
+### 2.3 p32 — 실제 편집창 하단 클릭 재현·p27 중복 수정 여부 (PASS)
+
+`evidence/p30/verify-p32.mjs` → `evidence/p30/p32-after-verification.json` (1480×920 실제 클릭/드래그/재생).
+
+| 검사 항목 | 실측 결과 |
+|---|---|
+| 하단 클릭 7개 지점 | 15f→15f, 75f→75f, 145f→145f, 화면 오른쪽 150f→150f, 클립 아래 레일 55f→55f, 하단 여백 55f→55f, 빈 레인 150f→150f — **7/7 exact**, 구간 없음 |
+| 플레이헤드 근처 스냅 회피 | 30f에서 33f 클릭 → **33f 정확**(스냅 30f 유지 없음) |
+| 3px 지터 클릭 | 75f에서 30f 지점 3px 지터 → **30f seek, 구간 없음** |
+| 재생 중 하단 클릭 | 75f 클릭 후 `playing=true`, 플레이헤드 81f 진행 유지 |
+| 하단 드래그 충돌 | 30f→60f 드래그 → 구간 `F:30 → F:60`, 플레이헤드 30f 유지 |
+| 편집 라인 | CSS `1px`·실측 rect 폭 `1px`·정수 left 340px |
+| p27 중복 수정 여부 | p27(`098390e`)이 하단 클릭 seek·갭·호버 스크럽을 구현했고, p32(`35eddc0`)는 그 위에서 클릭 seek를 스냅값 대신 원시 프레임으로 바꾸고 5px 지터 허용·1px 라인으로 **세부 보정만** 했다. p30에서 코드 추가 수정 없이 정상 동작을 재현했으며 p27/p32 중복 병합은 0건이다. |
+
+### 2.4 p31 — V키 미리보기·출력·저장/재개·Undo·API/레시피 일관성 (PASS)
+
+`evidence/p30/verify-p31.mjs` → `evidence/p30/p31-verification.json`, API JSON·스크린샷·`p31-disabled.recipe.json`.
+
+| 검사 항목 | 실측 결과 |
+|---|---|
+| UI V 토글 | 클립 선택 후 V → `data-enabled=false`, `.clip-disabled`·opacity `0.4`·`OFF` 배지·접근성 라벨 `비활성화됨`, 상태 `클립 1개 비활성화`, API rev `0→1` |
+| 미리보기 제외 | 30f 미리보기 프레임 해시 before `61bfe702…` → after `8ebea970…`로 변경(상단 `clp_intro_I` 제외, 아래 `clp_under` 표시) |
+| UI Undo/Redo | Cmd+Z → `data-enabled=true`, rev `0`, 미리보기 before 해시와 일치; Cmd+Shift+Z → `data-enabled=false`, rev `1`, 미리보기 after 해시와 일치 |
+| 저장/재개 | `POST /api/project/save` generation 2 저장, `--store-dir` 재기동 후 rev 1·`clp_intro_I=false`·`clp_dance_D=true` 유지 |
+| AI/API 동일 상태 | `SetClipEnabled` 2클립 활성 rev2 → API undo(rev1, intro false/dance true) → redo(rev2, 둘 다 true) → 단일 비활성 rev3(intro false/dance true), pre-render gate `ok=true`·진단 0 |
+| 레시피·출력 | `POST /api/render/local` 성공, recipe hash `sha256:dc3cb9ec2a3b7d4e8d2dc8c1f71f6546f204ca2c761e60443b51bce485507392`(원 p31과 동일), boundaries에 비활성 `clp_intro_I` 없음·`clp_under`/`clp_dance_D` 포함, MP4/WAV 생성·decode 통과 |
+| MCP | 저장소에 독립 MCP 서버 구현 없음(기존 보고와 동일), API·레시피·UI가 동일 `SetClipEnabled`/`Clip.enabled` 상태를 사용함을 확인 |
+
+### 2.5 p34 — 안정성 전수 수정 회귀 (PASS)
+
+원 p34 수정 전/후: 120클립 100회 편집 HTTP p95 `109.115→44.938ms`, RSS 증가 `+201.58→+20.96MB`; 재생 드롭률 `0%`, 100ms 초과 정지 `0회`, 오디오 언더런 `0`; 드롭 직후 재생 오디오 RMS `0→0.071426`; 동시 동명 임포트 `same.mp4`/`same_2.mp4`·tmp 0; `/tmp` dist 없이 실행 `/` `404→200`.
+
+통합본 재실측:
+
+| 검사 | 통합본 실측 | 증거 |
+|---|---|---|
+| 120클립 100회 편집 | 100회 모두 커밋·끝 프레임 원복 `true`, HTTP p50/p95/p99 `26.492/49.651/61.020ms`(목표 p95 ≤50ms), RSS 시작 453.34MB·증가 `+20.46MB` | `evidence/p30/p34-edit100/result.json` |
+| 드롭 직후 재생 오디오 | before RMS 0 → after drop play RMS `0.071425945`, PCM frames 1,440,000 | `evidence/p30/p34-audio-drop/result.json` |
+| 동시 동명 임포트 | 2건 200, `imported/same_2.mp4`·`imported/same.mp4` 구분, tmp 잔여 0 | 위 동일 |
+| 단독 번들 폴백 | cwd `/tmp`, `/` 200, 앱 마커 존재, `/assets/index-CGEM5I7A.js` 200(1,040B) | `evidence/p30/p34-bundle/result.json` |
+| 전수 Rust 테스트 | engine 189/189, desktop 70/70 (아래 3절) | `p30-engine-tests.log`, `p30-desktop-tests.log` |
+
+## 3. 전수 테스트·빌드·민감정보
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/p30/p30-check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/p30/p30-vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,685 passed / 0 failed** (p15 신규 5 포함) | `evidence/p30/p30-node-tests.log` |
+| `npm run test:scripts` | **6,763 passed / 0 failed** | `evidence/p30/p30-script-tests.log` |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline` | **189 passed / 0 failed** | `evidence/p30/p30-engine-tests.log` |
+| `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline` | **70 passed / 0 failed** (lib 53 + platform_seam 7 + range_host 3 + u12_integration 7) | `evidence/p30/p30-desktop-tests.log` |
+| `npm run build:web` | 성공, `dist/web/index.html` SHA-256 `9f39e4d951b8f039f5f9dbd0244daf58e4280f1743def6f9d2674e18bd50524f` | `evidence/p30/p30-build-web.log`, `p30-web-sha256.txt` |
+| `cargo build --manifest-path desktop/Cargo.toml --release --locked --offline` | 성공, 바이너리 SHA-256 `455314c577cc7b66364f2604d5f63c9abba25e81c02f7a37a16061e9efc7067f` | `evidence/p30/p30-build-desktop.log`, `p30-binary-sha256.txt` |
+| 민감정보 검사 | 변경·추가 제품 소스·테스트·REPORT 라인 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** | `evidence/p30/p30-sensitive-scan.log` |
+| `git diff --check` | 소스 공백 오류 0 | — |
+| 디스크 게이트 | 종료 시 `/System/Volumes/Data` 여유 16Gi(≥6Gi) | — |
+
+- 민감정보 비고: `evidence/**`의 실행 증거 JSON·로그·스크립트에는 로컬 런타임 경로가 포함될 수 있다(기존 관례). 제품 소스·테스트·REPORT 변경 라인은 0건이다.
+- 테스트 환경 비고: `vitest` IR 왕복은 `TMPDIR`/런타임 캐시가 `/Volumes` 밖이면 거부하므로 `TMPDIR`·`MONTACUT_RUNTIME_CACHE`를 지정했다. VideoToolbox 하드웨어 인코더 테스트는 시스템 `mediaanalysisd`가 CPU를 점유할 때 프레임 md5가 달라지는 환경 간섭이 있어, 테스트 동안 해당 프로세스를 일시 정지 후 재개해 engine/desktop 전수 통과를 확인했다(제품 코드 결함 아님).
+
+## 4. 병합·push
+
+- p15 통합은 `--no-ff` merge `d284007`로 완료했고, p33·p32·p34·p31은 이미 main에 포함되어 있어 재병합하지 않았다(중복 병합 0).
+- 전수 게이트 통과 후 별도 승인 없이 `origin/main`에 fast-forward push한다. push 결과와 최종 원격 main SHA 일치 확인은 아래에 기록한다.
+- 게시본 `~/montacut-publish`는 최종 `origin/main`까지 `--ff-only` 동기화하고 기존 사용자 변경 `desktop/Cargo.lock`(수정)·`scripts/fix-waveform-import/waveform-evidence.json`(미추적)을 보존한다.
+
+## 5. 첫 실패 지점
+
+- **제품 결함 첫 실패 지점: 없음.**
+- 환경 실패 1: 첫 `npx vitest run src`에서 IR 왕복 1건이 `/Volumes` 밖 임시 경로를 거부(`refusing to write generated media outside /Volumes`) → `TMPDIR=/Volumes/montacut-vol/tmp` 지정 후 26 files/167 passed.
+- 환경 실패 2: 첫 `npm run test:scripts`에서 구 release 바이너리(p31 이전, `enabled` 필드 미지원)를 사용해 `unknown field enabled`로 1건 실패 → p15 포함 release 바이너리 재빌드 후 6,763/6,763 passed.
+- 환경 실패 3: engine·desktop 하드웨어 인코더 테스트에서 `decoded_video_framemd5_sha256 mismatch`/`cut_boundary_max_frame_diff` 실패 → 시스템 `mediaanalysisd`의 VideoToolbox 간섭 확인, 일시 정지 중 재실행하여 engine 189/189·desktop 70/70 passed.
+- 그 외 전수 테스트·빌드·실앱 검증 실패 없음.
+
+## 6. 증거 파일(`evidence/p30/`)
+
+- 검증 스크립트·JSON: `verify-p15.mjs`/`p15-verification.json`, `verify-p31.mjs`/`p31-verification.json` 및 `p31-api-*.json`·`p31-disabled.recipe.json`, `verify-p32.mjs`/`p32-after-verification.json`, `p33-overlap7-proxy-{on,off}.json`·`p33-project-7.json`, `p34-edit100/result.json`, `p34-audio-drop/result.json`, `p34-bundle/result.json`
+- 로그: `p30-check.log`, `p30-vitest.log`, `p30-node-tests.log`, `p30-script-tests.log`, `p30-engine-tests.log`, `p30-desktop-tests.log`, `p30-build-web.log`, `p30-build-desktop.log`, `p30-sensitive-scan.log`, `p15-verify.log`, `p31-verify.log`, `p32-verify.log`, `p33-measure-{on,off}.log`, `p33-gen.log`, `p34-*/run.log`
+- 스크린샷: `checklist-07-*` 14장, `p31-after-toggle.png`, `p31-preview-*.png`, `p32-after-*.png` 9장
+- 출력물: `sw_bitexact_a.mp4`·`sw_bitexact.recipe.json`(p15 통합 검증), `p31-disabled.recipe.json`
+
+---
+
 # 몬타컷 p12 인스펙터 탭 네온 스펙 구현 보고서 (아스트라39 조건부 등록 4순위, 맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-p12-inspector-neon`

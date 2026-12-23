@@ -1,0 +1,112 @@
+{
+  "generatedAt": "2026-12-23T17:53:14.156Z",
+  "baseCommit": "d2840073705a8ddaa0c115d206405cbd46e07a36",
+  "build": {
+    "binarySha256": "455314c577cc7b66364f2604d5f63c9abba25e81c02f7a37a16061e9efc7067f",
+    "webIndexSha256": "9f39e4d951b8f039f5f9dbd0244daf58e4280f1743def6f9d2674e18bd50524f"
+  },
+  "steps": {
+    "initial": {
+      "rev": 0,
+      "introEnabled": true,
+      "danceEnabled": true,
+      "clips": 11
+    },
+    "selection": {
+      "selectedClipIds": [
+        "clp_intro_I"
+      ],
+      "selectedIntro": true,
+      "clipRect": {
+        "x": 382,
+        "y": 782.375,
+        "w": 384,
+        "h": 55
+      }
+    },
+    "uiToggle": {
+      "dataEnabled": "false",
+      "hasDisabledClass": true,
+      "opacity": "0.4",
+      "offBadge": true,
+      "label": "클립 clp_intro_I, 트랙 trk_v1, 시작 00:00:00:00, 길이 00:00:08:00 (240프레임), 비활성화됨",
+      "status": "클립 1개 비활성화",
+      "rev": null,
+      "revApi": 1,
+      "introEnabledApi": false
+    },
+    "previewExclusion": {
+      "beforeHash": "61bfe702278d85a12a44c23cc3f53ff2fddae107015c510825e051708bb9a24a",
+      "afterHash": "8ebea97084c07e9dcfd3ecf842ce87d2d3ed6485c4355944b5a4680004b57676",
+      "changed": true,
+      "beforeBytes": 80264,
+      "afterBytes": 72628
+    },
+    "uiUndo": {
+      "dataEnabled": "true",
+      "revApi": 0,
+      "introEnabledApi": true,
+      "previewMatchesBefore": true
+    },
+    "uiRedo": {
+      "dataEnabled": "false",
+      "revApi": 1,
+      "introEnabledApi": false,
+      "previewMatchesDisabled": true
+    },
+    "save": {
+      "status": 200,
+      "generation": 2,
+      "ok": true,
+      "dirty": false
+    },
+    "reopen": {
+      "status": 200,
+      "rev": 1,
+      "introEnabled": false,
+      "danceEnabled": true,
+      "persisted": true
+    },
+    "api": {
+      "enableTwoStatus": 200,
+      "enableTwoIntro": true,
+      "enableTwoDance": true,
+      "undoIntro": false,
+      "undoDance": true,
+      "redoIntro": true,
+      "redoDance": true,
+      "disableOneStatus": 200,
+      "finalIntro": false,
+      "finalDance": true,
+      "finalRev": 3
+    },
+    "preRenderGate": {
+      "status": 200,
+      "ok": true,
+      "diagnostics": []
+    },
+    "render": {
+      "status": 200,
+      "ok": true,
+      "blocked": false,
+      "recipePath": "/Users/gudossi/cb-work/monta-astra44-integrate-p30/evidence/p30/run-p31/run2/out/renders/sw_bitexact.recipe.json",
+      "recipeHash": "sha256:dc3cb9ec2a3b7d4e8d2dc8c1f71f6546f204ca2c761e60443b51bce485507392",
+      "mp4Sha256": "ef3a59664840f3577041013e25feb5e9c8d9b14e8779f8b0feccbfc4c9f77feb",
+      "wavSha256": "1cab590b080ede9d70d16c8de41c7966fe39104782909f1c0152f343ae54122a",
+      "hasDisabledIntro": false,
+      "hasUnderClip": true,
+      "hasDanceClip": true,
+      "videoClipIds": [
+        "clp_expr_F",
+        "clp_dance_D",
+        "clp_conn_B",
+        "clp_vocal_S",
+        "clp_end_E",
+        "clp_end_G"
+      ],
+      "mp4Exists": true,
+      "wavExists": true,
+      "decodeOk": true
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "binary": "montacut_desktop",
+  "before_audio_rms": 0,
+  "after_drop_play_audio_rms": 0.071425945,
+  "after_drop_play_pcm_frames": 1440000,
+  "same_name_import_statuses": [
+    200,
+    200
+  ],
+  "same_name_rel_paths": [
+    "imported/same_2.mp4",
+    "imported/same.mp4"
+  ],
+  "same_name_distinct": true,
+  "tmp_leftovers": [],
+  "ok": true
+}
