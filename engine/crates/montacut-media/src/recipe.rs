@@ -792,6 +792,122 @@ pub fn check_pre_render_gate(
     Ok(())
 }
 
+fn scaled_source_offset(offset_frames: i64, tl_span_frames: i64, src_span_units: i64) -> i64 {
+    if offset_frames <= 0 || tl_span_frames <= 0 || src_span_units == 0 {
+        return 0;
+    }
+    let num = offset_frames as i128 * src_span_units as i128;
+    let den = tl_span_frames as i128;
+    let q = num.div_euclid(den);
+    let r = num.rem_euclid(den);
+    let rounded = if r.saturating_mul(2) >= den { q + 1 } else { q };
+    rounded as i64
+}
+
+fn trim_video_segment_to_frames(
+    seg: &VideoSegmentPlan,
+    visible_start: i64,
+    visible_end: i64,
+) -> VideoSegmentPlan {
+    let tl_span = (seg.tl_end_frame - seg.tl_start_frame).max(1);
+    let src_span = seg.src_end_unit - seg.src_start_unit;
+    let start_delta = scaled_source_offset(visible_start - seg.tl_start_frame, tl_span, src_span);
+    let end_delta = scaled_source_offset(visible_end - seg.tl_start_frame, tl_span, src_span);
+    let mut src_start = seg.src_start_unit + start_delta;
+    let mut src_end = seg.src_start_unit + end_delta;
+    if src_end <= src_start {
+        src_end = src_start + 1;
+    }
+    if src_end > seg.src_end_unit && seg.src_end_unit > seg.src_start_unit {
+        let overflow = src_end - seg.src_end_unit;
+        src_end = seg.src_end_unit;
+        src_start = (src_start - overflow).max(seg.src_start_unit);
+    }
+    let mut trimmed = seg.clone();
+    trimmed.tl_start_frame = visible_start;
+    trimmed.tl_end_frame = visible_end;
+    trimmed.src_start_unit = src_start;
+    trimmed.src_end_unit = src_end;
+    trimmed
+}
+
+fn subtract_covered_intervals(start: i64, end: i64, covered: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    let mut out = Vec::new();
+    let mut cursor = start;
+    for &(cs, ce) in covered {
+        if ce <= cursor {
+            continue;
+        }
+        if cs >= end {
+            break;
+        }
+        if cs > cursor {
+            out.push((cursor, cs.min(end)));
+        }
+        cursor = cursor.max(ce);
+        if cursor >= end {
+            break;
+        }
+    }
+    if cursor < end {
+        out.push((cursor, end));
+    }
+    out.into_iter().filter(|(s, e)| e > s).collect()
+}
+
+fn merge_covered_interval(covered: &mut Vec<(i64, i64)>, start: i64, end: i64) {
+    if end <= start {
+        return;
+    }
+    covered.push((start, end));
+    covered.sort_by_key(|&(s, e)| (s, e));
+    let mut merged: Vec<(i64, i64)> = Vec::with_capacity(covered.len());
+    for (s, e) in covered.drain(..) {
+        if let Some(last) = merged.last_mut()
+            && s <= last.1
+        {
+            last.1 = last.1.max(e);
+            continue;
+        }
+        merged.push((s, e));
+    }
+    *covered = merged;
+}
+
+fn select_topmost_video_segments(
+    mut candidates: Vec<(u32, u8, VideoSegmentPlan)>,
+) -> Vec<VideoSegmentPlan> {
+    candidates.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then(a.1.cmp(&b.1))
+            .then(a.2.tl_start_frame.cmp(&b.2.tl_start_frame))
+            .then(a.2.clip_id.cmp(&b.2.clip_id))
+    });
+    let mut covered: Vec<(i64, i64)> = Vec::new();
+    let mut visible_segments = Vec::new();
+    for (_, _, seg) in candidates {
+        if seg.tl_end_frame <= seg.tl_start_frame {
+            continue;
+        }
+        let intervals = subtract_covered_intervals(seg.tl_start_frame, seg.tl_end_frame, &covered);
+        for (vs, ve) in intervals {
+            if vs == seg.tl_start_frame && ve == seg.tl_end_frame {
+                visible_segments.push(seg.clone());
+            } else {
+                visible_segments.push(trim_video_segment_to_frames(&seg, vs, ve));
+            }
+        }
+        merge_covered_interval(&mut covered, seg.tl_start_frame, seg.tl_end_frame);
+    }
+    visible_segments.sort_by(|a, b| {
+        a.tl_start_frame
+            .cmp(&b.tl_start_frame)
+            .then(a.tl_end_frame.cmp(&b.tl_end_frame))
+            .then(a.clip_id.cmp(&b.clip_id))
+    });
+    visible_segments
+}
+
 /// Builds a concrete FFmpeg [`RenderPlan`] after verifying pre-render gates.
 pub fn build_render_plan(
     project: &Project,
@@ -817,7 +933,7 @@ pub fn build_render_plan(
         .map(|a| (a.asset_id.as_str(), a))
         .collect();
 
-    let mut video_segments = Vec::new();
+    let mut video_candidates = Vec::new();
     let mut audio_segments = Vec::new();
 
     for c in &project.timeline.clips {
@@ -869,24 +985,33 @@ pub fn build_render_plan(
                     asset.duration.rate_den,
                 )
             };
-            video_segments.push(VideoSegmentPlan {
-                clip_id: c.clip_id.clone(),
-                track_id: c.track_id.clone(),
-                asset_id: asset.asset_id.clone(),
-                rel_path: asset.rel_path.clone(),
-                source_sha256: asset.content_sha256.clone(),
-                is_vfr: asset.vfr_pts_map.is_some(),
-                tl_start_frame,
-                tl_end_frame,
-                src_start_unit,
-                src_end_unit,
-                src_unit_num_tb: src_tb,
-                src_unit_den: src_den,
-                speed_num: c.speed.num,
-                speed_den: c.speed.den,
-                freeze_pad_frames: c.freeze_pad_frames,
-                transform: c.transform.clone(),
-            });
+            let kind_priority = match tr.kind {
+                TrackKind::VideoPrimary => 0u8,
+                TrackKind::VideoOverlay => 1u8,
+                _ => 2u8,
+            };
+            video_candidates.push((
+                tr.order,
+                kind_priority,
+                VideoSegmentPlan {
+                    clip_id: c.clip_id.clone(),
+                    track_id: c.track_id.clone(),
+                    asset_id: asset.asset_id.clone(),
+                    rel_path: asset.rel_path.clone(),
+                    source_sha256: asset.content_sha256.clone(),
+                    is_vfr: asset.vfr_pts_map.is_some(),
+                    tl_start_frame,
+                    tl_end_frame,
+                    src_start_unit,
+                    src_end_unit,
+                    src_unit_num_tb: src_tb,
+                    src_unit_den: src_den,
+                    speed_num: c.speed.num,
+                    speed_den: c.speed.den,
+                    freeze_pad_frames: c.freeze_pad_frames,
+                    transform: c.transform.clone(),
+                },
+            ));
         }
         let clip_has_audio = asset.media_kind == MediaKind::Audio
             || (asset.media_kind == MediaKind::Video
@@ -927,11 +1052,7 @@ pub fn build_render_plan(
         }
     }
 
-    video_segments.sort_by(|a, b| {
-        a.tl_start_frame
-            .cmp(&b.tl_start_frame)
-            .then_with(|| a.clip_id.cmp(&b.clip_id))
-    });
+    let video_segments = select_topmost_video_segments(video_candidates);
     audio_segments.sort_by(|a, b| {
         a.tl_start_sample
             .cmp(&b.tl_start_sample)

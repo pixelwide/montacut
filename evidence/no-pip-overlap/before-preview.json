@@ -1,0 +1,34 @@
+{
+  "label": "before",
+  "binary": "~/monta-target-00c/release/montacut_desktop",
+  "binarySha256": "de895605e1cc971c557d21051b2b4ea4b88144388362beb80ec5616aa274d8ad",
+  "project": "project-7.json",
+  "generatedAt": "2026-12-23T21:08:06.827Z",
+  "frames": {
+    "frame0": {
+      "file": "before-preview-frame0.png",
+      "bytes": 2953924,
+      "sha256": "70225966b4bf50ef19e8fe73eb809353ca803abc6f23c0f7bfe3c9883b5fc4c9",
+      "width": 1920,
+      "height": 1080,
+      "decode_ms": 201.03428999999997,
+      "cache_hit": false
+    },
+    "frame30": {
+      "file": "before-preview-frame30.png",
+      "bytes": 3140668,
+      "sha256": "470fd9da9f293f5609682930323e2be32f8f8a952a2b0dcedc7fc44df1bae307",
+      "width": 1920,
+      "height": 1080,
+      "decode_ms": 606.8370009999999,
+      "cache_hit": false
+    }
+  },
+  "ui": {
+    "loaded": true,
+    "file": "before-editor-ui.png",
+    "bytes": 461155,
+    "banner": "로드 완료",
+    "trackRows": 8
+  }
+}

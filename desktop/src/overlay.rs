@@ -338,9 +338,8 @@ pub struct OverlayLayer<'a> {
     pub height: u32,
 }
 
-/// Layout rectangles for overlay (V2+) tracks. The first overlay keeps the
-/// historical single PIP placement; additional overlays tile in a compact grid
-/// from the top-right so 5/7-track edits show every active track.
+/// Legacy overlay (V2+) PIP layout rectangles. Kept for API compatibility;
+/// preview no longer composites overlapping tracks as PIP.
 pub fn overlay_pip_rects(
     canvas_w: u32,
     canvas_h: u32,
@@ -443,14 +442,9 @@ pub fn composite_canvas_frame_layers(
         out.blit_scaled_rgb_into(v1_rgb, v1_w, v1_h, fit);
     }
 
-    if !overlays.is_empty() {
-        let dims: Vec<(u32, u32)> = overlays.iter().map(|o| (o.width, o.height)).collect();
-        let rects = overlay_pip_rects(cw, ch, &dims);
-        for (layer, rect) in overlays.iter().zip(rects.into_iter()) {
-            out.blit_scaled_rgb_into(layer.rgb, layer.width, layer.height, rect);
-            out.stroke_rect_1px(rect[0], rect[1], rect[2], rect[3], [245, 158, 11, 255]);
-        }
-    }
+    // Overlapping lower tracks are no longer drawn as PIP: the topmost clip
+    // always fills the canvas. `overlays` is intentionally ignored here.
+    let _ = overlays;
 
     if opts.show_safe_area {
         let safe_x = (cw as f64 * 0.05).round() as u32;
@@ -553,6 +547,37 @@ mod tests {
         assert_eq!(img.height, 1920);
         // Top padding bar stays letterbox background color
         assert_eq!(&img.data[0..4], &[10, 12, 16, 255]);
+    }
+
+    #[test]
+    fn composite_canvas_frame_layers_does_not_draw_overlay_pip() {
+        let rgb = vec![200u8; 320 * 180 * 3];
+        let overlay = vec![20u8; 320 * 180 * 3];
+        let opts = OverlayOptions {
+            canvas: CanvasSpec {
+                width: 320,
+                height: 180,
+            },
+            timecode: "F:00000",
+            show_safe_area: false,
+            show_timecode: false,
+            show_subtitles: false,
+            active_subtitle_text: None,
+            active_branch_badge: None,
+            subtitle_tile: None,
+            v1_transform: None,
+            background_rgb: None,
+        };
+        let with_overlay = composite_canvas_frame(
+            &rgb,
+            320,
+            180,
+            Some((&overlay, 320, 180)),
+            &opts,
+        );
+        let without_overlay = composite_canvas_frame(&rgb, 320, 180, None, &opts);
+        assert_eq!(with_overlay.data, without_overlay.data);
+        assert!(with_overlay.data.chunks_exact(4).all(|px| px[0] == 200));
     }
 
     #[test]

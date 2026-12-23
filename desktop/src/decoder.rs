@@ -1,4 +1,4 @@
-use crate::overlay::{OverlayLayer, OverlayOptions, RgbaImage, composite_canvas_frame, composite_canvas_frame_layers};
+use crate::overlay::{OverlayOptions, RgbaImage, composite_canvas_frame};
 use crate::subtitle_raster::SubtitleRasterCache;
 use crate::{
     PlaybackManifest, PoolAssetEntry, format_timecode, frames_to_seconds, project_canvas,
@@ -913,12 +913,12 @@ impl ProxyDecoderPool {
 }
 
 /// Active video/image clips across every combined (non-subtitle) track,
-/// preferring the primary video track, then overlay, then track order.
+/// ordered from the topmost timeline track (lowest `order`) downward.
 fn active_visual_clips<'a>(
     project: &'a Project,
     timeline_frame: i64,
 ) -> Vec<&'a montacut_ir::model::Clip> {
-    let mut rows: Vec<(&montacut_ir::model::Clip, u8, u32)> = project
+    let mut rows: Vec<(&montacut_ir::model::Clip, u32, u8)> = project
         .timeline
         .clips
         .iter()
@@ -937,12 +937,12 @@ fn active_visual_clips<'a>(
             {
                 return None;
             }
-            let priority = match track.kind {
+            let kind_priority = match track.kind {
                 TrackKind::VideoPrimary => 0,
                 TrackKind::VideoOverlay => 1,
                 _ => 2,
             };
-            Some((c, priority, track.order))
+            Some((c, track.order, kind_priority))
         })
         .collect();
     rows.sort_by(|a, b| {
@@ -952,6 +952,15 @@ fn active_visual_clips<'a>(
             .then(a.0.clip_id.cmp(&b.0.clip_id))
     });
     rows.into_iter().map(|(c, _, _)| c).collect()
+}
+
+/// The single topmost active visual clip shown full-screen in preview.
+/// Lower overlapping tracks are neither decoded nor composited.
+fn active_visual_clip<'a>(
+    project: &'a Project,
+    timeline_frame: i64,
+) -> Option<&'a montacut_ir::model::Clip> {
+    active_visual_clips(project, timeline_frame).into_iter().next()
 }
 
 fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
@@ -1088,8 +1097,8 @@ impl CompositorContext {
         })
     }
 
-    /// Resolves all active visual clips at `timeline_frame`, decodes them in parallel
-    /// (one sequential pipe per track), and composites V1 + every overlay track.
+    /// Resolves the topmost active visual clip at `timeline_frame`, decodes it,
+    /// and composites it full-screen. Lower overlapping tracks are skipped (no PIP).
     pub fn render_timeline_frame(
         &self,
         project: &Project,
@@ -1098,98 +1107,52 @@ impl CompositorContext {
     ) -> Result<(RgbaImage, f64, bool), String> {
         let canvas = project_canvas(project);
         let fps = project.timeline.sequence.fps;
-        let visual_clips = active_visual_clips(project, timeline_frame);
+        let top_clip = active_visual_clip(project, timeline_frame);
 
-        let targets: Vec<(&montacut_ir::model::Clip, String, i64)> = visual_clips
-            .iter()
-            .map(|clip| {
-                let proxy_id = self
-                    .decoders
-                    .proxy_id_for_source(&clip.asset_id)
-                    .ok_or_else(|| {
-                        self.decoders
-                            .registration_error(&clip.asset_id)
-                            .unwrap_or_else(|| {
-                                format!(
-                                    "asset '{}' is not registered for playback (no decodable video file)",
-                                    clip.asset_id
-                                )
-                            })
-                    })?;
-                let source_fps = self
-                    .decoders
-                    .get_spec(&proxy_id)
-                    .map(|spec| spec.fps)
-                    .unwrap_or(fps);
-                let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
-                let effective_frame = if self
-                    .decoders
-                    .get_spec(&proxy_id)
-                    .is_some_and(|spec| spec.is_image)
-                {
-                    0
-                } else {
-                    src_frame
-                };
-                Ok((*clip, proxy_id, effective_frame))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
-
-        let decode_one = |proxy_id: &str, effective_frame: i64| -> Result<(DecodedRgbFrame, f64, bool), String> {
-            if flags.sequential {
-                let (f, ms) = self.decoders.decode_sequential(proxy_id, effective_frame)?;
-                Ok((f, ms, false))
+        let decoded = if let Some(clip) = top_clip {
+            let proxy_id = self
+                .decoders
+                .proxy_id_for_source(&clip.asset_id)
+                .ok_or_else(|| {
+                    self.decoders
+                        .registration_error(&clip.asset_id)
+                        .unwrap_or_else(|| {
+                            format!(
+                                "asset '{}' is not registered for playback (no decodable video file)",
+                                clip.asset_id
+                            )
+                        })
+                })?;
+            let source_fps = self
+                .decoders
+                .get_spec(&proxy_id)
+                .map(|spec| spec.fps)
+                .unwrap_or(fps);
+            let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
+            let effective_frame = if self
+                .decoders
+                .get_spec(&proxy_id)
+                .is_some_and(|spec| spec.is_image)
+            {
+                0
+            } else {
+                src_frame
+            };
+            Some(if flags.sequential {
+                let (f, ms) = self.decoders.decode_sequential(&proxy_id, effective_frame)?;
+                (f, ms, false)
             } else {
                 self.decoders
-                    .decode_scrub(proxy_id, effective_frame, flags.cache_override)
-            }
+                    .decode_scrub(&proxy_id, effective_frame, flags.cache_override)?
+            })
+        } else {
+            None
         };
 
-        let mut decoded: Vec<Result<(DecodedRgbFrame, f64, bool), String>> = Vec::with_capacity(targets.len());
-        // Sequential playback pipes already prefetch frames on background reader
-        // threads, so reading them in order is near-instant and avoids spawning
-        // one OS thread per track per frame. Scrub/random access still decodes in parallel.
-        if targets.len() <= 1 || flags.sequential {
-            for (_, proxy_id, effective_frame) in &targets {
-                decoded.push(decode_one(proxy_id, *effective_frame));
-            }
-        } else {
-            // Parallel decode across active tracks: each track owns an independent
-            // ffmpeg sequential pipe, so waiting on them serially multiplies frame time.
-            let slots: Vec<Mutex<Option<Result<(DecodedRgbFrame, f64, bool), String>>>> =
-                (0..targets.len()).map(|_| Mutex::new(None)).collect();
-            std::thread::scope(|scope| {
-                for (idx, (_, proxy_id, effective_frame)) in targets.iter().enumerate() {
-                    let slot = &slots[idx];
-                    let proxy_id = proxy_id.as_str();
-                    let effective_frame = *effective_frame;
-                    scope.spawn(move || {
-                        let res = decode_one(proxy_id, effective_frame);
-                        if let Ok(mut guard) = slot.lock() {
-                            *guard = Some(res);
-                        }
-                    });
-                }
-            });
-            for slot in slots {
-                let res = slot
-                    .into_inner()
-                    .ok()
-                    .flatten()
-                    .unwrap_or_else(|| Err("parallel decode worker panicked".to_string()));
-                decoded.push(res);
-            }
-        }
-
-        let mut decode_ms = 0.0;
-        let mut cache_hit = false;
-        let mut frames: Vec<DecodedRgbFrame> = Vec::with_capacity(decoded.len());
-        for res in decoded {
-            let (f, ms, hit) = res?;
-            decode_ms += ms;
-            cache_hit |= hit;
-            frames.push(f);
-        }
+        let (decode_ms, cache_hit, v1_frame) = match decoded {
+            Some((f, ms, hit)) => (ms, hit, Some(f)),
+            None => (0.0, false, None),
+        };
 
         let active_sub = project.timeline.subtitles.iter().find(|s| {
             timeline_frame >= s.tl_range.start.num
@@ -1208,8 +1171,6 @@ impl CompositorContext {
             None
         };
         let tc = format_timecode(timeline_frame, fps);
-        let v1 = visual_clips.first().copied();
-        let v1_frame = frames.first();
         let opts = OverlayOptions {
             canvas,
             timecode: &tc,
@@ -1219,7 +1180,7 @@ impl CompositorContext {
             active_subtitle_text: active_sub.map(|s| s.text.as_str()),
             active_branch_badge: flags.active_branch_badge,
             subtitle_tile: self.subtitle_tile.as_ref().or(dynamic_tile.as_deref()),
-            v1_transform: v1.map(|c| &c.transform),
+            v1_transform: top_clip.map(|c| &c.transform),
             background_rgb: if v1_frame.is_none() {
                 Some([0, 0, 0])
             } else {
@@ -1227,23 +1188,8 @@ impl CompositorContext {
             },
         };
 
-        let img = if let Some(f1) = v1_frame {
-            let overlays: Vec<OverlayLayer<'_>> = frames
-                .iter()
-                .skip(1)
-                .map(|f| OverlayLayer {
-                    rgb: f.data.as_slice(),
-                    width: f.width,
-                    height: f.height,
-                })
-                .collect();
-            composite_canvas_frame_layers(
-                &f1.data,
-                f1.width,
-                f1.height,
-                &overlays,
-                &opts,
-            )
+        let img = if let Some(ref f1) = v1_frame {
+            composite_canvas_frame(&f1.data, f1.width, f1.height, None, &opts)
         } else {
             // Empty gap frames render a pure black canvas (overlays still apply).
             let empty_rgb = [0u8, 0, 0];
@@ -1266,16 +1212,16 @@ impl CompositorContext {
             .next()
     }
 
-    /// All active visual tracks' decode targets, used to prewarm every cut pipe.
+    /// The topmost active visual clip's decode target, used to prewarm the next
+    /// cut pipe. Lower overlapping tracks are not prewarmed or decoded.
     pub fn timeline_frame_decode_targets(
         &self,
         project: &Project,
         timeline_frame: i64,
     ) -> Vec<(String, i64)> {
         let fps = project.timeline.sequence.fps;
-        active_visual_clips(project, timeline_frame)
-            .into_iter()
-            .filter_map(|clip| {
+        active_visual_clip(project, timeline_frame)
+            .and_then(|clip| {
                 let proxy_id = self.decoders.proxy_id_for_source(&clip.asset_id)?;
                 let source_fps = self
                     .decoders
@@ -1285,6 +1231,7 @@ impl CompositorContext {
                 let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
                 Some((proxy_id, src_frame))
             })
+            .into_iter()
             .collect()
     }
 }
@@ -2180,6 +2127,89 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+
+    #[test]
+    fn overlapping_preview_renders_only_topmost_track_without_pip() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_no_pip_preview_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let media_root = base.join("media");
+        let write_png = |rel: &str, rgba: [u8; 4]| {
+            let abs = media_root.join(rel);
+            std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+            let file = std::fs::File::create(&abs).unwrap();
+            let mut enc = png::Encoder::new(std::io::BufWriter::new(file), 32, 18);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut writer = enc.write_header().unwrap();
+            writer.write_image_data(&rgba.repeat(32 * 18)).unwrap();
+        };
+        write_png("imported/top_red.png", [220, 30, 30, 255]);
+        write_png("imported/lower_blue.png", [30, 60, 220, 255]);
+
+        let fps30 = Fps { num: 30, den: 1 };
+        let mut project = real_mp4_project("imported/top_red.png", "trk_v1", fps30, 60, 320, 180);
+        project.assets[0].media_kind = MediaKind::Image;
+        project.assets[0].duration = RationalTime::new(60, 30, 1);
+        let mut lower_asset = project.assets[0].clone();
+        lower_asset.asset_id = "ast_lower".into();
+        lower_asset.rel_path = "imported/lower_blue.png".into();
+        project.assets.push(lower_asset);
+        project.timeline.tracks.push(Track {
+            track_id: "trk_v2".into(),
+            kind: TrackKind::VideoOverlay,
+            order: 1,
+            magnetic_mode: false,
+            muted: false,
+            export_enabled: true,
+        });
+        let mut lower_clip = project.timeline.clips[0].clone();
+        lower_clip.clip_id = "clp_lower".into();
+        lower_clip.track_id = "trk_v2".into();
+        lower_clip.asset_id = "ast_lower".into();
+        project.timeline.clips.push(lower_clip);
+
+        let pool = ProxyDecoderPool::empty(false);
+        pool.register_project_assets_with_roots(&project, Some(&media_root), &[]);
+        let compositor = CompositorContext::from_decoders(Arc::new(pool));
+        let flags = PreviewRenderFlags {
+            sequential: false,
+            cache_override: Some(true),
+            show_safe_area: false,
+            show_timecode: false,
+            show_subtitles: false,
+            active_branch_badge: None,
+        };
+        let (frame, _, _) = compositor
+            .render_timeline_frame(&project, 10, flags)
+            .expect("topmost preview frame");
+        assert_eq!((frame.width, frame.height), (320, 180));
+        assert!(
+            frame
+                .data
+                .chunks_exact(4)
+                .all(|px| px[0] > 200 && px[1] < 60 && px[2] < 60),
+            "top red clip must fill the whole preview without a blue PIP"
+        );
+        assert_eq!(compositor.timeline_frame_decode_targets(&project, 10).len(), 1);
+
+        // If the top clip is disabled, the lower clip becomes the full-screen source.
+        project.timeline.clips[0].enabled = false;
+        let (lower_frame, _, _) = compositor
+            .render_timeline_frame(&project, 10, flags)
+            .expect("lower preview frame");
+        assert!(
+            lower_frame
+                .data
+                .chunks_exact(4)
+                .all(|px| px[2] > 200 && px[0] < 60),
+            "disabled top clip must reveal lower blue clip full-screen"
+        );
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn disabled_clip_is_excluded_from_active_visual_clips_for_preview() {

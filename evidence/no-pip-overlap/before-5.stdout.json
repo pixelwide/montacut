@@ -1,0 +1,26 @@
+{
+  "out": "~/cb-work/monta-no-pip-overlap/evidence/no-pip-overlap/before-5.json",
+  "tracks": 5,
+  "drops": 0,
+  "drop_rate_pct": 0,
+  "frame_interval_p95_ms": 33.588,
+  "frame_interval_max_ms": 61.181,
+  "stalls_over_100ms": 0,
+  "decode_ms": {
+    "count": 291,
+    "p50_ms": 0.014,
+    "p95_ms": 0.034,
+    "p99_ms": 0.059,
+    "max_ms": 0.394,
+    "mean_ms": 0.016
+  },
+  "render_ms": {
+    "count": 291,
+    "p50_ms": 4.603,
+    "p95_ms": 8.891,
+    "p99_ms": 10.308,
+    "max_ms": 11.909,
+    "mean_ms": 4.957
+  },
+  "speed_ratio": 0.899
+}
