@@ -1,3 +1,56 @@
+# 몬타컷 미디어 미리보기 분리 검수·병합 보고서 (2026-12-23)
+
+- 작업: 맥2 전용 / 브랜치 `feat/monta-media-preview` / 검수 기준 최신 main `7095c1b` (가이드 누출 수정 `569f4b7`·`1bc3081`·`7095c1b` 반영본)
+- 브랜치 커밋: `f6f7aa9` (미디어 클립 미리보기 구현, 최신 main 위로 rebase) + `ea8dd6c` (분리 검수 수정)
+- 원격 main 반영: 병합·push 결과는 이 문서 하단 "병합·push 결과" 참조
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용
+
+## 1. 분리 검수 결과와 수정 결함
+
+미리보기 재생·정지·클립 전환·편집 이동·동시 재생 1개 제한·썸네일 캐시·GUI/API 동일 개념을 실제 headless 서버 + Chromium(CDP)과 API 실측으로 검수했다. 검수 중 아래 결함을 찾아 같은 브랜치에 수정 커밋 `ea8dd6c`으로 추가했다.
+
+1. **미리보기 정보 캐시 키가 rel_path·시퀀스 fps 변화를 놓침**: `preview_info_cache`가 `asset_id:content_sha256`만 키로 써서 같은 content SHA로 relink(경로 변경)하거나 시퀀스 fps를 바꾸면 `preview_url`/`duration_frames`/`fps`가 낡았다. 키에 `rel_path`·`media_kind`·시퀀스 fps를 포함하고 회귀 테스트를 추가했다.
+2. **썸네일 URL에 content 버전이 없어 브라우저 캐시가 낡음**: 썸네일 파일 캐시는 `<asset_id>_<sha12>.png`인데 URL은 `asset_id`만 있어 `Cache-Control: private, max-age=3600` 동안 내용 교체가 반영되지 않았다. API `thumbnail_url`과 프런트 fallback에 `&v=<sha12>`를 붙이고(서버 파일 캐시 경로는 유지), `buildAssetThumbnailUrl(assetId, version?)` 테스트를 추가했다.
+3. **프로젝트 재로드/자산 교체 시 GUI 미리보기 캐시 stale**: `MediaBin`/`InspectorPanel`이 미리보기 정보를 `asset_id`만으로 캐시해 같은 ID의 내용·경로가 바뀌면 재요청하지 않았다. `asset_id:content_sha256:rel_path` 키(`assetPreviewKey`)로 재요청하고 Inspector effect도 content/path 변화에 반응하게 했다.
+4. **소스 모니터 재생 시작과 호버 미리보기 경합**: 타임라인 재생 중 소스 모니터 재생을 시작하면 타임라인 정지 후 호버 카드가 되살아나 호버 영상이 소스 모니터를 즉시 일시정지시키는 경합이 있었다. 소스 모니터 `onplay`에서 `hoveredAssetId = null`로 호버를 내려 소스 모니터 재생이 우선하도록 했다.
+5. **타임라인 재생 시작 경로 누락**: `HumanCheckDrawer`의 기준 재생 시작과 재생 중 `seekTo` 재시작이 `pauseOtherMediaPreviews(null)`를 거치지 않았다. 두 경로에도 추가해 편집 이동·기준 재생 시 미리보기 오디오가 겹치지 않게 했다.
+6. **서버 정리**: `content_type_for_path`의 중복 `png` arm 제거, 썸네일 임시 파일 read 후 재기록하던 이중 write 제거(원자적 rename).
+
+## 2. 브라우저 실측 (headless 서버 + Chromium CDP, 실제 DOM/미디어 재생)
+
+| 시나리오 | 결과 |
+|---|---|
+| 미디어 카드/썸네일 | 5개 카드, 썸네일 5/5 로드 완료 |
+| 영상 카드 호버 | 호버 `<video data-media-preview>` 재생, `currentTime` 증가, 동시 재생 1개 |
+| 소스 모니터 영상 재생 | 소스 모니터만 재생 1개, 호버 영상 일시정지(중복 0) |
+| 타임라인 재생 시작 | 미리보기 전부 일시정지(재생 0), 타임라인만 재생 |
+| 타임라인 재생 중 편집 이동(눈금자 seek) | 타임라인 재생 유지(F 전진), 미리보기 재생 0 |
+| 타임라인 재생 중 소스 모니터 재생 시작 | 타임라인 정지, 소스 모니터만 재생 1개 |
+| 오디오 자산 선택/재생 | `<audio data-media-preview>`만 재생 1개, 파형·`48.0kHz 스테레오` 표시 |
+| 클립 전환(오디오→다른 영상) | 이전 미리보기 정지·교체, 재생 0에서 새 소스 대기 |
+| 인스펙터 동기화 | `소스 미리보기 · 0:06 · 1920×1080 · 오디오 있음` 일치 |
+
+## 3. API 실측 (`evidence/api-e2e.json`)
+
+- `GET /api/media/preview_info`: 영상 `1920×1080`, `24/1fps`, `has_audio=true`, `48kHz·2ch`, `6.625s`; 오디오 `180.76s`, `48kHz·2ch`, `has_audio=true`; `thumbnail_url`에 `v=<sha12>` 포함.
+- `GET /api/media/thumbnail`: 영상 PNG 73,801 bytes, 첫 요청 `62.98ms` → 두 번째 `2.14ms` 동일 바이트(파일 캐시), 오디오 파형 PNG 2,160 bytes, 캐시 파일 2개 생성.
+- `/media/...` Range `206 Partial Content`, `bytes 0-1023/2482787`, `video/mp4`; 알 수 없는 자산 `404`.
+- GUI는 `preview_info`의 `preview_url`/`thumbnail_url`/메타를 그대로 사용하고 카드·소스 모니터·인스펙터가 같은 `buildAssetPreviewMeta`를 공유한다.
+
+## 4. 전수 테스트·민감정보·디스크 게이트
+
+- `npm run check`: **0 errors**, 기존 경고 10.
+- `npx vitest run src`: **24 files / 155 passed / 0 failed**.
+- `node --test "tests/**/*.test.mjs"`: **6,653 passed / 0 failed**.
+- `npm run test:scripts`: **6,762 passed / 0 failed**.
+- `npm run build:web`: 성공.
+- desktop `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: **60 passed / 0 failed** (lib 43 + platform_seam 7 + range_host 3 + u12_integration 7).
+- engine `cargo test --workspace --locked --offline --manifest-path engine/Cargo.toml`: **176 passed / 0 failed** (55 test binaries/doc-tests).
+- 민감정보 재검사(변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로): **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **27Gi**(≥6Gi). (검수 중 `/Volumes/HDD1`이 32Mi로 가득 차 있어 빌드 캐시만 `/Volumes/montacut-vol/cargo-target`, 런타임 캐시는 `/Volumes/montacut-vol/...`로 지정해 실행; 코드 결함 아님.)
+
+---
+
 # 몬타컷 가이드 누출 게이트 분리 검수·병합 보고서 (2026-12-23)
 
 - 작업: 맥2 전용 / 브랜치 `fix/monta-guide-leak-edit-block` / 기준·병합 대상 main `980508b` (원격 `pixelwide/montacut`)
