@@ -1397,3 +1397,71 @@
 - 브랜치 커밋: `7ef7159` (결함 수정), `1e7f4cd` (출력 내장 오디오 정책 게이트), `cb1d3c8` (보고서)
 - 병합: `fix/monta-preview-audio-video-trackmove`를 `--no-ff`로 main에 병합 → `4bc84ed`
 - push: `git push origin main` → `b961d79..4bc84ed  main -> main` 성공
+
+---
+
+# 몬타컷 언어 선택 기능 1단계 보고서 (2026-12-23, 아스트라37)
+
+- 작업: 맥2 / 작업 위치 `~/cb-work/monta-language-select` / 브랜치 `feat/monta-language-select` / 기준 main `9208a48`
+- 지시: 사장님 2026-12-23 06:56 — 앱 시작 시 언어 선택, 우측 상단 작은 언어 버튼, 선택 언어만 표시하는 단축키 도움말
+- 범위(아스트라37 단계화): **1단계만 구현**. 첫 실행 언어 선택(한국어/English), 우측 상단 언어 변경 버튼, 선택값 영구 저장, 선택 언어만 표시하는 단축키 도움말. 전체 사용자 노출 문자열 전환(2단계)은 이번 단위에서 하지 않고 아래 "남은 범위"에 기록한다.
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용. 게시본 `~/montacut-publish` main은 수정하지 않음.
+- 증거: `evidence/language-select/ui-evidence.json`, 스크린샷 8장(`evidence/language-select/screenshots/`)
+
+## 1. 구현 내용 (1단계)
+
+- `src/lib/i18n.ts`: UI 언어 타입 `ko | en`, 저장 키 `montacut.language.v1`(값은 `ko`/`en`만), 읽기/쓰기/`document.documentElement.lang` 반영. 저장소 접근 불가 시에도 예외 없이 동작.
+- `src/components/LanguageSelect.svelte`: 첫 실행(저장값 없음/알 수 없음) 시 편집기 앞에 표시하는 전용 언어 선택 화면. `한국어`/`English` 두 버튼을 제공하고 선택 즉시 저장 후 편집기로 진입.
+- `src/components/LanguageToggleButton.svelte`: 28×24px의 작은 `KO`/`EN` 버튼. `EditorShell.svelte` 상단 툴바 우측 끝과 `/reference` 상단바에 배치. 클릭할 때마다 한국어↔English 즉시 전환하고 같은 저장 키에 기록.
+- `src/lib/editor/keymapPresets.ts`: 기존 `labelKo`는 유지하고 각 동작에 `labelEn` 추가. 내부 `coreCommandLabel`, action ID, 프리셋/저장 형식은 변경하지 않음.
+- `src/lib/editor/shortcutHelp.ts`: 언어별 그룹/라벨/설명을 제공. 한국어 모드에서는 기존에 섞여 보이던 `Transport(...)`/`DeleteSelected` 같은 영문 코어 명령 식별자를 제거하고 한국어 설명만, English 모드에서는 영문 라벨·설명·그룹만 표시. 미할당 키도 `미할당`/`Unassigned`로 분리. 38개 항목(동작 37 + 도움말 열기) 유지.
+- `src/components/editor/ShortcutHelpOverlay.svelte`: 제목, 부제, 닫기, 검색 placeholder/aria, 탭/전체, 상태 문구, 빈 결과 문구까지 선택 언어로 표시.
+- `src/App.svelte`, `src/components/editor/EditorShell.svelte`: 첫 실행 분기와 언어 상태 전달. 프로젝트 JSON·API·MCP·레시피 저장 형식은 언어 변경의 영향을 받지 않음.
+
+## 2. 전후 실측 (`evidence/language-select/ui-evidence.json`)
+
+| 항목 | 전(기준 main 빌드) | 후(1단계 구현) |
+|---|---|---|
+| 첫 실행 언어 화면 | 없음 | `language-select-screen` 표시, 선택 전 `montacut.language.v1=null` |
+| 우측 상단 언어 버튼 | 없음 | 툴바 우측 끝 28×24px `KO`/`EN`, 헤더 우측 여백 10px 이내 |
+| 첫 선택 저장 | — | English 선택 시 `stored=en`, `document.lang=en`, 첫 실행 화면 재표시 없음 |
+| 재실행 유지 | — | 새로고침 후 `stored=en`, `document.lang=en`, `EN` 버튼 유지, 첫 실행 화면 건너뜀 |
+| 버튼 전환 | — | 클릭 시 `en→ko`, `stored=ko`, `document.lang=ko` |
+| 단축키 도움말 한국어 | 첫 행 `재생 / 일시정지 Transport(LForward/KStop) Space`(한영 혼용) | 첫 행 `재생 / 일시정지 재생하거나 일시정지합니다 Space`, 영문 코어 식별자 없음, 38행 |
+| 단축키 도움말 English | — | 제목 `Shortcut Help`, 첫 행 `Play / Pause Play or pause playback Space`, 38행, 한글 포함 행 0개 |
+
+스크린샷:
+- 전: `evidence/language-select/screenshots/baseline-01-editor-no-language-button.png`, `baseline-02-shortcut-help-mixed-ko-en.png`
+- 후: `after-01-first-run-language-select.png`, `after-02-editor-ko-topbar.png`, `after-03-shortcut-help-ko.png`, `after-04-editor-en-topbar.png`, `after-05-shortcut-help-en.png`, `after-06-reload-persist-en.png`
+
+## 3. 변경 파일
+
+- `src/App.svelte`
+- `src/lib/i18n.ts` (신규), `src/lib/i18n.test.ts` (신규)
+- `src/components/LanguageSelect.svelte` (신규), `src/components/LanguageToggleButton.svelte` (신규)
+- `src/components/editor/EditorShell.svelte`
+- `src/components/editor/ShortcutHelpOverlay.svelte`
+- `src/lib/editor/keymapPresets.ts`
+- `src/lib/editor/shortcutHelp.ts`, `src/lib/editor/shortcutHelp.test.ts`
+- `evidence/language-select/**`
+- `REPORT.md`
+
+## 4. 테스트·게이트
+
+- `npm run check`: **0 errors**, 기존 경고 10.
+- `npx vitest run src` (언어 저장/도움말 현지화 테스트 포함): **25 files / 163 passed / 0 failed**.
+- `npm run test:scripts`: **6,762 passed / 0 failed**.
+- `node --test "tests/**/*.test.mjs"`: **6,653 passed / 0 failed**.
+- `npm run build:web`: 성공.
+- 브라우저 실측(맥2, `montacut_desktop --headless-server` + 현재 `dist/web`): 첫 실행→저장→재실행 유지→버튼 전환→한/영 도움말 38행 확인.
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: `/System/Volumes/Data` 여유 25Gi(≥6Gi).
+
+## 5. 남은 범위 (2단계 — 이번 단위에서 하지 않음)
+
+1단계 완료를 전체 국제화 완료로 보지 않는다. 아래는 아직 한국어 하드코딩이며 2단계에서 키 기반 메시지 카탈로그·누락 검사와 함께 전환해야 한다.
+
+- 미디어 빈/소스 선택, 편집기 셸 툴바·상태 배너, 타임라인·트랙 헤더·컨텍스트 메뉴, 뷰어, 인스펙터, 효과·색감, 후보 검토·사람 확인, 출력 모달·출력 오류, 저장소 설정·프로젝트 열기·충돌 모달·키맵 설정 모달의 사용자 노출 문자열.
+- `/reference` 화면 본문과 `App.svelte`의 저장/오류 메시지, 날짜 `toLocaleString('ko-KR')`, 문서 title/메타.
+- `KeymapSettingsModal.svelte`, `ViewerPanel.svelte` 등에서 `labelKo`/한국어 라벨을 직접 쓰는 지점과 `formatBindingBadge`의 전역 `미할당` 문자열.
+- 전체 사용자 노출 문자열 누락 검사(하드코딩 한국어/영어 잔존 스캔)와 2단계 전수 스크린샷.

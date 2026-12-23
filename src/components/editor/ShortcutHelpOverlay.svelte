@@ -1,23 +1,50 @@
 <script lang="ts">
   import { modalA11y } from '../../lib/editor/modalA11y';
-  import { SHORTCUT_HELP_GROUPS, buildShortcutHelpView } from '../../lib/editor/shortcutHelp';
+  import { buildShortcutHelpView, getShortcutHelpGroups } from '../../lib/editor/shortcutHelp';
   import type { ActionId, KeyBinding } from '../../lib/editor/keymapPresets';
   import type { HostOs } from '../../lib/editor/hostPlatform';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
     open: boolean;
     keymap: Partial<Record<ActionId, KeyBinding | null>>;
     hostOs: HostOs;
+    language?: Language;
     presetLabel?: string;
     onClose: () => void;
   }
 
-  let { open, keymap, hostOs, presetLabel = '', onClose }: Props = $props();
+  let { open, keymap, hostOs, language = 'ko', presetLabel = '', onClose }: Props = $props();
 
   let query = $state('');
   let category = $state<string>('all');
 
-  const view = $derived(buildShortcutHelpView(keymap, hostOs, { query, category }));
+  const view = $derived(buildShortcutHelpView(keymap, hostOs, { query, category, language }));
+  const groups = $derived(getShortcutHelpGroups(language));
+  const modKey = $derived(hostOs === 'macos' ? 'Cmd' : 'Ctrl');
+  const text = $derived(
+    language === 'en'
+      ? {
+          title: 'Shortcut Help',
+          preset: presetLabel ? ` · Current preset ${presetLabel}` : '',
+          close: 'Close (Esc)',
+          searchPlaceholder: 'Search actions or keys (e.g. split, delete, undo, Cmd+B)',
+          searchLabel: 'Search shortcuts',
+          tabsLabel: 'Shortcut categories',
+          all: 'All',
+          empty: 'No matching actions. Try another action name or key combination.',
+        }
+      : {
+          title: '단축키 도움말',
+          preset: presetLabel ? ` · 현재 프리셋 ${presetLabel}` : '',
+          close: '닫기 (Esc)',
+          searchPlaceholder: '동작·키 검색 (예: 분할, 삭제, undo, Cmd+B)',
+          searchLabel: '단축키 검색',
+          tabsLabel: '단축키 분류',
+          all: '전체',
+          empty: '검색 결과가 없습니다. 다른 동작 이름이나 키 조합으로 찾아보세요.',
+        }
+  );
 
   $effect(() => {
     if (open) {
@@ -39,14 +66,20 @@
     >
       <header class="help-head">
         <div>
-          <h3 id="shortcut-help-title">단축키 도움말</h3>
+          <h3 id="shortcut-help-title">{text.title}</h3>
           <p class="help-sub">
-            FCP · CapCut 관습 {presetLabel ? `· 현재 프리셋 ${presetLabel}` : ''}
-            · <kbd>B</kbd> 면도날 · <kbd>{hostOs === 'macos' ? 'Cmd+B' : 'Ctrl+B'}</kbd> 분할
-            · <kbd>Delete</kbd> 리플 삭제 · <kbd>Space</kbd> 재생 · <kbd>J/K/L</kbd> 셔틀 · <kbd>I/O</kbd> 구간
+            {#if language === 'en'}
+              FCP · CapCut conventions{text.preset}
+              · <kbd>B</kbd> razor · <kbd>{modKey}+B</kbd> split
+              · <kbd>Delete</kbd> ripple delete · <kbd>Space</kbd> play · <kbd>J/K/L</kbd> shuttle · <kbd>I/O</kbd> range
+            {:else}
+              FCP · CapCut 관습{text.preset}
+              · <kbd>B</kbd> 면도날 · <kbd>{modKey}+B</kbd> 분할
+              · <kbd>Delete</kbd> 리플 삭제 · <kbd>Space</kbd> 재생 · <kbd>J/K/L</kbd> 셔틀 · <kbd>I/O</kbd> 구간
+            {/if}
           </p>
         </div>
-        <button type="button" class="close-btn" onclick={onClose} data-testid="shortcut-help-close">닫기 (Esc)</button>
+        <button type="button" class="close-btn" onclick={onClose} data-testid="shortcut-help-close">{text.close}</button>
       </header>
 
       <div class="help-controls">
@@ -54,11 +87,11 @@
           type="search"
           class="help-search"
           bind:value={query}
-          placeholder="동작·키 검색 (예: 분할, 삭제, undo, Cmd+B)"
-          aria-label="단축키 검색"
+          placeholder={text.searchPlaceholder}
+          aria-label={text.searchLabel}
           data-testid="shortcut-help-search"
         />
-        <div class="help-tabs" role="tablist" aria-label="단축키 분류">
+        <div class="help-tabs" role="tablist" aria-label={text.tabsLabel}>
           <button
             type="button"
             class="tab-btn"
@@ -67,9 +100,9 @@
             aria-selected={category === 'all'}
             onclick={() => (category = 'all')}
           >
-            전체
+            {text.all}
           </button>
-          {#each SHORTCUT_HELP_GROUPS as group (group.id)}
+          {#each groups as group (group.id)}
             <button
               type="button"
               class="tab-btn"
@@ -85,12 +118,16 @@
       </div>
 
       <div class="help-meta" role="status">
-        {view.matched} / {view.total}개 동작 · 물리 키 기준({hostOs === 'macos' ? 'Cmd' : 'Ctrl'} 표기) · 한글 입력 중에는 Esc로 입력을 빠져나온 뒤 사용
+        {#if language === 'en'}
+          {view.matched} / {view.total} actions · Physical keys ({modKey} labels) · When an IME is active, press Esc to leave composition first
+        {:else}
+          {view.matched} / {view.total}개 동작 · 물리 키 기준({modKey} 표기) · 한글 입력 중에는 Esc로 입력을 빠져나온 뒤 사용
+        {/if}
       </div>
 
       <div class="help-list" data-testid="shortcut-help-list">
         {#if view.groups.length === 0}
-          <p class="help-empty">검색 결과가 없습니다. 다른 동작 이름이나 키 조합으로 찾아보세요.</p>
+          <p class="help-empty">{text.empty}</p>
         {:else}
           {#each view.groups as group (group.id)}
             <section class="help-group">

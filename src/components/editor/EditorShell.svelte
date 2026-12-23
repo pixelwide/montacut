@@ -113,12 +113,16 @@
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
+  import LanguageToggleButton from '../LanguageToggleButton.svelte';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
     onOpenReference: () => void;
+    language: Language;
+    onLanguageChange: (language: Language) => void;
   }
 
-  let { onOpenReference }: Props = $props();
+  let { onOpenReference, language, onLanguageChange }: Props = $props();
 
   let boot = $state<BootstrapResp | null>(null);
   let loadError = $state<string | null>(null);
@@ -1992,6 +1996,10 @@
       {:else}
         <button type="button" class="tbtn" onclick={onOpenReference}>/reference (U01)</button>
       {/if}
+      <LanguageToggleButton
+        {language}
+        onToggle={() => onLanguageChange(language === 'ko' ? 'en' : 'ko')}
+      />
     </div>
   </header>
 
@@ -2283,6 +2291,7 @@
       open={helpOverlayOpen}
       keymap={effectiveKeymap}
       {hostOs}
+      {language}
       presetLabel={PRESET_LABELS[activePreset]}
       onClose={() => {
         helpOverlayOpen = false;
