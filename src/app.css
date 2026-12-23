@@ -19,3 +19,31 @@ textarea:focus-visible {
   border-color: #7d9b84;
   box-shadow: 0 0 0 3px #537e5c33;
 }
+
+/* Neon §0 common visual baseline: neutral dark surfaces + tungsten amber accent. */
+:root {
+  --mc-neutral-950: #0a0c0f;
+  --mc-neutral-900: #101317;
+  --mc-neutral-850: #15191e;
+  --mc-neutral-800: #1b2027;
+  --mc-neutral-700: #252c35;
+  --mc-neutral-600: #323b47;
+  --mc-border: #2e3641;
+  --mc-border-strong: #3d4856;
+  --mc-text: #e9edf2;
+  --mc-text-muted: #9aa5b1;
+  --mc-text-dim: #6f7a87;
+  --mc-tungsten-amber: #f2a33c;
+  --mc-tungsten-amber-hover: #ffb956;
+  --mc-tungsten-amber-press: #d98a24;
+  --mc-tungsten-amber-soft: rgba(242, 163, 60, 0.14);
+  --mc-tungsten-amber-border: rgba(242, 163, 60, 0.45);
+  --mc-ok: #57c98a;
+  --mc-ok-soft: rgba(87, 201, 138, 0.12);
+  --mc-danger: #ef6b6b;
+  --mc-danger-soft: rgba(239, 107, 107, 0.12);
+  --mc-radius-sm: 6px;
+  --mc-radius-md: 10px;
+  --mc-radius-lg: 14px;
+  --mc-shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55);
+}

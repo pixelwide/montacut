@@ -29,7 +29,23 @@ use std::fmt;
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Cooperative render cancellation flag shared by the desktop render host and ffmpeg runner.
+static RENDER_CANCEL: AtomicBool = AtomicBool::new(false);
+
+pub fn request_render_cancel() {
+    RENDER_CANCEL.store(true, Ordering::SeqCst);
+}
+
+pub fn clear_render_cancel() {
+    RENDER_CANCEL.store(false, Ordering::SeqCst);
+}
+
+pub fn render_cancel_requested() -> bool {
+    RENDER_CANCEL.load(Ordering::SeqCst)
+}
 
 /// Crate version for recipe metadata and smoke verification.
 pub fn crate_version() -> &'static str {
@@ -284,13 +300,57 @@ pub fn commit_temp_file(tmp_path: &Path, target: &Path) -> Result<(), MediaError
 /// Runs an external tool (`ffmpeg` or `ffprobe`) with explicit argument list (no shell).
 pub(crate) fn run_tool(tool: &str, args: &[&str]) -> Result<std::process::Output, MediaError> {
     let bin = path_escape::resolve_tool_bin(tool);
-    let output = Command::new(&bin).args(args).output().map_err(|e| {
-        if e.kind() == std::io::ErrorKind::NotFound {
-            MediaError::ToolMissing(tool.to_string())
-        } else {
-            MediaError::Io(format!("spawn {tool}: {e}"))
+    let mut child = Command::new(&bin)
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::NotFound {
+                MediaError::ToolMissing(tool.to_string())
+            } else {
+                MediaError::Io(format!("spawn {tool}: {e}"))
+            }
+        })?;
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+    let stdout_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stdout_pipe {
+            let _ = std::io::Read::read_to_end(&mut pipe, &mut buf);
         }
-    })?;
+        buf
+    });
+    let stderr_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stderr_pipe {
+            let _ = std::io::Read::read_to_end(&mut pipe, &mut buf);
+        }
+        buf
+    });
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) => {
+                if render_cancel_requested() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let _ = stdout_thread.join();
+                    let _ = stderr_thread.join();
+                    return Err(MediaError::Io("render cancelled".into()));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            Err(e) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(MediaError::Io(format!("wait {tool}: {e}")));
+            }
+        }
+    };
+    let stdout = stdout_thread.join().unwrap_or_default();
+    let stderr = stderr_thread.join().unwrap_or_default();
+    let output = std::process::Output { status, stdout, stderr };
     if !output.status.success() {
         return Err(MediaError::ToolFailed {
             tool: tool.to_string(),

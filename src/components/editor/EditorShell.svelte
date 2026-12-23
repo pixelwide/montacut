@@ -2305,6 +2305,7 @@
       preRenderGate={boot.pre_render_gate}
       defaultOutDir={boot.out_dir ?? ''}
       projectId={boot.project.project_id}
+      projectFps={Math.round(boot.fps_float || 30)}
       sequenceKind={boot.project.timeline.sequence.kind}
       clips={boot.project.timeline.clips}
       subtitleCount={boot.project.timeline.subtitles.length}

@@ -586,6 +586,9 @@ fn execute_render(
     options: RenderOptions,
     effect_plan: Option<&EffectRenderPlan>,
 ) -> Result<RenderArtifact, MediaError> {
+    if crate::render_cancel_requested() {
+        return Err(MediaError::Io("render cancelled".into()));
+    }
     let plan = build_render_plan(project, recipe, media_root, options.compare_mode)?;
     let scripts = compile_scripts(&plan, media_root, effect_plan)?;
     let hw_backend = match options.compare_mode {
@@ -673,6 +676,10 @@ fn execute_render(
     if let Err(e) = run_tool("ffmpeg", &wav_refs) {
         cleanup();
         return Err(e);
+    }
+    if crate::render_cancel_requested() {
+        cleanup();
+        return Err(MediaError::Io("render cancelled".into()));
     }
 
     // Step B: render MP4 combining video filter graph `[vout]` with finalized lossless WAV audio input.
@@ -784,12 +791,12 @@ fn execute_render(
     // Export settings (fps/bitrate/container) when a plan is present;
     // canonical bitexact defaults otherwise.
     match effect_plan {
-        Some(ep) if ep.format != "gif" => {
+        Some(ep) => {
             for arg in &ep.encode_args {
                 mp4_args.push(arg.clone());
             }
         }
-        _ => {
+        None => {
             mp4_args.extend([
                 "-movflags".into(),
                 "+faststart".into(),
@@ -804,6 +811,10 @@ fn execute_render(
     if let Err(e) = run_tool("ffmpeg", &mp4_refs) {
         cleanup();
         return Err(e);
+    }
+    if crate::render_cancel_requested() {
+        cleanup();
+        return Err(MediaError::Io("render cancelled".into()));
     }
 
     // Check outputs are non-empty and sources did not mutate mid-render.
