@@ -2692,4 +2692,4 @@
 
 ## 7. 병합·push
 
-- 검증 완료 후 `perf/monta-overlap-proxy`를 `main`에 병합하고 `origin/main`에 push한다(추가 승인 없음).
+- 검증 완료 후 `perf/monta-overlap-proxy`(커밋 `c65713d`)를 `main`에 merge commit `205bfd4`로 병합하고 `origin/main`에 push 완료(`d94868e..205bfd4 main -> main`, push 직후 `origin/main` = `205bfd47c9cf54ee37e0a9ae90bd013b2c105e1f`).
