@@ -64,6 +64,10 @@
   let exportFps = $state(30);
   let exportBitrate = $state(16);
   const exportDims = $derived(exportDimensions(exportAspect, exportBase));
+  const hasClips = $derived(clips.length > 0);
+  const exportReady = $derived(preRenderGate.ok && hasClips);
+  const gateStateLabel = $derived(preRenderGate.ok ? 'PASS' : 'BLOCKED');
+  const gateState = $derived(hasClips ? gateStateLabel : 'EMPTY');
 
   let running = $state(false);
   let cancelRequested = $state(false);
@@ -133,7 +137,7 @@
   });
 
   async function runLocalRender() {
-    if (running || !preRenderGate.ok) return;
+    if (running || !exportReady) return;
     running = true;
     cancelRequested = false;
     cancelBusy = false;
@@ -304,9 +308,11 @@
           ? '출력 실패'
           : renderState === 'cancelled'
             ? '출력 취소'
-            : preRenderGate.ok
-              ? '출력 준비 완료'
-              : '출력 차단',
+            : !hasClips
+              ? '클립 없음'
+              : preRenderGate.ok
+                ? '출력 준비 완료'
+                : '출력 차단',
   );
   const stateTone = $derived(
     renderState === 'success'
@@ -317,9 +323,11 @@
           ? 'muted'
           : renderState === 'running'
             ? 'amber'
-            : preRenderGate.ok
-              ? 'ok'
-              : 'danger',
+            : !hasClips
+              ? 'muted'
+              : preRenderGate.ok
+                ? 'ok'
+                : 'danger',
   );
   const outputFileName = $derived(result?.run_a_mp4 ? result.run_a_mp4.split('/').pop() ?? result.run_a_mp4 : '');
 </script>
@@ -359,11 +367,11 @@
         {/if}
 
         {#if renderState !== 'success'}
-        <section class="gate-box" class:blocked={!preRenderGate.ok} data-gate-state={preRenderGate.ok ? 'PASS' : 'BLOCKED'}>
+        <section class="gate-box" class:blocked={!exportReady} data-gate-state={gateState}>
           <div class="gate-title">
             <span class="gate-dot"></span>
-            <strong>{preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}</strong>
-            <span class="gate-note">{preRenderGate.ok ? '모든 사전 검사를 통과했습니다.' : preRenderGate.note}</span>
+            <strong>{!hasClips ? '클립 없음' : preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}</strong>
+            <span class="gate-note">{!hasClips ? '타임라인에 클립이 없어 출력할 수 없습니다.' : preRenderGate.ok ? '모든 사전 검사를 통과했습니다.' : preRenderGate.note}</span>
           </div>
           {#if preRenderGate.diagnostics.length > 0}
             <ul class="diag-list">
@@ -646,8 +654,8 @@
           </section>
         {/if}
 
-        {#if !preRenderGate.ok && renderState === 'idle'}
-          <div class="block-hint">Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.</div>
+        {#if !exportReady && renderState === 'idle'}
+          <div class="block-hint">{!hasClips ? '타임라인에 클립이 없어 출력할 수 없습니다.' : 'Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.'}</div>
         {/if}
       </div>
 
@@ -670,14 +678,14 @@
               type="button"
               class="primary-btn"
               onclick={runLocalRender}
-              disabled={!preRenderGate.ok}
+              disabled={!exportReady}
               data-testid="export-retry-btn"
             >다시 시도</button>
           {:else}
             <button
               type="button"
               class="primary-btn"
-              disabled={!preRenderGate.ok || running}
+              disabled={!exportReady || running}
               onclick={runLocalRender}
               data-testid="run-local-render-btn"
             >{renderState === 'success' ? '다시 출력' : '출력 실행'}</button>

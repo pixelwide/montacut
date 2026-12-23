@@ -63,6 +63,10 @@ test('ExportModal implements Neon §1 frame, hierarchy, states and post actions'
   assert.match(modal, /range_start_frame/);
   assert.match(modal, /range_end_frame/);
   assert.match(modal, /preRenderGate\.ok \? 'PASS' : 'BLOCKED'/);
+  // B-05 integrated: an empty timeline disables output with a consistent '클립 없음' notice.
+  assert.match(modal, /const hasClips = \$derived\(clips\.length > 0\)/);
+  assert.match(modal, /!hasClips \? '클립 없음'/);
+  assert.match(modal, /타임라인에 클립이 없어 출력할 수 없습니다/);
   assert.ok(modal.includes('출력 준비 완료'));
   assert.ok(modal.includes('표준 품질 (medium)'));
 });
