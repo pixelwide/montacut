@@ -10,7 +10,7 @@
 - 웹 빌드: `dist/web/index.html` SHA-256 `d535e3c2a86a11c459a23300dd787b6aaf49748ca8340c0e67f64921f49bc7b9`
 - 테스트 소재: `~/cb-work/monta-integrated-complete`의 `project-main.json`과 `media/`를 작업 실행 폴더에 복사해 사용. MV 원본 수정 없음.
 - 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p26`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`
-- 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 20Gi, 종료 시 19Gi(≥6Gi). `/Volumes/montacut-vol`은 테스트 중 부족해져 `cargo-target/debug` 정리 후 8.4Gi 확보.
+- 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 20Gi, 종료 시 17Gi(≥6Gi). `/Volumes/montacut-vol`은 테스트 중 부족해져 `cargo-target/debug` 정리 후 8.4Gi 확보.
 
 ## 1. 재현(수정 전) — `evidence/timeline-bottom-seek/before-verification.json`
 
