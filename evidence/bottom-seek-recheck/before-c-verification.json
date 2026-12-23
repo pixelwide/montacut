@@ -1,0 +1,182 @@
+{
+  "generatedAt": "2026-12-23T14:33:30.047Z",
+  "phase": "before-c",
+  "baseCommit": "d94868e2c7ccbe6feb7d75d6bdd3d789a40c4c43",
+  "build": {
+    "binaryPath": "~/monta-target-d948/release/montacut_desktop",
+    "binarySha256": "68c36ef9dcc15af8b96183a9bfc685716b0f08d07b5c49630896188716c41ea5",
+    "distDir": "~/montacut-publish/dist/web",
+    "webIndexSha256": "c33294b28d06c7346c002379bd7be9771d4dfb4eff09784d615f41fa7aa80a1b"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "clickCases": [
+      {
+        "name": "bottom-left-15f",
+        "x": 220,
+        "y": 822.4375,
+        "expect": 15,
+        "playhead": 12,
+        "range": null,
+        "exact": false
+      },
+      {
+        "name": "bottom-middle-75f",
+        "x": 340,
+        "y": 822.4375,
+        "expect": 75,
+        "playhead": 75,
+        "range": null,
+        "exact": true
+      },
+      {
+        "name": "bottom-right-145f",
+        "x": 480,
+        "y": 822.4375,
+        "expect": 145,
+        "playhead": 142,
+        "range": null,
+        "exact": false
+      },
+      {
+        "name": "bottom-screen-right-150f",
+        "x": 1400,
+        "y": 822.4375,
+        "expect": 150,
+        "playhead": 150,
+        "range": null,
+        "exact": true
+      },
+      {
+        "name": "clip-below-rail-55f",
+        "x": 300,
+        "y": 590.875,
+        "expect": 55,
+        "playhead": 55,
+        "range": null,
+        "exact": true
+      },
+      {
+        "name": "bottom-under-clip-55f",
+        "x": 300,
+        "y": 822.4375,
+        "expect": 55,
+        "playhead": 55,
+        "range": null,
+        "exact": true
+      },
+      {
+        "name": "lane-empty-right-150f",
+        "x": 680,
+        "y": 564.875,
+        "expect": 150,
+        "playhead": 150,
+        "range": null,
+        "exact": true
+      }
+    ],
+    "allClicksExact": false,
+    "snapNearClick": {
+      "from": 30,
+      "target": 33,
+      "playhead": 30,
+      "range": null,
+      "exact": false
+    },
+    "jitterClick": {
+      "fromPlayhead": 75,
+      "target": 30,
+      "jitterPx": 3,
+      "playhead": 75,
+      "range": "F:30 → F:32 (2f · 0.08s)",
+      "pass": false
+    },
+    "playingClick": {
+      "playing": true,
+      "playhead": 80,
+      "range": null,
+      "keptPlaying": true
+    },
+    "rangeDrag": {
+      "playhead": 30,
+      "rangeStart": "F:30",
+      "rangeEnd": "F:60",
+      "range": "F:30 → F:60 (30f · 1.25s)",
+      "pass": true
+    },
+    "playheadLine": {
+      "cssWidth": "2px",
+      "rectWidth": 2,
+      "left": 340,
+      "playhead": 75
+    }
+  },
+  "shots": [
+    {
+      "file": "before-c-01-main-loaded.png",
+      "bytes": 164583,
+      "sha256": "25ef651cbbb4ad8a88728aae9a41ffa78a8a32dab52897cc4301ad752767aa36",
+      "note": "메인 편집기 로드",
+      "capturedAt": "2026-12-23T14:33:37.950Z"
+    },
+    {
+      "file": "before-c-02-bottom-left-15f.png",
+      "bytes": 332839,
+      "sha256": "1c84fc3c1eefd2f731df3009515255d31a745d0c17ffe16923bd03611ec24589",
+      "note": "하단 왼쪽 클릭 -> 15f",
+      "capturedAt": "2026-12-23T14:33:38.459Z"
+    },
+    {
+      "file": "before-c-03-bottom-middle-75f.png",
+      "bytes": 342259,
+      "sha256": "7f98380faea4569760ee848fce8cd2bc664972e36ad92c1dd96de63e7986010d",
+      "note": "하단 가운데 클릭 -> 75f",
+      "capturedAt": "2026-12-23T14:33:38.944Z"
+    },
+    {
+      "file": "before-c-04-bottom-right-145f.png",
+      "bytes": 191089,
+      "sha256": "845f5ff3392d3124a6b898c6146ce9ab714b5108b1a8f813a31757998bf21567",
+      "note": "하단 오른쪽 클릭 -> 145f",
+      "capturedAt": "2026-12-23T14:33:39.398Z"
+    },
+    {
+      "file": "before-c-05-clip-below-55f.png",
+      "bytes": 343597,
+      "sha256": "0d94683db99cbe1ac14dee247e536f1328fec65ccae4964daa89a509e882a392",
+      "note": "클립 아래 빈 공간(레일) 클릭 -> 55f",
+      "capturedAt": "2026-12-23T14:33:40.241Z"
+    },
+    {
+      "file": "before-c-06-snap-near-33f.png",
+      "bytes": 346035,
+      "sha256": "bc316511a9e4b85b1f696ddae4fa9cd3e8080dfc5ab06d33ceb7700599db5583",
+      "note": "현재 플레이헤드 근처 33f 클릭 -> 33f 정확 이동",
+      "capturedAt": "2026-12-23T14:33:41.756Z"
+    },
+    {
+      "file": "before-c-07-jitter-3px-seek-30f.png",
+      "bytes": 354948,
+      "sha256": "4124e6cae698c6b518aae2dc08fd4d750f1f8e98f4e8033995b0721c87600307",
+      "note": "3px 지터 클릭도 구간 선택이 아니라 30f seek",
+      "capturedAt": "2026-12-23T14:33:42.614Z"
+    },
+    {
+      "file": "before-c-08-playing-click-keeps-play.png",
+      "bytes": 342254,
+      "sha256": "707816c4d2de61f259daa090f5524237353693e6313a6d2f073caea9cf3d3582",
+      "note": "재생 중 하단 클릭 -> 75f 이동 후 재생 유지",
+      "capturedAt": "2026-12-23T14:33:43.595Z"
+    },
+    {
+      "file": "before-c-09-bottom-drag-range.png",
+      "bytes": 357530,
+      "sha256": "9dc466249ec253d584cfe9f7e01ef132f5022d37fcfbafc4246f6c48a23fdf1a",
+      "note": "하단 드래그 -> 구간 30f~60f 선택, 플레이헤드 30f 유지",
+      "capturedAt": "2026-12-23T14:33:44.759Z"
+    }
+  ]
+}

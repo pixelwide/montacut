@@ -31,10 +31,10 @@ describe('timelineMath', () => {
     expect(isTimelineClick(100, 97)).toBe(true);
     expect(isTimelineClick(100, 104)).toBe(false);
     expect(isTimelineClick(100, 96)).toBe(false);
-    // Range selection drag uses its existing tighter 2px threshold.
-    expect(isTimelineClick(100, 102, 2)).toBe(true);
-    expect(isTimelineClick(100, 98, 2)).toBe(true);
-    expect(isTimelineClick(100, 103, 2)).toBe(false);
+    // Range selection drag tolerates small click jitter (5px) before becoming a drag.
+    expect(isTimelineClick(100, 105, 5)).toBe(true);
+    expect(isTimelineClick(100, 95, 5)).toBe(true);
+    expect(isTimelineClick(100, 106, 5)).toBe(false);
   });
 
   it('selects waveform LOD monotonically across zoom thresholds', () => {

@@ -2693,3 +2693,96 @@
 ## 7. 병합·push
 
 - 검증 완료 후 `perf/monta-overlap-proxy`(커밋 `c65713d`)를 `main`에 merge commit `205bfd4`로 병합하고 `origin/main`에 push 완료(`d94868e..205bfd4 main -> main`, push 직후 `origin/main` = `205bfd47c9cf54ee37e0a9ae90bd013b2c105e1f`).
+---
+
+# 몬타컷 소스 트랙 편집창 하단 클릭 seek 재확인·수정 + 편집 라인 1px (2026-12-23 21:20 KST)
+
+- 작업 위치: `~/cb-work/monta-bottom-seek-recheck/repo`
+- 기준 main: `852bc664911761e5f824b528edcac06561812ced` (원 착수 기준 `d94868e`; 이후 병합된 클립 겹침 최적화·자동 프록시 `205bfd4`/`852bc66` 위로 rebase)
+- 브랜치: `feat/monta-bottom-seek-recheck`
+- 검증 빌드: `dist/web/index.html` SHA-256 `13341c623e327b74d7a721c5e6a6ff2abcc5265ddd6fa6083b223db11760ca4c`; 데스크톱 release 바이너리 `~/monta-target-d948/release/montacut_desktop` SHA-256 `68c36ef9dcc15af8b96183a9bfc685716b0f08d07b5c49630896188716c41ea5` (Rust 변경 없음, 프론트엔드만 재빌드)
+- 증거: `evidence/bottom-seek-recheck/**` (실제 WKWebView 스냅샷 + 동일 앱 UI Chrome 실측 JSON/스크린샷/픽셀 측정)
+
+## 1. 재현·원인
+
+하단 빈 영역(`data-testid="timeline-bottom-space"`), 트랙 레일(`range-rail`), 클립 아래 빈 공간 모두 `elementsFromPoint`상 최상위 클릭 대상임을 실제 WKWebView에서 확인했다(레이어 가림 없음). 실제 앱에서 안 먹는 원인은 클릭 핸들러 범위가 아니라 **클릭 seek가 스냅된 프레임을 사용**하고 **구간 드래그 클릭 임계값이 2px로 너무 좁아** 클릭이 구간 선택으로 바뀌는 것이었다.
+
+1. **스냅된 프레임으로 seek**: 클릭 seek가 `finished.anchorFrame`(스냅 적용값)을 사용해 클립 경계·현재 플레이헤드 근처 클릭이 클릭 위치로 가지 않았다.
+   - 하단 왼쪽 15f 클릭 → 클립 시작 12f로 스냅(플레이헤드 12f)
+   - 하단 오른쪽 145f 클릭 → 클립 끝 142f로 스냅(플레이헤드 142f)
+   - 현재 플레이헤드 30f 근처 33f 클릭 → 재생헤드 자체 스냅으로 30f 유지(안 움직이는 것처럼 보임)
+2. **2px 드래그 임계값**: 클릭 중 3px 지터만 있어도 구간 드래그로 판정되어 seek가 실행되지 않고 1~2프레임 구간만 선택되었다.
+   - 75f에서 하단 30f 지점을 3px 지터로 클릭 → 플레이헤드 75f 유지, 구간 `F:30 → F:32` 생성
+3. **편집 라인 두께**: `.playhead-line`이 `width: 2px`였고 소수점 left 좌표로 2픽셀 붉은 선이 그려졌다.
+
+## 2. 수정 내용
+
+- `src/components/editor/TimelineDom.svelte`
+  - 클릭(구간 드래그 아님) seek는 스냅값 대신 **누른 지점의 원시 프레임**(`laneFrameFromClientX(finished.startX)`)으로 이동한다.
+  - 구간 선택 클릭 판정 임계값을 2px → **5px**로 늘리고, pointerup 좌표가 시작점 5px 이내면 중간 pointermove가 있어도 클릭으로 처리해 seek + 구간 해제한다. 5px 초과 드래그는 기존대로 구간 선택만 하고 seek하지 않는다.
+  - `.playhead-line`을 `width: 1px`로 줄이고 `left`를 정수 픽셀로 반올림해 1px로 선명하게 그린다. `data-testid="playhead-line"`·`data-frame` 추가.
+- `tests/timeline-click-seek.test.mjs`, `tests/monta-timeline-bottom-seek-gap-razor.test.mjs`, `src/lib/editor/timelineMath.test.ts`: 원시 프레임 클릭 seek, 5px 지터 허용, 1px 편집 라인 회귀 테스트로 정합.
+
+## 3. 클릭 위치별 전후 실측 (24fps, 48px/s, 1480×920)
+
+동일 빌드·동일 프로젝트로 전(기준 main `d94868e` dist)과 후(수정 dist)를 실측했다.
+
+| 클릭 위치 | 목표 프레임 | 전 플레이헤드 | 후 플레이헤드 | 결과 |
+|---|---:|---:|---:|---|
+| 트랙 하단 왼쪽 | 15f | 12f (클립 시작 스냅) | **15f** | 정확 |
+| 트랙 하단 가운데 | 75f | 75f | **75f** | 정확 |
+| 트랙 하단 오른쪽 | 145f | 142f (클립 끝 스냅) | **145f** | 정확 |
+| 하단 화면 오른쪽 끝 | 150f | 150f | **150f** | 정확 |
+| 클립 아래 빈 공간(레일) | 55f | 55f | **55f** | 정확 |
+| 클립 아래 하단 여백 | 55f | 55f | **55f** | 정확 |
+| 클립 오른쪽 빈 레인 | 150f | 150f | **150f** | 정확 |
+| 재생헤드 근처(30f→33f) | 33f | 30f (자기 스냅) | **33f** | 정확 |
+| 3px 지터 클릭(75f→30f) | 30f | 75f 유지 + 구간 F30~F32 | **30f, 구간 없음** | 정확 |
+| 재생 중 하단 클릭 | 75f | 80f, 재생 유지 | **80f, 재생 유지** | 유지 |
+| 하단 구간 드래그(30→60f) | 플레이헤드 30f 유지 | 30f, `F:30 → F:60` | **30f, `F:30 → F:60`** | 드래그 유지 |
+
+- 전 실측 JSON: `evidence/bottom-seek-recheck/before-c-verification.json`
+- 후 실측 JSON: `evidence/bottom-seek-recheck/after-verification.json`
+- 실제 WKWebView 재현(전): `before-02-snap-near-33f-stays-30f.png`(33f 클릭 후 30f 유지), `before-03-jitter-3px-range-instead-of-seek.png`(3px 지터 후 75f 유지·구간 선택)
+
+## 4. 편집 라인 두께 전후 실측
+
+`#f43f5e` 붉은 픽셀을 y=500/550/700/800 행에서 카운트했다.
+
+| 구분 | 전 | 후 |
+|---|---:|---:|
+| CSS `width` | 2px | **1px** |
+| Chrome 스크린샷 붉은 픽셀 폭 | 2px (전 y=500·550·700·800) | **1px (후 y=500·550·700·800)** |
+| 실제 WKWebView 스냅샷 붉은 픽셀 폭 | 2px (`before-01-main-30f.png`) | **1px (`after-real-playhead-145f.png`)** |
+
+- 픽셀 측정 원본: `evidence/bottom-seek-recheck/playhead-width-measurement.json`
+- 전 스크린샷: `before-01-main-30f.png`, `before-c-03-bottom-middle-75f.png`
+- 후 스크린샷: `after-real-playhead-145f.png`, `after-03-bottom-middle-75f.png`
+
+## 5. 전후 스크린샷 목록 (`evidence/bottom-seek-recheck/`)
+
+- 전(실제 WKWebView): `before-01-main-30f.png`, `before-02-snap-near-33f-stays-30f.png`, `before-03-jitter-3px-range-instead-of-seek.png`
+- 전(동일 앱 UI Chrome): `before-c-02-bottom-left-15f.png`, `before-c-03-bottom-middle-75f.png`, `before-c-04-bottom-right-145f.png`, `before-c-06-snap-near-33f.png`, `before-c-07-jitter-3px-seek-30f.png`
+- 후: `after-01-main-loaded.png`, `after-02-bottom-left-15f.png`, `after-03-bottom-middle-75f.png`, `after-04-bottom-right-145f.png`, `after-05-clip-below-55f.png`, `after-06-snap-near-33f.png`, `after-07-jitter-3px-seek-30f.png`, `after-08-playing-click-keeps-play.png`, `after-09-bottom-drag-range.png`, `after-real-playhead-145f.png`
+
+## 6. 변경 파일
+
+- `src/components/editor/TimelineDom.svelte`
+- `src/lib/editor/timelineMath.test.ts`
+- `tests/timeline-click-seek.test.mjs`
+- `tests/monta-timeline-bottom-seek-gap-razor.test.mjs`
+- `evidence/bottom-seek-recheck/**`, `REPORT.md`
+
+## 7. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors**, 기존 경고 10.
+- `npx vitest run src`: **26 files / 167 passed / 0 failed**.
+- `node --test "tests/**/*.test.mjs"`: **6,680 passed / 0 failed**.
+- `MONTACUT_DESKTOP_BIN=~/monta-target-d948/release/montacut_desktop npm run test:scripts`: **6,762 passed / 0 failed**.
+- `npm run build:web`: 성공.
+- desktop `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **66 passed / 0 failed** (lib 49 + platform_seam 7 + range_host 3 + u12_integration 7).
+- engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline`: **183 passed / 0 failed** (56 test-result lines, doc-tests 포함).
+- 민감정보 검사: 변경/추가 소스·증거 JSON/스크립트에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: `/System/Volumes/Data` 여유 19Gi(≥6Gi).
+- MV 원본 수정 없음(테스트 소재는 `~/cb-work/monta-integrated-complete` 복사본만 사용).
+- 분리 검수: 최신 main(`852bc66`) 위 rebase 후 diff를 테스트와 별도로 재검토했다. 변경은 `TimelineDom.svelte` 클릭 판정·1px 선 스타일과 회귀 테스트뿐이며, 드래그(>5px) 구간 선택은 기존 `onRangeChange` 경로만 타고 seek하지 않음, 재생 중 seek는 기존 `seekTo`가 stop→play로 재생을 유지함, `elementsFromPoint`로 하단·레일 가림 없음, 신규 비밀·인증정보 0건을 확인했다. rebase 후 웹 재빌드와 전수 테스트·실측을 다시 실행해 모두 PASS했다.
