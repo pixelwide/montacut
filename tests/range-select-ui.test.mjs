@@ -9,21 +9,22 @@ const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 test('timeline track area supports range drag, highlight, frame labels, and edit toolbar', () => {
   const tl = read('src/components/editor/TimelineDom.svelte');
+  const status = read('src/components/editor/EditorStatusBar.svelte');
   assert.match(tl, /startRangeDrag/);
   assert.match(tl, /data-testid="timeline-range-selection"/);
   assert.match(tl, /data-testid="range-start-frame"/);
   assert.match(tl, /data-testid="range-end-frame"/);
   assert.match(tl, /range-rail-\$\{track\.track_id\}/);
-  assert.match(tl, /data-testid="range-toolbar"/);
-  assert.match(tl, /data-testid="range-split-btn"/);
-  assert.match(tl, /data-testid="range-delete-btn"/);
-  assert.match(tl, /data-testid="range-ripple-delete-btn"/);
-  assert.match(tl, /data-testid="range-copy-btn"/);
-  assert.match(tl, /data-testid="range-paste-btn"/);
-  assert.match(tl, /data-testid="range-speed-input"/);
-  assert.match(tl, /data-testid="range-volume-input"/);
-  assert.match(tl, /data-testid="range-style-select"/);
-  assert.match(tl, /data-testid="range-export-btn"/);
+  assert.match(status, /data-testid="range-toolbar"/);
+  assert.match(status, /data-testid="range-split-btn"/);
+  assert.match(status, /data-testid="range-delete-btn"/);
+  assert.match(status, /data-testid="range-ripple-delete-btn"/);
+  assert.match(status, /data-testid="range-copy-btn"/);
+  assert.match(status, /data-testid="range-paste-btn"/);
+  assert.match(status, /data-testid="range-speed-input"/);
+  assert.match(status, /data-testid="range-volume-input"/);
+  assert.match(status, /data-testid="range-style-select"/);
+  assert.match(status, /data-testid="range-export-btn"/);
   assert.match(tl, /nudgeRange\(effectiveRange/);
 });
 

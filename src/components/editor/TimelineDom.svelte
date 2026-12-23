@@ -23,7 +23,6 @@
   import type { ActionId, KeyBinding } from '../../lib/editor/keymapPresets';
   import { buildTimelineCandidateOverlayModel } from '../../lib/editor/u10Review';
   import {
-    formatRangeLabel,
     nudgeRange,
     resolveRangeDrag,
     type RangeFrames,
@@ -123,9 +122,8 @@
     onSoundAlign?: (clipIds: string[]) => void;
     onReplaceSelected?: (clipIds?: string[]) => void;
     rangeSelection?: RangeFrames | null;
-    rangeClipboardAvailable?: boolean;
     onRangeChange?: (range: RangeFrames | null) => void;
-    onRangeAction?: (action: string, payload?: unknown) => void;
+    onEffectiveRangeChange?: (range: RangeFrames | null) => void;
     keymap?: Partial<Record<ActionId, KeyBinding | null>>;
     hostOs?: HostOs;
     onSplitAtPlayhead?: () => void;
@@ -165,9 +163,8 @@
     onSoundAlign,
     onReplaceSelected,
     rangeSelection = null,
-    rangeClipboardAvailable = false,
     onRangeChange = () => {},
-    onRangeAction = () => {},
+    onEffectiveRangeChange = () => {},
     keymap = {},
     hostOs: hostOsProp,
     onSplitAtPlayhead,
@@ -271,10 +268,6 @@
     startX: number;
     fromRuler: boolean;
   } | null>(null);
-  let rangeSpeed = $state(1);
-  let rangeVolumeDb = $state(0);
-  let rangeStyle = $state('필름');
-  let rangeStyleStrength = $state(0.7);
 
   $effect(() => {
     if (toolMode !== 'razor' && razorHoverFrame !== null) {
@@ -295,6 +288,9 @@
       });
     }
     return rangeSelection;
+  });
+  $effect(() => {
+    onEffectiveRangeChange(effectiveRange);
   });
   const currentLod = $derived(selectWaveformLod(pxPerSec));
   const sortedTracks = $derived(
@@ -1141,168 +1137,128 @@
 
 <section class="timeline-shell" data-testid="timeline-panel" data-tool-mode={toolMode}>
   <div class="tl-toolbar" data-testid="timeline-toolbar">
-    {#if effectiveRange}
-      <div class="range-bar" data-testid="range-toolbar" role="toolbar" aria-label="선택 구간 편집">
-        <span class="range-summary" data-testid="range-summary">
-          {formatRangeLabel(effectiveRange, fps)}
-        </span>
-        <div class="tool-group">
-          <button type="button" class="tbtn" data-testid="range-split-btn" onclick={() => onRangeAction('split')}>분할</button>
-          <button type="button" class="tbtn" data-testid="range-delete-btn" onclick={() => onRangeAction('delete', { ripple: false })}>삭제(갭)</button>
-          <button type="button" class="tbtn" data-testid="range-ripple-delete-btn" onclick={() => onRangeAction('delete', { ripple: true })}>리플 삭제</button>
-          <button type="button" class="tbtn" data-testid="range-copy-btn" onclick={() => onRangeAction('copy')}>복사</button>
-          <button type="button" class="tbtn" data-testid="range-paste-btn" disabled={!rangeClipboardAvailable} onclick={() => onRangeAction('paste')}>붙여넣기</button>
-        </div>
-        <div class="tool-group">
-          <label class="range-field">속도
-            <input type="number" min="0.1" max="8" step="0.05" bind:value={rangeSpeed} data-testid="range-speed-input" />
-          </label>
-          <button type="button" class="tbtn" data-testid="range-speed-apply-btn" onclick={() => onRangeAction('batch', { speed: rangeSpeed, speed_ripple: true })}>속도 적용</button>
-          <label class="range-field">볼륨(dB)
-            <input type="number" min="-60" max="24" step="0.5" bind:value={rangeVolumeDb} data-testid="range-volume-input" />
-          </label>
-          <button type="button" class="tbtn" data-testid="range-volume-apply-btn" onclick={() => onRangeAction('batch', { volume_milli_db: Math.round(rangeVolumeDb * 1000) })}>볼륨 적용</button>
-          <label class="range-field">스타일
-            <select bind:value={rangeStyle} data-testid="range-style-select">
-              <option value="필름">필름</option>
-              <option value="90년대">90년대</option>
-              <option value="빈티지">빈티지</option>
-              <option value="흑백">흑백</option>
-              <option value="네온">네온</option>
-              <option value="없음">없음</option>
-            </select>
-          </label>
-          <button type="button" class="tbtn" data-testid="range-style-apply-btn" onclick={() => onRangeAction('batch', { style: rangeStyle, style_strength: rangeStyleStrength })}>스타일 적용</button>
-        </div>
-        <div class="tool-group">
-          <button type="button" class="tbtn primary" data-testid="range-export-btn" onclick={() => onRangeAction('export')}>구간 출력</button>
-          <button type="button" class="tbtn" data-testid="range-clear-btn" onclick={() => onRangeChange(null)}>해제</button>
-        </div>
-      </div>
-    {:else}
-      <div class="tool-group">
-        <button
-          type="button"
-          class="tbtn icon-only"
-          class:active={toolMode === 'select'}
-          aria-pressed={toolMode === 'select'}
-          aria-label="선택 도구"
-          title={`선택 도구 (${keyHint('ACT-12', 'A')})`}
-          onclick={() => onToolModeChange('select')}
-        >
-          <EditorIcon name="cursor" size={15} />
-        </button>
-        <button
-          type="button"
-          class="tbtn icon-only"
-          class:active={toolMode === 'razor'}
-          aria-pressed={toolMode === 'razor'}
-          aria-label="면도날 도구"
-          title={`면도날 도구 (${keyHint('ACT-13', 'B')})`}
-          onclick={() => onToolModeChange('razor')}
-        >
-          <EditorIcon name="razor" size={15} />
-        </button>
-        <span class="tool-divider" aria-hidden="true"></span>
-        <button
-          type="button"
-          class="tbtn icon-only"
-          data-testid="timeline-split-btn"
-          disabled={!canSplitAtPlayhead}
-          aria-label={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
-          title={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
-          onclick={() => onSplitAtPlayhead?.()}
-        >
-          <EditorIcon name="split" size={15} />
-        </button>
-        <button
-          type="button"
-          class="tbtn icon-only"
-          data-testid="timeline-ripple-delete-btn"
-          disabled={!canDeleteClip}
-          aria-label={`선택 클립 리플 삭제 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
-          title={`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
-          onclick={() => onDeleteRipple?.()}
-        >
-          <EditorIcon name="trash" size={15} />
-        </button>
-        <span class="tool-divider" aria-hidden="true"></span>
-        <button
-          type="button"
-          class="tbtn icon-only"
-          data-testid="timeline-snap-toggle"
-          data-snap-scope="global"
-          class:active={snapEnabled}
-          aria-pressed={snapEnabled}
-          aria-label={`전역 스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
-          title={`전역 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`}
-          onclick={onToggleSnap}
-        >
-          <EditorIcon name="snap" size={15} />
-        </button>
-        {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
-        <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
-          <input
-            type="range"
-            min="36"
-            max="96"
-            step="4"
-            bind:value={clipHeightPx}
-            aria-label="클립 높이"
-            data-testid="clip-height-slider"
-          />
-          <span>{clipHeightPx}px</span>
-        </label>
-      </div>
+    <div class="tool-group">
+      <button
+        type="button"
+        class="tbtn icon-only"
+        class:active={toolMode === 'select'}
+        aria-pressed={toolMode === 'select'}
+        aria-label="선택 도구"
+        title={`선택 도구 (${keyHint('ACT-12', 'A')})`}
+        onclick={() => onToolModeChange('select')}
+      >
+        <EditorIcon name="cursor" size={15} />
+      </button>
+      <button
+        type="button"
+        class="tbtn icon-only"
+        class:active={toolMode === 'razor'}
+        aria-pressed={toolMode === 'razor'}
+        aria-label="면도날 도구"
+        title={`면도날 도구 (${keyHint('ACT-13', 'B')})`}
+        onclick={() => onToolModeChange('razor')}
+      >
+        <EditorIcon name="razor" size={15} />
+      </button>
+      <span class="tool-divider" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="tbtn icon-only"
+        data-testid="timeline-split-btn"
+        disabled={!canSplitAtPlayhead}
+        aria-label={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+        title={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+        onclick={() => onSplitAtPlayhead?.()}
+      >
+        <EditorIcon name="split" size={15} />
+      </button>
+      <button
+        type="button"
+        class="tbtn icon-only"
+        data-testid="timeline-ripple-delete-btn"
+        disabled={!canDeleteClip}
+        aria-label={`선택 클립 리플 삭제 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+        title={`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+        onclick={() => onDeleteRipple?.()}
+      >
+        <EditorIcon name="trash" size={15} />
+      </button>
+      <span class="tool-divider" aria-hidden="true"></span>
+      <button
+        type="button"
+        class="tbtn icon-only"
+        data-testid="timeline-snap-toggle"
+        data-snap-scope="global"
+        class:active={snapEnabled}
+        aria-pressed={snapEnabled}
+        aria-label={`전역 스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
+        title={`전역 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`}
+        onclick={onToggleSnap}
+      >
+        <EditorIcon name="snap" size={15} />
+      </button>
+      {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
+      <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
+        <input
+          type="range"
+          min="36"
+          max="96"
+          step="4"
+          bind:value={clipHeightPx}
+          aria-label="클립 높이"
+          data-testid="clip-height-slider"
+        />
+        <span>{clipHeightPx}px</span>
+      </label>
+    </div>
 
-      <div class="tool-group">
-        <div class="zoom-cluster" role="group" aria-label="타임라인 줌" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
-          <button
-            type="button"
-            class="tbtn icon-only zoom-btn"
-            aria-label="타임라인 축소"
-            title="축소"
-            onclick={() => {
-              const next = computeZoomAnchorScroll({
-                oldPxPerSec: pxPerSec,
-                newPxPerSec: pxPerSec * 0.8,
-                oldScrollPx: scrollPx,
-                anchorFrame: playheadFrame,
-                fps,
-                viewportWidthPx,
-                maxDurationFrames: totalFrames,
-              });
-              onZoomScrollChange(next.pxPerSec, next.scrollPx);
-            }}
-          >
-            <EditorIcon name="zoom-out" size={15} />
-          </button>
-          <span class="zoom-readout" data-testid="timeline-zoom-readout" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
-            {pxPerSec.toFixed(0)}px/s
-          </span>
-          <button
-            type="button"
-            class="tbtn icon-only zoom-btn"
-            aria-label="타임라인 확대"
-            title="확대"
-            onclick={() => {
-              const next = computeZoomAnchorScroll({
-                oldPxPerSec: pxPerSec,
-                newPxPerSec: pxPerSec * 1.25,
-                oldScrollPx: scrollPx,
-                anchorFrame: playheadFrame,
-                fps,
-                viewportWidthPx,
-                maxDurationFrames: totalFrames,
-              });
-              onZoomScrollChange(next.pxPerSec, next.scrollPx);
-            }}
-          >
-            <EditorIcon name="zoom-in" size={15} />
-          </button>
-        </div>
+    <div class="tool-group">
+      <div class="zoom-cluster" role="group" aria-label="타임라인 줌" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
+        <button
+          type="button"
+          class="tbtn icon-only zoom-btn"
+          aria-label="타임라인 축소"
+          title="축소"
+          onclick={() => {
+            const next = computeZoomAnchorScroll({
+              oldPxPerSec: pxPerSec,
+              newPxPerSec: pxPerSec * 0.8,
+              oldScrollPx: scrollPx,
+              anchorFrame: playheadFrame,
+              fps,
+              viewportWidthPx,
+              maxDurationFrames: totalFrames,
+            });
+            onZoomScrollChange(next.pxPerSec, next.scrollPx);
+          }}
+        >
+          <EditorIcon name="zoom-out" size={15} />
+        </button>
+        <span class="zoom-readout" data-testid="timeline-zoom-readout" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
+          {pxPerSec.toFixed(0)}px/s
+        </span>
+        <button
+          type="button"
+          class="tbtn icon-only zoom-btn"
+          aria-label="타임라인 확대"
+          title="확대"
+          onclick={() => {
+            const next = computeZoomAnchorScroll({
+              oldPxPerSec: pxPerSec,
+              newPxPerSec: pxPerSec * 1.25,
+              oldScrollPx: scrollPx,
+              anchorFrame: playheadFrame,
+              fps,
+              viewportWidthPx,
+              maxDurationFrames: totalFrames,
+            });
+            onZoomScrollChange(next.pxPerSec, next.scrollPx);
+          }}
+        >
+          <EditorIcon name="zoom-in" size={15} />
+        </button>
       </div>
-    {/if}
+    </div>
   </div>
 
   {#if overlayModel.active || overlayModel.lockZones.length > 0}
@@ -1975,51 +1931,7 @@
     background: #263145;
     outline: none;
   }
-  .range-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: nowrap;
-    width: 100%;
-    height: 100%;
-    box-sizing: border-box;
-    padding: 0;
-    background: transparent;
-    font-size: 11px;
-    color: var(--mc-text, #e9edf2);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  .range-bar::-webkit-scrollbar {
-    display: none;
-  }
-  .range-bar > .tool-group {
-    flex: 0 0 auto;
-  }
-  .range-summary {
-    font-family: ui-monospace, Menlo, monospace;
-    color: var(--mc-tungsten-amber, #f2a33c);
-    font-weight: 600;
-    white-space: nowrap;
-  }
-  .range-field {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--mc-tungsten-amber, #f2a33c);
-  }
-  .range-field input,
-  .range-field select {
-    width: 64px;
-    background: #0b1220;
-    color: #e2e8f0;
-    border: 1px solid #2e4a6b;
-    border-radius: 4px;
-    padding: 2px 4px;
-    font-size: 11px;
-  }
-  .range-rail {
+    .range-rail {
     position: absolute;
     left: 0;
     right: 0;
@@ -2082,10 +1994,6 @@
     border-bottom: 1px solid #202a3b;
     gap: 8px;
     overflow: hidden;
-  }
-  .tl-toolbar:has(.range-bar) {
-    background: #102033;
-    border-bottom-color: var(--mc-tungsten-amber, #f2a33c);
   }
   .tool-group {
     display: flex;

@@ -1,3 +1,90 @@
+# 몬타컷 편집 가로 메뉴 앱 최하단 상태 표시 구간 고정 보고서 (사장님 제안·승인, 맥2, 2026-12-24)
+
+- 작업 위치: `~/cb-work/monta-statusbar/repo`
+- 기준 main: `00c7d4bdf99bdd2a6e92903f8183f83f0e4cd70f` (착수 시 로컬·원격 main 동일)
+- 브랜치: `feat/monta-statusbar`
+- 웹 빌드: `dist/web/index.html` SHA-256 `385370ec4b709b4e5f1a8243221dfcd97fb0fd7b5350d4183d059ad661b18093`
+- 실행 바이너리: `~/monta-target-00c/release/montacut_desktop` SHA-256 `de895605e1cc971c557d21051b2b4ea4b88144388362beb80ec5616aa274d8ad` (Rust 변경 없음)
+- 테스트 소재: `~/cb-work/monta-integrated-complete/project-main.json` + `media/`를 `~/cb-work/monta-statusbar/evidence/`로 복사한 사본만 사용. MV 원본 수정 없음.
+- 증거: `evidence/statusbar/**` (전후 스크린샷 각 5장, 실측 JSON 2부, 재현 스크립트, 테스트·빌드 로그)
+
+## 1. 요구·재현
+
+- 편집 영역을 클릭·드래그하면 타임라인 상단 `tl-toolbar` 안에서 `range-bar`(가로 편집 메뉴)가 나타나 도구·줌 영역을 교체했다. 앱 최하단에는 상태 표시 구간이 없었고, 선택 상태(선택 클립·구간·길이)를 한곳에서 보여주지 않았다.
+- 전(기준 `00c7d4b`): 구간 선택 시 `range-toolbar`가 타임라인 상단(y=446.88, 앱 하단과 434.12px 간격)에 나타나고, 미선택·클립 선택 시 하단 상태 표시줄이 없었다.
+- 후: 가로 편집 메뉴를 앱 최하단 고정 상태 표시줄(`EditorStatusBar.svelte`)로 이동하고, 타임라인 상단 툴바는 항상 기본 도구·줌 툴바로 고정했다.
+
+## 2. 수정 내용
+
+- `src/components/editor/EditorStatusBar.svelte` 신규
+  - 앱 루트 최하단에 항상 렌더되는 고정 높이 46px 상태 표시줄(`data-testid="editor-status-bar"`, `height/min-height/max-height: 46px`, `overflow: hidden`).
+  - 왼쪽 `selection-status`: 구간 선택 시 `구간 F:24 → F:96 (72f · 3.00s)`, 선택 클립 시 `클립 clp_video · 130f · 5.42s`(다중 선택 시 `외 N개` + 합산 길이), 선택이 없을 때도 `선택 없음 F:0 · 00:00:00:00`을 표시해 구간이 사라지지 않는다. `role="status" aria-live="polite"` 유지.
+  - 오른쪽 `range-toolbar`: 구간 선택 시 기존 편집 동작을 그대로 제공한다(`분할`, `삭제(갭)`, `리플 삭제`, `복사`, `붙여넣기`, 속도/볼륨/스타일 입력·적용, `구간 출력`, `해제`). 선택이 없을 때는 클립 동작(`플레이헤드 분할`, `클립 리플 삭제`)과 안내 문구를 같은 고정 높이 안에서 표시한다. 좁은 폭에서는 가로 스크롤(`overflow-x: auto`)만 하고 줄바꿈·높이 변화가 없다.
+- `src/components/editor/TimelineDom.svelte`
+  - 상단 `tl-toolbar`에서 조건부 `range-bar`를 제거하고 기본 도구·줌 툴바를 항상 표시한다.
+  - 드래그 중인 실시간 `effectiveRange`를 `onEffectiveRangeChange`로 상위에 전달해 하단 상태 표시줄이 드래그 중에도 즉시 갱신된다.
+  - 기존 클릭 seek·구간 드래그·5px 지터·`nudgeRange`·Esc 해제·클립 선택 동작은 그대로 유지한다.
+- `src/components/editor/EditorShell.svelte`
+  - `EditorStatusBar`를 `main` 작업영역 아래 앱 최하단에 렌더하고, 기존 `runRangeAction`·`setRangeSelection`·`ACT-11`·`ACT-18` 경로를 그대로 연결했다.
+  - `liveRangeSelection` 상태로 타임라인 드래그 중 구간을 상태 표시줄에 반영한다.
+- `tests/statusbar-selection-toolbar.test.mjs` 신규, `tests/timeline-toolbar-shift.test.mjs`·`tests/range-select-ui.test.mjs`를 새 위치·구조에 맞게 갱신.
+
+## 3. 전후 실측 (1480×920, 동일 프로젝트·동일 바이너리, headless 서버 + Chromium CDP)
+
+원시 결과: `evidence/statusbar/before.json`, `evidence/statusbar/after.json` / 재현: `evidence/statusbar/verify.mjs`
+
+| 항목 | 전 (`00c7d4b`) | 후 |
+|---|---|---|
+| 구간 편집 메뉴 위치 | 타임라인 상단 y=446.88, 앱 하단과 434.12px | 앱 최하단 상태 표시줄 y=874, 하단 간격 **0px**, 폭 1480 전체 |
+| 타임라인 상단 툴바 | 구간 선택 시 `range-bar`로 교체 | 항상 기본 도구·줌 툴바 유지, `range-toolbar` 없음 |
+| 미선택 상태 표시 | 하단 상태 표시줄 없음 | `선택 없음 F:0 · 00:00:00:00` 표시 |
+| 클립 선택 상태 표시 | 하단 상태 표시줄 없음 | `클립 clp_video · 130f · 5.42s` 표시 |
+| 구간 선택 상태 표시 | 상단 `F:24 → F:96 (72f · 3.00s)` | 하단 `구간 F:24 → F:96 (72f · 3.00s)` + 클립 상태 동시 표시 |
+| 상태 표시줄 높이 | 없음 | 46px 고정(초기·클립·구간·해제 모두 동일) |
+| 타임라인 뷰포트 y/h | 486.88 / 433.13 (선택 전후 동일) | 465.72 / 408.28 (선택 전후 동일, 변화 0) |
+| 좁은 폭 1024×768 뷰포트 | 416.95 / 351.05 (선택 전후 동일) | 395.80 / 326.20 (선택 전후 동일, 변화 0) |
+| 기존 동작 회귀 | 클립 클릭 선택·seek, 구간 분할 rev 0→6·클립 3→9, Esc 해제 PASS | 동일 PASS (`rangeSplit` 0→6 / 3→9, Esc 해제 PASS) |
+
+## 4. 전후 스크린샷 증거 (`evidence/statusbar/`)
+
+- 전: `before-01-initial.png`, `before-02-clip-selected.png`, `before-03-range-selected.png`, `before-04-range-cleared.png`, `before-05-narrow-range-selected.png`
+- 후: `after-01-initial.png`, `after-02-clip-selected.png`, `after-03-range-selected.png`, `after-04-range-cleared.png`, `after-05-narrow-range-selected.png`
+
+## 5. 네온 판정 (적용 전후 캡처 대조)
+
+- 네온 공통 시각 기준(뉴트럴 다크 표면 + 텅스텐 앰버 강조)을 유지했다. 하단 상태 표시줄은 `--mc-neutral-850`/`--mc-border`, 구간 활성 시 앰버 상단 보더와 앰버 구간 라벨, 클립 선택은 인디고 계열 트랙 토큰을 사용한다.
+- 전 캡처에서는 편집 메뉴가 타임라인 상단에서 툴바를 덮어 시선이 편집 영역 위로 튀었고, 후 캡처에서는 앱 최하단 한 줄에 선택 상태(왼쪽)와 편집 동작(오른쪽)이 고정되어 타임라인·미리보기·인스펙터 레이아웃이 흔들리지 않는다.
+- 1480×920에서 선택 없음·클립 선택·구간 선택·해제 모두 상태 표시줄과 타임라인 뷰포트 높이 변화 0px, 1024×768에서도 선택 전후 뷰포트 변화 0px를 실측했다.
+- 판정: **전후 캡처 기준 네온 시각 기준 충족(PASS)**. 독립 Neon 최종 재판정 입력(전후 5장씩 + JSON 실측)을 `evidence/statusbar/**`에 완비했다.
+
+## 6. 테스트·게이트
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/statusbar/check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** (`MONTACUT_RUNTIME_CACHE` 지정) | `evidence/statusbar/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,689 passed / 0 failed** (신규 `statusbar-selection-toolbar.test.mjs` 2건 포함) | `evidence/statusbar/node-tests.log` |
+| `MONTACUT_DESKTOP_BIN=~/monta-target-00c/release/montacut_desktop npm run test:scripts` | **6,763 passed / 0 failed** | `evidence/statusbar/script-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`, SHA-256 `385370ec…`) | `evidence/statusbar/build-web.log` |
+| desktop `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline` | **70 passed / 0 failed** | `evidence/statusbar/desktop-tests.log` |
+| engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline` | **189 passed / 0 failed** | `evidence/statusbar/engine-tests.log` |
+| 민감정보 검사 | 변경·추가 소스·테스트·증거 JSON/스크립트·신규 보고 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건** | — |
+| 디스크 게이트 | 착수 시 `/System/Volumes/Data` 여유 9.1Gi, 종료 시 8.0Gi(≥6Gi) | — |
+
+## 7. 분리 검수
+
+- 테스트와 별도로 `git diff`를 재검토했다. 변경 범위는 `EditorStatusBar.svelte` 신규, `TimelineDom.svelte` 구간 툴바 제거·실시간 구간 콜백, `EditorShell.svelte` 하단 배치·기존 액션 연결, 관련 테스트 3파일과 증거뿐이며 무관 수정 혼입은 없다.
+- 기존 단축키·동작 경로(`setRangeSelection`, `runRangeAction`, `ACT-11`, `ACT-18`, `nudgeRange`, Esc 해제, 클릭 seek)를 그대로 통과한다. 하단 상태 표시줄은 항상 렌더되는 고정 46px 슬롯이라 선택 유무·종류에 따라 레이아웃이 변하지 않는다.
+- 비밀·인증정보 탐색은 하지 않았고, MV 원본 수정은 없다(복사본만 사용).
+
+## 8. 병합·push 결과
+
+- 브랜치 커밋: (아래 병합 기록 참조)
+- main 병합: `--no-ff` merge commit (아래 기록 참조)
+- push: (아래 기록 참조)
+
+---
+
 # 몬타컷 아스트라44 p15·p33·p32·p31·p34 분리검수·통합·전수검사·즉시 push 보고서 (p30, 맥2, 2026-12-24)
 
 - 작업 위치: `~/cb-work/monta-astra44-integrate-p30`
