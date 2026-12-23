@@ -454,7 +454,7 @@
   .shorts-card h4 {
     margin: 0;
     font-size: 12px;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .shorts-card code {
     color: #e2e8f0;
@@ -464,14 +464,14 @@
     font-size: 10px;
     padding: 1px 6px;
     border-radius: 999px;
-    background: #172554;
-    color: #bfdbfe;
-    border: 1px solid #2563eb;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    color: var(--mc-tungsten-amber, #f2a33c);
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
   }
   .guide-lock-banner {
     background: #231a10;
-    border: 1px solid #d97706;
-    color: #fde68a;
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-tungsten-amber, #f2a33c);
     border-radius: 5px;
     padding: 5px 7px;
     font-size: 10px;
@@ -538,19 +538,20 @@
   }
   .sbtn.accent {
     background: #0f3a4a;
-    border-color: #06b6d4;
-    color: #cffafe;
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .sbtn.primary {
-    background: #1d4ed8;
-    border-color: #3b82f6;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
   }
   .sbtn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
   .mix-feedback {
-    color: #86efac;
+    color: var(--mc-ok, #57c98a);
     font-size: 10px;
   }
   .summary-chips {
@@ -559,9 +560,9 @@
     gap: 4px;
   }
   .summary-chips span {
-    background: #172554;
-    color: #bfdbfe;
-    border: 1px solid #2563eb;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    color: var(--mc-tungsten-amber, #f2a33c);
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
     border-radius: 999px;
     padding: 1px 7px;
     font-size: 10px;

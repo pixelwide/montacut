@@ -7,7 +7,7 @@
   --focus-ring: var(--green);
 }
 .editor-root {
-  --focus-ring: #93c5fd;
+  --focus-ring: var(--mc-tungsten-amber, #f2a33c);
 }
 :focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -50,6 +50,12 @@ body:has(.shell) {
   --mc-tungsten-amber-press: #d98a24;
   --mc-tungsten-amber-soft: rgba(242, 163, 60, 0.14);
   --mc-tungsten-amber-border: rgba(242, 163, 60, 0.45);
+  --mc-accent: var(--mc-tungsten-amber);
+  --mc-accent-hover: var(--mc-tungsten-amber-hover);
+  --mc-accent-press: var(--mc-tungsten-amber-press);
+  --mc-accent-soft: var(--mc-tungsten-amber-soft);
+  --mc-accent-border: var(--mc-tungsten-amber-border);
+  --mc-on-accent: var(--mc-neutral-950);
   --mc-ok: #57c98a;
   --mc-ok-soft: rgba(87, 201, 138, 0.12);
   --mc-danger: #ef6b6b;

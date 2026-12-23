@@ -194,8 +194,8 @@
 
 <style>
   .card { background:#101827; border:1px solid #26354d; border-radius:7px; padding:8px; display:flex; flex-direction:column; gap:8px; font-size:11px; color:#e2e8f0; }
-  h4 { margin:0; font-size:12px; color:#93c5fd; }
-  .preview { position:relative; height:110px; border-radius:6px; background:linear-gradient(135deg,#2563eb,#db2777 55%,#f59e0b); overflow:hidden; }
+  h4 { margin:0; font-size:12px; color:var(--mc-tungsten-amber, #f2a33c); }
+  .preview { position:relative; height:110px; border-radius:6px; background:linear-gradient(135deg,var(--mc-tungsten-amber, #f2a33c),var(--mc-tungsten-amber-press, #d98a24) 55%,var(--mc-tungsten-amber, #f2a33c)); overflow:hidden; }
   .preview-label { position:absolute; left:8px; top:6px; font-size:10px; background:rgba(0,0,0,.45); padding:2px 6px; border-radius:4px; }
   .sticker { position:absolute; font-size:34px; }
   .overlay-text { position:absolute; transform:translate(-50%,-50%); font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.7); white-space:nowrap; }
@@ -208,10 +208,10 @@
   label.row { flex-direction:row; align-items:center; color:#e2e8f0; }
   input[type='text'], input[type='number'], select { background:#090d14; color:#e2e8f0; border:1px solid #2f3d56; border-radius:4px; padding:4px 6px; }
   .btn { background:#1f2a3d; color:#e2e8f0; border:1px solid #394b6b; border-radius:5px; padding:4px 8px; cursor:pointer; font-size:11px; }
-  .btn.active { border-color:#facc15; color:#fde68a; }
-  .btn.primary { background:#1d4ed8; border-color:#3b82f6; }
+  .btn.active { border-color:var(--mc-tungsten-amber, #f2a33c); color:var(--mc-tungsten-amber, #f2a33c); }
+  .btn.primary { background:var(--mc-tungsten-amber, #f2a33c); border-color:var(--mc-tungsten-amber, #f2a33c); color:var(--mc-neutral-950, #0a0c0f); }
   .sticker-btn { font-size:16px; }
   .empty, .hint, .note { color:#94a3b8; }
-  .note { color:#86efac; }
-  code { word-break:break-all; color:#a5b4fc; }
+  .note { color:var(--mc-ok, #57c98a); }
+  code { word-break:break-all; color:var(--mc-tungsten-amber, #f2a33c); }
 </style>

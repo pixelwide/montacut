@@ -500,8 +500,8 @@
     white-space: nowrap;
   }
   .pill.warn {
-    background: #78350f;
-    color: #fde68a;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .pill.danger {
     background: #7f1d1d;
@@ -520,24 +520,24 @@
   }
   .btab.active,
   .rbtn.primary {
-    background: #1d4ed8;
-    border-color: #60a5fa;
-    color: #ffffff;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
   }
   .rbtn.warn {
-    background: #78350f;
-    border-color: #f59e0b;
-    color: #fef3c7;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .rbtn.danger,
   .mini.danger.sel {
     background: #7f1d1d;
-    border-color: #ef4444;
+    border-color: var(--mc-danger, #ef6b6b);
     color: #fecaca;
   }
   .mini.sel:not(.danger) {
     background: #14532d;
-    border-color: #22c55e;
+    border-color: var(--mc-ok, #57c98a);
   }
   .rbtn:disabled,
   .mini:disabled {
@@ -547,7 +547,7 @@
   .status-tag {
     margin-left: 4px;
     font-size: 10px;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .review-body {
     display: grid;
@@ -589,7 +589,7 @@
   .range-tag {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11px;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .bundle-meta {
     display: flex;
@@ -605,11 +605,11 @@
   }
   .meta-chip.lock {
     background: #0f291e;
-    color: #86efac;
+    color: var(--mc-ok, #57c98a);
   }
   .meta-chip.flash {
     background: #451a03;
-    color: #fde68a;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .meta-chip.dep {
     background: #4c1d95;
@@ -652,7 +652,7 @@
     gap: 8px;
   }
   .diff-row strong.ok {
-    color: #86efac;
+    color: var(--mc-ok, #57c98a);
   }
   .diff-diag {
     color: #fca5a5;
@@ -660,7 +660,7 @@
   }
   .preview-readonly-note {
     font-size: 11px;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
     background: #0b1626;
     border: 1px solid #1e3a5f;
     border-radius: 5px;
@@ -683,7 +683,7 @@
     gap: 5px;
   }
   .nosol-panel {
-    border-color: #ef4444;
+    border-color: var(--mc-danger, #ef6b6b);
     background: #1a0d12;
   }
   .nosol-head,
@@ -710,19 +710,19 @@
     color: #cbd5e1;
   }
   .nosol-relax strong {
-    color: #fde68a;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .single-sol-note {
     background: #2b1d07;
-    border: 1px solid #d97706;
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
     border-radius: 5px;
     padding: 5px 8px;
     font-size: 11px;
-    color: #fde68a;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .pill.ok-pill {
     background: #052e16;
-    color: #86efac;
+    color: var(--mc-ok, #57c98a);
   }
   .baseline-summary {
     color: #94a3b8;

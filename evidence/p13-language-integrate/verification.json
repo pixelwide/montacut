@@ -1,0 +1,240 @@
+{
+  "generatedAt": "2026-12-23T07:14:45.423Z",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "binary": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+  "webIndexSha256": "457f9eb5b35a6b675cf94f4e135634383a38ed18db276d0c2701db5b334323a4",
+  "steps": {
+    "firstRun": {
+      "screenVisible": true,
+      "editorVisible": false,
+      "options": [
+        "한국어 Korean",
+        "English 영어"
+      ],
+      "stored": null,
+      "docLang": "ko"
+    },
+    "englishEditor": {
+      "stored": "en",
+      "docLang": "en",
+      "toggleText": "EN → 한국어",
+      "toggleRect": {
+        "x": 1442,
+        "y": 9,
+        "w": 28,
+        "h": 24,
+        "rightGap": 10
+      },
+      "status": "로드 완료",
+      "revPill": [
+        "rev 0",
+        "저장됨",
+        "출력 가능"
+      ],
+      "saveClass": "tbtn icon-text svelte-1ewwe41",
+      "outClass": "tbtn primary icon-text svelte-1ewwe41",
+      "saveBg": "rgb(27, 32, 39)",
+      "outBg": "rgb(242, 163, 60)",
+      "outColor": "rgb(10, 12, 15)",
+      "playBg": "rgb(242, 163, 60)",
+      "overlaysChecked": [
+        false,
+        false,
+        false
+      ],
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+      "docScrollWidth": 1480,
+      "innerWidth": 1480,
+      "stateHash": "sha256:64cd2cb136bb624b0be22c9c419cf11b48281c7a56ae6a80de93185f2098e9be"
+    },
+    "shortcutHelpEn": {
+      "title": "Shortcut Help",
+      "rows": 38,
+      "firstRow": "Play / Pause Play or pause playback Space",
+      "hangulRows": 0,
+      "coreIds": false,
+      "withinViewport": true,
+      "noHorizontalOverflow": true
+    },
+    "exportModalEn": {
+      "title": "Local Export proj_integrated_complete",
+      "settingsTitle": [
+        "Export settings"
+      ],
+      "stateBadge": "Ready to export",
+      "fpsHint": "Project 24fps sync",
+      "advancedOpen": false,
+      "hangulChars": 0,
+      "withinViewport": true,
+      "modalRect": {
+        "w": 900,
+        "h": 629
+      },
+      "primaryBg": "rgb(242, 163, 60)"
+    },
+    "koreanToggle": {
+      "stored": "ko",
+      "docLang": "ko",
+      "toggleText": "KO → English"
+    },
+    "shortcutHelpKo": {
+      "title": "단축키 도움말",
+      "rows": 38,
+      "firstRow": "재생 / 일시정지 재생하거나 일시정지합니다 Space",
+      "coreIds": false
+    },
+    "exportModalKo": {
+      "title": "로컬 출력 proj_integrated_complete",
+      "settingsTitle": [
+        "출력 설정"
+      ],
+      "stateBadge": "출력 준비 완료"
+    },
+    "reloadPersist": {
+      "firstRunScreen": false,
+      "stored": "en",
+      "docLang": "en",
+      "toggleText": "EN → 한국어",
+      "stateHash": "sha256:64cd2cb136bb624b0be22c9c419cf11b48281c7a56ae6a80de93185f2098e9be",
+      "stateHashUnchanged": true
+    },
+    "overlayToggleOn": {
+      "checked": true,
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0"
+    },
+    "playbackPause": {
+      "playIcon": "pause",
+      "playingAttr": "true",
+      "ariaLabel": "재생 / 일시정지 · Space",
+      "playhead": "F:00011 · 00:00:00:11",
+      "afterStopIcon": "play"
+    },
+    "editRegression": {
+      "status": "커밋 완료",
+      "revBefore": 0,
+      "revAfter": 1,
+      "clipLeft": "0px",
+      "previewSrc": "/api/preview/frame.png?timeline_frame=12&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A1",
+      "previewLoaded": true,
+      "revPill": [
+        "rev 1",
+        "미저장",
+        "출력 가능"
+      ],
+      "statusHasRevOrCore": false
+    },
+    "exportRegression": {
+      "state": "success",
+      "status": "로컬 출력 완료",
+      "outputPath": "/Users/gudossi/cb-work/monta-p13-language-integrate/evidence/p13-language-integrate/run/main/out/renders/sw_bitexact_a.mp4",
+      "resultCardInViewport": true,
+      "resultCardBottomVsFooter": "710 <= 730",
+      "bodyScrollable": false,
+      "qaClosedByDefault": true,
+      "textHasHangul": false,
+      "buttons": [
+        "Play",
+        "Open folder",
+        "Copy path"
+      ],
+      "wallMs": 8185
+    },
+    "outputFile": {
+      "path": "/Users/gudossi/cb-work/monta-p13-language-integrate/evidence/p13-language-integrate/run/main/out/renders/sw_bitexact_a.mp4",
+      "exists": true,
+      "size": 1519786,
+      "ffprobeOk": true,
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 720,
+        "height": 1280,
+        "fps": "24/1",
+        "nb_frames": "150",
+        "duration": "6.250000",
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2
+      },
+      "matchesSettings": {
+        "formatMp4": true,
+        "width720": true,
+        "height1280": true,
+        "fps24": true,
+        "audioAac48kStereo": true
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "sha256": "c0a173d694aba8188955d959f7270415a7b25ab13a77c0345a215840ddd5134f"
+    },
+    "recipe": {
+      "path": "/Users/gudossi/cb-work/monta-p13-language-integrate/evidence/p13-language-integrate/run/main/out/renders/sw_bitexact.recipe.json",
+      "exists": true,
+      "recipeHash": "sha256:53f06d89c798203bd33691309e9116fa310e47ddf1a66182e5ad24b741c595ae",
+      "keys": [
+        "project_id",
+        "confirmed_rev",
+        "assets",
+        "fonts",
+        "boundaries",
+        "effect_order",
+        "color_transform",
+        "mix_graph",
+        "tool_versions",
+        "blind_normalization",
+        "recipe_hash"
+      ],
+      "containsMasterAsset": true,
+      "guideTrackExcluded": true
+    },
+    "saveRegression": {
+      "status": "저장 완료",
+      "rev": 1,
+      "dirty": false,
+      "saveState": "저장됨",
+      "stateHash": "sha256:37400fae47f130d6c89e9c0e7dda441f4528134f115b92dde8957aef01272384"
+    },
+    "invalidLanguageFallback": {
+      "firstRunScreen": true,
+      "docLang": "ko",
+      "stored": "fr",
+      "editorVisible": false
+    },
+    "layout900": {
+      "docScrollWidth": 900,
+      "innerWidth": 900,
+      "noHorizontalOverflow": true,
+      "toggleVisible": true,
+      "toggleRect": {
+        "x": 475,
+        "y": 41,
+        "w": 28,
+        "h": 24
+      },
+      "toolbarHeight": 96,
+      "help": {
+        "withinViewport": true,
+        "rect": {
+          "w": 864,
+          "h": 616
+        }
+      }
+    },
+    "reference": {
+      "togglePresent": true,
+      "toggleText": "KO → English",
+      "docLang": "ko"
+    }
+  }
+}

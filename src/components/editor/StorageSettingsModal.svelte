@@ -64,7 +64,7 @@
   input[type='text'], input[type='number'] { background: #090d14; color: #e2e8f0; border: 1px solid #2f3d56; border-radius: 4px; padding: 5px 7px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .note { color: #94a3b8; margin: 0; line-height: 1.5; }
-  .saved { color: #86efac; margin: 0; }
-  .primary { background: #1d4ed8; color: #fff; border: 1px solid #3b82f6; border-radius: 6px; padding: 7px; cursor: pointer; }
+  .saved { color: var(--mc-ok, #57c98a); margin: 0; }
+  .primary { background: var(--mc-tungsten-amber, #f2a33c); color: var(--mc-neutral-950, #0a0c0f); border: 1px solid var(--mc-tungsten-amber, #f2a33c); border-radius: 6px; padding: 7px; cursor: pointer; }
   button { background: #232d40; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 </style>

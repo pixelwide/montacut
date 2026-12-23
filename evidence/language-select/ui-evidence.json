@@ -1,0 +1,92 @@
+{
+  "base": "http://localhost:PORT",
+  "baseline": {
+    "hasLanguageScreen": false,
+    "hasLanguageToggle": false,
+    "shortcutHelpFirstRow": "재생 / 일시정지 Transport(LForward/KStop) Space",
+    "shortcutHelpContainsEnglishCommandIdentifier": true,
+    "screenshots": [
+      "screenshots/baseline-01-editor-no-language-button.png",
+      "screenshots/baseline-02-shortcut-help-mixed-ko-en.png"
+    ]
+  },
+  "firstRun": {
+    "screenVisible": true,
+    "options": [
+      "한국어 Korean",
+      "English 영어"
+    ],
+    "stored": null,
+    "documentLang": "ko"
+  },
+  "firstRunEnglish": {
+    "stored": "en",
+    "documentLang": "en",
+    "toggle": "en",
+    "toggleText": "EN → 한국어",
+    "toggleAria": "Language: English · Click to switch to 한국어",
+    "toggleRect": {
+      "x": 2522,
+      "y": 9,
+      "width": 28,
+      "height": 24
+    },
+    "headerRect": {
+      "x": 0,
+      "y": 0,
+      "width": 2560,
+      "height": 42
+    },
+    "nearTopRight": true,
+    "languageScreenGone": true
+  },
+  "reloadEnglish": {
+    "stored": "en",
+    "documentLang": "en",
+    "toggle": "en",
+    "skippedFirstRun": true
+  },
+  "toggledKo": {
+    "stored": "ko",
+    "documentLang": "ko",
+    "toggle": "ko"
+  },
+  "koHelp": {
+    "title": "단축키 도움말",
+    "close": "닫기 (Esc)",
+    "tabs": [
+      "전체",
+      "재생 · 탐색",
+      "컷 · 트림",
+      "타임라인 · 비교",
+      "파일 · 실행 취소",
+      "기타"
+    ],
+    "rowCount": 38,
+    "firstRow": "재생 / 일시정지 재생하거나 일시정지합니다 Space",
+    "containsEnglishCommandIdentifier": false
+  },
+  "enHelp": {
+    "title": "Shortcut Help",
+    "close": "Close (Esc)",
+    "tabs": [
+      "All",
+      "Playback · Navigation",
+      "Cut · Trim",
+      "Timeline · Compare",
+      "File · Undo",
+      "Other"
+    ],
+    "rowCount": 38,
+    "firstRow": "Play / Pause Play or pause playback Space",
+    "rowsWithHangul": []
+  },
+  "screenshots": [
+    "screenshots/after-01-first-run-language-select.png",
+    "screenshots/after-02-editor-ko-topbar.png",
+    "screenshots/after-03-shortcut-help-ko.png",
+    "screenshots/after-04-editor-en-topbar.png",
+    "screenshots/after-05-shortcut-help-en.png",
+    "screenshots/after-06-reload-persist-en.png"
+  ]
+}

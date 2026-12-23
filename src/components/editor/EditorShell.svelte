@@ -114,12 +114,16 @@
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
+  import LanguageToggleButton from '../LanguageToggleButton.svelte';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
     onOpenReference: () => void;
+    language: Language;
+    onLanguageChange: (language: Language) => void;
   }
 
-  let { onOpenReference }: Props = $props();
+  let { onOpenReference, language, onLanguageChange }: Props = $props();
 
   let boot = $state<BootstrapResp | null>(null);
   let bootLoading = $state(true);
@@ -135,9 +139,10 @@
   let avDriftMs = $state(0);
   let cacheHit = $state(false);
 
-  let showSafeArea = $state(true);
-  let showTimecode = $state(true);
-  let showSubtitles = $state(true);
+  // Neon I-03: preview overlays default OFF.
+  let showSafeArea = $state(false);
+  let showTimecode = $state(false);
+  let showSubtitles = $state(false);
   let toolMode = $state<ToolMode>('select');
   let pxPerSec = $state(48);
   let scrollPx = $state(0);
@@ -359,7 +364,7 @@
       keymapOverrides = parsedKm.overrides;
     }
     loadError = null;
-    statusBanner = `로드 완료 · ${data.project.project_id} · rev=${data.project.current_rev}`;
+    statusBanner = '로드 완료';
     void presentAt(playheadFrame);
     if (data.view_state.preview_branch_id && data.review_state) {
       const sel = data.review_state.draft_selections[data.view_state.preview_branch_id] ?? [];
@@ -801,7 +806,7 @@
       return;
     }
     if (resp.outcome.Committed) {
-      statusBanner = `커밋 rev=${resp.outcome.Committed.rev} · core=${resp.engine_core_ms.toFixed(2)}ms`;
+      statusBanner = '커밋 완료';
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     }
@@ -897,7 +902,7 @@
       pre_render_gate: resp.pre_render_gate,
     };
     if (resp.changed) {
-      statusBanner = `Undo → rev=${resp.project.current_rev}`;
+      statusBanner = '실행 취소';
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     }
@@ -917,7 +922,7 @@
       pre_render_gate: resp.pre_render_gate,
     };
     if (resp.changed) {
-      statusBanner = `Redo → rev=${resp.project.current_rev}`;
+      statusBanner = '다시 실행';
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     }
@@ -1043,7 +1048,7 @@
           ? `구간 복사 완료 (${resp.clipboard?.length ?? 0}클립)`
           : action === 'export'
             ? `구간 출력 준비 F:${range.startFrame}–${range.endFrame}`
-            : `구간 편집 완료 (${action} · ${resp.applied.length}단계 · rev=${resp.project.current_rev})`;
+            : `구간 편집 완료 (${action} · ${resp.applied.length}단계)`;
       void presentAt(playheadFrame);
     } catch (err) {
       statusBanner = `구간 편집 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
@@ -1056,7 +1061,7 @@
     try {
       const res = await saveProjectSnapshot();
       boot = { ...boot, dirty: res.dirty };
-      statusBanner = `저장 완료 · ${summarizeProject(boot).name} rev=${boot.project.current_rev} (gen-${res.generation})`;
+      statusBanner = '저장 완료';
     } catch (err) {
       statusBanner = `저장 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'} (미저장 변경 유지)`;
       if (rethrow) throw err;
@@ -1072,7 +1077,7 @@
     const next = await openProjectPath(path);
     applyBootstrap(next);
     const after = summarizeProject(next);
-    statusBanner = `열기 완료 · ${after.name} rev=${after.rev} · 클립 ${after.clipCount} · 잠금 ${after.lockCount}`;
+    statusBanner = `열기 완료 · 클립 ${after.clipCount} · 잠금 ${after.lockCount}`;
     return compareProjectSummaries(before, after);
   }
 
@@ -1084,7 +1089,7 @@
     const next = await fetchBootstrap();
     applyBootstrap(next);
     const after = summarizeProject(next);
-    statusBanner = `저장소 재개 완료 · ${after.name} rev=${report.current_rev} · 클립 ${after.clipCount} · 잠금 ${after.lockCount}`;
+    statusBanner = `저장소 재개 완료 · 클립 ${after.clipCount} · 잠금 ${after.lockCount}`;
     return compareProjectSummaries(before, after);
   }
 
@@ -1311,7 +1316,7 @@
         pendingApplyContext = null;
         confirmedFlashKeys = [];
         reviewDiffResult = null;
-        statusBanner = `후보 번들 적용 완료 rev=${resp.rev} (AI_GUARD 잠금 등록됨)`;
+        statusBanner = '후보 번들 적용 완료 (AI_GUARD 잠금 등록됨)';
         await presentAt(playheadFrame);
       } else {
         pendingApplyContext = {
@@ -1816,7 +1821,7 @@
         <span class="project-name" data-testid="project-name" title={boot.project.project_id}>
           {summarizeProject(boot).name}
         </span>
-        <span class="pill" title="개정 · 감사 번호">rev {boot.project.current_rev} · {boot.project.audit_seq}</span>
+        <span class="pill" title="프로젝트 개정">rev {boot.project.current_rev}</span>
         <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}>
           {boot.dirty ? '미저장' : '저장됨'}
         </span>
@@ -1887,16 +1892,17 @@
         </button>
         <button
           type="button"
-          class="tbtn primary icon-text"
+          class="tbtn icon-text"
           onclick={() => handleSave()}
           disabled={saveBusy}
           title={`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`}
+          data-testid="toolbar-save-btn"
         >
           <EditorIcon name="save" size={15} /> 저장
         </button>
         <button
           type="button"
-          class="tbtn icon-text"
+          class="tbtn primary icon-text"
           onclick={() => openExportModal()}
           title="로컬 출력"
           data-testid="open-export-modal-btn"
@@ -2019,6 +2025,10 @@
       {:else}
         <button type="button" class="tbtn" onclick={onOpenReference}>/reference (U01)</button>
       {/if}
+      <LanguageToggleButton
+        {language}
+        onToggle={() => onLanguageChange(language === 'ko' ? 'en' : 'ko')}
+      />
     </div>
   </header>
 
@@ -2311,6 +2321,7 @@
       open={helpOverlayOpen}
       keymap={effectiveKeymap}
       {hostOs}
+      {language}
       presetLabel={PRESET_LABELS[activePreset]}
       onClose={() => {
         helpOverlayOpen = false;
@@ -2334,6 +2345,7 @@
       defaultOutDir={boot.out_dir ?? ''}
       projectId={boot.project.project_id}
       projectFps={Math.round(boot.fps_float || 30)}
+      {language}
       sequenceKind={boot.project.timeline.sequence.kind}
       clips={boot.project.timeline.clips}
       subtitleCount={boot.project.timeline.subtitles.length}
@@ -2352,9 +2364,7 @@
         statusBanner = `출력 차단 문제 위치로 이동: ${frame}f${clipId ? ` · ${clipId}` : ''}`;
       }}
       onRendered={(res) => {
-        statusBanner = res.ok
-          ? `로컬 출력 완료 (${res.compare_mode} · diff=${res.master_pcm_max_abs_diff ?? '-'})`
-          : `로컬 출력 차단/실패`;
+        statusBanner = res.ok ? '로컬 출력 완료' : '로컬 출력 차단/실패';
       }}
     />
 
@@ -2449,8 +2459,8 @@
     width: 100vw;
     display: flex;
     flex-direction: column;
-    background: #0b0f17;
-    color: #e2e8f0;
+    background: var(--mc-neutral-950, #0a0c0f);
+    color: var(--mc-text, #e9edf2);
     overflow: hidden;
   }
   .top-toolbar {
@@ -2461,8 +2471,8 @@
     align-items: center;
     padding: 5px 10px;
     min-height: 42px;
-    background: #131924;
-    border-bottom: 1px solid #263145;
+    background: var(--mc-neutral-850, #15191e);
+    border-bottom: 1px solid var(--mc-border, #2e3641);
     gap: 8px;
   }
   .brand-group,
@@ -2485,27 +2495,30 @@
     margin-right: 4px;
   }
   .brand span {
-    color: #84cc16;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .pill {
     font-size: 10px;
     padding: 2px 7px;
     border-radius: 999px;
-    background: #1e293b;
-    color: #cbd5e1;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    border: 1px solid var(--mc-border, #2e3641);
   }
   .pill.dirty {
-    background: #78350f;
-    color: #fef3c7;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .pill.ok {
-    background: #052e16;
-    color: #86efac;
+    background: var(--mc-ok-soft, rgba(87, 201, 138, 0.12));
+    border-color: rgba(87, 201, 138, 0.4);
+    color: var(--mc-ok, #57c98a);
   }
   .pill.empty-pill {
-    background: #1e293b;
-    color: #94a3b8;
-    border: 1px solid #334155;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    border: 1px solid var(--mc-border, #2e3641);
   }
   .project-name {
     font-size: 12px;
@@ -2517,13 +2530,13 @@
     white-space: nowrap;
   }
   .blocked-pill {
-    border: 1px solid #b91c1c;
-    background: #2c1418;
-    color: #fca5a5;
+    border: 1px solid rgba(239, 107, 107, 0.45);
+    background: var(--mc-danger-soft, rgba(239, 107, 107, 0.12));
+    color: var(--mc-danger, #ef6b6b);
     cursor: pointer;
   }
   .blocked-pill:focus-visible {
-    outline: 2px solid #f87171;
+    outline: 2px solid var(--mc-danger, #ef6b6b);
     outline-offset: 1px;
   }
   .file-menu-wrap,
@@ -2564,7 +2577,7 @@
     cursor: not-allowed;
   }
   .more-menu > button.warn-text {
-    color: #fde68a;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .more-row {
     display: grid;
@@ -2631,16 +2644,16 @@
     min-width: 0;
     text-align: center;
     font-size: 11px;
-    color: #93c5fd;
+    color: var(--mc-text-muted, #9aa5b1);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .tbtn {
-    background: #1f293b;
-    color: #e2e8f0;
-    border: 1px solid #334155;
-    border-radius: 5px;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text, #e9edf2);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: var(--mc-radius-sm, 6px);
     padding: 4px 9px;
     font-size: 11px;
     cursor: pointer;
@@ -2649,6 +2662,9 @@
     justify-content: center;
     gap: 5px;
     white-space: nowrap;
+  }
+  .tbtn:hover:not(:disabled) {
+    background: var(--mc-neutral-700, #252c35);
   }
   .tbtn.icon-only {
     min-width: 30px;
@@ -2659,8 +2675,14 @@
     padding: 4px 10px;
   }
   .tbtn.primary {
-    background: #1d4ed8;
-    border-color: #3b82f6;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
+    font-weight: 700;
+  }
+  .tbtn.primary:hover:not(:disabled) {
+    background: var(--mc-tungsten-amber-hover, #ffb956);
+    border-color: var(--mc-tungsten-amber-hover, #ffb956);
   }
   .tbtn:disabled {
     opacity: 0.4;
@@ -2674,9 +2696,9 @@
     color: #94a3b8;
   }
   .tselect {
-    background: #1f293b;
-    color: #e2e8f0;
-    border: 1px solid #334155;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text, #e9edf2);
+    border: 1px solid var(--mc-border-strong, #3d4856);
     border-radius: 5px;
     padding: 3px 6px;
     font-size: 11px;
@@ -2778,7 +2800,7 @@
     border-radius: 999px;
     background: #131a26;
     border: 1px solid #2b384e;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
     font-size: 11px;
   }
   @keyframes boot-skel-pulse {

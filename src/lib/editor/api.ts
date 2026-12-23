@@ -50,7 +50,7 @@ export function buildPreviewPngUrl(params: {
     params.revision !== undefined && params.revision !== null && String(params.revision).length > 0
       ? `&rev=${encodeURIComponent(String(params.revision))}`
       : '';
-  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? true}&show_timecode=${params.showTimecode ?? true}&show_subtitles=${params.showSubtitles ?? true}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}`;
+  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? false}&show_timecode=${params.showTimecode ?? false}&show_subtitles=${params.showSubtitles ?? false}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}`;
 }
 
 export async function fetchBootstrap(): Promise<BootstrapResp> {
