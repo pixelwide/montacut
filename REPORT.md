@@ -1387,6 +1387,6 @@
 - `npm run test:scripts`: **6,762 passed / 0 failed**.
 - `npm run build:web`: 성공.
 - desktop `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **62 passed / 0 failed** (lib 45 + platform_seam 7 + range_host 3 + u12_integration 7).
-- engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline`: **PENDING_ENGINE_COUNT**.
+- engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline`: **177 passed / 0 failed** (55 test-result lines, doc-tests 포함).
 - 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
 - 디스크 게이트: `/System/Volumes/Data` 여유 27Gi(≥6Gi).
