@@ -5,9 +5,9 @@ use crate::subtitle_png::{inspect_subtitle_layout, resolve_subtitle_font_info};
 use crate::{MediaError, detect_tool_versions, resolve_safe_media_path};
 use montacut_core::command::{empty_detail, make_diagnostic};
 use montacut_ir::canon::recipe_hash;
-use montacut_ir::framemap::{is_audio_kind, is_video_kind};
+use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{
-    AssetStatus, ConflictCode, DiagnosticEnvelope, MediaAsset, MixNode, PoolStatus,
+    AssetStatus, ConflictCode, DiagnosticEnvelope, MediaAsset, MediaKind, MixNode, PoolStatus,
     Project, RecipeAsset, RecipeBoundary, RecipeFont, RenderRecipe, TrackKind, Transform,
     TransitionKind,
 };
@@ -352,14 +352,30 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
         })
         .map(|t| t.track_id.as_str())
         .collect();
+    let audio_producing_tracks: BTreeSet<&str> = project
+        .timeline
+        .clips
+        .iter()
+        .filter(|c| exported_tracks.contains(c.track_id.as_str()))
+        .filter_map(|c| {
+            let a = assets_map.get(c.asset_id.as_str())?;
+            let has_audio = a.media_kind == MediaKind::Audio
+                || (a.media_kind == MediaKind::Video
+                    && a.embedded_audio_present
+                    && !c.audio_link.muted
+                    && project.timeline.sequence.output_policy.embedded_audio_allowed);
+            has_audio.then_some(c.track_id.as_str())
+        })
+        .collect();
     let mut mix_graph: Vec<MixNode> = project
         .timeline
         .tracks
         .iter()
         .filter(|t| {
-            is_audio_kind(t.kind)
-                && !t.kind.is_guide_audio()
+            !t.kind.is_guide_audio()
                 && !guide_only_tracks.contains(t.track_id.as_str())
+                && (is_audio_kind(t.kind)
+                    || audio_producing_tracks.contains(t.track_id.as_str()))
         })
         .map(|t| MixNode {
             node_id: format!("mix_{}", t.track_id),
@@ -504,7 +520,7 @@ pub fn check_pre_render_gate(
                         ),
                     ));
                 }
-                if is_audio_kind(tr.kind)
+                if a.media_kind == MediaKind::Audio
                     && !a.role.is_guide_audio()
                     && !seq.output_policy.allowed_audio_roles.contains(&a.role)
                 {
@@ -761,6 +777,19 @@ pub fn check_pre_render_gate(
 }
 
 /// Builds a concrete FFmpeg [`RenderPlan`] after verifying pre-render gates.
+fn clip_time_samples(t: &montacut_ir::time::RationalTime, sr: u32) -> Result<i64, MediaError> {
+    if let Ok(v) = t.samples_exact(sr) {
+        return Ok(v);
+    }
+    let ratio = t
+        .samples(sr)
+        .map_err(|e| MediaError::ProbeParse(format!("audio sample conversion: {e:?}")))?;
+    let q = ratio.n.div_euclid(ratio.d);
+    let r = ratio.n.rem_euclid(ratio.d);
+    let rounded = if r.saturating_mul(2) >= ratio.d { q + 1 } else { q };
+    i64::try_from(rounded).map_err(|_| MediaError::ProbeParse("audio sample overflow".into()))
+}
+
 pub fn build_render_plan(
     project: &Project,
     recipe: &RenderRecipe,
@@ -805,7 +834,7 @@ pub fn build_render_plan(
             continue;
         }
 
-        if is_video_kind(tr.kind) {
+        if matches!(asset.media_kind, MediaKind::Video | MediaKind::Image) {
             let tl_start_frame = c.tl_range.start.frame_index(seq.fps.num, seq.fps.den)?;
             let tl_end_frame = c.tl_range.end.frame_index(seq.fps.num, seq.fps.den)?;
             let (src_start_unit, src_end_unit, src_tb, src_den) = if asset.vfr_pts_map.is_some() {
@@ -845,22 +874,37 @@ pub fn build_render_plan(
                 freeze_pad_frames: c.freeze_pad_frames,
                 transform: c.transform.clone(),
             });
-        } else if is_audio_kind(tr.kind) {
-            let tl_start_sample = c.tl_range.start.samples_exact(seq.audio_sample_rate)?;
-            let tl_end_sample = c.tl_range.end.samples_exact(seq.audio_sample_rate)?;
-            let src_start_sample = c.src_range.start.samples_exact(seq.audio_sample_rate)?;
-            let src_end_sample = c.src_range.end.samples_exact(seq.audio_sample_rate)?;
+        }
+        let clip_has_audio = asset.media_kind == MediaKind::Audio
+            || (asset.media_kind == MediaKind::Video
+                && asset.embedded_audio_present
+                && !c.audio_link.muted
+                && seq.output_policy.embedded_audio_allowed);
+        if clip_has_audio {
+            let sr = seq.audio_sample_rate;
+            let tl_start_sample = c.tl_range.start.samples_exact(sr)?;
+            let tl_end_sample = c.tl_range.end.samples_exact(sr)?;
+            let src_start_sample = if asset.media_kind == MediaKind::Audio {
+                c.src_range.start.samples_exact(sr)?
+            } else {
+                clip_time_samples(&c.src_range.start, sr)?
+            };
+            let src_end_sample = if asset.media_kind == MediaKind::Audio {
+                c.src_range.end.samples_exact(sr)?
+            } else {
+                clip_time_samples(&c.src_range.end, sr)?
+            };
             let fade_in_samples = match c.transition_in.as_ref() {
                 Some(tr_in) if tr_in.kind == TransitionKind::FadeIn => tr_in
                     .duration
-                    .samples_exact(seq.audio_sample_rate)?
+                    .samples_exact(sr)?
                     .clamp(0, (tl_end_sample - tl_start_sample).max(0)),
                 _ => 0,
             };
             let fade_out_samples = match c.transition_out.as_ref() {
                 Some(tr_out) if tr_out.kind == TransitionKind::FadeOut => tr_out
                     .duration
-                    .samples_exact(seq.audio_sample_rate)?
+                    .samples_exact(sr)?
                     .clamp(0, (tl_end_sample - tl_start_sample).max(0)),
                 _ => 0,
             };

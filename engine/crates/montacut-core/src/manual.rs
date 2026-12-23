@@ -224,6 +224,32 @@ pub fn execute_manual_on_clone(
                 allowed_ranges: Vec::new(),
             });
         }
+        ManualCommand::AddTrack { track } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if after
+                .timeline
+                .tracks
+                .iter()
+                .any(|t| t.track_id == track.track_id)
+            {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            after.timeline.tracks.push(track.clone());
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: Vec::new(),
+                allowed_ranges: Vec::new(),
+            });
+        }
         ManualCommand::SetTrackExportEnabled { track_id, enabled } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             let Some(trk) = after
@@ -419,11 +445,7 @@ pub fn execute_manual_on_clone(
                 audio_link: AudioLink {
                     linked_audio_clip_id: None,
                     gain_milli_db: 0,
-                    muted: !before
-                        .timeline
-                        .sequence
-                        .output_policy
-                        .embedded_audio_allowed,
+                    muted: false,
                     l_cut_offset: frames_t(0, fps),
                     audio_tail_range: None,
                 },
@@ -550,11 +572,7 @@ pub fn execute_manual_on_clone(
                 audio_link: AudioLink {
                     linked_audio_clip_id: None,
                     gain_milli_db: 0,
-                    muted: !before
-                        .timeline
-                        .sequence
-                        .output_policy
-                        .embedded_audio_allowed,
+                    muted: false,
                     l_cut_offset: frames_t(0, fps),
                     audio_tail_range: None,
                 },
@@ -821,7 +839,11 @@ pub fn execute_manual_on_clone(
                 rc.src_range.start = rc.src_range.start.add(&delta.scale(rc.speed)?)?;
             }
         }
-        ManualCommand::MoveClip { clip_id, new_start } => {
+        ManualCommand::MoveClip {
+            clip_id,
+            new_start,
+            target_track_id,
+        } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             let Some(idx) = after
                 .timeline
@@ -847,81 +869,53 @@ pub fn execute_manual_on_clone(
                 ));
             }
             let moved = after.timeline.clips[idx].clone();
+            let dest_track_id = target_track_id
+                .clone()
+                .unwrap_or_else(|| moved.track_id.clone());
+            let Some(dest_track) = after
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == dest_track_id)
+                .cloned()
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_start),
+                    None,
+                    None,
+                ));
+            };
+            let moved_asset = after
+                .assets
+                .iter()
+                .find(|a| a.asset_id == moved.asset_id);
+            let fits_dest = dest_track.kind != TrackKind::Subtitle
+                && moved_asset.is_some_and(|a| {
+                    matches!(
+                        a.media_kind,
+                        montacut_ir::model::MediaKind::Video
+                            | montacut_ir::model::MediaKind::Image
+                            | montacut_ir::model::MediaKind::Audio
+                    )
+                });
+            if !fits_dest {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    Some(*new_start),
+                    None,
+                    None,
+                ));
+            }
             let dur = moved.tl_range.duration()?;
             let new_end = new_start.add(&dur)?;
-            // Same-track clips sorted by start.
-            let mut track_clips: Vec<_> = after
-                .timeline
-                .clips
-                .iter()
-                .filter(|c| c.track_id == moved.track_id)
-                .cloned()
-                .collect();
-            track_clips.sort_by(|a, b| {
-                a.tl_range
-                    .start
-                    .cmp_time(&b.tl_range.start)
-                    .unwrap_or(Ordering::Equal)
-                    .then(a.clip_id.cmp(&b.clip_id))
-            });
-            let contiguous = track_clips.windows(2).all(|w| {
-                w[0].tl_range
-                    .end
-                    .cmp_time(&w[1].tl_range.start)
-                    .unwrap_or(Ordering::Less)
-                    == Ordering::Equal
-            });
-            if contiguous && track_clips.len() > 1 {
-                // Magnetic reorder: insertion index by drop-center vs midpoints,
-                // then re-lay the chain from its original start.
-                let chain_start = track_clips[0].tl_range.start;
-                let others: Vec<_> = track_clips
-                    .into_iter()
-                    .filter(|c| c.clip_id != *clip_id)
-                    .collect();
-                // Compare doubled centers so odd-frame durations stay exact (no half-frame
-                // RationalTime required at 30fps and similar integer timebases).
-                let center2 = new_start
-                    .seconds()?
-                    .mul(Ratio::int(2))?
-                    .add(dur.seconds()?)?;
-                let mut insert_at = others.len();
-                for (i, other) in others.iter().enumerate() {
-                    let other_dur = other.tl_range.duration()?;
-                    let mid2 = other
-                        .tl_range
-                        .start
-                        .seconds()?
-                        .mul(Ratio::int(2))?
-                        .add(other_dur.seconds()?)?;
-                    if center2.cmp_exact(mid2)? == Ordering::Less {
-                        insert_at = i;
-                        break;
-                    }
-                }
-                let mut order: Vec<_> = others;
-                order.insert(insert_at, moved);
-                let mut cursor = chain_start;
-                for clip in &order {
-                    let d = clip.tl_range.duration()?;
-                    let end = cursor.add(&d)?;
-                    if let Some(c) = after
-                        .timeline
-                        .clips
-                        .iter_mut()
-                        .find(|c| c.clip_id == clip.clip_id)
-                    {
-                        c.tl_range = TimeRange {
-                            start: cursor,
-                            end,
-                        };
-                    }
-                    cursor = end;
-                }
-            } else {
-                // Gapped track: plain move, reject overlaps.
+            if dest_track_id != moved.track_id {
+                // Cross-track move on a combined track: exact drop position,
+                // reject overlap on the destination track.
                 let overlaps = after.timeline.clips.iter().any(|c| {
-                    c.track_id == moved.track_id
+                    c.track_id == dest_track_id
                         && c.clip_id != *clip_id
                         && c.tl_range.start.cmp_time(&new_end).unwrap_or(Ordering::Less)
                             == Ordering::Less
@@ -938,10 +932,106 @@ pub fn execute_manual_on_clone(
                     ));
                 }
                 let c = &mut after.timeline.clips[idx];
+                c.track_id = dest_track_id;
                 c.tl_range = TimeRange {
                     start: *new_start,
                     end: new_end,
                 };
+            } else {
+                // Same-track clips sorted by start.
+                let mut track_clips: Vec<_> = after
+                    .timeline
+                    .clips
+                    .iter()
+                    .filter(|c| c.track_id == moved.track_id)
+                    .cloned()
+                    .collect();
+                track_clips.sort_by(|a, b| {
+                    a.tl_range
+                        .start
+                        .cmp_time(&b.tl_range.start)
+                        .unwrap_or(Ordering::Equal)
+                        .then(a.clip_id.cmp(&b.clip_id))
+                });
+                let contiguous = track_clips.windows(2).all(|w| {
+                    w[0].tl_range
+                        .end
+                        .cmp_time(&w[1].tl_range.start)
+                        .unwrap_or(Ordering::Less)
+                        == Ordering::Equal
+                });
+                if contiguous && track_clips.len() > 1 {
+                    // Magnetic reorder: insertion index by drop-center vs midpoints,
+                    // then re-lay the chain from its original start.
+                    let chain_start = track_clips[0].tl_range.start;
+                    let others: Vec<_> = track_clips
+                        .into_iter()
+                        .filter(|c| c.clip_id != *clip_id)
+                        .collect();
+                    // Compare doubled centers so odd-frame durations stay exact (no half-frame
+                    // RationalTime required at 30fps and similar integer timebases).
+                    let center2 = new_start
+                        .seconds()?
+                        .mul(Ratio::int(2))?
+                        .add(dur.seconds()?)?;
+                    let mut insert_at = others.len();
+                    for (i, other) in others.iter().enumerate() {
+                        let other_dur = other.tl_range.duration()?;
+                        let mid2 = other
+                            .tl_range
+                            .start
+                            .seconds()?
+                            .mul(Ratio::int(2))?
+                            .add(other_dur.seconds()?)?;
+                        if center2.cmp_exact(mid2)? == Ordering::Less {
+                            insert_at = i;
+                            break;
+                        }
+                    }
+                    let mut order: Vec<_> = others;
+                    order.insert(insert_at, moved);
+                    let mut cursor = chain_start;
+                    for clip in &order {
+                        let d = clip.tl_range.duration()?;
+                        let end = cursor.add(&d)?;
+                        if let Some(c) = after
+                            .timeline
+                            .clips
+                            .iter_mut()
+                            .find(|c| c.clip_id == clip.clip_id)
+                        {
+                            c.tl_range = TimeRange {
+                                start: cursor,
+                                end,
+                            };
+                        }
+                        cursor = end;
+                    }
+                } else {
+                    // Gapped track: plain move, reject overlaps.
+                    let overlaps = after.timeline.clips.iter().any(|c| {
+                        c.track_id == moved.track_id
+                            && c.clip_id != *clip_id
+                            && c.tl_range.start.cmp_time(&new_end).unwrap_or(Ordering::Less)
+                                == Ordering::Less
+                            && c.tl_range.end.cmp_time(new_start).unwrap_or(Ordering::Greater)
+                                == Ordering::Greater
+                    });
+                    if overlaps {
+                        return Ok(reject_diag(
+                            pre_impact,
+                            ConflictCode::GapOrDuration,
+                            Some(*new_start),
+                            None,
+                            None,
+                        ));
+                    }
+                    let c = &mut after.timeline.clips[idx];
+                    c.tl_range = TimeRange {
+                        start: *new_start,
+                        end: new_end,
+                    };
+                }
             }
         }
         ManualCommand::ReplaceSameLength {
@@ -1060,13 +1150,7 @@ pub fn execute_manual_on_clone(
                 audio_link: AudioLink {
                     linked_audio_clip_id: None,
                     gain_milli_db: 0,
-                    muted: new_audio_muted.unwrap_or(
-                        !before
-                            .timeline
-                            .sequence
-                            .output_policy
-                            .embedded_audio_allowed,
-                    ),
+                    muted: new_audio_muted.unwrap_or(false),
                     l_cut_offset: frames_t(0, fps),
                     audio_tail_range: None,
                 },

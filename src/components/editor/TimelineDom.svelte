@@ -218,6 +218,10 @@
         startX: number;
         origFrame: number;
         moved: boolean;
+        originTrackId: string;
+        targetTrackId: string;
+        trackShiftPx: number;
+        trackBounds: Array<{ id: string; kind: string; top: number; bottom: number }>;
       }
     | null
   >(null);
@@ -312,6 +316,20 @@
     return t.kind === 'audio_vocal_guide' || t.kind === 'audio_mr_guide';
   }
 
+  const assetsById = $derived(new Map(project.assets.map((a) => [a.asset_id, a])));
+  function clipAsset(clip: JsonClip) {
+    return assetsById.get(clip.asset_id) ?? null;
+  }
+  function clipIsVisual(clip: JsonClip): boolean {
+    const kind = clipAsset(clip)?.media_kind;
+    return kind === 'video' || kind === 'image';
+  }
+  function clipHasAudio(clip: JsonClip): boolean {
+    const asset = clipAsset(clip);
+    if (!asset) return false;
+    return asset.media_kind === 'audio' || (asset.media_kind === 'video' && asset.embedded_audio_present);
+  }
+
   function visibleClipsForTrack(trackId: string): JsonClip[] {
     return project.timeline.clips.filter(
       (c) =>
@@ -337,8 +355,9 @@
     const lod = currentLod;
     const sr = project.timeline.sequence.audio_sample_rate || 48000;
     for (const track of sortedTracks) {
-      if (!track.kind.startsWith('audio')) continue;
+      if (track.kind === 'subtitle') continue;
       for (const clip of visibleClipsForTrack(track.track_id)) {
+        if (!clipHasAudio(clip)) continue;
         const key = `${clip.clip_id}:${lod}`;
         if (waveformPeaks[key]) continue;
         const { startBin, count } = sliceAudioWaveformBins({
@@ -452,6 +471,20 @@
       return;
     }
     moveRejectNote = '';
+    const trackBounds =
+      typeof document !== 'undefined'
+        ? Array.from(document.querySelectorAll<HTMLElement>('.tl-row[data-track-id]'))
+            .map((el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                id: el.dataset.trackId ?? '',
+                kind: el.dataset.trackKind ?? '',
+                top: rect.top,
+                bottom: rect.bottom,
+              };
+            })
+            .filter((b) => b.id && b.kind !== 'subtitle')
+        : [];
     dragState = {
       mode: 'move',
       clipId: clip.clip_id,
@@ -461,6 +494,10 @@
       startX: ev.clientX,
       origFrame: clip.tl_range.start.num,
       moved: false,
+      originTrackId: clip.track_id,
+      targetTrackId: clip.track_id,
+      trackShiftPx: 0,
+      trackBounds,
     };
     onSelectTrack(clip.track_id);
     onSelectClips([clip.clip_id]);
@@ -490,6 +527,30 @@
     const dFrames = Math.round((dx / Math.max(1, pxPerSec)) * fpsVal);
     const raw = Math.max(0, Math.min(totalFrames, dragState.origFrame + dFrames));
     const moveClipId = dragState.mode === 'move' ? dragState.clipId : null;
+    let targetTrackId = dragState.mode === 'move' ? dragState.targetTrackId : '';
+    let trackShiftPx = dragState.mode === 'move' ? dragState.trackShiftPx : 0;
+    if (dragState.mode === 'move' && dragState.trackBounds.length > 0) {
+      const moveDrag = dragState;
+      const hit = moveDrag.trackBounds.find(
+        (b) => ev.clientY >= b.top && ev.clientY <= b.bottom
+      );
+      let target = hit ?? null;
+      if (!target) {
+        let bestDist = Infinity;
+        for (const b of moveDrag.trackBounds) {
+          const dist = Math.abs(ev.clientY - (b.top + b.bottom) / 2);
+          if (dist < bestDist) {
+            bestDist = dist;
+            target = b;
+          }
+        }
+      }
+      if (target) {
+        targetTrackId = target.id;
+        const origin = moveDrag.trackBounds.find((b) => b.id === moveDrag.originTrackId);
+        trackShiftPx = origin ? target.top - origin.top : 0;
+      }
+    }
     const snap =
       dragState.mode === 'move'
         ? snapFrameMagnetic(
@@ -503,17 +564,27 @@
             ev.altKey
           )
         : snapFrame(raw, snapTargets, snapToleranceFrames, snapEnabled);
+    const prevSnapped = dragState.snappedFrame;
+    const prevTarget = dragState.mode === 'move' ? dragState.targetTrackId : '';
     dragState = {
       ...dragState,
       rawFrame: raw,
       snappedFrame: snap.frame,
       snapTargetId: snap.targetId,
-      ...(dragState.mode === 'move' ? { moved: dragState.moved || !isTimelineClick(dragState.startX, ev.clientX) } : {}),
+      ...(dragState.mode === 'move'
+        ? {
+            moved: dragState.moved || !isTimelineClick(dragState.startX, ev.clientX),
+            targetTrackId,
+            trackShiftPx,
+          }
+        : {}),
     };
-    onDragDraftUpdate(
-      dragState.mode === 'roll' ? dragState.leftClipId : dragState.clipId,
-      snap.frame
-    );
+    if (snap.frame !== prevSnapped || targetTrackId !== prevTarget) {
+      onDragDraftUpdate(
+        dragState.mode === 'roll' ? dragState.leftClipId : dragState.clipId,
+        snap.frame
+      );
+    }
   }
 
   function handleWindowPointerUp() {
@@ -538,15 +609,25 @@
     const finished = dragState;
     dragState = null;
     onDragDraftUpdate(null, null);
-    if (finished.snappedFrame === finished.origFrame) return;
+    if (
+      finished.snappedFrame === finished.origFrame &&
+      !(finished.mode === 'move' && finished.targetTrackId !== finished.originTrackId)
+    ) {
+      return;
+    }
 
     if (finished.mode === 'move') {
       if (!finished.moved) return;
+      const targetTrackChanged = finished.targetTrackId !== finished.originTrackId;
+      if (targetTrackChanged) onSelectTrack(finished.targetTrackId);
       onPointerIntent({
         DragMoveClip: {
           clip_id: finished.clipId,
           target_time: makeRationalTime(finished.snappedFrame, fps),
-          snap_targets: snapTargets,
+          target_track_id: targetTrackChanged ? finished.targetTrackId : null,
+          // UI already resolved snapping (including hysteresis/Alt bypass); send
+          // no snap targets so the committed frame matches the drag preview.
+          snap_targets: [],
         },
       });
     } else if (finished.mode === 'edge') {
@@ -578,7 +659,7 @@
       return {
         leftPx: baseLeftPx,
         widthPx: baseWidthPx,
-        transform: `translateX(${((drag.snappedFrame - drag.origFrame) / fpsVal) * pxPerSec}px)`,
+        transform: `translate(${((drag.snappedFrame - drag.origFrame) / fpsVal) * pxPerSec}px, ${drag.trackShiftPx}px)`,
       };
     }
     if (drag.mode === 'edge' && drag.clipId === clip.clip_id) {
@@ -969,7 +1050,7 @@
   }}
 />
 
-<section class="timeline-shell" data-testid="timeline-panel">
+<section class="timeline-shell" data-testid="timeline-panel" data-tool-mode={toolMode}>
   <div class="tl-toolbar">
     <div class="tool-group">
       <button
@@ -1308,6 +1389,7 @@
         class="tl-row"
         style="min-height:{clipHeightPx + 8}px"
         class:active-track={selectedTrackId === track.track_id}
+        class:drop-target={dragState?.mode === 'move' && dragState.targetTrackId === track.track_id && dragState.targetTrackId !== dragState.originTrackId}
         data-track-id={track.track_id}
         data-track-kind={track.kind}
         ondragover={(e) => e.preventDefault()}
@@ -1326,7 +1408,7 @@
         >
           <div class="th-top">
             <strong>{track.track_id}</strong>
-            <span class="th-kind">{trackKindLabel(track.kind)}</span>
+            <span class="th-kind">{trackKindLabel(track.kind)}{track.kind !== 'subtitle' ? ' · 영상+음성' : ''}</span>
           </div>
           <div class="th-badges">
             {#if isGuideTrack(track)}
@@ -1449,7 +1531,7 @@
                   {/if}
                 </div>
 
-                {#if track.kind.startsWith('video') && !plan.thumbnailsOmitted}
+                {#if clipIsVisual(clip) && !plan.thumbnailsOmitted}
                   <div
                     class="filmstrip"
                     data-testid="clip-filmstrip"
@@ -1478,7 +1560,7 @@
                       <span class="wf-bar" style="height:{hPct}%"></span>
                     {/each}
                   </div>
-                {:else if track.kind.startsWith('audio')}
+                {:else if clipHasAudio(clip) && !clipIsVisual(clip)}
                   <div class="wf-strip wf-loading" style="height:{plan.waveformHeightPx}px" aria-hidden="true"></div>
                 {/if}
 
@@ -1889,7 +1971,27 @@
   .clip-box.dragging {
     outline: 2px solid #60a5fa;
     outline-offset: -2px;
-    z-index: 5;
+    z-index: 20;
+  }
+  /* Tool-mode cursors follow the active shortcut/toolbar mode immediately. */
+  .timeline-shell[data-tool-mode='select'] .clip-box {
+    cursor: grab;
+  }
+  .timeline-shell[data-tool-mode='select'] .clip-box.dragging {
+    cursor: grabbing;
+  }
+  .timeline-shell[data-tool-mode='select'] .clip-box .edge-handle {
+    cursor: col-resize;
+  }
+  .timeline-shell[data-tool-mode='select'] .clip-box .roll-handle {
+    cursor: ew-resize;
+  }
+  .timeline-shell[data-tool-mode='razor'] .clip-box,
+  .timeline-shell[data-tool-mode='razor'] .clip-box .edge-handle,
+  .timeline-shell[data-tool-mode='razor'] .clip-box .roll-handle,
+  .timeline-shell[data-tool-mode='razor'] .track-lane,
+  .timeline-shell[data-tool-mode='razor'] .range-rail {
+    cursor: crosshair;
   }
   .lod-pill {
     font-size: 11px;
@@ -1928,6 +2030,10 @@
   }
   .tl-row.active-track {
     background: rgba(37, 99, 235, 0.06);
+  }
+  .tl-row.drop-target {
+    background: rgba(37, 99, 235, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.55);
   }
   .track-header {
     width: 190px;
@@ -1985,7 +2091,7 @@
   .track-lane {
     position: relative;
     flex: 1;
-    overflow: hidden;
+    overflow: visible;
   }
   .ruler-row {
     min-height: 46px;

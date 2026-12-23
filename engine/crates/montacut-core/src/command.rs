@@ -5,7 +5,7 @@ use montacut_ir::canon::CanonError;
 use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
     AssetRole, Beat, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope,
-    DiffReport, Id, LockEntry, MediaAsset, Project, RevisionRecord, SpeedRamp, Subtitle, Transform,
+    DiffReport, Id, LockEntry, MediaAsset, Project, RevisionRecord, SpeedRamp, Subtitle, Track, Transform,
     Transition,
 };
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
@@ -234,6 +234,8 @@ pub enum PointerIntent {
     DragMoveClip {
         clip_id: Id,
         target_time: RationalTime,
+        #[serde(default)]
+        target_track_id: Option<Id>,
         snap_targets: Vec<SnapTarget>,
     },
     DropAssetOverwrite {
@@ -308,12 +310,15 @@ pub enum ManualCommand {
         right_clip_id: Id,
         new_boundary_time: RationalTime,
     },
-    /// Move a clip body to a new start. On a contiguous (gapless) track this
-    /// reorders: intermediate clips shift by the moved clip's duration.
-    /// On a gapped track it is a plain move and overlaps are rejected.
+    /// Move a clip body to a new start (and optionally another combined
+    /// audio+video track). On a contiguous (gapless) same-track move this
+    /// reorders; on a gapped or cross-track move it is a plain move and
+    /// overlaps are rejected.
     MoveClip {
         clip_id: Id,
         new_start: RationalTime,
+        #[serde(default)]
+        target_track_id: Option<Id>,
     },
     ReplaceSameLength {
         target_clip_id: Id,
@@ -401,6 +406,10 @@ pub enum ManualCommand {
     SetTrackMagneticMode {
         track_id: Id,
         enabled: bool,
+    },
+    /// Adds a combined audio+video track (used by sound alignment overflow tracks).
+    AddTrack {
+        track: Track,
     },
     SetTrackExportEnabled {
         track_id: Id,
@@ -817,17 +826,29 @@ pub fn normalize_pointer(
         PointerIntent::DragMoveClip {
             clip_id,
             target_time,
+            target_track_id,
             snap_targets,
         } => {
+            let filtered_targets: Vec<SnapTarget> = snap_targets
+                .into_iter()
+                .filter(|t| {
+                    t.target_id != format!("{clip_id}:start")
+                        && t.target_id != format!("{clip_id}:end")
+                })
+                .collect();
             let new_start = snap_pointer_time(
                 &target_time,
                 fps,
                 view.snap_enabled,
                 view.snap_tolerance_frames,
-                &snap_targets,
+                &filtered_targets,
             )
             .map_err(|_| diag_unknown_ref(Some(target_time), "INVALID_TIME"))?;
-            Ok(ManualCommand::MoveClip { clip_id, new_start })
+            Ok(ManualCommand::MoveClip {
+                clip_id,
+                new_start,
+                target_track_id,
+            })
         }
         PointerIntent::DropAssetOverwrite {
             track_id,

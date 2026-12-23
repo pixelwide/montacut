@@ -5,7 +5,7 @@ use crate::command::CoreError;
 use crate::impact::{
     ceil_ratio_to_i64, ceil_to_frame, detect_new_short_fragments_le_3f, frames_t, to_frame,
 };
-use montacut_ir::framemap::{is_audio_kind, is_video_kind};
+use montacut_ir::framemap::is_video_kind;
 use montacut_ir::model::{
     AssetStatus, Clip, CreatedBy, DiffOp, DiffOpKind, DiffReport, FirstMismatch, Id,
     InvariantsCheck, LockCode, LockConstraints, LockStrength, PoolStatus, Project,
@@ -540,11 +540,11 @@ impl DiffEngine {
         let mut guide_audio_export_leaks = 0i64;
         for c in &after.timeline.clips {
             if let Some(t) = after_tracks.get(c.track_id.as_str()).copied() {
-                if is_audio_kind(t.kind)
-                    && t.export_enabled
+                if t.export_enabled
                     && !t.muted
                     && !t.kind.is_guide_audio()
                     && let Some(a) = after_assets.get(c.asset_id.as_str()).copied()
+                    && a.media_kind == montacut_ir::model::MediaKind::Audio
                     && !a.role.is_guide_audio()
                     && !after
                         .timeline

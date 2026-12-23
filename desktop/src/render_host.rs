@@ -279,20 +279,49 @@ fn project_has_preview_guide(project: &Project) -> bool {
 
 /// Resolves master audio WAV when present (`AudioMaster`) with no guide stems, or renders a
 /// deterministic multi-track preview WAV mix (master/dialogue/SFX/BGM plus preview-only guide
-/// tracks and guide-role assets) for playback. Guide stems are audible here and auto-excluded
-/// from exports.
+/// tracks and guide-role assets) for playback. Combined tracks can carry both video/image and
+/// audio clips, and video clips with embedded audio are included in preview. Guide stems are
+/// audible here and auto-excluded from exports.
 pub fn resolve_preview_audio_wav(
     project: &Project,
     media_root: Option<&Path>,
     cache_dir: &Path,
 ) -> Option<PathBuf> {
+    let seq = &project.timeline.sequence;
+    let tracks_by_id: BTreeMap<&str, &montacut_ir::model::Track> = project
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| (t.track_id.as_str(), t))
+        .collect();
+    let assets_by_id: BTreeMap<&str, &montacut_ir::model::MediaAsset> = project
+        .assets
+        .iter()
+        .map(|a| (a.asset_id.as_str(), a))
+        .collect();
+
+    let preview_audio_clips: Vec<(&montacut_ir::model::Clip, &montacut_ir::model::Track, &montacut_ir::model::MediaAsset)> = project
+        .timeline
+        .clips
+        .iter()
+        .filter_map(|clip| {
+            let track = *tracks_by_id.get(clip.track_id.as_str())?;
+            let asset = *assets_by_id.get(clip.asset_id.as_str())?;
+            if clip_produces_preview_audio(project, track, clip, asset) {
+                Some((clip, track, asset))
+            } else {
+                None
+            }
+        })
+        .collect();
+
     if !project_has_preview_guide(project)
+        && preview_audio_clips.len() <= 1
         && let Some(master) = resolve_master_audio_wav(project, media_root)
     {
         return Some(master);
     }
 
-    let seq = &project.timeline.sequence;
     let sr = seq.audio_sample_rate.max(8_000);
     let total_samples = seq
         .target_duration
@@ -300,59 +329,14 @@ pub fn resolve_preview_audio_wav(
         .ok()
         .filter(|&n| n > 0)? as usize;
 
-    let tracks_by_id: BTreeMap<&str, &montacut_ir::model::Track> = project
-        .timeline
-        .tracks
-        .iter()
-        .map(|t| (t.track_id.as_str(), t))
-        .collect();
-    let preview_tracks: BTreeSet<&str> = project
-        .timeline
-        .tracks
-        .iter()
-        .filter(|t| {
-            if t.muted {
-                return false;
-            }
-            if t.kind.is_guide_audio() {
-                return true;
-            }
-            t.export_enabled
-                && matches!(
-                    t.kind,
-                    TrackKind::AudioMaster
-                        | TrackKind::AudioDialogue
-                        | TrackKind::AudioSfx
-                        | TrackKind::AudioBgm
-                )
-        })
-        .map(|t| t.track_id.as_str())
-        .collect();
-
-    if preview_tracks.is_empty() {
+    if preview_audio_clips.is_empty() {
         return None;
     }
 
     let mut mix_mono = vec![0.0f64; total_samples];
     let mut mixed_any = false;
 
-    for clip in &project.timeline.clips {
-        if !preview_tracks.contains(clip.track_id.as_str()) {
-            continue;
-        }
-        let track_kind = tracks_by_id
-            .get(clip.track_id.as_str())
-            .map(|t| t.kind)
-            .unwrap_or(TrackKind::AudioBgm);
-        let Some(asset) = project.assets.iter().find(|a| {
-            a.asset_id == clip.asset_id && a.media_kind == MediaKind::Audio
-        }) else {
-            continue;
-        };
-        let is_guide = track_kind.is_guide_audio() || asset.role.is_guide_audio();
-        if clip.audio_link.muted && !is_guide && track_kind != TrackKind::AudioMaster {
-            continue;
-        }
+    for (clip, track, asset) in preview_audio_clips {
         if asset.rel_path.trim().is_empty() {
             continue;
         }
@@ -369,7 +353,9 @@ pub fn resolve_preview_audio_wav(
             continue;
         };
 
-        let Ok((wav_sr, channels, pcm_bytes)) = extract_wav_pcm_bytes(&src_path) else {
+        let Ok((wav_sr, channels, pcm_bytes)) =
+            preview_audio_pcm_bytes(asset, &src_path, cache_dir, sr)
+        else {
             continue;
         };
         if wav_sr != sr || channels == 0 {
@@ -377,13 +363,13 @@ pub fn resolve_preview_audio_wav(
         }
         let ch = channels as usize;
         let total_src_frames = pcm_bytes.len() / (2 * ch);
-        let Ok(tl_start) = clip.tl_range.start.samples_exact(sr) else {
+        let Some(tl_start) = sample_position(&clip.tl_range.start, sr) else {
             continue;
         };
-        let Ok(tl_end) = clip.tl_range.end.samples_exact(sr) else {
+        let Some(tl_end) = sample_position(&clip.tl_range.end, sr) else {
             continue;
         };
-        let Ok(src_start) = clip.src_range.start.samples_exact(sr) else {
+        let Some(src_start) = sample_position(&clip.src_range.start, sr) else {
             continue;
         };
         let seg_len = (tl_end - tl_start).max(0) as usize;
@@ -407,6 +393,7 @@ pub fn resolve_preview_audio_wav(
             _ => 0,
         };
         let gain = 10.0f64.powf((clip.audio_link.gain_milli_db as f64) / 20_000.0);
+        let _ = track;
 
         for i in 0..seg_len {
             let tl_idx = tl_start + (i as i64);
@@ -456,6 +443,120 @@ pub fn resolve_preview_audio_wav(
     } else {
         None
     }
+}
+
+/// True when a clip contributes audible audio to preview playback. Combined
+/// tracks accept both media kinds; embedded video audio is preview-audible
+/// even when the sequence output policy auto-muted it for export.
+fn clip_produces_preview_audio(
+    project: &Project,
+    track: &montacut_ir::model::Track,
+    clip: &montacut_ir::model::Clip,
+    asset: &montacut_ir::model::MediaAsset,
+) -> bool {
+    if track.muted || track.kind == TrackKind::Subtitle {
+        return false;
+    }
+    if !(track.kind.is_guide_audio() || track.export_enabled) {
+        return false;
+    }
+    let is_guide = track.kind.is_guide_audio() || asset.role.is_guide_audio();
+    match asset.media_kind {
+        MediaKind::Audio => {
+            if clip.audio_link.muted && !is_guide && track.kind != TrackKind::AudioMaster {
+                return false;
+            }
+            true
+        }
+        MediaKind::Video => {
+            asset.embedded_audio_present
+                && (!clip.audio_link.muted
+                    || !project.timeline.sequence.output_policy.embedded_audio_allowed)
+        }
+        _ => false,
+    }
+}
+
+fn sample_position(t: &RationalTime, sr: u32) -> Option<i64> {
+    if let Ok(v) = t.samples_exact(sr) {
+        return Some(v);
+    }
+    let ratio = t.samples(sr).ok()?;
+    let q = ratio.n.div_euclid(ratio.d);
+    let r = ratio.n.rem_euclid(ratio.d);
+    let rounded = if r.saturating_mul(2) >= ratio.d { q + 1 } else { q };
+    i64::try_from(rounded).ok()
+}
+
+/// Extracts PCM as 16-bit WAV bytes at the preview sample rate. WAV sources
+/// use the fast pure-Rust path when possible; video embedded audio and other
+/// formats (32-bit float WAV, mp3, m4a, mp4...) are decoded once via ffmpeg
+/// into a deterministic cache file.
+fn preview_audio_pcm_bytes(
+    asset: &montacut_ir::model::MediaAsset,
+    src_path: &Path,
+    cache_dir: &Path,
+    sr: u32,
+) -> Result<(u32, u16, Vec<u8>), MediaError> {
+    if src_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("wav"))
+        && let Ok((wav_sr, channels, pcm)) = extract_wav_pcm_bytes(src_path)
+        && wav_sr == sr
+        && matches!(channels, 1 | 2)
+    {
+        return Ok((wav_sr, channels, pcm));
+    }
+
+    let out_dir = cache_dir.join("preview_audio");
+    std::fs::create_dir_all(&out_dir)?;
+    let sha = asset.content_sha256.trim_start_matches("sha256:");
+    let ver = &sha[..sha.len().min(12)];
+    let out_wav = out_dir.join(format!("{}_{}_{}.wav", asset.asset_id, ver, sr));
+    if !out_wav.is_file() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let tmp_wav = out_dir.join(format!(
+            "{}_{}_{}.{}.{}.tmp.wav",
+            asset.asset_id,
+            ver,
+            sr,
+            std::process::id(),
+            nonce
+        ));
+        let ffmpeg_bin = resolve_tool_bin("ffmpeg");
+        let status = Command::new(ffmpeg_bin)
+            .arg("-v")
+            .arg("error")
+            .arg("-y")
+            .arg("-i")
+            .arg(src_path)
+            .arg("-vn")
+            .arg("-ac")
+            .arg("2")
+            .arg("-ar")
+            .arg(sr.to_string())
+            .arg("-c:a")
+            .arg("pcm_s16le")
+            .arg(&tmp_wav)
+            .status();
+        if !status.is_ok_and(|s| s.success()) {
+            let _ = std::fs::remove_file(&tmp_wav);
+            return Err(MediaError::VerifyMismatch(format!(
+                "preview audio decode failed: {}",
+                src_path.display()
+            )));
+        }
+        if out_wav.is_file() {
+            let _ = std::fs::remove_file(&tmp_wav);
+        } else {
+            std::fs::rename(&tmp_wav, &out_wav)?;
+        }
+    }
+    extract_wav_pcm_bytes(&out_wav)
 }
 
 fn canonicalize_or_lexical(path: &Path) -> PathBuf {
@@ -1928,6 +2029,49 @@ mod tests {
         assert!(recipe.mix_graph.iter().any(|n| n.track_id == "trk_a_master"));
         assert!(recipe.mix_graph.iter().any(|n| n.track_id == "trk_a_bgm"));
         assert!(recipe.mix_graph.iter().all(|n| n.track_id != "trk_a_vocal"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn preview_includes_embedded_video_audio_and_loader_accepts_mix() {
+        let (mut proj, base) = test_project_for_audio_and_cuts();
+        let media = base.join("media");
+        let cache = base.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        write_test_tone_wav(&media.join("audio/original_30s.wav"), 440.0, 2.0);
+        write_test_tone_wav(&media.join("audio/bgm_30s.wav"), 660.0, 2.0);
+        // Video clip with embedded audio whose sequence policy auto-muted it.
+        let mut video_asset = proj
+            .assets
+            .iter()
+            .find(|a| a.asset_id == "master")
+            .unwrap()
+            .clone();
+        video_asset.asset_id = "v_embed".into();
+        video_asset.rel_path = "audio/bgm_30s.wav".into();
+        video_asset.media_kind = MediaKind::Video;
+        video_asset.role = AssetRole::Dance;
+        video_asset.embedded_audio_present = true;
+        video_asset.stream_timebase = 24;
+        video_asset.duration = RationalTime::new(720, 24, 1);
+        proj.assets.push(video_asset);
+        if let Some(c) = proj.timeline.clips.iter_mut().find(|c| c.clip_id == "c_v1") {
+            c.asset_id = "v_embed".into();
+            c.audio_link.muted = true;
+        }
+        let preview = resolve_preview_audio_wav(&proj, Some(&media), &cache)
+            .expect("preview mix should include embedded video audio");
+        assert!(preview.starts_with(cache.join("preview_mix")));
+        let (sr, pcm) = crate::decoder::load_wav_pcm_f32_stereo(&preview)
+            .expect("preview mix loads");
+        assert_eq!(sr, 48_000);
+        let rms = (pcm.iter().map(|s| (*s as f64) * (*s as f64)).sum::<f64>()
+            / pcm.len() as f64)
+            .sqrt();
+        assert!(rms > 0.05, "preview mix silent: rms={rms}");
+        let (sr, _ch, bytes) = extract_wav_pcm_bytes(&preview).unwrap();
+        let embed_amp = montacut_media::verify::measure_goertzel_amplitude(&bytes, sr, 660.0);
+        assert!(embed_amp > 0.02, "embedded video audio 660Hz missing: {embed_amp}");
         let _ = std::fs::remove_dir_all(&base);
     }
 

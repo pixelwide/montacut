@@ -1256,3 +1256,137 @@
 - 30클립 가져오기 직후 백그라운드 프록시 4워커가 도는 동안 첫 미리보기 PNG는 178ms(개선 전 73ms)로 측정됐다. 타임라인 배치 자체는 15ms에 커밋되고, 재생·편집·출력 회귀 테스트는 모두 통과했다.
 - 30클립 백그라운드 프록시·파형 완료는 4.68초로 개선 전 13.86초에서 3배 빨라졌으나, 완료 전에도 원본 디코딩 폴백으로 배치·미리보기·재생이 가능하다.
 - 원격 SHA: push 후 확정
+
+---
+
+# 몬타컷 실사용 결함 3건 + 커서 모드 + 드래그 타이밍 수정 보고서 (2026-12-23, p18)
+
+- 작업: 맥2 / 브랜치 `fix/monta-preview-audio-video-trackmove` / 기준 main `b961d79` (7095c1b 가이드 수정 + 미디어 미리보기 병합 반영본)
+- 지시: 사장님 2026-12-23 08:51~08:53 KST — ① 재생 무음 ② 타임라인에 클립을 끌어오면 영상 없이 파형만 보임 ③ 트랙별(트랙 간) 클립 이동 불가 + 각 트랙은 영상·음성 동시 편집 ④ 단축키 모드 변경 시 커서 모양 즉시 일치 ⑤ 클립 드래그 위치 그대로 타이밍 조정
+- 테스트 소재: `~/cb-work/mv-test-media/`만 사용(복사본/파생 프로젝트만; MV 원본 수정 없음)
+- 증거: `evidence/p18/` (스크린샷 10장, 오디오 RMS/장치 출력 JSON 4건, UI/정렬/커서/스냅 JSON 2건)
+
+## 0. 현재 트랙 구조 (수정 전 보고)
+
+수정 전 IR/UI는 트랙을 영상 전용과 음성 전용으로 나눠 두었다.
+
+- IR `TrackKind`: `video_primary`, `video_overlay`, `audio_master`, `audio_vocal_guide`, `audio_mr_guide`, `audio_sfx`, `audio_dialogue`, `audio_bgm`, `subtitle`. MV 픽스처는 `audio_master`/`audio_vocal_guide`/`audio_mr_guide`/`video_primary` 4트랙이 분리돼 있었다.
+- `validate_project`의 `TrackKindMismatch`가 비디오 트랙에는 video/image만, 오디오 트랙에는 audio만 허용했다.
+- 미리보기 합성기(`decoder.rs`)는 `video_primary`/`video_overlay` 트랙의 클립만 영상으로 렌더했고, 미리보기 오디오 믹서(`render_host.rs`)는 audio 계열 트랙의 WAV 자산만 섞어 **비디오 클립의 내장 오디오와 결합 트랙의 오디오가 빠졌다**.
+- 타임라인 UI는 `track.kind.startsWith('video')`일 때만 필름스트립을 표시하고 `track.kind.startsWith('audio')`일 때만 파형을 가져왔다. 그래서 비디오 클립을 오디오 트랙에 놓으면 파형만 보였다.
+- 클립 드래그(`DragMoveClip`/`MoveClip`)에는 대상 트랙 필드가 없어 수직 이동이 불가능했다. 사운드 정렬 계획은 `trackIndex`를 계산했지만 적용 시 무시하고 수평 이동만 했다.
+- 커서는 모드와 무관하게 정적 CSS(`clip-box` auto, edge col-resize)여서 면도날 단축키를 눌러도 포인터가 바뀌지 않았다.
+
+## 1. 재현 → 수정 → 증거
+
+### 1.1 재생 무음 (마스터/클립 오디오 → 출력 장치)
+
+재현(수정 전 `b961d79` + 진단 계측만 추가, 기존 출력 gain 0.14 유지):
+
+| 케이스 | PCM RMS | CoreAudio 출력 RMS | 출력 peak | 무음 콜백 | 결과 |
+|---|---:|---:|---:|---:|---|
+| 비디오 클립만(내장 오디오, 오디오 트랙 없음) | 0 | 0 | 0 | 86 | 완전 무음 |
+| 마스터 24-bit + 비디오 클립 | 0.146234 | 0.023896 | 0.116916 | 0 | 고정 0.14 gain(-17dB)로 과도하게 작음 |
+
+원인:
+1. `audio_out.rs` 콜백이 모든 샘플에 고정 `gain = 0.14`를 곱해 실제 장치 출력을 약 -17dB 깎았다.
+2. `resolve_preview_audio_wav`가 가이드 없이 마스터가 있으면 즉시 마스터 WAV만 반환해 다른 오디오/클립 오디오를 버렸고, 오디오 트랙/오디오 자산만 섞어 **비디오 클립 내장 오디오**와 결합 트랙의 오디오가 미리보기에서 빠졌다. 비디오 클립만 있는 프로젝트는 `silent_default`(1초 무음 버퍼)로 폴백했다.
+3. WAV 로더가 32-bit float/32-bit PCM을 거부했고, 새 클립은 `embedded_audio_allowed=false` 정책 때문에 `audio_link.muted=true`로 생성돼 미리보기 믹서에서도 빠졌다.
+
+수정:
+- `desktop/src/audio_out.rs`: 출력 gain을 unity(1.0)로 변경. PCM/실제 장치 출력의 프레임·RMS·peak·무음 콜백·백엔드/하드웨어 여부를 `AudioDiagnostics`로 기록하고 `/api/detached/playback_status.audio`로 노출.
+- `desktop/src/render_host.rs`: 미리보기 믹서가 **모든 비서브타이틀(결합) 트랙**의 오디오 자산 + 비디오 클립 내장 오디오를 포함하도록 확장. WAV는 기존 순수 Rust 경로, 비디오/기타 포맷은 ffmpeg로 48k stereo 16-bit 캐시 추출. 마스터 단독일 때만 raw 마스터 직행 유지. 가이드는 미리보기 포함·출력 제외 정본 유지.
+- `desktop/src/decoder.rs`: WAV 로더가 16/24/32-bit PCM과 32-bit IEEE float, mono/stereo를 수용.
+- `engine/.../manual.rs`, `apply.rs`: 새로 배치/교체되는 클립의 기본 `audio_link.muted=false`(명시 mute는 유지).
+
+수정 후 동일 실측(`evidence/p18/audio-after-*.json`):
+
+| 케이스 | PCM RMS | CoreAudio 출력 RMS | 출력 peak | 무음 콜백 | 백엔드 |
+|---|---:|---:|---:|---:|---|
+| 비디오 클립만(내장 오디오) | 0.169475 | 0.169518 | 0.863770 | 0 | `coreaudio_hardware` (hw 44100Hz, src 48000Hz) |
+| 마스터 24-bit + 비디오 클립 | 0.254186 | 0.252946 | 0.999969 | 0 | `coreaudio_hardware` |
+
+- 실제 장치 콜백이 44,032~44,544프레임을 출력했고 출력 RMS가 PCM RMS와 일치(무음 0건)함을 확인했다.
+- 가이드 미리보기 포함/출력 제외는 기존 `preview_mix_includes_master_normal_and_guide_and_loader_accepts_stereo`, `guide_audio_exclude` 테스트가 계속 통과한다.
+
+### 1.2 클립을 끌어오면 파형만 보이던 문제 → 영상 썸네일 표시
+
+재현(수정 전): 미디어의 영상 카드를 오디오 트랙(`trk_a_master`)에 드래그하면 클립 블록에 `filmstrip`이 없고 `waveform`만 표시됐다(`evidence/p18/screenshots/baseline-02-video-dropped-on-audio-track.png`).
+
+수정:
+- `TimelineDom.svelte`: 필름스트립 조건을 트랙 종류가 아니라 **클립 자산 `media_kind`(video/image)** 기준으로 변경. 파형은 자산이 오디오이거나 비디오에 내장 오디오가 있을 때 모든 비서브타이틀 트랙에서 로드.
+- `decoder.rs`: 합성기가 primary/overlay 트랙뿐 아니라 **모든 결합 트랙의 활성 video/image 클립**을 찾아 렌더하므로 오디오 트랙에 놓인 영상 클립도 프레임 썸네일이 실제로 그려진다.
+- `validate.rs`/`recipe.rs`/`diff.rs`: 비서브타이틀 트랙은 video/image/audio를 모두 수용하고, 오디오 역할 정책은 트랙 종류가 아니라 자산 `media_kind=audio` 기준으로 판정.
+
+수정 후(`evidence/p18/ui-evidence.json`): 영상 클립을 `trk_a_master`에 드롭한 결과 `filmstrip=true`, 썸네일 12/12 로드 완료, `waveform=true`, 상태 `커밋 rev=1`. 전후 스크린샷:
+- 전: `evidence/p18/screenshots/baseline-02-video-dropped-on-audio-track.png`
+- 후: `evidence/p18/screenshots/after-01-video-dropped-on-audio-track.png`
+
+### 1.3 트랙 간 이동 + 각 트랙 영상·음성 동시 편집 + 사운드 정렬 트랙
+
+수정:
+- `PointerIntent::DragMoveClip`/`ManualCommand::MoveClip`에 `target_track_id: Option<Id>` 추가(하위호환 serde default). `manual.rs`는 다른 결합 트랙으로 이동 시 목적 트랙 겹침을 검사하고 **놓은 시작 프레임 그대로** `track_id`/`tl_range`를 갱신한다. `impact.rs`/`lock.rs`는 교차 트랙 이동의 원 트랙/대상 트랙 영향 범위를 분리하고, 원 primary 트랙의 의도된 갭을 허용한다.
+- `validate.rs` TrackKindMismatch를 서브타이틀 전용 규칙으로 완화하고 타임라인 그리드는 트랙 종류가 아닌 자산 종류로 판정.
+- `render.rs`/`recipe.rs`: 출력 계획도 트랙 종류가 아니라 자산 종류로 video/audio 세그먼트를 생성하고, 비디오 클립 내장 오디오(!muted)와 결합 트랙 오디오를 믹스 그래프에 포함.
+- `TimelineDom.svelte`: 드래그 중 포인터 Y로 대상 트랙을 계산해 클립을 수직 미리보기(`translate(x, y)`), 대상 트랙 하이라이트, 드롭 시 `target_track_id` 전송. 트랙 헤더에 `영상+음성` 병기.
+- `EditorShell.svelte`: 사운드 위치 정렬 적용 시 `trackIndex`별로 부족한 트랙을 `AddTrack`(결합 트랙 `audio_master`, 라벨 `오디오 · 영상+음성`)으로 생성하고 각 클립을 대상 트랙/프레임으로 이동. 되돌리기는 원래 트랙/프레임으로 복원.
+- `externalDrop.ts`: 비서브타이틀 트랙은 미디어 종류와 무관하게 포인터 아래 트랙을 대상으로 선택(가이드 역할의 가이드 트랙 선호는 유지).
+
+실측(`evidence/p18/ui-evidence.json`):
+- 전: 수직 드래그 미리보기는 `translateX(144px)`만, `dropTarget=null`, 드롭 후에도 `trk_v1` 유지(`baseline-03-track-move.png`).
+- 후: `trk_v1 → trk_av2` 드래그 미리보기 `이동 → 90f`, `translate(144px, 128px)`, `dropTarget=trk_av2`; 커밋 후 `track_id=trk_av2`, `start=90`, `end=120`으로 **미리보기와 커밋 일치**(`after-02-drag-preview.png`, `after-03-track-move.png`).
+- 사운드 정렬: 겹치는 두 클립 정렬 적용 시 새 트랙 `trk_align_2_*`가 `오디오 · 영상+음성` 라벨로 생성되고 `clp_b`가 그 트랙으로 이동(`evidence/p18/align-evidence.json`, `after-06-sound-align-track.png`).
+
+### 1.4 단축키 모드 변경 시 커서 즉시 일치
+
+수정: `TimelineDom.svelte` 루트에 `data-tool-mode={toolMode}`를 두고 모드별 CSS 커서를 즉시 적용했다.
+- 선택 모드: 클립 본체 `grab`(드래그 중 `grabbing`), 좌우 트림 핸들 `col-resize`, 롤 핸들 `ew-resize`
+- 면도날(컷/자르기) 모드: 클립·핸들·트랙 레인·레인지 레일 모두 `crosshair`
+- 단축키 `B`(면도날)·`A`(선택) 전환 직후 computed cursor와 툴바 `aria-pressed`가 함께 바뀐다.
+
+실측(`evidence/p18/ui-evidence.json`):
+| 모드 | 툴바 active | 클립 커서 | 엣지 커서 |
+|---|---|---|---|
+| 전(선택/면도날 모두) | — | `auto` | `col-resize` (변화 없음) |
+| 후 선택 | 선택=true, 면도날=false | `grab` | `col-resize` |
+| 후 면도날(B) | 선택=false, 면도날=true | `crosshair` | `crosshair` |
+| 후 선택 복귀(A) | 선택=true, 면도날=false | `grab` | `col-resize` |
+
+스크린샷: `baseline-04-razor-mode.png`, `after-04-cursor-select.png`, `after-05-cursor-razor.png`.
+
+### 1.5 클립 드래그 위치 그대로 타이밍 조정(스냅은 자석 ON일 때만)
+
+원인:
+- UI가 이미 자석 스냅(히스테리시스/Alt 해제 포함)한 프레임을 보내면서 서버에 자기 자신의 시작/끝 스냅 타깃까지 다시 보내 **이중 스냅**이 발생했다. 서버 `DragMoveClip`은 자기 클립 경계를 제외하지 않아 원위치로 되돌아갈 수 있었고, 히스테리시스로 붙인 경우 서버가 다시 풀었다.
+- 교차/갭 트랙 이동이 목적 트랙/정확 프레임을 반영하지 못했다.
+
+수정:
+- `command.rs`: `DragMoveClip` 정규화 시 자기 클립의 `:start`/`:end` 스냅 타깃을 제외.
+- `TimelineDom.svelte`: 드롭 커밋 시 UI가 확정한 `snappedFrame`을 `snap_targets: []`와 함께 전송해 미리보기 프레임과 커밋 프레임을 1:1 일치. 스냅은 기존 `snapEnabled`(자석) ON일 때만 적용되고 Alt로 해제된다.
+- `manual.rs`: 교차 트랙/갭 트랙은 요청 프레임 그대로 이동(프레임 단위 정확).
+
+실측(`evidence/p18/ui-evidence.json`, 프레임 30fps·48px/s):
+| 조건 | 원시 드래그 | 미리보기 HUD/변환 | 커밋된 시작 |
+|---|---|---|---|
+| 자석 ON, 재생헤드 90f 근처(원시 87f) | 87f | `이동 → 90f · 재생헤드 스냅`, `translate(144px,0)` | **90f** |
+| 자석 OFF(`N`), 재생헤드 90f 근처(원시 87f) | 87f | `이동 → 87f`, `translate(-4.8px,0)` | **87f** |
+
+## 2. 변경 파일
+
+- `desktop/src/audio_out.rs`, `desktop/src/decoder.rs`, `desktop/src/render_host.rs`, `desktop/src/server.rs`
+- `engine/crates/montacut-ir/src/validate.rs`, `engine/crates/montacut-core/src/{command,manual,impact,lock,diff,apply}.rs`, `engine/crates/montacut-media/src/recipe.rs`
+- `src/components/editor/{TimelineDom,EditorShell}.svelte`, `src/lib/editor/externalDrop.ts`
+- 테스트: `engine/crates/montacut-core/tests/move_clip.rs`, `engine/crates/montacut-ir/tests/counterexamples.rs`, `scripts/external-drop/external-drop.test.mjs`, `scripts/fuzz/{commands,model}.mjs`, 기존 MoveClip 생성자 필드 보강
+- 증거/보고서: `evidence/p18/**`, `REPORT.md`
+
+## 3. 테스트·게이트 (최종 코드 기준)
+
+- `npm run check`: **0 errors**, 기존 경고 10.
+- `npx vitest run src`: **24 files / 155 passed / 0 failed**.
+- `node --test "tests/**/*.test.mjs"`: **6,653 passed / 0 failed**.
+- `npm run test:scripts`: **6,762 passed / 0 failed**.
+- `npm run build:web`: 성공.
+- desktop `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline`: **62 passed / 0 failed** (lib 45 + platform_seam 7 + range_host 3 + u12_integration 7).
+- engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline`: **177 passed / 0 failed** (55 test-result lines, doc-tests 포함).
+- 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- 디스크 게이트: `/System/Volumes/Data` 여유 27Gi(≥6Gi).

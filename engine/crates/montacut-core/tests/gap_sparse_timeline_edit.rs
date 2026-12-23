@@ -116,6 +116,7 @@ fn sparse_900f_sequence_with_198f_clip_allows_split_move_trim_and_place() {
             .execute_pointer(PointerIntent::DragMoveClip {
                 clip_id: "clp_single_198".into(),
                 target_time: frames_t(300),
+                target_track_id: None,
                 snap_targets: vec![],
             })
             .unwrap();
@@ -218,6 +219,7 @@ fn sparse_timeline_keeps_hard_lock_protection() {
         .execute_manual(ManualCommand::MoveClip {
             clip_id: "clp_single_198".into(),
             new_start: frames_t(300),
+            target_track_id: None,
         })
         .unwrap();
     match move_out {

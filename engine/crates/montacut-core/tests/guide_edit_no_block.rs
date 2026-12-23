@@ -71,6 +71,7 @@ fn guide_project_allows_insert_overwrite_move_and_mix_with_disallowed_audio_role
             .execute_manual(ManualCommand::MoveClip {
                 clip_id: "clp_master_extra".into(),
                 new_start: frames_t(60),
+            target_track_id: None,
             })
             .unwrap(),
         "move audio clip in guide project",
@@ -141,6 +142,7 @@ fn guide_clip_insert_and_move_commit_with_guide_export_enabled() {
             .execute_manual(ManualCommand::MoveClip {
                 clip_id: "clp_vocal_guide".into(),
                 new_start: frames_t(30),
+            target_track_id: None,
             })
             .unwrap(),
         "move guide clip",
