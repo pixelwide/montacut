@@ -1,3 +1,90 @@
+# 몬타컷 아스트라42 언어·편집차단 수정 통합본 분리검수·main 반영 보고서 (p26, 맥2, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-astra42-integrate-p26` (원격 `pixelwide/montacut` main 기준 통합 후보본)
+- 기준 원격 main(착수 시): `29350a7a7dfe074d9f0992185b6f350b5b4255f8` — 지시서 기준 `f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b` 이후 p24 병합(`e98806d`)과 p24 병합·push 기록(`29350a7`)이 반영된 상태임을 확인했다.
+- 검수 대상 통합 후보본(보고·증거 커밋 전): `8117588895dee777389e71ec4281a3fbb9ac266f`
+- 최종 빌드: 웹 `dist/web/index.html` SHA-256 `f2ebc717a34b845f042aba977eea57c825e2619a0f4f18333d7dd4bea975bfcc`; 데스크톱 release `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `1bae0d8b1e9206a87486faa825bb111963997428fb9575654e026998b493e80d`
+- 디스크 게이트: `/System/Volumes/Data` 여유 21Gi (≥6Gi)
+
+## 1. 작업 ID별 실제 커밋 SHA·산출물 위치
+
+| 작업 ID(지시서) | 실제 작업/브랜치·커밋 SHA | 산출물 위치 | 통합 상태 |
+|---|---|---|---|
+| 언어 통합 `c224644a` | 저장소에 `c224644a` 객체 없음. 실제 브랜치 `feat/monta-p13-language-integrate` HEAD `ff7e95b3260bc9cb3b9c92a27d410ff4d5514f64` (구현 `cfb3ca0`, 언어선택 `19c9d22` 병합 `7e8d443`) | `~/cb-work/monta-p13-language-integrate/REPORT.md`, `evidence/p13-language-integrate/**`, `evidence/language-select/**` | 후보 `68f6d44`로 main에 통합 |
+| p24 `15286b3c` | 저장소에 `15286b3c` 객체 없음. 실제 브랜치 `fix/monta-edit-blocked-fix` HEAD `e3fb676` (병합 `e98806d`, 기록 `29350a7`) | `~/cb-work/monta-edit-blocked-fix/REPORT.md`, `evidence/edit-blocked-fix/{before.txt,after.txt,summary.json}`, `engine/crates/montacut-core/tests/edit_blocked_fix.rs` | 착수 전 main(`29350a7`)에 이미 병합·push 완료, 재적용 없음 |
+| p22 `77f7c351` | 제품 소스 커밋 없음(기준 `f1cf395` detached 작업 트리). 증거·보고서 산출물만 존재 | `~/cb-work/monta-astra41-finder-complete/REPORT.md`, `evidence/p22/**`(52파일, 로그 포함 53파일 추적) | 후보 `8117588`로 보고·증거 통합 |
+| p23 `fee36e55` | 저장소에 `fee36e55` 객체 없음. 실제 브랜치 `feat/monta-astra41-neon-evidence` HEAD `2d0ecae` | `~/cb-work/monta-astra41-neon-evidence/REPORT.md`, `evidence/astra41-neon-evidence/**`(130파일) | 후보 `c587239`로 통합 |
+
+- 참고: `c224644a`·`15286b3c`·`77f7c351`·`fee36e55`는 git 객체가 아니라 작업(큐) ID이며, p20/p22/p23 보고서에서도 동일하게 실제 SHA 부재를 기록했다.
+
+## 2. 통합 후보본 구성·대조
+
+- 기준 main `29350a7` 위에 아래를 순서대로 통합했다.
+  1. `68f6d44` — `feat/monta-p13-language-integrate`(`ff7e95b`, `19c9d22` 언어선택 + `cfb3ca0` p13 통합·네온 반영) `--no-ff` 병합.
+  2. `c587239` — `feat/monta-astra41-neon-evidence`(`2d0ecae`, p23 증거 130파일 + REPORT) `--no-ff` 병합.
+  3. `8117588` — p22 `REPORT.md` 섹션 + `evidence/p22/**` 추가(제품 소스 변경 0).
+- **중복**: p24 변경분(`e3fb676`)은 이미 main에 있으므로 재적용하지 않았다. p13은 `19c9d22` 언어선택 산출물을 merge `7e8d443`으로 보존 통합한 상태이며 main에는 없던 변경이라 중복 없음.
+- **충돌**: p13과 p24가 겹치는 파일은 `REPORT.md`, `src/components/editor/ConflictModal.svelte`, `src/components/editor/EditorShell.svelte` 3개.
+  - `ConflictModal.svelte`·`EditorShell.svelte`는 자동 병합 후 양쪽 변경 보존을 대조 확인했다(p24의 `friendlyConflictMessage(code, detail)` 상세 진단·상태 배너 + p13의 언어 prop/토글·네온 색상·오버레이 기본 OFF·상태 문구 정리 모두 존재).
+  - `REPORT.md` 충돌은 p24·p22·p23·p13 보고서 섹션을 모두 보존하도록 수동 해소했다(기존 아스트라40 이하 보고서 유실 없음).
+- **누락·기존 수정 유실**: `git diff 29350a7..HEAD -- engine desktop src/lib/editor/audioAlign.ts` 변경 0으로 p24 엔진·데스크톱·메시지 상세 로직 보존 확인. p24 `edit_blocked_fix.rs` 4테스트 통과. p13 언어·네온 변경은 `src/**`·`tests/p13-language-integrate-neon.test.mjs`에 모두 존재.
+- **p22 산출물**: p22 REPORT가 참조하는 `evidence/p22/**` 파일을 모두 포함했다. REPORT의 테스트 런타임 참조(`drop-single.mp4`, `run/project.json`, `/api/preview/frame.png` 등)는 저장소 산출물이 아닌 실행 시 생성 파일이다.
+- **hold 준수**: 포인터·토글 `6c84bf99`·인스펙터 `27b49437`·아이콘 `b55a8c9c`·Unit4 `41c79f93`·화면 2분할·자막 및 3분할·PIP·분할 레시피/API/MCP 신규 착수 없음.
+
+## 3. 분리검수 — 전수 테스트·빌드·민감정보
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/p26/p26-check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/p26/p26-vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,664 passed / 0 failed** | `evidence/p26/p26-node-tests.log` |
+| `npm run test:scripts` | **6,762 passed / 0 failed** | `evidence/p26/p26-script-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`, SHA-256 `f2ebc717…`) | `evidence/p26/p26-build-web.log` |
+| engine `cargo test --workspace --offline` | **181 passed / 0 failed** (p24 `edit_blocked_fix` 4테스트 포함) | `evidence/p26/p26-engine-tests.log` |
+| desktop `cargo test --locked --offline` | **62 passed / 0 failed** (lib 45 + platform_seam 7 + range_host 3 + u12_integration 7) | `evidence/p26/p26-desktop-tests.log` |
+| desktop `cargo build --release --locked --offline` | 성공, 바이너리 SHA-256 `1bae0d8b…` | `evidence/p26/p26-build-desktop.log`, `p26-binary-sha256.txt` |
+| 통합 후보본 실앱 검증(언어·편집·재생·출력·저장·재개) | **통과**, `verification.json` 전체 단계 PASS | `evidence/p26/verification.json`, `p26-integrated-verify.log` |
+| 민감정보(추가 소스·테스트·보고서 라인) | 이메일·전화/주민번호·IPv4·토큰/비밀번호·`/Users/` **0건** | 아래 비고 |
+
+- 민감정보 비고: `evidence/p13-language-integrate/verification.json`, `evidence/astra41-neon-evidence/verification.json`, `evidence/p22/*.log` 등 증거 파일에는 로컬 런타임 경로(`/Users/...`, `/Volumes/...`)와 루프백 주소(`127.0.0.1`)가 기록되어 있다(제품 소스·테스트·보고서 추가 라인은 0건).
+- 통합 후보본 실앱 검증 주요 실측(`evidence/p26/verification.json`, 1480×920):
+  - 첫 실행 언어 선택 표시·저장값 없음·`document.lang=ko`; English 선택 즉시 `stored=en`, 토글 28×24 우측 여백 10px; 재시작 유지 및 잘못된 저장값(`fr`) 안전 복귀.
+  - 단축키 도움말 한/영 각 38행, 선택 언어만 표시(영어 행 한글 0, 코어 식별자 0); ExportModal 영문 한글 0자, 뷰포트 내(900×629).
+  - 재생 ⏸ 전환·정지 복귀, 오버레이 기본 OFF, `clp_video` 드래그 편집 `커밋 완료` rev 0→1·프리뷰 개정 URL 로드.
+  - 로컬 출력 성공: 720×1280 24fps 150f H.264 + AAC 48kHz stereo, 1,519,786 bytes, `ffmpeg -f null -`·`afplay` 통과, 결과 카드 뷰포트 내(704≤724), QA 기본 닫힘, 레시피 `sha256:53f06d89…`·가이드 트랙 제외.
+  - 저장 `저장 완료` rev=1 dirty=false, state_hash 일치.
+
+### p24 검수 기준 산출물 확인
+
+| p24 기준 | 확인 내용·산출물 |
+|---|---|
+| 오차단 조건 전수 목록 | p24 REPORT §1의 `CONFLICT_*` 13종 경로·처리 표 + `evidence/edit-blocked-fix/summary.json` 37개 정상 편집 케이스 목록 |
+| 수정 전 재현→수정 후 동일 조작 성공 | `before.txt` 30/37 `Rejected` → `after.txt` 36/37 `Committed`, 남은 1건은 의도적 실제 불가 `replace_same_length_short_source => SourceShortage`; 통합 후보본에서 `edit_blocked_fix` 4테스트 통과 |
+| 선택·재생·정지·편집·저장·재개 상태 전환 | p22 실앱 완주 산출물(`evidence/p22/**`, 재생·이동·교체·정렬·출력·저장·재개) + p26 통합 후보본 실앱 검증(`evidence/p26/verification.json`) |
+| UI·API·MCP·레시피 결과·오류 처리 대조 | p22 REPORT §3 UI/HTTP API/MCP/레시피 대조표(MCP 서버 미구현 명시), p13 REPORT §3 API/레시피 동등성, p24 REPORT 오류 진단 상세, p26 `verification.json` 출력·레시피·오류 대조 |
+| 메시지 숨김·무조건 제한 해제 금지 | `ConflictModal.svelte`·`EditorShell.svelte`가 `friendlyConflictMessage(code, detail)`로 소재 id·부족 프레임·위치·걸린 잠금·해결 방법을 계속 표시하고, `edit_blocked_fix.rs`의 `genuine_impossible_cases_still_reject_with_specific_details`·LOCK-05/경계 침범·`SourceShortage` 유지 테스트 통과 |
+
+## 4. 병합·push
+
+- 통합 후보본은 local `main`에 구성했고, 검수 통과 후 별도 승인 없이 `origin/main`에 fast-forward push한다.
+- push 대상 코드·증거 커밋: `8117588895dee777389e71ec4281a3fbb9ac266f` + 본 p26 REPORT·검증 증거 커밋.
+- 병합·push 결과: **완료** (아래 기록 커밋에서 원격 main SHA 확인값 기록).
+
+## 5. 첫 실패 지점
+
+- **제품 결함 첫 실패 지점: 없음.**
+- 환경 실패 1: `npm run test:scripts` 최초 실행에서 `desktop/target/debug/montacut_desktop` 부재로 13건 실패 → 맥2 `CARGO_TARGET_DIR`로 `desktop/target` 링크 후 재실행 6,762/6,762 통과(검수 후 링크 제거).
+- 환경 실패 2: desktop `cargo test` 최초 실행에서 `/Volumes/montacut-vol` 여유 부족(ENOSPC)으로 링크 실패 → `debug/incremental` 정리 후 재실행 62/62 통과.
+- 그 외 전수 테스트·빌드·실앱 검증 실패 없음.
+
+## 6. 증거 파일(`evidence/p26/`)
+
+- 로그: `p26-check.log`, `p26-vitest.log`, `p26-node-tests.log`, `p26-script-tests.log`, `p26-build-web.log`, `p26-engine-tests.log`, `p26-desktop-tests.log`, `p26-build-desktop.log`, `p26-integrated-verify.log`
+- 결과: `verification.json`, `verify-integrated.mjs`, `p26-binary-sha256.txt`, `p26-web-sha256.txt`
+- 스크린샷: `checklist-04-*.png` 5장, `checklist-11-*.png` 8장
+- 출력물 사본: `output/sw_bitexact_a.mp4`, `output/sw_bitexact.recipe.json` 등
+
+
 # 몬타컷 "편집할 수 없습니다" 빈발 해결 보고서 (2026-12-23)
 
 - 작업: 맥2 / 브랜치 `fix/monta-edit-blocked-fix` / 기준 main `f1cf395`

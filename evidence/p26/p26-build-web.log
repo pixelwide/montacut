@@ -1,0 +1,98 @@
+
+> montacut@0.0.0 build:web
+> vite build --mode web
+
+vite v8.3.5 building client environment for web...
+transforming...
+6:36:12 PM [vite-plugin-svelte] src/components/editor/MediaBin.svelte:561:4 Elements with the 'menu' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+559: 
+560:   {#if assetContextMenu}
+561:     <div
+             ^
+562:       class="asset-context-menu"
+563:       role="menu"
+6:36:12 PM [vite-plugin-svelte] src/components/editor/ViewerPanel.svelte:77:17 This reference only captures the initial value of `hostOsProp`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally
+75:   }: Props = $props();
+76: 
+77:   const hostOs = hostOsProp ?? detectHostOs();
+                               ^
+78: 
+79:   function actionLabel(actionId: ActionId, fallback: string): string {
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1265:2 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+1263:   </div>
+1264: 
+1265:   <div
+            ^
+1266:     bind:this={focusRef}
+1267:     bind:clientWidth={viewportWidthPx}
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1265:2 Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+1263:   </div>
+1264: 
+1265:   <div
+            ^
+1266:     bind:this={focusRef}
+1267:     bind:clientWidth={viewportWidthPx}
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1454:8 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+1452:         </div>
+1453: 
+1454:         <div class="track-lane" onpointerdown={(e) => startRangeDrag(e, track.track_id)}>
+                    ^
+1455:           <div
+1456:             class="range-rail"
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1455:10 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+1453: 
+1454:         <div class="track-lane" onpointerdown={(e) => startRangeDrag(e, track.track_id)}>
+1455:           <div
+                    ^
+1456:             class="range-rail"
+1457:             data-testid={`range-rail-${track.track_id}`}
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1522:16 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+1520:               >
+1521:                 <!-- Left Trim Handle -->
+1522:                 <div
+                          ^
+1523:                   class="edge-handle left"
+1524:                   onpointerdown={(e) => startEdgeDrag(e, clip, 'Start')}
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1570:16 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+1568: 
+1569:                 <!-- Right Trim Handle or Roll Seam -->
+1570:                 <div
+                          ^
+1571:                   class="edge-handle right"
+1572:                   onpointerdown={(e) => startEdgeDrag(e, clip, 'End')}
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1575:18 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+1573:                 ></div>
+1574:                 {#if rightAdj}
+1575:                   <div
+                            ^
+1576:                     class="roll-handle"
+1577:                     title="롤 편집 드래그"
+6:36:12 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1749:4 Elements with the 'menu' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+1747:   </div>
+1748:   {#if clipContextMenu}
+1749:     <div
+              ^
+1750:       class="tl-context-menu"
+1751:       role="menu"
+✓ 182 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web/index.html                           0.70 kB │ gzip:   0.42 kB
+dist/web/assets/web-DvmAWzeS.css             89.25 kB │ gzip:  15.08 kB
+dist/web/assets/aiLive-DGklNz68.js            0.08 kB │ gzip:   0.09 kB
+dist/web/assets/index-BB-Jjah9.js             1.04 kB │ gzip:   0.58 kB
+dist/web/assets/preload-helper-BLdHbfdN.js    1.51 kB │ gzip:   0.79 kB
+dist/web/assets/aiLive-BQDPM6c6.js            1.83 kB │ gzip:   0.94 kB
+dist/web/assets/web-OiL4V0qR.js             387.96 kB │ gzip: 124.59 kB
+
+✓ built in 584ms

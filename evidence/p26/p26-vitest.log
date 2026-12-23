@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-astra42-integrate-p26
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  18:36:04
+   Duration  6.96s (tests 85%, transform 11%, import 3%, worker 1%)
+
