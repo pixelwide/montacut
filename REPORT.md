@@ -88,6 +88,113 @@
 - 병합: `fix/monta-edit-blocked-fix`를 `--no-ff`로 main에 병합 → `e98806d`
 - push: `git push origin main` → `f1cf395..e98806d  main -> main` 성공
 
+# 몬타컷 아스트라41 Finder 실제 드롭·언어 통합본 실앱 완주 회귀 (p22, 맥2)
+
+- 작업일: 2026-12-23 (KST), 맥2 전용
+- 작업 위치: `~/cb-work/monta-astra41-finder-complete` (기준본 clone, 제품 소스 수정 없음)
+- 실행 바이너리: `/Volumes/montacut-vol/cargo-target/release/montacut_desktop`
+  - SHA-256 `a23789d3b396938063646b387108828a2772cf33f94c4de04e122d733250e5bd` (f1cf395 소스 release 빌드)
+- 웹 빌드: 동일 소스 `npm run build:web`, `dist/web/index.html` SHA-256 `b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f`
+- 테스트 소재: `~/cb-work/mv-test-media/` 및 `~/cb-work/monta-integrated-complete/` 사본만 사용
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **24Gi** (≥6Gi)
+
+## 0. 기준 SHA 확인 (선행 언어 통합 c224644a)
+
+- `~/montacut-publish` 및 원격 `origin/main` 확인 결과 **`c224644a` 객체는 저장소에 존재하지 않음** (`git cat-file -t c224644a` 실패).
+- 언어 통합 작업 브랜치 `feat/monta-p13-language-integrate` HEAD는 `ff7e95b3260bc9cb3b9c92a27d410ff4d5514f64`이며, `main`/`origin/main`에 **병합되지 않음** (`git merge-base --is-ancestor cfb3ca0 main` 거짓).
+- 따라서 지시서대로 **기준 SHA `f1cf3952d4e688fc80e7bf4f8652d372fe4ca49b`** (로컬·원격 main 동일) 기준으로 수행했다.
+- 언어 병합본이 아니므로 한글·영문 전환·문자열 잘림·설정 유지·언어 경로 완주 회귀는 **해당 없음(미병합 기준본)** 으로 기록한다. 기준본은 언어 선택 이전 빌드다.
+
+## 1. Finder 실제 파일 드롭 결과 (잠금 해제 콘솔)
+
+### 환경
+- 콘솔 잠금 해제 확인: `IOConsoleLocked=false` (`CGSSessionScreenIsLocked` 없음). 화면 잠금 차단 없음.
+- 네이티브 앱 창(`Montacut Desktop Editor`, 1480×920, 화면 좌상단 40,60)과 실제 Finder 창(`finder-source`, 아이콘 보기)을 메인 디스플레이에 나란히 배치했다.
+- Finder의 실제 파일 아이콘을 `CGEvent` HID 마우스 드래그(누름→이동→놓기)로 앱 타임라인에 떨어뜨렸다. 앱 내부 `montacut:external-drop` 브리지·합성 이벤트·내부 API로 대체하지 않았다.
+- 방해 창(ego lite/Aside/QuickTime/Chrome 등)은 최소화해 실제 드롭 경로를 확보했다.
+
+### 단일 파일 드롭
+- Finder 파일: `drop-single.mp4` (실제 Finder 아이콘 중심에서 타임라인으로 드래그)
+- 결과: **PASS**
+  - 자산 32 → **33** (`ast_drop_drop-single`, `imported/drop-single.mp4`)
+  - 클립 3 → **4** (`clp_drop_mxzu36k3_0`, `trk_v1`, 200..359f)
+  - rev 0 → **2**, 상태 배너 `외부 파일 1개를 미디어 풀에 등록 · 타임라인에 1개 배치`
+  - 증거: `evidence/p22/single-before.json`, `single-after.json`, `01-finder-single-drop.png`, `finder-drop-summary.json`
+
+### 복수 파일 드롭
+- Finder 선택: `drop-multi-a.mp4`, `drop-multi-b.wav` (+ 직전 선택이 유지된 `drop-single.mp4`까지 총 3개가 실제 드래그됨)
+- 결과: **PASS(복수 가져오기·타임라인 반영)**
+  - 자산 33 → **36** (신규 `ast_drop_drop-multi-a`, `ast_drop_drop-multi-b`, `ast_drop_drop-single_2`)
+  - 클립 4 → **5**
+    - `clp_drop_mxzu74xb_0` (`trk_v1`, `ast_drop_drop-multi-a`, 200..344f)
+    - `clp_drop_mxzu74xb_1` (`trk_v1`, `ast_drop_drop-multi-b`, 344..488f)
+  - rev 2 → **5**, 상태 배너 `외부 파일 3개를 미디어 풀에 등록 · 타임라인에 2개 배치 · 제외 1개 — ast_drop_drop-single_2: 타임라인 배치 거부(CONFLICT_GAP_OR_DURATION)`
+  - 1개 배치 거부는 같은 위치(200f)에 이미 있던 단일 드롭 클립과의 덮어쓰기/범위 충돌이며, 가져오기 자체는 3개 모두 성공했다.
+  - 증거: `evidence/p22/multi-before.json`, `multi-after.json`, `02-finder-multi-drop.png`, `finder-drop-summary.json`
+
+## 2. 최종 통합본 실앱 완주 (동일 빌드·동일 프로젝트)
+
+프로젝트: `run/project.json`(원본 `proj_integrated_complete` 사본, 24fps, target 600f로 확장), `run/media/` 사본. Finder 드롭으로 생성된 자산·클립을 포함해 같은 세션에서 완주했다.
+
+| 단계 | 결과 | 실측·증거 |
+|---|---|---|
+| 재생 | **PASS** | 재생 클릭 후 `running=true`, 미리보기 프레임 0→69 전진, CoreAudio 하드웨어 출력 `output_rms=0.2222`, `output_peak=0.999969`, `underruns=0`, `output_silent_callbacks=0` (`03-playback.png`, `playback-*.json`) |
+| 클립 이동 | **PASS** | `clp_video` 실제 포인터 드래그 12f→0f, rev 5→**6**, 미리보기 URL `rev=…%3A6` 로드 (`04-before-move.png`, `05-after-move.png`, `before-move.json`, `after-move.json`) |
+| 클립 교체 | **PASS** | 우클릭 `선택 클립 교체 (동일길이)` 실행, `clp_video`→`clp_rep_mxzu9ren`(asset `ast_drop_drop-multi-a`, 0..130f) 교체, rev 6→**7**, 미리보기 `rev=…%3A7` 로드 (`05b-after-replace.png`, `before-replace.json`, `after-replace.json`) |
+| 사운드 정렬 | **PASS** | 우클릭→사운드 위치 정렬 모달→`이대로 적용`, 상태 `사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개` (`07-align-modal.png`, `08-after-align.png`, `after-align.json`) |
+| MP4 출력 | **PASS(재시도 후)** | 1차 실패 후 프로젝트 정리(아래 첫 실패 지점) 후 재출력 성공. `verify_render_pair passed=true`, `master_pcm_max_abs_diff=0`, `nb_frames=600`, MP4 720×1280 24fps H.264 + AAC 48kHz stereo, 25.0s, 3,235,602 bytes, SHA-256 `a514dd93a69edfbc29833dfc125ef7f0c27b712e22fe0dd8f6aa5e7754bd5782`. 결과 카드 뷰포트 내, QA 상세 기본 닫힘 (`10-export-result.png`, `export-success-status.json`, `output/sw_bitexact_a.mp4`, `output-ffprobe.json`) |
+| 결과 MP4 재생 | **PASS** | 결과 카드 `재생` 클릭 → 피드백 `출력 파일을 재생했습니다.`; `ffmpeg -f null -` exit 0 (`output-ffprobe.json`, `10-export-result.png`) |
+| 저장 | **PASS** | 저장 클릭 → 상태 `저장 완료 · Verification proj_integrated_complete rev=11 (gen-2)`, rev 11, `dirty=false`, `state_hash=sha256:e06e4d8f89c088e6739079ffa294ec1fb33d1857808331254de06e6a94417121`, `run/store/CURRENT` gen-2 (`11-saved.png`, `after-save.json`) |
+| 종료·재개 | **PASS** | 프로세스 종료 후 동일 store로 재기동 → `로드 완료 · proj_integrated_complete · rev=11`, 자산 36·클립 5·미리보기 로드 복원, `dirty=false`, state_hash 동일, 백지 없음. 재개 후 재생 `output_rms=0.2814`, `underruns=0` (`12-before-exit.png`, `12-resumed.png`, `12-resumed-playing.png`, `resumed-bootstrap.json`, `resumed-playback*.json`) |
+
+### 첫 실패 지점
+1. **환경(제품 결함 아님)**: 초기 Finder 드래그 시도에서 ego lite/Aside 등 다른 창이 앱·Finder를 가려 드롭이 전달되지 않았다. 해당 창을 최소화한 뒤 실제 Finder 드래그가 정상 동작했다.
+2. **제품/검증 첫 실패**: 1차 MP4 출력에서 `verify_render_pair failed: master_pcm_max_abs_diff == 36540 (expected 0)`로 실패 카드가 표시됐다. 원인은 테스트 프로젝트 target 600f에 비해 마스터 클립이 150f만 덮었고, Finder로 가져온 WAV 클립이 비가이드 트랙에 있어 출력 오디오가 마스터 PCM과 달라진 것이다. UI에서 마스터 클립을 600f로 트림하고 가져온 WAV를 가이드 트랙으로 이동한 뒤 재출력해 `master_pcm_max_abs_diff=0`, `verify_render_pair passed=true`로 통과했다. (출력 파일 자체는 1차에도 생성됐으나 검증 실패로 성공 처리되지 않음)
+
+## 3. 핵심 편집 기능 UI·API·MCP·레시피 호출 가능 여부 대조표 (읽기 전용)
+
+| 핵심 기능 | UI | HTTP API | MCP | 레시피(JSON/AI/렌더) | 비고·누락 |
+|---|---|---|---|---|---|
+| 미디어 가져오기(파일 선택/드롭) | ✅ 가져오기 버튼, Finder/DOM 드롭 | ✅ `POST /api/media/import`, `/api/media/import_dialog` | ❌ | ⚠️ `buildExternalDropRecipe` 순수 함수 있으나 UI/API 미연결 | 실 MCP 서버 없음 |
+| 타임라인 재생·탐색·미리보기 | ✅ 재생/이동/프레임 PNG | ✅ `/api/detached/playback`, `/api/session/intent`, `/api/preview/frame.png` | ❌ | ✅ 프로젝트→렌더 레시피(출력) | 재생 자체는 레시피 대상 아님 |
+| 클립 이동(트랙 간 포함) | ✅ 드래그 | ✅ `POST /api/session/pointer` (`DragMoveClip`), `/api/session/edit` (`MoveClip`) | ❌ | ❌ | — |
+| 클립 트림·롤 | ✅ 엣지/롤 드래그 | ✅ `/api/session/pointer` (`DragEdge`, `DragRoll`), `/api/session/edit` (`TrimEdge`, `RollEdit`) | ❌ | ❌ | — |
+| 클립 분할 | ✅ 분할 버튼·`Cmd+B`·면도날 | ✅ `PointerIntent::RazorClick`, `ManualCommand::SplitClip` | ❌ | ❌ | — |
+| 클립 삭제(리플/비리플) | ✅ 삭제 버튼·`Delete`/`Backspace` | ✅ `ContextDelete`, `DeleteClip`, `RangeDelete` | ❌ | ⚠️ 범위 편집 `makeRangeEditRecipe` 순수 함수만 테스트 연결 | — |
+| 클립 동일길이 교체 | ✅ 우클릭·인스펙터 교체 | ✅ `DropAssetReplace`, `ReplaceSameLength` | ⚠️ `clip-replace-take-ui` 순수 MCP 경계만(서버 미연결) | ⚠️ 동 모듈 `runClipReplaceRecipe` 있음(앱 미연결) | 실 MCP 서버 없음 |
+| 미디어 삽입/덮어쓰기 | ✅ 삽입/덮어쓰기 버튼·드래그 | ✅ `DropAssetInsert`, `InsertClip`, `OverwriteClip` | ❌ | ⚠️ `buildExternalDropPlacements`가 UI 드롭 경로에 사용 | — |
+| 사운드 위치 정렬 | ✅ 우클릭 모달→적용 | ✅ `POST /api/sound_align/analyze` + `MoveClip`/`AddTrack` | ❌ | ⚠️ 정렬 계획에 `recipe` 메타 포함·`verifyAlignRecipe` 있음 | — |
+| 범위 선택 편집(분할/삭제/복사/붙여넣기/내보내기) | ✅ 레인지 레일 | ✅ `POST /api/range/edit` | ❌ | ⚠️ `makeRangeEditRecipe` 있으나 UI/API 미연결 | — |
+| 실행 취소/다시 실행 | ✅ Undo/Redo 버튼·단축키 | ✅ `/api/session/undo`, `/api/session/redo` | ❌ | ❌ | — |
+| 프로젝트 저장·재개 | ✅ 저장 버튼 | ✅ `/api/project/save`, `/api/project/reopen_store` | ❌ | ❌ | UI 재열기 버튼은 아직 없음(API만) |
+| 로컬 MP4 출력·검증·재생 | ✅ 출력 모달·결과 카드 액션 | ✅ `/api/render/local`, `/api/render/verify`, `/api/render/status`, `/cancel`, `/reveal`, `/play` | ❌ | ✅ 렌더 레시피 자동 생성(`recipe_path`/`recipe_hash`), CLI `--replay-recipe` | 이번 완주에서 `recipe_hash`·diff=0 확인 |
+| 효과 레시피(색감/텍스트/스티커) | ✅ 효과·색감 패널 | ✅ `effect_recipes`를 `/api/render/local`에 전달 | ❌ | ✅ `montacut-effect-recipes` JSON → `buildExportRenderPlan` | — |
+| 자막·마커·쇼츠/트랙 설정 | ✅ 인스펙터/타임라인 | ✅ `UpdateSubtitle`, `AddSubtitle`, `DeleteSubtitle`, `SetClipAudioMix`, `SetClipTransform`, `SetClipSpeed`, `AddTrack` 등 | ❌ | ⚠️ 일부 순수 모듈만 존재 | — |
+| AI 편집 계획·대본 리플·장면 컷·배경 제거·스템 내보내기 | ❌ 앱 미연결(모듈만) | ❌ | ⚠️ 각 모듈에 순수 MCP 경계/도구명만 존재 | ⚠️ 각 모듈 `run*Recipe` 존재(앱/API 미연결) | 실 MCP 서버·UI 연결 누락 |
+
+### 누락 항목 요약
+- **MCP 서버 자체가 미구현**이다(README 로드맵 4번). `src/modules`의 6개 기능 모듈(`clip-replace-take-ui`, `background-remove-ui`, `audio-stem-export`, `ai-edit-plan-preview-ui`, `transcript-text-edit-ripple-ui`, `scene-cut-review-ui`)에 순수 MCP 경계 함수/도구명만 있고, 앱 UI·HTTP API·실 MCP 프로세스에 연결되지 않았다.
+- 레시피는 **렌더 레시피(출력)** 와 **효과 레시피**가 UI/API에 연결되어 실제 호출 가능하다. 외부 드롭·범위 편집·사운드 정렬 레시피는 순수 함수/메타 수준이며, 나머지 `src/modules` 레시피 함수는 앱 미연결이다.
+- `src/modules` 265개 중 앱 `src`에서 실제 import되는 것은 `empty-project-import-cta/formats.mjs` 1개뿐이라, 다수 준비 모듈은 UI/API 미연결 상태다.
+
+## 4. 테스트·게이트
+
+- `npm run check`: **0 errors**, 기존 경고 10 (`evidence/p22/p22-check.log`)
+- `npx vitest run src` (맥2 `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target` 등 env 적용): **25 files / 158 passed / 0 failed** (`evidence/p22/p22-vitest2.log`)
+- 참고: env 없이 최초 실행 시 `roundtrip.test.ts` 1건이 `/Volumes/HDD1` 여유 부족(32Mi)으로 실패했고, 맥2 캐시 경로 지정 후 전부 통과했다(제품 결함 아님).
+- 실앱 완주·Finder 드롭·출력·재개 증거: `evidence/p22/` 전체.
+
+## 5. 후속 단위 hold 준수
+
+- 포인터·인스펙터·아이콘·Unit4는 수정하지 않았다. 화면 2분할·자막·3분할·PIP 착수 없음. 제품 소스 변경 0건(작업 트리 tracked diff 없음).
+
+## 6. 증거 파일 목록 (`evidence/p22/`)
+
+- 스크린샷: `00-app-initial.png`, `01-finder-single-drop.png`, `02-finder-multi-drop.png`, `03-playback.png`, `04-before-move.png`, `05-after-move.png`, `05b-after-replace.png`, `07-align-modal.png`, `08-after-align.png`, `09-export-modal.png`, `09b-export-settings.png`, `10-export-result.png`, `11-before-save.png`, `11-saved.png`, `12-before-exit.png`, `12-resumed.png`, `12-resumed-playing.png`
+- 상태 JSON: `finder-drop-summary.json`, `single-before.json`, `single-after.json`, `multi-before.json`, `multi-after.json`, `playback-before.json`, `playback-during.json`, `playback-after.json`, `before-move.json`, `after-move.json`, `before-replace.json`, `after-replace.json`, `after-align.json`, `after-extend-master.json`, `after-move-audio-guide.json`, `export-failure-status.json`, `export-success-status.json`, `output-ffprobe.json`, `before-save.json`, `after-save.json`, `resumed-bootstrap.json`, `resumed-playback.json`, `resumed-playback-after.json`
+- 산출물: `output/sw_bitexact_a.mp4`, `output/sw_bitexact.recipe.json`, `binary-sha256.txt`
+- 로그·스크립트: `app.log`, `app2.log`, `app-driver.log`, `app-driver2.log`, `gui_driver.m`, `drag_global.swift`, `inspect.js`, `ui_probe.js`, `p22-check.log`, `p22-vitest2.log`
+
 # 몬타컷 아스트라41 Neon B-01~05 실앱 증거 확보 보고서 (p23, 맥2)
 
 - 작업 위치: `~/cb-work/monta-astra41-neon-evidence`

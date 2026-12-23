@@ -1,0 +1,97 @@
+{
+  "session": "mac2 unlocked console, native montacut_desktop window + real Finder window (Finder pid via AX, file icons dragged with CGEvent HID mouse drag)",
+  "finder_window": "~/cb-work/monta-astra41-finder-complete/run/finder-source (Finder icon view)",
+  "single_drag": {
+    "file": "drop-single.mp4",
+    "source_icon_center_screen": [
+      2028,
+      212
+    ],
+    "drop_target_screen": [
+      630,
+      692
+    ],
+    "before": {
+      "rev": 0,
+      "asset_count": 32,
+      "clip_count": 3
+    },
+    "after": {
+      "rev": 2,
+      "asset_count": 33,
+      "clip_count": 4
+    },
+    "new_asset": [
+      "ast_drop_drop-single",
+      "imported/drop-single.mp4"
+    ],
+    "new_clip": [
+      "clp_drop_mxzu36k3_0",
+      "trk_v1",
+      "ast_drop_drop-single",
+      200,
+      359
+    ],
+    "status": "외부 파일 1개를 미디어 풀에 등록 · 타임라인에 1개 배치"
+  },
+  "multi_drag": {
+    "files": [
+      "drop-multi-a.mp4",
+      "drop-multi-b.wav",
+      "drop-single.mp4 (same Finder selection persisted)"
+    ],
+    "source_icon_center_screen": [
+      2258,
+      322
+    ],
+    "drop_target_screen": [
+      630,
+      692
+    ],
+    "before": {
+      "rev": 2,
+      "asset_count": 33,
+      "clip_count": 4
+    },
+    "after": {
+      "rev": 5,
+      "asset_count": 36,
+      "clip_count": 5
+    },
+    "new_assets": [
+      [
+        "ast_drop_drop-single",
+        "imported/drop-single.mp4"
+      ],
+      [
+        "ast_drop_drop-multi-a",
+        "imported/drop-multi-a.mp4"
+      ],
+      [
+        "ast_drop_drop-multi-b",
+        "imported/drop-multi-b.wav"
+      ],
+      [
+        "ast_drop_drop-single_2",
+        "imported/drop-single_2.mp4"
+      ]
+    ],
+    "placed_clips": [
+      [
+        "clp_drop_mxzu74xb_0",
+        "trk_v1",
+        "ast_drop_drop-multi-a",
+        200,
+        344
+      ],
+      [
+        "clp_drop_mxzu74xb_1",
+        "trk_v1",
+        "ast_drop_drop-multi-b",
+        344,
+        488
+      ]
+    ],
+    "status": "외부 파일 3개를 미디어 풀에 등록 · 타임라인에 2개 배치 · 제외 1개 — ast_drop_drop-single_2: 타임라인 배치 거부(CONFLICT_GAP_OR_DURATION)"
+  }
+}

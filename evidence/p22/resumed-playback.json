@@ -1,0 +1,1 @@
+{"running":true,"rate":1.0,"error":null,"audio":{"backend":"coreaudio_hardware","using_hardware":true,"src_sample_rate":48000,"hw_sample_rate":44100,"pcm_frames":1200000,"pcm_rms":0.20937303,"pcm_peak":0.9999695,"output_frames":80384,"output_samples":160768,"output_rms":0.281364,"output_peak":0.999969,"output_silent_callbacks":0,"underruns":0}}
