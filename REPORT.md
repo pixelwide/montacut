@@ -1,3 +1,81 @@
+# 몬타컷 네온 검수 Unit 0 실화면 차단 결함 핫픽스 보고서 (2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-neon-unit0-blockers`
+- 브랜치: `fix/monta-neon-unit0-blockers` (기준본 main `9208a481960ebe59d630bd35c2bad7b085cca420`에서 분기, 병합·push는 사장님 확인 게이트 해제 전 보류)
+- 범위: 네온 판정서 B-01(재개 백지), B-02(교체 버튼 누수), B-03(이동 직후 프리뷰 블랙아웃), B-05(빈 프로젝트 출력 배지·드롭존)
+- 참고: 지시서의 `~/workspace/goals/montacut-ai/hidden_files/neon-design-review-20261223-1240.md` 경로는 작업 환경에 없어, 지시서 본문과 기존 캡처(`~/cb-work/monta-integrated-complete/evidence/01~14*.png`)를 기준으로 대조했다.
+- 테스트 소재: `~/cb-work/mv-test-media/` 및 `~/cb-work/monta-integrated-complete/`의 프로젝트·저장소 사본만 사용 (MV 원본 수정 없음)
+
+## 1. B-01 재개 화면 완전 백지 — 원인 확정 및 수정
+
+**재현·원인 확정 (수정 전):**
+- 기존 `12-resumed.png`(1480×920)는 첫 픽셀이 RGBA `(255,255,255)`인 순백 화면이었다.
+- 수정 전 기준본으로 headless 서버 + Chromium을 띄워 확인한 결과 DOM은 정상 마운트됐고(내비게이션 후 약 121ms에 에디터 셸 존재), `/api/bootstrap`·저장소 재개 상태도 정상이었다. 즉 **마운트 실패가 아니라 첫 페인트 타이밍의 백지**였다.
+- 원인은 `index.html`에 배경이 없고 `app.css`(`:root` 배경 `#f4f6f2`)가 JS 번들 뒤에 로드되며, 데스크톱 WKWebView 기본 배경도 흰색이었기 때문이다. 첫 페인트 동안 CSS/JS 적용 전 흰 화면이 캡처됐다.
+
+**수정:**
+- `index.html`에 첫 페인트 인라인 CSS 추가: `html/body/#app` 배경 `#0b0f17` 고정, `color-scheme: dark`. U01 `/reference`는 `body:has(.shell)`로 기존 밝은 테마 유지.
+- `src/app.css`에도 동일 다크 기본 배경을 명시해 앱 루트가 항상 다크로 시작.
+- `desktop/src/bin/montacut_desktop.rs`: `WebViewBuilder::with_background_color((11, 15, 23, 255))`로 윈도우/웹뷰 기본 배경 다크 고정.
+- `EditorShell.svelte`: 부트스트랩(저장소 재개 포함) 로딩 중 `boot-skeleton` 다크 스켈레톤/로더 표시. 로드 완료 후 기존처럼 마지막 저장 상태가 마운트된다.
+
+**재캡처 검증 (1480×920, `evidence/neon-unit0/verification.json`):**
+- `12-resumed-first-paint-dark.png`: JS/CSS 에셋을 차단한 첫 페인트에서도 `html/body/#app` 배경 모두 `rgb(11, 15, 23)`.
+- `12-resumed-loading-skeleton.png`: `/api/bootstrap` 지연 중 다크 스켈레톤 + `마지막 작업을 불러오는 중…` 표시.
+- `12-resumed.png`: 저장소 사본 재개 후 `로드 완료 · proj_integrated_complete · rev=2`, `저장됨`, 자산 카드 32개, 클립 3개, 프리뷰 로드 정상. 스켈레톤은 사라지고 마지막 상태가 정상 마운트됨.
+
+## 2. B-02 타임라인 안내 문구 위 `교체` 버튼 충돌 — 수정
+
+- `MediaBin.svelte`: 누수 원인이던 하단 액션 행의 `교체` 플로팅 버튼 제거(`replace-selected-btn` 삭제). 미디어 풀은 `overflow: hidden`, 소스 인스펙터는 내부 스크롤(`flex: 0 1 165px; min-height: 120px; max-height: 58%; overflow-y: auto`)로 컨테이너 안에 가둠.
+- `TimelineDom.svelte`: 클립 우클릭 컨텍스트 메뉴에 `선택 클립 교체 (동일길이)` 항목 추가(`timeline-replace-menu-item`). 우클릭한 클립을 선택한 뒤 ACT-16을 실행.
+- `InspectorPanel.svelte`: 소스 카드에 `선택 클립 교체 (동일길이)` 버튼 추가(`inspector-replace-btn`). 클립 교체 진입점을 우클릭 메뉴와 인스펙터 소스 영역으로 일원화.
+- 검증: `floatingReplaceButton=false`, 소스 인스펙터 하단 `435.875 <= 미디어 풀 하단 445.875`, 타임라인 안내 문구 중앙 최상위 요소는 `range-hint`(버튼 충돌 0). 컨텍스트 메뉴 항목 존재, 실제 교체 실행 시 `커밋 rev=2` 확인. 캡처 `01-main-initial.png`~`04-before-edit-move.png`.
+
+## 3. B-03 클립 이동 직후 프리뷰 블랙아웃 — 수정
+
+- 원인: 임베디드 프리뷰 `<img>` URL이 `timeline_frame`·표시 옵션만 포함하고 프로젝트 개정(`current_rev`)을 포함하지 않아, 편집 커밋 후 같은 프레임 URL이 그대로 남아 브라우저가 프레임을 다시 요청하지 않았다.
+- 수정: `buildPreviewPngUrl`에 선택적 `revision` 파라미터 추가, `ViewerPanel.svelte`가 `${project.project_id}:${project.current_rev}`를 전달. 드래그/이동·트림·정렬 등 모든 커밋은 `applyEditOutcome`에서 `current_rev`가 올라가므로 커밋 즉시 플레이헤드 프레임 URL이 바뀌어 리렌더된다. 기존 URL 계약 테스트는 `revision` 미지정 시 유지, 개정 포함 케이스 테스트 추가.
+- 검증: `clp_video`를 12f→0f로 실제 포인터 드래그. `커밋 rev=1`, 클립 left `24px→0px`, 프리뷰 URL `rev=proj_integrated_complete%3A0→...%3A1`, 프리뷰 로드 성공 및 평균 휘도 **108.28**(블랙아웃 아님). 캡처 `04-before-edit-move.png`(이동 전 갭), `05-after-edit-move.png`(이동 후 프레임 표시).
+
+## 4. B-05 빈 프로젝트 출력 배지·드롭존 — 수정
+
+- `src/lib/editor/renderReadiness.ts` 신규: `hasRenderableClips(project)`로 타임라인 유효 클립 유무 판정.
+- `EditorShell.svelte`: 유효 클립이 없으면 헤더 배지를 `클립 없음`(비활성 회색, `export-empty-pill`)으로 표시하고 `출력 가능`을 숨김.
+- `InspectorPanel.svelte`: 유효 클립이 없으면 사전 렌더 게이트 배지를 `클립 없음`(`data-gate-state="EMPTY"`)으로 표시하고 `출력 준비 PASS`를 숨김.
+- `MediaBin.svelte`: 미디어 0건이면 자산 목록 대신 빈 드롭존(`empty-import-dropzone`) 표시 — `영상을 여기로 끌어다 놓으세요`, 지원 형식 안내, `파일 선택` CTA. `dragenter/dragover/dragleave/drop` 깊이 카운터로 드래그 오버 하이라이트(`drag-over`, `data-drop-highlighted="true"`).
+- 검증: 빈 프로젝트에서 자산 카드 0개, 헤더 배지 `클립 없음`, 인스펙터 게이트 `클립 없음`/`EMPTY`, `출력 가능` 배지 없음, 드롭존 표시. 드래그 오버 시 `data-drop-highlighted=true`·`drag-over` 클래스, 이탈 시 `false` 복귀. 캡처 `14-finder-drop-attempt.png`, `14-empty-drop-highlight.png`.
+
+## 5. 판정서 체크리스트 증거 매핑 (1480×920 동일 뷰포트 재캡처)
+
+| 판정서 항목 | 핵심 캡처 6장 | 추가 증거 |
+|---|---|---|
+| 1 (B-01 재개) | `12-resumed.png`, `12-resumed-loading-skeleton.png` | `12-resumed-first-paint-dark.png` |
+| 2 (B-02 교체 버튼) | `01-main-initial.png`, `04-before-edit-move.png` | `02-preview-switched.png`, `03-preview-paused.png` |
+| 3 (B-03 이동 후 프리뷰) | `05-after-edit-move.png` | `04-before-edit-move.png` |
+| 10 (B-05 빈 프로젝트) | `14-finder-drop-attempt.png`, `14-empty-drop-highlight.png` | `verification.json` |
+
+- 원시 실측: `evidence/neon-unit0/verification.json` (뷰포트 1480×920, headless 서버 + Chromium CDP, 실제 DOM·포인터 드래그)
+- 재현 스크립트: `evidence/neon-unit0/verify.mjs`
+- 증거 스크린샷 10장: `evidence/neon-unit0/*.png`
+
+## 6. 전수 테스트·민감정보·디스크 게이트
+
+| 명령 | 결과 |
+|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (`svelte-check found 0 errors and 10 warnings in 3 files`) |
+| `npx vitest run src` | **25 files / 158 passed / 0 failed** (신규 `renderReadiness.test.ts` 2건, `api.test.ts` 개정 URL 1건 포함) |
+| `node --test "tests/**/*.test.mjs"` | **6,653 passed / 0 failed** |
+| `npm run test:scripts` | **6,762 passed / 0 failed** |
+| `npm run build:web` | 성공 (`dist/web`) |
+| desktop `cargo test --locked` | **62 passed / 0 failed** (lib 45 + platform_seam 7 + range_host 3 + u12_integration 7) |
+| engine `cargo test --workspace --locked` | **177 passed / 0 failed** (55 test-result lines, doc-tests 포함) |
+
+- 민감정보: 변경/추가 라인 이메일·전화/주민번호·IP·토큰/비밀번호·사용자 홈 절대경로 검색 **0건**.
+- 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **24Gi**(≥6Gi).
+- 병합·push: **보류** (브랜치 `fix/monta-neon-unit0-blockers`와 REPORT까지만, `~/montacut-publish` main `9208a48` 변경 없음).
+
+---
+
 # 몬타컷 미디어 미리보기 분리 검수·병합 보고서 (2026-12-23)
 
 - 작업: 맥2 전용 / 브랜치 `feat/monta-media-preview` / 검수 기준 최신 main `7095c1b` (가이드 누출 수정 `569f4b7`·`1bc3081`·`7095c1b` 반영본)

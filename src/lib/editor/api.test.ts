@@ -54,6 +54,23 @@ describe('integrated preview PNG URL', () => {
       '/api/preview/frame.png?timeline_frame=121&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=br%2F1&sel=a%2Cb&max_width=1280&max_height=720'
     );
   });
+
+  it('appends the project revision so an edit commit forces a fresh frame URL', () => {
+    expect(
+      buildPreviewPngUrl({
+        timelineFrame: 0,
+        showSafeArea: true,
+        showTimecode: true,
+        showSubtitles: true,
+        branch: '',
+        maxWidth: 960,
+        maxHeight: 540,
+        revision: 'proj-1:8',
+      })
+    ).toBe(
+      '/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj-1%3A8'
+    );
+  });
 });
 
 describe('Astra 02 project open helpers', () => {

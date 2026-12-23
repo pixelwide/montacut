@@ -89,6 +89,7 @@
     onToolModeChange: (mode: ToolMode) => void;
     onToggleSnap: () => void;
     onSoundAlign?: (clipIds: string[]) => void;
+    onReplaceSelected?: (clipIds?: string[]) => void;
     rangeSelection?: RangeFrames | null;
     rangeClipboardAvailable?: boolean;
     onRangeChange?: (range: RangeFrames | null) => void;
@@ -129,6 +130,7 @@
     onToolModeChange,
     onToggleSnap,
     onSoundAlign,
+    onReplaceSelected,
     rangeSelection = null,
     rangeClipboardAvailable = false,
     onRangeChange = () => {},
@@ -1763,6 +1765,18 @@
         }}
       >
         사운드 위치 정렬
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-replace-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          onReplaceSelected?.(ids);
+        }}
+      >
+        선택 클립 교체 (동일길이)
       </button>
     </div>
   {/if}

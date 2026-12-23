@@ -51,6 +51,7 @@ fn build_webview(
 ) -> Result<WebView, String> {
     let builder = WebViewBuilder::new()
         .with_url(url)
+        .with_background_color((11, 15, 23, 255))
         .with_devtools(false)
         .with_autoplay(true);
     let builder = platform_drag_drop::install_file_drag_drop(builder, move |payload| {

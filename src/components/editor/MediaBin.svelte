@@ -8,6 +8,10 @@
   import { reconcileAssetStatus } from '../../lib/editor/audioAlign';
   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
+
+  // Mirrors src/modules/empty-project-import-cta/formats.mjs for the empty dropzone UI.
+  const SUPPORTED_FORMAT_HINT = 'MP4·MOV·MKV·WebM·AVI / WAV·MP3·M4A';
+  const ACCEPT_ATTRIBUTE = '.mp4,.mov,.mkv,.webm,.avi,.wav,.mp3,.m4a';
   import {
     assetPreviewKey,
     buildAssetPreviewMeta,
@@ -28,8 +32,6 @@
     sourceRangeFrames: { start: number; end: number } | null;
     onSourceSelect: (assetId: string) => void;
     onSourceRangeChange: (range: { start: number; end: number } | null) => void;
-    /** Same entry point as the keyboard replace shortcut. */
-    onReplaceSelected: () => void;
     onCommand: (cmd: unknown) => void;
     onRelink: (assetId: string, candidatePath: string, dryRun: boolean, acceptHashMismatch?: boolean) => void;
     onSoundAlign?: (clipIds: string[]) => void;
@@ -50,7 +52,6 @@
     sourceRangeFrames,
     onSourceSelect,
     onSourceRangeChange,
-    onReplaceSelected,
     onCommand,
     onRelink,
     onSoundAlign,
@@ -87,6 +88,36 @@
   let poolFilter = $state('all');
   let relinkCandidatePath = $state('');
   let assetContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
+  let mediaDragDepth = $state(0);
+  let mediaDragOver = $state(false);
+
+  function dragCarriesFiles(ev: DragEvent): boolean {
+    try {
+      return Array.from(ev.dataTransfer?.types ?? []).includes('Files');
+    } catch {
+      return false;
+    }
+  }
+  function resetMediaDrag() {
+    mediaDragDepth = 0;
+    mediaDragOver = false;
+  }
+  function handleMediaDragEnter(ev: DragEvent) {
+    if (!dragCarriesFiles(ev)) return;
+    ev.preventDefault();
+    mediaDragDepth += 1;
+    mediaDragOver = true;
+  }
+  function handleMediaDragOver(ev: DragEvent) {
+    if (!dragCarriesFiles(ev)) return;
+    ev.preventDefault();
+    mediaDragOver = true;
+  }
+  function handleMediaDragLeave() {
+    if (mediaDragDepth === 0 && !mediaDragOver) return;
+    mediaDragDepth = Math.max(0, mediaDragDepth - 1);
+    if (mediaDragDepth === 0) mediaDragOver = false;
+  }
 
   const fps: JsonFps = $derived(project.timeline.sequence.fps);
 
@@ -348,11 +379,20 @@
 
 <svelte:window
   onclick={() => (assetContextMenu = null)}
+  ondrop={resetMediaDrag}
   onkeydown={(e) => {
     if (e.key === 'Escape') assetContextMenu = null;
   }}
 />
-<aside class="panel media-bin" data-testid="media-bin">
+<aside
+  class="panel media-bin"
+  data-testid="media-bin"
+  class:media-drag-over={mediaDragOver}
+  ondragenter={handleMediaDragEnter}
+  ondragover={handleMediaDragOver}
+  ondragleave={handleMediaDragLeave}
+  ondrop={resetMediaDrag}
+>
   <header class="panel-header">
     <h3>미디어</h3>
     <div class="panel-head-actions">
@@ -403,6 +443,32 @@
   </div>
 
   <div class="asset-list">
+    {#if project.assets.length === 0}
+      <div
+        class="empty-dropzone"
+        class:drag-over={mediaDragOver}
+        role="region"
+        aria-label="빈 프로젝트 미디어 드롭존"
+        data-testid="empty-import-dropzone"
+        data-drop-highlighted={mediaDragOver ? 'true' : 'false'}
+        data-accept={ACCEPT_ATTRIBUTE}
+        ondragenter={handleMediaDragEnter}
+        ondragover={handleMediaDragOver}
+        ondragleave={handleMediaDragLeave}
+        ondrop={resetMediaDrag}
+      >
+        <span class="empty-drop-icon" aria-hidden="true">⇩</span>
+        <strong>영상을 여기로 끌어다 놓으세요</strong>
+        <span class="empty-drop-hint">{SUPPORTED_FORMAT_HINT}</span>
+        <button
+          type="button"
+          class="btn primary empty-drop-btn"
+          onclick={triggerImportPicker}
+        >
+          파일 선택
+        </button>
+      </div>
+    {:else}
     {#each filteredAssets as asset (asset.asset_id)}
       {@const pkey = assetPreviewKey(asset)}
       <button
@@ -488,6 +554,7 @@
         </div>
       </button>
     {/each}
+    {/if}
   </div>
 
   {#if assetContextMenu}
@@ -639,15 +706,6 @@
       <div class="action-row">
         <button type="button" class="btn" onclick={triggerInsert}>삽입</button>
         <button type="button" class="btn" onclick={triggerOverwrite}>덮어쓰기</button>
-        <button
-          type="button"
-          class="btn"
-          disabled={selectedClipIds.length === 0}
-          onclick={onReplaceSelected}
-          data-testid="replace-selected-btn"
-        >
-          교체
-        </button>
       </div>
 
       {#if selectedAsset.pool_status !== 'active_valid'}
@@ -721,6 +779,11 @@
     background: #141923;
     border-right: 1px solid #263042;
     min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .media-bin.media-drag-over {
+    box-shadow: inset 0 0 0 1px #60a5fa;
   }
   .panel-header {
     display: flex;
@@ -768,12 +831,50 @@
     font-size: 12px;
   }
   .asset-list {
-    flex: 1;
+    flex: 1 1 130px;
     min-height: 96px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 5px;
+  }
+  .empty-dropzone {
+    flex: 1;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 14px 10px;
+    border: 1px dashed #3b4f70;
+    border-radius: 8px;
+    background: #0f1520;
+    color: #cbd5e1;
+    text-align: center;
+    transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+  }
+  .empty-dropzone.drag-over {
+    border-color: #60a5fa;
+    background: #13233b;
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25) inset;
+  }
+  .empty-drop-icon {
+    font-size: 22px;
+    line-height: 1;
+    color: #60a5fa;
+  }
+  .empty-dropzone strong {
+    font-size: 12px;
+    color: #e2e8f0;
+  }
+  .empty-drop-hint {
+    font-size: 10px;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+  .empty-drop-btn {
+    margin-top: 2px;
   }
   .asset-card {
     text-align: left;
@@ -897,6 +998,10 @@
     color: #fbbf24;
   }
   .source-inspector {
+    flex: 0 1 165px;
+    min-height: 120px;
+    max-height: 58%;
+    overflow-y: auto;
     border-top: 1px solid #263042;
     padding-top: 8px;
     display: flex;

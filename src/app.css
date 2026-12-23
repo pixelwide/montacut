@@ -19,3 +19,15 @@ textarea:focus-visible {
   border-color: #7d9b84;
   box-shadow: 0 0 0 3px #537e5c33;
 }
+
+/* Editor shell defaults to dark even before the app component mounts. */
+html:root,
+body,
+#app {
+  background: #0b0f17;
+}
+body:has(.shell) {
+  background: #f4f6f2;
+  color: #19231f;
+  color-scheme: light;
+}

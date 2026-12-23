@@ -4,6 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Montacut</title>
+    <style>
+      /* First-paint shell: keep the editor window dark before CSS/JS loads. */
+      html:root,
+      body,
+      #app {
+        background: #0b0f17;
+      }
+      html {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: #e2e8f0;
+      }
+      /* The U01 reference route keeps its light theme once mounted. */
+      body:has(.shell) {
+        background: #f4f6f2;
+        color: #19231f;
+        color-scheme: light;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>
