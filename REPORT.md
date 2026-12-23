@@ -125,7 +125,7 @@
 ## 4. 병합·push
 
 - p15 통합은 `--no-ff` merge `d284007`로 완료했고, p33·p32·p34·p31은 이미 main에 포함되어 있어 재병합하지 않았다(중복 병합 0).
-- 전수 게이트 통과 후 별도 승인 없이 `origin/main`에 fast-forward push한다. push 결과와 최종 원격 main SHA 일치 확인은 아래에 기록한다.
+- 전수 게이트 통과 후 별도 승인 없이 `git push origin main` 완료: `86c4df5..f643982 main -> main` 성공. push 직후 `origin/main` = `f64398294683032174e9e0e434ec52db5763ee50` = 검수·증거 커밋 HEAD 일치 확인. 본 REPORT 갱신 커밋은 그 자식이며 코드 변경 없음.
 - 게시본 `~/montacut-publish`는 최종 `origin/main`까지 `--ff-only` 동기화하고 기존 사용자 변경 `desktop/Cargo.lock`(수정)·`scripts/fix-waveform-import/waveform-evidence.json`(미추적)을 보존한다.
 
 ## 5. 첫 실패 지점
