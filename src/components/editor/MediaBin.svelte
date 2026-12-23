@@ -697,7 +697,7 @@
             · <strong>대상보다 짧아 교체 불가</strong>
           {/if}
           {#if targetHardLocked}
-            · <strong>HARD_LOCK 보호 중</strong>
+            · <strong>하드 잠금 보호 중</strong>
           {/if}
         {:else}
           · 교체할 클립을 선택하세요

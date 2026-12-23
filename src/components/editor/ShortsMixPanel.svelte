@@ -136,10 +136,10 @@
       });
       onOutcome(resp);
       if (resp.outcome.Committed) {
-        mixMessage = `9:16 Transform 커밋 완료 (${activeVideoClip.clip_id})`;
+        mixMessage = `9:16 리프레임 커밋 완료 (${activeVideoClip.clip_id})`;
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Transform 적용 실패';
+      const msg = err instanceof Error ? err.message : '리프레임 적용 실패';
       mixMessage = msg;
       onError(msg);
     } finally {
@@ -200,9 +200,9 @@
   }
 
   function trackKindLabel(kind: string): string {
-    if (kind === 'audio_dialogue') return '대화 (Dialogue)';
-    if (kind === 'audio_sfx') return '효과음 (SFX)';
-    if (kind === 'audio_bgm') return '배경음 (BGM)';
+    if (kind === 'audio_dialogue') return '대화';
+    if (kind === 'audio_sfx') return '효과음';
+    if (kind === 'audio_bgm') return '배경음';
     return kind;
   }
 
@@ -274,7 +274,7 @@
 
 <section class="shorts-card" data-testid="shorts-reframe-card">
   <div class="head-row">
-    <h4>9:16 리프레임 (SetClipTransform)</h4>
+    <h4>9:16 리프레임</h4>
     {#if activeVideoClip}
       <code>{activeVideoClip.clip_id}</code>
     {/if}
@@ -283,44 +283,44 @@
   {#if activeVideoClip}
     <div class="preset-row">
       <button type="button" class="sbtn" disabled={busy} onclick={applyFitPreset}>
-        Fit (1.0x 레터박스)
+        맞춤 (1.0x 레터박스)
       </button>
       <button type="button" class="sbtn accent" disabled={busy} onclick={applyFill916Preset}>
-        Fill 9:16 (~3.16x)
+        9:16 채우기 (~3.16x)
       </button>
     </div>
 
     <div class="grid-2">
       <label>
-        Scale (micro)
+        크기
         <input type="number" bind:value={scaleMicro} step="50000" min="10000" />
       </label>
       <label>
-        Opacity (0..1M)
+        불투명도
         <input type="number" bind:value={opacityMicro} step="50000" min="0" max="1000000" />
       </label>
       <label>
-        Pan X (micro)
+        가로 이동
         <input type="number" bind:value={xMicro} step="50000" />
       </label>
       <label>
-        Pan Y (micro)
+        세로 이동
         <input type="number" bind:value={yMicro} step="50000" />
       </label>
       <label>
-        Crop Left (0..999k)
+        좌측 자르기
         <input type="number" bind:value={cropLeftMicro} step="25000" min="0" max="999999" />
       </label>
       <label>
-        Crop Right (0..999k)
+        우측 자르기
         <input type="number" bind:value={cropRightMicro} step="25000" min="0" max="999999" />
       </label>
       <label>
-        Crop Top (0..999k)
+        상단 자르기
         <input type="number" bind:value={cropTopMicro} step="25000" min="0" max="999999" />
       </label>
       <label>
-        Crop Bottom (0..999k)
+        하단 자르기
         <input type="number" bind:value={cropBottomMicro} step="25000" min="0" max="999999" />
       </label>
     </div>
@@ -331,7 +331,7 @@
       disabled={busy}
       onclick={applyCustomTransform}
     >
-      Transform 적용
+      리프레임 적용
     </button>
   {:else}
     <div class="muted-note">V1 비디오 클립이 없습니다.</div>
@@ -340,18 +340,18 @@
 
 <section class="shorts-card" data-testid="shorts-audio-mix-card">
   <div class="head-row">
-    <h4>쇼츠 오디오 믹스 (Dialogue · SFX · BGM)</h4>
+    <h4>쇼츠 오디오 믹스</h4>
     <span class="role-pill">3트랙</span>
   </div>
 
   {#if hasGuideTracks}
     <div class="guide-lock-banner">
-      가이드 트랙(VocalGuide/MrGuide)과 가이드 역할 오디오는 믹스·렌더 출력에서 자동 제외됩니다.
+      가이드 트랙과 가이드 역할 오디오는 믹스·렌더 출력에서 자동 제외됩니다.
     </div>
   {/if}
 
   {#if editableAudioItems.length === 0}
-    <div class="muted-note">편집 가능한 대화/SFX/BGM 클립이 없습니다.</div>
+    <div class="muted-note">편집 가능한 대화·효과음·배경음 클립이 없습니다.</div>
   {:else}
     <div class="audio-list">
       {#each editableAudioItems as item (item.clip.clip_id)}
@@ -377,7 +377,7 @@
             </label>
             <div class="grid-3">
               <label>
-                Gain (milli-dB)
+                게인 (milli-dB)
                 <input
                   type="number"
                   step="500"
@@ -387,7 +387,7 @@
                 />
               </label>
               <label>
-                FadeIn (f)
+                페이드 인 (프레임)
                 <input
                   type="number"
                   min="0"
@@ -396,7 +396,7 @@
                 />
               </label>
               <label>
-                FadeOut (f)
+                페이드 아웃 (프레임)
                 <input
                   type="number"
                   min="0"
