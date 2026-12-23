@@ -340,6 +340,7 @@ fn vfr_pts_map_proxy_and_cfr_render_roundtrip() {
                     created_at_rev: 1,
                     split_from_clip_id: None,
                 },
+                effects: Vec::new(),
             }],
             subtitles: Vec::new(),
             markers: Markers {

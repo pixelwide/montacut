@@ -437,6 +437,7 @@ mod tests {
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         };
         let slice = envelope_for_clip(&bins, &clip, Fps { num: 30, den: 1 }, 48_000, 1024);
         assert_eq!(slice.start_bin, 0);

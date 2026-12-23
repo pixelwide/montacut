@@ -215,8 +215,13 @@ fn compile_scripts(
     } else if plan.direct_audio_passthrough {
         let seg = &plan.audio_segments[0];
         let idx = path_to_idx[&seg.rel_path];
+        let audio_effect_stage = effect_plan
+            .and_then(|ep| ep.audio_filters_for_clip(&seg.clip_id))
+            .filter(|f| !f.is_empty())
+            .map(|f| format!(",{}", f.join(",")))
+            .unwrap_or_default();
         format!(
-            "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS[aout]",
+            "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{audio_effect_stage}[aout]",
             plan.audio_sample_rate, seg.src_start_sample, seg.src_end_sample
         )
     } else {
@@ -244,13 +249,18 @@ fn compile_scripts(
                 let db = (seg.gain_milli_db as f64) / 1000.0;
                 format!(",volume={db}dB")
             };
+            let audio_effect_stage = effect_plan
+                .and_then(|ep| ep.audio_filters_for_clip(&seg.clip_id))
+                .filter(|f| !f.is_empty())
+                .map(|f| format!(",{}", f.join(",")))
+                .unwrap_or_default();
             let delay = if seg.tl_start_sample > 0 {
                 format!(",adelay={}S|{}S", seg.tl_start_sample, seg.tl_start_sample)
             } else {
                 String::new()
             };
             lines.push(format!(
-                "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{fade_filters}{vol}{delay}{label}",
+                "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{fade_filters}{vol}{audio_effect_stage}{delay}{label}",
                 plan.audio_sample_rate, seg.src_start_sample, seg.src_end_sample
             ));
             mix_labels.push(label);
@@ -526,8 +536,16 @@ pub fn render_project_local(
     options: RenderOptions,
 ) -> Result<RenderArtifact, MediaError> {
     let recipe = build_render_recipe(project)?;
+    let project_effect_plan = crate::effect_render::build_project_effect_render_plan(project);
     execute_render(
-        project, &recipe, media_root, out_mp4, out_wav, out_recipe, options, None,
+        project,
+        &recipe,
+        media_root,
+        out_mp4,
+        out_wav,
+        out_recipe,
+        options,
+        project_effect_plan.as_ref(),
     )
 }
 
@@ -545,6 +563,14 @@ pub fn render_project_local_with_effects(
     effect_plan: Option<&EffectRenderPlan>,
 ) -> Result<RenderArtifact, MediaError> {
     let recipe = build_render_recipe(project)?;
+    let project_effect_plan;
+    let effective_plan = match effect_plan {
+        Some(plan) => Some(plan),
+        None => {
+            project_effect_plan = crate::effect_render::build_project_effect_render_plan(project);
+            project_effect_plan.as_ref()
+        }
+    };
     execute_render(
         project,
         &recipe,
@@ -553,7 +579,7 @@ pub fn render_project_local_with_effects(
         out_wav,
         out_recipe,
         options,
-        effect_plan,
+        effective_plan,
     )
 }
 

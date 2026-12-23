@@ -330,6 +330,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     });
     clips.push(Clip {
         clip_id: "clp_vocal_guide".into(),
@@ -358,6 +359,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     });
     clips.push(Clip {
         clip_id: "clp_mr_guide".into(),
@@ -386,6 +388,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     });
 
     for (idx, &(s_f, e_f)) in cut_ranges.iter().enumerate() {
@@ -422,6 +425,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         });
 
         // 20% overlay cuts on trk_v2 (every 5th cut)
@@ -451,6 +455,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
                     created_at_rev: 0,
                     split_from_clip_id: None,
                 },
+                effects: Vec::new(),
             });
         }
 
@@ -483,6 +488,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
                     created_at_rev: 0,
                     split_from_clip_id: None,
                 },
+                effects: Vec::new(),
             });
         }
 

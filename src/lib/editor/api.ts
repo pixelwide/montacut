@@ -1,6 +1,7 @@
 import type { AlignPlan } from './audioAlign';
 import type {
   AssetPreviewInfo,
+  EffectLayer,
   BootstrapResp,
   EditOutcomeResp,
   FourStateHashes,
@@ -810,4 +811,87 @@ export function generateProxies(assetIds?: string[]): Promise<ProxyStatusResp> {
 
 export function cleanupProxyCache(all = false): Promise<ProxyStatusResp> {
   return postJson<ProxyStatusResp>('/api/proxy/cleanup', { all });
+}
+
+// --- Non-destructive clip effect stack API (video + audio) ---
+
+export interface EffectsStateResp {
+  ok: boolean;
+  stacks: Record<string, EffectLayer[]>;
+  rev: number;
+}
+
+export async function fetchEffectsState(): Promise<EffectsStateResp> {
+  const res = await fetch('/api/effects/state', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/effects/state (${res.status}): ${await res.text()}`);
+  return (await res.json()) as EffectsStateResp;
+}
+
+export function setClipEffects(clipId: string, effects: EffectLayer[]): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/set', { clip_id: clipId, effects });
+}
+
+export function addClipEffect(
+  clipId: string,
+  effect: EffectLayer,
+  index?: number,
+): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/apply', { clip_id: clipId, effect, index });
+}
+
+export function removeClipEffect(clipId: string, effectId: string): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/remove', { clip_id: clipId, effect_id: effectId });
+}
+
+export function moveClipEffect(
+  clipId: string,
+  effectId: string,
+  toIndex: number,
+): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/move', { clip_id: clipId, effect_id: effectId, to_index: toIndex });
+}
+
+export function setClipEffectEnabled(
+  clipId: string,
+  effectId: string,
+  enabled: boolean,
+): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/enable', { clip_id: clipId, effect_id: effectId, enabled });
+}
+
+export function setClipEffectParams(
+  clipId: string,
+  effectId: string,
+  params: Record<string, unknown>,
+): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/params', { clip_id: clipId, effect_id: effectId, params });
+}
+
+export function copyClipEffects(params: {
+  source_clip_id: string;
+  target_clip_ids?: string[];
+  mode?: 'append' | 'replace';
+}): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/copy', params);
+}
+
+export function pasteClipEffects(params: {
+  clipboard: EffectLayer[];
+  target_clip_ids?: string[];
+  mode?: 'append' | 'replace';
+}): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/paste', params);
+}
+
+export function removeEffectFromClips(params: {
+  effect_id?: string;
+  effect_type?: string;
+  kind?: EffectLayer['kind'];
+  clip_ids?: string[];
+}): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/remove_all', params);
+}
+
+export function clearClipEffects(clipIds: string[] = []): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/effects/clear', { clip_ids: clipIds });
 }

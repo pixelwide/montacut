@@ -313,6 +313,7 @@ fn clip(c: ClipSpec) -> Clip {
             created_at_rev: c.rev,
             split_from_clip_id: c.split_from.map(str::to_string),
         },
+        effects: Vec::new(),
     }
 }
 

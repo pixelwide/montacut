@@ -232,6 +232,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         Clip {
             clip_id: "clp_guide".into(),
@@ -260,6 +261,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         Clip {
             clip_id: "clp_v1_00".into(),
@@ -285,6 +287,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         Clip {
             clip_id: "clp_v1_01".into(),
@@ -310,6 +313,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         Clip {
             clip_id: "clp_v1_02".into(),
@@ -335,6 +339,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
     ];
 

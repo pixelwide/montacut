@@ -369,6 +369,7 @@ pub fn build_synthetic_500_pool_project(
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         Clip {
             clip_id: "clp_vocal_guide".into(),
@@ -397,6 +398,7 @@ pub fn build_synthetic_500_pool_project(
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
         Clip {
             clip_id: "clp_mr_guide".into(),
@@ -425,6 +427,7 @@ pub fn build_synthetic_500_pool_project(
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         },
     ];
 
@@ -459,6 +462,7 @@ pub fn build_synthetic_500_pool_project(
                 created_at_rev: 0,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         });
         // Add 24-frame beat grid ticks inside each cut (0, 24, 48, 72)
         for sub in 0..4i64 {

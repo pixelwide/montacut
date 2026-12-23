@@ -607,6 +607,7 @@ fn make_zero_clip(
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     }
 }
 
@@ -841,6 +842,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     });
 
     for idx in 0..cut_count {
@@ -1590,6 +1592,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
             created_at_rev: 0,
             split_from_clip_id: None,
         },
+        effects: Vec::new(),
     };
     let sb_assets = vec![
         MediaAsset {
@@ -1798,6 +1801,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
                         created_at_rev: 0,
                         split_from_clip_id: None,
                     },
+                    effects: Vec::new(),
                 },
                 make_sb_clip("clp_sb_1", "ast_sb_dance_1", AssetRole::Dance, rng24(0, 48)),
                 make_sb_clip("clp_sb_2", "ast_sb_singer1", AssetRole::Singer1, rng24(48, 96)),

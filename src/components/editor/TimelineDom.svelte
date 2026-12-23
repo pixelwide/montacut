@@ -1599,6 +1599,11 @@
                   {#if clip.enabled === false}
                     <span class="disabled-tag">OFF</span>
                   {/if}
+                  {#if (clip.effects?.length ?? 0) > 0}
+                    <span class="fx-tag" data-testid={`clip-fx-badge-${clip.clip_id}`}>
+                      FX {(clip.effects ?? []).filter((l) => l.enabled !== false && l.bypass !== true).length}/{(clip.effects ?? []).length}
+                    </span>
+                  {/if}
                   {#if lock === 'HARD_LOCK'}
                     <span class="lock-tag hard">🔒 하드</span>
                   {:else if lock === 'AI_GUARD'}
@@ -2388,6 +2393,16 @@
   }
   .clip-box.clip-disabled .clip-name {
     text-decoration: line-through;
+  }
+  .fx-tag {
+    font-size: 9px;
+    line-height: 1.2;
+    padding: 1px 4px;
+    border-radius: 3px;
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-tungsten-amber, #f2a33c);
+    background: rgba(242, 163, 60, 0.12);
+    white-space: nowrap;
   }
   .disabled-tag {
     font-size: 9px;

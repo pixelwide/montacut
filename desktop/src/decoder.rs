@@ -62,6 +62,161 @@ pub struct DecodedRgbFrame {
     pub data: Arc<Vec<u8>>, // RGB24
 }
 
+fn effect_param_f64(params: &std::collections::BTreeMap<String, serde_json::Value>, keys: &[&str], default: f64) -> f64 {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(n) = v.as_f64() {
+                return n;
+            }
+            if let Some(s) = v.as_str() {
+                if let Ok(n) = s.trim().parse::<f64>() {
+                    return n;
+                }
+            }
+        }
+    }
+    default
+}
+
+fn effect_param_str(params: &std::collections::BTreeMap<String, serde_json::Value>, keys: &[&str], default: &str) -> String {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(s) = v.as_str() {
+                return s.to_string();
+            }
+        }
+    }
+    default.to_string()
+}
+
+fn effect_param_bool(params: &std::collections::BTreeMap<String, serde_json::Value>, keys: &[&str], default: bool) -> bool {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(b) = v.as_bool() {
+                return b;
+            }
+        }
+    }
+    default
+}
+
+fn apply_color_layer(rgb: &mut [u8], brightness: f64, contrast: f64, saturation: f64, temperature: f64, tint: f64) {
+    let brightness = brightness.clamp(-1.0, 1.0);
+    let contrast = (1.0 + contrast.clamp(-1.0, 1.0)).max(0.0);
+    let sat = (1.0 + saturation.clamp(-2.0, 2.0)).max(0.0);
+    let temp = temperature.clamp(-1.0, 1.0) * 0.18;
+    let tint = tint.clamp(-1.0, 1.0) * 0.18;
+    for px in rgb.chunks_exact_mut(3) {
+        let r = px[0] as f64 / 255.0;
+        let g = px[1] as f64 / 255.0;
+        let b = px[2] as f64 / 255.0;
+        let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        let mut nr = luma + (r - luma) * sat;
+        let mut ng = luma + (g - luma) * sat;
+        let mut nb = luma + (b - luma) * sat;
+        nr = (nr - 0.5) * contrast + 0.5 + brightness + temp;
+        ng = (ng - 0.5) * contrast + 0.5 + brightness + tint;
+        nb = (nb - 0.5) * contrast + 0.5 + brightness - temp;
+        px[0] = (nr.clamp(0.0, 1.0) * 255.0).round() as u8;
+        px[1] = (ng.clamp(0.0, 1.0) * 255.0).round() as u8;
+        px[2] = (nb.clamp(0.0, 1.0) * 255.0).round() as u8;
+    }
+}
+
+fn apply_style_layer(rgb: &mut [u8], style: &str, strength: f64) {
+    let k = strength.clamp(0.0, 1.0);
+    if k <= 0.0 {
+        return;
+    }
+    match style {
+        "흑백" => {
+            for px in rgb.chunks_exact_mut(3) {
+                let l = (0.299 * px[0] as f64 + 0.587 * px[1] as f64 + 0.114 * px[2] as f64) as f64;
+                for c in px.iter_mut() {
+                    *c = ((*c as f64) * (1.0 - k) + l * k).clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+        "빈티지" | "필름" | "90년대" => {
+            let sepia = 0.45 * k;
+            for px in rgb.chunks_exact_mut(3) {
+                let r = px[0] as f64;
+                let g = px[1] as f64;
+                let b = px[2] as f64;
+                let sr = (0.393 * r + 0.769 * g + 0.189 * b).min(255.0);
+                let sg = (0.349 * r + 0.686 * g + 0.168 * b).min(255.0);
+                let sb = (0.272 * r + 0.534 * g + 0.131 * b).min(255.0);
+                px[0] = (r * (1.0 - sepia) + sr * sepia).clamp(0.0, 255.0) as u8;
+                px[1] = (g * (1.0 - sepia) + sg * sepia).clamp(0.0, 255.0) as u8;
+                px[2] = (b * (1.0 - sepia) + sb * sepia).clamp(0.0, 255.0) as u8;
+            }
+        }
+        "네온" => apply_color_layer(rgb, 0.0, 0.1 * k, 0.5 * k, 0.0, 0.0),
+        "텔레비전" => apply_color_layer(rgb, 0.0, 0.12 * k, 0.0, 0.0, 0.0),
+        _ => {}
+    }
+}
+
+fn apply_preview_video_effect_stack(rgb: &mut [u8], effects: &[montacut_ir::model::EffectLayer]) {
+    for layer in effects {
+        if !layer.enabled || layer.bypass {
+            continue;
+        }
+        if layer.kind != montacut_ir::model::EffectKind::Video {
+            continue;
+        }
+        let ty = layer.effect_type.trim();
+        let p = &layer.params;
+        match ty {
+            "color" | "colorCorrect" | "colorGrade" | "colorAdjust" => apply_color_layer(
+                rgb,
+                effect_param_f64(p, &["brightness"], 0.0),
+                effect_param_f64(p, &["contrast"], 0.0),
+                effect_param_f64(p, &["saturation"], 0.0),
+                effect_param_f64(p, &["temperature"], 0.0),
+                effect_param_f64(p, &["tint"], 0.0),
+            ),
+            "brightness" => apply_color_layer(rgb, effect_param_f64(p, &["value", "brightness"], 0.0), 0.0, 0.0, 0.0, 0.0),
+            "contrast" => apply_color_layer(rgb, 0.0, effect_param_f64(p, &["value", "contrast"], 0.0), 0.0, 0.0, 0.0),
+            "saturation" => apply_color_layer(rgb, 0.0, 0.0, effect_param_f64(p, &["value", "saturation"], 0.0), 0.0, 0.0),
+            "temperature" => apply_color_layer(rgb, 0.0, 0.0, 0.0, effect_param_f64(p, &["value", "temperature"], 0.0), 0.0),
+            "style" | "look" => apply_style_layer(
+                rgb,
+                &effect_param_str(p, &["style", "name", "look"], ""),
+                effect_param_f64(p, &["strength", "styleStrength", "style_strength"], 1.0),
+            ),
+            "chromaKey" | "chroma" => {
+                if !effect_param_bool(p, &["enabled"], true) {
+                    continue;
+                }
+                let key = effect_param_str(p, &["keyColor", "key_color", "color"], "#00ff00");
+                let key = key.trim().trim_start_matches('#');
+                let (kr, kg, kb) = if key.len() >= 6 {
+                    (
+                        u8::from_str_radix(&key[0..2], 16).unwrap_or(0),
+                        u8::from_str_radix(&key[2..4], 16).unwrap_or(255),
+                        u8::from_str_radix(&key[4..6], 16).unwrap_or(0),
+                    )
+                } else {
+                    (0, 255, 0)
+                };
+                let tol = effect_param_f64(p, &["tolerance"], 0.35).clamp(0.0, 1.0) * 255.0;
+                for px in rgb.chunks_exact_mut(3) {
+                    let dr = (px[0] as f64 - kr as f64).abs();
+                    let dg = (px[1] as f64 - kg as f64).abs();
+                    let db = (px[2] as f64 - kb as f64).abs();
+                    if (dr + dg + db) / 3.0 <= tol {
+                        px[0] = 0;
+                        px[1] = 0;
+                        px[2] = 0;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CacheLookupStats {
     pub hits: u64,
@@ -1150,7 +1305,20 @@ impl CompositorContext {
         };
 
         let (decode_ms, cache_hit, v1_frame) = match decoded {
-            Some((f, ms, hit)) => (ms, hit, Some(f)),
+            Some((mut f, ms, hit)) => {
+                if let Some(clip) = top_clip
+                    && clip.effects.iter().any(|l| {
+                        l.enabled
+                            && !l.bypass
+                            && l.kind == montacut_ir::model::EffectKind::Video
+                    })
+                {
+                    let mut data = (*f.data).clone();
+                    apply_preview_video_effect_stack(&mut data, &clip.effects);
+                    f.data = Arc::new(data);
+                }
+                (ms, hit, Some(f))
+            }
             None => (0.0, false, None),
         };
 
@@ -1824,6 +1992,7 @@ mod tests {
                 created_at_rev: 1,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         });
         p
     }
@@ -2275,6 +2444,7 @@ mod tests {
                 created_at_rev: 1,
                 split_from_clip_id: None,
             },
+            effects: Vec::new(),
         };
         p.timeline.clips.push(mk("clp_top", "trk_v1", "ast_top", true));
         p.timeline.clips.push(mk("clp_lower", "trk_v2", "ast_lower", true));
