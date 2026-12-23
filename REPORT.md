@@ -79,9 +79,11 @@
 
 ## 8. 병합·push 결과
 
-- 브랜치 커밋: (아래 병합 기록 참조)
-- main 병합: `--no-ff` merge commit (아래 기록 참조)
-- push: (아래 기록 참조)
+- 브랜치 커밋: `724f903` (`feat/monta-statusbar`, `feat: move timeline edit menu to fixed bottom status bar`)
+- 병합 전 원격 main: `00c7d4bdf99bdd2a6e92903f8183f83f0e4cd70f`
+- main 병합: `--no-ff` merge commit `88c0541` (`merge: move timeline edit menu to fixed bottom status bar`)
+- push: `git push https://github.com/pixelwide/montacut.git main:main` → `00c7d4b..88c0541 main -> main` 성공
+- 검증 완료 후 승인 반복 없이 병합·push 완료.
 
 ---
 
