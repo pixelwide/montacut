@@ -113,8 +113,8 @@
 
 ## 6. 커밋·병합·push
 
-- 구현·증거 커밋: `IMPLEMENTATION_COMMIT_SHA` (작성자 `pixelwide <noreply>`)
-- main 병합·push 결과: `MERGE_PUSH_RESULT`
+- 구현·증거 커밋: `7cd5db4a1df1b54a714597ddc839787f6be1b06c` (작성자 `pixelwide <noreply>`), 병합 직전 `origin/main` `0961a5d` 위로 rebase 완료
+- main 병합·push 결과: **완료**. `git push origin main` → `0961a5d..7cd5db4  main -> main` 성공, `origin/main` = `7cd5db4a1df1b54a714597ddc839787f6be1b06c` 확인. 본 REPORT 문구 갱신 커밋은 그 자식 커밋이며 코드 변경 없음.
 
 ---
 
