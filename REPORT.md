@@ -2,7 +2,7 @@
 
 - 작업: 맥2 전용 / 브랜치 `feat/monta-media-preview` / 검수 기준 최신 main `7095c1b` (가이드 누출 수정 `569f4b7`·`1bc3081`·`7095c1b` 반영본)
 - 브랜치 커밋: `f6f7aa9` (미디어 클립 미리보기 구현, 최신 main 위로 rebase) + `ea8dd6c` (분리 검수 수정)
-- 원격 main 반영: 병합·push 결과는 이 문서 하단 "병합·push 결과" 참조
+- 원격 main 반영: `a19dd3c` 병합 커밋 push 완료 (상세는 아래 "병합·push 결과")
 - 테스트 소재: `~/cb-work/mv-test-media/`만 사용
 
 ## 1. 분리 검수 결과와 수정 결함
@@ -48,6 +48,13 @@
 - engine `cargo test --workspace --locked --offline --manifest-path engine/Cargo.toml`: **176 passed / 0 failed** (55 test binaries/doc-tests).
 - 민감정보 재검사(변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로): **0건**.
 - 디스크 게이트: 종료 시 `/System/Volumes/Data` 여유 **27Gi**(≥6Gi). (검수 중 `/Volumes/HDD1`이 32Mi로 가득 차 있어 빌드 캐시만 `/Volumes/montacut-vol/cargo-target`, 런타임 캐시는 `/Volumes/montacut-vol/...`로 지정해 실행; 코드 결함 아님.)
+
+## 5. 병합·push 결과
+
+- 병합 전 원격 main: `7095c1bc23492b497cb9828939f0e17e605713f6` (가이드 누출 수정 반영본)
+- 병합: `feat/monta-media-preview`를 `--no-ff`로 main에 병합. 병합 커밋 `a19dd3cbc3df798e2684997c39f8af7473b75b08` (`Merge branch 'feat/monta-media-preview' into main`)
+- push: `git push origin main` → `7095c1b..a19dd3c  main -> main` 성공. push 직후 원격 `refs/heads/main` = `a19dd3cbc3df798e2684997c39f8af7473b75b08`
+- 작성자: pixelwide <16252344+pixelwide@users.noreply.github.com>
 
 ---
 
