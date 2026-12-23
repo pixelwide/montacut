@@ -1390,3 +1390,10 @@
 - engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline`: **177 passed / 0 failed** (55 test-result lines, doc-tests 포함).
 - 민감정보 검사: 변경/추가 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
 - 디스크 게이트: `/System/Volumes/Data` 여유 27Gi(≥6Gi).
+
+## 4. 병합·push 결과
+
+- 병합 전 main: `b961d79` (7095c1b 가이드 수정 + 미디어 미리보기 병합 반영본)
+- 브랜치 커밋: `7ef7159` (결함 수정), `1e7f4cd` (출력 내장 오디오 정책 게이트), `cb1d3c8` (보고서)
+- 병합: `fix/monta-preview-audio-video-trackmove`를 `--no-ff`로 main에 병합 → `4bc84ed`
+- push: `git push origin main` → `b961d79..4bc84ed  main -> main` 성공
