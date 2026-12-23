@@ -9,6 +9,8 @@ import type {
   JsonProject,
   PendingHumanCheckItem,
   PreRenderStatusDto,
+  ProxySettingsDto,
+  ProxyStatusResp,
   SessionViewState,
 } from './types';
 
@@ -790,4 +792,22 @@ export async function exportU10HumanCheckPackage(params: {
   overall_status: string;
 }> {
   return postJson('/api/u10/export_human_check', params);
+}
+
+export async function fetchProxyStatus(): Promise<ProxyStatusResp> {
+  const res = await fetch('/api/proxy/status', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/proxy/status (${res.status}): ${await res.text()}`);
+  return (await res.json()) as ProxyStatusResp;
+}
+
+export function saveProxySettings(settings: ProxySettingsDto): Promise<ProxyStatusResp> {
+  return postJson<ProxyStatusResp>('/api/proxy/settings', { settings });
+}
+
+export function generateProxies(assetIds?: string[]): Promise<ProxyStatusResp> {
+  return postJson<ProxyStatusResp>('/api/proxy/generate', assetIds ? { asset_ids: assetIds } : {});
+}
+
+export function cleanupProxyCache(all = false): Promise<ProxyStatusResp> {
+  return postJson<ProxyStatusResp>('/api/proxy/cleanup', { all });
 }

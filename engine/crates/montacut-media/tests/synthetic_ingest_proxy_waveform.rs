@@ -11,7 +11,8 @@ use montacut_ir::time::{Fps, RationalTime, Speed, TimeRange};
 use montacut_ir::validate::validate_project;
 use montacut_media::probe::{hash_file_streaming, probe_media_file};
 use montacut_media::proxy::{
-    WAVEFORM_LOD_SAMPLES, generate_proxy, generate_waveform, load_waveform_lod,
+    WAVEFORM_LOD_SAMPLES, generate_proxy, generate_proxy_with_options, generate_waveform,
+    load_waveform_lod,
 };
 use montacut_media::recipe::{CompareMode, build_render_recipe};
 use montacut_media::render::{EncodePreset, RenderOptions, render_project_local};
@@ -64,6 +65,7 @@ fn syn_mv_ingest_proxy_waveform_idempotent() {
 
     // Proxy + waveform generation & 2nd-run byte-identical cache reuse.
     let target_fps = project.timeline.sequence.fps;
+    let mut checked_preset_proxy = false;
     for asset in &project.assets {
         let abs = media_root.join(&asset.rel_path);
         match asset.media_kind {
@@ -75,6 +77,22 @@ fn syn_mv_ingest_proxy_waveform_idempotent() {
                 assert_eq!(p1, p2);
                 assert_eq!(s1, s2);
                 assert_eq!(sha1, hash_file_streaming(&p2).unwrap());
+
+                if !checked_preset_proxy {
+                    let (p540, sc540) = generate_proxy_with_options(
+                        &abs, asset, target_fps, &cache, "540p",
+                    )
+                    .expect("540p proxy");
+                    assert_eq!(sc540.preset.as_deref(), Some("540p"));
+                    assert!(sc540.width <= 960 && sc540.height <= 540);
+                    let (p540b, sc540b) = generate_proxy_with_options(
+                        &abs, asset, target_fps, &cache, "540p",
+                    )
+                    .expect("540p proxy cached");
+                    assert_eq!(p540, p540b);
+                    assert_eq!(sc540, sc540b);
+                    checked_preset_proxy = true;
+                }
 
                 // Video has embedded 1760Hz audio -> generate waveform too.
                 let (w1, i1) = generate_waveform(&abs, asset, &cache).expect("video wf 1");

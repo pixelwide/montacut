@@ -910,3 +910,41 @@ export interface RangeEditResp {
   effect_recipes: RangeEffectAssignment[];
   export_range: { start_frame: number; end_frame: number; duration_frames: number } | null;
 }
+
+export interface ProxySettingsDto {
+  auto_generate: boolean;
+  resolution: '1/2' | '1/4' | '960p' | '540p' | string;
+  generate_timing: 'immediate' | 'idle' | 'manual' | string;
+  cache_dir: string;
+  cache_limit_mb: number;
+}
+
+export interface ProxyAssetStatusDto {
+  asset_id: string;
+  status: 'none' | 'pending' | 'generating' | 'done' | 'failed' | string;
+  progress: number;
+  error: string | null;
+  width: number | null;
+  height: number | null;
+  proxy_rel_path: string | null;
+}
+
+export interface ProxyStatusResp {
+  ok: boolean;
+  settings: ProxySettingsDto;
+  resolved_cache_root: string;
+  playing: boolean;
+  throttled: boolean;
+  assets: ProxyAssetStatusDto[];
+  queue: string[];
+  summary: {
+    total: number;
+    ready: number;
+    pending: number;
+    generating: number;
+    failed: number;
+    cache_bytes: number;
+    cache_files: number;
+    cache_limit_bytes: number;
+  };
+}

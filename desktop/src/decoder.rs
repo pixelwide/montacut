@@ -1,4 +1,4 @@
-use crate::overlay::{OverlayOptions, RgbaImage, composite_canvas_frame};
+use crate::overlay::{OverlayLayer, OverlayOptions, RgbaImage, composite_canvas_frame, composite_canvas_frame_layers};
 use crate::subtitle_raster::SubtitleRasterCache;
 use crate::{
     PlaybackManifest, PoolAssetEntry, format_timecode, frames_to_seconds, project_canvas,
@@ -720,7 +720,7 @@ impl ProxyDecoderPool {
                     .active_pipe_order
                     .lock()
                     .map_err(|_| "pipe order mutex poisoned".to_string())?;
-                const MAX_ACTIVE_SEQUENTIAL_PIPES: usize = 4;
+                const MAX_ACTIVE_SEQUENTIAL_PIPES: usize = 16;
                 order.retain(|k| k != proxy_asset_id);
                 order.push_back(proxy_asset_id.to_string());
                 let mut evicted = Vec::new();
@@ -1056,8 +1056,8 @@ impl CompositorContext {
         })
     }
 
-    /// Resolves active V1 (+ optional V2 PIP) clip at `timeline_frame` from `Project` using
-    /// `project.timeline.sequence.{width, height, fps}`, decodes, and composites canvas RGBA.
+    /// Resolves all active visual clips at `timeline_frame`, decodes them in parallel
+    /// (one sequential pipe per track), and composites V1 + every overlay track.
     pub fn render_timeline_frame(
         &self,
         project: &Project,
@@ -1067,79 +1067,97 @@ impl CompositorContext {
         let canvas = project_canvas(project);
         let fps = project.timeline.sequence.fps;
         let visual_clips = active_visual_clips(project, timeline_frame);
-        let v1 = visual_clips.first().copied();
-        let v2 = visual_clips
+
+        let targets: Vec<(&montacut_ir::model::Clip, String, i64)> = visual_clips
             .iter()
-            .skip(1)
-            .copied()
-            .find(|c| v1.is_none_or(|p| c.track_id != p.track_id));
+            .map(|clip| {
+                let proxy_id = self
+                    .decoders
+                    .proxy_id_for_source(&clip.asset_id)
+                    .ok_or_else(|| {
+                        self.decoders
+                            .registration_error(&clip.asset_id)
+                            .unwrap_or_else(|| {
+                                format!(
+                                    "asset '{}' is not registered for playback (no decodable video file)",
+                                    clip.asset_id
+                                )
+                            })
+                    })?;
+                let source_fps = self
+                    .decoders
+                    .get_spec(&proxy_id)
+                    .map(|spec| spec.fps)
+                    .unwrap_or(fps);
+                let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
+                let effective_frame = if self
+                    .decoders
+                    .get_spec(&proxy_id)
+                    .is_some_and(|spec| spec.is_image)
+                {
+                    0
+                } else {
+                    src_frame
+                };
+                Ok((*clip, proxy_id, effective_frame))
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+
+        let decode_one = |proxy_id: &str, effective_frame: i64| -> Result<(DecodedRgbFrame, f64, bool), String> {
+            if flags.sequential {
+                let (f, ms) = self.decoders.decode_sequential(proxy_id, effective_frame)?;
+                Ok((f, ms, false))
+            } else {
+                self.decoders
+                    .decode_scrub(proxy_id, effective_frame, flags.cache_override)
+            }
+        };
+
+        let mut decoded: Vec<Result<(DecodedRgbFrame, f64, bool), String>> = Vec::with_capacity(targets.len());
+        // Sequential playback pipes already prefetch frames on background reader
+        // threads, so reading them in order is near-instant and avoids spawning
+        // one OS thread per track per frame. Scrub/random access still decodes in parallel.
+        if targets.len() <= 1 || flags.sequential {
+            for (_, proxy_id, effective_frame) in &targets {
+                decoded.push(decode_one(proxy_id, *effective_frame));
+            }
+        } else {
+            // Parallel decode across active tracks: each track owns an independent
+            // ffmpeg sequential pipe, so waiting on them serially multiplies frame time.
+            let slots: Vec<Mutex<Option<Result<(DecodedRgbFrame, f64, bool), String>>>> =
+                (0..targets.len()).map(|_| Mutex::new(None)).collect();
+            std::thread::scope(|scope| {
+                for (idx, (_, proxy_id, effective_frame)) in targets.iter().enumerate() {
+                    let slot = &slots[idx];
+                    let proxy_id = proxy_id.as_str();
+                    let effective_frame = *effective_frame;
+                    scope.spawn(move || {
+                        let res = decode_one(proxy_id, effective_frame);
+                        if let Ok(mut guard) = slot.lock() {
+                            *guard = Some(res);
+                        }
+                    });
+                }
+            });
+            for slot in slots {
+                let res = slot
+                    .into_inner()
+                    .ok()
+                    .flatten()
+                    .unwrap_or_else(|| Err("parallel decode worker panicked".to_string()));
+                decoded.push(res);
+            }
+        }
 
         let mut decode_ms = 0.0;
         let mut cache_hit = false;
-
-        let decode_clip = |asset_id: &str, src_frame: i64| -> Result<Option<(DecodedRgbFrame, f64, bool)>, String> {
-            let Some(proxy_id) = self.decoders.proxy_id_for_source(asset_id) else {
-                let reason = self.decoders.registration_error(asset_id).unwrap_or_else(|| {
-                    format!("asset '{asset_id}' is not registered for playback (no decodable video file)")
-                });
-                return Err(reason);
-            };
-            // Still images are static for the whole clip duration.
-            let effective_frame = if self
-                .decoders
-                .get_spec(&proxy_id)
-                .is_some_and(|spec| spec.is_image)
-            {
-                0
-            } else {
-                src_frame
-            };
-            if flags.sequential {
-                let (f, ms) = self.decoders.decode_sequential(&proxy_id, effective_frame)?;
-                Ok(Some((f, ms, false)))
-            } else {
-                let (f, ms, hit) =
-                    self.decoders
-                        .decode_scrub(&proxy_id, effective_frame, flags.cache_override)?;
-                Ok(Some((f, ms, hit)))
-            }
-        };
-
-        let source_fps_for = |asset_id: &str| -> Fps {
-            self.decoders
-                .proxy_id_for_source(asset_id)
-                .and_then(|pid| self.decoders.get_spec(&pid))
-                .map(|spec| spec.fps)
-                .unwrap_or(fps)
-        };
-
-        let v1_frame = if let Some(c1) = v1 {
-            let src_frame =
-                source_frame_for_clip(c1, timeline_frame, fps, source_fps_for(&c1.asset_id));
-            if let Some((f, ms, hit)) = decode_clip(&c1.asset_id, src_frame)? {
-                decode_ms += ms;
-                cache_hit |= hit;
-                Some(f)
-            } else {
-                None
-            }
-        } else {
-            None
-        };
-
-        let v2_frame = if let Some(c2) = v2 {
-            let src_frame =
-                source_frame_for_clip(c2, timeline_frame, fps, source_fps_for(&c2.asset_id));
-            if let Some((f, ms, hit)) = decode_clip(&c2.asset_id, src_frame)? {
-                decode_ms += ms;
-                cache_hit |= hit;
-                Some(f)
-            } else {
-                None
-            }
-        } else {
-            None
-        };
+        let mut frames: Vec<DecodedRgbFrame> = Vec::with_capacity(decoded.len());
+        for res in decoded {
+            let (f, ms, hit) = res?;
+            decode_ms += ms;
+            cache_hit |= hit;
+            frames.push(f);
+        }
 
         let active_sub = project.timeline.subtitles.iter().find(|s| {
             timeline_frame >= s.tl_range.start.num
@@ -1158,6 +1176,8 @@ impl CompositorContext {
             None
         };
         let tc = format_timecode(timeline_frame, fps);
+        let v1 = visual_clips.first().copied();
+        let v1_frame = frames.first();
         let opts = OverlayOptions {
             canvas,
             timecode: &tc,
@@ -1175,14 +1195,21 @@ impl CompositorContext {
             },
         };
 
-        let img = if let Some(ref f1) = v1_frame {
-            composite_canvas_frame(
+        let img = if let Some(f1) = v1_frame {
+            let overlays: Vec<OverlayLayer<'_>> = frames
+                .iter()
+                .skip(1)
+                .map(|f| OverlayLayer {
+                    rgb: f.data.as_slice(),
+                    width: f.width,
+                    height: f.height,
+                })
+                .collect();
+            composite_canvas_frame_layers(
                 &f1.data,
                 f1.width,
                 f1.height,
-                v2_frame
-                    .as_ref()
-                    .map(|f2| (f2.data.as_slice(), f2.width, f2.height)),
+                &overlays,
                 &opts,
             )
         } else {
@@ -1202,18 +1229,31 @@ impl CompositorContext {
         project: &Project,
         timeline_frame: i64,
     ) -> Option<(String, i64)> {
-        let fps = project.timeline.sequence.fps;
-        let clip = active_visual_clips(project, timeline_frame)
+        self.timeline_frame_decode_targets(project, timeline_frame)
             .into_iter()
-            .next()?;
-        let proxy_id = self.decoders.proxy_id_for_source(&clip.asset_id)?;
-        let source_fps = self
-            .decoders
-            .get_spec(&proxy_id)
-            .map(|spec| spec.fps)
-            .unwrap_or(fps);
-        let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
-        Some((proxy_id, src_frame))
+            .next()
+    }
+
+    /// All active visual tracks' decode targets, used to prewarm every cut pipe.
+    pub fn timeline_frame_decode_targets(
+        &self,
+        project: &Project,
+        timeline_frame: i64,
+    ) -> Vec<(String, i64)> {
+        let fps = project.timeline.sequence.fps;
+        active_visual_clips(project, timeline_frame)
+            .into_iter()
+            .filter_map(|clip| {
+                let proxy_id = self.decoders.proxy_id_for_source(&clip.asset_id)?;
+                let source_fps = self
+                    .decoders
+                    .get_spec(&proxy_id)
+                    .map(|spec| spec.fps)
+                    .unwrap_or(fps);
+                let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
+                Some((proxy_id, src_frame))
+            })
+            .collect()
     }
 }
 
@@ -1674,6 +1714,7 @@ mod tests {
             fps: Fps { num: 24, den: 1 },
             nb_frames: 74,
             vfr_to_cfr_mode: Some("cfr24".into()),
+            preset: None,
         };
         std::fs::write(
             proxies.join("htp_s1_c10_abc123.proxy_map.json"),
