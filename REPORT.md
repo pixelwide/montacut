@@ -2786,3 +2786,11 @@
 - 디스크 게이트: `/System/Volumes/Data` 여유 19Gi(≥6Gi).
 - MV 원본 수정 없음(테스트 소재는 `~/cb-work/monta-integrated-complete` 복사본만 사용).
 - 분리 검수: 최신 main(`852bc66`) 위 rebase 후 diff를 테스트와 별도로 재검토했다. 변경은 `TimelineDom.svelte` 클릭 판정·1px 선 스타일과 회귀 테스트뿐이며, 드래그(>5px) 구간 선택은 기존 `onRangeChange` 경로만 타고 seek하지 않음, 재생 중 seek는 기존 `seekTo`가 stop→play로 재생을 유지함, `elementsFromPoint`로 하단·레일 가림 없음, 신규 비밀·인증정보 0건을 확인했다. rebase 후 웹 재빌드와 전수 테스트·실측을 다시 실행해 모두 PASS했다.
+
+## 8. 병합·push 결과
+
+- 브랜치 커밋: `35eddc0` (`feat/monta-bottom-seek-recheck`)
+- 병합 전 원격 main: `852bc664911761e5f824b528edcac06561812ced`
+- main 병합: `--no-ff` merge commit `7783eb7`
+- push: `git push https://github.com/pixelwide/montacut.git main:main` → `852bc66..7783eb7 main -> main` 성공
+- 검증 완료 후 승인 반복 없이 병합·push 완료.
