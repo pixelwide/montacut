@@ -34,3 +34,19 @@ test('viewer toggle switches integrated/detached mode and persists through boots
   assert.match(api, /setPreviewSurfaceMode/);
   assert.match(api, /\/api\/preview\/surface/);
 });
+
+test('B-03: viewer swaps preview frames through a preloaded hidden layer instead of clearing the visible img', () => {
+  const viewer = read('src/components/editor/ViewerPanel.svelte');
+  // The visible img no longer binds directly to the changing preview URL.
+  assert.doesNotMatch(viewer, /<img\s+src=\{previewPngUrl\}/);
+  assert.match(viewer, /class="preview-layers"/);
+  assert.match(viewer, /class:layer-active=\{layer\.slot === activeSlot\}/);
+  assert.match(viewer, /class:layer-preload=\{layer\.slot !== activeSlot\}/);
+  assert.match(viewer, /onload=\{\(e\) => handlePreviewLayerLoad\(layer\.slot, layer\.url, e\.currentTarget as HTMLImageElement\)\}/);
+  assert.match(viewer, /function queuePreviewUrl/);
+  assert.match(viewer, /function loadNextPendingPreview/);
+  assert.match(viewer, /const previewUrlFrame = \$derived\.by/);
+  assert.match(viewer, /return covered \? previewFrame : playheadFrame/);
+  assert.match(viewer, /\.embedded-img\.layer-preload\s*\{[\s\S]*?visibility:\s*visible/);
+  assert.match(viewer, /\.embedded-img\.layer-active\s*\{[\s\S]*?visibility:\s*visible/);
+});

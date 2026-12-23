@@ -1141,6 +1141,19 @@
   .paths-box span { color: var(--mc-text-muted, #9aa5b1); }
   .paths-box code { word-break: break-all; color: var(--mc-text, #e9edf2); }
   .block-hint { font-size: 12px; color: var(--mc-danger, #ef6b6b); }
+  /* B-04: compact vertical rhythm on short windows (e.g. 900x700) so the
+     success result card fits above the footer without clipping/overlap. */
+  @media (max-height: 760px) {
+    .modal-head { padding: 10px 18px; }
+    .modal-body { padding: 12px 18px; gap: 10px; }
+    .modal-footer { padding: 8px 18px; }
+    .result-card { padding: 10px; gap: 6px; }
+    .result-summary { padding: 7px 10px; }
+    .result-metrics { gap: 6px; }
+    .result-metrics > div { padding: 5px 8px; }
+    .export-checks { padding: 7px 8px; gap: 3px; }
+    .qa-details { padding-top: 6px; }
+  }
   @media (max-width: 720px) {
     .modal-body { padding: 14px 16px 16px; }
     .modal-head, .modal-footer { padding-left: 16px; padding-right: 16px; }

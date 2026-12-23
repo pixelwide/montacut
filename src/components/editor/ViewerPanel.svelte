@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { buildPreviewPngUrl } from '../../lib/editor/api';
   import { detectHostOs, previewBackendLabel, type HostOs } from '../../lib/editor/hostPlatform';
   import { formatBindingBadge } from '../../lib/editor/keymap';
@@ -101,9 +102,28 @@
       : describePreviewSwitch(viewState.preview_branch_id ?? null, project.current_rev).notice
   );
   const previewFrameValue = $derived(previewFrame ?? playheadFrame);
+  // During a drag, the draft target frame can be an empty gap in the current
+  // (pre-commit) timeline, which would render a black gap frame. Keep showing
+  // the actual playhead preview until the target frame has visual content.
+  const previewUrlFrame = $derived.by(() => {
+    if (previewFrame === null) return previewFrameValue;
+    const visualTrackIds = new Set(
+      project.timeline.tracks
+        .filter((t) => t.kind === 'video_primary' || t.kind === 'video_overlay')
+        .map((t) => t.track_id)
+    );
+    const covered = project.timeline.clips.some(
+      (c) =>
+        c.enabled !== false &&
+        visualTrackIds.has(c.track_id) &&
+        c.tl_range.start.num <= previewFrame &&
+        previewFrame < c.tl_range.end.num
+    );
+    return covered ? previewFrame : playheadFrame;
+  });
   const previewPngUrl = $derived(
     buildPreviewPngUrl({
-      timelineFrame: previewFrameValue,
+      timelineFrame: previewUrlFrame,
       showSafeArea,
       showTimecode,
       showSubtitles,
@@ -114,6 +134,129 @@
       revision: `${project.project_id}:${project.current_rev}`,
     })
   );
+
+  // Keep the last decoded preview frame on screen until the next frame is fully
+  // loaded in a hidden layer, then swap atomically. Swapping the visible <img>
+  // src directly clears its bitmap while the new PNG is fetched (B-03 blackout).
+  type PreviewSlot = 'a' | 'b';
+  let layerAUrl = $state('');
+  let layerBUrl = $state('');
+  let activeSlot = $state<PreviewSlot>('a');
+  let layerASeq = 0;
+  let layerBSeq = 0;
+  let layerALoadedUrl = '';
+  let layerBLoadedUrl = '';
+  let previewRequestSeq = 0;
+  let previewDisplayedSeq = 0;
+  let previewLoadingSlot: PreviewSlot | null = null;
+  let previewPendingUrl = '';
+  let previewPendingSeq = 0;
+  let previewInitialized = false;
+
+  function assignPreviewSlot(slot: PreviewSlot, url: string, seq: number): boolean {
+    if (slot === 'a') {
+      layerAUrl = url;
+      layerASeq = seq;
+    } else {
+      layerBUrl = url;
+      layerBSeq = seq;
+    }
+    const loadedUrl = slot === 'a' ? layerALoadedUrl : layerBLoadedUrl;
+    if (loadedUrl === url) {
+      previewLoadingSlot = null;
+      if (seq > previewDisplayedSeq) {
+        activeSlot = slot;
+        previewDisplayedSeq = seq;
+      }
+      return true;
+    }
+    previewLoadingSlot = slot;
+    return false;
+  }
+
+  function queuePreviewUrl(url: string, seq: number) {
+    if (!previewInitialized) {
+      previewInitialized = true;
+      activeSlot = 'a';
+      assignPreviewSlot('a', url, seq);
+      return;
+    }
+    if (!previewLoadingSlot) {
+      const target: PreviewSlot = activeSlot === 'a' ? 'b' : 'a';
+      if (assignPreviewSlot(target, url, seq)) loadNextPendingPreview();
+      return;
+    }
+    previewPendingUrl = url;
+    previewPendingSeq = seq;
+  }
+
+  function loadNextPendingPreview() {
+    while (previewPendingSeq > previewDisplayedSeq && previewPendingUrl) {
+      const nextSlot: PreviewSlot = activeSlot === 'a' ? 'b' : 'a';
+      const nextUrl = previewPendingUrl;
+      const nextSeq = previewPendingSeq;
+      previewPendingUrl = '';
+      previewPendingSeq = 0;
+      if (!assignPreviewSlot(nextSlot, nextUrl, nextSeq)) return;
+    }
+  }
+
+  function commitPreviewLayerLoad(slot: PreviewSlot, url: string) {
+    const slotUrl = slot === 'a' ? layerAUrl : layerBUrl;
+    const slotSeq = slot === 'a' ? layerASeq : layerBSeq;
+    if (url !== slotUrl) return;
+    if (slot === 'a') layerALoadedUrl = url;
+    else layerBLoadedUrl = url;
+    if (previewLoadingSlot === slot) previewLoadingSlot = null;
+    if (slotSeq > previewDisplayedSeq) {
+      activeSlot = slot;
+      previewDisplayedSeq = slotSeq;
+    }
+    loadNextPendingPreview();
+  }
+
+  function handlePreviewLayerLoad(slot: PreviewSlot, url: string, img: HTMLImageElement | null) {
+    const slotUrl = slot === 'a' ? layerAUrl : layerBUrl;
+    if (url !== slotUrl) return;
+    // Hidden layers can finish loading without being decoded yet; decode before
+    // making the layer visible so the swap never paints an empty bitmap.
+    if (img && typeof img.decode === 'function') {
+      img.decode()
+        .then(() => commitPreviewLayerLoad(slot, url))
+        .catch(() => {
+          if (img.complete && img.naturalWidth > 0) commitPreviewLayerLoad(slot, url);
+        });
+    } else {
+      commitPreviewLayerLoad(slot, url);
+    }
+  }
+
+  function handlePreviewLayerError(slot: PreviewSlot, url: string) {
+    const slotUrl = slot === 'a' ? layerAUrl : layerBUrl;
+    if (url !== slotUrl) return;
+    if (slot === 'a') layerALoadedUrl = '';
+    else layerBLoadedUrl = '';
+    if (previewLoadingSlot === slot) previewLoadingSlot = null;
+    loadNextPendingPreview();
+  }
+
+  $effect(() => {
+    const url = previewPngUrl;
+    const seq = ++previewRequestSeq;
+    untrack(() => queuePreviewUrl(url, seq));
+  });
+
+  const previewLayers = $derived.by(() => {
+    const layers: Array<{ slot: PreviewSlot; url: string }> = [];
+    if (activeSlot === 'a') {
+      if (layerAUrl) layers.push({ slot: 'a', url: layerAUrl });
+      if (layerBUrl) layers.push({ slot: 'b', url: layerBUrl });
+    } else {
+      if (layerBUrl) layers.push({ slot: 'b', url: layerBUrl });
+      if (layerAUrl) layers.push({ slot: 'a', url: layerAUrl });
+    }
+    return layers;
+  });
 </script>
 
 <section class="panel viewer-panel" data-testid="viewer-panel">
@@ -209,13 +352,21 @@
       </div>
     {:else}
       <div class="embedded-stage">
-        <img
-          src={previewPngUrl}
-          alt="Preview Frame"
-          class="embedded-img"
-          class:vertical-916={seq.height > seq.width}
-          decoding="async"
-        />
+        <div class="preview-layers" data-active-slot={activeSlot}>
+          {#each previewLayers as layer (layer.slot)}
+            <img
+              src={layer.url}
+              alt="Preview Frame"
+              class="embedded-img"
+              class:vertical-916={seq.height > seq.width}
+              class:layer-active={layer.slot === activeSlot}
+              class:layer-preload={layer.slot !== activeSlot}
+              decoding="async"
+              onload={(e) => handlePreviewLayerLoad(layer.slot, layer.url, e.currentTarget as HTMLImageElement)}
+              onerror={() => handlePreviewLayerError(layer.slot, layer.url)}
+            />
+          {/each}
+        </div>
         {#if previewFrame !== null}
           <span
             class="drag-preview-badge"
@@ -417,7 +568,16 @@
     align-items: center;
     justify-content: center;
   }
+  .preview-layers {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+  }
   .embedded-img {
+    grid-area: 1 / 1;
     max-width: 100%;
     max-height: 100%;
     min-width: 0;
@@ -426,6 +586,18 @@
     height: 100%;
     object-fit: contain;
     border-radius: 4px;
+  }
+  .embedded-img.layer-active {
+    opacity: 1;
+    visibility: visible;
+    z-index: 1;
+  }
+  .embedded-img.layer-preload {
+    /* Keep the incoming frame painted underneath the active one so the swap
+       is already composited on the very next frame (no blank paint). */
+    opacity: 1;
+    visibility: visible;
+    z-index: 0;
   }
   .embedded-img.vertical-916 {
     max-height: 360px;
