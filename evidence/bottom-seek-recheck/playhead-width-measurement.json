@@ -1,0 +1,43 @@
+{
+  "method": "ffmpeg rawvideo crop 20x1 row at y=500,550,700,800; count pixels with r>180,g<120,b<140 (#f43f5e red playhead)",
+  "before_chrome_mid_75f": {
+    "file": "before-c-03-bottom-middle-75f.png",
+    "playhead_x": 340,
+    "red_pixel_width_by_y": {
+      "500": 2,
+      "550": 2,
+      "700": 2,
+      "800": 2
+    }
+  },
+  "after_chrome_mid_75f": {
+    "file": "after-03-bottom-middle-75f.png",
+    "playhead_x": 340,
+    "red_pixel_width_by_y": {
+      "500": 1,
+      "550": 1,
+      "700": 1,
+      "800": 1
+    }
+  },
+  "before_real_wkwebview_30f": {
+    "file": "before-01-main-30f.png",
+    "playhead_x": 250,
+    "red_pixel_width_by_y": {
+      "500": 2,
+      "550": 2,
+      "700": 2,
+      "800": 2
+    }
+  },
+  "after_real_wkwebview_145f": {
+    "file": "after-real-playhead-145f.png",
+    "playhead_x": 480,
+    "red_pixel_width_by_y": {
+      "500": 1,
+      "550": 1,
+      "700": 1,
+      "800": 1
+    }
+  }
+}

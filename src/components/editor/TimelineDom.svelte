@@ -590,7 +590,9 @@
       rangeDrag = {
         ...rangeDrag,
         currentFrame: snap.frame,
-        moved: rangeDrag.moved || !isTimelineClick(rangeDrag.startX, ev.clientX, 2),
+        // Allow small pointer jitter on a click so bottom/track clicks still seek;
+        // a real range drag must travel more than 5px horizontally.
+        moved: rangeDrag.moved || !isTimelineClick(rangeDrag.startX, ev.clientX, 5),
       };
       return;
     }
@@ -660,13 +662,20 @@
     }
   }
 
-  function handleWindowPointerUp() {
+  function handleWindowPointerUp(ev?: PointerEvent) {
     scrubbing = false;
     if (rangeDrag) {
       const finished = rangeDrag;
       rangeDrag = null;
-      if (!finished.moved) {
-        onSeek(finished.anchorFrame);
+      // A click is decided by press/release distance too, so a transient
+      // pointermove during a click does not turn it into a range selection.
+      const clicked =
+        !finished.moved ||
+        (ev !== undefined && isTimelineClick(finished.startX, ev.clientX, 5));
+      if (clicked) {
+        // Seek to the exact clicked frame; snapping is for drag edits, not a click
+        // (otherwise a click near the current playhead snaps back and appears dead).
+        onSeek(laneFrameFromClientX(finished.startX));
         if (!finished.fromRuler) onRangeChange(null);
         return;
       }
@@ -1869,7 +1878,9 @@
     {/if}
     <div
       class="playhead-line"
-      style="left: {190 + frameToX(playheadFrame, pxPerSec, fps, scrollPx)}px"
+      data-testid="playhead-line"
+      data-frame={playheadFrame}
+      style="left: {Math.round(190 + frameToX(playheadFrame, pxPerSec, fps, scrollPx))}px"
     ></div>
   </div>
   {#if clipContextMenu}
@@ -2570,7 +2581,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 2px;
+    width: 1px;
     background: #f43f5e;
     pointer-events: none;
     z-index: 8;

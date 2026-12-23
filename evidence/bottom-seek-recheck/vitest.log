@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 ~/cb-work/monta-bottom-seek-recheck/repo
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  23:47:07
+   Duration  4.12s (tests 63%, transform 24%, import 11%, worker 2%)
+
+    Isolate  26 workers spawned · ~141ms startup each (spawn + environment, per file)
+             at least ~266ms faster with isolate: false — reuses workers across files instead of one per file
+

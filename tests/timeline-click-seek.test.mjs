@@ -40,14 +40,14 @@ test('빈 영역·트랙 클릭은 클릭 지점으로 seek하고 구간 선택 
   const up = functionBody(tl, 'handleWindowPointerUp');
   assert.match(
     up,
-    /if \(!finished\.moved\) \{\s*onSeek\(finished\.anchorFrame\);\s*if \(!finished\.fromRuler\) onRangeChange\(null\);\s*return;\s*\}/,
+    /const clicked =\s*!finished\.moved \|\|\s*\(ev !== undefined && isTimelineClick\(finished\.startX, ev\.clientX, 5\)\);\s*if \(clicked\) \{[\s\S]*?onSeek\(laneFrameFromClientX\(finished\.startX\)\);\s*if \(!finished\.fromRuler\) onRangeChange\(null\);\s*return;\s*\}/,
   );
   const afterClick = up.slice(up.indexOf('const next = resolveRangeDrag'));
   assert.doesNotMatch(afterClick, /onSeek\(/);
 
   const move = functionBody(tl, 'handleWindowPointerMove');
   const rangeBranch = move.slice(move.indexOf('if (rangeDrag)'), move.indexOf('if (!dragState) return;'));
-  assert.match(rangeBranch, /isTimelineClick\(rangeDrag\.startX, ev\.clientX, 2\)/);
+  assert.match(rangeBranch, /isTimelineClick\(rangeDrag\.startX, ev\.clientX, 5\)/);
   assert.doesNotMatch(rangeBranch, /onSeek\(/);
 });
 
@@ -86,4 +86,11 @@ test('재생 중 클릭 seek는 위치 이동 후 재생 상태를 유지한다'
   assert.equal(sought.position, 4.5);
   assert.equal(sought.state, 'playing');
   assert.equal(sought.isPlaying, true);
+});
+
+test('빨간 편집 라인은 1px 두께이며 정수 픽셀 위치에 그려진다', () => {
+  const tl = read('src/components/editor/TimelineDom.svelte');
+  assert.match(tl, /\.playhead-line\s*\{[\s\S]*?width:\s*1px;/);
+  assert.match(tl, /data-testid="playhead-line"/);
+  assert.match(tl, /style="left: \{Math\.round\(190 \+ frameToX\(playheadFrame, pxPerSec, fps, scrollPx\)\)\}px"/);
 });

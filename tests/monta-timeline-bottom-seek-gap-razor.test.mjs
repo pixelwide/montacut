@@ -36,7 +36,7 @@ test('timeline bottom empty space clicks seek through the shared range-drag clic
   assert.match(tl, /\.tl-viewport\s*\{[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/);
   assert.match(tl, /\.tl-row\s*\{[\s\S]*?flex: 0 0 auto;/);
   const up = functionBody(tl, 'handleWindowPointerUp');
-  assert.match(up, /if \(!finished\.moved\) \{\s*onSeek\(finished\.anchorFrame\);/);
+  assert.match(up, /if \(clicked\) \{[\s\S]*?onSeek\(laneFrameFromClientX\(finished\.startX\)\);/);
 });
 
 test('razor mode uses a vertical-line cursor and renders a frame guide on hover', () => {
