@@ -2,6 +2,7 @@
   import { checkShortsSubtitle, fetchAssetPreviewInfo } from '../../lib/editor/api';
   import { buildAssetPreviewMeta, buildAssetThumbnailUrl } from '../../lib/editor/mediaPreview';
   import { makeTimeRange } from '../../lib/editor/timelineMath';
+  import { hasRenderableClips } from '../../lib/editor/renderReadiness';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
   import type {
@@ -26,6 +27,7 @@
     onCommand: (cmd: unknown) => void;
     onOutcome?: (resp: EditOutcomeResp) => void;
     onOpenExport?: () => void;
+    onReplaceSelected?: () => void;
     onSelectSubtitle?: (subtitleId: string) => void;
     onStatusError?: (msg: string) => void;
     onImeCompositionStart: () => void;
@@ -44,6 +46,7 @@
     onCommand,
     onOutcome,
     onOpenExport,
+    onReplaceSelected,
     onSelectSubtitle,
     onStatusError,
     onImeCompositionStart,
@@ -318,9 +321,20 @@
 <aside class="panel inspector" data-testid="inspector-panel">
   <header class="panel-header">
     <h3>인스펙터</h3>
-    <span class="gate-badge" class:ok={preRenderGate.ok} data-testid="pre-render-gate">
-      {preRenderGate.ok ? '출력 준비 PASS' : '출력 차단'}
-    </span>
+    {#if !hasRenderableClips(project)}
+      <span class="gate-badge empty" data-testid="pre-render-gate" data-gate-state="EMPTY">
+        클립 없음
+      </span>
+    {:else}
+      <span
+        class="gate-badge"
+        class:ok={preRenderGate.ok}
+        data-testid="pre-render-gate"
+        data-gate-state={preRenderGate.ok ? 'PASS' : 'BLOCKED'}
+      >
+        {preRenderGate.ok ? '출력 준비 PASS' : '출력 차단'}
+      </span>
+    {/if}
   </header>
 
   {#if !preRenderGate.ok && preRenderGate.diagnostics.length > 0}
@@ -414,6 +428,17 @@
             <code>{sourceAsset.media_kind} · {sourceAsset.role}</code>
           </div>
         {/if}
+        <div class="btn-row">
+          <button
+            type="button"
+            class="btn primary"
+            data-testid="inspector-replace-btn"
+            disabled={!primaryClip}
+            onclick={() => onReplaceSelected?.()}
+          >
+            선택 클립 교체 (동일길이)
+          </button>
+        </div>
       </div>
     {/if}
   </section>
@@ -579,6 +604,11 @@
     color: #86efac;
     border-color: #16a34a;
   }
+  .gate-badge.empty {
+    background: #1e293b;
+    color: #94a3b8;
+    border-color: #334155;
+  }
   .gate-alert {
     background: #2f1418;
     border: 1px solid #ef4444;
@@ -658,6 +688,10 @@
   .btn.primary {
     background: #1d4ed8;
     border-color: #3b82f6;
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
   .btn.danger {
     background: #7f1d1d;

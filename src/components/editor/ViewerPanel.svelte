@@ -109,6 +109,7 @@
       selQuery,
       maxWidth: 960,
       maxHeight: 540,
+      revision: `${project.project_id}:${project.current_rev}`,
     })
   );
 </script>

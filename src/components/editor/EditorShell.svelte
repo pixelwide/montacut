@@ -48,6 +48,7 @@
     type ExternalDropTarget,
   } from '../../lib/editor/externalDrop';
   import { buildPreviewSelQueryParam, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
+  import { hasRenderableClips } from '../../lib/editor/renderReadiness';
   import { runUiLoad400_500, runUiParityAndUx20 } from '../../lib/editor/u07Runner';
   import {
     createImeGuardState,
@@ -121,6 +122,7 @@
   let { onOpenReference }: Props = $props();
 
   let boot = $state<BootstrapResp | null>(null);
+  let bootLoading = $state(true);
   let loadError = $state<string | null>(null);
   let statusBanner = $state<string>('데스크톱 호스트 연결 중...');
   let scrubEpoch = $state(0);
@@ -611,6 +613,8 @@
     } catch (err) {
       loadError = err instanceof Error ? err.message : '데스크톱 호스트(/api/bootstrap)에 연결할 수 없습니다.';
       statusBanner = '호스트 미연결 (/reference 에서 U01 셸 열기 가능)';
+    } finally {
+      bootLoading = false;
     }
 
     disconnectWs = connectDetachedWs((tickMsg) => {
@@ -867,6 +871,15 @@
     } catch (err) {
       statusBanner = err instanceof Error ? err.message : '포인터 명령 실패';
     }
+  }
+
+  async function replaceSelectedFromContext(clipIds?: string[]) {
+    if (!boot) return;
+    if (clipIds && clipIds.length > 0) {
+      const res = await sendViewIntent({ intent: { SelectClips: clipIds } });
+      if (res.view_state) boot = { ...boot, view_state: res.view_state };
+    }
+    await executeAction('ACT-16');
   }
 
   async function handleUndo() {
@@ -1801,7 +1814,15 @@
         <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}>
           {boot.dirty ? '미저장' : '저장됨'}
         </span>
-        {#if boot.pre_render_gate.ok}
+        {#if !hasRenderableClips(boot.project)}
+          <span
+            class="pill empty-pill"
+            data-testid="export-empty-pill"
+            title="타임라인에 클립이 없어 출력할 수 없습니다"
+          >
+            클립 없음
+          </span>
+        {:else if boot.pre_render_gate.ok}
           <span class="pill ok" title="출력 준비 완료">출력 가능</span>
         {:else}
           <button
@@ -2010,7 +2031,6 @@
             sourceRangeFrames = null;
           }}
           onSourceRangeChange={(range) => (sourceRangeFrames = range)}
-          onReplaceSelected={() => executeAction('ACT-16')}
           onCommand={runCommand}
           onSoundAlign={(ids) => void openSoundAlign(ids)}
           onImportPaths={(paths) => void handleExternalDropPaths(paths, { x: 0, y: 0 }, null)}
@@ -2103,6 +2123,7 @@
           onCommand={runCommand}
           onOutcome={applyEditOutcome}
           onOpenExport={() => openExportModal()}
+          onReplaceSelected={() => executeAction('ACT-16')}
           onSelectSubtitle={(subId) => (selectedSubtitleId = subId)}
           onStatusError={(msg) => (statusBanner = msg)}
           onImeCompositionStart={() => onCompositionStart(imeState)}
@@ -2240,6 +2261,7 @@
         {hostOs}
         onSplitAtPlayhead={() => void executeAction('ACT-11')}
         onDeleteRipple={() => void executeAction('ACT-18')}
+        onReplaceSelected={(clipIds) => void replaceSelectedFromContext(clipIds)}
       />
     </main>
 
@@ -2375,6 +2397,26 @@
         humanDrawerOpen = false;
       }}
     />
+  {:else if bootLoading}
+    <div class="boot-skeleton" role="status" aria-live="polite" data-testid="boot-skeleton">
+      <div class="boot-skel-toolbar">
+        <span class="skel skel-brand"></span>
+        <span class="skel skel-pill"></span>
+        <span class="skel skel-pill wide"></span>
+        <span class="skel skel-pill"></span>
+      </div>
+      <div class="boot-skel-upper">
+        <div class="skel skel-panel"></div>
+        <div class="skel skel-panel viewer"></div>
+        <div class="skel skel-panel"></div>
+      </div>
+      <div class="boot-skel-timeline">
+        <span class="skel skel-line"></span>
+        <span class="skel skel-track"></span>
+        <span class="skel skel-track short"></span>
+      </div>
+      <span class="boot-skel-label">마지막 작업을 불러오는 중…</span>
+    </div>
   {:else}
     <div class="offline-host-card">
       <h2>Montacut 수동 편집기 호스트 대기 중</h2>
@@ -2452,6 +2494,11 @@
   .pill.ok {
     background: #052e16;
     color: #86efac;
+  }
+  .pill.empty-pill {
+    background: #1e293b;
+    color: #94a3b8;
+    border: 1px solid #334155;
   }
   .project-name {
     font-size: 12px;
@@ -2639,6 +2686,101 @@
     grid-template-columns: 280px 1fr 310px;
     min-height: 0;
   }
+  .boot-skeleton {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 8px 8px;
+    background: #0b0f17;
+  }
+  .boot-skel-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 5px 10px;
+    margin: 0 -8px;
+    background: #131924;
+    border-bottom: 1px solid #263145;
+  }
+  .boot-skel-upper {
+    flex: 0 0 46%;
+    min-height: 290px;
+    display: grid;
+    grid-template-columns: 280px 1fr 310px;
+    gap: 8px;
+  }
+  .boot-skel-timeline {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    background: #0e131c;
+    border-top: 1px solid #263042;
+  }
+  .skel {
+    display: block;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #141b28 0%, #1d2738 50%, #141b28 100%);
+    background-size: 200% 100%;
+    animation: boot-skel-pulse 1.4s ease-in-out infinite;
+  }
+  .skel-brand {
+    width: 86px;
+    height: 18px;
+  }
+  .skel-pill {
+    width: 56px;
+    height: 16px;
+    border-radius: 999px;
+  }
+  .skel-pill.wide {
+    width: 108px;
+  }
+  .skel-panel {
+    min-height: 0;
+    border-radius: 8px;
+    background-color: #101622;
+    border: 1px solid #1f2a3d;
+  }
+  .skel-panel.viewer {
+    background-color: #0d121c;
+  }
+  .skel-line {
+    width: 38%;
+    height: 12px;
+  }
+  .skel-track {
+    width: 72%;
+    height: 48px;
+  }
+  .skel-track.short {
+    width: 52%;
+  }
+  .boot-skel-label {
+    position: absolute;
+    left: 50%;
+    top: 46%;
+    transform: translate(-50%, -50%);
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: #131a26;
+    border: 1px solid #2b384e;
+    color: #93c5fd;
+    font-size: 11px;
+  }
+  @keyframes boot-skel-pulse {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .skel { animation: none; }
+  }
   .offline-host-card {
     margin: 48px auto;
     width: min(620px, 90vw);
@@ -2664,6 +2806,13 @@
   }
 
   @media (max-width: 900px) {
+    .boot-skel-upper {
+      display: flex;
+      flex-direction: column;
+    }
+    .boot-skel-upper .skel-panel {
+      min-height: 180px;
+    }
     .editor-root {
       width: 100%;
       height: auto;

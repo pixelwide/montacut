@@ -1,0 +1,113 @@
+{
+  "generatedAt": "2026-12-23T04:59:33.898Z",
+  "viewport": "1480x920",
+  "binary": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+  "main": {
+    "initial": {
+      "floatingReplaceButton": false,
+      "mediaBinRect": {
+        "x": 0,
+        "y": 42,
+        "w": 280,
+        "h": 403.875,
+        "bottom": 445.875
+      },
+      "sourceInspectorRect": {
+        "x": 10,
+        "y": 280.765625,
+        "w": 259,
+        "h": 155.109375,
+        "bottom": 435.875,
+        "scrollH": 277,
+        "clientH": 154
+      },
+      "sourceContainedInMediaBin": true,
+      "rangeHintRect": {
+        "x": 0,
+        "y": 488.875,
+        "w": 1480,
+        "h": 39
+      },
+      "rangeHintTopElement": {
+        "tag": "DIV",
+        "testid": "range-hint",
+        "text": "트랙 빈 영역을 마우스로 드래그해 시간 구간 선택 · I/O 인·아웃 ·"
+      },
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+      "previewLoaded": true,
+      "inspectorReplaceBtn": true,
+      "contextMenuSource": {
+        "present": true,
+        "text": "선택 클립 교체 (동일길이)"
+      }
+    },
+    "beforeMove": {
+      "clipLeft": "24px",
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0"
+    },
+    "afterMove": {
+      "status": "커밋 rev=1 · core=11.29ms",
+      "clipLeft": "0px",
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A1",
+      "previewLoaded": true,
+      "previewMeanLuma": 108.28
+    },
+    "replaceFlow": {
+      "status": "커밋 rev=2 · core=11.08ms",
+      "revText": "rev 2",
+      "inspectorReplaceVisible": true
+    }
+  },
+  "empty": {
+    "empty": {
+      "assetCount": 0,
+      "headerBadgeText": "클립 없음",
+      "headerOkBadgePresent": false,
+      "gateText": "클립 없음",
+      "gateState": "EMPTY",
+      "dropzonePresent": true,
+      "dropzoneText": "⇩ 영상을 여기로 끌어다 놓으세요 MP4·MOV·MKV·WebM·AVI / WAV·MP3·M4A 파일 선택",
+      "dropzoneHighlighted": "false",
+      "dropzoneRect": {
+        "x": 10,
+        "y": 151,
+        "w": 259,
+        "h": 284.875
+      }
+    },
+    "highlighted": {
+      "attr": "true",
+      "cls": "empty-dropzone svelte-tnkgsj drag-over"
+    },
+    "cleared": {
+      "attr": "false",
+      "cls": "empty-dropzone svelte-tnkgsj"
+    }
+  },
+  "resume": {
+    "loading": {
+      "skeleton": true,
+      "skeletonText": "마지막 작업을 불러오는 중…",
+      "bodyBg": "rgb(11, 15, 23)",
+      "htmlBg": "rgb(11, 15, 23)",
+      "editorVisible": true
+    },
+    "resumed": {
+      "bodyBg": "rgb(11, 15, 23)",
+      "skeletonGone": true,
+      "editorVisible": true,
+      "status": "로드 완료 · proj_integrated_complete · rev=2",
+      "revText": "rev 2",
+      "saveState": "저장됨",
+      "assetCards": 32,
+      "clipBodies": 3,
+      "previewLoaded": true
+    },
+    "firstPaint": {
+      "bodyBg": "rgb(11, 15, 23)",
+      "htmlBg": "rgb(11, 15, 23)",
+      "appBg": "rgb(11, 15, 23)",
+      "editorMounted": false
+    }
+  }
+}

@@ -35,6 +35,8 @@ export function buildPreviewPngUrl(params: {
   selQuery?: string;
   maxWidth?: number;
   maxHeight?: number;
+  /** Project identity + revision; changing it forces an immediate frame refetch. */
+  revision?: string | number | null;
 }): string {
   const sel = params.selQuery ? `&sel=${encodeURIComponent(params.selQuery)}` : '';
   const size =
@@ -44,7 +46,11 @@ export function buildPreviewPngUrl(params: {
     (params.maxHeight && params.maxHeight > 0
       ? `&max_height=${Math.round(params.maxHeight)}`
       : '');
-  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? true}&show_timecode=${params.showTimecode ?? true}&show_subtitles=${params.showSubtitles ?? true}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}`;
+  const rev =
+    params.revision !== undefined && params.revision !== null && String(params.revision).length > 0
+      ? `&rev=${encodeURIComponent(String(params.revision))}`
+      : '';
+  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? true}&show_timecode=${params.showTimecode ?? true}&show_subtitles=${params.showSubtitles ?? true}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}`;
 }
 
 export async function fetchBootstrap(): Promise<BootstrapResp> {
