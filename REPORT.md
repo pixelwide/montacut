@@ -1,3 +1,110 @@
+# 몬타컷 p14 로컬 출력 모달 네온 스펙 구현 보고서 (아스트라39, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-p14-export-modal-neon`
+- 브랜치: `feat/monta-p14-export-modal-neon` (기준본 main `9208a481960ebe59d630bd35c2bad7b085cca420`에서 분기, main 직접 수정·병합·push 없음)
+- 착수 시점 원격 main: `9208a481960ebe59d630bd35c2bad7b085cca420` (기준본과 동일)
+- 코드·증거 커밋: `d8beb19` (`feat: implement neon export modal, result actions, cancel/retry and sound-align styling`)
+- 테스트 소재: `~/cb-work/monta-integrated-complete/project-main.json` + `media/` (24fps 150f MV, `~/cb-work/mv-test-media/` 사본 계열)
+
+## 0. 스펙·선행 조건 기록
+
+- 네온 스펙 정본 `~/workspace/goals/montacut-ai/hidden_files/neon-design-spec-20261223-1013.md`와 12:40 판정서 `neon-design-review-20261223-1240.md`는 맥2에 사본이 없어, 지시서 본문의 핵심 기준(§0 뉴트럴 다크+텅스텐 앰버 토큰, §1 로컬 출력 모달 프레임·크기·여백·정보 위계·상태별 표현·버튼 배치, 출력 형식·비율·해상도)과 12:40 반영 항목(B-04, M-01, M-07)을 기준으로 구현했다.
+- 선행 조건: 지시서에 사장님 실사용 확인(9208a48 기준본) 완료 후 착수로 명시되어 있고, 착수 시점 기준본이 9208a48로 동일함을 확인했다. 별도 확인 기록 파일은 맥2에서 발견되지 않아 지시서 자체를 확인 기록으로 간주했다(이 사실을 기록).
+
+## 1. 구현 내용
+
+### 1.1 §0 공통 비주얼 토큰
+- `src/app.css`: `--mc-neutral-950/900/850/800/700/600`, `--mc-border`, `--mc-text`, `--mc-text-muted`, `--mc-tungsten-amber(#f2a33c)` 및 hover/press/soft/border, 상태색(ok/danger), radius/shadow 토큰 추가.
+- 로컬 출력 모달과 사운드 정렬 모달이 동일 토큰을 사용하도록 통일.
+
+### 1.2 §1 로컬 출력 모달 (B-04 · M-07 포함)
+- 프레임: `width min(900px, 94vw)`, `max-height 88vh`, backdrop 20px 여백, flex column + 고정 header/footer + 내부 body 스크롤(`min-height:0; overflow-y:auto`)로 세로 잘림 방지.
+- 정보 위계: header(eyebrow LOCAL EXPORT · 프로젝트명 · 상태 배지 · 닫기) → 상태/게이트 → 상태 카드(진행/취소/실패) → 출력 설정(형식·비율·해상도·프레임레이트·비트레이트·출력 폴더) → 고급 QA 옵션 → 결과 카드.
+- 상태별 표현·버튼:
+  - idle/blocked: `출력 실행`(텅스텐 앰버 primary), 차단 시 비활성 + 사유/진단 이동.
+  - running: 진행 바 + 경과 ms + `출력 취소` 버튼.
+  - cancelled: 취소 안내 + `다시 시도`.
+  - failure: 실패 사유/HTTP/진단 + `다시 시도`.
+  - success: 결과 카드(출력 완료 배지, `LOCAL RENDER VERIFIED`, 출력 경로, 요청 설정 요약, 프레임/샘플/PCM/A/B/리플레이/컷 경계, 자동 검사 요약) + 후속 액션 `재생` · `폴더 열기` · `경로 복사` · `설정 변경`.
+- B-04: 성공 상태에서는 설정/게이트/고급 QA를 숨겨 결과 카드가 1480×920 뷰포트에서 스크롤 없이 완전히 보이도록 수정(`body scrollH=clientH=510`, 카드 하단 710 ≤ footer 상단 730). QA 로그 덤프는 `QA 상세 로그` 접기(details, 기본 닫힘)로 이동.
+- M-07: `고급 QA 옵션`을 기본 접힌 details로 이동(비교 모드·인코드 프리셋·A/B·컷 경계·리플레이 검증), `프레임레이트`를 프로젝트 시퀀스 FPS에 연동(24fps 프로젝트에서 기본 24fps, `프로젝트 24fps 연동` 표시), 출력 폴더 `폴더 선택` 버튼 추가, footer 액션 우측 정렬.
+- 출력 설정: 파일 형식(MP4/MOV/GIF), 화면 비율(16:9/9:16/1:1), 해상도(3840/2560/1920/1280/854), 프레임레이트(프로젝트 연동+24/30/60), 비트레이트. 백엔드는 설정 형식에 맞춰 출력 확장자(`.mp4/.mov/.gif`)를 사용하고 GIF 인코드 인자도 적용하도록 보정.
+
+### 1.3 M-01 사운드 정렬 모달 버튼 통일
+- `AudioAlignModal.svelte`: 배경/테두리/텍스트를 뉴트럴 다크 토큰으로, 기본 버튼(닫기·되돌리기·취소)을 다크 surface 버튼으로, `이대로 적용`을 텅스텐 앰버 primary로 통일(라이트 기본 버튼 제거).
+
+### 1.4 진행·취소·실패·재시도 및 후속 액션 백엔드/API
+- `engine/crates/montacut-media/src/lib.rs`: 협조적 렌더 취소 플래그(`request_render_cancel`/`clear_render_cancel`/`render_cancel_requested`)와 ffmpeg 프로세스 폴링 중 취소 시 kill 처리.
+- `engine/crates/montacut-media/src/render.rs`: 렌더 단계 사이 취소 확인.
+- `desktop/src/render_host.rs`: `RenderJobPhase::Cancelled`, 설정 형식별 출력 확장자, 취소 시 후속 단계 중단.
+- `desktop/src/server.rs`: `POST /api/render/cancel`, `POST /api/render/reveal`, `POST /api/render/play`, `POST /api/export/select_folder` 추가. 폴더 열기/재생은 macOS `open`(폴더 열기는 파일이면 `-R`), 폴더 선택은 `osascript choose folder`.
+- `src/lib/editor/api.ts`, `types.ts`: `cancelLocalRender`, `revealRenderPath`, `playRenderPath`, `selectExportFolder`, `cancelled` phase 타입.
+- `EditorShell.svelte`: 프로젝트 FPS(`boot.fps_float`)를 모달에 전달.
+
+## 2. 실측 검증 (1480×920 headless 서버 + Chromium CDP)
+
+원시 결과: `evidence/verification.json`, 재현 스크립트: `evidence/verify.mjs`, 서버 로그: `evidence/server.log`
+
+| 항목 | 결과 |
+|---|---|
+| 모달 프레임/토큰 | 모달 900×639, 뷰포트 내 완전 표시, 배경 `rgb(16,19,23)`, 앰버 토큰 `#f2a33c`, footer 액션 우측 정렬 true |
+| M-07 | 고급 QA 기본 닫힘(`open=false`), 프로젝트 FPS 선택값 **24**, 힌트 `프로젝트 24fps 연동`, `폴더 선택` 버튼 표시 |
+| 실패 | 허용 밖 out_dir로 실행 → `HTTP 400` 실패 카드 + `다시 시도` 표시 |
+| 진행 | 실행 중 진행 바·경과 ms(402ms)·`출력 취소` 버튼·배지 `출력 중` 표시 |
+| 취소 | `출력 취소` 클릭 → 상태 `cancelled`, 잡 phase `cancelled`, 오류 `render cancelled`, `다시 시도` 표시 |
+| 성공(설정 일치) | MP4 · 9:16 · 1280(720×1280) · 24fps · 8Mbps · veryfast로 실행 성공. ffprobe: mp4(h264) 720×1280 24/1fps 150f 6.25s + AAC 48kHz stereo, `matchesSettings` 전부 true |
+| 결과 UI(B-04) | 결과 카드 뷰포트 내 완전 표시(스크롤 없음), `재생`/`폴더 열기`/`경로 복사` 모두 표시·뷰포트 내, QA 상세 로그 기본 닫힘 |
+| 후속 액션 | `경로 복사` → 클립보드에 출력 경로 확인, `폴더 열기` → `폴더를 열었습니다.`, `재생` → `출력 파일을 재생했습니다.` |
+| 실제 MP4 재생 | `ffmpeg -f null -` exit 0, `ffplay -nodisp -autoexit -t 1` exit 0, `afplay -t 1` exit 0 |
+| 출력 파일 | `evidence/run/main/out/renders/sw_bitexact_a.mp4` 1,530,616 bytes, sha256 `c637db145248dd803a9d49a412f5f09129c38e24ed171a6b438d8628f97a35d5` |
+| M-01 | 사운드 정렬 모달 배경 `rgb(16,19,23)`, 기본 버튼 `rgb(27,32,39)`, 적용 버튼 `rgb(242,163,60)` + 어두운 텍스트 |
+
+### 재캡처 체크리스트 8·9번 증거
+- 8번(출력 모달/상태): `evidence/08-export-modal-idle.png`, `evidence/08-export-modal-advanced.png`, `evidence/08-export-running.png`, `evidence/08-export-cancelled.png`, `evidence/08-export-failure.png`, `evidence/08-audio-align-modal.png`
+- 9번(출력 결과/후속 액션): `evidence/09-export-result-success.png`, `evidence/09-export-result-qa-expanded.png`
+
+## 3. 전수 테스트·게이트
+
+| 명령 | 결과 |
+|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) |
+| `npx vitest run src` | **24 files / 155 passed / 0 failed** |
+| `node --test "tests/**/*.test.mjs"` | **6,658 passed / 0 failed** (신규 `tests/p14-export-modal-neon.test.mjs` 5건 포함) |
+| `npm run test:scripts` | **6,762 passed / 0 failed** |
+| desktop `cargo test --release --locked --offline` | **62 passed / 0 failed** (lib 45 + platform_seam 7 + range_host 3 + u12_integration 7) |
+| engine `cargo test --workspace --release --locked --offline` | **177 passed / 0 failed** |
+| `npm run build:web` | 성공 (`dist/web`) |
+| desktop release build | 성공 (`/Volumes/montacut-vol/cargo-target/release/montacut_desktop`) |
+| 민감정보 검사 | 변경/추가 소스 라인 이메일·전화/주민번호·IP·토큰/비밀번호·`/Users/` **0건** (증거 JSON의 실행 경로는 로컬 런타임 경로) |
+| 디스크 게이트 | 종료 시 `/System/Volumes/Data` 여유 **24Gi** (≥6Gi) |
+
+- 환경변수: `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p14`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache` (모두 맥2 경로).
+
+## 4. 첫 실패 지점·수정 이력
+
+1. **B-04 결과 모달 세로 잘림(첫 실측 실패)**: 성공 후에도 게이트/설정/고급 QA가 위에 남아 결과 카드가 footer 아래로 잘림(`card bottom 1229 > footer top 808`). → 성공 상태에서 게이트·설정·고급 QA를 숨기고 상태 카드를 설정 위로 배치, 결과 카드만 표시. 재실측 `scrollH=clientH=510`, 카드 238–710, footer 730으로 완전 표시.
+2. **경로 복사 헤드리스 실패**: `navigator.clipboard.writeText`가 문서 비포커스로 거부되고 fallback도 실패. → 클립보드 실패 시 textarea `execCommand('copy')` fallback 보강, 검증은 실제 포인터 클릭+권한 부여로 재실측하여 클립보드 내용 일치 확인.
+3. **테스트 환경 첫 실패 2건(제품 결함 아님)**: Vitest 1건이 `CARGO_TARGET_DIR` 미지정으로 가득 찬 `/Volumes/HDD1`에 쓰다 `No space left on device` → 맥2 `/Volumes/montacut-vol/cargo-target` 지정 후 통과. Engine `guide_audio_exclude` 1건이 PATH에 `/opt/homebrew/bin` 부재로 ffmpeg NotFound → PATH 추가 후 통과.
+
+## 5. API/MCP/레시피 호출 동등성
+
+- 출력 설정(형식·비율·해상도·FPS·비트레이트)과 효과 레시피는 UI 전용이 아니라 기존 `POST /api/render/local`의 `export_settings`·`effect_recipes` JSON 계약으로 전달되며, 엔진 `build_effect_render_plan`·`ExportSettingsInput`이 동일하게 소비한다(engine 테스트 `export_settings_reach_output_stage_and_encode_args` 포함 177건 통과).
+- 이번 추가 동작(취소/폴더 열기/재생/폴더 선택)도 UI 전용이 아니라 HTTP API(`/api/render/cancel`, `/api/render/reveal`, `/api/render/play`, `/api/export/select_folder`)로 노출했다.
+- 저장된 레시피 `evidence/run/main/out/renders/sw_bitexact.recipe.json`과 `recipe_hash`·출력 SHA를 응답/QA 상세에 기록했다.
+- MCP 서버 구현은 저장소에 아직 없어(README의 향후 항목) MCP 도구 등록 대조는 해당 없음으로 기록한다.
+
+## 6. 변경 파일
+
+- `src/app.css`, `src/components/editor/ExportModal.svelte`, `src/components/editor/AudioAlignModal.svelte`, `src/components/editor/EditorShell.svelte`
+- `src/lib/editor/api.ts`, `src/lib/editor/types.ts`
+- `desktop/src/server.rs`, `desktop/src/render_host.rs`
+- `engine/crates/montacut-media/src/lib.rs`, `engine/crates/montacut-media/src/render.rs`
+- `tests/p14-export-modal-neon.test.mjs`
+- `evidence/verify.mjs`, `evidence/verification.json`, `evidence/server.log`, `evidence/08-*.png`, `evidence/09-*.png`, `evidence/run/main/out/renders/**`
+- `REPORT.md`
+
+---
+
 # 몬타컷 미디어 미리보기 분리 검수·병합 보고서 (2026-12-23)
 
 - 작업: 맥2 전용 / 브랜치 `feat/monta-media-preview` / 검수 기준 최신 main `7095c1b` (가이드 누출 수정 `569f4b7`·`1bc3081`·`7095c1b` 반영본)
