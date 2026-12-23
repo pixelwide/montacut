@@ -619,7 +619,6 @@ pub fn content_type_for_path(path: &Path) -> &'static str {
         "aac" => "audio/aac",
         "flac" => "audio/flac",
         "ogg" | "opus" => "audio/ogg",
-        "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
         "webp" => "image/webp",
         "gif" => "image/gif",
@@ -1843,6 +1842,28 @@ fn probe_asset_media_info(path: &Path) -> PreviewProbeData {
     data
 }
 
+fn asset_thumbnail_url(asset_id: &str, content_sha256: &str) -> String {
+    let sha_prefix: String = content_sha256.chars().take(12).collect();
+    format!(
+        "/api/media/thumbnail?asset_id={}&v={}",
+        percent_encode_component(asset_id),
+        percent_encode_component(&sha_prefix)
+    )
+}
+
+fn preview_info_cache_key(
+    asset_id: &str,
+    content_sha256: &str,
+    rel_path: &str,
+    media_kind: &str,
+    seq_fps: montacut_ir::time::Fps,
+) -> String {
+    format!(
+        "{asset_id}:{content_sha256}:{rel_path}:{media_kind}:{}:{}",
+        seq_fps.num, seq_fps.den
+    )
+}
+
 fn build_asset_preview_info(
     asset: &MediaAsset,
     probe: &PreviewProbeData,
@@ -1866,10 +1887,7 @@ fn build_asset_preview_info(
         media_kind: asset.media_kind.as_str().to_string(),
         rel_path: asset.rel_path.clone(),
         preview_url: format!("/media/{}", percent_encode_path_segments(&asset.rel_path)),
-        thumbnail_url: format!(
-            "/api/media/thumbnail?asset_id={}",
-            percent_encode_component(&asset.asset_id)
-        ),
+        thumbnail_url: asset_thumbnail_url(&asset.asset_id, &asset.content_sha256),
         width: probe.width,
         height: probe.height,
         duration_seconds,
@@ -1967,13 +1985,14 @@ fn generate_asset_thumbnail(
         ));
     }
     let bytes = fs::read(&tmp).map_err(|e| format!("read thumbnail tmp: {e}"))?;
-    let _ = fs::remove_file(&tmp);
     if bytes.is_empty() {
+        let _ = fs::remove_file(&tmp);
         return Err("ffmpeg produced empty thumbnail".to_string());
     }
-    let _ = fs::write(&tmp, &bytes);
-    let _ = fs::rename(&tmp, cache_path);
-    let _ = fs::remove_file(&tmp);
+    if fs::rename(&tmp, cache_path).is_err() {
+        let _ = fs::write(cache_path, &bytes);
+        let _ = fs::remove_file(&tmp);
+    }
     Ok(bytes)
 }
 
@@ -2016,7 +2035,13 @@ async fn api_media_preview_info(
             project.timeline.sequence.fps,
         )
     };
-    let cache_key = format!("{}:{}", asset.asset_id, asset.content_sha256);
+    let cache_key = preview_info_cache_key(
+        &asset.asset_id,
+        &asset.content_sha256,
+        &asset.rel_path,
+        asset.media_kind.as_str(),
+        seq_fps,
+    );
     if let Some(mut hit) = state
         .preview_info_cache
         .lock()
@@ -4659,6 +4684,45 @@ mod tests {
         assert!(content_type_for_path(Path::new("a.css")).starts_with("text/css"));
         assert_eq!(content_type_for_path(Path::new("a.mp4")), "video/mp4");
         assert_eq!(content_type_for_path(Path::new("a.wav")), "audio/wav");
+        assert_eq!(content_type_for_path(Path::new("a.png")), "image/png");
+        assert_eq!(content_type_for_path(Path::new("a.mov")), "video/quicktime");
+        assert_eq!(content_type_for_path(Path::new("a.flac")), "audio/flac");
+    }
+
+    #[test]
+    fn preview_info_cache_key_tracks_content_path_kind_and_sequence_fps() {
+        let fps = montacut_ir::time::Fps { num: 30, den: 1 };
+        let base = preview_info_cache_key("ast_1", "sha_a", "clips/a.mp4", "video", fps);
+        assert_eq!(
+            base,
+            preview_info_cache_key("ast_1", "sha_a", "clips/a.mp4", "video", fps)
+        );
+        assert_ne!(
+            base,
+            preview_info_cache_key("ast_1", "sha_b", "clips/a.mp4", "video", fps)
+        );
+        assert_ne!(
+            base,
+            preview_info_cache_key("ast_1", "sha_a", "clips/b.mp4", "video", fps)
+        );
+        assert_ne!(
+            base,
+            preview_info_cache_key("ast_1", "sha_a", "clips/a.mp4", "audio", fps)
+        );
+        assert_ne!(
+            base,
+            preview_info_cache_key(
+                "ast_1",
+                "sha_a",
+                "clips/a.mp4",
+                "video",
+                montacut_ir::time::Fps { num: 24, den: 1 }
+            )
+        );
+        assert_eq!(
+            asset_thumbnail_url("ast 1", "abcdef1234567890"),
+            "/api/media/thumbnail?asset_id=ast%201&v=abcdef123456"
+        );
     }
 
     #[test]

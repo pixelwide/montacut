@@ -6,9 +6,15 @@ export function buildAssetPreviewUrl(relPath: string): string {
   return '/media/' + clean.split('/').map(encodeURIComponent).join('/');
 }
 
-/** Stable thumbnail endpoint URL for an asset id. */
-export function buildAssetThumbnailUrl(assetId: string): string {
-  return `/api/media/thumbnail?asset_id=${encodeURIComponent(assetId)}`;
+/** Stable thumbnail endpoint URL for an asset id, with optional content version cache-buster. */
+export function buildAssetThumbnailUrl(assetId: string, version?: string): string {
+  const base = `/api/media/thumbnail?asset_id=${encodeURIComponent(assetId)}`;
+  return version ? `${base}&v=${encodeURIComponent(version)}` : base;
+}
+
+/** Identity key for asset preview caches; changes when content or path changes. */
+export function assetPreviewKey(asset: Pick<JsonMediaAsset, 'asset_id' | 'content_sha256' | 'rel_path'>): string {
+  return `${asset.asset_id}:${asset.content_sha256}:${asset.rel_path}`;
 }
 
 /** mm:ss (or h:mm:ss for long clips); one decimal kept for sub-minute clips. */

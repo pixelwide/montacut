@@ -73,10 +73,14 @@
   );
   let sourcePreviewInfo = $state<AssetPreviewInfo | null>(null);
   let sourcePreviewError = $state<string | null>(null);
+  const sourcePreviewKey = $derived(
+    sourceAsset ? `${sourceAsset.asset_id}:${sourceAsset.content_sha256}:${sourceAsset.rel_path}` : ''
+  );
 
   $effect(() => {
     const id = sourceAssetId;
-    if (!id) {
+    const key = sourcePreviewKey;
+    if (!id || !key) {
       sourcePreviewInfo = null;
       sourcePreviewError = null;
       return;
@@ -372,7 +376,8 @@
         <div class="source-card-head">
           <img
             class="source-thumb"
-            src={buildAssetThumbnailUrl(sourceAssetId)}
+            src={sourcePreviewInfo?.thumbnail_url ??
+              buildAssetThumbnailUrl(sourceAssetId, sourceAsset?.content_sha256.slice(0, 12))}
             alt=""
             loading="lazy"
             decoding="async"

@@ -9,6 +9,7 @@
   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
   import {
+    assetPreviewKey,
     buildAssetPreviewMeta,
     buildAssetThumbnailUrl,
     canHoverPreview,
@@ -120,30 +121,29 @@
   const previewRequested = new Set<string>();
 
   const selectedPreviewInfo = $derived(
-    selectedAsset ? previewInfo[selectedAsset.asset_id] : undefined
+    selectedAsset ? previewInfo[assetPreviewKey(selectedAsset)] : undefined
   );
 
   async function loadPreviewInfos(assets: JsonMediaAsset[]) {
-    const pending = assets.filter(
-      (a) =>
-        !previewInfo[a.asset_id] &&
-        !previewErrors[a.asset_id] &&
-        !previewRequested.has(a.asset_id)
-    );
+    const pending = assets.filter((a) => {
+      const key = assetPreviewKey(a);
+      return !previewInfo[key] && !previewErrors[key] && !previewRequested.has(key);
+    });
     if (pending.length === 0) return;
-    for (const asset of pending) previewRequested.add(asset.asset_id);
+    for (const asset of pending) previewRequested.add(assetPreviewKey(asset));
     let cursor = 0;
     const worker = async () => {
       while (cursor < pending.length) {
         const asset = pending[cursor++];
+        const key = assetPreviewKey(asset);
         try {
           const info = await fetchAssetPreviewInfo(asset.asset_id);
-          previewInfo = { ...previewInfo, [asset.asset_id]: info };
+          previewInfo = { ...previewInfo, [key]: info };
         } catch (err) {
-          previewRequested.delete(asset.asset_id);
+          previewRequested.delete(key);
           previewErrors = {
             ...previewErrors,
-            [asset.asset_id]: err instanceof Error ? err.message : '미리보기 정보 오류',
+            [key]: err instanceof Error ? err.message : '미리보기 정보 오류',
           };
         }
       }
@@ -404,6 +404,7 @@
 
   <div class="asset-list">
     {#each filteredAssets as asset (asset.asset_id)}
+      {@const pkey = assetPreviewKey(asset)}
       <button
         type="button"
         class="asset-card"
@@ -421,11 +422,11 @@
       >
         <div class="asset-card-row">
           <div class="asset-thumb">
-            {#if hoveredAssetId === asset.asset_id && canHoverPreview(asset, previewInfo[asset.asset_id], isPlaying)}
+            {#if hoveredAssetId === asset.asset_id && canHoverPreview(asset, previewInfo[pkey], isPlaying)}
               <video
                 class="thumb-media"
                 data-media-preview
-                src={previewInfo[asset.asset_id].preview_url}
+                src={previewInfo[pkey]?.preview_url ?? ''}
                 muted
                 autoplay
                 loop
@@ -439,15 +440,16 @@
             {:else}
               <img
                 class="thumb-media"
-                src={buildAssetThumbnailUrl(asset.asset_id)}
+                src={previewInfo[pkey]?.thumbnail_url ??
+                  buildAssetThumbnailUrl(asset.asset_id, asset.content_sha256.slice(0, 12))}
                 alt=""
                 loading="lazy"
                 decoding="async"
               />
             {/if}
             <span class="thumb-dur">
-              {previewInfo[asset.asset_id]
-                ? buildAssetPreviewMeta(previewInfo[asset.asset_id]).duration
+              {previewInfo[pkey]
+                ? buildAssetPreviewMeta(previewInfo[pkey]).duration
                 : fallbackAssetDurationLabel(asset, fps)}
             </span>
             {#if asset.media_kind === 'video'}
@@ -471,11 +473,11 @@
               {/if}
             </div>
             <div class="asset-meta preview-meta-line" data-testid="asset-preview-meta">
-              {#if previewInfo[asset.asset_id]}
-                <span class="dur">{buildAssetPreviewMeta(previewInfo[asset.asset_id]).duration}</span>
-                <span class="res">{buildAssetPreviewMeta(previewInfo[asset.asset_id]).resolution}</span>
-                <span class="audio-badge" class:off={!previewInfo[asset.asset_id].has_audio}>
-                  {previewInfo[asset.asset_id].has_audio ? '🔊 오디오' : '🔇 무음'}
+              {#if previewInfo[pkey]}
+                <span class="dur">{buildAssetPreviewMeta(previewInfo[pkey]).duration}</span>
+                <span class="res">{buildAssetPreviewMeta(previewInfo[pkey]).resolution}</span>
+                <span class="audio-badge" class:off={!previewInfo[pkey].has_audio}>
+                  {previewInfo[pkey].has_audio ? '🔊 오디오' : '🔇 무음'}
                 </span>
               {:else}
                 <span class="dur">{fallbackAssetDurationLabel(asset, fps)}</span>
@@ -533,6 +535,7 @@
                 preload="metadata"
                 playsinline
                 onplay={(e) => {
+                  hoveredAssetId = null;
                   pauseOtherMediaPreviews(e.currentTarget);
                   onPreviewPlaybackStart?.();
                 }}
@@ -552,6 +555,7 @@
                 controls
                 preload="metadata"
                 onplay={(e) => {
+                  hoveredAssetId = null;
                   pauseOtherMediaPreviews(e.currentTarget);
                   onPreviewPlaybackStart?.();
                 }}
@@ -574,7 +578,7 @@
               <span>{buildAssetPreviewMeta(selectedPreviewInfo).fps}</span>
             {/if}
           </div>
-        {:else if previewErrors[selectedAsset.asset_id]}
+        {:else if previewErrors[assetPreviewKey(selectedAsset)]}
           <div class="preview-error" role="status">미리보기 정보를 불러오지 못했습니다</div>
         {:else}
           <div class="preview-loading">미리보기 정보 불러오는 중…</div>

@@ -689,6 +689,7 @@
     void sendViewIntent({ seek_frame: clamped, epoch: scrubEpoch });
     if (isPlaying) {
       const restartSeq = ++playbackRestartSeq;
+      pauseOtherMediaPreviews(null);
       try {
         await controlPlayback({ action: 'stop' });
         if (restartSeq !== playbackRestartSeq || !isPlaying) return;
@@ -2282,6 +2283,7 @@
           await controlPlayback({ action: 'stop' });
           isPlaying = false;
         } else {
+          pauseOtherMediaPreviews(null);
           await controlPlayback({
             action: 'play',
             start_frame: playheadFrame,

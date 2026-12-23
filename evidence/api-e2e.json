@@ -6,7 +6,7 @@
     "media_kind": "video",
     "rel_path": "clips/part-167/모라_가창3_씬01_러다이트.mp4",
     "preview_url": "/media/clips/part-167/%E1%84%86%E1%85%A9%E1%84%85%E1%85%A1_%E1%84%80%E1%85%A1%E1%84%8E%E1%85%A1%E1%86%BC3_%E1%84%8A%E1%85%B5%E1%86%AB01_%E1%84%85%E1%85%A5%E1%84%83%E1%85%A1%E1%84%8B%E1%85%B5%E1%84%90%E1%85%B3.mp4",
-    "thumbnail_url": "/api/media/thumbnail?asset_id=ast_clip_1",
+    "thumbnail_url": "/api/media/thumbnail?asset_id=ast_clip_1&v=fd7c9b30cb34",
     "width": 1920,
     "height": 1080,
     "duration_seconds": 6.625,
@@ -24,7 +24,7 @@
     "media_kind": "audio",
     "rel_path": "master.wav",
     "preview_url": "/media/master.wav",
-    "thumbnail_url": "/api/media/thumbnail?asset_id=ast_master",
+    "thumbnail_url": "/api/media/thumbnail?asset_id=ast_master&v=4a879d460791",
     "width": null,
     "height": null,
     "duration_seconds": 180.76,
@@ -43,8 +43,8 @@
     "content_type": "image/png",
     "bytes": 73801,
     "png_magic": true,
-    "first_ms": 62.88,
-    "second_ms": 2.06,
+    "first_ms": 62.98,
+    "second_ms": 2.14,
     "cached_second": true
   },
   "audio_thumbnail": {

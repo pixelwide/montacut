@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assetPreviewKey,
   buildAssetPreviewMeta,
   buildAssetPreviewUrl,
   buildAssetThumbnailUrl,
@@ -60,6 +61,16 @@ describe('mediaPreview helpers', () => {
     );
     expect(buildAssetPreviewUrl('/clips/a#b?.mp4')).toBe('/media/clips/a%23b%3F.mp4');
     expect(buildAssetThumbnailUrl('ast 1/2')).toBe('/api/media/thumbnail?asset_id=ast%201%2F2');
+    expect(buildAssetThumbnailUrl('ast_video', 'abc123')).toBe(
+      '/api/media/thumbnail?asset_id=ast_video&v=abc123'
+    );
+  });
+
+  it('keys preview caches by asset id, content hash and rel path', () => {
+    const a = asset();
+    expect(assetPreviewKey(a)).toBe(`${a.asset_id}:${a.content_sha256}:${a.rel_path}`);
+    expect(assetPreviewKey({ ...a, content_sha256: 'b'.repeat(64) })).not.toBe(assetPreviewKey(a));
+    expect(assetPreviewKey({ ...a, rel_path: 'clips/other.mp4' })).not.toBe(assetPreviewKey(a));
   });
 
   it('formats duration, resolution, fps and audio labels for video and audio assets', () => {
