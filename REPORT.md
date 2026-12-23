@@ -1,3 +1,92 @@
+# 몬타컷 아스트라40 Unit0·출력 모달 분리 검수·병합·통합 완주 검증 보고서 (맥2, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-astra40-integrate`
+- 기준본: 원격 `pixelwide/montacut` main `9208a481960ebe59d630bd35c2bad7b085cca420`
+- 검수 대상:
+  - Unit0: `fix/monta-neon-unit0-blockers` `657a648` (큐 `4704ce7e`, B-01·B-02·B-03·B-05)
+  - 출력 모달: `feat/monta-p14-export-modal-neon` `93bbfd8` (큐 `a814c345`, B-04 + 같은 지시서의 M-01·M-07)
+- 언어 선택 변경분 `feat/monta-language-select` `19c9d22`는 지시대로 이번 병합에서 제외했다.
+- 병합:
+  - `efb0ef6` Merge `fix/monta-neon-unit0-blockers` into main
+  - `2d1d079` Merge `feat/monta-p14-export-modal-neon` into main
+  - `8e8b9a4` fix: show clip-less empty state in export modal (통합 완주 검증 중 발견한 B-05 빈 프로젝트 출력 모달 불일치 수정)
+  - 원격 반영: `9208a48..2d1d079 main -> main` push 완료, 이어서 `8e8b9a4`와 본 보고서·증거 커밋 push 완료.
+
+## 1. 분리 검수 — 변경 범위 대조·무관 수정 혼입 확인
+
+### 1.1 Unit0 (`9208a48..657a648`, 25 files)
+- B-01 재개 백지: `index.html` 첫 페인트 다크 인라인 CSS, `src/app.css` 다크 기본, `desktop/src/bin/montacut_desktop.rs` WebView 배경, `EditorShell.svelte` 부트 스켈레톤.
+- B-02 교체 버튼 충돌: `MediaBin.svelte` 플로팅 `교체` 제거·컨테이너 overflow/스크롤 가둠, `InspectorPanel.svelte` 교체 버튼 추가, `TimelineDom.svelte`·`EditorShell.svelte` 우클릭 교체 메뉴 연결.
+- B-03 이동 후 프리뷰 블랙아웃: `api.ts` `buildPreviewPngUrl` revision 인자, `ViewerPanel.svelte` 프로젝트 개정 전달, `api.test.ts` 회귀 테스트.
+- B-05 빈 프로젝트 오표시·드롭존: `renderReadiness.ts` 신규, `EditorShell.svelte` 헤더 `클립 없음`, `InspectorPanel.svelte` 게이트 `클립 없음/EMPTY`, `MediaBin.svelte` 빈 드롭존·드래그 오버.
+- evidence/REPORT 외 소스 변경은 모두 B-01~B-03·B-05에 직접 대응. 무관 수정 혼입 없음.
+
+### 1.2 출력 모달 (`9208a48..93bbfd8`, 29 files)
+- B-04 출력 결과 모달 잘림·QA 로그 덤프·후속 액션: `ExportModal.svelte` 900px/88vh 프레임·고정 footer·내부 스크롤, 성공 시 결과 카드만 표시, QA 상세 로그 접기 기본 닫힘, `재생/폴더 열기/경로 복사/설정 변경`.
+- M-01 사운드 정렬 모달 버튼 다크/앰버 통일: `AudioAlignModal.svelte`.
+- M-07 고급 QA 접기·프로젝트 FPS 연동·폴더 선택·푸터 정렬: `ExportModal.svelte`, `EditorShell.svelte` `projectFps` 전달.
+- 후속 액션/취소/재시도 백엔드: `server.rs` `/api/render/cancel|reveal|play`, `/api/export/select_folder`, `render_host.rs` cancelled·형식별 확장자, `montacut-media` 취소 플래그·ffmpeg kill.
+- `tests/p14-export-modal-neon.test.mjs`, evidence/REPORT 외 소스 변경은 모두 B-04·M-01·M-07에 직접 대응. 무관 수정 혼입 없음.
+
+## 2. 전수 테스트·민감정보 검사
+
+| 대상 | 결과 |
+|---|---|
+| Unit0 브랜치 `657a648` | check 0 errors/10 warnings · vitest 25 files/158 passed · node tests 6,653 passed · scripts 6,762 passed · build 성공 · desktop Rust 62 passed · engine Rust 177 passed |
+| 출력 모달 브랜치 `93bbfd8` | check 0 errors/10 warnings · vitest 24 files/155 passed · node tests 6,658 passed · scripts 6,762 passed · build 성공 · desktop Rust 62 passed · engine Rust 177 passed |
+| 병합+수정 최종 `8e8b9a4` | check 0 errors/10 warnings · vitest 25 files/158 passed · node tests 6,658 passed · scripts 6,762 passed · build 성공 · desktop Rust 62 passed · engine Rust 177 passed (Rust는 병합 커밋 `2d1d079`에서 실행, 이후 수정은 Svelte/테스트만) |
+| 민감정보 검사 | 양 브랜치 및 병합 diff의 추가 소스 라인에서 이메일·전화/주민번호·IP·비밀번호/토큰·`/Users/` 절대경로 0건 |
+| 디스크 게이트 | 종료 시 `/System/Volumes/Data` 여유 23Gi (≥6Gi) |
+
+- 초기 실행 환경 실패(제품 결함 아님): Vitest `roundtrip`가 `MONTACUT_RUNTIME_CACHE` 미지정으로 `/var/folders`에 쓰려다 거부 → 맥2 `/Volumes/montacut-vol/...` 지정 후 통과. desktop `u12_m5_100x_crash...` 1회 writer lock 경합 flake → 재실행 62 passed. engine `guide_audio_exclude` 1회 일시 ENOSPC → 재실행 177 passed.
+
+## 3. 통합본 실앱 완주 검증 (동일 빌드·동일 프로젝트, 1480×920)
+
+- 실행 바이너리: `artifact` 대신 병합 소스 release 빌드 `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `4be96158fbda14fe10723dd3e9e2dd351af17d240ca1a704a1a06742985e2fad`
+- 웹 빌드: 동일 소스 `dist/web/index.html` SHA-256 `b82a851e491b396c96edffff5c89a433a8dd120a2e353b14b5f47606fd56045f`
+- 프로젝트/미디어: `~/cb-work/monta-integrated-complete/project-main.json`(24fps 150f, 32 assets, 3 clips)과 `media/` 사본, 빈 프로젝트는 `project-import.json` 사본. 동일 런에서 드롭·편집·정렬·출력·저장·재개를 수행했다.
+- 원시 결과: `evidence/astra40-integrate/verification.json`, 재현 스크립트: `evidence/astra40-integrate/verify.mjs`, 서버 로그: `evidence/astra40-integrate/*-server.log`
+
+### 3.1 완주 8단계
+
+| 단계 | 결과 | 증거 |
+|---|---|---|
+| 1. 파일 드롭 | **PASS(네이티브 드롭 브리지)**. 실제 파일 2개(영상 사본 + WAV 사본)를 앱 `montacut:external-drop` 브리지로 미디어 풀에 등록: 자산 32→34(`ast_drop_finder_extra_clip`, `ast_drop_finder_extra_audio`), 상태 `외부 파일 2개를 미디어 풀에 등록`, 클립 3 유지. Finder 실제 드래그는 화면 잠금 환경으로 시도했으나 미전달(하단 환경 제약). | `01b-file-drop.png`, `verification.json` `fileDrop`, `finder-drag-attempt.log` |
+| 2. 재생·탐색(영상·음성) | **PASS**. 영상 `ast_v_01` 소스 미리보기 재생 `currentTime 0.58s, paused=false, readyState=4`, 메타 `0:06 1920×1080 오디오 있음 24fps`; `ast_v_00` 전환 후 일시정지 `paused=true`; 오디오 `ast_master` 재생 `currentTime 0.53s`, 파형 로드, 메타 `3:00 48.0kHz 스테레오 오디오 있음`; 타임라인 재생 플레이헤드 `F:00000→F:00026`, CoreAudio 출력 RMS `0.2137`·underrun 0. | `02-preview-switched.png`, `02b-audio-preview.png`, `03-preview-paused.png`, `06-timeline-playing.png` |
+| 3. 클립 이동·교체 | **PASS**. `clp_video` 12f→0f 실제 포인터 드래그: 커밋 rev=2, left `24px→0px`, 프리뷰 URL `rev=…%3A1→…%3A2`, 프리뷰 로드·평균 휘도 `108.28`(블랙아웃 없음). 우클릭 `선택 클립 교체 (동일길이)`로 `ast_v_01` 교체 커밋 rev=3. 플로팅 `교체` 버튼 없음, 소스 인스펙터 미디어 풀 내부 포함, `range-hint` 중앙 최상위 요소=range-hint(버튼 충돌 0). | `04-before-edit-move.png`, `05-after-edit-move.png`, `05b-after-replace.png`, `verification.json` `afterMove/replaceFlow` |
+| 4. 사운드 정렬 | **PASS**. 우클릭→사운드 위치 정렬 모달(다크 배경·앰버 primary), `이대로 적용` 실제 클릭 → `사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개`, 트랙 4개·클립 3개. | `07-align-modal.png`, `08-after-align.png` |
+| 5. MP4 출력(모달 전체 조작) | **PASS**. 모달 900×639 뷰포트 내, 고급 QA 기본 닫힘, FPS 24 연동, `폴더 선택` 표시. 잘못된 out_dir → 실패 카드·`다시 시도`, 재시도→진행→`출력 취소`→cancelled 카드 확인. MP4·9:16·720×1280·24fps·8Mbps·veryfast 성공: `LOCAL RENDER VERIFIED`, 결과 카드 뷰포트 내(하단 710 ≤ footer 730, body 스크롤 없음), QA 상세 로그 기본 닫힘(높이 23px), `재생/폴더 열기/경로 복사` 모두 표시·뷰포트 내. | `09-export-modal.png`, `09b-export-modal-advanced.png`, `09c-export-failure.png`, `09d-export-cancelled.png`, `10-export-result.png`, `10b-export-qa-expanded.png` |
+| 6. 결과 MP4 재생 확인 | **PASS**. 후속 액션 `경로 복사`→클립보드 경로 일치, `폴더 열기`→`폴더를 열었습니다.`, `재생`→`출력 파일을 재생했습니다.`. 파일 1,391,327 bytes SHA-256 `33f5df348abc8f70c47cef33f79587c12824d792e4b00ec4622a7fa83b73706d`; ffprobe h264 720×1280 24/1 150f 6.25s + AAC 48kHz stereo(설정 전부 일치), `ffmpeg -f null -` exit 0, `ffplay`·`afplay` exit 0. | `verification.json` `exportSuccess/copyPath/reveal/playOutput/outputFile`, `output/sw_bitexact_a.mp4` |
+| 7. 저장·종료·재개 | **PASS**. 저장 GUI 클릭 → rev=3, dirty=false, gen-2, `state_hash=sha256:b13ab472…`; 서버 종료 후 동일 store 재기동 → 첫 페인트/스켈레톤 모두 다크(`rgb(11,15,23)`), `로드 완료 · proj_integrated_complete · rev=3`, `저장됨`, 자산 34·클립 3·프리뷰 로드 복원, state_hash 동일. 백지 없음. | `11-saved.png`, `12-resumed.png`, `12-resumed-loading-skeleton.png`, `12-resumed-first-paint-dark.png` |
+| 8. 빈 프로젝트 출력 시도 | **PASS(수정 후)**. 헤더 `클립 없음`, 인스펙터 `클립 없음`/EMPTY, 드롭존·드래그 오버 하이라이트 정상. **첫 통합 실측에서 ExportModal이 `출력 준비 완료`·출력 실행 가능·빈 MP4 성공으로 안내 불일치**를 발견해 `8e8b9a4`에서 모달도 `클립 없음`/EMPTY·사유 `타임라인에 클립이 없어 출력할 수 없습니다.`·출력 실행 비활성으로 일치시켰다. 재실측 일치. | `14-finder-drop-attempt.png`, `14-empty-drop-highlight.png`, `14-empty-export-attempt.png`, `verification.json` `empty/emptyExport` |
+
+### 3.2 차단 5건 해소 증거
+
+| 차단 | 해소 증거 |
+|---|---|
+| B-01 재개 백지 | 첫 페인트·스켈레톤 다크 `rgb(11,15,23)`, 재개 후 에디터·자산 34·클립 3·프리뷰 정상 마운트 (`12-resumed*.png`, `resumed/resumeFirstPaint`) |
+| B-02 교체 버튼 충돌 | `floatingReplaceButton=false`, `sourceContained=true`, `rangeHintTop=range-hint`, 인스펙터/우클릭 교체 동작 커밋 rev=3 (`01-main-initial.png`, `05b-after-replace.png`, `replaceFlow`) |
+| B-03 이동 후 블랙아웃 | 이동 커밋 rev=2 즉시 프리뷰 URL 개정 변경·로드·평균 휘도 108.28 (`04-before-edit-move.png`, `05-after-edit-move.png`, `afterMove`) |
+| B-04 결과 모달 잘림·QA 덤프·후속 액션 | 결과 카드 뷰포트 내(710≤730), body 스크롤 없음, QA 로그 기본 닫힘, 재생/폴더 열기/경로 복사 동작 (`09-export-modal.png`, `10-export-result.png`, `exportSuccess/copyPath/reveal/playOutput`) |
+| B-05 빈 프로젝트 오표시 | 헤더·인스펙터·출력 모달 모두 `클립 없음`/EMPTY·출력 버튼 비활성·동일 사유 문구, 빈 드롭존·드래그 오버 (`14-*.png`, `empty/emptyExport`) |
+
+### 3.3 Neon 재검수용 캡처 13장 (모두 1480×920, `evidence/astra40-integrate/`)
+
+`01-main-initial.png`, `02-preview-switched.png`, `03-preview-paused.png`, `04-before-edit-move.png`, `05-after-edit-move.png`, `06-timeline-playing.png`, `07-align-modal.png`, `08-after-align.png`, `09-export-modal.png`, `10-export-result.png`, `11-saved.png`, `12-resumed.png`, `14-finder-drop-attempt.png`
+
+- 추가 상태 증거: `01b-file-drop.png`, `02b-audio-preview.png`, `05b-after-replace.png`, `09b-export-modal-advanced.png`, `09c-export-failure.png`, `09d-export-cancelled.png`, `10b-export-qa-expanded.png`, `12-resumed-loading-skeleton.png`, `12-resumed-first-paint-dark.png`, `14-empty-drop-highlight.png`, `14-empty-export-attempt.png`
+
+## 4. 실패·환경 제약
+
+- **첫 통합 실패 지점(제품)**: 빈 프로젝트에서 ExportModal이 `출력 준비 완료`/`출력 실행` 활성/빈 MP4 성공을 표시해 헤더·인스펙터의 `클립 없음`과 불일치 → `8e8b9a4`로 수정 후 재실측 통과.
+- **Finder 실제 드래그 환경 제약**: 콘솔 세션이 화면 잠금(`CGSSessionScreenIsLocked=true`) 상태라 Finder 창이 보조 디스플레이(x<0)에 있고 전역 CGEvent 드래그가 앱에 전달되지 않았다(시도 로그 `finder-drag-attempt.log`, `screen-lock.txt`). 앱 네이티브 드롭 브리지(`montacut:external-drop`)에 실제 파일 경로 2개를 전달해 등록·재생·저장·재개까지 확인했다. 잠금 해제 콘솔에서 Finder 실제 드래그 1회 재확인이 남는다(앱 결함으로 단정하지 않음).
+
+## 5. 후속 단위 hold 준수
+
+- `feat/monta-language-select`(언어), 포인터·인스펙터·아이콘·Unit4 등 후속 단위는 건드리지 않았고 새 기능·디자인 단위도 추가하지 않았다. 통합 중 수정은 B-05 빈 프로젝트 출력 모달 안내 일치 1건뿐이다.
+
+---
+
 # 몬타컷 네온 검수 Unit 0 실화면 차단 결함 핫픽스 보고서 (2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-neon-unit0-blockers`

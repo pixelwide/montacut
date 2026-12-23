@@ -1,0 +1,345 @@
+{
+  "generatedAt": "2026-12-23T06:39:44.997Z",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "binary": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+  "steps": {
+    "initial": {
+      "status": "로드 완료 · proj_integrated_complete · rev=0",
+      "assetCards": 32,
+      "clips": 3,
+      "floatingReplaceButton": false,
+      "mediaBinRect": {
+        "x": 0,
+        "y": 42,
+        "w": 280,
+        "h": 403.875,
+        "bottom": 445.875
+      },
+      "sourceInspectorRect": {
+        "x": 10,
+        "y": 280.765625,
+        "w": 259,
+        "h": 155.109375,
+        "bottom": 435.875,
+        "scrollH": 277,
+        "clientH": 154
+      },
+      "sourceContainedInMediaBin": true,
+      "rangeHintTopElement": {
+        "tag": "DIV",
+        "testid": "range-hint",
+        "text": "트랙 빈 영역을 마우스로 드래그해 시간 구간 선택 · I/O 인·아웃 ·"
+      },
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+      "previewLoaded": true,
+      "inspectorReplaceBtn": true,
+      "contextMenuSource": {
+        "present": true,
+        "text": "선택 클립 교체 (동일길이)"
+      }
+    },
+    "fileDrop": {
+      "status": "외부 파일 2개를 미디어 풀에 등록",
+      "assetCards": 34,
+      "clips": 3,
+      "newIds": [
+        "ast_drop_finder_extra_clip",
+        "ast_drop_finder_extra_audio"
+      ],
+      "sourceSelected": "ast_drop_finder_extra_clip"
+    },
+    "videoPreview": {
+      "src": "/media/clips/part-167/%E1%84%86%E1%85%A9%E1%84%85%E1%85%A1_%E1%84%80%E1%85%A1%E1%84%8E%E1%85%A1%E1%86%BC3_%E1%84%8A%E1%85%B5%E1%86%AB02_%E1%84%85%E1%85%A5%E1%84%83%E1%85%A1%E1%84%8B%E1%85%B5%E1%84%90%E1%85%B3.mp4",
+      "currentTime": 0.566786,
+      "paused": false,
+      "readyState": 4,
+      "meta": "0:06 1920×1080 오디오 있음 24fps"
+    },
+    "pausedPreview": {
+      "src": "/media/clips/part-167/%E1%84%86%E1%85%A9%E1%84%85%E1%85%A1_%E1%84%80%E1%85%A1%E1%84%8E%E1%85%A1%E1%86%BC3_%E1%84%8A%E1%85%B5%E1%86%AB01_%E1%84%85%E1%85%A5%E1%84%83%E1%85%A1%E1%84%8B%E1%85%B5%E1%84%90%E1%85%B3.mp4",
+      "currentTime": 0.146661,
+      "paused": true,
+      "readyState": 4
+    },
+    "audioPreview": {
+      "src": "/media/master.wav",
+      "currentTime": 0.533081,
+      "paused": false,
+      "readyState": 4,
+      "waveLoaded": true,
+      "meta": "3:00 48.0kHz 스테레오 오디오 있음"
+    },
+    "beforeMove": {
+      "clipLeft": "24px",
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A1"
+    },
+    "afterMove": {
+      "status": "커밋 rev=2 · core=8.58ms",
+      "clipLeft": "0px",
+      "previewSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=true&show_timecode=true&show_subtitles=true&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A2",
+      "previewLoaded": true,
+      "previewMeanLuma": 108.28
+    },
+    "replaceFlow": {
+      "status": "커밋 rev=3 · core=11.64ms",
+      "replacedClipId": "clp_rep_mxzrji6q",
+      "clipAsset": "clp_rep_mxzrji6q",
+      "floatingReplaceButton": false,
+      "sourceContained": true,
+      "rangeHintTop": "range-hint",
+      "inspectorReplaceVisible": true
+    },
+    "timelinePlayback": {
+      "playheadBefore": "F:00000 · 00:00:00:00",
+      "playhead": "F:00026 · 00:00:01:02",
+      "primaryLabel": "재생 / 일시정지 · Space",
+      "status": {
+        "running": true,
+        "rate": 1,
+        "error": null,
+        "audio": {
+          "backend": "coreaudio_hardware",
+          "using_hardware": true,
+          "src_sample_rate": 48000,
+          "hw_sample_rate": 44100,
+          "pcm_frames": 300000,
+          "pcm_rms": 0.23126529,
+          "pcm_peak": 0.9999695,
+          "output_frames": 49664,
+          "output_samples": 99328,
+          "output_rms": 0.21433869,
+          "output_peak": 0.999969,
+          "output_silent_callbacks": 0,
+          "underruns": 0
+        }
+      },
+      "playheadAfterPause": "F:00027 · 00:00:01:03"
+    },
+    "alignModal": {
+      "modalBg": "rgb(16, 19, 23)",
+      "primaryBg": "rgb(242, 163, 60)",
+      "primaryColor": "rgb(10, 12, 15)",
+      "text": "SOUND ALIGN 사운드 위치 정렬 × 배치 1개 · 새 트랙 1개 · 미배치 0개 clp_rep_mxzrji6q → 6.63초 (159f) · 트랙 1 (메인) · 점수 0.945 되돌리기 취소 이대로 적용"
+    },
+    "afterAlign": {
+      "status": "사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개",
+      "revText": "rev 3",
+      "tracks": 4,
+      "clipCount": 3
+    },
+    "exportIdle": {
+      "modalRect": {
+        "x": 290,
+        "y": 141,
+        "w": 900,
+        "h": 639,
+        "bottom": 780
+      },
+      "withinViewport": true,
+      "bodyRect": {
+        "h": 496,
+        "scrollH": 496,
+        "clientH": 496
+      },
+      "footerRect": {
+        "y": 723,
+        "h": 56,
+        "bottom": 779
+      },
+      "advancedQaOpenByDefault": false,
+      "fpsValue": "24",
+      "fpsHint": "프로젝트 24fps 연동",
+      "settingsSummary": "MP4 · 1920×1080 · 24fps · 16Mbps 예상 약 120.0MB/분",
+      "folderSelectBtn": "폴더 선택",
+      "modalBg": "rgb(16, 19, 23)",
+      "amber": "#f2a33c",
+      "stateBadge": "출력 준비 완료"
+    },
+    "exportFailure": {
+      "state": "failure",
+      "text": "출력 실패 HTTP 400 · out_dir '/tmp/montacut-astra40-not-allowed-out' must live inside cache/render workspace (/Users/gudossi/cb-work/monta-astra40-integrate/evidence/astra40-integrate/run/main/out/renders",
+      "retryBtn": "다시 시도"
+    },
+    "exportCancelled": {
+      "state": "cancelled",
+      "card": "출력이 취소되었습니다. 같은 설정으로 다시 실행할 수 있습니다.",
+      "retryBtn": "다시 시도",
+      "jobPhase": "cancelled",
+      "jobError": "render run A: media I/O error: render cancelled"
+    },
+    "exportSuccess": {
+      "state": "success",
+      "title": "LOCAL RENDER VERIFIED",
+      "outputPath": "/Users/gudossi/cb-work/monta-astra40-integrate/evidence/astra40-integrate/run/main/out/renders/sw_bitexact_a.mp4",
+      "summarySub": "MP4 · 720×1280 · 24fps · 8Mbps · sw_bitexact_a.mp4",
+      "resultCardInViewport": true,
+      "resultCardBottomVsFooter": "710 <= 730",
+      "modalInViewport": true,
+      "bodyScrollable": false,
+      "bodyMetrics": {
+        "scrollH": 510,
+        "clientH": 510,
+        "scrollTop": 0,
+        "cardTop": 238,
+        "cardBottom": 710,
+        "bodyTop": 220,
+        "bodyBottom": 730
+      },
+      "qaClosedByDefault": true,
+      "qaVisibleHeight": 23,
+      "buttons": {
+        "play": {
+          "text": "재생",
+          "visible": true,
+          "inViewport": true
+        },
+        "reveal": {
+          "text": "폴더 열기",
+          "visible": true,
+          "inViewport": true
+        },
+        "copy": {
+          "text": "경로 복사",
+          "visible": true,
+          "inViewport": true
+        }
+      },
+      "checkRows": [
+        "cut_boundary:pass",
+        "subtitle:pass",
+        "guide_leak:pass",
+        "audio_pcm:pass",
+        "listening:human"
+      ],
+      "metrics": [
+        "프레임150",
+        "오디오 샘플300000",
+        "PCM 최대차0",
+        "A/B 일치true",
+        "리플레이 일치true",
+        "컷 경계 true (max=0f, cuts=1)"
+      ],
+      "wallMs": 7867
+    },
+    "exportQaExpanded": {
+      "open": true,
+      "text": "QA 상세 로그 recipe_hashsha256:fe91945c5e138d44328a7dffb97aa3de5344caf18e1b43db2fcf17dcf5106055 output_sha25633f5df348abc8f70c47cef33f79587c12824d792e4b00ec4622a7fa83b73706d wav_sha256"
+    },
+    "copyPath": {
+      "feedback": "경로가 복사되었습니다.",
+      "clipboard": "/Users/gudossi/cb-work/monta-astra40-integrate/evidence/astra40-integrate/run/main/out/renders/sw_bitexact_a.mp4",
+      "focused": true
+    },
+    "reveal": {
+      "feedback": "폴더를 열었습니다."
+    },
+    "playOutput": {
+      "feedback": "출력 파일을 재생했습니다."
+    },
+    "outputFile": {
+      "path": "/Users/gudossi/cb-work/monta-astra40-integrate/evidence/astra40-integrate/run/main/out/renders/sw_bitexact_a.mp4",
+      "exists": true,
+      "size": 1391327,
+      "ffprobeOk": true,
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 720,
+        "height": 1280,
+        "fps": "24/1",
+        "nb_frames": "150",
+        "duration": "6.250000",
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2
+      },
+      "matchesSettings": {
+        "formatMp4": true,
+        "width720": true,
+        "height1280": true,
+        "fps24": true,
+        "audioAac48kStereo": true
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "ffplay": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "sha256": "33f5df348abc8f70c47cef33f79587c12824d792e4b00ec4622a7fa83b73706d"
+    },
+    "saved": {
+      "status": "저장 완료 · Verification proj_integrated_complete rev=3 (gen-2)",
+      "rev": 3,
+      "dirty": false,
+      "saveState": "저장됨",
+      "stateHash": "sha256:b13ab4727d8ff8527650b85224f1d060d44acf80fcb65dc5d5c56d7cac0e3685",
+      "assets": 34,
+      "clips": 3
+    },
+    "resumeLoading": {
+      "skeleton": true,
+      "skeletonText": "마지막 작업을 불러오는 중…",
+      "bodyBg": "rgb(11, 15, 23)",
+      "htmlBg": "rgb(11, 15, 23)",
+      "editorVisible": true
+    },
+    "resumed": {
+      "bodyBg": "rgb(11, 15, 23)",
+      "skeletonGone": true,
+      "editorVisible": true,
+      "status": "로드 완료 · proj_integrated_complete · rev=3",
+      "rev": 3,
+      "dirty": false,
+      "saveState": "저장됨",
+      "assetCards": 34,
+      "clipBodies": 3,
+      "previewLoaded": true,
+      "stateHash": "sha256:b13ab4727d8ff8527650b85224f1d060d44acf80fcb65dc5d5c56d7cac0e3685"
+    },
+    "resumeFirstPaint": {
+      "bodyBg": "rgb(11, 15, 23)",
+      "htmlBg": "rgb(11, 15, 23)",
+      "appBg": "rgb(11, 15, 23)",
+      "editorMounted": false
+    },
+    "empty": {
+      "assetCount": 0,
+      "headerBadgeText": "클립 없음",
+      "headerOkBadgePresent": false,
+      "gateText": "클립 없음",
+      "gateState": "EMPTY",
+      "dropzonePresent": true,
+      "dropzoneText": "⇩ 영상을 여기로 끌어다 놓으세요 MP4·MOV·MKV·WebM·AVI / WAV·MP3·M4A 파일 선택",
+      "dropzoneHighlighted": "false",
+      "highlighted": {
+        "attr": "true",
+        "cls": "empty-dropzone svelte-tnkgsj drag-over"
+      },
+      "cleared": {
+        "attr": "false",
+        "cls": "empty-dropzone svelte-tnkgsj"
+      }
+    },
+    "emptyExport": {
+      "state": "idle",
+      "stateBadge": "클립 없음",
+      "gateState": "EMPTY",
+      "gateText": "클립 없음 타임라인에 클립이 없어 출력할 수 없습니다.",
+      "runBtnText": "출력 실행",
+      "runBtnDisabled": true
+    }
+  }
+}
