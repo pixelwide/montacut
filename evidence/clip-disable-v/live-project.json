@@ -1,0 +1,1774 @@
+{
+  "active_branch_id": null,
+  "assets": [
+    {
+      "asset_id": "ast_bad_take",
+      "content_sha256": "sha256:9605837b1ec256c85b4edbf076bdf4347b70464696daf847c4d5da9654744a03",
+      "duration": {
+        "num": 120,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "unusable_quarantined",
+      "proxy_map_ref": null,
+      "quarantine_reason": "blur",
+      "rel_path": "src/ast_bad_take.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_conn_B",
+      "content_sha256": "sha256:0768fa210469b9cdee1292741b8b941091e8e95ca2392e9a7d58afdcf888513b",
+      "duration": {
+        "num": 186,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_conn_B.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "drama",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_dance_A",
+      "content_sha256": "sha256:e0df7b8c0166711a6c8b3193ea049fb1747fa6b1d1ea2a61614bd2e34a6d25e6",
+      "duration": {
+        "num": 140,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_dance_A.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_dance_D",
+      "content_sha256": "sha256:13834ef36c4cda8b2d74994ae1630d86b6da1d66f4445e550028651255c7dbb0",
+      "duration": {
+        "num": 220,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_dance_D.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_end_E",
+      "content_sha256": "sha256:012f934039a5b6b4b4102efbfe1a5e39edf5a870dd41bda4d6b45ec1016571ed",
+      "duration": {
+        "num": 30,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_end_E.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_end_G",
+      "content_sha256": "sha256:f75095084d2f7c6802824d0658df2da4c254015a4b28b088945457c33e7ee012",
+      "duration": {
+        "num": 30,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_end_G.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_end_L",
+      "content_sha256": "sha256:9624cf9496000e632722a1b89e6bfad490d0c6ba33ebc00fb1708f9e62009c5f",
+      "duration": {
+        "num": 65,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_end_L.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_end_L58",
+      "content_sha256": "sha256:1b788ed9501756fb0d526d347b91d3dcee09d6dc7d5bebccbede2c985ac8b155",
+      "duration": {
+        "num": 58,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "reserve_unselected",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_end_L58.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_expr_F",
+      "content_sha256": "sha256:d5e22d0c50081a2875b37c5a64baa4e2257f0b0ea5686399f44ff268639f34a1",
+      "duration": {
+        "num": 100,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_expr_F.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "singer1",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_intro_I",
+      "content_sha256": "sha256:b3ed9314806204494aa76c957c645345d4ed63c7c44aaf7638ab3514a4f2cd09",
+      "duration": {
+        "num": 240,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_intro_I.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "drama",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_master_audio",
+      "content_sha256": "sha256:1cab590b080ede9d70d16c8de41c7966fe39104782909f1c0152f343ae54122a",
+      "duration": {
+        "num": 1440000,
+        "rate_den": 1,
+        "timebase": 48000
+      },
+      "embedded_audio_present": false,
+      "media_kind": "audio",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_master_audio.wav",
+      "rights_note": "synthetic_generated",
+      "role": "master_audio",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 48000
+      },
+      "status": "online",
+      "stream_timebase": 48000,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_mr_guide",
+      "content_sha256": "sha256:a8de8b71bec3a6d9d263e40bdffd0d0e4f6b6919916d507193d85dd2f8f7c488",
+      "duration": {
+        "num": 1440000,
+        "rate_den": 1,
+        "timebase": 48000
+      },
+      "embedded_audio_present": false,
+      "media_kind": "audio",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_mr_guide.wav",
+      "rights_note": "synthetic_generated",
+      "role": "mr_guide",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 48000
+      },
+      "status": "online",
+      "stream_timebase": 48000,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_ref_final",
+      "content_sha256": "sha256:a6c6d326718d531b3f173560cb96996ecf59c3cf1d4c901ef3c57995c5c393ab",
+      "duration": {
+        "num": 900,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "reference_isolated",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_ref_final.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "other",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_reserve_take",
+      "content_sha256": "sha256:ce4b0e35ec3d7fe45005fb528a58700f6713be68faffce18e2a6f11e017ece0e",
+      "duration": {
+        "num": 120,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "reserve_unselected",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_reserve_take.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "dance",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_vocal_S",
+      "content_sha256": "sha256:98edbf38295e24e72862bcd10266e6b5ffe6a1f001b8877b9973589686b8c58b",
+      "duration": {
+        "num": 240,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "embedded_audio_present": true,
+      "media_kind": "video",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_vocal_S.mp4",
+      "rights_note": "synthetic_generated",
+      "role": "singer1",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "status": "online",
+      "stream_timebase": 30,
+      "sub_role": null,
+      "vfr_pts_map": null
+    },
+    {
+      "asset_id": "ast_vocal_guide",
+      "content_sha256": "sha256:6ac89426ae16447334d169ded45e348dd1ad99b7559cea3e881291c49f2157e1",
+      "duration": {
+        "num": 1440000,
+        "rate_den": 1,
+        "timebase": 48000
+      },
+      "embedded_audio_present": false,
+      "media_kind": "audio",
+      "pool_status": "active_valid",
+      "proxy_map_ref": null,
+      "quarantine_reason": null,
+      "rel_path": "src/ast_vocal_guide.wav",
+      "rights_note": "synthetic_generated",
+      "role": "vocal_guide",
+      "source_part_id": null,
+      "source_start": {
+        "num": 0,
+        "rate_den": 1,
+        "timebase": 48000
+      },
+      "status": "online",
+      "stream_timebase": 48000,
+      "sub_role": null,
+      "vfr_pts_map": null
+    }
+  ],
+  "audit_seq": 0,
+  "cumulative_protected_set": {
+    "as_of_rev": 0,
+    "entries": [
+      {
+        "frame_fingerprint": "sha256:eafae25602dbe6e7a4e50f9a90967bde847a7be770fa266f37eafe70a0404948",
+        "lock_id": "lck_expr_F",
+        "origin_case": "MV-R0",
+        "since_rev": 0,
+        "strength": "HARD_LOCK"
+      },
+      {
+        "frame_fingerprint": "sha256:eafae25602dbe6e7a4e50f9a90967bde847a7be770fa266f37eafe70a0404948",
+        "lock_id": "lck_expr_edges",
+        "origin_case": "MV-R0",
+        "since_rev": 0,
+        "strength": "HARD_LOCK"
+      },
+      {
+        "frame_fingerprint": "sha256:9846f85ca0d2ded79e64d72e1f1d2c22aa3387dab8ac8364ce33d9005b9c5cf3",
+        "lock_id": "lck_master_audio",
+        "origin_case": "MV-R0",
+        "since_rev": 0,
+        "strength": "HARD_LOCK"
+      },
+      {
+        "frame_fingerprint": "sha256:b68c20570182ccc7aaa6dcfce2aa97726052fbe057334c3df4d6164ce2adb284",
+        "lock_id": "lck_vocal_S",
+        "origin_case": "MV-R0",
+        "since_rev": 0,
+        "strength": "HARD_LOCK"
+      }
+    ],
+    "protected_lock_id_set": [
+      "lck_expr_F",
+      "lck_expr_edges",
+      "lck_master_audio",
+      "lck_vocal_S"
+    ]
+  },
+  "current_rev": 0,
+  "lock_table": [
+    {
+      "constraints": {
+        "allow_ripple_shift": false,
+        "allow_speed_change": false,
+        "anchor_ids": [],
+        "guard_adjacent_transition": true,
+        "guard_audio_overlap": true,
+        "guard_speed_ramp": true,
+        "preserve_clip_id": true,
+        "relative_anchor": null,
+        "sync_policy": null,
+        "tolerance_frames": 0
+      },
+      "created_at_rev": 0,
+      "created_by": "human_explicit_lock",
+      "lock_code": "LOCK-03",
+      "lock_id": "lck_expr_F",
+      "lock_type": "VISUAL_SELECTION",
+      "reason": "MV-R0 표정 F[40,100) 내용·오디오 대응 명시 잠금",
+      "scope": {
+        "clip_ids": [
+          "clp_expr_F"
+        ],
+        "edge_times": [
+          {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          {
+            "num": 300,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        ],
+        "tl_range": {
+          "end": {
+            "num": 300,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_ids": [
+          "trk_v1"
+        ]
+      },
+      "strength": "HARD_LOCK"
+    },
+    {
+      "constraints": {
+        "allow_ripple_shift": false,
+        "allow_speed_change": false,
+        "anchor_ids": [],
+        "guard_adjacent_transition": true,
+        "guard_audio_overlap": true,
+        "guard_speed_ramp": true,
+        "preserve_clip_id": true,
+        "relative_anchor": null,
+        "sync_policy": null,
+        "tolerance_frames": 0
+      },
+      "created_at_rev": 0,
+      "created_by": "human_explicit_lock",
+      "lock_code": "LOCK-04",
+      "lock_id": "lck_expr_edges",
+      "lock_type": "BOUNDARY_MANUAL",
+      "reason": "MV-R0 수동 트림 양 경계 240·300 명시 잠금",
+      "scope": {
+        "clip_ids": [
+          "clp_expr_F"
+        ],
+        "edge_times": [
+          {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          {
+            "num": 300,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        ],
+        "tl_range": {
+          "end": {
+            "num": 300,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_ids": [
+          "trk_v1"
+        ]
+      },
+      "strength": "HARD_LOCK"
+    },
+    {
+      "constraints": {
+        "allow_ripple_shift": false,
+        "allow_speed_change": false,
+        "anchor_ids": [],
+        "guard_adjacent_transition": true,
+        "guard_audio_overlap": true,
+        "guard_speed_ramp": true,
+        "preserve_clip_id": true,
+        "relative_anchor": null,
+        "sync_policy": null,
+        "tolerance_frames": 0
+      },
+      "created_at_rev": 0,
+      "created_by": "human_explicit_lock",
+      "lock_code": "LOCK-01",
+      "lock_id": "lck_master_audio",
+      "lock_type": "TIME_CONTENT_ABSOLUTE",
+      "reason": "원곡 마스터 전 구간 절대 고정",
+      "scope": {
+        "clip_ids": [
+          "clp_master_audio"
+        ],
+        "edge_times": [
+          {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          {
+            "num": 900,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        ],
+        "tl_range": {
+          "end": {
+            "num": 900,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_ids": [
+          "trk_a_master"
+        ]
+      },
+      "strength": "HARD_LOCK"
+    },
+    {
+      "constraints": {
+        "allow_ripple_shift": false,
+        "allow_speed_change": false,
+        "anchor_ids": [
+          "vsync_S60_660"
+        ],
+        "guard_adjacent_transition": true,
+        "guard_audio_overlap": true,
+        "guard_speed_ramp": true,
+        "preserve_clip_id": true,
+        "relative_anchor": null,
+        "sync_policy": "PINNED_FIXED_0F",
+        "tolerance_frames": 0
+      },
+      "created_at_rev": 0,
+      "created_by": "human_explicit_lock",
+      "lock_code": "LOCK-02",
+      "lock_id": "lck_vocal_S",
+      "lock_type": "SYNC_CORRESPONDENCE",
+      "reason": "고정 가창 화면·원곡 대응(S[60]↔660) 0f 보호",
+      "scope": {
+        "clip_ids": [
+          "clp_vocal_S"
+        ],
+        "edge_times": [
+          {
+            "num": 600,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          {
+            "num": 840,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        ],
+        "tl_range": {
+          "end": {
+            "num": 840,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 600,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_ids": [
+          "trk_v1"
+        ]
+      },
+      "strength": "HARD_LOCK"
+    }
+  ],
+  "project_id": "proj_mv_fixture_30fps",
+  "schema_version": "montacut-ir/0.2.1",
+  "segment_tags": [
+    {
+      "asset_id": "ast_expr_F",
+      "category": "expression",
+      "confidence_ppm": 1000000,
+      "evidence_time": {
+        "num": 60,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "human_verified": true,
+      "role": "singer1",
+      "src_range": {
+        "end": {
+          "num": 100,
+          "rate_den": 1,
+          "timebase": 30
+        },
+        "start": {
+          "num": 40,
+          "rate_den": 1,
+          "timebase": 30
+        }
+      },
+      "sub_role": null,
+      "tag_id": "tag_001",
+      "tier": "min",
+      "unusable_reason": null,
+      "usability": "usable",
+      "value": "calm"
+    },
+    {
+      "asset_id": "ast_bad_take",
+      "category": "unusable",
+      "confidence_ppm": 900000,
+      "evidence_time": {
+        "num": 30,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "human_verified": true,
+      "role": "dance",
+      "src_range": {
+        "end": {
+          "num": 120,
+          "rate_den": 1,
+          "timebase": 30
+        },
+        "start": {
+          "num": 0,
+          "rate_den": 1,
+          "timebase": 30
+        }
+      },
+      "sub_role": null,
+      "tag_id": "tag_002",
+      "tier": "min",
+      "unusable_reason": "blur",
+      "usability": "unusable",
+      "value": "blur"
+    }
+  ],
+  "timeline": {
+    "clips": [
+      {
+        "asset_id": "ast_conn_B",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_conn_B",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "drama",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 180,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 600,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 420,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_v1",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_dance_D",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_dance_D",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "dance",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 220,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 100,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 420,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 300,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_v1",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_end_E",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_end_E",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "dance",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 30,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 870,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 840,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_v1",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_end_G",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_end_G",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "dance",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 30,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 900,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 870,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_v1",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_expr_F",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_expr_F",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "singer1",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 100,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 40,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 300,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_v1",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_intro_I",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_intro_I",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "drama",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_v1",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_master_audio",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_master_audio",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "master_audio",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 1440000,
+            "rate_den": 1,
+            "timebase": 48000
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 48000
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 900,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_a_master",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_mr_guide",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_mr_guide",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "mr_guide",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 1440000,
+            "rate_den": 1,
+            "timebase": 48000
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 48000
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 900,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_a_mr_guide",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_vocal_S",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_vocal_S",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "singer1",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 840,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 600,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_v1",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_vocal_guide",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_vocal_guide",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_at_rev": 0,
+          "created_by": "human",
+          "split_from_clip_id": null
+        },
+        "role_hint": "vocal_guide",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "end": {
+            "num": 1440000,
+            "rate_den": 1,
+            "timebase": 48000
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 48000
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "end": {
+            "num": 900,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "start": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        },
+        "track_id": "trk_a_vocal_guide",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      },
+      {
+        "asset_id": "ast_dance_D",
+        "audio_link": {
+          "audio_tail_range": null,
+          "gain_milli_db": 0,
+          "l_cut_offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "linked_audio_clip_id": null,
+          "muted": true
+        },
+        "clip_id": "clp_under",
+        "enabled": true,
+        "freeze_pad_approved": false,
+        "freeze_pad_frames": 0,
+        "origin": {
+          "created_by": "human",
+          "created_at_rev": 0,
+          "split_from_clip_id": null
+        },
+        "role_hint": "dance",
+        "speed": {
+          "den": 1,
+          "num": 1
+        },
+        "speed_approved": false,
+        "speed_ramp": null,
+        "src_range": {
+          "start": {
+            "num": 0,
+            "timebase": 30,
+            "rate_den": 1
+          },
+          "end": {
+            "num": 220,
+            "timebase": 30,
+            "rate_den": 1
+          }
+        },
+        "sub_role_hint": null,
+        "sync_parent": {
+          "offset": {
+            "num": 0,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "parent_clip_id": null
+        },
+        "tl_range": {
+          "start": {
+            "num": 0,
+            "timebase": 30,
+            "rate_den": 1
+          },
+          "end": {
+            "num": 220,
+            "timebase": 30,
+            "rate_den": 1
+          }
+        },
+        "track_id": "trk_v2",
+        "transform": {
+          "crop": {
+            "bottom_micro": 0,
+            "left_micro": 0,
+            "right_micro": 0,
+            "top_micro": 0
+          },
+          "keyframes": [],
+          "opacity_micro": 1000000,
+          "scale_x_micro": 1000000,
+          "scale_y_micro": 1000000,
+          "x_micro": 0,
+          "y_micro": 0
+        },
+        "transition_in": null,
+        "transition_out": null
+      }
+    ],
+    "markers": {
+      "beat_grid_status": "PARTIAL_CUES_ONLY",
+      "beats": [
+        {
+          "bar_index": null,
+          "beat_id": "B01",
+          "beat_in_bar": null,
+          "cut_intent": true,
+          "human_verified": false,
+          "is_downbeat": null,
+          "kind": "choreo_cue",
+          "source": "document_cue",
+          "time": {
+            "num": 240,
+            "rate_den": 1,
+            "timebase": 30
+          }
+        }
+      ],
+      "dialogue_pauses": [],
+      "dialogue_segments": [],
+      "reversal_points": [],
+      "song_sections": [
+        {
+          "evidence_source": "synthetic_spec",
+          "label": "chorus",
+          "section_id": "sec_chorus_fixture",
+          "tl_range": {
+            "end": {
+              "num": 900,
+              "rate_den": 1,
+              "timebase": 30
+            },
+            "start": {
+              "num": 0,
+              "rate_den": 1,
+              "timebase": 30
+            }
+          }
+        }
+      ],
+      "vocal_sync_anchors": [
+        {
+          "anchor_id": "vsync_S60_660",
+          "asset_id": "ast_vocal_S",
+          "phoneme_or_lyric": "S60",
+          "quality_tolerance_frames": 2,
+          "song_time": {
+            "num": 660,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "src_time": {
+            "num": 60,
+            "rate_den": 1,
+            "timebase": 30
+          },
+          "verification_note": "synthetic anchor, exact by construction",
+          "verified_by": "human"
+        }
+      ]
+    },
+    "sequence": {
+      "aspect_ratio": "7:4",
+      "audio_sample_rate": 48000,
+      "color_space": "BT.709_SDR",
+      "fps": {
+        "den": 1,
+        "num": 30
+      },
+      "height": 768,
+      "kind": "mv",
+      "name": "Synthetic MV 900f",
+      "origin_binding": null,
+      "output_policy": {
+        "allowed_audio_roles": [
+          "master_audio"
+        ],
+        "embedded_audio_allowed": false
+      },
+      "sequence_id": "seq_mv_900f",
+      "target_duration": {
+        "num": 900,
+        "rate_den": 1,
+        "timebase": 30
+      },
+      "template_version": null,
+      "width": 1344
+    },
+    "subtitles": [],
+    "tracks": [
+      {
+        "export_enabled": true,
+        "kind": "audio_master",
+        "magnetic_mode": false,
+        "muted": false,
+        "order": 0,
+        "track_id": "trk_a_master"
+      },
+      {
+        "export_enabled": false,
+        "kind": "audio_mr_guide",
+        "magnetic_mode": false,
+        "muted": false,
+        "order": 2,
+        "track_id": "trk_a_mr_guide"
+      },
+      {
+        "export_enabled": false,
+        "kind": "audio_vocal_guide",
+        "magnetic_mode": false,
+        "muted": false,
+        "order": 1,
+        "track_id": "trk_a_vocal_guide"
+      },
+      {
+        "export_enabled": true,
+        "kind": "video_primary",
+        "magnetic_mode": false,
+        "muted": false,
+        "order": 3,
+        "track_id": "trk_v1"
+      },
+      {
+        "track_id": "trk_v2",
+        "kind": "video_overlay",
+        "order": 4,
+        "magnetic_mode": false,
+        "muted": false,
+        "export_enabled": true
+      }
+    ]
+  }
+}

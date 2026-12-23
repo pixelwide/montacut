@@ -924,7 +924,7 @@ fn active_visual_clips<'a>(
         .iter()
         .filter_map(|c| {
             let track = project.timeline.tracks.iter().find(|t| t.track_id == c.track_id)?;
-            if track.kind == TrackKind::Subtitle || track.muted {
+            if !c.enabled || track.kind == TrackKind::Subtitle || track.muted {
                 return None;
             }
             let asset = project.assets.iter().find(|a| a.asset_id == c.asset_id)?;
@@ -992,7 +992,8 @@ fn active_clip_on_track<'a>(
 ) -> Option<&'a montacut_ir::model::Clip> {
     let track_id = track_id?;
     project.timeline.clips.iter().find(|c| {
-        c.track_id == track_id
+        c.enabled
+            && c.track_id == track_id
             && timeline_frame >= c.tl_range.start.num
             && timeline_frame
                 < c.tl_range.start.num + c.tl_range.duration().map(|d| d.num).unwrap_or(0)
@@ -1855,6 +1856,7 @@ mod tests {
             speed_approved: true,
             freeze_pad_frames: 0,
             freeze_pad_approved: false,
+            enabled: true,
             transform: Transform::identity(),
             audio_link: AudioLink {
                 linked_audio_clip_id: None,
@@ -2178,4 +2180,84 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+
+    #[test]
+    fn disabled_clip_is_excluded_from_active_visual_clips_for_preview() {
+        let fps30 = Fps { num: 30, den: 1 };
+        let mut p = dummy_project(vec![
+            video_asset_for_test("ast_top", "top.mp4", 60, fps30),
+            video_asset_for_test("ast_lower", "lower.mp4", 60, fps30),
+        ]);
+        p.timeline.sequence.fps = fps30;
+        p.timeline.sequence.target_duration = RationalTime::new(60, 30, 1);
+        p.timeline.tracks.push(Track {
+            track_id: "trk_v1".into(),
+            kind: TrackKind::VideoPrimary,
+            order: 0,
+            magnetic_mode: false,
+            muted: false,
+            export_enabled: true,
+        });
+        p.timeline.tracks.push(Track {
+            track_id: "trk_v2".into(),
+            kind: TrackKind::VideoOverlay,
+            order: 1,
+            magnetic_mode: false,
+            muted: false,
+            export_enabled: true,
+        });
+        let mk = |clip_id: &str, track_id: &str, asset_id: &str, enabled: bool| Clip {
+            clip_id: clip_id.into(),
+            track_id: track_id.into(),
+            asset_id: asset_id.into(),
+            role_hint: Some(AssetRole::Dance),
+            sub_role_hint: None,
+            src_range: TimeRange {
+                start: RationalTime::new(0, 30, 1),
+                end: RationalTime::new(60, 30, 1),
+            },
+            tl_range: TimeRange {
+                start: RationalTime::new(0, 30, 1),
+                end: RationalTime::new(60, 30, 1),
+            },
+            speed: Speed::ONE,
+            speed_approved: true,
+            freeze_pad_frames: 0,
+            freeze_pad_approved: false,
+            enabled,
+            transform: Transform::identity(),
+            audio_link: AudioLink {
+                linked_audio_clip_id: None,
+                gain_milli_db: 0,
+                muted: true,
+                l_cut_offset: RationalTime::new(0, 30, 1),
+                audio_tail_range: None,
+            },
+            sync_parent: SyncParent {
+                parent_clip_id: None,
+                offset: RationalTime::new(0, 30, 1),
+            },
+            transition_in: None,
+            transition_out: None,
+            speed_ramp: None,
+            origin: ClipOrigin {
+                created_by: CreatedBy::Human,
+                created_at_rev: 1,
+                split_from_clip_id: None,
+            },
+        };
+        p.timeline.clips.push(mk("clp_top", "trk_v1", "ast_top", true));
+        p.timeline.clips.push(mk("clp_lower", "trk_v2", "ast_lower", true));
+        let ids = |project: &Project| -> Vec<String> {
+            active_visual_clips(project, 10)
+                .into_iter()
+                .map(|c| c.clip_id.clone())
+                .collect()
+        };
+        assert_eq!(ids(&p), vec!["clp_top".to_string(), "clp_lower".to_string()]);
+        p.timeline.clips[0].enabled = false;
+        assert_eq!(ids(&p), vec!["clp_lower".to_string()]);
+        p.timeline.clips[1].enabled = false;
+        assert!(ids(&p).is_empty());
+    }
 }

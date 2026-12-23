@@ -637,6 +637,7 @@ struct FrameRenderState {
     src_den: i128,
     speed: Speed,
     freeze_pad_frames: u32,
+    enabled: bool,
     audio_muted: bool,
     gain_milli_db: i64,
     transform: Transform,
@@ -668,6 +669,9 @@ fn sample_track_frame(
     let fps = p.timeline.sequence.fps;
     let t = frames_t(frame, fps);
     for c in p.timeline.clips.iter().filter(|c| c.track_id == track_id) {
+        if !c.enabled {
+            continue;
+        }
         if c.tl_range.contains(&t)? {
             return Ok(Some(clip_render_state_at(c, frame, fps)?));
         }
@@ -705,6 +709,7 @@ fn clip_render_state_at(
         src_den: src_sec.d,
         speed: c.speed,
         freeze_pad_frames: c.freeze_pad_frames,
+        enabled: c.enabled,
         audio_muted: c.audio_link.muted,
         gain_milli_db: c.audio_link.gain_milli_db,
         transform: c.transform.clone(),
@@ -717,6 +722,7 @@ fn clip_static_props_eq(a: &Clip, b: &Clip) -> bool {
     a.asset_id == b.asset_id
         && a.speed == b.speed
         && a.freeze_pad_frames == b.freeze_pad_frames
+        && a.enabled == b.enabled
         && a.audio_link.muted == b.audio_link.muted
         && a.audio_link.gain_milli_db == b.audio_link.gain_milli_db
         && a.transform == b.transform

@@ -663,6 +663,7 @@ pub fn execute_manual_on_clone(
                 speed_approved: false,
                 freeze_pad_frames: 0,
                 freeze_pad_approved: false,
+                enabled: true,
                 transform: Transform::identity(),
                 audio_link: AudioLink {
                     linked_audio_clip_id: None,
@@ -761,6 +762,7 @@ pub fn execute_manual_on_clone(
                     speed_approved: false,
                     freeze_pad_frames: 0,
                     freeze_pad_approved: false,
+                    enabled: true,
                     transform: Transform::identity(),
                     audio_link: AudioLink {
                         linked_audio_clip_id: None,
@@ -836,6 +838,7 @@ pub fn execute_manual_on_clone(
                     speed_approved: false,
                     freeze_pad_frames: 0,
                     freeze_pad_approved: false,
+                    enabled: true,
                     transform: Transform::identity(),
                     audio_link: AudioLink {
                         linked_audio_clip_id: None,
@@ -1761,6 +1764,7 @@ pub fn execute_manual_on_clone(
                 speed_approved: *speed_approved,
                 freeze_pad_frames: 0,
                 freeze_pad_approved: false,
+                enabled: true,
                 transform: Transform::identity(),
                 audio_link: AudioLink {
                     linked_audio_clip_id: None,
@@ -2212,6 +2216,46 @@ pub fn execute_manual_on_clone(
             };
             s.tl_range = *new_tl_range;
             s.text = new_text.clone();
+        }
+        ManualCommand::SetClipEnabled { clip_ids, enabled } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if clip_ids.is_empty() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let mut positions = Vec::with_capacity(clip_ids.len());
+            for id in clip_ids {
+                let Some(pos) = after
+                    .timeline
+                    .clips
+                    .iter()
+                    .position(|c| c.clip_id == *id)
+                else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                if !positions.contains(&pos) {
+                    positions.push(pos);
+                }
+            }
+            let target = enabled.unwrap_or_else(|| {
+                !positions
+                    .iter()
+                    .all(|&pos| after.timeline.clips[pos].enabled)
+            });
+            for pos in positions {
+                after.timeline.clips[pos].enabled = target;
+            }
         }
         ManualCommand::SetClipTransform { clip_id, transform } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;

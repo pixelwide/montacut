@@ -78,9 +78,9 @@ describe('shipped preset JSON matches runtime presets for every action', () => {
   });
 });
 
-describe('keymap 30+7 actions x 4 presets 0-conflict & physical key matching', () => {
-  it('verifies all 37 catalog actions exist and have zero conflicts across all 4 presets', () => {
-    expect(ACTION_CATALOG.length).toBe(37);
+describe('keymap 31+7 actions x 4 presets 0-conflict & physical key matching', () => {
+  it('verifies all 38 catalog actions exist and have zero conflicts across all 4 presets', () => {
+    expect(ACTION_CATALOG.length).toBe(38);
     for (const preset of ALL_PRESETS) {
       const resolved = resolveEffectiveKeymap(preset);
       const conflicts = validateKeymap(resolved);
@@ -100,6 +100,8 @@ describe('keymap 30+7 actions x 4 presets 0-conflict & physical key matching', (
       expect(matchAction({ code: 'Digit1', ctrlKey: true }, resolved)).toBe('REV-ORIG');
       expect(matchAction({ code: 'Digit2', ctrlKey: true }, resolved)).toBe('REV-A');
       expect(matchAction({ code: 'Digit3', ctrlKey: true }, resolved)).toBe('REV-B');
+      // V toggles clip enabled/disabled across every preset (including Premiere).
+      expect(matchAction({ code: 'KeyV' }, resolved)).toBe('ACT-31');
     }
   });
 

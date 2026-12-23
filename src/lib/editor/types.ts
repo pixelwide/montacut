@@ -79,6 +79,7 @@ export interface JsonClip {
   speed_approved: boolean;
   freeze_pad_frames: number;
   freeze_pad_approved: boolean;
+  enabled?: boolean;
   transform?: JsonTransform;
   audio_link: {
     linked_audio_clip_id: string | null;

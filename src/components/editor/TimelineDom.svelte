@@ -968,9 +968,10 @@
   function clipAriaLabel(clip: JsonClip): string {
     const base = formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
     const lock = clipLockStrength(clip);
-    if (lock === 'HARD_LOCK') return `${base}, HARD_LOCK 보호 중`;
-    if (lock === 'AI_GUARD') return `${base}, AI_GUARD 보호 중`;
-    return base;
+    const disabled = clip.enabled === false ? ', 비활성화됨' : '';
+    if (lock === 'HARD_LOCK') return `${base}${disabled}, HARD_LOCK 보호 중`;
+    if (lock === 'AI_GUARD') return `${base}${disabled}, AI_GUARD 보호 중`;
+    return `${base}${disabled}`;
   }
 
   function keyToClipMove(key: string): TimelineNavMove | null {
@@ -1608,6 +1609,7 @@
               <div
                 class="clip-box"
                 class:selected={selectedClipIds.includes(clip.clip_id)}
+                class:clip-disabled={clip.enabled === false}
                 class:hard-lock={lock === 'HARD_LOCK'}
                 class:ai-guard={lock === 'AI_GUARD'}
                 class:dragging={dragState !== null && (
@@ -1622,6 +1624,7 @@
                 aria-label={clipAriaLabel(clip)}
                 aria-pressed={selectedClipIds.includes(clip.clip_id)}
                 data-clip-id={clip.clip_id}
+                data-enabled={clip.enabled !== false}
                 data-testid={`clip-body-${clip.clip_id}`}
                 style:transform={geom.transform}
                 onpointerdown={(e) => startMoveDrag(e, clip)}
@@ -1637,6 +1640,9 @@
 
                 <div class="clip-label">
                   <span class="clip-name">{clip.clip_id}</span>
+                  {#if clip.enabled === false}
+                    <span class="disabled-tag">OFF</span>
+                  {/if}
                   {#if lock === 'HARD_LOCK'}
                     <span class="lock-tag hard">🔒 HARD</span>
                   {:else if lock === 'AI_GUARD'}
@@ -1892,6 +1898,21 @@
       onclick={(e) => e.stopPropagation()}
       onkeydown={(e) => e.stopPropagation()}
     >
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-toggle-enabled-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          if (ids.length === 0) return;
+          const targets = project.timeline.clips.filter((c) => ids.includes(c.clip_id));
+          const nextEnabled = !targets.every((c) => c.enabled !== false);
+          onCommand({ SetClipEnabled: { clip_ids: ids, enabled: nextEnabled } });
+        }}
+      >
+        선택 클립 비활성화/활성화
+      </button>
       <button
         type="button"
         role="menuitem"
@@ -2451,6 +2472,22 @@
   }
   .clip-box.selected {
     box-shadow: 0 0 0 2px var(--mc-tungsten-amber, #f2a33c);
+  }
+  .clip-box.clip-disabled {
+    opacity: 0.4;
+    filter: grayscale(0.8);
+    border-style: dashed;
+  }
+  .clip-box.clip-disabled .clip-name {
+    text-decoration: line-through;
+  }
+  .disabled-tag {
+    font-size: 9px;
+    padding: 0 3px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    background: #334155;
+    color: #cbd5e1;
   }
   .clip-box:focus-visible,
   .track-header:focus-visible,

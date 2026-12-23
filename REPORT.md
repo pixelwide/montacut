@@ -1,3 +1,69 @@
+# 몬타컷 클립 V키 비활성화/활성화 보고서 (2026-12-24, 사장님 2026-12-23 21:19 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-clip-disable-v` (브랜치 `feat/monta-clip-disable-v`)
+- 기준본: `main` `7d9b05e` (`d94868e` 이후 최신 main). MV 원본은 수정하지 않았고, 합성 fixture/캐시 복사본만 사용했다.
+- 산출: `REPORT.md`, `evidence/clip-disable-v/` (스크린샷·API JSON·테스트 로그·렌더 레시피).
+
+## 1. 재현과 요구 동작
+
+- 수정 전: 클립을 선택한 뒤 `V`를 눌러도 아무 동작이 없었다(키맵 카탈로그에 클립 활성/비활성 동작 없음, 클립 상태 필드 없음).
+- 수정 후: 타임라인에서 클립을 선택하고 `V`를 누르면 선택 클립 전체가 비활성화/활성화 토글된다. 다중 선택 시 한 번의 커밋으로 일괄 토글된다.
+- 비활성 클립은 타임라인에서 흐리게(`opacity 0.4`, grayscale, 점선 테두리, `OFF` 배지) 표시되고, 미리보기·미리보기 오디오·MP4 출력·WAV 출력에서 제외된다. 그 구간은 아래 트랙 클립이 보이거나 검은 화면/무음이 된다.
+- 상태는 프로젝트 JSON과 저장소 스냅샷에 저장·재개되며 Undo/Redo 대상이다.
+- HTTP API(`POST /api/session/edit`의 `SetClipEnabled`)와 렌더 레시피(`build_render_recipe`/`build_render_plan`)가 같은 상태를 사용한다.
+- 단축키 도움말에 `ACT-31` 항목이 추가되어 한국어 선택 시 한국어만, 영어 선택 시 영어만 표기된다.
+
+## 2. 구현 내용
+
+| 영역 | 변경 |
+|---|---|
+| IR/스키마 | `Clip.enabled: bool` 추가(기본 `true`, 구 0.2.1 JSON은 serde default로 활성 처리, 0.2.0 마이그레이션은 `true` 주입). TS IR 스키마/해시/frame map에도 `enabled` 반영, golden exchange fixture·manifest 재생성 |
+| 편집 코어 | `ManualCommand::SetClipEnabled { clip_ids, enabled: Option<bool> }` 추가. `enabled: null/생략`은 일괄 토글(전부 활성이면 전부 비활성, 아니면 전부 활성), 명시 bool은 일괄 설정. 알 수 없는/빈 id는 거절, 중복 id는 1회 처리. 커밋 1회 = Undo 1회 |
+| 히스토리/저장 | 기존 `HistoryFrame` 스냅샷과 저장소 스냅샷/op_log가 클립 상태를 그대로 보존·복원 |
+| 미리보기 | `active_visual_clips`가 비활성 클립을 제외해 아래 트랙 또는 검은 화면 표시. 미리보기 오디오 믹스와 마스터 오디오 fast-path도 비활성 클립 제외 |
+| MP4/WAV/레시피 | `build_render_recipe` 경계·자산·믹스 그래프에서 비활성 클립 제외, `build_render_plan`의 비디오/오디오 세그먼트에서 제외. 비활성 구간은 기존 gap-black/무음 경로로 렌더 |
+| UI | `TimelineDom.svelte`: `.clip-disabled` 흐림 스타일, `OFF` 배지, `data-enabled`, 접근성 라벨, 우클릭 메뉴 항목. `EditorShell.svelte`: `ACT-31`이 선택 클립(없으면 현재 클립)을 `SetClipEnabled`로 커밋하고 상태 배너 표시 |
+| 키맵/도움말 | `ACT-31`을 4개 프리셋 모두 `V`로 추가(충돌 방지를 위해 Premiere `ACT-12`를 `A`로 정렬), 프리셋 JSON·검증기·문서 갱신. `shortcutHelp`에 KO/EN 설명 추가 |
+
+### API / 레시피 호출 예
+
+```json
+{"SetClipEnabled":{"clip_ids":["clp_intro_I","clp_dance_D"],"enabled":true}}
+```
+
+```json
+{"SetClipEnabled":{"clip_ids":["clp_intro_I"]}}
+```
+
+## 3. 검증과 증거
+
+### 3.1 전후 스크린샷·라이브 동작 (`evidence/clip-disable-v/`)
+
+- `before-toggle.png`: `clp_intro_I` 선택, 정상 표시, 미리보기에 상단(원본) 클립 표시.
+- `after-toggle.png`: `V` 입력 후 `clp_intro_I`가 흐림+`OFF` 표시, 헤더 `rev 1`, 상태 `클립 1개 비활성화`, 미리보기는 아래 오버레이 트랙 `clp_under`로 전환.
+- `help-ko-v.png`: 한국어 도움말에서 `V` / `선택한 클립을 비활성화하거나 활성화합니다 (V)`만 표시.
+- `help-en-v.png`: 영어 도움말에서 `V` / `Toggle Clip Enabled` / `Disable or enable the selected clip (V)`만 표시(한글 0).
+- 라이브 검증: UI `V` 토글 → `Cmd+Z` Undo로 `data-enabled=true`·원본 미리보기 복귀 → `Cmd+Shift+Z` Redo로 `false` 복귀.
+- API 검증: `api-edit-enable-two.json`(다중 2클립 활성, rev2), `api-undo.json`(rev1 복원), `api-redo.json`(rev2 재적용), `api-edit-disable-one.json`(rev3 비활성), `api-pre-render-gate.json`(PASS), `api-save.json`(generation 3 저장).
+- 재개 검증: 저장소를 `--store-dir`로 재기동한 뒤 `api-bootstrap-after-reopen.json`에서 rev3·`clp_intro_I=false`·`clp_dance_D=true` 유지 확인.
+- 레시피/출력 검증: `render/disabled.recipe.json`의 boundaries 8개에 비활성 `clp_intro_I`는 없고 아래 트랙 `clp_under`가 포함됨. `cli-render.log`에 SW bitexact MP4/WAV/레시피 생성 성공 기록. Rust 미디어 테스트에서 비활성 상단 클립 제외 시 아래 파란 클립+880Hz만 출력, 전부 비활성 시 검은 화면+무음 WAV(0 PCM) 확인.
+
+### 3.2 자동 테스트
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | 0 errors, 10 warnings (3 files) | `evidence/clip-disable-v/npm-check.log` |
+| `npx vitest run src` | 26 files / 167 passed / 0 failed | `evidence/clip-disable-v/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | 6,680 passed / 0 failed | `evidence/clip-disable-v/node-tests.log` |
+| `npm run test:scripts` | 6,763 passed / 0 failed | `evidence/clip-disable-v/script-tests.log` |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | 189 passed / 0 failed (신규 core 2 + media 1 포함) | `evidence/clip-disable-v/engine-tests.log` |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | 70 passed / 0 failed (신규 preview 2 포함) | `evidence/clip-disable-v/desktop-tests.log` |
+| `npm run build:web` | 성공 | `evidence/clip-disable-v/npm-build.log` |
+| desktop debug/release 빌드 | 성공 | `evidence/clip-disable-v/desktop-build-debug.log`, `desktop-build-release.log` |
+
+- 신규 Rust 테스트: `engine/crates/montacut-core/tests/clip_enable_disable.rs`(단일/다중 토글·명시 설정·Undo/Redo·저장/재개·API JSON·구 0.2.1 기본값), `engine/crates/montacut-media/tests/clip_disable_export.rs`(레시피/플랜/MP4/WAV 제외·아래 트랙·검은 화면·무음), `desktop/src/decoder.rs`·`desktop/src/render_host.rs`의 미리보기 제외 단위 테스트.
+- 민감정보 검사: 변경/추가 제품 소스·테스트·문서·REPORT 라인에서 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건**. 증거 JSON/로그에는 실행 환경 로컬 경로가 포함될 수 있다.
+
 # 몬타컷 안정성·최적화·위험 제거 전수 작업 보고서 (2026-12-24, 지시 2026-12-23 23:30 KST)
 
 - 작업 위치: `~/cb-work/monta-stability-hardening` (브랜치 `feat/monta-stability-hardening`)

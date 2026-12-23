@@ -358,6 +358,12 @@ pub enum ManualCommand {
         clip_id: Id,
         transform: Transform,
     },
+    /// Enables or disables one or more clips (whole clip: video + audio).
+    /// `enabled: None` toggles as a batch (all enabled -> disable all, else enable all).
+    SetClipEnabled {
+        clip_ids: Vec<Id>,
+        enabled: Option<bool>,
+    },
     SetClipAudioMix {
         clip_id: Id,
         gain_milli_db: i64,

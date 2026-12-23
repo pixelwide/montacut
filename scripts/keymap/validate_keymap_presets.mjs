@@ -37,7 +37,7 @@ export const REQUIRED_COMMANDS = [
   'ACT-11', 'ACT-12', 'ACT-13', 'ACT-14', 'ACT-15',
   'ACT-16', 'ACT-17', 'ACT-18', 'ACT-19', 'ACT-20',
   'ACT-21', 'ACT-22', 'ACT-23', 'ACT-24', 'ACT-25',
-  'ACT-26', 'ACT-27', 'ACT-28', 'ACT-29', 'ACT-30',
+  'ACT-26', 'ACT-27', 'ACT-28', 'ACT-29', 'ACT-30', 'ACT-31',
   'AUX-ESC', 'AUX-STEP5L', 'AUX-STEP5R', 'AUX-PREVMARKER',
   'REV-ORIG', 'REV-A', 'REV-B',
 ];

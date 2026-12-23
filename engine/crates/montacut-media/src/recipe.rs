@@ -286,7 +286,7 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
         .timeline
         .clips
         .iter()
-        .filter(|c| exported_tracks.contains(c.track_id.as_str()))
+        .filter(|c| exported_tracks.contains(c.track_id.as_str()) && c.enabled)
         .filter(|c| {
             !assets_map
                 .get(c.asset_id.as_str())
@@ -375,7 +375,7 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
         .timeline
         .clips
         .iter()
-        .filter(|c| exported_tracks.contains(c.track_id.as_str()))
+        .filter(|c| exported_tracks.contains(c.track_id.as_str()) && c.enabled)
         .filter_map(|c| {
             let a = assets_map.get(c.asset_id.as_str())?;
             let has_audio = a.media_kind == MediaKind::Audio
@@ -611,7 +611,7 @@ pub fn check_pre_render_gate(
         .timeline
         .clips
         .iter()
-        .filter(|c| exported_tracks.contains(c.track_id.as_str()))
+        .filter(|c| exported_tracks.contains(c.track_id.as_str()) && c.enabled)
         .filter(|c| {
             !assets_map
                 .get(c.asset_id.as_str())
@@ -824,7 +824,7 @@ pub fn build_render_plan(
         let Some(tr) = tracks_map.get(c.track_id.as_str()) else {
             continue;
         };
-        if !tr.export_enabled || tr.muted || tr.kind.is_guide_audio() {
+        if !c.enabled || !tr.export_enabled || tr.muted || tr.kind.is_guide_audio() {
             continue;
         }
         let asset = assets_map.get(c.asset_id.as_str()).ok_or_else(|| {

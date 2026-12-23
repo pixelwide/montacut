@@ -343,6 +343,9 @@ pub fn migrate_0_2_0_to_0_2_1(mut val: Value) -> Result<Value, MigrateError> {
                     if !cm.contains_key("freeze_pad_approved") {
                         cm.insert("freeze_pad_approved".into(), json!(false));
                     }
+                    if !cm.contains_key("enabled") {
+                        cm.insert("enabled".into(), json!(true));
+                    }
                     if !cm.contains_key("speed_approved") {
                         cm.insert("speed_approved".into(), json!(false));
                     }

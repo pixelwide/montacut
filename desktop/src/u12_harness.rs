@@ -586,6 +586,7 @@ fn make_zero_clip(
         speed_approved: false,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         transform: Transform::identity(),
         audio_link: AudioLink {
             linked_audio_clip_id: None,
@@ -819,6 +820,7 @@ pub fn build_long_timeline_20m_500cuts_project(
         speed_approved: false,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         transform: Transform::identity(),
         audio_link: AudioLink {
             linked_audio_clip_id: None,
@@ -1567,6 +1569,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
         speed_approved: false,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         transform: Transform::identity(),
         audio_link: AudioLink {
             linked_audio_clip_id: None,
@@ -1774,6 +1777,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
                     speed_approved: false,
                     freeze_pad_frames: 0,
                     freeze_pad_approved: false,
+                    enabled: true,
                     transform: Transform::identity(),
                     audio_link: AudioLink {
                         linked_audio_clip_id: None,

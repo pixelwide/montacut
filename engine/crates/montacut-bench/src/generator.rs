@@ -316,6 +316,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
         speed_approved: false,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         role_hint: Some(AssetRole::MasterAudio),
         sub_role_hint: None,
         transform: default_transform(),
@@ -343,6 +344,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
         speed_approved: false,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         role_hint: Some(AssetRole::VocalGuide),
         sub_role_hint: None,
         transform: default_transform(),
@@ -370,6 +372,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
         speed_approved: false,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         role_hint: Some(AssetRole::MrGuide),
         sub_role_hint: None,
         transform: default_transform(),
@@ -401,6 +404,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
             speed_approved: false,
             freeze_pad_frames: 0,
             freeze_pad_approved: false,
+            enabled: true,
             role_hint: Some(if take_idx.is_multiple_of(3) {
                 AssetRole::Dance
             } else {
@@ -433,6 +437,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
                 speed_approved: false,
                 freeze_pad_frames: 0,
                 freeze_pad_approved: false,
+                enabled: true,
                 role_hint: Some(AssetRole::Singer1),
                 sub_role_hint: None,
                 transform: default_transform(),
@@ -464,6 +469,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
                 speed_approved: false,
                 freeze_pad_frames: 0,
                 freeze_pad_approved: false,
+                enabled: true,
                 role_hint: Some(AssetRole::Sfx),
                 sub_role_hint: None,
                 transform: default_transform(),

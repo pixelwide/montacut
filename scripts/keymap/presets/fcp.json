@@ -184,6 +184,12 @@
       "description": "다음 마커 이동"
     },
     {
+      "id": "ACT-31",
+      "combo": "V",
+      "category": "edit",
+      "description": "선택 클립 비활성화/활성화"
+    },
+    {
       "id": "AUX-ESC",
       "combo": "Escape",
       "category": "auxiliary",
