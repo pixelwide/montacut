@@ -76,7 +76,7 @@
     makeRationalTime,
     resolveSplitClipIdAtPlayhead,
   } from '../../lib/editor/timelineMath';
-  import type { AlignPlan } from '../../lib/editor/audioAlign';
+  import { friendlyConflictMessage, type AlignPlan } from '../../lib/editor/audioAlign';
   import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
   import {
     formatRangeLabel,
@@ -791,7 +791,8 @@
 
     if (resp.outcome.Rejected) {
       openConflictModal('Rejected', resp.outcome.Rejected.diagnostics);
-      statusBanner = `거부: ${resp.outcome.Rejected.diagnostics[0]?.diagnostic.primary_code ?? 'CONFLICT'} (6종 상태 불변)`;
+      const diag = resp.outcome.Rejected.diagnostics[0];
+      statusBanner = `거부: ${diag ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail) : 'CONFLICT'} (6종 상태 불변)`;
       return;
     }
     if (resp.outcome.ReviewPending) {
@@ -1322,7 +1323,12 @@
           resp.outcome_kind === 'ReviewPending' ? 'ReviewPending' : 'Rejected',
           resp.diagnostics
         );
-        statusBanner = `${resp.outcome_kind}: ${resp.conflict_code ?? 'CONFLICT'} (6종 상태 불변)`;
+        const diag = resp.diagnostics[0];
+        statusBanner = `${resp.outcome_kind}: ${
+          diag
+            ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail)
+            : resp.conflict_code ?? 'CONFLICT'
+        } (6종 상태 불변)`;
       }
     } catch (err) {
       statusBanner = err instanceof Error ? err.message : '후보 적용 실패';

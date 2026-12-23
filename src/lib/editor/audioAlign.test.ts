@@ -57,4 +57,23 @@ describe('friendlyConflictMessage UI-UX coverage', () => {
     expect(short).toContain('짧');
     expect(short).not.toContain('CONFLICT_SOURCE_SHORTAGE');
   });
+  it('adds concrete asset/shortage/lock details when diagnostics provide them', () => {
+    const msg = friendlyConflictMessage('CONFLICT_SOURCE_SHORTAGE', {
+      at_time: { num: 300, timebase: 30, rate_den: 1 },
+      boundary_time: null,
+      violated_lock_ids: [],
+      affected_ranges: [],
+      asset_id: 'ast_short',
+      anchor_id: null,
+      sync_policy: null,
+      shortage_frames: 12,
+      shift_frames: null,
+      first_displaced_lock_boundary: null,
+      suggested_resolutions: ['ALT_TAKE:ast_long'],
+    });
+    expect(msg).toContain('ast_short');
+    expect(msg).toContain('12프레임 부족');
+    expect(msg).toContain('300f');
+    expect(msg).toContain('ALT_TAKE:ast_long');
+  });
 });

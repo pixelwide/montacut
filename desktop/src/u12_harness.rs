@@ -2211,8 +2211,8 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
                     ManualCommand::TrimEdge {
                         clip_id: cid,
                         edge: ClipEdge::End,
-                        new_time: RationalTime::new(target_c.tl_range.end.num + 15, 30, 1),
-                        ripple: true,
+                        new_time: RationalTime::new(target_c.tl_range.end.num - 10, 30, 1),
+                        ripple: false,
                     },
                     false,
                 )

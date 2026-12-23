@@ -117,7 +117,7 @@ impl LockEngine {
             });
         }
 
-        if let Some(diag) = check_speed_and_output_and_gaps(before, after, impact, fps, is_range_op)? {
+        if let Some(diag) = check_speed_and_output_and_gaps(before, after, impact, fps, is_range_op, is_manual)? {
             return Ok(LockEvalDecision::Reject {
                 diagnostics: vec![diag],
             });
@@ -331,6 +331,21 @@ fn check_locks_and_boundaries(
                 .then(a.target_lock_id.cmp(&b.target_lock_id))
         });
         for intr in &sorted {
+            if is_manual
+                && let Some(l) = before
+                    .lock_table
+                    .iter()
+                    .find(|l| l.lock_id == intr.target_lock_id)
+            {
+                let direct_scoped = !l.scope.clip_ids.is_empty()
+                    && l.scope
+                        .clip_ids
+                        .iter()
+                        .all(|cid| direct_set.contains(cid.as_str()));
+                if l.lock_code != LockCode::L05 && direct_scoped {
+                    continue;
+                }
+            }
             violated_lock_ids.insert(intr.target_lock_id.clone());
             if boundary_intrusion_time.is_none() {
                 boundary_intrusion_time = Some(intr.boundary_time);
@@ -342,6 +357,12 @@ fn check_locks_and_boundaries(
     // 2. Check each lock entry
     for lock in &before.lock_table {
         let mut this_lock_violated = false;
+        let direct_scoped = !lock.scope.clip_ids.is_empty()
+            && lock
+                .scope
+                .clip_ids
+                .iter()
+                .all(|cid| direct_set.contains(cid.as_str()));
         // A manual split is lossless when it keeps the original scoped clip id
         // (left piece). Locks stay attached to that id and are refreshed below.
         let split_preserves_scoped_clips = is_manual
@@ -352,6 +373,10 @@ fn check_locks_and_boundaries(
                 .clip_ids
                 .iter()
                 .all(|cid| after_clips.contains_key(cid.as_str()));
+        let direct_lock_allowed = is_manual
+            && lock.lock_code != LockCode::L05
+            && direct_scoped
+            && !(is_split_op && !split_preserves_scoped_clips);
 
         // Check scoped clips
         for cid in &lock.scope.clip_ids {
@@ -359,8 +384,14 @@ fn check_locks_and_boundaries(
             let a_clip = after_clips.get(cid.as_str()).copied();
             match (b_clip, a_clip) {
                 (Some(_), None) => {
-                    // Clip disappeared: split, overwrite replacement, or delete
-                    if is_delete_op
+                    // Clip disappeared: split, overwrite replacement, or delete.
+                    // A direct human edit of a non-LOCK-05 locked clip refreshes
+                    // (or removes) its lock instead of blocking the edit.
+                    if direct_lock_allowed {
+                        if !directly_edited_lock_ids.contains(&lock.lock_id) {
+                            directly_edited_lock_ids.push(lock.lock_id.clone());
+                        }
+                    } else if is_delete_op
                         || (is_split_op && !split_preserves_scoped_clips)
                         || lock.constraints.preserve_clip_id
                         || lock.strength == LockStrength::HardLock
@@ -385,7 +416,8 @@ fn check_locks_and_boundaries(
                         && lock.strength == LockStrength::AiGuard
                         && direct_set.contains(cid.as_str())
                         && lock.lock_code != LockCode::L05;
-                    if is_direct_split {
+                    let is_direct_locked_edit = direct_lock_allowed && !is_delete_op;
+                    if is_direct_split || is_direct_locked_edit {
                         if !directly_edited_lock_ids.contains(&lock.lock_id) {
                             directly_edited_lock_ids.push(lock.lock_id.clone());
                         }
@@ -426,6 +458,48 @@ fn check_locks_and_boundaries(
                 continue;
             }
             if let Some(inter) = lock.scope.tl_range.intersect(range)? {
+                // A manual edit that leaves every clip scoped by this lock
+                // untouched (e.g. dropping onto an auto-added track over a
+                // protected range) does not violate the lock.
+                if is_manual
+                    && !lock.scope.clip_ids.is_empty()
+                    && lock
+                        .scope
+                        .clip_ids
+                        .iter()
+                        .all(|cid| before_clips.get(cid.as_str()) == after_clips.get(cid.as_str()))
+                {
+                    // Only clip-bound locks (scope range equals the scoped
+                    // clips' span) are satisfied by untouched clips. Custom
+                    // range locks such as a phoneme-edge guard still apply.
+                    let mut span: Option<(RationalTime, RationalTime)> = None;
+                    for cid in &lock.scope.clip_ids {
+                        if let Some(c) = before_clips.get(cid.as_str()) {
+                            span = Some(match span {
+                                None => (c.tl_range.start, c.tl_range.end),
+                                Some((s, e)) => (
+                                    if c.tl_range.start.cmp_time(&s)? == Ordering::Less {
+                                        c.tl_range.start
+                                    } else {
+                                        s
+                                    },
+                                    if c.tl_range.end.cmp_time(&e)? == Ordering::Greater {
+                                        c.tl_range.end
+                                    } else {
+                                        e
+                                    },
+                                ),
+                            });
+                        }
+                    }
+                    let clip_bound = span.is_some_and(|(s, e)| {
+                        s.cmp_time(&lock.scope.tl_range.start) == Ok(Ordering::Equal)
+                            && e.cmp_time(&lock.scope.tl_range.end) == Ok(Ordering::Equal)
+                    });
+                    if clip_bound {
+                        continue;
+                    }
+                }
                 let allowed_direct_split =
                     is_manual && is_split_op && !is_delete_op && split_preserves_scoped_clips;
                 let allowed_direct_ai = is_manual
@@ -438,8 +512,9 @@ fn check_locks_and_boundaries(
                         .clip_ids
                         .iter()
                         .all(|cid| direct_set.contains(cid.as_str()));
+                let allowed_direct_lock = direct_lock_allowed;
 
-                if !allowed_direct_split && !allowed_direct_ai {
+                if !allowed_direct_split && !allowed_direct_ai && !allowed_direct_lock {
                     this_lock_violated = true;
                     has_hard_or_direct_lock_violation = true;
                     affected_ranges.push(inter);
@@ -448,12 +523,14 @@ fn check_locks_and_boundaries(
                     }
                 }
                 // Detect boundary crossing: range strictly straddles an edge time in `lock.scope.edge_times`
-                for et in &lock.scope.edge_times {
-                    if range.start.cmp_time(et)? == Ordering::Less
-                        && et.cmp_time(&range.end)? == Ordering::Less
-                    {
-                        boundary_intrusion_time = Some(*et);
-                        boundary_at_time = Some(range.start);
+                if !allowed_direct_lock {
+                    for et in &lock.scope.edge_times {
+                        if range.start.cmp_time(et)? == Ordering::Less
+                            && et.cmp_time(&range.end)? == Ordering::Less
+                        {
+                            boundary_intrusion_time = Some(*et);
+                            boundary_at_time = Some(range.start);
+                        }
                     }
                 }
             }
@@ -463,6 +540,11 @@ fn check_locks_and_boundaries(
         if lock.lock_code == LockCode::L02
             && lock.constraints.sync_policy == Some(SyncPolicy::PinnedFixed0f)
         {
+            if direct_lock_allowed {
+                if !directly_edited_lock_ids.contains(&lock.lock_id) {
+                    directly_edited_lock_ids.push(lock.lock_id.clone());
+                }
+            } else {
             for anchor_id in &lock.constraints.anchor_ids {
                 if let Some(anchor) = after
                     .timeline
@@ -504,6 +586,7 @@ fn check_locks_and_boundaries(
                         }
                     }
                 }
+            }
             }
         }
 
@@ -999,6 +1082,7 @@ fn check_speed_and_output_and_gaps(
     impact: &ImpactPlan,
     fps: Fps,
     is_range_op: bool,
+    is_manual: bool,
 ) -> Result<Option<DiagnosticEnvelope>, CoreError> {
     let seq = &after.timeline.sequence;
 
@@ -1023,7 +1107,7 @@ fn check_speed_and_output_and_gaps(
     // with CONFLICT_GUIDE_AUDIO_LEAK.
 
     // Reverse ripple check (range delete/speed ops may compact or open gaps explicitly)
-    if !is_range_op && impact.ripple_shifts.iter().any(|s| s.shift_frames < 0) {
+    if !is_range_op && !is_manual && impact.ripple_shifts.iter().any(|s| s.shift_frames < 0) {
         let mut d = empty_detail();
         d.at_time = impact
             .ripple_shifts
@@ -1066,7 +1150,7 @@ fn check_speed_and_output_and_gaps(
         matches!((b, a), (Some(b), Some(a)) if b.track_id != a.track_id)
     });
     for t in &after.timeline.tracks {
-        if is_range_op || t.kind != TrackKind::VideoPrimary {
+        if is_range_op || is_manual || t.kind != TrackKind::VideoPrimary {
             continue;
         }
         let require_full_coverage = !cross_track_moved

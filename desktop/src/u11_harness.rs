@@ -449,9 +449,9 @@ pub fn run_shorts_s0_s2_and_negatives(
             &s2_project,
             None,
             ManualCommand::TrimEdge {
-                clip_id: "clp_dialogue".into(),
+                clip_id: "clp_speaker".into(),
                 edge: ClipEdge::End,
-                new_time: RationalTime::frames(165, 30),
+                new_time: RationalTime::frames(170, 30),
                 ripple: false,
             },
             "LOCK-05 preserves min 30f pause [150, 180)",

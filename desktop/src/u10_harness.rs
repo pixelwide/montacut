@@ -1426,18 +1426,30 @@ pub fn run_u10_review_e2e(
         let h0 = s.four_state_hashes().map_err(|e| e.to_string())?;
         let undo0 = s.undo_stack().to_vec();
         let redo0 = s.redo_stack().to_vec();
+        // A transition bleed into the protected boundary still rejects without mutating state.
         let conflict_out = s
-            .execute_keyboard(KeyboardIntent::NudgeTrimEdge {
-                clip_id: "clp_expr_F".into(),
-                edge: ClipEdge::End,
-                delta_frames: -2,
-                ripple: false,
+            .execute_manual(ManualCommand::SetClipAttachment {
+                clip_id: "clp_dance_D_R".into(),
+                transition_in: Some(montacut_ir::model::Transition {
+                    kind: montacut_ir::model::TransitionKind::Dissolve,
+                    duration: RationalTime::new(2, 30, 1),
+                    spans_adjacent_frames: 1,
+                    approved: true,
+                }),
+                transition_out: None,
+                l_cut_offset: None,
+                audio_tail_range: None,
+                speed_ramp: None,
+                audio_muted: None,
             })
             .map_err(|e| e.to_string())?;
         let conflict_rejected = matches!(
             conflict_out,
             CommandOutcome::Rejected { ref diagnostics, .. }
-            if diagnostics.iter().any(|d| d.diagnostic.primary_code == ConflictCode::LockViolation)
+            if diagnostics.iter().any(|d| {
+                d.diagnostic.primary_code == ConflictCode::BoundaryIntrusion
+                    || d.diagnostic.primary_code == ConflictCode::LockViolation
+            })
         );
         // View/dialog open/close/selection/focus intents do not alter 6-state hashes/stacks
         let _ = s.apply_view_intent(SessionViewIntent::SetTimelineFocus(false));

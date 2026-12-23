@@ -50,7 +50,9 @@
         <span class="immutable-badge" title="6종 상태 불변 · rev/hash 변경 0">변경 없음</span>
       </header>
 
-      <div class="conflict-summary">{friendlyConflictMessage(summary.primaryCode)}</div>
+      <div class="conflict-summary">
+        {friendlyConflictMessage(summary.primaryCode, diagnostics[0]?.detail)}
+      </div>
 
       <div class="diag-list">
         {#each diagnostics as env, i (i)}
@@ -63,6 +65,24 @@
               <div class="diag-row">
                 <span>연관 코드</span>
                 <code>{env.diagnostic.secondary_codes.join(', ')}</code>
+              </div>
+            {/if}
+            {#if env.detail.asset_id}
+              <div class="diag-row">
+                <span>대상 소재</span>
+                <code>{env.detail.asset_id}</code>
+              </div>
+            {/if}
+            {#if env.detail.at_time}
+              <div class="diag-row">
+                <span>위치</span>
+                <code>{env.detail.at_time.num}f</code>
+              </div>
+            {/if}
+            {#if env.detail.shortage_frames !== null}
+              <div class="diag-row">
+                <span>부족한 길이</span>
+                <code>{env.detail.shortage_frames}f</code>
               </div>
             {/if}
             {#if env.diagnostic.signed_drift_frames !== null}

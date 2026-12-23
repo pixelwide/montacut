@@ -43,29 +43,42 @@ fn drag_move_clip_reorders_contiguous_track() {
 }
 
 #[test]
-fn drag_move_hard_locked_clip_is_rejected() {
+fn drag_move_hard_locked_clip_commits_and_refreshes_lock() {
     let project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
     let fps = project.timeline.sequence.fps;
     let mut session = Session::new(project);
-    // clp_expr_F [240,300) is HARD_LOCK; moving it must be rejected and
-    // leave the timeline untouched.
+    // clp_expr_F [240,300) is HARD_LOCK; a direct human move commits and the
+    // lock scope follows the clip instead of blocking with a modal.
     let outcome = session
         .execute_pointer(PointerIntent::DragMoveClip {
             clip_id: "clp_expr_F".into(),
             target_time: montacut_ir::time::RationalTime::frames(600, fps.num),
-                target_track_id: None,
+            target_track_id: None,
             snap_targets: vec![],
         })
         .unwrap();
     assert!(
-        matches!(outcome, CommandOutcome::Rejected { .. }),
-        "locked move must reject: {outcome:?}"
+        matches!(outcome, CommandOutcome::Committed { .. }),
+        "direct locked move must commit: {outcome:?}"
     );
-    assert_eq!(clip_start(&session, "clp_expr_F"), 240);
+    let moved = session
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_expr_F")
+        .unwrap();
+    let lock = session
+        .project()
+        .lock_table
+        .iter()
+        .find(|l| l.lock_id == "lck_expr_F")
+        .unwrap();
+    assert_eq!(lock.scope.tl_range, moved.tl_range);
 }
 
 #[test]
-fn drag_move_negative_start_is_rejected() {
+fn drag_move_negative_start_clamps_to_zero() {
     let project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
     let fps = project.timeline.sequence.fps;
     let mut session = Session::new(project);
@@ -73,12 +86,15 @@ fn drag_move_negative_start_is_rejected() {
         .execute_pointer(PointerIntent::DragMoveClip {
             clip_id: "clp_dance_D".into(),
             target_time: montacut_ir::time::RationalTime::frames(-30, fps.num),
-                target_track_id: None,
+            target_track_id: None,
             snap_targets: vec![],
         })
         .unwrap();
-    assert!(matches!(outcome, CommandOutcome::Rejected { .. }));
-    assert_eq!(clip_start(&session, "clp_dance_D"), 300);
+    assert!(
+        matches!(outcome, CommandOutcome::Committed { .. }),
+        "negative drag clamps to 0 instead of blocking: {outcome:?}"
+    );
+    assert_eq!(clip_start(&session, "clp_dance_D"), 0);
 }
 
 #[test]

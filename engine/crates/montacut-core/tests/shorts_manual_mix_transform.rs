@@ -250,12 +250,12 @@ fn shorts_lock05_four_negative_guards() {
         .unwrap();
     expect_rejected(r2, None, "LOCK-05 lck_dialogue_end trim");
 
-    // 3. lck_pause (150..180, min_gap_frames 30): extending dialogue past 150 breaks 30f pause
+    // 3. lck_pause (150..180, min_gap_frames 30): trimming speaker below 180 breaks the pause guard
     let r3 = session
         .execute_manual(ManualCommand::TrimEdge {
-            clip_id: "clp_dialogue".into(),
+            clip_id: "clp_speaker".into(),
             edge: ClipEdge::End,
-            new_time: frames_t(165),
+            new_time: frames_t(170),
             ripple: false,
         })
         .unwrap();
