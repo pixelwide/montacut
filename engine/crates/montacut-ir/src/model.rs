@@ -309,6 +309,10 @@ pub struct ClipOrigin {
     pub split_from_clip_id: Option<Id>,
 }
 
+fn default_clip_enabled() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Clip {
@@ -323,6 +327,10 @@ pub struct Clip {
     pub speed_approved: bool,
     pub freeze_pad_frames: u32,
     pub freeze_pad_approved: bool,
+    /// When false, the clip is kept on the timeline but excluded from preview,
+    /// audio mix, and MP4 export. Missing in older 0.2.1 files defaults to true.
+    #[serde(default = "default_clip_enabled")]
+    pub enabled: bool,
     pub transform: Transform,
     pub audio_link: AudioLink,
     pub sync_parent: SyncParent,

@@ -77,6 +77,7 @@ function clipProps(c: Clip): Obj {
   return {
     speed: `${c.speed.num}/${c.speed.den}`,
     freeze_pad_frames: c.freeze_pad_frames,
+    enabled: c.enabled,
     transform: Clip.fields.transform.encode(c.transform) as Json,
     audio_muted: c.audio_link.muted,
     audio_gain_milli_db: c.audio_link.gain_milli_db,

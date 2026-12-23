@@ -340,6 +340,7 @@ fn make_htp_clip(
         speed_approved: true,
         freeze_pad_frames: 0,
         freeze_pad_approved: true,
+        enabled: true,
         transform: Transform::identity(),
         audio_link: AudioLink {
             linked_audio_clip_id: None,

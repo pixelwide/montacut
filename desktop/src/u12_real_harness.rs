@@ -265,6 +265,7 @@ fn make_clip(
         speed_approved: false,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         transform: Transform::identity(),
         audio_link: AudioLink {
             linked_audio_clip_id: None,

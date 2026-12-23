@@ -67,6 +67,7 @@ fn clip_props(c: &Clip) -> Result<Value, CanonError> {
     Ok(json!({
         "speed": format!("{}/{}", c.speed.num, c.speed.den),
         "freeze_pad_frames": c.freeze_pad_frames,
+        "enabled": c.enabled,
         "transform": to_value(&c.transform)?,
         "audio_muted": c.audio_link.muted,
         "audio_gain_milli_db": c.audio_link.gain_milli_db,
@@ -208,6 +209,9 @@ pub fn video_source_frame(
         rate_den: seq.fps.den,
     };
     for c in p.timeline.clips.iter().filter(|c| c.track_id == track_id) {
+        if !c.enabled {
+            continue;
+        }
         if c.tl_range.contains(&t)? {
             let offset = t.sub(&c.tl_range.start)?;
             let src_t = c.src_range.start.add(&offset.scale(c.speed)?)?;

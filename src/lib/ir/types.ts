@@ -302,6 +302,7 @@ export const Clip = S.obj({
   speed_approved: S.bool,
   freeze_pad_frames: S.u32,
   freeze_pad_approved: S.bool,
+  enabled: S.withDefault(S.bool, true),
   transform: Transform,
   audio_link: AudioLink,
   sync_parent: SyncParent,

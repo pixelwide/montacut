@@ -11,6 +11,8 @@ describe('shortcut help overlay model', () => {
     expect(entries.find((e) => e.id === 'ACT-13')?.keys).toBe('B');
     expect(entries.find((e) => e.id === 'ACT-18')?.description).toContain('Delete');
     expect(entries.find((e) => e.id === 'HELP-OPEN')?.keys).toContain('Cmd+/');
+    expect(entries.find((e) => e.id === 'ACT-31')?.keys).toBe('V');
+    expect(entries.find((e) => e.id === 'ACT-31')?.description).toContain('비활성화');
     expect(entries.every((e) => e.keys.length > 0)).toBe(true);
   });
 
@@ -64,6 +66,10 @@ describe('shortcut help overlay model', () => {
     expect(first?.label).toBe('Play / Pause');
     expect(first?.description).toBe('Play or pause playback');
     expect(entries.find((e) => e.id === 'HELP-OPEN')?.label).toBe('Open Shortcut Help');
+    expect(entries.find((e) => e.id === 'ACT-31')?.keys).toBe('V');
+    expect(entries.find((e) => e.id === 'ACT-31')?.description).toBe(
+      'Disable or enable the selected clip (V)'
+    );
     const hangul = /[\uac00-\ud7a3]/;
     expect(entries.every((e) => !hangul.test(e.label) && !hangul.test(e.description) && !hangul.test(e.groupLabel))).toBe(
       true

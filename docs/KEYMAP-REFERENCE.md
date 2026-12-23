@@ -2,13 +2,13 @@
 
 > **기준 파일:** `scripts/keymap/presets/fcp.json`, `premiere.json`, `resolve.json`, `capcut.json` (스키마 `montacut.keymap.preset.v1`)
 > **검증 명령:** `node scripts/keymap/validate_keymap_presets.mjs --text`
-> **작성 시점 검증 결과:** 4개 프리셋 모두 유효, 각 37개 명령(핵심 30 + 보조 4 + 고정 A/B 3), 오류 0.
+> **작성 시점 검증 결과:** 4개 프리셋 모두 유효, 각 38개 명령(핵심 31 + 보조 4 + 고정 A/B 3), 오류 0.
 
 ## 구현 상태
 
 | 항목 | 상태 |
 | --- | --- |
-| 4개 프리셋 JSON(37개 동작)과 스키마·중복·예약 키 검증기 | **구현됨** |
+| 4개 프리셋 JSON(38개 동작)과 스키마·중복·예약 키 검증기 | **구현됨** |
 | 앱 내 프리셋 선택·커스텀 캡처·충돌 차단·`montacut.keymap.v1` 저장 | **구현됨** |
 | 실제 조작감(`H-04`), 한글 IME(`H-01`, `M-03`), Windows/Linux 실기 IME·예약 키 | **사람 확인 대기** |
 | Resolve `ACT-16` JSON과 앱 런타임(`F11`) 표기 정합 | **구현됨(정합 완료)** |
@@ -21,7 +21,7 @@
 - `[` `]` `,` `.` `=` `-`는 해당 문자 키, `Arrow*`는 방향키, `Space`/`Escape`/`Backspace`는 이름 키다.
 - 앱은 레이아웃/IME `event.key`가 아니라 물리 `KeyboardEvent.code`로 매칭한다.
 
-## 전체 37개 동작 대조표 (JSON 기준)
+## 전체 38개 동작 대조표 (JSON 기준)
 
 | ID | 분류 | 동작 | Final Cut Pro (`fcp`) | Premiere Pro (`premiere`) | DaVinci Resolve (`resolve`) | CapCut (`capcut`) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@
 | `ACT-09` | playback | 시작점(In) 지정 | `I` | `I` | `I` | `I` |
 | `ACT-10` | playback | 끝점(Out) 지정 | `O` | `O` | `O` | `O` |
 | `ACT-11` | edit | 플레이헤드 분할 | `Cmd+B` | `Cmd+K` | `Cmd+B` | `Cmd+B` |
-| `ACT-12` | tool | 선택 도구 | `A` | `V` | `A` | `A` |
+| `ACT-12` | tool | 선택 도구 | `A` | `A` | `A` | `A` |
 | `ACT-13` | tool | 면도날 도구 | `B` | `C` | `B` | `B` |
 | `ACT-14` | edit | 삽입 편집 (Insert) | `W` | `,` | `F9` | `W` |
 | `ACT-15` | edit | 덮어쓰기 편집 (Overwrite) | `D` | `.` | `F10` | `D` |
@@ -55,6 +55,7 @@
 | `ACT-28` | project | 프로젝트 저장 | `Cmd+S` | `Cmd+S` | `Cmd+S` | `Cmd+S` |
 | `ACT-29` | project | 선택 클립 HARD_LOCK 잠금/해제 | `Cmd+L` | `Cmd+L` | `Cmd+L` | `Cmd+L` |
 | `ACT-30` | marker | 다음 마커 이동 | `M` | `M` | `M` | `M` |
+| `ACT-31` | edit | 선택 클립 비활성화/활성화 | `V` | `V` | `V` | `V` |
 | `AUX-ESC` | auxiliary | 드래그 취소 / 모달 닫기 | `Escape` | `Escape` | `Escape` | `Escape` |
 | `AUX-STEP5L` | auxiliary | 이전 5프레임 | `Shift+ArrowLeft` | `Shift+ArrowLeft` | `Shift+ArrowLeft` | `Shift+ArrowLeft` |
 | `AUX-STEP5R` | auxiliary | 다음 5프레임 | `Shift+ArrowRight` | `Shift+ArrowRight` | `Shift+ArrowRight` | `Shift+ArrowRight` |
@@ -67,9 +68,9 @@
 
 | 프리셋 | `fcp.json`과 다른 바인딩 |
 | --- | --- |
-| `premiere` | `ACT-11` `Cmd+B`→`Cmd+K`, `ACT-12` `A`→`V`, `ACT-13` `B`→`C`, `ACT-14` `W`→`,`, `ACT-15` `D`→`.`, `ACT-23` `N`→`S` |
+| `premiere` | `ACT-11` `Cmd+B`→`Cmd+K`, `ACT-13` `B`→`C`, `ACT-14` `W`→`,`, `ACT-15` `D`→`.`, `ACT-23` `N`→`S` |
 | `resolve` | `ACT-14` `W`→`F9`, `ACT-15` `D`→`F10`, `ACT-16` `Shift+R`→`F11` |
-| `capcut` | 없음 (`fcp.json`과 37개 바인딩 동일) |
+| `capcut` | 없음 (`fcp.json`과 38개 바인딩 동일) |
 
 ## 정합 완료
 

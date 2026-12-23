@@ -858,6 +858,15 @@ pub fn compute_manual_impact(
                 affected_ranges.push((c.track_id.clone(), c.tl_range));
             }
         }
+        ManualCommand::SetClipEnabled { clip_ids, .. } => {
+            for id in clip_ids {
+                direct_clips.push(id.clone());
+                if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == *id) {
+                    tracks.insert(c.track_id.clone());
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                }
+            }
+        }
         ManualCommand::RangeDelete { clip_ids, .. } => {
             for id in clip_ids {
                 direct_clips.push(id.clone());

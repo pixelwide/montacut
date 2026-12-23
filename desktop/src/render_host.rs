@@ -190,6 +190,7 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
     }
 
     let mut asset_candidates: Vec<&montacut_ir::model::MediaAsset> = Vec::new();
+    let mut had_master_clip = false;
     for clip in &project.timeline.clips {
         if !exported_master_tracks.contains(clip.track_id.as_str()) {
             continue;
@@ -199,11 +200,14 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
                 && a.media_kind == MediaKind::Audio
                 && a.role == AssetRole::MasterAudio
         }) {
-            asset_candidates.push(asset);
+            had_master_clip = true;
+            if clip.enabled {
+                asset_candidates.push(asset);
+            }
         }
     }
 
-    if asset_candidates.is_empty() {
+    if asset_candidates.is_empty() && !had_master_clip {
         for asset in &project.assets {
             if asset.media_kind == MediaKind::Audio && asset.role == AssetRole::MasterAudio {
                 asset_candidates.push(asset);
@@ -269,6 +273,9 @@ fn project_has_preview_guide(project: &Project) -> bool {
         .map(|t| (t.track_id.as_str(), t))
         .collect();
     project.timeline.clips.iter().any(|clip| {
+        if !clip.enabled {
+            return false;
+        }
         let Some(track) = tracks.get(clip.track_id.as_str()) else {
             return false;
         };
@@ -592,7 +599,7 @@ fn clip_produces_preview_audio(
     clip: &montacut_ir::model::Clip,
     asset: &montacut_ir::model::MediaAsset,
 ) -> bool {
-    if track.muted || track.kind == TrackKind::Subtitle {
+    if !clip.enabled || track.muted || track.kind == TrackKind::Subtitle {
         return false;
     }
     if !(track.kind.is_guide_audio() || track.export_enabled) {
@@ -1904,6 +1911,7 @@ mod tests {
             speed_approved: true,
             freeze_pad_frames: 0,
             freeze_pad_approved: false,
+            enabled: true,
             transform: montacut_ir::model::Transform::identity(),
             audio_link: montacut_ir::model::AudioLink {
                 linked_audio_clip_id: None,
@@ -2135,6 +2143,7 @@ mod tests {
             speed_approved: true,
             freeze_pad_frames: 0,
             freeze_pad_approved: false,
+            enabled: true,
             transform: montacut_ir::model::Transform::identity(),
             audio_link: montacut_ir::model::AudioLink {
                 linked_audio_clip_id: None,
@@ -2189,6 +2198,7 @@ mod tests {
             speed_approved: true,
             freeze_pad_frames: 0,
             freeze_pad_approved: false,
+            enabled: true,
             transform: montacut_ir::model::Transform::identity(),
             audio_link: montacut_ir::model::AudioLink {
                 linked_audio_clip_id: None,
@@ -2493,6 +2503,27 @@ printf 'RGB'\n",
         let bytes = run_ffmpeg_frame_extract(&fake, Path::new("/tmp/input.mp4"), "scale=1:1")
             .expect("legacy fallback should succeed");
         assert_eq!(bytes, b"RGB");
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn disabled_clip_is_excluded_from_preview_audio_mix() {
+        let (mut proj, base) = test_project_for_audio_and_cuts();
+        let media = base.join("media");
+        let cache = base.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        write_test_tone_wav(&media.join("audio/original_30s.wav"), 440.0, 2.0);
+        // Master-only project: enabling plays master, disabling removes it completely.
+        proj.timeline.clips.retain(|c| c.clip_id == "c_master");
+        assert!(resolve_preview_audio_pcm(&proj, Some(&media), &cache).is_some());
+        proj.timeline
+            .clips
+            .iter_mut()
+            .find(|c| c.clip_id == "c_master")
+            .unwrap()
+            .enabled = false;
+        assert!(resolve_preview_audio_pcm(&proj, Some(&media), &cache).is_none());
+        assert!(resolve_preview_audio_wav(&proj, Some(&media), &cache).is_none());
         let _ = std::fs::remove_dir_all(&base);
     }
 }

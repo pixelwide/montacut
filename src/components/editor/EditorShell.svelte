@@ -1637,6 +1637,23 @@
       case 'ACT-30':
         jumpMarker(true);
         return;
+      case 'ACT-31': {
+        const selectedIds = boot.view_state.selected_clip_ids;
+        const selectedClips = boot.project.timeline.clips.filter((c) =>
+          selectedIds.includes(c.clip_id)
+        );
+        const fallback = selectedClips.length === 0 ? selectedOrFirstClip() : null;
+        const targets = selectedClips.length > 0 ? selectedClips : fallback ? [fallback] : [];
+        if (targets.length === 0) return;
+        const ids = targets.map((c) => c.clip_id);
+        const allEnabled = targets.every((c) => c.enabled !== false);
+        const nextEnabled = !allEnabled;
+        await runCommand({ SetClipEnabled: { clip_ids: ids, enabled: nextEnabled } });
+        statusBanner = nextEnabled
+          ? `클립 ${ids.length}개 활성화`
+          : `클립 ${ids.length}개 비활성화`;
+        return;
+      }
       case 'AUX-PREVMARKER':
         jumpMarker(false);
         return;

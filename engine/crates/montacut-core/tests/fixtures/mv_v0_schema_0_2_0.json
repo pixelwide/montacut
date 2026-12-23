@@ -407,28 +407,28 @@
     "as_of_rev": 0,
     "entries": [
       {
-        "frame_fingerprint": "sha256:f36c21aea89efba4941e09409cb62e11165639b3cc6335eeb598a8fd9416275d",
+        "frame_fingerprint": "sha256:eafae25602dbe6e7a4e50f9a90967bde847a7be770fa266f37eafe70a0404948",
         "lock_id": "lck_expr_F",
         "origin_case": "MV-R0",
         "since_rev": 0,
         "strength": "HARD_LOCK"
       },
       {
-        "frame_fingerprint": "sha256:f36c21aea89efba4941e09409cb62e11165639b3cc6335eeb598a8fd9416275d",
+        "frame_fingerprint": "sha256:eafae25602dbe6e7a4e50f9a90967bde847a7be770fa266f37eafe70a0404948",
         "lock_id": "lck_expr_edges",
         "origin_case": "MV-R0",
         "since_rev": 0,
         "strength": "HARD_LOCK"
       },
       {
-        "frame_fingerprint": "sha256:e0a55a42be53711f24279f8c87b0c065c7a3865e4f23de0282b9a437690dba72",
+        "frame_fingerprint": "sha256:9846f85ca0d2ded79e64d72e1f1d2c22aa3387dab8ac8364ce33d9005b9c5cf3",
         "lock_id": "lck_master_audio",
         "origin_case": "MV-R0",
         "since_rev": 0,
         "strength": "HARD_LOCK"
       },
       {
-        "frame_fingerprint": "sha256:3111de8aac3974170d485d92442dc78544ab6ee7aa4109af0e4583473b294203",
+        "frame_fingerprint": "sha256:b68c20570182ccc7aaa6dcfce2aa97726052fbe057334c3df4d6164ce2adb284",
         "lock_id": "lck_vocal_S",
         "origin_case": "MV-R0",
         "since_rev": 0,

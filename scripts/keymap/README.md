@@ -34,7 +34,7 @@ node scripts/keymap/validate_keymap_presets.mjs [presetsDirOrFile] [--json|--tex
 - Command ids follow `GROUP-NAME` (for example `ACT-01`, `AUX-ESC`, `REV-ORIG`).
 - Key combos use `+`-joined modifiers (`Cmd`, `Ctrl`, `Alt`, `Shift`) followed by a key name or single character.
 - Allowed categories: `playback`, `edit`, `view`, `marker`, `tool`, `project`, `review`, `auxiliary`.
-- Required commands: `ACT-01`..`ACT-30`, `AUX-ESC`, `AUX-STEP5L`, `AUX-STEP5R`, `AUX-PREVMARKER`, `REV-ORIG`, `REV-A`, `REV-B`.
+- Required commands: `ACT-01`..`ACT-31`, `AUX-ESC`, `AUX-STEP5L`, `AUX-STEP5R`, `AUX-PREVMARKER`, `REV-ORIG`, `REV-A`, `REV-B`.
 
 ## Validation codes
 
@@ -54,7 +54,7 @@ node scripts/keymap/validate_keymap_presets.mjs [presetsDirOrFile] [--json|--tex
 
 ## Shipped sample presets
 
-`presets/fcp.json`, `presets/premiere.json`, `presets/resolve.json`, and `presets/capcut.json` each define 37 commands (30 core + 4 auxiliary + 3 review), aligned with `docs/KEYMAP-UX-SPEC.md`.
+`presets/fcp.json`, `presets/premiere.json`, `presets/resolve.json`, and `presets/capcut.json` each define 38 commands (31 core + 4 auxiliary + 3 review), aligned with `docs/KEYMAP-UX-SPEC.md`.
 
 ## Tests
 

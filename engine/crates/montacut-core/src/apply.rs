@@ -516,6 +516,7 @@ pub fn apply_bundles_on_clone(
                             && intent.allowed_properties.iter().any(|p| p == "speed"),
                         freeze_pad_frames: 0,
                         freeze_pad_approved: false,
+                        enabled: true,
                         transform: Transform::identity(),
                         audio_link: AudioLink {
                             linked_audio_clip_id: None,

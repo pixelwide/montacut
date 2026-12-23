@@ -67,6 +67,7 @@ fn mk_audio_clip(clip_id: &str, track_id: &str, asset: &MediaAsset) -> Clip {
         speed_approved: true,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         transform: Transform::identity(),
         audio_link: AudioLink {
             linked_audio_clip_id: None,
@@ -103,6 +104,7 @@ fn mk_video_clip(clip_id: &str, track_id: &str, asset: &MediaAsset) -> Clip {
         speed_approved: true,
         freeze_pad_frames: 0,
         freeze_pad_approved: false,
+        enabled: true,
         transform: Transform::identity(),
         audio_link: AudioLink {
             linked_audio_clip_id: None,
