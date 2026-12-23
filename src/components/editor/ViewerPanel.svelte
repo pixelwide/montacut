@@ -231,6 +231,9 @@
           class:playing={opts.playing}
           aria-label={tip(actionId, fallback)}
           data-tip={tip(actionId, fallback)}
+          data-testid={actionId === 'ACT-01' ? 'transport-play-btn' : `transport-${actionId}`}
+          data-play-icon={actionId === 'ACT-01' ? (isPlaying ? 'pause' : 'play') : undefined}
+          data-playing={actionId === 'ACT-01' ? String(isPlaying) : undefined}
           onclick={handler}
         >
           <EditorIcon name={icon} size={opts.primary ? 20 : 18} />
@@ -257,10 +260,10 @@
       </span>
     </div>
 
-    <div class="overlay-toggles">
-      <label><input type="checkbox" checked={showSafeArea} onchange={() => onToggleOverlay('safe')} /> 90% Safe</label>
-      <label><input type="checkbox" checked={showTimecode} onchange={() => onToggleOverlay('tc')} /> Timecode</label>
-      <label><input type="checkbox" checked={showSubtitles} onchange={() => onToggleOverlay('sub')} /> 자막</label>
+    <div class="overlay-toggles" data-testid="preview-overlay-toggles">
+      <label><input type="checkbox" data-testid="preview-overlay-safe" checked={showSafeArea} onchange={() => onToggleOverlay('safe')} /> 90% Safe</label>
+      <label><input type="checkbox" data-testid="preview-overlay-tc" checked={showTimecode} onchange={() => onToggleOverlay('tc')} /> Timecode</label>
+      <label><input type="checkbox" data-testid="preview-overlay-sub" checked={showSubtitles} onchange={() => onToggleOverlay('sub')} /> 자막</label>
     </div>
   </div>
 </section>
@@ -271,7 +274,7 @@
     flex-direction: column;
     gap: 6px;
     padding: 8px;
-    background: #101520;
+    background: var(--mc-neutral-900, #101317);
     min-height: 0;
   }
   .viewer-topbar,
@@ -296,32 +299,33 @@
     font-size: 11px;
     padding: 2px 7px;
     border-radius: 5px;
-    background: #1d2638;
-    color: #cbd5e1;
+    background: var(--mc-neutral-800, #1b2027);
+    border: 1px solid var(--mc-border, #2e3641);
+    color: var(--mc-text, #e9edf2);
   }
   .badge.tc {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: #93c5fd;
+    color: var(--mc-text-muted, #9aa5b1);
   }
   .ab-bar {
-    background: #151c2a;
-    border: 1px solid #263246;
-    border-radius: 6px;
+    background: var(--mc-neutral-850, #15191e);
+    border: 1px solid var(--mc-border, #2e3641);
+    border-radius: var(--mc-radius-sm, 6px);
     padding: 4px 8px;
   }
   .ab-btn {
-    background: #1e293b;
-    color: #cbd5e1;
-    border: 1px solid #334155;
-    border-radius: 5px;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: var(--mc-radius-sm, 6px);
     padding: 3px 8px;
     font-size: 11px;
     cursor: pointer;
   }
   .ab-btn.active {
-    background: #78350f;
-    border-color: #f59e0b;
-    color: #fef3c7;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .ab-btn:disabled {
     opacity: 0.45;
@@ -331,14 +335,14 @@
     font-size: 10px;
     padding: 2px 7px;
     border-radius: 999px;
-    background: #172554;
-    color: #93c5fd;
-    border: 1px solid #2563eb;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    border: 1px solid var(--mc-border-strong, #3d4856);
   }
   .ab-badge.warn {
-    background: #451a03;
-    color: #fde68a;
-    border-color: #d97706;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    color: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
   }
   .stage-box {
     flex: 1;
@@ -358,12 +362,13 @@
     position: absolute;
     left: 8px;
     bottom: 8px;
-    background: rgba(29, 78, 216, 0.9);
-    color: #fff;
-    border: 1px solid #60a5fa;
+    background: rgba(242, 163, 60, 0.92);
+    color: var(--mc-neutral-950, #0a0c0f);
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
     border-radius: 5px;
     padding: 2px 7px;
     font-size: 10px;
+    font-weight: 700;
     pointer-events: none;
   }
   .detached-active-card {
@@ -376,7 +381,7 @@
   .detached-title {
     font-size: 14px;
     font-weight: 700;
-    color: #60a5fa;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .detached-sub {
     font-size: 12px;
@@ -416,15 +421,15 @@
     aspect-ratio: 9 / 16;
   }
   .badge.shorts {
-    background: #0f3a4a;
-    border-color: #06b6d4;
-    color: #cffafe;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .btn {
-    background: #1f293b;
-    color: #e2e8f0;
-    border: 1px solid #334155;
-    border-radius: 5px;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text, #e9edf2);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: var(--mc-radius-sm, 6px);
     padding: 4px 8px;
     font-size: 11px;
     cursor: pointer;
@@ -438,12 +443,18 @@
     justify-content: center;
   }
   .btn.primary {
-    background: #1d4ed8;
-    border-color: #3b82f6;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
   }
   .btn.playing {
-    background: #0f766e;
-    border-color: #14b8a6;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .btn.primary.playing {
+    background: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
   }
   .transport-btns {
     gap: 10px;
@@ -470,10 +481,10 @@
     border-radius: 999px;
   }
   .icon-btn:hover {
-    background: #2a3852;
+    background: var(--mc-neutral-700, #252c35);
   }
   .icon-btn:focus-visible {
-    outline: 2px solid #60a5fa;
+    outline: 2px solid var(--mc-tungsten-amber, #f2a33c);
     outline-offset: 2px;
   }
   .icon-btn::after {

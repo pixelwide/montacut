@@ -31,5 +31,5 @@
   .ai-live { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
   .ai-cursor { position: absolute; display: flex; align-items: center; gap: 3px; transform: translate(-2px,-2px); transition: left .9s ease, top .9s ease; }
   .ai-cursor span { background: var(--c); color: #0f172a; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
-  .ai-live-badge { position: absolute; left: 12px; bottom: 12px; background: rgba(15,23,42,.85); color: #e2e8f0; font-size: 11px; padding: 4px 9px; border-radius: 999px; border: 1px solid #38bdf8; }
+  .ai-live-badge { position: absolute; left: 12px; bottom: 12px; background: rgba(15,23,42,.85); color: #e2e8f0; font-size: 11px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--mc-tungsten-amber, #f2a33c); }
 </style>

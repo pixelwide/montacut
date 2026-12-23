@@ -21,6 +21,7 @@
     PreRenderStatusDto,
     RenderJobStatusDto,
   } from '../../lib/editor/types';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
     open: boolean;
@@ -32,6 +33,7 @@
     clips?: JsonClip[];
     subtitleCount?: number;
     range?: { startFrame: number; endFrame: number } | null;
+    language?: Language;
     onClose: () => void;
     onRendered?: (resp: LocalRenderResponse) => void;
     onJumpToDiagnostic?: (frame: number, clipId: string | null) => void;
@@ -47,10 +49,194 @@
     clips = [],
     subtitleCount = 0,
     range = null,
+    language = 'ko',
     onClose,
     onRendered,
     onJumpToDiagnostic,
   }: Props = $props();
+
+  const TEXT = {
+    ko: {
+      title: '로컬 출력',
+      close: '닫기',
+      clipNone: '클립 없음',
+      gateReady: '출력 준비 완료',
+      gateBlocked: '출력 차단',
+      gateReadyNote: '모든 사전 검사를 통과했습니다.',
+      gateEmptyNote: '타임라인에 클립이 없어 출력할 수 없습니다.',
+      moveToProblem: '문제 위치로 이동',
+      noLocationLong: '위치 정보 없음 — 타임라인에서 해당 자산/잠금을 직접 확인하세요',
+      noLocationShort: '위치 정보 없음 —',
+      runningHead: '출력·검증 실행 중…',
+      cancelRequesting: '취소 요청 중…',
+      cancelHint: '취소 버튼으로 중단할 수 있습니다.',
+      rangeShort: '구간',
+      cancelledTitle: '출력이 취소되었습니다.',
+      cancelledBody: '같은 설정으로 다시 실행할 수 있습니다.',
+      failureTitle: '출력 실패',
+      settingsTitle: '출력 설정',
+      settingsSub: '형식 · 비율 · 해상도 · 프레임레이트가 렌더 결과에 그대로 적용됩니다.',
+      estimatePrefix: '예상 약',
+      estimateSuffix: 'MB/분',
+      formatLabel: '파일 형식',
+      formatGif: 'GIF (짧은 구간)',
+      aspectLabel: '화면 비율',
+      aspect169: '16:9 가로',
+      aspect916: '9:16 세로',
+      aspect11: '1:1 정사각',
+      resLabel: '해상도 (긴 변)',
+      fpsLabel: '프레임레이트',
+      fpsProjectSuffix: '(프로젝트)',
+      bitrateLabel: '비트레이트 (Mbps)',
+      folderLabel: '출력 폴더',
+      folderPlaceholder: '기본 renders 디렉터리 사용',
+      selecting: '선택 중…',
+      selectFolder: '폴더 선택',
+      gifNote: 'GIF 계획: 최대 30초 · 960×960 · 50fps · 25MB, 2패스 팔레트 (scripts/gif-export)',
+      advancedTitle: '고급 QA 옵션',
+      advancedHint: '비교 모드 · 프리셋 · 검증 항목',
+      compareModeLabel: '비교 모드',
+      compareSw: '정밀 비교 (SwBitExact · 비트 동일)',
+      compareHw: '하드웨어 가속 비교 (HwDecodeExact)',
+      presetLabel: '인코드 프리셋',
+      presetMedium: '표준 품질 (medium)',
+      presetVeryfast: '빠르게 (veryfast)',
+      presetShorts: '쇼츠 1080×1920 (30fps)',
+      dualVerify: 'A/B 이중 검증',
+      comparePreview: '프리뷰↔출력 컷 경계 대조',
+      verifyReplay: '레시피 재실행 검증',
+      resultKicker: '출력 완료',
+      resultTitle: 'LOCAL RENDER VERIFIED',
+      outputFile: '출력 파일',
+      playing: '재생 중…',
+      play: '재생',
+      opening: '여는 중…',
+      reveal: '폴더 열기',
+      copyPath: '경로 복사',
+      changeSettings: '설정 변경',
+      frames: '프레임',
+      audioSamples: '오디오 샘플',
+      pcmMaxDiff: 'PCM 최대차',
+      abMatch: 'A/B 일치',
+      replayMatch: '리플레이 일치',
+      cutBoundary: '컷 경계',
+      checksTitle: '출력 자동 검사 요약',
+      statusPass: 'PASS',
+      statusFail: 'FAIL',
+      statusHuman: '사람 확인',
+      statusUnknown: '미실행',
+      qaLog: 'QA 상세 로그',
+      blockHintEmpty: '타임라인에 클립이 없어 출력할 수 없습니다.',
+      blockHintBlocked: 'Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.',
+      cancel: '닫기',
+      cancelBusy: '취소 중…',
+      cancelRender: '출력 취소',
+      retry: '다시 시도',
+      rerun: '다시 출력',
+      runExport: '출력 실행',
+      exporting: '출력 중',
+      done: '출력 완료',
+      failed: '출력 실패',
+      cancelled: '출력 취소',
+      noClips: '클립 없음',
+      ready: '출력 준비 완료',
+      blocked: '출력 차단',
+      rangePrefix: '선택 구간 출력:',
+      framesUnit: '프레임',
+    },
+    en: {
+      title: 'Local Export',
+      close: 'Close',
+      clipNone: 'No clips',
+      gateReady: 'Ready to export',
+      gateBlocked: 'Export blocked',
+      gateReadyNote: 'All pre-render checks passed.',
+      gateEmptyNote: 'No clips on the timeline, so export is unavailable.',
+      moveToProblem: 'Jump to problem',
+      noLocationLong: 'No location info — check the asset/lock directly on the timeline',
+      noLocationShort: 'No location info —',
+      runningHead: 'Rendering and verifying…',
+      cancelRequesting: 'Cancelling…',
+      cancelHint: 'You can stop with the cancel button.',
+      rangeShort: 'Range',
+      cancelledTitle: 'Export cancelled.',
+      cancelledBody: 'You can run again with the same settings.',
+      failureTitle: 'Export failed',
+      settingsTitle: 'Export settings',
+      settingsSub: 'Format, aspect, resolution and frame rate are applied to the render.',
+      estimatePrefix: 'Est.',
+      estimateSuffix: 'MB/min',
+      formatLabel: 'File format',
+      formatGif: 'GIF (short range)',
+      aspectLabel: 'Aspect ratio',
+      aspect169: '16:9 Landscape',
+      aspect916: '9:16 Vertical',
+      aspect11: '1:1 Square',
+      resLabel: 'Resolution (long edge)',
+      fpsLabel: 'Frame rate',
+      fpsProjectSuffix: '(project)',
+      bitrateLabel: 'Bitrate (Mbps)',
+      folderLabel: 'Output folder',
+      folderPlaceholder: 'Use default renders directory',
+      selecting: 'Selecting…',
+      selectFolder: 'Choose folder',
+      gifNote: 'GIF plan: max 30s · 960×960 · 50fps · 25MB, 2-pass palette (scripts/gif-export)',
+      advancedTitle: 'Advanced QA options',
+      advancedHint: 'Compare mode · preset · verification',
+      compareModeLabel: 'Compare mode',
+      compareSw: 'Precise compare (SwBitExact · bit exact)',
+      compareHw: 'Hardware accelerated compare (HwDecodeExact)',
+      presetLabel: 'Encode preset',
+      presetMedium: 'Standard quality (medium)',
+      presetVeryfast: 'Fast (veryfast)',
+      presetShorts: 'Shorts 1080×1920 (30fps)',
+      dualVerify: 'A/B dual verification',
+      comparePreview: 'Preview↔output cut boundary compare',
+      verifyReplay: 'Recipe replay verification',
+      resultKicker: 'Export complete',
+      resultTitle: 'LOCAL RENDER VERIFIED',
+      outputFile: 'Output file',
+      playing: 'Playing…',
+      play: 'Play',
+      opening: 'Opening…',
+      reveal: 'Open folder',
+      copyPath: 'Copy path',
+      changeSettings: 'Change settings',
+      frames: 'Frames',
+      audioSamples: 'Audio samples',
+      pcmMaxDiff: 'PCM max diff',
+      abMatch: 'A/B match',
+      replayMatch: 'Replay match',
+      cutBoundary: 'Cut boundary',
+      checksTitle: 'Automatic export checks',
+      statusPass: 'PASS',
+      statusFail: 'FAIL',
+      statusHuman: 'Human check',
+      statusUnknown: 'Not run',
+      qaLog: 'QA detailed log',
+      blockHintEmpty: 'No clips on the timeline, so export is unavailable.',
+      blockHintBlocked: 'Export is disabled while the Pre-Render Gate is blocked.',
+      cancel: 'Close',
+      cancelBusy: 'Cancelling…',
+      cancelRender: 'Cancel export',
+      retry: 'Retry',
+      rerun: 'Export again',
+      runExport: 'Run export',
+      exporting: 'Exporting',
+      done: 'Export complete',
+      failed: 'Export failed',
+      cancelled: 'Export cancelled',
+      noClips: 'No clips',
+      ready: 'Ready to export',
+      blocked: 'Export blocked',
+      rangePrefix: 'Export selected range:',
+      framesUnit: 'frames',
+    },
+  } as const;
+  const T = $derived(language === 'en' ? TEXT.en : TEXT.ko);
+  function tr(ko: string, en: string) {
+    return language === 'en' ? en : ko;
+  }
 
   let compareMode = $state<'sw-bitexact' | 'hw-decode-exact'>('sw-bitexact');
   let preset = $state<UiEncodePreset>('medium');
@@ -188,10 +374,10 @@
       const cancelled = /cancelled|canceled/i.test(data.error ?? '') || (cancelRequested && !data.ok);
       if (cancelled) {
         renderState = 'cancelled';
-        errText = '출력이 취소되었습니다.';
+        errText = tr('출력이 취소되었습니다.', 'Export cancelled.');
       } else if (!data.ok) {
         renderState = 'failure';
-        errText = data.error ?? (data.blocked ? 'Pre-Render Gate 차단됨 (0 bytes)' : '출력 실패');
+        errText = data.error ?? (data.blocked ? tr('Pre-Render Gate 차단됨 (0 bytes)', 'Blocked by Pre-Render Gate (0 bytes)') : tr('출력 실패', 'Export failed'));
       } else {
         renderState = 'success';
         onRendered?.(data);
@@ -199,10 +385,10 @@
     } catch (err) {
       if (cancelRequested) {
         renderState = 'cancelled';
-        errText = '출력이 취소되었습니다.';
+        errText = tr('출력이 취소되었습니다.', 'Export cancelled.');
       } else {
         renderState = 'failure';
-        errText = err instanceof Error ? err.message : '로컬 출력 요청 실패';
+        errText = err instanceof Error ? err.message : tr('로컬 출력 요청 실패', 'Local export request failed');
       }
     } finally {
       clearInterval(timer);
@@ -235,7 +421,7 @@
       const resp = await selectExportFolder(outDir.trim() || defaultOutDir || undefined);
       if (resp.path) outDir = resp.path;
     } catch (err) {
-      actionFeedback = err instanceof Error ? err.message : '폴더 선택 실패';
+      actionFeedback = err instanceof Error ? err.message : tr('폴더 선택 실패', 'Folder selection failed');
     } finally {
       folderBusy = false;
     }
@@ -262,7 +448,7 @@
         el.remove();
       } catch { copied = false; }
     }
-    actionFeedback = copied ? '경로가 복사되었습니다.' : '경로 복사에 실패했습니다.';
+    actionFeedback = copied ? tr('경로가 복사되었습니다.', 'Path copied.') : tr('경로 복사에 실패했습니다.', 'Failed to copy path.');
   }
 
   function changeSettings() {
@@ -288,12 +474,12 @@
     try {
       const out = kind === 'reveal' ? await revealRenderPath(target) : await playRenderPath(target);
       if (out.ok) {
-        actionFeedback = kind === 'reveal' ? '폴더를 열었습니다.' : '출력 파일을 재생했습니다.';
+        actionFeedback = kind === 'reveal' ? tr('폴더를 열었습니다.', 'Folder opened.') : tr('출력 파일을 재생했습니다.', 'Output file playback started.');
       } else {
-        actionFeedback = out.message ?? (kind === 'reveal' ? '폴더 열기 실패' : '재생 실패');
+        actionFeedback = out.message ?? (kind === 'reveal' ? tr('폴더 열기 실패', 'Failed to open folder') : tr('재생 실패', 'Playback failed'));
       }
     } catch (err) {
-      actionFeedback = err instanceof Error ? err.message : '작업 실패';
+      actionFeedback = err instanceof Error ? err.message : tr('작업 실패', 'Action failed');
     } finally {
       actionBusy = null;
     }
@@ -301,18 +487,18 @@
 
   const stateLabel = $derived(
     renderState === 'running'
-      ? '출력 중'
+      ? T.exporting
       : renderState === 'success'
-        ? '출력 완료'
+        ? T.done
         : renderState === 'failure'
-          ? '출력 실패'
+          ? T.failed
           : renderState === 'cancelled'
-            ? '출력 취소'
+            ? T.cancelled
             : !hasClips
-              ? '클립 없음'
+              ? T.noClips
               : preRenderGate.ok
-                ? '출력 준비 완료'
-                : '출력 차단',
+                ? T.ready
+                : T.blocked,
   );
   const stateTone = $derived(
     renderState === 'success'
@@ -347,22 +533,22 @@
         <div class="head-title">
           <span class="eyebrow">LOCAL EXPORT</span>
           <h3 id="export-modal-title">
-            로컬 출력 <span class="modal-sub">{projectId}</span>
+            {T.title} <span class="modal-sub">{projectId}</span>
           </h3>
         </div>
         <div class="head-right">
           <span class="state-badge {stateTone}" data-testid="export-state-badge" data-state={renderState}>
             {stateLabel}
           </span>
-          <button type="button" class="ghost-btn close-btn" onclick={onClose} disabled={running}>닫기</button>
+          <button type="button" class="ghost-btn close-btn" onclick={onClose} disabled={running}>{T.close}</button>
         </div>
       </header>
 
       <div class="modal-body" data-testid="export-modal-body">
         {#if range}
           <div class="range-export-note" data-testid="export-range-note">
-            선택 구간 출력: <strong>F:{range.startFrame} → F:{range.endFrame}</strong>
-            ({range.endFrame - range.startFrame}프레임)
+            {T.rangePrefix} <strong>F:{range.startFrame} → F:{range.endFrame}</strong>
+            ({range.endFrame - range.startFrame}{language === 'en' ? ` ${T.framesUnit}` : T.framesUnit})
           </div>
         {/if}
 
@@ -370,8 +556,8 @@
         <section class="gate-box" class:blocked={!exportReady} data-gate-state={gateState}>
           <div class="gate-title">
             <span class="gate-dot"></span>
-            <strong>{!hasClips ? '클립 없음' : preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}</strong>
-            <span class="gate-note">{!hasClips ? '타임라인에 클립이 없어 출력할 수 없습니다.' : preRenderGate.ok ? '모든 사전 검사를 통과했습니다.' : preRenderGate.note}</span>
+            <strong>{#if language === 'en'}{hasClips ? (preRenderGate.ok ? T.gateReady : T.gateBlocked) : T.clipNone}{:else}{!hasClips ? '클립 없음' : preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}{/if}</strong>
+            <span class="gate-note">{!hasClips ? T.gateEmptyNote : preRenderGate.ok ? T.gateReadyNote : preRenderGate.note}</span>
           </div>
           {#if preRenderGate.diagnostics.length > 0}
             <ul class="diag-list">
@@ -392,11 +578,11 @@
                       data-clip-id={target.clipId ?? ''}
                       onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
                     >
-                      문제 위치로 이동 ({target.label})
+                      {T.moveToProblem} ({target.label})
                     </button>
                   {:else}
                     <span class="diag-no-location" data-testid="diag-no-location">
-                      위치 정보 없음 — {target.label} · 타임라인에서 해당 자산/잠금을 직접 확인하세요
+                      {T.noLocationLong} — {target.label}
                     </span>
                   {/if}
                 </li>
@@ -408,29 +594,29 @@
         {#if renderState === 'running'}
           <section class="progress-box" role="status" data-testid="export-progress">
             <div class="progress-head">
-              <strong>출력·검증 실행 중…</strong>
+              <strong>{T.runningHead}</strong>
               <span class="progress-elapsed">{jobStatus?.elapsed_ms ?? 0}ms</span>
             </div>
             <div class="progress-track"><div class="progress-fill"></div></div>
             <div class="progress-meta">
               {lastSubmittedSummary}
-              {#if range} · 구간 F:{range.startFrame}–F:{range.endFrame}{/if}
-              · {cancelBusy ? '취소 요청 중…' : '취소 버튼으로 중단할 수 있습니다.'}
+              {#if range} · {T.rangeShort} F:{range.startFrame}–F:{range.endFrame}{/if}
+              · {cancelBusy ? T.cancelRequesting : T.cancelHint}
             </div>
           </section>
         {/if}
 
         {#if renderState === 'cancelled'}
           <section class="state-card cancelled" role="status" data-testid="export-cancelled-card">
-            <strong>출력이 취소되었습니다.</strong>
-            <span>같은 설정으로 다시 실행할 수 있습니다.</span>
+            <strong>{T.cancelledTitle}</strong>
+            <span>{T.cancelledBody}</span>
           </section>
         {/if}
 
         {#if renderState === 'failure'}
           <section class="error-box" role="alert" data-testid="export-failure-card">
             <div class="error-head">
-              <strong>출력 실패</strong>
+              <strong>{T.failureTitle}</strong>
               <span>HTTP {httpStatus ?? '-'}{errText ? ` · ${errText}` : ''}</span>
             </div>
             {#if result?.diagnostics && result.diagnostics.length > 0}
@@ -448,11 +634,11 @@
                         data-clip-id={target.clipId ?? ''}
                         onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
                       >
-                        문제 위치로 이동 ({target.label})
+                        {T.moveToProblem} ({target.label})
                       </button>
                     {:else}
                       <span class="diag-no-location" data-testid="diag-no-location">
-                        위치 정보 없음 — {target.label}
+                        {T.noLocationShort} {target.label}
                       </span>
                     {/if}
                   </li>
@@ -465,55 +651,55 @@
         <section class="panel settings-panel">
           <div class="section-head">
             <div>
-              <h4>출력 설정</h4>
-              <p class="section-sub">형식 · 비율 · 해상도 · 프레임레이트가 렌더 결과에 그대로 적용됩니다.</p>
+              <h4>{T.settingsTitle}</h4>
+              <p class="section-sub">{T.settingsSub}</p>
             </div>
             <div class="settings-summary" data-testid="export-settings-summary">
               {exportFormat.toUpperCase()} · {exportDims.width}×{exportDims.height} · {exportFps}fps · {exportBitrate}Mbps
-              <span data-testid="export-size-estimate">예상 약 {((exportBitrate * 60) / 8).toFixed(1)}MB/분</span>
+              <span data-testid="export-size-estimate">{T.estimatePrefix} {((exportBitrate * 60) / 8).toFixed(1)}{T.estimateSuffix}</span>
             </div>
           </div>
 
           <div class="form-grid" data-testid="export-settings">
-            <label><span>파일 형식</span>
+            <label><span>{T.formatLabel}</span>
               <select bind:value={exportFormat} disabled={running}>
-                <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">GIF (짧은 구간)</option>
+                <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">{T.formatGif}</option>
               </select></label>
-            <label><span>화면 비율</span>
+            <label><span>{T.aspectLabel}</span>
               <select bind:value={exportAspect} disabled={running}>
-                <option value="16:9">16:9 가로</option><option value="9:16">9:16 세로</option><option value="1:1">1:1 정사각</option>
+                <option value="16:9">{T.aspect169}</option><option value="9:16">{T.aspect916}</option><option value="1:1">{T.aspect11}</option>
               </select></label>
-            <label><span>해상도 (긴 변)</span>
+            <label><span>{T.resLabel}</span>
               <select bind:value={exportBase} disabled={running}>
                 <option value={3840}>3840 (4K)</option><option value={2560}>2560 (QHD)</option>
                 <option value={1920}>1920 (FHD)</option><option value={1280}>1280 (HD)</option><option value={854}>854</option>
               </select></label>
             <label>
-              <span>프레임레이트 <em class="sync-hint" data-testid="export-fps-project-hint">프로젝트 {projectFpsRounded}fps 연동</em></span>
+              <span>{T.fpsLabel} <em class="sync-hint" data-testid="export-fps-project-hint">{#if language === 'en'}Project {projectFpsRounded}fps sync{:else}프로젝트 {projectFpsRounded}fps 연동{/if}</em></span>
               <select bind:value={exportFps} disabled={running} data-testid="export-fps-select">
                 {#each fpsOptions as fps}
-                  <option value={fps}>{fps}fps{fps === projectFpsRounded ? ' (프로젝트)' : ''}</option>
+                  <option value={fps}>{fps}fps{fps === projectFpsRounded ? ` ${T.fpsProjectSuffix}` : ''}</option>
                 {/each}
               </select>
             </label>
-            <label><span>비트레이트 (Mbps)</span>
+            <label><span>{T.bitrateLabel}</span>
               <input type="number" min="1" max="200" bind:value={exportBitrate} disabled={running} /></label>
             <label class="full-span">
-              <span>출력 폴더</span>
+              <span>{T.folderLabel}</span>
               <div class="folder-row">
-                <input type="text" bind:value={outDir} disabled={running} placeholder="기본 renders 디렉터리 사용" />
+                <input type="text" bind:value={outDir} disabled={running} placeholder={T.folderPlaceholder} />
                 <button
                   type="button"
                   class="secondary-btn"
                   onclick={chooseOutFolder}
                   disabled={running || folderBusy}
                   data-testid="export-folder-select-btn"
-                >{folderBusy ? '선택 중…' : '폴더 선택'}</button>
+                >{folderBusy ? T.selecting : T.selectFolder}</button>
               </div>
             </label>
           </div>
           {#if exportFormat === 'gif'}
-            <div class="gif-note" data-testid="gif-export-note">GIF 계획: 최대 30초 · 960×960 · 50fps · 25MB, 2패스 팔레트 (scripts/gif-export)</div>
+            <div class="gif-note" data-testid="gif-export-note">{T.gifNote}</div>
           {/if}
         </section>
         {/if}
@@ -521,31 +707,31 @@
         {#if renderState !== 'success'}
         <details class="advanced-qa panel" data-testid="export-advanced-qa">
           <summary>
-            <span>고급 QA 옵션</span>
-            <span class="qa-summary-hint">비교 모드 · 프리셋 · 검증 항목</span>
+            <span>{T.advancedTitle}</span>
+            <span class="qa-summary-hint">{T.advancedHint}</span>
           </summary>
           <div class="advanced-body">
             <div class="form-grid qa-grid">
               <label>
-                <span>비교 모드</span>
+                <span>{T.compareModeLabel}</span>
                 <select bind:value={compareMode} disabled={running}>
-                  <option value="sw-bitexact">정밀 비교 (SwBitExact · 비트 동일)</option>
-                  <option value="hw-decode-exact">하드웨어 가속 비교 (HwDecodeExact)</option>
+                  <option value="sw-bitexact">{T.compareSw}</option>
+                  <option value="hw-decode-exact">{T.compareHw}</option>
                 </select>
               </label>
               <label>
-                <span>인코드 프리셋</span>
+                <span>{T.presetLabel}</span>
                 <select bind:value={preset} disabled={running}>
-                  <option value="medium">표준 품질 (medium)</option>
-                  <option value="veryfast">빠르게 (veryfast)</option>
-                  <option value="shorts_1080x1920">쇼츠 1080×1920 (30fps)</option>
+                  <option value="medium">{T.presetMedium}</option>
+                  <option value="veryfast">{T.presetVeryfast}</option>
+                  <option value="shorts_1080x1920">{T.presetShorts}</option>
                 </select>
               </label>
             </div>
             <div class="checks-row">
-              <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> A/B 이중 검증</label>
-              <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> 프리뷰↔출력 컷 경계 대조</label>
-              <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> 레시피 재실행 검증</label>
+              <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> {T.dualVerify}</label>
+              <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> {T.comparePreview}</label>
+              <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> {T.verifyReplay}</label>
             </div>
           </div>
         </details>
@@ -555,8 +741,8 @@
           <section class="result-card ok" data-testid="export-result-card">
             <div class="result-head">
               <div>
-                <span class="result-kicker">출력 완료</span>
-                <strong class="result-title">LOCAL RENDER VERIFIED</strong>
+                <span class="result-kicker">{T.resultKicker}</span>
+                <strong class="result-title">{T.resultTitle}</strong>
               </div>
               <div class="result-meta">
                 <span>mode={result.compare_mode}</span>
@@ -566,7 +752,7 @@
 
             <div class="result-summary">
               <div class="summary-main">
-                <span class="summary-label">출력 파일</span>
+                <span class="summary-label">{T.outputFile}</span>
                 <code class="output-path" data-testid="export-output-path">{result.run_a_mp4 || result.out_dir}</code>
                 <span class="summary-sub">{lastSubmittedSummary}{outputFileName ? ` · ${outputFileName}` : ''}</span>
               </div>
@@ -577,26 +763,26 @@
                   onclick={() => runPostAction('play')}
                   disabled={actionBusy !== null}
                   data-testid="export-result-play-btn"
-                >{actionBusy === 'play' ? '재생 중…' : '재생'}</button>
+                >{actionBusy === 'play' ? T.playing : T.play}</button>
                 <button
                   type="button"
                   class="secondary-btn"
                   onclick={() => runPostAction('reveal')}
                   disabled={actionBusy !== null}
                   data-testid="export-result-reveal-btn"
-                >{actionBusy === 'reveal' ? '여는 중…' : '폴더 열기'}</button>
+                >{actionBusy === 'reveal' ? T.opening : T.reveal}</button>
                 <button
                   type="button"
                   class="secondary-btn"
                   onclick={copyResultPath}
                   data-testid="export-result-copy-btn"
-                >경로 복사</button>
+                >{T.copyPath}</button>
                 <button
                   type="button"
                   class="ghost-btn"
                   onclick={changeSettings}
                   data-testid="export-change-settings-btn"
-                >설정 변경</button>
+                >{T.changeSettings}</button>
               </div>
             </div>
             {#if actionFeedback}
@@ -604,13 +790,13 @@
             {/if}
 
             <div class="result-metrics">
-              <div><span>프레임</span><code>{result.nb_frames ?? '-'}</code></div>
-              <div><span>오디오 샘플</span><code>{result.wav_sample_count ?? '-'}</code></div>
-              <div><span>PCM 최대차</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
-              <div><span>A/B 일치</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
-              <div><span>리플레이 일치</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
+              <div><span>{T.frames}</span><code>{result.nb_frames ?? '-'}</code></div>
+              <div><span>{T.audioSamples}</span><code>{result.wav_sample_count ?? '-'}</code></div>
+              <div><span>{T.pcmMaxDiff}</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
+              <div><span>{T.abMatch}</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
+              <div><span>{T.replayMatch}</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
               <div>
-                <span>컷 경계</span>
+                <span>{T.cutBoundary}</span>
                 <code>
                   {result.preview_vs_output
                     ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})`
@@ -620,17 +806,17 @@
             </div>
 
             <div class="export-checks" data-testid="export-check-summary">
-              <strong>출력 자동 검사 요약</strong>
-              {#each summarizeExportChecks(result, { subtitleCount }) as row (row.key)}
+              <strong>{T.checksTitle}</strong>
+              {#each summarizeExportChecks(result, { subtitleCount, language }) as row (row.key)}
                 <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
                   <span class="check-status {row.status}">
                     {row.status === 'pass'
-                      ? 'PASS'
+                      ? T.statusPass
                       : row.status === 'fail'
-                        ? 'FAIL'
+                        ? T.statusFail
                         : row.status === 'human'
-                          ? '사람 확인'
-                          : '미실행'}
+                          ? T.statusHuman
+                          : T.statusUnknown}
                   </span>
                   <span class="check-label">{row.label}</span>
                   <span class="check-detail">{row.detail}</span>
@@ -639,7 +825,7 @@
             </div>
 
             <details class="qa-details" data-testid="export-result-qa-details">
-              <summary>QA 상세 로그</summary>
+              <summary>{T.qaLog}</summary>
               <div class="paths-box">
                 <div><span>recipe_hash</span><code>{result.recipe_hash}</code></div>
                 <div><span>output_sha256</span><code>{result.mp4_sha256}</code></div>
@@ -655,7 +841,7 @@
         {/if}
 
         {#if !exportReady && renderState === 'idle'}
-          <div class="block-hint">{!hasClips ? '타임라인에 클립이 없어 출력할 수 없습니다.' : 'Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.'}</div>
+          <div class="block-hint">{!hasClips ? T.blockHintEmpty : T.blockHintBlocked}</div>
         {/if}
       </div>
 
@@ -664,7 +850,7 @@
           {#if actionFeedback && renderState !== 'success'}{actionFeedback}{/if}
         </div>
         <div class="footer-actions">
-          <button type="button" class="ghost-btn" onclick={onClose} disabled={running}>닫기</button>
+          <button type="button" class="ghost-btn" onclick={onClose} disabled={running}>{T.cancel}</button>
           {#if renderState === 'running'}
             <button
               type="button"
@@ -672,7 +858,7 @@
               onclick={cancelRender}
               disabled={cancelBusy}
               data-testid="export-cancel-btn"
-            >{cancelBusy ? '취소 중…' : '출력 취소'}</button>
+            >{cancelBusy ? T.cancelBusy : T.cancelRender}</button>
           {:else if renderState === 'failure' || renderState === 'cancelled'}
             <button
               type="button"
@@ -680,7 +866,7 @@
               onclick={runLocalRender}
               disabled={!exportReady}
               data-testid="export-retry-btn"
-            >다시 시도</button>
+            >{T.retry}</button>
           {:else}
             <button
               type="button"
@@ -688,7 +874,7 @@
               disabled={!exportReady || running}
               onclick={runLocalRender}
               data-testid="run-local-render-btn"
-            >{renderState === 'success' ? '다시 출력' : '출력 실행'}</button>
+            >{renderState === 'success' ? T.rerun : T.runExport}</button>
           {/if}
         </div>
       </footer>

@@ -783,7 +783,7 @@
     overflow: hidden;
   }
   .media-bin.media-drag-over {
-    box-shadow: inset 0 0 0 1px #60a5fa;
+    box-shadow: inset 0 0 0 1px var(--mc-tungsten-amber, #f2a33c);
   }
   .panel-header {
     display: flex;
@@ -855,14 +855,14 @@
     transition: border-color 120ms ease, background 120ms ease, box-shadow 120ms ease;
   }
   .empty-dropzone.drag-over {
-    border-color: #60a5fa;
+    border-color: var(--mc-tungsten-amber, #f2a33c);
     background: #13233b;
-    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25) inset;
+    box-shadow: 0 0 0 2px rgba(242, 163, 60, 0.25) inset;
   }
   .empty-drop-icon {
     font-size: 22px;
     line-height: 1;
-    color: #60a5fa;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .empty-dropzone strong {
     font-size: 12px;
@@ -886,7 +886,7 @@
     cursor: pointer;
   }
   .asset-card.selected {
-    border-color: #60a5fa;
+    border-color: var(--mc-tungsten-amber, #f2a33c);
     background: #1d2a40;
   }
   .asset-card-row {
@@ -927,7 +927,7 @@
     left: 3px;
     top: 2px;
     font-size: 9px;
-    color: #bfdbfe;
+    color: var(--mc-tungsten-amber, #f2a33c);
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   }
   .asset-body {
@@ -942,7 +942,7 @@
     row-gap: 2px;
   }
   .audio-badge {
-    color: #86efac;
+    color: var(--mc-ok, #57c98a);
   }
   .audio-badge.off {
     color: #94a3b8;
@@ -952,7 +952,7 @@
     border-style: dashed;
   }
   .asset-card.offline {
-    border-color: #ef4444;
+    border-color: var(--mc-danger, #ef6b6b);
   }
   .asset-top {
     display: flex;
@@ -987,7 +987,7 @@
     font-weight: 600;
   }
   .pool-pill.isolated {
-    color: #fcd34d;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .range-hint {
     font-size: 11px;
@@ -995,7 +995,7 @@
     line-height: 1.5;
   }
   .range-hint strong {
-    color: #fbbf24;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .source-inspector {
     flex: 0 1 165px;
@@ -1112,13 +1112,14 @@
     cursor: pointer;
   }
   .btn.primary {
-    background: #1d4ed8;
-    border-color: #3b82f6;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
   }
   .btn.warn {
-    background: #78350f;
-    border-color: #f59e0b;
-    color: #fef3c7;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .btn:disabled {
     opacity: 0.4;

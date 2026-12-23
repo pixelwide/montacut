@@ -38,10 +38,10 @@
     height: 24px;
     min-width: 28px;
     padding: 0 6px;
-    background: #1a2334;
-    color: #cbd5e1;
-    border: 1px solid #334155;
-    border-radius: 5px;
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: var(--mc-radius-sm, 6px);
     cursor: pointer;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 10px;
@@ -50,9 +50,9 @@
   }
   .language-toggle:hover,
   .language-toggle:focus-visible {
-    color: #f8fafc;
-    border-color: #84cc16;
-    background: #223047;
+    color: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
   }
   .sr-only {
     position: absolute;

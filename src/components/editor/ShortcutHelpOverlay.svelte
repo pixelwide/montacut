@@ -239,9 +239,9 @@
     cursor: pointer;
   }
   .tab-btn.active {
-    background: #1d4ed8;
-    border-color: #60a5fa;
-    color: #fff;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
   }
   .help-meta {
     font-size: 10px;
@@ -257,7 +257,7 @@
   .help-group h4 {
     margin: 0 0 6px;
     font-size: 11px;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }

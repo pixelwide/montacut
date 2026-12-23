@@ -147,7 +147,7 @@
     max-height: 82vh;
     overflow: auto;
     background: #141925;
-    border: 1px solid #ef4444;
+    border: 1px solid var(--mc-danger, #ef6b6b);
     border-radius: 10px;
     padding: 16px;
     color: #e2e8f0;
@@ -170,8 +170,8 @@
     padding: 3px 8px;
     border-radius: 999px;
     background: #0f291e;
-    color: #86efac;
-    border: 1px solid #16a34a;
+    color: var(--mc-ok, #57c98a);
+    border: 1px solid var(--mc-ok, #57c98a);
   }
   .diag-list {
     display: flex;
@@ -209,9 +209,9 @@
     color: #94a3b8;
   }
   .close-btn {
-    background: #1d4ed8;
-    color: #ffffff;
-    border: 1px solid #60a5fa;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
     border-radius: 6px;
     padding: 7px 14px;
     font-size: 12px;
@@ -230,9 +230,9 @@
     flex-wrap: wrap;
   }
   .cta-btn {
-    background: #0f766e;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
     color: #ecfdf5;
-    border: 1px solid #2dd4bf;
+    border: 1px solid var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
     border-radius: 6px;
     padding: 7px 12px;
     font-size: 12px;
@@ -240,9 +240,9 @@
     cursor: pointer;
   }
   .cta-btn.warn {
-    background: #78350f;
-    color: #fef3c7;
-    border-color: #f59e0b;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    color: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
   }
   .cta-btn:disabled {
     opacity: 0.5;

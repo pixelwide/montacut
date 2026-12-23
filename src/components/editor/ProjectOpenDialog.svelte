@@ -298,7 +298,7 @@
   }
   .warn-box {
     background: #2c1f08;
-    border-color: #d97706;
+    border-color: var(--mc-tungsten-amber, #f2a33c);
   }
   .error-box {
     background: #2c1418;
@@ -326,7 +326,7 @@
     border-bottom: 1px solid #263145;
   }
   .result-box tr.changed td {
-    color: #fde68a;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .path-label {
     display: grid;
@@ -346,9 +346,9 @@
     gap: 8px;
   }
   .primary-btn {
-    background: #1d4ed8;
-    color: #fff;
-    border: 1px solid #3b82f6;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
     border-radius: 6px;
     padding: 5px 12px;
     cursor: pointer;
@@ -376,7 +376,7 @@
   }
   button:focus-visible,
   input:focus-visible {
-    outline: 2px solid #60a5fa;
+    outline: 2px solid var(--mc-tungsten-amber, #f2a33c);
     outline-offset: 1px;
   }
 </style>

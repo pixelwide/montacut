@@ -268,21 +268,21 @@
     cursor: pointer;
   }
   .preset-btn.active {
-    background: #1d4ed8;
-    border-color: #60a5fa;
-    color: #fff;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
   }
   .status-strip {
     padding: 6px 10px;
     border-radius: 6px;
     background: #0d261a;
-    border: 1px solid #16a34a;
+    border: 1px solid var(--mc-ok, #57c98a);
     font-size: 12px;
-    color: #86efac;
+    color: var(--mc-ok, #57c98a);
   }
   .status-strip.error {
     background: #2f1418;
-    border-color: #ef4444;
+    border-color: var(--mc-danger, #ef6b6b);
     color: #fecaca;
   }
   .table-wrap {
@@ -316,9 +316,9 @@
     font-size: 11px;
   }
   .capture-box {
-    background: #1e3a8a;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
     color: #fff;
-    border: 1px solid #60a5fa;
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
     border-radius: 4px;
     padding: 2px 6px;
     font-size: 11px;
@@ -333,9 +333,9 @@
     cursor: pointer;
   }
   .primary-btn {
-    background: #1d4ed8;
-    color: #fff;
-    border: 1px solid #60a5fa;
+    background: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
     border-radius: 5px;
     padding: 6px 12px;
     font-size: 12px;

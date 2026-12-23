@@ -48,15 +48,15 @@
     place-items: center;
     padding: 24px;
     background:
-      radial-gradient(circle at 20% 15%, rgba(132, 204, 22, 0.12), transparent 42%),
-      #0b0f17;
-    color: #e2e8f0;
+      radial-gradient(circle at 20% 15%, rgba(242, 163, 60, 0.12), transparent 42%),
+      var(--mc-neutral-950, #0a0c0f);
+    color: var(--mc-text, #e9edf2);
   }
   .language-card {
     width: min(640px, 100%);
     padding: 36px 34px 32px;
-    background: #111827;
-    border: 1px solid #2b3a52;
+    background: var(--mc-neutral-900, #101317);
+    border: 1px solid var(--mc-border, #2e3641);
     border-radius: 14px;
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
   }
@@ -65,22 +65,22 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 11px;
     letter-spacing: 0.12em;
-    color: #84cc16;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   h1 {
     margin: 0;
     font-size: clamp(28px, 5vw, 40px);
     line-height: 1.15;
     letter-spacing: -0.03em;
-    color: #f8fafc;
+    color: var(--mc-text, #e9edf2);
   }
   h1 span {
-    color: #94a3b8;
+    color: var(--mc-text-muted, #9aa5b1);
     font-weight: 500;
   }
   .lede {
     margin: 18px 0 28px;
-    color: #94a3b8;
+    color: var(--mc-text-muted, #9aa5b1);
     font-size: 13px;
     line-height: 1.75;
   }
@@ -94,9 +94,9 @@
     gap: 4px;
     justify-items: start;
     padding: 16px 18px;
-    background: #0d131f;
-    color: #e2e8f0;
-    border: 1px solid #334155;
+    background: var(--mc-neutral-850, #15191e);
+    color: var(--mc-text, #e9edf2);
+    border: 1px solid var(--mc-border-strong, #3d4856);
     border-radius: 9px;
     cursor: pointer;
     text-align: left;
@@ -104,16 +104,16 @@
   }
   .language-option:hover,
   .language-option:focus-visible {
-    border-color: #84cc16;
-    background: #152033;
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    background: var(--mc-neutral-800, #1b2027);
   }
   .language-option strong {
     font-size: 17px;
-    color: #f8fafc;
+    color: var(--mc-text, #e9edf2);
   }
   .language-option span {
     font-size: 11px;
-    color: #94a3b8;
+    color: var(--mc-text-muted, #9aa5b1);
   }
   @media (max-width: 520px) {
     .language-card {

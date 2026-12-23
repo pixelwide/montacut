@@ -490,7 +490,7 @@
   }
   .tab-bar button.active {
     background: #2b3854;
-    border-color: #60a5fa;
+    border-color: var(--mc-tungsten-amber, #f2a33c);
     color: #fff;
   }
   .drawer-head h3 {
@@ -500,7 +500,7 @@
   .notice {
     margin: 0;
     font-size: 12px;
-    color: #fcd34d;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .check-list {
     list-style: none;
@@ -525,8 +525,8 @@
     padding: 2px 7px;
     border-radius: 999px;
     background: #422006;
-    color: #fde68a;
-    border: 1px solid #d97706;
+    color: var(--mc-tungsten-amber, #f2a33c);
+    border: 1px solid var(--mc-tungsten-amber, #f2a33c);
   }
   .support-grid {
     display: grid;
@@ -555,7 +555,7 @@
   }
   .l2-sync-note {
     font-size: 11px;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .l2-table {
     width: 100%;
@@ -585,7 +585,7 @@
   .card-title {
     font-size: 12px;
     font-weight: 600;
-    color: #93c5fd;
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .card-row {
     display: flex;
