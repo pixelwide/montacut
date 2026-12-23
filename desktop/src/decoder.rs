@@ -881,6 +881,48 @@ impl ProxyDecoderPool {
     }
 }
 
+/// Active video/image clips across every combined (non-subtitle) track,
+/// preferring the primary video track, then overlay, then track order.
+fn active_visual_clips<'a>(
+    project: &'a Project,
+    timeline_frame: i64,
+) -> Vec<&'a montacut_ir::model::Clip> {
+    let mut rows: Vec<(&montacut_ir::model::Clip, u8, u32)> = project
+        .timeline
+        .clips
+        .iter()
+        .filter_map(|c| {
+            let track = project.timeline.tracks.iter().find(|t| t.track_id == c.track_id)?;
+            if track.kind == TrackKind::Subtitle || track.muted {
+                return None;
+            }
+            let asset = project.assets.iter().find(|a| a.asset_id == c.asset_id)?;
+            if !matches!(asset.media_kind, MediaKind::Video | MediaKind::Image) {
+                return None;
+            }
+            let dur = c.tl_range.duration().ok()?.num;
+            if timeline_frame < c.tl_range.start.num
+                || timeline_frame >= c.tl_range.start.num + dur
+            {
+                return None;
+            }
+            let priority = match track.kind {
+                TrackKind::VideoPrimary => 0,
+                TrackKind::VideoOverlay => 1,
+                _ => 2,
+            };
+            Some((c, priority, track.order))
+        })
+        .collect();
+    rows.sort_by(|a, b| {
+        a.1.cmp(&b.1)
+            .then(a.2.cmp(&b.2))
+            .then(a.0.tl_range.start.num.cmp(&b.0.tl_range.start.num))
+            .then(a.0.clip_id.cmp(&b.0.clip_id))
+    });
+    rows.into_iter().map(|(c, _, _)| c).collect()
+}
+
 fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
     let tracks = &project.timeline.tracks;
     let primary = tracks
@@ -1024,9 +1066,13 @@ impl CompositorContext {
     ) -> Result<(RgbaImage, f64, bool), String> {
         let canvas = project_canvas(project);
         let fps = project.timeline.sequence.fps;
-        let (primary_track, overlay_track) = select_video_tracks(project);
-        let v1 = active_clip_on_track(project, timeline_frame, primary_track.as_deref());
-        let v2 = active_clip_on_track(project, timeline_frame, overlay_track.as_deref());
+        let visual_clips = active_visual_clips(project, timeline_frame);
+        let v1 = visual_clips.first().copied();
+        let v2 = visual_clips
+            .iter()
+            .skip(1)
+            .copied()
+            .find(|c| v1.is_none_or(|p| c.track_id != p.track_id));
 
         let mut decode_ms = 0.0;
         let mut cache_hit = false;
@@ -1152,8 +1198,9 @@ impl CompositorContext {
         timeline_frame: i64,
     ) -> Option<(String, i64)> {
         let fps = project.timeline.sequence.fps;
-        let (primary_track, _) = select_video_tracks(project);
-        let clip = active_clip_on_track(project, timeline_frame, primary_track.as_deref())?;
+        let clip = active_visual_clips(project, timeline_frame)
+            .into_iter()
+            .next()?;
         let proxy_id = self.decoders.proxy_id_for_source(&clip.asset_id)?;
         let source_fps = self
             .decoders
@@ -1178,6 +1225,7 @@ pub fn load_wav_pcm_f32_stereo(wav_path: &Path) -> Result<(u32, Vec<f32>), Strin
     let mut sample_rate = 48000u32;
     let mut channels = 2u16;
     let mut bits_per_sample = 16u16;
+    let mut audio_format = 1u16;
     let mut data_slice: Option<&[u8]> = None;
 
     while pos + 8 <= all.len() {
@@ -1189,10 +1237,16 @@ pub fn load_wav_pcm_f32_stereo(wav_path: &Path) -> Result<(u32, Vec<f32>), Strin
             break;
         }
         if id == b"fmt " && size >= 16 {
+            audio_format = u16::from_le_bytes([all[pos], all[pos + 1]]);
             channels = u16::from_le_bytes([all[pos + 2], all[pos + 3]]);
             sample_rate =
                 u32::from_le_bytes([all[pos + 4], all[pos + 5], all[pos + 6], all[pos + 7]]);
             bits_per_sample = u16::from_le_bytes([all[pos + 14], all[pos + 15]]);
+            if audio_format == 0xFFFE && size >= 40 {
+                // WAVE_FORMAT_EXTENSIBLE: read the subformat GUID's first two bytes.
+                let sub = &all[pos + 24..pos + 40];
+                audio_format = u16::from_le_bytes([sub[0], sub[1]]);
+            }
         } else if id == b"data" {
             data_slice = Some(&all[pos..pos + size]);
             break;
@@ -1201,16 +1255,22 @@ pub fn load_wav_pcm_f32_stereo(wav_path: &Path) -> Result<(u32, Vec<f32>), Strin
     }
 
     let raw = data_slice.ok_or_else(|| "missing WAV data chunk".to_string())?;
-    if !matches!(bits_per_sample, 16 | 24) || !matches!(channels, 1 | 2) {
+    let is_float = audio_format == 3;
+    let supported = match audio_format {
+        1 => matches!(bits_per_sample, 16 | 24 | 32),
+        3 => bits_per_sample == 32,
+        _ => false,
+    };
+    if !supported || !matches!(channels, 1 | 2) {
         return Err(format!(
-            "unexpected WAV format channels={channels} bits={bits_per_sample}"
+            "unexpected WAV format fmt={audio_format} channels={channels} bits={bits_per_sample}"
         ));
     }
     let bytes_per_sample = (bits_per_sample / 8) as usize;
     let frame_bytes = bytes_per_sample * channels as usize;
     if frame_bytes == 0 || raw.len() < frame_bytes {
         return Err(format!(
-            "unexpected WAV format channels={channels} bits={bits_per_sample}"
+            "unexpected WAV format fmt={audio_format} channels={channels} bits={bits_per_sample}"
         ));
     }
     let frames = raw.len() / frame_bytes;
@@ -1220,15 +1280,30 @@ pub fn load_wav_pcm_f32_stereo(wav_path: &Path) -> Result<(u32, Vec<f32>), Strin
         let mut right = 0.0_f32;
         for ch_idx in 0..channels as usize {
             let off = ch_idx * bytes_per_sample;
-            let sample = if bits_per_sample == 16 {
+            let sample = if is_float {
+                f32::from_le_bytes([
+                    frame[off],
+                    frame[off + 1],
+                    frame[off + 2],
+                    frame[off + 3],
+                ])
+            } else if bits_per_sample == 16 {
                 let s = i16::from_le_bytes([frame[off], frame[off + 1]]);
                 (s as f32) / 32768.0
-            } else {
+            } else if bits_per_sample == 24 {
                 let v = (frame[off] as i32)
                     | ((frame[off + 1] as i32) << 8)
                     | ((frame[off + 2] as i32) << 16);
                 let s = if v & 0x80_0000 != 0 { v - 0x100_0000 } else { v };
                 (s as f32) / 8_388_608.0
+            } else {
+                let s = i32::from_le_bytes([
+                    frame[off],
+                    frame[off + 1],
+                    frame[off + 2],
+                    frame[off + 3],
+                ]);
+                (s as f32) / 2_147_483_648.0
             };
             if ch_idx == 0 {
                 left = sample;
@@ -1997,6 +2072,31 @@ mod tests {
         assert!((pcm[1] - 0.5).abs() < 1e-5);
         assert!((pcm[2] + 0.25).abs() < 1e-5);
         assert!((pcm[3] + 0.25).abs() < 1e-5);
+
+        // 32-bit float stereo master (common ffmpeg export) must load too.
+        let float32 = base.join("master_f32.wav");
+        let mut wav = Vec::new();
+        let data: Vec<u8> = [0.25f32, -0.5f32, 0.75f32, -1.0f32]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&((36 + data.len()) as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&3u16.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&48_000u32.to_le_bytes());
+        wav.extend_from_slice(&(48_000u32 * 8).to_le_bytes());
+        wav.extend_from_slice(&8u16.to_le_bytes());
+        wav.extend_from_slice(&32u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        wav.extend_from_slice(&data);
+        std::fs::write(&float32, wav).unwrap();
+        let (sr, pcm) = load_wav_pcm_f32_stereo(&float32).expect("32-bit float must load");
+        assert_eq!(sr, 48_000);
+        assert_eq!(pcm, vec![0.25, -0.5, 0.75, -1.0]);
 
         let _ = std::fs::remove_dir_all(&base);
     }

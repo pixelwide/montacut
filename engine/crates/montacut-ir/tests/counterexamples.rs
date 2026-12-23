@@ -302,10 +302,13 @@ fn mv_counterexamples_report_kind_and_path() {
             },
         ),
         case(
-            "video clip on an audio asset",
+            "subtitle asset on a video track",
             TrackKindMismatch,
             "/timeline/clips/clp_intro_I/asset_id",
-            |j| clip(j, "clp_intro_I")["asset_id"] = "ast_master_audio".into(),
+            |j| {
+                find_mut(&mut j["assets"], "asset_id", "ast_intro_I")["media_kind"] =
+                    "subtitle".into()
+            },
         ),
         case(
             "pinned sync with tolerance",

@@ -23,9 +23,52 @@ struct AudioState {
     underruns: AtomicU64,
     start_instant: Mutex<Option<Instant>>,
     using_hardware: AtomicBool,
+    pcm_rms_bits: AtomicU64,
+    pcm_peak_bits: AtomicU64,
+    output_frames: AtomicU64,
+    output_samples: AtomicU64,
+    output_energy_fp: AtomicU64,
+    output_peak_fp: AtomicU64,
+    output_silent_callbacks: AtomicU64,
 }
 
 const FP_SCALE: u64 = 1_048_576;
+const STATS_FP: f64 = 1_000_000.0;
+/// Preview playback uses unity gain so the PCM mix level reaches the output
+/// device unchanged (the previous fixed 0.14 gain made audible mixes ~-17 dB).
+const OUTPUT_GAIN: f32 = 1.0;
+
+fn pcm_stats(pcm: &[f32]) -> (f32, f32) {
+    if pcm.is_empty() {
+        return (0.0, 0.0);
+    }
+    let mut sum_sq = 0.0_f64;
+    let mut peak = 0.0_f32;
+    for &s in pcm {
+        let v = s as f64;
+        sum_sq += v * v;
+        peak = peak.max(s.abs());
+    }
+    ((sum_sq / pcm.len() as f64).sqrt() as f32, peak)
+}
+
+/// Device/output diagnostics exposed for RMS and hardware-path verification.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct AudioDiagnostics {
+    pub backend: &'static str,
+    pub using_hardware: bool,
+    pub src_sample_rate: u32,
+    pub hw_sample_rate: u32,
+    pub pcm_frames: usize,
+    pub pcm_rms: f32,
+    pub pcm_peak: f32,
+    pub output_frames: u64,
+    pub output_samples: u64,
+    pub output_rms: f32,
+    pub output_peak: f32,
+    pub output_silent_callbacks: u64,
+    pub underruns: u64,
+}
 
 /// Backend label used when hardware audio is unavailable (or on non-macOS).
 pub const MONOTONIC_FALLBACK_BACKEND: &str = "monotonic_fallback_unverified";
@@ -100,7 +143,17 @@ impl AudioPlayer {
             underruns: AtomicU64::new(0),
             start_instant: Mutex::new(None),
             using_hardware: AtomicBool::new(false),
+            pcm_rms_bits: AtomicU64::new(0.0_f64.to_bits()),
+            pcm_peak_bits: AtomicU64::new(0.0_f64.to_bits()),
+            output_frames: AtomicU64::new(0),
+            output_samples: AtomicU64::new(0),
+            output_energy_fp: AtomicU64::new(0),
+            output_peak_fp: AtomicU64::new(0),
+            output_silent_callbacks: AtomicU64::new(0),
         });
+        let (rms, peak) = pcm_stats(&state.pcm_stereo.lock().map(|g| Arc::clone(&*g)).unwrap_or_default());
+        state.pcm_rms_bits.store((rms as f64).to_bits(), Ordering::Release);
+        state.pcm_peak_bits.store((peak as f64).to_bits(), Ordering::Release);
         let shutdown = Arc::new(AtomicBool::new(false));
 
         #[cfg(target_os = "macos")]
@@ -195,19 +248,26 @@ impl AudioPlayer {
             let cur_fp = cb_state.cursor_src_frames_fp.load(Ordering::Acquire);
             let max_fp = (total_src_frames * FP_SCALE).max(FP_SCALE);
             let mut ch_count = 0usize;
+            let mut block_energy = 0.0_f64;
+            let mut block_peak = 0.0_f32;
+            let mut block_samples = 0u64;
 
-            let gain = 0.14_f32;
             for ch in data.channels_mut() {
                 ch_count += 1;
                 let mut f_fp = cur_fp;
                 let is_right = ch_count.is_multiple_of(2);
                 for sample in ch.iter_mut() {
                     let src_f = ((f_fp / FP_SCALE) as usize) % (total_src_frames as usize).max(1);
-                    *sample = if is_right {
-                        pcm[src_f * 2 + 1] * gain
+                    let out = if is_right {
+                        pcm[src_f * 2 + 1] * OUTPUT_GAIN
                     } else {
-                        pcm[src_f * 2] * gain
+                        pcm[src_f * 2] * OUTPUT_GAIN
                     };
+                    *sample = out;
+                    let v = out as f64;
+                    block_energy += v * v;
+                    block_peak = block_peak.max(out.abs());
+                    block_samples += 1;
                     f_fp = (f_fp + step_fp) % max_fp;
                 }
             }
@@ -223,6 +283,25 @@ impl AudioPlayer {
                 cb_state
                     .played_hw_frames
                     .fetch_add(num_frames as u64, Ordering::Release);
+                cb_state
+                    .output_frames
+                    .fetch_add(num_frames as u64, Ordering::Release);
+                cb_state
+                    .output_samples
+                    .fetch_add(block_samples, Ordering::Release);
+                cb_state.output_energy_fp.fetch_add(
+                    (block_energy * STATS_FP).round().max(0.0) as u64,
+                    Ordering::Release,
+                );
+                cb_state.output_peak_fp.fetch_max(
+                    (block_peak as f64 * STATS_FP).round().max(0.0) as u64,
+                    Ordering::Release,
+                );
+                if block_peak < 1.0e-7 {
+                    cb_state
+                        .output_silent_callbacks
+                        .fetch_add(1, Ordering::Release);
+                }
             }
             Ok(())
         })
@@ -269,15 +348,40 @@ impl AudioPlayer {
         if let Ok(mut guard) = self.state.pcm_stereo.lock() {
             *guard = safe_pcm;
         }
+        let (rms, peak) = pcm_stats(
+            &self
+                .state
+                .pcm_stereo
+                .lock()
+                .map(|g| Arc::clone(&*g))
+                .unwrap_or_default(),
+        );
+        self.state
+            .pcm_rms_bits
+            .store((rms as f64).to_bits(), Ordering::Release);
+        self.state
+            .pcm_peak_bits
+            .store((peak as f64).to_bits(), Ordering::Release);
         self.state.cursor_src_frames_fp.store(0, Ordering::Release);
         self.state.played_frames_fp.store(0, Ordering::Release);
         self.state.played_hw_frames.store(0, Ordering::Release);
         self.state.last_cb_us.store(0, Ordering::Release);
         self.state.prev_num_frames.store(0, Ordering::Release);
         self.state.underruns.store(0, Ordering::Release);
+        self.reset_output_stats();
         if let Ok(mut guard) = self.state.start_instant.lock() {
             *guard = None;
         }
+    }
+
+    fn reset_output_stats(&self) {
+        self.state.output_frames.store(0, Ordering::Release);
+        self.state.output_samples.store(0, Ordering::Release);
+        self.state.output_energy_fp.store(0, Ordering::Release);
+        self.state.output_peak_fp.store(0, Ordering::Release);
+        self.state
+            .output_silent_callbacks
+            .store(0, Ordering::Release);
     }
 
     pub fn pcm_frame_count(&self) -> usize {
@@ -314,6 +418,7 @@ impl AudioPlayer {
         self.state.last_cb_us.store(0, Ordering::Release);
         self.state.prev_num_frames.store(0, Ordering::Release);
         self.state.underruns.store(0, Ordering::Release);
+        self.reset_output_stats();
         if let Ok(mut guard) = self.state.start_instant.lock() {
             *guard = Some(Instant::now());
         }
@@ -330,6 +435,39 @@ impl AudioPlayer {
 
     pub fn underruns(&self) -> u64 {
         self.state.underruns.load(Ordering::Acquire)
+    }
+
+    pub fn diagnostics(&self) -> AudioDiagnostics {
+        let pcm_frames = self.pcm_frame_count();
+        let output_samples = self.state.output_samples.load(Ordering::Acquire);
+        let energy = self.state.output_energy_fp.load(Ordering::Acquire) as f64 / STATS_FP;
+        let output_rms = if output_samples > 0 {
+            (energy / output_samples as f64).sqrt() as f32
+        } else {
+            0.0
+        };
+        AudioDiagnostics {
+            backend: self.backend_kind(),
+            using_hardware: self.using_hardware(),
+            src_sample_rate: self.src_sample_rate(),
+            hw_sample_rate: f64::from_bits(
+                self.state.hw_sample_rate_bits.load(Ordering::Acquire),
+            )
+            .round() as u32,
+            pcm_frames,
+            pcm_rms: f64::from_bits(self.state.pcm_rms_bits.load(Ordering::Acquire)) as f32,
+            pcm_peak: f64::from_bits(self.state.pcm_peak_bits.load(Ordering::Acquire)) as f32,
+            output_frames: self.state.output_frames.load(Ordering::Acquire),
+            output_samples,
+            output_rms,
+            output_peak: (self.state.output_peak_fp.load(Ordering::Acquire) as f64
+                / STATS_FP) as f32,
+            output_silent_callbacks: self
+                .state
+                .output_silent_callbacks
+                .load(Ordering::Acquire),
+            underruns: self.underruns(),
+        }
     }
 }
 
@@ -351,5 +489,19 @@ mod tests {
         assert_eq!(player.state.cursor_src_frames_fp.load(Ordering::Acquire), 0);
         assert_eq!(player.state.played_frames_fp.load(Ordering::Acquire), 0);
         assert!(!player.state.playing.load(Ordering::Acquire));
+        let diag = player.diagnostics();
+        assert_eq!(diag.pcm_frames, 96_000);
+        assert!((diag.pcm_rms - 0.25).abs() < 1e-4, "pcm rms={}", diag.pcm_rms);
+        assert!((diag.pcm_peak - 0.25).abs() < 1e-4, "pcm peak={}", diag.pcm_peak);
+    }
+
+    #[test]
+    fn output_gain_is_unity_and_silence_is_reported() {
+        assert!((OUTPUT_GAIN - 1.0).abs() < f32::EPSILON);
+        let silent = AudioPlayer::silent_default();
+        let diag = silent.diagnostics();
+        assert_eq!(diag.pcm_rms, 0.0);
+        assert_eq!(diag.output_frames, 0);
+        assert!(!diag.using_hardware || diag.backend == COREAUDIO_HARDWARE_BACKEND);
     }
 }

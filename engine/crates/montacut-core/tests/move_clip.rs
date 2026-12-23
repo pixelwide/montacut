@@ -2,6 +2,8 @@ mod common;
 
 use common::load_project;
 use montacut_core::{CommandOutcome, PointerIntent, Session};
+use montacut_ir::model::Track;
+use montacut_ir::validate::validate_project;
 
 fn clip_start(session: &Session, clip_id: &str) -> i64 {
     session
@@ -27,6 +29,7 @@ fn drag_move_clip_reorders_contiguous_track() {
         .execute_pointer(PointerIntent::DragMoveClip {
             clip_id: "clp_dance_D".into(),
             target_time: montacut_ir::time::RationalTime::frames(480, fps.num),
+                target_track_id: None,
             snap_targets: vec![],
         })
         .unwrap();
@@ -50,6 +53,7 @@ fn drag_move_hard_locked_clip_is_rejected() {
         .execute_pointer(PointerIntent::DragMoveClip {
             clip_id: "clp_expr_F".into(),
             target_time: montacut_ir::time::RationalTime::frames(600, fps.num),
+                target_track_id: None,
             snap_targets: vec![],
         })
         .unwrap();
@@ -69,6 +73,7 @@ fn drag_move_negative_start_is_rejected() {
         .execute_pointer(PointerIntent::DragMoveClip {
             clip_id: "clp_dance_D".into(),
             target_time: montacut_ir::time::RationalTime::frames(-30, fps.num),
+                target_track_id: None,
             snap_targets: vec![],
         })
         .unwrap();
@@ -117,6 +122,7 @@ fn drag_move_contiguous_track_with_odd_clip_duration_is_exact() {
         .execute_pointer(PointerIntent::DragMoveClip {
             clip_id: "clp_dance_D".into(),
             target_time: montacut_ir::time::RationalTime::frames(200, fps.num),
+                target_track_id: None,
             snap_targets: vec![],
         })
         .unwrap();
@@ -127,4 +133,48 @@ fn drag_move_contiguous_track_with_odd_clip_duration_is_exact() {
     // Dropping dance's center past conn's midpoint reorders the contiguous chain.
     assert_eq!(clip_start(&session, "clp_conn_B"), 0);
     assert_eq!(clip_start(&session, "clp_dance_D"), 179);
+}
+
+#[test]
+fn drag_move_clip_to_another_combined_track_keeps_exact_start() {
+    let mut project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
+    let fps = project.timeline.sequence.fps;
+    project.timeline.tracks.push(Track {
+        track_id: "trk_combined_2".into(),
+        kind: montacut_ir::model::TrackKind::AudioBgm,
+        order: 9,
+        magnetic_mode: false,
+        muted: false,
+        export_enabled: true,
+    });
+    let mut session = Session::new(project);
+    let outcome = session
+        .execute_pointer(PointerIntent::DragMoveClip {
+            clip_id: "clp_intro_I".into(),
+            target_time: montacut_ir::time::RationalTime::frames(60, fps.num),
+            target_track_id: Some("trk_combined_2".into()),
+            snap_targets: vec![],
+        })
+        .unwrap();
+    assert!(
+        matches!(outcome, CommandOutcome::Committed { .. }),
+        "cross-track move must commit: {outcome:?}"
+    );
+    let moved = session
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_intro_I")
+        .unwrap();
+    assert_eq!(moved.track_id, "trk_combined_2");
+    assert_eq!(moved.tl_range.start.num, 60);
+    assert_eq!(moved.tl_range.end.num, 300);
+    let violations = validate_project(session.project());
+    assert!(
+        !violations
+            .iter()
+            .any(|v| v.kind == montacut_ir::validate::ViolationKind::TrackKindMismatch),
+        "video clip on audio-kind combined track must validate: {violations:?}"
+    );
 }

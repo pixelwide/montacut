@@ -3276,6 +3276,7 @@ struct PlaybackStatusResp {
     running: bool,
     rate: f64,
     error: Option<String>,
+    audio: crate::audio_out::AudioDiagnostics,
 }
 
 async fn api_detached_playback_status(
@@ -3285,6 +3286,7 @@ async fn api_detached_playback_status(
         running: state.playback_running.load(Ordering::Acquire),
         rate: f64::from_bits(state.playback_rate_bits.load(Ordering::Acquire)),
         error: state.playback_error.lock().ok().and_then(|err| err.clone()),
+        audio: state.audio_player.diagnostics(),
     })
 }
 

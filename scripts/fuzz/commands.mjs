@@ -65,10 +65,9 @@ function isAudioTrackKind(kind) {
 }
 
 function assetFitsTrack(asset, track) {
-  if (isVideoTrackKind(track.kind)) return asset.media_kind === 'video' || asset.media_kind === 'image';
+  // Combined non-subtitle tracks accept video/image and audio clips.
   if (track.kind === 'subtitle') return asset.media_kind === 'subtitle';
-  if (isAudioTrackKind(track.kind)) return asset.media_kind === 'audio';
-  return false;
+  return asset.media_kind === 'video' || asset.media_kind === 'image' || asset.media_kind === 'audio';
 }
 
 function assetUsable(asset) {
@@ -80,8 +79,8 @@ function assetUsable(asset) {
   );
 }
 
-function clipDefaultAudioMuted(project) {
-  return !project.timeline.sequence.output_policy.embedded_audio_allowed;
+function clipDefaultAudioMuted(_project) {
+  return false;
 }
 
 function makeClip(project, opts, newRev) {

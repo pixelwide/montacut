@@ -520,13 +520,7 @@ pub fn apply_bundles_on_clone(
                         audio_link: AudioLink {
                             linked_audio_clip_id: None,
                             gain_milli_db: 0,
-                            muted: op.new_audio_muted.unwrap_or(
-                                !before
-                                    .timeline
-                                    .sequence
-                                    .output_policy
-                                    .embedded_audio_allowed,
-                            ),
+                            muted: op.new_audio_muted.unwrap_or(false),
                             l_cut_offset: frames_t(0, fps),
                             audio_tail_range: None,
                         },

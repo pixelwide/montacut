@@ -1058,12 +1058,19 @@ fn check_speed_and_output_and_gaps(
     // single 198f clip in a 900f sequence) must stay editable; only tracks that
     // were fully covered before keep the strict gapless/full-duration invariant.
     let target_frames = to_frame(&seq.target_duration, fps)?;
+    // A cross-track move intentionally moves a clip to another combined track;
+    // do not reject the resulting gap on the old primary track.
+    let cross_track_moved = impact.direct_clip_ids.iter().any(|id| {
+        let b = before.timeline.clips.iter().find(|c| c.clip_id == *id);
+        let a = after.timeline.clips.iter().find(|c| c.clip_id == *id);
+        matches!((b, a), (Some(b), Some(a)) if b.track_id != a.track_id)
+    });
     for t in &after.timeline.tracks {
         if is_range_op || t.kind != TrackKind::VideoPrimary {
             continue;
         }
-        let require_full_coverage =
-            video_primary_track_is_full(before, &t.track_id, target_frames, fps)?;
+        let require_full_coverage = !cross_track_moved
+            && video_primary_track_is_full(before, &t.track_id, target_frames, fps)?;
         let mut tclips: Vec<(i64, i64)> = Vec::new();
         for c in after
             .timeline

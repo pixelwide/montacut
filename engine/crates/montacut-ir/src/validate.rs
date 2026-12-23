@@ -2,7 +2,7 @@
 //! It reads no files and renders nothing; it checks declared references only.
 
 use crate::canon::{SET_KEYS, to_value};
-use crate::framemap::{is_audio_kind, is_video_kind};
+use crate::framemap::is_video_kind;
 use crate::model::*;
 use crate::time::{RationalTime, TimeError, TimeRange};
 use serde_json::Value;
@@ -350,12 +350,15 @@ pub fn validate_project(p: &Project) -> Vec<Violation> {
             }
         }
         if let (Some(t), Some(a)) = (track, asset) {
+            // Every non-subtitle track is a combined audio+video track: it may
+            // hold video/image clips and audio clips side by side. Only subtitle
+            // tracks keep an exclusive media kind.
             let ok = match t.kind {
-                TrackKind::VideoPrimary | TrackKind::VideoOverlay => {
-                    matches!(a.media_kind, MediaKind::Video | MediaKind::Image)
-                }
                 TrackKind::Subtitle => a.media_kind == MediaKind::Subtitle,
-                _ => a.media_kind == MediaKind::Audio,
+                _ => matches!(
+                    a.media_kind,
+                    MediaKind::Video | MediaKind::Image | MediaKind::Audio
+                ),
             };
             if !ok {
                 ctx.push(
@@ -364,7 +367,7 @@ pub fn validate_project(p: &Project) -> Vec<Violation> {
                     "asset kind does not fit the track",
                 );
             }
-            if is_audio_kind(t.kind)
+            if a.media_kind == MediaKind::Audio
                 && t.export_enabled
                 && !t.muted
                 && !t.kind.is_guide_audio()
@@ -454,9 +457,17 @@ pub fn validate_project(p: &Project) -> Vec<Violation> {
                 Err(e) => ctx.time_err(&format!("{base}/src_range"), e),
             }
         }
-        // Grids and sequence bounds.
+        // Grids and sequence bounds. The clip's asset kind decides the timeline
+        // grid so combined tracks can carry both video and audio clips.
         if let Some(t) = track {
-            if is_video_kind(t.kind) || t.kind == TrackKind::Subtitle {
+            let frame_grid = match asset {
+                Some(a) => matches!(
+                    a.media_kind,
+                    MediaKind::Video | MediaKind::Image | MediaKind::Subtitle
+                ),
+                None => is_video_kind(t.kind) || t.kind == TrackKind::Subtitle,
+            };
+            if frame_grid {
                 for (f, v) in [("start", &c.tl_range.start), ("end", &c.tl_range.end)] {
                     if let Err(e) = v.frame_index(seq.fps.num, seq.fps.den) {
                         ctx.time_err(&format!("{base}/tl_range/{f}"), e);

@@ -162,12 +162,9 @@ function isGuideTrackKind(kind) {
 
 function assetFitsTrack(asset, track) {
   if (!asset || !track) return false;
-  if (isVideoTrackKind(track.kind)) {
-    return asset.media_kind === 'video' || asset.media_kind === 'image';
-  }
+  // Combined non-subtitle tracks accept video/image and audio clips.
   if (track.kind === 'subtitle') return asset.media_kind === 'subtitle';
-  if (isAudioTrackKind(track.kind)) return asset.media_kind === 'audio';
-  return false;
+  return asset.media_kind === 'video' || asset.media_kind === 'image' || asset.media_kind === 'audio';
 }
 
 /**

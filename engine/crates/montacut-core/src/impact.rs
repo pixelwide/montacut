@@ -778,10 +778,15 @@ pub fn compute_manual_impact(
         ManualCommand::MoveClip {
             clip_id,
             new_start,
+            target_track_id,
         } => {
             direct_clips.push(clip_id.clone());
             if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == *clip_id) {
+                let dest_track = target_track_id
+                    .clone()
+                    .unwrap_or_else(|| c.track_id.clone());
                 tracks.insert(c.track_id.clone());
+                tracks.insert(dest_track.clone());
                 let dur = c.tl_range.duration()?;
                 let new_end = new_start.add(&dur)?;
                 let start = if new_start.cmp_time(&c.tl_range.start)? == Ordering::Less {
@@ -794,15 +799,28 @@ pub fn compute_manual_impact(
                 } else {
                     c.tl_range.end
                 };
-                affected_ranges.push((c.track_id.clone(), TimeRange { start, end }));
+                if dest_track != c.track_id {
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                    affected_ranges.push((
+                        dest_track.clone(),
+                        TimeRange {
+                            start: *new_start,
+                            end: new_end,
+                        },
+                    ));
+                } else {
+                    affected_ranges.push((c.track_id.clone(), TimeRange { start, end }));
+                }
                 // Reorder shifts intermediate clips on the same track.
-                for other in &before.timeline.clips {
-                    if other.track_id == c.track_id && other.clip_id != *clip_id {
-                        let r = other.tl_range;
-                        if r.start.cmp_time(&end)? == Ordering::Less
-                            && r.end.cmp_time(&start)? == Ordering::Greater
-                        {
-                            direct_clips.push(other.clip_id.clone());
+                if dest_track == c.track_id {
+                    for other in &before.timeline.clips {
+                        if other.track_id == c.track_id && other.clip_id != *clip_id {
+                            let r = other.tl_range;
+                            if r.start.cmp_time(&end)? == Ordering::Less
+                                && r.end.cmp_time(&start)? == Ordering::Greater
+                            {
+                                direct_clips.push(other.clip_id.clone());
+                            }
                         }
                     }
                 }
@@ -905,6 +923,9 @@ pub fn compute_manual_impact(
         | ManualCommand::VerifyVocalAnchor { .. }
         | ManualCommand::UpsertBeatMarker { .. }
         | ManualCommand::DeleteBeatMarker { .. } => {}
+        ManualCommand::AddTrack { track } => {
+            tracks.insert(track.track_id.clone());
+        }
         ManualCommand::SetTrackMagneticMode { track_id, .. }
         | ManualCommand::SetTrackExportEnabled { track_id, .. } => {
             tracks.insert(track_id.clone());

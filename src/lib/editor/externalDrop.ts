@@ -367,9 +367,9 @@ export function snapDropFrame(
   return best ? best.frame : rawFrame;
 }
 
-export function trackKindSupportsMedia(trackKind: string, mediaKind: ExternalMediaKind): boolean {
-  if (mediaKind === 'audio') return trackKind.startsWith('audio');
-  return trackKind.startsWith('video');
+/** Every non-subtitle track is a combined video+audio track. */
+export function trackKindSupportsMedia(trackKind: string, _mediaKind: ExternalMediaKind): boolean {
+  return trackKind !== 'subtitle';
 }
 
 export function isGuideAudioRole(role: string | null | undefined): boolean {
@@ -391,6 +391,12 @@ export function resolveCompatibleTrackId(
   if (targetTrackId) {
     const target = tracks.find((t) => t.track_id === targetTrackId);
     if (target && trackKindSupportsMedia(target.kind, mediaKind)) {
+      // Guide-role audio keeps its dedicated guide track preference.
+      if (mediaKind === 'audio' && isGuideAudioRole(role) && !target.kind.includes('guide')) {
+        const exactKind = role === 'mr_guide' ? 'audio_mr_guide' : 'audio_vocal_guide';
+        const exact = tracks.find((t) => t.kind === exactKind);
+        if (exact) return exact.track_id;
+      }
       return target.track_id;
     }
   }
@@ -404,8 +410,14 @@ export function resolveCompatibleTrackId(
       const anyGuide = compatible.find((t) => t.kind.includes('guide'));
       if (anyGuide) return anyGuide.track_id;
     }
-    const nonGuide = compatible.find((t) => !t.kind.includes('guide'));
-    if (nonGuide) return nonGuide.track_id;
+    const nonGuideAudio = compatible.find(
+      (t) => t.kind.startsWith('audio') && !t.kind.includes('guide')
+    );
+    if (nonGuideAudio) return nonGuideAudio.track_id;
+  }
+  if (mediaKind === 'video' || mediaKind === 'image') {
+    const visual = compatible.find((t) => t.kind.startsWith('video'));
+    if (visual) return visual.track_id;
   }
   return compatible[0].track_id;
 }

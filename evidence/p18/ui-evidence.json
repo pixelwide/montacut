@@ -1,0 +1,98 @@
+{
+  "base": "http://localhost:PORT",
+  "project": "evidence/p18/ui.project.json",
+  "video_drop_on_audio_track": {
+    "clips": [
+      {
+        "id": "clp_v1",
+        "track": "trk_v1",
+        "filmstrip": true,
+        "waveform": true,
+        "thumb_count": 2,
+        "thumbs_loaded": 2,
+        "left": "0px",
+        "width": "48px"
+      },
+      {
+        "id": "clp_master",
+        "track": "trk_a_master",
+        "filmstrip": false,
+        "waveform": true,
+        "thumb_count": 0,
+        "thumbs_loaded": 0,
+        "left": "0px",
+        "width": "20.8px"
+      },
+      {
+        "id": "clp_drop_mxzextas",
+        "track": "trk_a_master",
+        "filmstrip": true,
+        "waveform": true,
+        "thumb_count": 12,
+        "thumbs_loaded": 12,
+        "left": "20.8px",
+        "width": "288px"
+      }
+    ],
+    "status": "커밋 rev=1 · core=8.34ms"
+  },
+  "cross_track_drag": {
+    "target_frame": 90,
+    "preview": {
+      "hud": "이동 → 90f · Esc 취소 · Alt 스냅 해제",
+      "transform": "translate(144px, 128px)",
+      "dropTarget": "trk_av2"
+    },
+    "committed": {
+      "track_id": "trk_av2",
+      "start_frame": 90,
+      "end_frame": 120
+    },
+    "preview_matches_commit": true,
+    "status": "커밋 rev=2 · core=15.17ms"
+  },
+  "cursor_modes": {
+    "select": {
+      "mode": "select",
+      "clip": "grab",
+      "edge": "col-resize",
+      "activeSelect": "true",
+      "activeRazor": "false"
+    },
+    "razor": {
+      "mode": "razor",
+      "clip": "crosshair",
+      "edge": "crosshair",
+      "activeSelect": "false",
+      "activeRazor": "true"
+    },
+    "back_to_select": {
+      "mode": "select",
+      "clip": "grab",
+      "edge": "col-resize",
+      "activeSelect": "true",
+      "activeRazor": "false"
+    }
+  },
+  "snap": {
+    "on": {
+      "playhead_frame": 90,
+      "raw_target_frame": 87,
+      "preview": {
+        "hud": "이동 → 90f · 재생헤드 스냅 · Esc 취소 · Alt 스냅 해제",
+        "transform": "translate(144px, 0px)"
+      },
+      "committed_start_frame": 90
+    },
+    "off": {
+      "snap_pressed": "false",
+      "raw_target_frame": 87,
+      "preview": {
+        "hud": "이동 → 87f · Esc 취소 · Alt 스냅 해제",
+        "transform": "translate(-4.8px, 0px)"
+      },
+      "committed_start_frame": 87
+    }
+  },
+  "snap_note": "snap ON test uses fresh project (clp_v1 start 0, playhead 90f); OFF test drags 90f -> 87f."
+}

@@ -1,0 +1,45 @@
+{
+  "project": "evidence/p18/align.project.json",
+  "modal": [
+    "사운드 위치 정렬",
+    "×",
+    "배치 2개 · 새 트랙 2개 · 미배치 0개",
+    "메인 트랙",
+    "트랙 1",
+    "트랙 2",
+    "clp_a → 0.00초 (0f) · 트랙 1 (메인) · 점수 1.000",
+    "clp_b → 0.00초 (0f) · 트랙 2 · 점수 1.000"
+  ],
+  "after": {
+    "tracks": [
+      {
+        "id": "trk_a_master",
+        "kind": "audio_master",
+        "label": "오디오 · 영상+음성"
+      },
+      {
+        "id": "trk_av2",
+        "kind": "audio_master",
+        "label": "오디오 · 영상+음성"
+      },
+      {
+        "id": "trk_align_2_mxzeywhm",
+        "kind": "audio_master",
+        "label": "오디오 · 영상+음성"
+      }
+    ],
+    "clips": [
+      {
+        "id": "clp_a",
+        "track": "trk_a_master",
+        "left": "0px"
+      },
+      {
+        "id": "clp_b",
+        "track": "trk_align_2_mxzeywhm",
+        "left": "0px"
+      }
+    ],
+    "status": "사운드 위치 정렬 적용: 2개 배치, 트랙 2개, 미배치 0개"
+  }
+}

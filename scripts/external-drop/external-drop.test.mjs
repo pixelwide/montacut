@@ -158,10 +158,9 @@ test('resolves compatible track and falls back away from guides', () => {
   const project = makeProject();
   assert.equal(resolveCompatibleTrackId(project, 'trk_v1', 'video'), 'trk_v1');
   assert.equal(resolveCompatibleTrackId(project, 'trk_v1', 'image'), 'trk_v1');
-  // Audio dropped on video track falls back to non-guide audio track.
-  assert.equal(resolveCompatibleTrackId(project, 'trk_v1', 'audio'), 'trk_a_music');
-  // Video dropped on audio track falls back to video track.
-  assert.equal(resolveCompatibleTrackId(project, 'trk_a_music', 'video'), 'trk_v1');
+  // Combined tracks accept both video and audio on the track under the pointer.
+  assert.equal(resolveCompatibleTrackId(project, 'trk_v1', 'audio'), 'trk_v1');
+  assert.equal(resolveCompatibleTrackId(project, 'trk_a_music', 'video'), 'trk_a_music');
   // Explicit audio guide track is respected when dropped there.
   assert.equal(resolveCompatibleTrackId(project, 'trk_a_guide', 'audio'), 'trk_a_guide');
   // Guide-role assets prefer the matching guide track instead of a general export track.
@@ -270,12 +269,12 @@ test('mixed audio/video drop routes each file to compatible track and per-track 
   );
   assert.equal(byAsset.ast_v1.track_id, 'trk_v1');
   assert.equal(byAsset.ast_v2.track_id, 'trk_v1');
-  assert.equal(byAsset.ast_a1.track_id, 'trk_a_music');
-  assert.equal(byAsset.ast_a2.track_id, 'trk_a_music');
+  assert.equal(byAsset.ast_a1.track_id, 'trk_v1');
+  assert.equal(byAsset.ast_a2.track_id, 'trk_v1');
   assert.equal(byAsset.ast_v1.target_time.num, 90);
-  assert.equal(byAsset.ast_v2.target_time.num, 120);
-  assert.equal(byAsset.ast_a1.target_time.num, 90);
-  assert.equal(byAsset.ast_a2.target_time.num, 150);
+  assert.equal(byAsset.ast_a1.target_time.num, 120);
+  assert.equal(byAsset.ast_v2.target_time.num, 180);
+  assert.equal(byAsset.ast_a2.target_time.num, 225);
 });
 
 test('snap applies to the initial drop frame only and skipped reasons are reported', () => {

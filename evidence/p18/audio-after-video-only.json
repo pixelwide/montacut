@@ -1,0 +1,49 @@
+{
+  "project": "evidence/p18/video-only.project.json",
+  "bin": "montacut_desktop",
+  "playhead_after": 30,
+  "before": {
+    "running": false,
+    "rate": 1,
+    "error": null,
+    "audio": {
+      "backend": "coreaudio_hardware",
+      "using_hardware": true,
+      "src_sample_rate": 48000,
+      "hw_sample_rate": 44100,
+      "pcm_frames": 48000,
+      "pcm_rms": 0.16947532,
+      "pcm_peak": 0.86376953,
+      "output_frames": 0,
+      "output_samples": 0,
+      "output_rms": 0,
+      "output_peak": 0,
+      "output_silent_callbacks": 0,
+      "underruns": 0
+    }
+  },
+  "after": {
+    "running": false,
+    "rate": 1,
+    "error": null,
+    "audio": {
+      "backend": "coreaudio_hardware",
+      "using_hardware": true,
+      "src_sample_rate": 48000,
+      "hw_sample_rate": 44100,
+      "pcm_frames": 48000,
+      "pcm_rms": 0.16947532,
+      "pcm_peak": 0.86376953,
+      "output_frames": 44032,
+      "output_samples": 88064,
+      "output_rms": 0.1695184,
+      "output_peak": 0.86377,
+      "output_silent_callbacks": 0,
+      "underruns": 0
+    }
+  },
+  "logs": [
+    "[montacut_desktop] Serving editor at http://localhost:PORT/",
+    "MONTACUT_HEADLESS_SERVER_READY http://localhost:PORT/"
+  ]
+}
