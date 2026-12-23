@@ -10,6 +10,7 @@ use std::fs::{self, File};
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::io::{BufRead, BufReader as StdBufReader};
 
 pub const WAVEFORM_LOD_SAMPLES: [u32; 3] = [256, 1024, 4096];
 pub const PROXY_MAX_LONG_EDGE: u32 = 640;
@@ -25,6 +26,39 @@ pub struct ProxyMapSidecar {
     pub fps: Fps,
     pub nb_frames: i64,
     pub vfr_to_cfr_mode: Option<String>,
+    /// Resolution preset used for this proxy ("1/2", "1/4", "960p", "540p").
+    /// `None` keeps legacy 640px-long-edge proxies valid.
+    #[serde(default)]
+    pub preset: Option<String>,
+}
+
+/// Supported automatic proxy resolution presets.
+pub const PROXY_PRESETS: [&str; 4] = ["1/2", "1/4", "960p", "540p"];
+
+/// Computes an even, aspect-preserving proxy target size for a preset.
+/// "1/2" and "1/4" are relative to source pixels; "960p"/"540p" cap height.
+pub fn compute_proxy_dimensions(src_w: u32, src_h: u32, preset: &str) -> (u32, u32) {
+    let sw = src_w.max(2) as f64;
+    let sh = src_h.max(2) as f64;
+    let scale = match preset {
+        "1/2" => 0.5,
+        "1/4" => 0.25,
+        "960p" => (960.0 / sh).min(1.0),
+        "540p" => (540.0 / sh).min(1.0),
+        _ => (PROXY_MAX_LONG_EDGE as f64 / sw.max(sh)).min(1.0),
+    };
+    let even = |v: f64| -> u32 {
+        let rounded = (v.round() as u32).max(2);
+        rounded - (rounded % 2)
+    };
+    (even(sw * scale), even(sh * scale))
+}
+
+fn preset_tag(preset: &str) -> String {
+    match preset {
+        "default" => String::new(),
+        other => format!("_{}", other.replace('/', "_")),
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,13 +93,50 @@ fn cache_stem(asset: &MediaAsset) -> String {
     format!("{}_{}", asset.asset_id, prefix)
 }
 
-/// Generates (or returns cached, idempotent) CFR proxy MP4 (<=640px, `-bf 0 -g 15`, no audio)
+/// Generates (or returns cached, idempotent) legacy CFR proxy MP4 (<=640px, `-bf 0 -g 15`, no audio)
 /// and `<stem>.proxy_map.json` sidecar under `cache_root/proxies/`.
 pub fn generate_proxy(
     source_path: &Path,
     asset: &MediaAsset,
     target_fps: Fps,
     cache_root: &Path,
+) -> Result<(PathBuf, ProxyMapSidecar), MediaError> {
+    generate_proxy_with_options_and_progress(
+        source_path,
+        asset,
+        target_fps,
+        cache_root,
+        "default",
+        &mut |_| {},
+    )
+}
+
+/// Generates (or returns cached) a CFR proxy for one of [`PROXY_PRESETS`].
+pub fn generate_proxy_with_options(
+    source_path: &Path,
+    asset: &MediaAsset,
+    target_fps: Fps,
+    cache_root: &Path,
+    preset: &str,
+) -> Result<(PathBuf, ProxyMapSidecar), MediaError> {
+    generate_proxy_with_options_and_progress(
+        source_path,
+        asset,
+        target_fps,
+        cache_root,
+        preset,
+        &mut |_| {},
+    )
+}
+
+/// Same as [`generate_proxy_with_options`] while reporting progress (0..1) to `on_progress`.
+pub fn generate_proxy_with_options_and_progress(
+    source_path: &Path,
+    asset: &MediaAsset,
+    target_fps: Fps,
+    cache_root: &Path,
+    preset: &str,
+    on_progress: &mut dyn FnMut(f64),
 ) -> Result<(PathBuf, ProxyMapSidecar), MediaError> {
     if asset.media_kind != MediaKind::Video {
         return Err(MediaError::ProbeParse(format!(
@@ -79,13 +150,25 @@ pub fn generate_proxy(
     if !source_path.exists() {
         return Err(MediaError::FileNotFound(source_path.to_path_buf()));
     }
+    if preset != "default" && !PROXY_PRESETS.contains(&preset) {
+        return Err(MediaError::ProbeParse(format!(
+            "unsupported proxy preset '{preset}'"
+        )));
+    }
 
     let proxies_dir = cache_root.join("proxies");
     fs::create_dir_all(&proxies_dir)?;
     let stem = cache_stem(asset);
-    let proxy_filename = format!("{stem}.mp4");
+    let tag = preset_tag(preset);
+    let proxy_filename = format!("{stem}{tag}.mp4");
     let proxy_path = proxies_dir.join(&proxy_filename);
-    let sidecar_path = proxies_dir.join(format!("{stem}.proxy_map.json"));
+    let sidecar_path = proxies_dir.join(format!("{stem}{tag}.proxy_map.json"));
+
+    let expected_preset = if preset == "default" {
+        None
+    } else {
+        Some(preset.to_string())
+    };
 
     if proxy_path.exists() && sidecar_path.exists() {
         if let Ok(bytes) = fs::read(&sidecar_path) {
@@ -93,15 +176,35 @@ pub fn generate_proxy(
                 if sidecar.asset_id == asset.asset_id
                     && sidecar.source_sha256 == asset.content_sha256
                     && sidecar.fps == target_fps
-                    && sidecar.width.max(sidecar.height) <= PROXY_MAX_LONG_EDGE
+                    && sidecar.preset == expected_preset
+                    && (preset != "default" || sidecar.width.max(sidecar.height) <= PROXY_MAX_LONG_EDGE)
                     && hash_file_streaming(&proxy_path).ok().as_deref()
                         == Some(sidecar.proxy_sha256.as_str())
                 {
+                    on_progress(1.0);
                     return Ok((proxy_path, sidecar));
                 }
             }
         }
     }
+
+    let (target_w, target_h) = if preset == "default" {
+        let info = probe_media_file(source_path).ok().and_then(|p| p.video);
+        if let Some(v) = info {
+            compute_proxy_dimensions(v.width, v.height, "default")
+        } else {
+            (PROXY_MAX_LONG_EDGE, PROXY_MAX_LONG_EDGE)
+        }
+    } else {
+        let info = probe_media_file(source_path).ok().and_then(|p| p.video);
+        if let Some(v) = info {
+            compute_proxy_dimensions(v.width, v.height, preset)
+        } else {
+            return Err(MediaError::ProbeParse(format!(
+                "cannot probe source dimensions for proxy preset '{preset}'"
+            )));
+        }
+    };
 
     let tmp_proxy = unique_tmp_path(&proxy_path, "")?;
     if tmp_proxy.exists() {
@@ -116,46 +219,81 @@ pub fn generate_proxy(
         .ok_or_else(|| MediaError::Io(format!("non-UTF8 path: {}", tmp_proxy.display())))?;
 
     let vf = format!(
-        "fps={}/{}:round=up,scale=w='if(gte(iw,ih),min({},iw),-2)':h='if(gte(iw,ih),-2,min({},ih))':flags=bicubic,format=yuv420p",
-        target_fps.num, target_fps.den, PROXY_MAX_LONG_EDGE, PROXY_MAX_LONG_EDGE
+        "fps={}/{}:round=up,scale={}:{}:flags=bicubic,format=yuv420p",
+        target_fps.num, target_fps.den, target_w, target_h
     );
+    let args = [
+        "-y", "-v", "error", "-nostats", "-progress", "pipe:1",
+        "-protocol_whitelist", "file,pipe",
+        "-i", src_str,
+        "-vf", &vf,
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "23",
+        "-pix_fmt", "yuv420p",
+        "-bf", "0",
+        "-g", "15",
+        "-an",
+        "-movflags", "+faststart",
+        "-threads", "1",
+        "-f", "mp4",
+        tmp_str,
+    ];
 
-    let res = run_tool(
-        "ffmpeg",
-        &[
-            "-y",
-            "-v",
-            "error",
-            "-protocol_whitelist",
-            "file,pipe",
-            "-i",
-            src_str,
-            "-vf",
-            &vf,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "23",
-            "-pix_fmt",
-            "yuv420p",
-            "-bf",
-            "0",
-            "-g",
-            "15",
-            "-an",
-            "-movflags",
-            "+faststart",
-            "-threads",
-            "1",
-            "-f",
-            "mp4",
-            tmp_str,
-        ],
-    );
+    let total_secs = if asset.duration.timebase > 0 && asset.duration.rate_den > 0 {
+        (asset.duration.num as f64) * (asset.duration.rate_den as f64)
+            / (asset.duration.timebase as f64)
+    } else {
+        0.0
+    };
+    let run_result = (|| -> Result<(), MediaError> {
+        let bin = resolve_tool_bin("ffmpeg");
+        let mut child = Command::new(&bin)
+            .args(args)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    MediaError::ToolMissing("ffmpeg".into())
+                } else {
+                    MediaError::Io(format!("spawn ffmpeg proxy: {e}"))
+                }
+            })?;
+        let stderr_pipe = child.stderr.take();
+        let stderr_thread = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut pipe) = stderr_pipe {
+                let _ = pipe.read_to_end(&mut buf);
+            }
+            buf
+        });
+        if let Some(stdout) = child.stdout.take() {
+            let reader = StdBufReader::new(stdout);
+            for line in reader.lines().map_while(Result::ok) {
+                if let Some(v) = line.strip_prefix("out_time_us=") {
+                    if let Ok(us) = v.trim().parse::<f64>()
+                        && total_secs > 0.0
+                    {
+                        let frac = (us / 1_000_000.0 / total_secs).clamp(0.0, 0.99);
+                        on_progress(frac);
+                    }
+                }
+            }
+        }
+        let status = child.wait()?;
+        let stderr = stderr_thread.join().unwrap_or_default();
+        if !status.success() {
+            return Err(MediaError::ToolFailed {
+                tool: "ffmpeg".into(),
+                code: status.code(),
+                stderr: String::from_utf8_lossy(&stderr).into_owned(),
+            });
+        }
+        Ok(())
+    })();
 
-    if let Err(err) = res {
+    if let Err(err) = run_result {
         let _ = fs::remove_file(&tmp_proxy);
         return Err(err);
     }
@@ -171,7 +309,7 @@ pub fn generate_proxy(
         let _ = fs::remove_file(&tmp_proxy);
         MediaError::ProbeParse("generated proxy missing video stream".into())
     })?;
-    if v.width.max(v.height) > PROXY_MAX_LONG_EDGE {
+    if preset == "default" && v.width.max(v.height) > PROXY_MAX_LONG_EDGE {
         let _ = fs::remove_file(&tmp_proxy);
         return Err(MediaError::VerifyMismatch(format!(
             "proxy exceeded {PROXY_MAX_LONG_EDGE}px: {}x{}",
@@ -203,10 +341,12 @@ pub fn generate_proxy(
         } else {
             None
         },
+        preset: expected_preset,
     };
     let sidecar_bytes = serde_json::to_vec_pretty(&sidecar)
         .map_err(|e| MediaError::Io(format!("serialize proxy_map: {e}")))?;
     atomic_write_bytes(&sidecar_path, &sidecar_bytes)?;
+    on_progress(1.0);
 
     Ok((proxy_path, sidecar))
 }
@@ -503,6 +643,22 @@ pub fn load_waveform_lod(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn proxy_preset_dimensions_are_even_and_preserve_aspect() {
+        assert_eq!(compute_proxy_dimensions(1920, 1080, "1/2"), (960, 540));
+        assert_eq!(compute_proxy_dimensions(1920, 1080, "1/4"), (480, 270));
+        assert_eq!(compute_proxy_dimensions(1920, 1080, "540p"), (960, 540));
+        assert_eq!(compute_proxy_dimensions(1920, 1080, "960p"), (1706, 960));
+        assert_eq!(compute_proxy_dimensions(1080, 1920, "540p"), (304, 540));
+        assert_eq!(compute_proxy_dimensions(1920, 1080, "default"), (640, 360));
+        for preset in PROXY_PRESETS {
+            let (w, h) = compute_proxy_dimensions(1081, 607, preset);
+            assert_eq!(w % 2, 0);
+            assert_eq!(h % 2, 0);
+            assert!(w >= 2 && h >= 2);
+        }
+    }
 
     #[test]
     fn waveform_remainder_tail_and_out_of_phase_stereo_t07() {

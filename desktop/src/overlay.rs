@@ -331,11 +331,84 @@ pub struct OverlayOptions<'a> {
     pub background_rgb: Option<[u8; 3]>,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct OverlayLayer<'a> {
+    pub rgb: &'a [u8],
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Layout rectangles for overlay (V2+) tracks. The first overlay keeps the
+/// historical single PIP placement; additional overlays tile in a compact grid
+/// from the top-right so 5/7-track edits show every active track.
+pub fn overlay_pip_rects(
+    canvas_w: u32,
+    canvas_h: u32,
+    overlay_dims: &[(u32, u32)],
+) -> Vec<[u32; 4]> {
+    let cw = canvas_w.max(16);
+    let ch = canvas_h.max(16);
+    if overlay_dims.is_empty() {
+        return Vec::new();
+    }
+    if overlay_dims.len() == 1 {
+        let (vw, vh) = overlay_dims[0];
+        let pip_w = (cw / 4).max(160).min(cw.saturating_sub(32));
+        let pip_h = (pip_w * vh / vw.max(1)).clamp(90, ch / 3);
+        let pip_x = cw.saturating_sub(pip_w + 16);
+        return vec![[pip_x, 16, pip_w, pip_h]];
+    }
+    let n = overlay_dims.len();
+    let cols = if n <= 2 { 2 } else { 2 };
+    let rows = n.div_ceil(cols);
+    let gap = 8u32;
+    let max_tile_w = ((cw.saturating_sub(32 + gap * (cols as u32 - 1))) / cols as u32).max(120);
+    let max_tile_h = ((ch.saturating_sub(32 + gap * (rows as u32 - 1))) / rows as u32).max(68);
+    let mut rects = Vec::with_capacity(n);
+    for (i, &(vw, vh)) in overlay_dims.iter().enumerate() {
+        let aspect_w = max_tile_w;
+        let aspect_h = (aspect_w * vh.max(1) / vw.max(1)).max(1);
+        let (tw, th) = if aspect_h > max_tile_h {
+            let w = (max_tile_h * vw.max(1) / vh.max(1)).max(1);
+            (w, max_tile_h)
+        } else {
+            (aspect_w, aspect_h)
+        };
+        let row = i / cols;
+        let col = i % cols;
+        let grid_w = cols as u32 * max_tile_w + gap * (cols as u32 - 1);
+        let start_x = cw.saturating_sub(16 + grid_w);
+        let x = start_x + col as u32 * (max_tile_w + gap);
+        let y = 16 + row as u32 * (max_tile_h + gap);
+        rects.push([x, y, tw, th]);
+    }
+    rects
+}
+
 pub fn composite_canvas_frame(
     v1_rgb: &[u8],
     v1_w: u32,
     v1_h: u32,
     v2_rgb: Option<(&[u8], u32, u32)>,
+    opts: &OverlayOptions<'_>,
+) -> RgbaImage {
+    match v2_rgb {
+        Some((rgb, w, h)) => composite_canvas_frame_layers(
+            v1_rgb,
+            v1_w,
+            v1_h,
+            &[OverlayLayer { rgb, width: w, height: h }],
+            opts,
+        ),
+        None => composite_canvas_frame_layers(v1_rgb, v1_w, v1_h, &[], opts),
+    }
+}
+
+pub fn composite_canvas_frame_layers(
+    v1_rgb: &[u8],
+    v1_w: u32,
+    v1_h: u32,
+    overlays: &[OverlayLayer<'_>],
     opts: &OverlayOptions<'_>,
 ) -> RgbaImage {
     let cw = opts.canvas.width.max(16);
@@ -370,13 +443,13 @@ pub fn composite_canvas_frame(
         out.blit_scaled_rgb_into(v1_rgb, v1_w, v1_h, fit);
     }
 
-    if let Some((v2, vw, vh)) = v2_rgb {
-        let pip_w = (cw / 4).max(160).min(cw.saturating_sub(32));
-        let pip_h = (pip_w * vh / vw.max(1)).clamp(90, ch / 3);
-        let pip_x = cw.saturating_sub(pip_w + 16);
-        let pip_y = 16;
-        out.blit_scaled_rgb_into(v2, vw, vh, [pip_x, pip_y, pip_w, pip_h]);
-        out.stroke_rect_1px(pip_x, pip_y, pip_w, pip_h, [245, 158, 11, 255]);
+    if !overlays.is_empty() {
+        let dims: Vec<(u32, u32)> = overlays.iter().map(|o| (o.width, o.height)).collect();
+        let rects = overlay_pip_rects(cw, ch, &dims);
+        for (layer, rect) in overlays.iter().zip(rects.into_iter()) {
+            out.blit_scaled_rgb_into(layer.rgb, layer.width, layer.height, rect);
+            out.stroke_rect_1px(rect[0], rect[1], rect[2], rect[3], [245, 158, 11, 255]);
+        }
     }
 
     if opts.show_safe_area {
@@ -442,6 +515,20 @@ pub fn composite_canvas_frame(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overlay_pip_rects_cover_single_and_seven_track_layouts_inside_canvas() {
+        let one = overlay_pip_rects(1920, 1080, &[(960, 540)]);
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0][0] + one[0][2] <= 1920, true);
+        let seven = overlay_pip_rects(1920, 1080, &vec![(960, 540); 6]);
+        assert_eq!(seven.len(), 6);
+        for r in &seven {
+            assert!(r[2] > 0 && r[3] > 0);
+            assert!(r[0] + r[2] <= 1920);
+            assert!(r[1] + r[3] <= 1080);
+        }
+    }
 
     #[test]
     fn composite_handles_shorts_portrait_and_landscape_without_panic() {

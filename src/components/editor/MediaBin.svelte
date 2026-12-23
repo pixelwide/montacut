@@ -41,6 +41,8 @@
     isPlaying?: boolean;
     /** Called when a user starts source-monitor playback so timeline audio can stop. */
     onPreviewPlaybackStart?: () => void;
+    /** Optional per-asset automatic proxy state for status badges. */
+    proxyStatuses?: Record<string, { status: string; progress: number }>;
   }
 
   let {
@@ -59,7 +61,17 @@
     onImportDialog,
     isPlaying = false,
     onPreviewPlaybackStart,
+    proxyStatuses = {},
   }: Props = $props();
+
+  function proxyStatusText(entry: { status: string; progress: number } | undefined): string {
+    if (!entry) return '';
+    if (entry.status === 'done') return '프록시';
+    if (entry.status === 'generating') return `프록시 ${Math.round((entry.progress ?? 0) * 100)}%`;
+    if (entry.status === 'pending') return '프록시 대기';
+    if (entry.status === 'failed') return '프록시 실패';
+    return '';
+  }
 
   let importInputEl = $state<HTMLInputElement | null>(null);
 
@@ -536,6 +548,13 @@
               </span>
               {#if asset.pool_status !== 'active_valid'}
                 <span class="pool-pill isolated">{asset.pool_status}</span>
+              {/if}
+              {#if asset.media_kind === 'video' && proxyStatusText(proxyStatuses[asset.asset_id])}
+                <span
+                  class="proxy-pill {proxyStatuses[asset.asset_id]?.status ?? 'none'}"
+                  data-testid="asset-proxy-status"
+                  title="자동 프록시 상태"
+                >{proxyStatusText(proxyStatuses[asset.asset_id])}</span>
               {/if}
             </div>
             <div class="asset-meta preview-meta-line" data-testid="asset-preview-meta">
@@ -1166,4 +1185,8 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
+  .proxy-pill { font-size: 10px; padding: 1px 5px; border-radius: 999px; background: #243044; color: #cbd5e1; }
+  .proxy-pill.done { background: #14532d; color: #86efac; }
+  .proxy-pill.generating, .proxy-pill.pending { background: #4a3410; color: #fcd34d; }
+  .proxy-pill.failed { background: #4c1d1d; color: #fca5a5; }
 </style>

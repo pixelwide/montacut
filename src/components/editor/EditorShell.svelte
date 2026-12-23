@@ -11,6 +11,7 @@
     controlPlayback,
     analyzeSoundAlign,
     fetchBootstrap,
+    fetchProxyStatus,
     fetchReviewState,
     importMediaDialog,
     importMediaFiles,
@@ -95,6 +96,7 @@
     ReviewDiffResponse,
     ReviewStateDto,
     RangeClipboardClip,
+    ProxyStatusResp,
     RangeEffectAssignment,
     ToolMode,
   } from '../../lib/editor/types';
@@ -106,6 +108,8 @@
   import KeymapSettingsModal from './KeymapSettingsModal.svelte';
   import ShortcutHelpOverlay from './ShortcutHelpOverlay.svelte';
   import StorageSettingsModal from './StorageSettingsModal.svelte';
+  import ProxySettingsModal from './ProxySettingsModal.svelte';
+  import { summarizeProxyStatus } from '../../modules/monta-auto-proxy-settings.mjs';
   import AiLiveOverlay from './AiLiveOverlay.svelte';
   import { pauseOtherMediaPreviews } from '../../lib/editor/mediaPreview';
   import MediaBin from './MediaBin.svelte';
@@ -165,6 +169,9 @@
   let dragPreviewFrame = $state<number | null>(null);
   let hoverScrubFrame = $state<number | null>(null);
   let storageModalOpen = $state(false);
+  let proxyModalOpen = $state(false);
+  let proxyStatus = $state<ProxyStatusResp | null>(null);
+  let proxyPollTimer: ReturnType<typeof setInterval> | null = null;
   let aiViewMode = $state<'live' | 'background'>('background');
   let aiEvents = $state<import('../../lib/editor/aiLive').AiWorkEvent[]>([]);
   let aiEventSeq = 0;
@@ -312,6 +319,17 @@
     return reviewState.draft_selections[brId] ?? [];
   });
   const activeSelQuery = $derived(buildPreviewSelQueryParam(activeReviewSelectionIds));
+  const proxySummary = $derived(summarizeProxyStatus(proxyStatus));
+  const proxyStatusMap = $derived<Record<string, { status: string; progress: number }>>(
+    Object.fromEntries((proxyStatus?.assets ?? []).map((a) => [a.asset_id, { status: a.status, progress: a.progress }]))
+  );
+  async function refreshProxyStatus() {
+    try {
+      proxyStatus = await fetchProxyStatus();
+    } catch {
+      // Older hosts may not expose the proxy status endpoint; keep last snapshot.
+    }
+  }
   const rangeSelection = $derived<RangeFrames | null>(
     boot ? rangeFromViewState(boot.view_state) : null
   );
@@ -617,6 +635,8 @@
 
   onMount(async () => {
     window.addEventListener('montacut:external-drop', nativeExternalDropListener);
+    void refreshProxyStatus();
+    proxyPollTimer = setInterval(() => { void refreshProxyStatus(); }, 1500);
     let loadedBoot: BootstrapResp | null = null;
     try {
       const data = await fetchBootstrap();
@@ -728,6 +748,7 @@
 
   onDestroy(() => {
     window.removeEventListener('montacut:external-drop', nativeExternalDropListener);
+    if (proxyPollTimer) clearInterval(proxyPollTimer);
     disconnectWs();
   });
 
@@ -2032,6 +2053,18 @@
       {:else}
         <button type="button" class="tbtn" onclick={onOpenReference}>/reference (U01)</button>
       {/if}
+      <button
+        type="button"
+        class="tbtn proxy-settings-trigger"
+        data-testid="open-proxy-settings-btn"
+        title="자동 프록시 설정 · 생성 상태"
+        onclick={() => (proxyModalOpen = true)}
+      >
+        {proxySummary.total > 0 ? `프록시 ${proxySummary.ready}/${proxySummary.total}` : '프록시 설정'}
+        {#if proxySummary.generating > 0}
+          <span class="proxy-generating-dot" aria-label="프록시 생성 중">●</span>
+        {/if}
+      </button>
       <LanguageToggleButton
         {language}
         onToggle={() => onLanguageChange(language === 'ko' ? 'en' : 'ko')}
@@ -2058,6 +2091,7 @@
           onSoundAlign={(ids) => void openSoundAlign(ids)}
           onImportPaths={(paths) => void handleExternalDropPaths(paths, { x: 0, y: 0 }, null)}
           onImportDialog={() => void handleImportDialog()}
+          proxyStatuses={proxyStatusMap}
           {isPlaying}
           onPreviewPlaybackStart={() => {
             if (isPlaying) void handleTransport('k_stop');
@@ -2321,6 +2355,7 @@
 
     <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} />
     <StorageSettingsModal open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
+    <ProxySettingsModal open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
     <KeymapSettingsModal
       open={keymapModalOpen}
       preset={activePreset}
@@ -2909,4 +2944,5 @@
       min-height: 240px;
     }
   }
+  .proxy-generating-dot { color: var(--mc-tungsten-amber, #f2a33c); font-size: 9px; margin-left: 4px; }
 </style>

@@ -66,15 +66,15 @@ use montacut_ir::model::{
     Clip, LockStrength, MediaAsset, MediaKind, Project, SequenceKind, TrackKind, Transform,
 };
 use montacut_media::path_escape::resolve_tool_bin;
-use montacut_media::proxy::{WaveformBin, WaveformIndex, generate_proxy, load_waveform_lod};
+use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_and_progress, load_waveform_lod};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex, Weak};
 use std::time::{Duration, Instant};
 use tao::event_loop::EventLoopProxy;
 use tokio::sync::{broadcast, oneshot};
@@ -232,6 +232,899 @@ const PLAYBACK_FRAME_CACHE_CAPACITY: usize = 2;
 const EMBEDDED_PREVIEW_MAX_WIDTH: u32 = 960;
 const EMBEDDED_PREVIEW_MAX_HEIGHT: u32 = 540;
 
+pub const PROXY_SETTINGS_SCHEMA: &str = "montacut.proxy_settings.v1";
+pub const PROXY_TIMINGS: [&str; 3] = ["immediate", "idle", "manual"];
+
+fn default_proxy_resolution() -> String { "540p".to_string() }
+fn default_proxy_timing() -> String { "immediate".to_string() }
+fn default_proxy_cache_limit_mb() -> u64 { 4096 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProxySettings {
+    #[serde(default = "default_true")]
+    pub auto_generate: bool,
+    #[serde(default = "default_proxy_resolution")]
+    pub resolution: String,
+    #[serde(default = "default_proxy_timing")]
+    pub generate_timing: String,
+    #[serde(default)]
+    pub cache_dir: String,
+    #[serde(default = "default_proxy_cache_limit_mb")]
+    pub cache_limit_mb: u64,
+}
+
+impl Default for ProxySettings {
+    fn default() -> Self {
+        Self {
+            auto_generate: true,
+            resolution: default_proxy_resolution(),
+            generate_timing: default_proxy_timing(),
+            cache_dir: String::new(),
+            cache_limit_mb: default_proxy_cache_limit_mb(),
+        }
+    }
+}
+
+pub fn normalize_proxy_settings(mut settings: ProxySettings) -> ProxySettings {
+    let res = settings.resolution.trim();
+    if !PROXY_PRESETS.contains(&res) {
+        settings.resolution = default_proxy_resolution();
+    } else {
+        settings.resolution = res.to_string();
+    }
+    let timing = settings.generate_timing.trim().to_ascii_lowercase();
+    if !PROXY_TIMINGS.contains(&timing.as_str()) {
+        settings.generate_timing = default_proxy_timing();
+    } else {
+        settings.generate_timing = timing;
+    }
+    settings.cache_dir = settings.cache_dir.trim().to_string();
+    if settings.cache_limit_mb < 64 {
+        settings.cache_limit_mb = 64;
+    } else if settings.cache_limit_mb > 1_048_576 {
+        settings.cache_limit_mb = 1_048_576;
+    }
+    settings
+}
+
+pub fn proxy_settings_path(cache_dir: &Path) -> PathBuf {
+    cache_dir.join("proxy_settings.json")
+}
+
+pub fn load_proxy_settings(cache_dir: &Path) -> ProxySettings {
+    let path = proxy_settings_path(cache_dir);
+    let Ok(bytes) = fs::read(&path) else {
+        return ProxySettings::default();
+    };
+    let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+        return ProxySettings::default();
+    };
+    // Saved files use an envelope `{schema, settings}`; also accept a bare object.
+    let settings_value = value
+        .get("settings")
+        .filter(|v| v.is_object())
+        .cloned()
+        .unwrap_or(value);
+    serde_json::from_value::<ProxySettings>(settings_value)
+        .map(normalize_proxy_settings)
+        .unwrap_or_default()
+}
+
+pub fn save_proxy_settings(cache_dir: &Path, settings: &ProxySettings) -> Result<(), String> {
+    let normalized = normalize_proxy_settings(settings.clone());
+    fs::create_dir_all(cache_dir).map_err(|e| e.to_string())?;
+    let path = proxy_settings_path(cache_dir);
+    let tmp = path.with_extension("json.tmp");
+    let body = serde_json::to_vec_pretty(&serde_json::json!({
+        "schema": PROXY_SETTINGS_SCHEMA,
+        "settings": normalized,
+    }))
+    .map_err(|e| e.to_string())?;
+    fs::write(&tmp, body).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+pub fn resolve_proxy_cache_root(default_cache_dir: &Path, settings: &ProxySettings) -> PathBuf {
+    let custom = settings.cache_dir.trim();
+    if custom.is_empty() {
+        default_cache_dir.to_path_buf()
+    } else {
+        PathBuf::from(custom)
+    }
+}
+
+fn proxy_preset_tag(preset: &str) -> String {
+    format!("_{}", preset.replace('/', "_"))
+}
+
+fn proxy_stem(asset: &MediaAsset, preset: &str) -> String {
+    let prefix: String = asset.content_sha256.chars().take(16).collect();
+    format!("{}_{}{}", asset.asset_id, prefix, proxy_preset_tag(preset))
+}
+
+pub fn expected_proxy_sidecar_path(cache_root: &Path, asset: &MediaAsset, preset: &str) -> PathBuf {
+    cache_root
+        .join("proxies")
+        .join(format!("{}.proxy_map.json", proxy_stem(asset, preset)))
+}
+
+fn proxy_is_ready(cache_root: &Path, asset: &MediaAsset, preset: &str) -> bool {
+    let sidecar_path = expected_proxy_sidecar_path(cache_root, asset, preset);
+    let Ok(bytes) = fs::read(&sidecar_path) else {
+        return false;
+    };
+    let Ok(sidecar) = serde_json::from_slice::<ProxyMapSidecar>(&bytes) else {
+        return false;
+    };
+    if sidecar.asset_id != asset.asset_id
+        || sidecar.source_sha256 != asset.content_sha256
+        || sidecar.preset.as_deref() != Some(preset)
+    {
+        return false;
+    }
+    let proxy_path = cache_root.join(&sidecar.proxy_rel_path);
+    proxy_path.is_file()
+}
+
+fn scan_proxy_cache(cache_root: &Path) -> (u64, usize) {
+    let dir = cache_root.join("proxies");
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return (0, 0);
+    };
+    let mut bytes = 0u64;
+    let mut files = 0usize;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if name.ends_with(".mp4") || name.ends_with(".proxy_map.json") {
+            if let Ok(meta) = fs::metadata(&path) {
+                bytes = bytes.saturating_add(meta.len());
+                files += 1;
+            }
+        }
+    }
+    (bytes, files)
+}
+
+/// Evicts the oldest proxy file pairs until the cache is under `limit_bytes`.
+fn enforce_proxy_cache_limit(cache_root: &Path, limit_bytes: u64) -> usize {
+    let dir = cache_root.join("proxies");
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return 0;
+    };
+    let mut items: Vec<(std::time::SystemTime, PathBuf, u64)> = Vec::new();
+    let mut total = 0u64;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if !name.ends_with(".mp4") {
+            continue;
+        }
+        let Ok(meta) = fs::metadata(&path) else {
+            continue;
+        };
+        let sidecar_path = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| dir.join(format!("{}.proxy_map.json", n.trim_end_matches(".mp4"))));
+        let sidecar_len = sidecar_path
+            .as_ref()
+            .and_then(|p| fs::metadata(p).ok())
+            .map(|m| m.len())
+            .unwrap_or(0);
+        let pair_len = meta.len().saturating_add(sidecar_len);
+        total = total.saturating_add(pair_len);
+        items.push((
+            meta.modified().unwrap_or(std::time::UNIX_EPOCH),
+            path,
+            pair_len,
+        ));
+    }
+    if total <= limit_bytes {
+        return 0;
+    }
+    items.sort_by_key(|(t, p, _)| (*t, p.clone()));
+    let mut removed = 0usize;
+    for (_, path, len) in items {
+        if total <= limit_bytes {
+            break;
+        }
+        let sidecar = path.with_extension("proxy_map.json");
+        // Remove sibling sidecar with the same stem (filename ends with .mp4).
+        let sidecar_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(|n| format!("{}.proxy_map.json", n.trim_end_matches(".mp4")));
+        let sidecar_path = sidecar_name.map(|n| dir.join(n)).unwrap_or(sidecar);
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(&sidecar_path);
+        total = total.saturating_sub(len);
+        removed += 1;
+    }
+    removed
+}
+
+fn remove_other_asset_proxies(cache_root: &Path, asset_id: &str, keep_sidecar: &Path) {
+    let dir = cache_root.join("proxies");
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return;
+    };
+    let prefix = format!("{asset_id}_");
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if !name.starts_with(&prefix) {
+            continue;
+        }
+        if name.ends_with(".proxy_map.json") {
+            if path == keep_sidecar {
+                continue;
+            }
+            if let Ok(bytes) = fs::read(&path)
+                && let Ok(sidecar) = serde_json::from_slice::<ProxyMapSidecar>(&bytes)
+                && sidecar.asset_id == asset_id
+            {
+                let _ = fs::remove_file(cache_root.join(&sidecar.proxy_rel_path));
+                let _ = fs::remove_file(&path);
+            }
+        }
+    }
+}
+
+fn cleanup_all_proxies(cache_root: &Path) -> usize {
+    let dir = cache_root.join("proxies");
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return 0;
+    };
+    let mut removed = 0usize;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if name.ends_with(".mp4") || name.ends_with(".proxy_map.json") {
+            if fs::remove_file(&path).is_ok() {
+                removed += 1;
+            }
+        }
+    }
+    removed
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProxyAssetStatusDto {
+    pub asset_id: String,
+    pub status: String,
+    pub progress: f64,
+    pub error: Option<String>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub proxy_rel_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProxySummaryDto {
+    pub total: usize,
+    pub ready: usize,
+    pub pending: usize,
+    pub generating: usize,
+    pub failed: usize,
+    pub cache_bytes: u64,
+    pub cache_files: usize,
+    pub cache_limit_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProxyStatusResp {
+    pub ok: bool,
+    pub settings: ProxySettings,
+    pub resolved_cache_root: String,
+    pub playing: bool,
+    pub throttled: bool,
+    pub assets: Vec<ProxyAssetStatusDto>,
+    pub queue: Vec<String>,
+    pub summary: ProxySummaryDto,
+}
+
+#[derive(Debug, Clone)]
+struct ProxyAssetState {
+    status: String,
+    progress: f64,
+    error: Option<String>,
+    width: Option<u32>,
+    height: Option<u32>,
+    proxy_rel_path: Option<String>,
+}
+
+impl Default for ProxyAssetState {
+    fn default() -> Self {
+        Self {
+            status: "pending".to_string(),
+            progress: 0.0,
+            error: None,
+            width: None,
+            height: None,
+            proxy_rel_path: None,
+        }
+    }
+}
+
+pub struct ProxyManager {
+    pub settings: Mutex<ProxySettings>,
+    statuses: Mutex<HashMap<String, ProxyAssetState>>,
+    requested: Mutex<HashSet<String>>,
+    imported_urgent: Mutex<VecDeque<String>>,
+    wake_lock: Mutex<()>,
+    wake_cv: Condvar,
+    needs_decoder_refresh: AtomicBool,
+}
+
+impl ProxyManager {
+    pub fn new(initial: ProxySettings) -> Self {
+        Self {
+            settings: Mutex::new(normalize_proxy_settings(initial)),
+            statuses: Mutex::new(HashMap::new()),
+            requested: Mutex::new(HashSet::new()),
+            imported_urgent: Mutex::new(VecDeque::new()),
+            wake_lock: Mutex::new(()),
+            wake_cv: Condvar::new(),
+            needs_decoder_refresh: AtomicBool::new(false),
+        }
+    }
+
+    pub fn wake(&self) {
+        if let Ok(_g) = self.wake_lock.lock() {
+            self.wake_cv.notify_all();
+        }
+    }
+
+    pub fn notify_imported(&self, assets: &[MediaAsset]) {
+        if let Ok(mut urgent) = self.imported_urgent.lock() {
+            for asset in assets {
+                if asset.media_kind == MediaKind::Video {
+                    urgent.retain(|id| id != &asset.asset_id);
+                    urgent.push_back(asset.asset_id.clone());
+                }
+            }
+        }
+        self.wake();
+    }
+
+    pub fn request_generation(&self, asset_ids: Option<Vec<String>>) {
+        let ids: Vec<String> = match asset_ids {
+            Some(v) if !v.is_empty() => v,
+            _ => {
+                let mut out = Vec::new();
+                if let Ok(map) = self.statuses.lock() {
+                    out.extend(map.keys().cloned());
+                }
+                out
+            }
+        };
+        if let Ok(mut req) = self.requested.lock() {
+            for id in &ids {
+                req.insert(id.clone());
+            }
+        }
+        if let Ok(mut st) = self.statuses.lock() {
+            for id in &ids {
+                let e = st.entry(id.clone()).or_default();
+                if e.status == "failed" || e.status == "done" {
+                    e.status = "pending".to_string();
+                    e.progress = 0.0;
+                    e.error = None;
+                }
+            }
+        }
+        self.wake();
+    }
+
+    pub fn on_settings_changed(&self) {
+        if let Ok(mut st) = self.statuses.lock() {
+            st.retain(|_, entry| entry.status == "generating");
+        }
+        self.wake();
+    }
+
+    pub fn take_needs_decoder_refresh(&self) -> bool {
+        self.needs_decoder_refresh.swap(false, Ordering::AcqRel)
+    }
+
+    pub fn mark_needs_decoder_refresh(&self) {
+        self.needs_decoder_refresh.store(true, Ordering::Release);
+    }
+
+    pub fn status_snapshot(&self, state: &ServerState) -> ProxyStatusResp {
+        let settings = self
+            .settings
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+        let cache_root = resolve_proxy_cache_root(&state.config.cache_dir, &settings);
+        let (cache_bytes, cache_files) = scan_proxy_cache(&cache_root);
+        let limit_bytes = settings.cache_limit_mb.saturating_mul(1024 * 1024);
+        let Ok(host) = state.host.lock() else {
+            return ProxyStatusResp {
+                ok: true,
+                settings,
+                resolved_cache_root: cache_root.display().to_string(),
+                playing: state.playback_running.load(Ordering::Acquire),
+                throttled: state.playback_running.load(Ordering::Acquire),
+                assets: Vec::new(),
+                queue: Vec::new(),
+                summary: ProxySummaryDto {
+                    total: 0,
+                    ready: 0,
+                    pending: 0,
+                    generating: 0,
+                    failed: 0,
+                    cache_bytes,
+                    cache_files,
+                    cache_limit_bytes: limit_bytes,
+                },
+            };
+        };
+        let project = host.session.project().clone();
+        let playhead = host.session.view_state().playhead.num;
+        drop(host);
+        let statuses = self
+            .statuses
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+        let mut assets = Vec::new();
+        let mut ready = 0usize;
+        let mut pending = 0usize;
+        let mut generating = 0usize;
+        let mut failed = 0usize;
+        let mut pending_items: Vec<(u8, i64, i64, String)> = Vec::new();
+        for asset in project
+            .assets
+            .iter()
+            .filter(|a| a.media_kind == MediaKind::Video)
+        {
+            let entry = statuses.get(&asset.asset_id).cloned().unwrap_or_else(|| {
+                if proxy_is_ready(&cache_root, asset, &settings.resolution) {
+                    ProxyAssetState {
+                        status: "done".to_string(),
+                        progress: 1.0,
+                        error: None,
+                        width: None,
+                        height: None,
+                        proxy_rel_path: None,
+                    }
+                } else {
+                    ProxyAssetState::default()
+                }
+            });
+            match entry.status.as_str() {
+                "done" => ready += 1,
+                "generating" => generating += 1,
+                "failed" => failed += 1,
+                _ => {
+                    pending += 1;
+                    let (tier, dist, overlap) =
+                        proxy_asset_priority(asset, &project, playhead);
+                    pending_items.push((tier, dist, -overlap, asset.asset_id.clone()));
+                }
+            }
+            assets.push(ProxyAssetStatusDto {
+                asset_id: asset.asset_id.clone(),
+                status: entry.status,
+                progress: entry.progress,
+                error: entry.error,
+                width: entry.width,
+                height: entry.height,
+                proxy_rel_path: entry.proxy_rel_path,
+            });
+        }
+        pending_items.sort();
+        let queue: Vec<String> = pending_items.into_iter().map(|(_, _, _, id)| id).collect();
+        let playing = state.playback_running.load(Ordering::Acquire);
+        ProxyStatusResp {
+            ok: true,
+            settings,
+            resolved_cache_root: cache_root.display().to_string(),
+            playing,
+            throttled: playing,
+            assets,
+            queue,
+            summary: ProxySummaryDto {
+                total: ready + pending + generating + failed,
+                ready,
+                pending,
+                generating,
+                failed,
+                cache_bytes,
+                cache_files,
+                cache_limit_bytes: limit_bytes,
+            },
+        }
+    }
+}
+
+fn video_track_ids(project: &Project) -> HashSet<&str> {
+    project
+        .timeline
+        .tracks
+        .iter()
+        .filter(|t| matches!(t.kind, TrackKind::VideoPrimary | TrackKind::VideoOverlay) && !t.muted)
+        .map(|t| t.track_id.as_str())
+        .collect()
+}
+
+fn overlap_count_at(project: &Project, track_ids: &HashSet<&str>, frame: i64) -> i64 {
+    project
+        .timeline
+        .clips
+        .iter()
+        .filter(|c| {
+            track_ids.contains(c.track_id.as_str())
+                && frame >= c.tl_range.start.num
+                && frame < c.tl_range.end.num.max(c.tl_range.start.num)
+        })
+        .count() as i64
+}
+
+/// Lower tuple sorts first: active-at-playhead, near-playhead, then overlap-heavy.
+fn proxy_asset_priority(asset: &MediaAsset, project: &Project, playhead: i64) -> (u8, i64, i64) {
+    let track_ids = video_track_ids(project);
+    let mut best = (2u8, i64::MAX, 0i64);
+    for clip in project.timeline.clips.iter().filter(|c| {
+        c.asset_id == asset.asset_id && track_ids.contains(c.track_id.as_str())
+    }) {
+        let start = clip.tl_range.start.num;
+        let end = clip.tl_range.end.num.max(start);
+        let active = playhead >= start && playhead < end;
+        let dist = if active {
+            0
+        } else if playhead < start {
+            start - playhead
+        } else {
+            playhead - end
+        };
+        let tier = if active {
+            0
+        } else if dist <= 450 {
+            1
+        } else {
+            2
+        };
+        let overlap = overlap_count_at(project, &track_ids, if active { playhead } else { start });
+        let cand = (tier, dist, -overlap);
+        if cand < best {
+            best = cand;
+        }
+    }
+    best
+}
+
+fn refresh_decoders_for_proxy(state: &Arc<ServerState>) {
+    state.compositor.decoders.close_pipes();
+    let (project, media_root, extra) = {
+        let Ok(host) = state.host.lock() else {
+            return;
+        };
+        (
+            host.session.project().clone(),
+            host.media_root.clone(),
+            state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref()),
+        )
+    };
+    state
+        .compositor
+        .decoders
+        .register_project_assets_with_roots(&project, media_root.as_deref(), &extra);
+}
+
+fn run_proxy_job(
+    state: Arc<ServerState>,
+    asset: MediaAsset,
+    abs: PathBuf,
+    settings: ProxySettings,
+    cache_root: PathBuf,
+) {
+    let set_progress = |progress: f64| {
+        if let Ok(mut st) = state.proxy_manager.statuses.lock()
+            && let Some(entry) = st.get_mut(&asset.asset_id)
+        {
+            entry.progress = entry.progress.max(progress.clamp(0.0, 1.0));
+        }
+    };
+    let fps = {
+        let Ok(host) = state.host.lock() else {
+            return;
+        };
+        host.session.project().timeline.sequence.fps
+    };
+    let mut on_progress = |p: f64| set_progress(p);
+    let result = generate_proxy_with_options_and_progress(
+        &abs,
+        &asset,
+        fps,
+        &cache_root,
+        &settings.resolution,
+        &mut on_progress,
+    );
+    match result {
+        Ok((_path, sidecar)) => {
+            let keep = expected_proxy_sidecar_path(&cache_root, &asset, &settings.resolution);
+            remove_other_asset_proxies(&cache_root, &asset.asset_id, &keep);
+            let limit = settings.cache_limit_mb.saturating_mul(1024 * 1024);
+            let _ = enforce_proxy_cache_limit(&cache_root, limit);
+            if let Ok(mut st) = state.proxy_manager.statuses.lock() {
+                st.insert(
+                    asset.asset_id.clone(),
+                    ProxyAssetState {
+                        status: "done".to_string(),
+                        progress: 1.0,
+                        error: None,
+                        width: Some(sidecar.width),
+                        height: Some(sidecar.height),
+                        proxy_rel_path: Some(sidecar.proxy_rel_path),
+                    },
+                );
+            }
+            if state.playback_running.load(Ordering::Acquire) {
+                state.proxy_manager.mark_needs_decoder_refresh();
+            } else {
+                refresh_decoders_for_proxy(&state);
+            }
+        }
+        Err(err) => {
+            if let Ok(mut st) = state.proxy_manager.statuses.lock() {
+                st.insert(
+                    asset.asset_id.clone(),
+                    ProxyAssetState {
+                        status: "failed".to_string(),
+                        progress: 0.0,
+                        error: Some(err.to_string()),
+                        width: None,
+                        height: None,
+                        proxy_rel_path: None,
+                    },
+                );
+            }
+        }
+    }
+    state.proxy_manager.wake();
+}
+
+fn start_proxy_worker(state: &Arc<ServerState>) {
+    let weak: Weak<ServerState> = Arc::downgrade(state);
+    std::thread::spawn(move || loop {
+        let Some(state) = weak.upgrade() else {
+            break;
+        };
+        let settings = state
+            .proxy_manager
+            .settings
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+        let cache_root = resolve_proxy_cache_root(&state.config.cache_dir, &settings);
+        let (project, media_root, project_root, playhead) = {
+            let Ok(host) = state.host.lock() else {
+                std::thread::sleep(Duration::from_millis(200));
+                continue;
+            };
+            (
+                host.session.project().clone(),
+                host.media_root.clone(),
+                host.project_root.clone(),
+                host.session.view_state().playhead.num,
+            )
+        };
+        let playing = state.playback_running.load(Ordering::Acquire);
+        let idle_ms = (state.start_instant.elapsed().as_millis() as u64)
+            .saturating_sub(state.last_activity_ms.load(Ordering::Acquire));
+
+        // Reconcile statuses with on-disk proxies for the active preset/cache root.
+        let video_assets: Vec<MediaAsset> = project
+            .assets
+            .iter()
+            .filter(|a| a.media_kind == MediaKind::Video)
+            .cloned()
+            .collect();
+        {
+            let mut statuses = match state.proxy_manager.statuses.lock() {
+                Ok(g) => g,
+                Err(_) => continue,
+            };
+            statuses.retain(|id, _| video_assets.iter().any(|a| &a.asset_id == id));
+            for asset in &video_assets {
+                let ready = proxy_is_ready(&cache_root, asset, &settings.resolution);
+                let entry = statuses.entry(asset.asset_id.clone()).or_default();
+                match entry.status.as_str() {
+                    "generating" => {}
+                    "done" if !ready => {
+                        entry.status = "pending".to_string();
+                        entry.progress = 0.0;
+                        entry.error = None;
+                    }
+                    "done" => {}
+                    _ if ready => {
+                        entry.status = "done".to_string();
+                        entry.progress = 1.0;
+                        entry.error = None;
+                    }
+                    "failed" => {}
+                    _ => {
+                        if entry.status != "pending" {
+                            entry.status = "pending".to_string();
+                            entry.progress = 0.0;
+                        }
+                    }
+                }
+            }
+        }
+
+        let requested: HashSet<String> = state
+            .proxy_manager
+            .requested
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+        let urgent: VecDeque<String> = state
+            .proxy_manager
+            .imported_urgent
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+
+        let generating_now = state
+            .proxy_manager
+            .statuses
+            .lock()
+            .map(|st| {
+                st.values()
+                    .filter(|s| s.status == "generating")
+                    .count()
+            })
+            .unwrap_or(0);
+        let cores = std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4);
+        let idle_workers = (cores / 2).clamp(1, 4);
+        let desired = match settings.generate_timing.as_str() {
+            "manual" => {
+                if requested.is_empty() {
+                    0
+                } else if playing {
+                    1
+                } else {
+                    idle_workers
+                }
+            }
+            "idle" => {
+                if playing {
+                    0
+                } else if !requested.is_empty() {
+                    idle_workers
+                } else if idle_ms >= 1500 {
+                    idle_workers
+                } else {
+                    0
+                }
+            }
+            _ => {
+                if playing {
+                    1
+                } else {
+                    idle_workers
+                }
+            }
+        };
+        let can_auto = settings.auto_generate || !requested.is_empty() || !urgent.is_empty();
+        let slots = if can_auto {
+            desired.saturating_sub(generating_now)
+        } else {
+            0
+        };
+
+        if slots > 0 {
+            let pending: Vec<(u8, i64, i64, MediaAsset)> = video_assets
+                .iter()
+                .filter(|asset| {
+                    let status = state
+                        .proxy_manager
+                        .statuses
+                        .lock()
+                        .ok()
+                        .and_then(|st| st.get(&asset.asset_id).map(|s| s.status.clone()))
+                        .unwrap_or_else(|| "pending".to_string());
+                    if status != "pending" {
+                        return false;
+                    }
+                    match settings.generate_timing.as_str() {
+                        "manual" => requested.contains(&asset.asset_id),
+                        _ => true,
+                    }
+                })
+                .map(|asset| {
+                    let (tier, dist, overlap) = proxy_asset_priority(asset, &project, playhead);
+                    let is_urgent = requested.contains(&asset.asset_id)
+                        || urgent.iter().any(|id| id == &asset.asset_id);
+                    let tier = if is_urgent { 0 } else { tier.max(1) };
+                    (tier, dist, overlap, asset.clone())
+                })
+                .collect();
+            let mut pending = pending;
+            pending.sort_by(|a, b| {
+                (a.0, a.1, a.2, &a.3.asset_id).cmp(&(b.0, b.1, b.2, &b.3.asset_id))
+            });
+            for (_, _, _, asset) in pending.into_iter().take(slots) {
+                let Some(abs) = resolve_asset_abs_path(&asset, media_root.as_deref(), project_root.as_deref()) else {
+                    if let Ok(mut st) = state.proxy_manager.statuses.lock() {
+                        st.insert(
+                            asset.asset_id.clone(),
+                            ProxyAssetState {
+                                status: "failed".to_string(),
+                                progress: 0.0,
+                                error: Some("source media file not found".to_string()),
+                                width: None,
+                                height: None,
+                                proxy_rel_path: None,
+                            },
+                        );
+                    }
+                    continue;
+                };
+                {
+                    let mut st = match state.proxy_manager.statuses.lock() {
+                        Ok(g) => g,
+                        Err(_) => continue,
+                    };
+                    st.insert(
+                        asset.asset_id.clone(),
+                        ProxyAssetState {
+                            status: "generating".to_string(),
+                            progress: 0.0,
+                            error: None,
+                            width: None,
+                            height: None,
+                            proxy_rel_path: None,
+                        },
+                    );
+                }
+                if let Ok(mut req) = state.proxy_manager.requested.lock() {
+                    req.remove(&asset.asset_id);
+                }
+                if let Ok(mut u) = state.proxy_manager.imported_urgent.lock() {
+                    u.retain(|id| id != &asset.asset_id);
+                }
+                let state_job = Arc::clone(&state);
+                let job_asset = asset.clone();
+                let job_settings = settings.clone();
+                let job_root = cache_root.clone();
+                std::thread::spawn(move || {
+                    run_proxy_job(state_job, job_asset, abs, job_settings, job_root);
+                });
+            }
+        }
+        drop(state);
+        if let Some(state) = weak.upgrade() {
+            if let Ok(g) = state.proxy_manager.wake_lock.lock() {
+                let _ = state
+                    .proxy_manager
+                    .wake_cv
+                    .wait_timeout(g, Duration::from_millis(250));
+            }
+        } else {
+            break;
+        }
+    });
+}
+
 pub struct ServerState {
     pub config: HostRuntimeConfig,
     pub manifest: Option<PlaybackManifest>,
@@ -259,6 +1152,7 @@ pub struct ServerState {
     pub start_instant: Instant,
     pub last_activity_ms: Arc<AtomicU64>,
     pub render_job: Arc<Mutex<RenderJobState>>,
+    pub proxy_manager: Arc<ProxyManager>,
 }
 
 fn collect_extra_proxy_roots(
@@ -306,6 +1200,26 @@ impl ServerState {
     pub fn touch_activity(&self) {
         let now_ms = self.start_instant.elapsed().as_millis() as u64;
         self.last_activity_ms.store(now_ms, Ordering::Release);
+    }
+
+    pub fn extra_proxy_roots(
+        &self,
+        media_root: Option<&Path>,
+        project_root: Option<&Path>,
+    ) -> Vec<PathBuf> {
+        let mut roots =
+            collect_extra_proxy_roots(&self.config, media_root, project_root);
+        let settings = self
+            .proxy_manager
+            .settings
+            .lock()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+        let proxy_root = resolve_proxy_cache_root(&self.config.cache_dir, &settings);
+        if !roots.contains(&proxy_root) {
+            roots.insert(0, proxy_root);
+        }
+        roots
     }
 
     pub fn resolved_keymap_path(&self) -> PathBuf {
@@ -400,7 +1314,17 @@ impl ServerState {
             Arc::new(CompositorContext::empty(config.enable_scrub_cache))
         };
 
-        let extra_roots = collect_extra_proxy_roots(&config, host.media_root.as_deref(), host.project_root.as_deref());
+        let initial_proxy_settings = load_proxy_settings(&config.cache_dir);
+        let initial_proxy_root =
+            resolve_proxy_cache_root(&config.cache_dir, &initial_proxy_settings);
+        let mut extra_roots = collect_extra_proxy_roots(
+            &config,
+            host.media_root.as_deref(),
+            host.project_root.as_deref(),
+        );
+        if !extra_roots.contains(&initial_proxy_root) {
+            extra_roots.insert(0, initial_proxy_root);
+        }
         compositor.decoders.register_project_assets_with_roots(
             host.session.project(),
             host.media_root.as_deref(),
@@ -431,7 +1355,7 @@ impl ServerState {
         let initial_mode = normalize_surface_mode(&config.surface_mode).to_string();
         let initial_detached = initial_mode == "detached";
 
-        Ok(Arc::new(Self {
+        let state = Arc::new(Self {
             config,
             manifest,
             host: Mutex::new(host),
@@ -459,7 +1383,10 @@ impl ServerState {
             start_instant: Instant::now(),
             last_activity_ms: Arc::new(AtomicU64::new(0)),
             render_job: Arc::new(Mutex::new(RenderJobState::default())),
-        }))
+            proxy_manager: Arc::new(ProxyManager::new(initial_proxy_settings)),
+        });
+        start_proxy_worker(&state);
+        Ok(state)
     }
 
     pub fn resolve_waveform_files(&self, asset_id: &str) -> Result<(PathBuf, PathBuf), String> {
@@ -544,6 +1471,10 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/media/thumbnail", get(api_media_thumbnail))
         .route("/api/sound_align/analyze", post(api_sound_align_analyze))
         .route("/api/keymap", get(api_get_keymap).post(api_save_keymap))
+        .route("/api/proxy/status", get(api_proxy_status))
+        .route("/api/proxy/settings", post(api_proxy_settings))
+        .route("/api/proxy/generate", post(api_proxy_generate))
+        .route("/api/proxy/cleanup", post(api_proxy_cleanup))
         .route(
             "/api/detached/present_frame",
             post(api_detached_present_frame),
@@ -897,7 +1828,7 @@ async fn api_project_open(
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
         host.open_project_json_in_session(Path::new(&req.path), &state.config.cache_dir)
             .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
+        let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
         state.compositor.decoders.register_project_assets_with_roots(
             host.session.project(),
             host.media_root.as_deref(),
@@ -909,6 +1840,8 @@ async fn api_project_open(
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.proxy_manager.on_settings_changed();
+        state.proxy_manager.wake();
     }
     build_bootstrap_payload(&state)
         .map(Json)
@@ -982,7 +1915,7 @@ async fn api_load_specimen(
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
         host.load_project_value(project, &state.config.cache_dir)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-        let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
+        let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
         state.compositor.decoders.register_project_assets_with_roots(
             host.session.project(),
             host.media_root.as_deref(),
@@ -994,6 +1927,8 @@ async fn api_load_specimen(
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.proxy_manager.on_settings_changed();
+        state.proxy_manager.wake();
     }
     build_bootstrap_payload(&state)
         .map(Json)
@@ -1048,6 +1983,8 @@ async fn api_range_edit(
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.proxy_manager.on_settings_changed();
+        state.proxy_manager.wake();
     }
     let hashes = host
         .session
@@ -1179,6 +2116,8 @@ async fn api_session_edit(
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.proxy_manager.on_settings_changed();
+        state.proxy_manager.wake();
     }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let t_commit = elapsed_ms;
@@ -1265,6 +2204,7 @@ async fn api_session_undo(
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.proxy_manager.wake();
     }
     let out = UndoRedoResp {
         changed: res.is_some(),
@@ -1310,6 +2250,7 @@ async fn api_session_redo(
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.proxy_manager.wake();
     }
     let out = UndoRedoResp {
         changed: res.is_some(),
@@ -1493,7 +2434,7 @@ async fn import_media_paths_response_with_hints(
         .import_media_files_with_role_hints(&paths, role_hints, &state.config.cache_dir)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let t_import = t0.elapsed();
-    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
+    let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
     state.compositor.decoders.register_project_assets_with_roots(
         host.session.project(),
         host.media_root.as_deref(),
@@ -1532,6 +2473,7 @@ async fn import_media_paths_response_with_hints(
             t_resp.as_secs_f64() * 1000.0,
         );
     }
+    state.proxy_manager.notify_imported(&assets_for_bg);
     if let Some(root) = media_root {
         let cache_dir = state.config.cache_dir.clone();
         let state_bg = Arc::clone(&state);
@@ -1552,9 +2494,7 @@ async fn import_media_paths_response_with_hints(
                         }
                         let asset = &assets_for_bg[idx];
                         let abs = root.join(&asset.rel_path);
-                        if asset.media_kind == MediaKind::Video {
-                            let _ = generate_proxy(&abs, asset, project_fps, &cache_dir);
-                        }
+                        let _ = project_fps;
                         if asset_has_audio_for_waveform(asset) {
                             let _ = ensure_asset_waveform(asset, &abs, &cache_dir);
                         }
@@ -1565,8 +2505,7 @@ async fn import_media_paths_response_with_hints(
                 let Ok(host) = state_bg.host.lock() else {
                     return;
                 };
-                let extra = collect_extra_proxy_roots(
-                    &state_bg.config,
+                let extra = state_bg.extra_proxy_roots(
                     host.media_root.as_deref(),
                     host.project_root.as_deref(),
                 );
@@ -2300,6 +3239,100 @@ async fn api_sound_align_analyze(
     }))
 }
 
+async fn api_proxy_status(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<ProxyStatusResp>, (StatusCode, String)> {
+    // Polling status must not count as editing activity or idle proxy generation never starts.
+    Ok(Json(state.proxy_manager.status_snapshot(&state)))
+}
+
+async fn api_proxy_settings(
+    State(state): State<Arc<ServerState>>,
+    Json(raw): Json<serde_json::Value>,
+) -> Result<Json<ProxyStatusResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let settings_value = raw.get("settings").cloned().unwrap_or(raw);
+    let parsed: ProxySettings = serde_json::from_value(settings_value)
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid proxy settings: {e}")))?;
+    let normalized = normalize_proxy_settings(parsed);
+    save_proxy_settings(&state.config.cache_dir, &normalized)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    if let Ok(mut g) = state.proxy_manager.settings.lock() {
+        *g = normalized.clone();
+    }
+    state.proxy_manager.on_settings_changed();
+    let cache_root = resolve_proxy_cache_root(&state.config.cache_dir, &normalized);
+    let _ = enforce_proxy_cache_limit(
+        &cache_root,
+        normalized.cache_limit_mb.saturating_mul(1024 * 1024),
+    );
+    state.proxy_manager.wake();
+    Ok(Json(state.proxy_manager.status_snapshot(&state)))
+}
+
+#[derive(Deserialize, Default)]
+struct ProxyGenerateReq {
+    #[serde(default)]
+    asset_ids: Option<Vec<String>>,
+}
+
+async fn api_proxy_generate(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ProxyGenerateReq>,
+) -> Result<Json<ProxyStatusResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let ids = req.asset_ids.or_else(|| {
+        let host = state.host.lock().ok()?;
+        Some(
+            host.session
+                .project()
+                .assets
+                .iter()
+                .filter(|a| a.media_kind == MediaKind::Video)
+                .map(|a| a.asset_id.clone())
+                .collect(),
+        )
+    });
+    state.proxy_manager.request_generation(ids);
+    Ok(Json(state.proxy_manager.status_snapshot(&state)))
+}
+
+#[derive(Deserialize, Default)]
+struct ProxyCleanupReq {
+    #[serde(default)]
+    all: bool,
+}
+
+async fn api_proxy_cleanup(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<ProxyCleanupReq>,
+) -> Result<Json<ProxyStatusResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let settings = state
+        .proxy_manager
+        .settings
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    let cache_root = resolve_proxy_cache_root(&state.config.cache_dir, &settings);
+    if req.all {
+        let _ = cleanup_all_proxies(&cache_root);
+        state.proxy_manager.on_settings_changed();
+        if !state.playback_running.load(Ordering::Acquire) {
+            refresh_decoders_for_proxy(&state);
+        } else {
+            state.proxy_manager.mark_needs_decoder_refresh();
+        }
+    } else {
+        let _ = enforce_proxy_cache_limit(
+            &cache_root,
+            settings.cache_limit_mb.saturating_mul(1024 * 1024),
+        );
+    }
+    state.proxy_manager.wake();
+    Ok(Json(state.proxy_manager.status_snapshot(&state)))
+}
+
 async fn api_get_keymap(State(state): State<Arc<ServerState>>) -> Json<serde_json::Value> {
     let path = state.resolved_keymap_path();
     let val = fs::read(&path)
@@ -2539,6 +3572,7 @@ fn encode_rgba_png(img: &RgbaImage) -> Result<Vec<u8>, String> {
         let mut enc = png::Encoder::new(&mut png_bytes, img.width, img.height);
         enc.set_color(png::ColorType::Rgba);
         enc.set_depth(png::BitDepth::Eight);
+        enc.set_compression(png::Compression::Fast);
         let mut writer = enc.write_header().map_err(|e| e.to_string())?;
         writer.write_image_data(&img.data).map_err(|e| e.to_string())?;
     }
@@ -2722,6 +3756,10 @@ async fn api_detached_playback(
         }
         state.audio_player.stop();
         state.compositor.decoders.close_pipes();
+        if state.proxy_manager.take_needs_decoder_refresh() {
+            refresh_decoders_for_proxy(&state);
+        }
+        state.proxy_manager.wake();
         return Ok(Json(SimpleOk { ok: true }));
     }
     if req.action == "toggle" && state.playback_running.load(Ordering::Acquire) {
@@ -2732,6 +3770,10 @@ async fn api_detached_playback(
         }
         state.audio_player.stop();
         state.compositor.decoders.close_pipes();
+        if state.proxy_manager.take_needs_decoder_refresh() {
+            refresh_decoders_for_proxy(&state);
+        }
+        state.proxy_manager.wake();
         return Ok(Json(SimpleOk { ok: true }));
     }
 
@@ -2879,13 +3921,13 @@ async fn api_detached_playback(
                     .next()
                     .copied()
                     .filter(|c| *c <= end_limit)
-                && next_cut - current_f <= 16
+                && next_cut - current_f <= 45
                 && prewarmed_cut != Some(next_cut)
             {
                 prewarmed_cut = Some(next_cut);
-                if let Some((proxy_id, src_frame)) = st
+                for (proxy_id, src_frame) in st
                     .compositor
-                    .timeline_frame_decode_target(&proj, next_cut)
+                    .timeline_frame_decode_targets(&proj, next_cut)
                 {
                     let decoders = Arc::clone(&st.compositor.decoders);
                     std::thread::spawn(move || {
@@ -3002,13 +4044,18 @@ async fn api_detached_playback(
                 show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                 branch_badge: branch_badge.clone(),
             };
-            let preview_png = render_preview_png(
-                cached_img.as_ref(),
-                Some(EMBEDDED_PREVIEW_MAX_WIDTH),
-                Some(EMBEDDED_PREVIEW_MAX_HEIGHT),
-            )
-            .ok()
-            .map(|(w, h, bytes)| (w, h, Arc::new(bytes)));
+            // Detached Metal preview presents RGBA directly; skip PNG encode unless embedded.
+            let preview_png = if st.current_surface_mode() == "detached" {
+                None
+            } else {
+                render_preview_png(
+                    cached_img.as_ref(),
+                    Some(EMBEDDED_PREVIEW_MAX_WIDTH),
+                    Some(EMBEDDED_PREVIEW_MAX_HEIGHT),
+                )
+                .ok()
+                .map(|(w, h, bytes)| (w, h, Arc::new(bytes)))
+            };
             st.store_playback_frame(cache_key, Arc::clone(&cached_img), preview_png);
             let present_ms = if st.current_surface_mode() == "detached" {
                 if let Ok(mut sg) = st.detached_surface.lock() {
@@ -3090,6 +4137,10 @@ async fn api_detached_playback(
             st.playback_running.store(false, Ordering::Release);
             st.audio_player.stop();
             st.compositor.decoders.close_pipes();
+            if st.proxy_manager.take_needs_decoder_refresh() {
+                refresh_decoders_for_proxy(&st);
+            }
+            st.proxy_manager.wake();
             if let Some(ref err) = playback_error
                 && let Ok(mut slot) = st.playback_error.lock()
             {
@@ -3106,6 +4157,7 @@ async fn api_detached_playback(
             );
         }
     });
+    state.proxy_manager.wake();
 
     Ok(Json(SimpleOk { ok: true }))
 }
@@ -3339,7 +4391,7 @@ async fn api_project_reopen_store(
     let rep = host
         .reopen_store_from_disk()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let extra = collect_extra_proxy_roots(&state.config, host.media_root.as_deref(), host.project_root.as_deref());
+    let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
     state.compositor.decoders.register_project_assets_with_roots(
         host.session.project(),
         host.media_root.as_deref(),
@@ -4991,6 +6043,84 @@ mod tests {
         assert_eq!(&out.data[12..16], &[70, 70, 70, 200]);
         let same = downscale_rgba(&src, 4, 4);
         assert_eq!(same.data, src.data);
+    }
+
+    #[test]
+    fn proxy_settings_normalize_persist_and_resolve_cache_root() {
+        let raw = ProxySettings {
+            auto_generate: false,
+            resolution: "4k".into(),
+            generate_timing: "later".into(),
+            cache_dir: "  /tmp/custom-proxy-cache  ".into(),
+            cache_limit_mb: 1,
+        };
+        let normalized = normalize_proxy_settings(raw);
+        assert_eq!(normalized.resolution, "540p");
+        assert_eq!(normalized.generate_timing, "immediate");
+        assert_eq!(normalized.cache_dir, "/tmp/custom-proxy-cache");
+        assert_eq!(normalized.cache_limit_mb, 64);
+        assert_eq!(normalized.auto_generate, false);
+
+        let base = std::env::temp_dir().join(format!(
+            "montacut_proxy_settings_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let saved = ProxySettings {
+            auto_generate: true,
+            resolution: "1/4".into(),
+            generate_timing: "idle".into(),
+            cache_dir: "".into(),
+            cache_limit_mb: 512,
+        };
+        save_proxy_settings(&base, &saved).unwrap();
+        let loaded = load_proxy_settings(&base);
+        assert_eq!(loaded, saved);
+        assert_eq!(
+            resolve_proxy_cache_root(&base, &loaded),
+            base.clone()
+        );
+        let custom = ProxySettings { cache_dir: "/tmp/custom".into(), ..loaded.clone() };
+        assert_eq!(
+            resolve_proxy_cache_root(&base, &custom),
+            PathBuf::from("/tmp/custom")
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn proxy_cache_eviction_removes_oldest_pairs_to_stay_under_limit() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_proxy_evict_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let dir = base.join("proxies");
+        fs::create_dir_all(&dir).unwrap();
+        for i in 0..3 {
+            let mp4 = dir.join(format!("ast_{i}.mp4"));
+            let side = dir.join(format!("ast_{i}.proxy_map.json"));
+            fs::write(&mp4, vec![0u8; 1024]).unwrap();
+            fs::write(&side, b"{}").unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(12));
+        }
+        let (before_bytes, before_files) = scan_proxy_cache(&base);
+        assert_eq!(before_files, 6);
+        assert_eq!(before_bytes, 3 * (1024 + 2));
+        let removed = enforce_proxy_cache_limit(&base, 2048);
+        assert!(removed >= 1);
+        let (after_bytes, after_files) = scan_proxy_cache(&base);
+        assert!(after_bytes <= 2048);
+        assert!(after_files < before_files);
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]
