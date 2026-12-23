@@ -1,0 +1,122 @@
+{
+  "generatedAt": "2026-12-23T11:19:35.829Z",
+  "phase": "before",
+  "baseCommit": "23ac0f4229e885d2f8bc248959587c3a6a1793ed",
+  "build": {
+    "binaryPath": "~/cb-work/monta-integrated-complete/artifact_montacut_desktop",
+    "binarySha256": "41bcd35d82de5ab33957ab70ca4ee30cd04e7eb5c62d23756c8fa9985aa8d22f",
+    "distDir": "~/cb-work/monta-timeline-bottom-seek/before-repo/dist/web",
+    "webIndexSha256": "f2ebc717a34b845f042aba977eea57c825e2619a0f4f18333d7dd4bea975bfcc"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "bottomSeek": {
+      "geometry": {
+        "vp": {
+          "x": 0,
+          "y": 528.875,
+          "width": 1480,
+          "height": 391.125
+        },
+        "ruler": {
+          "x": 190,
+          "y": 528.875,
+          "width": 1290,
+          "height": 45
+        },
+        "rowsBottom": 766.875,
+        "pxPerSec": 48,
+        "header": 190,
+        "hasBottomSpace": false
+      },
+      "clickY": 890,
+      "clickFrame": 75,
+      "playheadBefore": 30,
+      "playheadAfter": 30,
+      "seekWorked": false,
+      "hasBottomSpaceElement": false
+    },
+    "razor": {
+      "cursor": {
+        "clip": "crosshair"
+      },
+      "hoverAtFrame60": {
+        "previewFrame": "30",
+        "playhead": 30,
+        "badge": null,
+        "guidePresent": false
+      }
+    },
+    "gap": {
+      "initial": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 60,
+          "end": 120
+        }
+      },
+      "dragHud": "이동 → 90f · Esc 취소 · Alt 스냅 해제",
+      "moved": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 60,
+          "end": 120
+        }
+      },
+      "movedExact": false,
+      "tailGapPreviewFrame135": {
+        "width": 1920,
+        "height": 1080,
+        "avg": 15.854,
+        "max": 24,
+        "nonBlackPixels": 2073600,
+        "totalPixels": 2073600
+      },
+      "tailGapBlack": false
+    }
+  },
+  "shots": [
+    {
+      "file": "before-02-bottom-click-no-seek.png",
+      "bytes": 333939,
+      "sha256": "8cbdf34e41dfc09950024d63d03bae55e478567380f3c55cd64a8ea3fad0c650",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "수정 전: 트랙 아래 빈 영역 클릭(75f 지점) 후 플레이헤드 30f 그대로",
+      "capturedAt": "2026-12-23T11:19:47.558Z"
+    },
+    {
+      "file": "before-03-razor-hover-no-scrub.png",
+      "bytes": 334086,
+      "sha256": "4c631b52a67555c362678d0e0c73346bb024f5e5330b949a3fd20416de51b8e0",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "수정 전 면도날 모드: 커서 crosshair, 클립 60f 호버에도 미리보기 30f 유지·가이드 없음",
+      "capturedAt": "2026-12-23T11:19:48.376Z"
+    },
+    {
+      "file": "before-04-gap-move-snaps-back.png",
+      "bytes": 307984,
+      "sha256": "d4f7319c486144e4e67c68bf61fdb43f81fad88d9e025fa0e4f6d7a1b1660d4b",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "수정 전: 클립 B를 90f로 이동했지만 연속 트랙 자동 재배치로 60f로 붙어버림",
+      "capturedAt": "2026-12-23T11:20:04.759Z"
+    }
+  ]
+}

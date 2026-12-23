@@ -1168,6 +1168,11 @@ impl CompositorContext {
             active_branch_badge: flags.active_branch_badge,
             subtitle_tile: self.subtitle_tile.as_ref().or(dynamic_tile.as_deref()),
             v1_transform: v1.map(|c| &c.transform),
+            background_rgb: if v1_frame.is_none() {
+                Some([0, 0, 0])
+            } else {
+                None
+            },
         };
 
         let img = if let Some(ref f1) = v1_frame {
@@ -1181,8 +1186,8 @@ impl CompositorContext {
                 &opts,
             )
         } else {
-            // Even on empty gap frames, render canvas + timecode + active overlays cleanly
-            let empty_rgb = [14u8, 17, 24];
+            // Empty gap frames render a pure black canvas (overlays still apply).
+            let empty_rgb = [0u8, 0, 0];
             composite_canvas_frame(&empty_rgb, 1, 1, None, &opts)
         };
 

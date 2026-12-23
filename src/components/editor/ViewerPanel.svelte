@@ -17,6 +17,7 @@
     viewState: SessionViewState;
     playheadFrame: number;
     previewFrame?: number | null;
+    previewFrameKind?: 'drag' | 'hover' | null;
     detachedVisible: boolean;
     surfaceMode: string;
     isPlaying: boolean;
@@ -48,6 +49,7 @@
     viewState,
     playheadFrame,
     previewFrame = null,
+    previewFrameKind = null,
     detachedVisible,
     surfaceMode,
     isPlaying,
@@ -215,7 +217,12 @@
           decoding="async"
         />
         {#if previewFrame !== null}
-          <span class="drag-preview-badge" data-testid="drag-preview-badge">드래그 미리보기 · {previewFrameValue}f</span>
+          <span
+            class="drag-preview-badge"
+            class:hover={previewFrameKind === 'hover'}
+            data-testid="drag-preview-badge"
+            data-preview-kind={previewFrameKind ?? 'drag'}
+          >{previewFrameKind === 'hover' ? '호버 스크럽' : '드래그 미리보기'} · {previewFrameValue}f</span>
         {/if}
       </div>
     {/if}
@@ -370,6 +377,10 @@
     font-size: 10px;
     font-weight: 700;
     pointer-events: none;
+  }
+  .drag-preview-badge.hover {
+    background: rgba(34, 211, 238, 0.92);
+    border-color: #22d3ee;
   }
   .detached-active-card {
     text-align: center;

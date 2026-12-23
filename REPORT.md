@@ -1,3 +1,112 @@
+# 몬타컷 타임라인 하단 클릭 seek · 갭 유지/검은 화면 · 커팅 호버 스크럽 보고서 (맥2, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-timeline-bottom-seek/repo`
+- 브랜치: `feat/monta-timeline-bottom-seek`
+- 기준본: `origin/main` `23ac0f4229e885d2f8bc248959587c3a6a1793ed`에서 분기
+- 실행 바이너리: `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `de6fe62a5eb37b4f9480cdb90f49ee17e4a92eb6486a9044e62e45272aa7d848`
+- 웹 빌드: `dist/web/index.html` SHA-256 `d535e3c2a86a11c459a23300dd787b6aaf49748ca8340c0e67f64921f49bc7b9`
+- 테스트 소재: `~/cb-work/monta-integrated-complete`의 `project-main.json`과 `media/`를 작업 실행 폴더에 복사해 사용. MV 원본 수정 없음.
+- 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p26`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`
+- 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 20Gi, 종료 시 19Gi(≥6Gi). `/Volumes/montacut-vol`은 테스트 중 부족해져 `cargo-target/debug` 정리 후 8.4Gi 확보.
+
+## 1. 재현(수정 전) — `evidence/timeline-bottom-seek/before-verification.json`
+
+수정 전 기준본 `23ac0f4` 웹 빌드(`before-repo/dist/web`, SHA `f2ebc717...`)와 기존 실행 바이너리(`41bcd35d...`)로 1480×920 headless 서버 + Chromium CDP에서 재현했다.
+
+| 항목 | 수정 전 실측 | 증거 |
+|---|---|---|
+| 트랙 아래 빈 영역 클릭 | 뷰포트 y=528.875, 트랙 행 하단 y=766.875, 클릭 y=890(75f 지점) → 플레이헤드 **30f 그대로**(이동 실패), `timeline-bottom-space` 요소 없음 | `before-02-bottom-click-no-seek.png` |
+| 커팅 모드 커서 | 면도날(B) 모드 클립 커서 `crosshair` | `before-03-razor-hover-no-scrub.png` |
+| 커팅 모드 호버 스크럽 | 클립 60f 위로 마우스 이동해도 미리보기 **30f 유지**, 배지·가이드 없음 | `before-03-razor-hover-no-scrub.png` |
+| 갭 클립 이동 | A(0–60f)+B(60–120f)에서 B를 90f로 드래그(HUD `이동 → 90f`) 후 커밋 결과 **B가 60–120f로 자동 복귀** | `before-04-gap-move-snaps-back.png` |
+| 갭 미리보기 | 꼬리 갭 135f 미리보기 평균 RGB `15.854`, 최대 `24`, 전 픽셀 비검정(어두운 남색) | `before-gap-preview-frame135.png` |
+
+원인:
+1. `.tl-viewport`는 flex 컨테이너가 아니고 트랙 행 아래 빈 영역에는 포인터 핸들러가 없어 클릭 이벤트가 seek 경로(`startRangeDrag`→`onSeek`)에 도달하지 않았다.
+2. `ManualCommand::MoveClip`의 같은 트랙 분기가 `magnetic_mode`와 무관하게 연속 트랙이면 항상 체인을 재배치해, 갭을 만드는 이동이 원래 위치로 붙어버렸다.
+3. 갭 프레임 미리보기 배경이 `[14,17,24]` + `[10,12,16]`으로 검정이 아니었다.
+4. 면도날 모드는 `crosshair`였고, 호버 프레임을 미리보기로 넘기는 경로가 없었다.
+
+## 2. 수정 내용
+
+- `src/components/editor/TimelineDom.svelte`
+  - `.tl-viewport`를 세로 flex로 만들고 `.tl-row { flex: 0 0 auto; }`, 하단에 `timeline-bottom-space`(flex 1, min-height 32px)를 추가해 클릭/드래그를 기존 `startRangeDrag(e, null)`에 연결했다. 클릭은 기존 `onSeek(finished.anchorFrame)` 경로를 그대로 타고, 2px 초과 드래그는 구간 선택으로 처리되어 seek하지 않는다.
+  - 면도날 모드 커서를 세로줄 SVG(data URI, `M12 1v22`, 핫스팟 12 12) + `col-resize`로 정의해 클립·엣지·롤·레인·눈금자·레일·뷰포트에 적용했다.
+  - 면도날 모드에서 클립 위 포인터 이동 시 `razorHoverFrame`을 계산해 `onHoverScrub(frame)`을 호출하고, 클립을 벗어나거나 모드 해제 시 `null`로 복귀한다. 같은 위치에 세로 가이드 라인(`razor-guide-line`, 프레임 태그)을 표시한다. 드래그/구간 선택 중에는 호버 스크럽을 억제한다.
+- `src/components/editor/EditorShell.svelte`, `src/components/editor/ViewerPanel.svelte`
+  - `hoverScrubFrame` 상태를 추가해 면도날 모드에서만 미리보기 프레임을 호버 프레임으로 덮어쓴다. 실제 플레이헤드는 움직이지 않고, 모드 해제 시 호버 상태를 비워 원래 플레이헤드 미리보기로 복귀한다. 미리보기 배지에 `호버 스크럽 · Nf` 구분을 추가했다.
+- `engine/crates/montacut-core/src/manual.rs`
+  - 같은 트랙 `MoveClip`의 연속 체인 재배치는 `track.magnetic_mode == true`일 때만 수행한다. 자석 OFF에서는 드롭한 시작 프레임을 그대로 유지하고, 겹치는 클립만 오른쪽으로 밀어 갭을 보존한다.
+- `desktop/src/decoder.rs`, `desktop/src/overlay.rs`
+  - 빈 갭 프레임은 `background_rgb = Some([0,0,0])`과 `[0,0,0]` 캔버스로 순수 검정 렌더링한다. MP4 출력의 갭은 기존 `color=c=black` 경로, 오디오는 `adelay`/무음 믹스 경로로 무음이 유지된다.
+- 회귀 테스트: `engine/crates/montacut-core/tests/move_clip.rs`(자석 OFF 갭 보존/이동 + 자석 ON 재배치), `desktop/src/overlay.rs`(검정 갭 배경), `tests/monta-timeline-bottom-seek-gap-razor.test.mjs`(UI/엔진/렌더 계약).
+
+## 3. 수정 후 실측 — `evidence/timeline-bottom-seek/after-verification.json`
+
+1480×920 headless 서버 + Chromium CDP, 실제 클릭/드래그/키 입력으로 측정했다.
+
+### 3.1 트랙 하단 클릭 seek
+
+| 항목 | 실측 |
+|---|---|
+| 하단 빈 영역 기하 | 뷰포트 x=0 y=528.875 1480×391.125, `timeline-bottom-space` x=0 y=766.875 1480×153.125 |
+| 하단 클릭 정확도 | 45f 클릭→**45f**, 96f→**96f**, 75f→**75f** (3/3 exact) |
+| 경로 동일성 | 63f 클릭: 눈금자 **63f**, 트랙 하단 레일 **63f**, 하단 빈 영역 **63f** (전부 일치) |
+| 드래그 충돌 | 하단 30f→60f 드래그: 구간 `F:30`~`F:60`, 플레이헤드 70f 유지, 구간 툴바 표시 |
+| 재생 중 클릭 | 재생 중 80f 클릭 후 350ms: `playing=true`, 플레이헤드 85f(재생 진행), 오류 없음 |
+
+증거: `after-02-bottom-click-seek-75f.png`, `after-03-bottom-drag-range.png`, `after-04-playing-click-keeps-play.png`
+
+### 3.2 갭 유지 · 검은 화면 · 무음 · 저장/재개/출력
+
+| 항목 | 실측 |
+|---|---|
+| 클립 이동 | A(0–60f)+B(60–120f), B를 90f로 드래그: HUD `이동 → 90f`, 커밋 결과 **A 0–60f, B 90–150f** (30f 갭 보존) |
+| 미리보기 | 75f 갭: 1920×1080 평균 `0`, 최대 `0`, 비검정 픽셀 `0/2073600` (순수 검정). 30f 평균 `105.277`·최대 `253`, 100f 평균 `103.269`·최대 `252` |
+| 저장/재개 | 저장 generation 3, 스냅샷 생성, `reopen_store` `current_rev=1`·경고 0, 새로고침 후 A 0–60f / B 90–150f 유지, 75f 미리보기 검정 유지 |
+| MP4 출력 | 854×480, 24/1fps, 150f, AAC 48kHz stereo, ffprobe/decode 성공, 크기 790,385 bytes, SHA-256 `19afaf4836890314300327005dc27e2f98d3a3288fbb14893bf28d2d9372e5d0` |
+| MP4 갭 영상 | 75f 프레임 평균 `0`, 최대 `0` (30f 평균 `103.932`·최대 `245`, 100f 평균 `101.817`·최대 `245`) |
+| 출력 WAV 갭 오디오 | 60–90f(120,000 samples) `maxAbsSample=0`, `avgAbsSample=0`; 클립 A 10–50f `max 28936`/`avg 3651.903`, 클립 B 95–140f `max 28253`/`avg 2266.945` (갭만 무음) |
+| MP4 갭 오디오 | 60–90f 구간 AAC 디코드 58,080 samples `maxAbsSample=0`, `avgAbsSample=0` |
+
+증거: `after-08-gap-before-contiguous.png`, `after-09-gap-drag-preview-90f.png`, `after-10-gap-moved-exact-90f.png`, `after-11-gap-preview-black-75f.png`, `after-12-gap-resumed-after-save.png`, `after-13-gap-export-result.png`, `after-gap-preview-frame75.png`, `output/sw_bitexact_a.mp4`, `output/sw_bitexact_a.wav`, `output/sw_bitexact.recipe.json`
+
+### 3.3 커팅 모드 세로줄 커서 · 호버 스크럽
+
+| 항목 | 실측 |
+|---|---|
+| 커서 | 면도날(B): 클립·엣지·레인·눈금자·레일 5개 모두 `url("data:image/svg+xml,...M12 1v22...") 12 12, col-resize` (세로줄 SVG) |
+| 호버 60f | 미리보기 `timeline_frame=60`, 배지 `호버 스크럽 · 60f`(`data-preview-kind=hover`), 가이드 `data-frame=60`, 가이드 left=310px, 플레이헤드 **30f 유지** |
+| 호버 100f | 미리보기 `timeline_frame=100`, 가이드 `data-frame=100`, 가이드 left=390px, 플레이헤드 30f 유지 |
+| 정지 유지 | 550ms 정지 후에도 미리보기 100f·배지 유지, 플레이헤드 30f |
+| 모드 해제(A) | 미리보기 `timeline_frame=30`(원래 플레이헤드) 복귀, 배지/가이드 제거, 클립 커서 `grab` |
+
+증거: `after-05-razor-hover-scrub-60f.png`, `after-06-razor-hover-scrub-100f.png`, `after-07-razor-exit-restores-playhead.png`
+
+## 4. 전수 테스트·게이트
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/timeline-bottom-seek/check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/timeline-bottom-seek/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,669 passed / 0 failed** (신규 5건 포함) | `evidence/timeline-bottom-seek/node-tests.log` |
+| `npm run test:scripts` | **6,762 passed / 0 failed** | `evidence/timeline-bottom-seek/script-tests.log` |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **182 passed / 0 failed** (신규 갭 이동 테스트 포함) | `evidence/timeline-bottom-seek/engine-tests.log` |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **63 passed / 0 failed** (lib 46 + platform_seam 7 + range_host 3 + u12_integration 7) | `evidence/timeline-bottom-seek/desktop-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`) | `evidence/timeline-bottom-seek/build-web.log` |
+| 민감정보 검사 | 변경/추가 소스·테스트·보고서·증거 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건** | — |
+| 디스크 게이트 | 종료 시 `/System/Volumes/Data` 여유 **19Gi**(≥6Gi) | — |
+
+## 5. 첫 실패 지점
+
+- 제품 결함 첫 실패 지점: 없음(수정 전 재현은 `before-verification.json`에 기록).
+- 환경 실패 1: `/Volumes/montacut-vol` 20Gi가 테스트 병렬 실행 중 가득 차 `rustc-LLVM ERROR: IO failure on output stream: No space left on device` 발생 → `cargo-target/debug` 정리(8.4Gi 확보) 후 시스템 디스크 타깃에서 재실행, 전부 통과.
+- 환경 실패 2: `vitest`의 `ir_tool`이 런타임 캐시 미지정 시 `/Volumes` 밖 경로를 거부 → `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p26` 지정 후 167/167 통과.
+- 환경 실패 3: 엔진 `guide_audio_exclude`가 `ffmpeg`를 PATH에서 못 찾음 → `PATH=/opt/homebrew/bin:$PATH` 지정 후 182/182 통과.
+- 환경 실패 4: `npm run test:scripts`가 `desktop/target/{debug,release}/montacut_desktop` 경로 부재로 실패 → 해당 타깃 링크 후 6,762/6,762 통과(실행 후 링크 제거).
+
+---
+
 # 몬타컷 아스트라42 언어·편집차단 수정 통합본 분리검수·main 반영 보고서 (p26, 맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-astra42-integrate-p26` (원격 `pixelwide/montacut` main 기준 통합 후보본)
