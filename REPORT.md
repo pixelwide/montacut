@@ -1,3 +1,108 @@
+# 몬타컷 모드별 포인터·타임라인 토글 아이콘화 네온 스펙 구현 보고서 (맥2, 2026-12-23)
+
+- 작업 위치: `~/cb-work/monta-pointer-toggle-neon`
+- 브랜치: `feat/monta-pointer-toggle-neon`
+- 착수 기준: 지시서 기준본 main `9208a481960ebe59d630bd35c2bad7b085cca420` → 착수 시점 최신 main `23ac0f4229e885d2f8bc248959587c3a6a1793ed` (p26 통합본: p13 언어 통합 `68f6d44`, p24 편집 차단 수정 포함)을 확인하고 `origin/main` `23ac0f4`에서 분기했다.
+- 코드·증거 커밋: `6388573` (`feat: implement neon pointer system and timeline icon toggles`)
+- 보고서 커밋: 본 `REPORT.md` 커밋(`6388573`의 자식 커밋)
+- 변경 파일: `src/app.css`, `src/components/editor/EditorIcon.svelte`, `src/components/editor/TimelineDom.svelte`, `tests/timeline-toolbar-shift.test.mjs`, `tests/ui-ux-design.test.mjs`, `tests/p15-pointer-toggle-neon.test.mjs`, `evidence/pointer-toggle-neon/**`, `REPORT.md`
+- 테스트 소재: `~/cb-work/monta-integrated-complete/project-main.json` + `media/` 사본(24fps 150f, 자산 32·클립 3). 스냅 회귀는 같은 사본의 `clp_video`만 30f(12..42f)로 줄인 별도 사본 사용. MV 원본 수정 없음.
+- 실행 바이너리: `/Volumes/montacut-vol/cargo-target/release/montacut_desktop` SHA-256 `1bae0d8b1e9206a87486faa825bb111963997428fb9575654e026998b493e80d` (Rust 소스 변경 없음, p26 빌드와 동일)
+- 웹 빌드: `dist/web/index.html` SHA-256 `ee16a1d2aa19208ee558b601df8cfa4335616b7bb3272f11bac3686a17c20d5d`
+- 환경변수(맥2): `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-p26`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `PATH=/opt/homebrew/bin:$PATH`
+- 디스크 게이트: 착수 시 `/System/Volumes/Data` 여유 20Gi, 종료 시 20Gi(≥6Gi)
+
+## 0. 스펙·선행 조건 기록
+
+- 네온 스펙 정본 `~/workspace/goals/montacut-ai/hidden_files/neon-design-spec-20261223-1013.md`와 12:40 판정서 `neon-design-review-20261223-1240.md`는 맥2에 사본이 없어, 지시서 본문의 핵심 기준(§2-2 모드별 포인터 시각 체계, §2-3 타임라인 토글 아이콘화, 12:40 반영 M-03·M-04·M-05·I-04)으로 구현·검증했다. 스펙 파일 부재를 기록한다.
+- 선행 p13 언어 통합: `feat/monta-p13-language-integrate`(`ff7e95b`)가 `68f6d44`로 main `23ac0f4`에 통합 완료됨을 확인했다.
+- 사장님 실사용 확인: 맥2에 별도 확인 기록 파일은 없고 `~/cb-work/monta-astra41-boss-trial-prep/REPORT.md`는 사장님 참여를 `pending`으로 기록하고 있다. p13·p14 보고서에서 확립한 대로 9208a48 기준본 확인 전제의 착수 지시서 자체를 확인 기록으로 간주해 착수했으며, 이 사실을 기록한다.
+
+## 1. 구현 내용
+
+### 1.1 네온 §2-2 모드별 포인터 시각 체계 (p18 커서 구현과 정합)
+- `TimelineDom.svelte` 루트 `data-tool-mode`와 CSS를 모드별로 정리했다.
+  - 선택 모드: 클립 본체 `grab` / 드래그 중 `grabbing`, 좌우 트림 핸들 `col-resize`, 롤 핸들 `ew-resize`, 트랙 빈 레인 `default`, 눈금자 `ew-resize`, 구간 레일 `crosshair`.
+  - 면도날 모드: 클립·트림/롤 핸들·트랙 레인·눈금자·구간 레일 모두 `crosshair`.
+- 툴바 선택/면도날 버튼의 `aria-pressed`·active 표시와 커서가 A/B 단축키 전환 직후 함께 일치한다.
+
+### 1.2 네온 §2-3 / M-04 툴바 아이콘 통일·전역/트랙 분리·줌 통합
+- 타임라인 툴바의 분할·리플 삭제 버튼을 아이콘 전용(`icon-only`)으로 통일하고, 모든 아이콘 버튼에 `aria-label`·`title`(단축키 포함)을 유지했다.
+- 전역 자석 스냅은 `전역 스냅`(`data-snap-scope="global"`, `data-testid="timeline-snap-toggle"`, 스냅 아이콘)으로, 트랙별 `magnetic_mode`는 `트랙 마그네틱 모드`(새 `magnet` 아이콘)로 개념·명칭·아이콘을 분리했다.
+- 분리돼 있던 `px/s`/LOD pill과 우측 줌 버튼을 하나의 `.zoom-cluster`(축소 · `48px/s` 읽기값 · 확대)로 통합하고 `data-testid="timeline-zoom-readout"`를 추가했다.
+
+### 1.3 M-03 트랙 헤더 아이콘 토글·원시 ID/모순 표기 제거
+- 트랙 헤더 표시를 `trk_v1` 같은 원시 ID 대신 사람용 라벨(`비디오`, `마스터 오디오`, `보컬 가이드`, `MR 가이드`, `자막`)로 바꾸고, ` · 영상+음성` 모순 표기를 제거했다. `data-track-id`/`data-track-kind`는 DOM 계약용으로 유지.
+- 트랙 출력 토글·트랙 마그네틱 토글을 아이콘 버튼(`.th-icon-btn`)으로 바꾸고 `aria-label`·`title`·`aria-pressed`를 제공했다. 가이드 트랙은 자동 제외를 아이콘 배지(`aria-label`/`title`)로 표시한다.
+- 마그네틱 확인바 문구도 원시 ID/`magnetic_mode` 용어를 제거하고 사람용 트랙 라벨과 `마그네틱 모드 → 켜짐/꺼짐`으로 정리했다.
+
+### 1.4 M-05 트랙 3색 코딩
+- `src/app.css`에 트랙 토큰(`--mc-track-video*`, `--mc-track-master*`, `--mc-track-guide*`, `--mc-track-guide-stripe`)을 추가했다.
+- 비디오 트랙 = 인디고, 마스터 오디오 트랙 = 틸, 가이드 트랙 = 뮤트 앰버 + 사선(`repeating-linear-gradient`)을 헤더·레인·클립에 적용했다. 선택/잠금/자막 표시는 기존 규칙을 유지한다.
+
+### 1.5 I-04 눈금자 연속화·힌트바 제거
+- 눈금자를 메이저/마이너 연속 눈금 배경(`repeat-x`, 프레임 0 정렬 오프셋) + 하단 기준선으로 바꿔 빈 구간 없이 연속 표시한다.
+- `range-hint` 힌트바와 별도 `range-slot`을 제거하고, 구간 선택 시 같은 고정 높이(40px)의 타임라인 툴바가 구간 편집 툴바로 교체되게 했다. 선택/해제 시 `tl-viewport` y·h 변화는 0이다.
+
+## 2. 실측 검증 (1480×920 headless 서버 + Chromium CDP)
+
+원시 결과: `evidence/pointer-toggle-neon/verification.json`, 재현 스크립트: `evidence/pointer-toggle-neon/verify.mjs`, 서버 로그: `evidence/pointer-toggle-neon/{main,snap}-server.log`
+
+| 항목 | 실측 결과 |
+|---|---|
+| 툴바 아이콘 통일 | 툴바 버튼 7개 전부 SVG 아이콘 + 텍스트 0(`iconOnly=true`), 전역 스냅 `data-snap-scope=global`·`aria-label="전역 스냅 켜짐"`, 줌 클러스터 통합·읽기값 `48px/s`, `lod-pill` 없음 |
+| 트랙 헤더 | 표시 텍스트 `비디오`/`마스터 오디오`/`보컬 가이드`, `trk_`/`영상+음성` 0, 토글 2종 SVG 아이콘·텍스트 0·`aria-label`/`title`/`aria-pressed` 존재, 확인바 원시 ID/`magnetic_mode` 0 |
+| 트랙 3색 | 비디오 좌측 보더 `rgb(129,140,248)`·클립 `rgb(28,36,80)`, 마스터 `rgb(45,212,191)`·클립 `rgb(18,60,59)`, 가이드 `rgb(196,154,90)`·클립 `rgb(51,42,29)` + 헤더/레인/클립 `repeating-linear-gradient` |
+| 선택 모드 커서 | `toolMode=select`, 선택 `aria-pressed=true`/면도날 `false`, 클립 `grab`·엣지 `col-resize`·레인 `default`·눈금자 `ew-resize`·레일 `crosshair` |
+| 면도날 모드(B) 커서 | `toolMode=razor`, 면도날 `aria-pressed=true`, 클립·엣지·레인·눈금자·레일 전부 `crosshair` |
+| 선택 복귀(A) | `toolMode=select`, 커서·`aria-pressed` 선택 모드와 동일 복귀 |
+| 전역 스냅 단축키(N) | ON/OFF 전환 시 `aria-pressed`·`aria-label`(`전역 스냅 켜짐/꺼짐`)·`title`(`전역 스냅 ON/OFF (N)`) 즉시 갱신 |
+| 트랙 출력 토글 | 실제 클릭 커밋으로 `trk_v1 export_enabled false→true`, 버튼 `aria-pressed`/라벨 갱신 |
+| 구간 툴바·힌트 제거 | 구간 선택 시 `range-toolbar` 표시, `range-hint`/`range-slot` 없음, 툴바 높이 40px, 선택 전후 viewport y·h 변화 `0/0` |
+| 연속 눈금자 | `.ruler-lane` 2중 `linear-gradient` + `background-repeat: repeat-x` + 하단 기준선, 메이저 라벨 4개 유지 |
+| B-02 교체 영역 | 플로팅 교체 버튼 없음, 소스 인스펙터 포함, 인스펙터 교체 버튼 뷰포트 내, 힌트바 없음 |
+| 최소 창 900×700 | 문서 가로 스크롤 없음(`scrollWidth=900`), 타임라인 뷰포트 내, 트랙 헤더 190px 유지 |
+| 자석 ON (p18) | 재생헤드 90f, 원시 87f 드래그: HUD `이동 → 90f · 재생헤드 스냅`, 커밋 시작 **90f** |
+| 자석 OFF (p18) | N으로 OFF 후 동일 드래그: HUD `이동 → 87f`, 커밋 시작 **87f** |
+| 편집 회귀 | 포인터 드래그 커밋·Undo 복원 정상, 기존 A/B/N 및 편집 단축키 동작 유지 |
+| 출력 회귀 | 출력 모달 MP4·9:16·720×1280·24fps·8Mbps·veryfast 성공(8,351ms), 결과 카드 뷰포트 내(`710<=730`), 본문 스크롤 없음, QA 기본 닫힘 |
+| 출력 파일 | `evidence/pointer-toggle-neon/output/sw_bitexact_a.mp4` 1,530,616 bytes SHA-256 `c637db145248dd803a9d49a412f5f09129c38e24ed171a6b438d8628f97a35d5`, ffprobe H.264 720×1280 24/1 150f + AAC 48kHz stereo, `ffmpeg -f null -` 통과 |
+| 출력 레시피 | `evidence/pointer-toggle-neon/output/sw_bitexact.recipe.json`, `recipe_hash=sha256:21c03b2961c7c787e2cf0d8387ecc1a55bde1b204d5166bd347fdcaa3ab25b38` |
+
+### 재캡처 체크리스트 2·6번 증거 (`evidence/pointer-toggle-neon/`)
+
+- **체크리스트 2 (메인 편집기/타임라인 구조·B-02 교체 영역)**: `checklist-02-main-editor-1480x920.png`, `checklist-02-timeline-toolbar-rail-crop.png`, `checklist-02-track-headers-colors-crop.png`, `checklist-02-replace-area-1480x920.png`, `checklist-02-range-selected-1480x920.png`, `checklist-02-magnetic-confirm-1480x920.png`, `checklist-02-layout-900x700.png`
+- **체크리스트 6 (포인터 모드·스냅 회귀·트랙 토글·출력 회귀)**: `checklist-06-pointer-select-1480x920.png`, `checklist-06-pointer-razor-1480x920.png`, `checklist-06-snap-on-90f-drag.png`, `checklist-06-snap-on-90f-after.png`, `checklist-06-snap-off-87f-drag.png`, `checklist-06-snap-off-87f-after.png`, `checklist-06-export-result-regression.png`
+
+## 3. API/MCP/레시피 호출 동등성 대조
+
+- **편집**: 변경은 타임라인 UI/CSS 계층뿐이며 포인터·키보드 편집 계약(`POST /api/session/pointer`, `/api/session/intent`, `/api/session/edit`)과 프로젝트 JSON 필드는 그대로다. UI 포인터 드래그가 기존 경로로 커밋되고 Undo가 복원됨을 실측했다. 전역 스냅은 기존 `ToggleSnap`, 트랙 마그네틱은 기존 `SetTrackMagneticMode`, 트랙 출력은 기존 `SetTrackExportEnabled`를 그대로 호출한다.
+- **출력**: 기존 출력 모달에서 `POST /api/render/local`로 성공 출력·검증·레시피 생성이 완료됨을 확인했다. 출력 파일·설정·레시피 해시가 UI 결과와 일치한다.
+- **MCP**: 저장소에 MCP 서버 구현이 아직 없어(README 향후 항목) MCP 도구 대조는 해당 없음으로 기록한다. 이번 변경은 신규 기능 UI 전용 완결이 아니라 기존 편집·출력 API/레시피 계약을 그대로 통과하는 UI 계층 변경이다.
+
+## 4. 전수 테스트·게이트
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/pointer-toggle-neon/check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/pointer-toggle-neon/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,668 passed / 0 failed** (신규 `p15-pointer-toggle-neon.test.mjs` 4건 포함) | `evidence/pointer-toggle-neon/node-tests.log` |
+| `npm run test:scripts` | **6,762 passed / 0 failed** | `evidence/pointer-toggle-neon/script-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`) | `evidence/pointer-toggle-neon/build-web.log` |
+| engine `cargo test --manifest-path engine/Cargo.toml --workspace --offline` | **181 passed / 0 failed** | `evidence/pointer-toggle-neon/engine-tests.log` |
+| desktop `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **62 passed / 0 failed** (lib 45 + platform_seam 7 + range_host 3 + u12_integration 7) | `evidence/pointer-toggle-neon/desktop-tests.log` |
+| 민감정보 검사 | 변경/추가 소스·테스트·보고서·증거 라인 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건** | — |
+| 디스크 게이트 | 종료 시 `/System/Volumes/Data` 여유 **20Gi**(≥6Gi) | — |
+
+## 5. 첫 실패 지점
+
+- **제품 결함 첫 실패 지점: 없음.**
+- 환경 실패 1: `npm run test:scripts`에서 `desktop/target/debug/montacut_desktop` 부재 → 맥2 `CARGO_TARGET_DIR`로 `desktop/target` 임시 링크 후 재실행 6,762/6,762 통과(실행 후 링크 제거).
+- 환경 실패 2: desktop `cargo test` 최초 실행에서 `/Volumes/montacut-vol` 여유 부족(ENOSPC)으로 컴파일 실패 → `cargo-target/debug/incremental` 정리 후 재실행 62/62 통과.
+- 그 외 전수 테스트·빌드·실앱 검증 실패 없음.
+
+---
+
 # 몬타컷 아스트라42 언어·편집차단 수정 통합본 분리검수·main 반영 보고서 (p26, 맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-astra42-integrate-p26` (원격 `pixelwide/montacut` main 기준 통합 후보본)
