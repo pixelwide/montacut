@@ -83,10 +83,10 @@
 
 ## 5. 병합·push
 
-- 브랜치 커밋: (아래 병합 기록 참조)
+- 브랜치 커밋: `e3fb676` (편집 차단 해결·회귀 테스트·증거·보고서)
 - 병합 전 main: `f1cf395`
-- 병합: `fix/monta-edit-blocked-fix`를 `--no-ff`로 main에 병합
-- push: `git push origin main` 성공
+- 병합: `fix/monta-edit-blocked-fix`를 `--no-ff`로 main에 병합 → `e98806d`
+- push: `git push origin main` → `f1cf395..e98806d  main -> main` 성공
 
 # 몬타컷 아스트라40 Unit0·출력 모달 분리 검수·병합·통합 완주 검증 보고서 (맥2, 2026-12-23)
 
