@@ -163,6 +163,7 @@
   let keymapModalOpen = $state(false);
   let helpOverlayOpen = $state(false);
   let dragPreviewFrame = $state<number | null>(null);
+  let hoverScrubFrame = $state<number | null>(null);
   let storageModalOpen = $state(false);
   let aiViewMode = $state<'live' | 'background'>('background');
   let aiEvents = $state<import('../../lib/editor/aiLive').AiWorkEvent[]>([]);
@@ -330,6 +331,12 @@
   let exportRange = $state<{ startFrame: number; endFrame: number } | null>(null);
   const imeState = createImeGuardState();
   const hostOs = detectHostOs();
+
+  $effect(() => {
+    if (toolMode !== 'razor' && hoverScrubFrame !== null) {
+      hoverScrubFrame = null;
+    }
+  });
 
   const effectiveKeymap = $derived(resolveEffectiveKeymap(activePreset, keymapOverrides, hostOs));
 
@@ -2082,7 +2089,8 @@
           project={boot.project}
           viewState={boot.view_state}
           {playheadFrame}
-          previewFrame={dragPreviewFrame}
+          previewFrame={toolMode === 'razor' ? (hoverScrubFrame ?? dragPreviewFrame) : dragPreviewFrame}
+          previewFrameKind={toolMode === 'razor' && hoverScrubFrame !== null ? 'hover' : dragPreviewFrame !== null ? 'drag' : null}
           detachedVisible={boot.detached_visible}
           surfaceMode={boot.surface_mode}
           {isPlaying}
@@ -2227,6 +2235,12 @@
         selectedReviewBundleIds={activeReviewSelectionIds}
         {reviewDiffResult}
         onSeek={seekTo}
+        onHoverScrub={(frame) => {
+          hoverScrubFrame = frame;
+          if (boot && (boot.surface_mode === 'detached' || boot.detached_visible)) {
+            void presentAt(frame ?? playheadFrame);
+          }
+        }}
         onSelectClips={async (ids) => {
           const res = await sendViewIntent({ intent: { SelectClips: ids } });
           if (res.view_state && boot) boot = { ...boot, view_state: res.view_state };

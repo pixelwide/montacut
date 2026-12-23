@@ -77,6 +77,7 @@
     selectedReviewBundleIds?: string[];
     reviewDiffResult?: ReviewDiffResponse | null;
     onSeek: (frame: number) => void;
+    onHoverScrub?: (frame: number | null) => void;
     onSelectClips: (ids: string[]) => void;
     onSelectTrack: (trackId: string) => void;
     onSelectSubtitle: (subId: string) => void;
@@ -118,6 +119,7 @@
     selectedReviewBundleIds = [],
     reviewDiffResult = null,
     onSeek,
+    onHoverScrub = () => {},
     onSelectClips,
     onSelectTrack,
     onSelectSubtitle,
@@ -160,6 +162,7 @@
 
   let viewportWidthPx = $state(960);
   let scrubbing = $state(false);
+  let razorHoverFrame = $state<number | null>(null);
   let waveformPeaks = $state<Record<string, Array<[number, number]>>>({});
   let clipHeightPx = $state(56);
   const seqAspect = $derived(
@@ -241,6 +244,13 @@
   let rangeVolumeDb = $state(0);
   let rangeStyle = $state('필름');
   let rangeStyleStrength = $state(0.7);
+
+  $effect(() => {
+    if (toolMode !== 'razor' && razorHoverFrame !== null) {
+      razorHoverFrame = null;
+      onHoverScrub(null);
+    }
+  });
 
   const fps: JsonFps = $derived(project.timeline.sequence.fps);
   const fpsVal = $derived(fpsToFloat(fps));
@@ -398,6 +408,30 @@
     const rect = focusRef.getBoundingClientRect();
     const relX = clientX - rect.left - 190;
     return Math.max(0, Math.min(totalFrames, xToFrame(relX, pxPerSec, fps, scrollPx)));
+  }
+
+  function handleTimelinePointerMove(ev: PointerEvent) {
+    if (toolMode !== 'razor' || dragState || rangeDrag) return;
+    const target = ev.target as HTMLElement | null;
+    if (!target?.closest('.clip-box')) {
+      if (razorHoverFrame !== null) {
+        razorHoverFrame = null;
+        onHoverScrub(null);
+      }
+      return;
+    }
+    const frame = laneFrameFromClientX(ev.clientX);
+    if (frame !== razorHoverFrame) {
+      razorHoverFrame = frame;
+      onHoverScrub(frame);
+    }
+  }
+
+  function handleTimelinePointerLeave() {
+    if (razorHoverFrame !== null) {
+      razorHoverFrame = null;
+      onHoverScrub(null);
+    }
   }
 
   function startRangeDrag(ev: PointerEvent, trackId: string | null, fromRuler = false) {
@@ -1273,6 +1307,8 @@
     data-testid="timeline-focus-target"
     onwheel={handleWheel}
     onkeydown={handleViewportKeydown}
+    onpointermove={handleTimelinePointerMove}
+    onpointerleave={handleTimelinePointerLeave}
   >
     <span class="sr-only" role="status" aria-live="polite">
       {selectedClipForStatus ? clipAriaLabel(selectedClipForStatus) : ''}
@@ -1711,6 +1747,21 @@
       </div>
     {/each}
 
+    <!-- Bottom empty area: click to seek, drag to select a range -->
+    <div
+      class="timeline-bottom-space"
+      role="slider"
+      tabindex="-1"
+      aria-label="트랙 아래 여백에서 플레이헤드 위치 선택"
+      aria-valuenow={playheadFrame}
+      aria-valuemin={0}
+      aria-valuemax={totalFrames}
+      aria-valuetext={formatTimecode(playheadFrame, fps)}
+      data-testid="timeline-bottom-space"
+      title="클릭해서 편집 라인 이동 · 드래그해서 구간 선택"
+      onpointerdown={(e) => startRangeDrag(e, null)}
+    ></div>
+
     <!-- Snap Guide Line & Drag Ghost -->
     {#if dragState}
       <div
@@ -1739,6 +1790,16 @@
         class="io-line out"
         style="left: {190 + frameToX(outFrame, pxPerSec, fps, scrollPx)}px"
       ></div>
+    {/if}
+    {#if toolMode === 'razor' && razorHoverFrame !== null}
+      <div
+        class="razor-guide-line"
+        data-testid="razor-guide-line"
+        data-frame={razorHoverFrame}
+        style="left: {190 + frameToX(razorHoverFrame, pxPerSec, fps, scrollPx)}px"
+      >
+        <span class="razor-guide-tag">{razorHoverFrame}f</span>
+      </div>
     {/if}
     <div
       class="playhead-line"
@@ -2000,12 +2061,17 @@
   .timeline-shell[data-tool-mode='select'] .clip-box .roll-handle {
     cursor: ew-resize;
   }
+  .timeline-shell[data-tool-mode='razor'] {
+    --mc-razor-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E") 12 12, col-resize;
+  }
   .timeline-shell[data-tool-mode='razor'] .clip-box,
   .timeline-shell[data-tool-mode='razor'] .clip-box .edge-handle,
   .timeline-shell[data-tool-mode='razor'] .clip-box .roll-handle,
   .timeline-shell[data-tool-mode='razor'] .track-lane,
-  .timeline-shell[data-tool-mode='razor'] .range-rail {
-    cursor: crosshair;
+  .timeline-shell[data-tool-mode='razor'] .ruler-lane,
+  .timeline-shell[data-tool-mode='razor'] .range-rail,
+  .timeline-shell[data-tool-mode='razor'] .tl-viewport {
+    cursor: var(--mc-razor-cursor);
   }
   .lod-pill {
     font-size: 11px;
@@ -2028,6 +2094,36 @@
     overflow-y: auto;
     overflow-x: hidden;
     outline: none;
+    display: flex;
+    flex-direction: column;
+  }
+  .timeline-bottom-space {
+    flex: 1 1 auto;
+    min-height: 32px;
+    background: #0b1018;
+  }
+  .razor-guide-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: #22d3ee;
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.22);
+    pointer-events: none;
+    z-index: 10;
+  }
+  .razor-guide-tag {
+    position: absolute;
+    top: 4px;
+    left: 3px;
+    background: rgba(8, 51, 68, 0.94);
+    color: #a5f3fc;
+    border: 1px solid rgba(34, 211, 238, 0.7);
+    border-radius: 3px;
+    padding: 0 4px;
+    font-size: 9px;
+    font-family: ui-monospace, Menlo, monospace;
+    white-space: nowrap;
   }
   .tl-viewport:focus {
     box-shadow: inset 0 0 0 1px var(--mc-tungsten-amber, #f2a33c);
@@ -2039,6 +2135,7 @@
   }
   .tl-row {
     display: flex;
+    flex: 0 0 auto;
     border-bottom: 1px solid #1b2433;
     min-height: 44px;
   }

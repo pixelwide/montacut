@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 ~/cb-work/monta-timeline-bottom-seek/repo
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  20:21:27
+   Duration  12.04s (tests 92%, transform 5%, import 3%, worker 1%)
+

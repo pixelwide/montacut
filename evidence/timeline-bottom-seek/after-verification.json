@@ -1,0 +1,450 @@
+{
+  "generatedAt": "2026-12-23T11:17:25.828Z",
+  "phase": "after",
+  "baseCommit": "23ac0f4229e885d2f8bc248959587c3a6a1793ed",
+  "branch": "feat/monta-timeline-bottom-seek",
+  "build": {
+    "binaryPath": "/Volumes/montacut-vol/cargo-target/release/montacut_desktop",
+    "binarySha256": "de6fe62a5eb37b4f9480cdb90f49ee17e4a92eb6486a9044e62e45272aa7d848",
+    "distDir": "~/cb-work/monta-timeline-bottom-seek/repo/dist/web",
+    "webIndexSha256": "d535e3c2a86a11c459a23300dd787b6aaf49748ca8340c0e67f64921f49bc7b9"
+  },
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "bottomSeekClicks": {
+      "geometry": {
+        "viewport": {
+          "x": 0,
+          "y": 528.875,
+          "w": 1480,
+          "h": 391.125
+        },
+        "bottomSpace": {
+          "x": 0,
+          "y": 766.875,
+          "w": 1480,
+          "h": 153.125
+        },
+        "pxPerSec": 48,
+        "fps": 24
+      },
+      "clicks": [
+        {
+          "target": 45,
+          "playhead": 45,
+          "exact": true
+        },
+        {
+          "target": 96,
+          "playhead": 96,
+          "exact": true
+        },
+        {
+          "target": 75,
+          "playhead": 75,
+          "exact": true
+        }
+      ],
+      "allExact": true
+    },
+    "seekPathParity": {
+      "target": 63,
+      "ruler": 63,
+      "trackBottomRail": 63,
+      "bottomSpace": 63,
+      "allExact": true
+    },
+    "bottomDragRange": {
+      "playhead": 70,
+      "rangeStart": "F:30",
+      "rangeEnd": "F:60",
+      "rangeToolbar": true
+    },
+    "playingClick": {
+      "playing": true,
+      "playhead": 85,
+      "status": "구간 선택 해제",
+      "keptPlaying": true
+    },
+    "razor": {
+      "cursor": {
+        "toolMode": "razor",
+        "cursors": {
+          "clip": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "edge": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "lane": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "ruler": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize",
+          "rail": "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 1v22' stroke='%23000000' stroke-width='3'/%3E%3Cpath d='M12 1v22' stroke='%23ffffff' stroke-width='1'/%3E%3C/svg%3E\") 12 12, col-resize"
+        },
+        "allVerticalLine": true
+      },
+      "hover60": {
+        "previewSrc": "http://localhost:65146/api/preview/frame.png?timeline_frame=60&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+        "previewFrame": "60",
+        "badgeText": "호버 스크럽 · 60f",
+        "badgeKind": "hover",
+        "guideFrame": "60",
+        "guideLeft": 310,
+        "playhead": 30
+      },
+      "hover100": {
+        "previewSrc": "http://localhost:65146/api/preview/frame.png?timeline_frame=100&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_integrated_complete%3A0",
+        "previewFrame": "100",
+        "badgeText": "호버 스크럽 · 100f",
+        "badgeKind": "hover",
+        "guideFrame": "100",
+        "guideLeft": 390,
+        "playhead": 30
+      },
+      "hoverHeld": {
+        "previewFrame": "100",
+        "playhead": 30,
+        "badge": "호버 스크럽 · 100f"
+      },
+      "restored": {
+        "previewFrame": "30",
+        "badgePresent": false,
+        "guidePresent": false,
+        "cursor": "grab",
+        "playhead": 30
+      },
+      "originalPlayhead": 30,
+      "pass": true
+    },
+    "gap": {
+      "initialClips": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 60,
+          "end": 120
+        }
+      },
+      "movedClips": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 90,
+          "end": 150
+        }
+      },
+      "dragHud": "이동 → 90f · Esc 취소 · Alt 스냅 해제",
+      "moveExact": true,
+      "preview": {
+        "f30": {
+          "width": 1920,
+          "height": 1080,
+          "avg": 105.277,
+          "max": 253,
+          "nonBlackPixels": 2073600,
+          "totalPixels": 2073600
+        },
+        "f75_gap": {
+          "width": 1920,
+          "height": 1080,
+          "avg": 0,
+          "max": 0,
+          "nonBlackPixels": 0,
+          "totalPixels": 2073600
+        },
+        "f100": {
+          "width": 1920,
+          "height": 1080,
+          "avg": 103.269,
+          "max": 252,
+          "nonBlackPixels": 2073589,
+          "totalPixels": 2073600
+        }
+      },
+      "previewGapBlack": true,
+      "saveResp": {
+        "ok": true,
+        "generation": 3,
+        "snapshot_path": "~/cb-work/monta-timeline-bottom-seek/repo/evidence/timeline-bottom-seek/run-after/gap/store/generations/gen-000003/snapshot.json",
+        "dirty": false
+      },
+      "reopenResp": {
+        "ok": true,
+        "store_dir": "~/cb-work/monta-timeline-bottom-seek/repo/evidence/timeline-bottom-seek/run-after/gap/store",
+        "current_rev": 1,
+        "state_hash": "sha256:6b7e7c5dfe3fc0ea1234689514abde43d09a77d607092bcb3ed9579dcbc0ef23",
+        "frame_map_hash": "sha256:b308dfb8d6c9ba7ef653ecd37352980f29dd511b79cc15d0170824bd3e1223bb",
+        "can_undo": true,
+        "can_redo": false,
+        "open_report": {
+          "active_generation": 3,
+          "fallback_used": false,
+          "migrated_from": null,
+          "replayed_tail_entries": 0,
+          "truncated_corrupt_tail": false,
+          "quarantined_files": [],
+          "backup_files": [],
+          "warnings": []
+        }
+      },
+      "resumedClips": {
+        "a": {
+          "start": 0,
+          "end": 60
+        },
+        "b": {
+          "start": 90,
+          "end": 150
+        }
+      },
+      "resumeExact": true,
+      "resumedPreviewGapBlack": true,
+      "export": {
+        "outPath": "~/cb-work/monta-timeline-bottom-seek/repo/evidence/timeline-bottom-seek/run-after/gap/out/renders/sw_bitexact_a.mp4",
+        "exists": true,
+        "size": 790385,
+        "sha256": "19afaf4836890314300327005dc27e2f98d3a3288fbb14893bf28d2d9372e5d0",
+        "ffprobeOk": true,
+        "width": 854,
+        "height": 480,
+        "fps": "24/1",
+        "nb_frames": "150",
+        "audioCodec": "aac",
+        "audioRate": "48000",
+        "audioChannels": 2,
+        "decode": true,
+        "frames": {
+          "f30": {
+            "ok": true,
+            "bytes": 3072,
+            "avg": 103.932,
+            "max": 245
+          },
+          "f75_gap": {
+            "ok": true,
+            "bytes": 3072,
+            "avg": 0,
+            "max": 0
+          },
+          "f100": {
+            "ok": true,
+            "bytes": 3072,
+            "avg": 101.817,
+            "max": 245
+          }
+        },
+        "wav": {
+          "ok": true,
+          "wavPath": "~/cb-work/monta-timeline-bottom-seek/repo/evidence/timeline-bottom-seek/run-after/gap/out/renders/sw_bitexact_a.wav",
+          "wavSize": 1200044,
+          "dataStart": 44,
+          "gap": {
+            "startFrame": 60,
+            "endFrame": 90,
+            "maxAbsSample": 0,
+            "avgAbsSample": 0,
+            "samples": 120000
+          },
+          "clipA": {
+            "startFrame": 10,
+            "endFrame": 50,
+            "maxAbsSample": 28936,
+            "avgAbsSample": 3651.903,
+            "samples": 160000
+          },
+          "clipB": {
+            "startFrame": 95,
+            "endFrame": 140,
+            "maxAbsSample": 28253,
+            "avgAbsSample": 2266.945,
+            "samples": 180000
+          }
+        },
+        "mp4GapAudio": {
+          "ok": true,
+          "maxAbsSample": 0,
+          "avgAbsSample": 0,
+          "samples": 58080
+        },
+        "files": [
+          {
+            "name": "sw_bitexact.recipe.json",
+            "size": 1521
+          },
+          {
+            "name": "sw_bitexact_a.mp4",
+            "size": 790385
+          },
+          {
+            "name": "sw_bitexact_a.wav",
+            "size": 1200044
+          },
+          {
+            "name": "sw_bitexact_b.mp4",
+            "size": 790385
+          },
+          {
+            "name": "sw_bitexact_b.wav",
+            "size": 1200044
+          },
+          {
+            "name": "sw_bitexact_replay.mp4",
+            "size": 790385
+          },
+          {
+            "name": "sw_bitexact_replay.wav",
+            "size": 1200044
+          }
+        ],
+        "wallMs": 4065
+      }
+    }
+  },
+  "shots": [
+    {
+      "file": "after-01-main-loaded.png",
+      "bytes": 158926,
+      "sha256": "a70d94d1688f26c67aa85c79ab65d549b70fccf5885e684fa9db4f4146416703",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "메인 편집기 로드 상태 (수정 후)",
+      "capturedAt": "2026-12-23T11:17:34.200Z"
+    },
+    {
+      "file": "after-02-bottom-click-seek-75f.png",
+      "bytes": 330353,
+      "sha256": "ddf555030f5e5dce3d937d123a9aef39ff164896748dca9325c80f3219df781d",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "트랙 아래 빈 영역 클릭 후 플레이헤드 75f 정확 이동",
+      "capturedAt": "2026-12-23T11:17:43.168Z"
+    },
+    {
+      "file": "after-03-bottom-drag-range.png",
+      "bytes": 347119,
+      "sha256": "dcec76360773396da919dc15726437bef6a69f07019cccbcb99234f2bea5d51c",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "하단 빈 영역 드래그 시 구간 선택(30f~60f) 및 플레이헤드 70f 유지",
+      "capturedAt": "2026-12-23T11:17:55.285Z"
+    },
+    {
+      "file": "after-04-playing-click-keeps-play.png",
+      "bytes": 178951,
+      "sha256": "9e43dbcfd78cacd828488571cdb31b43981ddd22cd54278b20ff1ec4a0923f2f",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "재생 중 하단 클릭: 80f로 이동 후 재생 유지",
+      "capturedAt": "2026-12-23T11:17:58.804Z"
+    },
+    {
+      "file": "after-05-razor-hover-scrub-60f.png",
+      "bytes": 334489,
+      "sha256": "59fb1311b9c1962cdd3c1e0b10d53b24275978189ada0e9f9f5c74fc3fc32551",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "면도날 모드: 클립 60f 호버 시 세로 가이드·호버 스크럽 배지·미리보기 60f",
+      "capturedAt": "2026-12-23T11:18:02.251Z"
+    },
+    {
+      "file": "after-06-razor-hover-scrub-100f.png",
+      "bytes": 331723,
+      "sha256": "c163d245b09c594ad6d4c5bb4677bd98f5e18530d593327316bb981bb1e19817",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "면도날 모드: 클립 100f로 이동 시 미리보기 100f 스크럽",
+      "capturedAt": "2026-12-23T11:18:02.614Z"
+    },
+    {
+      "file": "after-07-razor-exit-restores-playhead.png",
+      "bytes": 334387,
+      "sha256": "4a189c321193dab44bfecbf754809197236d5e0bbdca49f992ec6508b478281f",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "선택 모드 복귀(A): 호버 스크럽 해제, 원래 플레이헤드 30f 미리보기 복귀",
+      "capturedAt": "2026-12-23T11:18:03.616Z"
+    },
+    {
+      "file": "after-08-gap-before-contiguous.png",
+      "bytes": 303415,
+      "sha256": "6e4ddb2f8617a7df2a4198fbc863660b3517e7e12dfd3cad563b275b3f749a3f",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "이동 전: 클립 A(0-60f) + B(60-120f) 연속 배치",
+      "capturedAt": "2026-12-23T11:18:17.847Z"
+    },
+    {
+      "file": "after-09-gap-drag-preview-90f.png",
+      "bytes": 320878,
+      "sha256": "28d2149f1b3b860f057f9246b869ac143bae5a67927b3b3d60f6e4bdafed710f",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "클립 B를 90f로 드래그 중 HUD(이동 → 90f)",
+      "capturedAt": "2026-12-23T11:18:18.536Z"
+    },
+    {
+      "file": "after-10-gap-moved-exact-90f.png",
+      "bytes": 308149,
+      "sha256": "2bd2f7ff98554ef9d7dea331c55983c9a73be5d9276e2a394b35aa1ec3b5f1d4",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "클립 B 이동 후: A(0-60f), 갭(60-90f), B(90-150f) 위치 그대로 유지",
+      "capturedAt": "2026-12-23T11:18:25.081Z"
+    },
+    {
+      "file": "after-11-gap-preview-black-75f.png",
+      "bytes": 166621,
+      "sha256": "c868f7699632bdbb3c548e41ee705e5a07fa5f7b3b4375193f375b4bcd6513be",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "갭 75f 미리보기: 검은 화면 (A 30f/B 100f는 영상 표시)",
+      "capturedAt": "2026-12-23T11:18:25.707Z"
+    },
+    {
+      "file": "after-12-gap-resumed-after-save.png",
+      "bytes": 303374,
+      "sha256": "f25f38aac3707791076ca556bc02bde11748bd14ea8580cdf93cc6e5a90127f6",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "저장·저장소 재개·새로고침 후에도 A(0-60f)/갭(60-90f)/B(90-150f) 유지",
+      "capturedAt": "2026-12-23T11:18:38.310Z"
+    },
+    {
+      "file": "after-13-gap-export-result.png",
+      "bytes": 204532,
+      "sha256": "91cc670d38ccfb601f6186cb000d313ca5f140163bbbb59877da73567141f4be",
+      "viewport": {
+        "width": 1480,
+        "height": 920
+      },
+      "note": "갭 상태 MP4 출력 성공 결과 카드",
+      "capturedAt": "2026-12-23T11:18:43.950Z"
+    }
+  ]
+}

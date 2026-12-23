@@ -1437,9 +1437,17 @@ pub fn execute_manual_on_clone(
                         .unwrap_or(Ordering::Less)
                         == Ordering::Equal
                 });
-                if contiguous && track_clips.len() > 1 {
-                    // Magnetic reorder: insertion index by drop-center vs midpoints,
-                    // then re-lay the chain from its original start.
+                let magnetic_reorder = after
+                    .timeline
+                    .tracks
+                    .iter()
+                    .find(|t| t.track_id == moved.track_id)
+                    .is_some_and(|t| t.magnetic_mode);
+                if contiguous && track_clips.len() > 1 && magnetic_reorder {
+                    // Magnetic reorder (magnetic_mode ON only): insertion index by
+                    // drop-center vs midpoints, then re-lay the chain from its
+                    // original start. With magnetic_mode OFF the exact drop position
+                    // is kept so moving a clip can leave/preserve black gaps.
                     let chain_start = track_clips[0].tl_range.start;
                     let others: Vec<_> = track_clips
                         .iter()

@@ -1,0 +1,67 @@
+{
+  "project_id": "proj_gap_verify",
+  "confirmed_rev": 1,
+  "assets": [
+    {
+      "asset_id": "ast_v_00",
+      "content_sha256": "fd7c9b30cb347d1718f1c614af0a8f8dca2f000e85424587bd22b2b583db5e03"
+    }
+  ],
+  "fonts": [],
+  "boundaries": [
+    {
+      "track_id": "trk_v1",
+      "clip_id": "clp_gap_a",
+      "tl_start_frame": 0,
+      "tl_end_frame": 60,
+      "src_start_unit": 0,
+      "tl_start_sample": 0,
+      "tl_end_sample": 120000
+    },
+    {
+      "track_id": "trk_v1",
+      "clip_id": "clp_gap_b",
+      "tl_start_frame": 90,
+      "tl_end_frame": 150,
+      "src_start_unit": 60,
+      "tl_start_sample": 180000,
+      "tl_end_sample": 300000
+    }
+  ],
+  "effect_order": [
+    "vfr_cfr_sync",
+    "scale_pad_letterbox",
+    "setparams_bt709",
+    "concat",
+    "audio_mix"
+  ],
+  "color_transform": "bt709_tv_yuv420p",
+  "mix_graph": [
+    {
+      "node_id": "mix_trk_v1",
+      "track_id": "trk_v1",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    }
+  ],
+  "tool_versions": [
+    {
+      "tool": "montacut-ir",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "montacut-media",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "ffmpeg",
+      "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    {
+      "tool": "ffprobe",
+      "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+    }
+  ],
+  "blind_normalization": null,
+  "recipe_hash": "sha256:4a1052e233b7a9f44a69d0b429f7774c2c8e868c34c30473c9bb2c987e37b713"
+}

@@ -327,6 +327,8 @@ pub struct OverlayOptions<'a> {
     pub active_branch_badge: Option<&'a str>,
     pub subtitle_tile: Option<&'a RgbaImage>,
     pub v1_transform: Option<&'a Transform>,
+    /// Optional canvas background override (used by empty gap frames to render black).
+    pub background_rgb: Option<[u8; 3]>,
 }
 
 pub fn composite_canvas_frame(
@@ -353,7 +355,11 @@ pub fn composite_canvas_frame(
             data: vec![0u8; (cw as usize).saturating_mul(ch as usize).saturating_mul(4)],
         }
     } else {
-        RgbaImage::new(cw, ch, [10, 12, 16, 255])
+        let bg = opts
+            .background_rgb
+            .map(|c| [c[0], c[1], c[2], 255])
+            .unwrap_or([10, 12, 16, 255]);
+        RgbaImage::new(cw, ch, bg)
     };
 
     if let Some(tf) = opts.v1_transform
@@ -453,11 +459,33 @@ mod tests {
             active_branch_badge: Some("AB:BASE"),
             subtitle_tile: None,
             v1_transform: None,
+            background_rgb: None,
         };
         let img = composite_canvas_frame(&rgb, 640, 360, None, &opts);
         assert_eq!(img.width, 1080);
         assert_eq!(img.height, 1920);
         // Top padding bar stays letterbox background color
         assert_eq!(&img.data[0..4], &[10, 12, 16, 255]);
+    }
+
+    #[test]
+    fn empty_gap_frame_background_can_be_black() {
+        let opts = OverlayOptions {
+            canvas: CanvasSpec {
+                width: 320,
+                height: 180,
+            },
+            timecode: "F:00000 | 00:00:00:00",
+            show_safe_area: false,
+            show_timecode: false,
+            show_subtitles: false,
+            active_subtitle_text: None,
+            active_branch_badge: None,
+            subtitle_tile: None,
+            v1_transform: None,
+            background_rgb: Some([0, 0, 0]),
+        };
+        let img = composite_canvas_frame(&[0u8; 3], 1, 1, None, &opts);
+        assert!(img.data.chunks_exact(4).all(|px| px == [0, 0, 0, 255]));
     }
 }
