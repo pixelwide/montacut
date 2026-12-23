@@ -421,3 +421,29 @@ test('AI/API recipe is deterministic and reuses import + DropAssetOverwrite path
   assert.equal(a.placements[0].DropAssetOverwrite.asset_id, 'ast_a');
   assert.equal(a.placements[1].DropAssetOverwrite.asset_id, 'ast_b');
 });
+
+test('24fps asset dropped into 30fps timeline snaps src_range to shared 5-frame grid', () => {
+  const project = makeProject();
+  const asset24 = {
+    asset_id: 'ast_24fps',
+    media_kind: 'video',
+    role: 'other',
+    duration: { num: 159, timebase: 24, rate_den: 1 },
+  };
+  const plan = buildExternalDropPlacements({
+    assets: [asset24],
+    target: { kind: 'timeline', trackId: 'trk_v1', trackKind: 'video_primary' },
+    project,
+    playheadFrame: 0,
+    pxPerSec: 48,
+    scrollPx: 0,
+    timelineLeftPx: 0,
+    dropClientX: 190,
+    snapEnabled: false,
+    newClipIdSuffix: 'fps24',
+  });
+  assert.equal(plan.placements.length, 1);
+  const p = plan.placements[0].DropAssetOverwrite;
+  assert.equal(p.duration.num, 195);
+  assert.deepEqual([p.src_range.start.num, p.src_range.end.num], [0, 195]);
+});

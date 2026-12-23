@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-stability-hardening
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  01:21:39
+   Duration  3.77s (tests 90%, import 5%, transform 4%, worker 2%)
+

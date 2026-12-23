@@ -139,6 +139,49 @@ fn ceil_ratio_i64(r: Ratio) -> i64 {
     v as i64
 }
 
+fn gcd_i128(mut a: i128, mut b: i128) -> i128 {
+    a = a.abs();
+    b = b.abs();
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a.max(1)
+}
+
+/// Smallest positive sequence-frame duration whose seconds are also an exact
+/// whole number of asset frames (24fps asset in 30fps sequence -> 5 frames).
+fn video_source_frame_step(asset: &montacut_ir::model::MediaAsset, fps: montacut_ir::time::Fps) -> i64 {
+    if asset.media_kind != MediaKind::Video
+        || fps.num == 0
+        || fps.den == 0
+        || asset.duration.timebase == 0
+        || asset.duration.rate_den == 0
+    {
+        return 1;
+    }
+    let num = (fps.den as i128) * (asset.duration.timebase as i128);
+    let den = (fps.num as i128) * (asset.duration.rate_den as i128);
+    if num <= 0 || den <= 0 {
+        return 1;
+    }
+    let step = den / gcd_i128(num, den);
+    i64::try_from(step).unwrap_or(1).max(1)
+}
+
+fn snap_video_duration_to_source_grid(
+    dur_f: i64,
+    asset: &montacut_ir::model::MediaAsset,
+    fps: montacut_ir::time::Fps,
+) -> i64 {
+    let dur_f = dur_f.max(1);
+    let step = video_source_frame_step(asset, fps);
+    if step <= 1 {
+        return dur_f;
+    }
+    let snapped = (dur_f / step) * step;
+    if snapped > 0 { snapped } else { dur_f }
+}
+
 fn rt_from_seconds_like(sec: Ratio, template: &RationalTime) -> Result<RationalTime, CoreError> {
     let units = sec.mul(Ratio::new(template.timebase as i128, template.rate_den as i128)?)?;
     let num = units.to_i64()?;
@@ -544,6 +587,11 @@ pub fn execute_manual_on_clone(
                     at_f = (target_f - dur_f).max(0);
                 }
             }
+            dur_f = snap_video_duration_to_source_grid(dur_f, asset, fps);
+            if target_f > 0 && at_f + dur_f > target_f {
+                dur_f = (target_f - at_f).max(1);
+                dur_f = snap_video_duration_to_source_grid(dur_f, asset, fps);
+            }
             let at = frames_t(at_f, fps);
             src.end = src.start.add(&frames_t(dur_f, fps))?;
             let dur = src.duration()?;
@@ -686,6 +734,11 @@ pub fn execute_manual_on_clone(
                 if tl_start_f + dur_f > target_f {
                     dur_f = (target_f - tl_start_f).max(1);
                 }
+            }
+            dur_f = snap_video_duration_to_source_grid(dur_f, asset, fps);
+            if target_f > 0 && tl_start_f + dur_f > target_f {
+                dur_f = (target_f - tl_start_f).max(1);
+                dur_f = snap_video_duration_to_source_grid(dur_f, asset, fps);
             }
             let tl = TimeRange {
                 start: frames_t(tl_start_f, fps),

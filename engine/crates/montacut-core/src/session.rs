@@ -11,6 +11,7 @@ use crate::diff::DiffEngine;
 use crate::history::{
     CoreFourStates, FourStateHashes, HistoryFrame, IdempotentReceipt, PersistedEntryKind,
     PersistedLogEntry, SessionStateSnapshot, build_undo_payload, four_state_hashes,
+    four_state_hashes_reusing,
 };
 use crate::impact::{ImpactPlan, compute_apply_impact, floor_to_frame, frames_t, to_frame};
 use crate::manual::{ManualSimOutcome, execute_manual_on_clone};
@@ -51,6 +52,8 @@ pub struct Session {
     revision_log: Vec<RevisionRecord>,
     applied_idempotency_keys: BTreeMap<String, IdempotentReceipt>,
     attempt_log: Vec<AttemptLogEntry>,
+    /// Last committed four-state hashes keyed by (rev, audit_seq); not part of snapshots.
+    hashes_cache: Option<(i64, i64, FourStateHashes)>,
 }
 
 impl Session {
@@ -67,6 +70,7 @@ impl Session {
             revision_log: Vec::new(),
             applied_idempotency_keys: BTreeMap::new(),
             attempt_log: Vec::new(),
+            hashes_cache: None,
         }
     }
 
@@ -96,6 +100,7 @@ impl Session {
             revision_log,
             applied_idempotency_keys: BTreeMap::new(),
             attempt_log: Vec::new(),
+            hashes_cache: None,
         })
     }
 
@@ -111,6 +116,7 @@ impl Session {
             revision_log: snap.revision_log,
             applied_idempotency_keys: snap.applied_idempotency_keys,
             attempt_log: Vec::new(),
+            hashes_cache: None,
         })
     }
 
@@ -156,6 +162,26 @@ impl Session {
 
     pub fn four_state_hashes(&self) -> Result<FourStateHashes, CoreError> {
         four_state_hashes(&self.project)
+    }
+
+    /// Reuses the committed RevisionRecord's state/frame-map hashes when they
+    /// belong to the current rev+audit_seq, avoiding duplicate full-project
+    /// canonical hashing in store append and HTTP response paths.
+    pub fn four_state_hashes_cached(&self) -> Result<FourStateHashes, CoreError> {
+        if let Some((rev, audit, hashes)) = &self.hashes_cache
+            && *rev == self.project.current_rev
+            && *audit == self.project.audit_seq
+        {
+            return Ok(hashes.clone());
+        }
+        let known = self.revision_log.last().filter(|r| {
+            r.rev == self.project.current_rev && r.audit_seq == self.project.audit_seq
+        });
+        four_state_hashes_reusing(
+            &self.project,
+            known.map(|r| r.state_hash.as_str()),
+            known.map(|r| r.frame_map_hash.as_str()),
+        )
     }
 
     /// Scans `ActiveValid` assets against `catalog` and updates `AssetStatus`
@@ -572,8 +598,9 @@ impl Session {
                 .map_err(|e| CoreError::InvalidOperation(e.to_string()))?;
 
                 let undo_payload = build_undo_payload(&self.project, &after)?;
-                let st_hash = state_hash(&after)?;
-                let fm_hash = frame_map_hash(&after)?;
+                let hashes = four_state_hashes(&after)?;
+                let st_hash = hashes.state_hash.clone();
+                let fm_hash = hashes.frame_map_hash.clone();
 
                 let record = RevisionRecord {
                     audit_seq: new_audit,
@@ -606,6 +633,7 @@ impl Session {
                 self.undo_stack.push(frame);
                 self.redo_stack.clear();
                 self.revision_log.push(record.clone());
+                self.hashes_cache = Some((new_rev, new_audit, hashes));
 
                 Ok(CommandOutcome::Committed {
                     rev: new_rev,
@@ -711,8 +739,9 @@ impl Session {
                 .map_err(|e| CoreError::InvalidOperation(e.to_string()))?;
 
                 let undo_payload = build_undo_payload(&self.project, &after)?;
-                let st_hash = state_hash(&after)?;
-                let fm_hash = frame_map_hash(&after)?;
+                let hashes = four_state_hashes(&after)?;
+                let st_hash = hashes.state_hash.clone();
+                let fm_hash = hashes.frame_map_hash.clone();
 
                 let record = RevisionRecord {
                     audit_seq: new_audit,
@@ -792,6 +821,7 @@ impl Session {
                 self.undo_stack.push(frame);
                 self.redo_stack.clear();
                 self.revision_log.push(record);
+                self.hashes_cache = Some((new_rev, new_audit, hashes));
 
                 Ok(outcome)
             }
@@ -818,8 +848,9 @@ impl Session {
             br.available_for_redo = true;
         }
 
-        let st_hash = self.state_hash()?;
-        let fm_hash = self.frame_map_hash()?;
+        let hashes = four_state_hashes(&self.project)?;
+        let st_hash = hashes.state_hash.clone();
+        let fm_hash = hashes.frame_map_hash.clone();
         let record = RevisionRecord {
             audit_seq: self.project.audit_seq,
             rev: frame.parent_rev,
@@ -841,6 +872,7 @@ impl Session {
         };
 
         self.revision_log.push(record.clone());
+        self.hashes_cache = Some((self.project.current_rev, self.project.audit_seq, hashes));
         let out = UndoRedoOutcome {
             rev: self.project.current_rev,
             audit_seq: self.project.audit_seq,
@@ -873,8 +905,9 @@ impl Session {
             br.available_for_redo = false;
         }
 
-        let st_hash = self.state_hash()?;
-        let fm_hash = self.frame_map_hash()?;
+        let hashes = four_state_hashes(&self.project)?;
+        let st_hash = hashes.state_hash.clone();
+        let fm_hash = hashes.frame_map_hash.clone();
         let record = RevisionRecord {
             audit_seq: self.project.audit_seq,
             rev: frame.rev,
@@ -892,6 +925,7 @@ impl Session {
         };
 
         self.revision_log.push(record.clone());
+        self.hashes_cache = Some((self.project.current_rev, self.project.audit_seq, hashes));
         let out = UndoRedoOutcome {
             rev: self.project.current_rev,
             audit_seq: self.project.audit_seq,

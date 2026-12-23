@@ -273,10 +273,14 @@ struct LruFrameStore {
     map: HashMap<(String, i64), DecodedRgbFrame>,
     order: VecDeque<(String, i64)>,
     capacity: usize,
+    max_bytes: usize,
+    bytes: usize,
     hits: u64,
     misses: u64,
     gop_pipe_hits: u64,
 }
+
+const SCRUB_CACHE_MAX_BYTES: usize = 192 * 1024 * 1024;
 
 impl LruFrameStore {
     fn new(capacity: usize) -> Self {
@@ -284,10 +288,16 @@ impl LruFrameStore {
             map: HashMap::new(),
             order: VecDeque::new(),
             capacity: capacity.max(1),
+            max_bytes: SCRUB_CACHE_MAX_BYTES,
+            bytes: 0,
             hits: 0,
             misses: 0,
             gop_pipe_hits: 0,
         }
+    }
+
+    fn frame_bytes(frame: &DecodedRgbFrame) -> usize {
+        frame.data.len()
     }
 
     fn get_and_promote(&mut self, key: &(String, i64)) -> Option<DecodedRgbFrame> {
@@ -305,28 +315,43 @@ impl LruFrameStore {
     }
 
     fn insert(&mut self, key: (String, i64), frame: DecodedRgbFrame) {
+        let new_bytes = Self::frame_bytes(&frame);
+        if let Some(old) = self.map.get(&key) {
+            self.bytes = self.bytes.saturating_sub(Self::frame_bytes(old));
+        }
         if self.map.contains_key(&key) {
             if let Some(pos) = self.order.iter().position(|k| k == &key) {
                 self.order.remove(pos);
             }
-            self.order.push_back(key.clone());
-            self.map.insert(key, frame);
-            return;
+        } else {
+            while self.order.len() >= self.capacity {
+                if let Some(oldest) = self.order.pop_front() {
+                    if let Some(old) = self.map.remove(&oldest) {
+                        self.bytes = self.bytes.saturating_sub(Self::frame_bytes(&old));
+                    }
+                } else {
+                    break;
+                }
+            }
         }
-        while self.order.len() >= self.capacity {
+        while self.bytes.saturating_add(new_bytes) > self.max_bytes && !self.order.is_empty() {
             if let Some(oldest) = self.order.pop_front() {
-                self.map.remove(&oldest);
+                if let Some(old) = self.map.remove(&oldest) {
+                    self.bytes = self.bytes.saturating_sub(Self::frame_bytes(&old));
+                }
             } else {
                 break;
             }
         }
         self.order.push_back(key.clone());
+        self.bytes = self.bytes.saturating_add(new_bytes);
         self.map.insert(key, frame);
     }
 
     fn clear(&mut self) {
         self.map.clear();
         self.order.clear();
+        self.bytes = 0;
     }
 }
 
@@ -629,6 +654,12 @@ impl ProxyDecoderPool {
         }
         if let Ok(mut pw) = self.prewarmed_pipes.lock() {
             pw.clear();
+        }
+    }
+
+    pub fn clear_frame_cache(&self) {
+        if let Ok(mut lru) = self.lru.lock() {
+            lru.clear();
         }
     }
 

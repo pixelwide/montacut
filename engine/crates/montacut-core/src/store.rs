@@ -800,7 +800,7 @@ impl ProjectStore {
         entry: PersistedLogEntry,
     ) -> Result<(), StoreError> {
         let next_log_seq = self.last_log_seq + 1;
-        let hashes = four_state_hashes(session.project())?;
+        let hashes = session.four_state_hashes_cached()?;
         let expected_session_hash = oplog_session_summary_hash_with(session, &hashes)?;
         let expected_state_hash = hashes.state_hash.clone();
         let expected_frame_map_hash = hashes.frame_map_hash.clone();

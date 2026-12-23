@@ -1,0 +1,2 @@
+5a82696d80c1d9fd6972c51d6ef9a302820f89b1d2e898c76607c84e177ecd90  dist/web/index.html
+06e790d6f62eb4ae725618e448e4e8499b44728d5b0e3c36c78bb6749346a4de  .build-cache/stability-hardening/montacut_desktop_after

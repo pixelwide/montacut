@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -228,29 +229,36 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
     None
 }
 
-/// Writes a canonical 16-bit stereo PCM WAV. Preview playback loads stereo PCM
-/// (`load_wav_pcm_f32_stereo`), so the deterministic mix must be interleaved
-/// stereo rather than mono.
-fn stereo_wav_bytes_i16(samples_mono: &[i16], sample_rate: u32) -> Vec<u8> {
-    let data_len = (samples_mono.len() * 4) as u32;
-    let mut out = Vec::with_capacity(44 + samples_mono.len() * 4);
-    out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data_len).to_le_bytes());
-    out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&2u16.to_le_bytes());
-    out.extend_from_slice(&sample_rate.to_le_bytes());
-    out.extend_from_slice(&(sample_rate * 4).to_le_bytes());
-    out.extend_from_slice(&4u16.to_le_bytes());
-    out.extend_from_slice(&16u16.to_le_bytes());
-    out.extend_from_slice(b"data");
-    out.extend_from_slice(&data_len.to_le_bytes());
-    for s in samples_mono {
-        out.extend_from_slice(&s.to_le_bytes());
-        out.extend_from_slice(&s.to_le_bytes());
+/// Streams a canonical 16-bit stereo PCM WAV from interleaved stereo f32 PCM
+/// without materialising an extra i16 buffer (saves hundreds of MB on long
+/// timelines while producing byte-identical PCM).
+fn write_stereo_wav_from_f32(
+    path: &Path,
+    samples_stereo: &[f32],
+    sample_rate: u32,
+) -> Result<(), String> {
+    use std::io::{BufWriter, Write};
+    let data_len = u32::try_from(samples_stereo.len().saturating_mul(2))
+        .map_err(|_| "preview mix too long".to_string())?;
+    let f = std::fs::File::create(path).map_err(|e| e.to_string())?;
+    let mut w = BufWriter::with_capacity(64 * 1024, f);
+    w.write_all(b"RIFF").map_err(|e| e.to_string())?;
+    w.write_all(&(36u32 + data_len).to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(b"WAVEfmt ").map_err(|e| e.to_string())?;
+    w.write_all(&16u32.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&1u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&2u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&sample_rate.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&(sample_rate * 4).to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&4u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&16u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(b"data").map_err(|e| e.to_string())?;
+    w.write_all(&data_len.to_le_bytes()).map_err(|e| e.to_string())?;
+    for &v in samples_stereo {
+        let s = (v.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        w.write_all(&s.to_le_bytes()).map_err(|e| e.to_string())?;
     }
-    out
+    w.flush().map_err(|e| e.to_string())
 }
 
 fn project_has_preview_guide(project: &Project) -> bool {
@@ -278,17 +286,9 @@ fn project_has_preview_guide(project: &Project) -> bool {
     })
 }
 
-/// Resolves master audio WAV when present (`AudioMaster`) with no guide stems, or renders a
-/// deterministic multi-track preview WAV mix (master/dialogue/SFX/BGM plus preview-only guide
-/// tracks and guide-role assets) for playback. Combined tracks can carry both video/image and
-/// audio clips, and video clips with embedded audio are included in preview. Guide stems are
-/// audible here and auto-excluded from exports.
-pub fn resolve_preview_audio_wav(
-    project: &Project,
-    media_root: Option<&Path>,
-    cache_dir: &Path,
-) -> Option<PathBuf> {
-    let seq = &project.timeline.sequence;
+fn preview_audio_clip_refs<'a>(
+    project: &'a Project,
+) -> Vec<(&'a montacut_ir::model::Clip, &'a montacut_ir::model::Track, &'a montacut_ir::model::MediaAsset)> {
     let tracks_by_id: BTreeMap<&str, &montacut_ir::model::Track> = project
         .timeline
         .tracks
@@ -300,8 +300,7 @@ pub fn resolve_preview_audio_wav(
         .iter()
         .map(|a| (a.asset_id.as_str(), a))
         .collect();
-
-    let preview_audio_clips: Vec<(&montacut_ir::model::Clip, &montacut_ir::model::Track, &montacut_ir::model::MediaAsset)> = project
+    project
         .timeline
         .clips
         .iter()
@@ -314,30 +313,44 @@ pub fn resolve_preview_audio_wav(
                 None
             }
         })
-        .collect();
+        .collect()
+}
 
-    if !project_has_preview_guide(project)
-        && preview_audio_clips.len() <= 1
-        && let Some(master) = resolve_master_audio_wav(project, media_root)
-    {
-        return Some(master);
+/// Mixes every preview-audible clip into interleaved stereo f32 PCM at the
+/// sequence sample rate. Shared by WAV materialization (tests/legacy) and the
+/// in-memory audio player path so playback start does not write/re-read a
+/// 150MB WAV for long timelines.
+fn build_preview_audio_mix_stereo_f32(
+    project: &Project,
+    media_root: Option<&Path>,
+    cache_dir: &Path,
+) -> Option<(u32, Vec<f32>)> {
+    struct PreparedClip {
+        tl_start: i64,
+        tl_end: i64,
+        src_start: i64,
+        fade_in: usize,
+        fade_out: usize,
+        gain: f32,
+        ch: usize,
+        total_src_frames: usize,
+        pcm: Arc<Vec<u8>>,
     }
 
+    let seq = &project.timeline.sequence;
+    let preview_audio_clips = preview_audio_clip_refs(project);
     let sr = seq.audio_sample_rate.max(8_000);
     let total_samples = seq
         .target_duration
-        .samples_exact(sr)
+        .samples_rounded(sr)
         .ok()
         .filter(|&n| n > 0)? as usize;
-
     if preview_audio_clips.is_empty() {
         return None;
     }
 
-    let mut mix_mono = vec![0.0f64; total_samples];
-    let mut mixed_any = false;
-
-    for (clip, track, asset) in preview_audio_clips {
+    let mut prepared: Vec<PreparedClip> = Vec::with_capacity(preview_audio_clips.len());
+    for (clip, _track, asset) in preview_audio_clips {
         if asset.rel_path.trim().is_empty() {
             continue;
         }
@@ -354,7 +367,7 @@ pub fn resolve_preview_audio_wav(
             continue;
         };
 
-        let Ok((wav_sr, channels, pcm_bytes)) =
+        let Ok((wav_sr, channels, pcm)) =
             preview_audio_pcm_bytes(asset, &src_path, cache_dir, sr)
         else {
             continue;
@@ -363,7 +376,7 @@ pub fn resolve_preview_audio_wav(
             continue;
         }
         let ch = channels as usize;
-        let total_src_frames = pcm_bytes.len() / (2 * ch);
+        let total_src_frames = pcm.len() / (2 * ch);
         let Some(tl_start) = sample_position(&clip.tl_range.start, sr) else {
             continue;
         };
@@ -380,7 +393,7 @@ pub fn resolve_preview_audio_wav(
         let fade_in = match clip.transition_in.as_ref() {
             Some(tr) if tr.kind == TransitionKind::FadeIn => tr
                 .duration
-                .samples_exact(sr)
+                .samples_rounded(sr)
                 .unwrap_or(0)
                 .clamp(0, seg_len as i64) as usize,
             _ => 0,
@@ -388,62 +401,186 @@ pub fn resolve_preview_audio_wav(
         let fade_out = match clip.transition_out.as_ref() {
             Some(tr) if tr.kind == TransitionKind::FadeOut => tr
                 .duration
-                .samples_exact(sr)
+                .samples_rounded(sr)
                 .unwrap_or(0)
                 .clamp(0, seg_len as i64) as usize,
             _ => 0,
         };
-        let gain = 10.0f64.powf((clip.audio_link.gain_milli_db as f64) / 20_000.0);
-        let _ = track;
-
-        for i in 0..seg_len {
-            let tl_idx = tl_start + (i as i64);
-            let src_idx = src_start + (i as i64);
-            if tl_idx < 0 || src_idx < 0 {
-                continue;
-            }
-            let (tl_u, src_u) = (tl_idx as usize, src_idx as usize);
-            if tl_u >= total_samples || src_u >= total_src_frames {
-                continue;
-            }
-            let mut sum_ch = 0.0f64;
-            for c_idx in 0..ch {
-                let off = (src_u * ch + c_idx) * 2;
-                let s = i16::from_le_bytes([pcm_bytes[off], pcm_bytes[off + 1]]) as f64 / 32768.0;
-                sum_ch += s;
-            }
-            let sample = sum_ch / (ch as f64);
-            let env_in = if fade_in > 0 && i < fade_in {
-                (i as f64) / (fade_in as f64)
-            } else {
-                1.0
-            };
-            let env_out = if fade_out > 0 && i + fade_out >= seg_len {
-                ((seg_len - i) as f64) / (fade_out as f64)
-            } else {
-                1.0
-            };
-            mix_mono[tl_u] += sample * gain * env_in.min(env_out);
-        }
-        mixed_any = true;
+        let gain = 10.0f64.powf((clip.audio_link.gain_milli_db as f64) / 20_000.0) as f32;
+        prepared.push(PreparedClip {
+            tl_start,
+            tl_end,
+            src_start,
+            fade_in,
+            fade_out,
+            gain,
+            ch,
+            total_src_frames,
+            pcm,
+        });
     }
-
-    if !mixed_any {
+    if prepared.is_empty() {
         return None;
     }
 
-    let pcm_i16: Vec<i16> = mix_mono
-        .into_iter()
-        .map(|v| (v.clamp(-1.0, 1.0) * 32767.0).round() as i16)
-        .collect();
+    let mut mix_stereo = vec![0.0_f32; total_samples * 2];
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+        .clamp(1, 4)
+        .min((total_samples / 48_000).max(1));
+    let chunk_frames = total_samples.div_ceil(threads).max(1);
+    let prepared_ref = &prepared;
+    std::thread::scope(|scope| {
+        for (chunk_idx, chunk) in mix_stereo.chunks_mut(chunk_frames * 2).enumerate() {
+            let chunk_start = (chunk_idx * chunk_frames) as i64;
+            let chunk_len = chunk.len() / 2;
+            scope.spawn(move || {
+                let chunk_end = chunk_start + chunk_len as i64;
+                for pc in prepared_ref {
+                    let ov_start = pc.tl_start.max(chunk_start);
+                    let ov_end = pc.tl_end.min(chunk_end);
+                    if ov_end <= ov_start {
+                        continue;
+                    }
+                    let i_start = (ov_start - pc.tl_start) as usize;
+                    let i_end = (ov_end - pc.tl_start) as usize;
+                    let seg_len = (pc.tl_end - pc.tl_start) as usize;
+                    let ch = pc.ch;
+                    let pcm = pc.pcm.as_slice();
+                    if pc.fade_in == 0 && pc.fade_out == 0 {
+                        for i in i_start..i_end {
+                            let tl_idx = pc.tl_start + i as i64;
+                            let src_idx = pc.src_start + i as i64;
+                            if tl_idx < 0 || src_idx < 0 {
+                                continue;
+                            }
+                            let (tl_u, src_u) = (tl_idx as usize, src_idx as usize);
+                            if src_u >= pc.total_src_frames || tl_u < chunk_start as usize {
+                                continue;
+                            }
+                            let local = tl_u - chunk_start as usize;
+                            if local >= chunk_len {
+                                continue;
+                            }
+                            let mut sum_ch = 0.0_f32;
+                            for c_idx in 0..ch {
+                                let off = (src_u * ch + c_idx) * 2;
+                                let s = i16::from_le_bytes([pcm[off], pcm[off + 1]]) as f32
+                                    / 32768.0;
+                                sum_ch += s;
+                            }
+                            let v = (sum_ch / ch as f32) * pc.gain;
+                            let out = local * 2;
+                            chunk[out] += v;
+                            chunk[out + 1] += v;
+                        }
+                    } else {
+                        for i in i_start..i_end {
+                            let tl_idx = pc.tl_start + i as i64;
+                            let src_idx = pc.src_start + i as i64;
+                            if tl_idx < 0 || src_idx < 0 {
+                                continue;
+                            }
+                            let (tl_u, src_u) = (tl_idx as usize, src_idx as usize);
+                            if src_u >= pc.total_src_frames || tl_u < chunk_start as usize {
+                                continue;
+                            }
+                            let local = tl_u - chunk_start as usize;
+                            if local >= chunk_len {
+                                continue;
+                            }
+                            let mut sum_ch = 0.0_f32;
+                            for c_idx in 0..ch {
+                                let off = (src_u * ch + c_idx) * 2;
+                                let s = i16::from_le_bytes([pcm[off], pcm[off + 1]]) as f32
+                                    / 32768.0;
+                                sum_ch += s;
+                            }
+                            let sample = sum_ch / ch as f32;
+                            let env_in = if pc.fade_in > 0 && i < pc.fade_in {
+                                (i as f32) / (pc.fade_in as f32)
+                            } else {
+                                1.0
+                            };
+                            let env_out = if pc.fade_out > 0 && i + pc.fade_out >= seg_len {
+                                ((seg_len - i) as f32) / (pc.fade_out as f32)
+                            } else {
+                                1.0
+                            };
+                            let v = sample * pc.gain * env_in.min(env_out);
+                            let out = local * 2;
+                            chunk[out] += v;
+                            chunk[out + 1] += v;
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    Some((sr, mix_stereo))
+}
+
+/// Resolves master audio WAV when present (`AudioMaster`) with no guide stems, or renders a
+/// deterministic multi-track preview WAV mix (master/dialogue/SFX/BGM plus preview-only guide
+/// tracks and guide-role assets) for playback. Combined tracks can carry both video/image and
+/// audio clips, and video clips with embedded audio are included in preview. Guide stems are
+/// audible here and auto-excluded from exports.
+pub fn resolve_preview_audio_wav(
+    project: &Project,
+    media_root: Option<&Path>,
+    cache_dir: &Path,
+) -> Option<PathBuf> {
+    let preview_audio_clips = preview_audio_clip_refs(project);
+    if !project_has_preview_guide(project)
+        && preview_audio_clips.len() <= 1
+        && let Some(master) = resolve_master_audio_wav(project, media_root)
+    {
+        return Some(master);
+    }
+    let (sr, mix_stereo) = build_preview_audio_mix_stereo_f32(project, media_root, cache_dir)?;
     let out_dir = cache_dir.join("preview_mix");
     let _ = std::fs::create_dir_all(&out_dir);
     let out_wav = out_dir.join(format!("mix_{}_r{}.wav", project.project_id, project.current_rev));
-    if std::fs::write(&out_wav, stereo_wav_bytes_i16(&pcm_i16, sr)).is_ok() {
+    if write_stereo_wav_from_f32(&out_wav, &mix_stereo, sr).is_ok() {
+        if let Ok(entries) = std::fs::read_dir(&out_dir) {
+            let prefix = format!("mix_{}_r", project.project_id);
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(name) = name.to_str() else { continue };
+                if name.starts_with(&prefix)
+                    && name.ends_with(".wav")
+                    && entry.path() != out_wav
+                {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
         Some(out_wav)
     } else {
         None
     }
+}
+
+/// Direct in-memory preview PCM for the audio player. Fast-paths a single
+/// master WAV exactly like `resolve_preview_audio_wav`, otherwise mixes once
+/// without writing/re-reading a WAV file.
+pub fn resolve_preview_audio_pcm(
+    project: &Project,
+    media_root: Option<&Path>,
+    cache_dir: &Path,
+) -> Option<(u32, Arc<Vec<f32>>)> {
+    let preview_audio_clips = preview_audio_clip_refs(project);
+    if !project_has_preview_guide(project)
+        && preview_audio_clips.len() <= 1
+        && let Some(master) = resolve_master_audio_wav(project, media_root)
+        && let Ok((sr, pcm)) = crate::decoder::load_wav_pcm_f32_stereo(&master)
+    {
+        return Some((sr, Arc::new(pcm)));
+    }
+    let (sr, mix_stereo) = build_preview_audio_mix_stereo_f32(project, media_root, cache_dir)?;
+    Some((sr, Arc::new(mix_stereo)))
 }
 
 /// True when a clip contributes audible audio to preview playback. Combined
@@ -489,30 +626,104 @@ fn sample_position(t: &RationalTime, sr: u32) -> Option<i64> {
     i64::try_from(rounded).ok()
 }
 
+struct PreviewPcmCacheEntry {
+    sr: u32,
+    channels: u16,
+    file_len: u64,
+    modified: Option<std::time::SystemTime>,
+    pcm: Arc<Vec<u8>>,
+}
+
+struct PreviewPcmCache {
+    entries: std::collections::HashMap<(PathBuf, u32), PreviewPcmCacheEntry>,
+    order: std::collections::VecDeque<(PathBuf, u32)>,
+    bytes: usize,
+}
+
+const PREVIEW_PCM_CACHE_MAX_BYTES: usize = 192 * 1024 * 1024;
+
+fn preview_pcm_cache() -> &'static Mutex<PreviewPcmCache> {
+    static CACHE: OnceLock<Mutex<PreviewPcmCache>> = OnceLock::new();
+    CACHE.get_or_init(|| {
+        Mutex::new(PreviewPcmCache {
+            entries: std::collections::HashMap::new(),
+            order: std::collections::VecDeque::new(),
+            bytes: 0,
+        })
+    })
+}
+
+fn cached_preview_pcm(path: &Path, sr: u32) -> Result<(u32, u16, Arc<Vec<u8>>), MediaError> {
+    let meta = std::fs::metadata(path)?;
+    let key = (path.to_path_buf(), sr);
+    if let Ok(mut cache) = preview_pcm_cache().lock()
+        && let Some(entry) = cache.entries.get(&key)
+        && entry.file_len == meta.len()
+        && entry.modified == meta.modified().ok()
+    {
+        let out = (entry.sr, entry.channels, Arc::clone(&entry.pcm));
+        if let Some(pos) = cache.order.iter().position(|k| k == &key) {
+            cache.order.remove(pos);
+        }
+        cache.order.push_back(key);
+        return Ok(out);
+    }
+    let (wav_sr, channels, pcm) = extract_wav_pcm_bytes(path)?;
+    let pcm = Arc::new(pcm);
+    if let Ok(mut cache) = preview_pcm_cache().lock() {
+        if let Some(old) = cache.entries.remove(&key) {
+            cache.bytes = cache.bytes.saturating_sub(old.pcm.len());
+        }
+        while cache.bytes.saturating_add(pcm.len()) > PREVIEW_PCM_CACHE_MAX_BYTES
+            && !cache.order.is_empty()
+        {
+            if let Some(old_key) = cache.order.pop_front()
+                && let Some(old) = cache.entries.remove(&old_key)
+            {
+                cache.bytes = cache.bytes.saturating_sub(old.pcm.len());
+            }
+        }
+        cache.bytes = cache.bytes.saturating_add(pcm.len());
+        cache.order.push_back(key.clone());
+        cache.entries.insert(
+            key,
+            PreviewPcmCacheEntry {
+                sr: wav_sr,
+                channels,
+                file_len: meta.len(),
+                modified: meta.modified().ok(),
+                pcm: Arc::clone(&pcm),
+            },
+        );
+    }
+    Ok((wav_sr, channels, pcm))
+}
+
 /// Extracts PCM as 16-bit WAV bytes at the preview sample rate. WAV sources
 /// use the fast pure-Rust path when possible; video embedded audio and other
 /// formats (32-bit float WAV, mp3, m4a, mp4...) are decoded once via ffmpeg
-/// into a deterministic cache file.
+/// into a deterministic cache file. Decoded PCM is also kept in a bounded
+/// in-memory LRU so repeated edits do not re-read hundreds of MB from disk.
 fn preview_audio_pcm_bytes(
     asset: &montacut_ir::model::MediaAsset,
     src_path: &Path,
     cache_dir: &Path,
     sr: u32,
-) -> Result<(u32, u16, Vec<u8>), MediaError> {
+) -> Result<(u32, u16, Arc<Vec<u8>>), MediaError> {
     if src_path
         .extension()
         .and_then(|s| s.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("wav"))
-        && let Ok((wav_sr, channels, pcm)) = extract_wav_pcm_bytes(src_path)
-        && wav_sr == sr
-        && matches!(channels, 1 | 2)
     {
-        return Ok((wav_sr, channels, pcm));
+        let (wav_sr, channels, pcm) = cached_preview_pcm(src_path, sr)?;
+        if wav_sr == sr && matches!(channels, 1 | 2) {
+            return Ok((wav_sr, channels, pcm));
+        }
     }
 
     let out_dir = cache_dir.join("preview_audio");
     std::fs::create_dir_all(&out_dir)?;
-    let sha = asset.content_sha256.trim_start_matches("sha256:");
+    let sha = montacut_ir::normalize_content_hash(&asset.content_sha256);
     let ver = &sha[..sha.len().min(12)];
     let out_wav = out_dir.join(format!("{}_{}_{}.wav", asset.asset_id, ver, sr));
     if !out_wav.is_file() {
@@ -557,7 +768,7 @@ fn preview_audio_pcm_bytes(
             std::fs::rename(&tmp_wav, &out_wav)?;
         }
     }
-    extract_wav_pcm_bytes(&out_wav)
+    cached_preview_pcm(&out_wav, sr)
 }
 
 fn canonicalize_or_lexical(path: &Path) -> PathBuf {
@@ -645,13 +856,17 @@ pub fn resolve_safe_out_dir(
     }
     if let Some(mroot) = media_root
         && starts_with_normalized(&candidate, mroot)
+        && !starts_with_normalized(&candidate, default_out_dir)
         && canonicalize_or_lexical(mroot) != canonicalize_or_lexical(default_out_dir)
-        && !allowed_roots
-            .iter()
-            .any(|r| canonicalize_or_lexical(r) == canonicalize_or_lexical(mroot))
+        && !allowed_roots.iter().any(|r| {
+            let rn = canonicalize_or_lexical(r);
+            let mn = canonicalize_or_lexical(mroot);
+            rn == mn || (rn != mn && rn.starts_with(&mn))
+        })
     {
-        // Even if media_root shares an ancestor cache root, disallow direct subpaths of media_root
-        // unless media_root itself was passed intentionally as cache root.
+        // Disallow writing inside media_root when media_root shares an ancestor
+        // cache root, but keep the default render workspace usable even when it
+        // lives below media_root (for example a project folder cache).
         return Err(format!(
             "out_dir '{}' cannot overlap media_root '{}'",
             candidate.display(),
@@ -2147,6 +2362,42 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ok, cache.join("renders/custom"));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn resolve_safe_out_dir_allows_default_render_dir_under_media_root() {
+        let base = unique_test_dir("montacut_safedir_under_media");
+        let _ = std::fs::remove_dir_all(&base);
+        let media = base.join("workspace");
+        let cache = media.join(".cache");
+        let default_out = cache.join("renders");
+        std::fs::create_dir_all(&default_out).unwrap();
+        std::fs::create_dir_all(&media).unwrap();
+        let ok_default = resolve_safe_out_dir(
+            None,
+            &default_out,
+            std::slice::from_ref(&cache),
+            Some(&media),
+        )
+        .unwrap();
+        assert_eq!(ok_default, default_out);
+        let ok_child = resolve_safe_out_dir(
+            Some("custom"),
+            &default_out,
+            std::slice::from_ref(&cache),
+            Some(&media),
+        )
+        .unwrap();
+        assert_eq!(ok_child, default_out.join("custom"));
+        // A direct media subpath outside the render workspace is still rejected.
+        assert!(resolve_safe_out_dir(
+            Some(&media.join("clips/out").to_string_lossy()),
+            &default_out,
+            std::slice::from_ref(&cache),
+            Some(&media),
+        )
+        .is_err());
         let _ = std::fs::remove_dir_all(&base);
     }
 

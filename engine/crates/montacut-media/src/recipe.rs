@@ -256,6 +256,19 @@ fn exported_track_ids(project: &Project) -> BTreeSet<&str> {
         .collect()
 }
 
+fn clip_time_samples(t: &montacut_ir::time::RationalTime, sr: u32) -> Result<i64, MediaError> {
+    if let Ok(v) = t.samples_exact(sr) {
+        return Ok(v);
+    }
+    let ratio = t
+        .samples(sr)
+        .map_err(|e| MediaError::ProbeParse(format!("audio sample conversion: {e:?}")))?;
+    let q = ratio.n.div_euclid(ratio.d);
+    let r = ratio.n.rem_euclid(ratio.d);
+    let rounded = if r.saturating_mul(2) >= ratio.d { q + 1 } else { q };
+    i64::try_from(rounded).map_err(|_| MediaError::ProbeParse("audio sample overflow".into()))
+}
+
 /// Builds a canonical IR `RenderRecipe` from `project` with hashed tool versions.
 pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError> {
     let seq = &project.timeline.sequence;
@@ -297,12 +310,18 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
                 c.clip_id, c.asset_id
             ))
         })?;
-        let tl_start_frame = c.tl_range.start.frame_index(seq.fps.num, seq.fps.den)?;
-        let tl_end_frame = c.tl_range.end.frame_index(seq.fps.num, seq.fps.den)?;
-        let tl_start_sample = c.tl_range.start.samples_exact(seq.audio_sample_rate)?;
-        let tl_end_sample = c.tl_range.end.samples_exact(seq.audio_sample_rate)?;
+        let tl_start_frame = c
+            .tl_range
+            .start
+            .frame_index_rounded(seq.fps.num, seq.fps.den)?;
+        let tl_end_frame = c
+            .tl_range
+            .end
+            .frame_index_rounded(seq.fps.num, seq.fps.den)?;
+        let tl_start_sample = clip_time_samples(&c.tl_range.start, seq.audio_sample_rate)?;
+        let tl_end_sample = clip_time_samples(&c.tl_range.end, seq.audio_sample_rate)?;
         let src_start_unit = if asset.media_kind == montacut_ir::model::MediaKind::Audio {
-            c.src_range.start.samples_exact(seq.audio_sample_rate)?
+            clip_time_samples(&c.src_range.start, seq.audio_sample_rate)?
         } else if asset.vfr_pts_map.is_some() {
             c.src_range.start.frame_index(seq.fps.num, seq.fps.den)?
         } else {
@@ -658,11 +677,8 @@ pub fn check_pre_render_gate(
                     }
                     Ok(_) => match hash_file_cached(&abs) {
                         Ok(disk_sha)
-                            if disk_sha.strip_prefix("sha256:").unwrap_or(&disk_sha)
-                                != asset
-                                    .content_sha256
-                                    .strip_prefix("sha256:")
-                                    .unwrap_or(&asset.content_sha256) =>
+                            if montacut_ir::normalize_content_hash(&disk_sha)
+                                != montacut_ir::normalize_content_hash(&asset.content_sha256) =>
                         {
                             diags.push(gate_diag(
                                 ConflictCode::AssetOffline,
@@ -777,19 +793,6 @@ pub fn check_pre_render_gate(
 }
 
 /// Builds a concrete FFmpeg [`RenderPlan`] after verifying pre-render gates.
-fn clip_time_samples(t: &montacut_ir::time::RationalTime, sr: u32) -> Result<i64, MediaError> {
-    if let Ok(v) = t.samples_exact(sr) {
-        return Ok(v);
-    }
-    let ratio = t
-        .samples(sr)
-        .map_err(|e| MediaError::ProbeParse(format!("audio sample conversion: {e:?}")))?;
-    let q = ratio.n.div_euclid(ratio.d);
-    let r = ratio.n.rem_euclid(ratio.d);
-    let rounded = if r.saturating_mul(2) >= ratio.d { q + 1 } else { q };
-    i64::try_from(rounded).map_err(|_| MediaError::ProbeParse("audio sample overflow".into()))
-}
-
 pub fn build_render_plan(
     project: &Project,
     recipe: &RenderRecipe,
@@ -800,7 +803,7 @@ pub fn build_render_plan(
 
     let seq = &project.timeline.sequence;
     let total_frames = seq.target_duration.frame_index(seq.fps.num, seq.fps.den)?;
-    let total_samples = seq.target_duration.samples_exact(seq.audio_sample_rate)?;
+    let total_samples = clip_time_samples(&seq.target_duration, seq.audio_sample_rate)?;
 
     let tracks_map: BTreeMap<&str, &montacut_ir::model::Track> = project
         .timeline
@@ -835,12 +838,22 @@ pub fn build_render_plan(
         }
 
         if matches!(asset.media_kind, MediaKind::Video | MediaKind::Image) {
-            let tl_start_frame = c.tl_range.start.frame_index(seq.fps.num, seq.fps.den)?;
-            let tl_end_frame = c.tl_range.end.frame_index(seq.fps.num, seq.fps.den)?;
+            let tl_start_frame = c
+                .tl_range
+                .start
+                .frame_index_rounded(seq.fps.num, seq.fps.den)?;
+            let tl_end_frame = c
+                .tl_range
+                .end
+                .frame_index_rounded(seq.fps.num, seq.fps.den)?;
             let (src_start_unit, src_end_unit, src_tb, src_den) = if asset.vfr_pts_map.is_some() {
                 (
-                    c.src_range.start.frame_index(seq.fps.num, seq.fps.den)?,
-                    c.src_range.end.frame_index(seq.fps.num, seq.fps.den)?,
+                    c.src_range
+                        .start
+                        .frame_index_rounded(seq.fps.num, seq.fps.den)?,
+                    c.src_range
+                        .end
+                        .frame_index_rounded(seq.fps.num, seq.fps.den)?,
                     seq.fps.num,
                     seq.fps.den,
                 )
@@ -882,29 +895,17 @@ pub fn build_render_plan(
                 && seq.output_policy.embedded_audio_allowed);
         if clip_has_audio {
             let sr = seq.audio_sample_rate;
-            let tl_start_sample = c.tl_range.start.samples_exact(sr)?;
-            let tl_end_sample = c.tl_range.end.samples_exact(sr)?;
-            let src_start_sample = if asset.media_kind == MediaKind::Audio {
-                c.src_range.start.samples_exact(sr)?
-            } else {
-                clip_time_samples(&c.src_range.start, sr)?
-            };
-            let src_end_sample = if asset.media_kind == MediaKind::Audio {
-                c.src_range.end.samples_exact(sr)?
-            } else {
-                clip_time_samples(&c.src_range.end, sr)?
-            };
+            let tl_start_sample = clip_time_samples(&c.tl_range.start, sr)?;
+            let tl_end_sample = clip_time_samples(&c.tl_range.end, sr)?;
+            let src_start_sample = clip_time_samples(&c.src_range.start, sr)?;
+            let src_end_sample = clip_time_samples(&c.src_range.end, sr)?;
             let fade_in_samples = match c.transition_in.as_ref() {
-                Some(tr_in) if tr_in.kind == TransitionKind::FadeIn => tr_in
-                    .duration
-                    .samples_exact(sr)?
+                Some(tr_in) if tr_in.kind == TransitionKind::FadeIn => clip_time_samples(&tr_in.duration, sr)?
                     .clamp(0, (tl_end_sample - tl_start_sample).max(0)),
                 _ => 0,
             };
             let fade_out_samples = match c.transition_out.as_ref() {
-                Some(tr_out) if tr_out.kind == TransitionKind::FadeOut => tr_out
-                    .duration
-                    .samples_exact(sr)?
+                Some(tr_out) if tr_out.kind == TransitionKind::FadeOut => clip_time_samples(&tr_out.duration, sr)?
                     .clamp(0, (tl_end_sample - tl_start_sample).max(0)),
                 _ => 0,
             };
@@ -954,8 +955,14 @@ pub fn build_render_plan(
         if !exported || sub.text.trim().is_empty() {
             continue;
         }
-        let tl_start_frame = sub.tl_range.start.frame_index(seq.fps.num, seq.fps.den)?;
-        let tl_end_frame = sub.tl_range.end.frame_index(seq.fps.num, seq.fps.den)?;
+        let tl_start_frame = sub
+            .tl_range
+            .start
+            .frame_index_rounded(seq.fps.num, seq.fps.den)?;
+        let tl_end_frame = sub
+            .tl_range
+            .end
+            .frame_index_rounded(seq.fps.num, seq.fps.den)?;
         if tl_end_frame > tl_start_frame {
             subtitle_segments.push(SubtitleSegmentPlan {
                 subtitle_id: sub.subtitle_id.clone(),

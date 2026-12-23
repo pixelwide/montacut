@@ -502,7 +502,9 @@ fn verify_sources_unchanged(expected_hashes: &BTreeMap<PathBuf, String>) -> Resu
             )));
         }
         let actual = hash_file_streaming(abs_path)?;
-        if actual != *expected {
+        if montacut_ir::normalize_content_hash(&actual)
+            != montacut_ir::normalize_content_hash(expected)
+        {
             return Err(MediaError::SourceChanged(format!(
                 "source modified during render: {} (expected {}, got {})",
                 abs_path.display(),
@@ -603,11 +605,17 @@ fn execute_render(
     let mut source_hashes: BTreeMap<PathBuf, String> = BTreeMap::new();
     for seg in &plan.video_segments {
         let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
-        source_hashes.insert(abs, seg.source_sha256.clone());
+        source_hashes.insert(
+            abs,
+            montacut_ir::normalize_content_hash(&seg.source_sha256).to_string(),
+        );
     }
     for seg in &plan.audio_segments {
         let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
-        source_hashes.insert(abs, seg.source_sha256.clone());
+        source_hashes.insert(
+            abs,
+            montacut_ir::normalize_content_hash(&seg.source_sha256).to_string(),
+        );
     }
 
     let wav_parent = out_wav
@@ -861,6 +869,29 @@ fn execute_render(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verify_sources_unchanged_normalizes_prefix_but_detects_changes() {
+        let path = std::env::temp_dir().join(format!(
+            "montacut-verify-sources-{}-{}.bin",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::write(&path, b"original-source-bytes").unwrap();
+        let digest = hash_file_streaming(&path).unwrap();
+        let mut expected = BTreeMap::new();
+        expected.insert(path.clone(), format!("sha256:{digest}"));
+        verify_sources_unchanged(&expected).expect("prefixed same digest must pass");
+
+        fs::write(&path, b"changed-source-bytes!").unwrap();
+        let err = verify_sources_unchanged(&expected)
+            .expect_err("changed source must still fail with SOURCE_CHANGED");
+        assert!(matches!(err, MediaError::SourceChanged(_)), "got {err:?}");
+        let _ = fs::remove_file(&path);
+    }
 
     #[test]
     fn sync_stage_maps_source_window_to_actual_24fps_grid() {

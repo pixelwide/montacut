@@ -1,0 +1,159 @@
+{
+  "out": "/Users/gudossi/cb-work/monta-stability-hardening/evidence/stability-hardening/final-preview-base/result.json",
+  "playback": {
+    "drops": 0,
+    "drop_rate_pct": 0,
+    "cut_boundary_drops": 0,
+    "underruns": 0,
+    "render_ms": {
+      "count": 891,
+      "p50_ms": 0.493,
+      "p95_ms": 2.667,
+      "p99_ms": 3.627,
+      "max_ms": 10.439,
+      "mean_ms": 1.035
+    },
+    "decode_ms": {
+      "count": 891,
+      "p50_ms": 0.005,
+      "p95_ms": 0.021,
+      "p99_ms": 0.03,
+      "max_ms": 0.262,
+      "mean_ms": 0.006
+    },
+    "av_drift_ms": {
+      "count": 891,
+      "p50_ms": 5.329,
+      "p95_ms": 9.342,
+      "p99_ms": 9.342,
+      "max_ms": 10.658,
+      "mean_ms": 4.699
+    },
+    "stalls": 0,
+    "start_latency_ms": {
+      "request_to_first_tick": 179.589,
+      "post_response_ms": 21.064,
+      "request_to_first_png_ready": null
+    }
+  },
+  "scrub": {
+    "count": 60,
+    "total_ms": {
+      "count": 60,
+      "p50_ms": 15.762,
+      "p95_ms": 18.873,
+      "p99_ms": 32.191,
+      "max_ms": 32.191,
+      "mean_ms": 16.292
+    },
+    "decode_ms": {
+      "count": 60,
+      "p50_ms": 11.905,
+      "p95_ms": 14.571,
+      "p99_ms": 22.775,
+      "max_ms": 22.775,
+      "mean_ms": 12.099
+    },
+    "cache_hits": 0
+  },
+  "integrated_playback": {
+    "drops": 0,
+    "drop_rate_pct": 0,
+    "start_latency_ms": {
+      "request_to_first_tick": 38.366,
+      "post_response_ms": 0.918,
+      "request_to_first_png_ready": 52.343
+    },
+    "integrated": {
+      "ticks": 301,
+      "png_requests": 301,
+      "png_ok": 300,
+      "png_aborted": 1,
+      "png_errors": 0,
+      "png_latency_ms": {
+        "count": 300,
+        "p50_ms": 13.068,
+        "p95_ms": 14.424,
+        "p99_ms": 30.7,
+        "max_ms": 31.374,
+        "mean_ms": 13.567
+      },
+      "png_tick_to_loaded_ms": {
+        "count": 300,
+        "p50_ms": 13.083,
+        "p95_ms": 14.505,
+        "p99_ms": 30.713,
+        "max_ms": 31.386,
+        "mean_ms": 13.585
+      },
+      "first_frame_ready_ms": 52.343,
+      "completed_frames": 300,
+      "effective_fps": 30.93,
+      "png_bytes_mean": 1953321,
+      "png_bytes_max": 2332988
+    },
+    "stalls": 0
+  },
+  "integrated_png": {
+    "count": 20,
+    "latency_ms": {
+      "count": 20,
+      "p50_ms": 109.446,
+      "p95_ms": 241.391,
+      "p99_ms": 314.715,
+      "max_ms": 314.715,
+      "mean_ms": 131.254
+    },
+    "bytes_mean": 2466479,
+    "frames": [
+      3600,
+      3607,
+      3614,
+      3621,
+      3628,
+      3635,
+      3642,
+      3649,
+      3656,
+      3663,
+      3670,
+      3677,
+      3684,
+      3691,
+      3698,
+      3705,
+      3712,
+      3719,
+      3726,
+      3733
+    ]
+  },
+  "split_playback": {
+    "split_http_ms": 40.034,
+    "split_committed": true,
+    "drops": 0,
+    "drop_rate_pct": 0,
+    "start_latency_ms": {
+      "request_to_first_tick": 36.733,
+      "post_response_ms": 1.981,
+      "request_to_first_png_ready": null
+    },
+    "render_ms": {
+      "count": 291,
+      "p50_ms": 7.949,
+      "p95_ms": 11.034,
+      "p99_ms": 17.388,
+      "max_ms": 20.441,
+      "mean_ms": 7.904
+    },
+    "decode_ms": {
+      "count": 291,
+      "p50_ms": 0.011,
+      "p95_ms": 0.024,
+      "p99_ms": 0.259,
+      "max_ms": 0.296,
+      "mean_ms": 0.014
+    },
+    "stalls": 0
+  }
+}

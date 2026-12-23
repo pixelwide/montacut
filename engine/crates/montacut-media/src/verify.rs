@@ -604,14 +604,19 @@ pub fn verify_render_pair(
     // Export settings may resample the sequence onto a different output fps grid;
     // FFmpeg's `fps=...:round=near` rounds the frame count to the nearest frame.
     let expected_frames = seq.target_duration.frame_index_rounded(seq.fps.num, seq.fps.den)?;
-    let expected_samples = seq.target_duration.samples_exact(seq.audio_sample_rate)? as u64;
+    let expected_samples = seq
+        .target_duration
+        .samples_rounded(seq.audio_sample_rate)? as u64;
+    let fps_equal = |a: Fps, b: Fps| -> bool {
+        (a.num as u128) * (b.den as u128) == (b.num as u128) * (a.den as u128)
+    };
 
     let meta_equal = run_a.video_stream_meta == run_b.video_stream_meta
         && run_a.audio_stream_meta == run_b.audio_stream_meta
         && run_a.video_stream_meta.width == seq.width
         && run_a.video_stream_meta.height == seq.height
         && run_a.video_stream_meta.nb_frames == expected_frames
-        && run_a.video_stream_meta.r_frame_rate == seq.fps
+        && fps_equal(run_a.video_stream_meta.r_frame_rate, seq.fps)
         && run_a.video_stream_meta.color_space.as_deref() == Some("bt709")
         && run_a.audio_stream_meta.sample_rate == seq.audio_sample_rate
         && run_a.audio_stream_meta.wav_sample_count == expected_samples;

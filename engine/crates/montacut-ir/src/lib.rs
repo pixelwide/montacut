@@ -30,6 +30,13 @@ pub fn crate_version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
+/// Canonical form for comparing content SHA-256 values: strips an optional
+/// `sha256:` prefix while keeping the digest bytes and comparison strictness
+/// unchanged.
+pub fn normalize_content_hash(hash: &str) -> &str {
+    hash.strip_prefix("sha256:").unwrap_or(hash)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

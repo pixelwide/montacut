@@ -5,6 +5,7 @@ use crate::command::CoreError;
 use montacut_ir::canon::state_hash;
 use montacut_ir::framemap::frame_map_hash;
 use montacut_ir::model::{AssetStatus, Id, MediaKind, PoolStatus, Project};
+use montacut_ir::normalize_content_hash;
 use montacut_ir::time::{RationalTime, TimeRange};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -210,7 +211,12 @@ pub fn scan_virtual_media_status(
         let prev = asset.status;
         let next = match catalog.get(&asset.rel_path) {
             None => AssetStatus::Offline,
-            Some(file) if file.actual_sha256 != asset.content_sha256 => AssetStatus::HashMismatch,
+            Some(file)
+                if normalize_content_hash(&file.actual_sha256)
+                    != normalize_content_hash(&asset.content_sha256) =>
+            {
+                AssetStatus::HashMismatch
+            }
             Some(_) => AssetStatus::Online,
         };
         asset.status = next;
@@ -262,7 +268,10 @@ pub fn relink_asset_with_policy(
     let previous_stream_timebase = asset.stream_timebase;
     let allow_metadata_update = matches!(policy, RelinkHashPolicy::AcceptMismatchAndUpdate);
 
-    if !allow_metadata_update && candidate.actual_sha256 != asset.content_sha256 {
+    if !allow_metadata_update
+        && normalize_content_hash(&candidate.actual_sha256)
+            != normalize_content_hash(&asset.content_sha256)
+    {
         return Err(RelinkError::Rejected(RelinkRejectReason::HashMismatch {
             expected: asset.content_sha256.clone(),
             actual: candidate.actual_sha256.clone(),

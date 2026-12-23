@@ -79,6 +79,40 @@ enum ImportItem {
     Pending(usize),
 }
 
+/// Copies to a same-directory temp file and renames into place so concurrent
+/// readers (probe, proxy, waveform, media scan) never observe a half-written
+/// import target.
+fn copy_file_atomic(src: &Path, target: &Path) -> Result<(), String> {
+    let parent = target
+        .parent()
+        .ok_or_else(|| format!("복사 대상 폴더가 없습니다: {}", target.display()))?;
+    fs::create_dir_all(parent)
+        .map_err(|e| format!("가져오기 폴더 생성 실패 ({}): {e}", parent.display()))?;
+    let file_name = target
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("imported");
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = parent.join(format!(
+        ".{file_name}.{}.{nonce}.tmp",
+        std::process::id()
+    ));
+    let res = (|| -> Result<(), String> {
+        fs::copy(src, &tmp)
+            .map_err(|e| format!("파일 복사 실패 ({}): {e}", src.display()))?;
+        fs::rename(&tmp, target)
+            .map_err(|e| format!("파일 배치 실패 ({}): {e}", target.display()))?;
+        Ok(())
+    })();
+    if res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    res
+}
+
 fn probe_pending_import(p: &PendingImport) -> Result<MediaAsset, String> {
     let res = (|| -> Result<MediaAsset, String> {
         if let Some(src) = &p.copy_src {
@@ -86,8 +120,7 @@ fn probe_pending_import(p: &PendingImport) -> Result<MediaAsset, String> {
                 .copied_target
                 .as_ref()
                 .ok_or_else(|| "복사 대상 경로가 없습니다".to_string())?;
-            fs::copy(src, target)
-                .map_err(|e| format!("파일 복사 실패 ({}): {e}", src.display()))?;
+            copy_file_atomic(src, target)?;
         }
         let report = ingest_manifest(&p.manifest)
             .map_err(|e| format!("미디어 분석 실패: {e}"))?;
@@ -275,6 +308,41 @@ pub struct ProjectHost {
     pub preview_cache: PreviewProjectCache,
 }
 
+pub fn compute_pre_render_status(
+    project: &Project,
+    media_root: Option<&Path>,
+) -> PreRenderStatusDto {
+    let recipe = match build_render_recipe(project) {
+        Ok(r) => r,
+        Err(e) => {
+            return PreRenderStatusDto {
+                ok: false,
+                diagnostics: Vec::new(),
+                note: format!("build_render_recipe: {e}"),
+            };
+        }
+    };
+    let fallback_root = Path::new(".");
+    let root = media_root.unwrap_or(fallback_root);
+    match check_pre_render_gate(project, &recipe, root) {
+        Ok(()) => PreRenderStatusDto {
+            ok: true,
+            diagnostics: Vec::new(),
+            note: "PRE-RENDER GATE PASS".into(),
+        },
+        Err(MediaError::PreRenderBlocked(diags)) => PreRenderStatusDto {
+            ok: false,
+            diagnostics: diags,
+            note: "PRE-RENDER BLOCKED".into(),
+        },
+        Err(e) => PreRenderStatusDto {
+            ok: false,
+            diagnostics: Vec::new(),
+            note: format!("pre_render_gate check: {e}"),
+        },
+    }
+}
+
 impl ProjectHost {
     pub fn open_initial(
         store_dir: Option<&Path>,
@@ -299,30 +367,63 @@ impl ProjectHost {
         // 1. Existing store directory recovery path (explicit or managed default)
         if let Some(ref sdir) = resolved_store_dir {
             if sdir.join("CURRENT").exists() || sdir.join("generations").exists() {
-                let (store, mut session, report) =
-                    ProjectStore::open_store_with_session_init(sdir, register_default_readonly_ab)
-                    .map_err(|e| format!("open_store: {e}"))?;
-                if let Some(ref mr) = resolved_media_root
-                    && mr.exists()
-                {
-                    let mut p = session.project().clone();
-                    let _ = scan_project_media_on_disk(&mut p, mr);
+                match ProjectStore::open_store_with_session_init(sdir, register_default_readonly_ab) {
+                    Ok((store, mut session, report)) => {
+                        if let Some(ref mr) = resolved_media_root
+                            && mr.exists()
+                        {
+                            let mut p = session.project().clone();
+                            let _ = scan_project_media_on_disk(&mut p, mr);
+                        }
+                        let saved_rev = session.project().current_rev;
+                        let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
+                        register_default_readonly_ab(&mut session);
+                        let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
+                        return Ok(Self {
+                            session,
+                            store: Some(store),
+                            store_dir: Some(sdir.clone()),
+                            media_root: resolved_media_root,
+                            project_root: project_root.clone(),
+                            open_report: Some(report),
+                            last_saved_rev: saved_rev,
+                            review_sidecar,
+                            preview_cache: PreviewProjectCache::default(),
+                        });
+                    }
+                    Err(e) => {
+                        // Preserve the unrecoverable store directory untouched and fall
+                        // back to the project JSON (or fixture) in a fresh store dir so
+                        // a damaged snapshot never prevents the app from opening.
+                        if let Some(p_path) = project_path {
+                            let recovered_dir = Self::fresh_store_dir(cache_dir, "recovered");
+                            if let Ok((store, mut session, mut report)) =
+                                ProjectStore::init_from_project_file(&recovered_dir, p_path)
+                            {
+                                report.warnings.push(format!(
+                                    "existing store {} unrecoverable ({e}); preserved and opened fresh copy",
+                                    sdir.display()
+                                ));
+                                report.fallback_used = true;
+                                let saved_rev = session.project().current_rev;
+                                register_default_readonly_ab(&mut session);
+                                let review_sidecar =
+                                    ReviewSidecarFile::load_from_store_dir(Some(&recovered_dir));
+                                return Ok(Self {
+                                    session,
+                                    store: Some(store),
+                                    store_dir: Some(recovered_dir),
+                                    media_root: resolved_media_root,
+                                    project_root: project_root.clone(),
+                                    open_report: Some(report),
+                                    last_saved_rev: saved_rev,
+                                    review_sidecar,
+                                    preview_cache: PreviewProjectCache::default(),
+                                });
+                            }
+                        }
+                    }
                 }
-                let saved_rev = session.project().current_rev;
-                let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
-                register_default_readonly_ab(&mut session);
-                let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
-                return Ok(Self {
-                    session,
-                    store: Some(store),
-                    store_dir: Some(sdir.clone()),
-                    media_root: resolved_media_root,
-                    project_root: project_root.clone(),
-                    open_report: Some(report),
-                    last_saved_rev: saved_rev,
-                    review_sidecar,
-                    preview_cache: PreviewProjectCache::default(),
-                });
             }
             if let Some(p_path) = project_path {
                 let (store, mut session, report) =
@@ -352,43 +453,48 @@ impl ProjectHost {
             let project: Project = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
             let store_target = cache_dir.join("stores").join(&project.project_id);
             if store_target.join("CURRENT").exists() || store_target.join("generations").exists() {
-                let (store, mut session, report) =
+                if let Ok((store, mut session, report)) =
                     ProjectStore::open_store_with_session_init(&store_target, register_default_readonly_ab)
-                        .map_err(|e| format!("open_store: {e}"))?;
-                if let Some(ref mr) = resolved_media_root
-                    && mr.exists()
                 {
-                    let mut p = session.project().clone();
-                    let _ = scan_project_media_on_disk(&mut p, mr);
+                    if let Some(ref mr) = resolved_media_root
+                        && mr.exists()
+                    {
+                        let mut p = session.project().clone();
+                        let _ = scan_project_media_on_disk(&mut p, mr);
+                    }
+                    let saved_rev = session.project().current_rev;
+                    let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
+                    register_default_readonly_ab(&mut session);
+                    let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&store_target));
+                    return Ok(Self {
+                        session,
+                        store: Some(store),
+                        store_dir: Some(store_target),
+                        media_root: resolved_media_root,
+                        project_root: project_root.clone(),
+                        open_report: Some(report),
+                        last_saved_rev: saved_rev,
+                        review_sidecar,
+                        preview_cache: PreviewProjectCache::default(),
+                    });
                 }
-                let saved_rev = session.project().current_rev;
-                let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
-                register_default_readonly_ab(&mut session);
-                let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&store_target));
-                return Ok(Self {
-                    session,
-                    store: Some(store),
-                    store_dir: Some(store_target),
-                    media_root: resolved_media_root,
-                    project_root: project_root.clone(),
-                    open_report: Some(report),
-                    last_saved_rev: saved_rev,
-                    review_sidecar,
-                    preview_cache: PreviewProjectCache::default(),
-                });
             }
-            if store_target.exists() {
-                std::fs::remove_dir_all(&store_target).map_err(|e| e.to_string())?;
-            }
+            // If an existing fixture store could not be opened, preserve it untouched
+            // and initialize a fresh sibling store instead of deleting evidence.
+            let init_target = if store_target.exists() {
+                Self::fresh_store_dir(cache_dir, &project.project_id)
+            } else {
+                store_target.clone()
+            };
             let mut session = Session::new(project);
             register_default_readonly_ab(&mut session);
-            let (store, _meta) = ProjectStore::init_handle(&store_target, &session)
+            let (store, _meta) = ProjectStore::init_handle(&init_target, &session)
                 .map_err(|e| format!("init_handle: {e}"))?;
             let saved_rev = session.project().current_rev;
             return Ok(Self {
                 session,
                 store: Some(store),
-                store_dir: Some(store_target),
+                store_dir: Some(init_target),
                 media_root: resolved_media_root,
                 project_root: project_root.clone(),
                 open_report: None,
@@ -1096,36 +1202,7 @@ impl ProjectHost {
     }
 
     pub fn pre_render_status(&self) -> PreRenderStatusDto {
-        let proj = self.session.project();
-        let recipe = match build_render_recipe(proj) {
-            Ok(r) => r,
-            Err(e) => {
-                return PreRenderStatusDto {
-                    ok: false,
-                    diagnostics: Vec::new(),
-                    note: format!("build_render_recipe: {e}"),
-                };
-            }
-        };
-        let fallback_root = Path::new(".");
-        let root = self.media_root.as_deref().unwrap_or(fallback_root);
-        match check_pre_render_gate(proj, &recipe, root) {
-            Ok(()) => PreRenderStatusDto {
-                ok: true,
-                diagnostics: Vec::new(),
-                note: "PRE-RENDER GATE PASS".into(),
-            },
-            Err(MediaError::PreRenderBlocked(diags)) => PreRenderStatusDto {
-                ok: false,
-                diagnostics: diags,
-                note: "PRE-RENDER BLOCKED".into(),
-            },
-            Err(e) => PreRenderStatusDto {
-                ok: false,
-                diagnostics: Vec::new(),
-                note: format!("pre_render_gate check: {e}"),
-            },
-        }
+        compute_pre_render_status(self.session.project(), self.media_root.as_deref())
     }
 }
 
@@ -1167,5 +1244,37 @@ mod tests {
             default_import_role(MediaKind::Video, &allowed, Path::new("vocal_guide.mp4")),
             AssetRole::Other
         );
+    }
+
+    #[test]
+    fn corrupt_store_falls_back_to_project_json_and_preserves_damaged_store() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_corrupt_store_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let store = base.join("store");
+        let cache = base.join("cache");
+        fs::create_dir_all(store.join("generations/gen-000001")).unwrap();
+        fs::write(
+            store.join("generations/gen-000001/snapshot.json"),
+            b"CORRUPT_SNAPSHOT",
+        )
+        .unwrap();
+        fs::write(store.join("CURRENT"), b"{not-json").unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+        let host = ProjectHost::open_initial(Some(&store), Some(&fixture), None, &cache)
+            .expect("corrupt store must not block opening the project");
+        assert_ne!(host.store_dir.as_deref(), Some(store.as_path()));
+        assert!(store.join("CURRENT").exists(), "damaged store preserved on disk");
+        let report = host.open_report.as_ref().expect("open report");
+        assert!(report.fallback_used);
+        assert!(!report.warnings.is_empty());
+        assert!(!host.session.project().timeline.clips.is_empty());
+        let _ = fs::remove_dir_all(&base);
     }
 }

@@ -103,7 +103,14 @@ pub struct FourStateHashes {
 }
 
 /// Computes individual hashes for the 4 core states plus `state_hash` and `frame_map_hash`.
-pub fn four_state_hashes(p: &Project) -> Result<FourStateHashes, CoreError> {
+/// When the caller already holds the exact `state_hash`/`frame_map_hash` for this
+/// project revision (for example from the committed RevisionRecord), those two
+/// expensive canonical hashes are reused instead of recomputed.
+pub fn four_state_hashes_reusing(
+    p: &Project,
+    known_state_hash: Option<&str>,
+    known_frame_map_hash: Option<&str>,
+) -> Result<FourStateHashes, CoreError> {
     let timeline_val = to_value(&p.timeline)?;
     let lock_val = to_value(&p.lock_table)?;
     let cps_val = to_value(&p.cumulative_protected_set)?;
@@ -112,20 +119,33 @@ pub fn four_state_hashes(p: &Project) -> Result<FourStateHashes, CoreError> {
     let lock_table_hash = hash_value(&lock_val)?;
     let cumulative_protected_set_hash = hash_value(&cps_val)?;
     let active_branch_pointer_hash = hash_value(&active_val)?;
-    let mut state_map = serde_json::Map::new();
-    state_map.insert("timeline_state".into(), timeline_val);
-    state_map.insert("lock_table".into(), lock_val);
-    state_map.insert("cumulative_protected_set".into(), cps_val);
-    state_map.insert("active_branch_pointer".into(), active_val);
-    let state_hash = hash_value(&Value::Object(state_map))?;
+    let state_hash = match known_state_hash {
+        Some(h) => h.to_string(),
+        None => {
+            let mut state_map = serde_json::Map::new();
+            state_map.insert("timeline_state".into(), timeline_val);
+            state_map.insert("lock_table".into(), lock_val);
+            state_map.insert("cumulative_protected_set".into(), cps_val);
+            state_map.insert("active_branch_pointer".into(), active_val);
+            hash_value(&Value::Object(state_map))?
+        }
+    };
+    let frame_map_hash = match known_frame_map_hash {
+        Some(h) => h.to_string(),
+        None => frame_map_hash(p)?,
+    };
     Ok(FourStateHashes {
         timeline_state_hash,
         lock_table_hash,
         cumulative_protected_set_hash,
         active_branch_pointer_hash,
         state_hash,
-        frame_map_hash: frame_map_hash(p)?,
+        frame_map_hash,
     })
+}
+
+pub fn four_state_hashes(p: &Project) -> Result<FourStateHashes, CoreError> {
+    four_state_hashes_reusing(p, None, None)
 }
 
 /// Computes exact canonical SHA-256 over a `SessionStateSnapshot` (preserving stack order).

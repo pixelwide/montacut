@@ -1,0 +1,10 @@
+{
+  "binary": "bundle-test-bin",
+  "cwd": "/tmp",
+  "index_status": 200,
+  "index_has_app_marker": true,
+  "asset_path": "/assets/index-DiI0vLuK.js",
+  "asset_status": 200,
+  "asset_bytes": 1040,
+  "ok": true
+}

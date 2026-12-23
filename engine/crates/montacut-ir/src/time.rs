@@ -294,6 +294,21 @@ impl RationalTime {
         self.samples(rate)?.to_i64()
     }
 
+    /// Nearest integer sample position at `rate` Hz, halves rounded up.
+    /// Fractional-fps timelines (for example 30000/1001) can land between
+    /// sample boundaries; render/verify both use this same deterministic rule.
+    pub fn samples_rounded(&self, rate: u32) -> TimeResult<i64> {
+        let scaled = self.samples(rate)?;
+        let q = scaled.n.div_euclid(scaled.d);
+        let r = scaled.n.rem_euclid(scaled.d);
+        let rounded = if r.saturating_mul(2) >= scaled.d {
+            q.checked_add(1).ok_or(TimeError::Overflow)?
+        } else {
+            q
+        };
+        i64::try_from(rounded).map_err(|_| TimeError::Overflow)
+    }
+
     /// Exact frame index on a `fps_num/fps_den` grid.
     pub fn frame_index(&self, fps_num: u32, fps_den: u32) -> TimeResult<i64> {
         if fps_den == 0 {

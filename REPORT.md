@@ -1,3 +1,123 @@
+# 몬타컷 안정성·최적화·위험 제거 전수 작업 보고서 (2026-12-24, 지시 2026-12-23 23:30 KST)
+
+- 작업 위치: `~/cb-work/monta-stability-hardening` (브랜치 `feat/monta-stability-hardening`)
+- 기준본: `main` `852bc66` (착수 기준, MV 원본 수정 없음). 병합 직전 `origin/main` `0961a5d`(하단 클릭 seek 재검수 UI 수정) 위로 rebase해 통합했다. 성능 전/후 수치는 동일 `852bc66` 기준 바이너리와 비교했다.
+- 테스트 소재: `~/cb-work/mv-test-media/` 및 `~/cb-work/monta-integrated-complete/`의 MV 클립·마스터 복사본/읽기 전용. 120클립(125클립) 시편과 7트랙 겹침 시편은 실제 MV 클립 30개를 반복 생성한 사본이다.
+- 최종 빌드: `dist/web/index.html` SHA-256 `5a82696d80c1d9fd6972c51d6ef9a302820f89b1d2e898c76607c84e177ecd90`; 릴리스 `montacut_desktop` SHA-256 `06e790d6f62eb4ae725618e448e4e8499b44728d5b0e3c36c78bb6749346a4de`
+- 환경: macOS arm64, `PATH`에 Homebrew ffmpeg/ffprobe, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache`
+
+## 1. 발견 목록과 수정 내용
+
+### 1.1 알려진 후속 위험 9건 전수 수정
+
+| # | 발견 | 수정 | 검증 |
+|---|---|---|---|
+| 1 | 분수 fps(29.97=30000/1001) 출력에서 샘플 수·프레임 경계 변환이 `samples_exact`/`frame_index` 실패로 verify 오차단 | `RationalTime::samples_rounded` 추가, 렌더 오디오 총/클립 샘플 경계·WAV 총 길이·verify 기대 샘플을 동일 반올림 규칙으로 통일, recipe 경계는 `frame_index_rounded`, verify fps 비교는 유리수 교차곱 동등성으로 변경 | `fps_export_verify` 29.97(999f) 렌더 A/B+verify PASS, 기존 24→30 PASS |
+| 2 | 동명 파일 동시 드롭/동시 임포트 시 대상 경로·UI 상태 경합 | 서버 임포트를 동명 파일별 예약 대상 + 같은 폴더 temp 복사 후 원자적 rename으로 변경(부분 파일 노출 제거), 프런트 외부 드롭을 직렬 큐로 처리하고 드롭별 고유 clip suffix 부여 | 라이브 동시 동명 임포트 2건: `imported/same.mp4`·`imported/same_2.mp4`, tmp 잔여 0; 단위 테스트 PASS |
+| 3 | 레거시 `sha256:` 접두사 해시가 pre-render gate와 `SOURCE_CHANGED`에서 오불일치 | `montacut_ir::normalize_content_hash` 공용 헬퍼 추가 후 render 소스 스냅샷/변조 검증, recipe gate, relink, recipe 검증, proxy/waveform 캐시 비교에 적용 | `verify_sources_unchanged` 접두사 동일 해시 통과·변조 `SOURCE_CHANGED` 단위 테스트 PASS |
+| 4 | 24fps 자산(159f)을 30fps 타임라인에 드롭하면 `src_range`가 198f@30(비정수 24fps)로 저장되어 `OFF_GRID`로 저장·재개 실패 | 외부 드롭 배치가 소스/시퀀스 공통 프레임 격자로 duration/src_range를 스냅(159f@24 → 195f@30 = 156f@24), 엔진 Insert/Overwrite도 비디오 자산 duration을 공통 격자로 스냅 | `cross_fps_asset_offgrid` 드롭→저장→재개 PASS, `external-drop` 24fps 테스트 PASS |
+| 5 | 드롭 직후 같은 세션 재생이 무음(비-Shorts 프로젝트에서 오디오 플레이어 미갱신) | 프로젝트 오디오 서명(rev/audit/자산) 캐시 기반 갱신, 모든 편집·임포트·undo/redo·relink 후 비동기 코얼레싱 갱신, 재생 시작 직전 동기 갱신. WAV 파일 경유 없이 스테레오 f32 PCM 직접 믹스 | 라이브: 수정 전 드롭 후 재생 `pcm_rms=0` → 수정 후 `0.071426` (무음 해소) |
+| 6 | 앱 번들에 `dist/web/index.html`이 없어 실행 위치에 따라 404 | `desktop/build.rs`가 `dist/web` 전체를 바이너리에 임베드하고 서버가 파일시스템 미존재 시 임베드 자산으로 폴백. 실행 파일 상대 `dist/web`/`Resources/dist/web` 탐색도 추가 | `/tmp`에서 dist 없이 단독 실행: `/` 404→200, `/assets/index-DiI0vLuK.js` 200(1,040B) |
+| 7 | 기본 출력 경로가 `media_root` 아래일 때 `out_dir/media_root` 겹침으로 정상 출력 차단 | `resolve_safe_out_dir`가 기본 렌더 작업공간(`default_out_dir`)과 그 하위, `media_root` 내부의 허용 캐시 루트는 허용하고 `media_root` 직접/비작업 하위 경로는 계속 차단 | `resolve_safe_out_dir_allows_default_render_dir_under_media_root` PASS, 기존 차단 테스트 PASS |
+| 8 | 커밋 작성자가 `구도씨 <로컬>`로 기록됨 | 작업 저장소 `user.name=pixelwide`, noreply 이메일 설정 후 커밋 | 본 작업 커밋 작성자 확인 |
+| 9 | 장시간 편집·대량 클립 안정성/자동 저장·저장 중 종료·손상 저장소 열기 | 30초 주기 자동 저장 워커(더티일 때만 세대 스냅샷), 창 닫기/Cmd+Q/종료 이벤트에서 `save_generation` 플러시, 손상 저장소는 원본 디렉터리를 보존한 채 프로젝트 JSON 새 저장소로 폴백 | `corrupt_store_falls_back_to_project_json_and_preserves_damaged_store` PASS |
+
+### 1.2 최적화·메모리·편집 오류 방지
+
+- **편집 응답 경로**: 커밋 시 이미 계산한 `state_hash`/`frame_map_hash`를 `RevisionRecord`·`Session` 캐시로 재사용해 store op_log와 HTTP 응답의 중복 전체 프로젝트 해시를 제거했다. 응답의 해시 계산과 pre-render gate는 병렬 실행하고, `validate_project`의 트랙 겹침 검사를 O(n²) 전수쌍에서 시작시각 정렬 스윕으로 바꿨다.
+- **백그라운드 경합 제거**: 프록시 워커는 활성 편집·스크럽 중 새 자동 프록시 작업을 멈추고(수동/대기 설정 유지), 재생 중에는 1워커만 유지한다. 오디오 갱신은 500ms 디바운스로 편집 응답과 분리했다.
+- **메모리 상한**: 프리뷰 오디오 PCM 메모리 LRU 192MB 상한, 디코더 프레임 LRU 256프레임+192MB 바이트 상한, waveform 캐시 128항목·preview info 캐시 256항목 상한, 프로젝트 열기/재개 시 프레임·preview info·waveform 캐시 정리. 프리뷰 믹스 WAV는 최신 1개만 남기고, 오디오 플레이어는 150MB WAV를 쓰고 다시 읽지 않고 스테레오 f32 PCM을 직접 전달한다.
+- **편집 오류/무결성**: 기존 "편집할 수 없습니다" 차단 해소 경로를 유지했고, 24fps 자산 저장·재개 `OFF_GRID`와 동시 드롭/복사 경합을 제거했다. Undo/Redo·갭·겹침·트림 경계는 엔진 전수 테스트로 회귀 확인했다.
+- **오디오 드롭 무음**: 위 1.1-5. 추가로 무전환 분할은 오디오 파형이 동일하므로 PCM 재믹스 없이 오디오 서명만 전진시켜 분할 직후 재생 시작 지연을 억제했다.
+
+## 2. 수정 전/후 실측 수치 (동일 시편·동일 조건)
+
+### 2.1 120클립(125클립) 100회 연속 편집 (`evidence/stability-hardening/final-edit100-*`)
+
+| 지표 | 수정 전(main 852bc66) | 수정 후 | 판정 |
+|---|---:|---:|---|
+| HTTP 응답 p50 | 44.656ms | **24.908ms** | 개선 |
+| HTTP 응답 p95 | 109.115ms | **44.938ms** | **개선, 목표 ≤50ms 충족** |
+| HTTP 응답 p99 | 169.417ms | **61.855ms** | 개선 |
+| 엔진 코어 p95 | 67.494ms | **28.242ms** | 개선 |
+| RSS 시작 | 810.00MB | **451.52MB** | 개선 |
+| 100회 편집 RSS 증가 | +201.58MB | **+20.96MB** | 개선 |
+
+- 100회 교대 트림 모두 `Committed`, 최종 끝 프레임 원복 확인(`restored_end=true`).
+
+### 2.2 120클립 재생·스크럽·분할 직후 재생 (`evidence/stability-hardening/final-preview-*`)
+
+| 지표 | 수정 전 | 수정 후 | 판정 |
+|---|---:|---:|---|
+| 재생 시작(요청→첫 틱) | 179.589ms | **187.201ms** | 목표 ≤200ms 충족(동일 수준) |
+| 재생 드롭률 | 0% | **0%** | 목표 <1% 충족 |
+| 100ms 초과 정지 | 0회 | **0회** | 목표 0회 충족 |
+| 프레임 간격 p95 / max | 35.561 / 89.977ms | 34.957 / 98.717ms | p95 소폭 개선, 100ms 미만 |
+| 오디오 언더런 | 0 | **0** | 충족 |
+| 스크럽 p95 / 디코드 p95 | 18.873 / 14.571ms | 19.355 / 14.485ms | 목표 ≤100ms 충족(동일 수준) |
+| 일체형 재생 시작 / 첫 PNG | 38.366 / 52.343ms | 38.709 / 52.731ms | 동일 수준 |
+| 일체형 드롭률 / 100ms 정지 | 0% / 0회 | **0% / 0회** | 충족 |
+| 분할 HTTP 응답 | 40.034ms | **27.313ms** | 개선 |
+| 분할 직후 재생 시작 | 36.733ms | **36.486ms** | 동일 수준(≤200ms) |
+| 분할 직후 드롭률 | 0% | **0.687%** | 목표 <1% 충족 |
+| 분할 직후 100ms 초과 정지 | 0회 | 1회(119.2ms, 단발) | 잔여 관찰(아래 5절) |
+| 재생 시작 전 RSS | 1176.77MB | **977.48MB** | 개선 |
+
+### 2.3 7트랙 겹침 재생 (`evidence/stability-hardening/final-overlap7-after/result.json`)
+
+| 지표 | 실측 | 기준 |
+|---|---:|---|
+| 드롭률 | **0.344%** | <1% |
+| 100ms 초과 정지 | **0회** | 0회 |
+| 프레임 간격 p95 / max | 34.833 / 70.891ms | 100ms 미만 |
+| 실시간 속도비 | 0.936 | — |
+
+### 2.4 위험 제거 라이브 검증
+
+| 항목 | 수정 전 | 수정 후 | 증거 |
+|---|---:|---:|---|
+| 드롭 직후 같은 세션 재생 오디오 RMS | 0 (무음) | **0.071426** | `audio-drop-base/result.json`, `final-audio-drop/result.json` |
+| 동시 동명 임포트 결과 | 2건 성공 | 2건 성공, `same.mp4`/`same_2.mp4`, tmp 0 | `final-audio-drop/result.json` |
+| `/tmp`에서 dist 없이 실행 `/` | 404 | **200** | `bundle-base/result.json`, `final-bundle/result.json` |
+| `/tmp`에서 자산 요청 | 없음 | **200 (1,040B)** | `final-bundle/result.json` |
+
+## 3. 전수 테스트·빌드·민감정보
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 10 warnings (3 files) | `evidence/stability-hardening/npm-check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/stability-hardening/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,680 passed / 0 failed** | `evidence/stability-hardening/node-tests.log` |
+| `npm run test:scripts` | **6,763 passed / 0 failed** | `evidence/stability-hardening/script-tests.log` |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **186 passed / 0 failed** | `evidence/stability-hardening/engine-tests.log` |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **68 passed / 0 failed** (lib 51 + platform_seam 7 + range_host 3 + u12_integration 7) | `evidence/stability-hardening/desktop-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`) | `.build-cache/stability-hardening/npm-build.log` |
+| `cargo build --manifest-path desktop/Cargo.toml --release --locked --offline` | 성공, 임베드 `dist/web` 포함 | `.build-cache/stability-hardening/build-desktop.log` |
+| 민감정보 검사 | 변경/추가 제품 소스·테스트·보고서 라인 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** | `git diff` 검사 |
+
+- 증거 JSON/로그에는 실행 환경의 로컬 경로가 포함될 수 있다(기존 관례).
+- 디스크 게이트: `/System/Volumes/Data` 여유 20Gi, `/Volumes/montacut-vol` 여유 4.0Gi.
+
+## 4. 변경 파일
+
+- 엔진: `engine/crates/montacut-ir/src/{lib,time,validate}.rs`, `engine/crates/montacut-core/src/{history,manual,relink,session,store}.rs`, `engine/crates/montacut-media/src/{proxy,recipe,render,verify}.rs`, `engine/crates/montacut-media/tests/fps_export_verify.rs`, `engine/crates/montacut-core/tests/cross_fps_asset_offgrid.rs`
+- 데스크톱: `desktop/build.rs`, `desktop/src/bin/montacut_desktop.rs`, `desktop/src/{decoder,project_host,render_host,server}.rs`
+- 프런트: `src/lib/editor/externalDrop.ts`, `src/components/editor/EditorShell.svelte`, `scripts/external-drop/external-drop.test.mjs`
+- 증거/보고서: `evidence/stability-hardening/**`, `REPORT.md`
+
+## 5. 잔여 한계·첫 실패 지점
+
+- 분할 직후 재생은 시작 지연·드롭률 모두 목표 내이나, 최종 1회 측정에서 단발 119.2ms 정지 1회가 관찰됐다(직전 동일 조건 측정에서는 0회). 메인 재생(900f)과 7트랙 겹침은 0회 정지·드롭률 1% 미만을 충족한다.
+- 스크럽 p95는 18.9→19.4ms로 동일 수준(목표 ≤100ms)이며 개선으로 주장하지 않는다.
+- 첫 실패 지점(환경): 측정 스크립트 2개를 같은 cache 디렉터리에서 동시 실행해 writer lock 경합이 발생 → 순차·독립 디렉터리로 재측정했다. 제품 결함 실패 아님.
+
+## 6. 커밋·병합·push
+
+- 구현·증거 커밋: `IMPLEMENTATION_COMMIT_SHA` (작성자 `pixelwide <noreply>`)
+- main 병합·push 결과: `MERGE_PUSH_RESULT`
+
+---
+
 # 몬타컷 아스트라43 p16·p27 분리검수 및 최신 main 통합·공개 반영 보고서 (p30, 맥2, 2026-12-23)
 
 - 작업 위치: `~/cb-work/monta-astra43-integrate-p30`

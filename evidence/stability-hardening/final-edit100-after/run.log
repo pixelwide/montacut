@@ -1,0 +1,28 @@
+{
+  "binary": "montacut_desktop_after",
+  "clips": 125,
+  "edits": 100,
+  "restored_end": true,
+  "http_ms": {
+    "count": 100,
+    "p50": 24.908,
+    "p95": 44.938,
+    "p99": 61.855,
+    "max": 85.665,
+    "mean": 28.981
+  },
+  "engine_core_ms": {
+    "count": 100,
+    "p50": 19.351,
+    "p95": 28.242,
+    "p99": 48.289,
+    "max": 71.312,
+    "mean": 21.251
+  },
+  "rss_mb": {
+    "start": 451.52,
+    "after_50": 462.3,
+    "end": 472.48,
+    "delta": 20.96
+  }
+}

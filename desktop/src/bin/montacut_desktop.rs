@@ -66,6 +66,15 @@ fn key_code_string(code: tao::keyboard::KeyCode) -> String {
     format!("{code:?}")
 }
 
+fn flush_project_on_shutdown(state: &ServerState) {
+    if let Ok(mut host) = state.host.lock()
+        && host.store.is_some()
+        && host.is_dirty()
+    {
+        let _ = host.save_generation();
+    }
+}
+
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     // Separate-process reopen verification (`MV-X4-PROD`) or headless U08 CLI mode before GUI init.
@@ -127,6 +136,7 @@ fn main() {
         .map(|v| PathBuf::from(v).join("desktop"))
         .unwrap_or_else(|| PathBuf::from(".build-cache/montacut-runtime-cache/desktop"));
     let mut dist_dir = PathBuf::from("dist/web");
+    let mut dist_dir_explicit = false;
     let mut project_path: Option<PathBuf> = None;
     let mut store_dir: Option<PathBuf> = None;
     let mut media_root: Option<PathBuf> = None;
@@ -168,6 +178,7 @@ fn main() {
             "--dist-dir" => {
                 i += 1;
                 dist_dir = PathBuf::from(args.get(i).expect("--dist-dir value"));
+                dist_dir_explicit = true;
             }
             "--project" => {
                 i += 1;
@@ -264,6 +275,26 @@ fn main() {
             }
         }
         i += 1;
+    }
+
+    if !dist_dir_explicit {
+        // Resolve a sibling/bundled dist/web when launched outside the repo cwd;
+        // the embedded fallback in server.rs still serves index/assets if absent.
+        let mut candidates: Vec<PathBuf> = Vec::new();
+        if let Ok(cwd) = env::current_dir() {
+            candidates.push(cwd.join("dist/web"));
+        }
+        if let Ok(exe) = env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                candidates.push(dir.join("dist/web"));
+                candidates.push(dir.join("../Resources/dist/web"));
+                candidates.push(dir.join("../dist/web"));
+                candidates.push(dir.join("../../dist/web"));
+            }
+        }
+        if let Some(found) = candidates.into_iter().find(|p| p.join("index.html").is_file()) {
+            dist_dir = found;
+        }
     }
 
     let saved_surface_mode = if surface_mode_arg.is_none() {
@@ -645,6 +676,7 @@ fn main() {
                 }
                 state.playback_running.store(false, Ordering::Release);
                 state.audio_player.stop();
+                flush_project_on_shutdown(&state);
                 *control_flow = ControlFlow::Exit;
             }
             Event::WindowEvent {
@@ -688,6 +720,7 @@ fn main() {
                 {
                     state.playback_running.store(false, Ordering::Release);
                     state.audio_player.stop();
+                    flush_project_on_shutdown(&state);
                     *control_flow = ControlFlow::Exit;
                     std::thread::spawn(|| {
                         std::thread::sleep(Duration::from_secs(2));
@@ -724,6 +757,7 @@ fn main() {
             Event::UserEvent(HostEvent::Shutdown) => {
                 state.playback_running.store(false, Ordering::Release);
                 state.audio_player.stop();
+                flush_project_on_shutdown(&state);
                 *control_flow = ControlFlow::Exit;
                 std::thread::spawn(|| {
                     std::thread::sleep(Duration::from_secs(2));

@@ -287,6 +287,31 @@ export function rationalTimeToFramesFloor(t: RationalLike, fps: FpsLike): number
   return Math.max(0, Math.floor(frames + 1e-9));
 }
 
+
+function gcdInt(a: number, b: number): number {
+  let x = Math.abs(Math.trunc(a));
+  let y = Math.abs(Math.trunc(b));
+  while (y !== 0) {
+    [x, y] = [y, x % y];
+  }
+  return Math.max(1, x);
+}
+
+/** Largest whole sequence-frame duration that fits the asset on the shared source grid. */
+function externalAssetDurationFrames(asset: ExternalDropAssetLike, fps: FpsLike): number | null {
+  const raw = rationalTimeToFramesFloor(asset.duration, fps);
+  if (raw === null || raw <= 0) return null;
+  const tb = asset.duration.timebase;
+  const rateDen = asset.duration.rate_den;
+  if (!Number.isFinite(tb) || !Number.isFinite(rateDen) || tb <= 0 || rateDen <= 0) return raw;
+  const seqNum = fps.num * rateDen;
+  const seqDen = fps.den * tb;
+  if (!Number.isFinite(seqNum) || !Number.isFinite(seqDen) || seqDen <= 0) return raw;
+  const step = Math.max(1, Math.round(seqNum / gcdInt(seqNum, seqDen)));
+  const snapped = Math.floor(raw / step) * step;
+  return snapped > 0 ? snapped : raw;
+}
+
 export function framesToRationalTime(frame: number, fps: FpsLike): RationalLike {
   return {
     num: Math.round(frame),
@@ -482,7 +507,13 @@ export function buildExternalDropPlacements(
       });
       return;
     }
-    const durFrames = Math.max(1, rationalTimeToFramesFloor(asset.duration, fps) ?? 1);
+    // Snap cross-fps asset durations to the shared source/sequence frame grid
+    // (24fps 159f in a 30fps sequence -> 195f, not 198f) so the persisted
+    // src_range stays exactly representable and save/reopen does not reject OFF_GRID.
+    const durFrames = Math.max(
+      1,
+      externalAssetDurationFrames(asset, fps) ?? rationalTimeToFramesFloor(asset.duration, fps) ?? 1
+    );
     const start = cursorByTrack.get(trackId) ?? startFrame;
     cursorByTrack.set(trackId, start + durFrames);
     placements.push({

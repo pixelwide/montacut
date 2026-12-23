@@ -535,9 +535,26 @@ fn check_overlaps(p: &Project, ctx: &mut Ctx) {
             by_track.entry(c.track_id.as_str()).or_default().push(c);
         }
     }
-    for clips in by_track.values() {
+    for clips in by_track.values_mut() {
+        // Sort by start time so non-overlapping clips only compare with their
+        // immediate neighbor instead of all O(n^2) pairs (large timelines).
+        clips.sort_by(|a, b| {
+            a.tl_range
+                .start
+                .cmp_time(&b.tl_range.start)
+                .unwrap_or(Ordering::Equal)
+                .then_with(|| a.clip_id.cmp(&b.clip_id))
+        });
         for (i, a) in clips.iter().enumerate() {
             for b in clips.iter().skip(i + 1) {
+                match a.tl_range.end.cmp_time(&b.tl_range.start) {
+                    Ok(Ordering::Less) | Ok(Ordering::Equal) => break,
+                    Err(e) => {
+                        ctx.time_err(&format!("/timeline/clips/{}/tl_range", a.clip_id), e);
+                        break;
+                    }
+                    _ => {}
+                }
                 let inter = match a.tl_range.intersect(&b.tl_range) {
                     Ok(Some(x)) => x,
                     Ok(None) => continue,
@@ -775,7 +792,9 @@ pub fn validate_recipe(p: &Project, r: &RenderRecipe) -> Vec<Violation> {
                         "recipe uses an asset that is not active_valid",
                     );
                 }
-                if a.content_sha256 != ra.content_sha256 {
+                if crate::normalize_content_hash(&a.content_sha256)
+                    != crate::normalize_content_hash(&ra.content_sha256)
+                {
                     ctx.push(
                         ViolationKind::RecipeMismatch,
                         format!("{path}/content_sha256"),

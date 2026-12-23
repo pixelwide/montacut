@@ -495,7 +495,7 @@
       const nativePath = (file as File & { path?: string }).path;
       return nativePath || file.name;
     });
-    void handleExternalDropPaths(
+    enqueueExternalDrop(
       paths,
       { x: ev.clientX, y: ev.clientY },
       ev.target instanceof Element ? ev.target : null
@@ -511,7 +511,24 @@
     const x = Number(detail.position?.x ?? 0);
     const y = Number(detail.position?.y ?? 0);
     const el = typeof document !== 'undefined' ? document.elementFromPoint(x, y) : null;
-    void handleExternalDropPaths(detail.paths, { x, y }, el);
+    enqueueExternalDrop(detail.paths, { x, y }, el);
+  }
+
+  let externalDropChain: Promise<void> = Promise.resolve();
+  let externalDropSeq = 0;
+
+  // Simultaneous Finder/DOM drops are serialized so the second response cannot
+  // overwrite the first imported project snapshot and same-name files get
+  // deterministic unique clip ids.
+  function enqueueExternalDrop(
+    paths: string[],
+    position: { x: number; y: number },
+    targetEl: Element | null
+  ) {
+    const seq = ++externalDropSeq;
+    externalDropChain = externalDropChain
+      .catch(() => undefined)
+      .then(() => handleExternalDropPaths(paths, position, targetEl, seq));
   }
 
   const nativeExternalDropListener = (ev: Event) => handleNativeExternalDrop(ev);
@@ -519,7 +536,8 @@
   async function handleExternalDropPaths(
     paths: string[],
     position: { x: number; y: number },
-    targetEl: Element | null
+    targetEl: Element | null,
+    dropSeq = ++externalDropSeq
   ) {
     if (!boot || paths.length === 0) return;
     const target = dropTargetFromElement(targetEl, position);
@@ -571,7 +589,7 @@
         snapTargets: collectDropSnapTargets(boot.project, playheadFrame, fps),
         snapEnabled: boot.view_state.snap_enabled,
         snapToleranceFrames: boot.view_state.snap_tolerance_frames,
-        newClipIdSuffix: Date.now().toString(36),
+        newClipIdSuffix: `${Date.now().toString(36)}_${dropSeq}`,
       });
       skipped = plan.skipped.map((s) => ({ name: s.name, path: s.path, reason: s.reason }));
       for (const intent of plan.placements) {
@@ -2089,7 +2107,7 @@
           onSourceRangeChange={(range) => (sourceRangeFrames = range)}
           onCommand={runCommand}
           onSoundAlign={(ids) => void openSoundAlign(ids)}
-          onImportPaths={(paths) => void handleExternalDropPaths(paths, { x: 0, y: 0 }, null)}
+          onImportPaths={(paths) => enqueueExternalDrop(paths, { x: 0, y: 0 }, null)}
           onImportDialog={() => void handleImportDialog()}
           proxyStatuses={proxyStatusMap}
           {isPlaying}

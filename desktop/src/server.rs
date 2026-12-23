@@ -5,7 +5,8 @@ use crate::platform_drag_drop::ExternalDropPayload;
 use crate::preview_surface::{PreviewSurface, last_rgba_source_label};
 use crate::project_host::{
     ImportedMediaReject, PreRenderStatusDto, PreviewBranchSlot, ProjectHost, ReopenReportDto,
-    asset_has_audio_for_waveform, ensure_asset_waveform, resolve_asset_abs_path,
+    asset_has_audio_for_waveform, compute_pre_render_status, ensure_asset_waveform,
+    resolve_asset_abs_path,
 };
 use crate::range_host::{
     RangeClipboardClip, RangeEditReq, RangeEditResult, RangeEffectAssignment, RangeExportInfo,
@@ -13,7 +14,8 @@ use crate::range_host::{
 };
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
-    VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_wav,
+    VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_pcm,
+    resolve_preview_audio_wav,
 };
 use crate::review_host::{
     ApplyReviewRequest, BundleDecisionRequest, LoadPackRequest, PreviewDiffRequest,
@@ -338,7 +340,8 @@ fn proxy_preset_tag(preset: &str) -> String {
 }
 
 fn proxy_stem(asset: &MediaAsset, preset: &str) -> String {
-    let prefix: String = asset.content_sha256.chars().take(16).collect();
+    let normalized = montacut_ir::normalize_content_hash(&asset.content_sha256);
+    let prefix: String = normalized.chars().take(16).collect();
     format!("{}_{}{}", asset.asset_id, prefix, proxy_preset_tag(preset))
 }
 
@@ -357,7 +360,8 @@ fn proxy_is_ready(cache_root: &Path, asset: &MediaAsset, preset: &str) -> bool {
         return false;
     };
     if sidecar.asset_id != asset.asset_id
-        || sidecar.source_sha256 != asset.content_sha256
+        || montacut_ir::normalize_content_hash(&sidecar.source_sha256)
+            != montacut_ir::normalize_content_hash(&asset.content_sha256)
         || sidecar.preset.as_deref() != Some(preset)
     {
         return false;
@@ -899,6 +903,25 @@ fn run_proxy_job(
     state.proxy_manager.wake();
 }
 
+/// Periodic autosave: every 30s while dirty, materialize a durable generation
+/// snapshot in addition to the per-edit op_log fsync. Weak reference stops the
+/// worker automatically when the state is dropped.
+fn start_autosave_worker(state: &Arc<ServerState>) {
+    let weak = Arc::downgrade(state);
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(30));
+        let Some(state) = weak.upgrade() else {
+            break;
+        };
+        if let Ok(mut host) = state.host.lock()
+            && host.store.is_some()
+            && host.is_dirty()
+        {
+            let _ = host.save_generation();
+        }
+    });
+}
+
 fn start_proxy_worker(state: &Arc<ServerState>) {
     let weak: Weak<ServerState> = Arc::downgrade(state);
     std::thread::spawn(move || loop {
@@ -925,8 +948,12 @@ fn start_proxy_worker(state: &Arc<ServerState>) {
             )
         };
         let playing = state.playback_running.load(Ordering::Acquire);
-        let idle_ms = (state.start_instant.elapsed().as_millis() as u64)
-            .saturating_sub(state.last_activity_ms.load(Ordering::Acquire));
+        let elapsed_ms = state.start_instant.elapsed().as_millis() as u64;
+        let idle_ms = elapsed_ms.saturating_sub(state.last_activity_ms.load(Ordering::Acquire));
+        let edit_idle_ms =
+            elapsed_ms.saturating_sub(state.last_edit_activity_ms.load(Ordering::Acquire));
+        let scrub_idle_ms =
+            elapsed_ms.saturating_sub(state.last_scrub_activity_ms.load(Ordering::Acquire));
 
         // Reconcile statuses with on-disk proxies for the active preset/cache root.
         let video_assets: Vec<MediaAsset> = project
@@ -1018,7 +1045,14 @@ fn start_proxy_worker(state: &Arc<ServerState>) {
             }
             _ => {
                 if playing {
+                    // Keep one gentle background proxy worker during playback so
+                    // upcoming scrubs/seeks have proxies without stealing frames.
                     1
+                } else if edit_idle_ms < 800 || scrub_idle_ms < 500 {
+                    // Pause new background proxy jobs while the user is actively
+                    // editing or scrubbing so ffmpeg proxy work does not contend
+                    // with interactive latency.
+                    0
                 } else {
                     idle_workers
                 }
@@ -1125,6 +1159,29 @@ fn start_proxy_worker(state: &Arc<ServerState>) {
     });
 }
 
+#[derive(Default)]
+pub struct AudioPreviewLoaded {
+    signature: Option<(String, i64, i64, u64)>,
+    source: Option<PathBuf>,
+}
+
+fn audio_preview_signature(project: &Project) -> (String, i64, i64, u64) {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for a in &project.assets {
+        a.asset_id.hash(&mut h);
+        a.rel_path.hash(&mut h);
+        a.content_sha256.hash(&mut h);
+        a.media_kind.as_str().hash(&mut h);
+    }
+    (
+        project.project_id.clone(),
+        project.current_rev,
+        project.audit_seq,
+        h.finish(),
+    )
+}
+
 pub struct ServerState {
     pub config: HostRuntimeConfig,
     pub manifest: Option<PlaybackManifest>,
@@ -1133,6 +1190,10 @@ pub struct ServerState {
     pub preview_info_cache: Mutex<HashMap<String, AssetPreviewInfoResp>>,
     pub compositor: Arc<CompositorContext>,
     pub audio_player: Arc<AudioPlayer>,
+    pub audio_preview_source: Mutex<AudioPreviewLoaded>,
+    pub audio_refresh_epoch: AtomicU64,
+    pub audio_refresh_done: AtomicU64,
+    pub audio_refresh_running: AtomicBool,
     pub detached_surface: Arc<Mutex<Option<Box<dyn PreviewSurface>>>>,
     /// Active preview surface mode: "embedded" (in-app) or "detached" (separate Metal window).
     pub preview_mode: Mutex<String>,
@@ -1151,6 +1212,8 @@ pub struct ServerState {
     pub detached_tx: broadcast::Sender<String>,
     pub start_instant: Instant,
     pub last_activity_ms: Arc<AtomicU64>,
+    pub last_edit_activity_ms: Arc<AtomicU64>,
+    pub last_scrub_activity_ms: Arc<AtomicU64>,
     pub render_job: Arc<Mutex<RenderJobState>>,
     pub proxy_manager: Arc<ProxyManager>,
 }
@@ -1183,23 +1246,140 @@ fn collect_extra_proxy_roots(
 
 fn swap_audio_player_for_project(
     audio_player: &AudioPlayer,
+    loaded_source: &Mutex<AudioPreviewLoaded>,
     project: &Project,
     media_root: Option<&Path>,
     cache_dir: &Path,
 ) {
-    if let Some(wp) = resolve_preview_audio_wav(project, media_root, cache_dir)
-        && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
+    let signature = audio_preview_signature(project);
+    if let Ok(guard) = loaded_source.lock()
+        && guard.signature.as_ref() == Some(&signature)
     {
-        audio_player.replace_pcm(sr, Arc::new(pcm));
+        return;
+    }
+    let pcm = resolve_preview_audio_pcm(project, media_root, cache_dir);
+    let Ok(mut guard) = loaded_source.lock() else {
+        return;
+    };
+    if guard.signature.as_ref() == Some(&signature) {
+        return;
+    }
+    if let Some((sr, pcm)) = pcm {
+        audio_player.replace_pcm(sr, pcm);
+        guard.source = None;
     } else {
         audio_player.replace_pcm(48_000, Arc::new(vec![0.0_f32; 48_000 * 2]));
+        guard.source = None;
     }
+    guard.signature = Some(signature);
+}
+
+fn refresh_audio_for_state(state: &ServerState) {
+    let (project, media_root) = match state.host.lock() {
+        Ok(host) => (
+            host.session.project().clone(),
+            host.media_root.clone(),
+        ),
+        Err(_) => return,
+    };
+    swap_audio_player_for_project(
+        &state.audio_player,
+        &state.audio_preview_source,
+        &project,
+        media_root.as_deref(),
+        &state.config.cache_dir,
+    );
+}
+
+/// A transition-free split preserves the exact preview audio waveform, so when
+/// the loaded PCM still matches the pre-split project we can advance the audio
+/// signature without recomputing the mix (keeps post-split playback start fast).
+fn advance_audio_preview_signature(
+    state: &ServerState,
+    before: &(String, i64, i64, u64),
+    after_project: &Project,
+) {
+    if let Ok(mut guard) = state.audio_preview_source.lock()
+        && guard.signature.as_ref() == Some(before)
+    {
+        guard.signature = Some(audio_preview_signature(after_project));
+    }
+}
+
+fn project_has_no_transitions(project: &Project) -> bool {
+    project.timeline.clips.iter().all(|c| {
+        c.transition_in.is_none() && c.transition_out.is_none()
+    })
+}
+
+/// Coalesces preview-audio refreshes after edits so rapid edits never run the
+/// mix synchronously on the HTTP response path. Playback start always performs
+/// a synchronous refresh before the audio clock starts.
+fn schedule_audio_refresh(state: &Arc<ServerState>) {
+    state.audio_refresh_epoch.fetch_add(1, Ordering::AcqRel);
+    if state
+        .audio_refresh_running
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
+    let state = Arc::clone(state);
+    std::thread::spawn(move || loop {
+        // Debounce rapid edits so background preview-audio mixing never competes
+        // continuously with interactive editing.
+        let mut target;
+        loop {
+            target = state.audio_refresh_epoch.load(Ordering::Acquire);
+            std::thread::sleep(Duration::from_millis(500));
+            if state.audio_refresh_epoch.load(Ordering::Acquire) == target {
+                break;
+            }
+        }
+        refresh_audio_for_state(&state);
+        state.audio_refresh_done.store(target, Ordering::Release);
+        state.audio_refresh_running.store(false, Ordering::Release);
+        if state.audio_refresh_epoch.load(Ordering::Acquire) == target {
+            break;
+        }
+        if state
+            .audio_refresh_running
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            break;
+        }
+    });
 }
 
 impl ServerState {
     pub fn touch_activity(&self) {
         let now_ms = self.start_instant.elapsed().as_millis() as u64;
         self.last_activity_ms.store(now_ms, Ordering::Release);
+    }
+
+    pub fn touch_edit_activity(&self) {
+        let now_ms = self.start_instant.elapsed().as_millis() as u64;
+        self.last_edit_activity_ms.store(now_ms, Ordering::Release);
+    }
+
+    pub fn touch_scrub_activity(&self) {
+        let now_ms = self.start_instant.elapsed().as_millis() as u64;
+        self.last_scrub_activity_ms.store(now_ms, Ordering::Release);
+    }
+
+    pub fn clear_transient_caches(&self) {
+        if let Ok(mut cache) = self.playback_frame_cache.lock() {
+            cache.clear();
+        }
+        if let Ok(mut cache) = self.preview_info_cache.lock() {
+            cache.clear();
+        }
+        if let Ok(mut cache) = self.waveform_cache.lock() {
+            cache.clear();
+        }
+        self.compositor.decoders.clear_frame_cache();
+        self.compositor.decoders.close_pipes();
     }
 
     pub fn extra_proxy_roots(
@@ -1331,17 +1511,21 @@ impl ServerState {
             &extra_roots,
         );
 
-        let audio_player = if let Some(wp) = resolve_preview_audio_wav(
+        let initial_audio_signature = audio_preview_signature(host.session.project());
+        let mut initial_audio_source: Option<PathBuf> = None;
+        let audio_player = if let Some((sr, pcm)) = resolve_preview_audio_pcm(
             host.session.project(),
             host.media_root.as_deref(),
             &config.cache_dir,
-        ) && let Ok((sr, pcm)) = load_wav_pcm_f32_stereo(&wp)
-        {
-            Arc::new(AudioPlayer::new(sr, Arc::new(pcm)))
+        ) {
+            let _ = resolve_preview_audio_wav; // keep legacy WAV path referenced for tests/tools
+            initial_audio_source = None;
+            Arc::new(AudioPlayer::new(sr, pcm))
         } else if let (Some(mdir), Some(m)) = (&config.manifest_dir, &manifest) {
             let wav_path = mdir.join(&m.master_wav_60s_rel_path);
             if wav_path.exists() {
                 let (sr, pcm) = load_wav_pcm_f32_stereo(&wav_path)?;
+                initial_audio_source = Some(wav_path);
                 Arc::new(AudioPlayer::new(sr, Arc::new(pcm)))
             } else {
                 Arc::new(AudioPlayer::silent_default())
@@ -1363,6 +1547,13 @@ impl ServerState {
             preview_info_cache: Mutex::new(HashMap::new()),
             compositor,
             audio_player,
+            audio_preview_source: Mutex::new(AudioPreviewLoaded {
+                signature: Some(initial_audio_signature),
+                source: initial_audio_source,
+            }),
+            audio_refresh_epoch: AtomicU64::new(0),
+            audio_refresh_done: AtomicU64::new(0),
+            audio_refresh_running: AtomicBool::new(false),
             detached_surface,
             preview_mode: Mutex::new(initial_mode),
             detached_visible: AtomicBool::new(initial_detached),
@@ -1382,10 +1573,13 @@ impl ServerState {
             detached_tx,
             start_instant: Instant::now(),
             last_activity_ms: Arc::new(AtomicU64::new(0)),
+            last_edit_activity_ms: Arc::new(AtomicU64::new(0)),
+            last_scrub_activity_ms: Arc::new(AtomicU64::new(0)),
             render_job: Arc::new(Mutex::new(RenderJobState::default())),
             proxy_manager: Arc::new(ProxyManager::new(initial_proxy_settings)),
         });
         start_proxy_worker(&state);
+        start_autosave_worker(&state);
         Ok(state)
     }
 
@@ -1561,8 +1755,17 @@ pub fn content_type_for_path(path: &Path) -> &'static str {
     }
 }
 
+include!(concat!(env!("OUT_DIR"), "/embedded_web.rs"));
+
+fn embedded_web_file(rel: &str) -> Option<&'static [u8]> {
+    EMBEDDED_WEB
+        .iter()
+        .find(|(name, _)| *name == rel)
+        .map(|(_, bytes)| *bytes)
+}
+
 async fn serve_index(State(state): State<Arc<ServerState>>) -> Response {
-    serve_static_file(&state.config.dist_dir.join("index.html"))
+    serve_static_file(&state.config.dist_dir.join("index.html"), "index.html")
 }
 
 async fn serve_dist_asset(
@@ -1573,12 +1776,16 @@ async fn serve_dist_asset(
     if !is_safe_relative_path(clean) {
         return (StatusCode::BAD_REQUEST, "invalid path").into_response();
     }
-    serve_static_file(&state.config.dist_dir.join("assets").join(clean))
+    let rel = format!("assets/{clean}");
+    serve_static_file(&state.config.dist_dir.join("assets").join(clean), &rel)
 }
 
-fn serve_static_file(path: &Path) -> Response {
-    match fs::read(path) {
-        Ok(bytes) => {
+fn serve_static_file(path: &Path, embedded_rel: &str) -> Response {
+    let bytes = fs::read(path)
+        .ok()
+        .or_else(|| embedded_web_file(embedded_rel).map(|b| b.to_vec()));
+    match bytes {
+        Some(bytes) => {
             let mut headers = HeaderMap::new();
             headers.insert(
                 header::CONTENT_TYPE,
@@ -1590,7 +1797,7 @@ fn serve_static_file(path: &Path) -> Response {
             );
             (StatusCode::OK, headers, bytes).into_response()
         }
-        Err(_) => (StatusCode::NOT_FOUND, format!("missing {}", path.display())).into_response(),
+        None => (StatusCode::NOT_FOUND, format!("missing {}", path.display())).into_response(),
     }
 }
 
@@ -1738,7 +1945,7 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
     let view_state = host.session.view_state().clone();
     let hashes = host
         .session
-        .four_state_hashes()
+        .four_state_hashes_cached()
         .map_err(|e| e.to_string())?;
     let canvas = project_canvas(&project);
     let fps_float = fps_to_f64(project.timeline.sequence.fps);
@@ -1836,10 +2043,12 @@ async fn api_project_open(
         );
         swap_audio_player_for_project(
             &state.audio_player,
+            &state.audio_preview_source,
             host.session.project(),
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.clear_transient_caches();
         state.proxy_manager.on_settings_changed();
         state.proxy_manager.wake();
     }
@@ -1923,10 +2132,12 @@ async fn api_load_specimen(
         );
         swap_audio_player_for_project(
             &state.audio_player,
+            &state.audio_preview_source,
             host.session.project(),
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
+        state.clear_transient_caches();
         state.proxy_manager.on_settings_changed();
         state.proxy_manager.wake();
     }
@@ -1970,6 +2181,7 @@ async fn api_range_edit(
     Json(req): Json<RangeEditReq>,
 ) -> Result<Json<RangeEditHttpResp>, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let mut host = state
         .host
         .lock()
@@ -1979,6 +2191,7 @@ async fn api_range_edit(
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
+            &state.audio_preview_source,
             host.session.project(),
             host.media_root.as_deref(),
             &state.config.cache_dir,
@@ -1986,9 +2199,10 @@ async fn api_range_edit(
         state.proxy_manager.on_settings_changed();
         state.proxy_manager.wake();
     }
+    schedule_audio_refresh(&state);
     let hashes = host
         .session
-        .four_state_hashes()
+        .four_state_hashes_cached()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(Json(RangeEditHttpResp {
         ok: true,
@@ -2078,18 +2292,36 @@ fn build_state_snapshot_resp(
     outcome: CommandOutcome,
     engine_core_ms: f64,
 ) -> Result<EditOutcomeResp, String> {
+    // Hashes and the pre-render gate are independent read-only passes over the
+    // committed project; run them in parallel to keep edit responses responsive
+    // on large timelines.
+    let (hashes_res, pre_render_gate) = std::thread::scope(|scope| {
+        let hashes_handle = scope.spawn(|| host.session.four_state_hashes_cached());
+        let gate_handle = scope.spawn(|| {
+            compute_pre_render_status(host.session.project(), host.media_root.as_deref())
+        });
+        (
+            hashes_handle.join().unwrap_or_else(|_| {
+                Err(montacut_core::command::CoreError::InvalidOperation(
+                    "hash worker panicked".into(),
+                ))
+            }),
+            gate_handle.join().unwrap_or_else(|_| PreRenderStatusDto {
+                ok: false,
+                diagnostics: Vec::new(),
+                note: "pre-render worker panicked".into(),
+            }),
+        )
+    });
     Ok(EditOutcomeResp {
         outcome,
         project: host.session.project().clone(),
         view_state: host.session.view_state().clone(),
-        hashes: host
-            .session
-            .four_state_hashes()
-            .map_err(|e| e.to_string())?,
+        hashes: hashes_res.map_err(|e| e.to_string())?,
         dirty: host.is_dirty(),
         can_undo: !host.session.undo_stack().is_empty(),
         can_redo: !host.session.redo_stack().is_empty(),
-        pre_render_gate: host.pre_render_status(),
+        pre_render_gate,
         engine_core_ms,
     })
 }
@@ -2099,6 +2331,7 @@ async fn api_session_edit(
     Json(cmd): Json<ManualCommand>,
 ) -> Result<Response, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let t0 = Instant::now();
     let trace = std::env::var_os("MONTACUT_TRACE_EDIT").is_some();
     let mut host = state
@@ -2112,6 +2345,7 @@ async fn api_session_edit(
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
+            &state.audio_preview_source,
             host.session.project(),
             host.media_root.as_deref(),
             &state.config.cache_dir,
@@ -2119,6 +2353,7 @@ async fn api_session_edit(
         state.proxy_manager.on_settings_changed();
         state.proxy_manager.wake();
     }
+    schedule_audio_refresh(&state);
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
     let t_commit = elapsed_ms;
     let resp = build_state_snapshot_resp(&host, outcome, elapsed_ms)
@@ -2138,14 +2373,23 @@ async fn api_session_keyboard(
     Json(intent): Json<KeyboardIntent>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let t0 = Instant::now();
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let before_sig = audio_preview_signature(host.session.project());
+    let plain_split = matches!(intent, KeyboardIntent::SplitAtPlayhead { .. })
+        && project_has_no_transitions(host.session.project());
     let outcome = host
         .commit_keyboard(intent)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if plain_split && matches!(outcome, CommandOutcome::Committed { .. }) {
+        advance_audio_preview_signature(&state, &before_sig, host.session.project());
+    } else if matches!(outcome, CommandOutcome::Committed { .. }) {
+        schedule_audio_refresh(&state);
+    }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
     build_state_snapshot_resp(&host, outcome, elapsed_ms)
         .map(Json)
@@ -2157,14 +2401,23 @@ async fn api_session_pointer(
     Json(intent): Json<PointerIntent>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let t0 = Instant::now();
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let before_sig = audio_preview_signature(host.session.project());
+    let plain_split = matches!(intent, PointerIntent::RazorClick { .. })
+        && project_has_no_transitions(host.session.project());
     let outcome = host
         .commit_pointer(intent)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if plain_split && matches!(outcome, CommandOutcome::Committed { .. }) {
+        advance_audio_preview_signature(&state, &before_sig, host.session.project());
+    } else if matches!(outcome, CommandOutcome::Committed { .. }) {
+        schedule_audio_refresh(&state);
+    }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
     build_state_snapshot_resp(&host, outcome, elapsed_ms)
         .map(Json)
@@ -2187,6 +2440,7 @@ async fn api_session_undo(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Response, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let trace = std::env::var_os("MONTACUT_TRACE_EDIT").is_some();
     let t0 = Instant::now();
     let mut host = state
@@ -2200,19 +2454,21 @@ async fn api_session_undo(
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
+            &state.audio_preview_source,
             host.session.project(),
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
         state.proxy_manager.wake();
     }
+    schedule_audio_refresh(&state);
     let out = UndoRedoResp {
         changed: res.is_some(),
         project: host.session.project().clone(),
         view_state: host.session.view_state().clone(),
         hashes: host
             .session
-            .four_state_hashes()
+            .four_state_hashes_cached()
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         dirty: host.is_dirty(),
         can_undo: !host.session.undo_stack().is_empty(),
@@ -2233,6 +2489,7 @@ async fn api_session_redo(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Response, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let trace = std::env::var_os("MONTACUT_TRACE_EDIT").is_some();
     let t0 = Instant::now();
     let mut host = state
@@ -2246,19 +2503,21 @@ async fn api_session_redo(
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
+            &state.audio_preview_source,
             host.session.project(),
             host.media_root.as_deref(),
             &state.config.cache_dir,
         );
         state.proxy_manager.wake();
     }
+    schedule_audio_refresh(&state);
     let out = UndoRedoResp {
         changed: res.is_some(),
         project: host.session.project().clone(),
         view_state: host.session.view_state().clone(),
         hashes: host
             .session
-            .four_state_hashes()
+            .four_state_hashes_cached()
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         dirty: host.is_dirty(),
         can_undo: !host.session.undo_stack().is_empty(),
@@ -2321,6 +2580,7 @@ async fn api_relink(
     Json(req): Json<RelinkReq>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let mut host = state
         .host
         .lock()
@@ -2333,6 +2593,7 @@ async fn api_relink(
     let report = host
         .relink_asset_with_policy(&req.asset_id, &req.candidate_rel_path, req.dry_run, policy)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    schedule_audio_refresh(&state);
     Ok(Json(serde_json::json!({
         "report": report,
         "project": host.session.project(),
@@ -2423,6 +2684,7 @@ async fn import_media_paths_response_with_hints(
     role_hints: &HashMap<String, montacut_ir::model::AssetRole>,
 ) -> Result<Json<MediaImportResp>, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_edit_activity();
     let trace = std::env::var_os("MONTACUT_TRACE_IMPORT").is_some();
     let t0 = Instant::now();
     let mut host = state
@@ -2443,7 +2705,7 @@ async fn import_media_paths_response_with_hints(
     let t_register = t0.elapsed();
     let hashes = host
         .session
-        .four_state_hashes()
+        .four_state_hashes_cached()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let t_hashes = t0.elapsed();
     let media_root = host.media_root.clone();
@@ -2473,6 +2735,7 @@ async fn import_media_paths_response_with_hints(
             t_resp.as_secs_f64() * 1000.0,
         );
     }
+    schedule_audio_refresh(&state);
     state.proxy_manager.notify_imported(&assets_for_bg);
     if let Some(root) = media_root {
         let cache_dir = state.config.cache_dir.clone();
@@ -2633,6 +2896,12 @@ async fn api_waveform(
             flat_vec.push(b.max);
         }
         if let Ok(mut g) = state.waveform_cache.lock() {
+            const WAVEFORM_CACHE_MAX_ENTRIES: usize = 128;
+            if g.len() >= WAVEFORM_CACHE_MAX_ENTRIES && !g.contains_key(&cache_key)
+                && let Some(oldest) = g.keys().next().cloned()
+            {
+                g.remove(&oldest);
+            }
             g.insert(cache_key, flat_vec.clone());
         }
         flat_vec
@@ -3004,6 +3273,12 @@ async fn api_media_preview_info(
     let thumbnail_cached = preview_thumbnail_cache_path(&state, &asset).is_file();
     let resp = build_asset_preview_info(&asset, &probe, seq_fps, thumbnail_cached);
     if let Ok(mut g) = state.preview_info_cache.lock() {
+        const PREVIEW_INFO_CACHE_MAX_ENTRIES: usize = 256;
+        if g.len() >= PREVIEW_INFO_CACHE_MAX_ENTRIES && !g.contains_key(&cache_key)
+            && let Some(oldest) = g.keys().next().cloned()
+        {
+            g.remove(&oldest);
+        }
         g.insert(cache_key, resp.clone());
     }
     Ok(Json(resp))
@@ -3393,6 +3668,7 @@ async fn api_detached_present_frame(
     Json(req): Json<PresentFrameReq>,
 ) -> Result<Json<PresentFrameResp>, (StatusCode, String)> {
     state.touch_activity();
+    state.touch_scrub_activity();
     if let Some(ep) = req.epoch {
         let prev = state.latest_scrub_epoch.fetch_max(ep, Ordering::AcqRel);
         if ep < prev {
@@ -3818,6 +4094,13 @@ async fn api_detached_playback(
             .host
             .lock()
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        swap_audio_player_for_project(
+            &state.audio_player,
+            &state.audio_preview_source,
+            host.session.project(),
+            host.media_root.as_deref(),
+            &state.config.cache_dir,
+        );
         let sf = req
             .start_frame
             .unwrap_or_else(|| host.session.view_state().playhead.num);
@@ -4399,10 +4682,12 @@ async fn api_project_reopen_store(
     );
     swap_audio_player_for_project(
         &state.audio_player,
+        &state.audio_preview_source,
         host.session.project(),
         host.media_root.as_deref(),
         &state.config.cache_dir,
     );
+    state.clear_transient_caches();
     Ok(Json(rep))
 }
 
@@ -5157,6 +5442,7 @@ async fn api_shorts_transform(
             transform: req.transform,
         })
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    schedule_audio_refresh(&state);
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
     build_state_snapshot_resp(&host, outcome, elapsed_ms)
         .map(Json)
@@ -5193,6 +5479,7 @@ async fn api_shorts_audio_mix(
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     swap_audio_player_for_project(
         &state.audio_player,
+        &state.audio_preview_source,
         host.session.project(),
         host.media_root.as_deref(),
         &state.config.cache_dir,
@@ -5527,7 +5814,7 @@ async fn api_review_apply(
 
     let hashes = host
         .session
-        .four_state_hashes()
+        .four_state_hashes_cached()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let rev = host.session.project().current_rev;
     let audit_seq = host.session.project().audit_seq;

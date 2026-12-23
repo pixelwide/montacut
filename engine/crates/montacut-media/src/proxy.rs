@@ -89,7 +89,8 @@ pub struct WaveformIndex {
 }
 
 fn cache_stem(asset: &MediaAsset) -> String {
-    let prefix: String = asset.content_sha256.chars().take(16).collect();
+    let normalized = montacut_ir::normalize_content_hash(&asset.content_sha256);
+    let prefix: String = normalized.chars().take(16).collect();
     format!("{}_{}", asset.asset_id, prefix)
 }
 
@@ -174,7 +175,8 @@ pub fn generate_proxy_with_options_and_progress(
         if let Ok(bytes) = fs::read(&sidecar_path) {
             if let Ok(sidecar) = serde_json::from_slice::<ProxyMapSidecar>(&bytes) {
                 if sidecar.asset_id == asset.asset_id
-                    && sidecar.source_sha256 == asset.content_sha256
+                    && montacut_ir::normalize_content_hash(&sidecar.source_sha256)
+                    == montacut_ir::normalize_content_hash(&asset.content_sha256)
                     && sidecar.fps == target_fps
                     && sidecar.preset == expected_preset
                     && (preset != "default" || sidecar.width.max(sidecar.height) <= PROXY_MAX_LONG_EDGE)
@@ -464,7 +466,8 @@ pub fn generate_waveform(
         if let Ok(bytes) = fs::read(&idx_path) {
             if let Ok(idx) = serde_json::from_slice::<WaveformIndex>(&bytes) {
                 if idx.asset_id == asset.asset_id
-                    && idx.source_sha256 == asset.content_sha256
+                    && montacut_ir::normalize_content_hash(&idx.source_sha256)
+                    == montacut_ir::normalize_content_hash(&asset.content_sha256)
                     && hash_file_streaming(&wf_path).ok().as_deref()
                         == Some(idx.wfpeaks_sha256.as_str())
                 {
