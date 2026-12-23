@@ -1,3 +1,103 @@
+# 몬타컷 겹친 클립 미리보기 동시재생(PIP) 제거 보고서 (사장님 2026-12-24 05:12 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-no-pip-overlap` (브랜치 `feat/monta-no-pip-overlap`)
+- 기준 main: `cc6fd77` (`00c7d4b` 이후 최신 main, MV 원본 수정 없음·복사본/읽기 전용 소재만 사용)
+- 구현 커밋: `c31fcf6` (`perf: show only topmost clip in overlap preview and export`)
+- 최종 바이너리: `~/monta-target-no-pip/release/montacut_desktop` SHA-256 `ff6e036fc1288b82f76c74f1c9973a68232ae5cf8eb267f40ffdf7d2e4e28499`
+- 비교 기준 바이너리(main `cc6fd77`, Rust 변경 없음): `~/monta-target-00c/release/montacut_desktop` SHA-256 `de895605e1cc971c557d21051b2b4ea4b88144388362beb80ec5616aa274d8ad`
+- 웹 빌드: `dist/web/index.html` SHA-256 `385370ec4b709b4e5f1a8243221dfcd97fb0fd7b5350d4183d059ad661b18093` (UI 변경 없음, Rust 임베드 자산 동기화 포함)
+- 증거: `evidence/no-pip-overlap/**` (전후 스크린샷·프리뷰 프레임·MP4 출력 검증·실측 JSON·테스트/빌드 로그·재현 스크립트)
+
+## 1. 요구와 동작
+
+- 사장님 지시: "클립 중복되었을 때 미리보기에서 작게 동시 재생하는데 동시재생할 필요없어"
+- 전(`cc6fd77`): 겹친 구간에서 최상위 V1 클립을 전체 화면으로 두고, 아래 오버레이 트랙 클립들을 작은 PIP(1개는 우상단 1/4, 2개 이상은 2열 그리드)로 동시 디코드·합성했다.
+- 후(`c31fcf6`): 겹친 구간은 **최상위(타임라인 최상단, `track.order` 최소) 활성 비디오/이미지 클립 1개만 전체 화면**으로 재생한다. 아래 클립은 디코드·합성·컷 프리워밍 대상에서 제외한다.
+- 최상위 클립이 비활성/없는 구간에서는 기존처럼 그 아래 트랙의 활성 클립이 전체 화면으로 보인다. 화면 2분할 기능(P2 보류)과는 별개이며 UI·레이아웃 변경은 없다.
+
+## 2. 수정 내용
+
+- `desktop/src/decoder.rs`
+  - `active_visual_clips()` 정렬을 트랙 `order` 우선(최상단 → 아래)으로 변경하고, `active_visual_clip()`으로 최상위 1개만 선택.
+  - `render_timeline_frame()`은 최상위 클립 1개만 디코드해 `composite_canvas_frame(..., None, ...)`로 전체 화면 합성. 아래 트랙 디코드·병렬 디코드·오버레이 배열 합성 제거.
+  - `timeline_frame_decode_targets()`도 최상위 클립 1개만 반환해 컷 프리워밍이 아래 클립 파이프를 열지 않는다.
+  - 단위 테스트 `overlapping_preview_renders_only_topmost_track_without_pip` 추가(빨강 상단이 PIP 없이 전체 화면, 상단 비활성 시 파랑 하단이 전체 화면, 디코드 타깃 1개).
+- `desktop/src/overlay.rs`
+  - `composite_canvas_frame_layers()`에서 오버레이 PIP 그리기 제거(하위 호환 시그니처 유지, 오버레이는 캔버스에 그리지 않음).
+  - 단위 테스트 `composite_canvas_frame_layers_does_not_draw_overlay_pip` 추가.
+- `engine/crates/montacut-media/src/recipe.rs`
+  - MP4 렌더 플랜 `build_render_plan()`의 비디오 세그먼트를 프레임별 최상위 트랙 클립만 남기도록 변경. 상위 클립에 가려진 아래 클립 구간은 제외하고, 상위 클립이 끝난 뒤 드러나는 아래 클립 구간은 타임라인/소스 오프셋을 비례 보정해 분할한다.
+  - 기존에는 겹친 모든 트랙 세그먼트를 시작시각·클립ID 순으로 concat해 미리보기와 다른 순서/길이로 출력되던 문제를 미리보기와 동일한 최상위 클립 기준으로 맞췄다. 오디오 믹스는 기존과 동일하게 유지한다.
+- `engine/crates/montacut-media/tests/clip_disable_export.rs`
+  - 통합 테스트 `overlapping_lower_clip_is_hidden_behind_topmost_in_plan_and_mp4` 추가: 플랜 세그먼트 `[0,60)` 상단 + `[60,90)` 하단(소스 `[60,90)`) 확인, MP4 10f 상단 빨강 전체 화면(우상단 코너 PIP 없음), 75f 하단 파랑 노출 확인.
+
+## 3. 5·7트랙 겹침 재생 전후 실측 (동일 시편·동일 조건)
+
+- 시편: `scripts/overlap-perf/generate_project.mjs`로 생성한 5/7 비디오 트랙 겹침 프로젝트(`evidence/no-pip-overlap/project-{5,7}.json`), 23,400f 타임라인, 30f~630f(600f, 20초) 재생, 1배속, 프록시 OFF(자동 생성 off·manual, 캐시 비움), detached headless 서버 실측.
+- 원시 결과: `before-{5,7}-600f.json`, `after-{5,7}-600f.json` / 재현: `scripts/overlap-perf/measure.mjs`
+
+| 트랙 | 지표 | 전(`cc6fd77`) | 후(`c31fcf6`) | 변화 |
+|---|---|---:|---:|---|
+| 5트랙 | 드롭률(드롭 프레임) | 0.508% (3) | **0% (0)** | 드롭 제거 |
+| 5트랙 | render p50 / p95 | 4.794 / 9.154ms | **1.283 / 3.264ms** | p95 -64.3% |
+| 5트랙 | decode p95 | 0.034ms | **0.023ms** | -32.4% |
+| 5트랙 | 실시간 속도비 | 0.945 | **0.964** | 개선 |
+| 7트랙 | 드롭률(드롭 프레임) | 0.338% (2) | **0% (0)** | 드롭 제거 |
+| 7트랙 | render p50 / p95 | 3.503 / 8.692ms | **1.372 / 3.529ms** | p95 -59.4% |
+| 7트랙 | decode p95 | 0.060ms | **0.022ms** | -63.3% |
+| 7트랙 | 실시간 속도비 | 0.934 | **0.969** | 개선 |
+
+- 300f(10초) 3회 반복(`before-{5,7}[-r2/-r3].json`, `after-{5,7}[-r2/-r3].json`)에서도 render p95가 5트랙 8.761~9.194ms → 2.795~3.154ms, 7트랙 7.455~7.971ms → 3.213~3.584ms로 일관되게 감소했다. 300f 드롭은 전 5/7트랙 3회 모두 0%, 후 7트랙 3회 모두 0%, 후 5트랙은 1회 0.344%(단발 1틱)였다. 600f 장주행에서 전 구간 드롭이 후 0%로 사라졌고 100ms 초과 정지·오디오 언더런은 전후 모두 0회였다.
+- 프리뷰 단일 프레임 콜드 디코드(`after-preview.json`/`before-preview.json`의 `/api/detached/present_frame`): 7트랙 30f 기준 전 606.8ms → 후 **26.3ms**, 0f 기준 전 201.0ms → 후 **18.6ms**. 전에는 7트랙을 모두 디코드·합성했지만 후에는 최상위 1개만 디코드한다.
+
+## 4. MP4 출력 = 미리보기 검증
+
+- 합성 2트랙 겹침 시편(상단 빨강 60f `[0,60)`, 하단 파랑 90f `[0,90)`, 320×180 30fps)을 실제 headless 서버 `/api/render/local`(sw-bitexact, veryfast)로 렌더해 검증했다(`verify-export.mjs`, `export-verify.json`).
+- 10f(겹침 구간): MP4·미리보기 모두 상단 빨강 전체 화면(평균 RGB MP4 `[236,57,36]`, 미리보기 `[219,57,43]`, 최대 채널차 17), PIP 코너 없음.
+- 75f(상단 종료 후): MP4·미리보기 모두 하단 파랑이 소스 60f 오프셋부터 노출(평균 RGB MP4 `[24,66,228]`, 미리보기 `[43,74,223]`, 최대 채널차 19).
+- 증거 프레임: `after-export-frame10.png`, `after-export-frame75.png`, `after-export-preview-frame10.png`, `after-export-preview-frame75.png`. Rust 통합 테스트도 동일 동작을 PASS로 검증했다.
+
+## 5. 전후 스크린샷 증거 (`evidence/no-pip-overlap/`)
+
+- 프리뷰 전체 해상도(1920×1080) 7트랙 30f 프레임:
+  - 전: `before-preview-frame30.png` (최상위 V1 전체 화면 + 아래 6트랙 PIP 그리드)
+  - 후: `after-preview-frame30.png` (최상위 V1 클립만 전체 화면, PIP 0개)
+- 편집기 UI(1480×920, 7트랙 프로젝트):
+  - 전: `before-editor-ui.png` (미리보기 패널에 PIP 그리드)
+  - 후: `after-editor-ui.png` (미리보기 패널에 최상위 클립 전체 화면)
+- 보조: `before-preview-frame0.png`, `after-preview-frame0.png`, MP4/프리뷰 대조 4장(`after-export-*`).
+
+## 6. 테스트·게이트
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 10 (3 files) | `evidence/no-pip-overlap/check.log` |
+| `npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/no-pip-overlap/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,689 passed / 0 failed** | `evidence/no-pip-overlap/node-tests.log` |
+| `MONTACUT_DESKTOP_BIN=~/monta-target-no-pip/release/montacut_desktop npm run test:scripts` | **6,763 passed / 0 failed** | `evidence/no-pip-overlap/script-tests.log` |
+| `npm run build:web` | 성공 (`dist/web`, SHA-256 `385370ec…`) | `evidence/no-pip-overlap/build-web.log` |
+| desktop `cargo test --release --locked --offline` | **72 passed / 0 failed** (신규 preview 1·overlay 1 포함) | `evidence/no-pip-overlap/desktop-tests.log` |
+| engine `cargo test --workspace --release --locked --offline` | **190 passed / 0 failed** (신규 export 1 포함) | `evidence/no-pip-overlap/engine-tests.log` |
+| 프리뷰/출력 실측 | `export-verify.json` checks 3/3 true, 5·7트랙 600f 드롭 전 0.508%/0.338% → 후 0%/0% | `evidence/no-pip-overlap/*.json` |
+| 민감정보 검사 | 변경·추가 소스·테스트·증거 JSON/스크립트/로그에서 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** | — |
+
+- 비밀·인증정보 탐색은 하지 않았고, MV 원본은 수정하지 않았다(복사본/읽기 전용 소재만 사용).
+
+## 7. 분리 검수
+
+- 테스트와 별도로 `git diff`를 재검토했다. 변경 범위는 `desktop/src/decoder.rs`, `desktop/src/overlay.rs`, `engine/crates/montacut-media/src/recipe.rs`, `engine/crates/montacut-media/tests/clip_disable_export.rs`, 증거·보고서뿐이며 무관 수정 혼입은 없다.
+- 미리보기와 MP4 출력 모두 같은 최상위 트랙 우선순위(`track.order` 오름차순)를 사용하고, 상단 비활성 시 아래 트랙이 전체 화면으로 나오는 기존 V키 비활성화 동작도 유지된다.
+- PIP 합성 제거로 아래 트랙 디코드·프리워밍이 사라졌고, 5/7트랙 render p95가 약 60% 감소했다. 화면 2분할(P2 보류)과는 무관하다.
+
+## 8. 병합·push 결과
+
+- 브랜치 커밋: `c31fcf6` (`feat/monta-no-pip-overlap`, `perf: show only topmost clip in overlap preview and export`)
+- 병합 전 원격 main: `cc6fd77690409dcdd174c568e113ce46a415c559`
+- 병합: `--no-ff` merge commit (아래 후속 기록 커밋에 최종 해시 기록)
+- push: `git push https://github.com/pixelwide/montacut.git main:main` (검증 완료 후 승인 반복 없이 병합·push)
+
+---
+
 # 몬타컷 편집 가로 메뉴 앱 최하단 상태 표시 구간 고정 보고서 (사장님 제안·승인, 맥2, 2026-12-24)
 
 - 작업 위치: `~/cb-work/monta-statusbar/repo`
