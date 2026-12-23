@@ -1,0 +1,365 @@
+{
+  "generatedAt": "2026-12-23T05:41:55.164Z",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "steps": {
+    "bootstrap": {
+      "status": "로드 완료 · proj_integrated_complete · rev=0",
+      "assets": 32,
+      "clips": 3
+    },
+    "idle": {
+      "modalRect": {
+        "x": 290,
+        "y": 141,
+        "w": 900,
+        "h": 639,
+        "bottom": 780
+      },
+      "withinViewport": true,
+      "bodyRect": {
+        "h": 496,
+        "scrollH": 496,
+        "clientH": 496
+      },
+      "footerRect": {
+        "y": 723,
+        "h": 56,
+        "bottom": 779
+      },
+      "footerActionsRightAligned": true,
+      "advancedQaOpenByDefault": false,
+      "fpsValue": "24",
+      "fpsHint": "프로젝트 24fps 연동",
+      "settingsSummary": "MP4 · 1920×1080 · 24fps · 16Mbps 예상 약 120.0MB/분",
+      "folderSelectBtn": "폴더 선택",
+      "modalBg": "rgb(16, 19, 23)",
+      "tokens": {
+        "amber": "#f2a33c",
+        "neutral": "#101317"
+      },
+      "stateBadge": "출력 준비 완료",
+      "footerButtons": [
+        "닫기",
+        "출력 실행"
+      ],
+      "hasClipChecklistHint": true
+    },
+    "advanced": {
+      "open": true,
+      "hasCompareMode": true,
+      "hasPreset": true,
+      "checkboxes": 3
+    },
+    "failure": {
+      "state": "failure",
+      "text": "출력 실패 HTTP 400 · out_dir '/tmp/montacut-p14-not-allowed-out' must live inside cache/render workspace (/Users/gudossi/cb-work/monta-p14-export-modal-neon/evidence/run/main/out/renders)",
+      "retryBtn": "다시 시도"
+    },
+    "running": {
+      "state": "running",
+      "progressText": "출력·검증 실행 중… 407ms MP4 · 1920×1080 · 24fps · 16Mbps · 취소 버튼으로 중단할 수 있습니다.",
+      "cancelBtn": "출력 취소",
+      "badge": "출력 중"
+    },
+    "cancelled": {
+      "state": "cancelled",
+      "card": "출력이 취소되었습니다. 같은 설정으로 다시 실행할 수 있습니다.",
+      "retryBtn": "다시 시도",
+      "jobPhase": "cancelled",
+      "jobError": "render run A: media I/O error: render cancelled"
+    },
+    "successSettingsBeforeRun": {
+      "summary": "MP4 · 720×1280 · 24fps · 8Mbps 예상 약 60.0MB/분",
+      "fps": "24",
+      "format": "mp4",
+      "aspect": "9:16",
+      "base": "1280",
+      "bitrate": "8",
+      "preset": "veryfast"
+    },
+    "success": {
+      "state": "success",
+      "title": "LOCAL RENDER VERIFIED",
+      "outputPath": "/Users/gudossi/cb-work/monta-p14-export-modal-neon/evidence/run/main/out/renders/sw_bitexact_a.mp4",
+      "summarySub": "MP4 · 720×1280 · 24fps · 8Mbps · sw_bitexact_a.mp4",
+      "resultCardInViewport": true,
+      "resultCardBottomVsFooter": "710 <= 730",
+      "modalInViewport": true,
+      "bodyScrollable": false,
+      "bodyMetrics": {
+        "scrollH": 510,
+        "clientH": 510,
+        "scrollTop": 0,
+        "cardTop": 238,
+        "cardBottom": 710,
+        "bodyTop": 220,
+        "bodyBottom": 730
+      },
+      "qaClosedByDefault": true,
+      "buttons": {
+        "play": {
+          "text": "재생",
+          "visible": true,
+          "inViewport": true
+        },
+        "reveal": {
+          "text": "폴더 열기",
+          "visible": true,
+          "inViewport": true
+        },
+        "copy": {
+          "text": "경로 복사",
+          "visible": true,
+          "inViewport": true
+        }
+      },
+      "checkRows": [
+        "cut_boundary:pass",
+        "subtitle:pass",
+        "guide_leak:pass",
+        "audio_pcm:pass",
+        "listening:human"
+      ],
+      "metrics": [
+        "프레임150",
+        "오디오 샘플300000",
+        "PCM 최대차0",
+        "A/B 일치true",
+        "리플레이 일치true",
+        "컷 경계 true (max=0f, cuts=2)"
+      ],
+      "wallMs": 8336
+    },
+    "qaExpanded": {
+      "open": true,
+      "text": "QA 상세 로그 recipe_hashsha256:d1200ec32c055a0270425797348912d65675a783a9fe3d6db46d0d48311e2e6f output_sha256c637db145248dd803a9d49a412f5f09129c38e24ed171a6b438d8628f97a35d5 wav_sha256e0f2f317ae2c0e240735"
+    },
+    "copyPath": {
+      "feedback": "경로가 복사되었습니다.",
+      "clipboard": "/Users/gudossi/cb-work/monta-p14-export-modal-neon/evidence/run/main/out/renders/sw_bitexact_a.mp4",
+      "focused": true
+    },
+    "reveal": {
+      "feedback": "폴더를 열었습니다."
+    },
+    "play": {
+      "feedback": "출력 파일을 재생했습니다."
+    },
+    "outputFile": {
+      "path": "/Users/gudossi/cb-work/monta-p14-export-modal-neon/evidence/run/main/out/renders/sw_bitexact_a.mp4",
+      "exists": true,
+      "size": 1530616,
+      "ffprobe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+            "profile": "High",
+            "codec_type": "video",
+            "codec_tag_string": "avc1",
+            "codec_tag": "0x31637661",
+            "width": 720,
+            "height": 1280,
+            "coded_width": 720,
+            "coded_height": 1280,
+            "has_b_frames": 2,
+            "sample_aspect_ratio": "1:1",
+            "display_aspect_ratio": "9:16",
+            "pix_fmt": "yuv420p",
+            "level": 41,
+            "color_range": "tv",
+            "color_space": "bt709",
+            "color_transfer": "bt709",
+            "color_primaries": "bt709",
+            "chroma_location": "left",
+            "field_order": "progressive",
+            "refs": 1,
+            "is_avc": "true",
+            "nal_length_size": "4",
+            "id": "0x1",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 76800,
+            "duration": "6.250000",
+            "bit_rate": "1752901",
+            "bits_per_raw_sample": "8",
+            "nb_frames": "150",
+            "extradata_size": 48,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "VideoHandler",
+              "vendor_id": "[0][0][0][0]",
+              "encoder": "Lavc libx264"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_long_name": "AAC (Advanced Audio Coding)",
+            "profile": "LC",
+            "codec_type": "audio",
+            "codec_tag_string": "mp4a",
+            "codec_tag": "0x6134706d",
+            "sample_fmt": "fltp",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "bits_per_sample": 0,
+            "initial_padding": 0,
+            "id": "0x2",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 300000,
+            "duration": "6.250000",
+            "bit_rate": "198237",
+            "nb_frames": "294",
+            "extradata_size": 5,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "SoundHandler",
+              "vendor_id": "[0][0][0][0]"
+            }
+          }
+        ],
+        "format": {
+          "filename": "/Users/gudossi/cb-work/monta-p14-export-modal-neon/evidence/run/main/out/renders/sw_bitexact_a.mp4",
+          "nb_streams": 2,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "6.250000",
+          "size": "1530616",
+          "bit_rate": "1959188",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "isom",
+            "minor_version": "512",
+            "compatible_brands": "isomiso2avc1mp41"
+          }
+        }
+      },
+      "ffprobeOk": true,
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 720,
+        "height": 1280,
+        "fps": "24/1",
+        "nb_frames": "150",
+        "duration": "6.250000",
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2
+      },
+      "matchesSettings": {
+        "formatMp4": true,
+        "width720": true,
+        "height1280": true,
+        "fps24": true,
+        "audioAac48kStereo": true
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "ffplay": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "sha256": "c637db145248dd803a9d49a412f5f09129c38e24ed171a6b438d8628f97a35d5"
+    },
+    "audioAlign": {
+      "modalBg": "rgb(16, 19, 23)",
+      "buttons": [
+        {
+          "text": "×",
+          "bg": "rgb(27, 32, 39)",
+          "color": "rgb(233, 237, 242)",
+          "border": "rgb(61, 72, 86)"
+        },
+        {
+          "text": "되돌리기",
+          "bg": "rgb(27, 32, 39)",
+          "color": "rgb(233, 237, 242)",
+          "border": "rgb(61, 72, 86)"
+        },
+        {
+          "text": "취소",
+          "bg": "rgb(27, 32, 39)",
+          "color": "rgb(233, 237, 242)",
+          "border": "rgb(61, 72, 86)"
+        },
+        {
+          "text": "이대로 적용",
+          "bg": "rgb(242, 163, 60)",
+          "color": "rgb(10, 12, 15)",
+          "border": "rgb(242, 163, 60)"
+        }
+      ],
+      "primaryBg": "rgb(242, 163, 60)",
+      "primaryColor": "rgb(10, 12, 15)",
+      "text": "SOUND ALIGN 사운드 위치 정렬 × 배치 1개 · 새 트랙 1개 · 미배치 0개 clp_video → 0.00초 (0f) · 트랙 1 (메인) · 점수 0.995 되돌리기 취소 이대로 적용"
+    }
+  }
+}

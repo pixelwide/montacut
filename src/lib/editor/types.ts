@@ -561,7 +561,7 @@ export interface LocalRenderResponse {
 }
 
 export interface RenderJobStatusDto {
-  phase: 'idle' | 'running' | 'done' | 'blocked' | 'failed';
+  phase: 'idle' | 'running' | 'done' | 'blocked' | 'failed' | 'cancelled';
   started_ms: number;
   elapsed_ms: number;
   last_out_dir: string | null;

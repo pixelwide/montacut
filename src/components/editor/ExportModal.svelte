@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { fetchRenderStatus, triggerLocalRender } from '../../lib/editor/api';
+  import {
+    cancelLocalRender,
+    fetchRenderStatus,
+    playRenderPath,
+    revealRenderPath,
+    selectExportFolder,
+    triggerLocalRender,
+  } from '../../lib/editor/api';
   import { modalA11y } from '../../lib/editor/modalA11y';
   import { resolveExportPresetPayload, type UiEncodePreset } from '../../lib/editor/u11Shorts';
   import { buildExportRenderPlan, exportDimensions, loadSavedEffectRecipes, type ExportSettings } from '../../lib/editor/effectPlan';
@@ -20,6 +27,7 @@
     preRenderGate: PreRenderStatusDto;
     defaultOutDir?: string;
     projectId: string;
+    projectFps?: number;
     sequenceKind?: 'mv' | 'shorts';
     clips?: JsonClip[];
     subtitleCount?: number;
@@ -34,6 +42,7 @@
     preRenderGate,
     defaultOutDir = '',
     projectId,
+    projectFps = 30,
     sequenceKind = 'mv',
     clips = [],
     subtitleCount = 0,
@@ -57,10 +66,24 @@
   const exportDims = $derived(exportDimensions(exportAspect, exportBase));
 
   let running = $state(false);
+  let cancelRequested = $state(false);
+  let cancelBusy = $state(false);
   let jobStatus = $state<RenderJobStatusDto | null>(null);
   let result = $state<LocalRenderResponse | null>(null);
   let httpStatus = $state<number | null>(null);
   let errText = $state<string | null>(null);
+  let renderState = $state<'idle' | 'running' | 'success' | 'failure' | 'cancelled'>('idle');
+  let lastSubmittedSummary = $state('');
+  let actionBusy = $state<string | null>(null);
+  let actionFeedback = $state<string | null>(null);
+  let folderBusy = $state(false);
+
+  const projectFpsRounded = $derived(
+    Number.isFinite(projectFps) && projectFps > 0 ? Math.max(1, Math.round(projectFps)) : 30,
+  );
+  const fpsOptions = $derived(
+    [...new Set([24, 30, 60, projectFpsRounded])].sort((a, b) => a - b),
+  );
 
   // Persist export settings across sessions (scripts/output-format serialize).
   let settingsRestored = $state(false);
@@ -87,22 +110,48 @@
     } catch { /* storage unavailable */ }
   });
 
+  let wasOpen = $state(false);
+  let lastSyncedProjectFps = $state(0);
   $effect(() => {
-    if (open && sequenceKind === 'shorts' && preset === 'medium') {
-      preset = 'shorts_1080x1920';
-      exportAspect = '9:16';
+    if (open && !wasOpen) {
+      if (sequenceKind === 'shorts' && preset === 'medium') {
+        preset = 'shorts_1080x1920';
+        exportAspect = '9:16';
+      }
+      if (!outDir && defaultOutDir) {
+        outDir = `${defaultOutDir.replace(/\/+$/, '')}/renders`;
+      }
+      // M-07: export FPS follows the project sequence (e.g. 24fps MV) on open.
+      exportFps = projectFpsRounded;
+      lastSyncedProjectFps = projectFpsRounded;
+      actionFeedback = null;
+    } else if (open && projectFpsRounded !== lastSyncedProjectFps) {
+      exportFps = projectFpsRounded;
+      lastSyncedProjectFps = projectFpsRounded;
     }
-    if (open && !outDir && defaultOutDir) {
-      outDir = `${defaultOutDir.replace(/\/+$/, '')}/renders`;
-    }
+    wasOpen = open;
   });
 
   async function runLocalRender() {
     if (running || !preRenderGate.ok) return;
     running = true;
+    cancelRequested = false;
+    cancelBusy = false;
+    actionFeedback = null;
     errText = null;
     result = null;
     httpStatus = null;
+    renderState = 'running';
+
+    const effectRecipes = loadSavedEffectRecipes();
+    const exportSettings: ExportSettings = {
+      format: exportFormat, aspect: exportAspect,
+      width: exportDims.width, height: exportDims.height,
+      fps: exportFps, bitrateMbps: exportBitrate,
+    };
+    // Deterministic plan preview (same JSON the engine renders from).
+    const renderPlan = buildExportRenderPlan(exportSettings, effectRecipes);
+    lastSubmittedSummary = `${exportSettings.format.toUpperCase()} · ${renderPlan.width}×${renderPlan.height} · ${renderPlan.fps}fps · ${exportSettings.bitrateMbps}Mbps`;
 
     const timer = setInterval(async () => {
       try {
@@ -110,17 +159,9 @@
       } catch {
         // Ignore transient poll errors while render runs
       }
-    }, 800);
+    }, 400);
 
     try {
-      const effectRecipes = loadSavedEffectRecipes();
-      const exportSettings: ExportSettings = {
-        format: exportFormat, aspect: exportAspect,
-        width: exportDims.width, height: exportDims.height,
-        fps: exportFps, bitrateMbps: exportBitrate,
-      };
-      // Deterministic plan preview (same JSON the engine renders from).
-      const renderPlan = buildExportRenderPlan(exportSettings, effectRecipes);
       const { status, data } = await triggerLocalRender({
         compare_mode: compareMode,
         preset: resolveExportPresetPayload(preset),
@@ -140,13 +181,25 @@
       });
       httpStatus = status;
       result = data;
-      if (!data.ok) {
+      const cancelled = /cancelled|canceled/i.test(data.error ?? '') || (cancelRequested && !data.ok);
+      if (cancelled) {
+        renderState = 'cancelled';
+        errText = '출력이 취소되었습니다.';
+      } else if (!data.ok) {
+        renderState = 'failure';
         errText = data.error ?? (data.blocked ? 'Pre-Render Gate 차단됨 (0 bytes)' : '출력 실패');
       } else {
+        renderState = 'success';
         onRendered?.(data);
       }
     } catch (err) {
-      errText = err instanceof Error ? err.message : '로컬 출력 요청 실패';
+      if (cancelRequested) {
+        renderState = 'cancelled';
+        errText = '출력이 취소되었습니다.';
+      } else {
+        renderState = 'failure';
+        errText = err instanceof Error ? err.message : '로컬 출력 요청 실패';
+      }
     } finally {
       clearInterval(timer);
       try {
@@ -155,8 +208,120 @@
         // Ignore final poll error
       }
       running = false;
+      cancelBusy = false;
     }
   }
+
+  async function cancelRender() {
+    if (!running || cancelBusy) return;
+    cancelRequested = true;
+    cancelBusy = true;
+    try {
+      await cancelLocalRender();
+    } catch {
+      // The render request will still resolve; UI treats cancelRequested as cancelled.
+    }
+  }
+
+  async function chooseOutFolder() {
+    if (folderBusy || running) return;
+    folderBusy = true;
+    actionFeedback = null;
+    try {
+      const resp = await selectExportFolder(outDir.trim() || defaultOutDir || undefined);
+      if (resp.path) outDir = resp.path;
+    } catch (err) {
+      actionFeedback = err instanceof Error ? err.message : '폴더 선택 실패';
+    } finally {
+      folderBusy = false;
+    }
+  }
+
+  async function copyPath(path: string) {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(path);
+        copied = true;
+      }
+    } catch { /* fall back to execCommand below */ }
+    if (!copied) {
+      try {
+        const el = document.createElement('textarea');
+        el.value = path;
+        el.style.position = 'fixed';
+        el.style.opacity = '0';
+        document.body.appendChild(el);
+        el.focus();
+        el.select();
+        copied = document.execCommand('copy');
+        el.remove();
+      } catch { copied = false; }
+    }
+    actionFeedback = copied ? '경로가 복사되었습니다.' : '경로 복사에 실패했습니다.';
+  }
+
+  function changeSettings() {
+    if (running) return;
+    renderState = 'idle';
+    result = null;
+    errText = null;
+    actionFeedback = null;
+  }
+
+  async function copyResultPath() {
+    if (!result) return;
+    await copyPath(result.run_a_mp4 || result.out_dir);
+  }
+
+  async function runPostAction(kind: 'reveal' | 'play') {
+    const resp = result;
+    if (!resp || actionBusy) return;
+    const target = kind === 'reveal' ? (resp.run_a_mp4 || resp.out_dir) : resp.run_a_mp4;
+    if (!target) return;
+    actionBusy = kind;
+    actionFeedback = null;
+    try {
+      const out = kind === 'reveal' ? await revealRenderPath(target) : await playRenderPath(target);
+      if (out.ok) {
+        actionFeedback = kind === 'reveal' ? '폴더를 열었습니다.' : '출력 파일을 재생했습니다.';
+      } else {
+        actionFeedback = out.message ?? (kind === 'reveal' ? '폴더 열기 실패' : '재생 실패');
+      }
+    } catch (err) {
+      actionFeedback = err instanceof Error ? err.message : '작업 실패';
+    } finally {
+      actionBusy = null;
+    }
+  }
+
+  const stateLabel = $derived(
+    renderState === 'running'
+      ? '출력 중'
+      : renderState === 'success'
+        ? '출력 완료'
+        : renderState === 'failure'
+          ? '출력 실패'
+          : renderState === 'cancelled'
+            ? '출력 취소'
+            : preRenderGate.ok
+              ? '출력 준비 완료'
+              : '출력 차단',
+  );
+  const stateTone = $derived(
+    renderState === 'success'
+      ? 'ok'
+      : renderState === 'failure'
+        ? 'danger'
+        : renderState === 'cancelled'
+          ? 'muted'
+          : renderState === 'running'
+            ? 'amber'
+            : preRenderGate.ok
+              ? 'ok'
+              : 'danger',
+  );
+  const outputFileName = $derived(result?.run_a_mp4 ? result.run_a_mp4.split('/').pop() ?? result.run_a_mp4 : '');
 </script>
 
 {#if open}
@@ -168,137 +333,48 @@
       aria-labelledby="export-modal-title"
       use:modalA11y={{ onEscape: onClose }}
       data-testid="export-modal"
+      data-render-state={renderState}
     >
       <header class="modal-head">
-        <h3 id="export-modal-title">로컬 출력 <span class="modal-sub">{projectId}</span></h3>
-        <button type="button" class="close-btn" onclick={onClose} disabled={running}>닫기</button>
+        <div class="head-title">
+          <span class="eyebrow">LOCAL EXPORT</span>
+          <h3 id="export-modal-title">
+            로컬 출력 <span class="modal-sub">{projectId}</span>
+          </h3>
+        </div>
+        <div class="head-right">
+          <span class="state-badge {stateTone}" data-testid="export-state-badge" data-state={renderState}>
+            {stateLabel}
+          </span>
+          <button type="button" class="ghost-btn close-btn" onclick={onClose} disabled={running}>닫기</button>
+        </div>
       </header>
 
-      {#if range}
-        <div class="range-export-note" data-testid="export-range-note">
-          선택 구간 출력: <strong>F:{range.startFrame} → F:{range.endFrame}</strong>
-          ({range.endFrame - range.startFrame}프레임)
-        </div>
-      {/if}
-      <section class="gate-box" class:blocked={!preRenderGate.ok} data-gate-state={preRenderGate.ok ? 'PASS' : 'BLOCKED'}>
-        <div class="gate-title">
-          <strong>{preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}</strong> — {preRenderGate.ok ? '모든 사전 검사를 통과했습니다.' : preRenderGate.note}
-        </div>
-        {#if preRenderGate.diagnostics.length > 0}
-          <ul class="diag-list">
-            {#each preRenderGate.diagnostics as d, idx (`diag-${idx}`)}
-              {@const target = resolveDiagnosticTarget(d, clips)}
-              <li>
-                <code>{d.diagnostic.primary_code}</code>
-                {#if d.detail.asset_id}<span>(asset: {d.detail.asset_id})</span>{/if}
-                {#if d.detail.suggested_resolutions.length > 0}
-                  — {d.detail.suggested_resolutions.join('; ')}
-                {/if}
-                {#if target.hasLocation && target.frame !== null}
-                  <button
-                    type="button"
-                    class="diag-jump-btn"
-                    data-testid="diag-jump-btn"
-                    data-frame={target.frame}
-                    data-clip-id={target.clipId ?? ''}
-                    onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
-                  >
-                    문제 위치로 이동 ({target.label})
-                  </button>
-                {:else}
-                  <span class="diag-no-location" data-testid="diag-no-location">
-                    위치 정보 없음 — {target.label} · 타임라인에서 해당 자산/잠금을 직접 확인하세요
-                  </span>
-                {/if}
-              </li>
-            {/each}
-          </ul>
+      <div class="modal-body" data-testid="export-modal-body">
+        {#if range}
+          <div class="range-export-note" data-testid="export-range-note">
+            선택 구간 출력: <strong>F:{range.startFrame} → F:{range.endFrame}</strong>
+            ({range.endFrame - range.startFrame}프레임)
+          </div>
         {/if}
-      </section>
 
-      <div class="form-grid">
-        <label>
-          <span>비교 모드</span>
-          <select bind:value={compareMode} disabled={running}>
-            <option value="sw-bitexact">정밀 비교 (SwBitExact · 비트 동일)</option>
-            <option value="hw-decode-exact">하드웨어 가속 비교 (HwDecodeExact)</option>
-          </select>
-        </label>
-
-        <label>
-          <span>인코드 프리셋</span>
-          <select bind:value={preset} disabled={running}>
-            <option value="medium">표준 품질 (medium)</option>
-            <option value="veryfast">빠르게 (veryfast)</option>
-            <option value="shorts_1080x1920">쇼츠 1080×1920 (30fps)</option>
-          </select>
-        </label>
-
-        <label class="full-span">
-          <span>출력 폴더</span>
-          <input type="text" bind:value={outDir} disabled={running} placeholder="기본 renders 디렉터리 사용" />
-        </label>
-      </div>
-
-      <div class="form-grid" data-testid="export-settings">
-        <label><span>파일 형식</span>
-          <select bind:value={exportFormat} disabled={running}>
-            <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">GIF (짧은 구간)</option>
-          </select></label>
-        <label><span>화면 비율</span>
-          <select bind:value={exportAspect} disabled={running}>
-            <option value="16:9">16:9 가로</option><option value="9:16">9:16 세로</option><option value="1:1">1:1 정사각</option>
-          </select></label>
-        <label><span>해상도 (긴 변)</span>
-          <select bind:value={exportBase} disabled={running}>
-            <option value={3840}>3840 (4K)</option><option value={2560}>2560 (QHD)</option>
-            <option value={1920}>1920 (FHD)</option><option value={1280}>1280 (HD)</option><option value={854}>854</option>
-          </select></label>
-        <label><span>프레임레이트</span>
-          <select bind:value={exportFps} disabled={running}>
-            <option value={24}>24fps</option><option value={30}>30fps</option><option value={60}>60fps</option>
-          </select></label>
-        <label><span>비트레이트 (Mbps)</span>
-          <input type="number" min="1" max="200" bind:value={exportBitrate} disabled={running} /></label>
-        <div class="export-summary" data-testid="export-settings-summary">
-          {exportFormat.toUpperCase()} · {exportDims.width}×{exportDims.height} · {exportFps}fps · {exportBitrate}Mbps
-          <span data-testid="export-size-estimate">예상 약 {((exportBitrate * 60) / 8).toFixed(1)}MB/분</span>
-          {#if exportFormat === 'gif'}
-            <span data-testid="gif-export-note">GIF 계획: 최대 30초 · 960×960 · 50fps · 25MB, 2패스 팔레트 (scripts/gif-export)</span>
-          {/if}
-        </div>
-      </div>
-
-      <div class="checks-row">
-        <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> A/B 이중 검증</label>
-        <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> 프리뷰↔출력 컷 경계 대조</label>
-        <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> 레시피 재실행 검증</label>
-      </div>
-
-      <div class="actions-row">
-        <button
-          type="button"
-          class="run-btn"
-          disabled={!preRenderGate.ok || running}
-          onclick={runLocalRender}
-          data-testid="run-local-render-btn"
-        >
-          {running ? `출력·검증 실행 중... (${jobStatus?.elapsed_ms ?? 0}ms)` : '출력 실행'}
-        </button>
-        {#if !preRenderGate.ok}
-          <span class="block-hint">Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.</span>
-        {/if}
-      </div>
-
-      {#if errText}
-        <div class="error-box" role="alert">
-          HTTP {httpStatus ?? '-'}: {errText}
-          {#if result?.diagnostics && result.diagnostics.length > 0}
-            <ul>
-              {#each result.diagnostics as diag, i (`rdiag-${i}`)}
-                {@const target = resolveRenderDiagnosticTarget(diag, clips)}
+        {#if renderState !== 'success'}
+        <section class="gate-box" class:blocked={!preRenderGate.ok} data-gate-state={preRenderGate.ok ? 'PASS' : 'BLOCKED'}>
+          <div class="gate-title">
+            <span class="gate-dot"></span>
+            <strong>{preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}</strong>
+            <span class="gate-note">{preRenderGate.ok ? '모든 사전 검사를 통과했습니다.' : preRenderGate.note}</span>
+          </div>
+          {#if preRenderGate.diagnostics.length > 0}
+            <ul class="diag-list">
+              {#each preRenderGate.diagnostics as d, idx (`diag-${idx}`)}
+                {@const target = resolveDiagnosticTarget(d, clips)}
                 <li>
-                  <code>{diag.code}</code> {diag.message}
+                  <code>{d.diagnostic.primary_code}</code>
+                  {#if d.detail.asset_id}<span>(asset: {d.detail.asset_id})</span>{/if}
+                  {#if d.detail.suggested_resolutions.length > 0}
+                    — {d.detail.suggested_resolutions.join('; ')}
+                  {/if}
                   {#if target.hasLocation && target.frame !== null}
                     <button
                       type="button"
@@ -312,67 +388,302 @@
                     </button>
                   {:else}
                     <span class="diag-no-location" data-testid="diag-no-location">
-                      위치 정보 없음 — {target.label}
+                      위치 정보 없음 — {target.label} · 타임라인에서 해당 자산/잠금을 직접 확인하세요
                     </span>
                   {/if}
                 </li>
               {/each}
             </ul>
           {/if}
-        </div>
-      {/if}
+        </section>
 
-      {#if result}
-        <section class="result-box" class:ok={result.ok}>
-          <div class="res-head">
-            <strong>{result.ok ? 'LOCAL RENDER VERIFIED' : 'LOCAL RENDER FAILED'}</strong>
-            <span>mode={result.compare_mode} · elapsed={result.elapsed_ms}ms</span>
-          </div>
-          <div class="res-grid">
-            <div><span>nb_frames:</span> <code>{result.nb_frames ?? '-'}</code></div>
-            <div><span>wav_sample_count:</span> <code>{result.wav_sample_count ?? '-'}</code></div>
-            <div><span>master_pcm_max_abs_diff:</span> <code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
-            <div><span>mp4_bytes_equal:</span> <code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
-            <div><span>wav_bytes_equal:</span> <code>{String(result.wav_bytes_equal ?? '-')}</code></div>
-            <div><span>framemd5_equal:</span> <code>{String(result.decoded_video_framemd5_equal ?? '-')}</code></div>
-            <div><span>audio_pcm_equal:</span> <code>{String(result.decoded_audio_pcm_equal ?? '-')}</code></div>
-            <div><span>replay_matches_run_a:</span> <code>{String(result.replay_matches_run_a ?? '-')}</code></div>
+        {#if renderState === 'running'}
+          <section class="progress-box" role="status" data-testid="export-progress">
+            <div class="progress-head">
+              <strong>출력·검증 실행 중…</strong>
+              <span class="progress-elapsed">{jobStatus?.elapsed_ms ?? 0}ms</span>
+            </div>
+            <div class="progress-track"><div class="progress-fill"></div></div>
+            <div class="progress-meta">
+              {lastSubmittedSummary}
+              {#if range} · 구간 F:{range.startFrame}–F:{range.endFrame}{/if}
+              · {cancelBusy ? '취소 요청 중…' : '취소 버튼으로 중단할 수 있습니다.'}
+            </div>
+          </section>
+        {/if}
+
+        {#if renderState === 'cancelled'}
+          <section class="state-card cancelled" role="status" data-testid="export-cancelled-card">
+            <strong>출력이 취소되었습니다.</strong>
+            <span>같은 설정으로 다시 실행할 수 있습니다.</span>
+          </section>
+        {/if}
+
+        {#if renderState === 'failure'}
+          <section class="error-box" role="alert" data-testid="export-failure-card">
+            <div class="error-head">
+              <strong>출력 실패</strong>
+              <span>HTTP {httpStatus ?? '-'}{errText ? ` · ${errText}` : ''}</span>
+            </div>
+            {#if result?.diagnostics && result.diagnostics.length > 0}
+              <ul>
+                {#each result.diagnostics as diag, i (`rdiag-${i}`)}
+                  {@const target = resolveRenderDiagnosticTarget(diag, clips)}
+                  <li>
+                    <code>{diag.code}</code> {diag.message}
+                    {#if target.hasLocation && target.frame !== null}
+                      <button
+                        type="button"
+                        class="diag-jump-btn"
+                        data-testid="diag-jump-btn"
+                        data-frame={target.frame}
+                        data-clip-id={target.clipId ?? ''}
+                        onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
+                      >
+                        문제 위치로 이동 ({target.label})
+                      </button>
+                    {:else}
+                      <span class="diag-no-location" data-testid="diag-no-location">
+                        위치 정보 없음 — {target.label}
+                      </span>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+        {/if}
+
+        <section class="panel settings-panel">
+          <div class="section-head">
             <div>
-              <span>preview_vs_output_0f:</span>
-              <code>
-                {result.preview_vs_output
-                  ? `${result.preview_vs_output.all_zero_frame_aligned} (max_offset=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})`
-                  : '-'}
-              </code>
+              <h4>출력 설정</h4>
+              <p class="section-sub">형식 · 비율 · 해상도 · 프레임레이트가 렌더 결과에 그대로 적용됩니다.</p>
+            </div>
+            <div class="settings-summary" data-testid="export-settings-summary">
+              {exportFormat.toUpperCase()} · {exportDims.width}×{exportDims.height} · {exportFps}fps · {exportBitrate}Mbps
+              <span data-testid="export-size-estimate">예상 약 {((exportBitrate * 60) / 8).toFixed(1)}MB/분</span>
             </div>
           </div>
-          <div class="export-checks" data-testid="export-check-summary">
-            <strong>출력 자동 검사 요약</strong>
-            {#each summarizeExportChecks(result, { subtitleCount }) as row (row.key)}
-              <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
-                <span class="check-status {row.status}">
-                  {row.status === 'pass'
-                    ? 'PASS'
-                    : row.status === 'fail'
-                      ? 'FAIL'
-                      : row.status === 'human'
-                        ? '사람 확인'
-                        : '미실행'}
-                </span>
-                <span class="check-label">{row.label}</span>
-                <span class="check-detail">{row.detail}</span>
+
+          <div class="form-grid" data-testid="export-settings">
+            <label><span>파일 형식</span>
+              <select bind:value={exportFormat} disabled={running}>
+                <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">GIF (짧은 구간)</option>
+              </select></label>
+            <label><span>화면 비율</span>
+              <select bind:value={exportAspect} disabled={running}>
+                <option value="16:9">16:9 가로</option><option value="9:16">9:16 세로</option><option value="1:1">1:1 정사각</option>
+              </select></label>
+            <label><span>해상도 (긴 변)</span>
+              <select bind:value={exportBase} disabled={running}>
+                <option value={3840}>3840 (4K)</option><option value={2560}>2560 (QHD)</option>
+                <option value={1920}>1920 (FHD)</option><option value={1280}>1280 (HD)</option><option value={854}>854</option>
+              </select></label>
+            <label>
+              <span>프레임레이트 <em class="sync-hint" data-testid="export-fps-project-hint">프로젝트 {projectFpsRounded}fps 연동</em></span>
+              <select bind:value={exportFps} disabled={running} data-testid="export-fps-select">
+                {#each fpsOptions as fps}
+                  <option value={fps}>{fps}fps{fps === projectFpsRounded ? ' (프로젝트)' : ''}</option>
+                {/each}
+              </select>
+            </label>
+            <label><span>비트레이트 (Mbps)</span>
+              <input type="number" min="1" max="200" bind:value={exportBitrate} disabled={running} /></label>
+            <label class="full-span">
+              <span>출력 폴더</span>
+              <div class="folder-row">
+                <input type="text" bind:value={outDir} disabled={running} placeholder="기본 renders 디렉터리 사용" />
+                <button
+                  type="button"
+                  class="secondary-btn"
+                  onclick={chooseOutFolder}
+                  disabled={running || folderBusy}
+                  data-testid="export-folder-select-btn"
+                >{folderBusy ? '선택 중…' : '폴더 선택'}</button>
               </div>
-            {/each}
+            </label>
           </div>
-          <div class="paths-box">
-            <div><code>recipe_hash:</code> <code>{result.recipe_hash}</code></div>
-            <div><code>mp4_sha256:</code> <code>{result.mp4_sha256}</code></div>
-            <div><code>wav_sha256:</code> <code>{result.wav_sha256}</code></div>
-            <div><code>run_a_mp4:</code> <code>{result.run_a_mp4}</code></div>
-            <div><code>run_a_wav:</code> <code>{result.run_a_wav}</code></div>
-          </div>
+          {#if exportFormat === 'gif'}
+            <div class="gif-note" data-testid="gif-export-note">GIF 계획: 최대 30초 · 960×960 · 50fps · 25MB, 2패스 팔레트 (scripts/gif-export)</div>
+          {/if}
         </section>
-      {/if}
+        {/if}
+
+        {#if renderState !== 'success'}
+        <details class="advanced-qa panel" data-testid="export-advanced-qa">
+          <summary>
+            <span>고급 QA 옵션</span>
+            <span class="qa-summary-hint">비교 모드 · 프리셋 · 검증 항목</span>
+          </summary>
+          <div class="advanced-body">
+            <div class="form-grid qa-grid">
+              <label>
+                <span>비교 모드</span>
+                <select bind:value={compareMode} disabled={running}>
+                  <option value="sw-bitexact">정밀 비교 (SwBitExact · 비트 동일)</option>
+                  <option value="hw-decode-exact">하드웨어 가속 비교 (HwDecodeExact)</option>
+                </select>
+              </label>
+              <label>
+                <span>인코드 프리셋</span>
+                <select bind:value={preset} disabled={running}>
+                  <option value="medium">표준 품질 (medium)</option>
+                  <option value="veryfast">빠르게 (veryfast)</option>
+                  <option value="shorts_1080x1920">쇼츠 1080×1920 (30fps)</option>
+                </select>
+              </label>
+            </div>
+            <div class="checks-row">
+              <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> A/B 이중 검증</label>
+              <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> 프리뷰↔출력 컷 경계 대조</label>
+              <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> 레시피 재실행 검증</label>
+            </div>
+          </div>
+        </details>
+        {/if}
+
+        {#if result && renderState === 'success'}
+          <section class="result-card ok" data-testid="export-result-card">
+            <div class="result-head">
+              <div>
+                <span class="result-kicker">출력 완료</span>
+                <strong class="result-title">LOCAL RENDER VERIFIED</strong>
+              </div>
+              <div class="result-meta">
+                <span>mode={result.compare_mode}</span>
+                <span>elapsed={result.elapsed_ms}ms</span>
+              </div>
+            </div>
+
+            <div class="result-summary">
+              <div class="summary-main">
+                <span class="summary-label">출력 파일</span>
+                <code class="output-path" data-testid="export-output-path">{result.run_a_mp4 || result.out_dir}</code>
+                <span class="summary-sub">{lastSubmittedSummary}{outputFileName ? ` · ${outputFileName}` : ''}</span>
+              </div>
+              <div class="result-actions" data-testid="export-result-actions">
+                <button
+                  type="button"
+                  class="primary-btn"
+                  onclick={() => runPostAction('play')}
+                  disabled={actionBusy !== null}
+                  data-testid="export-result-play-btn"
+                >{actionBusy === 'play' ? '재생 중…' : '재생'}</button>
+                <button
+                  type="button"
+                  class="secondary-btn"
+                  onclick={() => runPostAction('reveal')}
+                  disabled={actionBusy !== null}
+                  data-testid="export-result-reveal-btn"
+                >{actionBusy === 'reveal' ? '여는 중…' : '폴더 열기'}</button>
+                <button
+                  type="button"
+                  class="secondary-btn"
+                  onclick={copyResultPath}
+                  data-testid="export-result-copy-btn"
+                >경로 복사</button>
+                <button
+                  type="button"
+                  class="ghost-btn"
+                  onclick={changeSettings}
+                  data-testid="export-change-settings-btn"
+                >설정 변경</button>
+              </div>
+            </div>
+            {#if actionFeedback}
+              <div class="action-feedback" role="status" data-testid="export-action-feedback">{actionFeedback}</div>
+            {/if}
+
+            <div class="result-metrics">
+              <div><span>프레임</span><code>{result.nb_frames ?? '-'}</code></div>
+              <div><span>오디오 샘플</span><code>{result.wav_sample_count ?? '-'}</code></div>
+              <div><span>PCM 최대차</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
+              <div><span>A/B 일치</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
+              <div><span>리플레이 일치</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
+              <div>
+                <span>컷 경계</span>
+                <code>
+                  {result.preview_vs_output
+                    ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})`
+                    : '-'}
+                </code>
+              </div>
+            </div>
+
+            <div class="export-checks" data-testid="export-check-summary">
+              <strong>출력 자동 검사 요약</strong>
+              {#each summarizeExportChecks(result, { subtitleCount }) as row (row.key)}
+                <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
+                  <span class="check-status {row.status}">
+                    {row.status === 'pass'
+                      ? 'PASS'
+                      : row.status === 'fail'
+                        ? 'FAIL'
+                        : row.status === 'human'
+                          ? '사람 확인'
+                          : '미실행'}
+                  </span>
+                  <span class="check-label">{row.label}</span>
+                  <span class="check-detail">{row.detail}</span>
+                </div>
+              {/each}
+            </div>
+
+            <details class="qa-details" data-testid="export-result-qa-details">
+              <summary>QA 상세 로그</summary>
+              <div class="paths-box">
+                <div><span>recipe_hash</span><code>{result.recipe_hash}</code></div>
+                <div><span>output_sha256</span><code>{result.mp4_sha256}</code></div>
+                <div><span>wav_sha256</span><code>{result.wav_sha256}</code></div>
+                <div><span>run_a_wav</span><code>{result.run_a_wav}</code></div>
+                <div><span>recipe_path</span><code>{result.recipe_path}</code></div>
+                <div><span>wav_bytes_equal</span><code>{String(result.wav_bytes_equal ?? '-')}</code></div>
+                <div><span>framemd5_equal</span><code>{String(result.decoded_video_framemd5_equal ?? '-')}</code></div>
+                <div><span>audio_pcm_equal</span><code>{String(result.decoded_audio_pcm_equal ?? '-')}</code></div>
+              </div>
+            </details>
+          </section>
+        {/if}
+
+        {#if !preRenderGate.ok && renderState === 'idle'}
+          <div class="block-hint">Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.</div>
+        {/if}
+      </div>
+
+      <footer class="modal-footer" data-testid="export-modal-footer">
+        <div class="footer-status">
+          {#if actionFeedback && renderState !== 'success'}{actionFeedback}{/if}
+        </div>
+        <div class="footer-actions">
+          <button type="button" class="ghost-btn" onclick={onClose} disabled={running}>닫기</button>
+          {#if renderState === 'running'}
+            <button
+              type="button"
+              class="secondary-btn"
+              onclick={cancelRender}
+              disabled={cancelBusy}
+              data-testid="export-cancel-btn"
+            >{cancelBusy ? '취소 중…' : '출력 취소'}</button>
+          {:else if renderState === 'failure' || renderState === 'cancelled'}
+            <button
+              type="button"
+              class="primary-btn"
+              onclick={runLocalRender}
+              disabled={!preRenderGate.ok}
+              data-testid="export-retry-btn"
+            >다시 시도</button>
+          {:else}
+            <button
+              type="button"
+              class="primary-btn"
+              disabled={!preRenderGate.ok || running}
+              onclick={runLocalRender}
+              data-testid="run-local-render-btn"
+            >{renderState === 'success' ? '다시 출력' : '출력 실행'}</button>
+          {/if}
+        </div>
+      </footer>
     </div>
   </div>
 {/if}
@@ -381,219 +692,265 @@
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(6, 9, 15, 0.76);
+    background: rgba(4, 6, 9, 0.72);
+    backdrop-filter: blur(3px);
     display: grid;
     place-items: center;
+    padding: 20px;
     z-index: 70;
   }
   .export-modal {
-    width: min(860px, 94vw);
-    max-height: 92vh;
-    overflow-y: auto;
-    background: #141925;
-    border: 1px solid #3b4c6b;
-    border-radius: 10px;
-    padding: 16px;
-    color: #e2e8f0;
-    display: grid;
-    gap: 12px;
+    width: min(900px, 94vw);
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--mc-neutral-900, #101317);
+    border: 1px solid var(--mc-border, #2e3641);
+    border-radius: var(--mc-radius-lg, 14px);
+    box-shadow: var(--mc-shadow-modal, 0 24px 64px rgba(0, 0, 0, 0.55));
+    color: var(--mc-text, #e9edf2);
   }
   .modal-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 16px;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--mc-border, #2e3641);
+    background: var(--mc-neutral-850, #15191e);
+    flex: 0 0 auto;
   }
-  .modal-head h3 {
-    margin: 0;
-    font-size: 15px;
+  .head-title { display: grid; gap: 2px; min-width: 0; }
+  .eyebrow {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--mc-tungsten-amber, #f2a33c);
+    font-weight: 700;
   }
-  .modal-sub {
-    font-size: 11px;
-    font-weight: 400;
-    color: #94a3b8;
-    margin-left: 6px;
+  .modal-head h3 { margin: 0; font-size: 17px; letter-spacing: -0.01em; }
+  .modal-sub { font-size: 11px; font-weight: 400; color: var(--mc-text-muted, #9aa5b1); margin-left: 8px; }
+  .head-right { display: flex; align-items: center; gap: 10px; }
+  .state-badge {
+    font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    white-space: nowrap;
   }
-  .close-btn {
-    background: #232d40;
-    color: #e2e8f0;
-    border: 1px solid #475569;
-    border-radius: 6px;
-    padding: 4px 10px;
-    cursor: pointer;
+  .state-badge.ok { border-color: rgba(87, 201, 138, 0.45); background: var(--mc-ok-soft, rgba(87, 201, 138, 0.12)); color: var(--mc-ok, #57c98a); }
+  .state-badge.amber { border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45)); background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14)); color: var(--mc-tungsten-amber, #f2a33c); }
+  .state-badge.danger { border-color: rgba(239, 107, 107, 0.45); background: var(--mc-danger-soft, rgba(239, 107, 107, 0.12)); color: var(--mc-danger, #ef6b6b); }
+  .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 18px 24px 20px;
+    display: grid;
+    gap: 14px;
+    align-content: start;
   }
-  .range-export-note {
-    background: #1e293b;
-    border: 1px solid #2563eb;
-    color: #bfdbfe;
-    border-radius: 6px;
-    padding: 6px 10px;
+  .modal-footer {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px;
+    border-top: 1px solid var(--mc-border, #2e3641);
+    background: var(--mc-neutral-850, #15191e);
+  }
+  .footer-status { font-size: 12px; color: var(--mc-text-muted, #9aa5b1); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .footer-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+  .ghost-btn, .secondary-btn, .primary-btn {
+    border-radius: var(--mc-radius-sm, 6px);
+    padding: 7px 13px;
     font-size: 12px;
-    margin-bottom: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text, #e9edf2);
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .ghost-btn:hover, .secondary-btn:hover { background: var(--mc-neutral-700, #252c35); border-color: var(--mc-border-strong, #3d4856); }
+  .primary-btn {
+    background: var(--mc-tungsten-amber, #f2a33c);
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: var(--mc-neutral-950, #0a0c0f);
+    font-weight: 700;
+  }
+  .primary-btn:hover { background: var(--mc-tungsten-amber-hover, #ffb956); border-color: var(--mc-tungsten-amber-hover, #ffb956); }
+  .primary-btn:active { background: var(--mc-tungsten-amber-press, #d98a24); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .range-export-note {
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border: 1px solid var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-text, #e9edf2);
+    border-radius: var(--mc-radius-sm, 6px);
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .panel {
+    background: var(--mc-neutral-850, #15191e);
+    border: 1px solid var(--mc-border, #2e3641);
+    border-radius: var(--mc-radius-md, 10px);
+    padding: 14px;
   }
   .gate-box {
-    background: #11241c;
-    border: 1px solid #2e6b4e;
-    border-radius: 8px;
-    padding: 10px;
+    background: var(--mc-ok-soft, rgba(87, 201, 138, 0.12));
+    border: 1px solid rgba(87, 201, 138, 0.35);
+    border-radius: var(--mc-radius-md, 10px);
+    padding: 10px 12px;
     font-size: 12px;
   }
-  .gate-box.blocked {
-    background: #2c1418;
-    border-color: #b91c1c;
-  }
-  .diag-list {
-    margin: 6px 0 0;
-    padding-left: 18px;
-    display: grid;
-    gap: 4px;
-  }
+  .gate-box.blocked { background: var(--mc-danger-soft, rgba(239, 107, 107, 0.12)); border-color: rgba(239, 107, 107, 0.45); }
+  .gate-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .gate-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mc-ok, #57c98a); }
+  .gate-box.blocked .gate-dot { background: var(--mc-danger, #ef6b6b); }
+  .gate-note { color: var(--mc-text-muted, #9aa5b1); }
+  .diag-list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
   .diag-jump-btn {
     margin-left: 8px;
-    background: #7f1d1d;
-    color: #fecaca;
-    border: 1px solid #ef4444;
+    background: var(--mc-danger-soft, rgba(239, 107, 107, 0.12));
+    color: var(--mc-danger, #ef6b6b);
+    border: 1px solid rgba(239, 107, 107, 0.45);
     border-radius: 5px;
     padding: 2px 8px;
     font-size: 11px;
     cursor: pointer;
   }
-  .diag-no-location {
-    margin-left: 8px;
-    color: #fca5a5;
-    font-size: 11px;
+  .diag-no-location { margin-left: 8px; color: var(--mc-text-muted, #9aa5b1); font-size: 11px; }
+  .section-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+  .section-head h4 { margin: 0; font-size: 13px; }
+  .section-sub { margin: 4px 0 0; font-size: 11px; color: var(--mc-text-muted, #9aa5b1); }
+  .settings-summary {
+    font-size: 11px; color: var(--mc-tungsten-amber, #f2a33c); text-align: right;
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border: 1px solid var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    border-radius: 999px; padding: 5px 10px; display: grid; gap: 1px;
   }
-  .export-checks {
-    background: #0b101b;
-    border: 1px solid #2b384e;
-    border-radius: 6px;
-    padding: 8px;
+  .settings-summary span { color: var(--mc-text-muted, #9aa5b1); font-size: 10px; }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; font-size: 12px; }
+  .form-grid label { display: grid; gap: 4px; }
+  .form-grid .full-span { grid-column: span 2; }
+  .form-grid select, .form-grid input {
+    background: var(--mc-neutral-950, #0a0c0f);
+    color: var(--mc-text, #e9edf2);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: var(--mc-radius-sm, 6px);
+    padding: 7px 9px;
+    font-size: 12px;
+    width: 100%;
+  }
+  .form-grid select:focus, .form-grid input:focus { border-color: var(--mc-tungsten-amber, #f2a33c); outline: none; }
+  .sync-hint { font-style: normal; font-size: 10px; color: var(--mc-tungsten-amber, #f2a33c); margin-left: 6px; }
+  .folder-row { display: flex; gap: 8px; }
+  .folder-row input { flex: 1; min-width: 0; }
+  .folder-row button { white-space: nowrap; }
+  .gif-note { margin-top: 8px; font-size: 11px; color: var(--mc-text-muted, #9aa5b1); }
+  .advanced-qa { padding: 0; }
+  .advanced-qa summary {
+    list-style: none; cursor: pointer; padding: 11px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12px; font-weight: 700; color: var(--mc-text, #e9edf2);
+  }
+  .advanced-qa summary::-webkit-details-marker { display: none; }
+  .advanced-qa summary::before { content: '▸'; color: var(--mc-tungsten-amber, #f2a33c); margin-right: 4px; }
+  .advanced-qa[open] summary::before { content: '▾'; }
+  .qa-summary-hint { font-size: 11px; font-weight: 400; color: var(--mc-text-muted, #9aa5b1); margin-left: auto; }
+  .advanced-body { padding: 0 14px 14px; display: grid; gap: 10px; border-top: 1px solid var(--mc-border, #2e3641); padding-top: 12px; }
+  .checks-row { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--mc-text, #e9edf2); }
+  .checks-row label { display: inline-flex; align-items: center; gap: 6px; }
+  .progress-box {
+    background: var(--mc-neutral-850, #15191e);
+    border: 1px solid var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    border-radius: var(--mc-radius-md, 10px);
+    padding: 12px 14px;
     display: grid;
-    gap: 4px;
-  }
-  .check-row {
-    display: flex;
     gap: 8px;
-    align-items: baseline;
-    flex-wrap: wrap;
   }
-  .check-status {
-    font-size: 10px;
-    font-weight: 700;
-    padding: 1px 6px;
-    border-radius: 999px;
-    background: #334155;
-    color: #e2e8f0;
+  .progress-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; }
+  .progress-elapsed { color: var(--mc-tungsten-amber, #f2a33c); font-variant-numeric: tabular-nums; }
+  .progress-track { height: 6px; border-radius: 999px; background: var(--mc-neutral-700, #252c35); overflow: hidden; }
+  .progress-fill { width: 40%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--mc-tungsten-amber-press, #d98a24), var(--mc-tungsten-amber-hover, #ffb956)); animation: mc-progress 1.2s ease-in-out infinite; }
+  @keyframes mc-progress {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(270%); }
   }
-  .check-status.pass {
-    background: #052e16;
-    color: #86efac;
+  .progress-meta { font-size: 11px; color: var(--mc-text-muted, #9aa5b1); }
+  .state-card {
+    border-radius: var(--mc-radius-md, 10px); padding: 12px 14px; font-size: 12px; display: grid; gap: 4px;
+    background: var(--mc-neutral-850, #15191e); border: 1px solid var(--mc-border, #2e3641);
   }
-  .check-status.fail {
-    background: #7f1d1d;
-    color: #fecaca;
-  }
-  .check-status.human {
-    background: #78350f;
-    color: #fde68a;
-  }
-  .check-label {
-    font-weight: 600;
-  }
-  .check-detail {
-    color: #94a3b8;
-  }
-  .form-grid {
+  .state-card.cancelled { border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45)); }
+  .state-card span { color: var(--mc-text-muted, #9aa5b1); }
+  .error-box {
+    background: var(--mc-danger-soft, rgba(239, 107, 107, 0.12));
+    border: 1px solid rgba(239, 107, 107, 0.45);
+    border-radius: var(--mc-radius-md, 10px);
+    padding: 12px 14px;
+    font-size: 12px;
+    color: var(--mc-text, #e9edf2);
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .error-head { display: grid; gap: 2px; }
+  .error-head span { color: var(--mc-danger, #ef6b6b); font-size: 11px; }
+  .error-box ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  .result-card {
+    background: var(--mc-neutral-850, #15191e);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: var(--mc-radius-md, 10px);
+    padding: 14px;
+    display: grid;
     gap: 10px;
     font-size: 12px;
   }
-  .form-grid label {
+  .result-card.ok { border-color: rgba(87, 201, 138, 0.45); }
+  .result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .result-kicker { display: block; font-size: 10px; letter-spacing: 0.12em; color: var(--mc-ok, #57c98a); font-weight: 700; }
+  .result-title { font-size: 14px; letter-spacing: 0.01em; }
+  .result-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: 11px; color: var(--mc-text-muted, #9aa5b1); }
+  .result-summary {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: var(--mc-neutral-900, #101317); border: 1px solid var(--mc-border, #2e3641); border-radius: var(--mc-radius-sm, 6px); padding: 10px 12px;
+  }
+  .summary-main { display: grid; gap: 3px; min-width: 0; }
+  .summary-label { font-size: 10px; color: var(--mc-text-dim, #6f7a87); letter-spacing: 0.08em; text-transform: uppercase; }
+  .output-path { font-size: 11px; color: var(--mc-text, #e9edf2); word-break: break-all; }
+  .summary-sub { font-size: 11px; color: var(--mc-tungsten-amber, #f2a33c); }
+  .result-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .action-feedback { font-size: 11px; color: var(--mc-ok, #57c98a); }
+  .result-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .result-metrics > div { background: var(--mc-neutral-900, #101317); border: 1px solid var(--mc-border, #2e3641); border-radius: var(--mc-radius-sm, 6px); padding: 7px 9px; display: grid; gap: 2px; }
+  .result-metrics span { font-size: 10px; color: var(--mc-text-muted, #9aa5b1); }
+  .result-metrics code { font-size: 11px; color: var(--mc-text, #e9edf2); word-break: break-all; }
+  .export-checks {
+    background: var(--mc-neutral-900, #101317);
+    border: 1px solid var(--mc-border, #2e3641);
+    border-radius: var(--mc-radius-sm, 6px);
+    padding: 9px 10px;
     display: grid;
-    gap: 4px;
+    gap: 5px;
   }
-  .form-grid .full-span {
-    grid-column: span 2;
-  }
-  .form-grid select,
-  .form-grid input {
-    background: #0d111a;
-    color: #e2e8f0;
-    border: 1px solid #334155;
-    border-radius: 6px;
-    padding: 6px 8px;
-    font-size: 12px;
-  }
-  .checks-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-    font-size: 12px;
-  }
-  .checks-row label {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .actions-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-  .run-btn {
-    background: #1d4ed8;
-    color: #fff;
-    border: 1px solid #3b82f6;
-    border-radius: 6px;
-    padding: 8px 14px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  .run-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-  .block-hint {
-    font-size: 12px;
-    color: #fca5a5;
-  }
-  .error-box {
-    background: #2c1418;
-    border: 1px solid #ef4444;
-    border-radius: 8px;
-    padding: 10px;
-    font-size: 12px;
-    color: #fecaca;
-  }
-  .result-box {
-    background: #101622;
-    border: 1px solid #475569;
-    border-radius: 8px;
-    padding: 10px;
-    display: grid;
-    gap: 8px;
-    font-size: 12px;
-  }
-  .result-box.ok {
-    border-color: #22c55e;
-  }
-  .res-head {
-    display: flex;
-    justify-content: space-between;
-  }
-  .res-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .paths-box {
-    background: #0b0f18;
-    border-radius: 6px;
-    padding: 8px;
-    font-size: 11px;
-    word-break: break-all;
-    display: grid;
-    gap: 3px;
+  .check-row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .check-status { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--mc-neutral-700, #252c35); color: var(--mc-text, #e9edf2); }
+  .check-status.pass { background: var(--mc-ok-soft, rgba(87, 201, 138, 0.12)); color: var(--mc-ok, #57c98a); }
+  .check-status.fail { background: var(--mc-danger-soft, rgba(239, 107, 107, 0.12)); color: var(--mc-danger, #ef6b6b); }
+  .check-status.human { background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14)); color: var(--mc-tungsten-amber, #f2a33c); }
+  .check-label { font-weight: 600; }
+  .check-detail { color: var(--mc-text-muted, #9aa5b1); }
+  .qa-details { border-top: 1px solid var(--mc-border, #2e3641); padding-top: 8px; }
+  .qa-details summary { cursor: pointer; font-size: 11px; font-weight: 600; color: var(--mc-text-muted, #9aa5b1); }
+  .paths-box { margin-top: 8px; background: var(--mc-neutral-950, #0a0c0f); border-radius: var(--mc-radius-sm, 6px); padding: 8px; font-size: 11px; display: grid; gap: 3px; }
+  .paths-box > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; }
+  .paths-box span { color: var(--mc-text-muted, #9aa5b1); }
+  .paths-box code { word-break: break-all; color: var(--mc-text, #e9edf2); }
+  .block-hint { font-size: 12px; color: var(--mc-danger, #ef6b6b); }
+  @media (max-width: 720px) {
+    .modal-body { padding: 14px 16px 16px; }
+    .modal-head, .modal-footer { padding-left: 16px; padding-right: 16px; }
+    .form-grid, .result-metrics { grid-template-columns: 1fr; }
+    .form-grid .full-span { grid-column: span 1; }
   }
 </style>

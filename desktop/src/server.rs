@@ -566,6 +566,10 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/render/local", post(api_render_local))
         .route("/api/render/verify", post(api_render_verify))
         .route("/api/render/status", get(api_render_status))
+        .route("/api/render/cancel", post(api_render_cancel))
+        .route("/api/render/reveal", post(api_render_reveal))
+        .route("/api/render/play", post(api_render_play))
+        .route("/api/export/select_folder", post(api_export_select_folder))
         .route("/api/u08/run_chorus_e2e", post(api_u08_run_chorus_e2e))
         .route("/api/u08/export_human_check", post(api_u08_export_human_check))
         .route("/api/shorts/transform", post(api_shorts_transform))
@@ -3642,6 +3646,184 @@ async fn api_render_status(
     Ok(Json(job.snapshot()))
 }
 
+#[derive(Debug, Serialize)]
+struct RenderActionResp {
+    ok: bool,
+    path: String,
+    message: Option<String>,
+}
+
+async fn api_render_cancel(State(state): State<Arc<ServerState>>) -> Json<RenderActionResp> {
+    state.touch_activity();
+    montacut_media::request_render_cancel();
+    Json(RenderActionResp {
+        ok: true,
+        path: String::new(),
+        message: Some("render cancel requested".into()),
+    })
+}
+
+#[derive(Debug, Deserialize)]
+struct RenderPathReq {
+    path: String,
+}
+
+fn open_render_path(path: &str, reveal: bool) -> RenderActionResp {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return RenderActionResp {
+            ok: false,
+            path: String::new(),
+            message: Some("path is empty".into()),
+        };
+    }
+    let p = PathBuf::from(trimmed);
+    let target = if p.is_file() {
+        if reveal {
+            p.clone()
+        } else {
+            p.clone()
+        }
+    } else if p.is_dir() {
+        p.clone()
+    } else {
+        return RenderActionResp {
+            ok: false,
+            path: trimmed.to_string(),
+            message: Some("file or folder not found".into()),
+        };
+    };
+    let mut cmd = Command::new("open");
+    if reveal {
+        if target.is_file() {
+            cmd.arg("-R").arg(&target);
+        } else {
+            cmd.arg(&target);
+        }
+    } else {
+        cmd.arg(&target);
+    }
+    match cmd.status() {
+        Ok(status) if status.success() => RenderActionResp {
+            ok: true,
+            path: target.to_string_lossy().into_owned(),
+            message: None,
+        },
+        Ok(status) => RenderActionResp {
+            ok: false,
+            path: target.to_string_lossy().into_owned(),
+            message: Some(format!("open exited with {status}")),
+        },
+        Err(e) => RenderActionResp {
+            ok: false,
+            path: target.to_string_lossy().into_owned(),
+            message: Some(format!("open failed: {e}")),
+        },
+    }
+}
+
+async fn api_render_reveal(Json(req): Json<RenderPathReq>) -> Json<RenderActionResp> {
+    let path = req.path;
+    let resp = tokio::task::spawn_blocking(move || open_render_path(&path, true))
+        .await
+        .unwrap_or_else(|e| RenderActionResp {
+            ok: false,
+            path: String::new(),
+            message: Some(format!("reveal task failed: {e}")),
+        });
+    Json(resp)
+}
+
+async fn api_render_play(Json(req): Json<RenderPathReq>) -> Json<RenderActionResp> {
+    let path = req.path;
+    let resp = tokio::task::spawn_blocking(move || open_render_path(&path, false))
+        .await
+        .unwrap_or_else(|e| RenderActionResp {
+            ok: false,
+            path: String::new(),
+            message: Some(format!("play task failed: {e}")),
+        });
+    Json(resp)
+}
+
+#[derive(Debug, Deserialize)]
+struct SelectFolderReq {
+    start_dir: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct SelectFolderResp {
+    ok: bool,
+    path: Option<String>,
+    message: Option<String>,
+}
+
+fn pick_export_folder_with_native_dialog(start_dir: Option<&str>) -> SelectFolderResp {
+    if !cfg!(target_os = "macos") {
+        return SelectFolderResp {
+            ok: false,
+            path: None,
+            message: Some("folder dialog is only implemented on macOS".into()),
+        };
+    }
+    let script = match start_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(dir) => {
+            let escaped = dir.replace('\\', "\\\\").replace('"', "\\\"");
+            format!(
+                "set startDir to POSIX file \"{escaped}\"\nset chosen to choose folder with prompt \"출력 폴더 선택\" default location startDir\nreturn POSIX path of chosen"
+            )
+        }
+        None => "set chosen to choose folder with prompt \"출력 폴더 선택\"\nreturn POSIX path of chosen".to_string(),
+    };
+    let output = match Command::new("osascript").arg("-e").arg(&script).output() {
+        Ok(o) => o,
+        Err(e) => {
+            return SelectFolderResp {
+                ok: false,
+                path: None,
+                message: Some(format!("osascript failed: {e}")),
+            };
+        }
+    };
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        // User cancel (-128) is a normal outcome, not an error.
+        if stderr.contains("-128") || stderr.is_empty() {
+            return SelectFolderResp {
+                ok: true,
+                path: None,
+                message: None,
+            };
+        }
+        return SelectFolderResp {
+            ok: false,
+            path: None,
+            message: Some(stderr),
+        };
+    }
+    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    SelectFolderResp {
+        ok: true,
+        path: if path.is_empty() { None } else { Some(path) },
+        message: None,
+    }
+}
+
+async fn api_export_select_folder(
+    Json(req): Json<SelectFolderReq>,
+) -> Json<SelectFolderResp> {
+    let resp = tokio::task::spawn_blocking(move || {
+        pick_export_folder_with_native_dialog(req.start_dir.as_deref())
+    })
+    .await
+    .unwrap_or_else(|e| SelectFolderResp {
+        ok: false,
+        path: None,
+        message: Some(format!("folder dialog task failed: {e}")),
+    });
+    Json(resp)
+}
+
 async fn api_render_local(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<LocalRenderRequest>,
@@ -3688,6 +3870,7 @@ async fn api_render_local(
     let default_out_dir = server_out_dir(&state).join("renders");
     let allowed_roots = vec![state.config.cache_dir.clone(), server_out_dir(&state)];
 
+    montacut_media::clear_render_cancel();
     {
         if let Ok(mut job) = state.render_job.lock() {
             job.status.phase = RenderJobPhase::Running;
@@ -3758,6 +3941,12 @@ async fn api_render_local(
             RenderJobPhase::Done
         } else if resp.blocked {
             RenderJobPhase::Blocked
+        } else if resp
+            .error
+            .as_deref()
+            .is_some_and(|e| e.contains("cancelled") || e.contains("canceled"))
+        {
+            RenderJobPhase::Cancelled
         } else {
             RenderJobPhase::Failed
         };

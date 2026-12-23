@@ -578,6 +578,28 @@ export async function fetchRenderStatus(): Promise<import('./types').RenderJobSt
   return res.json();
 }
 
+export async function cancelLocalRender(): Promise<{ ok: boolean }> {
+  return postJson('/api/render/cancel', {});
+}
+
+export interface RenderActionResp {
+  ok: boolean;
+  path: string;
+  message?: string | null;
+}
+
+export async function revealRenderPath(path: string): Promise<RenderActionResp> {
+  return postJson('/api/render/reveal', { path });
+}
+
+export async function playRenderPath(path: string): Promise<RenderActionResp> {
+  return postJson('/api/render/play', { path });
+}
+
+export async function selectExportFolder(startDir?: string): Promise<{ ok: boolean; path: string | null }> {
+  return postJson('/api/export/select_folder', { start_dir: startDir ?? null });
+}
+
 export async function verifyRenderPair(params: {
   run_a_mp4: string;
   run_a_wav: string;

@@ -31,6 +31,7 @@ pub enum RenderJobPhase {
     Done,
     Blocked,
     Failed,
+    Cancelled,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1275,7 +1276,17 @@ pub fn execute_local_render(
         let _ = std::fs::write(&recipe_path, bytes);
     }
 
-    let run_a_mp4 = out_dir.join(format!("{mode_tag}_a.mp4"));
+    let out_ext = match req
+        .export_settings
+        .as_ref()
+        .map(|s| s.format.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("mov") => "mov",
+        Some("gif") => "gif",
+        _ => "mp4",
+    };
+    let run_a_mp4 = out_dir.join(format!("{mode_tag}_a.{out_ext}"));
     let run_a_wav = out_dir.join(format!("{mode_tag}_a.wav"));
     let opts = RenderOptions {
         compare_mode: mode,
@@ -1374,8 +1385,8 @@ pub fn execute_local_render(
     let mut verify_report: Option<VerifyRenderReport> = None;
     let mut err_msg: Option<String> = None;
 
-    if req.dual_verify.unwrap_or(true) {
-        let rb_mp4 = out_dir.join(format!("{mode_tag}_b.mp4"));
+    if req.dual_verify.unwrap_or(true) && err_msg.is_none() && !montacut_media::render_cancel_requested() {
+        let rb_mp4 = out_dir.join(format!("{mode_tag}_b.{out_ext}"));
         let rb_wav = out_dir.join(format!("{mode_tag}_b.wav"));
         match render_project_local_with_effects(
             project,
@@ -1438,8 +1449,8 @@ pub fn execute_local_render(
     }
 
     let mut replay_ok = None;
-    if req.verify_replay.unwrap_or(false) && err_msg.is_none() {
-        let rep_mp4 = out_dir.join(format!("{mode_tag}_replay.mp4"));
+    if req.verify_replay.unwrap_or(false) && err_msg.is_none() && !montacut_media::render_cancel_requested() {
+        let rep_mp4 = out_dir.join(format!("{mode_tag}_replay.{out_ext}"));
         let rep_wav = out_dir.join(format!("{mode_tag}_replay.wav"));
         // With an effect/export plan, replay re-renders with the same plan
         // (recipe-only replay would not reproduce effect filters).
@@ -1473,6 +1484,10 @@ pub fn execute_local_render(
                 err_msg = Some(format!("replay_recipe_local failed: {e}"));
             }
         }
+    }
+
+    if montacut_media::render_cancel_requested() && err_msg.is_none() {
+        err_msg = Some("render cancelled".into());
     }
 
     let preview_vs_output = if req.compare_preview.unwrap_or(true) && err_msg.is_none() {
