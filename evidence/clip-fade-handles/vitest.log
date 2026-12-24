@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-clip-fade-handles/repo
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  17:42:38
+   Duration  3.24s (tests 89%, import 5%, transform 3%, worker 2%)
+

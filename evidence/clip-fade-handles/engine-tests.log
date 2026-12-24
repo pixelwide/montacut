@@ -1,0 +1,529 @@
+warning: unused import: `run_tool`
+ --> crates/montacut-media/src/proxy.rs:5:63
+  |
+5 | use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
+  |                                                               ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `SyncPolicy`
+  --> crates/montacut-solver/src/stage3.rs:17:28
+   |
+17 |     Project, ReviewBundle, SyncPolicy, TrackKind, VerifiedBy, VocalSyncAnchor,
+   |                            ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `track_id` is never read
+   --> crates/montacut-solver/src/stage3.rs:288:5
+    |
+287 | struct EditableClipSpan<'a> {
+    |        ---------------- field in this struct
+288 |     track_id: Id,
+    |     ^^^^^^^^
+    |
+    = note: `EditableClipSpan` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-media` (lib) generated 1 warning (run `cargo fix --lib -p montacut-media` to apply 1 suggestion)
+warning: `montacut-solver` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-solver` to apply 1 suggestion)
+warning: `montacut-media` (lib test) generated 1 warning (1 duplicate)
+warning: `montacut-solver` (lib test) generated 2 warnings (2 duplicates)
+warning: unused import: `ConflictCode`
+ --> crates/montacut-core/tests/gap_sparse_timeline_edit.rs:9:5
+  |
+9 |     ConflictCode, LockCode, LockConstraints, LockEntry, LockScope, LockStrength, LockType, Project,
+  |     ^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-core` (test "gap_sparse_timeline_edit") generated 1 warning (run `cargo fix --test "gap_sparse_timeline_edit" -p montacut-core` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s
+     Running unittests src/lib.rs (engine/target/debug/build/montacut-bench/f2623c800e06d014/out/montacut_bench-f2623c800e06d014)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (engine/target/debug/build/montacut-bench/42cd9afa698d4fc2/out/montacut_bench-42cd9afa698d4fc2)
+
+running 1 test
+test tests::smoke_test ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bench_smoke.rs (engine/target/debug/build/montacut-bench/721e08011bbbc952/out/bench_smoke-721e08011bbbc952)
+
+running 1 test
+test bench_smoke_generates_deterministic_8track_projects_and_json_reports ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.63s
+
+     Running tests/hardware_and_pool.rs (engine/target/debug/build/montacut-bench/6f725fea8dbd5ed4/out/hardware_and_pool-6f725fea8dbd5ed4)
+
+running 11 tests
+test error_isolation_reports_failures_when_all_devices_are_exhausted ... ok
+test error_isolation_removes_failed_gpu_and_retries_on_healthy_device ... ok
+test standard_mode_keeps_budget_and_dedups_gpu_indices ... ok
+test ffmpeg_parsers_extract_hw_codecs_only ... ok
+test gpu_name_sanitizer_strips_controls_collapses_space_and_truncates ... ok
+test linux_lspci_parser_keeps_only_gpu_entries ... ok
+test macos_sysctl_parser_maps_all_fields_and_nulls_failures ... ok
+test sw_bit_exact_forces_single_thread_and_gpu_none ... ok
+test virtual_two_socket_two_gpu_topology_round_robins_without_skew ... ok
+test macos_gpu_parser_sanitizes_names_and_ignores_display_serials ... ok
+test live_probe_reports_honest_fields_without_pii ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running unittests src/main.rs (engine/target/debug/build/montacut-cli/a6397a540eb730de/out/montacut_cli-a6397a540eb730de)
+
+running 1 test
+test tests::smoke_test ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli_diff_golden.rs (engine/target/debug/build/montacut-cli/6dca704c4e20e625/out/cli_diff_golden-6dca704c4e20e625)
+
+running 1 test
+test cli_diff_golden_v0_v1_v2_and_6_fault_injections ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+     Running tests/cli_media_e2e.rs (engine/target/debug/build/montacut-cli/10dfe8df292daa1e/out/cli_media_e2e-10dfe8df292daa1e)
+
+running 1 test
+test cli_media_ingest_relink_render_verify_replay_e2e ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.88s
+
+     Running tests/cli_solver_e2e.rs (engine/target/debug/build/montacut-cli/00fbc01c66129ad3/out/cli_solver_e2e-00fbc01c66129ad3)
+
+running 1 test
+test cli_solve_store_apply_verify_compare_and_bench_e2e ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.14s
+
+     Running tests/x4_prod_process.rs (engine/target/debug/build/montacut-cli/eec44ca785d866be/out/x4_prod_process-eec44ca785d866be)
+
+running 1 test
+test x4_prod_a_b_c_and_cli_relink_across_separate_processes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s
+
+     Running unittests src/lib.rs (engine/target/debug/build/montacut-core/c57413cd04d07b10/out/montacut_core-c57413cd04d07b10)
+
+running 2 tests
+test tests::smoke_test ... ok
+test diff::tests::sweep_diff_matches_naive_frame_scan_exactly ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/asset_hash_relink.rs (engine/target/debug/build/montacut-core/02afabfad33272fa/out/asset_hash_relink-02afabfad33272fa)
+
+running 1 test
+test hash_mismatch_explicit_relink_updates_hash_and_preserves_integrity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/audio_detach.rs (engine/target/debug/build/montacut-core/fac6b593ffbc2a15/out/audio_detach-fac6b593ffbc2a15)
+
+running 4 tests
+test detach_rejects_ineligible_clips_and_invalid_targets ... ok
+test detached_audio_is_independently_movable_trimable_and_volume_adjustable ... ok
+test detach_audio_creates_linked_audio_clip_and_is_atomic_undoable ... ok
+test detach_state_persists_across_save_and_reopen_and_recipe_json_parses ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/batch_add_assets.rs (engine/target/debug/build/montacut-core/0d551a14104a5f75/out/batch_add_assets-0d551a14104a5f75)
+
+running 2 tests
+test batch_add_assets_rejects_duplicate_ids_atomically ... ok
+test batch_add_assets_commits_once_and_undo_removes_all ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/beat_markers.rs (engine/target/debug/build/montacut-core/4292723986da9d04/out/beat_markers-4292723986da9d04)
+
+running 1 test
+test beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests/clip_enable_disable.rs (engine/target/debug/build/montacut-core/65d5f420d1144fbe/out/clip_enable_disable-65d5f420d1144fbe)
+
+running 2 tests
+test api_json_shape_and_old_021_project_default_to_enabled ... ok
+test toggle_single_and_multi_selection_is_atomic_undoable_and_saved ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.49s
+
+     Running tests/crash_recovery_100.rs (engine/target/debug/build/montacut-core/1e2dc81b52389800/out/crash_recovery_100-1e2dc81b52389800)
+
+running 1 test
+test crash_recovery_100_deterministic_and_negative_control ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 45.01s
+
+     Running tests/cross_fps_asset_offgrid.rs (engine/target/debug/build/montacut-core/9f570281e837985c/out/cross_fps_asset_offgrid-9f570281e837985c)
+
+running 1 test
+test dropping_24fps_asset_into_30fps_timeline_saves_and_reopens_without_offgrid ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/cross_fps_isolation_and_shortage.rs (engine/target/debug/build/montacut-core/cba11e36a026ccc9/out/cross_fps_isolation_and_shortage-cba11e36a026ccc9)
+
+running 4 tests
+test trim_edge_handles_cross_fps_isolated_and_shortage_without_time_error ... ok
+test apply_bundles_replace_clip_handles_cross_fps_isolated_and_shortage_without_time_error ... ok
+test cross_fps_diff_and_native_src_range_regressions ... ok
+test replace_same_length_rejects_cross_fps_isolated_asset_with_unusable_or_isolated ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/diff_and_invariants.rs (engine/target/debug/build/montacut-core/02beadc0d579d8c0/out/diff_and_invariants-02beadc0d579d8c0)
+
+running 1 test
+test preserved_by_split_8_conditions_plus_clip_id_and_15_invariants ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/edit_blocked_fix.rs (engine/target/debug/build/montacut-core/423cc0ed6d331f33/out/edit_blocked_fix-423cc0ed6d331f33)
+
+running 4 tests
+test direct_move_of_pinned_sync_clip_clears_stale_anchor_lock ... ok
+test lock_scope_follows_direct_edit_and_removes_on_delete ... ok
+test genuine_impossible_cases_still_reject_with_specific_details ... ok
+test normal_edit_matrix_commits_and_validates ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+
+     Running tests/effect_stack.rs (engine/target/debug/build/montacut-core/5c9dc5900ae8d6d8/out/effect_stack-5c9dc5900ae8d6d8)
+
+running 3 tests
+test effect_stack_is_non_destructive_multi_layer_and_undoable ... ok
+test effect_stack_persists_across_save_and_reopen ... ok
+test effect_params_fractional_json_error_is_atomic_and_decimal_string_applies ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/gap_sparse_timeline_edit.rs (engine/target/debug/build/montacut-core/105710c50520269b/out/gap_sparse_timeline_edit-105710c50520269b)
+
+running 4 tests
+test sparse_timeline_keeps_hard_lock_protection ... ok
+test locked_clip_manual_split_keeps_original_id_and_commits ... ok
+test fully_covered_timeline_allows_intentional_non_ripple_gap ... ok
+test sparse_900f_sequence_with_198f_clip_allows_split_move_trim_and_place ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/guide_edit_no_block.rs (engine/target/debug/build/montacut-core/8c28ae165cf9a3d8/out/guide_edit_no_block-8c28ae165cf9a3d8)
+
+running 3 tests
+test guide_clip_insert_and_move_commit_with_guide_export_enabled ... ok
+test guide_project_allows_insert_overwrite_move_and_mix_with_disallowed_audio_role ... ok
+test guide_project_with_disallowed_audio_role_persists_and_reopens ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/history_undo_redo.rs (engine/target/debug/build/montacut-core/acb24fd704268048/out/history_undo_redo-acb24fd704268048)
+
+running 1 test
+test history_double_undo_redo_recovery_idempotency_and_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/key_pointer_equiv.rs (engine/target/debug/build/montacut-core/67ecea785e70f717/out/key_pointer_equiv-67ecea785e70f717)
+
+running 1 test
+test keyboard_and_pointer_equivalence_and_session_view_navigation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/move_clip.rs (engine/target/debug/build/montacut-core/41d1cbf1fc6fb19a/out/move_clip-41d1cbf1fc6fb19a)
+
+running 6 tests
+test drag_move_contiguous_track_with_odd_clip_duration_is_exact ... ok
+test drag_move_with_magnetic_off_keeps_exact_position_and_gap ... ok
+test drag_move_clip_reorders_contiguous_track ... ok
+test drag_move_negative_start_clamps_to_zero ... ok
+test drag_move_hard_locked_clip_commits_and_refreshes_lock ... ok
+test drag_move_clip_to_another_combined_track_keeps_exact_start ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/multi_selection_edit.rs (engine/target/debug/build/montacut-core/2ee7729a2319e8a2/out/multi_selection_edit-2ee7729a2319e8a2)
+
+running 4 tests
+test multi_selection_command_json_shape_is_stable ... ok
+test multi_selection_move_is_one_revision_and_undoes_atomically ... ok
+test multi_selection_duplicate_is_one_revision_and_undoes_atomically ... ok
+test multi_selection_delete_and_toggle_are_atomic ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/mv_normal_flow.rs (engine/target/debug/build/montacut-core/404ea4af6412323d/out/mv_normal_flow-404ea4af6412323d)
+
+running 2 tests
+test mv_r1_r1b_r2_golden_flow_and_roundtrip ... ok
+test mv_r0_prep_lock_unlock_and_299_bleed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/property_10k.rs (engine/target/debug/build/montacut-core/699f69afb08130ab/out/property_10k-699f69afb08130ab)
+
+running 1 test
+test property_10k_mv_and_shorts_randomized_operations has been running for over 60 seconds
+test property_10k_mv_and_shorts_randomized_operations ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 80.64s
+
+     Running tests/shorts_cases.rs (engine/target/debug/build/montacut-core/e3408faeb10f4abd/out/shorts_cases-e3408faeb10f4abd)
+
+running 1 test
+test shorts_lock05_paths_positive_edit_and_undo ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/shorts_manual_mix_transform.rs (engine/target/debug/build/montacut-core/7174e152ece7b781/out/shorts_manual_mix_transform-7174e152ece7b781)
+
+running 2 tests
+test shorts_lock05_four_negative_guards ... ok
+test shorts_transform_audio_mix_korean_subtitles_and_undo_redo ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/store_persistence_and_migration.rs (engine/target/debug/build/montacut-core/7227edda4ccef7e7/out/store_persistence_and_migration-7227edda4ccef7e7)
+
+running 4 tests
+test save_and_reopen_restores_persisted_view_playhead ... ok
+test schema_compat_020_migration_and_unsupported_fail_closed ... ok
+test tail_replay_restores_non_logged_host_defaults_before_session_hash_check ... ok
+test store_multigen_oplog_tail_idempotence_and_lock_contention ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/track_solo_mute.rs (engine/target/debug/build/montacut-core/ce560172d47669ca/out/track_solo_mute-ce560172d47669ca)
+
+running 1 test
+test mute_solo_commands_are_persisted_undoable_and_effective ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+
+     Running tests/u03_counterexamples.rs (engine/target/debug/build/montacut-core/377bdebeacdcde44/out/u03_counterexamples-377bdebeacdcde44)
+
+running 1 test
+test u03_inputs_registry_and_all_counterexamples ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/virtual_relink.rs (engine/target/debug/build/montacut-core/147eb42b4bfc8616/out/virtual_relink-147eb42b4bfc8616)
+
+running 1 test
+test virtual_media_offline_hash_mismatch_reject_valid_relink_and_undo_reopen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+     Running unittests src/lib.rs (engine/target/debug/build/montacut-ir/661928def77679df/out/montacut_ir-661928def77679df)
+
+running 2 tests
+test tests::smoke_test ... ok
+test time::rounded_frame_index_tests::rounded_frame_index_matches_ffmpeg_round_near ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/counterexamples.rs (engine/target/debug/build/montacut-ir/62f741b1aeb6dfb6/out/counterexamples-62f741b1aeb6dfb6)
+
+running 6 tests
+test violations_map_to_the_ir_conflict_codes ... ok
+test shorts_counterexamples_report_kind_and_path ... ok
+test recipe_and_intent_violations ... ok
+test each_non_active_pool_status_is_rejected_for_edit_branch_and_output ... ok
+test positive_controls_are_accepted ... ok
+test mv_counterexamples_report_kind_and_path ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.65s
+
+     Running tests/exchange.rs (engine/target/debug/build/montacut-ir/4550a8f138b6f9e1/out/exchange-4550a8f138b6f9e1)
+
+running 4 tests
+test history_agrees_with_the_projects ... ok
+test every_document_kind_is_exchanged_and_hashed ... ok
+test golden_exchange_files_equal_a_fresh_export ... ok
+test second_implementation_copy_verifies_and_tampering_is_caught ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.99s
+
+     Running tests/hashes.rs (engine/target/debug/build/montacut-ir/4c9ad6e321c4b4d1/out/hashes-4c9ad6e321c4b4d1)
+
+running 8 tests
+test canonical_text_rules ... ok
+test recipe_carries_the_required_reproduction_fields ... ok
+test hash_text_has_the_sha256_prefix ... ok
+test recipe_hash_follows_recipe_content_only ... ok
+test payload_hash_follows_approved_bundles ... ok
+test each_of_the_four_states_changes_the_state_hash ... ok
+test state_hash_ignores_key_order_set_order_and_audit_data ... ok
+test frame_map_hash_follows_output_not_bookkeeping ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.85s
+
+     Running tests/lint_rules.rs (engine/target/debug/build/montacut-ir/c30fa75ea3e7a7d4/out/lint_rules-c30fa75ea3e7a7d4)
+
+running 4 tests
+test typed_ruleset_is_linted_through_its_json ... ok
+test deeply_nested_objects_and_arrays_are_covered ... ok
+test valid_relative_rules_pass ... ok
+test ten_injections_are_found_at_their_nested_paths ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/synthetic_fixture.rs (engine/target/debug/build/montacut-ir/56c212872d468162/out/synthetic_fixture-56c212872d468162)
+
+running 11 tests
+test normal_specimens_validate_clean ... ok
+test canonical_state_and_frame_map_are_stable_across_runs ... ok
+test generated_files_match_asset_hashes_of_the_ir ... ok
+test shorts_matches_the_independent_table_on_both_runs ... ok
+test two_generation_runs_are_identical ... ok
+test mv_v0_matches_the_independent_table_on_both_runs ... ok
+test mv_v1_and_v2_static_states_match_their_tables ... ok
+test shorts_mix_equals_the_independent_sum ... ok
+test expected_table_mutations_are_detected ... ok
+test mv_mix_equals_master_pcm ... ok
+test tampered_generated_file_is_detected ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.45s
+
+     Running tests/time_vectors.rs (engine/target/debug/build/montacut-ir/6e37a02a96f3635e/out/time_vectors-6e37a02a96f3635e)
+
+running 10 tests
+test compare_add_sub_scale_across_timebases ... ok
+test frame_and_sample_grids_are_exact ... ok
+test decimal_parse_is_exact ... ok
+test ranges_must_have_positive_length ... ok
+test range_contains_adjacent_intersect ... ok
+test origin_that_is_not_a_whole_sample_is_rejected ... ok
+test zero_denominators_and_overflow_are_errors ... ok
+test samples_per_frame_at_24_25_30_fps ... ok
+test ntsc_frame_is_an_exact_fraction_of_samples ... ok
+test local_range_maps_to_source_with_the_origin_applied_once ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/wire_and_diagnostics.rs (engine/target/debug/build/montacut-ir/bf65bff2b847613a/out/wire_and_diagnostics-bf65bff2b847613a)
+
+running 7 tests
+test schema_version_is_the_test_schema ... ok
+test enums_reject_unknown_values_and_write_exact_text ... ok
+test optional_i64_members_use_the_wire_form_and_null ... ok
+test thirteen_conflict_codes_have_a_sample_each ... ok
+test out_of_range_and_malformed_i64_are_rejected ... ok
+test i64_values_round_trip_without_loss ... ok
+test fixed_vocal_diagnostic_is_one_exact_form ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (engine/target/debug/build/montacut-media/367ddbd530443bdc/out/montacut_media-367ddbd530443bdc)
+
+running 29 tests
+test effect_render::tests::unknown_format_is_rejected ... ok
+test fade::tests::audio_fade_edges ... ok
+test fade::tests::curve_midpoints_and_normalization ... ok
+test fade::tests::params_alias_and_clamp ... ok
+test effect_render::tests::export_settings_reach_output_stage_and_encode_args ... ok
+test fade::tests::video_frames_match_ffmpeg_fade_semantics ... ok
+test probe::tests::parse_timebase_rejects_zero ... ok
+test effect_render::tests::filters_cover_color_style_chroma_sticker_text ... ok
+test proxy::tests::proxy_preset_dimensions_are_even_and_preserve_aspect ... ok
+test effect_render::tests::effect_stack_layers_generate_ordered_video_and_audio_filters ... ok
+test effect_render::tests::video_fade_layer_uses_shared_frame_math_for_linear_and_smooth ... ok
+test render::tests::sync_stage_handles_cross_fps_speed_short_clip_and_vfr ... ok
+test effect_render::tests::audio_editing_effects_generate_expected_filters ... ok
+test proxy::tests::waveform_remainder_tail_and_out_of_phase_stereo_t07 ... ok
+test render::tests::sync_stage_keeps_frame_trim_when_source_matches_sequence_grid ... ok
+test effect_render::tests::same_recipe_same_plan_regardless_of_input_order ... ok
+test render::tests::sync_stage_maps_source_window_to_actual_24fps_grid ... ok
+test subtitle_png::tests::png_encoder_produces_valid_signature_and_chunks ... ok
+test tests::smoke_test ... ok
+test verify::tests::master_pcm_slices_longer_master_to_output_length_and_detects_in_range_diff ... ok
+test vfr::tests::vfr_pts_roundtrip_math_matches_upper_bound ... ok
+test vfr::tests::bframe_reorder_passes_and_duplicate_pts_fails ... ok
+test tests::absolute_media_rel_path_resolves_when_file_exists ... ok
+test render::tests::verify_sources_unchanged_normalizes_prefix_but_detects_changes ... ok
+test verify::tests::extract_wav_converts_24bit_pcm_to_16bit_high_bytes ... ok
+test verify::tests::extract_wav_accepts_standard_and_extensible_pcm_fmt ... ok
+test verify::tests::extract_wav_rejects_malformed_or_non_pcm_extensible_fmt ... ok
+test verify::tests::goertzel_separates_orthogonal_220_and_1760_hz ... ok
+test subtitle_png::tests::korean_subtitle_wraps_and_stays_in_safe_zone ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.30s
+
+     Running tests/audio_detach_export.rs (engine/target/debug/build/montacut-media/76e9eae26dc8b0a2/out/audio_detach_export-76e9eae26dc8b0a2)
+
+running 1 test
+test detach_reattach_and_volume_changes_reflect_in_mp4_export ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.10s
+
+     Running tests/clip_disable_export.rs (engine/target/debug/build/montacut-media/aff153eb82165e52/out/clip_disable_export-aff153eb82165e52)
+
+running 2 tests
+test overlapping_lower_clip_is_hidden_behind_topmost_in_plan_and_mp4 ... ok
+test disabled_clip_is_excluded_from_recipe_plan_video_and_audio_output ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
+
+     Running tests/codec_and_font_profile.rs (engine/target/debug/build/montacut-media/51046a67f76e5a58/out/codec_and_font_profile-51046a67f76e5a58)
+
+running 9 tests
+test codec_profile_separates_os_priority_and_sw_fallback ... ok
+test codec_backend_ffmpeg_args_preserve_macos_videotoolbox_exactly ... ok
+test bitmap_fallback_counts_korean_missing_glyphs_fail_closed ... ok
+test select_hw_encoder_follows_os_priority_and_fails_closed ... ok
+test font_candidates_match_3_os_contract ... ok
+test ffmpeg_encoder_and_hwaccel_output_parsing ... ok
+test font_resolution_priority_env_then_candidates_then_fallback ... ok
+test probe_available_encoders_detects_videotoolbox_on_macos ... ok
+test macos_default_font_identity_is_preserved_when_present ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.48s
+
+     Running tests/fps_export_verify.rs (engine/target/debug/build/montacut-media/b455a559f2ad4f5f/out/fps_export_verify-b455a559f2ad4f5f)
+
+running 2 tests
+test verify_render_pair_passes_for_24fps_project_exported_to_30fps ... ok
+test verify_render_pair_accepts_2997_fractional_fps_and_rounds_samples ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.41s
+
+     Running tests/guide_audio_exclude.rs (engine/target/debug/build/montacut-media/425ba550b08b6ae3/out/guide_audio_exclude-425ba550b08b6ae3)
+
+running 1 test
+test rendered_output_excludes_guide_audio_and_keeps_master_tone ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.90s
+
+     Running tests/htp_46cuts_readonly.rs (engine/target/debug/build/montacut-media/5045a7c0e6fb72bd/out/htp_46cuts_readonly-5045a7c0e6fb72bd)
+
+running 1 test
+test htp_46cuts_readonly_ingest_dual_render_and_audit has been running for over 60 seconds
+test htp_46cuts_readonly_ingest_dual_render_and_audit ... FAILED
+
+failures:
+
+---- htp_46cuts_readonly_ingest_dual_render_and_audit stdout ----
+
+thread 'htp_46cuts_readonly_ingest_dual_render_and_audit' (97427555) panicked at crates/montacut-media/tests/htp_46cuts_readonly.rs:840:5:
+HTP HwDecodeExact failed: ["decoded_video_framemd5_sha256 mismatch", "cut_boundary_max_frame_diff == 75 (expected 0)"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    htp_46cuts_readonly_ingest_dual_render_and_audit
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 194.06s
+
+error: test failed, to rerun pass `-p montacut-media --test htp_46cuts_readonly`

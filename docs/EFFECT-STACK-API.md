@@ -18,8 +18,9 @@ disabling a layer restores the original output.
 ```
 
 - `kind`: `video` or `audio`.
-- Video types: `color`, `style`, `chromaKey`, `lut`, `sharpen`, `blur`, `noiseReduce`,
-  `vignette`, `text`, `sticker`.
+- Video types: `fade` (black-screen fade in/out, `fadeInSeconds`, `fadeOutSeconds`,
+  `curve`: `linear`|`smooth`), `color`, `style`, `chromaKey`, `lut`, `sharpen`, `blur`,
+  `noiseReduce`, `vignette`, `text`, `sticker`.
 - Audio types (priority order): `fade` (fade in/out, `curve`: `linear`|`smooth`),
   `volumeKeyframes` (`keyframes: [{timeMs, db, easing}]`), `eq` (low/high shelf:
   `lowDb`, `highDb`, `lowFreqHz`, `highFreqHz`), `noiseReduction` (`strength` 0..1),
@@ -99,6 +100,51 @@ Parameters for the priority audio effects:
 Fractional params may be sent as numbers (the engine normalizes them to decimal
 strings for IR canonical hashing) or as decimal strings.
 
+### Clip corner fade handles (video + audio, shared protocol)
+
+The timeline clip top-left/top-right corner handles edit the canonical fade layers in the
+clip effect stack: `kind: "audio", type: "fade"` (audio fade) and
+`kind: "video", type: "fade"` (black-screen video fade), both with
+`fadeInSeconds` / `fadeOutSeconds` / `curve` (`linear`|`smooth`). By default a drag updates
+both layers together; disable or edit the video layer separately for independent control.
+
+- Canonical layer per kind = first `type: "fade"` layer of that kind in stack order.
+  Additional fade layers (e.g. nested fades) stay in place and apply in stack order.
+- Handle lengths are quantized to clip frame boundaries and stored as seconds rounded to
+  6 decimals (`fadeInFrames + fadeOutFrames <= clipFrames`).
+- Apply order is fixed: legacy `SetClipAudioMix` / `transition_in/out` fade first, then clip
+  gain/mute, then effect stack layers in array order. `SetClipAudioMix` never overwrites the
+  stack fade layers. Preview and MP4 share `montacut_media::fade` for length normalization,
+  curves (`linear`, `smooth = sin(pi/2*x)`) and video frame math.
+- Video fade is implemented inside the existing effect stack path (no separate fade path):
+  linear uses ffmpeg `fade` frame ranges, smooth uses ffmpeg `geq` with the same frame formula.
+
+AI/API can set the same values without the UI. Replace both canonical layers in one atomic
+command (`SetClipEffects`) or update existing layers via `/api/effects/params`:
+
+```bash
+# Set linked audio+video fade in/out = 0.5s / 0.25s, smooth curve on clp1.
+curl -X POST $BASE/api/effects/set -H 'Content-Type: application/json' -d '{
+  "clip_id": "clp1",
+  "effects": [
+    {"id":"fx-fade-audio","kind":"audio","type":"fade","enabled":true,"bypass":false,
+     "params":{"fadeInSeconds":"0.5","fadeOutSeconds":"0.25","curve":"smooth"}},
+    {"id":"fx-fade-video","kind":"video","type":"fade","enabled":true,"bypass":false,
+     "params":{"fadeInSeconds":"0.5","fadeOutSeconds":"0.25","curve":"smooth"}}
+  ]
+}'
+
+# Or update one layer's params (e.g. audio only).
+curl -X POST $BASE/api/effects/params -H 'Content-Type: application/json' -d '{
+  "clip_id":"clp1", "effect_id":"fx-fade-audio",
+  "params":{"fadeInSeconds":"0.25","fadeOutSeconds":"0.25","curve":"linear"}
+}'
+```
+
+For `POST /api/render/local`, the server fills `clipFrames`/`fpsNum`/`fpsDen` from the
+project clip so `effect_recipes[].effectStack` video fade layers use the exact same frame
+math as preview (external recipes may also pass `clipFrames`, `fpsNum`, `fpsDen` explicitly).
+
 ## AI render recipe
 
 `POST /api/render/local` accepts `effect_recipes` with the existing recipe fields plus an
@@ -111,7 +157,11 @@ same stack drives preview and MP4 output even when `effect_recipes` is omitted.
   "effect_recipes": [{
     "clipId": "clp1",
     "effectStack": [
+      { "id": "fx-fade-video", "kind": "video", "type": "fade",
+        "params": { "fadeInSeconds": "0.5", "fadeOutSeconds": "0.25", "curve": "smooth" } },
       { "id": "fx-color-1", "kind": "video", "type": "color", "params": { "brightness": "0.25" } },
+      { "id": "fx-fade-audio", "kind": "audio", "type": "fade",
+        "params": { "fadeInSeconds": "0.5", "fadeOutSeconds": "0.25", "curve": "smooth" } },
       { "id": "fx-gain-1", "kind": "audio", "type": "gain", "params": { "gainDb": "-6" } }
     ]
   }]

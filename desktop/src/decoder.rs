@@ -7,6 +7,7 @@ use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{MediaAsset, MediaKind, Project, TrackKind};
 use montacut_ir::time::Fps;
 use montacut_media::path_escape::resolve_tool_bin;
+use montacut_media::fade::{fade_frame_count, fade_layer_params, fade_video_gain};
 use montacut_media::probe::probe_video_info;
 use montacut_media::proxy::ProxyMapSidecar;
 use std::collections::{HashMap, VecDeque};
@@ -158,7 +159,13 @@ fn apply_style_layer(rgb: &mut [u8], style: &str, strength: f64) {
     }
 }
 
-fn apply_preview_video_effect_stack(rgb: &mut [u8], effects: &[montacut_ir::model::EffectLayer]) {
+fn apply_preview_video_effect_stack(
+    rgb: &mut [u8],
+    effects: &[montacut_ir::model::EffectLayer],
+    local_frame: i64,
+    total_frames: usize,
+    fps: f64,
+) {
     for layer in effects {
         if !layer.enabled || layer.bypass {
             continue;
@@ -186,6 +193,31 @@ fn apply_preview_video_effect_stack(rgb: &mut [u8], effects: &[montacut_ir::mode
                 &effect_param_str(p, &["style", "name", "look"], ""),
                 effect_param_f64(p, &["strength", "styleStrength", "style_strength"], 1.0),
             ),
+            "fade" => {
+                if total_frames == 0 || fps <= 0.0 {
+                    continue;
+                }
+                let (in_sec, out_sec, curve) = fade_layer_params(p);
+                let in_frames = fade_frame_count(in_sec, fps, total_frames);
+                let out_frames = fade_frame_count(out_sec, fps, total_frames);
+                if in_frames == 0 && out_frames == 0 {
+                    continue;
+                }
+                let gain = fade_video_gain(
+                    curve,
+                    local_frame,
+                    total_frames,
+                    in_frames,
+                    out_frames,
+                );
+                if (gain - 1.0).abs() > 1e-9 {
+                    for px in rgb.chunks_exact_mut(3) {
+                        px[0] = ((px[0] as f64) * gain).round().clamp(0.0, 255.0) as u8;
+                        px[1] = ((px[1] as f64) * gain).round().clamp(0.0, 255.0) as u8;
+                        px[2] = ((px[2] as f64) * gain).round().clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
             "chromaKey" | "chroma" => {
                 if !effect_param_bool(p, &["enabled"], true) {
                     continue;
@@ -1326,8 +1358,27 @@ impl CompositorContext {
                             && l.kind == montacut_ir::model::EffectKind::Video
                     })
                 {
+                    let clip_start_frame = clip
+                        .tl_range
+                        .start
+                        .frame_index_rounded(fps.num, fps.den)
+                        .unwrap_or(clip.tl_range.start.num);
+                    let clip_end_frame = clip
+                        .tl_range
+                        .end
+                        .frame_index_rounded(fps.num, fps.den)
+                        .unwrap_or(clip.tl_range.end.num);
+                    let total_clip_frames = (clip_end_frame - clip_start_frame).max(0) as usize;
+                    let local_frame = timeline_frame - clip_start_frame;
+                    let fps_f = fps.num as f64 / fps.den.max(1) as f64;
                     let mut data = (*f.data).clone();
-                    apply_preview_video_effect_stack(&mut data, &clip.effects);
+                    apply_preview_video_effect_stack(
+                        &mut data,
+                        &clip.effects,
+                        local_frame,
+                        total_clip_frames,
+                        fps_f,
+                    );
                     f.data = Arc::new(data);
                 }
                 (ms, hit, Some(f))

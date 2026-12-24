@@ -1,0 +1,536 @@
+{
+  "generatedAt": "2026-12-24T08:30:15.465Z",
+  "binary": "~/monta-target-clip-fade-handles/release/montacut_desktop",
+  "binarySha256": "86e6bca912d8bff899db070b0d3a011efc4bbd49c96c30e71f9da665b0000eb5",
+  "distIndexSha256": "41817e4fdd3ad810c3a3ed291a05f9c796dec5758024e67a855f60b8ebd7eda5",
+  "checks": {
+    "uiShowsCornerFadeHandles": true,
+    "uiDragCreatesAudioAndVideoFadeLayers": true,
+    "uiDragSetsBothSidesHalfSecond": true,
+    "uiShowsFadeRegions": true,
+    "uiShowsSeparateVideoFadeControls": true,
+    "audioFadePreviewMatchesLinear": true,
+    "audioFadeMp4MatchesLinear": true,
+    "audioFadePreviewMp4Consistent": true,
+    "audioFadeInRampsUp": true,
+    "audioFadeOutRampsDown": true,
+    "videoFadePreviewMatchesLinear": true,
+    "videoFadeMp4MatchesLinear": true,
+    "videoFadePreviewMp4Consistent": true,
+    "videoFadeStartsBlack": true,
+    "videoFadeRampsUpAndDown": true,
+    "removeFadeRestoresAudioAndVideo": true,
+    "undoRedoRestoresFadeLayers": true,
+    "videoFadeCanBeDisabledSeparately": true,
+    "videoFadeCanBeAdjustedSeparately": true,
+    "saveReopenPersistsFadeLayers": true,
+    "smoothAudioPreviewMp4Matches": true,
+    "smoothVideoPreviewMp4Matches": true,
+    "finalMp4RendersAllFrames": true,
+    "aiRecipeAudioFadeMatchesSmooth": true,
+    "aiRecipeVideoFadeMatchesSmooth": true,
+    "apiApplyCreatesFadeLayers": true,
+    "clearAllRestoresOriginal": true,
+    "originalClipDataUntouched": true
+  },
+  "evidence": {
+    "beforeUi": "before-ui.png",
+    "afterUiDrag": "after-ui-drag.png",
+    "afterUiAudioFade": "after-ui-audio-fade.png",
+    "beforePreviewWav": "before-preview.wav",
+    "handlePreviewWav": "handle-preview.wav",
+    "finalPreviewWav": "final-preview.wav",
+    "clearedPreviewWav": "cleared-preview.wav",
+    "previewFrames": [
+      "frames/preview-clp1-frame-000.png",
+      "frames/preview-clp1-frame-007.png",
+      "frames/preview-clp1-frame-015.png",
+      "frames/preview-clp1-frame-052.png",
+      "frames/preview-clp1-frame-059.png"
+    ],
+    "mp4Frames": [
+      "frames/mp4-clp1-frame-000.png",
+      "frames/mp4-clp1-frame-007.png",
+      "frames/mp4-clp1-frame-015.png",
+      "frames/mp4-clp1-frame-052.png",
+      "frames/mp4-clp1-frame-059.png"
+    ],
+    "smoothPreviewFrames": [
+      "frames/preview-clp2-smooth-frame-000.png",
+      "frames/preview-clp2-smooth-frame-007.png",
+      "frames/preview-clp2-smooth-frame-015.png",
+      "frames/preview-clp2-smooth-frame-052.png",
+      "frames/preview-clp2-smooth-frame-059.png"
+    ],
+    "smoothMp4Frames": [
+      "frames/mp4-clp2-smooth-frame-000.png",
+      "frames/mp4-clp2-smooth-frame-007.png",
+      "frames/mp4-clp2-smooth-frame-015.png",
+      "frames/mp4-clp2-smooth-frame-052.png",
+      "frames/mp4-clp2-smooth-frame-059.png"
+    ]
+  },
+  "uiBefore": {
+    "handles": {
+      "in": true,
+      "out": true
+    },
+    "regions": 0
+  },
+  "uiAfterDrag": {
+    "inRegion": "0.5",
+    "outRegion": "0.5",
+    "inAria": "0.5",
+    "outAria": "0.5"
+  },
+  "dragGeometry": {
+    "inDrag": {
+      "hx": 199,
+      "hy": 524.71875,
+      "cw": 96,
+      "cx": 190,
+      "dx": 24
+    },
+    "outDrag": {
+      "hx": 277,
+      "hy": 524.71875,
+      "cw": 96,
+      "cx": 190,
+      "dx": -24
+    }
+  },
+  "audio": {
+    "baselineRms": {
+      "previewClip1": 0.035,
+      "exportClip1": 0.035,
+      "previewClip2": 0.035,
+      "exportClip2": 0.035
+    },
+    "handlePreviewCurve": [
+      {
+        "localT": 0.0625,
+        "measuredGain": 0.126,
+        "expectedGain": 0.125,
+        "error": 0.001
+      },
+      {
+        "localT": 0.125,
+        "measuredGain": 0.25,
+        "expectedGain": 0.25,
+        "error": 0
+      },
+      {
+        "localT": 0.25,
+        "measuredGain": 0.5,
+        "expectedGain": 0.5,
+        "error": 0
+      },
+      {
+        "localT": 0.375,
+        "measuredGain": 0.751,
+        "expectedGain": 0.75,
+        "error": 0.001
+      },
+      {
+        "localT": 0.75,
+        "measuredGain": 1,
+        "expectedGain": 1,
+        "error": 0
+      },
+      {
+        "localT": 1.75,
+        "measuredGain": 0.5,
+        "expectedGain": 0.5,
+        "error": 0
+      },
+      {
+        "localT": 1.95,
+        "measuredGain": 0.101,
+        "expectedGain": 0.1,
+        "error": 0.001
+      }
+    ],
+    "handleExportCurve": [
+      {
+        "localT": 0.0625,
+        "measuredGain": 0.126,
+        "expectedGain": 0.125,
+        "error": 0.001
+      },
+      {
+        "localT": 0.125,
+        "measuredGain": 0.25,
+        "expectedGain": 0.25,
+        "error": 0
+      },
+      {
+        "localT": 0.25,
+        "measuredGain": 0.5,
+        "expectedGain": 0.5,
+        "error": 0
+      },
+      {
+        "localT": 0.375,
+        "measuredGain": 0.75,
+        "expectedGain": 0.75,
+        "error": 0
+      },
+      {
+        "localT": 0.75,
+        "measuredGain": 1,
+        "expectedGain": 1,
+        "error": 0
+      },
+      {
+        "localT": 1.75,
+        "measuredGain": 0.5,
+        "expectedGain": 0.5,
+        "error": 0
+      },
+      {
+        "localT": 1.95,
+        "measuredGain": 0.1,
+        "expectedGain": 0.1,
+        "error": 0
+      }
+    ]
+  },
+  "video": {
+    "handlePreviewMp4Curve": [
+      {
+        "localFrame": 0,
+        "timelineFrame": 0,
+        "previewGain": 0,
+        "mp4Gain": 0,
+        "expectedGain": 0,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 3,
+        "timelineFrame": 3,
+        "previewGain": 0.201,
+        "mp4Gain": 0.183,
+        "expectedGain": 0.2,
+        "previewError": 0.001,
+        "mp4Error": 0.017,
+        "previewMp4Diff": 0.018
+      },
+      {
+        "localFrame": 7,
+        "timelineFrame": 7,
+        "previewGain": 0.466,
+        "mp4Gain": 0.458,
+        "expectedGain": 0.467,
+        "previewError": 0.001,
+        "mp4Error": 0.008,
+        "previewMp4Diff": 0.008
+      },
+      {
+        "localFrame": 15,
+        "timelineFrame": 15,
+        "previewGain": 1,
+        "mp4Gain": 1,
+        "expectedGain": 1,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 30,
+        "timelineFrame": 30,
+        "previewGain": 1,
+        "mp4Gain": 1,
+        "expectedGain": 1,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 45,
+        "timelineFrame": 45,
+        "previewGain": 1,
+        "mp4Gain": 1,
+        "expectedGain": 1,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 52,
+        "timelineFrame": 52,
+        "previewGain": 0.534,
+        "mp4Gain": 0.529,
+        "expectedGain": 0.533,
+        "previewError": 0.001,
+        "mp4Error": 0.004,
+        "previewMp4Diff": 0.005
+      },
+      {
+        "localFrame": 59,
+        "timelineFrame": 59,
+        "previewGain": 0.065,
+        "mp4Gain": 0.048,
+        "expectedGain": 0.067,
+        "previewError": 0.002,
+        "mp4Error": 0.019,
+        "previewMp4Diff": 0.017
+      }
+    ]
+  },
+  "separateControl": {
+    "videoOffFrameMean": 108,
+    "baselineFrame0Mean": 108,
+    "videoOffAudioRatio": 0.25,
+    "separateVideoFrame7Gain": 0.877
+  },
+  "smooth": {
+    "audioPreviewCurve": [
+      {
+        "localT": 0.0625,
+        "measuredGain": 0.196,
+        "expectedGain": 0.195,
+        "error": 0.001
+      },
+      {
+        "localT": 0.125,
+        "measuredGain": 0.383,
+        "expectedGain": 0.383,
+        "error": 0
+      },
+      {
+        "localT": 0.25,
+        "measuredGain": 0.707,
+        "expectedGain": 0.707,
+        "error": 0
+      },
+      {
+        "localT": 0.375,
+        "measuredGain": 0.924,
+        "expectedGain": 0.924,
+        "error": 0
+      },
+      {
+        "localT": 0.75,
+        "measuredGain": 1,
+        "expectedGain": 1,
+        "error": 0
+      },
+      {
+        "localT": 1.75,
+        "measuredGain": 0.707,
+        "expectedGain": 0.707,
+        "error": 0
+      },
+      {
+        "localT": 1.95,
+        "measuredGain": 0.157,
+        "expectedGain": 0.156,
+        "error": 0.001
+      }
+    ],
+    "audioExportCurve": [
+      {
+        "localT": 0.0625,
+        "measuredGain": 0.195,
+        "expectedGain": 0.195,
+        "error": 0
+      },
+      {
+        "localT": 0.125,
+        "measuredGain": 0.382,
+        "expectedGain": 0.383,
+        "error": 0
+      },
+      {
+        "localT": 0.25,
+        "measuredGain": 0.706,
+        "expectedGain": 0.707,
+        "error": 0.001
+      },
+      {
+        "localT": 0.375,
+        "measuredGain": 0.923,
+        "expectedGain": 0.924,
+        "error": 0.001
+      },
+      {
+        "localT": 0.75,
+        "measuredGain": 1,
+        "expectedGain": 1,
+        "error": 0
+      },
+      {
+        "localT": 1.75,
+        "measuredGain": 0.707,
+        "expectedGain": 0.707,
+        "error": 0
+      },
+      {
+        "localT": 1.95,
+        "measuredGain": 0.157,
+        "expectedGain": 0.156,
+        "error": 0
+      }
+    ],
+    "videoPreviewMp4Curve": [
+      {
+        "localFrame": 0,
+        "timelineFrame": 60,
+        "previewGain": 0,
+        "mp4Gain": 0,
+        "expectedGain": 0,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 3,
+        "timelineFrame": 63,
+        "previewGain": 0.309,
+        "mp4Gain": 0.282,
+        "expectedGain": 0.309,
+        "previewError": 0,
+        "mp4Error": 0.027,
+        "previewMp4Diff": 0.027
+      },
+      {
+        "localFrame": 7,
+        "timelineFrame": 67,
+        "previewGain": 0.67,
+        "mp4Gain": 0.641,
+        "expectedGain": 0.669,
+        "previewError": 0.001,
+        "mp4Error": 0.028,
+        "previewMp4Diff": 0.028
+      },
+      {
+        "localFrame": 15,
+        "timelineFrame": 75,
+        "previewGain": 1,
+        "mp4Gain": 1,
+        "expectedGain": 1,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 30,
+        "timelineFrame": 90,
+        "previewGain": 1,
+        "mp4Gain": 1,
+        "expectedGain": 1,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 45,
+        "timelineFrame": 105,
+        "previewGain": 1,
+        "mp4Gain": 1,
+        "expectedGain": 1,
+        "previewError": 0,
+        "mp4Error": 0,
+        "previewMp4Diff": 0
+      },
+      {
+        "localFrame": 52,
+        "timelineFrame": 112,
+        "previewGain": 0.742,
+        "mp4Gain": 0.729,
+        "expectedGain": 0.743,
+        "previewError": 0.001,
+        "mp4Error": 0.014,
+        "previewMp4Diff": 0.013
+      },
+      {
+        "localFrame": 59,
+        "timelineFrame": 119,
+        "previewGain": 0.102,
+        "mp4Gain": 0.073,
+        "expectedGain": 0.105,
+        "previewError": 0.002,
+        "mp4Error": 0.032,
+        "previewMp4Diff": 0.03
+      }
+    ]
+  },
+  "recipe": {
+    "audioCurve": [
+      {
+        "localT": 0.125,
+        "measuredGain": 0.382,
+        "expectedGain": 0.383,
+        "error": 0
+      },
+      {
+        "localT": 0.25,
+        "measuredGain": 0.707,
+        "expectedGain": 0.707,
+        "error": 0
+      },
+      {
+        "localT": 1.75,
+        "measuredGain": 0.707,
+        "expectedGain": 0.707,
+        "error": 0.001
+      }
+    ],
+    "videoMp4Curve": [
+      {
+        "localFrame": 3,
+        "mp4Gain": 0.288,
+        "expectedGain": 0.309,
+        "mp4Error": 0.021
+      },
+      {
+        "localFrame": 7,
+        "mp4Gain": 0.644,
+        "expectedGain": 0.669,
+        "mp4Error": 0.025
+      },
+      {
+        "localFrame": 15,
+        "mp4Gain": 1,
+        "expectedGain": 1,
+        "mp4Error": 0
+      },
+      {
+        "localFrame": 52,
+        "mp4Gain": 0.728,
+        "expectedGain": 0.743,
+        "mp4Error": 0.016
+      },
+      {
+        "localFrame": 59,
+        "mp4Gain": 0.077,
+        "expectedGain": 0.105,
+        "mp4Error": 0.028
+      }
+    ]
+  },
+  "render": {
+    "before": {
+      "mp4": "run/out/before/sw_bitexact_a.mp4",
+      "wav": "run/out/before/sw_bitexact_a.wav"
+    },
+    "handle": {
+      "mp4": "run/out/handle/sw_bitexact_a.mp4",
+      "wav": "run/out/handle/sw_bitexact_a.wav",
+      "mp4_sha256": "9333b8d5f73007cad2c317e4f22c40562339cd3424f23e218057873d75f2b896"
+    },
+    "final": {
+      "mp4": "run/out/final/sw_bitexact_a.mp4",
+      "wav": "run/out/final/sw_bitexact_a.wav",
+      "mp4_sha256": "71e46f931a3ac0ef52d76e5b6b6d8c6e00c12ad158f84a3613fe167e4776ca08"
+    },
+    "recipe": {
+      "mp4": "run/out/recipe/sw_bitexact_a.mp4",
+      "wav": "run/out/recipe/sw_bitexact_a.wav",
+      "mp4_sha256": "f4573cd113a55c70ad4cec147f1f06025c1d9cfb46e001fc1f862743078083b3"
+    }
+  },
+  "allChecksPass": true
+}
