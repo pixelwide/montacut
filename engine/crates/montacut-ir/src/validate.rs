@@ -575,7 +575,23 @@ fn check_overlaps(p: &Project, ctx: &mut Ctx) {
                             .ok()
                             .is_some_and(|d| d.cmp_time(&t.duration) == Ok(Ordering::Equal))
                 });
-                if !covered {
+                let overlap_mode_allowed = p.timeline.overlap_mode
+                    || a.effects.iter().chain(b.effects.iter()).any(|l| {
+                        l.effect_type.eq_ignore_ascii_case("fade")
+                            && (l
+                                .params
+                                .get("overlapCrossfade")
+                                .is_some_and(|v| v.as_bool() == Some(true) || v.as_str() == Some("true"))
+                                || l
+                                    .params
+                                    .get("transition")
+                                    .and_then(|v| v.as_str())
+                                    .is_some_and(|t| {
+                                        t.eq_ignore_ascii_case("crossDissolve")
+                                            || t.eq_ignore_ascii_case("crossfade")
+                                    }))
+                    });
+                if !covered && !overlap_mode_allowed {
                     ctx.push(
                         ViolationKind::TrackOverlap,
                         format!("/timeline/clips/{}/tl_range", later.clip_id),

@@ -290,6 +290,7 @@ fn build_25fps_project_with_30fps_assets() -> Project {
         assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_25fps".into(),
                 name: "Cross-fps regression 25fps".into(),

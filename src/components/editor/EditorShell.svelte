@@ -37,6 +37,7 @@
     summarizeProject,
     selectPreviewBranch,
     sendViewIntent,
+    setOverlapMode,
     sendWindowAction,
     setBundleDecision,
     solveReviewCandidates,
@@ -930,6 +931,28 @@
     await tick();
     timelineFocusEl?.focus();
     statusBanner = 'IR-09 충돌 모달 닫힘 · 선택/재생헤드/타임라인 포커스 복원';
+  }
+
+  async function toggleOverlapMode() {
+    if (!boot) return;
+    const next = !(boot.project.timeline.overlap_mode === true);
+    recordAiEvent({ SetOverlapMode: { enabled: next } });
+    try {
+      const resp = await setOverlapMode(next);
+      applyEditOutcome(resp);
+      if (boot) {
+        const count = boot.project.timeline.clips.reduce(
+          (n, c) => n + (c.effects ?? []).filter((l) => l.params?.overlapCrossfade === true).length,
+          0
+        );
+        statusBanner = next
+          ? `중첩 모드 ON · 겹침 크로스페이드 자동 적용 (${count}레이어)`
+          : '중첩 모드 OFF · 기존 최상위 클립 재생';
+      }
+      void presentAt(playheadFrame);
+    } catch (err) {
+      statusBanner = `중첩 모드 전환 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+    }
   }
 
   async function runCommand(cmd: unknown) {
@@ -2420,6 +2443,7 @@
         selectedClipIds={boot.view_state.selected_clip_ids}
         selectedTrackId={boot.view_state.selected_track_id}
         snapEnabled={boot.view_state.snap_enabled}
+        overlapMode={boot.project.timeline.overlap_mode === true}
         snapToleranceFrames={boot.view_state.snap_tolerance_frames}
         {toolMode}
         {pxPerSec}
@@ -2476,6 +2500,7 @@
         }}
         onToolModeChange={(m) => (toolMode = m)}
         onToggleSnap={() => executeAction('ACT-23')}
+        onToggleOverlapMode={() => void toggleOverlapMode()}
         {rangeSelection}
         onRangeChange={(range) => void setRangeSelection(range)}
         onEffectiveRangeChange={(range) => (liveRangeSelection = range)}

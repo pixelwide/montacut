@@ -169,6 +169,7 @@ fn disabled_clip_is_excluded_from_recipe_plan_video_and_audio_output() {
         assets: ingest.assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence,
             tracks: vec![
                 Track {
@@ -406,6 +407,7 @@ fn overlapping_lower_clip_is_hidden_behind_topmost_in_plan_and_mp4() {
         assets: ingest.assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence,
             tracks: vec![
                 Track {

@@ -711,6 +711,7 @@ pub fn build_mv(spec: &SpecimenSpec, rev: i64) -> Project {
         assets,
         segment_tags,
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_mv_900f".into(),
                 name: "Synthetic MV 900f".into(),
@@ -893,6 +894,7 @@ pub fn build_shorts(spec: &SpecimenSpec) -> Project {
         assets,
         segment_tags: vec![],
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_shorts_450f".into(),
                 name: "Synthetic Shorts 450f".into(),

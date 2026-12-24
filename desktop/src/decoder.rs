@@ -1,5 +1,9 @@
-use crate::overlay::{OverlayOptions, RgbaImage, composite_canvas_frame};
+use crate::overlay::{
+    OverlayOptions, RgbaImage, blend_rgba_frames, composite_canvas_frame, draw_canvas_overlays,
+    render_clip_canvas,
+};
 use crate::subtitle_raster::SubtitleRasterCache;
+use montacut_core::overlap::{collect_overlap_transitions, is_overlap_layer};
 use crate::{
     PlaybackManifest, PoolAssetEntry, format_timecode, frames_to_seconds, project_canvas,
 };
@@ -175,6 +179,10 @@ fn apply_preview_video_effect_stack(
         }
         let ty = layer.effect_type.trim();
         let p = &layer.params;
+        if ty == "fade" && is_overlap_layer(layer) {
+            // Cross dissolve is blended by render_timeline_frame, not black-faded.
+            continue;
+        }
         match ty {
             "color" | "colorCorrect" | "colorGrade" | "colorAdjust" => apply_color_layer(
                 rgb,
@@ -1297,8 +1305,80 @@ impl CompositorContext {
         })
     }
 
+    fn decode_visual_clip_frame(
+        &self,
+        clip: &montacut_ir::model::Clip,
+        timeline_frame: i64,
+        fps: Fps,
+        flags: PreviewRenderFlags<'_>,
+    ) -> Result<(DecodedRgbFrame, f64, bool), String> {
+        let proxy_id = self
+            .decoders
+            .proxy_id_for_source(&clip.asset_id)
+            .ok_or_else(|| {
+                self.decoders
+                    .registration_error(&clip.asset_id)
+                    .unwrap_or_else(|| {
+                        format!(
+                            "asset '{}' is not registered for playback (no decodable video file)",
+                            clip.asset_id
+                        )
+                    })
+            })?;
+        let source_fps = self
+            .decoders
+            .get_spec(&proxy_id)
+            .map(|spec| spec.fps)
+            .unwrap_or(fps);
+        let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
+        let effective_frame = if self
+            .decoders
+            .get_spec(&proxy_id)
+            .is_some_and(|spec| spec.is_image)
+        {
+            0
+        } else {
+            src_frame
+        };
+        let (mut f, decode_ms, cache_hit) = if flags.sequential {
+            let (f, ms) = self.decoders.decode_sequential(&proxy_id, effective_frame)?;
+            (f, ms, false)
+        } else {
+            self.decoders
+                .decode_scrub(&proxy_id, effective_frame, flags.cache_override)?
+        };
+        if clip.effects.iter().any(|l| {
+            l.enabled && !l.bypass && l.kind == montacut_ir::model::EffectKind::Video
+        }) {
+            let clip_start_frame = clip
+                .tl_range
+                .start
+                .frame_index_rounded(fps.num, fps.den)
+                .unwrap_or(clip.tl_range.start.num);
+            let clip_end_frame = clip
+                .tl_range
+                .end
+                .frame_index_rounded(fps.num, fps.den)
+                .unwrap_or(clip.tl_range.end.num);
+            let total_clip_frames = (clip_end_frame - clip_start_frame).max(0) as usize;
+            let local_frame = timeline_frame - clip_start_frame;
+            let fps_f = fps.num as f64 / fps.den.max(1) as f64;
+            let mut data = (*f.data).clone();
+            apply_preview_video_effect_stack(
+                &mut data,
+                &clip.effects,
+                local_frame,
+                total_clip_frames,
+                fps_f,
+            );
+            f.data = Arc::new(data);
+        }
+        Ok((f, decode_ms, cache_hit))
+    }
+
     /// Resolves the topmost active visual clip at `timeline_frame`, decodes it,
-    /// and composites it full-screen. Lower overlapping tracks are skipped (no PIP).
+    /// and composites it full-screen. Lower overlapping tracks are skipped (no PIP)
+    /// unless an active overlap-mode video crossfade blends the pair.
     pub fn render_timeline_frame(
         &self,
         project: &Project,
@@ -1307,85 +1387,6 @@ impl CompositorContext {
     ) -> Result<(RgbaImage, f64, bool), String> {
         let canvas = project_canvas(project);
         let fps = project.timeline.sequence.fps;
-        let top_clip = active_visual_clip(project, timeline_frame);
-
-        let decoded = if let Some(clip) = top_clip {
-            let proxy_id = self
-                .decoders
-                .proxy_id_for_source(&clip.asset_id)
-                .ok_or_else(|| {
-                    self.decoders
-                        .registration_error(&clip.asset_id)
-                        .unwrap_or_else(|| {
-                            format!(
-                                "asset '{}' is not registered for playback (no decodable video file)",
-                                clip.asset_id
-                            )
-                        })
-                })?;
-            let source_fps = self
-                .decoders
-                .get_spec(&proxy_id)
-                .map(|spec| spec.fps)
-                .unwrap_or(fps);
-            let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
-            let effective_frame = if self
-                .decoders
-                .get_spec(&proxy_id)
-                .is_some_and(|spec| spec.is_image)
-            {
-                0
-            } else {
-                src_frame
-            };
-            Some(if flags.sequential {
-                let (f, ms) = self.decoders.decode_sequential(&proxy_id, effective_frame)?;
-                (f, ms, false)
-            } else {
-                self.decoders
-                    .decode_scrub(&proxy_id, effective_frame, flags.cache_override)?
-            })
-        } else {
-            None
-        };
-
-        let (decode_ms, cache_hit, v1_frame) = match decoded {
-            Some((mut f, ms, hit)) => {
-                if let Some(clip) = top_clip
-                    && clip.effects.iter().any(|l| {
-                        l.enabled
-                            && !l.bypass
-                            && l.kind == montacut_ir::model::EffectKind::Video
-                    })
-                {
-                    let clip_start_frame = clip
-                        .tl_range
-                        .start
-                        .frame_index_rounded(fps.num, fps.den)
-                        .unwrap_or(clip.tl_range.start.num);
-                    let clip_end_frame = clip
-                        .tl_range
-                        .end
-                        .frame_index_rounded(fps.num, fps.den)
-                        .unwrap_or(clip.tl_range.end.num);
-                    let total_clip_frames = (clip_end_frame - clip_start_frame).max(0) as usize;
-                    let local_frame = timeline_frame - clip_start_frame;
-                    let fps_f = fps.num as f64 / fps.den.max(1) as f64;
-                    let mut data = (*f.data).clone();
-                    apply_preview_video_effect_stack(
-                        &mut data,
-                        &clip.effects,
-                        local_frame,
-                        total_clip_frames,
-                        fps_f,
-                    );
-                    f.data = Arc::new(data);
-                }
-                (ms, hit, Some(f))
-            }
-            None => (0.0, false, None),
-        };
-
         let active_sub = project.timeline.subtitles.iter().find(|s| {
             timeline_frame >= s.tl_range.start.num
                 && timeline_frame
@@ -1403,6 +1404,71 @@ impl CompositorContext {
             None
         };
         let tc = format_timecode(timeline_frame, fps);
+
+        // Overlap-mode video cross dissolve: blend outgoing/incoming clip canvases
+        // with the exact same linear weights the MP4 alpha-fade overlay uses.
+        let overlap_transitions = collect_overlap_transitions(project);
+        if let Some(tr) = overlap_transitions.iter().find(|t| {
+            t.kind == montacut_ir::model::EffectKind::Video
+                && timeline_frame >= t.start_frame
+                && timeline_frame < t.end_frame
+        }) {
+            let outgoing = project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == tr.outgoing_clip_id && c.enabled);
+            let incoming = project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == tr.incoming_clip_id && c.enabled);
+            if let (Some(out_clip), Some(in_clip)) = (outgoing, incoming) {
+                let (out_f, out_ms, out_hit) =
+                    self.decode_visual_clip_frame(out_clip, timeline_frame, fps, flags)?;
+                let (in_f, in_ms, in_hit) =
+                    self.decode_visual_clip_frame(in_clip, timeline_frame, fps, flags)?;
+                let base_opts = OverlayOptions {
+                    canvas,
+                    timecode: &tc,
+                    show_safe_area: flags.show_safe_area,
+                    show_timecode: flags.show_timecode,
+                    show_subtitles: flags.show_subtitles,
+                    active_subtitle_text: active_sub.map(|s| s.text.as_str()),
+                    active_branch_badge: flags.active_branch_badge,
+                    subtitle_tile: self.subtitle_tile.as_ref().or(dynamic_tile.as_deref()),
+                    v1_transform: None,
+                    background_rgb: Some([0, 0, 0]),
+                };
+                let out_opts = OverlayOptions {
+                    v1_transform: Some(&out_clip.transform),
+                    ..base_opts
+                };
+                let in_opts = OverlayOptions {
+                    v1_transform: Some(&in_clip.transform),
+                    ..base_opts
+                };
+                let out_img = render_clip_canvas(&out_f.data, out_f.width, out_f.height, &out_opts);
+                let in_img = render_clip_canvas(&in_f.data, in_f.width, in_f.height, &in_opts);
+                let progress = ((timeline_frame - tr.start_frame) as f64
+                    / tr.duration_frames.max(1) as f64)
+                    .clamp(0.0, 1.0);
+                let mut img = blend_rgba_frames(&out_img, &in_img, progress);
+                draw_canvas_overlays(&mut img, &base_opts);
+                return Ok((img, out_ms + in_ms, out_hit && in_hit));
+            }
+        }
+
+        let top_clip = active_visual_clip(project, timeline_frame);
+        let (decode_ms, cache_hit, v1_frame) = match top_clip {
+            Some(clip) => {
+                let (f, ms, hit) =
+                    self.decode_visual_clip_frame(clip, timeline_frame, fps, flags)?;
+                (ms, hit, Some(f))
+            }
+            None => (0.0, false, None),
+        };
+
         let opts = OverlayOptions {
             canvas,
             timecode: &tc,
@@ -1423,7 +1489,6 @@ impl CompositorContext {
         let img = if let Some(ref f1) = v1_frame {
             composite_canvas_frame(&f1.data, f1.width, f1.height, None, &opts)
         } else {
-            // Empty gap frames render a pure black canvas (overlays still apply).
             let empty_rgb = [0u8, 0, 0];
             composite_canvas_frame(&empty_rgb, 1, 1, None, &opts)
         };
@@ -1452,8 +1517,32 @@ impl CompositorContext {
         timeline_frame: i64,
     ) -> Vec<(String, i64)> {
         let fps = project.timeline.sequence.fps;
-        active_visual_clip(project, timeline_frame)
-            .and_then(|clip| {
+        let mut clips: Vec<&montacut_ir::model::Clip> = Vec::new();
+        let transitions = collect_overlap_transitions(project);
+        if let Some(tr) = transitions.iter().find(|t| {
+            t.kind == montacut_ir::model::EffectKind::Video
+                && timeline_frame >= t.start_frame
+                && timeline_frame < t.end_frame
+        }) {
+            for id in [&tr.outgoing_clip_id, &tr.incoming_clip_id] {
+                if let Some(c) = project
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| &c.clip_id == id && c.enabled)
+                {
+                    clips.push(c);
+                }
+            }
+        }
+        if clips.is_empty() {
+            if let Some(clip) = active_visual_clip(project, timeline_frame) {
+                clips.push(clip);
+            }
+        }
+        clips
+            .into_iter()
+            .filter_map(|clip| {
                 let proxy_id = self.decoders.proxy_id_for_source(&clip.asset_id)?;
                 let source_fps = self
                     .decoders
@@ -1463,7 +1552,6 @@ impl CompositorContext {
                 let src_frame = source_frame_for_clip(clip, timeline_frame, fps, source_fps);
                 Some((proxy_id, src_frame))
             })
-            .into_iter()
             .collect()
     }
 }
@@ -1831,6 +1919,7 @@ mod tests {
             assets,
             segment_tags: Vec::new(),
             timeline: TimelineState {
+                overlap_mode: false,
                 sequence: Sequence {
                     sequence_id: "seq".into(),
                     name: "seq".into(),
@@ -2528,4 +2617,102 @@ mod tests {
         p.timeline.clips[1].enabled = false;
         assert!(ids(&p).is_empty());
     }
+    #[test]
+    fn overlap_mode_preview_blends_cross_dissolve_and_mode_off_restores_topmost() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut_overlap_preview_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let media_root = base.join("media");
+        let write_png = |rel: &str, rgba: [u8; 4]| {
+            let abs = media_root.join(rel);
+            std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+            let file = std::fs::File::create(&abs).unwrap();
+            let mut enc = png::Encoder::new(std::io::BufWriter::new(file), 32, 18);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            let mut writer = enc.write_header().unwrap();
+            writer.write_image_data(&rgba.repeat(32 * 18)).unwrap();
+        };
+        write_png("imported/red.png", [220, 30, 30, 255]);
+        write_png("imported/blue.png", [30, 60, 220, 255]);
+
+        let fps30 = Fps { num: 30, den: 1 };
+        let mut project = real_mp4_project("imported/red.png", "trk_v1", fps30, 60, 320, 180);
+        project.assets[0].media_kind = MediaKind::Image;
+        project.assets[0].duration = RationalTime::new(60, 30, 1);
+        project.timeline.sequence.target_duration = RationalTime::new(105, 30, 1);
+        let mut lower_asset = project.assets[0].clone();
+        lower_asset.asset_id = "ast_blue".into();
+        lower_asset.rel_path = "imported/blue.png".into();
+        project.assets.push(lower_asset);
+        project.timeline.tracks.push(Track {
+            track_id: "trk_v2".into(),
+            kind: TrackKind::VideoOverlay,
+            order: 1,
+            magnetic_mode: false,
+            muted: false,
+            solo: false,
+            export_enabled: true,
+        });
+        let mut lower_clip = project.timeline.clips[0].clone();
+        lower_clip.clip_id = "clp_blue".into();
+        lower_clip.track_id = "trk_v2".into();
+        lower_clip.asset_id = "ast_blue".into();
+        lower_clip.tl_range = TimeRange {
+            start: RationalTime::new(45, 30, 1),
+            end: RationalTime::new(105, 30, 1),
+        };
+        project.timeline.clips.push(lower_clip);
+        project.timeline.overlap_mode = true;
+        montacut_core::overlap::sync_overlap_layers(&mut project);
+
+        let pool = ProxyDecoderPool::empty(false);
+        pool.register_project_assets_with_roots(&project, Some(&media_root), &[]);
+        let compositor = CompositorContext::from_decoders(Arc::new(pool));
+        let flags = PreviewRenderFlags {
+            sequential: false,
+            cache_override: Some(true),
+            show_safe_area: false,
+            show_timecode: false,
+            show_subtitles: false,
+            active_branch_badge: None,
+        };
+        let mean_rgb = |img: &RgbaImage| -> (u32, u32, u32) {
+            let n = (img.data.len() / 4).max(1) as u32;
+            let mut r = 0u32;
+            let mut g = 0u32;
+            let mut b = 0u32;
+            for px in img.data.chunks_exact(4) {
+                r += px[0] as u32;
+                g += px[1] as u32;
+                b += px[2] as u32;
+            }
+            (r / n, g / n, b / n)
+        };
+        let (f44, _, _) = compositor.render_timeline_frame(&project, 44, flags).unwrap();
+        let (f52, _, _) = compositor.render_timeline_frame(&project, 52, flags).unwrap();
+        let (f60, _, _) = compositor.render_timeline_frame(&project, 60, flags).unwrap();
+        let m44 = mean_rgb(&f44);
+        let m52 = mean_rgb(&f52);
+        let m60 = mean_rgb(&f60);
+        assert!(m44.0 > 180 && m44.2 < 80, "frame44 red: {m44:?}");
+        assert!(
+            m52.0 > 100 && m52.0 < 170 && m52.2 > 90 && m52.2 < 170,
+            "frame52 mid cross-dissolve: {m52:?}"
+        );
+        assert!(m60.2 > 190 && m60.0 < 80, "frame60 blue: {m60:?}");
+        assert_eq!(compositor.timeline_frame_decode_targets(&project, 52).len(), 2);
+
+        // Mode OFF disables overlap layers => legacy topmost-only red at frame 52.
+        montacut_core::overlap::set_overlap_mode(&mut project, false);
+        let (f52_off, _, _) = compositor.render_timeline_frame(&project, 52, flags).unwrap();
+        let off = mean_rgb(&f52_off);
+        assert!(off.0 > 180 && off.2 < 80, "mode OFF topmost red: {off:?}");
+        assert_eq!(compositor.timeline_frame_decode_targets(&project, 52).len(), 1);
+
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
 }

@@ -968,3 +968,40 @@ export function removeEffectFromClips(params: {
 export function clearClipEffects(clipIds: string[] = []): Promise<import('./types').EditOutcomeResp> {
   return postJson('/api/effects/clear', { clip_ids: clipIds });
 }
+
+export interface OverlapTransitionDto {
+  outgoing_clip_id: string;
+  incoming_clip_id: string;
+  kind: 'video' | 'audio';
+  start_frame: number;
+  end_frame: number;
+  duration_frames: number;
+}
+
+export async function fetchOverlapState(): Promise<{
+  ok: boolean;
+  overlap_mode: boolean;
+  transitions: OverlapTransitionDto[];
+  rev: number;
+}> {
+  const res = await fetch('/api/overlap/state', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/overlap/state (${res.status}): ${await res.text()}`);
+  return (await res.json()) as {
+    ok: boolean;
+    overlap_mode: boolean;
+    transitions: OverlapTransitionDto[];
+    rev: number;
+  };
+}
+
+export function setOverlapMode(enabled: boolean): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/overlap/mode', { enabled });
+}
+
+export function applyOverlapTransitions(clipIds: string[] = []): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/overlap/apply', { clip_ids: clipIds });
+}
+
+export function clearOverlapTransitions(clipIds: string[] = []): Promise<import('./types').EditOutcomeResp> {
+  return postJson('/api/overlap/clear', { clip_ids: clipIds });
+}

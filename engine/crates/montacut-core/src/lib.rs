@@ -15,6 +15,7 @@ pub mod impact;
 pub mod lock;
 pub mod manual;
 pub mod migrate;
+pub mod overlap;
 pub mod relink;
 pub mod session;
 pub mod store;

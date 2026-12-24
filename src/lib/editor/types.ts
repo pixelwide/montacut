@@ -252,6 +252,8 @@ export interface JsonProject {
     };
     tracks: JsonTrack[];
     clips: JsonClip[];
+    /** Overlap mode toggle: dragging clips over each other applies crossfade fade layers. */
+    overlap_mode?: boolean;
     subtitles: JsonSubtitle[];
     markers: {
       beat_grid_status: string;

@@ -289,12 +289,24 @@ fn compile_scripts(
     };
 
     // 2. Video graph -> produces `[vout]` yuv420p bt709 of exact `plan.total_frames` frames.
+    let overlap_video_transitions: Vec<&crate::effect_render::OverlapTransitionPlan> =
+        effect_plan
+            .map(|ep| {
+                ep.overlap_transitions
+                    .iter()
+                    .filter(|t| t.kind == "video")
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+    let use_overlap_graph = effect_plan.is_some_and(|ep| ep.overlap_video_graph)
+        || !overlap_video_transitions.is_empty();
     let mut vlines = Vec::new();
     let mut concat_labels = Vec::new();
+    let mut overlap_stream_labels: Vec<String> = Vec::new();
     let mut tl_cursor: i64 = 0;
 
     for (i, seg) in plan.video_segments.iter().enumerate() {
-        if seg.tl_start_frame > tl_cursor {
+        if !use_overlap_graph && seg.tl_start_frame > tl_cursor {
             let gap_frames = seg.tl_start_frame - tl_cursor;
             let gap_label = format!("[vgap{i}]");
             vlines.push(format!(
@@ -386,14 +398,39 @@ fn compile_scripts(
             .filter(|f| !f.is_empty())
             .map(|f| format!(",{}", f.join(",")))
             .unwrap_or_default();
-        vlines.push(format!(
-            "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}{effect_stage},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}"
-        ));
-        concat_labels.push(vlabel);
+        if use_overlap_graph {
+            // Incoming clip of an overlap transition fades its alpha over the
+            // outgoing clip, matching the preview cross dissolve exactly.
+            let alpha_stage = overlap_video_transitions
+                .iter()
+                .find(|t| t.incoming_clip_id == seg.clip_id)
+                .map(|t| {
+                    let local_start = (t.start_frame - seg.tl_start_frame).max(0);
+                    let local_start_sec = rational_seconds_str(local_start, plan.fps.num, plan.fps.den);
+                    let dur_sec = rational_seconds_str(t.duration_frames, plan.fps.num, plan.fps.den);
+                    format!(",fade=t=in:st={local_start_sec}:d={dur_sec}:alpha=1")
+                })
+                .unwrap_or_default();
+            let offset_stage = format!(
+                ",setpts=PTS-STARTPTS+{}*{}/{}/TB",
+                seg.tl_start_frame.max(0),
+                plan.fps.den,
+                plan.fps.num
+            );
+            vlines.push(format!(
+                "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}{effect_stage},setsar=1,format=rgba{alpha_stage}{offset_stage}{vlabel}"
+            ));
+            overlap_stream_labels.push(vlabel);
+        } else {
+            vlines.push(format!(
+                "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}{effect_stage},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}"
+            ));
+            concat_labels.push(vlabel);
+        }
         tl_cursor = seg.tl_end_frame;
     }
 
-    if tl_cursor < plan.total_frames {
+    if !use_overlap_graph && tl_cursor < plan.total_frames {
         let gap_frames = plan.total_frames - tl_cursor;
         let tail_label = "[vtail]".to_string();
         vlines.push(format!(
@@ -416,7 +453,36 @@ fn compile_scripts(
         "[vbase]"
     };
 
-    if concat_labels.len() == 1 {
+    if use_overlap_graph {
+        let bg_label = "[vbg]".to_string();
+        vlines.push(format!(
+            "color=c=black:s={}x{}:r={}/{}:d={},setsar=1,format=rgba,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{bg_label}",
+            plan.width,
+            plan.height,
+            plan.fps.num,
+            plan.fps.den,
+            rational_seconds_str(plan.total_frames, plan.fps.num, plan.fps.den),
+        ));
+        let mut cur = bg_label;
+        for (i, label) in overlap_stream_labels.iter().enumerate() {
+            let next = if i + 1 == overlap_stream_labels.len() {
+                "[vovl]".to_string()
+            } else {
+                format!("[vovl{i}]")
+            };
+            vlines.push(format!(
+                "{cur}{label}overlay=0:0:eof_action=pass:format=auto{next}"
+            ));
+            cur = next;
+        }
+        if overlap_stream_labels.is_empty() {
+            cur = "[vbg]".to_string();
+        }
+        vlines.push(format!(
+            "{cur}format=yuv420p,setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS{base_out_label}",
+            plan.total_frames
+        ));
+    } else if concat_labels.len() == 1 {
         let only = concat_labels.pop().unwrap();
         vlines.push(format!(
             "{only}trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS{base_out_label}",
@@ -571,7 +637,14 @@ pub fn render_project_local_with_effects(
 ) -> Result<RenderArtifact, MediaError> {
     let recipe = build_render_recipe(project)?;
     let project_effect_plan;
+    let mut patched_plan = None;
     let effective_plan = match effect_plan {
+        Some(plan) if project.timeline.overlap_mode && !plan.overlap_video_graph => {
+            let mut p = plan.clone();
+            p.overlap_video_graph = true;
+            patched_plan = Some(p);
+            patched_plan.as_ref()
+        }
         Some(plan) => Some(plan),
         None => {
             project_effect_plan = crate::effect_render::build_project_effect_render_plan(project);

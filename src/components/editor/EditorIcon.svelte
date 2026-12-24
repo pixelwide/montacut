@@ -19,6 +19,7 @@
     | 'cursor'
     | 'razor'
     | 'snap'
+    | 'overlap'
     | 'magnet'
     | 'split'
     | 'trash'
@@ -117,6 +118,10 @@
   {:else if name === 'snap'}
     <path d="M6 4v8a6 6 0 0 0 12 0V4" />
     <path d="M6 8h4M14 8h4" />
+  {:else if name === 'overlap'}
+    <rect x="3" y="7" width="11" height="10" rx="2" />
+    <rect x="10" y="7" width="11" height="10" rx="2" />
+    <path d="M12 7v10" stroke-width="1.5" opacity="0.55" />
   {:else if name === 'magnet'}
     <path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z" />
     <path d="M6 7h4M14 7h4" />

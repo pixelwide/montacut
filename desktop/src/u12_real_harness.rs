@@ -794,6 +794,7 @@ pub fn run_u12_r01_htp_full_song(
         assets: ingest.assets.clone(),
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: full_seq,
             tracks,
             clips,
@@ -1270,6 +1271,7 @@ pub fn run_u12_r01_htp_full_song(
         assets: ver_assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_u12_r01_proxy".into(),
                 name: "HTP Full Proxy Verify".into(),
@@ -1957,6 +1959,7 @@ pub fn run_u12_r02_nakwon_shorts(
         assets: ingest.assets.clone(),
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: shorts_seq,
             tracks,
             clips,

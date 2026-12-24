@@ -7,9 +7,9 @@ use montacut_core::command::{empty_detail, make_diagnostic};
 use montacut_ir::canon::recipe_hash;
 use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{
-    AssetStatus, ConflictCode, DiagnosticEnvelope, MediaAsset, MediaKind, MixNode, PoolStatus,
-    Project, RecipeAsset, RecipeBoundary, RecipeFont, RenderRecipe, TrackKind, Transform,
-    TransitionKind,
+    AssetStatus, ConflictCode, DiagnosticEnvelope, EffectKind, MediaAsset, MediaKind, MixNode,
+    PoolStatus, Project, RecipeAsset, RecipeBoundary, RecipeFont, RenderRecipe, TrackKind,
+    Transform, TransitionKind,
 };
 use montacut_ir::time::Fps;
 use montacut_ir::validate::{ViolationKind, validate_project, validate_recipe};
@@ -962,6 +962,11 @@ pub fn build_render_plan(
     let mut video_candidates = Vec::new();
     let mut audio_segments = Vec::new();
     let any_solo = project.timeline.any_solo();
+    let overlap_transitions = montacut_core::overlap::collect_overlap_transitions(project);
+    let overlap_video_active = project.timeline.overlap_mode
+        || overlap_transitions
+            .iter()
+            .any(|t| t.kind == EffectKind::Video);
 
     for c in &project.timeline.clips {
         let Some(tr) = tracks_map.get(c.track_id.as_str()) else {
@@ -1075,7 +1080,47 @@ pub fn build_render_plan(
         }
     }
 
-    let video_segments = select_topmost_video_segments(video_candidates);
+    let video_segments = if overlap_video_active {
+        // Overlap mode: keep every video clip as its own timed overlay stream so
+        // cross dissolves can blend both clips over the overlap interval. Order
+        // is bottom-to-top, then adjusted so every transition's incoming clip
+        // composites above its outgoing clip.
+        let mut ordered = video_candidates;
+        ordered.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then(b.1.cmp(&a.1))
+                .then(a.2.tl_start_frame.cmp(&b.2.tl_start_frame))
+                .then(a.2.clip_id.cmp(&b.2.clip_id))
+        });
+        for tr in &overlap_transitions {
+            if tr.kind != EffectKind::Video {
+                continue;
+            }
+            let Some(out_pos) = ordered
+                .iter()
+                .position(|(_, _, s)| s.clip_id == tr.outgoing_clip_id)
+            else {
+                continue;
+            };
+            let Some(in_pos) = ordered
+                .iter()
+                .position(|(_, _, s)| s.clip_id == tr.incoming_clip_id)
+            else {
+                continue;
+            };
+            if in_pos <= out_pos {
+                let item = ordered.remove(in_pos);
+                let new_out_pos = ordered
+                    .iter()
+                    .position(|(_, _, s)| s.clip_id == tr.outgoing_clip_id)
+                    .unwrap_or(out_pos.saturating_sub(1));
+                ordered.insert(new_out_pos + 1, item);
+            }
+        }
+        ordered.into_iter().map(|(_, _, s)| s).collect()
+    } else {
+        select_topmost_video_segments(video_candidates)
+    };
     audio_segments.sort_by(|a, b| {
         a.tl_start_sample
             .cmp(&b.tl_start_sample)

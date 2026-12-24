@@ -61,6 +61,7 @@ use montacut_core::command::{
 };
 use montacut_core::history::FourStateHashes;
 use montacut_core::impact::ImpactPlan;
+use montacut_core::overlap::{OverlapTransition, collect_overlap_transitions};
 use montacut_core::relink::{MediaScanEntry, RelinkHashPolicy};
 use montacut_core::store::StoreOpenReport;
 use crate::sound_align::{
@@ -1679,6 +1680,11 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/effects/paste", post(api_effects_paste))
         .route("/api/effects/remove_all", post(api_effects_remove_all))
         .route("/api/effects/clear", post(api_effects_clear))
+        .route("/api/overlap/state", get(api_overlap_state))
+        .route("/api/overlap/mode", post(api_overlap_mode))
+        .route("/api/overlap-mode", post(api_overlap_mode))
+        .route("/api/overlap/apply", post(api_overlap_apply))
+        .route("/api/overlap/clear", post(api_overlap_clear))
         .route("/api/relink", post(api_relink))
         .route("/api/media/import", post(api_media_import))
         .route("/api/media/import_dialog", post(api_media_import_dialog))
@@ -2875,6 +2881,83 @@ async fn api_effects_clear(
     commit_effect_command(
         &state,
         ManualCommand::ClearClipEffects {
+            clip_ids: req.clip_ids,
+        },
+    )
+    .await
+}
+
+#[derive(Serialize)]
+struct OverlapStateResp {
+    ok: bool,
+    overlap_mode: bool,
+    transitions: Vec<OverlapTransition>,
+    rev: i64,
+}
+
+async fn api_overlap_state(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<OverlapStateResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let project = host.session.project();
+    Ok(Json(OverlapStateResp {
+        ok: true,
+        overlap_mode: project.timeline.overlap_mode,
+        transitions: collect_overlap_transitions(project),
+        rev: project.current_rev,
+    }))
+}
+
+#[derive(Deserialize)]
+struct OverlapModeReq {
+    enabled: bool,
+}
+
+async fn api_overlap_mode(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<OverlapModeReq>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command(
+        &state,
+        ManualCommand::SetOverlapMode {
+            enabled: req.enabled,
+        },
+    )
+    .await
+}
+
+#[derive(Deserialize, Default)]
+struct OverlapApplyReq {
+    #[serde(default)]
+    clip_ids: Vec<String>,
+}
+
+async fn api_overlap_apply(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<OverlapApplyReq>>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    let req = body.map(|b| b.0).unwrap_or_default();
+    commit_effect_command(
+        &state,
+        ManualCommand::ApplyOverlapTransitions {
+            clip_ids: req.clip_ids,
+        },
+    )
+    .await
+}
+
+async fn api_overlap_clear(
+    State(state): State<Arc<ServerState>>,
+    body: Option<Json<OverlapApplyReq>>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    let req = body.map(|b| b.0).unwrap_or_default();
+    commit_effect_command(
+        &state,
+        ManualCommand::ClearOverlapTransitions {
             clip_ids: req.clip_ids,
         },
     )
