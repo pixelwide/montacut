@@ -2831,7 +2831,7 @@
           onTransport={handleTransport}
           onSetIn={() => executeAction('ACT-09')}
           onSetOut={() => executeAction('ACT-10')}
-          onToggleOverlay={(which) => {
+          onToggleOverlay={(which: 'safe' | 'tc' | 'sub') => {
             if (which === 'safe') showSafeArea = !showSafeArea;
             else if (which === 'tc') showTimecode = !showTimecode;
             else showSubtitles = !showSubtitles;
