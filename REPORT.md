@@ -73,9 +73,11 @@
 
 ## 7. 병합·push 결과
 
-- 브랜치 커밋: (아래 병합 기록에서 갱신)
+- 브랜치 커밋: `096aef9` (`fix/monta-luna-screen-fix`)
 - 병합 전 원격 main: `03f7bd01e1b517eef0e0ca80568842e3edd702b1`
-- main 병합·push: (실행 후 갱신)
+- main 병합: `--no-ff` merge commit `38a531a`
+- push: `git push origin main` → `03f7bd0..38a531a main -> main` 성공
+- 검증 완료 후 승인 반복 없이 병합·push 완료.
 
 ---
 
