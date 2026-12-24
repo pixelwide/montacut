@@ -70,6 +70,8 @@ export function projectHasPreviewVisualAtFrame(project, frame) {
  * Whether any enabled clip on a visual track covers `frame`.
  * Subtitle-only frames are **not** draft-frame coverage: the draft frame URL
  * selection keeps the pre-extraction behaviour (snap back to the playhead).
+ * Kept as a named alias of `projectHasPreviewVisualAtFrame` for call-site
+ * compatibility; it does not add subtitle coverage.
  */
 export function projectHasPreviewContentAtFrame(project, frame) {
   if (!Number.isFinite(frame)) return false;

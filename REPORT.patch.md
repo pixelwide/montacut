@@ -25,7 +25,7 @@
 - 호스트: `src/components/editor/ViewerPanel.svelte`에는 import 1줄 + 호출 3줄만 남았다(+21 / -34, 인라인 판정 블록·중복 트랙 필터 삭제).
 - 노출: `src/index.mjs`에 `previewVisualFrame` 네임스페이스 1줄, `tests/index.test.mjs`의 `namespaces` 목록에 `previewVisualFrame` 등록.
 - 규칙 문서: `docs/PATCH-SPLIT-STRUCTURE.md`(세 계층, 새 기능 단위 추가 6단계, 코어 변경 최소화 체크리스트, `patch-split:` 커밋 접두사) + `docs/modules/preview-visual-frame.md`(파일 구성·호출 지점 표·판정 규칙·한계) + `docs/architecture.md`에 패치 분리 절 1개 추가.
-- 회귀 테스트: `tests/preview-visual-frame.test.mjs` 10개(규칙·경계값·이전 동작·**호스트 위임 테스트**: 호스트에 `t.kind === 'video_primary'`·`visualTrackIds`가 남지 않음을 검증).
+- 회귀 테스트: `tests/preview-visual-frame.test.mjs` 12개(규칙·경계값·이전 동작·**호스트 위임 테스트**: 호스트에 `t.kind === 'video_primary'`·`visualTrackIds`가 남지 않음을 검증).
 - 기존 계약 테스트 1건만 호출 형태에 맞춰 갱신: `tests/preview-integrated-default.test.mjs`의 `const previewUrlFrame = $derived.by` / `return covered ? ...` 정규식을 `$derived(resolvePreviewUrlFrame({ ... }))` 호출 검증으로 교체(같은 동작 보장 목적).
 
 ## 3. 분리 전후 파일별 변경 줄 수
