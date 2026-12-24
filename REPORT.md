@@ -73,9 +73,11 @@
 
 ## 7. 병합·push 결과
 
-- 브랜치 커밋: 아래 후속 기록 커밋 참조 (`feat/monta-overlap-fade`)
-- 병합 전 원격 main: `9848870`
-- 병합: `--no-ff` merge commit 후 `main` push (승인 반복 없이 검증 완료 후 진행)
+- 브랜치 커밋: `db52922` (`feat/monta-overlap-fade`, `feat: add overlap mode crossfade transitions`)
+- 병합 전 원격 main: `98488707b9dee656b87e12319f6aedf649685502`
+- main 병합: `--no-ff` merge commit `5ccf158` (`merge: add overlap mode crossfade transitions`)
+- push: `git push https://github.com/pixelwide/montacut.git main:main` → `9848870..5ccf158 main -> main` 성공
+- 검증 완료 후 승인 반복 없이 병합·push 완료.
 
 ---
 
