@@ -240,6 +240,34 @@ export function editSelection(params: {
   return postJson('/api/selection/edit', params);
 }
 
+/** Clip audio detach / reattach recipe API (detach/reattach/list). */
+export function editAudioDetach(params: {
+  operations: Array<Record<string, unknown>>;
+  selected_clip_ids?: string[];
+}): Promise<{
+  ok: boolean;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+  applied: string[];
+  selected_clip_ids: string[];
+  new_clip_ids: string[];
+  removed_clip_ids: string[];
+  pairs: Array<{
+    original_clip_id: string;
+    audio_clip_id: string;
+    original_track_id: string;
+    audio_track_id: string;
+    aligned: boolean;
+  }>;
+}> {
+  return postJson('/api/audio/detach', params);
+}
+
 /** Track solo/mute control recipe API (mute/unmute/solo/unsolo/toggle/set). */
 export function editTrackControls(params: {
   operations: Array<Record<string, unknown>>;

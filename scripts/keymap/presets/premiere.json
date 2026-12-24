@@ -196,6 +196,18 @@
       "description": "선택 클립 복제"
     },
     {
+      "id": "ACT-33",
+      "combo": "Alt+A",
+      "category": "edit",
+      "description": "오디오 분리"
+    },
+    {
+      "id": "ACT-34",
+      "combo": "Alt+Shift+A",
+      "category": "edit",
+      "description": "오디오 다시 연결"
+    },
+    {
       "id": "AUX-ESC",
       "combo": "Escape",
       "category": "auxiliary",

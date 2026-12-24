@@ -1087,6 +1087,41 @@ pub fn compute_manual_impact(
         | ManualCommand::SetTrackSolo { track_id, .. } => {
             tracks.insert(track_id.clone());
         }
+        ManualCommand::DetachAudio {
+            clip_ids,
+            target_track_id,
+        } => {
+            if let Some(t) = target_track_id {
+                tracks.insert(t.clone());
+            }
+            for id in clip_ids {
+                direct_clips.push(id.clone());
+                if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == *id) {
+                    tracks.insert(c.track_id.clone());
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                }
+            }
+        }
+        ManualCommand::ReattachAudio { clip_ids } => {
+            for id in clip_ids {
+                if !direct_clips.contains(id) {
+                    direct_clips.push(id.clone());
+                }
+                if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == *id) {
+                    tracks.insert(c.track_id.clone());
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                    if let Some(link) = &c.audio_link.linked_audio_clip_id {
+                        if !direct_clips.contains(link) {
+                            direct_clips.push(link.clone());
+                        }
+                        if let Some(o) = before.timeline.clips.iter().find(|o| o.clip_id == *link) {
+                            tracks.insert(o.track_id.clone());
+                            affected_ranges.push((o.track_id.clone(), o.tl_range));
+                        }
+                    }
+                }
+            }
+        }
     }
 
     let (linked, sync_children) = trace_linked_and_sync(before, &direct_clips)?;

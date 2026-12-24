@@ -145,6 +145,53 @@
     prevBeatId = selectedBeatId;
   });
 
+  const primaryClipGainDb = $derived(
+    primaryClip ? Math.round((primaryClip.audio_link.gain_milli_db ?? 0) / 100) / 10 : 0
+  );
+
+  function applyPrimaryClipGain(rawDb: number) {
+    if (!primaryClip) return;
+    const db = Math.max(-60, Math.min(24, Number.isFinite(rawDb) ? rawDb : 0));
+    const fadeIn =
+      primaryClip.transition_in?.kind === 'fade_in'
+        ? primaryClip.transition_in.spans_adjacent_frames
+        : 0;
+    const fadeOut =
+      primaryClip.transition_out?.kind === 'fade_out'
+        ? primaryClip.transition_out.spans_adjacent_frames
+        : 0;
+    onCommand({
+      SetClipAudioMix: {
+        clip_id: primaryClip.clip_id,
+        gain_milli_db: Math.round(db * 1000),
+        muted: primaryClip.audio_link.muted,
+        fade_in_frames: fadeIn,
+        fade_out_frames: fadeOut,
+      },
+    });
+  }
+
+  function togglePrimaryClipMuted() {
+    if (!primaryClip) return;
+    const fadeIn =
+      primaryClip.transition_in?.kind === 'fade_in'
+        ? primaryClip.transition_in.spans_adjacent_frames
+        : 0;
+    const fadeOut =
+      primaryClip.transition_out?.kind === 'fade_out'
+        ? primaryClip.transition_out.spans_adjacent_frames
+        : 0;
+    onCommand({
+      SetClipAudioMix: {
+        clip_id: primaryClip.clip_id,
+        gain_milli_db: primaryClip.audio_link.gain_milli_db ?? 0,
+        muted: !primaryClip.audio_link.muted,
+        fade_in_frames: fadeIn,
+        fade_out_frames: fadeOut,
+      },
+    });
+  }
+
   function lockStrengthLabel(strength: string): string {
     if (strength === 'HARD_LOCK') return '하드 잠금';
     if (strength === 'AI_GUARD') return 'AI 보호';
@@ -442,6 +489,41 @@
                 <EditorIcon name={primaryClip.audio_link.muted ? 'mute' : 'volume'} size={13} />
                 {primaryClip.audio_link.muted ? '음소거' : '소리 켜짐'}
               </span>
+            </div>
+            <div class="audio-mix-row" data-testid="inspector-audio-volume">
+              <label for="inspector-audio-volume-input">볼륨</label>
+              <input
+                type="range"
+                min="-60"
+                max="24"
+                step="0.5"
+                value={primaryClipGainDb}
+                data-testid="inspector-audio-volume-slider"
+                aria-label="클립 볼륨 슬라이더"
+                onchange={(e) => applyPrimaryClipGain(Number((e.currentTarget as HTMLInputElement).value))}
+              />
+              <input
+                id="inspector-audio-volume-input"
+                type="number"
+                min="-60"
+                max="24"
+                step="0.5"
+                value={primaryClipGainDb}
+                data-testid="inspector-audio-volume-input"
+                aria-label="클립 볼륨 dB"
+                onchange={(e) => applyPrimaryClipGain(Number((e.currentTarget as HTMLInputElement).value))}
+              />
+              <span class="audio-db-unit">dB</span>
+              <button
+                type="button"
+                class="btn audio-mute-btn"
+                data-testid="inspector-audio-mute-btn"
+                aria-pressed={primaryClip.audio_link.muted}
+                onclick={togglePrimaryClipMuted}
+              >
+                <EditorIcon name={primaryClip.audio_link.muted ? 'volume' : 'mute'} size={13} />
+                {primaryClip.audio_link.muted ? '소리 켜기' : '음소거'}
+              </button>
             </div>
             {#if activeLocks.some((l) => l.strength === 'HARD_LOCK')}
               <div class="lock-warning" data-testid="inspector-lock-warning" role="status">
@@ -957,6 +1039,29 @@
     align-items: center;
     gap: 4px;
     color: #e2e8f0;
+  }
+  .audio-mix-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0 8px;
+    flex-wrap: wrap;
+  }
+  .audio-mix-row input[type='range'] {
+    flex: 1 1 90px;
+    min-width: 70px;
+  }
+  .audio-mix-row input[type='number'] {
+    width: 58px;
+  }
+  .audio-db-unit {
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .audio-mute-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
   }
   .lock-main {
     display: flex;

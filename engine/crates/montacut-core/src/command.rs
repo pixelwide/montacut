@@ -519,6 +519,18 @@ pub enum ManualCommand {
         track_id: Id,
         enabled: bool,
     },
+    /// Splits a video clip's embedded audio onto an audio track as a linked
+    /// standalone audio clip and mutes the video clip in one atomic revision.
+    DetachAudio {
+        clip_ids: Vec<Id>,
+        #[serde(default)]
+        target_track_id: Option<Id>,
+    },
+    /// Re-attaches detached audio clip(s) back into their video clip(s) and
+    /// removes the standalone audio clip in one atomic revision.
+    ReattachAudio {
+        clip_ids: Vec<Id>,
+    },
     UpsertBeatMarker {
         beat: Beat,
     },

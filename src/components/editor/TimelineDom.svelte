@@ -126,6 +126,8 @@
     onSoundAlign?: (clipIds: string[]) => void;
     onReplaceSelected?: (clipIds?: string[]) => void;
     onDuplicateSelected?: (clipIds?: string[]) => void;
+    onDetachAudio?: (clipIds?: string[]) => void;
+    onReattachAudio?: (clipIds?: string[]) => void;
     rangeSelection?: RangeFrames | null;
     onRangeChange?: (range: RangeFrames | null) => void;
     onEffectiveRangeChange?: (range: RangeFrames | null) => void;
@@ -168,6 +170,8 @@
     onSoundAlign,
     onReplaceSelected,
     onDuplicateSelected,
+    onDetachAudio,
+    onReattachAudio,
     rangeSelection = null,
     onRangeChange = () => {},
     onEffectiveRangeChange = () => {},
@@ -382,7 +386,44 @@
   function clipAsset(clip: JsonClip) {
     return assetsById.get(clip.asset_id) ?? null;
   }
+  function isAudioKindTrack(kind: string): boolean {
+    return kind.startsWith('audio_');
+  }
+  function isDetachedAudioClip(clip: JsonClip): boolean {
+    if (!clip.audio_link.linked_audio_clip_id) return false;
+    const track = sortedTracks.find((t) => t.track_id === clip.track_id);
+    return Boolean(track && isAudioKindTrack(track.kind));
+  }
+  function canDetachClipAudio(clip: JsonClip): boolean {
+    const track = sortedTracks.find((t) => t.track_id === clip.track_id);
+    const asset = clipAsset(clip);
+    return Boolean(
+      track &&
+        (track.kind === 'video_primary' || track.kind === 'video_overlay') &&
+        asset?.media_kind === 'video' &&
+        asset.embedded_audio_present &&
+        !clip.audio_link.linked_audio_clip_id
+    );
+  }
+  function canReattachClipAudio(clip: JsonClip): boolean {
+    const link = clip.audio_link.linked_audio_clip_id;
+    if (!link) return false;
+    return project.timeline.clips.some((c) => c.clip_id === link);
+  }
+  function detachAudioTargets(ids: string[]): string[] {
+    return ids.filter((id) => {
+      const clip = project.timeline.clips.find((c) => c.clip_id === id);
+      return Boolean(clip && canDetachClipAudio(clip));
+    });
+  }
+  function reattachAudioTargets(ids: string[]): string[] {
+    return ids.filter((id) => {
+      const clip = project.timeline.clips.find((c) => c.clip_id === id);
+      return Boolean(clip && canReattachClipAudio(clip));
+    });
+  }
   function clipIsVisual(clip: JsonClip): boolean {
+    if (isDetachedAudioClip(clip)) return false;
     const kind = clipAsset(clip)?.media_kind;
     return kind === 'video' || kind === 'image';
   }
@@ -1832,6 +1873,11 @@
                       FX {(clip.effects ?? []).filter((l) => l.enabled !== false && l.bypass !== true).length}/{(clip.effects ?? []).length}
                     </span>
                   {/if}
+                  {#if isDetachedAudioClip(clip)}
+                    <span class="fx-tag audio-tag" data-testid={`clip-detached-audio-badge-${clip.clip_id}`}>분리 오디오</span>
+                  {:else if clip.audio_link.linked_audio_clip_id}
+                    <span class="fx-tag audio-tag" data-testid={`clip-audio-detached-badge-${clip.clip_id}`}>오디오 분리됨</span>
+                  {/if}
                   {#if lock === 'HARD_LOCK'}
                     <span class="lock-tag hard">🔒 하드</span>
                   {:else if lock === 'AI_GUARD'}
@@ -2126,6 +2172,34 @@
       <button
         type="button"
         role="menuitem"
+        data-testid="timeline-detach-audio-menu-item"
+        disabled={detachAudioTargets(clipContextMenu.clipIds).length === 0}
+        onclick={() => {
+          const ids = detachAudioTargets(clipContextMenu?.clipIds ?? []);
+          clipContextMenu = null;
+          if (ids.length === 0) return;
+          onDetachAudio?.(ids);
+        }}
+      >
+        오디오 분리 (Alt+A)
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-reattach-audio-menu-item"
+        disabled={reattachAudioTargets(clipContextMenu.clipIds).length === 0}
+        onclick={() => {
+          const ids = reattachAudioTargets(clipContextMenu?.clipIds ?? []);
+          clipContextMenu = null;
+          if (ids.length === 0) return;
+          onReattachAudio?.(ids);
+        }}
+      >
+        오디오 다시 연결 (Alt+Shift+A)
+      </button>
+      <button
+        type="button"
+        role="menuitem"
         data-testid="timeline-sound-align-menu-item"
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
@@ -2196,6 +2270,14 @@
   .tl-context-menu button:focus-visible {
     background: #263145;
     outline: none;
+  }
+  .tl-context-menu button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .audio-tag {
+    background: rgba(56, 189, 248, 0.2);
+    color: #7dd3fc;
   }
     .range-rail {
     position: absolute;

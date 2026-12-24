@@ -1,0 +1,1111 @@
+{
+  "generatedAt": "2026-12-24T03:37:18.709Z",
+  "label": "after",
+  "build": {
+    "binary": "~/cb-work/monta-detach-audio/cargo-target-desktop/debug/montacut_desktop",
+    "binarySha256": "e478331fa1d0962a71a497c98745c7b663cf11412df4e2707eb65848905cfc04",
+    "distIndex": "dist/web/index.html",
+    "distIndexSha256": "55de2175c64e22a605a0e8577459001b2d8feac4f5b6d28721302b38090187db"
+  },
+  "steps": {
+    "initial": {
+      "rev": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:dc84c3a525b2f48e1d9cfb171929545c07b53cb1cdbb34167a528fb8f9cd50ef",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:cb88594dc462027da72a3e36607efdf1462f116f80e97ad82c7ebf60806e84fc",
+        "frame_map_hash": "sha256:c99b5e7ed986151ae587febc636b02d651b92abcd90f2e5fd2c6e3a12f56d08b"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": []
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "로드 완료 · 미리보기 준비됨",
+        "inspectorVolume": null
+      }
+    },
+    "contextMenu": {
+      "rev": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:dc84c3a525b2f48e1d9cfb171929545c07b53cb1cdbb34167a528fb8f9cd50ef",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:cb88594dc462027da72a3e36607efdf1462f116f80e97ad82c7ebf60806e84fc",
+        "frame_map_hash": "sha256:c99b5e7ed986151ae587febc636b02d651b92abcd90f2e5fd2c6e3a12f56d08b"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": []
+          }
+        ],
+        "menuItems": [
+          {
+            "testid": "timeline-toggle-enabled-menu-item",
+            "text": "선택 클립 비활성화/활성화",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-detach-audio-menu-item",
+            "text": "오디오 분리 (Alt+A)",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-reattach-audio-menu-item",
+            "text": "오디오 다시 연결 (Alt+Shift+A)",
+            "disabled": true
+          },
+          {
+            "testid": "timeline-sound-align-menu-item",
+            "text": "사운드 위치 정렬",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-replace-menu-item",
+            "text": "선택 클립 교체 (동일길이)",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-duplicate-menu-item",
+            "text": "선택 클립 복제 (Cmd+D)",
+            "disabled": false
+          }
+        ],
+        "statusBanner": "로드 완료 · 미리보기 준비됨",
+        "inspectorVolume": "0"
+      }
+    },
+    "render_baseline": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "984cf99e2c62fecf5f26f623c78d215a97fd9a7ac16948a1dd32dd7539565934",
+      "wav_sha256": "7caceb1e955d95d83f94a835c5b2555a79e20bc56b49afdfde0236ecc67892f7",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          225,
+          56,
+          36
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.0441225,
+        "peak": 0.09094238,
+        "amp440": 0.04411709,
+        "amp440_first_sec": 0.08823418,
+        "amp440_second_sec": 0
+      }
+    },
+    "detached": {
+      "rev": 1,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": true,
+          "linked": "clp_audio_clp_red",
+          "gain_milli_db": 0
+        },
+        "clp_audio_clp_red": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": "clp_red",
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:efc96a5b99cff59124ae709e48279a6c4bff4b39743c007d4c1c9e424742c046",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:1dac19c1d6ae0b2a48a332a778ec63093e2e157bfbd80ee3078f4ce5253c250b",
+        "frame_map_hash": "sha256:bccf8122216a77f03d7c25d678c93f6d1cc7a3a446cd6234e5415fa30c41638e"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "오디오 분리됨"
+            ]
+          },
+          {
+            "clipId": "clp_audio_clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": [
+              "분리 오디오"
+            ]
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "오디오 분리 완료 (1개)",
+        "inspectorVolume": "0"
+      }
+    },
+    "render_detached": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "984cf99e2c62fecf5f26f623c78d215a97fd9a7ac16948a1dd32dd7539565934",
+      "wav_sha256": "7caceb1e955d95d83f94a835c5b2555a79e20bc56b49afdfde0236ecc67892f7",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          225,
+          56,
+          36
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.0441225,
+        "peak": 0.09094238,
+        "amp440": 0.04411709,
+        "amp440_first_sec": 0.08823418,
+        "amp440_second_sec": 0
+      }
+    },
+    "preview_detached": {
+      "status": 200,
+      "bytes": 172800,
+      "avg_rgb": [
+        230,
+        66,
+        43
+      ]
+    },
+    "persistedReopen": {
+      "rev": 1,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": true,
+          "linked": "clp_audio_clp_red",
+          "gain_milli_db": 0
+        },
+        "clp_audio_clp_red": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": "clp_red",
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:efc96a5b99cff59124ae709e48279a6c4bff4b39743c007d4c1c9e424742c046",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:1dac19c1d6ae0b2a48a332a778ec63093e2e157bfbd80ee3078f4ce5253c250b",
+        "frame_map_hash": "sha256:bccf8122216a77f03d7c25d678c93f6d1cc7a3a446cd6234e5415fa30c41638e"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "오디오 분리됨"
+            ]
+          },
+          {
+            "clipId": "clp_audio_clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": [
+              "분리 오디오"
+            ]
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "오디오 분리 완료 (1개)",
+        "inspectorVolume": "0"
+      }
+    },
+    "saveResume": {
+      "save": {
+        "ok": true,
+        "generation": 2,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-detach-audio/repo/evidence/audio-detach/run-after/store/generations/gen-000002/snapshot.json",
+        "dirty": false
+      },
+      "reopen": {
+        "ok": true,
+        "current_rev": 1,
+        "state_hash": "sha256:1dac19c1d6ae0b2a48a332a778ec63093e2e157bfbd80ee3078f4ce5253c250b"
+      },
+      "before_state_hash": "sha256:1dac19c1d6ae0b2a48a332a778ec63093e2e157bfbd80ee3078f4ce5253c250b",
+      "after_state_hash": "sha256:1dac19c1d6ae0b2a48a332a778ec63093e2e157bfbd80ee3078f4ce5253c250b"
+    },
+    "undoDetach": {
+      "rev": 0,
+      "can_undo": false,
+      "can_redo": true,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:dc84c3a525b2f48e1d9cfb171929545c07b53cb1cdbb34167a528fb8f9cd50ef",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:cb88594dc462027da72a3e36607efdf1462f116f80e97ad82c7ebf60806e84fc",
+        "frame_map_hash": "sha256:c99b5e7ed986151ae587febc636b02d651b92abcd90f2e5fd2c6e3a12f56d08b"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": []
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "실행 취소",
+        "inspectorVolume": null
+      }
+    },
+    "redoDetach": {
+      "rev": 1,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": true,
+          "linked": "clp_audio_clp_red",
+          "gain_milli_db": 0
+        },
+        "clp_audio_clp_red": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": "clp_red",
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:efc96a5b99cff59124ae709e48279a6c4bff4b39743c007d4c1c9e424742c046",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:1dac19c1d6ae0b2a48a332a778ec63093e2e157bfbd80ee3078f4ce5253c250b",
+        "frame_map_hash": "sha256:bccf8122216a77f03d7c25d678c93f6d1cc7a3a446cd6234e5415fa30c41638e"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "오디오 분리됨"
+            ]
+          },
+          {
+            "clipId": "clp_audio_clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "분리 오디오"
+            ]
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "다시 실행",
+        "inspectorVolume": null
+      }
+    },
+    "volumeAdjusted": {
+      "rev": 2,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": true,
+          "linked": "clp_audio_clp_red",
+          "gain_milli_db": 0
+        },
+        "clp_audio_clp_red": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": "clp_red",
+          "gain_milli_db": -12000
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:908bc4d6eb1ec0b480868a87c00baa666aa90c99446f1a18c05fe96bd7e8a53a",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:a8f69f571fb5e175cf2e43b60eab3113e238fd65c10cc5dacb71eeaa1900f209",
+        "frame_map_hash": "sha256:1da240462d3df0882d99898cd5357c49c0003d1b28ae64969c871f2e520dafc5"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "오디오 분리됨"
+            ]
+          },
+          {
+            "clipId": "clp_audio_clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": [
+              "분리 오디오"
+            ]
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "커밋 완료",
+        "inspectorVolume": "-12"
+      }
+    },
+    "render_detached_quiet": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "35d829c75d1ce8fc1129dbc06f42388d379168cb2b109eb32e240fefbadd892d",
+      "wav_sha256": "60cf747d5b48ddffce5cdccf876f0c260e98c0be3b4092e6cbd1f7de4fa0caf2",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          225,
+          56,
+          36
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.01108299,
+        "peak": 0.02285767,
+        "amp440": 0.01108163,
+        "amp440_first_sec": 0.02216325,
+        "amp440_second_sec": 0
+      }
+    },
+    "audioMoved": {
+      "rev": 3,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": true,
+          "linked": "clp_audio_clp_red",
+          "gain_milli_db": 0
+        },
+        "clp_audio_clp_red": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 60,
+          "muted": false,
+          "linked": "clp_red",
+          "gain_milli_db": -12000
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:29c66ef2aeb285578264df2a845e9c2217b5f373ce23fce35b8362b322b921b4",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:9014552feaec290da66d6e6c1ce711d9c8aa6c6c974175615efa4a7f221a10e7",
+        "frame_map_hash": "sha256:e7f44216bb985463f7c8afb48e671d474acb334260bf0ed09c7d16febb379468"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "오디오 분리됨"
+            ]
+          },
+          {
+            "clipId": "clp_audio_clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": [
+              "분리 오디오"
+            ]
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "로드 완료 · 미리보기 준비됨",
+        "inspectorVolume": "-12"
+      }
+    },
+    "render_audio_moved": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "60854cc107a271b95a3ed1735de92c4dcf83129b1c32df22ac51d12bc044221c",
+      "wav_sha256": "6947c579ac6a17abe24c32682b24b8370868d50454eebb6f5ec12187687ade15",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          225,
+          56,
+          36
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.01108301,
+        "peak": 0.02285767,
+        "amp440": 0.01108165,
+        "amp440_first_sec": 0,
+        "amp440_second_sec": 0.02216329
+      }
+    },
+    "apiMoveDetachedAudio": {
+      "ok": true,
+      "applied": [
+        "move:clp_audio_clp_red",
+        "move_total:1clips"
+      ]
+    },
+    "reattachMenu": {
+      "rev": 3,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": true,
+          "linked": "clp_audio_clp_red",
+          "gain_milli_db": 0
+        },
+        "clp_audio_clp_red": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 60,
+          "muted": false,
+          "linked": "clp_red",
+          "gain_milli_db": -12000
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:29c66ef2aeb285578264df2a845e9c2217b5f373ce23fce35b8362b322b921b4",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:9014552feaec290da66d6e6c1ce711d9c8aa6c6c974175615efa4a7f221a10e7",
+        "frame_map_hash": "sha256:e7f44216bb985463f7c8afb48e671d474acb334260bf0ed09c7d16febb379468"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "오디오 분리됨"
+            ]
+          },
+          {
+            "clipId": "clp_audio_clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": [
+              "분리 오디오"
+            ]
+          }
+        ],
+        "menuItems": [
+          {
+            "testid": "timeline-toggle-enabled-menu-item",
+            "text": "선택 클립 비활성화/활성화",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-detach-audio-menu-item",
+            "text": "오디오 분리 (Alt+A)",
+            "disabled": true
+          },
+          {
+            "testid": "timeline-reattach-audio-menu-item",
+            "text": "오디오 다시 연결 (Alt+Shift+A)",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-sound-align-menu-item",
+            "text": "사운드 위치 정렬",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-replace-menu-item",
+            "text": "선택 클립 교체 (동일길이)",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-duplicate-menu-item",
+            "text": "선택 클립 복제 (Cmd+D)",
+            "disabled": false
+          }
+        ],
+        "statusBanner": "로드 완료 · 미리보기 준비됨",
+        "inspectorVolume": "-12"
+      }
+    },
+    "reattached": {
+      "rev": 4,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": -12000
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:631a5e47c83d3716d78756b1812cb323f0c2d8212483e7d0ec7ea3481a75777e",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:906069c80545b736333998c43006959ae0bb182022364fd5d2b259a89d5b56b9",
+        "frame_map_hash": "sha256:84699715f33c062a0f30f064b7f31aa8ff486f994ee4603a25ec81414339dccb"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": []
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "오디오 다시 연결 완료 (1개)",
+        "inspectorVolume": "-12"
+      }
+    },
+    "render_reattached": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "35d829c75d1ce8fc1129dbc06f42388d379168cb2b109eb32e240fefbadd892d",
+      "wav_sha256": "60cf747d5b48ddffce5cdccf876f0c260e98c0be3b4092e6cbd1f7de4fa0caf2",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          225,
+          56,
+          36
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.01108299,
+        "peak": 0.02285767,
+        "amp440": 0.01108163,
+        "amp440_first_sec": 0.02216325,
+        "amp440_second_sec": 0
+      }
+    },
+    "keyboardDetach": {
+      "rev": 5,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": true,
+          "linked": "clp_audio_clp_red",
+          "gain_milli_db": -12000
+        },
+        "clp_audio_clp_red": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": "clp_red",
+          "gain_milli_db": -12000
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:b7a857bf5152d9d1d03e3f7a04c0ae606caa0afdfa36f61087060f241c090fa1",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:981f5e31fedc12a611293f6c9d4907d458a0913e760ccae82a82cbd8cd3ecfc2",
+        "frame_map_hash": "sha256:9bdf4fc60c4aa914c87db64346b627cb799afed68ac298c3dc9493c043172e38"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": [
+              "오디오 분리됨"
+            ]
+          },
+          {
+            "clipId": "clp_audio_clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": [
+              "분리 오디오"
+            ]
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "오디오 분리 완료 (1개)",
+        "inspectorVolume": "-12"
+      }
+    },
+    "keyboardReattach": {
+      "rev": 6,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 1,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": -12000
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:631a5e47c83d3716d78756b1812cb323f0c2d8212483e7d0ec7ea3481a75777e",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:906069c80545b736333998c43006959ae0bb182022364fd5d2b259a89d5b56b9",
+        "frame_map_hash": "sha256:84699715f33c062a0f30f064b7f31aa8ff486f994ee4603a25ec81414339dccb"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          },
+          {
+            "trackId": "trk_audio_detach_1",
+            "kind": "audio_bgm"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": []
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "오디오 다시 연결 완료 (1개)",
+        "inspectorVolume": "-12"
+      }
+    },
+    "apiDetachRecipe": {
+      "detach": {
+        "ok": true,
+        "applied": [
+          "detach:clp_red",
+          "detach_audio:clp_audio_clp_red"
+        ],
+        "new_clip_ids": [
+          "clp_audio_clp_red"
+        ],
+        "pairs": [
+          {
+            "original_clip_id": "clp_red",
+            "audio_clip_id": "clp_audio_clp_red",
+            "original_track_id": "trk_v1",
+            "audio_track_id": "trk_audio_detach_1",
+            "aligned": true
+          }
+        ]
+      },
+      "list": {
+        "ok": true,
+        "applied": [
+          "list"
+        ],
+        "pairs": [
+          {
+            "original_clip_id": "clp_red",
+            "audio_clip_id": "clp_audio_clp_red",
+            "original_track_id": "trk_v1",
+            "audio_track_id": "trk_audio_detach_1",
+            "aligned": true
+          }
+        ]
+      },
+      "reattach": {
+        "ok": true,
+        "applied": [
+          "reattach:clp_red",
+          "reattach_remove:clp_audio_clp_red"
+        ],
+        "removed_clip_ids": [
+          "clp_audio_clp_red"
+        ],
+        "pairs": []
+      }
+    }
+  },
+  "checks": {
+    "detachMenuItemPresent": true,
+    "reattachMenuItemPresent": true,
+    "reattachDisabledBeforeDetach": true,
+    "baselineHasRedVideoAnd440Audio": true,
+    "contextMenuDetachCreatesLinkedAudioClip": true,
+    "detachedExportKeepsVideoAndAudio": true,
+    "previewReflectsDetachedVideo": true,
+    "statePersistsAcrossSaveAndReopen": true,
+    "undoRedoDetachIsSingleUnit": true,
+    "inspectorVolumeAdjustsDetachedAudio": true,
+    "detachedAudioMovesIndependently": true,
+    "reattachMenuEnabledOnDetachedAudio": true,
+    "contextMenuReattachRestoresOriginal": true,
+    "keyboardShortcutsDetachAndReattach": true,
+    "apiRecipeDetachListReattach": true,
+    "shortcutRegisteredInPresets": true
+  }
+}

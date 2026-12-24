@@ -1,0 +1,164 @@
+{
+  "generatedAt": "2026-12-24T03:36:27.451Z",
+  "label": "before",
+  "build": {
+    "binary": "~/cb-work/monta-track-solo-mute/cargo-target-desktop/debug/montacut_desktop",
+    "binarySha256": "a2f516080ea32f7470be8c56661bd1a5427985cec5c23ba28252c3cf7d88c201",
+    "distIndex": "/Users/gudossi/cb-work/monta-track-solo-mute/repo/dist/web/index.html",
+    "distIndexSha256": "cd99e5a6b068edb9cf160249b8a2472c07cdd28154d3b2671603354f61ce6d9f"
+  },
+  "steps": {
+    "initial": {
+      "rev": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:dc84c3a525b2f48e1d9cfb171929545c07b53cb1cdbb34167a528fb8f9cd50ef",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:cb88594dc462027da72a3e36607efdf1462f116f80e97ad82c7ebf60806e84fc",
+        "frame_map_hash": "sha256:c99b5e7ed986151ae587febc636b02d651b92abcd90f2e5fd2c6e3a12f56d08b"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl",
+            "badges": []
+          }
+        ],
+        "menuItems": null,
+        "statusBanner": "로드 완료 · 미리보기 준비됨",
+        "inspectorVolume": null
+      }
+    },
+    "contextMenu": {
+      "rev": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0
+        }
+      },
+      "hashes": {
+        "timeline_state_hash": "sha256:dc84c3a525b2f48e1d9cfb171929545c07b53cb1cdbb34167a528fb8f9cd50ef",
+        "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+        "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+        "state_hash": "sha256:cb88594dc462027da72a3e36607efdf1462f116f80e97ad82c7ebf60806e84fc",
+        "frame_map_hash": "sha256:c99b5e7ed986151ae587febc636b02d651b92abcd90f2e5fd2c6e3a12f56d08b"
+      },
+      "ui": {
+        "tracks": [
+          {
+            "trackId": "trk_v1",
+            "kind": "video_primary"
+          }
+        ],
+        "clips": [
+          {
+            "clipId": "clp_red",
+            "classes": "clip-box svelte-3kprvl selected",
+            "badges": []
+          }
+        ],
+        "menuItems": [
+          {
+            "testid": "timeline-toggle-enabled-menu-item",
+            "text": "선택 클립 비활성화/활성화",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-sound-align-menu-item",
+            "text": "사운드 위치 정렬",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-replace-menu-item",
+            "text": "선택 클립 교체 (동일길이)",
+            "disabled": false
+          },
+          {
+            "testid": "timeline-duplicate-menu-item",
+            "text": "선택 클립 복제 (Cmd+D)",
+            "disabled": false
+          }
+        ],
+        "statusBanner": "로드 완료 · 미리보기 준비됨",
+        "inspectorVolume": null
+      }
+    },
+    "render_baseline": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "984cf99e2c62fecf5f26f623c78d215a97fd9a7ac16948a1dd32dd7539565934",
+      "wav_sha256": "7caceb1e955d95d83f94a835c5b2555a79e20bc56b49afdfde0236ecc67892f7",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          225,
+          56,
+          36
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.0441225,
+        "peak": 0.09094238,
+        "amp440": 0.04411709,
+        "amp440_first_sec": 0.08823418,
+        "amp440_second_sec": 0
+      }
+    }
+  },
+  "checks": {
+    "detachMenuItemPresent": false,
+    "reattachMenuItemPresent": false,
+    "reattachDisabledBeforeDetach": false,
+    "baselineHasRedVideoAnd440Audio": true
+  }
+}

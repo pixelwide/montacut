@@ -246,6 +246,24 @@ pub const DEFAULT_EFFECT_ORDER: &[&str] = &[
 ];
 pub const DEFAULT_COLOR_TRANSFORM: &str = "bt709_tv_yuv420p";
 
+/// Whether a clip contributes audible samples to export. Audio-kind tracks
+/// always treat an unmuted video asset as its embedded audio source (used by
+/// detached audio clips), independent of the sequence's MV embedded-audio policy.
+fn clip_has_export_audio(
+    clip: &montacut_ir::model::Clip,
+    track: &montacut_ir::model::Track,
+    asset: &MediaAsset,
+    policy: &montacut_ir::model::OutputPolicy,
+) -> bool {
+    if asset.media_kind == MediaKind::Audio {
+        return true;
+    }
+    asset.media_kind == MediaKind::Video
+        && asset.embedded_audio_present
+        && !clip.audio_link.muted
+        && (is_audio_kind(track.kind) || policy.embedded_audio_allowed)
+}
+
 fn exported_track_ids(project: &Project) -> BTreeSet<&str> {
     let any_solo = project.timeline.any_solo();
     project
@@ -379,12 +397,18 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
         .filter(|c| exported_tracks.contains(c.track_id.as_str()) && c.enabled)
         .filter_map(|c| {
             let a = assets_map.get(c.asset_id.as_str())?;
-            let has_audio = a.media_kind == MediaKind::Audio
-                || (a.media_kind == MediaKind::Video
-                    && a.embedded_audio_present
-                    && !c.audio_link.muted
-                    && project.timeline.sequence.output_policy.embedded_audio_allowed);
-            has_audio.then_some(c.track_id.as_str())
+            let tr = project
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.track_id == c.track_id)?;
+            clip_has_export_audio(
+                c,
+                tr,
+                a,
+                &project.timeline.sequence.output_policy,
+            )
+            .then_some(c.track_id.as_str())
         })
         .collect();
     let any_solo = project.timeline.any_solo();
@@ -1016,11 +1040,7 @@ pub fn build_render_plan(
                 },
             ));
         }
-        let clip_has_audio = asset.media_kind == MediaKind::Audio
-            || (asset.media_kind == MediaKind::Video
-                && asset.embedded_audio_present
-                && !c.audio_link.muted
-                && seq.output_policy.embedded_audio_allowed);
+        let clip_has_audio = clip_has_export_audio(c, tr, asset, &seq.output_policy);
         if clip_has_audio {
             let sr = seq.audio_sample_rate;
             let tl_start_sample = clip_time_samples(&c.tl_range.start, sr)?;

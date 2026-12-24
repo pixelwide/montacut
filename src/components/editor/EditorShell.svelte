@@ -17,6 +17,7 @@
     importMediaFiles,
     editRange,
     editSelection,
+    editAudioDetach,
     compareProjectSummaries,
     loadReviewPack,
     loadSpecimen,
@@ -979,6 +980,41 @@
     await executeAction('ACT-32');
   }
 
+  async function runAudioDetachAction(op: 'detach' | 'reattach', clipIds?: string[]) {
+    if (!boot) return;
+    const ids = clipIds && clipIds.length > 0 ? clipIds : selectedClipIdsForAction();
+    if (ids.length === 0) {
+      statusBanner = op === 'detach' ? '오디오를 분리할 클립을 선택하세요' : '다시 연결할 오디오 클립을 선택하세요';
+      return;
+    }
+    try {
+      const resp = await editAudioDetach({
+        operations: [{ op, clip_ids: ids }],
+        selected_clip_ids: ids,
+      });
+      boot = {
+        ...boot,
+        project: resp.project,
+        view_state: resp.view_state,
+        hashes: resp.hashes,
+        dirty: resp.dirty,
+        can_undo: resp.can_undo,
+        can_redo: resp.can_redo,
+        pre_render_gate: resp.pre_render_gate,
+      };
+      statusBanner =
+        op === 'detach'
+          ? `오디오 분리 완료 (${resp.new_clip_ids.length}개)`
+          : `오디오 다시 연결 완료 (${resp.removed_clip_ids.length}개)`;
+      void presentAt(playheadFrame);
+      void refreshReviewStateSilently();
+    } catch (err) {
+      statusBanner = `${op === 'detach' ? '오디오 분리' : '오디오 연결'} 실패: ${
+        err instanceof Error ? err.message : '알 수 없는 오류'
+      }`;
+    }
+  }
+
   async function handleUndo() {
     if (!boot) return;
     const resp = await commitUndo();
@@ -1736,6 +1772,12 @@
         }
         return;
       }
+      case 'ACT-33':
+        await runAudioDetachAction('detach');
+        return;
+      case 'ACT-34':
+        await runAudioDetachAction('reattach');
+        return;
       case 'AUX-PREVMARKER':
         jumpMarker(false);
         return;
@@ -2443,6 +2485,8 @@
         onDeleteRipple={() => void executeAction('ACT-18')}
         onReplaceSelected={(clipIds) => void replaceSelectedFromContext(clipIds)}
         onDuplicateSelected={(clipIds) => void duplicateSelectedFromContext(clipIds)}
+        onDetachAudio={(clipIds) => void runAudioDetachAction('detach', clipIds)}
+        onReattachAudio={(clipIds) => void runAudioDetachAction('reattach', clipIds)}
       />
     </main>
 

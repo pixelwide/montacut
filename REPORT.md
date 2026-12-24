@@ -1,3 +1,76 @@
+# 몬타컷 클립 사운드 분리(Detach/Reattach Audio) 보고서 (사장님 2026-12-24 07:50 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-detach-audio/repo` (브랜치 `feat/monta-detach-audio`)
+- 기준 main: `565a01a` (`b70b7d8` 이후 최신 main, MV 원본 수정 없음·증거용 합성 미디어 복사본만 사용)
+- 실행 바이너리: `~/cb-work/monta-detach-audio/cargo-target-desktop/debug/montacut_desktop` SHA-256 `4f561d0701ad7ee83a64509d8755264cf229ff8ead7a67e1a856e28672ac70a6`
+- 웹 빌드: `dist/web/index.html` SHA-256 `55de2175c64e22a605a0e8577459001b2d8feac4f5b6d28721302b38090187db`
+- 증거: `evidence/audio-detach/**` (전후 스크린샷·실측 JSON·재현 스크립트·프로젝트/합성 미디어 사본)
+
+## 1. 구현 요구와 결과
+
+1. **타임라인 우클릭 메뉴·단축키 사운드 분리**
+   - `TimelineDom.svelte` 클립 컨텍스트 메뉴에 `timeline-detach-audio-menu-item`(오디오 분리), `timeline-reattach-audio-menu-item`(오디오 다시 연결)을 추가했다. 분리 대상이 없으면 비활성화되고, 분리된 오디오 클립·원본 영상 클립에는 `분리 오디오` / `오디오 분리됨` 배지를 표시한다.
+   - 단축키는 `ACT-33 오디오 분리`(`Alt+A`), `ACT-34 오디오 다시 연결`(`Alt+Shift+A`)로 4개 프리셋(fcp/premiere/resolve/capcut)과 단축키 도움말에 등록했다.
+   - `ManualCommand::DetachAudio { clip_ids, target_track_id? }` / `ManualCommand::ReattachAudio { clip_ids }`를 추가했다. 한 번의 명령이 영상 클립 음소거 + 링크 설정 + 오디오 트랙 배치/생성(또는 오디오 클립 제거 + 원본 복원)을 원자적으로 수행하며 1리비전·1 Undo/Redo 단위다.
+2. **분리 후 독립 편집과 다시 붙이기**
+   - 분리된 오디오 클립은 원본과 같은 소스 구간을 가진 별도 오디오 트랙 클립으로 생성되고, `audio_link.linked_audio_clip_id`로 양방향 연결된다. 영상 클립은 `audio_link.muted=true`로 무음이 된다.
+   - 오디오 클립은 기존 `MoveClips`/`TrimEdge`/`SetClipAudioMix`로 독립 이동·트림·볼륨(-60~+24dB)·음소거가 가능하다. `InspectorPanel.svelte`에 `inspector-audio-volume`(슬라이더·dB 입력·음소거 토글)을 추가했다.
+   - 다시 연결하면 분리된 오디오 클립을 제거하고 원본 영상 클립의 오디오를 복원하며, 분리 중 조절한 볼륨(gain)을 원본에 보존한다.
+   - 분리 클립 삭제 시 상대 클립의 끊어진 링크를 자동 정리해 IR 참조 무결성을 유지한다.
+3. **저장·재개, Undo/Redo, 미리보기·MP4 반영**
+   - 분리 상태는 기존 IR `audio_link.linked_audio_clip_id`/`muted`와 오디오 트랙/클립으로 저장되어 `ProjectStore` 저장·재개 후에도 `state_hash`까지 동일하게 유지된다.
+   - `recipe.rs`의 오디오 출력 판정을 `clip_has_export_audio`로 통일해, 오디오 트랙에 놓인 분리 오디오 클립은 MV `embedded_audio_allowed=false` 정책과 무관하게 임베디드 원본 오디오를 출력하고, 연결된 무음 영상 클립은 중복 출력하지 않는다.
+   - `render_host.rs` 미리보기 오디오 믹스와 `decoder.rs` 영상 선택에서도 분리 오디오 클립을 오디오 소스로만 취급하고 영상 중복 렌더를 막았다.
+4. **AI 자율 편집 API·레시피**
+   - `POST /api/audio/detach` (`desktop/src/audio_detach_host.rs`): `detach` / `reattach` / `list` 연산을 `clip_id` 또는 `clip_ids`, 선택적 `target_track_id`와 함께 호출하고 결과 프로젝트·`applied`·`new_clip_ids`·`removed_clip_ids`·`pairs`(정렬 여부 포함)를 반환한다.
+   - 기존 `POST /api/session/edit`의 `ManualCommand` JSON(`DetachAudio`/`ReattachAudio`)과 `src/lib/editor/api.ts`의 `editAudioDetach()`도 사용 가능하다. UI 컨텍스트 메뉴·단축키는 동일 API를 호출한다.
+5. **검증·증거**
+   - 전후 스크린샷·실측 JSON·재현 스크립트·프로젝트/합성 미디어 사본을 `evidence/audio-detach/`에 남겼다.
+
+## 2. 전후 실측 (`evidence/audio-detach/before.json` · `after.json`)
+
+검증 프로젝트는 `evidence/audio-detach/project-main.json`(합성 320×180 30fps 60f 타임라인, 0–30f 빨강 440Hz 영상 클립 1개, `embedded_audio_allowed=true`). 원본 MV/미디어는 수정하지 않았다.
+
+| 항목 | 전 (기준 main UI) | 후 (구현 UI) |
+|---|---|---|
+| 자동 체크 | 1/4 PASS (기능 항목 없음) | **16/16 PASS** |
+| 우클릭 메뉴 오디오 분리/연결 | 없음 | 분리 메뉴 활성, 연결 메뉴 비활성(분리 전) |
+| 컨텍스트 메뉴 분리 실행 | - | `clp_red` `muted=true`, `linked=clp_audio_clp_red`; 새 `clp_audio_clp_red`가 `trk_audio_detach_1`(audio_bgm)에 생성, `linked=clp_red`, `muted=false`, 0–30f |
+| 분리 후 MP4 출력 | - | 평균 RGB **[225,56,36]**(빨강 유지), 440Hz 첫 1초 **0.08823418**, 둘째 1초 **0** |
+| 분리 후 미리보기 프레임 | - | HTTP 200, 평균 RGB **[230,66,43]** (빨강 영상 유지) |
+| 저장·재개 | - | save gen 2 → `reopen_store ok=true`, `state_hash` 동일(`sha256:1dac19c1d6ae0b2a48a332a778ec63093e2e157bfbd80ee3078f4ce5253c250b`), 분리 클립·링크 유지 |
+| UI Undo/Redo | - | Undo 1회로 오디오 클립 제거·원본 `muted=false`·링크 해제, Redo 1회로 분리 상태 복원 |
+| 인스펙터 볼륨 조절 | 없음 | `-12dB` 적용 → `gain_milli_db=-12000`, MP4 440Hz 첫 1초 **0.02216325** (기존 대비 약 1/4) |
+| 오디오 독립 이동 | - | API `move +30f` → 오디오 `30–60f`, 영상 `0–30f` 유지; MP4 440Hz 첫 1초 **0**, 둘째 1초 **0.02216329** |
+| 컨텍스트 메뉴 다시 연결 | - | 오디오 클립 제거, `clp_red` `muted=false`, `linked=null`, gain `-12000` 보존; MP4 440Hz 첫 1초 **0.02216325** |
+| 단축키 `Alt+A` / `Alt+Shift+A` | 미등록 | UI에서 분리·다시 연결 동작 확인, 4개 프리셋 등록 확인 |
+| API 레시피 | 없음 | `POST /api/audio/detach` `detach`→`list`(pairs 1)→`reattach`(pairs 0) 모두 `ok=true` |
+
+- 렌더 산출물은 60프레임(2.0초)·48kHz 스테레오 WAV 96,000샘플 기준이며, 프레임 평균 RGB는 FFmpeg로 10번 프레임(320×180 rgb24 = 172,800바이트)을 디코드해 계산했다.
+- 미리보기 오디오가 분리 오디오를 1회만 재생하고 음소거 시 무음이 되는 동작은 데스크톱 테스트 `preview_audio_plays_detached_audio_once_and_respects_mute`로도 검증했다.
+
+## 3. 전후 스크린샷 (`evidence/audio-detach/`)
+
+- 전: `before-01-initial.png`, `before-02-context-menu.png`
+- 후: `after-01-initial.png`, `after-02-context-menu.png`, `after-03-detached.png`, `after-04-persisted-reopen.png`, `after-05-undo-detach.png`, `after-06-redo-detach.png`, `after-07-volume-adjusted.png`, `after-08-audio-moved.png`, `after-09-reattach-menu.png`, `after-10-reattached.png`, `after-11-keyboard-detach.png`, `after-12-keyboard-reattach.png`
+- 재현: `node evidence/audio-detach/verify.mjs after`
+  (전 기준 UI 재현은 `MONTACUT_BIN=~/cb-work/monta-track-solo-mute/cargo-target-desktop/debug/montacut_desktop MONTACUT_DIST_DIR=~/cb-work/monta-track-solo-mute/repo/dist/web node evidence/audio-detach/verify.mjs before`)
+
+## 4. 테스트·게이트
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | 0 errors, 기존 경고 10 |
+| `npx vitest run src` | 26 files / 167 passed / 0 failed |
+| `node --test "tests/**/*.test.mjs"` | **6,707 passed** / 0 failed (신규 `monta-detach-audio.test.mjs` 3건 포함) |
+| `MONTACUT_DESKTOP_BIN=... npm run test:scripts` | **6,763 passed** / 0 failed |
+| `npm run build:web` | 성공 |
+| `cd engine && cargo test --workspace --offline` | **204 passed** / 0 failed (신규 `audio_detach.rs` 4건, `audio_detach_export.rs` 1건 포함) |
+| `cd desktop && cargo test --locked --offline` | **77 passed** / 0 failed (신규 `audio_detach_host.rs` 2건 포함) |
+| 증거 스크립트 `node evidence/audio-detach/verify.mjs after` | **16/16 PASS** |
+
+- 민감정보 점검: 변경 diff·신규 파일에서 비밀번호/토큰/API 키/이메일/개인키 패턴 0건.
+
 # 몬타컷 트랙 솔로·뮤트 아이콘 보고서 (사장님 2026-12-24 07:46 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-track-solo-mute/repo` (브랜치 `feat/monta-track-solo-mute`)
