@@ -27,20 +27,13 @@ export const PREVIEW_VISUAL_GAP_REASON = Object.freeze({
   NO_VISUAL_CLIP: 'gap',
 });
 
-function normalizeKind(kind) {
-  return typeof kind === 'string' ? kind.toLowerCase() : '';
-}
-
 /**
  * Whether a track kind can render visual content in the preview stage.
- * Accepts both the JSON (`video_primary`) and IR enum (`VideoPrimary`) spelling.
+ * Accepts only the exact JSON (`video_primary`) and IR enum (`VideoPrimary`)
+ * spellings; case variants such as `VIDEO_PRIMARY` are rejected.
  */
 export function isPreviewVisualTrackKind(kind) {
-  return (
-    PREVIEW_VISUAL_TRACK_KINDS.includes(kind) ||
-    PREVIEW_VISUAL_TRACK_KINDS_IR.includes(kind) ||
-    PREVIEW_VISUAL_TRACK_KINDS.includes(normalizeKind(kind))
-  );
+  return PREVIEW_VISUAL_TRACK_KINDS.includes(kind) || PREVIEW_VISUAL_TRACK_KINDS_IR.includes(kind);
 }
 
 /** Track ids that can render visual content in the given project. */
@@ -53,7 +46,7 @@ export function visualTrackIds(project) {
 export function subtitleTrackIds(project) {
   const tracks = project?.timeline?.tracks ?? [];
   return tracks
-    .filter((t) => PREVIEW_TEXT_TRACK_KINDS.includes(normalizeKind(t?.kind)))
+    .filter((t) => PREVIEW_TEXT_TRACK_KINDS.includes(t?.kind))
     .map((t) => t.track_id);
 }
 
@@ -74,14 +67,13 @@ export function projectHasPreviewVisualAtFrame(project, frame) {
 }
 
 /**
- * Whether any enabled clip on a visual **or subtitle** track covers `frame`.
- * Subtitle-only frames still show the preview image (burned-in text), so the
- * UI overlays the draft frame instead of snapping back to the playhead.
+ * Whether any enabled clip on a visual track covers `frame`.
+ * Subtitle-only frames are **not** draft-frame coverage: the draft frame URL
+ * selection keeps the pre-extraction behaviour (snap back to the playhead).
  */
 export function projectHasPreviewContentAtFrame(project, frame) {
   if (!Number.isFinite(frame)) return false;
-  const ids = [...visualTrackIds(project), ...subtitleTrackIds(project)];
-  return projectHasActiveClipOnFrame(project, frame, ids);
+  return projectHasActiveClipOnFrame(project, frame, visualTrackIds(project));
 }
 
 function projectHasActiveClipOnFrame(project, frame, trackIds) {

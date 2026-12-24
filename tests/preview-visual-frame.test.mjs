@@ -96,9 +96,9 @@ test('non-finite frames and malformed ranges are not covered', () => {
   assert.equal(projectHasPreviewVisualAtFrame(null, 1), false);
 });
 
-test('subtitle-only frames count as preview content for the url frame', () => {
+test('subtitle-only frames do not count as preview content for the url frame', () => {
   assert.equal(projectHasPreviewVisualAtFrame(PROJECT, 110), false);
-  assert.equal(projectHasPreviewContentAtFrame(PROJECT, 110), true);
+  assert.equal(projectHasPreviewContentAtFrame(PROJECT, 110), false);
 });
 
 test('resolvePreviewUrlFrame keeps the playhead when the draft frame is a gap', () => {
@@ -109,8 +109,8 @@ test('resolvePreviewUrlFrame keeps the playhead when the draft frame is a gap', 
   // 70 is a disabled-clip gap in the pre-commit timeline -> fall back to playhead.
   assert.equal(resolvePreviewUrlFrame({ project: PROJECT, previewFrame: 70, playheadFrame: 12 }), 12);
   assert.equal(resolvePreviewUrlFrame({ project: PROJECT, previewFrame: 0, playheadFrame: 12 }), 0);
-  // Subtitle-only draft frame still shows the draft frame (burned-in text).
-  assert.equal(resolvePreviewUrlFrame({ project: PROJECT, previewFrame: 110, playheadFrame: 12 }), 110);
+  // Subtitle-only draft frame is not coverage -> fall back to playhead (pre-extraction behaviour).
+  assert.equal(resolvePreviewUrlFrame({ project: PROJECT, previewFrame: 110, playheadFrame: 12 }), 12);
 });
 
 test('describePreviewGap mirrors the previous ViewerPanel gap detail', () => {
@@ -137,4 +137,21 @@ test('host ViewerPanel delegates to the module instead of inline logic', async (
   // No duplicated visual-track decision logic left in the host.
   assert.equal(src.includes("t.kind === 'video_primary'"), false);
   assert.equal(src.includes('visualTrackIds'), false);
+});
+
+test('regression: subtitle-only frames are not draft frame coverage', () => {
+  // Frame 110 is covered by an enabled subtitle clip only (no visual clip).
+  assert.equal(projectHasPreviewVisualAtFrame(PROJECT, 110), false);
+  assert.equal(projectHasPreviewContentAtFrame(PROJECT, 110), false);
+  // Draft frame selection keeps the pre-extraction behaviour: fall back to playhead.
+  assert.equal(resolvePreviewUrlFrame({ project: PROJECT, previewFrame: 110, playheadFrame: 12 }), 12);
+});
+
+test('regression: uppercase kind spellings are rejected, exact kinds pass', () => {
+  for (const kind of ['VIDEO_PRIMARY', 'Video_primary', 'VIDEO_OVERLAY', 'VIDEO', 'video']) {
+    assert.equal(isPreviewVisualTrackKind(kind), false, kind);
+  }
+  for (const kind of ['video_primary', 'video_overlay', 'VideoPrimary', 'VideoOverlay']) {
+    assert.equal(isPreviewVisualTrackKind(kind), true, kind);
+  }
 });

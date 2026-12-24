@@ -39,7 +39,7 @@ const detail = describePreviewGap({ status, hasFrame: previewHasFrame, project, 
 ## 3. 판정 규칙
 
 - 비주얼 트랙 종류: `video_primary`, `video_overlay` (IR enum 표기 `VideoPrimary`/`VideoOverlay`도 허용).
-- 텍스트 트랙 종류: `subtitle`. 비주얼 프레임 판정(`projectHasPreviewVisualAtFrame`)에서는 제외하고, 초안 프레임 유지 판정(`projectHasPreviewContentAtFrame`)에서는 포함한다(자막만 있는 프레임도 미리보기 이미지가 그려지므로 플레이헤드로 되돌리지 않는다).
+- 텍스트 트랙 종류: `subtitle`. 비주얼 프레임 판정(`projectHasPreviewVisualAtFrame`)에서는 제외하고, 초안 프레임 유지 판정(`projectHasPreviewContentAtFrame`)에서도 제외한다(자막만 있는 프레임은 커버가 아니며 플레이헤드로 되돌리는 추출 전 동작을 유지한다).
 - 클립 커버리지: `clip.enabled !== false`, 비주얼/텍스트 트랙 id 포함, `tl_range.start.num <= frame < tl_range.end.num`.
 - `frame`은 유한 수여야 하며, `tl_range`의 `start/end`가 유한 수가 아니면 미커버로 본다.
 - 오디오만 있는 프로젝트/프레임은 비주얼 프레임이 아니다(이전 인라인 로직과 동일한 동작을 유지한다).
