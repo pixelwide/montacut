@@ -4352,3 +4352,63 @@
 - 민감정보 검사: 변경 diff 신규 이메일·전화/주민번호·토큰/비밀번호·IPv4·홈 절대경로 0건
 - 분리 검수: 독립 GPT 리뷰 지적 2건(에너지 단독 solve 컷 후보, 분석 중 개정 변경) 반영 후 중요/치명 0건
 - 작성자: 모든 커밋 `pixelwide <16252344+pixelwide@users.noreply.github.com>`
+
+---
+
+# 몬타컷 아스트라57 병합 결함 25건 대조·잔존 수정 보고서 (2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (기준/착수 HEAD `5834665b1dd4b56c0dede8ee85cd7c0a9c43a9f1`, 원격 main과 동일)
+- 원본 `~/workspace/goals/montacut-ai/hidden_files/merge-improvement-20261224.md`는 맥2에서 접근 불가 → 게시본 코드의 6그룹 변경 영역(patch-split, subtitle-style, media preview, lu 모듈 4종, API/MCP 커버리지 문서, AI review 코어·호스트·문서)을 직접 재검수해 25건을 재현·대조했다.
+- 수정 커밋: `e5621ba32111fb8b3038b18eeade8e787f553d54` (`fix(merged-defects): fix 25 residual merge review defects`)
+- 기존 dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존(스테이징/삭제 없음), `desktop/Cargo.lock` 변경 없음.
+
+## 1. 25/25 대조표
+
+| # | 그룹 | 결함(재현) | 분류 | 상태 |
+|---|---|---|---|---|
+| 1 | patch1 | preview-visual-frame 문서·보고서 테스트 수가 실제 12개와 불일치(10개 표기) | 경미 | 수정완료 |
+| 2 | substyle1 | `getFont` 폰트 id 조회가 대소문자/공백 무시 계약 위반 | 중요 | 수정완료 |
+| 3 | media1 | `buildAssetPreviewUrl`가 Windows 역슬래시 경로를 분리하지 못함 | 보통 | 수정완료 |
+| 4 | lu5 | `resolveCanvasSize({aspectRatio:'1:1'|'4:3'|...})`가 프리셋과 다른 픽셀 크기 반환 | 중요 | 수정완료 |
+| 5 | lu5 | glyph `toCodepointSet`가 `"A"`/`"face"`/`"123"` 같은 일반 텍스트를 hex로 오해 | 중요 | 수정완료 |
+| 6 | lu5 | glyph 배열 입력의 문자열 리터럴 텍스트(`["가나다"]`)가 오류 | 중요 | 수정완료 |
+| 7 | lu5 | fft `getCacheKeyParts`의 `channelIndex`가 숫자가 아닌 문자열 반환 | 보통 | 수정완료 |
+| 8 | lu5 | fft `applyCacheInvalidationPolicy`가 직접 전달 정책의 `maxEntries`를 검증하지 않음 | 보통 | 수정완료 |
+| 9 | lu5 | marker `validateChapterMarkers`가 비인접 상위 챕터와의 겹침 누락, `mergeDuplicateMarkers`가 입력 `mergedIds` 변형 | 중요 | 수정완료 |
+| 10 | apimcp4 | API/MCP 문서 레시피 열: 클립 속성/색상/복제/북마크 모듈 누락 | 보통 | 수정완료 |
+| 11 | apimcp4 | API/MCP 문서 레시피 열: 오디오 싱크 넛지·SAFE AREA 모듈 누락 | 보통 | 수정완료 |
+| 12 | apimcp4 | API/MCP 문서 레시피 열: 미디어 풀/임포트·프레임 추출·워크스페이스 모듈 누락 | 보통 | 수정완료 |
+| 13 | apimcp4 | API/MCP 문서 레시피 열: 누락 폰트 대체·AI 편집 계획·비트 편집 모듈 누락 | 보통 | 수정완료 |
+| 14 | aireview13 | JS `selectAiCandidates`가 위험도 내림차순 정렬하지 않음 | 중요 | 수정완료 |
+| 15 | aireview13 | JS `stableStringify`가 공유(비순환) 참조를 `"[circular]"`로 오표기 | 중요 | 수정완료 |
+| 16 | aireview13 | JS `canReuseCachedReview`가 `expectedMediaHash`가 있어도 캐시에 해시 없으면 재사용 | 중요 | 수정완료 |
+| 17 | aireview13 | JS `canReuseCachedReview`가 `expectedPromptVersion`이 있어도 캐시에 버전 없으면 재사용 | 중요 | 수정완료 |
+| 18 | aireview13 | JS `normalizePolicy`가 점수 임계값 0..1 범위를 보정하지 않음 | 보통 | 수정완료 |
+| 19 | aireview13 | JS 모드 별칭에 설계 문서의 `thorough`/`standard`/`off` 누락 | 보통 | 수정완료 |
+| 20 | aireview13 | Rust `ai_review_host`가 `lib.rs`에 등록되지 않아 컴파일·테스트 대상에서 제외 | 중요 | 수정완료 |
+| 21 | aireview13 | Rust `estimate_tokens`가 전체 duration을 clip_count로 중복 곱산 | 중요 | 수정완료 |
+| 22 | aireview13 | Rust `AiReviewMode` 문자열이 JS 코어 모드 ID와 불일치 | 중요 | 수정완료 |
+| 23 | aireview13 | Rust 모드 serde 별칭에 구 표기·설계 문서 표기 누락 | 보통 | 수정완료 |
+| 24 | aireview13 | Rust `lookup_by_hash`가 mode를 무시해 다른 모드 캐시를 재사용 | 중요 | 수정완료 |
+| 25 | aireview13 | Rust `contains_hash`가 mode를 무시하고 설계 문서에 실제 구현 ID 메모 부재 | 보통 | 수정완료 |
+
+- 집계: **수정완료 25 / 잔존 0 / 재현불가 0**, **중대(치명·중요) 잔존 0건**.
+- 회귀 테스트: `tests/merged-defects-20261224.test.mjs` 14건 + `desktop/src/ai_review_host.rs` 단위 테스트 8건(등록 후 실행).
+
+## 2. 검증·게이트
+
+| 검사 | 결과 |
+|---|---|
+| 기준선 `npm test` (수정 전) | **6,910 pass / 0 fail** (`evidence` baseline log, 신규 실패 분리 대상 없음) |
+| `/tmp/merge-gate.sh` | **GATE PASS** — svelte-check 0 errors, npm test PASS, build:web PASS, desktop debug build PASS, test:scripts PASS, 민감 파일명 0, 작성자 pixelwide |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **PASS** (lib 83 + 통합 전체, `ai_review_host` 8건 포함) |
+| 민감정보(변경 diff) | 신규 이메일·전화/토큰/비밀번호·홈 절대경로·사설 IP **0건**(코드 식별자 `token` 제외) |
+| dirty 보존 | `scripts/fix-waveform-import/waveform-evidence.json` 유지 |
+
+## 3. 변경 파일
+
+- JS: `src/modules/{ai-review-mode,subtitle-style,fft-supply-contract,marker-chapter-ui,preview-safe-area-guide}.mjs`, `scripts/monta-prep-fontglyph/glyph-coverage.mjs`, `src/lib/editor/mediaPreview.ts`
+- Rust: `desktop/src/ai_review_host.rs`, `desktop/src/lib.rs`
+- 문서: `docs/modules/{ai-review-mode,api-mcp-coverage,preview-visual-frame}.md`, `docs/PATCH-SPLIT-STRUCTURE.md`, `REPORT.patch.md`, `REPORT.md`
+- 테스트: `tests/merged-defects-20261224.test.mjs`
+- 금지 범위(qc/split/비트 담당 파일) 미변경, Z.AI GLM 미사용, 신규 독립 모듈·기능 확장 없음.
