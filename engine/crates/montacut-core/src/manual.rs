@@ -3762,6 +3762,68 @@ pub fn execute_manual_on_clone(
                     .then_with(|| a.beat_id.cmp(&b.beat_id))
             });
         }
+        ManualCommand::SyncBeatMarkers {
+            beats,
+            replace_auto,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let max_frame = to_frame(&after.timeline.sequence.target_duration, fps).unwrap_or(i64::MAX);
+            for beat in beats {
+                if beat.beat_id.trim().is_empty() || beat.time.seconds().is_err() {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(beat.time),
+                        None,
+                        None,
+                    ));
+                }
+                let Ok(frame) = to_frame(&beat.time, fps) else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(beat.time),
+                        None,
+                        None,
+                    ));
+                };
+                if frame < 0 || frame > max_frame {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(beat.time),
+                        None,
+                        None,
+                    ));
+                }
+            }
+            if *replace_auto {
+                after
+                    .timeline
+                    .markers
+                    .beats
+                    .retain(|b| b.source != montacut_ir::model::MarkerSource::Auto);
+            }
+            for beat in beats {
+                if let Some(existing) = after
+                    .timeline
+                    .markers
+                    .beats
+                    .iter_mut()
+                    .find(|b| b.beat_id == beat.beat_id)
+                {
+                    *existing = beat.clone();
+                } else {
+                    after.timeline.markers.beats.push(beat.clone());
+                }
+            }
+            after.timeline.markers.beats.sort_by(|a, b| {
+                a.time
+                    .cmp_time(&b.time)
+                    .unwrap_or(Ordering::Equal)
+                    .then_with(|| a.beat_id.cmp(&b.beat_id))
+            });
+        }
         ManualCommand::DeleteBeatMarker { beat_id } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             let Some(pos) = after

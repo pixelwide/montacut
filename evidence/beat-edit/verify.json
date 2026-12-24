@@ -1,0 +1,194 @@
+{
+  "generatedAt": "2026-12-24T11:32:57.425Z",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "builds": {
+    "baselineBinarySha256": "813c136036c80e7c6fe8b7ad4c520373358a602481cbe89df166b71f6542d707",
+    "baselineDistIndexSha256": "385370ec4b709b4e5f1a8243221dfcd97fb0fd7b5350d4183d059ad661b18093",
+    "afterBinarySha256": "5c510f1a8e9c0eb97066ddf27e1641ae414f829f46b3a7a23018ac51b87f2611",
+    "afterDistIndexSha256": "9430d0eaa5d0e972b23797bec7a62e1f66a55822400e890c4ca24849c8706fdd"
+  },
+  "before": {
+    "beatEditPanel": false,
+    "markerSummary": null,
+    "legend": null,
+    "markerCount": 0,
+    "downbeatPins": 0,
+    "weakPins": 0,
+    "autoPins": 0,
+    "analysisSummary": null,
+    "planSummary": null,
+    "status": null,
+    "energyBars": 0,
+    "selectedBeatStrength": null
+  },
+  "after": {
+    "initial": {
+      "beatEditPanel": true,
+      "markerSummary": "0 beats · 강박 0 · 약박 0",
+      "legend": "◆ 강박 ◇ 약박",
+      "markerCount": 0,
+      "downbeatPins": 0,
+      "weakPins": 0,
+      "autoPins": 0,
+      "analysisSummary": null,
+      "planSummary": null,
+      "status": null,
+      "energyBars": 0,
+      "selectedBeatStrength": null
+    },
+    "analyzed": {
+      "beatEditPanel": true,
+      "markerSummary": "0 beats · 강박 0 · 약박 0",
+      "legend": "◆ 강박 ◇ 약박",
+      "markerCount": 0,
+      "downbeatPins": 0,
+      "weakPins": 0,
+      "autoPins": 0,
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 177.0ms (디코드 45.0ms + 분석 132.0ms)",
+      "planSummary": null,
+      "status": "105.84 BPM · 비트 11개 (강박 3 / 약박 8) · 신뢰도 100% · 177.0ms",
+      "energyBars": 13,
+      "selectedBeatStrength": null
+    },
+    "markers": {
+      "beatEditPanel": true,
+      "markerSummary": "11 beats · 강박 3 · 약박 8",
+      "legend": "◆ 강박 ◇ 약박",
+      "markerCount": 11,
+      "downbeatPins": 3,
+      "weakPins": 8,
+      "autoPins": 11,
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 167.3ms (디코드 54.2ms + 분석 113.1ms)",
+      "planSummary": null,
+      "status": "비트 마커 11개 자동 배치 (교체 0개) · 105.84 BPM · 비트 11개 (강박 3 / 약박 8) · 신뢰도 100% · 167.3ms",
+      "energyBars": 13,
+      "selectedBeatStrength": "약박"
+    },
+    "plan": {
+      "beatEditPanel": true,
+      "markerSummary": "11 beats · 강박 3 · 약박 8",
+      "legend": "◆ 강박 ◇ 약박",
+      "markerCount": 11,
+      "downbeatPins": 3,
+      "weakPins": 8,
+      "autoPins": 11,
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 251.2ms (디코드 45.7ms + 분석 205.5ms)",
+      "planSummary": "컷 1개 · 평균 3.13s (2.71~3.54s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 60%",
+      "status": "컷 계획 1개 · 평균 3.13s (2.71~3.54s) · 에너지 강도 60%",
+      "energyBars": 13,
+      "selectedBeatStrength": "약박"
+    },
+    "planStrong": {
+      "beatEditPanel": true,
+      "markerSummary": "11 beats · 강박 3 · 약박 8",
+      "legend": "◆ 강박 ◇ 약박",
+      "markerCount": 11,
+      "downbeatPins": 3,
+      "weakPins": 8,
+      "autoPins": 11,
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 191.0ms (디코드 68.0ms + 분석 123.0ms)",
+      "planSummary": "컷 1개 · 평균 3.13s (2.17~4.08s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 100%",
+      "status": "컷 계획 1개 · 평균 3.13s (2.17~4.08s) · 에너지 강도 100%",
+      "energyBars": 13,
+      "selectedBeatStrength": "약박"
+    }
+  },
+  "snap": {
+    "before": {
+      "clip": {
+        "x": 214,
+        "y": 526.515625,
+        "w": 260,
+        "h": 55
+      },
+      "target": {
+        "id": "beat-marker-beat_auto_000017",
+        "strength": "downbeat",
+        "centerX": 224,
+        "y": 490.21875
+      },
+      "beat": {
+        "id": "beat_auto_000017",
+        "frame": 17,
+        "is_downbeat": true
+      }
+    },
+    "result": {
+      "beforeStart": 12,
+      "afterStart": 17,
+      "target": {
+        "id": "beat-marker-beat_auto_000017",
+        "strength": "downbeat",
+        "centerX": 224,
+        "y": 490.21875
+      },
+      "expectedFrame": 17
+    }
+  },
+  "accuracy": {
+    "source": "synthetic 120 BPM click track (30s, accented every 4th beat, low->high energy)",
+    "expectedBeats": 60,
+    "detectedBeats": 60,
+    "downbeats": 15,
+    "weakBeats": 45,
+    "bpm": 119.962,
+    "bpmError": 0.038,
+    "confidence": 1,
+    "meanErrorMs": 5.07,
+    "medianErrorMs": 4.63,
+    "maxErrorMs": 23.22,
+    "within1Frame30fps": "60/60",
+    "within50ms": "60/60",
+    "decodeMs": 215.36,
+    "analysisMs": 768.33,
+    "totalMs": 983.7,
+    "apiWallMs": 995
+  },
+  "plan": {
+    "beat_sync": true,
+    "energy_strength": 1,
+    "totalCuts": 20,
+    "avgCutSec": 1.429,
+    "minCutSec": 0.5,
+    "maxCutSec": 3,
+    "lowEnergyHalfCuts": 5,
+    "highEnergyHalfCuts": 15,
+    "highReasonCuts": 15,
+    "lowReasonCuts": 5
+  },
+  "checks": {
+    "beforeHasNoBeatPanel": true,
+    "beforeHasNoBeatMarkers": true,
+    "afterPanelVisible": true,
+    "analyzeShowsSummary": true,
+    "markersAutoPlaced": true,
+    "strongWeakDistinguished": true,
+    "planPreviewShown": true,
+    "energyAdjustsCuts": true,
+    "accuracyWithin50ms": true,
+    "bpmWithin1": true,
+    "magnetSnapCommitted": true,
+    "recipeApplied": true,
+    "solveApiAcceptsBeatSync": true
+  },
+  "recipe": {
+    "applied": [
+      "analyze:ast_master:bpm=119.96:beats=60",
+      "apply_markers:added=60:removed=0",
+      "plan:cuts=10:energy=0.60"
+    ],
+    "markersAdded": 60,
+    "markersRemoved": 0,
+    "planCuts": 10,
+    "beatsAfter": 60
+  },
+  "solveApi": {
+    "httpOk": true,
+    "outcome": "no_solution",
+    "branchCount": 0,
+    "error": null
+  }
+}

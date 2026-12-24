@@ -29,6 +29,7 @@ const namespaces = [
   'autobackupRestorePoint',
   'autosaveRecoveryPrompt',
   'backgroundRemove',
+  'beatEdit',
   'beatSync',
   'blendOpacity2',
   'blurStrength',
@@ -981,6 +982,11 @@ test('autoReframe namespace exports module API', () => {
 
 test('beatSync namespace exports module API', () => {
   const M = index.beatSync;
+  assert.ok(M && Object.keys(M).length > 0);
+});
+
+test('beatEdit namespace exports module API', () => {
+  const M = index.beatEdit;
   assert.ok(M && Object.keys(M).length > 0);
 });
 

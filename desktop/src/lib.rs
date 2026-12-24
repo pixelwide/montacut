@@ -3,6 +3,7 @@ use montacut_ir::time::Fps;
 use serde::{Deserialize, Serialize};
 
 pub mod audio_detach_host;
+pub mod beat_host;
 pub mod audio_out;
 pub mod decoder;
 #[cfg(target_os = "macos")]

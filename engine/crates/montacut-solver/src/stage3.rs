@@ -633,6 +633,59 @@ fn choose_slot_role(
     (s.target_role, s.preferred_sub_role.clone())
 }
 
+fn energy_at_frame(curve: &[crate::stage1::EnergyPoint], frame: i64) -> f64 {
+    if curve.is_empty() {
+        return 0.5;
+    }
+    if frame <= curve[0].frame {
+        return curve[0].energy_milli as f64 / 1000.0;
+    }
+    for pair in curve.windows(2) {
+        if frame <= pair[1].frame {
+            let span = (pair[1].frame - pair[0].frame).max(1) as f64;
+            let f = ((frame - pair[0].frame) as f64 / span).clamp(0.0, 1.0);
+            let a = pair[0].energy_milli as f64 / 1000.0;
+            let b = pair[1].energy_milli as f64 / 1000.0;
+            return a * (1.0 - f) + b * f;
+        }
+    }
+    curve.last().map(|p| p.energy_milli as f64 / 1000.0).unwrap_or(0.5)
+}
+
+fn choose_energy_cuts(
+    valid_beats: &[i64],
+    span_start: i64,
+    span_end: i64,
+    max_internal: usize,
+    energy_curve: &[crate::stage1::EnergyPoint],
+    energy_strength_milli: u16,
+) -> Vec<i64> {
+    if max_internal == 0 || valid_beats.is_empty() || energy_curve.is_empty() {
+        return Vec::new();
+    }
+    let strength = energy_strength_milli as f64 / 1000.0;
+    if strength <= 0.0 {
+        return Vec::new();
+    }
+    let span = (span_end - span_start).max(1) as f64;
+    let base = span / (max_internal as f64 + 1.0);
+    let mut chosen = Vec::new();
+    let mut last = span_start;
+    for &beat in valid_beats {
+        if chosen.len() >= max_internal {
+            break;
+        }
+        let energy = energy_at_frame(energy_curve, beat);
+        let factor = 1.0 + strength * (0.5 - energy) * 1.5;
+        let target = (base * factor).max(MIN_CUT_FRAMES as f64);
+        if (beat - last) as f64 >= target && (span_end - beat) >= MIN_CUT_FRAMES {
+            chosen.push(beat);
+            last = beat;
+        }
+    }
+    chosen
+}
+
 fn generate_cut_partitions(
     span: &EditableClipSpan<'_>,
     plan: &AbstractHypothesisPlan,
@@ -641,6 +694,8 @@ fn generate_cut_partitions(
     max_segment_dur_for_role: i64,
     slot_role: AssetRole,
     preferred_sub_role: Option<String>,
+    energy_curve: &[crate::stage1::EnergyPoint],
+    energy_strength_milli: u16,
 ) -> Vec<Vec<CutSlot>> {
     let s = span.span_start;
     let e = span.span_end;
@@ -690,6 +745,23 @@ fn generate_cut_partitions(
             if !valid_beats.is_empty() {
                 let max_cuts = plan.slots.iter().map(|sl| sl.max_cuts_hint).max().unwrap_or(3) as usize;
                 let max_internal = max_cuts.saturating_sub(1).max(1);
+                let energy_chosen = choose_energy_cuts(
+                    &valid_beats,
+                    s,
+                    e,
+                    max_internal,
+                    energy_curve,
+                    energy_strength_milli,
+                );
+                if !energy_chosen.is_empty() {
+                    if let Some(p) = mk_slots(&energy_chosen) {
+                        partitions.push(p);
+                    }
+                } else if !energy_curve.is_empty() && energy_strength_milli > 0 {
+                    if let Some(p) = mk_slots(&[]) {
+                        partitions.push(p);
+                    }
+                }
                 let step = (valid_beats.len() / max_internal).max(1);
                 let chosen: Vec<i64> = valid_beats
                     .iter()
@@ -1667,6 +1739,8 @@ fn solve_single_hypothesis<'a>(
     forbidden_fm_hash: Option<&str>,
     fps: Fps,
     node_budget: usize,
+    energy_curve: &[crate::stage1::EnergyPoint],
+    energy_strength_milli: u16,
     excluded_out: &mut Vec<RejectedCandidateTrace>,
 ) -> Result<
     Result<(CandidateBranch, BranchVerificationSummary, Vec<SlotChoice>), DiagnosticEnvelope>,
@@ -1712,6 +1786,8 @@ fn solve_single_hypothesis<'a>(
             max_seg_dur,
             slot_role,
             pref_sr,
+            energy_curve,
+            energy_strength_milli,
         );
 
         let mut found_idx: Option<usize> = None;
@@ -2122,6 +2198,8 @@ pub fn solve_stage3(
         None,
         fps,
         node_budget,
+        &ctx.energy_curve,
+        ctx.energy_strength_milli,
         &mut excluded_traces,
     )?;
 
@@ -2161,6 +2239,8 @@ pub fn solve_stage3(
         Some(ver_a.frame_map_hash.as_str()),
         fps,
         node_budget,
+        &ctx.energy_curve,
+        ctx.energy_strength_milli,
         &mut excluded_traces,
     )?;
 

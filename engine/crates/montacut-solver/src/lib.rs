@@ -28,8 +28,8 @@ pub use bench::{
     build_synthetic_500_pool_project, run_benchmark,
 };
 pub use stage1::{
-    EligibleSegment, ExcludedSourceReason, ExcludedSourceRecord, Stage1Context, Stage1Overrides,
-    prepare_stage1,
+    EligibleSegment, EnergyPoint, ExcludedSourceReason, ExcludedSourceRecord, Stage1Context,
+    Stage1Overrides, prepare_stage1,
 };
 pub use stage2::{
     AbstractHypothesisPlan, AlignmentPolicy, HypothesisPriorityMode, IntentPlannerPlugin,

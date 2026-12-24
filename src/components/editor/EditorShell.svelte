@@ -89,6 +89,7 @@
   } from '../../lib/editor/rangeSelection';
   import { defaultEffectRecipe, normalizeEffectRecipe } from '../../lib/editor/effectPlan';
   import type {
+    BeatEditHttpResp,
     BootstrapResp,
     DiagnosticEnvelope,
     EditOutcomeResp,
@@ -895,6 +896,22 @@
     }
   }
 
+  function applyBeatEditResp(resp: BeatEditHttpResp) {
+    if (!boot) return;
+    boot = {
+      ...boot,
+      project: resp.project,
+      view_state: resp.view_state,
+      hashes: resp.hashes,
+      dirty: resp.dirty,
+      can_undo: resp.can_undo,
+      can_redo: resp.can_redo,
+      pre_render_gate: resp.pre_render_gate,
+    };
+    void presentAt(playheadFrame);
+    void refreshReviewStateSilently();
+  }
+
   function openConflictModal(kind: 'Rejected' | 'ReviewPending', diagnostics: DiagnosticEnvelope[]) {
     if (!boot) return;
     conflictState = {
@@ -1334,14 +1351,20 @@
     }
   }
 
-  async function handleReviewSolve() {
+  async function handleReviewSolve(opts?: { beat_sync?: boolean; energy_strength?: number }) {
     reviewBusy = true;
     try {
-      const resp = await solveReviewCandidates({});
+      const resp = await solveReviewCandidates({
+        ...(opts?.beat_sync !== undefined ? { beat_sync: opts.beat_sync } : {}),
+        ...(opts?.energy_strength !== undefined ? { energy_strength: opts.energy_strength } : {}),
+      });
       applyReviewStateSync(resp.state);
       reviewDiffResult = null;
       reviewPanelOpen = true;
-      statusBanner = `Solver 완료 (${resp.outcome}) · 후보 ${resp.solver_summary.branch_ids.length}개`;
+      const beatTag = opts?.beat_sync
+        ? ` · 비트 동기화 ${Math.round((opts?.energy_strength ?? 0.6) * 100)}%`
+        : '';
+      statusBanner = `Solver 완료 (${resp.outcome}) · 후보 ${resp.solver_summary.branch_ids.length}개${beatTag}`;
       await presentAt(playheadFrame);
       if (resp.state.preview_branch_id) {
         const sel = resp.state.draft_selections[resp.state.preview_branch_id] ?? [];
@@ -2346,6 +2369,7 @@
           onStatusError={(msg) => (statusBanner = msg)}
           onImeCompositionStart={() => onCompositionStart(imeState)}
           onImeCompositionEnd={() => onCompositionEnd(imeState, performance.now())}
+          onBeatEditApplied={applyBeatEditResp}
         />
       </div>
 

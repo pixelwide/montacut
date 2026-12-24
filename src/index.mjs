@@ -88,6 +88,7 @@ export * as audioMixerPanel from './modules/audio-mixer-panel.mjs';
 export * as audioNoiseGate from './modules/audio-noise-gate-ui.mjs';
 export * as autoReframe from './modules/auto-reframe-ui.mjs';
 export * as beatSync from './modules/beat-sync.mjs';
+export * as beatEdit from './modules/beat-edit.mjs';
 export * as blendOpacity2 from './modules/blend-opacity-ui.mjs';
 export * as blurStrength from './modules/blur-strength-ui.mjs';
 export * as chromaKey from './modules/chroma-key-plan.mjs';

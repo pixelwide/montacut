@@ -137,6 +137,95 @@ export interface JsonBeat {
   human_verified: boolean;
 }
 
+export interface BeatEnergyCurvePoint {
+  frame: number;
+  time_sec: number;
+  energy: number;
+  energy_milli: number;
+}
+
+export interface DetectedBeatDto {
+  beat_id: string;
+  frame: number;
+  time_sec: number;
+  bar_index: number;
+  beat_in_bar: number;
+  is_downbeat: boolean;
+  strength: number;
+  energy: number;
+}
+
+export interface BeatEnergyStatsDto {
+  min: number;
+  max: number;
+  mean: number;
+  low_ratio: number;
+  high_ratio: number;
+}
+
+export interface BeatAnalysisResp {
+  asset_id: string;
+  algorithm: string;
+  sample_rate: number;
+  duration_sec: number;
+  fps_num: number;
+  fps_den: number;
+  bpm: number;
+  bpm_confidence: number;
+  beats_per_bar: number;
+  beat_count: number;
+  downbeat_count: number;
+  weak_count: number;
+  decode_ms: number;
+  analysis_ms: number;
+  total_ms: number;
+  beats: DetectedBeatDto[];
+  energy_curve: BeatEnergyCurvePoint[];
+  energy_stats: BeatEnergyStatsDto;
+}
+
+export interface BeatCutPlanEntryDto {
+  frame: number;
+  time_sec: number;
+  beat_index: number;
+  beat_id: string;
+  is_downbeat: boolean;
+  energy: number;
+  target_duration_sec: number;
+  reason: string;
+}
+
+export interface BeatCutPlanDto {
+  beat_sync: boolean;
+  energy_strength: number;
+  min_clip_sec: number;
+  max_clip_sec: number;
+  base_clip_sec: number;
+  total_cuts: number;
+  avg_cut_sec: number;
+  min_cut_sec: number;
+  max_cut_sec: number;
+  cuts: BeatCutPlanEntryDto[];
+  energy_curve: BeatEnergyCurvePoint[];
+}
+
+export interface BeatEditHttpResp {
+  ok: boolean;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+  applied: string[];
+  analysis: BeatAnalysisResp | null;
+  plan: BeatCutPlanDto | null;
+  markers_added: number;
+  markers_removed: number;
+  new_clip_ids: string[];
+}
+
 export interface JsonSongSection {
   section_id: string;
   label: string;

@@ -894,6 +894,9 @@ pub fn run_u12_r01_htp_full_song(
             master_wav_path: None,
             overrides: None,
             node_budget: None,
+            beat_sync: false,
+            energy_strength: None,
+            beat_asset_id: None,
         },
     )?;
 
