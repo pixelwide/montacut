@@ -1,0 +1,29 @@
+{
+  "asset_id": "ast_master",
+  "source_sha256": "3334976f54a903aba44bba423872b3e820050105a1bb3378ddf0fa5cb8a6873d",
+  "sample_rate": 48000,
+  "channels": 2,
+  "total_samples": 432000,
+  "wfpeaks_sha256": "06f2f75668c50bd1c403ec7332937b92b8319280b98956fab95d630d793630ef",
+  "wfpeaks_rel_path": "waveforms/ast_master_3334976f54a903ab.wfpeaks",
+  "lods": [
+    {
+      "samples_per_bin": 256,
+      "bin_count": 1688,
+      "byte_offset": 0,
+      "byte_len": 10128
+    },
+    {
+      "samples_per_bin": 1024,
+      "bin_count": 422,
+      "byte_offset": 10128,
+      "byte_len": 2532
+    },
+    {
+      "samples_per_bin": 4096,
+      "bin_count": 106,
+      "byte_offset": 12660,
+      "byte_len": 636
+    }
+  ]
+}

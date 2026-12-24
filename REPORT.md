@@ -1,3 +1,50 @@
+# 몬타컷 아스트라59 p65 자동편집 레시피·호출 계약 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`7cbd6d9ab2141807844097964bd2971fc50e1fda`**
+- 전제 확인: 최신 main 실앱 완주 18/18 PASS(2026-12-25 04:25 KST 기록) 및 p93 통합 회귀(`evidence/astra59-integration-regression`, npm 6,946 / desktop 119 / engine 232 PASS, 차단 결함 0) 확인. dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존, MV 제작 파일 수정 0건.
+- 실행 바이너리: `/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-cargo-target/debug/montacut_desktop` SHA-256 `1f10fde4eb0ca70f0a272be0fa11e8a24332d6f4da1bfe953d3d41d786e7e85f`
+
+## 1. 자동편집 레시피·호출 계약
+
+- 계약 모듈(기존 p65 계약 확장): `src/modules/p65-batch-command-contract.mjs`
+  - 입력: `montacut.auto-edit` version 1 — `clips[]`(clipId/assetId/srcRange), `sound`(assetId|clipId/role), `rules`(placement `sequential|source`, startFrame, gapFrames, soundAlign, layout), `render`(enabled/preset/outDir/exportSettings).
+  - 공통 레이아웃 단일 정의 `normalizeP65Layout()`이 기존 p65 배치 스키마(`area`/`crop`/`layers`)를 재사용한다. 자동편집 레시피·AI API·MCP가 같은 정규화 결과를 소비하며 2분할/PIP 구현은 하지 않는다(hold 유지).
+  - 호출 공통 봉투 `buildAutoEditCall(transport, recipe)`: API `POST /api/autoedit/recipe`, MCP `tools/call` tool `montacut.auto_edit`(HTTP 브리지 `POST /api/mcp/tools/call`), 레시피 `runAutoEditRecipe` — transport별 method/path/tool만 다르고 payload는 동일.
+  - 결과 계약: `ok`, `recipeId`, `recipe`, `applied`, `placements[{clipId,trackId,startFrame,endFrame,aligned}]`, `soundAlign{applied,moved,unplaced,mainClipId,assignments,unplacedItems}`, `render`(LocalRenderResponse|null), `project`, `view_state`, `hashes`, `dirty`, `can_undo`, `can_redo`, `pre_render_gate`.
+  - 오류 계약: JSON `{ok:false,code,message,path}` — `AUTO_EDIT_TRANSPORT_*`, `AUTO_EDIT_PAYLOAD/CLIP/SOUND/RULES/RENDER/EXECUTION/RESULT_*`, 공통 레이아웃은 `P65_AREA/CROP/LAYER_INVALID`.
+- 서버 실제 연결: `desktop/src/autoedit_host.rs`(계약 정규화·검증 + Rust 단위 테스트 2건), `desktop/src/server.rs` `POST /api/autoedit/recipe`·`POST /api/mcp/tools/call` — 기존 `ManualCommand` 배치·`plan_sound_align`·`execute_local_render` 경로를 그대로 소비한다.
+- 문서: `docs/P65-AUTOEDIT-CONTRACT.md`(계약 및 124초 MV 첫 인수검사 입력·기대 배치·판정 항목), `docs/P65-BATCH-COMMAND-CONTRACT.md`·`docs/modules/api-mcp-coverage.md` 연결 상태 갱신.
+
+## 2. 실제 연결 실증 (`evidence/p65-autoedit-contract/verify.json`, 15/15 PASS)
+
+- 재현: `node evidence/p65-autoedit-contract/verify.mjs` (합성 9초 마스터 WAV + 2.5초 영상 클립 2개, 320×180 30fps 270f, MV 원본 무수정)
+- 레시피 호출(API 계약 봉투) → 타임라인 배치(초기 0f/75f) → 사운드 정렬(`clp_a` 75..150f score 0.994, `clp_b` 180..255f score 0.901, moved=2, unplaced=0) → MP4 출력.
+- MP4 실측: `sw_bitexact_a.mp4` H.264 320×180 30fps 270f, AAC 48kHz, 9.000s, 231,962 bytes, SHA-256 `aac9439eb2f8ba6c73e1a70481a2b39c4ac9b076fd18434c0d0c5d250bae06ae`.
+- MCP 브리지(`/api/mcp/tools/call`, `montacut.auto_edit`) 동일 배치 75f/180f 확인, 잘못된 레시피는 HTTP 400 `AUTO_EDIT_CLIP_INVALID` `$.clips` JSON 오류 확인.
+
+## 3. 변경 파일
+
+- `src/modules/p65-batch-command-contract.mjs`, `tests/p65-autoedit-recipe.test.mjs`
+- `desktop/src/autoedit_host.rs`, `desktop/src/server.rs`, `desktop/src/lib.rs`
+- `docs/P65-AUTOEDIT-CONTRACT.md`, `docs/P65-BATCH-COMMAND-CONTRACT.md`, `docs/modules/api-mcp-coverage.md`
+- `evidence/p65-autoedit-contract/*`, `REPORT.md`
+- MV 제작 파일 변경 0건, dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존.
+
+## 4. 테스트·게이트
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 | `evidence/p65-autoedit-contract/check.log` |
+| `npm test` | vitest 27 files / 176 passed, node **6,948 passed / 0 failed** (신규 2건) | `evidence/p65-autoedit-contract/npm-test.log` |
+| `npm run test:scripts` | **6,783 passed / 0 failed** | `evidence/p65-autoedit-contract/test-scripts.log` |
+| desktop cargo `--locked --offline` | **121 passed / 0 failed** (lib 90 + integration 31, 신규 2건) | `evidence/p65-autoedit-contract/desktop-tests.log` |
+| engine core/media lib | **33 passed / 0 failed** (core 3 + media 30) | `evidence/p65-autoedit-contract/engine-tests.log` |
+| 실증 | **15/15 PASS** | `evidence/p65-autoedit-contract/verify.json` |
+| 민감정보 스캔 | 변경 파일 0 hits | `evidence/p65-autoedit-contract/sensitive-scan.txt` |
+
+---
+
 # 몬타컷 사운드 비주얼라이저(p63) 도입 보고서 (사장님 2026-12-24 08:31~08:35 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-visualizer` (브랜치 `feat/monta-visualizer` → `main` 병합·push)

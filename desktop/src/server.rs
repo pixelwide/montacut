@@ -1,4 +1,7 @@
 use crate::audio_out::AudioPlayer;
+use crate::autoedit_host::{
+    AutoEditError, AutoEditRecipeReq, NormalizedAutoEditRecipe, normalize_auto_edit_recipe,
+};
 use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
 use crate::overlay::RgbaImage;
 use crate::platform_drag_drop::ExternalDropPayload;
@@ -66,7 +69,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use montacut_core::command::{
-    CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, PreviewSplitMode, PreviewSplitState,
+    ClipMoveSpec, CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, PreviewSplitMode, PreviewSplitState,
     SessionViewIntent, SessionViewState, TransportAction,
 };
 use montacut_core::history::FourStateHashes;
@@ -79,9 +82,10 @@ use crate::sound_align::{
     plan_sound_align,
 };
 use montacut_ir::model::{
-    Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, Project,
-    SequenceKind, TrackKind, Transform,
+    AssetRole, Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, Project,
+    SequenceKind, Track, TrackKind, Transform,
 };
+use montacut_ir::time::{RationalTime, TimeRange};
 use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_and_progress, load_waveform_lod};
 use serde::{Deserialize, Serialize};
@@ -1713,6 +1717,8 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/beat/analyze", post(api_beat_analyze))
         .route("/api/beat/plan", post(api_beat_plan))
         .route("/api/beat/edit", post(api_beat_edit))
+        .route("/api/autoedit/recipe", post(api_autoedit_recipe))
+        .route("/api/mcp/tools/call", post(api_mcp_tools_call))
         .route("/api/visualizer/analyze", post(api_visualizer_analyze))
         .route("/api/visualizer/render", post(api_visualizer_render))
         .route("/api/visualizer/recipe", post(api_visualizer_render))
@@ -4616,47 +4622,56 @@ fn clip_envelope_for_project(
     ))
 }
 
-async fn api_sound_align_analyze(
-    State(state): State<Arc<ServerState>>,
-    Json(req): Json<SoundAlignReq>,
-) -> Result<Json<SoundAlignResp>, (StatusCode, String)> {
-    state.touch_activity();
-    let project = {
-        let host = state
-            .host
-            .lock()
-            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-        host.session.project().clone()
-    };
+fn sound_align_plan_for_project(
+    state: &ServerState,
+    project: &Project,
+    clip_ids: Vec<String>,
+    main_track_index: usize,
+    master_clip_id: Option<&str>,
+) -> Result<SoundAlignResp, (StatusCode, String)> {
     let sample_rate = project.timeline.sequence.audio_sample_rate.max(1);
     let fps = project.timeline.sequence.fps;
     let fps_val = (fps.num.max(1) as f64 / fps.den.max(1) as f64).max(1.0);
     let hop_sec = SOUND_ALIGN_LOD as f64 / sample_rate as f64;
-    let audio_tracks = audio_track_ids(&project);
-    let master = project
-        .timeline
-        .clips
-        .iter()
-        .filter(|c| audio_tracks.contains(c.track_id.as_str()))
-        .fold(None::<&Clip>, |best, c| match best {
-            None => Some(c),
-            Some(b) => {
-                let cd = c.tl_range.end.num - c.tl_range.start.num;
-                let bd = b.tl_range.end.num - b.tl_range.start.num;
-                if cd > bd { Some(c) } else { Some(b) }
-            }
-        })
-        .ok_or_else(|| {
-            (
-                StatusCode::BAD_REQUEST,
-                "기준 원곡(오디오 트랙)이 없습니다. 마스터 오디오를 먼저 올려주세요.".to_string(),
-            )
-        })?;
+    let audio_tracks = audio_track_ids(project);
+    let master = if let Some(id) = master_clip_id {
+        project
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == id)
+            .ok_or_else(|| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    format!("unknown master clip_id: {id}"),
+                )
+            })?
+    } else {
+        project
+            .timeline
+            .clips
+            .iter()
+            .filter(|c| audio_tracks.contains(c.track_id.as_str()))
+            .fold(None::<&Clip>, |best, c| match best {
+                None => Some(c),
+                Some(b) => {
+                    let cd = c.tl_range.end.num - c.tl_range.start.num;
+                    let bd = b.tl_range.end.num - b.tl_range.start.num;
+                    if cd > bd { Some(c) } else { Some(b) }
+                }
+            })
+            .ok_or_else(|| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "기준 원곡(오디오 트랙)이 없습니다. 마스터 오디오를 먼저 올려주세요.".to_string(),
+                )
+            })?
+    };
     let mut bins_cache: HashMap<String, Vec<WaveformBin>> = HashMap::new();
     let master_slice =
-        clip_envelope_for_project(&state, &project, &mut bins_cache, master, fps, sample_rate)
+        clip_envelope_for_project(state, project, &mut bins_cache, master, fps, sample_rate)
             .map_err(|e| (waveform_error_status(&e), e))?;
-    let requested_ids: Vec<String> = if req.clip_ids.is_empty() {
+    let requested_ids: Vec<String> = if clip_ids.is_empty() {
         project
             .timeline
             .clips
@@ -4664,7 +4679,7 @@ async fn api_sound_align_analyze(
             .map(|c| c.clip_id.clone())
             .collect()
     } else {
-        req.clip_ids.clone()
+        clip_ids
     };
     let mut inputs = Vec::with_capacity(requested_ids.len());
     let mut clip_dtos = Vec::with_capacity(requested_ids.len());
@@ -4681,7 +4696,7 @@ async fn api_sound_align_analyze(
                 )
             })?;
         let slice =
-            clip_envelope_for_project(&state, &project, &mut bins_cache, clip, fps, sample_rate)
+            clip_envelope_for_project(state, project, &mut bins_cache, clip, fps, sample_rate)
                 .map_err(|e| (waveform_error_status(&e), e))?;
         let locked = project.lock_table.iter().any(|l| {
             l.strength == LockStrength::HardLock
@@ -4708,20 +4723,651 @@ async fn api_sound_align_analyze(
         &master_slice.envelope,
         hop_sec,
         fps_val,
-        req.main_track_index,
+        main_track_index,
     );
-    Ok(Json(SoundAlignResp {
+    Ok(SoundAlignResp {
         ok: true,
         hop_sec,
         fps: fps_val,
         sample_rate,
         lod: SOUND_ALIGN_LOD,
         main_clip_id: master.clip_id.clone(),
-        main_track_index: req.main_track_index,
+        main_track_index,
         master_envelope: master_slice.envelope,
         clips: clip_dtos,
         plan,
+    })
+}
+
+async fn api_sound_align_analyze(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<SoundAlignReq>,
+) -> Result<Json<SoundAlignResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let project = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        host.session.project().clone()
+    };
+    let resp = sound_align_plan_for_project(
+        &state,
+        &project,
+        req.clip_ids,
+        req.main_track_index,
+        None,
+    )?;
+    Ok(Json(resp))
+}
+
+
+fn auto_edit_error_response(err: AutoEditError) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({
+            "ok": false,
+            "code": err.code,
+            "message": err.message,
+            "path": err.path,
+        })),
+    )
+}
+
+fn auto_edit_error(
+    code: &str,
+    message: impl Into<String>,
+    path: impl Into<String>,
+) -> (StatusCode, Json<serde_json::Value>) {
+    auto_edit_error_response(AutoEditError::new(code, message, path))
+}
+
+fn auto_edit_outcome_error(out: CommandOutcome) -> String {
+    match out {
+        CommandOutcome::Committed { .. } => String::new(),
+        CommandOutcome::ReviewPending { reason, .. } => format!("review pending: {reason:?}"),
+        CommandOutcome::Rejected { diagnostics, .. } => diagnostics
+            .first()
+            .map(|d| {
+                format!(
+                    "{}:{}",
+                    d.diagnostic.primary_code.as_str(),
+                    d.detail.suggested_resolutions.join(",")
+                )
+            })
+            .unwrap_or_else(|| "REJECTED".into()),
+    }
+}
+
+fn auto_edit_parse_role(role: Option<&str>, default: AssetRole) -> AssetRole {
+    match role {
+        Some(raw) => serde_json::from_value::<AssetRole>(serde_json::Value::String(raw.to_string()))
+            .unwrap_or(default),
+        None => default,
+    }
+}
+
+fn auto_edit_rational_frames(t: &RationalTime, fps_num: u32, fps_den: u32) -> i64 {
+    let secs = t.num as f64 * t.rate_den.max(1) as f64 / t.timebase.max(1) as f64;
+    let fps = fps_num.max(1) as f64 / fps_den.max(1) as f64;
+    (secs * fps).round().max(0.0) as i64
+}
+
+fn auto_edit_ensure_track(
+    project: &Project,
+    kind: TrackKind,
+    preferred_id: &str,
+    prefix: &str,
+) -> (Option<Track>, String) {
+    let track_is_empty = |track_id: &str| {
+        !project
+            .timeline
+            .clips
+            .iter()
+            .any(|c| c.track_id == track_id)
+    };
+    if let Some(track) = project.timeline.tracks.iter().find(|t| {
+        t.kind == kind && t.track_id == preferred_id && track_is_empty(&t.track_id)
+    }) {
+        return (None, track.track_id.clone());
+    }
+    if let Some(track) = project
+        .timeline
+        .tracks
+        .iter()
+        .find(|t| t.kind == kind && track_is_empty(&t.track_id))
+    {
+        return (None, track.track_id.clone());
+    }
+    let max_order = project.timeline.tracks.iter().map(|t| t.order).max().unwrap_or(0);
+    let mut n = 1u32;
+    let track_id = loop {
+        let id = if n == 1 {
+            preferred_id.to_string()
+        } else {
+            format!("{prefix}_{n}")
+        };
+        if !project.timeline.tracks.iter().any(|t| t.track_id == id) {
+            break id;
+        }
+        n += 1;
+    };
+    (
+        Some(Track {
+            track_id: track_id.clone(),
+            kind,
+            order: max_order + 1,
+            magnetic_mode: false,
+            muted: false,
+            solo: false,
+            export_enabled: true,
+        }),
+        track_id,
+    )
+}
+
+async fn run_auto_edit_recipe(
+    state: &Arc<ServerState>,
+    raw: serde_json::Value,
+) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    let req: AutoEditRecipeReq = serde_json::from_value(raw).map_err(|e| {
+        auto_edit_error(
+            "AUTO_EDIT_PAYLOAD_INVALID",
+            format!("invalid recipe shape: {e}"),
+            "$",
+        )
+    })?;
+    let recipe: NormalizedAutoEditRecipe =
+        normalize_auto_edit_recipe(req).map_err(auto_edit_error_response)?;
+
+    // Stage 1: insert sound + clip list into the timeline (host lock only here).
+    let (
+        project_after_insert,
+        fps,
+        applied_insert,
+        clip_ids,
+        sound_clip_id,
+        video_track_id,
+    ) = {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", "host lock", "$"))?;
+        let project = host.session.project().clone();
+        let fps = project.timeline.sequence.fps;
+        let mut commands: Vec<ManualCommand> = Vec::new();
+        let mut applied: Vec<String> = Vec::new();
+
+        for (i, clip) in recipe.clips.iter().enumerate() {
+            if !project.assets.iter().any(|a| a.asset_id == clip.asset_id) {
+                return Err(auto_edit_error(
+                    "AUTO_EDIT_CLIP_INVALID",
+                    format!("unknown assetId: {}", clip.asset_id),
+                    format!("$.clips[{i}].assetId"),
+                ));
+            }
+        }
+
+        let audio_track_set: BTreeSet<String> = audio_track_ids(&project)
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        let sound_clip_id: String;
+        if let Some(cid) = recipe.sound.clip_id.as_deref() {
+            let clip = project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == cid)
+                .ok_or_else(|| {
+                    auto_edit_error(
+                        "AUTO_EDIT_SOUND_INVALID",
+                        format!("unknown sound clipId: {cid}"),
+                        "$.sound.clipId",
+                    )
+                })?;
+            sound_clip_id = clip.clip_id.clone();
+        } else {
+            let asset_id = recipe.sound.asset_id.clone().ok_or_else(|| {
+                auto_edit_error(
+                    "AUTO_EDIT_SOUND_INVALID",
+                    "sound.assetId or sound.clipId required",
+                    "$.sound",
+                )
+            })?;
+            let asset = project
+                .assets
+                .iter()
+                .find(|a| a.asset_id == asset_id)
+                .ok_or_else(|| {
+                    auto_edit_error(
+                        "AUTO_EDIT_SOUND_INVALID",
+                        format!("unknown sound assetId: {asset_id}"),
+                        "$.sound.assetId",
+                    )
+                })?;
+            if let Some(existing) = project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.asset_id == asset_id && audio_track_set.contains(&c.track_id))
+            {
+                sound_clip_id = existing.clip_id.clone();
+            } else {
+                let dur_frames = auto_edit_rational_frames(&asset.duration, fps.num, fps.den).max(1);
+                let (maybe_track, track_id) = auto_edit_ensure_track(
+                    &project,
+                    TrackKind::AudioMaster,
+                    "trk_auto_audio",
+                    "trk_auto_audio",
+                );
+                if let Some(track) = maybe_track {
+                    commands.push(ManualCommand::AddTrack { track });
+                    applied.push(format!("add_track:{track_id}"));
+                }
+                let mut new_id = "clp_auto_sound".to_string();
+                let mut n = 1u32;
+                while project.timeline.clips.iter().any(|c| c.clip_id == new_id) {
+                    n += 1;
+                    new_id = format!("clp_auto_sound_{n}");
+                }
+                let role = auto_edit_parse_role(Some(&recipe.sound.role), AssetRole::MasterAudio);
+                commands.push(ManualCommand::InsertClip {
+                    track_id: track_id.clone(),
+                    at_time: frames_t(0, fps),
+                    asset_id: asset_id.clone(),
+                    src_range: TimeRange {
+                        start: frames_t(0, fps),
+                        end: frames_t(dur_frames, fps),
+                    },
+                    new_clip_id: new_id.clone(),
+                    role_hint: Some(role),
+                    ripple_override: Some(false),
+                });
+                applied.push(format!("insert_sound:{new_id}"));
+                sound_clip_id = new_id;
+            }
+        }
+
+        let (maybe_video_track, video_track_id) = auto_edit_ensure_track(
+            &project,
+            TrackKind::VideoPrimary,
+            "trk_v1",
+            "trk_auto_video",
+        );
+        if let Some(track) = maybe_video_track {
+            commands.push(ManualCommand::AddTrack { track });
+            applied.push(format!("add_track:{video_track_id}"));
+        }
+
+        let mut used_ids: BTreeSet<String> = project
+            .timeline
+            .clips
+            .iter()
+            .map(|c| c.clip_id.clone())
+            .collect();
+        used_ids.insert(sound_clip_id.clone());
+        let mut cursor = recipe.rules.start_frame;
+        let mut clip_ids: Vec<String> = Vec::new();
+        for (i, clip) in recipe.clips.iter().enumerate() {
+            if let Some(cid) = clip.clip_id.as_deref()
+                && let Some(existing) = project.timeline.clips.iter().find(|c| c.clip_id == cid)
+            {
+                clip_ids.push(existing.clip_id.clone());
+                cursor = cursor.max(existing.tl_range.end.num + recipe.rules.gap_frames);
+                continue;
+            }
+            let dur = clip.src_range.end - clip.src_range.start;
+            let at_frame = if recipe.rules.placement == "sequential" {
+                let f = cursor;
+                cursor += dur + recipe.rules.gap_frames;
+                f
+            } else {
+                recipe.rules.start_frame + clip.src_range.start
+            };
+            let new_id = match clip.clip_id.as_deref() {
+                Some(id) => {
+                    if !used_ids.insert(id.to_string()) {
+                        return Err(auto_edit_error(
+                            "AUTO_EDIT_CLIP_INVALID",
+                            format!("duplicate clipId: {id}"),
+                            format!("$.clips[{i}].clipId"),
+                        ));
+                    }
+                    id.to_string()
+                }
+                None => {
+                    let mut base = format!("clp_auto_{}", i + 1);
+                    let mut n = 1u32;
+                    while used_ids.contains(&base) {
+                        n += 1;
+                        base = format!("clp_auto_{}_{n}", i + 1);
+                    }
+                    used_ids.insert(base.clone());
+                    base
+                }
+            };
+            let role = auto_edit_parse_role(clip.role.as_deref(), AssetRole::Drama);
+            commands.push(ManualCommand::InsertClip {
+                track_id: video_track_id.clone(),
+                at_time: frames_t(at_frame, fps),
+                asset_id: clip.asset_id.clone(),
+                src_range: TimeRange {
+                    start: frames_t(clip.src_range.start, fps),
+                    end: frames_t(clip.src_range.end, fps),
+                },
+                new_clip_id: new_id.clone(),
+                role_hint: Some(role),
+                ripple_override: Some(false),
+            });
+            applied.push(format!("insert_clip:{new_id}"));
+            clip_ids.push(new_id);
+        }
+
+        if !commands.is_empty() {
+            let out = host.commit_manual_batch(commands).map_err(|e| {
+                auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", e, "$")
+            })?;
+            if !matches!(out, CommandOutcome::Committed { .. }) {
+                return Err(auto_edit_error(
+                    "AUTO_EDIT_EXECUTION_FAILED",
+                    auto_edit_outcome_error(out),
+                    "$",
+                ));
+            }
+        }
+        (
+            host.session.project().clone(),
+            fps,
+            applied,
+            clip_ids,
+            sound_clip_id,
+            video_track_id,
+        )
+    };
+
+    // Stage 2: sound alignment plan (waveform lazy-generation locks host itself).
+    let mut applied = applied_insert;
+    let mut sound_align_summary = serde_json::json!({
+        "applied": false,
+        "moved": 0,
+        "unplaced": 0,
+        "assignments": [],
+        "unplacedItems": [],
+    });
+    let mut aligned_ids: BTreeSet<String> = BTreeSet::new();
+    let mut align_commands: Vec<ManualCommand> = Vec::new();
+    if recipe.rules.sound_align {
+        let align = sound_align_plan_for_project(
+            state,
+            &project_after_insert,
+            clip_ids.clone(),
+            0,
+            Some(&sound_clip_id),
+        )
+        .map_err(|(_, msg)| {
+            auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", msg, "$.rules.soundAlign")
+        })?;
+        let base_track_id = align
+            .plan
+            .assignments
+            .iter()
+            .find_map(|a| {
+                project_after_insert
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == a.clip_id)
+                    .map(|c| c.track_id.clone())
+            })
+            .unwrap_or_else(|| video_track_id.clone());
+        let mut track_for_index: HashMap<usize, String> = HashMap::new();
+        track_for_index.insert(align.plan.main_track_index, base_track_id);
+        for a in &align.plan.assignments {
+            if track_for_index.contains_key(&a.track_index) {
+                continue;
+            }
+            let pref = format!("trk_auto_align_{}", a.track_index + 1);
+            let (maybe_track, tid) = auto_edit_ensure_track(
+                &project_after_insert,
+                TrackKind::VideoPrimary,
+                &pref,
+                &pref,
+            );
+            if let Some(track) = maybe_track {
+                align_commands.push(ManualCommand::AddTrack { track });
+                applied.push(format!("add_track:{tid}"));
+            }
+            track_for_index.insert(a.track_index, tid);
+        }
+        let moves: Vec<ClipMoveSpec> = align
+            .plan
+            .assignments
+            .iter()
+            .map(|a| ClipMoveSpec {
+                clip_id: a.clip_id.clone(),
+                new_start: frames_t(a.start_frame, fps),
+                target_track_id: track_for_index.get(&a.track_index).cloned(),
+            })
+            .collect();
+        if !moves.is_empty() {
+            align_commands.push(ManualCommand::MoveClips { moves });
+            for a in &align.plan.assignments {
+                aligned_ids.insert(a.clip_id.clone());
+            }
+            applied.push(format!("sound_align:{}", align.plan.assignments.len()));
+        }
+        sound_align_summary = serde_json::json!({
+            "applied": true,
+            "moved": align.plan.assignments.len(),
+            "unplaced": align.plan.unplaced.len(),
+            "mainClipId": align.main_clip_id,
+            "assignments": align.plan.assignments,
+            "unplacedItems": align.plan.unplaced,
+        });
+    }
+
+    // Stage 3: apply alignment moves + capture final state.
+    let (
+        final_project,
+        view_state,
+        hashes,
+        dirty,
+        can_undo,
+        can_redo,
+        pre_render_gate,
+        placements,
+    ) = {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", "host lock", "$"))?;
+        if !align_commands.is_empty() {
+            let out = host.commit_manual_batch(align_commands).map_err(|e| {
+                auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", e, "$.rules.soundAlign")
+            })?;
+            if !matches!(out, CommandOutcome::Committed { .. }) {
+                return Err(auto_edit_error(
+                    "AUTO_EDIT_EXECUTION_FAILED",
+                    auto_edit_outcome_error(out),
+                    "$.rules.soundAlign",
+                ));
+            }
+        }
+        let final_project = host.session.project().clone();
+        let mut placements = Vec::with_capacity(clip_ids.len());
+        for cid in &clip_ids {
+            let clip = final_project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| &c.clip_id == cid)
+                .ok_or_else(|| {
+                    auto_edit_error(
+                        "AUTO_EDIT_EXECUTION_FAILED",
+                        format!("clip missing after edit: {cid}"),
+                        "$.clips",
+                    )
+                })?;
+            placements.push(serde_json::json!({
+                "clipId": clip.clip_id,
+                "trackId": clip.track_id,
+                "startFrame": clip.tl_range.start.num,
+                "endFrame": clip.tl_range.end.num,
+                "aligned": aligned_ids.contains(&clip.clip_id),
+            }));
+        }
+        let hashes = host.session.four_state_hashes_cached().map_err(|e| {
+            auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", e.to_string(), "$")
+        })?;
+        let pre_render_gate = host.pre_render_status();
+        let view_state = host.session.view_state().clone();
+        let dirty = host.is_dirty();
+        let can_undo = !host.session.undo_stack().is_empty();
+        let can_redo = !host.session.redo_stack().is_empty();
+        (
+            final_project,
+            view_state,
+            hashes,
+            dirty,
+            can_undo,
+            can_redo,
+            pre_render_gate,
+            placements,
+        )
+    };
+
+    let mut render_resp: Option<LocalRenderResponse> = None;
+    if recipe.render.enabled {
+        let project_for_render = final_project.clone();
+        let media_root = {
+            state
+                .host
+                .lock()
+                .ok()
+                .and_then(|h| h.media_root.clone())
+        }
+        .or_else(|| state.config.u08_htp_copy.clone())
+        .unwrap_or_else(|| PathBuf::from("."));
+        let default_out_dir = server_out_dir(state).join("renders");
+        let allowed_roots = vec![state.config.cache_dir.clone(), server_out_dir(state)];
+        let export_settings = match recipe.render.export_settings.clone() {
+            Some(v) => Some(
+                serde_json::from_value::<montacut_media::effect_render::ExportSettingsInput>(v)
+                    .map_err(|e| {
+                        auto_edit_error(
+                            "AUTO_EDIT_RENDER_INVALID",
+                            format!("invalid exportSettings: {e}"),
+                            "$.render.exportSettings",
+                        )
+                    })?,
+            ),
+            None => None,
+        };
+        let req = LocalRenderRequest {
+            compare_mode: Some("sw-bitexact".into()),
+            preset: Some(recipe.render.preset.clone()),
+            out_dir: recipe.render.out_dir.clone(),
+            dual_verify: Some(false),
+            verify_replay: None,
+            compare_preview: Some(false),
+            export_settings,
+            effect_recipes: None,
+            range_start_frame: None,
+            range_end_frame: None,
+        };
+        let compositor = Arc::clone(&state.compositor);
+        let (code, resp) = tokio::task::spawn_blocking(move || {
+            execute_local_render(
+                &project_for_render,
+                &media_root,
+                &compositor,
+                &default_out_dir,
+                &allowed_roots,
+                &req,
+            )
+        })
+        .await
+        .map_err(|e| {
+            auto_edit_error(
+                "AUTO_EDIT_EXECUTION_FAILED",
+                format!("render task: {e}"),
+                "$.render",
+            )
+        })?;
+        if code >= 400 || !resp.ok {
+            return Err(auto_edit_error(
+                "AUTO_EDIT_EXECUTION_FAILED",
+                resp.error
+                    .clone()
+                    .unwrap_or_else(|| format!("render status {code}")),
+                "$.render",
+            ));
+        }
+        render_resp = Some(resp);
+    }
+
+    Ok(serde_json::json!({
+        "ok": true,
+        "recipeId": recipe.recipe_id,
+        "recipe": recipe,
+        "applied": applied,
+        "placements": placements,
+        "soundAlign": sound_align_summary,
+        "render": render_resp,
+        "project": final_project,
+        "view_state": view_state,
+        "hashes": hashes,
+        "dirty": dirty,
+        "can_undo": can_undo,
+        "can_redo": can_redo,
+        "pre_render_gate": pre_render_gate,
     }))
+}
+
+async fn api_autoedit_recipe(
+    State(state): State<Arc<ServerState>>,
+    Json(raw): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let resp = run_auto_edit_recipe(&state, raw).await?;
+    schedule_audio_refresh(&state);
+    Ok(Json(resp))
+}
+
+async fn api_mcp_tools_call(
+    State(state): State<Arc<ServerState>>,
+    Json(raw): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    let tool = raw
+        .get("name")
+        .or_else(|| raw.get("tool"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if tool != "montacut.auto_edit" {
+        return Err(auto_edit_error(
+            "AUTO_EDIT_TRANSPORT_UNSUPPORTED",
+            format!("unsupported MCP tool: {tool}"),
+            "$.name",
+        ));
+    }
+    let payload = raw
+        .get("arguments")
+        .or_else(|| raw.get("payload"))
+        .cloned()
+        .ok_or_else(|| {
+            auto_edit_error(
+                "AUTO_EDIT_PAYLOAD_INVALID",
+                "MCP tools/call arguments required",
+                "$.arguments",
+            )
+        })?;
+    state.touch_edit_activity();
+    let resp = run_auto_edit_recipe(&state, payload).await?;
+    schedule_audio_refresh(&state);
+    Ok(Json(resp))
 }
 
 async fn api_proxy_status(

@@ -1,0 +1,90 @@
+{
+  "project_id": "proj_p65_autoedit_evidence",
+  "confirmed_rev": 2,
+  "assets": [
+    {
+      "asset_id": "ast_clip_a",
+      "content_sha256": "0ddc9b00561776d302c8a482af1125349bffb16be5adfd4ff8558626511a98cd"
+    },
+    {
+      "asset_id": "ast_clip_b",
+      "content_sha256": "590df06c197a09158707b3e67ed4f0c8750adc678b19e602135ae1b56bab6c2b"
+    },
+    {
+      "asset_id": "ast_master",
+      "content_sha256": "3334976f54a903aba44bba423872b3e820050105a1bb3378ddf0fa5cb8a6873d"
+    }
+  ],
+  "fonts": [],
+  "boundaries": [
+    {
+      "track_id": "trk_a1",
+      "clip_id": "clp_auto_sound",
+      "tl_start_frame": 0,
+      "tl_end_frame": 270,
+      "src_start_unit": 0,
+      "tl_start_sample": 0,
+      "tl_end_sample": 432000
+    },
+    {
+      "track_id": "trk_v1",
+      "clip_id": "clp_a",
+      "tl_start_frame": 75,
+      "tl_end_frame": 150,
+      "src_start_unit": 0,
+      "tl_start_sample": 120000,
+      "tl_end_sample": 240000
+    },
+    {
+      "track_id": "trk_v1",
+      "clip_id": "clp_b",
+      "tl_start_frame": 180,
+      "tl_end_frame": 255,
+      "src_start_unit": 0,
+      "tl_start_sample": 288000,
+      "tl_end_sample": 408000
+    }
+  ],
+  "effect_order": [
+    "vfr_cfr_sync",
+    "scale_pad_letterbox",
+    "setparams_bt709",
+    "concat",
+    "audio_mix"
+  ],
+  "color_transform": "bt709_tv_yuv420p",
+  "mix_graph": [
+    {
+      "node_id": "mix_trk_a1",
+      "track_id": "trk_a1",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    },
+    {
+      "node_id": "mix_trk_v1",
+      "track_id": "trk_v1",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    }
+  ],
+  "tool_versions": [
+    {
+      "tool": "montacut-ir",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "montacut-media",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "ffmpeg",
+      "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    {
+      "tool": "ffprobe",
+      "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+    }
+  ],
+  "blind_normalization": null,
+  "recipe_hash": "sha256:adb56f85d6346177c5f9c617fa734c92f44d8506a71b98eb0ffa78ae89bae02d"
+}

@@ -1,0 +1,29 @@
+{
+  "asset_id": "ast_clip_a",
+  "source_sha256": "0ddc9b00561776d302c8a482af1125349bffb16be5adfd4ff8558626511a98cd",
+  "sample_rate": 48000,
+  "channels": 2,
+  "total_samples": 120832,
+  "wfpeaks_sha256": "6e68391c1bf4a6d58a04f04c421251883f04362e0940462788dd355666d1af5a",
+  "wfpeaks_rel_path": "waveforms/ast_clip_a_0ddc9b00561776d3.wfpeaks",
+  "lods": [
+    {
+      "samples_per_bin": 256,
+      "bin_count": 472,
+      "byte_offset": 0,
+      "byte_len": 2832
+    },
+    {
+      "samples_per_bin": 1024,
+      "bin_count": 118,
+      "byte_offset": 2832,
+      "byte_len": 708
+    },
+    {
+      "samples_per_bin": 4096,
+      "bin_count": 30,
+      "byte_offset": 3540,
+      "byte_len": 180
+    }
+  ]
+}

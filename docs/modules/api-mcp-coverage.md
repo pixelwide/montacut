@@ -17,6 +17,7 @@
 | 기능 | UI 위치 | API | MCP | 레시피 | 우선순위 |
 |---|---|---|---|---|---|
 | 배치 편집 공통 계약 | 해당 없음(계약) | Y `POST /api/session/edit` `{P65BatchEdit}` | Y/계약 `montacut.batch_edit` | UI | P0(어댑터) |
+| 자동편집 레시피·호출 계약 | 해당 없음(레시피) | Y `POST /api/autoedit/recipe` | Y `montacut.auto_edit` (`/api/mcp/tools/call`) | Y `runAutoEditRecipe` | - |
 | 세션 편집·키보드·포인터·undo/redo | EditorShell | Y `/api/session/*` | UI | UI | - |
 | 클립 효과 set/apply/add/remove/move/enable/params/copy/paste | 효과 패널 | Y `/api/effects/*` | UI | UI | - |
 | 이펙트 params (SetClipEffectParams) | 효과 패널 | Y `/api/effects/params` | UI | UI | - |
@@ -189,7 +190,7 @@
 
 | 우선순위 | 기능 | 비고 |
 |---|---|---|
-| P0 | `P65BatchEdit` 실행 어댑터 + MCP `montacut.batch_edit` 등록 | 계약만 존재. 이 게이트가 없으면 아래 대부분이 API/MCP로 호출 불가 상태로 남는다 |
+| P0 | `P65BatchEdit` 실행 어댑터 + MCP `montacut.batch_edit` 등록 | 자동편집 레시피(`montacut.auto_edit`)는 연결·실증 완료. `P65BatchEdit`/`batch_edit` 계약 소비 어댑터는 후속 |
 | P0 | 키프레임 편집·복사/붙여넣기 | engine 변형에 keyframe op 없음 |
 | P0 | 출력 프리셋·출력 포맷 설정 | 출력 관련 `/api/*` 라우트 부재 |
 | P0 | 범위 잘라내기/추출(range lift extract) | UI 모듈만 존재 |

@@ -30,5 +30,6 @@
 
 ## 현재 한계
 
-- 이번 단위는 **계약 검증까지만** 완료했다. 서버 `/api/session/edit`의 `P65BatchEdit` 실행 어댑터와 MCP 서버 도구 등록은 p65 후속 단위에서 이 계약을 소비해 연결한다.
+- 공통 레이아웃 정의(`normalizeP65Layout`, `area`/`crop`/`layers`)는 자동편집 레시피·AI API·MCP가 함께 재사용한다(`docs/P65-AUTOEDIT-CONTRACT.md`, `POST /api/autoedit/recipe`, MCP `montacut.auto_edit` 실제 연결·합성 실증 15/15 PASS).
+- 서버 `/api/session/edit`의 `P65BatchEdit` 실행 어댑터와 MCP `montacut.batch_edit` 도구 등록은 후속 단위에서 이 계약을 소비해 연결한다.
 - 화면 분할 백로그는 p65 P1 선행 후 병합한다: 2분할 `0ce52480` P2최상위 hold(첫 인수검사 124초 사례), PIP P2, 3분할 P3. split 부분산출물 직접 병합 금지.

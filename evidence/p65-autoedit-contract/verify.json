@@ -1,0 +1,419 @@
+{
+  "generatedAt": "2026-12-24T21:05:06.989Z",
+  "binary": "/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-cargo-target/debug/montacut_desktop",
+  "binarySha256": "1f10fde4eb0ca70f0a272be0fa11e8a24332d6f4da1bfe953d3d41d786e7e85f",
+  "recipe": {
+    "kind": "montacut.auto-edit",
+    "recipeId": "autoedit_synth_1",
+    "layout": {
+      "area": {
+        "unit": "normalized",
+        "x": 0,
+        "y": 0,
+        "w": 1,
+        "h": 1
+      },
+      "crop": {
+        "top": 0,
+        "right": 0,
+        "bottom": 0,
+        "left": 0
+      },
+      "layers": [
+        {
+          "id": "video",
+          "type": "video",
+          "order": 0,
+          "enabled": true,
+          "params": {}
+        }
+      ]
+    },
+    "clips": [
+      {
+        "clipId": "clp_a",
+        "assetId": "ast_clip_a",
+        "srcRange": {
+          "start": 0,
+          "end": 75
+        },
+        "role": null
+      },
+      {
+        "clipId": "clp_b",
+        "assetId": "ast_clip_b",
+        "srcRange": {
+          "start": 0,
+          "end": 75
+        },
+        "role": null
+      }
+    ],
+    "sound": {
+      "assetId": "ast_master",
+      "clipId": null,
+      "role": "master_audio"
+    },
+    "rules": {
+      "placement": "sequential",
+      "startFrame": 0,
+      "gapFrames": 0,
+      "soundAlign": true
+    }
+  },
+  "checks": {
+    "recipe_contract_normalized": {
+      "pass": true,
+      "detail": "autoedit_synth_1"
+    },
+    "shared_layout_roundtrip": {
+      "pass": true,
+      "detail": {
+        "area": {
+          "h": 1,
+          "unit": "normalized",
+          "w": 1,
+          "x": 0,
+          "y": 0
+        },
+        "crop": {
+          "bottom": 0,
+          "left": 0,
+          "right": 0,
+          "top": 0
+        },
+        "layers": [
+          {
+            "enabled": true,
+            "id": "video",
+            "order": 0,
+            "params": {},
+            "type": "video"
+          }
+        ]
+      }
+    },
+    "api_envelope": {
+      "pass": true,
+      "detail": {
+        "method": "POST",
+        "path": "/api/autoedit/recipe"
+      }
+    },
+    "clip_a_placed_aligned_75": {
+      "pass": true,
+      "detail": {
+        "aligned": true,
+        "clipId": "clp_a",
+        "endFrame": 150,
+        "startFrame": 75,
+        "trackId": "trk_v1"
+      }
+    },
+    "clip_b_placed_aligned_180": {
+      "pass": true,
+      "detail": {
+        "aligned": true,
+        "clipId": "clp_b",
+        "endFrame": 255,
+        "startFrame": 180,
+        "trackId": "trk_v1"
+      }
+    },
+    "sound_align_applied": {
+      "pass": true,
+      "detail": {
+        "applied": true,
+        "assignments": [
+          {
+            "clipId": "clp_a",
+            "endFrame": 151,
+            "endSec": 5.0333,
+            "isMainTrack": true,
+            "score": 0.993732,
+            "startFrame": 75,
+            "startSec": 2.5,
+            "trackIndex": 0
+          },
+          {
+            "clipId": "clp_b",
+            "endFrame": 256,
+            "endSec": 8.5333,
+            "isMainTrack": true,
+            "score": 0.901286,
+            "startFrame": 180,
+            "startSec": 6,
+            "trackIndex": 0
+          }
+        ],
+        "mainClipId": "clp_auto_sound",
+        "moved": 2,
+        "unplaced": 0,
+        "unplacedItems": []
+      }
+    },
+    "master_sound_on_audio_track": {
+      "pass": true,
+      "detail": {
+        "track": "trk_a1",
+        "start": 0,
+        "end": 270
+      }
+    },
+    "mp4_rendered": {
+      "pass": true,
+      "detail": "~/montacut-publish/evidence/p65-autoedit-contract/run/out/renders/sw_bitexact_a.mp4"
+    },
+    "mp4_video_320x180": {
+      "pass": true,
+      "detail": {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 320,
+        "height": 180,
+        "r_frame_rate": "30/1",
+        "nb_frames": "270"
+      }
+    },
+    "mp4_audio_present": {
+      "pass": true,
+      "detail": {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "channels": 2,
+        "r_frame_rate": "0/0",
+        "nb_frames": "423"
+      }
+    },
+    "mp4_frames_270": {
+      "pass": true,
+      "detail": "270"
+    },
+    "mp4_duration_9s": {
+      "pass": true,
+      "detail": "9.000000"
+    },
+    "mcp_envelope_same_payload": {
+      "pass": true,
+      "detail": {
+        "tool": "montacut.auto_edit"
+      }
+    },
+    "mcp_route_same_placement": {
+      "pass": true,
+      "detail": [
+        {
+          "aligned": true,
+          "clipId": "clp_a",
+          "endFrame": 150,
+          "startFrame": 75,
+          "trackId": "trk_v1"
+        },
+        {
+          "aligned": true,
+          "clipId": "clp_b",
+          "endFrame": 255,
+          "startFrame": 180,
+          "trackId": "trk_v1"
+        }
+      ]
+    },
+    "error_contract_json": {
+      "pass": true,
+      "detail": {
+        "status": 400,
+        "body": {
+          "code": "AUTO_EDIT_CLIP_INVALID",
+          "message": "clips array required",
+          "ok": false,
+          "path": "$.clips"
+        }
+      }
+    }
+  },
+  "evidence": {
+    "elapsedMs": 985,
+    "applied": [
+      "insert_sound:clp_auto_sound",
+      "insert_clip:clp_a",
+      "insert_clip:clp_b",
+      "sound_align:2"
+    ],
+    "placements": [
+      {
+        "aligned": true,
+        "clipId": "clp_a",
+        "endFrame": 150,
+        "startFrame": 75,
+        "trackId": "trk_v1"
+      },
+      {
+        "aligned": true,
+        "clipId": "clp_b",
+        "endFrame": 255,
+        "startFrame": 180,
+        "trackId": "trk_v1"
+      }
+    ],
+    "soundAlign": {
+      "applied": true,
+      "moved": 2,
+      "unplaced": 0,
+      "mainClipId": "clp_auto_sound",
+      "assignments": [
+        {
+          "clipId": "clp_a",
+          "startFrame": 75,
+          "endFrame": 151,
+          "score": 0.993732,
+          "trackIndex": 0
+        },
+        {
+          "clipId": "clp_b",
+          "startFrame": 180,
+          "endFrame": 256,
+          "score": 0.901286,
+          "trackIndex": 0
+        }
+      ]
+    },
+    "render": {
+      "ok": true,
+      "run_a_mp4": "~/montacut-publish/evidence/p65-autoedit-contract/run/out/renders/sw_bitexact_a.mp4",
+      "mp4_sha256": "aac9439eb2f8ba6c73e1a70481a2b39c4ac9b076fd18434c0d0c5d250bae06ae",
+      "nb_frames": null,
+      "elapsed_ms": 664
+    },
+    "recipeEcho": {
+      "clips": [
+        {
+          "assetId": "ast_clip_a",
+          "clipId": "clp_a",
+          "role": null,
+          "srcRange": {
+            "end": 75,
+            "start": 0
+          }
+        },
+        {
+          "assetId": "ast_clip_b",
+          "clipId": "clp_b",
+          "role": null,
+          "srcRange": {
+            "end": 75,
+            "start": 0
+          }
+        }
+      ],
+      "kind": "montacut.auto-edit",
+      "recipeId": "autoedit_synth_1",
+      "render": {
+        "enabled": true,
+        "exportSettings": null,
+        "outDir": null,
+        "preset": "medium"
+      },
+      "rules": {
+        "gapFrames": 0,
+        "layout": {
+          "area": {
+            "h": 1,
+            "unit": "normalized",
+            "w": 1,
+            "x": 0,
+            "y": 0
+          },
+          "crop": {
+            "bottom": 0,
+            "left": 0,
+            "right": 0,
+            "top": 0
+          },
+          "layers": [
+            {
+              "enabled": true,
+              "id": "video",
+              "order": 0,
+              "params": {},
+              "type": "video"
+            }
+          ]
+        },
+        "placement": "sequential",
+        "soundAlign": true,
+        "startFrame": 0
+      },
+      "sound": {
+        "assetId": "ast_master",
+        "clipId": null,
+        "role": "master_audio"
+      },
+      "version": 1
+    },
+    "mp4": {
+      "bytes": 231962,
+      "sha256": "aac9439eb2f8ba6c73e1a70481a2b39c4ac9b076fd18434c0d0c5d250bae06ae",
+      "meta": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 320,
+            "height": 180,
+            "r_frame_rate": "30/1",
+            "nb_frames": "270"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "nb_frames": "423"
+          }
+        ],
+        "format": {
+          "duration": "9.000000"
+        }
+      }
+    },
+    "mcp": {
+      "tool": "montacut.auto_edit",
+      "placements": [
+        {
+          "aligned": true,
+          "clipId": "clp_a",
+          "endFrame": 150,
+          "startFrame": 75,
+          "trackId": "trk_v1"
+        },
+        {
+          "aligned": true,
+          "clipId": "clp_b",
+          "endFrame": 255,
+          "startFrame": 180,
+          "trackId": "trk_v1"
+        }
+      ],
+      "soundAlign": {
+        "applied": true,
+        "moved": 2
+      }
+    },
+    "errorContract": {
+      "status": 400,
+      "body": {
+        "code": "AUTO_EDIT_CLIP_INVALID",
+        "message": "clips array required",
+        "ok": false,
+        "path": "$.clips"
+      }
+    }
+  },
+  "ok": true,
+  "passed": 15,
+  "total": 15
+}
