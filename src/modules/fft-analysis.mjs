@@ -223,7 +223,7 @@ export function analyzeAudio(samples, options = {}) {
       midDb: toDb(mid),
       highDb: toDb(high),
       rmsDb: toDb(rms * rms),
-      peak: peakAbs(mono, scale, rStart, rEnd),
+      peak: Math.max(peakAbs(mono, scale, rStart, rEnd), peakAbs(mono, scale, f * hop, Math.min(total, (f + 1) * hop)), f === frameCount - 1 ? peakAbs(mono, scale, Math.max(0, total - hop), total) : 0),
     });
   }
 
@@ -470,7 +470,7 @@ export function suggestEq(analysis) {
   const total = low + mid + high + EPS;
   const target = { low: 0.30, mid: 0.25, high: 0.45 };
   const gain = (energy, ratio) => {
-    const d = 10 * Math.log10((energy / total + EPS) / ratio);
+    const d = 10 * Math.log10(ratio / (energy / total + EPS));
     return +Math.max(-9, Math.min(9, d)).toFixed(2);
   };
   return {

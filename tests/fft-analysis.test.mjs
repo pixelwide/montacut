@@ -220,11 +220,12 @@ test('frequencyFingerprint: 결정적 해시와 균등 대역 뷰를 만든다',
 
 test('suggestEq: 대역 균형 차이에 따라 dB 게인을 제안한다(±9dB 제한)', () => {
   const lowHeavy = suggestEq(analyzeAudio(sine(60, 1), { sampleRate: RATE }));
-  assert.ok(lowHeavy.mid < 0, 'low-heavy signal gets mid cut');
-  assert.ok(lowHeavy.high < 0, 'low-heavy signal gets high cut (also low share ~1.0)');
+  assert.ok(lowHeavy.mid > 0, 'low-heavy signal gets mid boost');
+  assert.ok(lowHeavy.high > 0, 'low-heavy signal gets high boost');
+  assert.ok(lowHeavy.low < 0, 'low-heavy signal gets low cut');
   const midHeavy = suggestEq(analyzeAudio(sine(1000, 1), { sampleRate: RATE }));
-  assert.ok(midHeavy.mid > 0, 'mid-heavy signal gets mid boost');
-  assert.ok(midHeavy.low < 0);
+  assert.ok(midHeavy.mid < 0, 'mid-heavy signal gets mid cut');
+  assert.ok(midHeavy.low > 0);
   assert.ok(Math.abs(lowHeavy.low) <= 9 && Math.abs(lowHeavy.mid) <= 9 && Math.abs(lowHeavy.high) <= 9);
   const empty = suggestEq(analyzeAudio(new Float64Array(0), { sampleRate: RATE }));
   assert.deepEqual({ low: empty.low, mid: empty.mid, high: empty.high }, { low: 0, mid: 0, high: 0 });
