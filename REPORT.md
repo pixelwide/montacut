@@ -1,3 +1,97 @@
+# 몬타컷 다중 마우스 편집 효과 보고서 (사장님 2026-12-24 07:56~07:57 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-multi-mouse` (브랜치 `feat/monta-multi-mouse` → `main` 병합)
+- 기준 main: `4fd3a74` (`b70b7d8` 이후 최신 main, MV 원본 수정 없음·합성 소재만 사용)
+- 실행 바이너리: `desktop/target/debug/montacut_desktop` SHA-256 `0817775a8cb29a68e969e03ce8a7c4f8920e2714ad9abd317252ca1a50495313`
+- 웹 빌드: `dist/web/index.html` SHA-256 `ef3ff4042c23c672bad6d85a6a80b6f85e34c3d1d79f3aa0eec73e605a8ffeb5`
+- 증거: `evidence/multi-mouse/**` (전후 스크린샷·동작 MP4 2개·API 실측 JSON·재현 스크립트·테스트/빌드 로그)
+
+## 1. 요구와 동작
+
+사장님 지시: "다중마우스 편집 효과 장면 만들었니?", "그게 사용자가 사용할때도 빠르게 편집이 이루어지는 효과를 시각적으로 보여주는 거야. 실 사용에도 사용가능해야해. 단순히 홍보용만은 아니다"
+
+1. **AI 자율 편집 시 실제 동작과 1:1 다중 마우스 표시**
+   - 실제 편집 명령(`MoveClips`, `SplitAtPlayhead`, `DragEdge`, `ApplyClipEffects`, `RangeDelete` 등)과 레시피 응답(`applied`, `new_clip_ids`)을 `src/modules/multi-mouse-edit.mjs`가 커서 동작으로 변환한다.
+   - 목표 좌표는 `[data-clip-id]`의 실제 화면 사각형 중심이다. 4개 클립에 전체 효과를 적용하면 4개 커서가 각 클립으로 **동시에** 출발해 클릭 링/라벨을 남기고, 다중 선택 이동도 클립별 `move` 동작 4개로 동시에 표시된다.
+   - 연출용 고정 애니메이션이 아니라 명령/응답이 있어야만 커서가 움직이며, 동작 종류·대상 클립·개수가 실제 적용 결과와 일치한다.
+2. **사용자 일괄 편집 선택 토글 + 설정**
+   - 더보기 메뉴의 **다중 마우스** 설정(`data-testid="multi-mouse-settings"`)에서 전체 on/off, AI 표시, 일괄 표시, 속도(0.25×~4×), 커서 수(1~6)를 조절하고 `localStorage`(`montacut-multi-mouse-settings`)에 저장한다.
+   - 다중 선택 이동(`MoveClips`), 전체 효과 적용/붙여넣기/비우기(`ApplyClipEffects`/`PasteClipEffects`/`ClearClipEffects`), 구간 일괄 속도·볼륨·스타일, 클립 복제·삭제·분할, 사운드 정렬 등이 같은 효과를 쓴다.
+3. **편집 속도 저하 없음·완료 시점 종료·건너뛰기**
+   - 효과는 편집 HTTP 요청과 병렬로 재생되며 커밋을 기다리게 하지 않는다. 요청 완료 시점에 맞춰 종료하고 최소 표시 시간(240ms ÷ speed)만 보장한다. 작업이 더 오래 걸리면 목표점에서 대기하다 완료 시점에 끝난다.
+   - 오버레이 배지의 **건너뛰기**(`data-testid="multi-mouse-skip-btn"`)를 누르면 즉시 사라진다.
+4. **AI 자율 편집 API·레시피 옵션**
+   - `/api/range/edit`, `/api/selection/edit`, `/api/beat/edit`, `/api/effects/*` 요청 본문에 `multi_mouse: { enabled, speed, cursor_count, show_trail }`(또는 `true/false`)를 넣으면 응답 `multi_mouse.actions`에 실제 적용 결과 기반 커서 동작이 포함된다. 옵션을 생략하면 기존 응답과 동일하다.
+   - UI의 비트/AI 레시피 호출도 설정이 켜져 있으면 `multi_mouse` 옵션을 함께 보낸다.
+5. **증거**
+   - 전후 스크린샷 9장, 동작 영상 `action-effect.mp4`·`action-move.mp4`, API 실측 `verify.json`, 재현 `verify.mjs`를 남겼다.
+
+## 2. 수정 파일
+
+- 프론트엔드: `src/modules/multi-mouse-edit.mjs`(신규 순수 모듈), `src/components/editor/MultiMouseOverlay.svelte`(신규 오버레이), `src/components/editor/EditorShell.svelte`(실제 편집 시작/완료 연결·설정 UI·스킵), `src/components/editor/InspectorPanel.svelte`(비트 레시피 옵션), `src/lib/editor/api.ts`·`types.ts`(옵션/응답 타입), `src/index.mjs`(namespace export)
+- 데스크톱/Rust: `desktop/src/multi_mouse.rs`(신규: 옵션 정규화·`applied`/명령 → 동작 변환), `desktop/src/lib.rs`, `desktop/src/server.rs`(레시피·효과 응답에 `multi_mouse` 계획 포함)
+- 테스트/문서/증거: `tests/multi-mouse-edit.test.mjs`, `tests/index.test.mjs`, `docs/MULTI-MOUSE-EDIT.md`, `evidence/multi-mouse/**`, `REPORT.md`
+- MV 원본 수정 0건, 비밀·인증정보 탐색 0건. `desktop/Cargo.lock`은 보호 해시 기준과 일치하도록 원상 유지했다.
+
+## 3. 전후 실측 (`evidence/multi-mouse/verify.json`, 13/13 PASS)
+
+합성 320×180 30fps 4클립(`clp_a`~`clp_d`, 각 30f, 타임라인 150f) 프로젝트. 전(baseline main 빌드)은 다중 마우스 오버레이/설정이 없고, 후(기능 빌드)는 실제 UI 조작과 API로 측정했다.
+
+| 항목 | 전 (baseline main) | 후 (기능 빌드) |
+|---|---|---|
+| 더보기 설정의 다중 마우스 항목 | 없음 | 있음 (`enabled=true`, `ai=true`, `batch=true`, `speed=1`, `cursor_count=4`) |
+| 전체 효과 적용(`effect-stack-apply-all`) | FX 1/1 × 4클립, 오버레이 없음 | **커서 4개 동시**, 동작 4개(`kind=effect`, 대상 `clp_a`~`clp_d`), 카테고리 `batch` |
+| 완료 후 정리 | - | 오버레이 자동 제거 확인 |
+| 건너뛰기 | - | 클릭 전 표시 → 클릭 직후 즉시 제거 |
+| 전체 off 토글 | - | 오버레이 미표시 |
+| 다중 선택(마퀴) + 함께 드래그 | - | 4클립 선택, **커서 4개 동시**, 동작 4개(`kind=move`, 대상 `clp_a`~`clp_d`) |
+| 속도 조절(0.5×) 동작 영상 | - | `action-effect.mp4` 8프레임(0.67s), `action-move.mp4` 8프레임(0.67s) |
+| API `/api/selection/edit` `multi_mouse` | - | `enabled=true`, `speed=1.5`, `cursor_count=3`, `move` 동작 2개(`clp_a`,`clp_b`) |
+| API `/api/effects/copy` `multi_mouse` | - | `enabled=true`, `cursor_count=4`, `effect` 동작 4개(전체 클립) |
+| API `/api/range/edit` 일괄 스타일 `multi_mouse` | - | `enabled=true`, `speed=2`, `cursor_count=2`, `effect` 동작 4개 |
+
+- 전/후 캡처 시각 판정: 전에는 타임라인/효과 패널만 보이고, 후에는 4개 커서·이동 궤적·클릭 링·동작 라벨·건너뛰기 배지가 타임라인 클립 위치와 겹치지 않게 표시된다(동작 라벨은 인접 클립에서 위/아래 교차 배치).
+- 속도 배율은 커서 이동·표시 시간을 함께 줄이며, 0.5×에서 1×보다 긴 이동이 캡처되었다.
+
+## 4. 전후 스크린샷·동작 영상 (`evidence/multi-mouse/`)
+
+- 전: `before-01-initial.png`, `before-02-effect-all.png`(전체 효과 적용 후, 오버레이 없음), `before-03-settings.png`(다중 마우스 설정 없음)
+- 후: `after-01-settings.png`(설정 on/off·AI·일괄·속도·커서), `after-02-overlay-batch-effect.png`(4커서 전체 효과 적용), `after-03-skipped.png`(건너뛰기), `after-04-disabled.png`(off), `after-05-overlay-multiselect-move.png`(4클립 다중 선택 이동)
+- 동작 영상: `action-effect.mp4`(전체 효과 적용, 0.5×), `action-move.mp4`(다중 선택 이동, 0.5×)
+- 실측·재현: `verify.json`, `verify.log`, `verify.mjs`, `project-main.json`, `media/src/source.mp4`
+  - 전 재현: baseline main 빌드 `~/monta-target-clip-fade-handles/debug/montacut_desktop` + main `4fd3a74` 웹 빌드(`/tmp/montacut-baseline-dist`), 후 재현: `node evidence/multi-mouse/verify.mjs`
+
+## 5. 테스트·게이트 (최종 코드 기준)
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 (3 files) | `evidence/multi-mouse/check.log` |
+| `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/… npx vitest run src` | **26 files / 168 passed / 0 failed** | `evidence/multi-mouse/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,788 passed / 0 failed** (신규 `multi-mouse-edit.test.mjs` 11건 포함) | `evidence/multi-mouse/node-tests.log` |
+| `MONTACUT_DESKTOP_BIN=… npm run test:scripts` | **6,765 passed / 0 failed** | `evidence/multi-mouse/script-tests.log` |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **86 passed / 0 failed** (신규 `multi_mouse` 단위 2건 포함) | `evidence/multi-mouse/desktop-tests.log` |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **217 passed / 0 failed** | `evidence/multi-mouse/engine-tests.log` |
+| `npm run build:web` | 성공 (`dist/web/index.html` SHA-256 `ef3ff404…`) | `evidence/multi-mouse/build-web.log` |
+| `node evidence/multi-mouse/verify.mjs` | **13/13 PASS** | `evidence/multi-mouse/verify.json` / `verify.log` |
+
+- 민감정보 점검: 변경·추가 소스/테스트/문서/증거 JSON·스크립트·로그에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 **0건**.
+- MV 원본 수정 0건, 비밀·인증정보 탐색 0건.
+
+## 6. 분리 검수
+
+- `git diff` 재검토: 변경 범위는 다중 마우스 순수 모듈·오버레이·실제 편집 연결·설정·API 옵션·문서·테스트·증거뿐이며 무관 수정 혼입은 없다.
+- 1:1 연결 확인: 전체 효과 적용 시 실제 대상 4클립과 오버레이 동작 4개의 `clip_id`가 모두 일치하고, 다중 선택 이동 시 실제 `MoveClips` 4건과 `move` 동작 4건이 일치한다. 건너뛰기/off/완료 후 제거가 모두 실측 통과했다.
+- API 호환성: `multi_mouse`를 생략한 기존 응답은 `multi_mouse` 필드가 직렬화되지 않아 기존 소비자와 동일하다. `desktop/Cargo.lock` 보호 해시 유지 확인.
+
+## 7. 병합·push 결과
+
+- 브랜치 커밋: `a941a66` (`feat/monta-multi-mouse`)
+- main 병합: `c107e3b` (`--no-ff` merge)
+- push: `git push origin main` → ``main` 성공 (origin/main 갱신)`
+- 검증 완료 후 승인 반복 없이 병합·push 완료.
+
+---
+
 # 몬타컷 중첩 모드 페이드 전환 보고서 (사장님 2026-12-24 07:52 KST 제안)
 
 - 작업 위치: `~/cb-work/monta-overlap-fade/repo` (브랜치 `feat/monta-overlap-fade` → `main` 병합)
