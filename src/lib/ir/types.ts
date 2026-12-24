@@ -388,6 +388,29 @@ export const Markers = S.obj({
 });
 export type Markers = Infer<typeof Markers>;
 
+export const UserMarkerKind = S.enum(['point', 'range'] as const);
+export type UserMarkerKind = Infer<typeof UserMarkerKind>;
+
+export const UserMarker = S.obj({
+  marker_id: S.str,
+  kind: UserMarkerKind,
+  start_frame: S.i64,
+  end_frame: S.i64,
+  name: S.str,
+  color: S.str,
+  source: S.str,
+});
+export type UserMarker = Infer<typeof UserMarker>;
+
+export const MarkerLayer = S.obj({
+  schema_version: S.i64,
+  render_include: S.bool,
+  markers: S.arr(UserMarker),
+});
+export type MarkerLayer = Infer<typeof MarkerLayer>;
+
+const DEFAULT_MARKER_LAYER: MarkerLayer = { schema_version: 1n, render_include: false, markers: [] };
+
 export const SegmentTag = S.obj({
   tag_id: S.str,
   asset_id: S.str,
@@ -483,6 +506,7 @@ export const Project = S.obj({
   timeline: TimelineState,
   lock_table: S.arr(LockEntry),
   cumulative_protected_set: CumulativeProtectedSet,
+  marker_layer: S.withDefault(MarkerLayer, DEFAULT_MARKER_LAYER),
 });
 export type Project = Infer<typeof Project>;
 

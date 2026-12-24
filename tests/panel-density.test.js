@@ -433,5 +433,5 @@ test('개인 절대 경로가 저장소 파일에 남지 않고 테스트 스크
   }
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
   assert.equal(pkg.type, 'module');
-  assert.equal(pkg.scripts.test, 'node --test');
+  assert.equal(pkg.scripts.test, 'vitest run && node --test "tests/**/*.test.mjs" "tests/**/*.test.js"');
 });

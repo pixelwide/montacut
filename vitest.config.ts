@@ -6,7 +6,7 @@ export default defineConfig((env) =>
     typeof viteConfig === 'function' ? viteConfig(env) : viteConfig,
     {
       test: {
-        exclude: [...configDefaults.exclude, 'scripts/**'],
+        exclude: [...configDefaults.exclude, 'scripts/**', 'tests/**'],
       },
     },
   ),

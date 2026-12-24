@@ -9,7 +9,7 @@
     "build:web": "vite build --mode web",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
-    "test": "vitest run",
+    "test": "vitest run && node --test \"tests/**/*.test.mjs\" \"tests/**/*.test.js\"",
     "test:scripts": "node --test \"scripts/**/*.test.mjs\""
   },
   "devDependencies": {

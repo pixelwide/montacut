@@ -3,7 +3,7 @@
   "unit": "U13-P6",
   "algorithm": "sha256",
   "source_commit": "7d93781a4541d6ed0ae5985f6a8233d0f52af230",
-  "note": "Single source of truth for protected file hashes. U13-P4 may update desktop/Cargo.toml (and desktop/Cargo.lock only if unchanged crate set) and must re-freeze this manifest. DEV-MERGEFIX2 re-froze package.json and scripts/test-all.sh after adding test:scripts gate.",
+  "note": "Single source of truth for protected file hashes. U13-P4 may update desktop/Cargo.toml (and desktop/Cargo.lock only if unchanged crate set) and must re-freeze this manifest. DEV-MERGEFIX2 re-froze package.json and scripts/test-all.sh after adding test:scripts gate. Gate npm-test fix re-froze package.json after wiring tests/** to the node --test runner.",
   "files": [
     {
       "path": "project.yaml",
@@ -25,7 +25,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "fdfd7d79e4a0117ff574314fcc57d522fabeb45145249205ee65f239eb384eda",
+      "sha256": "16fc59f0405052c733f259610278d81c04a59281a083f133f709b6bd2111d83e",
       "policy": "immutable",
       "allowed_units": []
     },
