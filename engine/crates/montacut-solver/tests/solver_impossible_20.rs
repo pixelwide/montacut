@@ -411,6 +411,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
         active_branch_id: None,
         assets,
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_imp".into(),
                 name: "Imp".into(),

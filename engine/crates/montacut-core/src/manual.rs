@@ -7,6 +7,7 @@ use crate::impact::{
     frames_t, to_frame,
 };
 use crate::lock::{LockEngine, LockEvalDecision};
+use crate::overlap;
 use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
     AssetStatus, AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope,
@@ -356,6 +357,24 @@ pub fn execute_manual_on_clone(
     let mut shortage_hints: Vec<(Id, i64, i64)> = Vec::new();
     let mut is_delete_op = false;
     let mut is_split_op = false;
+    let sync_overlap_after = matches!(
+        cmd,
+        ManualCommand::InsertClip { .. }
+            | ManualCommand::OverwriteClip { .. }
+            | ManualCommand::SplitClip { .. }
+            | ManualCommand::TrimEdge { .. }
+            | ManualCommand::RollEdit { .. }
+            | ManualCommand::MoveClip { .. }
+            | ManualCommand::MoveClips { .. }
+            | ManualCommand::DuplicateClips { .. }
+            | ManualCommand::ReplaceSameLength { .. }
+            | ManualCommand::DeleteClip { .. }
+            | ManualCommand::RangeDelete { .. }
+            | ManualCommand::SetClipEnabled { .. }
+            | ManualCommand::SetClipSpeed { .. }
+            | ManualCommand::DetachAudio { .. }
+            | ManualCommand::ReattachAudio { .. }
+    );
 
     match cmd {
         ManualCommand::AddAsset { asset } => {
@@ -1574,7 +1593,16 @@ pub fn execute_manual_on_clone(
             }
             let new_end = ns.add(&dur)?;
 
-            if dest_track_id != moved.track_id {
+            if after.timeline.overlap_mode {
+                // Overlap mode keeps the exact drop position so clips can overlap
+                // and receive automatic crossfade layers.
+                let c = &mut after.timeline.clips[idx];
+                c.track_id = dest_track_id;
+                c.tl_range = TimeRange {
+                    start: ns,
+                    end: new_end,
+                };
+            } else if dest_track_id != moved.track_id {
                 // Cross-track move: push overlapping destination clips right
                 // (or use an automatic combined track when locks/sequence
                 // bounds prevent the push) so a normal track move never fails.
@@ -2003,7 +2031,14 @@ pub fn execute_manual_on_clone(
                     break;
                 }
             }
-            if overflow {
+            if after.timeline.overlap_mode {
+                // Overlap mode: apply exact drop positions (no pushing) so clips
+                // overlap and overlap crossfade layers can be synced.
+                for (idx, _, _, dest, range) in &planned {
+                    after.timeline.clips[*idx].track_id = dest.clone();
+                    after.timeline.clips[*idx].tl_range = *range;
+                }
+            } else if overflow {
                 // A full/continuous timeline has no room to push later clips
                 // without exceeding the sequence duration: place the moved
                 // selection on fresh auto tracks, preserving relative layout.
@@ -3302,6 +3337,47 @@ pub fn execute_manual_on_clone(
                 after.timeline.clips[pos].effects.clear();
             }
         }
+        ManualCommand::SetOverlapMode { enabled } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if *enabled && after.timeline.sequence.fps.num == 0 {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            overlap::set_overlap_mode(&mut after, *enabled);
+        }
+        ManualCommand::ApplyOverlapTransitions { clip_ids } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(positions) = resolve_effect_targets(&after, clip_ids) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            let _ = positions;
+            overlap::sync_overlap_layers(&mut after);
+        }
+        ManualCommand::ClearOverlapTransitions { clip_ids } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(positions) = resolve_effect_targets(&after, clip_ids) else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            let _ = positions;
+            overlap::clear_overlap_layers(&mut after, clip_ids);
+        }
         ManualCommand::AddSubtitle { subtitle } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             if subtitle.subtitle_id.trim().is_empty()
@@ -3781,6 +3857,10 @@ pub fn execute_manual_on_clone(
             };
             after.timeline.markers.beats.remove(pos);
         }
+    }
+
+    if sync_overlap_after {
+        overlap::sync_if_overlap_mode(&mut after);
     }
 
     let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;

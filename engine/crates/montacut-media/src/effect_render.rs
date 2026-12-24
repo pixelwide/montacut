@@ -10,6 +10,10 @@
 //! are appended to the final graph.
 
 use crate::fade::{fade_frame_count, fade_layer_params, FadeCurve};
+use montacut_core::overlap::{
+    is_overlap_params, partner_from_params, role_from_params, OverlapRole, OVERLAP_DURATION_KEY,
+    OVERLAP_START_KEY,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -215,6 +219,12 @@ pub struct EffectRecipeInput {
     pub fps_num: Option<u32>,
     #[serde(default)]
     pub fps_den: Option<u32>,
+    /// Clip timeline range in project frames (filled by the server/project
+    /// builder; lets overlap crossfade layers resolve their overlap interval).
+    #[serde(default)]
+    pub clip_start_frame: Option<i64>,
+    #[serde(default)]
+    pub clip_end_frame: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -239,6 +249,16 @@ pub struct ClipTextOverlay {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OverlapTransitionPlan {
+    pub outgoing_clip_id: String,
+    pub incoming_clip_id: String,
+    pub kind: String,
+    pub start_frame: i64,
+    pub end_frame: i64,
+    pub duration_frames: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EffectRenderPlan {
     pub format: String,
     pub width: u32,
@@ -255,6 +275,13 @@ pub struct EffectRenderPlan {
     pub audio_filters: Vec<ClipAudioFilters>,
     /// Text/sticker PNG overlays sorted by (clip_id, kind).
     pub text_overlays: Vec<ClipTextOverlay>,
+    /// Resolved overlap-mode crossfade intervals (video/audio).
+    #[serde(default)]
+    pub overlap_transitions: Vec<OverlapTransitionPlan>,
+    /// True when the MP4 video graph must use the overlapping-clip overlay
+    /// layout (cross dissolve) instead of the legacy topmost concat layout.
+    #[serde(default)]
+    pub overlap_video_graph: bool,
     pub plan_hash: String,
 }
 
@@ -486,6 +513,11 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
     }
     let ty = layer.effect_type.trim();
     let p = &layer.params;
+    if ty == "fade" && is_overlap_params(p) {
+        // Overlap cross dissolve is composited by the video graph / preview
+        // blender, not as a black fade on each clip.
+        return Vec::new();
+    }
     match ty {
         "color" | "colorCorrect" | "colorGrade" | "colorAdjust" => color_filters(
             param_f64(p, &["brightness"], 0.0),
@@ -708,11 +740,29 @@ fn atempo_chain(tempo: f64) -> Vec<String> {
 /// Audio stack layer -> ffmpeg audio filters. Fade-out is implemented with a
 /// reverse/fade/reverse chain so no clip duration is needed here.
 fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
+    stack_audio_layer_filters_with_overlap(layer, None)
+}
+
+fn stack_audio_layer_filters_with_overlap(
+    layer: &EffectLayerInput,
+    overlap: Option<(OverlapRole, f64, f64)>,
+) -> Vec<String> {
     if !layer_kind_is_audio(layer) || !layer_active(layer) {
         return Vec::new();
     }
     let ty = layer.effect_type.trim();
     let p = &layer.params;
+    if ty == "fade" && is_overlap_params(p) {
+        if let Some((role, start_sec, dur_sec)) = overlap {
+            let curve = fade_layer_params(p).2.as_ffmpeg_afade();
+            let start = f3(start_sec.max(0.0));
+            let dur = f3(dur_sec.max(0.0));
+            return match role {
+                OverlapRole::In => vec![format!("afade=t=in:st={start}:d={dur}:curve={curve}")],
+                OverlapRole::Out => vec![format!("afade=t=out:st={start}:d={dur}:curve={curve}")],
+            };
+        }
+    }
     match ty {
         "gain" | "volume" => {
             let db = param_f64(p, &["gainDb", "gain_db", "db", "gain"], 0.0);
@@ -857,6 +907,163 @@ fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
     }
 }
 
+fn recipe_clip_bounds(r: &EffectRecipeInput) -> Option<(i64, i64)> {
+    match (r.clip_start_frame, r.clip_end_frame) {
+        (Some(s), Some(e)) if e > s => Some((s, e)),
+        _ => r.clip_frames.filter(|&f| f > 0).map(|f| (0, f)),
+    }
+}
+
+fn recipe_fps(r: &EffectRecipeInput) -> f64 {
+    match (r.fps_num, r.fps_den) {
+        (Some(n), Some(d)) if n > 0 && d > 0 => n as f64 / d as f64,
+        _ => 30.0,
+    }
+}
+
+fn layer_is_overlap(layer: &EffectLayerInput) -> bool {
+    layer.effect_type.trim() == "fade" && is_overlap_params(&layer.params)
+}
+
+fn layer_fade_seconds(layer: &EffectLayerInput, role: OverlapRole) -> f64 {
+    let keys: &[&str] = match role {
+        OverlapRole::Out => &["fadeOutSeconds", "fade_out_seconds", "fadeOut"],
+        OverlapRole::In => &["fadeInSeconds", "fade_in_seconds", "fadeIn"],
+    };
+    param_f64(&layer.params, keys, 0.0).max(0.0)
+}
+
+/// Resolves paired overlap-mode fade layers into concrete transition intervals.
+fn collect_recipe_overlap_transitions(
+    recipes: &[EffectRecipeInput],
+    settings_fps: f64,
+) -> Vec<OverlapTransitionPlan> {
+    let by_id: BTreeMap<&str, &EffectRecipeInput> =
+        recipes.iter().map(|r| (r.clip_id.as_str(), r)).collect();
+    let mut out: Vec<OverlapTransitionPlan> = Vec::new();
+    for r in recipes {
+        let Some((a_start, a_end)) = recipe_clip_bounds(r) else {
+            continue;
+        };
+        for layer in &r.effect_stack {
+            if !layer_active(layer) || !layer_is_overlap(layer) {
+                continue;
+            }
+            if role_from_params(&layer.params) != Some(OverlapRole::Out) {
+                continue;
+            }
+            let Some(partner_id) = partner_from_params(&layer.params) else {
+                continue;
+            };
+            let Some(partner) = by_id.get(partner_id.as_str()).copied() else {
+                continue;
+            };
+            let Some((b_start, b_end)) = recipe_clip_bounds(partner) else {
+                continue;
+            };
+            let Some(in_layer) = partner.effect_stack.iter().find(|l| {
+                layer_active(l)
+                    && layer_is_overlap(l)
+                    && l.kind == layer.kind
+                    && role_from_params(&l.params) == Some(OverlapRole::In)
+                    && partner_from_params(&l.params).as_deref() == Some(r.clip_id.as_str())
+            }) else {
+                continue;
+            };
+            let fps = match (r.fps_num, r.fps_den) {
+                (Some(n), Some(d)) if n > 0 && d > 0 => n as f64 / d as f64,
+                _ => settings_fps,
+            };
+            let mut overlap_start = a_start.max(b_start);
+            let mut overlap_end = a_end.min(b_end);
+            if overlap_end <= overlap_start {
+                let start_sec = param_f64(&layer.params, &[OVERLAP_START_KEY], -1.0);
+                let dur_sec = param_f64(&layer.params, &[OVERLAP_DURATION_KEY], -1.0);
+                if start_sec >= 0.0 && dur_sec > 0.0 {
+                    overlap_start = a_start + (start_sec * fps).round() as i64;
+                    overlap_end = overlap_start + (dur_sec * fps).round().max(1.0) as i64;
+                }
+            }
+            let overlap_len = overlap_end - overlap_start;
+            if overlap_len <= 0 {
+                continue;
+            }
+            let out_frames = (layer_fade_seconds(layer, OverlapRole::Out) * fps).round() as i64;
+            let in_frames = (layer_fade_seconds(in_layer, OverlapRole::In) * fps).round() as i64;
+            let requested = match (out_frames > 0, in_frames > 0) {
+                (true, true) => out_frames.min(in_frames),
+                (true, false) => out_frames,
+                (false, true) => in_frames,
+                (false, false) => overlap_len,
+            };
+            let duration_frames = requested.clamp(1, overlap_len);
+            let kind = if layer_kind_is_audio(layer) { "audio" } else { "video" };
+            out.push(OverlapTransitionPlan {
+                outgoing_clip_id: r.clip_id.clone(),
+                incoming_clip_id: partner.clip_id.clone(),
+                kind: kind.to_string(),
+                start_frame: overlap_start,
+                end_frame: overlap_start + duration_frames,
+                duration_frames,
+            });
+        }
+    }
+    out.sort_by(|a, b| {
+        a.start_frame
+            .cmp(&b.start_frame)
+            .then(a.end_frame.cmp(&b.end_frame))
+            .then(a.outgoing_clip_id.cmp(&b.outgoing_clip_id))
+            .then(a.incoming_clip_id.cmp(&b.incoming_clip_id))
+            .then(a.kind.cmp(&b.kind))
+    });
+    out.dedup();
+    out
+}
+
+fn clip_audio_filters_with_transitions(
+    r: &EffectRecipeInput,
+    transitions: &[OverlapTransitionPlan],
+) -> Vec<String> {
+    let mut plan = Vec::new();
+    let bounds = recipe_clip_bounds(r);
+    let fps = recipe_fps(r);
+    for layer in &r.effect_stack {
+        if !layer_active(layer) || !layer_kind_is_audio(layer) {
+            continue;
+        }
+        if layer_is_overlap(layer) {
+            let role = role_from_params(&layer.params);
+            let partner = partner_from_params(&layer.params);
+            let tr = transitions.iter().find(|t| {
+                t.kind == "audio"
+                    && t.outgoing_clip_id == r.clip_id
+                    && role == Some(OverlapRole::Out)
+                    && partner.as_deref() == Some(t.incoming_clip_id.as_str())
+            }).or_else(|| {
+                transitions.iter().find(|t| {
+                    t.kind == "audio"
+                        && t.incoming_clip_id == r.clip_id
+                        && role == Some(OverlapRole::In)
+                        && partner.as_deref() == Some(t.outgoing_clip_id.as_str())
+                })
+            });
+            if let Some(tr) = tr {
+                let clip_start = bounds.map(|(s, _)| s).unwrap_or(0);
+                let local_start = (tr.start_frame - clip_start).max(0) as f64 / fps;
+                let dur = tr.duration_frames as f64 / fps;
+                plan.extend(stack_audio_layer_filters_with_overlap(
+                    layer,
+                    role.map(|role| (role, local_start, dur)),
+                ));
+            }
+            // No resolved pair => transition was removed/incomplete: skip the layer.
+            continue;
+        }
+        plan.extend(stack_audio_layer_filters(layer));
+    }
+    plan
+}
+
 /// Deterministic ffmpeg filter list for one clip recipe + effect stack.
 pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
     let mut plan = base_recipe_filters(r);
@@ -910,9 +1117,11 @@ pub fn build_effect_render_plan(
     let mut by_clip: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut audio_by_clip: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut text_overlays: Vec<ClipTextOverlay> = Vec::new();
+    let overlap_transitions = collect_recipe_overlap_transitions(recipes, fps as f64);
+    let overlap_video_graph = overlap_transitions.iter().any(|t| t.kind == "video");
     for r in recipes {
         by_clip.insert(r.clip_id.clone(), clip_effect_filters(r));
-        let audio_filters = clip_audio_filters(r);
+        let audio_filters = clip_audio_filters_with_transitions(r, &overlap_transitions);
         if !audio_filters.is_empty() {
             audio_by_clip.insert(r.clip_id.clone(), audio_filters);
         }
@@ -1007,6 +1216,12 @@ pub fn build_effect_render_plan(
         canonical.push('=');
         canonical.push_str(&o.text);
     }
+    for t in &overlap_transitions {
+        canonical.push_str(&format!(
+            "|ov:{}:{}>{}:{}:{}-{}",
+            t.kind, t.outgoing_clip_id, t.incoming_clip_id, t.start_frame, t.end_frame, t.duration_frames
+        ));
+    }
     let plan_hash = fnv1a_hex(canonical.as_bytes());
 
     Ok(EffectRenderPlan {
@@ -1020,6 +1235,8 @@ pub fn build_effect_render_plan(
         clip_filters,
         audio_filters,
         text_overlays,
+        overlap_transitions,
+        overlap_video_graph,
         plan_hash,
     })
 }
@@ -1069,10 +1286,20 @@ pub fn build_project_effect_render_plan(project: &montacut_ir::model::Project) -
                 clip_frames,
                 fps_num: Some(seq.fps.num),
                 fps_den: Some(seq.fps.den),
+                clip_start_frame: c
+                    .tl_range
+                    .start
+                    .frame_index_rounded(seq.fps.num, seq.fps.den)
+                    .ok(),
+                clip_end_frame: c
+                    .tl_range
+                    .end
+                    .frame_index_rounded(seq.fps.num, seq.fps.den)
+                    .ok(),
             }
         })
         .collect();
-    if recipes.is_empty() {
+    if recipes.is_empty() && !project.timeline.overlap_mode {
         return None;
     }
     let seq = &project.timeline.sequence;
@@ -1084,7 +1311,11 @@ pub fn build_project_effect_render_plan(project: &montacut_ir::model::Project) -
         fps: seq.fps.num,
         bitrate_mbps: 8.0,
     };
-    build_effect_render_plan(&settings, &recipes).ok()
+    let mut plan = build_effect_render_plan(&settings, &recipes).ok()?;
+    if project.timeline.overlap_mode {
+        plan.overlap_video_graph = true;
+    }
+    Some(plan)
 }
 
 #[cfg(test)]

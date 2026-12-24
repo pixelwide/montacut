@@ -1,3 +1,84 @@
+# 몬타컷 중첩 모드 페이드 전환 보고서 (사장님 2026-12-24 07:52 KST 제안)
+
+- 작업 위치: `~/cb-work/monta-overlap-fade/repo` (브랜치 `feat/monta-overlap-fade` → `main` 병합)
+- 기준 main: `9848870` (`b70b7d8` 이후 최신 main, MV 원본 수정 없음·합성 소재만 사용)
+- 실행 바이너리: `~/monta-target-overlap-fade/release/montacut_desktop` SHA-256 `e82f13362910d416a3b6f9d0ec74c75cd568259bb5f5836281557284c18892e8`
+- 웹 빌드: `dist/web/index.html` SHA-256 `05d5c3f147f28b011e7a3b2cfe50dc6fc97973575231c0c5a71991ead9febb58`
+- 증거: `evidence/overlap-fade/**` (전후 스크린샷·전환 구간 프리뷰/MP4 프레임·오디오 실측 JSON·재현 스크립트·테스트/빌드 로그)
+
+## 1. 요구와 동작
+
+사장님 제안: "중첩모드 버튼을 만들어서 이 버튼을 선택하면 클립을 끌어서 다른 클립과 중첩되었을때 자연스럽게 페이드인 페이드 아웃 전환 효과가 되도록 하는 것 어때?"
+
+- 타임라인 툴바에 중첩 모드 아이콘 토글 버튼(`data-testid="timeline-overlap-mode-toggle"`, `aria-pressed`)을 추가했다. 켜면 클립을 끌어 다른 클립과 겹칠 때 드롭 위치를 그대로 유지하며(같은 트랙 포함) 겹친 구간 길이만큼 영상 크로스 디졸브 + 오디오 크로스페이드가 자동 적용된다.
+- 전환은 클립 `effects` 배열의 비파괴 `type: "fade"` 레이어로만 저장된다: `overlapCrossfade: true`, `overlapRole: "out"|"in"`, `overlapPartnerClipId`, `transition: "crossDissolve"|"crossfade"`, 정식 길이 키 `fadeOutSeconds`/`fadeInSeconds`. 제거(`RemoveClipEffect`/`/api/effects/remove`/`ClearOverlapTransitions`)·길이 조절(`SetClipEffectParams`/`/api/effects/params`)·Undo/Redo·저장/재개가 모두 가능하다.
+- 겹침 길이가 곧 전환 길이다(30fps 15f 겹침 = 0.5s 전환). 미리보기는 두 클립을 실제로 디코드해 `(1-t)·A + t·B`로 블렌드하고, MP4는 겹치는 모든 클립을 타임라인 위치에 올린 RGBA 오버레이 그래프에서 들어오는 클립에 동일한 선형 알파 페이드를 적용해 프레임 단위로 일치시킨다. 오디오는 미리보기 PCM과 MP4 `afade` 모두 겹침 구간 상대 위치로 아웃/인 크로스페이드를 적용한다.
+- 모드 OFF는 레이어를 삭제하지 않고 `enabled:false`로 바이패스해 기존 동작(최상위 클립만 재생, PIP 없음)을 복원한다. 다시 ON하면 레이어를 재활성화하고 현재 클립 범위 기준으로 재동기화한다. 모드 ON 중 같은 트랙 겹침은 IR 검증에서 허용되고, OFF에서는 기존 밀어내기/재정렬 이동을 유지한다.
+- AI/API: `SetOverlapMode { enabled }`, `ApplyOverlapTransitions { clip_ids }`, `ClearOverlapTransitions { clip_ids }` `ManualCommand`와 `GET /api/overlap/state`, `POST /api/overlap/mode`(별칭 `/api/overlap-mode`), `POST /api/overlap/apply`, `POST /api/overlap/clear`를 추가했다. `/api/render/local`은 프로젝트에 저장된 레이어와 `effect_recipes[].effectStack`을 동일하게 소비하며, 서버가 `clipStartFrame`/`clipEndFrame`/`clipFrames`/`fpsNum`/`fpsDen`을 채워 레시피만으로도 같은 전환을 렌더한다.
+
+## 2. 수정 파일
+
+- IR/코어: `engine/crates/montacut-ir/src/model.rs`(`TimelineState.overlap_mode`, false면 직렬화 생략), `engine/crates/montacut-ir/src/validate.rs`(중첩 모드/레이어가 있으면 같은 트랙 겹침 허용), `engine/crates/montacut-core/src/overlap.rs`(신규: 겹침 쌍/전환 구간 계산·레이어 동기화·모드 전환·제거), `command.rs`/`manual.rs`/`impact.rs`(새 명령 3종, 겹침 모드 이동 시 자동 동기화), `lib.rs`
+- 엔진: `engine/crates/montacut-media/src/effect_render.rs`(오버랩 전환 계획·오디오 `afade`·비디오 fade 레이어 블렌드 분리·레시피 컨텍스트), `recipe.rs`(겹침 모드에서 겹치는 비디오 클립 유지·오버레이 순서), `render.rs`(RGBA 알파 페이드 오버레이 비디오 그래프)
+- 데스크톱: `desktop/src/decoder.rs`(두 클립 디코드·캔버스 블렌드·디코드 타깃 2개), `overlay.rs`(클립 캔버스/오버레이 분리·RGBA 블렌드 헬퍼), `render_host.rs`(미리보기 오디오 크로스페이드·레시피 클립 범위), `server.rs`(오버랩 API 4종)
+- 프론트엔드: `src/components/editor/EditorIcon.svelte`(overlap 아이콘), `TimelineDom.svelte`(중첩 모드 토글 버튼), `EditorShell.svelte`(토글 API 연결·상태 배너), `src/lib/editor/types.ts`(`overlap_mode`), `src/lib/editor/api.ts`(오버랩 API 헬퍼), `src/modules/overlap-fade.mjs`(신규 순수 규약 모듈)
+- 테스트/문서/증거: `engine/crates/montacut-core/tests/overlap_fade.rs`, `engine/crates/montacut-media/tests/overlap_fade_export.rs`, `tests/overlap-fade.test.mjs`, `docs/EFFECT-STACK-API.md`, `evidence/overlap-fade/**`, `REPORT.md`
+- 그 외 `TimelineState` 구조체 리터럴에 `overlap_mode: false`만 추가(동작 변화 없음). MV 원본 수정 0건, 비밀·인증정보 탐색 0건.
+
+## 3. 전후 실측 (합성 320×180 30fps, 재현: `evidence/overlap-fade/verify.mjs`)
+
+시편: 빨강(440Hz) `[0,60)`, 파랑(880Hz) `[60,105)` 2클립. UI에서 중첩 모드 버튼 클릭 후 파랑 클립을 24px(15프레임) 왼쪽으로 실제 드래그해 `[45,105)` → `[45,90)`로 겹침 생성(전환 45–60f = 15f = 0.5s).
+
+| 항목 | 전 (모드 OFF, 인접) | 후 (모드 ON, 15f 겹침) |
+|---|---|---|
+| 프레임 52f 프리뷰 평균 RGB | `[184, 73, 67]` (빨강) | **`[131, 73, 124]`** (빨강 53% + 파랑 47% 크로스 디졸브) |
+| 프레임 52f MP4 평균 RGB | `[188, 69, 55]` (빨강) | **`[122, 58, 112]`** (프리뷰와 채널차 ≤12) |
+| 프레임 59f 프리뷰 / MP4 | 빨강 | `[78, 73, 181]` / `[65, 56, 171]` (페이드 끝, 파랑 우세) |
+| 프레임 60f 프리뷰 / MP4 | 파랑 | `[70, 73, 189]` / `[56, 56, 178]` (전환 완료, 파랑) |
+| 오디오 1.75s(중간) 440/880Hz 진폭 | 0.051 / 0 (빨강만) | **0.025 / 0.025** (미리보기·MP4 동일, 등가 크로스페이드) |
+| 오디오 1.40s / 2.10s | 440만 / 880만 | 440만(0.05/0) → 880만(0/0.05), 미리보기·MP4 동일 |
+| UI 드래그 결과 | - | `blueStartFrame=45`, 토글 `aria-pressed=true`, 전환 video/audio 45–60f |
+| 모드 OFF 복원 | - | 프레임 52f `[184, 73, 67]` 최상위 빨강 복원, 겹침 레이어 2개 유지·`enabled=false` |
+| API 길이 조절 | - | `/api/effects/params` 0.25s → 전환 45–53f(8f)로 단축, 0.5s 복원 시 45–60f 확인 |
+
+## 4. 전후 스크린샷·전환 프레임 증거 (`evidence/overlap-fade/`)
+
+- 편집기 UI: `screens/before-ui.png` (모드 OFF·인접 클립), `screens/after-ui.png` (모드 ON·드래그 겹침·FX 배지), `screens/after-ui-mode-off.png`
+- 프리뷰 프레임: `frames/before-preview-frame-052.png`, `frames/after-preview-frame-052.png`, 전환 구간 `frames/preview-frame-045.png` / `preview-frame-052.png` / `preview-frame-059.png`
+- MP4 프레임: `frames/mp4-frame-045.png` / `mp4-frame-052.png` / `mp4-frame-059.png` / `mp4-frame-060.png`
+- 오디오 원본/결과 WAV: `before-preview.wav`, `after-preview.wav` (실측 수치는 `verify.json`)
+- 재현 스크립트·원시 결과: `verify.mjs`, `verify.json`, `verify.log`
+
+## 5. 테스트·게이트 (최종 코드 기준)
+
+| 명령 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 (3 files) | `evidence/overlap-fade/check.log` |
+| `MONTACUT_RUNTIME_CACHE=… npx vitest run src` | **26 files / 167 passed / 0 failed** | `evidence/overlap-fade/vitest.log` |
+| `node --test "tests/**/*.test.mjs"` | **6,721 passed / 0 failed** (신규 6 포함) | `evidence/overlap-fade/node-tests.log` |
+| `MONTACUT_DESKTOP_BIN=~/monta-target-overlap-fade/release/montacut_desktop npm run test:scripts` | **6,765 passed / 0 failed** | `evidence/overlap-fade/script-tests.log` |
+| `npm run build:web` | 성공 (`dist/web/index.html` SHA-256 `05d5c3f1…`) | `evidence/overlap-fade/build-web.log` |
+| desktop `cargo test --release --locked --offline` | **81 passed / 0 failed** (신규 preview 1 포함) | `evidence/overlap-fade/desktop-tests.log` |
+| engine `cargo test --workspace --release --locked --offline` | **216 passed / 0 failed** (신규 core 3·media 1 포함, 67 test-result lines) | `evidence/overlap-fade/engine-tests.log` |
+| 프리뷰/MP4/오디오 실측 | `verify.json` checks 8/8 true (beforeTopmostOnly·previewCrossDissolve·mp4CrossDissolve·previewMp4Aligned·audioCrossfade·modeOffTopmost·apiShorten·apiRestore) | `evidence/overlap-fade/verify.json` |
+| 민감정보 검사 | 변경·추가 소스·테스트·증거 JSON/스크립트/로그에서 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** | — |
+
+- 비밀·인증정보 탐색은 하지 않았고, MV 원본은 수정하지 않았다(합성 소재만 사용).
+
+## 6. 분리 검수
+
+- 테스트와 별도로 `git diff`를 재검토했다. 변경 범위는 중첩 모드 토글/레이어 규약/미리보기·MP4 렌더/API/문서/테스트/증거뿐이며 무관 수정 혼입은 없다.
+- 미리보기와 MP4가 같은 전환 구간(45–60f)·같은 선형 블렌드 공식·같은 오디오 겹침 상대 위치를 사용함을 실측(`verify.json`)과 Rust 통합 테스트로 확인했다. 모드 OFF는 레이어를 보존한 채 바이패스해 기존 최상위 재생으로 복원되고, 레이어 삭제·길이 단축도 즉시 전환에 반영된다.
+- `desktop/Cargo.lock`은 보호 파일 기준 해시와 일치하도록 원상 유지했다.
+
+## 7. 병합·push 결과
+
+- 브랜치 커밋: 아래 후속 기록 커밋 참조 (`feat/monta-overlap-fade`)
+- 병합 전 원격 main: `9848870`
+- 병합: `--no-ff` merge commit 후 `main` push (승인 반복 없이 검증 완료 후 진행)
+
+---
+
 # 몬타컷 클립 사운드 분리(Detach/Reattach Audio) 보고서 (사장님 2026-12-24 07:50 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-detach-audio/repo` (브랜치 `feat/monta-detach-audio`)

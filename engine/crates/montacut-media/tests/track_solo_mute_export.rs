@@ -195,6 +195,7 @@ fn muted_and_solo_tracks_control_mp4_video_and_audio_output() {
         assets: ingest.assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence,
             tracks: vec![
                 Track {

@@ -195,6 +195,7 @@ pub fn run_ingest(args: &[String]) -> Result<i32, String> {
         assets: report.assets.clone(),
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: manifest.sequence,
             tracks: vec![
                 Track {

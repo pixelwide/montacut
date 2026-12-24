@@ -620,6 +620,10 @@ pub struct CumulativeProtectedSet {
 
 // ---------------------------------------------------------------- project
 
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
 /// Everything the time axis shows: the first of the four hashed states.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -629,6 +633,12 @@ pub struct TimelineState {
     pub clips: Vec<Clip>,
     pub subtitles: Vec<Subtitle>,
     pub markers: Markers,
+    /// Overlap mode: dragging a clip onto another clip creates non-destructive
+    /// crossfade fade layers over the overlap instead of pushing/covering.
+    /// Missing in older 0.2.1 files defaults to false and is omitted when false
+    /// so canonical hashes of untouched projects stay stable.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub overlap_mode: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

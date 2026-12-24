@@ -461,6 +461,22 @@ pub enum ManualCommand {
         #[serde(default)]
         clip_ids: Vec<Id>,
     },
+    /// Turns overlap mode on/off. Enabling syncs non-destructive crossfade
+    /// fade layers over every overlapping clip pair; disabling keeps the layers
+    /// in place but bypasses them so legacy topmost-only output is restored.
+    SetOverlapMode {
+        enabled: bool,
+    },
+    /// Applies/refreshes overlap crossfade fade layers from current clip ranges.
+    ApplyOverlapTransitions {
+        #[serde(default)]
+        clip_ids: Vec<Id>,
+    },
+    /// Removes overlap crossfade layers from selected clips (or all clips).
+    ClearOverlapTransitions {
+        #[serde(default)]
+        clip_ids: Vec<Id>,
+    },
     /// Changes a clip's playback speed by preserving source coverage and
     /// recomputing the timeline duration (optionally ripple-shifting later clips).
     SetClipSpeed {

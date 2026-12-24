@@ -145,6 +145,66 @@ For `POST /api/render/local`, the server fills `clipFrames`/`fpsNum`/`fpsDen` fr
 project clip so `effect_recipes[].effectStack` video fade layers use the exact same frame
 math as preview (external recipes may also pass `clipFrames`, `fpsNum`, `fpsDen` explicitly).
 
+### Overlap mode crossfade (중첩 모드, video cross dissolve + audio crossfade)
+
+`project.timeline.overlap_mode` turns on overlap mode (timeline toolbar icon toggle,
+`data-testid="timeline-overlap-mode-toggle"`). While ON, dragging a clip so it overlaps
+another clip keeps the exact drop position and automatically writes non-destructive fade
+layers over the overlap on both clips:
+
+- `kind: "video", type: "fade"` with `overlapCrossfade: true`, `overlapRole: "out"|"in"`,
+  `overlapPartnerClipId`, `transition: "crossDissolve"` — rendered as a real cross
+  dissolve (both frames blended with complementary weights, no fade-to-black), in preview
+  and MP4.
+- `kind: "audio", type: "fade"` with the same overlap metadata — outgoing clip fades out
+  and incoming clip fades in over the same overlap interval (audio crossfade).
+- Canonical `fadeInSeconds` / `fadeOutSeconds` store the transition length (initialized to
+  the exact overlap length). Shortening the params shortens the transition (clamped to the
+  overlap); removing either side's layer removes the transition. All layers live in
+  `clip.effects`, so Undo/Redo, project save/reopen, `/api/effects/*` and
+  `effect_recipes[].effectStack` work as usual.
+- Turning overlap mode OFF keeps the layers in place but disables/bypasses them, restoring
+  the legacy topmost-only preview/export (no PIP). Turning it ON again re-enables and
+  re-syncs them to the current clip ranges.
+- Same-track overlaps are allowed by IR validation while overlap mode is on or overlap
+  layers are present; when mode is off, dragging keeps the legacy push/reorder behavior.
+- Apply order stays the shared fade protocol: legacy `transition_in/out` first, then clip
+  gain/mute, then the effect stack in array order. Overlap video crossfade layers are
+  blended by the video compositor/graph (not multiplied as black fades); overlap audio
+  layers apply their overlap-relative fade envelope in preview PCM and MP4 `afade`.
+
+HTTP API (all commit a normal revision and are Undo/Redo-able):
+
+| Endpoint | Body | Behavior |
+| --- | --- | --- |
+| `GET /api/overlap/state` | - | `{ overlap_mode, transitions: [{outgoing_clip_id, incoming_clip_id, kind, start_frame, end_frame, duration_frames}], rev }` |
+| `POST /api/overlap/mode` (alias `/api/overlap-mode`) | `{ enabled: bool }` | Turn overlap mode ON (sync layers) / OFF (bypass layers) |
+| `POST /api/overlap/apply` | `{ clip_ids?: string[] }` | Refresh overlap crossfade layers from current clip ranges |
+| `POST /api/overlap/clear` | `{ clip_ids?: string[] }` | Remove overlap crossfade layers from selected/all clips |
+
+Equivalent `ManualCommand` JSON: `SetOverlapMode { enabled }`,
+`ApplyOverlapTransitions { clip_ids }`, `ClearOverlapTransitions { clip_ids }`.
+
+AI recipe example (render output uses the same layers as preview):
+
+```bash
+curl -X POST $BASE/api/overlap/mode -H 'Content-Type: application/json' -d '{"enabled":true}'
+curl -X POST $BASE/api/overlap/apply -H 'Content-Type: application/json' -d '{}'
+# Or set explicit layers via /api/effects/apply (e.g. shorten transition to 0.25s):
+curl -X POST $BASE/api/effects/params -H 'Content-Type: application/json' -d '{
+  "clip_id":"clp_red", "effect_id":"fx-ovl-v-out-clp_blue",
+  "params":{"fadeInSeconds":0,"fadeOutSeconds":"0.25","curve":"linear",
+            "overlapCrossfade":true,"overlapRole":"out",
+            "overlapPartnerClipId":"clp_blue","transition":"crossDissolve",
+            "overlapDurationSeconds":"0.25"}
+}'
+```
+
+`POST /api/render/local` merges persisted project stacks (including overlap layers)
+automatically; recipes may also supply the same `effectStack` layers. The server fills
+`clipStartFrame` / `clipEndFrame` / `clipFrames` / `fpsNum` / `fpsDen` from the project so
+the overlap interval and frame rounding match preview.
+
 ## AI render recipe
 
 `POST /api/render/local` accepts `effect_recipes` with the existing recipe fields plus an

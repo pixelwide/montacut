@@ -598,6 +598,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
         active_branch_id: None,
         assets,
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_det".into(),
                 name: "Det MV".into(),

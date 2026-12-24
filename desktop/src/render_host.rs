@@ -9,6 +9,10 @@ use montacut_media::MediaError;
 use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::probe::hash_file_streaming;
 use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
+use montacut_core::overlap::{
+    collect_overlap_transitions, is_overlap_layer, layer_partner, layer_role, OverlapRole,
+    OverlapTransition,
+};
 use montacut_media::fade::{fade_audio_gain, fade_layer_params};
 use montacut_media::effect_render::{
     ChromaInput, ColorGradeInput, EffectLayerInput, EffectRecipeInput, ExportSettingsInput,
@@ -347,6 +351,7 @@ fn build_preview_audio_mix_stereo_f32(
 
     let seq = &project.timeline.sequence;
     let preview_audio_clips = preview_audio_clip_refs(project);
+    let overlap_transitions = collect_overlap_transitions(project);
     let sr = seq.audio_sample_rate.max(8_000);
     let total_samples = seq
         .target_duration
@@ -443,7 +448,12 @@ fn build_preview_audio_mix_stereo_f32(
             samples[i * 2] = v;
             samples[i * 2 + 1] = v;
         }
-        let samples = apply_audio_effect_layers(samples, sr, &clip.effects);
+        let samples = apply_audio_effect_layers_with_overlap(
+            samples,
+            sr,
+            &clip.effects,
+            Some((&overlap_transitions, clip, seq.fps)),
+        );
         prepared.push(PreparedClip {
             tl_start,
             tl_end,
@@ -787,6 +797,15 @@ fn apply_audio_effect_layers(
     sr: u32,
     layers: &[montacut_ir::model::EffectLayer],
 ) -> Vec<f32> {
+    apply_audio_effect_layers_with_overlap(samples, sr, layers, None)
+}
+
+fn apply_audio_effect_layers_with_overlap(
+    samples: Vec<f32>,
+    sr: u32,
+    layers: &[montacut_ir::model::EffectLayer],
+    overlap_ctx: Option<(&[OverlapTransition], &montacut_ir::model::Clip, Fps)>,
+) -> Vec<f32> {
     let target_frames = samples.len() / 2;
     if target_frames == 0 {
         return samples;
@@ -813,6 +832,56 @@ fn apply_audio_effect_layers(
             }
             "fade" => {
                 let (in_sec, out_sec, curve) = fade_layer_params(p);
+                if is_overlap_layer(layer) {
+                    let role = layer_role(layer);
+                    let partner = layer_partner(layer);
+                    let resolved = overlap_ctx.and_then(|(transitions, clip, fps)| {
+                        let tr = transitions.iter().find(|t| {
+                            t.kind == montacut_ir::model::EffectKind::Audio
+                                && t.outgoing_clip_id == clip.clip_id
+                                && role == Some(OverlapRole::Out)
+                                && partner.as_deref() == Some(t.incoming_clip_id.as_str())
+                        }).or_else(|| {
+                            transitions.iter().find(|t| {
+                                t.kind == montacut_ir::model::EffectKind::Audio
+                                    && t.incoming_clip_id == clip.clip_id
+                                    && role == Some(OverlapRole::In)
+                                    && partner.as_deref() == Some(t.outgoing_clip_id.as_str())
+                            })
+                        })?;
+                        let clip_start = clip
+                            .tl_range
+                            .start
+                            .frame_index_rounded(fps.num, fps.den)
+                            .unwrap_or(0);
+                        let local_start_frames = (tr.start_frame - clip_start).max(0);
+                        let fps_f = fps.num as f64 / fps.den.max(1) as f64;
+                        let start_sample = (local_start_frames as f64 / fps_f * sr_f).round().max(0.0) as usize;
+                        let dur_samples = (tr.duration_frames as f64 / fps_f * sr_f).round().max(1.0) as usize;
+                        Some((role?, start_sample, dur_samples))
+                    });
+                    if let Some((role, start_sample, dur_samples)) = resolved {
+                        for i in 0..frames {
+                            let g = if i < start_sample {
+                                if role == OverlapRole::Out { 1.0 } else { 0.0 }
+                            } else if i >= start_sample + dur_samples {
+                                if role == OverlapRole::Out { 0.0 } else { 1.0 }
+                            } else {
+                                let x = (i - start_sample) as f64 / dur_samples as f64;
+                                match role {
+                                    OverlapRole::In => curve.gain(x),
+                                    OverlapRole::Out => curve.gain(1.0 - x),
+                                }
+                            } as f32;
+                            if (g - 1.0).abs() > 1e-9 {
+                                buf[i * 2] *= g;
+                                buf[i * 2 + 1] *= g;
+                            }
+                        }
+                    }
+                    // Incomplete pair => transition removed; skip the layer.
+                    continue;
+                }
                 if in_sec > 0.0 || out_sec > 0.0 {
                     for i in 0..frames {
                         let g = fade_audio_gain(
@@ -1729,6 +1798,8 @@ fn default_recipe_for_clip(clip_id: &str, stack: Vec<EffectLayerInput>) -> Effec
         clip_frames: None,
         fps_num: None,
         fps_den: None,
+        clip_start_frame: None,
+        clip_end_frame: None,
     }
 }
 
@@ -1777,6 +1848,8 @@ fn recipes_with_project_effects(
             clip.tl_range.end.frame_index_rounded(seq.fps.num, seq.fps.den),
         ) {
             recipe.clip_frames = Some((end - start).max(0));
+            recipe.clip_start_frame = Some(start);
+            recipe.clip_end_frame = Some(end);
         }
         recipe.fps_num = Some(seq.fps.num);
         recipe.fps_den = Some(seq.fps.den);
@@ -2070,11 +2143,17 @@ pub fn execute_local_render(
         bitrate_mbps: 8.0,
     };
     let effective_settings = req.export_settings.as_ref().unwrap_or(&default_settings);
-    let has_effects = req.export_settings.is_some() || !merged_recipes.is_empty();
+    let has_effects =
+        req.export_settings.is_some() || !merged_recipes.is_empty() || project.timeline.overlap_mode;
     let effect_plan = match has_effects {
         true => {
             match build_effect_render_plan(effective_settings, &merged_recipes) {
-                Ok(plan) => Some(plan),
+                Ok(mut plan) => {
+                    if project.timeline.overlap_mode {
+                        plan.overlap_video_graph = true;
+                    }
+                    Some(plan)
+                }
                 Err(e) => {
                     return (
                         400,
@@ -2524,6 +2603,7 @@ mod tests {
             ],
             segment_tags: Vec::new(),
             timeline: TimelineState {
+                overlap_mode: false,
                 sequence: Sequence {
                     sequence_id: "seq".into(),
                     name: "seq".into(),

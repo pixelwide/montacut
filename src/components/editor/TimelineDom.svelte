@@ -106,6 +106,7 @@
     selectedClipIds: string[];
     selectedTrackId: string | null;
     snapEnabled: boolean;
+    overlapMode?: boolean;
     snapToleranceFrames: number;
     toolMode: ToolMode;
     pxPerSec: number;
@@ -128,6 +129,7 @@
     onDragDraftUpdate: (clipId: string | null, targetFrame: number | null) => void;
     onToolModeChange: (mode: ToolMode) => void;
     onToggleSnap: () => void;
+    onToggleOverlapMode?: () => void;
     onSoundAlign?: (clipIds: string[]) => void;
     onReplaceSelected?: (clipIds?: string[]) => void;
     onDuplicateSelected?: (clipIds?: string[]) => void;
@@ -150,6 +152,7 @@
     selectedClipIds,
     selectedTrackId,
     snapEnabled,
+    overlapMode = false,
     snapToleranceFrames,
     toolMode,
     pxPerSec,
@@ -172,6 +175,7 @@
     onDragDraftUpdate,
     onToolModeChange,
     onToggleSnap,
+    onToggleOverlapMode,
     onSoundAlign,
     onReplaceSelected,
     onDuplicateSelected,
@@ -1534,6 +1538,18 @@
         onclick={onToggleSnap}
       >
         <EditorIcon name="snap" size={15} />
+      </button>
+      <button
+        type="button"
+        class="tbtn icon-only"
+        data-testid="timeline-overlap-mode-toggle"
+        class:active={overlapMode}
+        aria-pressed={overlapMode}
+        aria-label={`중첩 페이드 전환 ${overlapMode ? '켜짐' : '꺼짐'}`}
+        title={`중첩 모드: 클립을 겹치면 겹침 길이만큼 크로스페이드 (${overlapMode ? 'ON' : 'OFF'})`}
+        onclick={() => onToggleOverlapMode?.()}
+      >
+        <EditorIcon name="overlap" size={15} />
       </button>
       {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
       <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">

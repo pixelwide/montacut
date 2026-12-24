@@ -157,6 +157,7 @@ fn detach_reattach_and_volume_changes_reflect_in_mp4_export() {
         assets: ingest.assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence,
             tracks: vec![Track {
                 track_id: "trk_v1".into(),

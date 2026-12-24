@@ -403,11 +403,11 @@ pub fn composite_canvas_frame(
     }
 }
 
-pub fn composite_canvas_frame_layers(
+/// Renders one clip (transform/crop/scale/pad) onto a canvas without UI overlays.
+pub fn render_clip_canvas(
     v1_rgb: &[u8],
     v1_w: u32,
     v1_h: u32,
-    overlays: &[OverlayLayer<'_>],
     opts: &OverlayOptions<'_>,
 ) -> RgbaImage {
     let cw = opts.canvas.width.max(16);
@@ -418,8 +418,6 @@ pub fn composite_canvas_frame_layers(
         .unwrap_or(true);
     let fit = compute_fit_rect(v1_w, v1_h, cw, ch);
     let v1_covers_canvas = identity_transform && fit == [0, 0, cw, ch];
-    // When V1 covers the full canvas, every output pixel is overwritten by the blit
-    // below; skip the full-canvas background fill pass.
     let mut out = if v1_covers_canvas {
         RgbaImage {
             width: cw,
@@ -441,11 +439,13 @@ pub fn composite_canvas_frame_layers(
     } else {
         out.blit_scaled_rgb_into(v1_rgb, v1_w, v1_h, fit);
     }
+    out
+}
 
-    // Overlapping lower tracks are no longer drawn as PIP: the topmost clip
-    // always fills the canvas. `overlays` is intentionally ignored here.
-    let _ = overlays;
-
+/// Draws safe-area/timecode/badge/subtitle overlays onto an already composited canvas.
+pub fn draw_canvas_overlays(out: &mut RgbaImage, opts: &OverlayOptions<'_>) {
+    let cw = out.width.max(16);
+    let ch = out.height.max(16);
     if opts.show_safe_area {
         let safe_x = (cw as f64 * 0.05).round() as u32;
         let safe_y = (ch as f64 * 0.05).round() as u32;
@@ -463,13 +463,13 @@ pub fn composite_canvas_frame_layers(
 
     if opts.show_timecode {
         let tc_w = (opts.timecode.len() as u32 * 12 + 20).clamp(180, cw.saturating_sub(32));
-        draw_text_box(&mut out, 16, 16, tc_w, 30, opts.timecode, [96, 165, 250, 255]);
+        draw_text_box(out, 16, 16, tc_w, 30, opts.timecode, [96, 165, 250, 255]);
     }
 
     if let Some(badge) = opts.active_branch_badge {
         let bw = (badge.len() as u32 * 12 + 20).clamp(96, 220);
         let bx = cw.saturating_sub(bw + 16);
-        draw_text_box(&mut out, bx, 16, bw, 30, badge, [245, 158, 11, 255]);
+        draw_text_box(out, bx, 16, bw, 30, badge, [245, 158, 11, 255]);
     }
 
     if opts.show_subtitles
@@ -492,7 +492,7 @@ pub fn composite_canvas_frame_layers(
             let sub_x = (cw.saturating_sub(sub_w)) / 2;
             let sub_y = ch.saturating_sub(56 + (ch / 16).max(20));
             draw_text_box(
-                &mut out,
+                out,
                 sub_x,
                 sub_y,
                 sub_w,
@@ -502,7 +502,47 @@ pub fn composite_canvas_frame_layers(
             );
         }
     }
+}
 
+/// Alpha-blends two same-sized RGBA canvas frames (`weight_b` = weight of `b`).
+pub fn blend_rgba_frames(a: &RgbaImage, b: &RgbaImage, weight_b: f64) -> RgbaImage {
+    let w = a.width.min(b.width);
+    let h = a.height.min(b.height);
+    let t = if weight_b.is_finite() {
+        weight_b.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let inv = 1.0 - t;
+    let mut data = vec![0u8; (w as usize).saturating_mul(h as usize).saturating_mul(4)];
+    for y in 0..h {
+        for x in 0..w {
+            let ai = ((y * a.width + x) * 4) as usize;
+            let bi = ((y * b.width + x) * 4) as usize;
+            let di = ((y * w + x) * 4) as usize;
+            for c in 0..3 {
+                let av = a.data[ai + c] as f64;
+                let bv = b.data[bi + c] as f64;
+                data[di + c] = (av * inv + bv * t).round().clamp(0.0, 255.0) as u8;
+            }
+            data[di + 3] = 255;
+        }
+    }
+    RgbaImage { width: w, height: h, data }
+}
+
+pub fn composite_canvas_frame_layers(
+    v1_rgb: &[u8],
+    v1_w: u32,
+    v1_h: u32,
+    overlays: &[OverlayLayer<'_>],
+    opts: &OverlayOptions<'_>,
+) -> RgbaImage {
+    // Overlapping lower tracks are no longer drawn as PIP: the topmost clip
+    // always fills the canvas. `overlays` is intentionally ignored here.
+    let _ = overlays;
+    let mut out = render_clip_canvas(v1_rgb, v1_w, v1_h, opts);
+    draw_canvas_overlays(&mut out, opts);
     out
 }
 

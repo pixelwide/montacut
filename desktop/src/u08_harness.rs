@@ -501,6 +501,7 @@ pub fn assemble_htp_chorus_v0_project(assets: Vec<MediaAsset>, project_id: &str)
         assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: seq,
             tracks,
             clips,

@@ -259,6 +259,7 @@ fn rendered_output_excludes_guide_audio_and_keeps_master_tone() {
         assets: ingest.assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence,
             tracks: vec![
                 Track {

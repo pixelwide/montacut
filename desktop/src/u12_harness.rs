@@ -913,6 +913,7 @@ pub fn build_long_timeline_20m_500cuts_project(
         assets,
         segment_tags,
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_u12_20m".into(),
                 name: "U12 Synthetic 20m 500 Cuts".into(),
@@ -1736,6 +1737,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
         assets: sb_assets,
         segment_tags: sb_tags,
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_song_b_24".into(),
                 name: "Song B 24fps".into(),

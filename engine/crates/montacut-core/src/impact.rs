@@ -1013,6 +1013,35 @@ pub fn compute_manual_impact(
                 }
             }
         }
+        ManualCommand::SetOverlapMode { .. } => {
+            for c in &before.timeline.clips {
+                direct_clips.push(c.clip_id.clone());
+                tracks.insert(c.track_id.clone());
+                affected_ranges.push((c.track_id.clone(), c.tl_range));
+            }
+        }
+        ManualCommand::ApplyOverlapTransitions { clip_ids }
+        | ManualCommand::ClearOverlapTransitions { clip_ids } => {
+            let ids: Vec<String> = if clip_ids.is_empty() {
+                before
+                    .timeline
+                    .clips
+                    .iter()
+                    .map(|c| c.clip_id.clone())
+                    .collect()
+            } else {
+                clip_ids.clone()
+            };
+            for id in ids {
+                if !direct_clips.contains(&id) {
+                    direct_clips.push(id.clone());
+                }
+                if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == id) {
+                    tracks.insert(c.track_id.clone());
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                }
+            }
+        }
         ManualCommand::RangeDelete { clip_ids, .. } => {
             for id in clip_ids {
                 direct_clips.push(id.clone());

@@ -669,6 +669,7 @@ fn htp_46cuts_readonly_ingest_dual_render_and_audit() {
         assets: ingest.assets.clone(),
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: seq,
             tracks,
             clips,

@@ -194,6 +194,7 @@ fn verify_render_pair_passes_for_24fps_project_exported_to_30fps() {
         assets: ingest.assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence,
             tracks: vec![
                 Track {
@@ -443,6 +444,7 @@ fn verify_render_pair_accepts_2997_fractional_fps_and_rounds_samples() {
         assets: ingest.assets,
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence,
             tracks: vec![
                 Track {

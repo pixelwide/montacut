@@ -275,6 +275,7 @@ fn vfr_pts_map_proxy_and_cfr_render_roundtrip() {
         assets: vec![vfr_asset.clone()],
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_vfr".into(),
                 name: "VFR Check".into(),

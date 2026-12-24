@@ -208,6 +208,7 @@ fn minimal_preview_project() -> Project {
         assets: vec![asset],
         segment_tags: Vec::new(),
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq".into(),
                 name: "seq".into(),

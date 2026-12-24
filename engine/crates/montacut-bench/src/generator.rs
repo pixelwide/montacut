@@ -632,6 +632,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
         active_branch_id: None,
         assets,
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: format!("seq_bench_{cuts}"),
                 name: format!("Bench {cuts} cuts"),

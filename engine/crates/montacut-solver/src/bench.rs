@@ -581,6 +581,7 @@ pub fn build_synthetic_500_pool_project(
         active_branch_id: None,
         assets,
         timeline: TimelineState {
+            overlap_mode: false,
             sequence: Sequence {
                 sequence_id: "seq_bench_500".into(),
                 name: "U09 500-Asset Pool Bench".into(),

@@ -1,0 +1,339 @@
+{
+  "generatedAt": "2026-12-24T09:26:01.862Z",
+  "binary": "~/monta-target-overlap-fade/release/montacut_desktop",
+  "binarySha256": "e82f13362910d416a3b6f9d0ec74c75cd568259bb5f5836281557284c18892e8",
+  "distIndexSha256": "05d5c3f147f28b011e7a3b2cfe50dc6fc97973575231c0c5a71991ead9febb58",
+  "checks": {
+    "beforeTopmostOnly": true,
+    "previewCrossDissolve": true,
+    "mp4CrossDissolve": true,
+    "previewMp4Aligned": true,
+    "audioCrossfade": true,
+    "modeOffTopmost": true,
+    "apiShorten": true,
+    "apiRestore": true,
+    "all": true
+  },
+  "evidence": {
+    "before": {
+      "previewMeans": {
+        "0": [
+          184,
+          73,
+          67
+        ],
+        "44": [
+          184,
+          73,
+          67
+        ],
+        "45": [
+          184,
+          73,
+          67
+        ],
+        "52": [
+          184,
+          73,
+          67
+        ],
+        "59": [
+          184,
+          73,
+          67
+        ],
+        "60": [
+          70,
+          73,
+          189
+        ],
+        "104": [
+          70,
+          73,
+          189
+        ]
+      },
+      "mp4Means": {
+        "0": [
+          188,
+          69,
+          55
+        ],
+        "44": [
+          188,
+          69,
+          55
+        ],
+        "45": [
+          188,
+          69,
+          55
+        ],
+        "52": [
+          188,
+          69,
+          55
+        ],
+        "59": [
+          188,
+          69,
+          55
+        ],
+        "60": [
+          55,
+          65,
+          183
+        ],
+        "104": [
+          55,
+          65,
+          183
+        ]
+      },
+      "audio": [
+        {
+          "sec": 1.4,
+          "amp440": 0.05,
+          "amp880": 0
+        },
+        {
+          "sec": 1.52,
+          "amp440": 0.05,
+          "amp880": 0
+        },
+        {
+          "sec": 1.75,
+          "amp440": 0.051,
+          "amp880": 0
+        },
+        {
+          "sec": 1.97,
+          "amp440": 0.038,
+          "amp880": 0.013
+        },
+        {
+          "sec": 2.1,
+          "amp440": 0,
+          "amp880": 0.05
+        }
+      ]
+    },
+    "uiBefore": {
+      "toggle": true,
+      "pressed": "false",
+      "redBox": {
+        "x": 190,
+        "y": 515.71875,
+        "w": 96,
+        "h": 55
+      },
+      "blueBox": {
+        "x": 286,
+        "y": 515.71875,
+        "w": 72,
+        "h": 55
+      }
+    },
+    "uiAfter": {
+      "dragDxPx": -24,
+      "blueStartFrame": 45,
+      "overlapMode": true,
+      "overlapState": {
+        "ok": true,
+        "overlap_mode": true,
+        "transitions": [
+          {
+            "outgoing_clip_id": "clp_red",
+            "incoming_clip_id": "clp_blue",
+            "kind": "audio",
+            "start_frame": 45,
+            "end_frame": 60,
+            "duration_frames": 15
+          },
+          {
+            "outgoing_clip_id": "clp_red",
+            "incoming_clip_id": "clp_blue",
+            "kind": "video",
+            "start_frame": 45,
+            "end_frame": 60,
+            "duration_frames": 15
+          }
+        ],
+        "rev": 2
+      },
+      "togglePressed": "true"
+    },
+    "after": {
+      "previewMeans": {
+        "0": [
+          184,
+          73,
+          67
+        ],
+        "44": [
+          184,
+          73,
+          67
+        ],
+        "45": [
+          184,
+          73,
+          67
+        ],
+        "52": [
+          131,
+          73,
+          124
+        ],
+        "59": [
+          78,
+          73,
+          181
+        ],
+        "60": [
+          70,
+          73,
+          189
+        ],
+        "104": [
+          0,
+          0,
+          0
+        ]
+      },
+      "mp4Means": {
+        "0": [
+          178,
+          58,
+          58
+        ],
+        "44": [
+          178,
+          58,
+          58
+        ],
+        "45": [
+          178,
+          58,
+          58
+        ],
+        "52": [
+          122,
+          58,
+          112
+        ],
+        "59": [
+          65,
+          56,
+          171
+        ],
+        "60": [
+          56,
+          56,
+          178
+        ],
+        "104": [
+          0,
+          0,
+          0
+        ]
+      },
+      "audioPreview": [
+        {
+          "sec": 1.4,
+          "amp440": 0.05,
+          "amp880": 0
+        },
+        {
+          "sec": 1.52,
+          "amp440": 0.047,
+          "amp880": 0.003
+        },
+        {
+          "sec": 1.75,
+          "amp440": 0.025,
+          "amp880": 0.025
+        },
+        {
+          "sec": 1.97,
+          "amp440": 0.004,
+          "amp880": 0.046
+        },
+        {
+          "sec": 2.1,
+          "amp440": 0,
+          "amp880": 0.05
+        }
+      ],
+      "audioExport": [
+        {
+          "sec": 1.4,
+          "amp440": 0.05,
+          "amp880": 0
+        },
+        {
+          "sec": 1.52,
+          "amp440": 0.047,
+          "amp880": 0.003
+        },
+        {
+          "sec": 1.75,
+          "amp440": 0.025,
+          "amp880": 0.025
+        },
+        {
+          "sec": 1.97,
+          "amp440": 0.003,
+          "amp880": 0.046
+        },
+        {
+          "sec": 2.1,
+          "amp440": 0,
+          "amp880": 0.05
+        }
+      ],
+      "overlapState": {
+        "ok": true,
+        "overlap_mode": true,
+        "transitions": [
+          {
+            "outgoing_clip_id": "clp_red",
+            "incoming_clip_id": "clp_blue",
+            "kind": "audio",
+            "start_frame": 45,
+            "end_frame": 60,
+            "duration_frames": 15
+          },
+          {
+            "outgoing_clip_id": "clp_red",
+            "incoming_clip_id": "clp_blue",
+            "kind": "video",
+            "start_frame": 45,
+            "end_frame": 60,
+            "duration_frames": 15
+          }
+        ],
+        "rev": 2
+      }
+    },
+    "modeOff": {
+      "frame52Mean": [
+        184,
+        73,
+        67
+      ],
+      "layersPreserved": 2,
+      "disabled": true
+    },
+    "apiShorten": {
+      "transition": {
+        "outgoing_clip_id": "clp_red",
+        "incoming_clip_id": "clp_blue",
+        "kind": "video",
+        "start_frame": 45,
+        "end_frame": 53,
+        "duration_frames": 8
+      }
+    }
+  }
+}
