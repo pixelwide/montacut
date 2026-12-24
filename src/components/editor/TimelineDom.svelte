@@ -116,6 +116,9 @@
     previewBranchId?: string | null;
     selectedReviewBundleIds?: string[];
     reviewDiffResult?: ReviewDiffResponse | null;
+    visualizerEnergy?: number[];
+    visualizerFramesPerSec?: number;
+    visualizerBeatTimes?: number[];
     onSeek: (frame: number) => void;
     onHoverScrub?: (frame: number | null) => void;
     onSelectClips: (ids: string[]) => void;
@@ -162,6 +165,9 @@
     previewBranchId = null,
     selectedReviewBundleIds = [],
     reviewDiffResult = null,
+    visualizerEnergy = [],
+    visualizerFramesPerSec = 30,
+    visualizerBeatTimes = [],
     onSeek,
     onHoverScrub = () => {},
     onSelectClips,
@@ -1717,6 +1723,26 @@
             <span>{formatTimecode(f, fps)}</span>
           </div>
         {/each}
+        {#if visualizerEnergy.length > 0}
+          <div class="vis-energy-ribbon" data-testid="timeline-energy-ribbon" aria-label="비트·에너지 비주얼">
+            {#each visualizerEnergy as e, i (i)}
+              {@const fr = Math.round((i / Math.max(1, visualizerFramesPerSec)) * fpsVal)}
+              <span
+                class="vis-energy-bar"
+                style={`left:${frameToX(fr, pxPerSec, fps, scrollPx)}px;height:${Math.max(3, Math.round((e ?? 0) * 30))}px`}
+                title={`에너지 ${Math.round((e ?? 0) * 100)}%`}
+              ></span>
+            {/each}
+            {#each visualizerBeatTimes as bt, i (i)}
+              {@const fr = Math.round(bt * fpsVal)}
+              <span
+                class="vis-beat-tick"
+                style={`left:${frameToX(fr, pxPerSec, fps, scrollPx)}px`}
+                title={`비트 ${bt.toFixed(2)}s`}
+              ></span>
+            {/each}
+          </div>
+        {/if}
         {#if effectiveRange}
           {@const rsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
           {@const rex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
@@ -2902,6 +2928,27 @@
     color: #94a3b8;
     font-family: ui-monospace, Menlo, monospace;
     pointer-events: none;
+  }
+  .vis-energy-ribbon {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .vis-energy-bar {
+    position: absolute;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(to top, rgba(34, 211, 238, 0.95), rgba(168, 85, 247, 0.7));
+    opacity: 0.68;
+  }
+  .vis-beat-tick {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 10px;
+    background: rgba(242, 163, 60, 0.9);
   }
   .section-band {
     position: absolute;

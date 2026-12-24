@@ -231,6 +231,10 @@ pub struct RenderPlan {
     pub color_transform: String,
     pub effect_order: Vec<String>,
     pub video_segments: Vec<VideoSegmentPlan>,
+    /// Transparent alpha overlay clips (e.g. generated visualizer WebM) composited
+    /// over the base video during export. Empty for ordinary projects.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overlay_segments: Vec<VideoSegmentPlan>,
     pub audio_segments: Vec<AudioSegmentPlan>,
     pub subtitle_segments: Vec<SubtitleSegmentPlan>,
     pub has_unrendered_subtitles: bool,
@@ -960,6 +964,7 @@ pub fn build_render_plan(
         .collect();
 
     let mut video_candidates = Vec::new();
+    let mut overlay_candidates: Vec<(u32, u8, VideoSegmentPlan)> = Vec::new();
     let mut audio_segments = Vec::new();
     let any_solo = project.timeline.any_solo();
     let overlap_transitions = montacut_core::overlap::collect_overlap_transitions(project);
@@ -1022,28 +1027,31 @@ pub fn build_render_plan(
                 TrackKind::VideoOverlay => 1u8,
                 _ => 2u8,
             };
-            video_candidates.push((
-                tr.order,
-                kind_priority,
-                VideoSegmentPlan {
-                    clip_id: c.clip_id.clone(),
-                    track_id: c.track_id.clone(),
-                    asset_id: asset.asset_id.clone(),
-                    rel_path: asset.rel_path.clone(),
-                    source_sha256: asset.content_sha256.clone(),
-                    is_vfr: asset.vfr_pts_map.is_some(),
-                    tl_start_frame,
-                    tl_end_frame,
-                    src_start_unit,
-                    src_end_unit,
-                    src_unit_num_tb: src_tb,
-                    src_unit_den: src_den,
-                    speed_num: c.speed.num,
-                    speed_den: c.speed.den,
-                    freeze_pad_frames: c.freeze_pad_frames,
-                    transform: c.transform.clone(),
-                },
-            ));
+            let seg = VideoSegmentPlan {
+                clip_id: c.clip_id.clone(),
+                track_id: c.track_id.clone(),
+                asset_id: asset.asset_id.clone(),
+                rel_path: asset.rel_path.clone(),
+                source_sha256: asset.content_sha256.clone(),
+                is_vfr: asset.vfr_pts_map.is_some(),
+                tl_start_frame,
+                tl_end_frame,
+                src_start_unit,
+                src_end_unit,
+                src_unit_num_tb: src_tb,
+                src_unit_den: src_den,
+                speed_num: c.speed.num,
+                speed_den: c.speed.den,
+                freeze_pad_frames: c.freeze_pad_frames,
+                transform: c.transform.clone(),
+            };
+            let is_alpha_overlay = tr.kind == TrackKind::VideoOverlay
+                && asset.rel_path.to_ascii_lowercase().ends_with(".webm");
+            if is_alpha_overlay {
+                overlay_candidates.push((tr.order, kind_priority, seg));
+            } else {
+                video_candidates.push((tr.order, kind_priority, seg));
+            }
         }
         let clip_has_audio = clip_has_export_audio(c, tr, asset, &seq.output_policy);
         if clip_has_audio {
@@ -1080,6 +1088,18 @@ pub fn build_render_plan(
         }
     }
 
+    let mut overlay_segments: Vec<VideoSegmentPlan> = overlay_candidates
+        .into_iter()
+        .map(|(_, _, seg)| seg)
+        .collect();
+    // Apply bottom-most (highest track order) first, top-most (lowest order) last.
+    overlay_segments.sort_by(|a, b| {
+        let oa = tracks_map.get(a.track_id.as_str()).map(|t| t.order).unwrap_or(0);
+        let ob = tracks_map.get(b.track_id.as_str()).map(|t| t.order).unwrap_or(0);
+        ob.cmp(&oa)
+            .then(a.tl_start_frame.cmp(&b.tl_start_frame))
+            .then(a.clip_id.cmp(&b.clip_id))
+    });
     let video_segments = if overlap_video_active {
         // Overlap mode: keep every video clip as its own timed overlay stream so
         // cross dissolves can blend both clips over the overlap interval. Order
@@ -1185,6 +1205,7 @@ pub fn build_render_plan(
         color_transform: recipe.color_transform.clone(),
         effect_order: recipe.effect_order.clone(),
         video_segments,
+        overlay_segments,
         audio_segments,
         subtitle_segments,
         has_unrendered_subtitles: false,

@@ -883,6 +883,20 @@ export function editBeatRecipe(
   return postJson('/api/beat/edit', params);
 }
 
+/** p63 사운드 비주얼라이저: p62 공유 FFT 분석 요약(선택 오디오 자산). */
+export function analyzeVisualizer(
+  params: Record<string, unknown>,
+): Promise<{ ok: boolean; analysis: import('./types').VisualizerAnalysisResp; text: string }> {
+  return postJson('/api/visualizer/analyze', params);
+}
+
+/** p63 사운드 비주얼라이저: 투명 배경 WebM 클립 생성(+타임라인 배치). */
+export function renderVisualizerClip(
+  params: Record<string, unknown>,
+): Promise<import('./types').VisualizerRenderResp> {
+  return postJson('/api/visualizer/render', params);
+}
+
 export function previewReviewDiff(params: {
   branch_id: string;
   selected_bundle_ids: string[];

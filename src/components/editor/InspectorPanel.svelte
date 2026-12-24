@@ -10,6 +10,7 @@
   import { makeTimeRange } from '../../lib/editor/timelineMath';
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
+  import VisualizerPanel from './VisualizerPanel.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
   import AudioEffectsPanel from './AudioEffectsPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
@@ -46,6 +47,14 @@
     onImeCompositionEnd: () => void;
     onBeatEditApplied?: (resp: BeatEditHttpResp) => void;
     multiMouseOption?: Record<string, unknown> | null;
+    visualizerSettings?: { enabled: boolean; options: Record<string, any> };
+    visualizerSequence?: any | null;
+    visualizerAnalysisStatus?: 'idle' | 'loading' | 'ready' | 'error';
+    visualizerAnalysisText?: string;
+    visualizerRenderBusy?: boolean;
+    visualizerRenderStatus?: string;
+    onVisualizerSettingsChange?: (next: { enabled: boolean; options: Record<string, any> }) => void;
+    onVisualizerRender?: () => void;
   }
 
   let {
@@ -67,6 +76,14 @@
     onImeCompositionEnd,
     onBeatEditApplied = () => {},
     multiMouseOption = null,
+    visualizerSettings = { enabled: false, options: {} },
+    visualizerSequence = null,
+    visualizerAnalysisStatus = 'idle',
+    visualizerAnalysisText = '',
+    visualizerRenderBusy = false,
+    visualizerRenderStatus = '',
+    onVisualizerSettingsChange = () => {},
+    onVisualizerRender = () => {},
   }: Props = $props();
 
   const fps = $derived(project.timeline.sequence.fps);
@@ -991,6 +1008,17 @@
               <div class="beat-status" class:error={Boolean(beatError)} data-testid="beat-edit-status">{beatStatus}</div>
             {/if}
           </div>
+
+          <VisualizerPanel
+            settings={visualizerSettings}
+            sequence={visualizerSequence}
+            analysisStatus={visualizerAnalysisStatus}
+            analysisText={visualizerAnalysisText}
+            renderBusy={visualizerRenderBusy}
+            renderStatus={visualizerRenderStatus}
+            onSettingsChange={onVisualizerSettingsChange}
+            onRender={onVisualizerRender}
+          />
 
           {#if selectedBeat}
             <div class="kv"><span>마커</span><code>{selectedBeat.beat_id}</code></div>

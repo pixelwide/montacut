@@ -341,3 +341,6 @@ export * as aiEditPlanPreview from './modules/ai-edit-plan-preview-ui.mjs';
 export * as p65BatchCommandContract from './modules/p65-batch-command-contract.mjs';
 // Patch-split: preview visual frame resolution module (OG/patch).
 export * as previewVisualFrame from './modules/preview-visual-frame.mjs';
+
+// p63 사운드 비주얼라이저(스타일·속도·피크홀드·위치/크기·투명 클립 레시피).
+export * as soundVisualizer from './modules/sound-visualizer.mjs';

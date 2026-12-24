@@ -21,6 +21,10 @@ use crate::beat_host::{
 use crate::multi_mouse::{
     MultiMousePlan, actions_from_applied, actions_from_manual_command, build_plan,
 };
+use crate::visualizer_host::{
+    VisualizerRenderRequest, analyze_for_project, ensure_visualizer_track, frames_t,
+    overlay_role_hint, render_clip, write_analysis_sidecar,
+};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_pcm,
@@ -605,7 +609,9 @@ impl ProxyManager {
     pub fn notify_imported(&self, assets: &[MediaAsset]) {
         if let Ok(mut urgent) = self.imported_urgent.lock() {
             for asset in assets {
-                if asset.media_kind == MediaKind::Video {
+                if asset.media_kind == MediaKind::Video
+                    && !asset.rel_path.to_ascii_lowercase().ends_with(".webm")
+                {
                     urgent.retain(|id| id != &asset.asset_id);
                     urgent.push_back(asset.asset_id.clone());
                 }
@@ -705,7 +711,10 @@ impl ProxyManager {
         for asset in project
             .assets
             .iter()
-            .filter(|a| a.media_kind == MediaKind::Video)
+            .filter(|a| {
+                a.media_kind == MediaKind::Video
+                    && !a.rel_path.to_ascii_lowercase().ends_with(".webm")
+            })
         {
             let entry = statuses.get(&asset.asset_id).cloned().unwrap_or_else(|| {
                 if proxy_is_ready(&cache_root, asset, &settings.resolution) {
@@ -974,7 +983,10 @@ fn start_proxy_worker(state: &Arc<ServerState>) {
         let video_assets: Vec<MediaAsset> = project
             .assets
             .iter()
-            .filter(|a| a.media_kind == MediaKind::Video)
+            .filter(|a| {
+                a.media_kind == MediaKind::Video
+                    && !a.rel_path.to_ascii_lowercase().ends_with(".webm")
+            })
             .cloned()
             .collect();
         {
@@ -1701,6 +1713,9 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/beat/analyze", post(api_beat_analyze))
         .route("/api/beat/plan", post(api_beat_plan))
         .route("/api/beat/edit", post(api_beat_edit))
+        .route("/api/visualizer/analyze", post(api_visualizer_analyze))
+        .route("/api/visualizer/render", post(api_visualizer_render))
+        .route("/api/visualizer/recipe", post(api_visualizer_render))
         .route("/api/audio/preview_wav", get(api_audio_preview_wav))
         .route("/api/session/preview_impact", post(api_preview_impact))
         .route("/api/session/edit", post(api_session_edit))
@@ -2398,6 +2413,278 @@ struct AudioDetachHttpResp {
     new_clip_ids: Vec<String>,
     removed_clip_ids: Vec<String>,
     pairs: Vec<crate::audio_detach_host::DetachedPairInfo>,
+}
+
+async fn api_visualizer_analyze(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<VisualizerRenderRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    state.touch_activity();
+    let (project, media_root, project_root) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (
+            host.session.project().clone(),
+            host.media_root.clone(),
+            host.project_root.clone(),
+        )
+    };
+    let options = req.resolved_options();
+    let bar_count = options.bar_count;
+    let req_for_task = req.clone();
+    let analysis = tokio::task::spawn_blocking(move || {
+        analyze_for_project(
+            &project,
+            media_root.as_deref(),
+            project_root.as_deref(),
+            req_for_task.asset_id.as_deref(),
+            req_for_task.clip_id.as_deref(),
+            bar_count,
+        )
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("visualizer analyze task: {e}")))?
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "analysis": analysis,
+        "options": options,
+        "text": format!(
+            "{} BPM · 비트 {}개 · 분석 프레임 {}개 · {}ms",
+            analysis.bpm.round() as i64,
+            analysis.beat_count,
+            analysis.frame_count,
+            analysis.total_ms.round() as i64
+        ),
+    })))
+}
+
+fn visualizer_outcome_error(outcome: CommandOutcome) -> String {
+    match outcome {
+        CommandOutcome::Committed { .. } => String::new(),
+        CommandOutcome::Rejected { diagnostics, .. } => diagnostics
+            .first()
+            .map(|d| format!("{}", d.diagnostic.primary_code.as_str()))
+            .unwrap_or_else(|| "REJECTED".into()),
+        CommandOutcome::ReviewPending { reason, .. } => format!("review pending: {reason:?}"),
+    }
+}
+
+async fn api_visualizer_render(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<VisualizerRenderRequest>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let (project, media_root, project_root) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (
+            host.session.project().clone(),
+            host.media_root.clone(),
+            host.project_root.clone(),
+        )
+    };
+    let cache_dir = state.config.cache_dir.clone();
+    let req_for_task = req.clone();
+    let project_task = project.clone();
+    let media_root_task = media_root.clone();
+    let project_root_task = project_root.clone();
+    let artifact = tokio::task::spawn_blocking(move || {
+        render_clip(
+            &project_task,
+            media_root_task.as_deref(),
+            project_root_task.as_deref(),
+            &cache_dir,
+            &req_for_task,
+        )
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("visualizer render task: {e}")))?
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let _ = write_analysis_sidecar(&artifact);
+
+    let add_to_timeline = req.add_to_timeline.unwrap_or(true);
+    let mut new_asset_id: Option<String> = None;
+    let mut clip_id: Option<String> = None;
+    let mut track_id: Option<String> = None;
+    let mut applied: Vec<String> = Vec::new();
+    let mut project_after = project.clone();
+    let mut view_after = None;
+    let mut hashes = None;
+    let mut dirty = false;
+    let mut can_undo = false;
+    let mut can_redo = false;
+    let mut pre_render_gate = None;
+
+    if add_to_timeline {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        let imported = host
+            .import_media_files_with_role_hints(
+                &[artifact.out_path.clone()],
+                &HashMap::new(),
+                &state.config.cache_dir,
+            )
+            .map_err(|e| (StatusCode::BAD_REQUEST, format!("visualizer import: {e}")))?;
+        let asset = imported
+            .assets
+            .first()
+            .cloned()
+            .or_else(|| {
+                let file_name = Path::new(&artifact.out_path)
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .unwrap_or("");
+                host.session
+                    .project()
+                    .assets
+                    .iter()
+                    .find(|a| a.rel_path.ends_with(file_name))
+                    .cloned()
+            })
+            .ok_or_else(|| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "visualizer import produced no asset".to_string(),
+                )
+            })?;
+        let asset_id = asset.asset_id.clone();
+        new_asset_id = Some(asset_id.clone());
+        applied.push(format!("visualizer_asset:{asset_id}"));
+
+        let (maybe_track, tid) = ensure_visualizer_track(host.session.project());
+        if let Some(track) = maybe_track {
+            let outcome = host
+                .commit_manual(ManualCommand::AddTrack { track })
+                .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+            let err = visualizer_outcome_error(outcome);
+            if !err.is_empty() {
+                return Err((StatusCode::BAD_REQUEST, format!("visualizer AddTrack: {err}")));
+            }
+            applied.push(format!("add_track:{tid}"));
+        }
+        let fps = host.session.project().timeline.sequence.fps;
+        let target_frames = host.session.project().timeline.sequence.target_duration.num.max(1);
+        let fps_f = fps.num as f64 / fps.den.max(1) as f64;
+        let start_frame = artifact.timeline_start_frame.min(target_frames - 1).max(0);
+        let mut dur_frames = ((artifact.duration_sec * fps_f).round() as i64).max(1);
+        if start_frame + dur_frames > target_frames {
+            dur_frames = (target_frames - start_frame).max(1);
+        }
+        let mut candidate_id = format!("clp_vis_{}", &artifact.webm_sha256[..8]);
+        let mut n = 1u32;
+        while host
+            .session
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .any(|c| c.clip_id == candidate_id)
+        {
+            n += 1;
+            candidate_id = format!("clp_vis_{}_{n}", &artifact.webm_sha256[..8]);
+        }
+        let cmd = ManualCommand::InsertClip {
+            track_id: tid.clone(),
+            at_time: frames_t(start_frame, fps),
+            asset_id: asset_id.clone(),
+            src_range: montacut_ir::time::TimeRange {
+                start: frames_t(0, fps),
+                end: frames_t(dur_frames, fps),
+            },
+            new_clip_id: candidate_id.clone(),
+            role_hint: Some(overlay_role_hint()),
+            ripple_override: Some(false),
+        };
+        let outcome = host
+            .commit_manual(cmd)
+            .map_err(|e| (StatusCode::BAD_REQUEST, format!("visualizer InsertClip: {e}")))?;
+        let err = visualizer_outcome_error(outcome);
+        if !err.is_empty() {
+            return Err((StatusCode::BAD_REQUEST, format!("visualizer InsertClip: {err}")));
+        }
+        applied.push(format!("insert_clip:{candidate_id}"));
+        clip_id = Some(candidate_id);
+        track_id = Some(tid);
+        project_after = host.session.project().clone();
+        view_after = Some(host.session.view_state().clone());
+        hashes = host.session.four_state_hashes_cached().ok();
+        dirty = host.is_dirty();
+        can_undo = !host.session.undo_stack().is_empty();
+        can_redo = !host.session.redo_stack().is_empty();
+        pre_render_gate = Some(host.pre_render_status());
+        let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
+        state.compositor.decoders.register_project_assets_with_roots(
+            host.session.project(),
+            host.media_root.as_deref(),
+            &extra,
+        );
+        if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+            swap_audio_player_for_project(
+                &state.audio_player,
+                &state.audio_preview_source,
+                host.session.project(),
+                host.media_root.as_deref(),
+                &state.config.cache_dir,
+            );
+        }
+        schedule_audio_refresh(&state);
+    }
+
+    let multi_mouse = req
+        .multi_mouse
+        .as_ref()
+        .and_then(|value| build_plan(Some(value), Vec::new()));
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "source_asset_id": artifact.asset_id,
+        "new_asset_id": new_asset_id,
+        "clip_id": clip_id,
+        "track_id": track_id,
+        "rel_path": Path::new(&artifact.out_path)
+            .strip_prefix(media_root.as_deref().unwrap_or(Path::new("")))
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| artifact.out_path.clone()),
+        "out_path": artifact.out_path,
+        "webm_sha256": artifact.webm_sha256,
+        "webm_bytes": artifact.webm_bytes,
+        "width": artifact.width,
+        "height": artifact.height,
+        "fps": artifact.fps,
+        "frame_count": artifact.frame_count,
+        "duration_sec": artifact.duration_sec,
+        "timeline_start_frame": artifact.timeline_start_frame,
+        "audio_start_sec": artifact.audio_start_sec,
+        "style": artifact.style,
+        "bar_count": artifact.bar_count,
+        "options": artifact.options,
+        "algorithm": artifact.algorithm,
+        "bpm": artifact.analysis.bpm,
+        "beat_count": artifact.analysis.beat_count,
+        "shares": artifact.analysis.shares,
+        "analysis_ms": artifact.analysis_ms,
+        "render_ms": artifact.render_ms,
+        "encode_ms": artifact.encode_ms,
+        "total_ms": artifact.total_ms,
+        "applied": applied,
+        "recipe": req,
+        "project": project_after,
+        "view_state": view_after,
+        "hashes": hashes,
+        "dirty": dirty,
+        "can_undo": can_undo,
+        "can_redo": can_redo,
+        "pre_render_gate": pre_render_gate,
+        "multi_mouse": multi_mouse,
+    })))
 }
 
 async fn api_audio_preview_wav(

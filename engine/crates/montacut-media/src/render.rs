@@ -197,6 +197,29 @@ fn compile_scripts(
             input_paths.push(abs);
         }
     }
+    for seg in &plan.overlay_segments {
+        if !path_to_idx.contains_key(&seg.rel_path) {
+            let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
+            let idx = input_paths.len();
+            path_to_idx.insert(seg.rel_path.clone(), idx);
+            let info = probe_media_file(&abs)
+                .ok()
+                .and_then(|p| {
+                    p.video.map(|v| VideoSourceInfo {
+                        width: v.width,
+                        height: v.height,
+                        r_frame_rate: Some(v.r_frame_rate),
+                    })
+                })
+                .unwrap_or(VideoSourceInfo {
+                    width: plan.width,
+                    height: plan.height,
+                    r_frame_rate: None,
+                });
+            video_sources.insert(seg.rel_path.clone(), info);
+            input_paths.push(abs);
+        }
+    }
     for seg in &plan.audio_segments {
         if !path_to_idx.contains_key(&seg.rel_path) {
             let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
@@ -447,7 +470,11 @@ fn compile_scripts(
     let effect_overlays: Vec<crate::effect_render::ClipTextOverlay> = effect_plan
         .map(|ep| ep.text_overlays.clone())
         .unwrap_or_default();
-    let base_out_label = if plan.subtitle_segments.is_empty() && effect_overlays.is_empty() {
+    let has_alpha_overlays = !plan.overlay_segments.is_empty();
+    let base_out_label = if plan.subtitle_segments.is_empty()
+        && effect_overlays.is_empty()
+        && !has_alpha_overlays
+    {
         "[vout]"
     } else {
         "[vbase]"
@@ -497,12 +524,54 @@ fn compile_scripts(
         ));
     }
 
+    // Alpha overlay clips (generated transparent visualizer WebM): composite the
+    // full-frame RGBA stream over the base video for the clip's timeline range.
+    let mut alpha_base_label = "[vbase]".to_string();
+    if has_alpha_overlays {
+        let mut cur_label = "[vbase]".to_string();
+        let total_overlays = plan.overlay_segments.len();
+        for (i, seg) in plan.overlay_segments.iter().enumerate() {
+            let idx = path_to_idx[&seg.rel_path];
+            let ov_label = format!("[aov{i}]");
+            let end_inclusive = (seg.tl_end_frame - 1).max(seg.tl_start_frame);
+            let dur_frames = (seg.tl_end_frame - seg.tl_start_frame).max(1);
+            vlines.push(format!(
+                "[{idx}:v]trim=start_frame=0:end_frame={dur_frames},setpts=PTS-STARTPTS+{}*{}/{}/TB,scale=w={}:h={}:flags=bilinear,format=rgba{ov_label}",
+                seg.tl_start_frame.max(0),
+                plan.fps.den,
+                plan.fps.num,
+                plan.width,
+                plan.height,
+            ));
+            let next_label = if i + 1 == total_overlays {
+                "[vovl]".to_string()
+            } else {
+                format!("[vovl{i}]")
+            };
+            vlines.push(format!(
+                "{cur_label}{ov_label}overlay=0:0:enable='between(n,{},{})':eof_action=pass:format=auto{next_label}",
+                seg.tl_start_frame, end_inclusive
+            ));
+            cur_label = next_label;
+        }
+        let alpha_final_label = if plan.subtitle_segments.is_empty() && effect_overlays.is_empty() {
+            "[vout]".to_string()
+        } else {
+            "[vovlbase]".to_string()
+        };
+        vlines.push(format!(
+            "{cur_label}format=yuv420p,setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS{alpha_final_label}",
+            plan.total_frames
+        ));
+        alpha_base_label = alpha_final_label;
+    }
+
     // PNG overlays: subtitles first, then effect text/sticker overlays.
     // Input indices follow the media inputs + the WAV input (+1).
     let mut subtitle_overlays =
         Vec::with_capacity(plan.subtitle_segments.len() + effect_overlays.len());
     if !plan.subtitle_segments.is_empty() || !effect_overlays.is_empty() {
-        let mut cur_label = "[vbase]".to_string();
+        let mut cur_label = alpha_base_label.clone();
         let total_overlays = plan.subtitle_segments.len() + effect_overlays.len();
         let mut overlay_idx = 0usize;
         for sub in plan.subtitle_segments.iter() {
@@ -716,6 +785,13 @@ fn execute_render(
             montacut_ir::normalize_content_hash(&seg.source_sha256).to_string(),
         );
     }
+    for seg in &plan.overlay_segments {
+        let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
+        source_hashes.insert(
+            abs,
+            montacut_ir::normalize_content_hash(&seg.source_sha256).to_string(),
+        );
+    }
     for seg in &plan.audio_segments {
         let abs = resolve_safe_media_path(media_root, &seg.rel_path)?;
         source_hashes.insert(
@@ -758,6 +834,10 @@ fn execute_render(
         "file,pipe".into(),
     ];
     for p in &scripts.input_paths {
+        if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("webm")) {
+            wav_args.push("-c:v".into());
+            wav_args.push("libvpx-vp9".into());
+        }
         wav_args.push("-i".into());
         wav_args.push(p.to_string_lossy().into_owned());
     }
@@ -806,6 +886,10 @@ fn execute_render(
         "file,pipe".into(),
     ];
     for p in &scripts.input_paths {
+        if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("webm")) {
+            mp4_args.push("-c:v".into());
+            mp4_args.push("libvpx-vp9".into());
+        }
         mp4_args.push("-i".into());
         mp4_args.push(p.to_string_lossy().into_owned());
     }

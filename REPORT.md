@@ -1,3 +1,84 @@
+# 몬타컷 사운드 비주얼라이저(p63) 도입 보고서 (사장님 2026-12-24 08:31~08:35 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-visualizer` (브랜치 `feat/monta-visualizer` → `main` 병합·push)
+- 기준 main: `9e9453e` (`b70b7d8` 이후 최신 main, `git fetch origin` 확인)
+- 실행 바이너리: `/Volumes/montacut-vol/cargo-target/debug/montacut_desktop` SHA-256 `122928e783a8076d58a5ee12dabd829b2d47333bc2da98824a474c5f3f2a35d9`
+- 웹 빌드: `dist/web/index.html` SHA-256 `c8dd348b635546aebbdfe5e837ba409b956e957b961c92f977ab050a6f4dd825`
+- MV 원본 수정 없음(합성 640×360 3초 소재만 사용), 비밀·인증정보 탐색 0건.
+
+## 0. 기존 파이썬판 재분석 메모
+
+지시서의 맥1 경로 `/Volumes/MainStorage/01_Coding/04_Python/P1_FastSoundVisualizer`는 이 작업 환경에 마운트되어 있지 않아 원본 파일을 직접 열람하지 못했다. 지시서에 기재된 기능(FFT 분석, 주파수 밴드 진폭, 투명 배경 이퀄라이저 바 WebM 생성, GUI 바 개수·색상·피크 홀드)을 기준으로 삼고, 몬타컷 p62 공통 FFT 엔진 위에 원점 설계로 다시 구현했다.
+
+- 기존 방식(프레임마다 독립 FFT·3밴드 진폭·단일 바 스타일·실시간 GUI 중심)을 **공유 분석 캐시 + 로그 간격 스펙트럼 바 + 결정적 시퀀스 + 투명 알파 WebM + 타임라인/미리보기 합성**으로 확장했다.
+- 바 개수·색상·피크 홀드는 유지하고, 스타일 5종·반응 속도·감도·발광·투명도·위치/크기(마우스 드래그/리사이즈)를 추가했다.
+
+## 1. 엔진(FFT 분석·렌더링) 재설계
+
+- `src/modules/fft-analysis.mjs`: p62 계약(48kHz mono, 2048 FFT, 512 hop, periodic Hann, 윈도우 중심 타임스탬프, 20–250/250–4k/4k–16k 밴드)을 그대로 공유하는 `spectrumBars()` 추가. 30Hz~16kHz 로그 간격 밴드, -60~-3dB 정규화, `computeMagnitudes`·캐시 공유. `analyzeForVisualizer()`는 `getAnalysis` 캐시 객체를 재사용한다.
+- `src/modules/sound-visualizer.mjs`: 스타일 5종(`bars`, `mirror`, `waveform`, `radial`, `dots`), 반응 속도(0.1~4×) 기반 attack/release 스무딩, 피크 홀드(0~3000ms) + 감쇠, 비트 펄스(`detectBeats` 공유), 결정적 출력 fps 시퀀스, 캔버스 2D 렌더러 + 투명 배경 RGBA 래스터라이저, rect 이동/리사이즈, 설정 저장, AI/API 레시피.
+- `desktop/src/visualizer_host.rs`: 같은 p62 계약의 Rust FFT·로그 바·스무딩·피크 홀드·5종 래스터라이저, ffmpeg `libvpx-vp9` + `yuva420p` + `alpha_mode=1` 투명 WebM 인코딩. 비트/에너지는 `beat_host` 공유 분석을 사용한다.
+- 알파 합성: `desktop/src/decoder.rs`가 `video_overlay` 트랙의 알파 WebM을 `libvpx-vp9`로 RGBA 디코드해 프리뷰에 합성하고, `engine/crates/montacut-media/src/{recipe,render}.rs`가 `RenderPlan.overlay_segments`로 MP4 출력에도 합성한다. 알파 WebM 자산은 프록시(알파 소실) 대상에서 제외한다.
+
+## 2. 몬타컷 통합 (원점 설계)
+
+- **미리보기**: `ViewerPanel.svelte`에 투명 캔버스 오버레이. 마우스 드래그로 위치 이동, 4개 모서리 핸들로 크기 조절, `비주얼` 토글로 on/off. 실앱 검증에서 드래그로 `rect`가 `{x:0.14,y:0.62,w:0.72,h:0.26}` → `{x:0.209,y:0.470,w:0.72,h:0.26}`로, 리사이즈로 `w:0.7825, h:0.3768`로 바뀌는 것을 실제 CDP 마우스 이벤트로 확인했다.
+- **설정 패널**: `VisualizerPanel.svelte`(인스펙터 마커 탭) — 스타일 5버튼, 바 개수(8~128)·반응 속도·감도·발광·피크 홀드 시간 슬라이더, 주/보조/피크 색상, X/Y/너비/높이 슬라이더, 분석 요약, `투명 클립 생성 · 타임라인에 얹기` 버튼. 설정은 `localStorage`에 저장된다.
+- **타임라인**: `TimelineDom.svelte` 눈금자에 에너지 리본(최대 300버킷 다운샘플)과 비트 틱을 표시한다(검증: energy bar 90개·beat tick 6개).
+- **투명 클립 생성**: UI 버튼 또는 API가 `POST /api/visualizer/render`를 호출하면 640×360 30fps 90프레임 VP9 알파 WebM을 생성하고, 미디어로 가져와 `trk_visualizer`(video_overlay) 트랙에 `InsertClip`으로 배치한다(실행 취소 가능). 생성 클립이 재생 중이면 라이브 캔버스는 편집용 외곽선만 남긴다.
+- **AI 자율 편집**: `docs/SOUND-VISUALIZER.md`의 `montacut.sound-visualizer` 레시피 JSON으로 `POST /api/visualizer/render`(별칭 `/api/visualizer/recipe`)만 호출해 스타일·속도·색상·피크 홀드·위치/크기를 지정한 투명 클립을 만들 수 있다. `add_to_timeline:false`면 파일만 생성한다. `POST /api/visualizer/analyze`는 분석 요약을 반환한다.
+
+## 3. 적용 전후 스크린샷과 생성 시간
+
+- 스크린샷 (`evidence/monta-visualizer/`):
+  - 전: `before-01-editor-live-visualizer.png`(라이브 오버레이), `before-02-panel-controls.png`/`before-02b-panel-bottom.png`(설정 패널), `before-03-style-radial.png`(원형 스타일), `before-04-dragged.png`(마우스 이동), `before-05-resized.png`(마우스 크기 조절)
+  - 후: `after-01-clip-on-timeline.png`(투명 클립 생성·오버레이 트랙·미리보기 합성·타임라인 에너지 리본), `after-02-reopen.png`(저장·재개 유지)
+  - 스타일 5종: `styles-contact-sheet.png`
+  - 프리뷰/출력 실측: `run/frames/before-preview.png`, `run/frames/after-preview.png`, `run/frames/export-frame18.png`, `run/out/sw_bitexact_a.mp4`
+- 생성 시간(실측, 합성 3초 640×360 30fps):
+
+| 항목 | 실측 | 근거 |
+|---|---|---|
+| API 분석 `/api/visualizer/analyze` (48바) | **206.7ms** (디코드 32.3 + 분석 174.3) | `verify.json.timings.apiAnalyzeMs`, `evidence.analysis` |
+| API 렌더 `/api/visualizer/recipe` (radial 64바, 90f) | **total 1,168.1ms** (분석 215.5 · 시퀀스 0.46 · 인코딩 938.1), wall 1,172ms | `verify.json.timings.apiRender` |
+| UI 버튼 클립 생성 (bars 64바, 90f) | **1,144ms** (분석 213 · 렌더 0 · 인코딩 924) | `verify.json.evidence.uiRender.status` |
+| 로컬 MP4 출력(오버레이 합성 포함) | **1,822ms** | `verify.json.timings.exportMs` |
+| 생성 WebM | 640×360 VP9 `ALPHA_MODE=1`, 90f, 311,035 bytes, 투명 226,793px / 불투명 690px(샘플 프레임) | `verify.json.evidence.apiRender` |
+| 미리보기 합성 전후 차이 | 19,937px 변경(meanAbsDiff 25.682) | `verify.json.evidence.afterPreview` |
+| MP4 출력 프레임 차이 | 230,094px 변경(meanAbsDiff 45.334) | `verify.json.evidence.export` |
+| 저장→재개 | 클립 유지·state_hash 동일(`sha256:d0919796…`)·재개 프리뷰 해시 동일 | `verify.json.evidence.saveReopen` |
+
+## 4. 네온 디자인 판정
+
+- 네온 에이전트 CLI가 이 환경에 없어, 적용 전후 캡처 기반 체크리스트로 대리 판정했다(`evidence/monta-visualizer/neon-design-review.json`, **7/7 PASS**).
+- 판정 항목: D-01 투명 배경 자연 합성, D-02 이동/크기 조절 발견성·조작성, D-03 설정 패널 명확성, D-04 스타일 5종 구분, D-05 타임라인 비트·에너지 가독성, D-06 생성 클립·미리보기·재개 일관성, D-07 한국어 라벨·정보 밀도 일관성.
+- 대리 판정 중 발견해 수정한 디자인 결함: 스타일 버튼 라벨 줄바꿈(`이퀄라이저 바`→`이퀄라이저`), 렌더 상태 문구 잘림(줄바꿈 허용), 원형 스타일이 와이드 rect에서 과소 표시(타원형으로 확장).
+
+## 5. 검증·게이트
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 | `evidence/monta-visualizer/check.log` |
+| vitest `src` | **27 files / 176 passed / 0 failed** | `evidence/monta-visualizer/vitest.log` |
+| node tests (`tests/**/*.test.mjs`) | **6,942 passed / 0 failed** (신규 18건 포함) | `evidence/monta-visualizer/node-tests.log` |
+| Rust desktop lib+integration | **88 lib + 31 integration passed / 0 failed** | `evidence/monta-visualizer/desktop-tests.log` |
+| Rust protected baseline | **1 passed** (`desktop/Cargo.lock` 원상 유지, `--locked`) | `evidence/monta-visualizer/desktop-protected-test.log` |
+| media lib | **29 passed / 0 failed** | `evidence/monta-visualizer/media-lib-tests.log` |
+| media export(overlay 회귀) | **5 passed / 0 failed** (clip_disable·overlap·track_solo·audio_detach) | `evidence/monta-visualizer/media-export-tests.log` |
+| engine ir/core lib | **5 passed / 0 failed** | `evidence/monta-visualizer/engine-core-tests.log` |
+| 실앱 검증 | **12/12 PASS** | `evidence/monta-visualizer/verify.json`, `verify.log` |
+| 민감정보 스캔 | 변경 파일 0 hits | `evidence/monta-visualizer/sensitive-scan.txt` |
+
+- 재현: `node evidence/monta-visualizer/verify.mjs` (합성 640×360 3초 소재), `node evidence/monta-visualizer/styles-preview.mjs`
+- 참고: `desktop/Cargo.lock`은 cargo가 패키지 항목 순서만 재배열하므로 검증 후 원상 복구하고 `--locked`로 protected 테스트를 재확인했다.
+
+## 6. 남은 것
+
+- 맥1 `/Volumes/MainStorage/.../P1_FastSoundVisualizer` 원본과의 코드 수준 1:1 대조는 저장소 마운트 후 후속 확인이 필요하다.
+- 네온 에이전트 직접 판정(대리 체크리스트 아님)은 네온 세션에서 캡처 재검토로 확정한다.
+
+---
+
 # 몬타컷 아스트라55 화면비율 실앱 연결·p65 계약 복구 준비 보고서 (맥2, 2026-12-24)
 
 - 작업 위치: `~/cb-work/monta-astra55-aspect-p65/repo` (작업 브랜치 커밋, 원격 `main` push)

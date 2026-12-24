@@ -209,6 +209,7 @@ const namespaces = [
   'soundAlignOverlapTrack',
   'soundAlignPreviewRange',
   'soundAlignUndo',
+  'soundVisualizer',
   'sourceMonitorInoutInsert',
   'speedRamp',
   'splitPipLayout',
