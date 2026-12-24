@@ -1,0 +1,756 @@
+{
+  "generatedAt": "2026-12-24T02:22:26.953Z",
+  "label": "before",
+  "build": {
+    "binary": "~/cb-work/monta-drag-select/montacut_desktop",
+    "binarySha256": "c875aa16d9b2c5d7fc8b7272536fa528e2649a96ff5d156020e13a255b6e8d0a",
+    "distIndex": "../base-build/dist/web/index.html",
+    "distIndexSha256": "75cb5bc5f238c23384bb0b0ff0174b3e6c92fabf34242be513b51f07a4346411"
+  },
+  "steps": {
+    "initial": {
+      "rev": 0,
+      "selected_clip_ids": [],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 12,
+          "end": 142,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [],
+        "marqueeBox": null,
+        "statusBanner": "로드 완료 · 빈 프레임 (클립 없음)"
+      }
+    },
+    "geometry": {
+      "v1": {
+        "x": 0,
+        "y": 511.71875,
+        "w": 1480,
+        "h": 64,
+        "right": 1480,
+        "bottom": 575.71875
+      },
+      "v2": {
+        "x": 0,
+        "y": 575.71875,
+        "w": 1480,
+        "h": 64,
+        "right": 1480,
+        "bottom": 639.71875
+      },
+      "laneV1": {
+        "x": 190,
+        "y": 511.71875,
+        "w": 1290,
+        "h": 63,
+        "right": 1480,
+        "bottom": 574.71875
+      },
+      "laneV2": {
+        "x": 190,
+        "y": 575.71875,
+        "w": 1290,
+        "h": 63,
+        "right": 1480,
+        "bottom": 638.71875
+      },
+      "clipVideo": {
+        "x": 214,
+        "y": 515.71875,
+        "w": 260,
+        "h": 55,
+        "right": 474,
+        "bottom": 570.71875
+      }
+    },
+    "midDragUi": {
+      "selectedCountText": null,
+      "selectedCountData": null,
+      "selectedDomIds": [],
+      "marqueeBox": null,
+      "statusBanner": "로드 완료 · 빈 프레임 (클립 없음)"
+    },
+    "marqueeSelected": {
+      "rev": 0,
+      "selected_clip_ids": [],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 12,
+          "end": 142,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [],
+        "marqueeBox": null,
+        "statusBanner": "구간 선택 · F:0 → F:84 (84f · 3.50s)"
+      }
+    },
+    "shiftAdded": {
+      "rev": 0,
+      "selected_clip_ids": [],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 12,
+          "end": 142,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [],
+        "marqueeBox": null,
+        "statusBanner": "구간 선택 · F:100 → F:144 (44f · 1.83s)"
+      }
+    },
+    "emptyClickCleared": {
+      "rev": 0,
+      "selected_clip_ids": [],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 12,
+          "end": 142,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [],
+        "marqueeBox": null,
+        "statusBanner": "구간 선택 해제"
+      }
+    },
+    "beforeMove": {
+      "rev": 0,
+      "selected_clip_ids": [],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 12,
+          "end": 142,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [],
+        "marqueeBox": null,
+        "statusBanner": "구간 선택 · F:0 → F:84 (84f · 3.50s)"
+      }
+    },
+    "afterMove": {
+      "rev": 1,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "커밋 완료"
+      }
+    },
+    "vDisabled": {
+      "rev": 2,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": false
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "클립 1개 비활성화"
+      }
+    },
+    "vReenabled": {
+      "rev": 3,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "클립 1개 활성화"
+      }
+    },
+    "multiDeleted": {
+      "rev": 4,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [],
+        "marqueeBox": null,
+        "statusBanner": "커밋 완료"
+      }
+    },
+    "deleteUndone": {
+      "rev": 3,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "실행 취소"
+      }
+    },
+    "deleteRedone": {
+      "rev": 4,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [],
+        "marqueeBox": null,
+        "statusBanner": "다시 실행"
+      }
+    },
+    "restoredForDuplicate": {
+      "rev": 3,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "실행 취소"
+      }
+    },
+    "duplicated": {
+      "rev": 3,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "실행 취소"
+      }
+    },
+    "duplicateUndone": {
+      "rev": 2,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": false
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "실행 취소"
+      }
+    },
+    "duplicateRedone": {
+      "rev": 3,
+      "selected_clip_ids": [
+        "clp_video"
+      ],
+      "clips": {
+        "clp_video": {
+          "track_id": "trk_v1",
+          "start": 0,
+          "end": 130,
+          "enabled": true
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true
+        },
+        "clp_over_a": {
+          "track_id": "trk_v2",
+          "start": 24,
+          "end": 84,
+          "enabled": true
+        },
+        "clp_over_b": {
+          "track_id": "trk_v2",
+          "start": 84,
+          "end": 144,
+          "enabled": true
+        }
+      },
+      "ui": {
+        "selectedCountText": null,
+        "selectedCountData": null,
+        "selectedDomIds": [
+          "clp_video"
+        ],
+        "marqueeBox": null,
+        "statusBanner": "다시 실행"
+      }
+    },
+    "apiSelectionRecipe": {
+      "ok": true,
+      "selected_clip_ids": [
+        "clp_video",
+        "clp_over_a"
+      ],
+      "applied": [
+        "select:replaceclips:2"
+      ]
+    }
+  },
+  "checks": {
+    "marqueeBoxDrawn": false,
+    "marqueeSelectsTwoAcrossTracks": false,
+    "statusShowsSelectedCount": false,
+    "shiftDragAddsToSelection": false,
+    "emptyClickClearsSelection": true,
+    "multiMoveBothClipsBy12Frames": false,
+    "vKeyDisablesBothSelectedClips": false,
+    "vKeyReenablesBothSelectedClips": true,
+    "multiDeleteRemovesBothInOneStep": false,
+    "multiDeleteUndoRedoAtomic": false,
+    "multiDuplicateAddsTwoCopiesInOneStep": false,
+    "duplicateCopiesPreserveRelativeLayout": false,
+    "multiDuplicateUndoRedoAtomic": false,
+    "selectionRecipeApiSelectsTwo": true
+  }
+}

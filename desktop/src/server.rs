@@ -12,6 +12,7 @@ use crate::range_host::{
     RangeClipboardClip, RangeEditReq, RangeEditResult, RangeEffectAssignment, RangeExportInfo,
     execute_range_edit,
 };
+use crate::selection_host::{SelectionEditReq, execute_selection_edit};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_pcm,
@@ -1650,6 +1651,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/project/load_specimen", post(api_load_specimen))
         .route("/api/session/intent", post(api_session_intent))
         .route("/api/range/edit", post(api_range_edit))
+        .route("/api/selection/edit", post(api_selection_edit))
         .route("/api/session/preview_impact", post(api_preview_impact))
         .route("/api/session/edit", post(api_session_edit))
         .route("/api/session/keyboard", post(api_session_keyboard))
@@ -2229,6 +2231,64 @@ async fn api_range_edit(
         clipboard: res.clipboard,
         effect_recipes: res.effect_recipes,
         export_range: res.export_range,
+    }))
+}
+
+#[derive(Serialize)]
+struct SelectionEditHttpResp {
+    ok: bool,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+    applied: Vec<String>,
+    selected_clip_ids: Vec<String>,
+    new_clip_ids: Vec<String>,
+}
+
+async fn api_selection_edit(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<SelectionEditReq>,
+) -> Result<Json<SelectionEditHttpResp>, (StatusCode, String)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let res = execute_selection_edit(&mut host, &req)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+        swap_audio_player_for_project(
+            &state.audio_player,
+            &state.audio_preview_source,
+            host.session.project(),
+            host.media_root.as_deref(),
+            &state.config.cache_dir,
+        );
+        state.proxy_manager.on_settings_changed();
+        state.proxy_manager.wake();
+    }
+    schedule_audio_refresh(&state);
+    let hashes = host
+        .session
+        .four_state_hashes_cached()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(SelectionEditHttpResp {
+        ok: true,
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+        applied: res.applied,
+        selected_clip_ids: res.selected_clip_ids,
+        new_clip_ids: res.new_clip_ids,
     }))
 }
 

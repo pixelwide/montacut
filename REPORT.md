@@ -1,3 +1,73 @@
+# 몬타컷 클립 드래그 선택 보고서 (사장님 2026-12-24 07:46 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-drag-select/repo` (브랜치 `feat/monta-drag-select`)
+- 기준 main: `9ed9729` (`b70b7d8` 이후 최신 main, MV 원본 수정 없음·복사 소재만 사용)
+- 실행 바이너리: `~/cb-work/monta-drag-select/montacut_desktop` SHA-256 `c875aa16d9b2c5d7fc8b7272536fa528e2649a96ff5d156020e13a255b6e8d0a`
+- 웹 빌드: `dist/web/index.html` SHA-256 `c4b5c3d657d3e324dc0a68f1dace33a2cfe52411e0906d36709202097649a54e`
+- 증거: `evidence/drag-select/**` (전후 스크린샷·실측 JSON·재현 스크립트·프로젝트 사본)
+
+## 1. 구현 요구와 결과
+
+1. **빈 영역 드래그 선택 박스**
+   - 타임라인 트랙 빈 영역에서 드래그하면 `timeline-marquee-select.mjs`의 교차 판정으로 선택 박스가 그려지고, 박스에 닿은 클립을 여러 트랙 가로질러 한 번에 선택한다.
+   - 박스는 `data-testid="timeline-marquee-box"`로 렌더되며, 드래그 중 실시간 크기/위치가 갱신된다.
+2. **Shift 추가 선택·빈 곳 클릭 해제**
+   - Shift(또는 Ctrl/Meta) 드래그는 기존 선택에 합집합 추가, Alt 드래그는 차집합 제거.
+   - 빈 곳 클릭 시 선택을 비우고 해당 프레임으로 재생헤드를 이동한다.
+3. **다중 선택 일괄 편집 + Undo/Redo 1단위**
+   - **이동**: 선택된 클립을 하나라도 잡으면 그룹 전체가 같은 델타로 이동한다. `ManualCommand::MoveClips`가 한 리비전으로 커밋하며, 시퀀스 끝/연속 트랙에서 밀 공간이 없으면 자동 트랙으로 보존 이동한다.
+   - **삭제**: `RangeDelete`로 선택 클립 전부를 한 번에 삭제(갭 유지/리플).
+   - **V키 비활성화**: 기존 `SetClipEnabled`가 다중 선택 전체에 적용되고 한 리비전으로 커밋된다.
+   - **복제**: `ManualCommand::DuplicateClips` + `Cmd+D` / 컨텍스트 메뉴. 선택 클립 전부를 상대 배치 그대로 복제하고, 충돌 없는 오프셋을 자동 탐색하며 복제본을 선택 상태로 만든다.
+   - 각 동작은 단일 커밋/히스토리 프레임이라 Undo/Redo가 한 단위로 묶인다.
+4. **하단 상태 구간 선택 클립 수 표시**
+   - `EditorStatusBar.svelte`에 `data-testid="status-selected-count"` 배지(`N개 선택`)를 추가했다.
+5. **AI 자율 편집 API·레시피**
+   - 순수 모듈 `src/modules/monta-drag-select-edit.mjs`: `select` / `move` / `delete` / `toggle` / `duplicate` 레시피 정규화·검증·실행.
+   - `POST /api/selection/edit` (`desktop/src/selection_host.rs`): 동일 레시피를 받아 `SelectClips`, `MoveClips`, `RangeDelete`, `SetClipEnabled`, `DuplicateClips`로 실행하고 결과 프로젝트·선택 ID·복제 ID를 반환.
+   - UI 복제 동작도 `editSelection()` API를 통해 호출된다.
+6. **키맵/도움말**
+   - `ACT-32 선택 클립 복제` (`Cmd+D`)를 4개 프리셋(fcp/premiere/resolve/capcut)과 단축키 도움말에 추가했다.
+
+## 2. 전후 실측 (`evidence/drag-select/before.json` · `after.json`)
+
+검증 프로젝트는 `evidence/drag-select/project-main.json` (기존 MV/루나 프로젝트 사본에 `trk_v2` 오버레이 클립 2개를 추가한 사본이며 원본은 수정하지 않음).
+
+| 항목 | 전 (기준 main UI) | 후 (구현 UI) |
+|---|---|---|
+| 자동 체크 | 3/14 PASS | **14/14 PASS** |
+| 드래그 선택 박스 | 없음(구간 선택 밴드만) | 박스 `156×64px` 표시 |
+| 2트랙 가로지른 마퀴 선택 | 0클립 | `clp_video` + `clp_over_a` = **2개 선택** |
+| 상태바 선택 수 | 표시 없음 | **`2개 선택`** 배지 |
+| Shift 드래그 추가 | 미지원 | `clp_over_b` 추가 → **3개 선택** |
+| 빈 곳 클릭 | 선택 해제만 | 선택 해제 + 재생헤드 이동 |
+| 다중 이동 | 선택 클립 1개만 이동 | `clp_video` `[12,142)→[0,130)`, `clp_over_a` `[24,84)→[12,72)` (둘 다 −12f, 1커밋) |
+| V키 비활성화 | 1개만 | 선택 2개 모두 `enabled=false` → 다시 V로 2개 모두 활성화 |
+| 다중 삭제 | 1개만 | 선택 2개 동시 제거(5→3클립), Undo 1회로 둘 다 복원·Redo 1회로 둘 다 제거 |
+| 다중 복제 | 없음 | `clp_video_copy [132,262)` + `clp_over_a_copy [144,204)` 생성(5→7클립), 복제본 2개 선택, Undo/Redo 1단위 |
+| API 레시피 선택 | - | `POST /api/selection/edit` `select` → `[clp_video, clp_over_a]` 2개 |
+
+## 3. 전후 스크린샷 (`evidence/drag-select/`)
+
+- 전: `before-01-initial.png`, `before-02-marquee-dragging.png`, `before-03-marquee-selected.png`, `before-04-shift-added.png`, `before-05-empty-cleared.png`, `before-06-multi-moved.png`, `before-07-v-disabled.png`, `before-08-multi-deleted.png`, `before-09-delete-undone.png`, `before-10-duplicated.png`
+- 후: `after-01-initial.png`, `after-02-marquee-dragging.png`, `after-03-marquee-selected.png`, `after-04-shift-added.png`, `after-05-empty-cleared.png`, `after-06-multi-moved.png`, `after-07-v-disabled.png`, `after-08-multi-deleted.png`, `after-09-delete-undone.png`, `after-10-duplicated.png`
+- 재현: `node evidence/drag-select/verify.mjs after` (전 기준 UI 재현은 `MONTACUT_DIST_DIR=<기준 main dist/web> node evidence/drag-select/verify.mjs before`)
+
+## 4. 테스트·게이트
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | 0 errors, 기존 경고 10 |
+| `TMPDIR=/Volumes/montacut-vol/tmp npx vitest run src` | 26 files / 167 passed / 0 failed |
+| `node --test "tests/**/*.test.mjs"` | 6,701 passed / 0 failed (신규 `monta-drag-select-edit.test.mjs` 4건 포함) |
+| `MONTACUT_DESKTOP_BIN=~/cb-work/monta-drag-select/montacut_desktop npm run test:scripts` | 6,763 passed / 0 failed |
+| `npm run build:web` | 성공 |
+| `cd engine && cargo test --workspace --offline` | 197 passed / 0 failed (신규 `multi_selection_edit.rs` 4건 포함) |
+| `cd desktop && cargo test --locked --offline` | 74 passed / 0 failed (신규 `selection_host.rs` 2건 포함) |
+| 증거 스크립트 `node evidence/drag-select/verify.mjs after` | 14/14 PASS |
+
+- 민감정보 점검: 변경 diff·신규 파일에서 비밀번호/토큰/API 키/이메일/개인키 패턴 0건.
+
 # 몬타컷 Luna 화면 검수 약점 수정 보고서 (사장님 2026-12-24 지시)
 
 - 작업 위치: `~/cb-work/monta-luna-screen-fix` (브랜치 `fix/monta-luna-screen-fix`)

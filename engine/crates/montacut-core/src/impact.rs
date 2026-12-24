@@ -826,6 +826,78 @@ pub fn compute_manual_impact(
                 }
             }
         }
+        ManualCommand::MoveClips { moves } => {
+            for m in moves {
+                direct_clips.push(m.clip_id.clone());
+                if let Some(c) = before.timeline.clips.iter().find(|c| c.clip_id == m.clip_id) {
+                    let dest_track = m
+                        .target_track_id
+                        .clone()
+                        .unwrap_or_else(|| c.track_id.clone());
+                    tracks.insert(c.track_id.clone());
+                    tracks.insert(dest_track.clone());
+                    let dur = c.tl_range.duration()?;
+                    let new_end = m.new_start.add(&dur)?;
+                    if dest_track != c.track_id {
+                        affected_ranges.push((c.track_id.clone(), c.tl_range));
+                        affected_ranges.push((
+                            dest_track.clone(),
+                            TimeRange {
+                                start: m.new_start,
+                                end: new_end,
+                            },
+                        ));
+                    } else {
+                        let start = if m.new_start.cmp_time(&c.tl_range.start)? == Ordering::Less {
+                            m.new_start
+                        } else {
+                            c.tl_range.start
+                        };
+                        let end = if new_end.cmp_time(&c.tl_range.end)? == Ordering::Greater {
+                            new_end
+                        } else {
+                            c.tl_range.end
+                        };
+                        affected_ranges.push((c.track_id.clone(), TimeRange { start, end }));
+                    }
+                }
+            }
+        }
+        ManualCommand::DuplicateClips {
+            clip_ids,
+            offset_frames,
+        } => {
+            let sources: Vec<&Clip> = before
+                .timeline
+                .clips
+                .iter()
+                .filter(|c| clip_ids.contains(&c.clip_id))
+                .collect();
+            if !sources.is_empty() {
+                let mut min_f = i64::MAX;
+                let mut max_f = i64::MIN;
+                for c in &sources {
+                    let s_f = to_frame(&c.tl_range.start, fps)?;
+                    let e_f = to_frame(&c.tl_range.end, fps)?;
+                    min_f = min_f.min(s_f);
+                    max_f = max_f.max(e_f);
+                }
+                let offset = offset_frames.unwrap_or_else(|| (max_f - min_f).max(1)).max(1);
+                for c in sources {
+                    tracks.insert(c.track_id.clone());
+                    affected_ranges.push((c.track_id.clone(), c.tl_range));
+                    let s_f = to_frame(&c.tl_range.start, fps)? + offset;
+                    let e_f = to_frame(&c.tl_range.end, fps)? + offset;
+                    affected_ranges.push((
+                        c.track_id.clone(),
+                        TimeRange {
+                            start: frames_t(s_f, fps),
+                            end: frames_t(e_f, fps),
+                        },
+                    ));
+                }
+            }
+        }
         ManualCommand::ReplaceSameLength { target_clip_id, .. }
         | ManualCommand::DeleteClip {
             clip_id: target_clip_id,

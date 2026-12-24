@@ -16,6 +16,7 @@
     importMediaDialog,
     importMediaFiles,
     editRange,
+    editSelection,
     compareProjectSummaries,
     loadReviewPack,
     loadSpecimen,
@@ -969,6 +970,15 @@
     await executeAction('ACT-16');
   }
 
+  async function duplicateSelectedFromContext(clipIds?: string[]) {
+    if (!boot) return;
+    if (clipIds && clipIds.length > 0) {
+      const res = await sendViewIntent({ intent: { SelectClips: clipIds } });
+      if (res.view_state) boot = { ...boot, view_state: res.view_state };
+    }
+    await executeAction('ACT-32');
+  }
+
   async function handleUndo() {
     if (!boot) return;
     const resp = await commitUndo();
@@ -1453,6 +1463,15 @@
     );
   }
 
+  function selectedClipIdsForAction(): string[] {
+    if (!boot) return [];
+    const existing = new Set(boot.project.timeline.clips.map((c) => c.clip_id));
+    const selected = boot.view_state.selected_clip_ids.filter((id) => existing.has(id));
+    if (selected.length > 0) return selected;
+    const fallback = selectedOrFirstClip();
+    return fallback ? [fallback.clip_id] : [];
+  }
+
   async function executeAction(actionId: ActionId) {
     if (!boot) return;
     const fps = boot.project.timeline.sequence.fps;
@@ -1554,15 +1573,17 @@
         toolMode = 'razor';
         return;
       case 'ACT-17': {
-        const clp = selectedOrFirstClip();
-        if (!clp) return;
-        await runKeyboardIntent({ DeleteSelected: { clip_id: clp.clip_id, ripple: false } });
+        const ids = selectedClipIdsForAction();
+        if (ids.length === 0) return;
+        await runCommand({ RangeDelete: { clip_ids: ids, ripple: false } });
+        statusBanner = `클립 ${ids.length}개 삭제 (갭 유지)`;
         return;
       }
       case 'ACT-18': {
-        const clp = selectedOrFirstClip();
-        if (!clp) return;
-        await runKeyboardIntent({ DeleteSelected: { clip_id: clp.clip_id, ripple: true } });
+        const ids = selectedClipIdsForAction();
+        if (ids.length === 0) return;
+        await runCommand({ RangeDelete: { clip_ids: ids, ripple: true } });
+        statusBanner = `클립 ${ids.length}개 리플 삭제`;
         return;
       }
       case 'ACT-19':
@@ -1687,6 +1708,32 @@
         statusBanner = nextEnabled
           ? `클립 ${ids.length}개 활성화`
           : `클립 ${ids.length}개 비활성화`;
+        return;
+      }
+      case 'ACT-32': {
+        const ids = selectedClipIdsForAction();
+        if (ids.length === 0) return;
+        try {
+          const resp = await editSelection({
+            operations: [{ op: 'duplicate', clip_ids: ids }],
+            selected_clip_ids: ids,
+          });
+          boot = {
+            ...boot,
+            project: resp.project,
+            view_state: resp.view_state,
+            hashes: resp.hashes,
+            dirty: resp.dirty,
+            can_undo: resp.can_undo,
+            can_redo: resp.can_redo,
+            pre_render_gate: resp.pre_render_gate,
+          };
+          statusBanner = `클립 ${resp.new_clip_ids.length}개 복제`;
+          void presentAt(playheadFrame);
+          void refreshReviewStateSilently();
+        } catch (err) {
+          statusBanner = `클립 복제 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+        }
         return;
       }
       case 'AUX-PREVMARKER':
@@ -2395,6 +2442,7 @@
         onSplitAtPlayhead={() => void executeAction('ACT-11')}
         onDeleteRipple={() => void executeAction('ACT-18')}
         onReplaceSelected={(clipIds) => void replaceSelectedFromContext(clipIds)}
+        onDuplicateSelected={(clipIds) => void duplicateSelectedFromContext(clipIds)}
       />
     </main>
 

@@ -14,6 +14,7 @@ pub mod project_host;
 pub mod range_host;
 pub mod render_host;
 pub mod review_host;
+pub mod selection_host;
 pub mod server;
 pub mod sound_align;
 pub mod subtitle_raster;

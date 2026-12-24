@@ -76,6 +76,7 @@ const namespaces = [
   'cropTransform',
   'denoise',
   'detachAudio',
+  'dragSelectEdit',
   'effectFavoritesRecent',
   'effectStack',
   'effectStackPanel',
