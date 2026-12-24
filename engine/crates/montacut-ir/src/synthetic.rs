@@ -737,6 +737,7 @@ pub fn build_mv(spec: &SpecimenSpec, rev: i64) -> Project {
         },
         lock_table: locks,
         cumulative_protected_set: cps,
+        marker_layer: MarkerLayer::default(),
     }
 }
 
@@ -963,6 +964,7 @@ pub fn build_shorts(spec: &SpecimenSpec) -> Project {
         },
         lock_table: locks,
         cumulative_protected_set: cps,
+        marker_layer: MarkerLayer::default(),
     }
 }
 

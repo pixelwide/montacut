@@ -530,6 +530,52 @@ pub struct Markers {
     pub reversal_points: Vec<ReversalPoint>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UserMarkerKind {
+    Point,
+    Range,
+}
+
+/// One user-placed timeline marker. Separate from analysis markers
+/// (`TimelineState::markers`) and never part of render output.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UserMarker {
+    #[serde(rename = "marker_id")]
+    pub marker_id: Id,
+    pub kind: UserMarkerKind,
+    #[serde(with = "wire")]
+    pub start_frame: i64,
+    #[serde(with = "wire")]
+    pub end_frame: i64,
+    pub name: String,
+    pub color: String,
+    pub source: String,
+}
+
+/// User marker layer stored at `project.marker_layer`. Never rendered.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarkerLayer {
+    #[serde(with = "wire")]
+    pub schema_version: i64,
+    pub render_include: bool,
+    pub markers: Vec<UserMarker>,
+}
+
+impl Default for MarkerLayer {
+    fn default() -> Self {
+        MarkerLayer {
+            schema_version: USER_MARKER_SCHEMA_VERSION,
+            render_include: false,
+            markers: Vec::new(),
+        }
+    }
+}
+
+pub const USER_MARKER_SCHEMA_VERSION: i64 = 1;
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SegmentTag {
@@ -656,6 +702,9 @@ pub struct Project {
     pub timeline: TimelineState,
     pub lock_table: Vec<LockEntry>,
     pub cumulative_protected_set: CumulativeProtectedSet,
+    /// User-placed markers. Absent in older project JSON -> empty layer.
+    #[serde(default)]
+    pub marker_layer: MarkerLayer,
 }
 
 // ---------------------------------------------------------------- edit flow
