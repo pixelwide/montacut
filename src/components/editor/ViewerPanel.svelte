@@ -1,6 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { buildPreviewPngUrl } from '../../lib/editor/api';
+  import {
+    PREVIEW_SPLIT_DEFAULTS,
+    type PreviewSplitMode,
+    type PreviewSplitSettings,
+  } from '../../lib/editor/previewSplit';
   import { detectHostOs, previewBackendLabel, type HostOs } from '../../lib/editor/hostPlatform';
   import { formatBindingBadge } from '../../lib/editor/keymap';
   import { ACTION_CATALOG, type ActionId, type KeyBinding } from '../../lib/editor/keymapPresets';
@@ -41,6 +46,9 @@
     showSafeArea: boolean;
     showTimecode: boolean;
     showSubtitles: boolean;
+    previewSplit?: PreviewSplitSettings;
+    onTogglePreviewSplit?: (mode: PreviewSplitMode) => void;
+    onPreviewSplitRatioChange?: (ratio: number) => void;
     branchSlots: PreviewBranchSlot[];
     keymap?: Partial<Record<ActionId, KeyBinding | null>>;
     hostOs?: HostOs;
@@ -76,6 +84,7 @@
     showSafeArea,
     showTimecode,
     showSubtitles,
+    previewSplit = PREVIEW_SPLIT_DEFAULTS,
     branchSlots,
     keymap = {},
     hostOs: hostOsProp,
@@ -143,6 +152,7 @@
       maxWidth: 960,
       maxHeight: 540,
       revision: `${project.project_id}:${project.current_rev}`,
+      split: previewSplit,
     });
     return previewRetryAttempt > 0 ? `${base}&attempt=${previewRetryAttempt}` : base;
   });

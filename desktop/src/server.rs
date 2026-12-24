@@ -62,8 +62,8 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use montacut_core::command::{
-    CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, SessionViewIntent,
-    SessionViewState, TransportAction,
+    CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, PreviewSplitMode, PreviewSplitState,
+    SessionViewIntent, SessionViewState, TransportAction,
 };
 use montacut_core::history::FourStateHashes;
 use montacut_core::impact::ImpactPlan;
@@ -1216,6 +1216,10 @@ pub struct ServerState {
     pub show_safe_area: AtomicBool,
     pub show_timecode: AtomicBool,
     pub show_subtitles: AtomicBool,
+    /// 미리보기 전/후 비교 분할 (미리보기 전용 · MP4 출력과 무관).
+    pub preview_split_mode: Mutex<PreviewSplitMode>,
+    /// 분할선 비율 0..1 (bits). `preview_split_mode`가 off면 무시된다.
+    pub preview_split_ratio_bits: AtomicU64,
     pub playback_rate_bits: AtomicU64,
     pub event_proxy: EventLoopProxy<HostEvent>,
     pub latest_intent_epoch: AtomicU64,
@@ -1445,6 +1449,29 @@ impl ServerState {
         normalized
     }
 
+    /// 현재 미리보기 비교 분할 상태(방향 + 비율).
+    pub fn current_preview_split(&self) -> PreviewSplitState {
+        let mode = self
+            .preview_split_mode
+            .lock()
+            .map(|g| *g)
+            .unwrap_or(PreviewSplitMode::Off);
+        let ratio = f64::from_bits(self.preview_split_ratio_bits.load(Ordering::Acquire)) as f32;
+        PreviewSplitState::normalized(mode, ratio)
+    }
+
+    /// 미리보기 비교 분할 상태를 바꾸고 정규화된 값을 돌려준다.
+    pub fn apply_preview_split(&self, mode: PreviewSplitMode, ratio: Option<f32>) -> PreviewSplitState {
+        let ratio = ratio.unwrap_or_else(|| self.current_preview_split().ratio);
+        let next = PreviewSplitState::normalized(mode, ratio);
+        if let Ok(mut g) = self.preview_split_mode.lock() {
+            *g = next.mode;
+        }
+        self.preview_split_ratio_bits
+            .store((next.ratio as f64).to_bits(), Ordering::Release);
+        next
+    }
+
     /// Keeps the last few frames rendered by the playback thread so the
     /// app-integrated PNG preview can reuse them instead of decoding and
     /// compositing every playback frame a second time.
@@ -1575,6 +1602,10 @@ impl ServerState {
             show_safe_area: AtomicBool::new(true),
             show_timecode: AtomicBool::new(true),
             show_subtitles: AtomicBool::new(true),
+            preview_split_mode: Mutex::new(PreviewSplitMode::Off),
+            preview_split_ratio_bits: AtomicU64::new(
+                (montacut_core::command::PREVIEW_SPLIT_RATIO_DEFAULT as f64).to_bits(),
+            ),
             playback_rate_bits: AtomicU64::new(1.0_f64.to_bits()),
             event_proxy,
             latest_intent_epoch: AtomicU64::new(0),
@@ -1712,6 +1743,10 @@ pub fn router(state: Arc<ServerState>) -> Router {
             post(api_detached_present_frame),
         )
         .route("/api/preview/frame.png", get(api_preview_frame_png))
+        .route(
+            "/api/preview/split",
+            get(api_preview_split_state).post(api_preview_split_set),
+        )
         .route("/api/detached/playback", post(api_detached_playback))
         .route(
             "/api/detached/playback_status",
@@ -4597,6 +4632,7 @@ async fn api_detached_present_frame(
         show_timecode: state.show_timecode.load(Ordering::Acquire),
         show_subtitles: state.show_subtitles.load(Ordering::Acquire),
         active_branch_badge: branch_badge.as_deref(),
+        effects_bypass: false,
     };
     let (img, decode_ms, cache_hit) = state
         .compositor
@@ -4654,6 +4690,10 @@ struct PreviewPngQuery {
     sel: Option<String>,
     max_width: Option<u32>,
     max_height: Option<u32>,
+    /// 미리보기 전/후 비교 분할 방향 (`off`/`left_right`/`top_bottom`).
+    split_mode: Option<String>,
+    /// 분할선 비율 0..1.
+    split_ratio: Option<f32>,
 }
 
 /// Fits the preview PNG into an optional display-sized box while preserving the
@@ -4798,6 +4838,7 @@ async fn api_preview_frame_png(
         show_timecode: q.show_timecode.unwrap_or_else(|| state.show_timecode.load(Ordering::Acquire)),
         show_subtitles: q.show_subtitles.unwrap_or_else(|| state.show_subtitles.load(Ordering::Acquire)),
         active_branch_badge: branch_badge.as_deref(),
+        effects_bypass: false,
     };
     let cache_key = PlaybackFrameKey {
         timeline_frame: q.timeline_frame,
@@ -4823,7 +4864,35 @@ async fn api_preview_frame_png(
         }
     };
     let (dst_w, dst_h) = fit_preview_png_dims(img.width, img.height, q.max_width, q.max_height);
-    let png_bytes = if let Some((pw, ph, bytes)) = cached_png
+    // 미리보기 전/후 비교 분할: 분할이 켜진 미리보기 요청에서만 같은 프레임을
+    // "효과 적용 전" 기준으로 한 번 더 렌더해 한 장의 PNG로 합친다.
+    // MP4 출력(`/api/render/local`)은 이 경로를 지나지 않는다.
+    let split_state = match q.split_mode.as_deref() {
+        Some(m) => {
+            let stored_ratio =
+                f64::from_bits(state.preview_split_ratio_bits.load(Ordering::Acquire)) as f32;
+            crate::preview_split::parse_split_query(Some(m), Some(q.split_ratio.unwrap_or(stored_ratio)))
+        }
+        None => state.current_preview_split(),
+    };
+    let png_bytes = if split_state.mode.is_active() {
+        let before_flags = PreviewRenderFlags {
+            effects_bypass: true,
+            ..flags
+        };
+        let before_img = match state
+            .compositor
+            .render_timeline_frame(&proj, q.timeline_frame, before_flags)
+        {
+            Ok((img, _ms, _hit)) => img,
+            Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        };
+        let composed = crate::preview_split::compose_split_frame(&before_img, &img, split_state);
+        match render_preview_png(&composed, q.max_width, q.max_height) {
+            Ok((_, _, bytes)) => bytes,
+            Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        }
+    } else if let Some((pw, ph, bytes)) = cached_png
         && (pw, ph) == (dst_w, dst_h)
     {
         bytes.as_ref().clone()
@@ -5055,6 +5124,7 @@ async fn api_detached_playback(
             show_timecode: st.show_timecode.load(Ordering::Acquire),
             show_subtitles: st.show_subtitles.load(Ordering::Acquire),
             active_branch_badge: branch_badge.as_deref(),
+            effects_bypass: false,
         };
         let initial_render_t0 = Instant::now();
         let mut prepared = match st
@@ -5129,6 +5199,7 @@ async fn api_detached_playback(
                         show_timecode: st.show_timecode.load(Ordering::Acquire),
                         show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                         active_branch_badge: branch_badge.as_deref(),
+                        effects_bypass: false,
                     };
                     let render_t0 = Instant::now();
                     prepared = match st
@@ -5165,6 +5236,7 @@ async fn api_detached_playback(
                     show_timecode: st.show_timecode.load(Ordering::Acquire),
                     show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                     active_branch_badge: branch_badge.as_deref(),
+                    effects_bypass: false,
                 };
                 let la_t0 = Instant::now();
                 match st
@@ -5193,6 +5265,7 @@ async fn api_detached_playback(
                         show_timecode: st.show_timecode.load(Ordering::Acquire),
                         show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                         active_branch_badge: branch_badge.as_deref(),
+                        effects_bypass: false,
                     };
                     let fb_t0 = Instant::now();
                     let v = match st
@@ -5371,6 +5444,91 @@ async fn api_preview_surface(
     }
     .to_string();
     dispatch_host_window_action(&state, action, None, None).await
+}
+
+/// 미리보기 전/후 비교 분할 상태 응답 (미리보기 전용).
+#[derive(Serialize)]
+struct PreviewSplitResp {
+    ok: bool,
+    split_mode: String,
+    split_ratio: f32,
+    /// 분할은 미리보기 렌더에만 적용되고 MP4 출력에는 반영되지 않는다.
+    preview_only: bool,
+}
+
+#[derive(Deserialize)]
+struct PreviewSplitReq {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    split_mode: Option<String>,
+    #[serde(default)]
+    ratio: Option<f32>,
+    #[serde(default)]
+    split_ratio: Option<f32>,
+    /// `false`를 보내면 방향과 무관하게 분할을 끈다 (UI 토글 편의).
+    #[serde(default)]
+    enabled: Option<bool>,
+}
+
+fn preview_split_resp(state: PreviewSplitState) -> PreviewSplitResp {
+    PreviewSplitResp {
+        ok: true,
+        split_mode: state.mode.as_str().to_string(),
+        split_ratio: state.ratio,
+        preview_only: true,
+    }
+}
+
+async fn api_preview_split_state(
+    State(state): State<Arc<ServerState>>,
+) -> Json<PreviewSplitResp> {
+    Json(preview_split_resp(state.current_preview_split()))
+}
+
+/// 미리보기 비교 분할 모드를 설정한다. AI 레시피·자동화에서 그대로 호출 가능하다.
+/// `mode`: `off` | `left_right` | `top_bottom`, `ratio`: 0.05..0.95.
+async fn api_preview_split_set(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<PreviewSplitReq>,
+) -> Result<Json<PreviewSplitResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let current = state.current_preview_split();
+    let raw_mode = req.mode.or(req.split_mode);
+    let raw_ratio = req.ratio.or(req.split_ratio);
+    // 요청에 없는 필드는 현재 값을 유지한다. 예: `{mode:"left_right"}`만 보내면
+    // 이미 조절해 둔 분할선 비율을 그대로 둔다.
+    let parsed_mode = raw_mode.as_deref().map(PreviewSplitMode::parse);
+    let mode = match (parsed_mode, req.enabled) {
+        (_, Some(false)) => PreviewSplitMode::Off,
+        (Some(m), Some(true)) => {
+            if m.is_active() {
+                m
+            } else {
+                // `enabled: true` + `mode: "off"` → 현재 방향 유지, 꺼져 있으면 좌우 기본값.
+                if current.mode.is_active() {
+                    current.mode
+                } else {
+                    PreviewSplitMode::LeftRight
+                }
+            }
+        }
+        (Some(m), None) => m,
+        (None, Some(true)) => {
+            if current.mode.is_active() {
+                current.mode
+            } else {
+                PreviewSplitMode::LeftRight
+            }
+        }
+        (None, None) => current.mode,
+    };
+    // SessionViewIntent로도 같은 값을 남겨 세션 뷰 상태와 동기화한다.
+    let next = state.apply_preview_split(mode, raw_ratio);
+    if let Ok(mut host) = state.host.lock() {
+        let _ = host.apply_view_intent(SessionViewIntent::SetPreviewSplit(next));
+    }
+    Ok(Json(preview_split_resp(next)))
 }
 
 #[derive(Deserialize)]
@@ -5733,6 +5891,7 @@ async fn api_u07_capture_detached_png(
                     show_timecode: state.show_timecode.load(Ordering::Acquire),
                     show_subtitles: state.show_subtitles.load(Ordering::Acquire),
                     active_branch_badge: branch_badge.as_deref(),
+                    effects_bypass: false,
                 };
                 state
                     .compositor
@@ -5765,6 +5924,7 @@ async fn api_u07_capture_detached_png(
                 show_timecode: state.show_timecode.load(Ordering::Acquire),
                 show_subtitles: state.show_subtitles.load(Ordering::Acquire),
                 active_branch_badge: branch_badge.as_deref(),
+                effects_bypass: false,
             };
             let (ref_img, _, _) = state
                 .compositor

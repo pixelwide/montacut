@@ -5,7 +5,7 @@
 use crate::command::{CommandOutcome, CoreError, ManualCommand, UndoRedoOutcome};
 use crate::history::{
     FourStateHashes, PersistedEntryKind, PersistedLogEntry, SessionStateSnapshot,
-    four_state_hashes, session_snapshot_hash,
+    four_state_hashes, normalize_canonical_numbers, session_snapshot_hash,
 };
 use crate::migrate::{
     MigrateError, check_ir_schema_version, migrate_session_snapshot_fields_0_2_0,
@@ -921,7 +921,8 @@ impl ProjectStore {
         };
         snap_file.payload_sha256 = compute_snapshot_payload_sha256(&snap_file)?;
 
-        let val = to_value(&snap_file).map_err(CoreError::from)?;
+        let mut val = to_value(&snap_file).map_err(CoreError::from)?;
+        normalize_canonical_numbers(&mut val);
         let json_text = canonical_text(&val).map_err(CoreError::from)?;
         let snap_bytes = json_text.as_bytes();
         let snapshot_sha256 = format!("sha256:{}", sha256_hex(snap_bytes));
@@ -1024,6 +1025,7 @@ fn compute_snapshot_payload_sha256(snap: &GenerationSnapshotFile) -> Result<Stri
     if let Value::Object(ref mut m) = val {
         m.remove("payload_sha256");
     }
+    normalize_canonical_numbers(&mut val);
     let txt = canonical_text(&val)?;
     Ok(format!("sha256:{}", sha256_hex(txt.as_bytes())))
 }
@@ -1184,6 +1186,7 @@ fn load_and_verify_snapshot(
         if let Value::Object(ref mut m) = check_val {
             m.remove("payload_sha256");
         }
+        normalize_canonical_numbers(&mut check_val);
         let canon = canonical_text(&check_val).map_err(CoreError::from)?;
         let actual_payload_sha = format!("sha256:{}", sha256_hex(canon.as_bytes()));
         if actual_payload_sha != declared_payload_sha {

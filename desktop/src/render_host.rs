@@ -1742,6 +1742,7 @@ pub fn compare_preview_vs_output_cuts(
         show_timecode: false,
         show_subtitles: project.timeline.sequence.kind == SequenceKind::Shorts,
         active_branch_badge: None,
+        effects_bypass: false,
     };
 
     let seq_fps = project.timeline.sequence.fps;

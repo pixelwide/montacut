@@ -83,6 +83,14 @@
   import { friendlyConflictMessage, type AlignPlan } from '../../lib/editor/audioAlign';
   import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
   import {
+    PREVIEW_SPLIT_DEFAULTS,
+    normalizePreviewSplit,
+    previewSplitSummary,
+    togglePreviewSplitMode,
+    type PreviewSplitMode,
+    type PreviewSplitSettings,
+  } from '../../lib/editor/previewSplit';
+  import {
     formatRangeLabel,
     rangeFromViewState,
     rangeToJson,
@@ -169,6 +177,49 @@
   let showSafeArea = $state(false);
   let showTimecode = $state(false);
   let showSubtitles = $state(false);
+  // 미리보기 전/후 비교 분할 (미리보기 전용 · MP4 출력과 무관).
+  let previewSplit = $state<PreviewSplitSettings>({ ...PREVIEW_SPLIT_DEFAULTS });
+
+  const PREVIEW_SPLIT_STORAGE_KEY = 'montacut-preview-split';
+
+  function loadPreviewSplit(): PreviewSplitSettings {
+    try {
+      const raw = localStorage.getItem(PREVIEW_SPLIT_STORAGE_KEY);
+      if (!raw) return { ...PREVIEW_SPLIT_DEFAULTS };
+      return normalizePreviewSplit(JSON.parse(raw));
+    } catch {
+      // storage unavailable or corrupt payload: fall back to the default (off).
+      return { ...PREVIEW_SPLIT_DEFAULTS };
+    }
+  }
+
+  function persistPreviewSplit(split: PreviewSplitSettings) {
+    try {
+      localStorage.setItem(PREVIEW_SPLIT_STORAGE_KEY, JSON.stringify(split));
+    } catch {
+      // storage unavailable: the in-memory split still drives the preview.
+    }
+  }
+
+  /** 분할 모드/비율 변경을 한 곳으로 모은다 (아이콘 토글 · 단축키 · 분할선 드래그 공용). */
+  function applyPreviewSplit(next: Partial<PreviewSplitSettings>, announce = false) {
+    previewSplit = normalizePreviewSplit({ ...previewSplit, ...next });
+    persistPreviewSplit(previewSplit);
+    if (announce) statusBanner = `미리보기 ${previewSplitSummary(previewSplit)}`;
+    void presentAt(playheadFrame);
+  }
+
+  function togglePreviewSplit(nextMode: PreviewSplitMode = 'left_right') {
+    applyPreviewSplit({ mode: togglePreviewSplitMode(previewSplit.mode, nextMode) }, true);
+  }
+
+  function setPreviewSplitMode(nextMode: PreviewSplitMode) {
+    applyPreviewSplit({ mode: nextMode }, true);
+  }
+
+  function setPreviewSplitRatio(ratio: number) {
+    applyPreviewSplit({ ratio }, false);
+  }
   let toolMode = $state<ToolMode>('select');
   let pxPerSec = $state(48);
   let scrollPx = $state(0);
@@ -924,6 +975,7 @@
 
   onMount(async () => {
     window.addEventListener('montacut:external-drop', nativeExternalDropListener);
+    previewSplit = loadPreviewSplit();
     void refreshProxyStatus();
     proxyPollTimer = setInterval(() => { void refreshProxyStatus(); }, 1500);
     let loadedBoot: BootstrapResp | null = null;
@@ -2386,6 +2438,25 @@
       return;
     }
 
+    // 미리보기 전/후 분할 토글: Shift+\ (백슬래시) — 미리보기 전용 단축키.
+    // 키맵 ActionId를 건드리지 않도록 여기서 직접 처리한다.
+    if (
+      boot &&
+      ev.code === 'Backslash' &&
+      ev.shiftKey &&
+      !ev.metaKey &&
+      !ev.ctrlKey &&
+      !ev.altKey &&
+      !ev.isComposing &&
+      !(ev.target instanceof HTMLInputElement) &&
+      !(ev.target instanceof HTMLTextAreaElement) &&
+      !(ev.target instanceof HTMLSelectElement)
+    ) {
+      ev.preventDefault();
+      togglePreviewSplit();
+      return;
+    }
+
     const action = matchAction(ev, effectiveKeymap, hostOs);
     if (!action) return;
     ev.preventDefault();
@@ -2822,6 +2893,9 @@
           {showSafeArea}
           {showTimecode}
           {showSubtitles}
+          {previewSplit}
+          onTogglePreviewSplit={(mode: PreviewSplitMode) => togglePreviewSplit(mode)}
+          onPreviewSplitRatioChange={(ratio: number) => setPreviewSplitRatio(ratio)}
           branchSlots={boot.branch_slots}
           keymap={effectiveKeymap}
           {hostOs}

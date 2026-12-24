@@ -4,7 +4,8 @@
 use crate::apply::{ApplySimOutcome, apply_bundles_on_clone};
 use crate::command::{
     CommandOutcome, CoreError, KeyboardIntent, ManualCommand, PendingReason, PlaybackDirection,
-    PointerIntent, SessionViewIntent, SessionViewState, TransportAction, UndoRedoOutcome,
+    PointerIntent, PreviewSplitMode, PreviewSplitState, SessionViewIntent, SessionViewState,
+    TransportAction, UndoRedoOutcome,
     empty_detail, make_diagnostic, normalize_keyboard, normalize_pointer,
 };
 use crate::diff::DiffEngine;
@@ -326,6 +327,29 @@ impl Session {
         self.view.preview_branch_id = branch_id;
     }
 
+    /// Non-revising preview-compare split update (preview-only: no hash/rev/audit impact).
+    pub fn set_preview_split(&mut self, split: PreviewSplitState) {
+        self.view.preview_split = PreviewSplitState::normalized(split.mode, split.ratio);
+    }
+
+    /// Sets the preview-compare split mode, keeping the clamped default ratio.
+    pub fn set_preview_split_mode(&mut self, mode: PreviewSplitMode) {
+        self.view.preview_split = PreviewSplitState::normalized(
+            mode,
+            self.view.preview_split.ratio,
+        );
+    }
+
+    /// Applies a split recipe string (`"left_right:0.35"`, `"tb"`, `"off"`).
+    pub fn apply_preview_split_recipe(&mut self, recipe: &str) {
+        self.view.preview_split = PreviewSplitState::from_recipe(recipe);
+    }
+
+    /// Current preview-compare split state (preview-only, never hashed).
+    pub fn preview_split(&self) -> PreviewSplitState {
+        self.view.preview_split
+    }
+
     /// Non-revising draft bundle decision update in `CandidateStore` (`state_hash` & `current_rev` unchanged).
     pub fn set_bundle_decision(
         &mut self,
@@ -466,6 +490,9 @@ impl Session {
             }
             SessionViewIntent::SetTimelineFocus(f) => {
                 self.view.timeline_focus = f;
+            }
+            SessionViewIntent::SetPreviewSplit(split) => {
+                self.view.preview_split = PreviewSplitState::normalized(split.mode, split.ratio);
             }
         }
         Ok(())

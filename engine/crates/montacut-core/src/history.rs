@@ -150,9 +150,35 @@ pub fn four_state_hashes(p: &Project) -> Result<FourStateHashes, CoreError> {
     four_state_hashes_reusing(p, None, None)
 }
 
+/// IR canonical JSON accepts integers only. Snapshot view state may carry a fractional
+/// preview-split ratio, so canonicalize finite fractions as decimal strings (the same
+/// wire form manual effect params use). Non-view snapshot numbers stay integers.
+pub fn normalize_canonical_numbers(value: &mut Value) {
+    match value {
+        Value::Number(n) => {
+            if n.as_i64().is_none() && n.as_u64().is_none() {
+                if let Some(f) = n.as_f64() {
+                    if f.is_finite() {
+                        let text = if f.fract() == 0.0 && f >= i64::MIN as f64 && f <= i64::MAX as f64 {
+                            (f as i64).to_string()
+                        } else {
+                            format!("{f}")
+                        };
+                        *value = Value::String(text);
+                    }
+                }
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(normalize_canonical_numbers),
+        Value::Object(map) => map.values_mut().for_each(normalize_canonical_numbers),
+        _ => {}
+    }
+}
+
 /// Computes exact canonical SHA-256 over a `SessionStateSnapshot` (preserving stack order).
 pub fn session_snapshot_hash(snap: &SessionStateSnapshot) -> Result<String, CoreError> {
-    let val = to_value(snap)?;
+    let mut val = to_value(snap)?;
+    normalize_canonical_numbers(&mut val);
     let txt = canonical_text(&val)?;
     let digest = Sha256::digest(txt.as_bytes());
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();

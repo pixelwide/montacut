@@ -23,9 +23,9 @@ pub mod store;
 pub use apply::{ApplySimOutcome, apply_bundles_on_clone};
 pub use command::{
     ClipEdge, ClipMoveSpec, CommandOutcome, CoreError, DragPreview, KeyboardIntent, ManualCommand, PendingReason,
-    PlaybackDirection, PointerIntent, SessionViewIntent, SessionViewState, SnapTarget,
-    TransportAction, UndoRedoOutcome, normalize_keyboard, normalize_pointer,
-    project_pointer_to_frame, snap_pointer_time,
+    PlaybackDirection, PointerIntent, PreviewSplitMode, PreviewSplitState, SessionViewIntent,
+    SessionViewState, SnapTarget, TransportAction, UndoRedoOutcome, normalize_keyboard,
+    normalize_pointer, project_pointer_to_frame, snap_pointer_time,
 };
 pub use diff::{
     DiffEngine, DiffError, PreservedSplitCheck, check_preserved_by_split, diff_projects,

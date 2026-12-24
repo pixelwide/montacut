@@ -104,9 +104,201 @@ pub struct SessionViewState {
     pub preview_branch_id: Option<Id>,
     pub drag_preview: Option<DragPreview>,
     pub timeline_focus: bool,
+    /// 미리보기 전/후 비교 분할. 미리보기 전용이며 project/state 해시에는 반영되지 않는다.
+    #[serde(default)]
+    pub preview_split: PreviewSplitState,
+}
+
+/// 미리보기 비교 분할 방향. `off`는 분할 없음.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PreviewSplitMode {
+    #[default]
+    Off,
+    LeftRight,
+    TopBottom,
+}
+
+impl PreviewSplitMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PreviewSplitMode::Off => "off",
+            PreviewSplitMode::LeftRight => "left_right",
+            PreviewSplitMode::TopBottom => "top_bottom",
+        }
+    }
+
+    pub fn parse(raw: &str) -> PreviewSplitMode {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "left_right" | "lr" | "vertical" | "vertical_divider" | "side" | "side_by_side" => {
+                PreviewSplitMode::LeftRight
+            }
+            "top_bottom" | "tb" | "horizontal" | "horizontal_divider" | "stacked" => {
+                PreviewSplitMode::TopBottom
+            }
+            _ => PreviewSplitMode::Off,
+        }
+    }
+
+    pub fn is_active(self) -> bool {
+        !matches!(self, PreviewSplitMode::Off)
+    }
+}
+
+pub const PREVIEW_SPLIT_RATIO_MIN: f32 = 0.05;
+pub const PREVIEW_SPLIT_RATIO_MAX: f32 = 0.95;
+pub const PREVIEW_SPLIT_RATIO_DEFAULT: f32 = 0.5;
+
+/// 미리보기 비교 분할 상태 (분할 방향 + 분할선 비율).
+fn default_preview_split_ratio() -> f32 {
+    PREVIEW_SPLIT_RATIO_DEFAULT
+}
+
+fn deserialize_preview_split_ratio<'de, D>(deserializer: D) -> Result<f32, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum RatioValue {
+        Number(f64),
+        Text(String),
+    }
+    match RatioValue::deserialize(deserializer)? {
+        RatioValue::Number(v) => Ok(v as f32),
+        RatioValue::Text(s) => s.parse::<f32>().map_err(serde::de::Error::custom),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PreviewSplitState {
+    pub mode: PreviewSplitMode,
+    #[serde(
+        default = "default_preview_split_ratio",
+        deserialize_with = "deserialize_preview_split_ratio"
+    )]
+    pub ratio: f32,
+}
+
+impl Default for PreviewSplitState {
+    fn default() -> Self {
+        Self {
+            mode: PreviewSplitMode::Off,
+            ratio: PREVIEW_SPLIT_RATIO_DEFAULT,
+        }
+    }
+}
+
+// `ratio` is an f32, so derive(PartialEq) cannot also derive Eq. SessionViewState keeps
+// its Eq bound and PreviewSplitState values are always normalized to finite ratios.
+impl Eq for PreviewSplitState {}
+
+impl PreviewSplitState {
+    pub fn clamp_ratio(ratio: f32) -> f32 {
+        if !ratio.is_finite() {
+            return PREVIEW_SPLIT_RATIO_DEFAULT;
+        }
+        ratio.clamp(PREVIEW_SPLIT_RATIO_MIN, PREVIEW_SPLIT_RATIO_MAX)
+    }
+
+    pub fn normalized(mode: PreviewSplitMode, ratio: f32) -> Self {
+        Self {
+            mode,
+            ratio: Self::clamp_ratio(ratio),
+        }
+    }
+
+    /// 분할이 켜져 있을 때만 픽셀 경계를 돌려준다 (가로 위치 또는 세로 위치).
+    pub fn split_pixel(&self, width: u32, height: u32) -> Option<u32> {
+        if !self.mode.is_active() {
+            return None;
+        }
+        Some(match self.mode {
+            PreviewSplitMode::LeftRight => {
+                ((width as f32) * self.ratio).round().clamp(0.0, width as f32) as u32
+            }
+            PreviewSplitMode::TopBottom => {
+                ((height as f32) * self.ratio).round().clamp(0.0, height as f32) as u32
+            }
+            PreviewSplitMode::Off => 0,
+        })
+    }
+}
+
+impl PreviewSplitState {
+    /// 분할 방향만 지정한 새 상태 (비율은 기본값).
+    pub fn with_mode(mode: PreviewSplitMode) -> Self {
+        Self::normalized(mode, PREVIEW_SPLIT_RATIO_DEFAULT)
+    }
+
+    /// 분할선 비율을 UI 값(0..1)으로 조정한 사본. 범위 밖 값은 클램프된다.
+    pub fn moved_to(self, ratio: f32) -> Self {
+        Self::normalized(self.mode, ratio)
+    }
+
+    /// 분할 방향/비율을 함께 지정한 상태.
+    pub fn build(mode: PreviewSplitMode, ratio: f32) -> Self {
+        Self::normalized(mode, ratio)
+    }
+
+    /// 분할 끄기 (비율은 유지).
+    pub fn off(self) -> Self {
+        Self {
+            mode: PreviewSplitMode::Off,
+            ratio: self.ratio,
+        }
+    }
+
+    /// 레시피/CLI 문자열 (`"left_right:0.35"`, `"tb"`, `"off"` 등) 파싱.
+    /// 방향 토큰이 없으면 `Off`, 비율이 없으면 기본 비율, 비율이 숫자가 아니면 무시한다.
+    pub fn from_recipe(raw: &str) -> Self {
+        let mut mode = PreviewSplitMode::Off;
+        let mut ratio = PREVIEW_SPLIT_RATIO_DEFAULT;
+        for token in raw.split([':', ',', ' ', '/', '=']) {
+            let token = token.trim();
+            if token.is_empty() {
+                continue;
+            }
+            if let Ok(v) = token.parse::<f32>() {
+                ratio = Self::clamp_ratio(v);
+                continue;
+            }
+            let parsed = PreviewSplitMode::parse(token);
+            // 알 수 없는 토큰은 무시하되, 명시적 off/none 은 분할 해제로 존중한다.
+            if parsed.is_active()
+                || token.eq_ignore_ascii_case("off")
+                || token.eq_ignore_ascii_case("none")
+            {
+                mode = parsed;
+            }
+        }
+        Self::normalized(mode, ratio)
+    }
+
+    /// 되돌리기 쉬운 레시피 문자열 (`"left_right:0.35"`, `"off"`).
+    pub fn to_recipe(self) -> String {
+        if self.mode.is_active() {
+            format!("{}:{}", self.mode.as_str(), self.ratio)
+        } else {
+            self.mode.as_str().to_string()
+        }
+    }
 }
 
 impl SessionViewState {
+    /// 미리보기 분할 상태 (미리보기 전용, 해시 비반영).
+    pub fn preview_split(&self) -> PreviewSplitState {
+        self.preview_split
+    }
+
+    pub fn preview_split_active(&self) -> bool {
+        self.preview_split.mode.is_active()
+    }
+
+    pub fn preview_split_recipe(&self) -> String {
+        self.preview_split.to_recipe()
+    }
+
     pub fn for_project(p: &Project) -> Self {
         let fps = p.timeline.sequence.fps;
         Self {
@@ -122,6 +314,7 @@ impl SessionViewState {
             preview_branch_id: None,
             drag_preview: None,
             timeline_focus: true,
+            preview_split: PreviewSplitState::default(),
         }
     }
 }
@@ -153,6 +346,8 @@ pub enum SessionViewIntent {
     CancelDraft,
     SelectPreviewBranch(Option<Id>),
     SetTimelineFocus(bool),
+    /// 미리보기 전/후 비교 분할 설정 (미리보기 전용 · 해시 영향 없음).
+    SetPreviewSplit(PreviewSplitState),
 }
 
 /// Keyboard input intents before normalization into `ManualCommand`.

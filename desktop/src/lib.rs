@@ -12,6 +12,7 @@ pub mod multi_mouse;
 pub mod overlay;
 pub mod platform_drag_drop;
 pub mod platform_window;
+pub mod preview_split;
 pub mod preview_surface;
 pub mod project_host;
 pub mod range_host;

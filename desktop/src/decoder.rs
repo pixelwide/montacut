@@ -1250,6 +1250,9 @@ pub struct PreviewRenderFlags<'a> {
     pub show_timecode: bool,
     pub show_subtitles: bool,
     pub active_branch_badge: Option<&'a str>,
+    /// 미리보기 전/후 비교 분할의 "적용 전" 렌더용. 켜지면 클립 효과 스택을
+    /// 건너뛴다(원본 프레임). 미리보기 비교 전용이며 MP4 출력과 무관하다.
+    pub effects_bypass: bool,
 }
 
 impl Default for PreviewRenderFlags<'_> {
@@ -1261,6 +1264,7 @@ impl Default for PreviewRenderFlags<'_> {
             show_timecode: true,
             show_subtitles: true,
             active_branch_badge: None,
+            effects_bypass: false,
         }
     }
 }
@@ -1347,7 +1351,7 @@ impl CompositorContext {
             self.decoders
                 .decode_scrub(&proxy_id, effective_frame, flags.cache_override)?
         };
-        if clip.effects.iter().any(|l| {
+        if !flags.effects_bypass && clip.effects.iter().any(|l| {
             l.enabled && !l.bypass && l.kind == montacut_ir::model::EffectKind::Video
         }) {
             let clip_start_frame = clip
@@ -2231,6 +2235,7 @@ mod tests {
             show_timecode: false,
             show_subtitles: false,
             active_branch_badge: None,
+            effects_bypass: false,
         };
         let (f0, _, _) = compositor
             .render_timeline_frame(&project, 0, seq_flags)
@@ -2333,6 +2338,7 @@ mod tests {
             show_timecode: false,
             show_subtitles: false,
             active_branch_badge: None,
+            effects_bypass: false,
         };
         let (f0, _, _) = compositor
             .render_timeline_frame(&project, 0, seq_flags)
@@ -2506,6 +2512,7 @@ mod tests {
             show_timecode: false,
             show_subtitles: false,
             active_branch_badge: None,
+            effects_bypass: false,
         };
         let (frame, _, _) = compositor
             .render_timeline_frame(&project, 10, flags)
@@ -2679,6 +2686,7 @@ mod tests {
             show_timecode: false,
             show_subtitles: false,
             active_branch_badge: None,
+            effects_bypass: false,
         };
         let mean_rgb = |img: &RgbaImage| -> (u32, u32, u32) {
             let n = (img.data.len() / 4).max(1) as u32;

@@ -401,6 +401,11 @@ export interface SessionViewState {
   preview_branch_id: string | null;
   drag_preview: { clip_id: string | null; target_time: JsonRationalTime } | null;
   timeline_focus: boolean;
+  /** 미리보기 전/후 비교 분할 (미리보기 전용 · 프로젝트 해시에 영향 없음). */
+  preview_split?: {
+    mode: 'off' | 'left_right' | 'top_bottom';
+    ratio: number;
+  } | null;
 }
 
 export interface FourStateHashes {

@@ -1,4 +1,11 @@
 import type { AlignPlan } from './audioAlign';
+import {
+  clampPreviewSplitRatio,
+  normalizePreviewSplit,
+  normalizePreviewSplitMode,
+  previewSplitQuery,
+  type PreviewSplitSettings,
+} from './previewSplit';
 import type {
   AssetPreviewInfo,
   EffectLayer,
@@ -40,6 +47,8 @@ export function buildPreviewPngUrl(params: {
   maxHeight?: number;
   /** Project identity + revision; changing it forces an immediate frame refetch. */
   revision?: string | number | null;
+  /** 미리보기 전/후 비교 분할(미리보기 전용, MP4 출력과 무관). */
+  split?: PreviewSplitSettings;
 }): string {
   const sel = params.selQuery ? `&sel=${encodeURIComponent(params.selQuery)}` : '';
   const size =
@@ -53,7 +62,8 @@ export function buildPreviewPngUrl(params: {
     params.revision !== undefined && params.revision !== null && String(params.revision).length > 0
       ? `&rev=${encodeURIComponent(String(params.revision))}`
       : '';
-  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? false}&show_timecode=${params.showTimecode ?? false}&show_subtitles=${params.showSubtitles ?? false}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}`;
+  const split = params.split ? previewSplitQuery(params.split) : '';
+  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? false}&show_timecode=${params.showTimecode ?? false}&show_subtitles=${params.showSubtitles ?? false}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}${split}`;
 }
 
 export async function fetchBootstrap(): Promise<BootstrapResp> {
@@ -491,6 +501,37 @@ export function toggleDetachedWindow(visible: boolean): Promise<{
   reopen_ms: number | null;
 }> {
   return postJson('/api/detached/toggle', { visible });
+}
+
+export interface PreviewSplitResp {
+  ok: boolean;
+  split_mode: string;
+  split_ratio: number;
+  preview_only: boolean;
+}
+
+/** 미리보기 비교 분할의 현재 상태(미리보기 전용). off면 mode='off'. */
+export async function fetchPreviewSplitState(): Promise<PreviewSplitResp> {
+  const res = await fetch('/api/preview/split', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/preview/split (${res.status}): ${await res.text()}`);
+  return (await res.json()) as PreviewSplitResp;
+}
+
+/**
+ * 미리보기 비교 분할 모드 설정 (미리보기 전용 · AI 레시피/자동화용).
+ * `mode: 'off'`로 끄고, `ratio`는 분할선 위치(0..1)다. MP4 출력에는 반영되지 않는다.
+ * 부분 요청은 생략한 필드를 보내지 않아 서버가 현재 값을 유지하게 한다.
+ */
+export function setPreviewSplit(split: Partial<PreviewSplitSettings>): Promise<PreviewSplitResp> {
+  const body: Record<string, unknown> = {};
+  if (split?.mode !== undefined) body.mode = normalizePreviewSplitMode(split.mode);
+  if (split?.ratio !== undefined) body.ratio = clampPreviewSplitRatio(split.ratio);
+  return postJson('/api/preview/split', body);
+}
+
+/** 서버 응답을 프론트 상태 형태로 되돌린다. 분할이 꺼져 있으면 기본 ratio로 되돌린다. */
+export function previewSplitFromResp(resp: PreviewSplitResp): PreviewSplitSettings {
+  return normalizePreviewSplit({ mode: resp.split_mode, ratio: resp.split_ratio });
 }
 
 export function setPreviewSurfaceMode(mode: 'embedded' | 'detached'): Promise<{
