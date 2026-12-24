@@ -1,0 +1,57 @@
+   Compiling montacut-media v0.1.0 (/Users/gudossi/cb-work/monta-astra55-aspect-p65/repo/engine/crates/montacut-media)
+warning: unused import: `run_tool`
+ --> crates/montacut-media/src/proxy.rs:5:63
+  |
+5 | use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
+  |                                                               ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `patched_plan` is never read
+   --> crates/montacut-media/src/render.rs:640:28
+    |
+640 |     let mut patched_plan = None;
+    |                            ^^^^ this value is reassigned later and never used
+...
+645 |             patched_plan = Some(p);
+    |             ------------ `patched_plan` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-media` (lib test) generated 2 warnings (run `cargo fix --lib -p montacut-media --tests` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.65s
+     Running unittests src/lib.rs (engine/target/debug/build/montacut-media/367ddbd530443bdc/out/montacut_media-367ddbd530443bdc)
+
+running 29 tests
+test fade::tests::audio_fade_edges ... ok
+test fade::tests::curve_midpoints_and_normalization ... ok
+test effect_render::tests::unknown_format_is_rejected ... ok
+test fade::tests::params_alias_and_clamp ... ok
+test fade::tests::video_frames_match_ffmpeg_fade_semantics ... ok
+test probe::tests::parse_timebase_rejects_zero ... ok
+test effect_render::tests::export_settings_reach_output_stage_and_encode_args ... ok
+test proxy::tests::proxy_preset_dimensions_are_even_and_preserve_aspect ... ok
+test effect_render::tests::filters_cover_color_style_chroma_sticker_text ... ok
+test render::tests::sync_stage_handles_cross_fps_speed_short_clip_and_vfr ... ok
+test effect_render::tests::effect_stack_layers_generate_ordered_video_and_audio_filters ... ok
+test proxy::tests::waveform_remainder_tail_and_out_of_phase_stereo_t07 ... ok
+test effect_render::tests::audio_editing_effects_generate_expected_filters ... ok
+test render::tests::sync_stage_keeps_frame_trim_when_source_matches_sequence_grid ... ok
+test effect_render::tests::same_recipe_same_plan_regardless_of_input_order ... ok
+test effect_render::tests::video_fade_layer_uses_shared_frame_math_for_linear_and_smooth ... ok
+test render::tests::sync_stage_maps_source_window_to_actual_24fps_grid ... ok
+test subtitle_png::tests::png_encoder_produces_valid_signature_and_chunks ... ok
+test tests::smoke_test ... ok
+test verify::tests::master_pcm_slices_longer_master_to_output_length_and_detects_in_range_diff ... ok
+test vfr::tests::vfr_pts_roundtrip_math_matches_upper_bound ... ok
+test vfr::tests::bframe_reorder_passes_and_duplicate_pts_fails ... ok
+test verify::tests::extract_wav_converts_24bit_pcm_to_16bit_high_bytes ... ok
+test render::tests::verify_sources_unchanged_normalizes_prefix_but_detects_changes ... ok
+test tests::absolute_media_rel_path_resolves_when_file_exists ... ok
+test verify::tests::extract_wav_accepts_standard_and_extensible_pcm_fmt ... ok
+test verify::tests::extract_wav_rejects_malformed_or_non_pcm_extensible_fmt ... ok
+test verify::tests::goertzel_separates_orthogonal_220_and_1760_hz ... ok
+test subtitle_png::tests::korean_subtitle_wraps_and_stays_in_safe_zone ... ok
+
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.42s
+

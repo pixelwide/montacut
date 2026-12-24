@@ -561,6 +561,7 @@ impl ProjectHost {
                 }
             };
         register_default_readonly_ab(&mut session);
+        session.normalize_sequence_canvas_even();
         self.last_saved_rev = session.project().current_rev;
         self.last_saved_view = session.view_state().clone();
         self.session = session;
@@ -583,6 +584,7 @@ impl ProjectHost {
     pub fn load_project_value(&mut self, project: Project, cache_dir: &Path) -> Result<(), String> {
         let store_target = Self::fresh_store_dir(cache_dir, &project.project_id);
         let mut session = Session::new(project);
+        session.normalize_sequence_canvas_even();
         register_default_readonly_ab(&mut session);
         let (store, _meta) = ProjectStore::init_handle(&store_target, &session)
             .map_err(|e| format!("init_handle: {e}"))?;
@@ -627,6 +629,7 @@ impl ProjectHost {
         }
         let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
         register_default_readonly_ab(&mut session);
+        session.normalize_sequence_canvas_even();
         let current_rev = session.project().current_rev;
         let current_view = session.view_state().clone();
         let state_hash = session.state_hash().map_err(|e| e.to_string())?;

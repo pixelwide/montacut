@@ -1013,6 +1013,7 @@ pub fn compute_manual_impact(
                 }
             }
         }
+        ManualCommand::SetSequenceFormat { .. } => {}
         ManualCommand::SetOverlapMode { .. } => {
             for c in &before.timeline.clips {
                 direct_clips.push(c.clip_id.clone());

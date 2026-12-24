@@ -9,7 +9,12 @@
   } from '../../lib/editor/api';
   import { modalA11y } from '../../lib/editor/modalA11y';
   import { resolveExportPresetPayload, type UiEncodePreset } from '../../lib/editor/u11Shorts';
-  import { buildExportRenderPlan, exportDimensions, loadSavedEffectRecipes, type ExportSettings } from '../../lib/editor/effectPlan';
+  import { buildExportRenderPlan, exportDimensionsForProject, loadSavedEffectRecipes, type ExportSettings } from '../../lib/editor/effectPlan';
+  import {
+    ASPECT_PRESETS,
+    ratioIdFor,
+    resolveAspectPreset,
+  } from '../../modules/monta-aspect-ratio-icon-popup-ui-prep.mjs';
   import {
     resolveDiagnosticTarget,
     resolveRenderDiagnosticTarget,
@@ -30,6 +35,9 @@
     projectId: string;
     projectFps?: number;
     sequenceKind?: 'mv' | 'shorts';
+    projectAspect?: string;
+    projectWidth?: number;
+    projectHeight?: number;
     clips?: JsonClip[];
     subtitleCount?: number;
     range?: { startFrame: number; endFrame: number } | null;
@@ -46,6 +54,9 @@
     projectId,
     projectFps = 30,
     sequenceKind = 'mv',
+    projectAspect = '16:9',
+    projectWidth = 1920,
+    projectHeight = 1080,
     clips = [],
     subtitleCount = 0,
     range = null,
@@ -247,9 +258,24 @@
   let exportFormat = $state<ExportSettings['format']>('mp4');
   let exportAspect = $state<ExportSettings['aspect']>('16:9');
   let exportBase = $state(1920);
+  function projectAspectId(): string {
+    const raw = typeof projectAspect === 'string' ? projectAspect.trim() : '';
+    if (raw) {
+      try { return resolveAspectPreset(raw).id; } catch { /* fall through to pixels */ }
+    }
+    if (Number.isFinite(projectWidth) && Number.isFinite(projectHeight) && projectWidth > 0 && projectHeight > 0) {
+      return ratioIdFor(projectWidth, projectHeight);
+    }
+    return '16:9';
+  }
   let exportFps = $state(30);
   let exportBitrate = $state(16);
-  const exportDims = $derived(exportDimensions(exportAspect, exportBase));
+  const exportDims = $derived(exportDimensionsForProject(exportAspect, exportBase, projectAspectId(), projectWidth, projectHeight));
+  const exportBaseOptions = $derived(
+    [...new Set([exportBase, 3840, 2560, 1920, 1280, 854])]
+      .filter((n) => Number.isFinite(n) && n >= 144)
+      .sort((a, b) => b - a),
+  );
   const hasClips = $derived(clips.length > 0);
   const exportReady = $derived(preRenderGate.ok && hasClips);
   const gateStateLabel = $derived(preRenderGate.ok ? 'PASS' : 'BLOCKED');
@@ -306,8 +332,15 @@
     if (open && !wasOpen) {
       if (sequenceKind === 'shorts' && preset === 'medium') {
         preset = 'shorts_1080x1920';
-        exportAspect = '9:16';
       }
+      // Export defaults follow the project's current aspect ratio and pixel size
+      // (set from the aspect-ratio popup / saved project).
+      exportAspect = projectAspectId();
+      const longEdge = Math.max(
+        Number.isFinite(projectWidth) ? projectWidth : 0,
+        Number.isFinite(projectHeight) ? projectHeight : 0,
+      );
+      if (longEdge > 0) exportBase = longEdge;
       if (!outDir && defaultOutDir) {
         outDir = `${defaultOutDir.replace(/\/+$/, '')}/renders`;
       }
@@ -666,13 +699,16 @@
                 <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">{T.formatGif}</option>
               </select></label>
             <label><span>{T.aspectLabel}</span>
-              <select bind:value={exportAspect} disabled={running}>
-                <option value="16:9">{T.aspect169}</option><option value="9:16">{T.aspect916}</option><option value="1:1">{T.aspect11}</option>
+              <select bind:value={exportAspect} disabled={running} data-testid="export-aspect-select">
+                {#each ASPECT_PRESETS as p (p.id)}
+                  <option value={p.id}>{language === 'en' ? p.labelEn : p.labelKo}</option>
+                {/each}
               </select></label>
             <label><span>{T.resLabel}</span>
-              <select bind:value={exportBase} disabled={running}>
-                <option value={3840}>3840 (4K)</option><option value={2560}>2560 (QHD)</option>
-                <option value={1920}>1920 (FHD)</option><option value={1280}>1280 (HD)</option><option value={854}>854</option>
+              <select bind:value={exportBase} disabled={running} data-testid="export-base-select">
+                {#each exportBaseOptions as baseOpt}
+                  <option value={baseOpt}>{baseOpt}{baseOpt === 3840 ? ' (4K)' : baseOpt === 2560 ? ' (QHD)' : baseOpt === 1920 ? ' (FHD)' : baseOpt === 1280 ? ' (HD)' : ''}</option>
+                {/each}
               </select></label>
             <label>
               <span>{T.fpsLabel} <em class="sync-hint" data-testid="export-fps-project-hint">{#if language === 'en'}Project {projectFpsRounded}fps sync{:else}프로젝트 {projectFpsRounded}fps 연동{/if}</em></span>

@@ -8,7 +8,7 @@
 export const SETTINGS_VERSION = 1;
 
 export const MIN_DIMENSION = 128;
-export const MAX_DIMENSION = 7680;
+export const MAX_DIMENSION = 16384;
 export const MIN_BITRATE_KBPS = 1;
 export const MAX_BITRATE_KBPS = 1_000_000;
 export const MAX_DURATION_SEC = 86_400;

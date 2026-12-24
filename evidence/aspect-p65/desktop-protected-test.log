@@ -1,0 +1,298 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on build directory
+warning: unused import: `run_tool`
+ --> /Users/gudossi/cb-work/monta-astra55-aspect-p65/repo/engine/crates/montacut-media/src/proxy.rs:5:63
+  |
+5 | use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
+  |                                                               ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `patched_plan` is never read
+   --> /Users/gudossi/cb-work/monta-astra55-aspect-p65/repo/engine/crates/montacut-media/src/render.rs:640:28
+    |
+640 |     let mut patched_plan = None;
+    |                            ^^^^ this value is reassigned later and never used
+...
+645 |             patched_plan = Some(p);
+    |             ------------ `patched_plan` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-media` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-media` to apply 1 suggestion)
+   Compiling montacut-desktop v0.1.0 (/Users/gudossi/cb-work/monta-astra55-aspect-p65/repo/desktop)
+warning: unused import: `SyncPolicy`
+  --> /Users/gudossi/cb-work/monta-astra55-aspect-p65/repo/engine/crates/montacut-solver/src/stage3.rs:17:28
+   |
+17 |     Project, ReviewBundle, SyncPolicy, TrackKind, VerifiedBy, VocalSyncAnchor,
+   |                            ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `track_id` is never read
+   --> /Users/gudossi/cb-work/monta-astra55-aspect-p65/repo/engine/crates/montacut-solver/src/stage3.rs:288:5
+    |
+287 | struct EditableClipSpan<'a> {
+    |        ---------------- field in this struct
+288 |     track_id: Id,
+    |     ^^^^^^^^
+    |
+    = note: `EditableClipSpan` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-solver` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-solver` to apply 1 suggestion)
+warning: unused import: `montacut_core::impact::ImpactPlan`
+  --> src/range_host.rs:10:5
+   |
+10 | use montacut_core::impact::ImpactPlan;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `std::cmp::Ordering`
+  --> src/range_host.rs:14:5
+   |
+14 | use std::cmp::Ordering;
+   |     ^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `render_project_local`
+  --> src/render_host.rs:22:34
+   |
+22 |     EncodePreset, RenderOptions, render_project_local, render_project_local_with_effects, replay_recipe_local,
+   |                                  ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `generate_proxy`
+  --> src/server.rs:82:89
+   |
+82 | use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_...
+   |                                                                                         ^^^^^^^^^^^^^^
+
+warning: unused import: `LocalRenderResponse`
+  --> src/u12_harness.rs:12:25
+   |
+12 |     LocalRenderRequest, LocalRenderResponse, execute_local_render, sha256_of_file,
+   |                         ^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `montacut_core::FourStateHashes`
+  --> src/u12_harness.rs:19:5
+   |
+19 | use montacut_core::FourStateHashes;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `state_hash`
+  --> src/u12_harness.rs:26:40
+   |
+26 | use montacut_ir::canon::{payload_hash, state_hash};
+   |                                        ^^^^^^^^^^
+
+warning: unused import: `HypothesisPreset`
+  --> src/u12_harness.rs:32:25
+   |
+32 |     EditIntent, EditOp, HypothesisPreset, LockCode, LockConstraints, LockEntry, LockScope,
+   |                         ^^^^^^^^^^^^^^^^
+
+warning: unused import: `AtomicU64`
+  --> src/decoder.rs:22:37
+   |
+22 | use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+   |                                     ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `montacut_core::impact::ImpactPlan`
+  --> src/range_host.rs:10:5
+   |
+10 | use montacut_core::impact::ImpactPlan;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `AtomicU64` and `Ordering`
+  --> src/u08_harness.rs:29:25
+   |
+29 | use std::sync::atomic::{AtomicU64, Ordering};
+   |                         ^^^^^^^^^  ^^^^^^^^
+
+warning: value assigned to `a01_ok` is never read
+   --> src/u10_harness.rs:512:22
+    |
+512 |       let mut a01_ok = false;
+    |                        ^^^^^ this value is reassigned later and never used
+...
+610 | /         a01_ok = matches!(summary.outcome, SolverOutcomeKind::Feasible | SolverOutcomeKind::SingleSolution)
+611 | |             && no_u07_shadow
+612 | |             && base_diffs_330 > 0
+613 | |             && outside_diffs == 0
+614 | |             && zero_mutation
+615 | |             && toggles_ok >= 16;
+    | |_______________________________- `a01_ok` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `a01_detail` is never read
+   --> src/u10_harness.rs:513:26
+    |
+513 |     let mut a01_detail = String::new();
+    |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+616 |         a01_detail = format!(
+    |         ---------- `a01_detail` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_ok` is never read
+    --> src/u10_harness.rs:950:22
+     |
+ 950 |     let mut a04_ok = false;
+     |                      ^^^^^ this value is reassigned later and never used
+...
+1055 |         a04_ok = advanced && stale_rejected && preview_flagged && old_marked_stale && new_parent_rev_ok;
+     |         ----------------------------------------------------------------------------------------------- `a04_ok` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_detail` is never read
+    --> src/u10_harness.rs:951:26
+     |
+ 951 |     let mut a04_detail = String::new();
+     |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+1056 |         a04_detail = format!(
+     |         ---------- `a04_detail` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+   --> src/u11_harness.rs:281:9
+    |
+281 |     let mut session = Session::new(s0_project.clone());
+    |         ----^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:1519:9
+     |
+1519 |     let mut clean_violations = lint_ruleset(&ruleset);
+     |         ----^^^^^^^^^^^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:2687:9
+     |
+2687 |     let mut sess_a = Session::new(extract_proj.clone());
+     |         ----^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: type `CachedPlaybackFrame` is more private than the item `ServerState::playback_frame_cache`
+    --> src/server.rs:1226:5
+     |
+1226 |     pub playback_frame_cache: Mutex<VecDeque<CachedPlaybackFrame>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `ServerState::playback_frame_cache` is reachable at visibility `pub`
+     |
+note: but type `CachedPlaybackFrame` is only usable at visibility `pub(self)`
+    --> src/server.rs:238:1
+     |
+ 238 | struct CachedPlaybackFrame {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: fields `width` and `height` are never read
+   --> src/decoder.rs:283:5
+    |
+279 | struct ClipSequentialPipe {
+    |        ------------------ fields in this struct
+...
+283 |     width: u32,
+    |     ^^^^^
+284 |     height: u32,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `select_video_tracks` is never used
+    --> src/decoder.rs:1174:4
+     |
+1174 | fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `active_clip_on_track` is never used
+    --> src/decoder.rs:1205:4
+     |
+1205 | fn active_clip_on_track<'a>(
+     |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `apply_audio_effect_layers` is never used
+   --> src/render_host.rs:795:4
+    |
+795 | fn apply_audio_effect_layers(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `montacut-desktop` (lib test) generated 19 warnings (11 duplicates) (run `cargo fix --lib -p montacut-desktop --tests` to apply 8 suggestions)
+warning: `montacut-desktop` (lib) generated 22 warnings (7 duplicates) (run `cargo fix --lib -p montacut-desktop` to apply 6 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.94s
+     Running unittests src/lib.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/45c6ad32a301aca5/out/montacut_desktop_lib-45c6ad32a301aca5)
+
+running 1 test
+test u12_harness::tests::u12_protected_files_baseline_hashes_match_repo_root ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 59 filtered out; finished in 0.02s
+
+     Running unittests src/bin/montacut_desktop.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/45140405b9d1155f/out/montacut_desktop-45140405b9d1155f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/audio_detach_host.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/6a4baa86fb942cd6/out/audio_detach_host-6a4baa86fb942cd6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/beat_edit_recipe.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/bf7b4ee7d9bfe981/out/beat_edit_recipe-bf7b4ee7d9bfe981)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/beat_host.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/56ffc63324eed734/out/beat_host-56ffc63324eed734)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/platform_seam.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/b8ee8bd17f4c5fa3/out/platform_seam-b8ee8bd17f4c5fa3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+     Running tests/playhead_persistence.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/c627bf5246101dff/out/playhead_persistence-c627bf5246101dff)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/range_host.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/2b9e59434b9ad078/out/range_host-2b9e59434b9ad078)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s
+
+     Running tests/selection_host.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/ee4e644cd0ae2397/out/selection_host-ee4e644cd0ae2397)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+     Running tests/track_host.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/1a4c72aae7e2919a/out/track_host-1a4c72aae7e2919a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+     Running tests/u12_integration.rs (/Users/gudossi/cb-work/monta-astra55-aspect-p65/desktop-target/debug/build/montacut-desktop/2e33d15a3f9df02b/out/u12_integration-2e33d15a3f9df02b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+

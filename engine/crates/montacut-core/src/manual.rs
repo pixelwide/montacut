@@ -2837,6 +2837,32 @@ pub fn execute_manual_on_clone(
                 after.timeline.clips[pos].enabled = target;
             }
         }
+        ManualCommand::SetSequenceFormat {
+            width,
+            height,
+            aspect_ratio,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if *width < 16
+                || *height < 16
+                || *width > 16384
+                || *height > 16384
+                || width % 2 != 0
+                || height % 2 != 0
+                || aspect_ratio.trim().is_empty()
+            {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            after.timeline.sequence.width = *width;
+            after.timeline.sequence.height = *height;
+            after.timeline.sequence.aspect_ratio = aspect_ratio.trim().to_string();
+        }
         ManualCommand::SetClipTransform { clip_id, transform } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             if transform.scale_x_micro <= 0

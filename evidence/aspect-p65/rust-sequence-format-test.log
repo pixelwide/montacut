@@ -1,0 +1,12 @@
+   Compiling montacut-core v0.1.0 (/Users/gudossi/cb-work/monta-astra55-aspect-p65/repo/engine/crates/montacut-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.18s
+     Running tests/sequence_format.rs (engine/target/debug/build/montacut-core/5c3d799d7b48e5d4/out/sequence_format-5c3d799d7b48e5d4)
+
+running 4 tests
+test odd_loaded_canvas_is_canonicalized_to_even_like_popup ... ok
+test set_sequence_format_rejects_odd_or_out_of_range_sizes ... ok
+test sequence_format_roundtrips_through_snapshot ... ok
+test set_sequence_format_commits_and_undoes_canvas ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+

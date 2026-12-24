@@ -1,0 +1,13 @@
+✔ aspect popup is wired into the real editor, project command, and export modal (1.573166ms)
+✔ selected aspect propagates to preview frame, persisted project, and export dims (1.24525ms)
+✔ p65 공통 배치 명령 스키마: 영역·소스·시간구간·크롭·레이어 순서 정규화 (1.819166ms)
+✔ p65 직렬화·저장/복원 왕복과 결정성 (0.435209ms)
+✔ p65 API/MCP 호출 봉투와 호출 테스트: transport 실패와 계약 실패 분리 (0.434458ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 75.934125

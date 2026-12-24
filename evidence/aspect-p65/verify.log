@@ -1,0 +1,132 @@
+{
+  "generatedAt": "2026-12-24T13:50:43.252Z",
+  "binary": "~/cb-work/monta-astra55-aspect-p65/desktop-target/debug/montacut_desktop",
+  "binarySha256": "f30ba54e65f96719df5bf9ce777b82ffd91918d591b4d81508efb8af1cd24123",
+  "distIndexSha256": "7a850e2debddab7a4e397b836ac9d524ee4b96137ac71c83c06efb39c014b891",
+  "checks": {
+    "popupHasAllPresets": true,
+    "popupAfterSelectionReflects916": true,
+    "beforePreview640x360": true,
+    "projectChangedTo916": true,
+    "previewMatchesProject": true,
+    "uiReflectsAspect": true,
+    "cinemaPreviewMatches": true,
+    "saveReopenKeepsAspect": true,
+    "exportModalFollowsProject": true,
+    "mp4ResolutionMatches": true
+  },
+  "evidence": {
+    "before": {
+      "width": 640,
+      "height": 360,
+      "aspect": "16:9",
+      "preview": {
+        "width": 640,
+        "height": 360
+      }
+    },
+    "after": {
+      "width": 360,
+      "height": 640,
+      "aspect": "9:16",
+      "preview": {
+        "width": 360,
+        "height": 640
+      },
+      "ui": {
+        "activeSlot": "b",
+        "badge": "360×640 (9:16)",
+        "triggerGlyph": "▯",
+        "popupOpen": false,
+        "stageAspect": "9:16",
+        "stageWidth": "360",
+        "stageHeight": "640",
+        "imgNatural": {
+          "w": 304,
+          "h": 540,
+          "frameAspect": "9:16"
+        }
+      },
+      "popupBefore": {
+        "items": [
+          {
+            "id": "16:9",
+            "pressed": "true",
+            "text": "▭ 16:9 가로"
+          },
+          {
+            "id": "9:16",
+            "pressed": "false",
+            "text": "▯ 9:16 쇼츠"
+          },
+          {
+            "id": "1:1",
+            "pressed": "false",
+            "text": "□ 1:1 정사각"
+          },
+          {
+            "id": "4:5",
+            "pressed": "false",
+            "text": "▯ 4:5 세로 피드"
+          },
+          {
+            "id": "21:9",
+            "pressed": "false",
+            "text": "▬ 21:9 시네마틱"
+          },
+          {
+            "id": "2.39:1",
+            "pressed": "false",
+            "text": "▬ 2.39:1 아나모픽"
+          }
+        ],
+        "subtitle": "미리보기 640×360",
+        "previewRatio": "640 / 360"
+      },
+      "popupAfter": {
+        "selectedId": "9:16",
+        "subtitle": "미리보기 360×640",
+        "previewRatio": "360 / 640"
+      }
+    },
+    "cinema": {
+      "width": 640,
+      "height": 274,
+      "aspect": "21:9",
+      "preview": {
+        "width": 640,
+        "height": 274
+      }
+    },
+    "saveReopen": {
+      "saveOk": true,
+      "generation": 2,
+      "reopenOk": true,
+      "width": 360,
+      "height": 640,
+      "aspect": "9:16",
+      "hashSame": true,
+      "stateHash": "sha256:069fcc9e0342e042d12cbdb4c8b6e89316646085f0e343453b663dd2abe43803"
+    },
+    "export": {
+      "ui": {
+        "summary": "MP4 · 360×640 · 30fps · 16Mbps 예상 약 120.0MB/분",
+        "aspectValue": "9:16",
+        "options": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:5",
+          "21:9",
+          "2.39:1"
+        ]
+      },
+      "mp4Path": "~/cb-work/monta-astra55-aspect-p65/repo/evidence/aspect-p65/run/out/renders/sw_bitexact_a.mp4",
+      "mp4Dims": {
+        "width": 360,
+        "height": 640
+      }
+    }
+  },
+  "pass": true
+}

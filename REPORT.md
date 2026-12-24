@@ -1,3 +1,77 @@
+# 몬타컷 아스트라55 화면비율 실앱 연결·p65 계약 복구 준비 보고서 (맥2, 2026-12-24)
+
+- 작업 위치: `~/cb-work/monta-astra55-aspect-p65/repo` (작업 브랜치 커밋, 원격 `main` push)
+- 기준 main / 검사 SHA: `9b7eb7f0f594db034a1eae978e4f3b101c24d95d` (`git ls-remote origin main`, 7d2f77d 이후 전진)
+- 최종 커밋: `e74b1d3b0221a16878e072b9d9de3923ef980d6d`
+- 실행 바이너리: `~/cb-work/monta-astra55-aspect-p65/desktop-target/debug/montacut_desktop` SHA-256 `f30ba54e65f96719df5bf9ce777b82ffd91918d591b4d81508efb8af1cd24123`
+- 웹 빌드: `dist/web/index.html` (최종 소스 빌드)
+- 전제 확인 메모: Santa 통합 기록 `~/workspace/goals/montacut-ai/hidden_files/santa-integration-20261224.md`와 고아 `aspect_host.rs`는 맥2 환경에 부재하여 git 이력(`2c93081`, `a7d5c71`)으로 확인. 실행 중/대기 해시(a8746648/d0d3509a/22b0708d)는 로컬 git 객체에 없어 파일 겹침 없음 확인. FFT 분석 엔진 변경·재구현 0건(기존 `fft-analysis.mjs` 재사용).
+
+## 1. 화면비율 팝업 실앱 연결
+
+- `ViewerPanel.svelte` 상단에 화면비율 아이콘 트리거(`aspect-popup-trigger`)와 팝업(`aspect-popup`)을 연결했다. 6개 프리셋(16:9, 9:16, 1:1, 4:5, 21:9, 2.39:1)과 미리보기 프레임을 표시한다.
+- 선택 시 `EditorShell.svelte`가 `ManualCommand::SetSequenceFormat { width, height, aspect_ratio }`를 `/api/session/edit`로 커밋한다. 엔진은 짝수·16..16384 범위를 검증하고 시퀀스 캔버스를 원자적으로 변경하며 rev/state_hash/undo/redo/저장·재개에 반영한다.
+- 미리보기는 프로젝트 시퀀스 해상도로 렌더되고, `ExportModal.svelte`는 프로젝트 비율·해상도를 기본값으로 6개 프리셋을 제공하며 실제 MP4 `export_settings`에 반영한다. `exportDimensionsForProject`는 임의의 짝수 프로젝트 해상도를 보존하고, 홀수 프로젝트는 로드 시 `Session::normalize_sequence_canvas_even`으로 짝수 캔버스(1001×563→1002×564)로 정규화한다. `output-format-settings`·`effectPlan`·media 렌더 상한을 16384로 통일했다.
+
+### 실앱 증거 (`evidence/aspect-p65/verify.json`, 10/10 PASS)
+
+| 항목 | 전 (16:9) | 후 (9:16 선택) |
+|---|---|---|
+| 프로젝트 시퀀스 | 640×360 / 16:9 | **360×640 / 9:16** |
+| 미리보기 PNG 실측 | 640×360 | **360×640** (UI active img ratio 360/640) |
+| 팝업 선택 후 상태 | 16:9 선택 | **9:16 선택, 미리보기 360×640** |
+| 21:9 시네마틱 미리보기 | - | 프로젝트·미리보기 640×274 일치 |
+| 저장 → 재개 | - | 360×640/9:16 유지, state_hash 동일 |
+| ExportModal | - | 요약 `MP4 · 360×640 · 30fps`, aspect=9:16 |
+| 실제 MP4 (ffprobe) | - | **360×640** (`sw_bitexact_a.mp4`) |
+
+- 스크린샷: `evidence/aspect-p65/before-01-editor.png`, `before-02-aspect-popup.png`, `after-01-editor-9-16.png`, `after-01b-aspect-popup-9-16.png`, `after-02-export-modal-9-16.png`, `after-03-export-result.png`
+- 재현: `node evidence/aspect-p65/verify.mjs` (합성 320×180 60f 소재, MV 원본 무수정)
+
+## 2. p65 공통 배치 명령 최소 계약
+
+- 모듈: `src/modules/p65-batch-command-contract.mjs` (`p65BatchCommandContract` export), 문서: `docs/P65-BATCH-COMMAND-CONTRACT.md`
+- 스키마: 배치 영역(`batch.area`, normalized/pixel), 소스(`source.assetId`, `srcRange` 반열림), 타임라인 시간구간(`timeRange` 반열림), 크롭(`crop` 0..1), 레이어 순서(`layers` order 0부터 연속·중복 금지·정렬), 저장/복원(`save` + `saveP65BatchSnapshot`/`restoreP65BatchSnapshot` 결정적 JSON).
+- API/MCP 공통 호출 봉투: API `POST /api/session/edit` payload `{ P65BatchEdit: ... }`, MCP `tools/call` tool `montacut.batch_edit`. transport 실패(`P65_TRANSPORT_*`)와 payload 계약 실패(`P65_*_INVALID`)를 분리한다.
+- 호출 테스트: `tests/p65-batch-command-contract.test.mjs` 3건 통과(정규화·거부 코드·직렬화/복원 왕복·API/MCP 호출/transport 실패 분리).
+- 서버/MCP 실제 실행 어댑터 연결은 후속이며, 이번 단위는 계약 검증까지 완료했다.
+
+## 3. 화면 분할 백로그 (구현 착수 0건)
+
+- p65 공통 배치명령 P1 선행 후 p78 P1 보존·계약 후 병합.
+- 2분할 `0ce52480` P2최상위 hold(첫 인수검사 124초 사례), PIP P2, 3분할 P3.
+- split 부분산출물 직접 병합 금지. hold 임의 해제 0건.
+
+## 4. 테스트·게이트
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 | `evidence/aspect-p65/check.log` |
+| vitest `src` | **26 files / 169 passed / 0 failed** | `evidence/aspect-p65/vitest.log` |
+| node tests (`tests/**/*.test.mjs`) | **6,793 passed / 0 failed** (신규 5건 포함) | `evidence/aspect-p65/full-node-tests.log` |
+| Rust `sequence_format` | **4 passed / 0 failed** | `evidence/aspect-p65/rust-sequence-format-test.log` |
+| media lib | **29 passed / 0 failed** | `evidence/aspect-p65/media-lib-tests.log` |
+| engine core 전체 | **65 passed / 0 failed** | `evidence/aspect-p65/engine-core-tests.log` |
+| desktop protected baseline | **1 passed** (Cargo.lock 원상 유지) | `evidence/aspect-p65/desktop-protected-test.log` |
+| 실앱 검증 | **10/10 PASS** | `evidence/aspect-p65/verify.json`, `verify.log` |
+| 민감정보 스캔 | 변경 파일 0 hits | `evidence/aspect-p65/sensitive-scan.txt` |
+| GPT 검수 | Luna **PASS**, Sol **PASS**, 중요·치명 **0건** | `evidence/gpt-review/luna-review.log`, `sol-review.log` |
+
+- 참고: 엔진 전체 테스트는 장시간 property_10k/htp_46cuts_readonly를 제외하고 186 passed까지 확인 후 core 전체 65 passed를 별도 통과했다. desktop 전체는 59 passed + protected 1 passed(Cargo.lock 원복 후).
+- 게이트 통과로 원격 `main`에 즉시 push 완료(원격 SHA는 push 결과로 갱신).
+
+## 5. 남은 차단
+
+- p65 실제 API/MCP 실행 어댑터 연결(후속).
+- Neon 디자인 판정·사장님 직접완주는 이번 단위에서 대리 확정하지 않음(hold 유지).
+- 화면 분할 백로그는 위 우선순위대로 유지.
+
+## 6. 작업 지식(옵시디언 인박스)
+
+- 기록 경로: `~/Library/CloudStorage/GoogleDrive-<account>/내 드라이브/내창고/인박스/2026-12-24-몬타컷-아스트라55-화면비율-실앱-p65.md` (비밀·인증·결제·개인정보 제외)
+
+---
+
 # 몬타컷 다중 마우스 편집 효과 보고서 (사장님 2026-12-24 07:56~07:57 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-multi-mouse` (브랜치 `feat/monta-multi-mouse` → `main` 병합)

@@ -126,6 +126,31 @@ impl Session {
         &self.project
     }
 
+    /// Canonicalizes the sequence canvas to even pixels (4:2:0 encoder safe),
+    /// matching the aspect popup's normalizeProjectResolution rounding.
+    /// Returns true when the canvas changed. Does not touch rev/audit_seq.
+    pub fn normalize_sequence_canvas_even(&mut self) -> bool {
+        let seq = &mut self.project.timeline.sequence;
+        let nw = if seq.width % 2 == 0 {
+            seq.width
+        } else {
+            seq.width.saturating_add(1).min(16384)
+        };
+        let nh = if seq.height % 2 == 0 {
+            seq.height
+        } else {
+            seq.height.saturating_add(1).min(16384)
+        };
+        if nw != seq.width || nh != seq.height {
+            seq.width = nw;
+            seq.height = nh;
+            self.hashes_cache = None;
+            true
+        } else {
+            false
+        }
+    }
+
     pub fn view_state(&self) -> &SessionViewState {
         &self.view
     }

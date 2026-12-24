@@ -378,6 +378,13 @@ pub enum ManualCommand {
         clip_id: Id,
         transform: Transform,
     },
+    /// Changes the project sequence canvas (aspect ratio + even pixel size).
+    /// Used by the aspect-ratio popup and AI/API recipe; persists with the project.
+    SetSequenceFormat {
+        width: u32,
+        height: u32,
+        aspect_ratio: String,
+    },
     /// Enables or disables one or more clips (whole clip: video + audio).
     /// `enabled: None` toggles as a batch (all enabled -> disable all, else enable all).
     SetClipEnabled {

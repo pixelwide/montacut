@@ -336,3 +336,6 @@ export * as timelineTrackHeaderContextMenu from './modules/timeline-track-header
 
 // Batch EE integration: completed module not present in A~ED.
 export * as aiEditPlanPreview from './modules/ai-edit-plan-preview-ui.mjs';
+
+// p65 공통 배치 명령 최소 계약(API/MCP 공통 스키마·호출·저장/복원).
+export * as p65BatchCommandContract from './modules/p65-batch-command-contract.mjs';

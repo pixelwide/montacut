@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExportRenderPlan, defaultEffectRecipe, exportDimensions, normalizeEffectRecipe, previewCssFilter, renderFilterPlan, type ExportSettings } from './effectPlan';
+import { buildExportRenderPlan, defaultEffectRecipe, exportDimensions, exportDimensionsForProject, normalizeEffectRecipe, previewCssFilter, renderFilterPlan, type ExportSettings } from './effectPlan';
 
 describe('effect recipe (AI-callable, deterministic)', () => {
   it('same recipe gives same preview and render plan', () => {
@@ -21,6 +21,27 @@ describe('effect recipe (AI-callable, deterministic)', () => {
     expect(exportDimensions('16:9', 1920)).toEqual({ width: 1920, height: 1080 });
     expect(exportDimensions('9:16', 1920)).toEqual({ width: 1080, height: 1920 });
     expect(exportDimensions('1:1', 1080)).toEqual({ width: 1080, height: 1080 });
+    expect(exportDimensions('9:16', 1000)).toEqual({ width: 564, height: 1000 });
+    expect(exportDimensions('16:9', 1000)).toEqual({ width: 1000, height: 564 });
+    expect(exportDimensions('4:5', 1000)).toEqual({ width: 800, height: 1000 });
+    expect(exportDimensions('21:9', 1000)).toEqual({ width: 1000, height: 430 });
+    expect(exportDimensions('2.39:1', 1000)).toEqual({ width: 1000, height: 418 });
+    expect(exportDimensionsForProject('16:9', 1000, '16:9', 1000, 562)).toEqual({ width: 1000, height: 562 });
+    expect(exportDimensionsForProject('9:16', 1000, '9:16', 562, 1000)).toEqual({ width: 562, height: 1000 });
+    expect(exportDimensionsForProject('16:9', 1000, '9:16', 562, 1000)).toEqual({ width: 1000, height: 564 });
+    // Odd project dims fall back to even export dims and match the render plan.
+    const oddDims = exportDimensionsForProject('16:9', 1001, '16:9', 1001, 563);
+    const oddPlan = buildExportRenderPlan(
+      { format: 'mp4', aspect: '16:9', width: oddDims.width, height: oddDims.height, fps: 30, bitrateMbps: 8 }, []);
+    expect({ width: oddPlan.width, height: oddPlan.height }).toEqual(oddDims);
+  });
+  it('render plan preserves max range boundary 16384 and exact odd-ish project dims', () => {
+    const plan = buildExportRenderPlan(
+      { format: 'mp4', aspect: '16:9', width: 1000, height: 562, fps: 30, bitrateMbps: 8 }, []);
+    expect({ width: plan.width, height: plan.height }).toEqual({ width: 1000, height: 562 });
+    const maxPlan = buildExportRenderPlan(
+      { format: 'mp4', aspect: '16:9', width: 16384, height: 9216, fps: 30, bitrateMbps: 8 }, []);
+    expect({ width: maxPlan.width, height: maxPlan.height }).toEqual({ width: 16384, height: 9216 });
   });
   it('render plan covers style/chroma/sticker/text with real ffmpeg filters', () => {
     const r = defaultEffectRecipe('c3');

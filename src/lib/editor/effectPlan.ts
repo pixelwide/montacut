@@ -115,12 +115,45 @@ export function renderFilterPlan(r: EffectRecipe): string[] {
   }
   return plan;
 }
-export interface ExportSettings { format: 'mp4' | 'mov' | 'gif'; aspect: '16:9' | '9:16' | '1:1'; width: number; height: number; fps: number; bitrateMbps: number; }
+export interface ExportSettings { format: 'mp4' | 'mov' | 'gif'; aspect: string; width: number; height: number; fps: number; bitrateMbps: number; }
+export function exportDimensionsForProject(
+  aspect: ExportSettings['aspect'],
+  base: number,
+  projectAspect: string,
+  projectWidth: number,
+  projectHeight: number,
+): { width: number; height: number } {
+  const projectId = projectAspect?.trim() || '';
+  const longEdge = Math.max(projectWidth, projectHeight);
+  if (
+    projectId === aspect && base === longEdge &&
+    Number.isInteger(projectWidth) && Number.isInteger(projectHeight) &&
+    projectWidth >= 16 && projectHeight >= 16 && projectWidth <= 16384 && projectHeight <= 16384 &&
+    projectWidth % 2 === 0 && projectHeight % 2 === 0
+  ) {
+    return { width: projectWidth, height: projectHeight };
+  }
+  return exportDimensions(aspect, base);
+}
 export function exportDimensions(aspect: ExportSettings['aspect'], base: number): { width: number; height: number } {
-  const b = Math.max(144, Math.round(base / 2) * 2);
-  if (aspect === '9:16') return { width: Math.round((b * 9) / 16 / 2) * 2, height: b };
-  if (aspect === '1:1') return { width: b, height: b };
-  return { width: b, height: Math.round((b * 9) / 16 / 2) * 2 };
+  // Keep pixel rounding byte-identical with the aspect popup module
+  // (resolutionFor): both long and short sides use evenCeil after rounding.
+  const evenCeil = (n: number) => Math.ceil(n / 2) * 2;
+  const clamp = (n: number) => Math.max(16, Math.min(16384, evenCeil(Math.max(16, n))));
+  const ratios: Record<string, number> = {
+    '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5,
+    '21:9': 21 / 9, '2.33:1': 21 / 9, '240:100': 21 / 9,
+    '2.39:1': 2.39, '239:100': 2.39,
+  };
+  const ratio = ratios[aspect] ?? 16 / 9;
+  const requested = Number.isFinite(base) && base > 0 ? base : 1920;
+  if (Math.abs(ratio - 1) < 1e-9) {
+    const side = clamp(requested);
+    return { width: side, height: side };
+  }
+  const long = clamp(requested);
+  if (ratio < 1) return { width: clamp(Math.round(long * ratio)), height: long };
+  return { width: long, height: clamp(Math.round(long / ratio)) };
 }
 
 export interface ExportRenderPlan {
@@ -147,8 +180,8 @@ function fnv1aHex(text: string): string {
  * builds the same plan from the same JSON in effect_render.rs.
  */
 export function buildExportRenderPlan(settings: ExportSettings, recipes: EffectRecipe[]): ExportRenderPlan {
-  const width = Math.max(144, Math.min(7680, Math.round(settings.width))) & ~1;
-  const height = Math.max(144, Math.min(7680, Math.round(settings.height))) & ~1;
+  const width = Math.max(16, Math.min(16384, Math.round(settings.width))) & ~1;
+  const height = Math.max(16, Math.min(16384, Math.round(settings.height))) & ~1;
   const fps = Math.max(1, Math.min(120, Math.round(settings.fps)));
   const bitrateKbps = Math.round(clamp(settings.bitrateMbps, 0.1, 200) * 1000);
   const byClip = new Map<string, string[]>();

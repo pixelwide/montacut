@@ -7,6 +7,11 @@
   import EditorIcon, { type EditorIconName } from './EditorIcon.svelte';
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
   import { describePreviewSwitch, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
+  import {
+    aspectStateFromProject,
+    buildAspectPopupModel,
+    resolveAspectPreset,
+  } from '../../modules/monta-aspect-ratio-icon-popup-ui-prep.mjs';
   import type {
     JsonProject,
     PreviewBranchSlot,
@@ -44,6 +49,8 @@
     onToggleDetached: () => void;
     onFocusMain: () => void;
     onSelectBranch: (branchId: string | null) => void;
+    onSelectAspect?: (aspectId: string) => void | Promise<void>;
+    aspectBusy?: boolean;
   }
 
   let {
@@ -77,6 +84,8 @@
     onToggleDetached,
     onFocusMain,
     onSelectBranch,
+    onSelectAspect = undefined,
+    aspectBusy = false,
   }: Props = $props();
 
   const hostOs = hostOsProp ?? detectHostOs();
@@ -319,6 +328,20 @@
     }
     return layers;
   });
+
+  let aspectPopupOpen = $state(false);
+  const aspectState = $derived(aspectStateFromProject(project));
+  const aspectTriggerGlyph = $derived(resolveAspectPreset(aspectState.aspect).glyph);
+  const aspectPopup = $derived(
+    aspectPopupOpen
+      ? buildAspectPopupModel(aspectState, { language: 'ko' })
+      : null
+  );
+  async function chooseAspect(aspectId: string) {
+    if (aspectBusy) return;
+    await onSelectAspect?.(aspectId);
+    aspectPopupOpen = false;
+  }
 </script>
 
 <section class="panel viewer-panel" data-testid="viewer-panel">
@@ -343,6 +366,51 @@
     </div>
 
     <div class="window-controls">
+      <div class="aspect-menu-wrap">
+        <button
+          type="button"
+          class="btn icon-only aspect-trigger"
+          data-testid="aspect-popup-trigger"
+          aria-haspopup="menu"
+          aria-expanded={aspectPopupOpen}
+          aria-label={`화면 비율 ${seq.aspect_ratio} (${seq.width}×${seq.height})`}
+          title={`화면 비율 · ${seq.aspect_ratio} (${seq.width}×${seq.height})`}
+          disabled={aspectBusy}
+          onclick={() => (aspectPopupOpen = !aspectPopupOpen)}
+        >
+          <span class="aspect-glyph" aria-hidden="true">{aspectPopup?.triggerIcon ?? aspectTriggerGlyph}</span>
+        </button>
+        {#if aspectPopup}
+          <div class="aspect-popup" role="menu" data-testid="aspect-popup" aria-label={aspectPopup.title}>
+            <div class="aspect-popup-head">
+              <strong>{aspectPopup.title}</strong>
+              <span data-testid="aspect-popup-subtitle">{aspectPopup.subtitle}</span>
+            </div>
+            <div class="aspect-popup-grid">
+              {#each aspectPopup.items as item (item.id)}
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  class="aspect-item"
+                  class:selected={item.selected}
+                  aria-checked={item.selected}
+                  data-aria-pressed={item.ariaPressed}
+                  data-testid={item.testId}
+                  data-aspect-id={item.id}
+                  disabled={aspectBusy}
+                  onclick={() => void chooseAspect(item.id)}
+                >
+                  <span class="aspect-item-glyph" aria-hidden="true">{item.glyph}</span>
+                  <span>{item.label}</span>
+                </button>
+              {/each}
+            </div>
+            <div class="aspect-preview-frame" data-testid="aspect-popup-preview-frame" style:aspect-ratio={aspectPopup.frame.cssAspectRatio}>
+              <span>{aspectPopup.frame.width}×{aspectPopup.frame.height}</span>
+            </div>
+          </div>
+        {/if}
+      </div>
       <button
         type="button"
         class="btn icon-only"
@@ -396,7 +464,14 @@
     </span>
   </div>
 
-  <div class="stage-box" data-testid="preview-stage" data-surface-mode={surfaceMode}>
+  <div
+    class="stage-box"
+    data-testid="preview-stage"
+    data-surface-mode={surfaceMode}
+    data-project-aspect={seq.aspect_ratio}
+    data-project-width={seq.width}
+    data-project-height={seq.height}
+  >
     {#if surfaceMode === 'detached' && detachedVisible}
       <div class="detached-active-card">
         <div class="detached-title">
@@ -414,7 +489,12 @@
       </div>
     {:else}
       <div class="embedded-stage">
-        <div class="preview-layers" data-active-slot={activeSlot}>
+        <div
+          class="preview-layers"
+          data-active-slot={activeSlot}
+          data-preview-aspect={seq.aspect_ratio}
+          style:--frame-aspect={`${seq.width} / ${seq.height}`}
+        >
           {#each previewLayers as layer (layer.slot)}
             <img
               src={layer.url}
@@ -424,6 +504,8 @@
               class:layer-active={layer.slot === activeSlot}
               class:layer-preload={layer.slot !== activeSlot}
               class:layer-error={layer.slot === activeSlot && previewStatus === 'error'}
+              data-testid={`preview-frame-img-${layer.slot}`}
+              data-frame-aspect={seq.aspect_ratio}
               decoding="async"
               onload={(e) => handlePreviewLayerLoad(layer.slot, layer.url, e.currentTarget as HTMLImageElement)}
               onerror={() => handlePreviewLayerError(layer.slot, layer.url)}
@@ -688,6 +770,65 @@
     min-height: 0;
     display: grid;
     place-items: center;
+    aspect-ratio: var(--frame-aspect, 16 / 9);
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .preview-layers .embedded-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .aspect-menu-wrap { position: relative; }
+  .aspect-glyph { font-size: 17px; line-height: 1; color: var(--mc-tungsten-amber, #f2a33c); }
+  .aspect-popup {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 40;
+    width: 252px;
+    padding: 10px;
+    display: grid;
+    gap: 8px;
+    background: var(--mc-neutral-900, #101317);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: 8px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
+  .aspect-popup-head { display: grid; gap: 2px; font-size: 11px; color: var(--mc-text-muted, #9aa5b1); }
+  .aspect-popup-head strong { color: var(--mc-text, #e9edf2); font-size: 12px; }
+  .aspect-popup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .aspect-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 7px;
+    font-size: 11px;
+    color: var(--mc-text, #e9edf2);
+    background: var(--mc-neutral-800, #1b2027);
+    border: 1px solid var(--mc-border, #2e3641);
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .aspect-item.selected {
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .aspect-item-glyph { font-size: 14px; line-height: 1; }
+  .aspect-preview-frame {
+    width: 100%;
+    max-height: 84px;
+    margin: 0 auto;
+    border: 1px solid var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    border-radius: 4px;
+    background: #05070b;
+    display: grid;
+    place-items: center;
+    font-size: 10px;
+    color: var(--mc-text-muted, #9aa5b1);
+    overflow: hidden;
   }
   .embedded-img {
     grid-area: 1 / 1;
@@ -706,6 +847,7 @@
     opacity: 1;
     visibility: visible;
     z-index: 1;
+    background: #05070b;
   }
   .embedded-img.layer-preload {
     /* Keep the incoming frame painted underneath the active one so the swap

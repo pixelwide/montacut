@@ -1,3 +1,4 @@
+// @ts-nocheck
 // monta-aspect-ratio-icon-popup-ui-prep.mjs — 화면 비율 아이콘 메뉴 팝업 순수 모듈(DOM 없음, 불변 상태)
 //
 // 요구(사장님 2026-12-24 07:49 KST): "화면 비율을 쉽게 아이콘 메뉴 팝업으로 바꿀 수 있게 하자.

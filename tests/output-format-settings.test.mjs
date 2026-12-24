@@ -181,17 +181,17 @@ test('locked resize clamps to minimum resolution and keeps even dimensions', () 
 
 test('locked resize clamps to maximum resolution on wide and tall ratios', () => {
   const wide = createOutputFormatStore('youtube-main');
-  wide.setWidth(10000);
+  wide.setWidth(MAX_DIMENSION * 2);
   assert.deepEqual(
     { width: wide.getSettings().width, height: wide.getSettings().height },
-    { width: MAX_DIMENSION, height: 4320 },
+    { width: MAX_DIMENSION, height: Math.round((MAX_DIMENSION * 9) / 16 / 2) * 2 },
   );
 
   const tall = createOutputFormatStore('youtube-shorts');
-  tall.setWidth(10000);
+  tall.setWidth(MAX_DIMENSION * 2);
   assert.deepEqual(
     { width: tall.getSettings().width, height: tall.getSettings().height },
-    { width: 4320, height: MAX_DIMENSION },
+    { width: Math.round((MAX_DIMENSION * 9) / 16 / 2) * 2, height: MAX_DIMENSION },
   );
 });
 

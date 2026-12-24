@@ -646,7 +646,7 @@ export interface LocalRenderRequest {
   /** Output settings applied by the engine render (format/aspect/size/fps/bitrate). */
   export_settings?: {
     format: 'mp4' | 'mov' | 'gif';
-    aspect: '16:9' | '9:16' | '1:1';
+    aspect: string;
     width: number;
     height: number;
     fps: number;

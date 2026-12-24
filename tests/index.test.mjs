@@ -132,6 +132,7 @@ const namespaces = [
   'multicamSwitch',
   'nestedCompound',
   'outputFormat',
+  'p65BatchCommandContract',
   'panelDensity',
   'pasteAttributes',
   'playbackDeleteClip',

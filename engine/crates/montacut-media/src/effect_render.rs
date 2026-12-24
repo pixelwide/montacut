@@ -1108,8 +1108,8 @@ pub fn build_effect_render_plan(
             settings.format
         ));
     }
-    let width = settings.width.clamp(144, 7680) & !1;
-    let height = settings.height.clamp(144, 7680) & !1;
+    let width = settings.width.clamp(16, 16384) & !1;
+    let height = settings.height.clamp(16, 16384) & !1;
     let fps = settings.fps.clamp(1, 120);
     let bitrate_mbps = clamp(settings.bitrate_mbps, 0.1, 200.0);
     let bitrate_kbps = (bitrate_mbps * 1000.0).round() as u32;

@@ -129,6 +129,10 @@
     shouldShowMultiMouse,
   } from '../../modules/multi-mouse-edit.mjs';
   import { pauseOtherMediaPreviews } from '../../lib/editor/mediaPreview';
+  import {
+    aspectStateFromProject,
+    selectAspect,
+  } from '../../modules/monta-aspect-ratio-icon-popup-ui-prep.mjs';
   import MediaBin from './MediaBin.svelte';
   import AudioAlignModal from './AudioAlignModal.svelte';
   import ProjectOpenDialog from './ProjectOpenDialog.svelte';
@@ -182,6 +186,7 @@
   let fileMenuOpen = $state(false);
   let moreMenuOpen = $state(false);
   let saveBusy = $state(false);
+  let aspectBusy = $state(false);
   let keymapModalOpen = $state(false);
   let helpOverlayOpen = $state(false);
   let dragPreviewFrame = $state<number | null>(null);
@@ -1413,6 +1418,32 @@
       statusBanner = '다시 실행';
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
+    }
+  }
+
+  async function handleSelectAspect(aspectId: string) {
+    if (!boot || aspectBusy) return;
+    const current = aspectStateFromProject(boot.project);
+    if (current.aspect === aspectId && current.width === boot.project.timeline.sequence.width && current.height === boot.project.timeline.sequence.height) return;
+    const next = selectAspect(current, aspectId);
+    aspectBusy = true;
+    recordAiEvent({ SetSequenceFormat: { width: next.width, height: next.height, aspect_ratio: next.aspect } });
+    try {
+      const resp = await commitManualCommand({
+        SetSequenceFormat: {
+          width: next.width,
+          height: next.height,
+          aspect_ratio: next.aspect,
+        },
+      });
+      applyEditOutcome(resp);
+      if (boot) {
+        statusBanner = `화면 비율 ${next.aspect} · ${next.width}×${next.height} · 미리보기/출력 해상도 반영`;
+      }
+    } catch (err) {
+      statusBanner = `화면 비율 변경 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+    } finally {
+      aspectBusy = false;
     }
   }
 
@@ -2822,6 +2853,8 @@
           }}
           onFocusMain={() => sendWindowAction('focus_main')}
           onSelectBranch={selectBranchSlot}
+          onSelectAspect={handleSelectAspect}
+          {aspectBusy}
         />
 
         <InspectorPanel
@@ -3076,6 +3109,9 @@
       projectFps={Math.round(boot.fps_float || 30)}
       {language}
       sequenceKind={boot.project.timeline.sequence.kind}
+      projectAspect={boot.project.timeline.sequence.aspect_ratio}
+      projectWidth={boot.project.timeline.sequence.width}
+      projectHeight={boot.project.timeline.sequence.height}
       clips={boot.project.timeline.clips}
       subtitleCount={boot.project.timeline.subtitles.length}
       range={exportRange}

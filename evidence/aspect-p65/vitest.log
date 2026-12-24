@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-astra55-aspect-p65/repo
+
+
+ Test Files  26 passed (26)
+      Tests  169 passed (169)
+   Start at  22:45:57
+   Duration  3.32s (tests 78%, transform 13%, import 8%, worker 2%)
+
