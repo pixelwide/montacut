@@ -72,10 +72,12 @@
               FCP · CapCut conventions{text.preset}
               · <kbd>B</kbd> razor · <kbd>{modKey}+B</kbd> split
               · <kbd>Delete</kbd> ripple delete · <kbd>Space</kbd> play · <kbd>J/K/L</kbd> shuttle · <kbd>I/O</kbd> range
+              · <kbd>Shift+\</kbd> before/after split
             {:else}
               FCP · CapCut 관습{text.preset}
               · <kbd>B</kbd> 면도날 · <kbd>{modKey}+B</kbd> 분할
               · <kbd>Delete</kbd> 리플 삭제 · <kbd>Space</kbd> 재생 · <kbd>J/K/L</kbd> 셔틀 · <kbd>I/O</kbd> 구간
+              · <kbd>Shift+\</kbd> 전후 비교
             {/if}
           </p>
         </div>

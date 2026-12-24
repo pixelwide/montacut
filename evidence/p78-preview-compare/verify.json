@@ -1,0 +1,609 @@
+{
+  "generatedAt": "2026-12-24T21:34:56.720Z",
+  "scope": "p78 전후비교 미리보기 기존 구현 실앱 연결·합성 실증 (2분할/PIP/3분할 구현 아님)",
+  "build": {
+    "gitCommit": "8ce4e91c03c49ea40739ad2054ae8cbdc3dee758",
+    "binary": "~/montacut-publish/desktop/target/debug/montacut_desktop",
+    "binarySha256": "bf5f0cdaeebc02aaeae4d61817e65402c1ba99bc77ca73716c2f1586521bbbfc",
+    "distIndexSha256": "03003146d8bab95c1d2c3e5de618514a6f521bfcbe5c500470ac443c038f8e9d"
+  },
+  "checks": {
+    "api_preview_split_state_roundtrip": {
+      "pass": true,
+      "detail": {
+        "state0": {
+          "ok": true,
+          "split_mode": "off",
+          "split_ratio": 0.5,
+          "preview_only": true
+        },
+        "setLR": {
+          "ok": true,
+          "split_mode": "left_right",
+          "split_ratio": 0.35,
+          "preview_only": true
+        },
+        "setTB": {
+          "ok": true,
+          "split_mode": "top_bottom",
+          "split_ratio": 0.4,
+          "preview_only": true
+        },
+        "setOff": {
+          "ok": true,
+          "split_mode": "off",
+          "split_ratio": 0.4,
+          "preview_only": true
+        }
+      }
+    },
+    "api_render_before_after_split_left_right": {
+      "pass": true,
+      "detail": {
+        "beforePx": [
+          184,
+          73,
+          67
+        ],
+        "afterPx": [
+          255,
+          162,
+          156
+        ],
+        "beforeAfterDiff": 89,
+        "dividerPixels": [
+          112,
+          113
+        ],
+        "dividerCenterPct": 35.2
+      }
+    },
+    "api_render_before_after_split_top_bottom": {
+      "pass": true,
+      "detail": {
+        "beforePx": [
+          184,
+          73,
+          67
+        ],
+        "afterPx": [
+          255,
+          162,
+          156
+        ],
+        "beforeAfterDiff": 89,
+        "dividerPixels": [
+          72,
+          73
+        ],
+        "dividerCenterPct": 40.3
+      }
+    },
+    "api_render_off_has_no_divider_line": {
+      "pass": true,
+      "detail": {
+        "centerPx": [
+          255,
+          162,
+          156
+        ],
+        "amberCols": [],
+        "width": 320,
+        "height": 180
+      }
+    },
+    "ui_toggle_connects_to_preview_render": {
+      "pass": true,
+      "detail": {
+        "initial": {
+          "toggleExists": true,
+          "stageMode": "off",
+          "overlayExists": false
+        },
+        "lrUi": {
+          "togglePressed": "true",
+          "stageMode": "left_right",
+          "stageRatio": "0.5",
+          "overlayLabels": [
+            "적용 전",
+            "적용 후"
+          ],
+          "status": "미리보기 좌우 분할 · 적용 전 50% / 적용 후 50%",
+          "imgSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_p78_preview_compare%3A0&split_mode=left_right&split_ratio=0.5",
+          "localStorage": "{\"mode\":\"left_right\",\"ratio\":0.5}"
+        },
+        "lrAnalysis": {
+          "beforePx": [
+            184,
+            73,
+            67
+          ],
+          "afterPx": [
+            255,
+            162,
+            156
+          ],
+          "beforeAfterDiff": 89,
+          "dividerPixels": [
+            160,
+            161
+          ],
+          "dividerCenterPct": 50.2
+        },
+        "lrAlign": {
+          "mode": "left_right",
+          "ratio": 0.5,
+          "overlay": {
+            "x": 545,
+            "y": 126,
+            "width": 361,
+            "height": 203
+          },
+          "content": {
+            "x": 544.8055555555555,
+            "y": 126,
+            "width": 360.38888888888886,
+            "height": 202.71875
+          },
+          "overlayMatchesContentPx": 0.6111111111111427,
+          "dividerRatioFromOverlay": 0.5,
+          "dividerRatioFromContent": 0.5013873901649454
+        }
+      }
+    },
+    "ui_direction_switch_top_bottom": {
+      "pass": true,
+      "detail": {
+        "tbUi": {
+          "stageMode": "top_bottom",
+          "stageRatio": "0.5",
+          "imgSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_p78_preview_compare%3A0&split_mode=top_bottom&split_ratio=0.5",
+          "activeModeBtn": "true"
+        },
+        "tbUiAnalysis": {
+          "beforePx": [
+            184,
+            73,
+            67
+          ],
+          "afterPx": [
+            255,
+            162,
+            156
+          ],
+          "beforeAfterDiff": 89,
+          "dividerPixels": [
+            90,
+            91
+          ],
+          "dividerCenterPct": 50.3
+        },
+        "tbAlign": {
+          "mode": "top_bottom",
+          "ratio": 0.5,
+          "overlay": {
+            "x": 545,
+            "y": 126,
+            "width": 361,
+            "height": 203
+          },
+          "content": {
+            "x": 544.8055555555555,
+            "y": 126,
+            "width": 360.38888888888886,
+            "height": 202.71875
+          },
+          "overlayMatchesContentPx": 0.6111111111111427,
+          "dividerRatioFromOverlay": 0.5,
+          "dividerRatioFromContent": 0.5006936950824726
+        }
+      }
+    },
+    "ui_drag_divider_updates_ratio_and_render": {
+      "pass": true,
+      "detail": {
+        "dragUi": {
+          "dragInfo": {
+            "fromX": 725.5,
+            "fromY": 227.5,
+            "targetX": 653.3,
+            "targetY": 227.5,
+            "box": {
+              "x": 545,
+              "y": 126,
+              "width": 361,
+              "height": 203
+            }
+          },
+          "stageMode": "left_right",
+          "stageRatio": "0.3",
+          "imgSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_p78_preview_compare%3A0&split_mode=left_right&split_ratio=0.3",
+          "localStorage": "{\"mode\":\"left_right\",\"ratio\":0.3}"
+        },
+        "dragAnalysis": {
+          "beforePx": [
+            184,
+            73,
+            67
+          ],
+          "afterPx": [
+            255,
+            162,
+            156
+          ],
+          "beforeAfterDiff": 89,
+          "dividerPixels": [
+            96,
+            97
+          ],
+          "dividerCenterPct": 30.2
+        },
+        "dragAlign": {
+          "mode": "left_right",
+          "ratio": 0.3,
+          "overlay": {
+            "x": 545,
+            "y": 126,
+            "width": 361,
+            "height": 203
+          },
+          "content": {
+            "x": 544.8055555555555,
+            "y": 126,
+            "width": 360.38888888888886,
+            "height": 202.71875
+          },
+          "overlayMatchesContentPx": 0.6111111111111427,
+          "dividerRatioFromOverlay": 0.2999913434903047,
+          "dividerRatioFromContent": 0.3010395791583167
+        }
+      }
+    },
+    "ui_shortcut_shift_backslash_toggles_split": {
+      "pass": true,
+      "detail": {
+        "off": {
+          "stageMode": "off",
+          "overlayExists": false,
+          "togglePressed": "false"
+        },
+        "on": {
+          "stageMode": "left_right",
+          "overlayExists": true,
+          "togglePressed": "true"
+        }
+      }
+    },
+    "ui_menu_entry_toggles_split": {
+      "pass": true,
+      "detail": {
+        "menuLabel": "전후 비교 분할 끄기 (Shift+\\)",
+        "stageMode": "off",
+        "overlayExists": false
+      }
+    },
+    "mcp_exposure_status_recorded": {
+      "pass": true,
+      "detail": {
+        "tool": "montacut.preview_split",
+        "status": 400,
+        "code": "AUTO_EDIT_TRANSPORT_UNSUPPORTED",
+        "exposed": false
+      }
+    },
+    "preview_only_no_project_mutation_and_mp4_unaffected": {
+      "pass": true,
+      "detail": {
+        "projectRevBefore": 0,
+        "projectRevAfter": 0,
+        "projectShaBefore": "905089a686e50a62fdf1e420c8da1b1d37a6fb73d330bf463f6dce8aeb12d9b7",
+        "projectShaAfter": "905089a686e50a62fdf1e420c8da1b1d37a6fb73d330bf463f6dce8aeb12d9b7",
+        "projectShaUnchanged": true,
+        "mp4": {
+          "path": "~/montacut-publish/evidence/p78-preview-compare/run/out/p78-render/sw_bitexact_a.mp4",
+          "nb_frames": null,
+          "leftPx": [
+            255,
+            169,
+            155
+          ],
+          "rightPx": [
+            255,
+            169,
+            155
+          ],
+          "uniformDiff": 0,
+          "amberCols": []
+        }
+      }
+    }
+  },
+  "evidence": {
+    "api": {
+      "state0": {
+        "ok": true,
+        "split_mode": "off",
+        "split_ratio": 0.5,
+        "preview_only": true
+      },
+      "setLR": {
+        "ok": true,
+        "split_mode": "left_right",
+        "split_ratio": 0.35,
+        "preview_only": true
+      },
+      "setTB": {
+        "ok": true,
+        "split_mode": "top_bottom",
+        "split_ratio": 0.4,
+        "preview_only": true
+      },
+      "setOff": {
+        "ok": true,
+        "split_mode": "off",
+        "split_ratio": 0.4,
+        "preview_only": true
+      },
+      "off": {
+        "centerPx": [
+          255,
+          162,
+          156
+        ],
+        "amberCols": [],
+        "width": 320,
+        "height": 180
+      },
+      "storedLeftRight": {
+        "beforePx": [
+          184,
+          73,
+          67
+        ],
+        "afterPx": [
+          255,
+          162,
+          156
+        ],
+        "beforeAfterDiff": 89,
+        "dividerPixels": [
+          112,
+          113
+        ],
+        "dividerCenterPct": 35.2
+      },
+      "storedTopBottom": {
+        "beforePx": [
+          184,
+          73,
+          67
+        ],
+        "afterPx": [
+          255,
+          162,
+          156
+        ],
+        "beforeAfterDiff": 89,
+        "dividerPixels": [
+          72,
+          73
+        ],
+        "dividerCenterPct": 40.3
+      }
+    },
+    "ui": {
+      "initial": {
+        "toggleExists": true,
+        "stageMode": "off",
+        "overlayExists": false
+      },
+      "leftRight": {
+        "togglePressed": "true",
+        "stageMode": "left_right",
+        "stageRatio": "0.5",
+        "overlayLabels": [
+          "적용 전",
+          "적용 후"
+        ],
+        "status": "미리보기 좌우 분할 · 적용 전 50% / 적용 후 50%",
+        "imgSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_p78_preview_compare%3A0&split_mode=left_right&split_ratio=0.5",
+        "localStorage": "{\"mode\":\"left_right\",\"ratio\":0.5}",
+        "render": {
+          "beforePx": [
+            184,
+            73,
+            67
+          ],
+          "afterPx": [
+            255,
+            162,
+            156
+          ],
+          "beforeAfterDiff": 89,
+          "dividerPixels": [
+            160,
+            161
+          ],
+          "dividerCenterPct": 50.2
+        },
+        "domAlignment": {
+          "mode": "left_right",
+          "ratio": 0.5,
+          "overlay": {
+            "x": 545,
+            "y": 126,
+            "width": 361,
+            "height": 203
+          },
+          "content": {
+            "x": 544.8055555555555,
+            "y": 126,
+            "width": 360.38888888888886,
+            "height": 202.71875
+          },
+          "overlayMatchesContentPx": 0.6111111111111427,
+          "dividerRatioFromOverlay": 0.5,
+          "dividerRatioFromContent": 0.5013873901649454
+        }
+      },
+      "topBottom": {
+        "stageMode": "top_bottom",
+        "stageRatio": "0.5",
+        "imgSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_p78_preview_compare%3A0&split_mode=top_bottom&split_ratio=0.5",
+        "activeModeBtn": "true",
+        "render": {
+          "beforePx": [
+            184,
+            73,
+            67
+          ],
+          "afterPx": [
+            255,
+            162,
+            156
+          ],
+          "beforeAfterDiff": 89,
+          "dividerPixels": [
+            90,
+            91
+          ],
+          "dividerCenterPct": 50.3
+        },
+        "domAlignment": {
+          "mode": "top_bottom",
+          "ratio": 0.5,
+          "overlay": {
+            "x": 545,
+            "y": 126,
+            "width": 361,
+            "height": 203
+          },
+          "content": {
+            "x": 544.8055555555555,
+            "y": 126,
+            "width": 360.38888888888886,
+            "height": 202.71875
+          },
+          "overlayMatchesContentPx": 0.6111111111111427,
+          "dividerRatioFromOverlay": 0.5,
+          "dividerRatioFromContent": 0.5006936950824726
+        }
+      },
+      "dragged": {
+        "dragInfo": {
+          "fromX": 725.5,
+          "fromY": 227.5,
+          "targetX": 653.3,
+          "targetY": 227.5,
+          "box": {
+            "x": 545,
+            "y": 126,
+            "width": 361,
+            "height": 203
+          }
+        },
+        "stageMode": "left_right",
+        "stageRatio": "0.3",
+        "imgSrc": "/api/preview/frame.png?timeline_frame=0&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540&rev=proj_p78_preview_compare%3A0&split_mode=left_right&split_ratio=0.3",
+        "localStorage": "{\"mode\":\"left_right\",\"ratio\":0.3}",
+        "render": {
+          "beforePx": [
+            184,
+            73,
+            67
+          ],
+          "afterPx": [
+            255,
+            162,
+            156
+          ],
+          "beforeAfterDiff": 89,
+          "dividerPixels": [
+            96,
+            97
+          ],
+          "dividerCenterPct": 30.2
+        },
+        "domAlignment": {
+          "mode": "left_right",
+          "ratio": 0.3,
+          "overlay": {
+            "x": 545,
+            "y": 126,
+            "width": 361,
+            "height": 203
+          },
+          "content": {
+            "x": 544.8055555555555,
+            "y": 126,
+            "width": 360.38888888888886,
+            "height": 202.71875
+          },
+          "overlayMatchesContentPx": 0.6111111111111427,
+          "dividerRatioFromOverlay": 0.2999913434903047,
+          "dividerRatioFromContent": 0.3010395791583167
+        }
+      },
+      "shortcut": {
+        "off": {
+          "stageMode": "off",
+          "overlayExists": false,
+          "togglePressed": "false"
+        },
+        "on": {
+          "stageMode": "left_right",
+          "overlayExists": true,
+          "togglePressed": "true"
+        }
+      },
+      "menu": {
+        "menuLabel": "전후 비교 분할 끄기 (Shift+\\)",
+        "stageMode": "off",
+        "overlayExists": false
+      }
+    },
+    "exposure": {
+      "api": {
+        "endpoint": "GET/POST /api/preview/split",
+        "connected": true
+      },
+      "previewQuery": {
+        "params": "split_mode, split_ratio on /api/preview/frame.png",
+        "connected": true
+      },
+      "mcp": {
+        "tool": "montacut.preview_split",
+        "status": 400,
+        "code": "AUTO_EDIT_TRANSPORT_UNSUPPORTED",
+        "exposed": false
+      },
+      "recipe": {
+        "autoeditField": null,
+        "note": "p65 auto-edit recipe schema has no preview split field; /api/preview/split is callable by automation/recipe directly"
+      }
+    },
+    "previewOnly": {
+      "projectRevBefore": 0,
+      "projectRevAfter": 0,
+      "projectShaBefore": "905089a686e50a62fdf1e420c8da1b1d37a6fb73d330bf463f6dce8aeb12d9b7",
+      "projectShaAfter": "905089a686e50a62fdf1e420c8da1b1d37a6fb73d330bf463f6dce8aeb12d9b7",
+      "projectShaUnchanged": true,
+      "mp4": {
+        "path": "~/montacut-publish/evidence/p78-preview-compare/run/out/p78-render/sw_bitexact_a.mp4",
+        "nb_frames": null,
+        "leftPx": [
+          255,
+          169,
+          155
+        ],
+        "rightPx": [
+          255,
+          169,
+          155
+        ],
+        "uniformDiff": 0,
+        "amberCols": []
+      }
+    }
+  }
+}

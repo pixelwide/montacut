@@ -3,6 +3,9 @@
   import { buildPreviewPngUrl } from '../../lib/editor/api';
   import {
     PREVIEW_SPLIT_DEFAULTS,
+    previewSplitDividerPercent,
+    previewSplitRatioFromPointer,
+    previewSplitSummary,
     type PreviewSplitMode,
     type PreviewSplitSettings,
   } from '../../lib/editor/previewSplit';
@@ -61,6 +64,7 @@
     showSubtitles: boolean;
     previewSplit?: PreviewSplitSettings;
     onTogglePreviewSplit?: (mode: PreviewSplitMode) => void;
+    onPreviewSplitModeChange?: (mode: PreviewSplitMode) => void;
     onPreviewSplitRatioChange?: (ratio: number) => void;
     branchSlots: PreviewBranchSlot[];
     keymap?: Partial<Record<ActionId, KeyBinding | null>>;
@@ -105,6 +109,9 @@
     showTimecode,
     showSubtitles,
     previewSplit = PREVIEW_SPLIT_DEFAULTS,
+    onTogglePreviewSplit = undefined,
+    onPreviewSplitModeChange = undefined,
+    onPreviewSplitRatioChange = undefined,
     branchSlots,
     keymap = {},
     hostOs: hostOsProp,
@@ -189,6 +196,90 @@
     });
     return previewRetryAttempt > 0 ? `${base}&attempt=${previewRetryAttempt}` : base;
   });
+
+  // 전/후 비교 분할: 미리보기 PNG는 서버가 합성하고, 여기서는 분할선 드래그와
+  // 적용 전/후 라벨만 오버레이한다 (출력 파이프라인과 무관한 미리보기 전용).
+  let splitLayersEl: HTMLDivElement | undefined = $state();
+  let splitOverlayEl: HTMLDivElement | undefined = $state();
+  let splitDragging = $state(false);
+  let splitBox = $state({ width: 0, height: 0 });
+  const splitActive = $derived(previewSplit.mode !== 'off');
+  const splitDividerPct = $derived(previewSplitDividerPercent(previewSplit));
+  const splitContentRect = $derived.by(() => {
+    const bw = splitBox.width;
+    const bh = splitBox.height;
+    const sw = Math.max(1, Number(seq.width) || 1);
+    const sh = Math.max(1, Number(seq.height) || 1);
+    if (bw <= 0 || bh <= 0) return { left: 0, top: 0, width: 0, height: 0 };
+    const scale = Math.min(bw / sw, bh / sh);
+    const width = Math.round(sw * scale);
+    const height = Math.round(sh * scale);
+    return {
+      left: Math.round((bw - width) / 2),
+      top: Math.round((bh - height) / 2),
+      width,
+      height,
+    };
+  });
+
+  $effect(() => {
+    const el = splitLayersEl;
+    if (!el) return;
+    const sync = () => {
+      const r = el.getBoundingClientRect();
+      const width = Math.round(r.width);
+      const height = Math.round(r.height);
+      if (splitBox.width !== width || splitBox.height !== height) {
+        splitBox = { width, height };
+      }
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
+
+  function handleSplitPointerDown(ev: PointerEvent) {
+    if (!splitActive) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    splitDragging = true;
+    try {
+      (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function handleSplitPointerMove(ev: PointerEvent) {
+    if (!splitDragging || !splitActive || !splitOverlayEl) return;
+    ev.preventDefault();
+    const box = splitOverlayEl.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return;
+    onPreviewSplitRatioChange?.(
+      previewSplitRatioFromPointer(
+        previewSplit.mode,
+        { x: ev.clientX, y: ev.clientY },
+        { left: box.left, top: box.top, width: box.width, height: box.height }
+      )
+    );
+  }
+
+  function handleSplitPointerUp(ev: PointerEvent) {
+    if (!splitDragging) return;
+    splitDragging = false;
+    try {
+      (ev.currentTarget as HTMLElement).releasePointerCapture(ev.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function nudgeSplitRatio(delta: number) {
+    if (!splitActive) return;
+    onPreviewSplitRatioChange?.(previewSplit.ratio + delta);
+  }
 
   // Keep the last decoded preview frame on screen until the next frame is fully
   // loaded in a hidden layer, then swap atomically. Swapping the visible <img>
@@ -576,6 +667,39 @@
     </div>
 
     <div class="window-controls">
+      <div class="preview-split-controls" data-testid="preview-split-controls">
+        <button
+          type="button"
+          class="btn split-toggle"
+          class:active={splitActive}
+          aria-pressed={splitActive}
+          data-testid="preview-split-toggle"
+          title={`전후 비교 분할 (Shift+\\) · ${previewSplitSummary(previewSplit)}`}
+          onclick={() => onTogglePreviewSplit?.(splitActive ? previewSplit.mode : 'left_right')}
+        >
+          전후비교
+        </button>
+        {#if splitActive}
+          <div class="split-mode-group" role="group" aria-label="전후 비교 분할 방향">
+            <button
+              type="button"
+              class="split-mode-btn"
+              class:active={previewSplit.mode === 'left_right'}
+              aria-pressed={previewSplit.mode === 'left_right'}
+              data-testid="preview-split-mode-left_right"
+              onclick={() => onPreviewSplitModeChange?.('left_right')}
+            >좌우</button>
+            <button
+              type="button"
+              class="split-mode-btn"
+              class:active={previewSplit.mode === 'top_bottom'}
+              aria-pressed={previewSplit.mode === 'top_bottom'}
+              data-testid="preview-split-mode-top_bottom"
+              onclick={() => onPreviewSplitModeChange?.('top_bottom')}
+            >상하</button>
+          </div>
+        {/if}
+      </div>
       <div class="aspect-menu-wrap">
         <button
           type="button"
@@ -681,6 +805,8 @@
     data-project-aspect={seq.aspect_ratio}
     data-project-width={seq.width}
     data-project-height={seq.height}
+    data-preview-split-mode={previewSplit.mode}
+    data-preview-split-ratio={previewSplit.ratio}
   >
     {#if surfaceMode === 'detached' && detachedVisible}
       <div class="detached-active-card">
@@ -701,6 +827,7 @@
       <div class="embedded-stage">
         <div
           class="preview-layers"
+          bind:this={splitLayersEl}
           data-active-slot={activeSlot}
           data-preview-aspect={seq.aspect_ratio}
           style:--frame-aspect={`${seq.width} / ${seq.height}`}
@@ -773,6 +900,51 @@
                   ></div>
                 {/if}
               {/each}
+            </div>
+          {/if}
+          {#if splitActive}
+            <div
+              class="split-overlay"
+              class:lr={previewSplit.mode === 'left_right'}
+              class:tb={previewSplit.mode === 'top_bottom'}
+              bind:this={splitOverlayEl}
+              style={`left:${splitContentRect.left}px;top:${splitContentRect.top}px;width:${splitContentRect.width}px;height:${splitContentRect.height}px;`}
+              data-testid="preview-split-overlay"
+              data-mode={previewSplit.mode}
+              data-ratio={previewSplit.ratio}
+            >
+              <span class="split-label before" data-testid="preview-split-label-before">적용 전</span>
+              <span class="split-label after" data-testid="preview-split-label-after">적용 후</span>
+              <div
+                class="split-divider"
+                class:vertical={previewSplit.mode === 'left_right'}
+                class:horizontal={previewSplit.mode === 'top_bottom'}
+                class:dragging={splitDragging}
+                style={previewSplit.mode === 'left_right'
+                  ? `left:${splitDividerPct}%`
+                  : `top:${splitDividerPct}%`}
+                data-testid="preview-split-divider"
+                role="slider"
+                tabindex="0"
+                aria-label={`전후 비교 분할선 (${previewSplit.mode === 'left_right' ? '좌우' : '상하'})`}
+                aria-valuemin={5}
+                aria-valuemax={95}
+                aria-valuenow={Math.round(previewSplit.ratio * 100)}
+                aria-valuetext={previewSplitSummary(previewSplit)}
+                onpointerdown={handleSplitPointerDown}
+                onpointermove={handleSplitPointerMove}
+                onpointerup={handleSplitPointerUp}
+                onpointercancel={handleSplitPointerUp}
+                onkeydown={(ev) => {
+                  if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') {
+                    ev.preventDefault();
+                    nudgeSplitRatio(-0.05);
+                  } else if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') {
+                    ev.preventDefault();
+                    nudgeSplitRatio(0.05);
+                  }
+                }}
+              ></div>
             </div>
           {/if}
         </div>
@@ -1224,6 +1396,103 @@
     background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
     border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
     color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .preview-split-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn.split-toggle {
+    white-space: nowrap;
+  }
+  .btn.split-toggle.active {
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .split-mode-group {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .split-mode-btn {
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .split-mode-btn.active {
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .split-overlay {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .split-label {
+    position: absolute;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(10, 12, 15, 0.78);
+    border: 1px solid rgba(242, 163, 60, 0.55);
+    color: var(--mc-tungsten-amber, #f2a33c);
+    font-size: 10px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .split-overlay.lr .split-label.before { left: 8px; top: 8px; }
+  .split-overlay.lr .split-label.after { right: 8px; top: 8px; }
+  .split-overlay.tb .split-label.before { left: 8px; top: 8px; }
+  .split-overlay.tb .split-label.after { left: 8px; bottom: 8px; }
+  .split-divider {
+    position: absolute;
+    pointer-events: auto;
+    touch-action: none;
+    background: transparent;
+  }
+  .split-divider.vertical {
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    margin-left: -8px;
+    cursor: ew-resize;
+  }
+  .split-divider.horizontal {
+    left: 0;
+    right: 0;
+    height: 16px;
+    margin-top: -8px;
+    cursor: ns-resize;
+  }
+  .split-divider::after {
+    content: '';
+    position: absolute;
+    background: rgba(242, 163, 60, 0.85);
+  }
+  .split-divider.vertical::after {
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    transform: translateX(-50%);
+  }
+  .split-divider.horizontal::after {
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 2px;
+    transform: translateY(-50%);
+  }
+  .split-divider.dragging::after {
+    background: #fff;
+  }
+  .split-divider:focus-visible {
+    outline: 1px solid rgba(242, 163, 60, 0.9);
+    outline-offset: -2px;
   }
   .btn.primary.playing {
     background: var(--mc-tungsten-amber, #f2a33c);

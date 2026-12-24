@@ -249,7 +249,7 @@
   }
 
   function setPreviewSplitRatio(ratio: number) {
-    applyPreviewSplit({ ratio }, false);
+    applyPreviewSplit({ ratio }, previewSplit.mode !== 'off');
   }
   let toolMode = $state<ToolMode>('select');
   let pxPerSec = $state(48);
@@ -2920,6 +2920,17 @@
               <button
                 type="button"
                 role="menuitem"
+                data-testid="more-menu-preview-split"
+                onclick={() => {
+                  moreMenuOpen = false;
+                  togglePreviewSplit();
+                }}
+              >
+                {previewSplit.mode === 'off' ? '전후 비교 분할 켜기' : '전후 비교 분할 끄기'} (Shift+\)
+              </button>
+              <button
+                type="button"
+                role="menuitem"
                 data-testid="open-storage-settings-btn"
                 onclick={() => {
                   moreMenuOpen = false;
@@ -3139,6 +3150,7 @@
           {showSubtitles}
           {previewSplit}
           onTogglePreviewSplit={(mode: PreviewSplitMode) => togglePreviewSplit(mode)}
+          onPreviewSplitModeChange={(mode: PreviewSplitMode) => setPreviewSplitMode(mode)}
           onPreviewSplitRatioChange={(ratio: number) => setPreviewSplitRatio(ratio)}
           branchSlots={boot.branch_slots}
           keymap={effectiveKeymap}

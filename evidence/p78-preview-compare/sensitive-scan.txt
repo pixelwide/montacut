@@ -1,0 +1,6 @@
+scope: changed source + p78 evidence scripts/json (run/logs excluded)
+email_hits: 0
+phone/rrn_hits: 0
+token/password_hits: 0
+ipv4_hits: 0
+home_path_hits: 0
