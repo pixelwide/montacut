@@ -1082,7 +1082,9 @@ pub fn compute_manual_impact(
             tracks.insert(track.track_id.clone());
         }
         ManualCommand::SetTrackMagneticMode { track_id, .. }
-        | ManualCommand::SetTrackExportEnabled { track_id, .. } => {
+        | ManualCommand::SetTrackExportEnabled { track_id, .. }
+        | ManualCommand::SetTrackMuted { track_id, .. }
+        | ManualCommand::SetTrackSolo { track_id, .. } => {
             tracks.insert(track_id.clone());
         }
     }

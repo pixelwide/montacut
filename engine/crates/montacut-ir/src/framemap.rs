@@ -186,7 +186,7 @@ pub fn frame_map(p: &Project) -> Result<Value, FrameMapError> {
         };
         tracks.push(json!({
             "track_id": t.track_id, "kind": t.kind.as_str(), "export_enabled": t.export_enabled,
-            "muted": t.muted, "runs": runs,
+            "muted": t.muted, "solo": t.solo, "runs": runs,
         }));
     }
     Ok(json!({ "tracks": tracks }))

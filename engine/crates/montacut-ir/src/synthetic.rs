@@ -263,6 +263,7 @@ fn track(id: &str, kind: TrackKind, order: u32, export: bool) -> Track {
         order,
         magnetic_mode: false,
         muted: false,
+        solo: false,
         export_enabled: export,
     }
 }

@@ -178,11 +178,14 @@ impl RenderJobState {
 /// Explicitly resolves only the active exported `TrackKind::AudioMaster` WAV referencing `AssetRole::MasterAudio`.
 /// Guide tracks (`VocalGuide`, `MrGuide`) are never selected.
 pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) -> Option<PathBuf> {
+    let any_solo = project.timeline.any_solo();
     let exported_master_tracks: BTreeSet<&str> = project
         .timeline
         .tracks
         .iter()
-        .filter(|t| t.kind == TrackKind::AudioMaster && t.export_enabled && !t.muted)
+        .filter(|t| {
+            t.kind == TrackKind::AudioMaster && t.export_enabled && t.is_output_active(any_solo)
+        })
         .map(|t| t.track_id.as_str())
         .collect();
 
@@ -273,6 +276,7 @@ fn project_has_preview_guide(project: &Project) -> bool {
         .iter()
         .map(|t| (t.track_id.as_str(), t))
         .collect();
+    let any_solo = project.timeline.any_solo();
     project.timeline.clips.iter().any(|clip| {
         if !clip.enabled {
             return false;
@@ -280,7 +284,7 @@ fn project_has_preview_guide(project: &Project) -> bool {
         let Some(track) = tracks.get(clip.track_id.as_str()) else {
             return false;
         };
-        if track.muted {
+        if !track.is_output_active(any_solo) {
             return false;
         }
         let asset = project
@@ -711,7 +715,10 @@ fn clip_produces_preview_audio(
     clip: &montacut_ir::model::Clip,
     asset: &montacut_ir::model::MediaAsset,
 ) -> bool {
-    if !clip.enabled || track.muted || track.kind == TrackKind::Subtitle {
+    if !clip.enabled
+        || !track.is_output_active(project.timeline.any_solo())
+        || track.kind == TrackKind::Subtitle
+    {
         return false;
     }
     if !(track.kind.is_guide_audio() || track.export_enabled) {
@@ -1063,6 +1070,7 @@ pub fn check_project_pre_render_diagnostics(
 
 /// Collects sorted internal cut boundaries `(0 < c < total_frames)` on exported video tracks.
 pub fn collect_exported_cut_boundaries(project: &Project) -> Vec<i64> {
+    let any_solo = project.timeline.any_solo();
     let exported_video_tracks: BTreeSet<&str> = project
         .timeline
         .tracks
@@ -1072,7 +1080,7 @@ pub fn collect_exported_cut_boundaries(project: &Project) -> Vec<i64> {
                 t.kind,
                 TrackKind::VideoPrimary | TrackKind::VideoOverlay
             ) && t.export_enabled
-                && !t.muted
+                && t.is_output_active(any_solo)
         })
         .map(|t| t.track_id.as_str())
         .collect();
@@ -2178,6 +2186,7 @@ mod tests {
                         order: 0,
                         magnetic_mode: false,
                         muted: false,
+                        solo: false,
                         export_enabled: true,
                     },
                     Track {
@@ -2186,6 +2195,7 @@ mod tests {
                         order: 1,
                         magnetic_mode: false,
                         muted: false,
+                        solo: false,
                         export_enabled: true,
                     },
                     Track {
@@ -2194,6 +2204,7 @@ mod tests {
                         order: 2,
                         magnetic_mode: false,
                         muted: false,
+                        solo: false,
                         export_enabled: true,
                     },
                 ],
@@ -2309,6 +2320,7 @@ mod tests {
             order: 3,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         });
         let bgm_clip = Clip {

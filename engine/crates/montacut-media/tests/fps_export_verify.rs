@@ -202,6 +202,7 @@ fn verify_render_pair_passes_for_24fps_project_exported_to_30fps() {
                     order: 0,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -210,6 +211,7 @@ fn verify_render_pair_passes_for_24fps_project_exported_to_30fps() {
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],
@@ -449,6 +451,7 @@ fn verify_render_pair_accepts_2997_fractional_fps_and_rounds_samples() {
                     order: 0,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -457,6 +460,7 @@ fn verify_render_pair_accepts_2997_fractional_fps_and_rounds_samples() {
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],

@@ -267,6 +267,7 @@ fn with_overlay_track(base: &Project) -> Project {
         order: next_order,
         magnetic_mode: false,
         muted: false,
+        solo: false,
         export_enabled: true,
     });
 

@@ -13,6 +13,7 @@ use crate::range_host::{
     execute_range_edit,
 };
 use crate::selection_host::{SelectionEditReq, execute_selection_edit};
+use crate::track_host::{TrackControlReq, execute_track_control};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_pcm,
@@ -759,11 +760,15 @@ impl ProxyManager {
 }
 
 fn video_track_ids(project: &Project) -> HashSet<&str> {
+    let any_solo = project.timeline.any_solo();
     project
         .timeline
         .tracks
         .iter()
-        .filter(|t| matches!(t.kind, TrackKind::VideoPrimary | TrackKind::VideoOverlay) && !t.muted)
+        .filter(|t| {
+            matches!(t.kind, TrackKind::VideoPrimary | TrackKind::VideoOverlay)
+                && t.is_output_active(any_solo)
+        })
         .map(|t| t.track_id.as_str())
         .collect()
 }
@@ -1652,6 +1657,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/session/intent", post(api_session_intent))
         .route("/api/range/edit", post(api_range_edit))
         .route("/api/selection/edit", post(api_selection_edit))
+        .route("/api/tracks/control", post(api_track_control))
         .route("/api/session/preview_impact", post(api_preview_impact))
         .route("/api/session/edit", post(api_session_edit))
         .route("/api/session/keyboard", post(api_session_keyboard))
@@ -2289,6 +2295,63 @@ async fn api_selection_edit(
         applied: res.applied,
         selected_clip_ids: res.selected_clip_ids,
         new_clip_ids: res.new_clip_ids,
+    }))
+}
+
+#[derive(Serialize)]
+struct TrackControlHttpResp {
+    ok: bool,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+    applied: Vec<String>,
+    track_output_state: Vec<serde_json::Value>,
+}
+
+async fn api_track_control(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<TrackControlReq>,
+) -> Result<Json<TrackControlHttpResp>, (StatusCode, String)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let res = execute_track_control(&mut host, &req)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+        swap_audio_player_for_project(
+            &state.audio_player,
+            &state.audio_preview_source,
+            host.session.project(),
+            host.media_root.as_deref(),
+            &state.config.cache_dir,
+        );
+        state.proxy_manager.on_settings_changed();
+        state.proxy_manager.wake();
+    }
+    schedule_audio_refresh(&state);
+    let hashes = host
+        .session
+        .four_state_hashes_cached()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let track_output_state = crate::track_host::track_output_state(host.session.project());
+    Ok(Json(TrackControlHttpResp {
+        ok: true,
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+        applied: res.applied,
+        track_output_state,
     }))
 }
 
@@ -4481,11 +4544,15 @@ async fn api_detached_playback(
         .duration_frames
         .map(|d| (start_f + d.max(1)).min(max_frame))
         .unwrap_or(max_frame);
+    let any_solo = proj.timeline.any_solo();
     let video_track_ids: BTreeSet<&str> = proj
         .timeline
         .tracks
         .iter()
-        .filter(|t| matches!(t.kind, TrackKind::VideoPrimary | TrackKind::VideoOverlay))
+        .filter(|t| {
+            matches!(t.kind, TrackKind::VideoPrimary | TrackKind::VideoOverlay)
+                && t.is_output_active(any_solo)
+        })
         .map(|t| t.track_id.as_str())
         .collect();
     let cuts: BTreeSet<i64> = proj

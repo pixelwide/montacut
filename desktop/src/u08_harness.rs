@@ -374,6 +374,7 @@ pub fn assemble_htp_chorus_v0_project(assets: Vec<MediaAsset>, project_id: &str)
             order: 0,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -382,6 +383,7 @@ pub fn assemble_htp_chorus_v0_project(assets: Vec<MediaAsset>, project_id: &str)
             order: 1,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -390,6 +392,7 @@ pub fn assemble_htp_chorus_v0_project(assets: Vec<MediaAsset>, project_id: &str)
             order: 2,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         },
         Track {
@@ -398,6 +401,7 @@ pub fn assemble_htp_chorus_v0_project(assets: Vec<MediaAsset>, project_id: &str)
             order: 3,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         },
     ];

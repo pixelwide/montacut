@@ -247,11 +247,12 @@ pub const DEFAULT_EFFECT_ORDER: &[&str] = &[
 pub const DEFAULT_COLOR_TRANSFORM: &str = "bt709_tv_yuv420p";
 
 fn exported_track_ids(project: &Project) -> BTreeSet<&str> {
+    let any_solo = project.timeline.any_solo();
     project
         .timeline
         .tracks
         .iter()
-        .filter(|t| t.export_enabled && !t.muted && !t.kind.is_guide_audio())
+        .filter(|t| t.export_enabled && t.is_output_active(any_solo) && !t.kind.is_guide_audio())
         .map(|t| t.track_id.as_str())
         .collect()
 }
@@ -386,6 +387,7 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
             has_audio.then_some(c.track_id.as_str())
         })
         .collect();
+    let any_solo = project.timeline.any_solo();
     let mut mix_graph: Vec<MixNode> = project
         .timeline
         .tracks
@@ -400,7 +402,7 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
             node_id: format!("mix_{}", t.track_id),
             track_id: t.track_id.clone(),
             gain_milli_db: 0,
-            export_enabled: t.export_enabled && !t.muted,
+            export_enabled: t.export_enabled && t.is_output_active(any_solo),
         })
         .collect();
     mix_graph.sort_by(|a, b| a.track_id.cmp(&b.track_id));
@@ -478,6 +480,7 @@ pub fn check_pre_render_gate(
 ) -> Result<(), MediaError> {
     let mut diags: Vec<DiagnosticEnvelope> = Vec::new();
     let seq = &project.timeline.sequence;
+    let exported_tracks = exported_track_ids(project);
 
     // 1. IR validate_project violations.
     for v in validate_project(project) {
@@ -523,7 +526,7 @@ pub fn check_pre_render_gate(
         let clip_is_guide = tr.kind.is_guide_audio()
             || asset.is_some_and(|a| a.role.is_guide_audio());
 
-        if tr.export_enabled && !tr.muted && !clip_is_guide {
+        if exported_tracks.contains(c.track_id.as_str()) && !clip_is_guide {
             if let Some(a) = asset {
                 if a.pool_status != PoolStatus::ActiveValid {
                     diags.push(gate_diag(
@@ -605,7 +608,6 @@ pub fn check_pre_render_gate(
         .iter()
         .map(|a| (a.asset_id.as_str(), a.content_sha256.as_str()))
         .collect();
-    let exported_tracks = exported_track_ids(project);
     let mut required_asset_ids: BTreeSet<String> = BTreeSet::new();
     for c in project
         .timeline
@@ -935,12 +937,13 @@ pub fn build_render_plan(
 
     let mut video_candidates = Vec::new();
     let mut audio_segments = Vec::new();
+    let any_solo = project.timeline.any_solo();
 
     for c in &project.timeline.clips {
         let Some(tr) = tracks_map.get(c.track_id.as_str()) else {
             continue;
         };
-        if !c.enabled || !tr.export_enabled || tr.muted || tr.kind.is_guide_audio() {
+        if !c.enabled || !tr.export_enabled || !tr.is_output_active(any_solo) || tr.kind.is_guide_audio() {
             continue;
         }
         let asset = assets_map.get(c.asset_id.as_str()).ok_or_else(|| {
@@ -1072,7 +1075,7 @@ pub fn build_render_plan(
     for sub in &project.timeline.subtitles {
         let exported = tracks_map
             .get(sub.track_id.as_str())
-            .is_some_and(|tr| tr.export_enabled && !tr.muted);
+            .is_some_and(|tr| tr.export_enabled && tr.is_output_active(any_solo));
         if !exported || sub.text.trim().is_empty() {
             continue;
         }

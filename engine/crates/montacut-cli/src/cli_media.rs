@@ -203,6 +203,7 @@ pub fn run_ingest(args: &[String]) -> Result<i32, String> {
                     order: 0,
                     magnetic_mode: true,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -211,6 +212,7 @@ pub fn run_ingest(args: &[String]) -> Result<i32, String> {
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],

@@ -745,6 +745,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 0,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -753,6 +754,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 1,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         },
         Track {
@@ -761,6 +763,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 2,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         },
         Track {
@@ -769,6 +772,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 3,
             magnetic_mode: true,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -777,6 +781,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 4,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -785,6 +790,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 5,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -793,6 +799,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 6,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -801,6 +808,7 @@ pub fn build_long_timeline_20m_500cuts_project(
             order: 7,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
     ];
@@ -1753,6 +1761,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
                     order: 0,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -1761,6 +1770,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],

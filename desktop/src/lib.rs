@@ -18,6 +18,7 @@ pub mod selection_host;
 pub mod server;
 pub mod sound_align;
 pub mod subtitle_raster;
+pub mod track_host;
 pub mod u07_harness;
 pub mod u08_harness;
 pub mod u10_harness;

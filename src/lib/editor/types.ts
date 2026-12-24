@@ -20,6 +20,7 @@ export interface JsonTrack {
   order: number;
   magnetic_mode: boolean;
   muted: boolean;
+  solo: boolean;
   export_enabled: boolean;
 }
 

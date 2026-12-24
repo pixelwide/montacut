@@ -678,6 +678,7 @@ pub fn run_u12_r01_htp_full_song(
             order: 0,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -686,6 +687,7 @@ pub fn run_u12_r01_htp_full_song(
             order: 1,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
     ];
@@ -706,6 +708,7 @@ pub fn run_u12_r01_htp_full_song(
             order: 2,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         });
         clips.push(make_clip(
@@ -726,6 +729,7 @@ pub fn run_u12_r01_htp_full_song(
             order: 3,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         });
         clips.push(make_clip(
@@ -1288,6 +1292,7 @@ pub fn run_u12_r01_htp_full_song(
                     order: 0,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -1296,6 +1301,7 @@ pub fn run_u12_r01_htp_full_song(
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],
@@ -1864,6 +1870,7 @@ pub fn run_u12_r02_nakwon_shorts(
             order: 0,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -1872,6 +1879,7 @@ pub fn run_u12_r02_nakwon_shorts(
             order: 1,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
     ];
@@ -1886,6 +1894,7 @@ pub fn run_u12_r02_nakwon_shorts(
             order: 2 + (lane_idx as u32),
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         });
     }
@@ -1895,6 +1904,7 @@ pub fn run_u12_r02_nakwon_shorts(
         order: 2 + (sfx_lane_cursors.len() as u32),
         magnetic_mode: false,
         muted: false,
+        solo: false,
         export_enabled: true,
     });
 
