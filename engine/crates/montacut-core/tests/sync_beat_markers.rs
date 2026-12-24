@@ -81,3 +81,86 @@ fn sync_beat_markers_replaces_only_auto_and_is_one_undo_unit() {
     assert!(matches!(rejected, CommandOutcome::Rejected { .. }));
     assert_eq!(session.state_hash().unwrap(), hash_before_reject);
 }
+
+#[test]
+fn sync_beat_markers_preserves_verified_and_document_queue_markers() {
+    let mut project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
+    let mut verified = beat("beat_auto_verified", 90, MarkerSource::Auto, true);
+    verified.human_verified = true;
+    let mut doc = beat("doc_cue_1", 120, MarkerSource::DocumentCue, false);
+    doc.kind = BeatKind::DownbeatGrid;
+    let mut queue = beat("beat_auto_queue", 150, MarkerSource::Auto, false);
+    queue.kind = BeatKind::ChoreoCue;
+    project.timeline.markers.beats.extend([verified, doc, queue]);
+    let mut session = Session::new(project);
+
+    let out = session
+        .execute_manual(ManualCommand::SyncBeatMarkers {
+            beats: vec![beat("beat_auto_000030", 30, MarkerSource::Auto, true)],
+            replace_auto: true,
+        })
+        .unwrap();
+    assert!(matches!(out, CommandOutcome::Committed { .. }));
+    let by_id: std::collections::BTreeMap<&str, &Beat> = session
+        .project()
+        .timeline
+        .markers
+        .beats
+        .iter()
+        .map(|b| (b.beat_id.as_str(), b))
+        .collect();
+    assert!(by_id.contains_key("beat_auto_verified"));
+    assert!(by_id["beat_auto_verified"].human_verified);
+    assert!(by_id.contains_key("doc_cue_1"));
+    assert!(by_id.contains_key("beat_auto_queue"));
+    assert!(by_id.contains_key("beat_auto_000030"));
+    assert!(by_id.contains_key("B01"));
+}
+
+#[test]
+fn sync_beat_markers_does_not_overwrite_manual_marker_with_auto_id() {
+    let mut project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
+    let mut manual = beat("beat_auto_000030", 33, MarkerSource::Manual, true);
+    manual.human_verified = true;
+    project.timeline.markers.beats.push(manual);
+    let mut session = Session::new(project);
+
+    let out = session
+        .execute_manual(ManualCommand::SyncBeatMarkers {
+            beats: vec![beat("beat_auto_000030", 30, MarkerSource::Auto, false)],
+            replace_auto: true,
+        })
+        .unwrap();
+    assert!(matches!(out, CommandOutcome::Committed { .. }));
+    let matching: Vec<&Beat> = session
+        .project()
+        .timeline
+        .markers
+        .beats
+        .iter()
+        .filter(|b| b.beat_id == "beat_auto_000030")
+        .collect();
+    assert_eq!(matching.len(), 1);
+    assert_eq!(matching[0].source, MarkerSource::Manual);
+    assert_eq!(matching[0].time.num, 33);
+    assert!(matching[0].human_verified);
+}
+
+#[test]
+fn sync_beat_markers_rejects_duplicate_ids_without_mutation() {
+    let project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
+    let mut session = Session::new(project);
+    let before = session.state_hash().unwrap();
+    let rejected = session
+        .execute_manual(ManualCommand::SyncBeatMarkers {
+            beats: vec![
+                beat("beat_auto_dup", 30, MarkerSource::Auto, true),
+                beat("beat_auto_dup", 60, MarkerSource::Auto, false),
+            ],
+            replace_auto: true,
+        })
+        .unwrap();
+    assert!(matches!(rejected, CommandOutcome::Rejected { .. }));
+    assert_eq!(session.state_hash().unwrap(), before);
+    assert!(session.undo_stack().is_empty());
+}

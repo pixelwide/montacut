@@ -10,10 +10,10 @@ use crate::lock::{LockEngine, LockEvalDecision};
 use crate::overlap;
 use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
-    AssetStatus, AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope,
+    AssetStatus, AudioLink, Beat, BeatKind, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope,
     EffectApplyMode, EffectKind, EffectLayer, Id, LockCode, LockEntry, LockStrength, MediaKind,
-    PoolStatus, Project, ProtectedEntry, SyncParent, Track, TrackKind, Transform, Transition,
-    TransitionKind, VerifiedBy,
+    MarkerSource, PoolStatus, Project, ProtectedEntry, SyncParent, Track, TrackKind, Transform,
+    Transition, TransitionKind, VerifiedBy,
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{Ratio, RationalTime, Speed, TimeRange};
@@ -345,6 +345,10 @@ fn unique_clip_ids(ids: &[Id]) -> Vec<Id> {
         }
     }
     out
+}
+
+fn is_replaceable_auto_beat(b: &Beat) -> bool {
+    b.source == MarkerSource::Auto && !b.human_verified && b.kind == BeatKind::DownbeatGrid
 }
 
 pub fn execute_manual_on_clone(
@@ -3870,8 +3874,18 @@ pub fn execute_manual_on_clone(
         } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             let max_frame = to_frame(&after.timeline.sequence.target_duration, fps).unwrap_or(i64::MAX);
+            let mut seen_ids: BTreeSet<String> = BTreeSet::new();
             for beat in beats {
                 if beat.beat_id.trim().is_empty() || beat.time.seconds().is_err() {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(beat.time),
+                        None,
+                        None,
+                    ));
+                }
+                if !seen_ids.insert(beat.beat_id.clone()) {
                     return Ok(reject_diag(
                         pre_impact,
                         ConflictCode::GapOrDuration,
@@ -3900,11 +3914,9 @@ pub fn execute_manual_on_clone(
                 }
             }
             if *replace_auto {
-                after
-                    .timeline
-                    .markers
-                    .beats
-                    .retain(|b| b.source != montacut_ir::model::MarkerSource::Auto);
+                // Replace only unverified auto-generated grid beats. Verified auto
+                // markers and document/queue cues (other kinds/sources) survive.
+                after.timeline.markers.beats.retain(|b| !is_replaceable_auto_beat(b));
             }
             for beat in beats {
                 if let Some(existing) = after
@@ -3914,6 +3926,11 @@ pub fn execute_manual_on_clone(
                     .iter_mut()
                     .find(|b| b.beat_id == beat.beat_id)
                 {
+                    // Never clobber a manually edited/verified/document/queue
+                    // marker that happens to share an auto beat id.
+                    if !is_replaceable_auto_beat(existing) {
+                        continue;
+                    }
                     *existing = beat.clone();
                 } else {
                     after.timeline.markers.beats.push(beat.clone());

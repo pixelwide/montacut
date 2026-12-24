@@ -666,6 +666,28 @@ impl ProjectStore {
         Ok(outcome)
     }
 
+    pub fn commit_manual_batch(
+        &mut self,
+        session: &mut Session,
+        cmds: Vec<ManualCommand>,
+        save_snapshot: bool,
+    ) -> Result<CommandOutcome, StoreError> {
+        let before_audit = session.project().audit_seq;
+        validate_persisted_entry(&PersistedLogEntry {
+            audit_seq: before_audit.saturating_add(1),
+            kind: PersistedEntryKind::ManualBatch(cmds.clone()),
+        })?;
+        let outcome = session.execute_manual_batch(cmds.clone())?;
+        if session.project().audit_seq > before_audit {
+            let entry = PersistedLogEntry {
+                audit_seq: session.project().audit_seq,
+                kind: PersistedEntryKind::ManualBatch(cmds),
+            };
+            self.persist_committed_entry(session, entry, save_snapshot)?;
+        }
+        Ok(outcome)
+    }
+
     pub fn commit_apply(
         &mut self,
         session: &mut Session,

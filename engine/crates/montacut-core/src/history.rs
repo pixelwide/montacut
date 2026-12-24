@@ -68,6 +68,8 @@ pub struct IdempotentReceipt {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PersistedEntryKind {
     Manual(ManualCommand),
+    /// Multiple manual commands committed as one atomic revision/undo step.
+    ManualBatch(Vec<ManualCommand>),
     Apply {
         intent: EditIntent,
         branch: CandidateBranch,

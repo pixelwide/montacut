@@ -239,7 +239,7 @@
   let beatFrameDraft = $state(0);
   let beatKindDraft = $state<'downbeat_grid' | 'choreo_cue' | 'part_boundary'>('choreo_cue');
   let beatCutIntentDraft = $state(true);
-  let beatDownbeatDraft = $state(false);
+  let beatDownbeatDraft = $state<boolean | null>(null);
 
   // Beat auto-edit panel state (analysis, markers, energy-aware beat-sync cuts).
   const audioAssets = $derived(
@@ -280,7 +280,7 @@
       beatFrameDraft = selectedBeat.time.num;
       beatKindDraft = selectedBeat.kind;
       beatCutIntentDraft = selectedBeat.cut_intent;
-      beatDownbeatDraft = selectedBeat.is_downbeat === true;
+      beatDownbeatDraft = selectedBeat.is_downbeat;
     }
   });
 
@@ -379,16 +379,17 @@
     beatError = null;
     beatStatus = '비트 동기화 컷 적용 중...';
     try {
+      const operations = [
+        { op: 'analyze' },
+        ...(beatSyncEnabled ? [{ op: 'apply_markers', replace_auto: true }] : []),
+        { op: 'plan' },
+        { op: 'apply_cuts' },
+      ];
       const resp = await editBeatRecipe({
         ...beatAssetPayload(),
         plan_options: beatPlanOptions(),
         ...beatMultiMouseParam(),
-        operations: [
-          { op: 'analyze' },
-          { op: 'apply_markers', replace_auto: true },
-          { op: 'plan' },
-          { op: 'apply_cuts' },
-        ],
+        operations,
       });
       beatAnalysis = resp.analysis;
       beatPlan = resp.plan;
@@ -1009,7 +1010,14 @@
               <input type="checkbox" bind:checked={beatCutIntentDraft} /> 컷 기준으로 사용
             </label>
             <label class="chk-row">
-              <input type="checkbox" bind:checked={beatDownbeatDraft} data-testid="beat-downbeat-checkbox" /> 강박으로 표시
+              <input
+                type="checkbox"
+                checked={beatDownbeatDraft === true}
+                onchange={(e) => {
+                  beatDownbeatDraft = (e.currentTarget as HTMLInputElement).checked;
+                }}
+                data-testid="beat-downbeat-checkbox"
+              /> 강박으로 표시
             </label>
             <div class="btn-row">
               <button type="button" class="btn" onclick={saveBeatMove}>마커 저장/이동</button>

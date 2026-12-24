@@ -2769,6 +2769,7 @@ mod tests {
                 protected_lock_id_set: Vec::new(),
                 entries: Vec::new(),
             },
+            marker_layer: Default::default(),
         };
         (proj, base)
     }

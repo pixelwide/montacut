@@ -332,6 +332,7 @@ fn build_25fps_project_with_30fps_assets() -> Project {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     }
 }
 

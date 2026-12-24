@@ -16,7 +16,7 @@ use crate::selection_host::{SelectionEditReq, execute_selection_edit};
 use crate::track_host::{TrackControlReq, execute_track_control};
 use crate::audio_detach_host::{AudioDetachReq, execute_audio_detach};
 use crate::beat_host::{
-    BeatAnalysis, BeatCutPlan, BeatEditOperation, BeatEditRequest, execute_beat_edit,
+    BeatAnalysis, BeatCutPlan, BeatEditOperation, BeatEditRequest, execute_beat_edit_with_analysis,
 };
 use crate::multi_mouse::{
     MultiMousePlan, actions_from_applied, actions_from_manual_command, build_plan,
@@ -2400,16 +2400,29 @@ async fn api_beat_analyze(
     Json(mut req): Json<BeatEditRequest>,
 ) -> Result<Json<BeatAnalyzeHttpResp>, (StatusCode, String)> {
     state.touch_activity();
-    let mut host = state
-        .host
-        .lock()
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     req.operations = vec![BeatEditOperation::Analyze];
-    let res = execute_beat_edit(&mut host, &req)
-        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-    let analysis = res
-        .analysis
-        .ok_or_else(|| (StatusCode::INTERNAL_SERVER_ERROR, "beat analysis missing".into()))?;
+    let (project, media_root, project_root) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (
+            host.session.project().clone(),
+            host.media_root.clone(),
+            host.project_root.clone(),
+        )
+    };
+    let analysis = tokio::task::spawn_blocking(move || {
+        crate::beat_host::analyze_request_for_project(
+            &project,
+            media_root.as_deref(),
+            project_root.as_deref(),
+            &req,
+        )
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("beat analyze task: {e}")))?
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     Ok(Json(BeatAnalyzeHttpResp { ok: true, analysis }))
 }
 
@@ -2425,10 +2438,6 @@ async fn api_beat_plan(
     Json(mut req): Json<BeatEditRequest>,
 ) -> Result<Json<BeatPlanHttpResp>, (StatusCode, String)> {
     state.touch_activity();
-    let mut host = state
-        .host
-        .lock()
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     if req.operations.is_empty() {
         req.operations = vec![
             BeatEditOperation::Analyze,
@@ -2447,14 +2456,28 @@ async fn api_beat_plan(
     {
         req.operations.insert(0, BeatEditOperation::Analyze);
     }
-    let res = execute_beat_edit(&mut host, &req)
-        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-    let analysis = res
-        .analysis
-        .ok_or_else(|| (StatusCode::INTERNAL_SERVER_ERROR, "beat analysis missing".into()))?;
-    let plan = res
-        .plan
-        .ok_or_else(|| (StatusCode::INTERNAL_SERVER_ERROR, "beat plan missing".into()))?;
+    let (project, media_root, project_root) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (
+            host.session.project().clone(),
+            host.media_root.clone(),
+            host.project_root.clone(),
+        )
+    };
+    let (analysis, plan) = tokio::task::spawn_blocking(move || {
+        crate::beat_host::plan_beat_request_for_project(
+            &project,
+            media_root.as_deref(),
+            project_root.as_deref(),
+            &req,
+        )
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("beat plan task: {e}")))?
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     Ok(Json(BeatPlanHttpResp { ok: true, analysis, plan }))
 }
 
@@ -2493,11 +2516,34 @@ async fn api_beat_edit(
     let req = http_req.req;
     state.touch_activity();
     state.touch_edit_activity();
+    let (project, media_root, project_root) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (
+            host.session.project().clone(),
+            host.media_root.clone(),
+            host.project_root.clone(),
+        )
+    };
+    let req_for_analysis = req.clone();
+    let analysis = tokio::task::spawn_blocking(move || {
+        crate::beat_host::analyze_request_for_project(
+            &project,
+            media_root.as_deref(),
+            project_root.as_deref(),
+            &req_for_analysis,
+        )
+    })
+    .await
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("beat edit analyze task: {e}")))?
+    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-    let res = execute_beat_edit(&mut host, &req)
+    let res = execute_beat_edit_with_analysis(&mut host, &req, Some(analysis))
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let multi_mouse = build_plan(
         http_req.multi_mouse.as_ref(),
@@ -6503,38 +6549,85 @@ async fn api_review_load_pack(
     Ok(Json(snapshot_review_state(&mut host)))
 }
 
+fn should_analyze_solve_beat(beat_sync: bool, energy_strength: Option<f64>) -> bool {
+    beat_sync || energy_strength.unwrap_or(0.0) > 0.0
+}
+
 async fn api_review_solve(
     State(state): State<Arc<ServerState>>,
     body: Option<Json<SolveReviewRequest>>,
 ) -> Result<Json<SolveReviewResponse>, (StatusCode, String)> {
     state.touch_activity();
     let mut req = body.map(|b| b.0).unwrap_or_default();
+    if let Some(raw) = req
+        .master_wav_path
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+    {
+        let validated = crate::beat_host::validate_master_wav_path(raw)
+            .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        req.master_wav_path = Some(validated.to_string_lossy().into_owned());
+    }
+    let analysis = if should_analyze_solve_beat(req.beat_sync, req.energy_strength) {
+        let (project, media_root, project_root) = {
+            let host = state
+                .host
+                .lock()
+                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+            (
+                host.session.project().clone(),
+                host.media_root.clone(),
+                host.project_root.clone(),
+            )
+        };
+        let master_wav = req.master_wav_path.clone();
+        let beat_asset_id = req.beat_asset_id.clone();
+        Some(
+            tokio::task::spawn_blocking(move || -> Result<BeatAnalysis, String> {
+                let fps = project.timeline.sequence.fps;
+                let duration_frames = project.timeline.sequence.target_duration.num;
+                match master_wav.as_deref().filter(|s| !s.trim().is_empty()) {
+                    Some(wav) => {
+                        let path = crate::beat_host::validate_master_wav_path(wav)?;
+                        crate::beat_host::analyze_audio_file(
+                            &path,
+                            "master_wav",
+                            fps,
+                            duration_frames,
+                            &crate::beat_host::BeatAnalysisOptions::default(),
+                        )
+                    }
+                    None => crate::beat_host::analyze_project_audio(
+                        &project,
+                        media_root.as_deref(),
+                        project_root.as_deref(),
+                        beat_asset_id.as_deref(),
+                    ),
+                }
+            })
+            .await
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("review solve beat analyze task: {e}"),
+                )
+            })?
+            .map_err(|e| (StatusCode::BAD_REQUEST, e))?,
+        )
+    } else {
+        None
+    };
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-    if req.beat_sync || req.energy_strength.is_some() {
+    if let Some(analysis) = analysis {
         let fps = host.session.project().timeline.sequence.fps;
-        let duration_frames = host.session.project().timeline.sequence.target_duration.num;
-        let analysis = match req.master_wav_path.as_deref().filter(|s| !s.trim().is_empty()) {
-            Some(wav) => crate::beat_host::analyze_audio_file(
-                std::path::Path::new(wav),
-                "master_wav",
-                fps,
-                duration_frames,
-                &crate::beat_host::BeatAnalysisOptions::default(),
-            ),
-            None => crate::beat_host::analyze_project_audio(
-                host.session.project(),
-                host.media_root.as_deref(),
-                host.project_root.as_deref(),
-                req.beat_asset_id.as_deref(),
-            ),
-        }
-        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
         let mut overrides = req.overrides.take().unwrap_or_default();
-        let include_beats = req.beat_sync || req.energy_strength.unwrap_or(0.0) > 0.0;
-        let strength = req.energy_strength.or(if req.beat_sync { Some(0.6) } else { None });
+        let include_beats = req.beat_sync;
+        let strength = req
+            .energy_strength
+            .or(if req.beat_sync { Some(0.6) } else { None });
         crate::beat_host::inject_analysis_into_overrides(
             &analysis,
             fps,
@@ -7295,5 +7388,19 @@ mod tests {
             resolve_server_out_dir(Some(abs_cfg), cache),
             abs_cfg.to_path_buf()
         );
+    }
+}
+
+#[cfg(test)]
+mod beat_review_fix_tests {
+    use super::should_analyze_solve_beat;
+
+    #[test]
+    fn solve_beat_analysis_condition_ignores_disabled_zero_energy() {
+        assert!(!should_analyze_solve_beat(false, None));
+        assert!(!should_analyze_solve_beat(false, Some(0.0)));
+        assert!(should_analyze_solve_beat(false, Some(0.6)));
+        assert!(should_analyze_solve_beat(true, None));
+        assert!(should_analyze_solve_beat(true, Some(0.0)));
     }
 }

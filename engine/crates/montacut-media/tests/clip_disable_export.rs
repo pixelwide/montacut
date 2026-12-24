@@ -212,6 +212,7 @@ fn disabled_clip_is_excluded_from_recipe_plan_video_and_audio_output() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
 
     let recipe_all = build_render_recipe(&project).expect("recipe all");
@@ -447,6 +448,7 @@ fn overlapping_lower_clip_is_hidden_behind_topmost_in_plan_and_mp4() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
 
     let recipe = build_render_recipe(&project).expect("recipe");

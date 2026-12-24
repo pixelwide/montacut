@@ -1,7 +1,10 @@
 use montacut_desktop_lib::beat_host::{
-    BeatAnalysisOptions, BeatPlanOptions, analyze_audio_file, plan_energy_cuts,
+    BeatAnalysisOptions, BeatEditRequest, BeatPlanOptions, analyze_audio_file,
+    analyze_request_for_project, inject_analysis_into_overrides, plan_energy_cuts,
+    validate_master_wav_path,
 };
-use montacut_ir::time::Fps;
+use montacut_ir::model::{Beat, BeatKind, MarkerSource, Project};
+use montacut_ir::time::{Fps, RationalTime};
 use std::fs;
 use std::io::Write;
 
@@ -161,4 +164,160 @@ fn energy_plan_makes_high_energy_section_cut_shorter() {
         "first={first_cuts} second={second_cuts}"
     );
     assert!(strong.avg_cut_sec <= off.avg_cut_sec + 0.5);
+}
+
+
+fn load_fixture_project() -> Project {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+    serde_json::from_slice(&fs::read(path).expect("fixture readable")).expect("fixture parses")
+}
+
+#[test]
+fn beat_analysis_maps_clip_trim_offset_to_timeline() {
+    let dir = std::env::temp_dir().join(format!("montacut-beat-map-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("click120.wav");
+    write_click_track_wav(&wav, 12.0, 120.0);
+
+    let mut project = load_fixture_project();
+    for asset in &mut project.assets {
+        if asset.asset_id == "ast_master_audio" {
+            asset.rel_path = "click120.wav".into();
+        }
+    }
+    for clip in &mut project.timeline.clips {
+        if clip.clip_id == "clp_master_audio" {
+            // Timeline [300,450) = 10s..15s, source starts at 5s (120 BPM beat).
+            clip.tl_range.start = RationalTime::new(300, 30, 1);
+            clip.tl_range.end = RationalTime::new(450, 30, 1);
+            clip.src_range.start = RationalTime::new(240_000, 48_000, 1);
+            clip.src_range.end = RationalTime::new(480_000, 48_000, 1);
+        }
+    }
+    let req = BeatEditRequest {
+        asset_id: None,
+        clip_id: Some("clp_master_audio".into()),
+        options: BeatAnalysisOptions::default(),
+        plan_options: BeatPlanOptions::default(),
+        operations: vec![],
+    };
+    let analysis = analyze_request_for_project(
+        &project,
+        Some(&dir),
+        Some(&dir),
+        &req,
+    )
+    .expect("analysis succeeds");
+    assert!(!analysis.beats.is_empty());
+    assert!(
+        analysis
+            .beats
+            .iter()
+            .all(|b| b.frame >= 300 && b.frame <= 450),
+        "beats must map inside clip timeline range"
+    );
+    let first_frame = analysis.beats[0].frame;
+    assert!(
+        (300..=318).contains(&first_frame),
+        "source clip beats should map from timeline 300f, got {first_frame}; frames={:?}",
+        analysis.beats.iter().map(|b| b.frame).collect::<Vec<_>>()
+    );
+    assert!(
+        analysis.energy_curve.iter().any(|p| p.frame >= 300),
+        "energy curve must be in timeline coordinates"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn beat_analysis_does_not_truncate_long_song_to_target_duration() {
+    let dir = std::env::temp_dir().join(format!("montacut-beat-long-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("click120.wav");
+    write_click_track_wav(&wav, 12.0, 120.0);
+    let fps = Fps { num: 30, den: 1 };
+    let analysis = analyze_audio_file(
+        &wav,
+        "ast_test",
+        fps,
+        90,
+        &BeatAnalysisOptions::default(),
+    )
+    .expect("analysis succeeds");
+    assert!(
+        analysis.duration_sec > 11.5,
+        "full song should be decoded, got {}",
+        analysis.duration_sec
+    );
+    assert!(analysis.bpm > 118.0 && analysis.bpm < 122.0);
+    let _ = fs::remove_file(&wav);
+}
+
+#[test]
+fn validate_master_wav_path_rejects_unsafe_or_missing_paths() {
+    assert!(validate_master_wav_path("").is_err());
+    assert!(validate_master_wav_path("-i").is_err());
+    assert!(validate_master_wav_path("concat:a.wav|b.wav").is_err());
+    assert!(validate_master_wav_path("file:///tmp/a.wav").is_err());
+    assert!(validate_master_wav_path("/definitely/missing.wav").is_err());
+
+    let dir = std::env::temp_dir().join(format!("montacut-beat-path-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("ok.wav");
+    write_click_track_wav(&wav, 1.0, 120.0);
+    let canonical = validate_master_wav_path(&wav.to_string_lossy()).expect("valid path");
+    assert!(canonical.is_absolute());
+    assert_eq!(canonical, fs::canonicalize(&wav).unwrap());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn inject_analysis_respects_include_beats_and_existing_override_ids() {
+    let dir = std::env::temp_dir().join(format!("montacut-beat-inject-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let wav = dir.join("click120.wav");
+    write_click_track_wav(&wav, 8.0, 120.0);
+    let fps = Fps { num: 30, den: 1 };
+    let analysis = analyze_audio_file(&wav, "ast_test", fps, 240, &BeatAnalysisOptions::default())
+        .expect("analysis succeeds");
+    let _ = fs::remove_file(&wav);
+
+    let mut energy_only = montacut_solver::Stage1Overrides::default();
+    inject_analysis_into_overrides(&analysis, fps, &mut energy_only, Some(0.5), false);
+    assert!(energy_only.manual_beats.is_empty());
+    assert!(!energy_only.energy_curve.is_empty());
+    assert_eq!(energy_only.energy_strength_milli, 500);
+
+    let first_beat_id = analysis.beats[0].beat_id.clone();
+    let existing = Beat {
+        beat_id: first_beat_id.clone(),
+        kind: BeatKind::ChoreoCue,
+        time: RationalTime::new(7, 30, 1),
+        bar_index: None,
+        beat_in_bar: None,
+        is_downbeat: None,
+        cut_intent: true,
+        source: MarkerSource::Manual,
+        human_verified: true,
+    };
+    let mut with_beats = montacut_solver::Stage1Overrides::default();
+    with_beats.manual_beats.push(existing.clone());
+    inject_analysis_into_overrides(&analysis, fps, &mut with_beats, Some(0.6), true);
+    let kept: Vec<&Beat> = with_beats
+        .manual_beats
+        .iter()
+        .filter(|b| b.beat_id == first_beat_id)
+        .collect();
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].source, MarkerSource::Manual);
+    assert_eq!(kept[0].time.num, 7);
+    assert!(with_beats
+        .manual_beats
+        .iter()
+        .any(|b| b.source == MarkerSource::Auto && !b.human_verified));
 }

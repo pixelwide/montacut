@@ -757,10 +757,6 @@ fn generate_cut_partitions(
                     if let Some(p) = mk_slots(&energy_chosen) {
                         partitions.push(p);
                     }
-                } else if !energy_curve.is_empty() && energy_strength_milli > 0 {
-                    if let Some(p) = mk_slots(&[]) {
-                        partitions.push(p);
-                    }
                 }
                 let step = (valid_beats.len() / max_internal).max(1);
                 let chosen: Vec<i64> = valid_beats
@@ -2259,5 +2255,64 @@ pub fn solve_stage3(
                 diag_b.detail.suggested_resolutions
             )],
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::stage1::EnergyPoint;
+
+    #[test]
+    fn dynamic_energy_does_not_add_empty_cut_partition_when_energy_selection_empty() {
+        let project: Project = serde_json::from_str(include_str!(
+            "../../../../fixtures/synthetic/exchange/mv_v0.project.json"
+        ))
+        .expect("fixture project");
+        let clip = project
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == "clp_intro_I")
+            .expect("intro clip");
+        let span = EditableClipSpan {
+            track_id: clip.track_id.clone(),
+            orig_clip: clip,
+            span_start: 0,
+            span_end: 240,
+            requires_split_start: false,
+            requires_split_end: false,
+        };
+        let plan = AbstractHypothesisPlan {
+            hypothesis_id: "h".into(),
+            label: "h".into(),
+            preset_id: "p".into(),
+            priority_mode: HypothesisPriorityMode::BeatDynamicEnergy,
+            slots: Vec::new(),
+        };
+        let curve = vec![EnergyPoint {
+            frame: 0,
+            energy_milli: 500,
+        }];
+        // Beat at frame 10 is valid but below the energy target (base 80f),
+        // so choose_energy_cuts returns empty.
+        let partitions = generate_cut_partitions(
+            &span,
+            &plan,
+            &[10],
+            true,
+            300,
+            AssetRole::Dance,
+            None,
+            &curve,
+            1000,
+        );
+        assert!(!partitions.is_empty());
+        assert_eq!(
+            partitions[0].len(),
+            2,
+            "energy partition must not be a zero-cut single slot first: {:?}",
+            partitions.iter().map(Vec::len).collect::<Vec<_>>()
+        );
     }
 }

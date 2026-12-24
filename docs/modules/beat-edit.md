@@ -21,8 +21,8 @@
 - `POST /api/beat/edit` — `{ asset_id?, operations: [{op:'analyze'|'apply_markers'|'plan'|'apply_cuts', ...}] }`
   → 프로젝트/해시/적용 목록/분석/계획 반환 (마커·분할은 canonical `ManualCommand`로 커밋)
 
-`apply_markers`는 `SyncBeatMarkers` 명령으로 기존 `source:auto` 마커만 교체하고 수동/문서 큐 마커를 보존한다.
-`apply_cuts`는 하드 잠금 클립을 건드리지 않고 비디오 트랙 클립을 계획 컷 프레임에서 분할한다.
+`apply_markers`는 `SyncBeatMarkers` 명령으로 기존 미검증 자동 `downbeat_grid` 마커만 교체하고 수동/문서/큐/검증 마커를 보존한다.
+`apply_cuts`는 하드 잠금 클립을 건드리지 않고 비디오 트랙 클립을 계획 컷 프레임에서 분할하며, 한 `/api/beat/edit` 요청의 마커·분할 변경은 단일 원자 커밋(1회 undo)으로 적용된다.
 
 ## AI 레시피 (JS)
 ```js

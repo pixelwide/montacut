@@ -195,6 +195,7 @@ fn overlap_mode_renders_video_cross_dissolve_and_audio_crossfade_in_mp4() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
     set_overlap_mode(&mut project, true);
     let trs = collect_overlap_transitions(&project);

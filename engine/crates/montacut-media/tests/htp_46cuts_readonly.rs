@@ -690,6 +690,7 @@ fn htp_46cuts_readonly_ingest_dual_render_and_audit() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
     assert!(validate_project(&htp_project).is_empty());
 

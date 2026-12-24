@@ -697,7 +697,8 @@ pub fn prepare_stage1(
         }
     }
 
-    // 4. Upsert manual beats (human_verified = true)
+    // 4. Upsert beat overrides (keep each beat's human_verified flag so
+    // auto-injected analysis beats stay unverified).
     if !overrides.manual_beats.is_empty() {
         let mut by_id: BTreeMap<String, Beat> = prepared
             .timeline
@@ -706,8 +707,7 @@ pub fn prepare_stage1(
             .drain(..)
             .map(|b| (b.beat_id.clone(), b))
             .collect();
-        for mut mb in overrides.manual_beats.clone() {
-            mb.human_verified = true;
+        for mb in overrides.manual_beats.clone() {
             by_id.insert(mb.beat_id.clone(), mb);
         }
         prepared.timeline.markers.beats = by_id.into_values().collect();

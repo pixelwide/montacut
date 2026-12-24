@@ -323,6 +323,7 @@ fn rendered_output_excludes_guide_audio_and_keeps_master_tone() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
 
     let recipe = build_render_recipe(&project).expect("build recipe");

@@ -469,6 +469,7 @@ fn base_fixture() -> (Project, MontageRuleset, EditIntent) {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
     rebuild_cps(&mut project);
 

@@ -99,6 +99,7 @@ fn beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts() {
         preview_cache: Default::default(),
     };
     let before_clips = host.session.project().timeline.clips.len();
+    let initial_hash = host.session.state_hash().expect("initial state hash");
     let req = BeatEditRequest {
         asset_id: Some("ast_master_audio".into()),
         clip_id: None,
@@ -150,6 +151,124 @@ fn beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts() {
     assert!(res.new_clip_ids.len() > 0);
     assert!(host.session.project().timeline.clips.len() > before_clips);
 
-    // Single undo restores markers + clips atomically enough (recipe commits per step).
+    // One recipe request is a single atomic revision/undo unit.
+    assert_eq!(host.session.undo_stack().len(), 1);
+    host.commit_undo().expect("undo call").expect("undo frame");
+    assert_eq!(
+        host.session.state_hash().expect("restored hash"),
+        initial_hash
+    );
+    assert_eq!(host.session.project().timeline.clips.len(), before_clips);
+    assert!(host
+        .session
+        .project()
+        .timeline
+        .markers
+        .beats
+        .iter()
+        .any(|b| b.beat_id == "beat_auto_old"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn beat_edit_recipe_rejection_leaves_project_untouched() {
+    let dir = std::env::temp_dir().join(format!("montacut-beat-reject-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    write_click_wav(&dir.join("click120.wav"), 12.0, 120.0);
+
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+    let mut project: Project = serde_json::from_slice(&fs::read(&fixture).unwrap()).unwrap();
+    project.lock_table.clear();
+    project.cumulative_protected_set.entries.clear();
+    project.cumulative_protected_set.protected_lock_id_set.clear();
+    for asset in &mut project.assets {
+        if asset.asset_id == "ast_master_audio" {
+            asset.rel_path = "click120.wav".into();
+        }
+    }
+    // Make the first video clip's asset unusable so SplitClip is rejected.
+    let intro_asset = project
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_intro_I")
+        .map(|c| c.asset_id.clone())
+        .expect("intro clip");
+    for asset in &mut project.assets {
+        if asset.asset_id == intro_asset {
+            asset.pool_status = montacut_ir::model::PoolStatus::UnusableQuarantined;
+        }
+    }
+    let session = Session::new(project);
+    let last_saved_view = session.view_state().clone();
+    let mut host = ProjectHost {
+        session,
+        store: None,
+        store_dir: None,
+        media_root: Some(dir.clone()),
+        project_root: Some(dir.clone()),
+        open_report: None,
+        last_saved_rev: 0,
+        last_saved_view,
+        review_sidecar: Default::default(),
+        preview_cache: Default::default(),
+    };
+    let before_hash = host.session.state_hash().unwrap();
+    let before_markers: Vec<_> = host
+        .session
+        .project()
+        .timeline
+        .markers
+        .beats
+        .iter()
+        .map(|b| b.beat_id.clone())
+        .collect();
+    let req = BeatEditRequest {
+        asset_id: Some("ast_master_audio".into()),
+        clip_id: None,
+        options: BeatAnalysisOptions::default(),
+        plan_options: BeatPlanOptions {
+            beat_sync: Some(true),
+            energy_strength: Some(1.0),
+            min_clip_sec: Some(0.5),
+            max_clip_sec: Some(6.0),
+            base_clip_sec: Some(2.0),
+            max_cuts: Some(20),
+        },
+        operations: vec![
+            BeatEditOperation::Analyze,
+            BeatEditOperation::ApplyMarkers { replace_auto: true },
+            BeatEditOperation::Plan {
+                beat_sync: None,
+                energy_strength: None,
+                min_clip_sec: None,
+                max_clip_sec: None,
+                base_clip_sec: None,
+            },
+            BeatEditOperation::ApplyCuts {
+                track_ids: vec!["trk_v1".into()],
+                beat_sync: None,
+                energy_strength: None,
+                min_clip_sec: None,
+                max_clip_sec: None,
+            },
+        ],
+    };
+    let err = execute_beat_edit(&mut host, &req).expect_err("rejected split must surface");
+    assert!(!err.is_empty());
+    assert_eq!(host.session.state_hash().unwrap(), before_hash);
+    assert_eq!(host.session.undo_stack().len(), 0);
+    let after_markers: Vec<_> = host
+        .session
+        .project()
+        .timeline
+        .markers
+        .beats
+        .iter()
+        .map(|b| b.beat_id.clone())
+        .collect();
+    assert_eq!(after_markers, before_markers);
     let _ = fs::remove_dir_all(&dir);
 }

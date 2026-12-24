@@ -688,6 +688,25 @@ impl ProjectHost {
         Ok(out)
     }
 
+    pub fn commit_manual_batch(
+        &mut self,
+        cmds: Vec<ManualCommand>,
+    ) -> Result<CommandOutcome, String> {
+        let out = if let Some(ref mut store) = self.store {
+            store
+                .commit_manual_batch(&mut self.session, cmds, false)
+                .map_err(|e| format!("commit_manual_batch: {e}"))?
+        } else {
+            self.session
+                .execute_manual_batch(cmds)
+                .map_err(|e| format!("execute_manual_batch: {e}"))?
+        };
+        if matches!(out, CommandOutcome::Committed { .. }) {
+            self.preview_cache.invalidate();
+        }
+        Ok(out)
+    }
+
     pub fn commit_keyboard(&mut self, intent: KeyboardIntent) -> Result<CommandOutcome, String> {
         match normalize_keyboard(self.session.project(), self.session.view_state(), intent) {
             Ok(cmd) => self.commit_manual(cmd),

@@ -675,6 +675,143 @@ impl Session {
         }
     }
 
+    /// Executes multiple manual commands as one atomic revision/undo step.
+    /// Every command is simulated on a clone first; if any is rejected or
+    /// pending, the session is left untouched.
+    pub fn execute_manual_batch(
+        &mut self,
+        cmds: Vec<ManualCommand>,
+    ) -> Result<CommandOutcome, CoreError> {
+        if cmds.is_empty() {
+            let impact_plan = ImpactPlan::empty(&self.project)?;
+            return Ok(CommandOutcome::Rejected {
+                impact_plan,
+                diagnostics: Vec::new(),
+            });
+        }
+        let new_rev = self.max_issued_rev + 1;
+        let mut working = self.project.clone();
+        let mut last_impact: Option<ImpactPlan> = None;
+        let mut warnings: Vec<DiagnosticEnvelope> = Vec::new();
+        let mut directly_edited_lock_ids: Vec<Id> = Vec::new();
+        let mut allowed_ranges: Vec<TimeRange> = Vec::new();
+        for cmd in &cmds {
+            match execute_manual_on_clone(&working, cmd, new_rev)? {
+                ManualSimOutcome::Rejected {
+                    impact_plan,
+                    diagnostics,
+                } => {
+                    self.attempt_log.push(AttemptLogEntry {
+                        at_audit_seq: self.project.audit_seq,
+                        at_rev: self.project.current_rev,
+                        pending_reason: None,
+                        diagnostics: diagnostics.clone(),
+                    });
+                    return Ok(CommandOutcome::Rejected {
+                        impact_plan,
+                        diagnostics,
+                    });
+                }
+                ManualSimOutcome::Pending {
+                    reason,
+                    impact_plan,
+                    diagnostics,
+                    pending_anchors,
+                    pending_flash_ranges,
+                } => {
+                    self.attempt_log.push(AttemptLogEntry {
+                        at_audit_seq: self.project.audit_seq,
+                        at_rev: self.project.current_rev,
+                        pending_reason: Some(reason),
+                        diagnostics: diagnostics.clone(),
+                    });
+                    return Ok(CommandOutcome::ReviewPending {
+                        reason,
+                        impact_plan,
+                        diagnostics,
+                        pending_anchors,
+                        pending_flash_ranges,
+                    });
+                }
+                ManualSimOutcome::Ready {
+                    after,
+                    impact_plan,
+                    warnings: cmd_warnings,
+                    directly_edited_lock_ids: cmd_locks,
+                    allowed_ranges: cmd_ranges,
+                } => {
+                    working = after;
+                    last_impact = Some(impact_plan);
+                    warnings.extend(cmd_warnings);
+                    directly_edited_lock_ids.extend(cmd_locks);
+                    allowed_ranges.extend(cmd_ranges);
+                }
+            }
+        }
+        directly_edited_lock_ids.sort();
+        directly_edited_lock_ids.dedup();
+        let prev_rev = self.project.current_rev;
+        let prev_active = self.project.active_branch_id.clone();
+        let new_audit = self.project.audit_seq + 1;
+        working.current_rev = new_rev;
+        working.audit_seq = new_audit;
+
+        let diff_report = DiffEngine::diff(
+            &self.project,
+            &working,
+            &allowed_ranges,
+            &directly_edited_lock_ids,
+        )
+        .map_err(|e| CoreError::InvalidOperation(e.to_string()))?;
+
+        let undo_payload = build_undo_payload(&self.project, &working)?;
+        let hashes = four_state_hashes(&working)?;
+        let st_hash = hashes.state_hash.clone();
+        let fm_hash = hashes.frame_map_hash.clone();
+
+        let record = RevisionRecord {
+            audit_seq: new_audit,
+            rev: new_rev,
+            parent_rev: prev_rev,
+            restored_target_rev: None,
+            action_kind: ActionKind::HumanManualEdit,
+            source_branch_id: None,
+            applied_bundle_ids: Vec::new(),
+            directly_edited_lock_ids: directly_edited_lock_ids.clone(),
+            undo_payload,
+            prev_active_branch_id: prev_active,
+            state_hash: st_hash,
+            frame_map_hash: fm_hash,
+            attempt_id: None,
+        };
+
+        let frame = HistoryFrame {
+            rev: new_rev,
+            parent_rev: prev_rev,
+            before: CoreFourStates::capture(&self.project),
+            after: CoreFourStates::capture(&working),
+            revision_record: record.clone(),
+            source_branch_id: None,
+            applied_branch_status: None,
+        };
+
+        self.project = working;
+        self.max_issued_rev = new_rev;
+        self.undo_stack.push(frame);
+        self.redo_stack.clear();
+        self.revision_log.push(record.clone());
+        self.hashes_cache = Some((new_rev, new_audit, hashes));
+
+        Ok(CommandOutcome::Committed {
+            rev: new_rev,
+            audit_seq: new_audit,
+            impact_plan: last_impact.unwrap_or(ImpactPlan::empty(&self.project)?),
+            diff_report,
+            revision_record: record,
+            warnings,
+        })
+    }
+
     /// Validates and atomically applies selected `ReviewBundle`s from `branch`.
     pub fn apply_bundles(
         &mut self,
@@ -1041,6 +1178,25 @@ impl Session {
                     CommandOutcome::Committed { .. } => Ok(()),
                     other => Err(CoreError::InvalidOperation(format!(
                         "replay manual entry audit_seq {} did not commit: {:?}",
+                        entry.audit_seq, other
+                    ))),
+                }
+            }
+            PersistedEntryKind::ManualBatch(cmds) => {
+                if entry.audit_seq <= self.project.audit_seq {
+                    return Ok(());
+                }
+                if entry.audit_seq != self.project.audit_seq + 1 {
+                    return Err(CoreError::InvalidOperation(format!(
+                        "replay audit_seq continuity violation: expected {}, got {}",
+                        self.project.audit_seq + 1,
+                        entry.audit_seq
+                    )));
+                }
+                match self.execute_manual_batch(cmds.clone())? {
+                    CommandOutcome::Committed { .. } => Ok(()),
+                    other => Err(CoreError::InvalidOperation(format!(
+                        "replay manual batch entry audit_seq {} did not commit: {:?}",
                         entry.audit_seq, other
                     ))),
                 }

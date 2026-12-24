@@ -666,6 +666,7 @@ fn build_synthetic_mv_with_sync_fixture() -> (Project, MontageRuleset, EditInten
             protected_lock_id_set: locks.iter().map(|l| l.lock_id.clone()).collect(),
             entries: cps_entries,
         },
+        marker_layer: Default::default(),
     };
     assert!(
         validate_project(&project).is_empty(),

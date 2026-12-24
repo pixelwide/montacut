@@ -716,6 +716,7 @@ mod tests {
                 protected_lock_id_set: vec![],
                 entries: vec![],
             },
+            marker_layer: Default::default(),
         }
     }
 

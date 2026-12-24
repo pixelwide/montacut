@@ -186,6 +186,7 @@ fn detach_reattach_and_volume_changes_reflect_in_mp4_export() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
 
     // Baseline: video + embedded 440Hz audio are exported.

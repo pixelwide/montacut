@@ -251,6 +251,7 @@ fn verify_render_pair_passes_for_24fps_project_exported_to_30fps() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
 
     let settings = ExportSettingsInput {
@@ -501,6 +502,7 @@ fn verify_render_pair_accepts_2997_fractional_fps_and_rounds_samples() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
     let opts = RenderOptions {
         compare_mode: CompareMode::SwBitExact,

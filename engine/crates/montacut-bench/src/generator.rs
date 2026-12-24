@@ -676,6 +676,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
             protected_lock_id_set,
             entries: cps_entries,
         },
+        marker_layer: Default::default(),
     };
 
     let violations = validate_project(&project);

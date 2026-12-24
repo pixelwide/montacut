@@ -6,6 +6,7 @@
 
 use crate::project_host::{ProjectHost, resolve_asset_abs_path};
 use montacut_core::command::{CommandOutcome, ManualCommand};
+use montacut_core::manual::{ManualSimOutcome, execute_manual_on_clone};
 use montacut_ir::model::{
     AssetRole, Beat, BeatKind, Id, MarkerSource, MediaKind, Project,
 };
@@ -14,8 +15,7 @@ use montacut_media::path_escape::resolve_tool_bin;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::f64::consts::PI;
-use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
 
@@ -170,6 +170,41 @@ pub struct NormalizedPlanOptions {
     pub max_cuts: usize,
 }
 
+/// Maps asset/source seconds into timeline seconds (for trimmed/offset clips).
+#[derive(Debug, Clone, Copy)]
+pub struct AudioTimelineMap {
+    pub source_start_sec: f64,
+    pub timeline_start_sec: f64,
+    pub timeline_end_sec: Option<f64>,
+    pub speed: f64,
+}
+
+impl Default for AudioTimelineMap {
+    fn default() -> Self {
+        Self {
+            source_start_sec: 0.0,
+            timeline_start_sec: 0.0,
+            timeline_end_sec: None,
+            speed: 1.0,
+        }
+    }
+}
+
+fn map_audio_time(map: &AudioTimelineMap, asset_time_sec: f64) -> f64 {
+    let speed = if map.speed.is_finite() && map.speed > 1e-6 {
+        map.speed
+    } else {
+        1.0
+    };
+    map.timeline_start_sec + (asset_time_sec - map.source_start_sec) / speed
+}
+
+fn rational_seconds_f64(t: &RationalTime) -> f64 {
+    t.seconds()
+        .map(|r| r.n as f64 / r.d as f64)
+        .unwrap_or(0.0)
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum BeatEditOperation {
@@ -257,15 +292,6 @@ fn outcome_error(out: CommandOutcome) -> String {
     }
 }
 
-fn commit_checked(host: &mut ProjectHost, cmd: ManualCommand) -> Result<(), String> {
-    let out = host.commit_manual(cmd)?;
-    if matches!(out, CommandOutcome::Committed { .. }) {
-        Ok(())
-    } else {
-        Err(outcome_error(out))
-    }
-}
-
 pub fn resolve_audio_asset<'a>(
     project: &'a Project,
     asset_id: Option<&str>,
@@ -318,6 +344,71 @@ pub fn resolve_audio_asset<'a>(
         .ok_or_else(|| "no audio asset found for beat analysis".to_string())
 }
 
+/// Resolve the audio asset and its timeline mapping (clip trim/offset/speed aware).
+pub fn resolve_audio_target<'a>(
+    project: &'a Project,
+    asset_id: Option<&str>,
+    clip_id: Option<&str>,
+) -> Result<(&'a montacut_ir::model::MediaAsset, AudioTimelineMap), String> {
+    let asset = resolve_audio_asset(project, asset_id, clip_id)?;
+    let mut map = AudioTimelineMap::default();
+    if let Some(cid) = clip_id.filter(|s| !s.trim().is_empty()) {
+        if let Some(clip) = project.timeline.clips.iter().find(|c| c.clip_id == cid) {
+            let speed = clip
+                .speed
+                .ratio()
+                .map(|r| r.n as f64 / r.d as f64)
+                .unwrap_or(1.0);
+            map = AudioTimelineMap {
+                source_start_sec: rational_seconds_f64(&clip.src_range.start),
+                timeline_start_sec: rational_seconds_f64(&clip.tl_range.start),
+                timeline_end_sec: Some(rational_seconds_f64(&clip.tl_range.end)),
+                speed: if speed > 1e-6 { speed } else { 1.0 },
+            };
+        }
+    }
+    Ok((asset, map))
+}
+
+fn run_piped_command(mut cmd: Command, label: &str) -> Result<std::process::Output, String> {
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let child = cmd
+        .spawn()
+        .map_err(|e| format!("spawn {label}: {e}"))?;
+    child
+        .wait_with_output()
+        .map_err(|e| format!("wait {label}: {e}"))
+}
+
+/// Validates a client-supplied `master_wav_path` before passing it to ffmpeg.
+pub fn validate_master_wav_path(raw: &str) -> Result<PathBuf, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("master_wav_path is empty".into());
+    }
+    if trimmed.contains('\0') {
+        return Err("master_wav_path contains NUL".into());
+    }
+    if trimmed.starts_with('-') {
+        return Err("master_wav_path must not start with '-'".into());
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if trimmed.contains("://")
+        || lower.starts_with("concat:")
+        || lower.starts_with("file:")
+        || lower.starts_with("http:")
+        || lower.starts_with("https:")
+    {
+        return Err(format!("master_wav_path must be a local file path: {trimmed}"));
+    }
+    let path = PathBuf::from(trimmed);
+    if !path.is_file() {
+        return Err(format!("master_wav_path not found or not a file: {trimmed}"));
+    }
+    std::fs::canonicalize(&path)
+        .map_err(|e| format!("master_wav_path canonicalize failed: {e}"))
+}
+
 fn decode_audio_mono(path: &Path, max_sec: f64) -> Result<(Vec<f32>, f64), String> {
     let t0 = Instant::now();
     let ffmpeg = resolve_tool_bin("ffmpeg");
@@ -336,26 +427,16 @@ fn decode_audio_mono(path: &Path, max_sec: f64) -> Result<(Vec<f32>, f64), Strin
         cmd.arg("-t").arg(format!("{:.3}", max_sec));
     }
     cmd.arg("-f").arg("f32le").arg("pipe:1");
-    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
-        .map_err(|e| format!("spawn ffmpeg beat decode: {e}"))?;
-    let mut out = Vec::new();
-    if let Some(stdout) = child.stdout.as_mut() {
-        stdout
-            .read_to_end(&mut out)
-            .map_err(|e| format!("read ffmpeg beat decode: {e}"))?;
+    let output = run_piped_command(cmd, "ffmpeg beat decode")?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        return Err(format!(
+            "ffmpeg beat decode failed ({}): {}",
+            output.status,
+            err.trim()
+        ));
     }
-    let status = child
-        .wait()
-        .map_err(|e| format!("wait ffmpeg beat decode: {e}"))?;
-    if !status.success() {
-        let mut err = String::new();
-        if let Some(mut stderr) = child.stderr.take() {
-            let _ = stderr.read_to_string(&mut err);
-        }
-        return Err(format!("ffmpeg beat decode failed ({status}): {}", err.trim()));
-    }
+    let out = output.stdout;
     let mut samples = Vec::with_capacity(out.len() / 4);
     for chunk in out.chunks_exact(4) {
         let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
@@ -728,29 +809,49 @@ pub fn analyze_audio_file(
     duration_frames: i64,
     options: &BeatAnalysisOptions,
 ) -> Result<BeatAnalysis, String> {
+    analyze_audio_file_mapped(
+        path,
+        asset_id,
+        fps,
+        duration_frames,
+        options,
+        AudioTimelineMap::default(),
+    )
+}
+
+pub fn analyze_audio_file_mapped(
+    path: &Path,
+    asset_id: &str,
+    fps: Fps,
+    duration_frames: i64,
+    options: &BeatAnalysisOptions,
+    map: AudioTimelineMap,
+) -> Result<BeatAnalysis, String> {
     let total_t0 = Instant::now();
     let fps_val = fps_to_f64(fps);
-    let duration_sec = if duration_frames > 0 {
-        duration_frames as f64 / fps_val
-    } else {
-        0.0
-    };
-    let (samples, decode_ms) = decode_audio_mono(path, duration_sec.max(0.001))?;
+    // Decode the full source (no project-duration truncation) so tempo/phase and
+    // energy analysis see the whole song; timeline clipping happens after mapping.
+    let (samples, decode_ms) = decode_audio_mono(path, 0.0)?;
     let analysis_t0 = Instant::now();
     let sample_sec = samples.len() as f64 / ANALYSIS_SAMPLE_RATE as f64;
-    let effective_duration = if duration_sec > 0.0 {
-        duration_sec.min(sample_sec)
-    } else {
-        sample_sec
-    };
+    let effective_duration = sample_sec;
     let env = compute_onset_envelope(&samples);
     let bpm_min = options.bpm_min.unwrap_or(60.0).clamp(30.0, 240.0);
     let bpm_max = options.bpm_max.unwrap_or(200.0).clamp(bpm_min + 1.0, 300.0);
     let beats_per_bar = options.beats_per_bar.unwrap_or(4).clamp(1, 12);
     let (bpm, phase, confidence) = estimate_tempo_and_phase(&env, bpm_min, bpm_max);
-    let energy_curve = compute_energy_curve(&samples, effective_duration, fps);
+    let energy_curve: Vec<EnergyCurvePoint> =
+        compute_energy_curve(&samples, effective_duration, fps)
+            .into_iter()
+            .map(|mut p| {
+                let tl_sec = map_audio_time(&map, p.time_sec);
+                p.time_sec = tl_sec;
+                p.frame = (tl_sec * fps_val).round() as i64;
+                p
+            })
+            .collect();
 
-    let mut raw_beats: Vec<(f64, f64, bool)> = Vec::new(); // (time_sec, strength, adjusted)
+    let mut raw_beats: Vec<(f64, f64, usize)> = Vec::new(); // (asset_sec, strength, grid_index)
     let max_onset = env.flux.iter().copied().fold(0.0f32, f32::max).max(1e-9);
     if bpm > 0.0 && effective_duration > 0.0 {
         let period_sec = 60.0 / bpm;
@@ -765,8 +866,11 @@ pub fn analyze_audio_file(
             }
         }
         let mut guard = 0usize;
+        let mut grid_index = 0usize;
         while t <= effective_duration + 1e-6 && guard < 10_000 {
             guard += 1;
+            let gi = grid_index;
+            grid_index += 1;
             if t < -0.02 {
                 t += period_sec;
                 continue;
@@ -779,19 +883,28 @@ pub fn analyze_audio_file(
                 t
             };
             let strength = (peak_val / max_onset).clamp(0.0, 1.0) as f64;
-            raw_beats.push((adjusted.max(0.0), strength, true));
+            raw_beats.push((adjusted.max(0.0), strength, gi));
             t += period_sec;
         }
     }
 
     // Deduplicate and clamp beat times to timeline frames.
     raw_beats.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-    let mut beat_times: Vec<(f64, f64)> = Vec::new();
-    for (time_sec, strength, _) in raw_beats {
-        if time_sec < 0.0 || time_sec > effective_duration + 1e-6 {
+    let mut beat_times: Vec<(f64, f64, usize)> = Vec::new();
+    for (asset_time, strength, grid_index) in raw_beats {
+        if asset_time < 0.0 || asset_time > effective_duration + 1e-6 {
             continue;
         }
-        let frame = (time_sec * fps_val).round() as i64;
+        let timeline_time = map_audio_time(&map, asset_time);
+        if timeline_time < map.timeline_start_sec - 1e-6 {
+            continue;
+        }
+        if let Some(end) = map.timeline_end_sec
+            && timeline_time > end + 1e-6
+        {
+            continue;
+        }
+        let frame = (timeline_time * fps_val).round() as i64;
         if frame < 0 || (duration_frames > 0 && frame > duration_frames) {
             continue;
         }
@@ -800,18 +913,19 @@ pub fn analyze_audio_file(
                 continue;
             }
         }
-        beat_times.push((time_sec, strength));
+        beat_times.push((timeline_time, strength, grid_index));
     }
 
-    // Downbeat phase from accent strengths (stronger/louder beats are downbeats).
+    // Downbeat phase from accent strengths using the original grid index so
+    // skipped/deduped beats never shift later strong/weak labels.
     let bpb = beats_per_bar as usize;
     let mut downbeat_offset = 0usize;
     if !beat_times.is_empty() && bpb > 1 {
         let mut best_score = f64::NEG_INFINITY;
         for offset in 0..bpb {
             let mut score = 0.0;
-            for (idx, (_, strength)) in beat_times.iter().enumerate() {
-                if idx % bpb == offset {
+            for (_, strength, grid_index) in &beat_times {
+                if grid_index % bpb == offset {
                     score += *strength;
                 }
             }
@@ -824,27 +938,20 @@ pub fn analyze_audio_file(
 
     let mut beats = Vec::with_capacity(beat_times.len());
     let mut downbeat_count = 0usize;
-    for (idx, (time_sec, strength)) in beat_times.iter().enumerate() {
-        let frame = (time_sec * fps_val).round() as i64;
-        let beat_in_bar = if idx >= downbeat_offset {
-            ((idx - downbeat_offset) % bpb) as u32
-        } else {
-            ((idx + bpb - downbeat_offset) % bpb) as u32
-        };
+    for (timeline_time, strength, grid_index) in &beat_times {
+        let frame = (timeline_time * fps_val).round() as i64;
+        let rel = *grid_index as i64 - downbeat_offset as i64;
+        let beat_in_bar = rel.rem_euclid(bpb as i64) as u32;
         let is_downbeat = beat_in_bar == 0;
         if is_downbeat {
             downbeat_count += 1;
         }
-        let bar_index = if idx >= downbeat_offset {
-            ((idx - downbeat_offset) / bpb) as i64
-        } else {
-            0
-        };
-        let energy = energy_at_time(&energy_curve, *time_sec);
+        let bar_index = rel.div_euclid(bpb as i64);
+        let energy = energy_at_time(&energy_curve, *timeline_time);
         beats.push(DetectedBeat {
             beat_id: format!("beat_auto_{frame:06}"),
             frame,
-            time_sec: *time_sec,
+            time_sec: *timeline_time,
             bar_index,
             beat_in_bar,
             is_downbeat,
@@ -986,71 +1093,112 @@ pub fn plan_energy_cuts(
     }
 }
 
-fn resolve_audio_for_host(
-    host: &ProjectHost,
-    asset_id: Option<&str>,
-    clip_id: Option<&str>,
-) -> Result<(montacut_ir::model::MediaAsset, std::path::PathBuf), String> {
-    let project = host.session.project();
-    let asset = resolve_audio_asset(project, asset_id, clip_id)?.clone();
-    let abs = resolve_asset_abs_path(
-        &asset,
-        host.media_root.as_deref(),
-        host.project_root.as_deref(),
-    )
-    .ok_or_else(|| format!("audio media file not found: {}", asset.rel_path))?;
-    Ok((asset, abs))
-}
-
-fn analyze_for_host(
-    host: &ProjectHost,
+pub fn analyze_request_for_project(
+    project: &Project,
+    media_root: Option<&Path>,
+    project_root: Option<&Path>,
     req: &BeatEditRequest,
 ) -> Result<BeatAnalysis, String> {
-    let project = host.session.project();
     let fps = project.timeline.sequence.fps;
     let duration_frames = project.timeline.sequence.target_duration.num;
-    let (asset, abs) = resolve_audio_for_host(host, req.asset_id.as_deref(), req.clip_id.as_deref())?;
-    analyze_audio_file(&abs, &asset.asset_id, fps, duration_frames, &req.options)
+    let (asset, map) =
+        resolve_audio_target(project, req.asset_id.as_deref(), req.clip_id.as_deref())?;
+    let abs = resolve_asset_abs_path(asset, media_root, project_root)
+        .ok_or_else(|| format!("audio media file not found: {}", asset.rel_path))?;
+    analyze_audio_file_mapped(
+        &abs,
+        &asset.asset_id,
+        fps,
+        duration_frames,
+        &req.options,
+        map,
+    )
 }
 
-fn apply_markers_for_host(
-    host: &mut ProjectHost,
+struct BeatEditTxn {
+    working: Project,
+    commands: Vec<ManualCommand>,
+    next_rev: i64,
+}
+
+impl BeatEditTxn {
+    fn new(project: &Project, next_rev: i64) -> Self {
+        Self {
+            working: project.clone(),
+            commands: Vec::new(),
+            next_rev,
+        }
+    }
+
+    fn stage(&mut self, cmd: ManualCommand) -> Result<(), String> {
+        let out = execute_manual_on_clone(&self.working, &cmd, self.next_rev)
+            .map_err(|e| format!("beat edit simulate: {e}"))?;
+        match out {
+            ManualSimOutcome::Ready { after, .. } => {
+                self.working = after;
+                self.commands.push(cmd);
+                Ok(())
+            }
+            ManualSimOutcome::Rejected {
+                impact_plan,
+                diagnostics,
+            } => Err(outcome_error(CommandOutcome::Rejected {
+                impact_plan,
+                diagnostics,
+            })),
+            ManualSimOutcome::Pending {
+                reason,
+                impact_plan,
+                diagnostics,
+                pending_anchors,
+                pending_flash_ranges,
+            } => Err(outcome_error(CommandOutcome::ReviewPending {
+                reason,
+                impact_plan,
+                diagnostics,
+                pending_anchors,
+                pending_flash_ranges,
+            })),
+        }
+    }
+}
+
+fn stage_markers_in_txn(
+    txn: &mut BeatEditTxn,
     analysis: &BeatAnalysis,
     replace_auto: bool,
 ) -> Result<(usize, usize), String> {
-    let project = host.session.project();
-    let fps = project.timeline.sequence.fps;
-    let before_count = project.timeline.markers.beats.len();
-    let before_auto = project
+    let fps = txn.working.timeline.sequence.fps;
+    let before_auto = txn
+        .working
         .timeline
         .markers
         .beats
         .iter()
-        .filter(|b| b.source == MarkerSource::Auto)
+        .filter(|b| {
+            b.source == MarkerSource::Auto
+                && !b.human_verified
+                && b.kind == BeatKind::DownbeatGrid
+        })
         .count();
     let beats = beat_markers_from_analysis(analysis, fps);
     let added = beats.len();
-    commit_checked(
-        host,
-        ManualCommand::SyncBeatMarkers {
-            beats,
-            replace_auto,
-        },
-    )?;
+    txn.stage(ManualCommand::SyncBeatMarkers {
+        beats,
+        replace_auto,
+    })?;
     let removed = if replace_auto { before_auto } else { 0 };
-    let _ = before_count;
     Ok((added, removed))
 }
 
-fn apply_cuts_for_host(
-    host: &mut ProjectHost,
+fn stage_cuts_in_txn(
+    txn: &mut BeatEditTxn,
     plan: &BeatCutPlan,
     track_ids: &[Id],
 ) -> Result<Vec<Id>, String> {
-    let project = host.session.project().clone();
-    let fps = project.timeline.sequence.fps;
-    let wanted_tracks: BTreeSet<&str> = if track_ids.is_empty() {
-        project
+    let fps = txn.working.timeline.sequence.fps;
+    let wanted_tracks: BTreeSet<String> = if track_ids.is_empty() {
+        txn.working
             .timeline
             .tracks
             .iter()
@@ -1058,16 +1206,24 @@ fn apply_cuts_for_host(
                 t.kind == montacut_ir::model::TrackKind::VideoPrimary
                     || t.kind == montacut_ir::model::TrackKind::VideoOverlay
             })
-            .map(|t| t.track_id.as_str())
+            .map(|t| t.track_id.clone())
             .collect()
     } else {
-        track_ids.iter().map(String::as_str).collect()
+        track_ids.iter().cloned().collect()
     };
-    let locked_clip_ids: BTreeSet<&str> = project
+    let locked_clip_ids: BTreeSet<String> = txn
+        .working
         .lock_table
         .iter()
         .filter(|l| l.strength == montacut_ir::model::LockStrength::HardLock)
-        .flat_map(|l| l.scope.clip_ids.iter().map(String::as_str))
+        .flat_map(|l| l.scope.clip_ids.iter().cloned())
+        .collect();
+    let mut used_ids: BTreeSet<String> = txn
+        .working
+        .timeline
+        .clips
+        .iter()
+        .map(|c| c.clip_id.clone())
         .collect();
 
     let mut created_ids = Vec::new();
@@ -1075,45 +1231,54 @@ fn apply_cuts_for_host(
     for cut in &plan.cuts {
         let cut_time = frames_t(cut.frame, fps);
         // Re-read clips each iteration because previous splits changed ids/ranges.
-        let candidates: Vec<(Id, Id)> = host
-            .session
-            .project()
+        let candidates: Vec<Id> = txn
+            .working
             .timeline
             .clips
             .iter()
             .filter(|c| {
-                wanted_tracks.contains(c.track_id.as_str())
-                    && !locked_clip_ids.contains(c.clip_id.as_str())
+                wanted_tracks.contains(&c.track_id)
+                    && !locked_clip_ids.contains(&c.clip_id)
                     && c.tl_range.start.num < cut.frame
                     && cut.frame < c.tl_range.end.num
             })
-            .map(|c| (c.clip_id.clone(), c.track_id.clone()))
+            .map(|c| c.clip_id.clone())
             .collect();
-        for (clip_id, _) in candidates {
-            seq += 1;
-            let left_id = format!("clp_beat_{}_{:04}_l", cut.frame, seq);
-            let right_id = format!("clp_beat_{}_{:04}_r", cut.frame, seq);
-            let out = host.commit_manual(ManualCommand::SplitClip {
+        for clip_id in candidates {
+            let (left_id, right_id) = loop {
+                seq += 1;
+                let left_id = format!("clp_beat_{}_{:04}_l", cut.frame, seq);
+                let right_id = format!("clp_beat_{}_{:04}_r", cut.frame, seq);
+                if !used_ids.contains(&left_id) && !used_ids.contains(&right_id) {
+                    used_ids.insert(left_id.clone());
+                    used_ids.insert(right_id.clone());
+                    break (left_id, right_id);
+                }
+            };
+            txn.stage(ManualCommand::SplitClip {
                 clip_id,
                 split_time: cut_time,
                 left_clip_id: left_id,
                 right_clip_id: right_id.clone(),
             })?;
-            if matches!(out, CommandOutcome::Committed { .. }) {
-                created_ids.push(right_id);
-            }
+            created_ids.push(right_id);
         }
     }
     Ok(created_ids)
 }
 
-pub fn execute_beat_edit(
-    host: &mut ProjectHost,
+fn run_beat_edit_txn(
+    project: &Project,
+    media_root: Option<&Path>,
+    project_root: Option<&Path>,
     req: &BeatEditRequest,
-) -> Result<BeatEditResult, String> {
+    precomputed: Option<BeatAnalysis>,
+    next_rev: i64,
+) -> Result<(BeatEditResult, BeatEditTxn), String> {
     let mut result = BeatEditResult::default();
-    let mut cached_analysis: Option<BeatAnalysis> = None;
+    let mut cached_analysis: Option<BeatAnalysis> = precomputed;
     let mut cached_plan: Option<BeatCutPlan> = None;
+    let mut txn = BeatEditTxn::new(project, next_rev);
     let ops = if req.operations.is_empty() {
         vec![BeatEditOperation::Analyze]
     } else {
@@ -1122,7 +1287,10 @@ pub fn execute_beat_edit(
     for op in &ops {
         match op {
             BeatEditOperation::Analyze => {
-                let analysis = analyze_for_host(host, req)?;
+                let analysis = match cached_analysis.clone() {
+                    Some(a) => a,
+                    None => analyze_request_for_project(&txn.working, media_root, project_root, req)?,
+                };
                 result.applied.push(format!(
                     "analyze:{}:bpm={:.2}:beats={}",
                     analysis.asset_id, analysis.bpm, analysis.beat_count
@@ -1132,9 +1300,9 @@ pub fn execute_beat_edit(
             BeatEditOperation::ApplyMarkers { replace_auto } => {
                 let analysis = match cached_analysis.clone() {
                     Some(a) => a,
-                    None => analyze_for_host(host, req)?,
+                    None => analyze_request_for_project(&txn.working, media_root, project_root, req)?,
                 };
-                let (added, removed) = apply_markers_for_host(host, &analysis, *replace_auto)?;
+                let (added, removed) = stage_markers_in_txn(&mut txn, &analysis, *replace_auto)?;
                 result.markers_added += added;
                 result.markers_removed += removed;
                 result
@@ -1151,7 +1319,7 @@ pub fn execute_beat_edit(
             } => {
                 let analysis = match cached_analysis.clone() {
                     Some(a) => a,
-                    None => analyze_for_host(host, req)?,
+                    None => analyze_request_for_project(&txn.working, media_root, project_root, req)?,
                 };
                 let mut plan_opts = req.plan_options.clone();
                 if beat_sync.is_some() {
@@ -1169,9 +1337,8 @@ pub fn execute_beat_edit(
                 if base_clip_sec.is_some() {
                     plan_opts.base_clip_sec = *base_clip_sec;
                 }
-                let project = host.session.project();
-                let fps = project.timeline.sequence.fps;
-                let duration_frames = project.timeline.sequence.target_duration.num;
+                let fps = txn.working.timeline.sequence.fps;
+                let duration_frames = txn.working.timeline.sequence.target_duration.num;
                 let plan = plan_energy_cuts(&analysis, duration_frames, fps, &plan_opts);
                 result
                     .applied
@@ -1189,7 +1356,7 @@ pub fn execute_beat_edit(
             } => {
                 let analysis = match cached_analysis.clone() {
                     Some(a) => a,
-                    None => analyze_for_host(host, req)?,
+                    None => analyze_request_for_project(&txn.working, media_root, project_root, req)?,
                 };
                 let plan = match cached_plan.clone() {
                     Some(p)
@@ -1214,13 +1381,12 @@ pub fn execute_beat_edit(
                         if max_clip_sec.is_some() {
                             plan_opts.max_clip_sec = *max_clip_sec;
                         }
-                        let project = host.session.project();
-                        let fps = project.timeline.sequence.fps;
-                        let duration_frames = project.timeline.sequence.target_duration.num;
+                        let fps = txn.working.timeline.sequence.fps;
+                        let duration_frames = txn.working.timeline.sequence.target_duration.num;
                         plan_energy_cuts(&analysis, duration_frames, fps, &plan_opts)
                     }
                 };
-                let new_ids = apply_cuts_for_host(host, &plan, track_ids)?;
+                let new_ids = stage_cuts_in_txn(&mut txn, &plan, track_ids)?;
                 result.applied.push(format!("apply_cuts:splits={}", new_ids.len()));
                 result.new_clip_ids.extend(new_ids);
                 result.plan = Some(plan);
@@ -1234,9 +1400,63 @@ pub fn execute_beat_edit(
     if result.plan.is_none() {
         result.plan = cached_plan;
     }
-    Ok(result)
+    Ok((result, txn))
 }
 
+/// Read-only analysis + plan for `/api/beat/plan` without mutating a host.
+pub fn plan_beat_request_for_project(
+    project: &Project,
+    media_root: Option<&Path>,
+    project_root: Option<&Path>,
+    req: &BeatEditRequest,
+) -> Result<(BeatAnalysis, BeatCutPlan), String> {
+    let next_rev = project.current_rev + 1;
+    let (result, _txn) = run_beat_edit_txn(
+        project,
+        media_root,
+        project_root,
+        req,
+        None,
+        next_rev,
+    )?;
+    let analysis = result
+        .analysis
+        .ok_or_else(|| "beat analysis missing".to_string())?;
+    let plan = result
+        .plan
+        .ok_or_else(|| "beat plan missing".to_string())?;
+    Ok((analysis, plan))
+}
+
+pub fn execute_beat_edit(
+    host: &mut ProjectHost,
+    req: &BeatEditRequest,
+) -> Result<BeatEditResult, String> {
+    execute_beat_edit_with_analysis(host, req, None)
+}
+
+pub fn execute_beat_edit_with_analysis(
+    host: &mut ProjectHost,
+    req: &BeatEditRequest,
+    precomputed: Option<BeatAnalysis>,
+) -> Result<BeatEditResult, String> {
+    let next_rev = host.session.max_issued_rev() + 1;
+    let (result, txn) = run_beat_edit_txn(
+        host.session.project(),
+        host.media_root.as_deref(),
+        host.project_root.as_deref(),
+        req,
+        precomputed,
+        next_rev,
+    )?;
+    if !txn.commands.is_empty() {
+        let out = host.commit_manual_batch(txn.commands)?;
+        if !matches!(out, CommandOutcome::Committed { .. }) {
+            return Err(outcome_error(out));
+        }
+    }
+    Ok(result)
+}
 
 /// Converts a beat analysis into solver Stage1 overrides (manual beats + energy curve).
 pub fn inject_analysis_into_overrides(
@@ -1247,11 +1467,18 @@ pub fn inject_analysis_into_overrides(
     include_beats: bool,
 ) {
     if include_beats {
+        let existing_ids: BTreeSet<String> = overrides
+            .manual_beats
+            .iter()
+            .map(|b| b.beat_id.clone())
+            .collect();
         let beats = beat_markers_from_analysis(analysis, fps);
         for mut b in beats {
-            // Stage1 upserts overrides as human_verified; keep generated marker
-            // provenance visible in the solver prepared project.
+            // Keep generated marker provenance visible in the solver prepared project.
             b.human_verified = false;
+            if existing_ids.contains(&b.beat_id) {
+                continue;
+            }
             overrides.manual_beats.push(b);
         }
     }
@@ -1281,11 +1508,48 @@ pub fn analyze_project_audio(
         .ok_or_else(|| format!("audio media file not found: {}", asset.rel_path))?;
     let fps = project.timeline.sequence.fps;
     let duration_frames = project.timeline.sequence.target_duration.num;
-    analyze_audio_file(
+    let map = project
+        .timeline
+        .clips
+        .iter()
+        .filter(|c| c.asset_id == asset.asset_id)
+        .min_by_key(|c| c.tl_range.start.num)
+        .map(|clip| {
+            let speed = clip
+                .speed
+                .ratio()
+                .map(|r| r.n as f64 / r.d as f64)
+                .unwrap_or(1.0);
+            AudioTimelineMap {
+                source_start_sec: rational_seconds_f64(&clip.src_range.start),
+                timeline_start_sec: rational_seconds_f64(&clip.tl_range.start),
+                timeline_end_sec: Some(rational_seconds_f64(&clip.tl_range.end)),
+                speed: if speed > 1e-6 { speed } else { 1.0 },
+            }
+        })
+        .unwrap_or_default();
+    analyze_audio_file_mapped(
         &abs,
         &asset.asset_id,
         fps,
         duration_frames,
         &BeatAnalysisOptions::default(),
+        map,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn run_piped_command_drains_large_stderr_without_deadlock() {
+        let mut cmd = Command::new("sh");
+        cmd.arg("-c")
+            .arg("yes e | head -c 262144 >&2; printf ok");
+        let out = run_piped_command(cmd, "pipe deadlock test").expect("command completes");
+        assert!(out.status.success());
+        assert_eq!(out.stdout, b"ok");
+        assert_eq!(out.stderr.len(), 262144);
+    }
 }

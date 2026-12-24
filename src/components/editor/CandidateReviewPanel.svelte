@@ -85,7 +85,7 @@
     selectedFlashRanges.filter((r) => confirmedFlashKeys.includes(flashKey(r)))
   );
 
-  let beatSyncSolve = $state(true);
+  let beatSyncSolve = $state(false);
   let energyStrengthSolve = $state(60);
 
   const solverOutcome = $derived(reviewState?.solver_summary?.outcome ?? null);
@@ -130,6 +130,7 @@
             step="5"
             bind:value={energyStrengthSolve}
             data-testid="solve-energy-strength"
+            disabled={!beatSyncSolve}
           />
           {energyStrengthSolve}%
         </label>
@@ -137,7 +138,11 @@
           type="button"
           class="rbtn"
           disabled={busy}
-          onclick={() => onSolve({ beat_sync: beatSyncSolve, energy_strength: energyStrengthSolve / 100 })}
+          onclick={() =>
+            onSolve({
+              beat_sync: beatSyncSolve,
+              ...(beatSyncSolve ? { energy_strength: energyStrengthSolve / 100 } : {}),
+            })}
           data-testid="u10-solve-btn"
         >
           후보 생성 (Solve)

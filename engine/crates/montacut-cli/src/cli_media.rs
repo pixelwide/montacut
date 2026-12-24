@@ -235,6 +235,7 @@ pub fn run_ingest(args: &[String]) -> Result<i32, String> {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
 
     atomic_write_json(&out_project, &project, pretty)?;

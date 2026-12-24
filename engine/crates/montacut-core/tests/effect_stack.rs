@@ -9,11 +9,7 @@ use std::fs;
 use std::path::PathBuf;
 
 fn runtime_tmp_dir(name: &str) -> PathBuf {
-    let base = common::repo_root()
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
+    let base = PathBuf::from(std::env::var_os("HOME").expect("HOME"))
         .join(".build-cache/montacut-runtime-cache/fx-stack");
     let dir = base.join(name);
     if dir.exists() {

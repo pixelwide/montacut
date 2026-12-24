@@ -238,6 +238,7 @@ fn muted_and_solo_tracks_control_mp4_video_and_audio_output() {
             protected_lock_id_set: Vec::new(),
             entries: Vec::new(),
         },
+        marker_layer: Default::default(),
     };
 
     // Mute top track: its video and embedded 440Hz audio are excluded from MP4/WAV.
