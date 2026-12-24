@@ -115,6 +115,19 @@
   import ProxySettingsModal from './ProxySettingsModal.svelte';
   import { summarizeProxyStatus } from '../../modules/monta-auto-proxy-settings.mjs';
   import AiLiveOverlay from './AiLiveOverlay.svelte';
+  import MultiMouseOverlay from './MultiMouseOverlay.svelte';
+  import {
+    actionsFromApplied,
+    buildMultiMouseApiOption,
+    buildMultiMousePlan,
+    classifyMultiMouseActions,
+    expandMultiMouseActions,
+    loadMultiMouseSettings,
+    normalizeMultiMouseResponse,
+    resolveMultiMouseRunWindow,
+    saveMultiMouseSettings,
+    shouldShowMultiMouse,
+  } from '../../modules/multi-mouse-edit.mjs';
   import { pauseOtherMediaPreviews } from '../../lib/editor/mediaPreview';
   import MediaBin from './MediaBin.svelte';
   import AudioAlignModal from './AudioAlignModal.svelte';
@@ -216,6 +229,24 @@
     if (!mainTrackId) return;
     const trackForIndex = new Map<number, string>();
     trackForIndex.set(alignPlan.mainTrackIndex, mainTrackId);
+    const mmSeq = nextMultiMouseSeq();
+    const mmActions = alignPlan.assignments.map((a, index) => ({
+      id: `mm-align-${mmSeq}-${index}`,
+      seq: mmSeq + index,
+      command: 'SoundAlign',
+      kind: 'move',
+      label: '사운드 정렬',
+      actionColor: '',
+      clipId: a.clipId,
+      clipIds: [a.clipId],
+      scope: 'clip',
+      category: 'batch',
+    }));
+    const mmHandle = startMultiMouseEffect(mmActions, {
+      category: 'batch',
+      label: '사운드 위치 정렬',
+    });
+    const mmT0 = performance.now();
     let nextOrder = Math.max(0, ...boot.project.timeline.tracks.map((t) => t.order)) + 1;
     for (let i = 0; i < alignPlan.trackCount; i++) {
       if (trackForIndex.has(i)) continue;
@@ -234,6 +265,7 @@
       });
       applyEditOutcome(resp);
       if (resp.outcome.Rejected) {
+        completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
         alignOpen = false;
         return;
       }
@@ -260,6 +292,7 @@
     }
     alignUndoState = nextUndoState;
     alignUndoPlan = alignPlan;
+    completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
     statusBanner = `사운드 위치 정렬 적용: ${alignPlan.assignments.length}개 배치, 트랙 ${alignPlan.trackCount}개, 미배치 ${alignPlan.unplaced.length}개`;
     alignOpen = false;
   }
@@ -304,6 +337,230 @@
   }
   let aiCursorCount = $state(3);
   let aiSpeed = $state(1);
+
+  // 다중 마우스 편집 효과: 실제 편집 동작과 1:1로 연결된 다중 커서 계획/재생.
+  interface MultiMouseSession {
+    id: number;
+    startedAt: number;
+    finishAt: number;
+    durationMs: number;
+    plan: ReturnType<typeof buildMultiMousePlan>;
+    category: string;
+    label: string;
+    status: 'running' | 'completed';
+  }
+  let multiMouseSettings = $state(loadMultiMouseSettings());
+  let multiMouseSession = $state<MultiMouseSession | null>(null);
+  const computeMultiMouseRunWindow = resolveMultiMouseRunWindow as unknown as (input: {
+    plannedDurationMs?: number;
+    actualDurationMs?: number | null;
+    minVisibleMs?: number;
+    speed?: number;
+  }) => { durationMs: number; endsWithWork: boolean; minVisibleMs: number };
+  let multiMouseSeq = 0;
+  let multiMouseActionSeq = 0;
+  let multiMouseClearTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function updateMultiMouseSettings(
+    patch: Partial<ReturnType<typeof loadMultiMouseSettings>>
+  ) {
+    multiMouseSettings = saveMultiMouseSettings({ ...multiMouseSettings, ...patch });
+    if (!multiMouseSettings.enabled && multiMouseSession) skipMultiMouse();
+  }
+
+  function clearMultiMouseTimer() {
+    if (multiMouseClearTimer) {
+      clearTimeout(multiMouseClearTimer);
+      multiMouseClearTimer = null;
+    }
+  }
+
+  function scheduleMultiMouseClear(token: number) {
+    clearMultiMouseTimer();
+    const current = multiMouseSession;
+    if (!current || current.id !== token) return;
+    const wait = Math.max(80, current.finishAt - performance.now()) + 180;
+    multiMouseClearTimer = setTimeout(() => {
+      if (multiMouseSession?.id === token) multiMouseSession = null;
+      multiMouseClearTimer = null;
+    }, wait);
+  }
+
+  function nextMultiMouseSeq(): number {
+    multiMouseActionSeq += 1;
+    return multiMouseActionSeq;
+  }
+
+  function resolveMultiMouseTargets(
+    actions: ReturnType<typeof classifyMultiMouseActions>
+  ) {
+    if (typeof document === 'undefined') return actions;
+    return actions.map((action, index) => {
+      let el: Element | null = null;
+      if (action.clipId) {
+        const raw = action.clipId;
+        const escaped =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(raw)
+            : raw.replace(/"/g, '\\"');
+        el = document.querySelector(`[data-clip-id="${escaped}"]`);
+      }
+      if (!el && action.kind === 'effect') {
+        el = document.querySelector(
+          '[data-testid="inspector-panel-effects"], [data-testid="effects-panel"]'
+        );
+      }
+      if (!el) el = document.querySelector('[data-testid="timeline-panel"]');
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        return {
+          ...action,
+          target: {
+            x: Math.max(0, rect.left + rect.width / 2),
+            y: Math.max(0, rect.top + rect.height / 2),
+          },
+        };
+      }
+      return {
+        ...action,
+        target: {
+          x: (window.innerWidth || 1280) * (0.18 + (index % 4) * 0.2),
+          y: (window.innerHeight || 800) * 0.7,
+        },
+      };
+    });
+  }
+
+  function startMultiMouseEffect(
+    rawActions: unknown,
+    opts: { category?: string; label?: string } = {}
+  ) {
+    if (typeof window === 'undefined') return null;
+    const inputActions = Array.isArray(rawActions) ? rawActions : [];
+    if (inputActions.length === 0) return null;
+    const first = inputActions[0] as { category?: string };
+    const category = opts.category ?? first?.category ?? 'batch';
+    if (!shouldShowMultiMouse(multiMouseSettings, category)) return null;
+    const expanded = expandMultiMouseActions(
+      inputActions as ReturnType<typeof classifyMultiMouseActions>,
+      boot?.project ?? []
+    );
+    if (expanded.length === 0) return null;
+    const resolved = resolveMultiMouseTargets(expanded);
+    const plan = buildMultiMousePlan({
+      actions: resolved,
+      viewport: {
+        width: window.innerWidth || 1280,
+        height: window.innerHeight || 800,
+      },
+      speed: multiMouseSettings.speed,
+      cursorCount: multiMouseSettings.cursorCount,
+      showTrail: multiMouseSettings.showTrail,
+    });
+    if (!plan.actions.length) return null;
+    const startedAt = performance.now();
+    const win = computeMultiMouseRunWindow({
+      plannedDurationMs: plan.durationMs,
+      speed: multiMouseSettings.speed,
+      minVisibleMs: 240,
+    });
+    multiMouseSeq += 1;
+    const token = multiMouseSeq;
+    multiMouseSession = {
+      id: token,
+      startedAt,
+      finishAt: startedAt + win.durationMs,
+      durationMs: win.durationMs,
+      plan,
+      category,
+      label: opts.label ?? plan.actions[0]?.label ?? '편집',
+      status: 'running',
+    };
+    scheduleMultiMouseClear(token);
+    return { token, startedAt, plan };
+  }
+
+  function completeMultiMouseEffect(
+    handle: { token: number; startedAt: number; plan: ReturnType<typeof buildMultiMousePlan> } | null,
+    actualDurationMs: number
+  ) {
+    if (!handle) return;
+    const current = multiMouseSession;
+    if (!current || current.id !== handle.token) return;
+    const win = computeMultiMouseRunWindow({
+      plannedDurationMs: handle.plan.durationMs,
+      actualDurationMs,
+      speed: multiMouseSettings.speed,
+      minVisibleMs: 240,
+    });
+    multiMouseSession = {
+      ...current,
+      finishAt: handle.startedAt + win.durationMs,
+      durationMs: win.durationMs,
+      status: 'completed',
+    };
+    scheduleMultiMouseClear(handle.token);
+  }
+
+  function skipMultiMouse() {
+    clearMultiMouseTimer();
+    multiMouseSession = null;
+  }
+
+  function rangeMultiMouseActions(
+    action: string,
+    payload: Record<string, unknown>,
+    clipIds: string[]
+  ) {
+    const seq = nextMultiMouseSeq();
+    const make = (
+      kind: string,
+      label: string,
+      clipId: string | null,
+      index: number
+    ) => ({
+      id: `mm-range-${seq}-${index}`,
+      seq: seq + index,
+      command: 'RangeEdit',
+      kind,
+      label,
+      actionColor: '',
+      clipId,
+      clipIds: clipId ? [clipId] : [],
+      scope: clipId ? 'clip' : 'all',
+      category: 'batch',
+    });
+    if (action === 'split') {
+      const ids = clipIds.length > 0 ? clipIds : [null];
+      return ids.map((id, i) => make('cut', '자르기', id, i));
+    }
+    if (action === 'delete') {
+      const ids = clipIds.length > 0 ? clipIds : [null];
+      return ids.map((id, i) => make('delete', '구간 삭제', id, i));
+    }
+    if (action === 'paste') {
+      return [make('move', '클립 붙여넣기', null, 0)];
+    }
+    if (action === 'batch') {
+      const kind =
+        payload.volume_milli_db !== undefined || payload.gain_milli_db !== undefined
+          ? 'audio'
+          : 'effect';
+      const label =
+        payload.style !== undefined || payload.preset !== undefined
+          ? '스타일 적용'
+          : payload.speed !== undefined
+            ? '속도 적용'
+            : payload.volume_milli_db !== undefined || payload.gain_milli_db !== undefined
+              ? '볼륨 적용'
+              : payload.opacity_micro !== undefined
+                ? '투명도 적용'
+                : '일괄 적용';
+      const ids = clipIds.length > 0 ? clipIds : [null];
+      return ids.map((id, i) => make(kind, label, id, i));
+    }
+    return [];
+  }
   let humanDrawerOpen = $state(false);
   let exportModalOpen = $state(false);
   let reviewPanelOpen = $state(false);
@@ -776,6 +1033,7 @@
   onDestroy(() => {
     window.removeEventListener('montacut:external-drop', nativeExternalDropListener);
     if (proxyPollTimer) clearInterval(proxyPollTimer);
+    clearMultiMouseTimer();
     disconnectWs();
   });
 
@@ -911,6 +1169,22 @@
     };
     void presentAt(playheadFrame);
     void refreshReviewStateSilently();
+    if (shouldShowMultiMouse(multiMouseSettings, 'ai')) {
+      const mmResp = normalizeMultiMouseResponse(resp.multi_mouse);
+      const mmActions =
+        mmResp && mmResp.actions.length > 0
+          ? mmResp.actions
+          : actionsFromApplied(resp.applied, {
+              newClipIds: resp.new_clip_ids,
+              category: 'ai',
+              seq: nextMultiMouseSeq(),
+            });
+      const handle = startMultiMouseEffect(mmActions, {
+        category: 'ai',
+        label: 'AI 비트 편집',
+      });
+      completeMultiMouseEffect(handle, 0);
+    }
   }
 
   function openConflictModal(kind: 'Rejected' | 'ReviewPending', diagnostics: DiagnosticEnvelope[]) {
@@ -972,32 +1246,56 @@
     }
   }
 
-  async function runCommand(cmd: unknown) {
+  async function runCommand(cmd: unknown, opts: { category?: string; label?: string } = {}) {
     recordAiEvent(cmd);
+    const classified = classifyMultiMouseActions(cmd, nextMultiMouseSeq(), {
+      category: opts.category,
+    });
+    const category = opts.category ?? classified[0]?.category ?? 'single';
+    const handle = startMultiMouseEffect(classified, { category, label: opts.label });
+    const t0 = performance.now();
     try {
       const resp = await commitManualCommand(cmd);
       applyEditOutcome(resp);
+      completeMultiMouseEffect(handle, performance.now() - t0);
     } catch (err) {
+      completeMultiMouseEffect(handle, performance.now() - t0);
       statusBanner = err instanceof Error ? err.message : '명령 실행 실패';
     }
   }
 
-  async function runKeyboardIntent(intent: unknown) {
+  async function runKeyboardIntent(intent: unknown, opts: { category?: string; label?: string } = {}) {
     recordAiEvent(intent);
+    const classified = classifyMultiMouseActions(intent, nextMultiMouseSeq(), {
+      category: opts.category,
+    });
+    const category = opts.category ?? classified[0]?.category ?? 'single';
+    const handle = startMultiMouseEffect(classified, { category, label: opts.label });
+    const t0 = performance.now();
     try {
       const resp = await commitKeyboardIntent(intent);
       applyEditOutcome(resp);
+      completeMultiMouseEffect(handle, performance.now() - t0);
     } catch (err) {
+      completeMultiMouseEffect(handle, performance.now() - t0);
       statusBanner = err instanceof Error ? err.message : '키보드 명령 실패';
     }
   }
 
-  async function runPointerIntent(intent: unknown) {
+  async function runPointerIntent(intent: unknown, opts: { category?: string; label?: string } = {}) {
     recordAiEvent(intent);
+    const classified = classifyMultiMouseActions(intent, nextMultiMouseSeq(), {
+      category: opts.category,
+    });
+    const category = opts.category ?? classified[0]?.category ?? 'single';
+    const handle = startMultiMouseEffect(classified, { category, label: opts.label });
+    const t0 = performance.now();
     try {
       const resp = await commitPointerIntent(intent);
       applyEditOutcome(resp);
+      completeMultiMouseEffect(handle, performance.now() - t0);
     } catch (err) {
+      completeMultiMouseEffect(handle, performance.now() - t0);
       statusBanner = err instanceof Error ? err.message : '포인터 명령 실패';
     }
   }
@@ -1027,11 +1325,33 @@
       statusBanner = op === 'detach' ? '오디오를 분리할 클립을 선택하세요' : '다시 연결할 오디오 클립을 선택하세요';
       return;
     }
+    const seq = nextMultiMouseSeq();
+    const mmActions = ids.map((id, index) => ({
+      id: `mm-audio-${seq}-${index}`,
+      seq: seq + index,
+      command: 'AudioDetach',
+      kind: 'audio',
+      label: op === 'detach' ? '오디오 분리' : '오디오 연결',
+      actionColor: '',
+      clipId: id,
+      clipIds: [id],
+      scope: 'clip',
+      category: ids.length > 1 ? 'batch' : 'single',
+    }));
+    const handle = startMultiMouseEffect(mmActions, {
+      category: ids.length > 1 ? 'batch' : 'single',
+      label: op === 'detach' ? '오디오 분리' : '오디오 연결',
+    });
+    const t0 = performance.now();
     try {
       const resp = await editAudioDetach({
         operations: [{ op, clip_ids: ids }],
         selected_clip_ids: ids,
+        multi_mouse: shouldShowMultiMouse(multiMouseSettings, ids.length > 1 ? 'batch' : 'single')
+          ? buildMultiMouseApiOption(multiMouseSettings, ids.length > 1 ? 'batch' : 'single')
+          : null,
       });
+      completeMultiMouseEffect(handle, performance.now() - t0);
       boot = {
         ...boot,
         project: resp.project,
@@ -1049,6 +1369,7 @@
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     } catch (err) {
+      completeMultiMouseEffect(handle, performance.now() - t0);
       statusBanner = `${op === 'detach' ? '오디오 분리' : '오디오 연결'} 실패: ${
         err instanceof Error ? err.message : '알 수 없는 오류'
       }`;
@@ -1181,12 +1502,27 @@
     } else if (action === 'batch') operations = [{ op: 'batch', ...payload }];
     else if (action === 'export') operations = [{ op: 'export' }];
     else return;
+    const rangeClipIds = boot.project.timeline.clips
+      .filter(
+        (c) => c.tl_range.end.num > range.startFrame && c.tl_range.start.num < range.endFrame
+      )
+      .map((c) => c.clip_id);
+    const mmActions = rangeMultiMouseActions(action, payload, rangeClipIds);
+    const mmHandle = startMultiMouseEffect(mmActions, {
+      category: 'batch',
+      label: mmActions[0]?.label ?? '구간 편집',
+    });
+    const mmT0 = performance.now();
     try {
       const resp = await editRange({
         range: { start_frame: range.startFrame, end_frame: range.endFrame },
         operations,
         ...extra,
+        multi_mouse: shouldShowMultiMouse(multiMouseSettings, 'batch')
+          ? buildMultiMouseApiOption(multiMouseSettings, 'batch')
+          : null,
       });
+      completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
       boot = {
         ...boot,
         project: resp.project,
@@ -1218,6 +1554,7 @@
             : `구간 편집 완료 (${action} · ${resp.applied.length}단계)`;
       void presentAt(playheadFrame);
     } catch (err) {
+      completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
       statusBanner = `구간 편집 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
     }
   }
@@ -1490,6 +1827,28 @@
         confirmedFlashKeys = [];
         reviewDiffResult = null;
         statusBanner = '후보 번들 적용 완료 (AI 보호 잠금 등록됨)';
+        if (shouldShowMultiMouse(multiMouseSettings, 'ai')) {
+          const seq = nextMultiMouseSeq();
+          const mmActions = [
+            {
+              id: `mm-review-${seq}`,
+              seq,
+              command: 'ReviewApply',
+              kind: 'effect',
+              label: 'AI 후보 적용',
+              actionColor: '',
+              clipId: boot.view_state.selected_clip_ids[0] ?? null,
+              clipIds: boot.view_state.selected_clip_ids,
+              scope: boot.view_state.selected_clip_ids.length > 1 ? 'multi' : 'clip',
+              category: 'ai',
+            },
+          ];
+          const handle = startMultiMouseEffect(mmActions, {
+            category: 'ai',
+            label: 'AI 후보 적용',
+          });
+          completeMultiMouseEffect(handle, 0);
+        }
         await presentAt(playheadFrame);
       } else {
         pendingApplyContext = {
@@ -1795,11 +2154,34 @@
       case 'ACT-32': {
         const ids = selectedClipIdsForAction();
         if (ids.length === 0) return;
+        const mmSeq = nextMultiMouseSeq();
+        const mmActions = ids.map((id, index) => ({
+          id: `mm-dup-${mmSeq}-${index}`,
+          seq: mmSeq + index,
+          command: 'DuplicateClips',
+          kind: 'duplicate',
+          label: '클립 복제',
+          actionColor: '',
+          clipId: id,
+          clipIds: [id],
+          scope: 'clip',
+          category: ids.length > 1 ? 'batch' : 'single',
+        }));
+        const mmCategory = ids.length > 1 ? 'batch' : 'single';
+        const mmHandle = startMultiMouseEffect(mmActions, {
+          category: mmCategory,
+          label: '클립 복제',
+        });
+        const mmT0 = performance.now();
         try {
           const resp = await editSelection({
             operations: [{ op: 'duplicate', clip_ids: ids }],
             selected_clip_ids: ids,
+            multi_mouse: shouldShowMultiMouse(multiMouseSettings, mmCategory)
+              ? buildMultiMouseApiOption(multiMouseSettings, mmCategory)
+              : null,
           });
+          completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
           boot = {
             ...boot,
             project: resp.project,
@@ -1814,6 +2196,7 @@
           void presentAt(playheadFrame);
           void refreshReviewStateSilently();
         } catch (err) {
+          completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
           statusBanner = `클립 복제 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
         }
         return;
@@ -2208,6 +2591,72 @@
                 <label>커서 <input type="number" min="1" max="6" bind:value={aiCursorCount} /></label>
                 <label>속도 <input type="number" min="0.25" max="4" step="0.25" bind:value={aiSpeed} /></label>
               </div>
+              <div
+                class="more-row multi-mouse-settings"
+                data-testid="multi-mouse-settings"
+                role="group"
+                aria-label="다중 마우스 편집 효과 설정"
+              >
+                <span>다중 마우스</span>
+                <label class="mm-check">
+                  <input
+                    type="checkbox"
+                    checked={multiMouseSettings.enabled}
+                    data-testid="multi-mouse-enabled-toggle"
+                    onchange={(e) =>
+                      updateMultiMouseSettings({ enabled: e.currentTarget.checked })}
+                  /> 켜기
+                </label>
+                <label class="mm-check">
+                  <input
+                    type="checkbox"
+                    checked={multiMouseSettings.ai}
+                    disabled={!multiMouseSettings.enabled}
+                    data-testid="multi-mouse-ai-toggle"
+                    onchange={(e) => updateMultiMouseSettings({ ai: e.currentTarget.checked })}
+                  /> AI
+                </label>
+                <label class="mm-check">
+                  <input
+                    type="checkbox"
+                    checked={multiMouseSettings.batch}
+                    disabled={!multiMouseSettings.enabled}
+                    data-testid="multi-mouse-batch-toggle"
+                    onchange={(e) => updateMultiMouseSettings({ batch: e.currentTarget.checked })}
+                  /> 일괄
+                </label>
+                <label>속도
+                  <input
+                    type="number"
+                    min="0.25"
+                    max="4"
+                    step="0.25"
+                    value={multiMouseSettings.speed}
+                    data-testid="multi-mouse-speed"
+                    aria-label="다중 마우스 효과 속도"
+                    oninput={(e) =>
+                      updateMultiMouseSettings({ speed: Number(e.currentTarget.value) })}
+                  />
+                </label>
+                <label>커서
+                  <input
+                    type="number"
+                    min="1"
+                    max="6"
+                    step="1"
+                    value={multiMouseSettings.cursorCount}
+                    data-testid="multi-mouse-cursor-count"
+                    aria-label="다중 마우스 커서 수"
+                    oninput={(e) =>
+                      updateMultiMouseSettings({ cursorCount: Number(e.currentTarget.value) })}
+                  />
+                </label>
+                <span class="mm-summary" data-testid="multi-mouse-settings-summary">
+                  {multiMouseSettings.enabled
+                    ? `${multiMouseSettings.speed}× · ${multiMouseSettings.cursorCount}커서${multiMouseSession ? ' · 재생 중' : ''}`
+                    : '꺼짐'}
+                </span>
+              </div>
               <button
                 type="button"
                 role="menuitem"
@@ -2393,6 +2842,9 @@
           onImeCompositionStart={() => onCompositionStart(imeState)}
           onImeCompositionEnd={() => onCompositionEnd(imeState, performance.now())}
           onBeatEditApplied={applyBeatEditResp}
+          multiMouseOption={shouldShowMultiMouse(multiMouseSettings, 'ai')
+            ? buildMultiMouseApiOption(multiMouseSettings, 'ai')
+            : null}
         />
       </div>
 
@@ -2576,6 +3028,11 @@
       />
     {/if}
 
+    <MultiMouseOverlay
+      session={multiMouseSession}
+      showTrail={multiMouseSettings.showTrail}
+      onSkip={skipMultiMouse}
+    />
     <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} />
     <StorageSettingsModal open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
     <ProxySettingsModal open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
@@ -2878,6 +3335,25 @@
     align-items: center;
     gap: 4px;
     white-space: nowrap;
+  }
+  .more-row.multi-mouse-settings {
+    grid-template-columns: auto 1fr 1fr;
+    gap: 5px 7px;
+    border-bottom-color: #3b4c6b;
+  }
+  .more-row.multi-mouse-settings > span:first-child {
+    grid-column: 1 / -1;
+    color: #cbd5e1;
+    font-weight: 700;
+  }
+  .more-row .mm-check input[type='checkbox'] {
+    width: auto;
+    accent-color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .more-row .mm-summary {
+    grid-column: 1 / -1;
+    color: #7dd3fc;
+    font-size: 10px;
   }
   .file-menu {
     position: absolute;

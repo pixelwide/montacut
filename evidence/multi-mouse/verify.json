@@ -1,0 +1,132 @@
+{
+  "before": {
+    "overlay_present": false,
+    "settings_present": false,
+    "effect_badges": [
+      "FX 1/1",
+      "FX 1/1",
+      "FX 1/1",
+      "FX 1/1"
+    ]
+  },
+  "after": {
+    "settings": {
+      "present": true,
+      "enabled": true,
+      "ai": true,
+      "batch": true,
+      "speed": "1",
+      "cursor_count": "4"
+    },
+    "batch_effect": {
+      "present": true,
+      "cursors": "4",
+      "actions": "4",
+      "category": "batch",
+      "duration_ms": "240",
+      "cursor_nodes": 4,
+      "action_nodes": [
+        {
+          "kind": "effect",
+          "clip": "clp_a"
+        },
+        {
+          "kind": "effect",
+          "clip": "clp_b"
+        },
+        {
+          "kind": "effect",
+          "clip": "clp_c"
+        },
+        {
+          "kind": "effect",
+          "clip": "clp_d"
+        }
+      ]
+    },
+    "overlay_cleared_after_completion": true,
+    "speed_video_frames": 6,
+    "skip": {
+      "before": true,
+      "after": false
+    },
+    "disabled": {
+      "overlay_present": false
+    },
+    "marquee_selected": "4",
+    "multi_move": {
+      "present": true,
+      "cursors": "4",
+      "actions": "4",
+      "category": "batch",
+      "action_nodes": [
+        {
+          "kind": "move",
+          "clip": "clp_a"
+        },
+        {
+          "kind": "move",
+          "clip": "clp_b"
+        },
+        {
+          "kind": "move",
+          "clip": "clp_c"
+        },
+        {
+          "kind": "move",
+          "clip": "clp_d"
+        }
+      ]
+    },
+    "move_video_frames": 6
+  },
+  "api": {
+    "selection": {
+      "enabled": true,
+      "speed": 1.5,
+      "cursor_count": 3,
+      "actions": [
+        {
+          "kind": "move",
+          "clip_id": "clp_a"
+        },
+        {
+          "kind": "move",
+          "clip_id": "clp_b"
+        }
+      ]
+    },
+    "effects": {
+      "enabled": true,
+      "cursor_count": 4,
+      "action_count": 4,
+      "kinds": [
+        "effect"
+      ]
+    },
+    "range": {
+      "enabled": true,
+      "speed": 2,
+      "cursor_count": 2,
+      "action_count": 4,
+      "kinds": [
+        "effect"
+      ]
+    }
+  },
+  "checks": {
+    "before_no_overlay": true,
+    "before_no_settings": true,
+    "after_settings_present": true,
+    "batch_overlay_4_cursors": true,
+    "batch_actions_linked_to_clips": true,
+    "overlay_clears_after_completion": true,
+    "skip_immediate": true,
+    "off_switch_suppresses": true,
+    "marquee_selected_all_4": true,
+    "multiselect_move_4_cursors": true,
+    "api_selection_option": true,
+    "api_effects_option": true,
+    "api_range_option": true
+  }
+}

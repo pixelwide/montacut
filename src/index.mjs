@@ -82,6 +82,7 @@ export * as adjustmentLayer from './modules/adjustment-layer-ui.mjs';
 export * as aiCandidateReview from './modules/ai-candidate-review-ui.mjs';
 export * as aiCursor from './modules/ai-cursor-plan.mjs';
 export * as aiLiveView from './modules/ai-live-view-plan.mjs';
+export * as multiMouseEdit from './modules/multi-mouse-edit.mjs';
 export * as anchorPoint from './modules/anchor-point-ui.mjs';
 export * as audioChannelMapping from './modules/audio-channel-mapping-ui.mjs';
 export * as audioCompressorRatio from './modules/audio-compressor-ratio-ui.mjs';

@@ -216,6 +216,7 @@ export function editRange(params: {
   clipboard?: import('./types').RangeClipboardClip[] | null;
   paste_at_frame?: number;
   target_track_id?: string;
+  multi_mouse?: Record<string, unknown> | null;
 }): Promise<import('./types').RangeEditResp> {
   return postJson('/api/range/edit', params);
 }
@@ -224,6 +225,7 @@ export function editRange(params: {
 export function editSelection(params: {
   operations: Array<Record<string, unknown>>;
   selected_clip_ids?: string[];
+  multi_mouse?: Record<string, unknown> | null;
 }): Promise<{
   ok: boolean;
   project: JsonProject;
@@ -236,6 +238,7 @@ export function editSelection(params: {
   applied: string[];
   selected_clip_ids: string[];
   new_clip_ids: string[];
+  multi_mouse?: import('./types').MultiMousePlanDto | null;
 }> {
   return postJson('/api/selection/edit', params);
 }
@@ -244,6 +247,7 @@ export function editSelection(params: {
 export function editAudioDetach(params: {
   operations: Array<Record<string, unknown>>;
   selected_clip_ids?: string[];
+  multi_mouse?: Record<string, unknown> | null;
 }): Promise<{
   ok: boolean;
   project: JsonProject;
@@ -264,6 +268,7 @@ export function editAudioDetach(params: {
     audio_track_id: string;
     aligned: boolean;
   }>;
+  multi_mouse?: import('./types').MultiMousePlanDto | null;
 }> {
   return postJson('/api/audio/detach', params);
 }

@@ -18,6 +18,9 @@ use crate::audio_detach_host::{AudioDetachReq, execute_audio_detach};
 use crate::beat_host::{
     BeatAnalysis, BeatCutPlan, BeatEditOperation, BeatEditRequest, execute_beat_edit,
 };
+use crate::multi_mouse::{
+    MultiMousePlan, actions_from_applied, actions_from_manual_command, build_plan,
+};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_pcm,
@@ -2209,12 +2212,23 @@ struct RangeEditHttpResp {
     clipboard: Option<Vec<RangeClipboardClip>>,
     effect_recipes: Vec<RangeEffectAssignment>,
     export_range: Option<RangeExportInfo>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    multi_mouse: Option<MultiMousePlan>,
+}
+
+#[derive(Deserialize)]
+struct RangeEditHttpReq {
+    #[serde(flatten)]
+    req: RangeEditReq,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_range_edit(
     State(state): State<Arc<ServerState>>,
-    Json(req): Json<RangeEditReq>,
+    Json(http_req): Json<RangeEditHttpReq>,
 ) -> Result<Json<RangeEditHttpResp>, (StatusCode, String)> {
+    let req = http_req.req;
     state.touch_activity();
     state.touch_edit_activity();
     let mut host = state
@@ -2223,6 +2237,10 @@ async fn api_range_edit(
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     let res: RangeEditResult = execute_range_edit(&mut host, &req)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let multi_mouse = build_plan(
+        http_req.multi_mouse.as_ref(),
+        actions_from_applied(&res.applied, &[]),
+    );
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
@@ -2252,6 +2270,7 @@ async fn api_range_edit(
         clipboard: res.clipboard,
         effect_recipes: res.effect_recipes,
         export_range: res.export_range,
+        multi_mouse,
     }))
 }
 
@@ -2268,12 +2287,23 @@ struct SelectionEditHttpResp {
     applied: Vec<String>,
     selected_clip_ids: Vec<String>,
     new_clip_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    multi_mouse: Option<MultiMousePlan>,
+}
+
+#[derive(Deserialize)]
+struct SelectionEditHttpReq {
+    #[serde(flatten)]
+    req: SelectionEditReq,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_selection_edit(
     State(state): State<Arc<ServerState>>,
-    Json(req): Json<SelectionEditReq>,
+    Json(http_req): Json<SelectionEditHttpReq>,
 ) -> Result<Json<SelectionEditHttpResp>, (StatusCode, String)> {
+    let req = http_req.req;
     state.touch_activity();
     state.touch_edit_activity();
     let mut host = state
@@ -2282,6 +2312,10 @@ async fn api_selection_edit(
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     let res = execute_selection_edit(&mut host, &req)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let multi_mouse = build_plan(
+        http_req.multi_mouse.as_ref(),
+        actions_from_applied(&res.applied, &res.new_clip_ids),
+    );
     if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
         swap_audio_player_for_project(
             &state.audio_player,
@@ -2310,6 +2344,7 @@ async fn api_selection_edit(
         applied: res.applied,
         selected_clip_ids: res.selected_clip_ids,
         new_clip_ids: res.new_clip_ids,
+        multi_mouse,
     }))
 }
 
@@ -2439,12 +2474,23 @@ struct BeatEditHttpResp {
     markers_added: usize,
     markers_removed: usize,
     new_clip_ids: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    multi_mouse: Option<MultiMousePlan>,
+}
+
+#[derive(Deserialize)]
+struct BeatEditHttpReq {
+    #[serde(flatten)]
+    req: BeatEditRequest,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_beat_edit(
     State(state): State<Arc<ServerState>>,
-    Json(req): Json<BeatEditRequest>,
+    Json(http_req): Json<BeatEditHttpReq>,
 ) -> Result<Json<BeatEditHttpResp>, (StatusCode, String)> {
+    let req = http_req.req;
     state.touch_activity();
     state.touch_edit_activity();
     let mut host = state
@@ -2453,6 +2499,10 @@ async fn api_beat_edit(
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     let res = execute_beat_edit(&mut host, &req)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let multi_mouse = build_plan(
+        http_req.multi_mouse.as_ref(),
+        actions_from_applied(&res.applied, &res.new_clip_ids),
+    );
     if !res.new_clip_ids.is_empty() {
         if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
             swap_audio_player_for_project(
@@ -2486,6 +2536,7 @@ async fn api_beat_edit(
         markers_added: res.markers_added,
         markers_removed: res.markers_removed,
         new_clip_ids: res.new_clip_ids,
+        multi_mouse,
     }))
 }
 
@@ -2656,6 +2707,8 @@ struct EditOutcomeResp {
     can_redo: bool,
     pre_render_gate: PreRenderStatusDto,
     engine_core_ms: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    multi_mouse: Option<MultiMousePlan>,
 }
 
 fn build_state_snapshot_resp(
@@ -2694,6 +2747,7 @@ fn build_state_snapshot_resp(
         can_redo: !host.session.redo_stack().is_empty(),
         pre_render_gate,
         engine_core_ms,
+        multi_mouse: None,
     })
 }
 
@@ -2771,6 +2825,14 @@ async fn commit_effect_command(
     state: &Arc<ServerState>,
     cmd: ManualCommand,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
+    commit_effect_command_with_mm(state, cmd, None).await
+}
+
+async fn commit_effect_command_with_mm(
+    state: &Arc<ServerState>,
+    cmd: ManualCommand,
+    multi_mouse: Option<serde_json::Value>,
+) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
     state.touch_activity();
     state.touch_edit_activity();
     let t0 = Instant::now();
@@ -2778,6 +2840,10 @@ async fn commit_effect_command(
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mm_plan = multi_mouse.as_ref().and_then(|value| {
+        let actions = actions_from_manual_command(&cmd, host.session.project());
+        build_plan(Some(value), actions)
+    });
     let outcome = host
         .commit_manual(cmd)
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
@@ -2796,9 +2862,10 @@ async fn commit_effect_command(
         schedule_audio_refresh(state);
     }
     let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    build_state_snapshot_resp(&host, outcome, elapsed_ms)
-        .map(Json)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))
+    let mut resp = build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    resp.multi_mouse = mm_plan;
+    Ok(Json(resp))
 }
 
 #[derive(Deserialize)]
@@ -2806,18 +2873,21 @@ struct EffectsSetReq {
     clip_id: String,
     #[serde(default)]
     effects: Vec<EffectLayer>,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_set(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsSetReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::SetClipEffects {
             clip_id: req.clip_id,
             effects: req.effects,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2828,19 +2898,22 @@ struct EffectsApplyReq {
     effect: EffectLayer,
     #[serde(default)]
     index: Option<usize>,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_apply(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsApplyReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::AddClipEffect {
             clip_id: req.clip_id,
             effect: req.effect,
             index: req.index,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2849,18 +2922,21 @@ async fn api_effects_apply(
 struct EffectsRemoveReq {
     clip_id: String,
     effect_id: String,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_remove(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsRemoveReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::RemoveClipEffect {
             clip_id: req.clip_id,
             effect_id: req.effect_id,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2870,19 +2946,22 @@ struct EffectsMoveReq {
     clip_id: String,
     effect_id: String,
     to_index: usize,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_move(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsMoveReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::MoveClipEffect {
             clip_id: req.clip_id,
             effect_id: req.effect_id,
             to_index: req.to_index,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2892,19 +2971,22 @@ struct EffectsEnableReq {
     clip_id: String,
     effect_id: String,
     enabled: bool,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_enable(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsEnableReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::SetClipEffectEnabled {
             clip_id: req.clip_id,
             effect_id: req.effect_id,
             enabled: req.enabled,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2915,19 +2997,22 @@ struct EffectsParamsReq {
     effect_id: String,
     #[serde(default)]
     params: std::collections::BTreeMap<String, serde_json::Value>,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_params(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsParamsReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::SetClipEffectParams {
             clip_id: req.clip_id,
             effect_id: req.effect_id,
             params: req.params,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2939,19 +3024,22 @@ struct EffectsCopyReq {
     target_clip_ids: Vec<String>,
     #[serde(default)]
     mode: EffectApplyMode,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_copy(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsCopyReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::ApplyClipEffects {
             source_clip_id: req.source_clip_id,
             target_clip_ids: req.target_clip_ids,
             mode: req.mode,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2964,19 +3052,22 @@ struct EffectsPasteReq {
     target_clip_ids: Vec<String>,
     #[serde(default)]
     mode: EffectApplyMode,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_paste(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsPasteReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::PasteClipEffects {
             clipboard: req.clipboard,
             target_clip_ids: req.target_clip_ids,
             mode: req.mode,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -2991,13 +3082,15 @@ struct EffectsRemoveAllReq {
     kind: Option<EffectKind>,
     #[serde(default)]
     clip_ids: Vec<String>,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_remove_all(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsRemoveAllReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::RemoveEffectFromClips {
             effect_id: req.effect_id,
@@ -3005,6 +3098,7 @@ async fn api_effects_remove_all(
             kind: req.kind,
             clip_ids: req.clip_ids,
         },
+        req.multi_mouse,
     )
     .await
 }
@@ -3013,17 +3107,20 @@ async fn api_effects_remove_all(
 struct EffectsClearReq {
     #[serde(default)]
     clip_ids: Vec<String>,
+    #[serde(default)]
+    multi_mouse: Option<serde_json::Value>,
 }
 
 async fn api_effects_clear(
     State(state): State<Arc<ServerState>>,
     Json(req): Json<EffectsClearReq>,
 ) -> Result<Json<EditOutcomeResp>, (StatusCode, String)> {
-    commit_effect_command(
+    commit_effect_command_with_mm(
         &state,
         ManualCommand::ClearClipEffects {
             clip_ids: req.clip_ids,
         },
+        req.multi_mouse,
     )
     .await
 }
