@@ -28,6 +28,7 @@
     | 'detach'
     | 'focus'
     | 'clip'
+    | 'audio'
     | 'effects'
     | 'subtitle'
     | 'marker'
@@ -149,6 +150,9 @@
   {:else if name === 'clip'}
     <rect x="3" y="6" width="18" height="12" rx="2" />
     <path d="M8 6v12M16 6v12M3 10h18M3 14h18" stroke-width="1.4" />
+  {:else if name === 'audio'}
+    <path d="M4 10v4h3l4 3V7l-4 3H4z" />
+    <path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12" />
   {:else if name === 'effects'}
     <path d="M4 7h10M18 7h2M4 12h2M10 12h10M4 17h6M14 17h6" />
     <circle cx="16" cy="7" r="2" />

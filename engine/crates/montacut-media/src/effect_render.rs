@@ -550,6 +550,105 @@ fn stack_video_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
     }
 }
 
+fn param_array<'a>(
+    params: &'a BTreeMap<String, Value>,
+    keys: &[&str],
+) -> Option<&'a Vec<Value>> {
+    for key in keys {
+        if let Some(Value::Array(items)) = params.get(*key) {
+            return Some(items);
+        }
+    }
+    None
+}
+
+fn value_f64(v: &Value) -> Option<f64> {
+    if let Some(n) = v.as_f64() {
+        return Some(n);
+    }
+    v.as_str().and_then(|s| s.trim().parse::<f64>().ok())
+}
+
+fn value_f64_key(obj: &serde_json::Map<String, Value>, keys: &[&str], default: f64) -> f64 {
+    for key in keys {
+        if let Some(v) = obj.get(*key) {
+            if let Some(n) = value_f64(v) {
+                return n;
+            }
+        }
+    }
+    default
+}
+
+fn normalize_volume_keyframes(items: &[Value]) -> Vec<(f64, f64, bool)> {
+    let mut out: Vec<(f64, f64, bool)> = Vec::new();
+    for item in items {
+        let Some(obj) = item.as_object() else { continue };
+        let time_ms = value_f64_key(obj, &["timeMs", "time_ms", "time"], 0.0).max(0.0);
+        let db = value_f64_key(obj, &["db", "gainDb", "gain_db", "gain"], 0.0).clamp(-60.0, 12.0);
+        let smooth = obj
+            .get("easing")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| s.eq_ignore_ascii_case("smooth"));
+        out.push((time_ms, db, smooth));
+    }
+    out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let mut dedup: Vec<(f64, f64, bool)> = Vec::new();
+    for kf in out {
+        if let Some(last) = dedup.last_mut() {
+            if (last.0 - kf.0).abs() < 1e-9 {
+                *last = kf;
+                continue;
+            }
+        }
+        dedup.push(kf);
+    }
+    dedup
+}
+
+fn volume_keyframe_expression(items: &[Value]) -> Option<String> {
+    let ks = normalize_volume_keyframes(items);
+    if ks.is_empty() {
+        return None;
+    }
+    if ks.len() == 1 {
+        return Some(format!("pow(10,0.05*{})", f3(ks[0].1)));
+    }
+    let mut expr = f3(ks[ks.len() - 1].1);
+    for i in (0..ks.len() - 1).rev() {
+        let (t0, db0, smooth) = ks[i];
+        let (t1, db1, _) = ks[i + 1];
+        let dt = (t1 - t0).max(1e-9);
+        let u = format!("((t*1000-{})/{})", f3(t0), f3(dt));
+        let u_expr = if smooth {
+            format!("({u}*{u}*(3-2*{u}))")
+        } else {
+            u
+        };
+        let seg = format!("{}+({}-{})*{}", f3(db0), f3(db1), f3(db0), u_expr);
+        expr = format!("if(lt(t*1000,{}),{},{})", f3(t1), seg, expr);
+    }
+    expr = format!("if(lt(t*1000,{}),{},{})", f3(ks[0].0), f3(ks[0].1), expr);
+    Some(format!("pow(10,0.05*({expr}))"))
+}
+
+fn atempo_chain(tempo: f64) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut t = tempo;
+    while t > 2.0 + 1e-9 {
+        out.push("atempo=2.000".to_string());
+        t /= 2.0;
+    }
+    while t < 0.5 - 1e-9 {
+        out.push("atempo=0.500".to_string());
+        t /= 0.5;
+    }
+    if (t - 1.0).abs() > 1e-6 {
+        out.push(format!("atempo={}", f3(t)));
+    }
+    out
+}
+
 /// Audio stack layer -> ffmpeg audio filters. Fade-out is implemented with a
 /// reverse/fade/reverse chain so no clip duration is needed here.
 fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
@@ -569,15 +668,83 @@ fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
         }
         "fade" => {
             let mut out = Vec::new();
-            let in_sec = param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0);
-            let out_sec = param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0);
+            let in_sec = param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0).max(0.0);
+            let out_sec = param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0).max(0.0);
+            let curve = if param_str(p, &["curve", "fadeCurve", "fade_curve"], "linear")
+                .eq_ignore_ascii_case("smooth")
+            {
+                "qsin"
+            } else {
+                "tri"
+            };
             if in_sec > 0.0 {
-                out.push(format!("afade=t=in:st=0:d={}", f3(in_sec)));
+                out.push(format!("afade=t=in:st=0:d={}:curve={}", f3(in_sec), curve));
             }
             if out_sec > 0.0 {
                 out.push("areverse".into());
-                out.push(format!("afade=t=in:st=0:d={}", f3(out_sec)));
+                out.push(format!("afade=t=in:st=0:d={}:curve={}", f3(out_sec), curve));
                 out.push("areverse".into());
+            }
+            out
+        }
+        "volumeKeyframes" | "volumeEnvelope" => param_array(p, &["keyframes", "points"])
+            .and_then(|items| volume_keyframe_expression(items))
+            .map(|expr| vec![format!("volume='{expr}':eval=frame")])
+            .unwrap_or_default(),
+        "eq" | "equalizer" => {
+            let mut out = Vec::new();
+            let low_db = param_f64(p, &["lowDb", "low_db", "bassDb", "bass"], 0.0).clamp(-20.0, 20.0);
+            let high_db =
+                param_f64(p, &["highDb", "high_db", "trebleDb", "treble"], 0.0).clamp(-20.0, 20.0);
+            let low_f = param_f64(
+                p,
+                &["lowFreqHz", "low_freq_hz", "lowFreq", "low_freq"],
+                120.0,
+            )
+            .clamp(20.0, 20000.0)
+            .round() as i64;
+            let high_f = param_f64(
+                p,
+                &["highFreqHz", "high_freq_hz", "highFreq", "high_freq"],
+                8000.0,
+            )
+            .clamp(20.0, 20000.0)
+            .round() as i64;
+            if low_db != 0.0 {
+                out.push(format!("bass=g={}:f={low_f}", f3(low_db)));
+            }
+            if high_db != 0.0 {
+                out.push(format!("treble=g={}:f={high_f}", f3(high_db)));
+            }
+            out
+        }
+        "noiseReduction" | "denoise" => {
+            let strength = param_f64(p, &["strength", "amount", "nr"], 0.5).clamp(0.0, 1.0);
+            if strength > 0.0 {
+                vec![format!("afftdn=nr={}:nf=-50", f3(1.0 + strength * 24.0))]
+            } else {
+                Vec::new()
+            }
+        }
+        "pitchSpeed" | "pitch" => {
+            let speed = param_f64(p, &["speed", "tempo", "rate"], 1.0).clamp(0.25, 4.0);
+            let semis = param_f64(
+                p,
+                &["pitchSemitones", "pitch_semitones", "pitch", "semitones"],
+                0.0,
+            )
+            .clamp(-12.0, 12.0);
+            let preserve = param_bool(p, &["preservePitch", "preserve_pitch"], true);
+            let p_semi = 2.0_f64.powf(semis / 12.0);
+            let rate = if preserve { p_semi } else { speed * p_semi };
+            let tempo = if preserve { speed / rate } else { 1.0 / p_semi };
+            let mut out = Vec::new();
+            if (rate - 1.0).abs() > 1e-6 {
+                out.push(format!("asetrate=48000*{rate:.6}"));
+                out.push("aresample=48000".into());
+            }
+            if (tempo - 1.0).abs() > 1e-6 {
+                out.extend(atempo_chain(tempo));
             }
             out
         }
@@ -625,7 +792,7 @@ fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
         "echo" | "reverb" => {
             let delay = param_f64(p, &["delayMs", "delay_ms", "delay"], 120.0).clamp(1.0, 900.0);
             let decay = param_f64(p, &["decay"], 0.4).clamp(0.0, 0.95);
-            vec![format!("aecho=0.8:{}:{}:{}", f3(delay), f3(decay), f3(decay))]
+            vec![format!("aecho=1.0:1.0:{}:{}", f3(delay), f3(decay))]
         }
         "pan" => {
             let pan = param_f64(p, &["pan"], 0.0).clamp(-1.0, 1.0);
@@ -957,6 +1124,39 @@ mod tests {
         assert!(audio.contains("volume=-6.000dB"), "{audio}");
         assert!(audio.contains("agate="), "{audio}");
         assert!(!audio.contains("volume=6.000dB"), "disabled layer excluded: {audio}");
+    }
+
+    #[test]
+    fn audio_editing_effects_generate_expected_filters() {
+        let mut r: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "effectStack": [
+                {"id": "fx-fade", "kind": "audio", "type": "fade",
+                 "params": {"fadeInSeconds": "0.5", "fadeOutSeconds": "0.25", "curve": "smooth"}},
+                {"id": "fx-vol", "kind": "audio", "type": "volumeKeyframes",
+                 "params": {"keyframes": [{"timeMs": 0, "db": 0}, {"timeMs": 1000, "db": -12}]}},
+                {"id": "fx-eq", "kind": "audio", "type": "eq",
+                 "params": {"lowDb": "6", "highDb": "-3", "lowFreqHz": 100, "highFreqHz": 9000}},
+                {"id": "fx-nr", "kind": "audio", "type": "noiseReduction",
+                 "params": {"strength": "0.75"}},
+                {"id": "fx-rev", "kind": "audio", "type": "reverb",
+                 "params": {"delayMs": 180, "decay": "0.35"}},
+                {"id": "fx-pitch", "kind": "audio", "type": "pitchSpeed",
+                 "params": {"speed": "1.5", "pitchSemitones": "2", "preservePitch": true}}
+            ]
+        }))
+        .unwrap();
+        r.clip_id = "c1".into();
+        let plan = build_effect_render_plan(&settings(), &[r]).unwrap();
+        let audio = plan.audio_filters[0].filters.join(",");
+        assert!(audio.contains("afade=t=in:st=0:d=0.500:curve=qsin"), "{audio}");
+        assert!(audio.contains("volume='pow(10,0.05*("), "{audio}");
+        assert!(audio.contains("bass=g=6.000:f=100"), "{audio}");
+        assert!(audio.contains("treble=g=-3.000:f=9000"), "{audio}");
+        assert!(audio.contains("afftdn=nr=19.000:nf=-50"), "{audio}");
+        assert!(audio.contains("aecho=1.0:1.0:180.000:0.350"), "{audio}");
+        assert!(audio.contains("asetrate=48000*"), "{audio}");
+        assert!(audio.contains("atempo="), "{audio}");
     }
 
     #[test]

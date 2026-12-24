@@ -102,3 +102,55 @@ test('effect stack: invalid inputs are rejected with stable error codes', () => 
   assert.throws(() => FX.pasteEffectStackToClips(clips(), { clipboard: [] }), (e) => e.code === 'EMPTY_CLIPBOARD');
   assert.throws(() => FX.removeEffectFromClips(clips(), {}), (e) => e.code === 'INVALID_FILTER');
 });
+
+test('audio editing effects: fade curve, volume keyframes, EQ, noise reduction, reverb, dynamics, pitch/speed', () => {
+  const stack = [
+    FX.createEffectLayer({ id: 'fx-fade', type: 'fade', params: { fadeInSeconds: 0.5, fadeOutSeconds: 0.25, curve: 'smooth' } }),
+    FX.createEffectLayer({ id: 'fx-vol', type: 'volumeKeyframes', params: { keyframes: [{ timeMs: 0, db: 0 }, { timeMs: 1000, db: -12 }] } }),
+    FX.createEffectLayer({ id: 'fx-eq', type: 'eq', params: { lowDb: 6, highDb: -3, lowFreqHz: 100, highFreqHz: 9000 } }),
+    FX.createEffectLayer({ id: 'fx-nr', type: 'noiseReduction', params: { strength: 0.75 } }),
+    FX.createEffectLayer({ id: 'fx-rev', type: 'reverb', params: { delayMs: 180, decay: 0.35 } }),
+    FX.createEffectLayer({ id: 'fx-comp', type: 'compressor', params: { thresholdDb: -20, ratio: 4 } }),
+    FX.createEffectLayer({ id: 'fx-lim', type: 'limiter', params: { limitDb: -2 } }),
+    FX.createEffectLayer({ id: 'fx-pitch', type: 'pitchSpeed', params: { speed: 1.5, pitchSemitones: 2, preservePitch: true } }),
+  ];
+  const audio = FX.effectStackAudioFilters(stack);
+  assert.ok(audio.includes('afade=t=in:st=0:d=0.500:curve=qsin'));
+  assert.ok(audio.some((f) => f.startsWith("volume='pow(10,0.05*(")));
+  assert.ok(audio.includes('bass=g=6.000:f=100'));
+  assert.ok(audio.includes('treble=g=-3.000:f=9000'));
+  assert.ok(audio.some((f) => f.startsWith('afftdn=nr=')));
+  assert.ok(audio.includes('aecho=1.0:1.0:180.000:0.350'));
+  assert.ok(audio.some((f) => f.startsWith('acompressor=')));
+  assert.ok(audio.some((f) => f.startsWith('alimiter=')));
+  assert.ok(audio.some((f) => f.startsWith('asetrate=48000*')));
+  assert.ok(audio.some((f) => f.startsWith('atempo=')));
+
+  // Speed-only with pitch preserve uses atempo only (no asetrate).
+  const speedOnly = FX.effectStackAudioFilters([
+    FX.createEffectLayer({ id: 'fx-speed', type: 'pitchSpeed', params: { speed: 1.25, pitchSemitones: 0, preservePitch: true } }),
+  ]);
+  assert.deepEqual(speedOnly, ['atempo=1.250']);
+
+  // Pitch-only 12 semitones doubles rate and halves tempo back to original duration.
+  const pitchOnly = FX.effectStackAudioFilters([
+    FX.createEffectLayer({ id: 'fx-pitch12', type: 'pitchSpeed', params: { speed: 1, pitchSemitones: 12, preservePitch: true } }),
+  ]);
+  assert.ok(pitchOnly.includes('asetrate=48000*2.000000'));
+  assert.ok(pitchOnly.includes('atempo=0.500'));
+
+  // Volume keyframe interpolation (linear + smooth, hold outside range).
+  const kfs = [{ timeMs: 0, db: 0, easing: 'linear' }, { timeMs: 1000, db: -12, easing: 'linear' }];
+  assert.equal(FX.sampleVolumeKeyframesDb(kfs, 0), 0);
+  assert.equal(FX.sampleVolumeKeyframesDb(kfs, 500), -6);
+  assert.equal(FX.sampleVolumeKeyframesDb(kfs, 1000), -12);
+  assert.equal(FX.sampleVolumeKeyframesDb(kfs, 1500), -12);
+  const smooth = [{ timeMs: 0, db: 0, easing: 'smooth' }, { timeMs: 1000, db: -12, easing: 'smooth' }];
+  assert.ok(FX.sampleVolumeKeyframesDb(smooth, 500) < -5.9 && FX.sampleVolumeKeyframesDb(smooth, 500) > -6.1);
+
+  // New priority templates exist and default to audio kind.
+  for (const type of ['fade', 'volumeKeyframes', 'eq', 'noiseReduction', 'reverb', 'compressor', 'limiter', 'pitchSpeed']) {
+    assert.ok(FX.AUDIO_EFFECT_TYPES.includes(type), `missing audio effect type ${type}`);
+    assert.equal(FX.EFFECT_TEMPLATES[type].kind, 'audio');
+  }
+});

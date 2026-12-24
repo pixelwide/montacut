@@ -220,8 +220,12 @@ fn compile_scripts(
             .filter(|f| !f.is_empty())
             .map(|f| format!(",{}", f.join(",")))
             .unwrap_or_default();
+        let fit_stage = format!(
+            ",apad=whole_len={total},atrim=start_sample=0:end_sample={total}",
+            total = plan.total_samples
+        );
         format!(
-            "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{audio_effect_stage}[aout]",
+            "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{audio_effect_stage}{fit_stage}[aout]",
             plan.audio_sample_rate, seg.src_start_sample, seg.src_end_sample
         )
     } else {
@@ -254,13 +258,16 @@ fn compile_scripts(
                 .filter(|f| !f.is_empty())
                 .map(|f| format!(",{}", f.join(",")))
                 .unwrap_or_default();
+            let fit_stage = format!(
+                ",apad=whole_len={seg_samples},atrim=start_sample=0:end_sample={seg_samples}"
+            );
             let delay = if seg.tl_start_sample > 0 {
                 format!(",adelay={}S|{}S", seg.tl_start_sample, seg.tl_start_sample)
             } else {
                 String::new()
             };
             lines.push(format!(
-                "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{fade_filters}{vol}{audio_effect_stage}{delay}{label}",
+                "[{idx}:a]aformat=sample_fmts=s16:sample_rates={}:channel_layouts=stereo,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS{fade_filters}{vol}{audio_effect_stage}{fit_stage}{delay}{label}",
                 plan.audio_sample_rate, seg.src_start_sample, seg.src_end_sample
             ));
             mix_labels.push(label);
