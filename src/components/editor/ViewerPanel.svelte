@@ -36,6 +36,7 @@
     hostOs?: HostOs;
     previewWarning?: string | null;
     selQuery?: string;
+    onPreviewStatus?: (state: 'loading' | 'ready' | 'error', detail?: string) => void;
     onTransport: (action: 'j_reverse' | 'k_stop' | 'l_forward' | 'toggle_play' | 'step_prev' | 'step_next' | 'prev_cut' | 'next_cut') => void;
     onSetIn: () => void;
     onSetOut: () => void;
@@ -68,6 +69,7 @@
     hostOs: hostOsProp,
     previewWarning = null,
     selQuery = '',
+    onPreviewStatus,
     onTransport,
     onSetIn,
     onSetOut,
@@ -121,8 +123,24 @@
     );
     return covered ? previewFrame : playheadFrame;
   });
-  const previewPngUrl = $derived(
-    buildPreviewPngUrl({
+  let previewRetryAttempt = $state(0);
+  const previewFrameHasVisual = $derived.by(() => {
+    const frame = previewUrlFrame;
+    const visualTrackIds = new Set(
+      project.timeline.tracks
+        .filter((t) => t.kind === 'video_primary' || t.kind === 'video_overlay')
+        .map((t) => t.track_id)
+    );
+    return project.timeline.clips.some(
+      (c) =>
+        c.enabled !== false &&
+        visualTrackIds.has(c.track_id) &&
+        c.tl_range.start.num <= frame &&
+        frame < c.tl_range.end.num
+    );
+  });
+  const previewPngUrl = $derived.by(() => {
+    const base = buildPreviewPngUrl({
       timelineFrame: previewUrlFrame,
       showSafeArea,
       showTimecode,
@@ -132,8 +150,9 @@
       maxWidth: 960,
       maxHeight: 540,
       revision: `${project.project_id}:${project.current_rev}`,
-    })
-  );
+    });
+    return previewRetryAttempt > 0 ? `${base}&attempt=${previewRetryAttempt}` : base;
+  });
 
   // Keep the last decoded preview frame on screen until the next frame is fully
   // loaded in a hidden layer, then swap atomically. Swapping the visible <img>
@@ -152,6 +171,18 @@
   let previewPendingUrl = '';
   let previewPendingSeq = 0;
   let previewInitialized = false;
+  let previewStatus = $state<'loading' | 'ready' | 'error'>('loading');
+  let previewError = $state<string | null>(null);
+  let previewHasFrame = $state(false);
+
+  $effect(() => {
+    const status = previewStatus;
+    const detail =
+      status === 'ready' && previewHasFrame && !previewFrameHasVisual
+        ? 'gap'
+        : (previewError ?? undefined);
+    untrack(() => onPreviewStatus?.(status, detail));
+  });
 
   function assignPreviewSlot(slot: PreviewSlot, url: string, seq: number): boolean {
     if (slot === 'a') {
@@ -167,10 +198,17 @@
       if (seq > previewDisplayedSeq) {
         activeSlot = slot;
         previewDisplayedSeq = seq;
+        previewHasFrame = true;
+        previewStatus = 'ready';
+        previewError = null;
       }
       return true;
     }
     previewLoadingSlot = slot;
+    if (!previewHasFrame) {
+      previewStatus = 'loading';
+      previewError = null;
+    }
     return false;
   }
 
@@ -212,6 +250,9 @@
       activeSlot = slot;
       previewDisplayedSeq = slotSeq;
     }
+    previewHasFrame = true;
+    previewStatus = 'ready';
+    previewError = null;
     loadNextPendingPreview();
   }
 
@@ -237,7 +278,28 @@
     if (slot === 'a') layerALoadedUrl = '';
     else layerBLoadedUrl = '';
     if (previewLoadingSlot === slot) previewLoadingSlot = null;
+    if (slot === activeSlot) {
+      const otherSlot: PreviewSlot = slot === 'a' ? 'b' : 'a';
+      const otherUrl = otherSlot === 'a' ? layerAUrl : layerBUrl;
+      const otherLoadedUrl = otherSlot === 'a' ? layerALoadedUrl : layerBLoadedUrl;
+      if (otherUrl && otherLoadedUrl === otherUrl) {
+        activeSlot = otherSlot;
+        previewHasFrame = true;
+        previewStatus = 'ready';
+        previewError = null;
+      } else {
+        previewHasFrame = false;
+        previewStatus = 'error';
+        previewError = '미리보기 프레임을 불러오지 못했습니다';
+      }
+    }
     loadNextPendingPreview();
+  }
+
+  function retryPreview() {
+    previewRetryAttempt += 1;
+    previewStatus = 'loading';
+    previewError = null;
   }
 
   $effect(() => {
@@ -356,17 +418,37 @@
           {#each previewLayers as layer (layer.slot)}
             <img
               src={layer.url}
-              alt="Preview Frame"
+              alt="미리보기 프레임"
               class="embedded-img"
               class:vertical-916={seq.height > seq.width}
               class:layer-active={layer.slot === activeSlot}
               class:layer-preload={layer.slot !== activeSlot}
+              class:layer-error={layer.slot === activeSlot && previewStatus === 'error'}
               decoding="async"
               onload={(e) => handlePreviewLayerLoad(layer.slot, layer.url, e.currentTarget as HTMLImageElement)}
               onerror={() => handlePreviewLayerError(layer.slot, layer.url)}
             />
           {/each}
         </div>
+        {#if previewStatus === 'loading' && !previewHasFrame}
+          <div class="preview-state" data-testid="preview-loading" role="status">
+            미리보기 불러오는 중…
+          </div>
+        {:else if previewStatus === 'error'}
+          <div class="preview-state error" data-testid="preview-error" role="alert">
+            <span>미리보기를 불러오지 못했습니다</span>
+            <button
+              type="button"
+              class="btn retry-btn"
+              data-testid="preview-retry-btn"
+              onclick={retryPreview}
+            >다시 시도</button>
+          </div>
+        {:else if previewStatus === 'ready' && previewHasFrame && !previewFrameHasVisual}
+          <div class="preview-state gap" data-testid="preview-gap" role="status">
+            빈 프레임 · F:{previewUrlFrame} (클립 없음)
+          </div>
+        {/if}
         {#if previewFrame !== null}
           <span
             class="drag-preview-badge"
@@ -516,6 +598,37 @@
   .embedded-stage {
     position: relative;
   }
+  .preview-state {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: calc(100% - 24px);
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(10, 12, 15, 0.78);
+    border: 1px solid var(--mc-border, #2e3641);
+    color: var(--mc-text-muted, #9aa5b1);
+    font-size: 11px;
+    text-align: center;
+    z-index: 2;
+  }
+  .preview-state.error {
+    color: #fecaca;
+    border-color: rgba(239, 107, 107, 0.55);
+  }
+  .preview-state.gap {
+    color: #cbd5e1;
+    background: rgba(10, 12, 15, 0.62);
+  }
+  .preview-state .retry-btn {
+    flex: none;
+    padding: 3px 7px;
+    font-size: 10.5px;
+  }
   .drag-preview-badge {
     position: absolute;
     left: 8px;
@@ -586,6 +699,8 @@
     height: 100%;
     object-fit: contain;
     border-radius: 4px;
+    color: transparent;
+    font-size: 0;
   }
   .embedded-img.layer-active {
     opacity: 1;
@@ -598,6 +713,9 @@
     opacity: 1;
     visibility: visible;
     z-index: 0;
+  }
+  .embedded-img.layer-error {
+    visibility: hidden;
   }
   .embedded-img.vertical-916 {
     max-height: 360px;
@@ -694,6 +812,37 @@
   .icon-btn-text {
     font-size: 10px;
     font-weight: 600;
+  }
+  @media (max-width: 1100px) {
+    .viewer-panel {
+      gap: 4px;
+      padding: 5px;
+    }
+    .viewer-topbar,
+    .ab-bar,
+    .transport-bar {
+      gap: 5px;
+    }
+    .stage-box {
+      min-height: 84px;
+      padding: 3px;
+    }
+    .transport-btns {
+      gap: 6px;
+    }
+    .icon-btn {
+      min-width: 28px;
+      min-height: 28px;
+      padding: 4px;
+    }
+    .icon-btn.primary {
+      min-width: 34px;
+      min-height: 34px;
+    }
+    .overlay-toggles {
+      gap: 6px;
+      font-size: 10px;
+    }
   }
   @media (pointer: coarse) {
     .icon-btn {

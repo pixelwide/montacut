@@ -379,4 +379,64 @@
     opacity: 0.4;
     cursor: not-allowed;
   }
+  @media (max-width: 1100px) {
+    .editor-status-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: 20px minmax(0, 1fr);
+      height: 86px;
+      min-height: 86px;
+      max-height: 86px;
+      padding: 4px 8px;
+      gap: 4px;
+      align-items: center;
+    }
+    .status-selection {
+      max-width: 100%;
+      min-height: 20px;
+    }
+    .status-actions {
+      height: auto;
+      min-height: 0;
+      flex-wrap: wrap;
+      align-content: center;
+      row-gap: 4px;
+      gap: 5px;
+      overflow-x: hidden;
+      overflow-y: hidden;
+    }
+    .tool-group {
+      gap: 4px;
+    }
+    .tbtn {
+      padding: 2px 6px;
+    }
+    .range-field {
+      gap: 3px;
+    }
+    .range-field input,
+    .range-field select {
+      width: 52px;
+      padding: 1px 3px;
+    }
+    .status-hint {
+      display: none;
+    }
+    .tool-divider {
+      height: 16px;
+    }
+  }
+  @media (max-width: 760px) {
+    .editor-status-bar {
+      height: auto;
+      min-height: 46px;
+      max-height: none;
+      grid-template-rows: auto auto;
+    }
+    .status-actions {
+      flex-wrap: wrap;
+      overflow-x: visible;
+      overflow-y: visible;
+    }
+  }
 </style>
