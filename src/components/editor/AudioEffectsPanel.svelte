@@ -8,6 +8,7 @@
     normalizeVolumeKeyframes,
     sampleVolumeKeyframesDb,
   } from '../../modules/effect-stack.mjs';
+  import { getClipFadeState } from '../../modules/clip-fade-handles.mjs';
   import { fpsToFloat } from '../../lib/editor/timelineMath';
   import type { EffectLayer, JsonClip } from '../../lib/editor/types';
 
@@ -34,6 +35,8 @@
       ? Math.max(1, ((clip.tl_range.end.num - clip.tl_range.start.num) / fpsToFloat(fps)) * 1000)
       : 1000,
   );
+  const clipFadeState = $derived(getClipFadeState(clip));
+  const videoFadeLayer = $derived(clipFadeState.videoLayer);
 
   function labelOf(type: string): string {
     return templates[type]?.label ?? type;
@@ -85,6 +88,26 @@
         enabled: !(layer.enabled !== false && layer.bypass !== true),
       },
     });
+  }
+  function addVideoFadeLayer() {
+    if (!clip) return;
+    const effect = (createEffectLayer as unknown as (
+      input: Record<string, unknown>,
+      existing: EffectLayer[],
+    ) => EffectLayer)(
+      {
+        kind: 'video',
+        type: 'fade',
+        params: {
+          fadeInSeconds: clipFadeState.fadeInSeconds,
+          fadeOutSeconds: clipFadeState.fadeOutSeconds,
+          curve: clipFadeState.curve,
+        },
+      },
+      allStack,
+    );
+    onCommand({ AddClipEffect: { clip_id: clip.clip_id, effect } });
+    note = '영상 페이드(검은 화면) 레이어 추가';
   }
   function moveAudioEffect(layer: EffectLayer, dir: -1 | 1) {
     if (!clip) return;
@@ -231,6 +254,33 @@
                     <option value="smooth">부드럽게 (곡선)</option>
                   </select>
                 </label>
+                <div class="fade-video-box" data-testid="audio-fx-video-fade-section">
+                  <div class="row">
+                    <strong>영상 페이드(검은 화면)</strong>
+                    {#if videoFadeLayer}
+                      <label class="fx-toggle">
+                        <input
+                          type="checkbox"
+                          checked={videoFadeLayer.enabled !== false && videoFadeLayer.bypass !== true}
+                          data-testid={`audio-video-fade-enabled-${videoFadeLayer.id}`}
+                          onchange={() => toggleAudioEffect(videoFadeLayer)}
+                        /> 켜기
+                      </label>
+                    {:else}
+                      <button
+                        type="button"
+                        class="btn"
+                        data-testid="audio-fx-video-fade-add"
+                        onclick={addVideoFadeLayer}>+ 영상 페이드 추가</button
+                      >
+                    {/if}
+                  </div>
+                  <span class="hint">타임라인 모서리 핸들은 영상·오디오 페이드를 함께 조절합니다. 아래 값으로 따로 조절할 수 있습니다.</span>
+                  {#if videoFadeLayer}
+                    {@render numberRow(videoFadeLayer, 'fadeInSeconds', '영상 페이드 인', 0, 10, 0.05, 0.3, '초')}
+                    {@render numberRow(videoFadeLayer, 'fadeOutSeconds', '영상 페이드 아웃', 0, 10, 0.05, 0.3, '초')}
+                  {/if}
+                </div>
               {:else if layer.type === 'volumeKeyframes' || layer.type === 'volumeEnvelope'}
                 <div class="kf-head">
                   <span class="hint">{keyframeCountText(layer)}</span>
@@ -580,5 +630,14 @@
     margin-top: 4px;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+  }
+  .fade-video-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px dashed #334155;
+    border-radius: 6px;
+    padding: 5px;
+    background: #0a0f18;
   }
 </style>

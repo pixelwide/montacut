@@ -76,6 +76,11 @@
   } from '../../modules/timeline-marquee-select.mjs';
   import { filmstripFrames, planClipStrip, resamplePeaks } from '../../lib/editor/clipStrip';
   import {
+    getClipFadeState,
+    resolveFadeHandleDrag,
+    upsertClipFadeLayers,
+  } from '../../modules/clip-fade-handles.mjs';
+  import {
     formatClipAccessibleLabel,
     moveTimelineClipSelection,
     resolveTimelineClipId,
@@ -269,6 +274,17 @@
       }
     | null
   >(null);
+  let fadeDrag = $state<{
+    clipId: string;
+    side: 'in' | 'out';
+    startX: number;
+    clipWidthPx: number;
+    initialIn: number;
+    initialOut: number;
+    currentIn: number;
+    currentOut: number;
+    moved: boolean;
+  } | null>(null);
   let moveRejectNote = $state('');
   let suppressClipClick = false;
   let clipContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
@@ -487,7 +503,97 @@
     }
   });
 
+  function fadeKindsForClip(clip: JsonClip): Array<'audio' | 'video'> {
+    const kinds: Array<'audio' | 'video'> = [];
+    if (clipHasAudio(clip)) kinds.push('audio');
+    if (clipIsVisual(clip)) kinds.push('video');
+    if (kinds.length === 0) kinds.push('audio');
+    return kinds;
+  }
+
+  function fadeDisplayState(clip: JsonClip) {
+    const base = getClipFadeState(clip);
+    if (fadeDrag && fadeDrag.clipId === clip.clip_id) {
+      return { ...base, fadeInSeconds: fadeDrag.currentIn, fadeOutSeconds: fadeDrag.currentOut };
+    }
+    return base;
+  }
+
+  function startFadeDrag(ev: PointerEvent, clip: JsonClip, side: 'in' | 'out') {
+    if (ev.button !== 0 || toolMode === 'razor') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    suppressClipClick = false;
+    onSelectTrack(clip.track_id);
+    onSelectClips([clip.clip_id]);
+    const host = (ev.currentTarget as HTMLElement | null)?.closest('.clip-box') as HTMLElement | null;
+    const width = Math.max(8, host?.getBoundingClientRect().width ?? 1);
+    const state = getClipFadeState(clip);
+    fadeDrag = {
+      clipId: clip.clip_id,
+      side,
+      startX: ev.clientX,
+      clipWidthPx: width,
+      initialIn: state.fadeInSeconds,
+      initialOut: state.fadeOutSeconds,
+      currentIn: state.fadeInSeconds,
+      currentOut: state.fadeOutSeconds,
+      moved: false,
+    };
+  }
+
+  function resolveFadeDragAt(clientX: number, drag: NonNullable<typeof fadeDrag>) {
+    const clip = project.timeline.clips.find((c) => c.clip_id === drag.clipId);
+    if (!clip) return null;
+    const deltaPx = drag.side === 'in' ? clientX - drag.startX : drag.startX - clientX;
+    return resolveFadeHandleDrag({
+      clip,
+      side: drag.side,
+      initialInSeconds: drag.initialIn,
+      initialOutSeconds: drag.initialOut,
+      deltaPx,
+      clipWidthPx: drag.clipWidthPx,
+      fps: fpsVal,
+    });
+  }
+
+  function updateFadeDrag(ev: PointerEvent) {
+    if (!fadeDrag) return;
+    const next = resolveFadeDragAt(ev.clientX, fadeDrag);
+    if (!next) return;
+    fadeDrag = {
+      ...fadeDrag,
+      currentIn: next.fadeInSeconds,
+      currentOut: next.fadeOutSeconds,
+      moved: fadeDrag.moved || Math.abs(ev.clientX - fadeDrag.startX) >= 2,
+    };
+  }
+
+  function finishFadeDrag(ev?: PointerEvent) {
+    if (!fadeDrag) return false;
+    const finished = fadeDrag;
+    const next = ev ? resolveFadeDragAt(ev.clientX, finished) : null;
+    const finalIn = next ? next.fadeInSeconds : finished.currentIn;
+    const finalOut = next ? next.fadeOutSeconds : finished.currentOut;
+    fadeDrag = null;
+    const clip = project.timeline.clips.find((c) => c.clip_id === finished.clipId);
+    if (!clip) return true;
+    if (finalIn !== finished.initialIn || finalOut !== finished.initialOut) {
+      const effects = upsertClipFadeLayers(
+        clip,
+        { fadeInSeconds: finalIn, fadeOutSeconds: finalOut },
+        { kinds: fadeKindsForClip(clip) },
+      );
+      onCommand({ SetClipEffects: { clip_id: clip.clip_id, effects } });
+    }
+    return true;
+  }
+
   export function cancelActiveDrag(): boolean {
+    if (fadeDrag) {
+      fadeDrag = null;
+      return true;
+    }
     if (marqueeDrag) {
       marqueeDrag = null;
       return true;
@@ -735,6 +841,10 @@
   }
 
   function handleWindowPointerMove(ev: PointerEvent) {
+    if (fadeDrag) {
+      updateFadeDrag(ev);
+      return;
+    }
     if (scrubbing && focusRef) {
       const rect = focusRef.getBoundingClientRect();
       const relX = ev.clientX - rect.left - 190;
@@ -836,6 +946,10 @@
 
   function handleWindowPointerUp(ev?: PointerEvent) {
     scrubbing = false;
+    if (fadeDrag) {
+      finishFadeDrag(ev);
+      return;
+    }
     if (marqueeDrag) {
       finishMarqueeDrag(ev);
       return;
@@ -1831,6 +1945,10 @@
               {@const peaks = waveformPeaks[`${clip.clip_id}:${currentLod}`]}
               {@const plan = stripPlan(cw)}
               {@const geom = clipBoxGeometry(clip, cx, cw)}
+              {@const fadeState = fadeDisplayState(clip)}
+              {@const clipFrames = Math.max(1, clip.tl_range.end.num - clip.tl_range.start.num)}
+              {@const fadeInPct = Math.min(100, Math.max(0, ((fadeState.fadeInSeconds * fpsVal) / clipFrames) * 100))}
+              {@const fadeOutPct = Math.min(100, Math.max(0, ((fadeState.fadeOutSeconds * fpsVal) / clipFrames) * 100))}
               <div
                 class="clip-box"
                 class:selected={selectedClipIds.includes(clip.clip_id)}
@@ -1857,6 +1975,54 @@
                 oncontextmenu={(e) => openClipContextMenu(e, clip)}
                 onkeydown={(e) => handleClipKeydown(e, clip)}
               >
+                <!-- Fade regions + corner fade handles -->
+                {#if fadeState.fadeInSeconds > 0}
+                  <div
+                    class="fade-region in"
+                    style="width:{fadeInPct}%"
+                    data-testid={`clip-fade-in-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeInSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                {#if fadeState.fadeOutSeconds > 0}
+                  <div
+                    class="fade-region out"
+                    style="width:{fadeOutPct}%"
+                    data-testid={`clip-fade-out-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeOutSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                <div
+                  class="fade-handle left"
+                  class:active={fadeState.fadeInSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 인 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
+                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-in-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeInSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'in')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+                <div
+                  class="fade-handle right"
+                  class:active={fadeState.fadeOutSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
+                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-out-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeOutSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'out')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+
                 <!-- Left Trim Handle -->
                 <div
                   class="edge-handle left"
@@ -2911,6 +3077,52 @@
   }
   .edge-handle.right {
     right: 0;
+  }
+  .fade-region {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .fade-region.in {
+    left: 0;
+    background: linear-gradient(90deg, rgba(2, 6, 23, 0.86), rgba(2, 6, 23, 0));
+    border-left: 2px solid rgba(250, 204, 21, 0.85);
+  }
+  .fade-region.out {
+    right: 0;
+    background: linear-gradient(270deg, rgba(2, 6, 23, 0.86), rgba(2, 6, 23, 0));
+    border-right: 2px solid rgba(250, 204, 21, 0.85);
+  }
+  .fade-handle {
+    position: absolute;
+    top: 1px;
+    width: 14px;
+    height: 14px;
+    z-index: 9;
+    cursor: ew-resize;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(250, 204, 21, 0.9);
+    box-sizing: border-box;
+    touch-action: none;
+  }
+  .fade-handle.left {
+    left: 1px;
+    border-radius: 2px 2px 10px 2px;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    background: rgba(250, 204, 21, 0.9);
+  }
+  .fade-handle.right {
+    right: 1px;
+    border-radius: 2px 2px 2px 10px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    background: rgba(250, 204, 21, 0.9);
+  }
+  .fade-handle:hover,
+  .fade-handle.active {
+    background: #fde047;
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.9);
   }
   .roll-handle {
     position: absolute;

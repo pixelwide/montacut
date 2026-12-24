@@ -1,0 +1,1927 @@
+
+> montacut@0.0.0 check
+> svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json
+
+Loading svelte-check in workspace: /Users/gudossi/cb-work/monta-clip-fade-handles/repo
+Getting Svelte diagnostics...
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/MediaBin.svelte:579:5
+Warn: Elements with the 'menu' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+  {#if assetContextMenu}
+    <div
+      class="asset-context-menu"
+      role="menu"
+      data-testid="media-bin-context-menu"
+      style="left:{assetContextMenu.x}px;top:{assetContextMenu.y}px"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="media-bin-sound-align-menu-item"
+        disabled={assetContextMenu.clipIds.length === 0}
+        onclick={() => {
+          const ids = assetContextMenu?.clipIds ?? [];
+          assetContextMenu = null;
+          onSoundAlign?.(ids);
+        }}
+      >
+        사운드 위치 정렬
+      </button>
+    </div>
+  {/if}
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:1650:3
+Warn: noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex (svelte)
+
+  <div
+    bind:this={focusRef}
+    bind:clientWidth={viewportWidthPx}
+    tabindex="0"
+    role="application"
+    aria-label="타임라인 편집 영역. 방향키로 클립 선택 이동, Home/End로 처음/끝 클립, Shift+방향키는 프레임 이동."
+    aria-activedescendant={keyboardClipId ? `tl-clip-${keyboardClipId}` : undefined}
+    class="tl-viewport"
+    data-testid="timeline-focus-target"
+    onwheel={handleWheel}
+    onkeydown={handleViewportKeydown}
+    onpointermove={handleTimelinePointerMove}
+    onpointerleave={handleTimelinePointerLeave}
+  >
+    <span class="sr-only" role="status" aria-live="polite">
+      {selectedClipForStatus ? clipAriaLabel(selectedClipForStatus) : ''}
+    </span>
+    <!-- Marker & Time Ruler -->
+    <div class="tl-row ruler-row">
+      <div class="track-header ruler-head">
+        <strong>마커 · 눈금자</strong>
+        <span class="sub-info">{project.timeline.markers.beats.length} beats</span>
+      </div>
+      <div
+        class="track-lane ruler-lane"
+        style={`--ruler-x0:${frameToX(0, pxPerSec, fps, scrollPx)}px;--ruler-major:${Math.max(4, frameToX(rulerMajorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;--ruler-minor:${Math.max(2, frameToX(rulerMinorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;`}
+        role="slider"
+        tabindex="0"
+        aria-label="플레이헤드 위치"
+        aria-valuenow={playheadFrame}
+        aria-valuemin={0}
+        aria-valuemax={totalFrames}
+        aria-valuetext={formatTimecode(playheadFrame, fps)}
+        onkeydown={handleRulerKeydown}
+        onpointerdown={(e) => startRangeDrag(e, null, true)}
+      >
+        {#each rulerTicks() as f (f)}
+          <div class="tick" style="left: {frameToX(f, pxPerSec, fps, scrollPx)}px">
+            <span>{formatTimecode(f, fps)}</span>
+          </div>
+        {/each}
+        {#if effectiveRange}
+          {@const rsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
+          {@const rex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
+          <div
+            class="range-band ruler-band"
+            style="left:{rsx}px;width:{Math.max(2, rex - rsx)}px"
+            data-testid="timeline-range-selection"
+            data-start-frame={effectiveRange.startFrame}
+            data-end-frame={effectiveRange.endFrame}
+            aria-hidden="true"
+          >
+            <span class="range-frame-tag start" data-testid="range-start-frame">F:{effectiveRange.startFrame}</span>
+            <span class="range-frame-tag end" data-testid="range-end-frame">F:{effectiveRange.endFrame}</span>
+          </div>
+        {/if}
+
+        <!-- Song sections -->
+        {#each project.timeline.markers.song_sections as sec (sec.section_id)}
+          {@const x = frameToX(sec.tl_range.start.num, pxPerSec, fps, scrollPx)}
+          {@const w = Math.max(24, ((sec.tl_range.end.num - sec.tl_range.start.num) / fpsVal) * pxPerSec)}
+          <div class="section-band" style="left:{x}px;width:{w}px" title={sec.label}>
+            {sec.label}
+          </div>
+        {/each}
+
+        <!-- Dialogue pauses (Shorts) -->
+        {#each project.timeline.markers.dialogue_pauses as pause (pause.pause_id)}
+          {@const x = frameToX(pause.tl_range.start.num, pxPerSec, fps, scrollPx)}
+          {@const w = Math.max(8, ((pause.tl_range.end.num - pause.tl_range.start.num) / fpsVal) * pxPerSec)}
+          <div class="pause-band" style="left:{x}px;width:{w}px" title="Dialogue Pause"></div>
+        {/each}
+
+        <!-- Beats -->
+        {#each project.timeline.markers.beats as beat (beat.beat_id)}
+          <button
+            type="button"
+            class="marker-pin beat"
+            class:verified={beat.human_verified}
+            style="left: {frameToX(beat.time.num, pxPerSec, fps, scrollPx)}px"
+            title={`${beat.beat_id} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind}) @ ${beat.time.num}f`}
+            onclick={(e) => {
+              e.stopPropagation();
+              onSelectBeat(beat.beat_id);
+              onSeek(beat.time.num);
+            }}
+          >
+            {beat.cut_intent ? '◆' : '◇'}
+          </button>
+        {/each}
+
+        <!-- Vocal sync anchors -->
+        {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
+          <button
+            type="button"
+            class="marker-pin anchor"
+            class:human={anchor.verified_by === 'human'}
+            style="left: {frameToX(anchor.song_time.num, pxPerSec, fps, scrollPx)}px"
+            title={`Vocal Anchor ${anchor.anchor_id} (${anchor.verified_by})`}
+            onclick={(e) => {
+              e.stopPropagation();
+              onSeek(anchor.song_time.num);
+            }}
+          >
+            ●
+          </button>
+        {/each}
+
+        <!-- Reversal points (Shorts) -->
+        {#each project.timeline.markers.reversal_points as rev (rev.point_id)}
+          <button
+            type="button"
+            class="marker-pin reversal"
+            style="left: {frameToX(rev.first_frame_time.num, pxPerSec, fps, scrollPx)}px"
+            title={`반전점 ${rev.point_id} @ ${rev.first_frame_time.num}f`}
+            onclick={(e) => {
+              e.stopPropagation();
+              onSeek(rev.first_frame_time.num);
+            }}
+          >
+            ⚑
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <!-- Track Rows -->
+    {#each sortedTracks as track (track.track_id)}
+      <div
+        class="tl-row"
+        class:track-tone-video={trackTone(track.kind) === 'video'}
+        class:track-tone-master={trackTone(track.kind) === 'master'}
+        class:track-tone-guide={trackTone(track.kind) === 'guide'}
+        class:track-tone-subtitle={trackTone(track.kind) === 'subtitle'}
+        style="min-height:{clipHeightPx + 8}px"
+        class:active-track={selectedTrackId === track.track_id}
+        class:track-muted={track.muted}
+        class:track-solo={track.solo}
+        class:track-solo-masked={anySoloTrack && !track.solo && !track.muted}
+        class:drop-target={dragState?.mode === 'move' && dragState.targetTrackId === track.track_id && dragState.targetTrackId !== dragState.originTrackId}
+        data-track-id={track.track_id}
+        data-track-kind={track.kind}
+        data-track-tone={trackTone(track.kind)}
+        ondragover={(e) => e.preventDefault()}
+        ondrop={(e) => handleTrackDrop(e, track)}
+        role="region"
+        aria-label={trackDisplayLabel(track)}
+      >
+        <div
+          class="track-header"
+          role="button"
+          tabindex="0"
+          aria-label={`${trackDisplayLabel(track)} 트랙 선택`}
+          aria-pressed={selectedTrackId === track.track_id}
+          onclick={() => onSelectTrack(track.track_id)}
+          onkeydown={(e) => handleTrackHeaderKeydown(e, track)}
+        >
+          <div class="th-top">
+            <strong>{trackDisplayLabel(track)}</strong>
+          </div>
+          <div class="th-badges">
+            <button
+              type="button"
+              class="th-icon-btn solo-toggle"
+              class:on={track.solo}
+              aria-pressed={track.solo}
+              aria-keyshortcuts="S"
+              aria-label={`트랙 솔로 ${track.solo ? '켜짐' : '꺼짐'}`}
+              title={`트랙 솔로 (S) — ${track.solo ? '켜짐' : '꺼짐'}`}
+              data-testid={`track-solo-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onCommand({
+                  SetTrackSolo: {
+                    track_id: track.track_id,
+                    enabled: !track.solo,
+                  },
+                });
+              }}
+            >
+              <EditorIcon name="solo" size={13} />
+            </button>
+            <button
+              type="button"
+              class="th-icon-btn mute-toggle"
+              class:on={track.muted}
+              aria-pressed={track.muted}
+              aria-keyshortcuts="M"
+              aria-label={`트랙 뮤트 ${track.muted ? '켜짐' : '꺼짐'}`}
+              title={`트랙 뮤트 (M) — ${track.muted ? '켜짐' : '꺼짐'}`}
+              data-testid={`track-mute-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onCommand({
+                  SetTrackMuted: {
+                    track_id: track.track_id,
+                    enabled: !track.muted,
+                  },
+                });
+              }}
+            >
+              <EditorIcon name="mute" size={13} />
+            </button>
+            {#if isGuideTrack(track)}
+              <button
+                type="button"
+                class="th-icon-btn guide"
+                disabled
+                aria-label="가이드 트랙은 출력에서 자동 제외"
+                title="가이드 트랙은 출력에서 자동 제외"
+                data-testid={`track-guide-badge-${track.track_id}`}
+              >
+                <EditorIcon name="export" size={13} />
+              </button>
+            {:else}
+              <button
+                type="button"
+                class="th-icon-btn export-toggle"
+                class:on={track.export_enabled}
+                class:warn={!track.export_enabled}
+                aria-pressed={track.export_enabled}
+                aria-label={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+                title={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+                data-testid={`track-export-toggle-${track.track_id}`}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onCommand({
+                    SetTrackExportEnabled: {
+                      track_id: track.track_id,
+                      enabled: !track.export_enabled,
+                    },
+                  });
+                }}
+              >
+                <EditorIcon name="export" size={13} />
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="th-icon-btn magnetic-toggle"
+              class:on={track.magnetic_mode}
+              aria-pressed={track.magnetic_mode}
+              aria-label={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`}
+              title={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'} — 리플 이동 기본`}
+              data-testid={`track-magnetic-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                requestMagneticToggle(track);
+              }}
+            >
+              <EditorIcon name="magnet" size={13} />
+            </button>
+          </div>
+        </div>
+
+        <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
+          <div
+            class="range-rail"
+            data-testid={`range-rail-${track.track_id}`}
+            title="드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)"
+            onpointerdown={(e) => startRangeDrag(e, track.track_id)}
+          ></div>
+          {#if effectiveRange}
+            {@const trsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
+            {@const trex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
+            <div
+              class="range-band track-band"
+              style="left:{trsx}px;width:{Math.max(2, trex - trsx)}px"
+              data-testid={`range-track-band-${track.track_id}`}
+              aria-hidden="true"
+            ></div>
+          {/if}
+          {#if track.kind === 'subtitle'}
+            {#each project.timeline.subtitles as sub (sub.subtitle_id)}
+              {@const sx = frameToX(sub.tl_range.start.num, pxPerSec, fps, scrollPx)}
+              {@const sw = Math.max(16, ((sub.tl_range.end.num - sub.tl_range.start.num) / fpsVal) * pxPerSec)}
+              <button
+                type="button"
+                class="clip-box subtitle-box"
+                style="left:{sx}px;width:{sw}px"
+                onpointerdown={(e) => e.stopPropagation()}
+                onclick={(e) => {
+                  onSelectSubtitle(sub.subtitle_id);
+                  onSeek(laneFrameFromClientX(e.clientX));
+                }}
+              >
+                {sub.text}
+              </button>
+            {/each}
+          {:else}
+            {#each visibleClipsForTrack(track.track_id) as clip (clip.clip_id)}
+              {@const cx = frameToX(clip.tl_range.start.num, pxPerSec, fps, scrollPx)}
+              {@const cw = Math.max(8, ((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * pxPerSec)}
+              {@const lock = clipLockStrength(clip)}
+              {@const rightAdj = adjacentRightClip(clip)}
+              {@const peaks = waveformPeaks[`${clip.clip_id}:${currentLod}`]}
+              {@const plan = stripPlan(cw)}
+              {@const geom = clipBoxGeometry(clip, cx, cw)}
+              {@const fadeState = fadeDisplayState(clip)}
+              {@const clipFrames = Math.max(1, clip.tl_range.end.num - clip.tl_range.start.num)}
+              {@const fadeInPct = Math.min(100, Math.max(0, ((fadeState.fadeInSeconds * fpsVal) / clipFrames) * 100))}
+              {@const fadeOutPct = Math.min(100, Math.max(0, ((fadeState.fadeOutSeconds * fpsVal) / clipFrames) * 100))}
+              <div
+                class="clip-box"
+                class:selected={selectedClipIds.includes(clip.clip_id)}
+                class:clip-disabled={clip.enabled === false}
+                class:hard-lock={lock === 'HARD_LOCK'}
+                class:ai-guard={lock === 'AI_GUARD'}
+                class:dragging={dragState !== null && (
+                  (dragState.mode === 'move' && dragState.clipIds.includes(clip.clip_id)) ||
+                  (dragState.mode === 'edge' && dragState.clipId === clip.clip_id) ||
+                  (dragState.mode === 'roll' && (dragState.leftClipId === clip.clip_id || dragState.rightClipId === clip.clip_id))
+                )}
+                style="left:{geom.leftPx}px;width:{geom.widthPx}px"
+                id={`tl-clip-${clip.clip_id}`}
+                role="button"
+                tabindex={keyboardClipId === clip.clip_id ? 0 : -1}
+                aria-label={clipAriaLabel(clip)}
+                aria-pressed={selectedClipIds.includes(clip.clip_id)}
+                data-clip-id={clip.clip_id}
+                data-enabled={clip.enabled !== false}
+                data-testid={`clip-body-${clip.clip_id}`}
+                style:transform={geom.transform}
+                onpointerdown={(e) => startMoveDrag(e, clip)}
+                onclick={(e) => handleClipClick(e, clip)}
+                oncontextmenu={(e) => openClipContextMenu(e, clip)}
+                onkeydown={(e) => handleClipKeydown(e, clip)}
+              >
+                <!-- Fade regions + corner fade handles -->
+                {#if fadeState.fadeInSeconds > 0}
+                  <div
+                    class="fade-region in"
+                    style="width:{fadeInPct}%"
+                    data-testid={`clip-fade-in-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeInSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                {#if fadeState.fadeOutSeconds > 0}
+                  <div
+                    class="fade-region out"
+                    style="width:{fadeOutPct}%"
+                    data-testid={`clip-fade-out-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeOutSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                <div
+                  class="fade-handle left"
+                  class:active={fadeState.fadeInSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 인 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
+                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-in-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeInSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'in')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+                <div
+                  class="fade-handle right"
+                  class:active={fadeState.fadeOutSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
+                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-out-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeOutSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'out')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+
+                <!-- Left Trim Handle -->
+                <div
+                  class="edge-handle left"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'Start')}
+                ></div>
+
+                <div class="clip-label">
+                  <span class="clip-name">{clip.clip_id}</span>
+                  {#if clip.enabled === false}
+                    <span class="disabled-tag">OFF</span>
+                  {/if}
+                  {#if (clip.effects?.length ?? 0) > 0}
+                    <span class="fx-tag" data-testid={`clip-fx-badge-${clip.clip_id}`}>
+                      FX {(clip.effects ?? []).filter((l) => l.enabled !== false && l.bypass !== true).length}/{(clip.effects ?? []).length}
+                    </span>
+                  {/if}
+                  {#if isDetachedAudioClip(clip)}
+                    <span class="fx-tag audio-tag" data-testid={`clip-detached-audio-badge-${clip.clip_id}`}>분리 오디오</span>
+                  {:else if clip.audio_link.linked_audio_clip_id}
+                    <span class="fx-tag audio-tag" data-testid={`clip-audio-detached-badge-${clip.clip_id}`}>오디오 분리됨</span>
+                  {/if}
+                  {#if lock === 'HARD_LOCK'}
+                    <span class="lock-tag hard">🔒 하드</span>
+                  {:else if lock === 'AI_GUARD'}
+                    <span class="lock-tag ai">🛡 AI 보호</span>
+                  {/if}
+                </div>
+
+                {#if clipIsVisual(clip) && !plan.thumbnailsOmitted}
+                  <div
+                    class="filmstrip"
+                    data-testid="clip-filmstrip"
+                    data-thumb-count={plan.thumbCount}
+                    data-strip-mode={plan.mode}
+                    style="height:{plan.thumbHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (idx)}
+                      <span class="thumb-slot" style="width:{plan.thumbWidthPx}px">
+                        <img src={thumbUrl(frame)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" />
+                      </span>
+                    {/each}
+                  </div>
+                {/if}
+                {#if peaks && peaks.length > 0}
+                  <div
+                    class="wf-strip"
+                    data-testid="clip-waveform"
+                    data-bar-count={plan.waveformBarCount}
+                    style="height:{plan.waveformHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each resamplePeaks(peaks, plan.waveformBarCount) as [mn, mx], idx (idx)}
+                      {@const hPct = Math.min(100, Math.max(6, Math.round(((mx - mn) / 65536) * 100)))}
+                      <span class="wf-bar" style="height:{hPct}%"></span>
+                    {/each}
+                  </div>
+                {:else if clipHasAudio(clip) && !clipIsVisual(clip)}
+                  <div class="wf-strip wf-loading" style="height:{plan.waveformHeightPx}px" aria-hidden="true"></div>
+                {/if}
+
+                <!-- Right Trim Handle or Roll Seam -->
+                <div
+                  class="edge-handle right"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'End')}
+                ></div>
+                {#if rightAdj}
+                  <div
+                    class="roll-handle"
+                    title="롤 편집 드래그"
+                    onpointerdown={(e) => startRollDrag(e, clip, rightAdj)}
+                  ></div>
+                {/if}
+              </div>
+            {/each}
+
+            <!-- Read-only Lock Zones (HARD_LOCK / AI_GUARD) -->
+            {#each overlayModel.lockZones.filter((z) => z.trackIds.includes(track.track_id)) as lz (`${lz.lockId}:${lz.startFrame}`)}
+              {@const lx = frameToX(lz.startFrame, pxPerSec, fps, scrollPx)}
+              {@const lw = Math.max(4, ((lz.endFrame - lz.startFrame) / fpsVal) * pxPerSec)}
+              <div
+                class="tl-overlay-lock"
+                class:hard={lz.strength === 'HARD_LOCK'}
+                class:ai={lz.strength === 'AI_GUARD'}
+                style="left:{lx}px;width:{lw}px"
+                aria-hidden="true"
+                data-testid={`tl-lock-overlay-${lz.lockId}`}
+              >
+                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? '🔒 하드 잠금' : '🛡 AI 보호'}</span>
+              </div>
+            {/each}
+
+            <!-- Read-only Candidate Allowed Ranges, Bundles, Diffs, Splits, Predicted AI_GUARD -->
+            {#if overlayModel.active}
+              {#each overlayModel.allowedRanges.filter((ar) => ar.trackIds.includes(track.track_id)) as ar, idx (`ar:${idx}:${ar.startFrame}`)}
+                {@const ax = frameToX(ar.startFrame, pxPerSec, fps, scrollPx)}
+                {@const aw = Math.max(6, ((ar.endFrame - ar.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-allowed"
+                  style="left:{ax}px;width:{aw}px"
+                  aria-hidden="true"
+                  data-testid="tl-allowed-overlay"
+                >
+                  <span class="ov-tag">허용 [{ar.startFrame},{ar.endFrame})</span>
+                </div>
+              {/each}
+
+              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd (bnd.bundleId)}
+                {@const bx = frameToX(bnd.startFrame, pxPerSec, fps, scrollPx)}
+                {@const bw = Math.max(6, ((bnd.endFrame - bnd.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-bundle"
+                  class:selected={bnd.selected && !bnd.rejected}
+                  class:rejected={bnd.rejected}
+                  style="left:{bx}px;width:{bw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-bundle-overlay-${bnd.bundleId}`}
+                >
+                  <span class="ov-tag">{bnd.bundleId}</span>
+                </div>
+
+                {#each bnd.flashRanges as fr, fi (`fl:${bnd.bundleId}:${fi}`)}
+                  {@const fx = frameToX(fr.startFrame, pxPerSec, fps, scrollPx)}
+                  {@const fw = Math.max(4, ((fr.endFrame - fr.startFrame) / fpsVal) * pxPerSec)}
+                  <div
+                    class="tl-overlay-flash"
+                    style="left:{fx}px;width:{fw}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-tag">&lt;=3f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.splitFrames as sf (`sp:${bnd.bundleId}:${sf}`)}
+                  <div
+                    class="tl-overlay-split"
+                    style="left:{frameToX(sf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">✂ {sf}f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.dependencyFrames as df (`dp:${bnd.bundleId}:${df}`)}
+                  <div
+                    class="tl-overlay-dep"
+                    style="left:{frameToX(df, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">🔗 {df}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.diffOverlays.filter((d) => d.trackId === track.track_id) as dop, di (`diff:${di}:${dop.startFrame}`)}
+                {@const dx = frameToX(dop.startFrame, pxPerSec, fps, scrollPx)}
+                {@const dw = Math.max(6, ((dop.endFrame - dop.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-diff"
+                  class:out-of-range={!dop.withinAllowed}
+                  style="left:{dx}px;width:{dw}px"
+                  aria-hidden="true"
+                  data-testid="tl-diff-overlay"
+                >
+                  <span class="ov-tag">DIFF {dop.opKind}</span>
+                </div>
+
+                {#each dop.boundariesAdded as af (`add:${di}:${af}`)}
+                  <div
+                    class="tl-overlay-cut-added"
+                    style="left:{frameToX(af, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">+{af}f</span>
+                  </div>
+                {/each}
+
+                {#each dop.boundariesRemoved as rf (`rem:${di}:${rf}`)}
+                  <div
+                    class="tl-overlay-cut-removed"
+                    style="left:{frameToX(rf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag removed">✕{rf}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.predictedAutoLocks.filter((al) => al.trackIds.includes(track.track_id)) as pal (`pal:${pal.lockId}`)}
+                {@const px = frameToX(pal.startFrame, pxPerSec, fps, scrollPx)}
+                {@const pw = Math.max(6, ((pal.endFrame - pal.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-predicted-lock"
+                  style="left:{px}px;width:{pw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-pred-lock-${pal.lockId}`}
+                >
+                  <span class="ov-tag">🛡 예고 {pal.strength}</span>
+                </div>
+              {/each}
+            {/if}
+          {/if}
+        </div>
+      </div>
+    {/each}
+
+    <!-- Bottom empty area: click to seek, drag to select a range -->
+    <div
+      class="timeline-bottom-space"
+      role="slider"
+      tabindex="-1"
+      aria-label="트랙 아래 여백에서 플레이헤드 위치 선택"
+      aria-valuenow={playheadFrame}
+      aria-valuemin={0}
+      aria-valuemax={totalFrames}
+      aria-valuetext={formatTimecode(playheadFrame, fps)}
+      data-testid="timeline-bottom-space"
+      title="클릭해서 편집 라인 이동 · 드래그해서 구간 선택"
+      onpointerdown={(e) => startRangeDrag(e, null)}
+    ></div>
+
+    <!-- Drag-select marquee box -->
+    {#if marqueeDrag && marqueeDrag.moved}
+      {@const mrect = normalizeMarqueeRect({
+        startX: marqueeDrag.startX,
+        startY: marqueeDrag.startY,
+        currentX: marqueeDrag.currentX,
+        currentY: marqueeDrag.currentY,
+      })}
+      <div
+        class="marquee-box"
+        data-testid="timeline-marquee-box"
+        data-left={Math.round(mrect.left)}
+        data-top={Math.round(mrect.top)}
+        data-width={Math.round(mrect.width)}
+        data-height={Math.round(mrect.height)}
+        style={`left:${mrect.left}px;top:${mrect.top + (focusRef?.scrollTop ?? 0)}px;width:${mrect.width}px;height:${mrect.height}px`}
+      >
+        <span class="marquee-tag">드래그 선택</span>
+      </div>
+    {/if}
+
+    <!-- Snap Guide Line & Drag Ghost -->
+    {#if dragState}
+      <div
+        class="snap-line"
+        class:snapped={dragState.snapTargetId !== null}
+        style="left: {190 + frameToX(dragState.snappedFrame, pxPerSec, fps, scrollPx)}px"
+      >
+        <span class="ghost-tag" data-testid="timeline-drag-hud">
+          {dragState.mode === 'edge' ? '트림' : dragState.mode === 'roll' ? '롤' : dragState.mode === 'move' && dragState.clipIds.length > 1 ? `다중 ${dragState.clipIds.length}개 이동` : '이동'}
+          → {dragState.snappedFrame}f
+          {#if dragState.snapTargetId} · {snapTargetLabel(dragState.snapTargetId)} 스냅{/if}
+          · Esc 취소 · Alt 스냅 해제
+        </span>
+      </div>
+    {/if}
+
+    <!-- In / Out markers + Playhead Line -->
+    {#if inFrame !== null}
+      <div
+        class="io-line in"
+        style="left: {190 + frameToX(inFrame, pxPerSec, fps, scrollPx)}px"
+      ></div>
+    {/if}
+    {#if outFrame !== null}
+      <div
+        class="io-line out"
+        style="left: {190 + frameToX(outFrame, pxPerSec, fps, scrollPx)}px"
+      ></div>
+    {/if}
+    {#if toolMode === 'razor' && razorHoverFrame !== null}
+      <div
+        class="razor-guide-line"
+        data-testid="razor-guide-line"
+        data-frame={razorHoverFrame}
+        style="left: {190 + frameToX(razorHoverFrame, pxPerSec, fps, scrollPx)}px"
+      >
+        <span class="razor-guide-tag">{razorHoverFrame}f</span>
+      </div>
+    {/if}
+    <div
+      class="playhead-line"
+      data-testid="playhead-line"
+      data-frame={playheadFrame}
+      style="left: {Math.round(190 + frameToX(playheadFrame, pxPerSec, fps, scrollPx))}px"
+    ></div>
+  </div>
+  {#if clipContextMenu}
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:1650:3
+Warn: Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+
+  <div
+    bind:this={focusRef}
+    bind:clientWidth={viewportWidthPx}
+    tabindex="0"
+    role="application"
+    aria-label="타임라인 편집 영역. 방향키로 클립 선택 이동, Home/End로 처음/끝 클립, Shift+방향키는 프레임 이동."
+    aria-activedescendant={keyboardClipId ? `tl-clip-${keyboardClipId}` : undefined}
+    class="tl-viewport"
+    data-testid="timeline-focus-target"
+    onwheel={handleWheel}
+    onkeydown={handleViewportKeydown}
+    onpointermove={handleTimelinePointerMove}
+    onpointerleave={handleTimelinePointerLeave}
+  >
+    <span class="sr-only" role="status" aria-live="polite">
+      {selectedClipForStatus ? clipAriaLabel(selectedClipForStatus) : ''}
+    </span>
+    <!-- Marker & Time Ruler -->
+    <div class="tl-row ruler-row">
+      <div class="track-header ruler-head">
+        <strong>마커 · 눈금자</strong>
+        <span class="sub-info">{project.timeline.markers.beats.length} beats</span>
+      </div>
+      <div
+        class="track-lane ruler-lane"
+        style={`--ruler-x0:${frameToX(0, pxPerSec, fps, scrollPx)}px;--ruler-major:${Math.max(4, frameToX(rulerMajorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;--ruler-minor:${Math.max(2, frameToX(rulerMinorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;`}
+        role="slider"
+        tabindex="0"
+        aria-label="플레이헤드 위치"
+        aria-valuenow={playheadFrame}
+        aria-valuemin={0}
+        aria-valuemax={totalFrames}
+        aria-valuetext={formatTimecode(playheadFrame, fps)}
+        onkeydown={handleRulerKeydown}
+        onpointerdown={(e) => startRangeDrag(e, null, true)}
+      >
+        {#each rulerTicks() as f (f)}
+          <div class="tick" style="left: {frameToX(f, pxPerSec, fps, scrollPx)}px">
+            <span>{formatTimecode(f, fps)}</span>
+          </div>
+        {/each}
+        {#if effectiveRange}
+          {@const rsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
+          {@const rex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
+          <div
+            class="range-band ruler-band"
+            style="left:{rsx}px;width:{Math.max(2, rex - rsx)}px"
+            data-testid="timeline-range-selection"
+            data-start-frame={effectiveRange.startFrame}
+            data-end-frame={effectiveRange.endFrame}
+            aria-hidden="true"
+          >
+            <span class="range-frame-tag start" data-testid="range-start-frame">F:{effectiveRange.startFrame}</span>
+            <span class="range-frame-tag end" data-testid="range-end-frame">F:{effectiveRange.endFrame}</span>
+          </div>
+        {/if}
+
+        <!-- Song sections -->
+        {#each project.timeline.markers.song_sections as sec (sec.section_id)}
+          {@const x = frameToX(sec.tl_range.start.num, pxPerSec, fps, scrollPx)}
+          {@const w = Math.max(24, ((sec.tl_range.end.num - sec.tl_range.start.num) / fpsVal) * pxPerSec)}
+          <div class="section-band" style="left:{x}px;width:{w}px" title={sec.label}>
+            {sec.label}
+          </div>
+        {/each}
+
+        <!-- Dialogue pauses (Shorts) -->
+        {#each project.timeline.markers.dialogue_pauses as pause (pause.pause_id)}
+          {@const x = frameToX(pause.tl_range.start.num, pxPerSec, fps, scrollPx)}
+          {@const w = Math.max(8, ((pause.tl_range.end.num - pause.tl_range.start.num) / fpsVal) * pxPerSec)}
+          <div class="pause-band" style="left:{x}px;width:{w}px" title="Dialogue Pause"></div>
+        {/each}
+
+        <!-- Beats -->
+        {#each project.timeline.markers.beats as beat (beat.beat_id)}
+          <button
+            type="button"
+            class="marker-pin beat"
+            class:verified={beat.human_verified}
+            style="left: {frameToX(beat.time.num, pxPerSec, fps, scrollPx)}px"
+            title={`${beat.beat_id} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind}) @ ${beat.time.num}f`}
+            onclick={(e) => {
+              e.stopPropagation();
+              onSelectBeat(beat.beat_id);
+              onSeek(beat.time.num);
+            }}
+          >
+            {beat.cut_intent ? '◆' : '◇'}
+          </button>
+        {/each}
+
+        <!-- Vocal sync anchors -->
+        {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
+          <button
+            type="button"
+            class="marker-pin anchor"
+            class:human={anchor.verified_by === 'human'}
+            style="left: {frameToX(anchor.song_time.num, pxPerSec, fps, scrollPx)}px"
+            title={`Vocal Anchor ${anchor.anchor_id} (${anchor.verified_by})`}
+            onclick={(e) => {
+              e.stopPropagation();
+              onSeek(anchor.song_time.num);
+            }}
+          >
+            ●
+          </button>
+        {/each}
+
+        <!-- Reversal points (Shorts) -->
+        {#each project.timeline.markers.reversal_points as rev (rev.point_id)}
+          <button
+            type="button"
+            class="marker-pin reversal"
+            style="left: {frameToX(rev.first_frame_time.num, pxPerSec, fps, scrollPx)}px"
+            title={`반전점 ${rev.point_id} @ ${rev.first_frame_time.num}f`}
+            onclick={(e) => {
+              e.stopPropagation();
+              onSeek(rev.first_frame_time.num);
+            }}
+          >
+            ⚑
+          </button>
+        {/each}
+      </div>
+    </div>
+
+    <!-- Track Rows -->
+    {#each sortedTracks as track (track.track_id)}
+      <div
+        class="tl-row"
+        class:track-tone-video={trackTone(track.kind) === 'video'}
+        class:track-tone-master={trackTone(track.kind) === 'master'}
+        class:track-tone-guide={trackTone(track.kind) === 'guide'}
+        class:track-tone-subtitle={trackTone(track.kind) === 'subtitle'}
+        style="min-height:{clipHeightPx + 8}px"
+        class:active-track={selectedTrackId === track.track_id}
+        class:track-muted={track.muted}
+        class:track-solo={track.solo}
+        class:track-solo-masked={anySoloTrack && !track.solo && !track.muted}
+        class:drop-target={dragState?.mode === 'move' && dragState.targetTrackId === track.track_id && dragState.targetTrackId !== dragState.originTrackId}
+        data-track-id={track.track_id}
+        data-track-kind={track.kind}
+        data-track-tone={trackTone(track.kind)}
+        ondragover={(e) => e.preventDefault()}
+        ondrop={(e) => handleTrackDrop(e, track)}
+        role="region"
+        aria-label={trackDisplayLabel(track)}
+      >
+        <div
+          class="track-header"
+          role="button"
+          tabindex="0"
+          aria-label={`${trackDisplayLabel(track)} 트랙 선택`}
+          aria-pressed={selectedTrackId === track.track_id}
+          onclick={() => onSelectTrack(track.track_id)}
+          onkeydown={(e) => handleTrackHeaderKeydown(e, track)}
+        >
+          <div class="th-top">
+            <strong>{trackDisplayLabel(track)}</strong>
+          </div>
+          <div class="th-badges">
+            <button
+              type="button"
+              class="th-icon-btn solo-toggle"
+              class:on={track.solo}
+              aria-pressed={track.solo}
+              aria-keyshortcuts="S"
+              aria-label={`트랙 솔로 ${track.solo ? '켜짐' : '꺼짐'}`}
+              title={`트랙 솔로 (S) — ${track.solo ? '켜짐' : '꺼짐'}`}
+              data-testid={`track-solo-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onCommand({
+                  SetTrackSolo: {
+                    track_id: track.track_id,
+                    enabled: !track.solo,
+                  },
+                });
+              }}
+            >
+              <EditorIcon name="solo" size={13} />
+            </button>
+            <button
+              type="button"
+              class="th-icon-btn mute-toggle"
+              class:on={track.muted}
+              aria-pressed={track.muted}
+              aria-keyshortcuts="M"
+              aria-label={`트랙 뮤트 ${track.muted ? '켜짐' : '꺼짐'}`}
+              title={`트랙 뮤트 (M) — ${track.muted ? '켜짐' : '꺼짐'}`}
+              data-testid={`track-mute-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onCommand({
+                  SetTrackMuted: {
+                    track_id: track.track_id,
+                    enabled: !track.muted,
+                  },
+                });
+              }}
+            >
+              <EditorIcon name="mute" size={13} />
+            </button>
+            {#if isGuideTrack(track)}
+              <button
+                type="button"
+                class="th-icon-btn guide"
+                disabled
+                aria-label="가이드 트랙은 출력에서 자동 제외"
+                title="가이드 트랙은 출력에서 자동 제외"
+                data-testid={`track-guide-badge-${track.track_id}`}
+              >
+                <EditorIcon name="export" size={13} />
+              </button>
+            {:else}
+              <button
+                type="button"
+                class="th-icon-btn export-toggle"
+                class:on={track.export_enabled}
+                class:warn={!track.export_enabled}
+                aria-pressed={track.export_enabled}
+                aria-label={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+                title={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+                data-testid={`track-export-toggle-${track.track_id}`}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onCommand({
+                    SetTrackExportEnabled: {
+                      track_id: track.track_id,
+                      enabled: !track.export_enabled,
+                    },
+                  });
+                }}
+              >
+                <EditorIcon name="export" size={13} />
+              </button>
+            {/if}
+            <button
+              type="button"
+              class="th-icon-btn magnetic-toggle"
+              class:on={track.magnetic_mode}
+              aria-pressed={track.magnetic_mode}
+              aria-label={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`}
+              title={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'} — 리플 이동 기본`}
+              data-testid={`track-magnetic-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                requestMagneticToggle(track);
+              }}
+            >
+              <EditorIcon name="magnet" size={13} />
+            </button>
+          </div>
+        </div>
+
+        <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
+          <div
+            class="range-rail"
+            data-testid={`range-rail-${track.track_id}`}
+            title="드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)"
+            onpointerdown={(e) => startRangeDrag(e, track.track_id)}
+          ></div>
+          {#if effectiveRange}
+            {@const trsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
+            {@const trex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
+            <div
+              class="range-band track-band"
+              style="left:{trsx}px;width:{Math.max(2, trex - trsx)}px"
+              data-testid={`range-track-band-${track.track_id}`}
+              aria-hidden="true"
+            ></div>
+          {/if}
+          {#if track.kind === 'subtitle'}
+            {#each project.timeline.subtitles as sub (sub.subtitle_id)}
+              {@const sx = frameToX(sub.tl_range.start.num, pxPerSec, fps, scrollPx)}
+              {@const sw = Math.max(16, ((sub.tl_range.end.num - sub.tl_range.start.num) / fpsVal) * pxPerSec)}
+              <button
+                type="button"
+                class="clip-box subtitle-box"
+                style="left:{sx}px;width:{sw}px"
+                onpointerdown={(e) => e.stopPropagation()}
+                onclick={(e) => {
+                  onSelectSubtitle(sub.subtitle_id);
+                  onSeek(laneFrameFromClientX(e.clientX));
+                }}
+              >
+                {sub.text}
+              </button>
+            {/each}
+          {:else}
+            {#each visibleClipsForTrack(track.track_id) as clip (clip.clip_id)}
+              {@const cx = frameToX(clip.tl_range.start.num, pxPerSec, fps, scrollPx)}
+              {@const cw = Math.max(8, ((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * pxPerSec)}
+              {@const lock = clipLockStrength(clip)}
+              {@const rightAdj = adjacentRightClip(clip)}
+              {@const peaks = waveformPeaks[`${clip.clip_id}:${currentLod}`]}
+              {@const plan = stripPlan(cw)}
+              {@const geom = clipBoxGeometry(clip, cx, cw)}
+              {@const fadeState = fadeDisplayState(clip)}
+              {@const clipFrames = Math.max(1, clip.tl_range.end.num - clip.tl_range.start.num)}
+              {@const fadeInPct = Math.min(100, Math.max(0, ((fadeState.fadeInSeconds * fpsVal) / clipFrames) * 100))}
+              {@const fadeOutPct = Math.min(100, Math.max(0, ((fadeState.fadeOutSeconds * fpsVal) / clipFrames) * 100))}
+              <div
+                class="clip-box"
+                class:selected={selectedClipIds.includes(clip.clip_id)}
+                class:clip-disabled={clip.enabled === false}
+                class:hard-lock={lock === 'HARD_LOCK'}
+                class:ai-guard={lock === 'AI_GUARD'}
+                class:dragging={dragState !== null && (
+                  (dragState.mode === 'move' && dragState.clipIds.includes(clip.clip_id)) ||
+                  (dragState.mode === 'edge' && dragState.clipId === clip.clip_id) ||
+                  (dragState.mode === 'roll' && (dragState.leftClipId === clip.clip_id || dragState.rightClipId === clip.clip_id))
+                )}
+                style="left:{geom.leftPx}px;width:{geom.widthPx}px"
+                id={`tl-clip-${clip.clip_id}`}
+                role="button"
+                tabindex={keyboardClipId === clip.clip_id ? 0 : -1}
+                aria-label={clipAriaLabel(clip)}
+                aria-pressed={selectedClipIds.includes(clip.clip_id)}
+                data-clip-id={clip.clip_id}
+                data-enabled={clip.enabled !== false}
+                data-testid={`clip-body-${clip.clip_id}`}
+                style:transform={geom.transform}
+                onpointerdown={(e) => startMoveDrag(e, clip)}
+                onclick={(e) => handleClipClick(e, clip)}
+                oncontextmenu={(e) => openClipContextMenu(e, clip)}
+                onkeydown={(e) => handleClipKeydown(e, clip)}
+              >
+                <!-- Fade regions + corner fade handles -->
+                {#if fadeState.fadeInSeconds > 0}
+                  <div
+                    class="fade-region in"
+                    style="width:{fadeInPct}%"
+                    data-testid={`clip-fade-in-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeInSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                {#if fadeState.fadeOutSeconds > 0}
+                  <div
+                    class="fade-region out"
+                    style="width:{fadeOutPct}%"
+                    data-testid={`clip-fade-out-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeOutSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                <div
+                  class="fade-handle left"
+                  class:active={fadeState.fadeInSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 인 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
+                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-in-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeInSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'in')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+                <div
+                  class="fade-handle right"
+                  class:active={fadeState.fadeOutSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
+                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-out-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeOutSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'out')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+
+                <!-- Left Trim Handle -->
+                <div
+                  class="edge-handle left"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'Start')}
+                ></div>
+
+                <div class="clip-label">
+                  <span class="clip-name">{clip.clip_id}</span>
+                  {#if clip.enabled === false}
+                    <span class="disabled-tag">OFF</span>
+                  {/if}
+                  {#if (clip.effects?.length ?? 0) > 0}
+                    <span class="fx-tag" data-testid={`clip-fx-badge-${clip.clip_id}`}>
+                      FX {(clip.effects ?? []).filter((l) => l.enabled !== false && l.bypass !== true).length}/{(clip.effects ?? []).length}
+                    </span>
+                  {/if}
+                  {#if isDetachedAudioClip(clip)}
+                    <span class="fx-tag audio-tag" data-testid={`clip-detached-audio-badge-${clip.clip_id}`}>분리 오디오</span>
+                  {:else if clip.audio_link.linked_audio_clip_id}
+                    <span class="fx-tag audio-tag" data-testid={`clip-audio-detached-badge-${clip.clip_id}`}>오디오 분리됨</span>
+                  {/if}
+                  {#if lock === 'HARD_LOCK'}
+                    <span class="lock-tag hard">🔒 하드</span>
+                  {:else if lock === 'AI_GUARD'}
+                    <span class="lock-tag ai">🛡 AI 보호</span>
+                  {/if}
+                </div>
+
+                {#if clipIsVisual(clip) && !plan.thumbnailsOmitted}
+                  <div
+                    class="filmstrip"
+                    data-testid="clip-filmstrip"
+                    data-thumb-count={plan.thumbCount}
+                    data-strip-mode={plan.mode}
+                    style="height:{plan.thumbHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (idx)}
+                      <span class="thumb-slot" style="width:{plan.thumbWidthPx}px">
+                        <img src={thumbUrl(frame)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" />
+                      </span>
+                    {/each}
+                  </div>
+                {/if}
+                {#if peaks && peaks.length > 0}
+                  <div
+                    class="wf-strip"
+                    data-testid="clip-waveform"
+                    data-bar-count={plan.waveformBarCount}
+                    style="height:{plan.waveformHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each resamplePeaks(peaks, plan.waveformBarCount) as [mn, mx], idx (idx)}
+                      {@const hPct = Math.min(100, Math.max(6, Math.round(((mx - mn) / 65536) * 100)))}
+                      <span class="wf-bar" style="height:{hPct}%"></span>
+                    {/each}
+                  </div>
+                {:else if clipHasAudio(clip) && !clipIsVisual(clip)}
+                  <div class="wf-strip wf-loading" style="height:{plan.waveformHeightPx}px" aria-hidden="true"></div>
+                {/if}
+
+                <!-- Right Trim Handle or Roll Seam -->
+                <div
+                  class="edge-handle right"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'End')}
+                ></div>
+                {#if rightAdj}
+                  <div
+                    class="roll-handle"
+                    title="롤 편집 드래그"
+                    onpointerdown={(e) => startRollDrag(e, clip, rightAdj)}
+                  ></div>
+                {/if}
+              </div>
+            {/each}
+
+            <!-- Read-only Lock Zones (HARD_LOCK / AI_GUARD) -->
+            {#each overlayModel.lockZones.filter((z) => z.trackIds.includes(track.track_id)) as lz (`${lz.lockId}:${lz.startFrame}`)}
+              {@const lx = frameToX(lz.startFrame, pxPerSec, fps, scrollPx)}
+              {@const lw = Math.max(4, ((lz.endFrame - lz.startFrame) / fpsVal) * pxPerSec)}
+              <div
+                class="tl-overlay-lock"
+                class:hard={lz.strength === 'HARD_LOCK'}
+                class:ai={lz.strength === 'AI_GUARD'}
+                style="left:{lx}px;width:{lw}px"
+                aria-hidden="true"
+                data-testid={`tl-lock-overlay-${lz.lockId}`}
+              >
+                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? '🔒 하드 잠금' : '🛡 AI 보호'}</span>
+              </div>
+            {/each}
+
+            <!-- Read-only Candidate Allowed Ranges, Bundles, Diffs, Splits, Predicted AI_GUARD -->
+            {#if overlayModel.active}
+              {#each overlayModel.allowedRanges.filter((ar) => ar.trackIds.includes(track.track_id)) as ar, idx (`ar:${idx}:${ar.startFrame}`)}
+                {@const ax = frameToX(ar.startFrame, pxPerSec, fps, scrollPx)}
+                {@const aw = Math.max(6, ((ar.endFrame - ar.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-allowed"
+                  style="left:{ax}px;width:{aw}px"
+                  aria-hidden="true"
+                  data-testid="tl-allowed-overlay"
+                >
+                  <span class="ov-tag">허용 [{ar.startFrame},{ar.endFrame})</span>
+                </div>
+              {/each}
+
+              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd (bnd.bundleId)}
+                {@const bx = frameToX(bnd.startFrame, pxPerSec, fps, scrollPx)}
+                {@const bw = Math.max(6, ((bnd.endFrame - bnd.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-bundle"
+                  class:selected={bnd.selected && !bnd.rejected}
+                  class:rejected={bnd.rejected}
+                  style="left:{bx}px;width:{bw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-bundle-overlay-${bnd.bundleId}`}
+                >
+                  <span class="ov-tag">{bnd.bundleId}</span>
+                </div>
+
+                {#each bnd.flashRanges as fr, fi (`fl:${bnd.bundleId}:${fi}`)}
+                  {@const fx = frameToX(fr.startFrame, pxPerSec, fps, scrollPx)}
+                  {@const fw = Math.max(4, ((fr.endFrame - fr.startFrame) / fpsVal) * pxPerSec)}
+                  <div
+                    class="tl-overlay-flash"
+                    style="left:{fx}px;width:{fw}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-tag">&lt;=3f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.splitFrames as sf (`sp:${bnd.bundleId}:${sf}`)}
+                  <div
+                    class="tl-overlay-split"
+                    style="left:{frameToX(sf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">✂ {sf}f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.dependencyFrames as df (`dp:${bnd.bundleId}:${df}`)}
+                  <div
+                    class="tl-overlay-dep"
+                    style="left:{frameToX(df, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">🔗 {df}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.diffOverlays.filter((d) => d.trackId === track.track_id) as dop, di (`diff:${di}:${dop.startFrame}`)}
+                {@const dx = frameToX(dop.startFrame, pxPerSec, fps, scrollPx)}
+                {@const dw = Math.max(6, ((dop.endFrame - dop.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-diff"
+                  class:out-of-range={!dop.withinAllowed}
+                  style="left:{dx}px;width:{dw}px"
+                  aria-hidden="true"
+                  data-testid="tl-diff-overlay"
+                >
+                  <span class="ov-tag">DIFF {dop.opKind}</span>
+                </div>
+
+                {#each dop.boundariesAdded as af (`add:${di}:${af}`)}
+                  <div
+                    class="tl-overlay-cut-added"
+                    style="left:{frameToX(af, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">+{af}f</span>
+                  </div>
+                {/each}
+
+                {#each dop.boundariesRemoved as rf (`rem:${di}:${rf}`)}
+                  <div
+                    class="tl-overlay-cut-removed"
+                    style="left:{frameToX(rf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag removed">✕{rf}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.predictedAutoLocks.filter((al) => al.trackIds.includes(track.track_id)) as pal (`pal:${pal.lockId}`)}
+                {@const px = frameToX(pal.startFrame, pxPerSec, fps, scrollPx)}
+                {@const pw = Math.max(6, ((pal.endFrame - pal.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-predicted-lock"
+                  style="left:{px}px;width:{pw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-pred-lock-${pal.lockId}`}
+                >
+                  <span class="ov-tag">🛡 예고 {pal.strength}</span>
+                </div>
+              {/each}
+            {/if}
+          {/if}
+        </div>
+      </div>
+    {/each}
+
+    <!-- Bottom empty area: click to seek, drag to select a range -->
+    <div
+      class="timeline-bottom-space"
+      role="slider"
+      tabindex="-1"
+      aria-label="트랙 아래 여백에서 플레이헤드 위치 선택"
+      aria-valuenow={playheadFrame}
+      aria-valuemin={0}
+      aria-valuemax={totalFrames}
+      aria-valuetext={formatTimecode(playheadFrame, fps)}
+      data-testid="timeline-bottom-space"
+      title="클릭해서 편집 라인 이동 · 드래그해서 구간 선택"
+      onpointerdown={(e) => startRangeDrag(e, null)}
+    ></div>
+
+    <!-- Drag-select marquee box -->
+    {#if marqueeDrag && marqueeDrag.moved}
+      {@const mrect = normalizeMarqueeRect({
+        startX: marqueeDrag.startX,
+        startY: marqueeDrag.startY,
+        currentX: marqueeDrag.currentX,
+        currentY: marqueeDrag.currentY,
+      })}
+      <div
+        class="marquee-box"
+        data-testid="timeline-marquee-box"
+        data-left={Math.round(mrect.left)}
+        data-top={Math.round(mrect.top)}
+        data-width={Math.round(mrect.width)}
+        data-height={Math.round(mrect.height)}
+        style={`left:${mrect.left}px;top:${mrect.top + (focusRef?.scrollTop ?? 0)}px;width:${mrect.width}px;height:${mrect.height}px`}
+      >
+        <span class="marquee-tag">드래그 선택</span>
+      </div>
+    {/if}
+
+    <!-- Snap Guide Line & Drag Ghost -->
+    {#if dragState}
+      <div
+        class="snap-line"
+        class:snapped={dragState.snapTargetId !== null}
+        style="left: {190 + frameToX(dragState.snappedFrame, pxPerSec, fps, scrollPx)}px"
+      >
+        <span class="ghost-tag" data-testid="timeline-drag-hud">
+          {dragState.mode === 'edge' ? '트림' : dragState.mode === 'roll' ? '롤' : dragState.mode === 'move' && dragState.clipIds.length > 1 ? `다중 ${dragState.clipIds.length}개 이동` : '이동'}
+          → {dragState.snappedFrame}f
+          {#if dragState.snapTargetId} · {snapTargetLabel(dragState.snapTargetId)} 스냅{/if}
+          · Esc 취소 · Alt 스냅 해제
+        </span>
+      </div>
+    {/if}
+
+    <!-- In / Out markers + Playhead Line -->
+    {#if inFrame !== null}
+      <div
+        class="io-line in"
+        style="left: {190 + frameToX(inFrame, pxPerSec, fps, scrollPx)}px"
+      ></div>
+    {/if}
+    {#if outFrame !== null}
+      <div
+        class="io-line out"
+        style="left: {190 + frameToX(outFrame, pxPerSec, fps, scrollPx)}px"
+      ></div>
+    {/if}
+    {#if toolMode === 'razor' && razorHoverFrame !== null}
+      <div
+        class="razor-guide-line"
+        data-testid="razor-guide-line"
+        data-frame={razorHoverFrame}
+        style="left: {190 + frameToX(razorHoverFrame, pxPerSec, fps, scrollPx)}px"
+      >
+        <span class="razor-guide-tag">{razorHoverFrame}f</span>
+      </div>
+    {/if}
+    <div
+      class="playhead-line"
+      data-testid="playhead-line"
+      data-frame={playheadFrame}
+      style="left: {Math.round(190 + frameToX(playheadFrame, pxPerSec, fps, scrollPx))}px"
+    ></div>
+  </div>
+  {#if clipContextMenu}
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:1905:9
+Warn: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+
+        <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
+          <div
+            class="range-rail"
+            data-testid={`range-rail-${track.track_id}`}
+            title="드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)"
+            onpointerdown={(e) => startRangeDrag(e, track.track_id)}
+          ></div>
+          {#if effectiveRange}
+            {@const trsx = frameToX(effectiveRange.startFrame, pxPerSec, fps, scrollPx)}
+            {@const trex = frameToX(effectiveRange.endFrame, pxPerSec, fps, scrollPx)}
+            <div
+              class="range-band track-band"
+              style="left:{trsx}px;width:{Math.max(2, trex - trsx)}px"
+              data-testid={`range-track-band-${track.track_id}`}
+              aria-hidden="true"
+            ></div>
+          {/if}
+          {#if track.kind === 'subtitle'}
+            {#each project.timeline.subtitles as sub (sub.subtitle_id)}
+              {@const sx = frameToX(sub.tl_range.start.num, pxPerSec, fps, scrollPx)}
+              {@const sw = Math.max(16, ((sub.tl_range.end.num - sub.tl_range.start.num) / fpsVal) * pxPerSec)}
+              <button
+                type="button"
+                class="clip-box subtitle-box"
+                style="left:{sx}px;width:{sw}px"
+                onpointerdown={(e) => e.stopPropagation()}
+                onclick={(e) => {
+                  onSelectSubtitle(sub.subtitle_id);
+                  onSeek(laneFrameFromClientX(e.clientX));
+                }}
+              >
+                {sub.text}
+              </button>
+            {/each}
+          {:else}
+            {#each visibleClipsForTrack(track.track_id) as clip (clip.clip_id)}
+              {@const cx = frameToX(clip.tl_range.start.num, pxPerSec, fps, scrollPx)}
+              {@const cw = Math.max(8, ((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * pxPerSec)}
+              {@const lock = clipLockStrength(clip)}
+              {@const rightAdj = adjacentRightClip(clip)}
+              {@const peaks = waveformPeaks[`${clip.clip_id}:${currentLod}`]}
+              {@const plan = stripPlan(cw)}
+              {@const geom = clipBoxGeometry(clip, cx, cw)}
+              {@const fadeState = fadeDisplayState(clip)}
+              {@const clipFrames = Math.max(1, clip.tl_range.end.num - clip.tl_range.start.num)}
+              {@const fadeInPct = Math.min(100, Math.max(0, ((fadeState.fadeInSeconds * fpsVal) / clipFrames) * 100))}
+              {@const fadeOutPct = Math.min(100, Math.max(0, ((fadeState.fadeOutSeconds * fpsVal) / clipFrames) * 100))}
+              <div
+                class="clip-box"
+                class:selected={selectedClipIds.includes(clip.clip_id)}
+                class:clip-disabled={clip.enabled === false}
+                class:hard-lock={lock === 'HARD_LOCK'}
+                class:ai-guard={lock === 'AI_GUARD'}
+                class:dragging={dragState !== null && (
+                  (dragState.mode === 'move' && dragState.clipIds.includes(clip.clip_id)) ||
+                  (dragState.mode === 'edge' && dragState.clipId === clip.clip_id) ||
+                  (dragState.mode === 'roll' && (dragState.leftClipId === clip.clip_id || dragState.rightClipId === clip.clip_id))
+                )}
+                style="left:{geom.leftPx}px;width:{geom.widthPx}px"
+                id={`tl-clip-${clip.clip_id}`}
+                role="button"
+                tabindex={keyboardClipId === clip.clip_id ? 0 : -1}
+                aria-label={clipAriaLabel(clip)}
+                aria-pressed={selectedClipIds.includes(clip.clip_id)}
+                data-clip-id={clip.clip_id}
+                data-enabled={clip.enabled !== false}
+                data-testid={`clip-body-${clip.clip_id}`}
+                style:transform={geom.transform}
+                onpointerdown={(e) => startMoveDrag(e, clip)}
+                onclick={(e) => handleClipClick(e, clip)}
+                oncontextmenu={(e) => openClipContextMenu(e, clip)}
+                onkeydown={(e) => handleClipKeydown(e, clip)}
+              >
+                <!-- Fade regions + corner fade handles -->
+                {#if fadeState.fadeInSeconds > 0}
+                  <div
+                    class="fade-region in"
+                    style="width:{fadeInPct}%"
+                    data-testid={`clip-fade-in-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeInSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                {#if fadeState.fadeOutSeconds > 0}
+                  <div
+                    class="fade-region out"
+                    style="width:{fadeOutPct}%"
+                    data-testid={`clip-fade-out-region-${clip.clip_id}`}
+                    data-fade-seconds={fadeState.fadeOutSeconds}
+                    aria-hidden="true"
+                  ></div>
+                {/if}
+                <div
+                  class="fade-handle left"
+                  class:active={fadeState.fadeInSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 인 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
+                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-in-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeInSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'in')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+                <div
+                  class="fade-handle right"
+                  class:active={fadeState.fadeOutSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
+                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-out-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeOutSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'out')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+
+                <!-- Left Trim Handle -->
+                <div
+                  class="edge-handle left"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'Start')}
+                ></div>
+
+                <div class="clip-label">
+                  <span class="clip-name">{clip.clip_id}</span>
+                  {#if clip.enabled === false}
+                    <span class="disabled-tag">OFF</span>
+                  {/if}
+                  {#if (clip.effects?.length ?? 0) > 0}
+                    <span class="fx-tag" data-testid={`clip-fx-badge-${clip.clip_id}`}>
+                      FX {(clip.effects ?? []).filter((l) => l.enabled !== false && l.bypass !== true).length}/{(clip.effects ?? []).length}
+                    </span>
+                  {/if}
+                  {#if isDetachedAudioClip(clip)}
+                    <span class="fx-tag audio-tag" data-testid={`clip-detached-audio-badge-${clip.clip_id}`}>분리 오디오</span>
+                  {:else if clip.audio_link.linked_audio_clip_id}
+                    <span class="fx-tag audio-tag" data-testid={`clip-audio-detached-badge-${clip.clip_id}`}>오디오 분리됨</span>
+                  {/if}
+                  {#if lock === 'HARD_LOCK'}
+                    <span class="lock-tag hard">🔒 하드</span>
+                  {:else if lock === 'AI_GUARD'}
+                    <span class="lock-tag ai">🛡 AI 보호</span>
+                  {/if}
+                </div>
+
+                {#if clipIsVisual(clip) && !plan.thumbnailsOmitted}
+                  <div
+                    class="filmstrip"
+                    data-testid="clip-filmstrip"
+                    data-thumb-count={plan.thumbCount}
+                    data-strip-mode={plan.mode}
+                    style="height:{plan.thumbHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (idx)}
+                      <span class="thumb-slot" style="width:{plan.thumbWidthPx}px">
+                        <img src={thumbUrl(frame)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" />
+                      </span>
+                    {/each}
+                  </div>
+                {/if}
+                {#if peaks && peaks.length > 0}
+                  <div
+                    class="wf-strip"
+                    data-testid="clip-waveform"
+                    data-bar-count={plan.waveformBarCount}
+                    style="height:{plan.waveformHeightPx}px"
+                    aria-hidden="true"
+                  >
+                    {#each resamplePeaks(peaks, plan.waveformBarCount) as [mn, mx], idx (idx)}
+                      {@const hPct = Math.min(100, Math.max(6, Math.round(((mx - mn) / 65536) * 100)))}
+                      <span class="wf-bar" style="height:{hPct}%"></span>
+                    {/each}
+                  </div>
+                {:else if clipHasAudio(clip) && !clipIsVisual(clip)}
+                  <div class="wf-strip wf-loading" style="height:{plan.waveformHeightPx}px" aria-hidden="true"></div>
+                {/if}
+
+                <!-- Right Trim Handle or Roll Seam -->
+                <div
+                  class="edge-handle right"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'End')}
+                ></div>
+                {#if rightAdj}
+                  <div
+                    class="roll-handle"
+                    title="롤 편집 드래그"
+                    onpointerdown={(e) => startRollDrag(e, clip, rightAdj)}
+                  ></div>
+                {/if}
+              </div>
+            {/each}
+
+            <!-- Read-only Lock Zones (HARD_LOCK / AI_GUARD) -->
+            {#each overlayModel.lockZones.filter((z) => z.trackIds.includes(track.track_id)) as lz (`${lz.lockId}:${lz.startFrame}`)}
+              {@const lx = frameToX(lz.startFrame, pxPerSec, fps, scrollPx)}
+              {@const lw = Math.max(4, ((lz.endFrame - lz.startFrame) / fpsVal) * pxPerSec)}
+              <div
+                class="tl-overlay-lock"
+                class:hard={lz.strength === 'HARD_LOCK'}
+                class:ai={lz.strength === 'AI_GUARD'}
+                style="left:{lx}px;width:{lw}px"
+                aria-hidden="true"
+                data-testid={`tl-lock-overlay-${lz.lockId}`}
+              >
+                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? '🔒 하드 잠금' : '🛡 AI 보호'}</span>
+              </div>
+            {/each}
+
+            <!-- Read-only Candidate Allowed Ranges, Bundles, Diffs, Splits, Predicted AI_GUARD -->
+            {#if overlayModel.active}
+              {#each overlayModel.allowedRanges.filter((ar) => ar.trackIds.includes(track.track_id)) as ar, idx (`ar:${idx}:${ar.startFrame}`)}
+                {@const ax = frameToX(ar.startFrame, pxPerSec, fps, scrollPx)}
+                {@const aw = Math.max(6, ((ar.endFrame - ar.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-allowed"
+                  style="left:{ax}px;width:{aw}px"
+                  aria-hidden="true"
+                  data-testid="tl-allowed-overlay"
+                >
+                  <span class="ov-tag">허용 [{ar.startFrame},{ar.endFrame})</span>
+                </div>
+              {/each}
+
+              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd (bnd.bundleId)}
+                {@const bx = frameToX(bnd.startFrame, pxPerSec, fps, scrollPx)}
+                {@const bw = Math.max(6, ((bnd.endFrame - bnd.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-bundle"
+                  class:selected={bnd.selected && !bnd.rejected}
+                  class:rejected={bnd.rejected}
+                  style="left:{bx}px;width:{bw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-bundle-overlay-${bnd.bundleId}`}
+                >
+                  <span class="ov-tag">{bnd.bundleId}</span>
+                </div>
+
+                {#each bnd.flashRanges as fr, fi (`fl:${bnd.bundleId}:${fi}`)}
+                  {@const fx = frameToX(fr.startFrame, pxPerSec, fps, scrollPx)}
+                  {@const fw = Math.max(4, ((fr.endFrame - fr.startFrame) / fpsVal) * pxPerSec)}
+                  <div
+                    class="tl-overlay-flash"
+                    style="left:{fx}px;width:{fw}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-tag">&lt;=3f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.splitFrames as sf (`sp:${bnd.bundleId}:${sf}`)}
+                  <div
+                    class="tl-overlay-split"
+                    style="left:{frameToX(sf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">✂ {sf}f</span>
+                  </div>
+                {/each}
+
+                {#each bnd.dependencyFrames as df (`dp:${bnd.bundleId}:${df}`)}
+                  <div
+                    class="tl-overlay-dep"
+                    style="left:{frameToX(df, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">🔗 {df}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.diffOverlays.filter((d) => d.trackId === track.track_id) as dop, di (`diff:${di}:${dop.startFrame}`)}
+                {@const dx = frameToX(dop.startFrame, pxPerSec, fps, scrollPx)}
+                {@const dw = Math.max(6, ((dop.endFrame - dop.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-diff"
+                  class:out-of-range={!dop.withinAllowed}
+                  style="left:{dx}px;width:{dw}px"
+                  aria-hidden="true"
+                  data-testid="tl-diff-overlay"
+                >
+                  <span class="ov-tag">DIFF {dop.opKind}</span>
+                </div>
+
+                {#each dop.boundariesAdded as af (`add:${di}:${af}`)}
+                  <div
+                    class="tl-overlay-cut-added"
+                    style="left:{frameToX(af, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag">+{af}f</span>
+                  </div>
+                {/each}
+
+                {#each dop.boundariesRemoved as rf (`rem:${di}:${rf}`)}
+                  <div
+                    class="tl-overlay-cut-removed"
+                    style="left:{frameToX(rf, pxPerSec, fps, scrollPx)}px"
+                    aria-hidden="true"
+                  >
+                    <span class="ov-cut-tag removed">✕{rf}f</span>
+                  </div>
+                {/each}
+              {/each}
+
+              {#each overlayModel.predictedAutoLocks.filter((al) => al.trackIds.includes(track.track_id)) as pal (`pal:${pal.lockId}`)}
+                {@const px = frameToX(pal.startFrame, pxPerSec, fps, scrollPx)}
+                {@const pw = Math.max(6, ((pal.endFrame - pal.startFrame) / fpsVal) * pxPerSec)}
+                <div
+                  class="tl-overlay-predicted-lock"
+                  style="left:{px}px;width:{pw}px"
+                  aria-hidden="true"
+                  data-testid={`tl-pred-lock-${pal.lockId}`}
+                >
+                  <span class="ov-tag">🛡 예고 {pal.strength}</span>
+                </div>
+              {/each}
+            {/if}
+          {/if}
+        </div>
+      </div>
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:1906:11
+Warn: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+        <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
+          <div
+            class="range-rail"
+            data-testid={`range-rail-${track.track_id}`}
+            title="드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)"
+            onpointerdown={(e) => startRangeDrag(e, track.track_id)}
+          ></div>
+          {#if effectiveRange}
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:1997:17
+Warn: Elements with the 'slider' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+                {/if}
+                <div
+                  class="fade-handle left"
+                  class:active={fadeState.fadeInSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 인 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
+                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-in-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeInSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'in')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+                <div
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:1997:17
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+                {/if}
+                <div
+                  class="fade-handle left"
+                  class:active={fadeState.fadeInSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 인 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
+                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-in-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeInSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'in')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+                <div
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:2011:17
+Warn: Elements with the 'slider' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+                ></div>
+                <div
+                  class="fade-handle right"
+                  class:active={fadeState.fadeOutSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
+                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-out-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeOutSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'out')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:2011:17
+Warn: Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+                ></div>
+                <div
+                  class="fade-handle right"
+                  class:active={fadeState.fadeOutSeconds > 0}
+                  role="slider"
+                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
+                  aria-valuemin="0"
+                  aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+                  aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
+                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  data-testid={`fade-handle-out-${clip.clip_id}`}
+                  data-fade-seconds={fadeState.fadeOutSeconds}
+                  onpointerdown={(e) => startFadeDrag(e, clip, 'out')}
+                  onclick={(e) => e.stopPropagation()}
+                ></div>
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:2027:17
+Warn: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+                <!-- Left Trim Handle -->
+                <div
+                  class="edge-handle left"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'Start')}
+                ></div>
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:2088:17
+Warn: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+                <!-- Right Trim Handle or Roll Seam -->
+                <div
+                  class="edge-handle right"
+                  onpointerdown={(e) => startEdgeDrag(e, clip, 'End')}
+                ></div>
+                {#if rightAdj}
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:2093:19
+Warn: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+                {#if rightAdj}
+                  <div
+                    class="roll-handle"
+                    title="롤 편집 드래그"
+                    onpointerdown={(e) => startRollDrag(e, clip, rightAdj)}
+                  ></div>
+                {/if}
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/TimelineDom.svelte:2315:5
+Warn: Elements with the 'menu' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+  {#if clipContextMenu}
+    <div
+      class="tl-context-menu"
+      role="menu"
+      data-testid="timeline-context-menu"
+      style="left:{clipContextMenu.x}px;top:{clipContextMenu.y}px"
+      onclick={(e) => e.stopPropagation()}
+      onkeydown={(e) => e.stopPropagation()}
+    >
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-toggle-enabled-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          if (ids.length === 0) return;
+          const targets = project.timeline.clips.filter((c) => ids.includes(c.clip_id));
+          const nextEnabled = !targets.every((c) => c.enabled !== false);
+          onCommand({ SetClipEnabled: { clip_ids: ids, enabled: nextEnabled } });
+        }}
+      >
+        선택 클립 비활성화/활성화
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-detach-audio-menu-item"
+        disabled={detachAudioTargets(clipContextMenu.clipIds).length === 0}
+        onclick={() => {
+          const ids = detachAudioTargets(clipContextMenu?.clipIds ?? []);
+          clipContextMenu = null;
+          if (ids.length === 0) return;
+          onDetachAudio?.(ids);
+        }}
+      >
+        오디오 분리 (Alt+A)
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-reattach-audio-menu-item"
+        disabled={reattachAudioTargets(clipContextMenu.clipIds).length === 0}
+        onclick={() => {
+          const ids = reattachAudioTargets(clipContextMenu?.clipIds ?? []);
+          clipContextMenu = null;
+          if (ids.length === 0) return;
+          onReattachAudio?.(ids);
+        }}
+      >
+        오디오 다시 연결 (Alt+Shift+A)
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-sound-align-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          onSoundAlign?.(ids);
+        }}
+      >
+        사운드 위치 정렬
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-replace-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          onReplaceSelected?.(ids);
+        }}
+      >
+        선택 클립 교체 (동일길이)
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-duplicate-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          onDuplicateSelected?.(ids);
+        }}
+      >
+        선택 클립 복제 (Cmd+D)
+      </button>
+    </div>
+  {/if}
+
+/Users/gudossi/cb-work/monta-clip-fade-handles/repo/src/components/editor/ViewerPanel.svelte:82:18
+Warn: This reference only captures the initial value of `hostOsProp`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+
+  const hostOs = hostOsProp ?? detectHostOs();
+
+====================================
+svelte-check found 0 errors and 14 warnings in 3 files

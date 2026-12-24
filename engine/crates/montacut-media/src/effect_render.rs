@@ -9,6 +9,7 @@
 //! inserted into each video segment chain and the output stage/encode args
 //! are appended to the final graph.
 
+use crate::fade::{fade_frame_count, fade_layer_params, FadeCurve};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -205,6 +206,15 @@ pub struct EffectRecipeInput {
     /// Ordered non-destructive effect stack. Empty for legacy recipe JSON.
     #[serde(default)]
     pub effect_stack: Vec<EffectLayerInput>,
+    /// Clip timeline duration in project frames (filled by the server from
+    /// the project clip; needed for video fade-out placement).
+    #[serde(default)]
+    pub clip_frames: Option<i64>,
+    /// Project sequence fps numerator/denominator for video fade frame math.
+    #[serde(default)]
+    pub fps_num: Option<u32>,
+    #[serde(default)]
+    pub fps_den: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -470,7 +480,7 @@ pub fn base_recipe_filters(r: &EffectRecipeInput) -> Vec<String> {
     plan
 }
 
-fn stack_video_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
+fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: f64) -> Vec<String> {
     if layer_kind_is_audio(layer) || !layer_active(layer) {
         return Vec::new();
     }
@@ -543,6 +553,52 @@ fn stack_video_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
         "vignette" => {
             let angle = clamp(param_f64(p, &["angle", "strength"], 0.5), 0.0, 1.5);
             vec![format!("vignette=angle={}", f3(angle))]
+        }
+        "fade" => {
+            if clip_frames == 0 || fps <= 0.0 {
+                return Vec::new();
+            }
+            let (in_sec, out_sec, curve) = fade_layer_params(p);
+            let in_frames = fade_frame_count(in_sec, fps, clip_frames);
+            let out_frames = fade_frame_count(out_sec, fps, clip_frames);
+            if in_frames == 0 && out_frames == 0 {
+                return Vec::new();
+            }
+            match curve {
+                FadeCurve::Linear => {
+                    let mut out = Vec::new();
+                    if in_frames > 0 {
+                        out.push(format!(
+                            "fade=t=in:start_frame=0:nb_frames={in_frames}:color=black"
+                        ));
+                    }
+                    if out_frames > 0 {
+                        let start = clip_frames.saturating_sub(out_frames);
+                        out.push(format!(
+                            "fade=t=out:start_frame={start}:nb_frames={out_frames}:color=black"
+                        ));
+                    }
+                    out
+                }
+                FadeCurve::Smooth => {
+                    let mut factor = String::from("1");
+                    if in_frames > 0 {
+                        factor.push_str(&format!(
+                            "*if(lt(N,{in_frames}),sin(PI/2*N/{in_frames}),1)"
+                        ));
+                    }
+                    if out_frames > 0 {
+                        let start = clip_frames.saturating_sub(out_frames);
+                        factor.push_str(&format!(
+                            "*if(gte(N,{start}),sin(PI/2*({clip_frames}-N)/{out_frames}),1)"
+                        ));
+                    }
+                    let lum = format!("16+(lum(X,Y)-16)*{factor}");
+                    let cb = format!("128+(cb(X,Y)-128)*{factor}");
+                    let cr = format!("128+(cr(X,Y)-128)*{factor}");
+                    vec![format!("geq=lum='{lum}':cb='{cb}':cr='{cr}'")]
+                }
+            }
         }
         "overlay" => Vec::new(),
         // sticker/text render as PNG overlays in build_effect_render_plan
@@ -668,15 +724,8 @@ fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
         }
         "fade" => {
             let mut out = Vec::new();
-            let in_sec = param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0).max(0.0);
-            let out_sec = param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0).max(0.0);
-            let curve = if param_str(p, &["curve", "fadeCurve", "fade_curve"], "linear")
-                .eq_ignore_ascii_case("smooth")
-            {
-                "qsin"
-            } else {
-                "tri"
-            };
+            let (in_sec, out_sec, curve) = fade_layer_params(p);
+            let curve = curve.as_ffmpeg_afade();
             if in_sec > 0.0 {
                 out.push(format!("afade=t=in:st=0:d={}:curve={}", f3(in_sec), curve));
             }
@@ -811,8 +860,13 @@ fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
 /// Deterministic ffmpeg filter list for one clip recipe + effect stack.
 pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
     let mut plan = base_recipe_filters(r);
+    let clip_frames = r.clip_frames.unwrap_or(0).max(0) as usize;
+    let fps = match (r.fps_num, r.fps_den) {
+        (Some(num), Some(den)) if num > 0 && den > 0 => num as f64 / den as f64,
+        _ => 0.0,
+    };
     for layer in &r.effect_stack {
-        plan.extend(stack_video_layer_filters(layer));
+        plan.extend(stack_video_layer_filters(layer, clip_frames, fps));
     }
     plan
 }
@@ -992,17 +1046,30 @@ pub fn build_project_effect_render_plan(project: &montacut_ir::model::Project) -
         .clips
         .iter()
         .filter(|c| !c.effects.is_empty())
-        .map(|c| EffectRecipeInput {
-            clip_id: c.clip_id.clone(),
-            color: ColorGradeInput::default(),
-            preset: String::new(),
-            preset_strength: 0.0,
-            style: String::new(),
-            style_strength: 0.0,
-            chroma: ChromaInput::default(),
-            sticker: StickerInput::default(),
-            text_overlay: TextOverlayInput::default(),
-            effect_stack: c.effects.iter().map(project_layer_to_input).collect(),
+        .map(|c| {
+            let seq = &project.timeline.sequence;
+            let clip_frames = match (
+                c.tl_range.start.frame_index_rounded(seq.fps.num, seq.fps.den),
+                c.tl_range.end.frame_index_rounded(seq.fps.num, seq.fps.den),
+            ) {
+                (Ok(start), Ok(end)) => Some((end - start).max(0)),
+                _ => None,
+            };
+            EffectRecipeInput {
+                clip_id: c.clip_id.clone(),
+                color: ColorGradeInput::default(),
+                preset: String::new(),
+                preset_strength: 0.0,
+                style: String::new(),
+                style_strength: 0.0,
+                chroma: ChromaInput::default(),
+                sticker: StickerInput::default(),
+                text_overlay: TextOverlayInput::default(),
+                effect_stack: c.effects.iter().map(project_layer_to_input).collect(),
+                clip_frames,
+                fps_num: Some(seq.fps.num),
+                fps_den: Some(seq.fps.den),
+            }
         })
         .collect();
     if recipes.is_empty() {
@@ -1157,6 +1224,44 @@ mod tests {
         assert!(audio.contains("aecho=1.0:1.0:180.000:0.350"), "{audio}");
         assert!(audio.contains("asetrate=48000*"), "{audio}");
         assert!(audio.contains("atempo="), "{audio}");
+    }
+
+    #[test]
+    fn video_fade_layer_uses_shared_frame_math_for_linear_and_smooth() {
+        let mut r: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "clipFrames": 60,
+            "fpsNum": 30,
+            "fpsDen": 1,
+            "effectStack": [
+                {"id": "fx-fade-video", "kind": "video", "type": "fade",
+                 "params": {"fadeInSeconds": "0.5", "fadeOutSeconds": "0.25", "curve": "linear"}}
+            ]
+        }))
+        .unwrap();
+        r.clip_id = "c1".into();
+        let plan = build_effect_render_plan(&settings(), &[r]).unwrap();
+        let video = plan.clip_filters[0].filters.join(",");
+        assert!(video.contains("fade=t=in:start_frame=0:nb_frames=15:color=black"), "{video}");
+        assert!(video.contains("fade=t=out:start_frame=52:nb_frames=8:color=black"), "{video}");
+
+        let mut smooth: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "clipFrames": 60,
+            "fpsNum": 30,
+            "fpsDen": 1,
+            "effectStack": [
+                {"id": "fx-fade-video", "kind": "video", "type": "fade",
+                 "params": {"fadeInSeconds": "0.5", "fadeOutSeconds": "0.25", "curve": "smooth"}}
+            ]
+        }))
+        .unwrap();
+        smooth.clip_id = "c1".into();
+        let plan = build_effect_render_plan(&settings(), &[smooth]).unwrap();
+        let video = plan.clip_filters[0].filters.join(",");
+        assert!(video.contains("geq=lum='16+(lum(X,Y)-16)*1*if(lt(N,15),sin(PI/2*N/15),1)*if(gte(N,52),sin(PI/2*(60-N)/8),1)'"), "{video}");
+        assert!(video.contains(":cb='128+(cb(X,Y)-128)*1*if(lt(N,15)"), "{video}");
+        assert!(video.contains(":cr='128+(cr(X,Y)-128)*1*if(lt(N,15)"), "{video}");
     }
 
     #[test]

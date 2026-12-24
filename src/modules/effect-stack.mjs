@@ -13,6 +13,7 @@ export const EFFECT_STACK_VERSION = 1;
 export const EFFECT_KINDS = Object.freeze({ VIDEO: 'video', AUDIO: 'audio' });
 
 export const VIDEO_EFFECT_TYPES = Object.freeze([
+  'fade',
   'color',
   'style',
   'chromaKey',
@@ -349,12 +350,40 @@ function styleFilters(style, strength) {
   }
 }
 
-export function effectStackVideoFilters(stack) {
+export function effectStackVideoFilters(stack, context = {}) {
   const out = [];
   for (const layer of effectiveEffectLayers(stack)) {
     if (layer.kind !== EFFECT_KINDS.VIDEO) continue;
     const p = layer.params;
     switch (layer.type) {
+      case 'fade': {
+        const inSec = Math.max(0, num(p.fadeInSeconds ?? p.fade_in_seconds ?? p.fadeIn, 0));
+        const outSec = Math.max(0, num(p.fadeOutSeconds ?? p.fade_out_seconds ?? p.fadeOut, 0));
+        const curve = String(p.curve ?? p.fadeCurve ?? p.fade_curve ?? 'linear').toLowerCase() === 'smooth' ? 'smooth' : 'linear';
+        const clipFrames = Math.max(0, Math.round(num(context.clipFrames, 0)));
+        const fps = num(context.fps, 0);
+        if (clipFrames > 0 && fps > 0) {
+          const inFrames = Math.min(clipFrames, Math.max(0, Math.round(inSec * fps)));
+          const outFrames = Math.min(clipFrames, Math.max(0, Math.round(outSec * fps)));
+          if (inFrames === 0 && outFrames === 0) break;
+          if (curve === 'linear') {
+            if (inFrames > 0) out.push(`fade=t=in:start_frame=0:nb_frames=${inFrames}:color=black`);
+            if (outFrames > 0) out.push(`fade=t=out:start_frame=${Math.max(0, clipFrames - outFrames)}:nb_frames=${outFrames}:color=black`);
+          } else {
+            let factor = '1';
+            if (inFrames > 0) factor += `*if(lt(N,${inFrames}),sin(PI/2*N/${inFrames}),1)`;
+            if (outFrames > 0) factor += `*if(gte(N,${Math.max(0, clipFrames - outFrames)}),sin(PI/2*(${clipFrames}-N)/${outFrames}),1)`;
+            const lum = `16+(lum(X,Y)-16)*${factor}`;
+            const cb = `128+(cb(X,Y)-128)*${factor}`;
+            const cr = `128+(cr(X,Y)-128)*${factor}`;
+            out.push(`geq=lum='${lum}':cb='${cb}':cr='${cr}'`);
+          }
+        } else {
+          if (inSec > 0) out.push(`fade=t=in:st=0:d=${f3(inSec)}:color=black`);
+          if (outSec > 0) out.push(`fade=t=out:st=0:d=${f3(outSec)}:color=black`);
+        }
+        break;
+      }
       case 'color': out.push(...colorFilters(p)); break;
       case 'brightness': out.push(...colorFilters({ brightness: num(p.value ?? p.brightness) })); break;
       case 'contrast': out.push(...colorFilters({ contrast: num(p.value ?? p.contrast) })); break;
@@ -477,7 +506,7 @@ export function effectStackAudioFilters(stack) {
       case 'fade': {
         const inSec = Math.max(0, num(p.fadeInSeconds ?? p.fade_in_seconds ?? p.fadeIn, 0));
         const outSec = Math.max(0, num(p.fadeOutSeconds ?? p.fade_out_seconds ?? p.fadeOut, 0));
-        const curve = String(p.curve ?? p.fadeCurve ?? 'linear').toLowerCase() === 'smooth' ? 'qsin' : 'tri';
+        const curve = String(p.curve ?? p.fadeCurve ?? p.fade_curve ?? 'linear').toLowerCase() === 'smooth' ? 'qsin' : 'tri';
         if (inSec > 0) out.push(`afade=t=in:st=0:d=${f3(inSec)}:curve=${curve}`);
         if (outSec > 0) out.push('areverse', `afade=t=in:st=0:d=${f3(outSec)}:curve=${curve}`, 'areverse');
         break;

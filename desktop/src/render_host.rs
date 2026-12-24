@@ -9,6 +9,7 @@ use montacut_media::MediaError;
 use montacut_media::path_escape::resolve_tool_bin;
 use montacut_media::probe::hash_file_streaming;
 use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
+use montacut_media::fade::{fade_audio_gain, fade_layer_params};
 use montacut_media::effect_render::{
     ChromaInput, ColorGradeInput, EffectLayerInput, EffectRecipeInput, ExportSettingsInput,
     StickerInput, TextOverlayInput, build_effect_render_plan,
@@ -811,34 +812,21 @@ fn apply_audio_effect_layers(
                 }
             }
             "fade" => {
-                let in_sec = audio_layer_param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0).max(0.0);
-                let out_sec = audio_layer_param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0).max(0.0);
-                let smooth = ["curve", "fadeCurve", "fade_curve"]
-                    .iter()
-                    .find_map(|k| p.get(*k).and_then(|v| v.as_str()))
-                    .is_some_and(|s| s.eq_ignore_ascii_case("smooth"));
-                let curve = |x: f32| -> f32 {
-                    if smooth {
-                        (x * std::f32::consts::FRAC_PI_2).sin()
-                    } else {
-                        x
-                    }
-                };
-                let in_frames = (in_sec * sr_f).round().max(0.0) as usize;
-                let out_frames = (out_sec * sr_f).round().max(0.0) as usize;
-                if in_frames > 0 {
-                    for i in 0..frames.min(in_frames) {
-                        let g = curve(i as f32 / in_frames as f32);
-                        buf[i * 2] *= g;
-                        buf[i * 2 + 1] *= g;
-                    }
-                }
-                if out_frames > 0 {
-                    for i in 0..frames.min(out_frames) {
-                        let idx = frames - 1 - i;
-                        let g = curve(i as f32 / out_frames as f32);
-                        buf[idx * 2] *= g;
-                        buf[idx * 2 + 1] *= g;
+                let (in_sec, out_sec, curve) = fade_layer_params(p);
+                if in_sec > 0.0 || out_sec > 0.0 {
+                    for i in 0..frames {
+                        let g = fade_audio_gain(
+                            curve,
+                            i,
+                            frames,
+                            sr_f,
+                            in_sec,
+                            out_sec,
+                        ) as f32;
+                        if (g - 1.0).abs() > 1e-9 {
+                            buf[i * 2] *= g;
+                            buf[i * 2 + 1] *= g;
+                        }
                     }
                 }
             }
@@ -1738,6 +1726,9 @@ fn default_recipe_for_clip(clip_id: &str, stack: Vec<EffectLayerInput>) -> Effec
         sticker: StickerInput::default(),
         text_overlay: TextOverlayInput::default(),
         effect_stack: stack,
+        clip_frames: None,
+        fps_num: None,
+        fps_den: None,
     }
 }
 
@@ -1768,6 +1759,27 @@ fn recipes_with_project_effects(
         } else {
             recipes.push(default_recipe_for_clip(&clip.clip_id, stack));
         }
+    }
+    // Attach project clip frame/fps context so video fade-out placement and
+    // frame rounding use the exact same project timeline grid as preview.
+    let seq = &project.timeline.sequence;
+    for recipe in &mut recipes {
+        let Some(clip) = project
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == recipe.clip_id)
+        else {
+            continue;
+        };
+        if let (Ok(start), Ok(end)) = (
+            clip.tl_range.start.frame_index_rounded(seq.fps.num, seq.fps.den),
+            clip.tl_range.end.frame_index_rounded(seq.fps.num, seq.fps.den),
+        ) {
+            recipe.clip_frames = Some((end - start).max(0));
+        }
+        recipe.fps_num = Some(seq.fps.num);
+        recipe.fps_den = Some(seq.fps.den);
     }
     recipes
 }
