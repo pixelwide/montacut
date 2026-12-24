@@ -4,12 +4,14 @@ import {
   buildAssetPreviewMeta,
   buildAssetPreviewUrl,
   buildAssetThumbnailUrl,
+  buildMediaCardSummary,
   canHoverPreview,
   fallbackAssetDurationLabel,
   formatPreviewAudioLabel,
   formatPreviewDuration,
   formatPreviewFps,
   formatPreviewResolution,
+  mediaFilenameLabel,
   pauseOtherMediaPreviews,
 } from './mediaPreview';
 import type { AssetPreviewInfo, JsonMediaAsset } from './types';
@@ -64,6 +66,68 @@ describe('mediaPreview helpers', () => {
     expect(buildAssetThumbnailUrl('ast_video', 'abc123')).toBe(
       '/api/media/thumbnail?asset_id=ast_video&v=abc123'
     );
+  });
+
+  it('keeps media cards to filename + duration and pushes the rest into a tooltip', () => {
+    const summary = buildMediaCardSummary(
+      { asset_id: 'ast_video', rel_path: 'clips/part-167/모라 가창3.mp4' },
+      baseInfo(),
+      '0:00'
+    );
+    expect(summary.filename).toBe('모라 가창3.mp4');
+    expect(summary.duration).toBe('2:05');
+    expect(summary.detailTitle).toContain('1920×1080');
+    expect(summary.detailTitle).toContain('24fps');
+    expect(summary.detailTitle).toContain('clips/part-167/모라 가창3.mp4');
+    // Without preview info the fallback duration label is used and no detail leaks.
+    const pending = buildMediaCardSummary({ asset_id: 'ast_x', rel_path: '' }, undefined, '1:30');
+    expect(pending.filename).toBe('ast_x');
+    expect(pending.duration).toBe('1:30');
+    expect(pending.detailTitle).toBe('');
+  });
+
+  it('keeps the card surface to filename + duration only (no resolution/audio/fps leaks)', () => {
+    const summary = buildMediaCardSummary(
+      { asset_id: 'ast_video', rel_path: 'clips/part-167/모라 가창3.mp4' },
+      baseInfo(),
+      '0:00'
+    );
+    // Only two visible fields exist; the detailed metadata must not be a visible label.
+    expect(Object.keys(summary).sort()).toEqual(['detailTitle', 'duration', 'filename']);
+    expect(summary.filename).toBe('모라 가창3.mp4');
+    expect(summary.duration).toBe('2:05');
+    expect(summary.filename).not.toContain('1920');
+    expect(summary.duration).not.toContain('fps');
+    expect(summary.detailTitle).toContain('오디오 있음');
+    expect(summary.detailTitle).toContain('2:05');
+    // Audio assets get no fps segment in the tooltip, but still keep the duration/resolution.
+    const audio = buildMediaCardSummary(
+      { asset_id: 'ast_audio', rel_path: 'audio/가창 테이크.wav' },
+      baseInfo({ media_kind: 'audio', width: null, height: null, fps_num: 0, fps_den: 0 }),
+      '0:00'
+    );
+    expect(audio.filename).toBe('가창 테이크.wav');
+    expect(audio.detailTitle).toContain('48.0kHz 스테레오');
+    expect(audio.detailTitle).not.toContain('fps');
+    // A zero/invalid duration from the API collapses to a safe label instead of "NaN".
+    expect(
+      buildMediaCardSummary({ asset_id: 'ast_video', rel_path: 'a.mp4' }, baseInfo({ duration_seconds: 0 }), '0:30')
+        .duration
+    ).toBe('0:00');
+    expect(
+      buildMediaCardSummary(
+        { asset_id: 'ast_video', rel_path: 'a.mp4' },
+        baseInfo({ duration_seconds: Number.NaN }),
+        '0:30'
+      ).duration
+    ).toBe('0:00');
+  });
+
+  it('derives the media card filename from the basename and falls back to the asset id', () => {
+    expect(mediaFilenameLabel({ asset_id: 'ast_a', rel_path: 'clips\\part-167\\가창3.mp4' })).toBe('가창3.mp4');
+    expect(mediaFilenameLabel({ asset_id: 'ast_b', rel_path: '/clips//take 2.wav' })).toBe('take 2.wav');
+    expect(mediaFilenameLabel({ asset_id: 'ast_c', rel_path: '' })).toBe('ast_c');
+    expect(mediaFilenameLabel({ asset_id: 'ast_d', rel_path: '  ' })).toBe('ast_d');
   });
 
   it('keys preview caches by asset id, content hash and rel path', () => {

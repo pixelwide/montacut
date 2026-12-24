@@ -101,3 +101,44 @@ export function pauseOtherMediaPreviews(
     if (el !== current && !el.paused) el.pause();
   });
 }
+
+export interface MediaCardSummary {
+  /** File name (basename of rel_path) — the only persistent label on a media card. */
+  filename: string;
+  /** Duration label, already formatted (mm:ss / h:mm:ss). */
+  duration: string;
+  /** Full detail string (resolution, codec-ish meta, fps, audio, path) shown only on hover tooltip. */
+  detailTitle: string;
+}
+
+/** Basename of an asset relative path; falls back to the asset id when no path is known. */
+export function mediaFilenameLabel(asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>): string {
+  const clean = (asset.rel_path ?? '').replace(/\\/g, '/');
+  const base = clean.split('/').filter(Boolean).pop()?.trim() ?? '';
+  return base || asset.asset_id;
+}
+
+/**
+ * Compact media-card labels: filename + duration stay visible, everything else
+ * (resolution/fps/audio/path) is demoted to a single hover tooltip string so the
+ * left-top media area shows thumbnails and video only.
+ */
+export function buildMediaCardSummary(
+  asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>,
+  info: AssetPreviewInfo | undefined,
+  durationLabel: string
+): MediaCardSummary {
+  const filename = mediaFilenameLabel(asset);
+  const duration = info ? formatPreviewDuration(info.duration_seconds) : durationLabel;
+  const detail = info
+    ? [
+        formatPreviewDuration(info.duration_seconds),
+        formatPreviewResolution(info),
+        formatPreviewFps(info),
+        formatPreviewAudioLabel(info),
+        (asset.rel_path ?? '').trim(),
+      ]
+    : [];
+  const detailTitle = detail.filter(Boolean).join(' · ');
+  return { filename, duration, detailTitle };
+}
