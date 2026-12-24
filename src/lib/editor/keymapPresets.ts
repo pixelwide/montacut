@@ -33,6 +33,8 @@ export type ActionId =
   | 'ACT-30'
   | 'ACT-31'
   | 'ACT-32'
+  | 'ACT-33'
+  | 'ACT-34'
   | 'AUX-ESC'
   | 'AUX-STEP5L'
   | 'AUX-STEP5R'
@@ -91,6 +93,8 @@ export const ACTION_CATALOG: ActionMeta[] = [
   { id: 'ACT-30', group: 'M', labelKo: '다음 마커 이동', labelEn: 'Jump to Next Marker', coreCommandLabel: 'JumpNextMarker' },
   { id: 'ACT-31', group: 'E', labelKo: '선택 클립 비활성화/활성화', labelEn: 'Toggle Clip Enabled', coreCommandLabel: 'SetClipEnabled' },
   { id: 'ACT-32', group: 'E', labelKo: '선택 클립 복제', labelEn: 'Duplicate Selected Clips', coreCommandLabel: 'DuplicateClips' },
+  { id: 'ACT-33', group: 'E', labelKo: '오디오 분리', labelEn: 'Detach Audio', coreCommandLabel: 'DetachAudio' },
+  { id: 'ACT-34', group: 'E', labelKo: '오디오 다시 연결', labelEn: 'Reattach Audio', coreCommandLabel: 'ReattachAudio' },
   { id: 'AUX-ESC', group: 'AUX', labelKo: '드래그 취소 / 모달 닫기', labelEn: 'Cancel Drag / Close Modal', coreCommandLabel: 'CancelDraft / CloseModal' },
   { id: 'AUX-STEP5L', group: 'AUX', labelKo: '이전 5프레임', labelEn: 'Previous 5 Frames', coreCommandLabel: 'Transport(StepFrames(-5))' },
   { id: 'AUX-STEP5R', group: 'AUX', labelKo: '다음 5프레임', labelEn: 'Next 5 Frames', coreCommandLabel: 'Transport(StepFrames(+5))' },
@@ -139,6 +143,8 @@ const SHARED_CORE: Record<
   | 'ACT-30'
   | 'ACT-31'
   | 'ACT-32'
+  | 'ACT-33'
+  | 'ACT-34'
   | 'AUX-ESC'
   | 'AUX-STEP5L'
   | 'AUX-STEP5R'
@@ -173,6 +179,8 @@ const SHARED_CORE: Record<
   'ACT-30': k('KeyM'),
   'ACT-31': k('KeyV'),
   'ACT-32': k('KeyD', { mod: true }),
+  'ACT-33': k('KeyA', { alt: true }),
+  'ACT-34': k('KeyA', { alt: true, shift: true }),
   'AUX-ESC': k('Escape'),
   'AUX-STEP5L': k('ArrowLeft', { shift: true }),
   'AUX-STEP5R': k('ArrowRight', { shift: true }),

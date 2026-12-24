@@ -7,10 +7,10 @@ use crate::impact::{
     frames_t, to_frame,
 };
 use crate::lock::{LockEngine, LockEvalDecision};
-use montacut_ir::framemap::is_video_kind;
+use montacut_ir::framemap::{is_audio_kind, is_video_kind};
 use montacut_ir::model::{
     AssetStatus, AudioLink, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope,
-    EffectApplyMode, EffectLayer, Id, LockCode, LockEntry, LockStrength, MediaKind,
+    EffectApplyMode, EffectKind, EffectLayer, Id, LockCode, LockEntry, LockStrength, MediaKind,
     PoolStatus, Project, ProtectedEntry, SyncParent, Track, TrackKind, Transform, Transition,
     TransitionKind, VerifiedBy,
 };
@@ -306,6 +306,44 @@ fn resolve_effect_targets(after: &Project, target_clip_ids: &[Id]) -> Option<Vec
         }
     }
     Some(positions)
+}
+
+fn clip_ranges_overlap(a: &TimeRange, b: &TimeRange) -> bool {
+    a.start
+        .cmp_time(&b.end)
+        .map(|o| o == Ordering::Less)
+        .unwrap_or(false)
+        && b.start
+            .cmp_time(&a.end)
+            .map(|o| o == Ordering::Less)
+            .unwrap_or(false)
+}
+
+fn clear_dangling_audio_links(project: &mut Project) {
+    let ids: BTreeSet<Id> = project
+        .timeline
+        .clips
+        .iter()
+        .map(|c| c.clip_id.clone())
+        .collect();
+    for clip in &mut project.timeline.clips {
+        if let Some(link) = &clip.audio_link.linked_audio_clip_id
+            && !ids.contains(link)
+        {
+            clip.audio_link.linked_audio_clip_id = None;
+        }
+    }
+}
+
+fn unique_clip_ids(ids: &[Id]) -> Vec<Id> {
+    let mut seen = BTreeSet::new();
+    let mut out = Vec::new();
+    for id in ids {
+        if seen.insert(id.clone()) {
+            out.push(id.clone());
+        }
+    }
+    out
 }
 
 pub fn execute_manual_on_clone(
@@ -2316,6 +2354,7 @@ pub fn execute_manual_on_clone(
                 .timeline
                 .clips
                 .retain(|c| !target_set.contains(c.clip_id.as_str()));
+            clear_dangling_audio_links(&mut after);
             if *ripple {
                 for c in &mut after.timeline.clips {
                     let mut shift = frames_t(0, fps);
@@ -2350,6 +2389,7 @@ pub fn execute_manual_on_clone(
                 ));
             };
             let removed = after.timeline.clips.remove(pos);
+            clear_dangling_audio_links(&mut after);
             let trk_magnetic = after
                 .timeline
                 .tracks
@@ -3356,6 +3396,313 @@ pub fn execute_manual_on_clone(
                 ));
             };
             after.timeline.subtitles.remove(pos);
+        }
+        ManualCommand::DetachAudio {
+            clip_ids,
+            target_track_id,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let ids = unique_clip_ids(clip_ids);
+            if ids.is_empty() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            if let Some(tid) = target_track_id {
+                let ok = after.timeline.tracks.iter().any(|t| {
+                    t.track_id == *tid && is_audio_kind(t.kind)
+                });
+                if !ok {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        None,
+                        None,
+                        None,
+                    ));
+                }
+            }
+            for id in &ids {
+                let Some(clip) = after
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == *id)
+                    .cloned()
+                else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                let Some(track) = after
+                    .timeline
+                    .tracks
+                    .iter()
+                    .find(|t| t.track_id == clip.track_id)
+                    .cloned()
+                else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                let Some(asset) = after
+                    .assets
+                    .iter()
+                    .find(|a| a.asset_id == clip.asset_id)
+                    .cloned()
+                else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                if !is_video_kind(track.kind)
+                    || asset.media_kind != MediaKind::Video
+                    || !asset.embedded_audio_present
+                    || clip.audio_link.linked_audio_clip_id.is_some()
+                {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(clip.tl_range.start),
+                        Some(id.clone()),
+                        None,
+                    ));
+                }
+            }
+            let mut used_clip_ids: BTreeSet<Id> = after
+                .timeline
+                .clips
+                .iter()
+                .map(|c| c.clip_id.clone())
+                .collect();
+            for id in &ids {
+                let Some(pos) = after.timeline.clips.iter().position(|c| c.clip_id == *id)
+                else {
+                    continue;
+                };
+                let orig = after.timeline.clips[pos].clone();
+                let mut candidate_tracks: Vec<(u32, Id)> = after
+                    .timeline
+                    .tracks
+                    .iter()
+                    .filter(|t| is_audio_kind(t.kind))
+                    .map(|t| (t.order, t.track_id.clone()))
+                    .collect();
+                candidate_tracks.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+                let mut ordered: Vec<Id> = Vec::with_capacity(candidate_tracks.len());
+                if let Some(target) = target_track_id {
+                    ordered.push(target.clone());
+                }
+                for (_, tid) in candidate_tracks {
+                    if !ordered.contains(&tid) {
+                        ordered.push(tid);
+                    }
+                }
+                let mut chosen: Option<Id> = None;
+                for tid in ordered {
+                    let occupied = after.timeline.clips.iter().any(|c| {
+                        c.track_id == tid && clip_ranges_overlap(&c.tl_range, &orig.tl_range)
+                    });
+                    if !occupied {
+                        chosen = Some(tid);
+                        break;
+                    }
+                }
+                let chosen_track = match chosen {
+                    Some(t) => t,
+                    None => {
+                        let mut n = 1u32;
+                        let track_id = loop {
+                            let cand = format!("trk_audio_detach_{n}");
+                            if !after
+                                .timeline
+                                .tracks
+                                .iter()
+                                .any(|t| t.track_id == cand)
+                            {
+                                break cand;
+                            }
+                            n += 1;
+                        };
+                        let order = after
+                            .timeline
+                            .tracks
+                            .iter()
+                            .map(|t| t.order)
+                            .max()
+                            .unwrap_or(0)
+                            + 1;
+                        after.timeline.tracks.push(Track {
+                            track_id: track_id.clone(),
+                            kind: TrackKind::AudioBgm,
+                            order,
+                            magnetic_mode: false,
+                            muted: false,
+                            solo: false,
+                            export_enabled: true,
+                        });
+                        track_id
+                    }
+                };
+                let base = format!("clp_audio_{}", orig.clip_id);
+                let mut new_id = base.clone();
+                let mut n = 2u32;
+                while used_clip_ids.contains(&new_id) {
+                    new_id = format!("{base}_{n}");
+                    n += 1;
+                }
+                used_clip_ids.insert(new_id.clone());
+                let mut audio = orig.clone();
+                audio.clip_id = new_id.clone();
+                audio.track_id = chosen_track;
+                audio.transform = Transform::identity();
+                audio.audio_link = AudioLink {
+                    linked_audio_clip_id: Some(orig.clip_id.clone()),
+                    gain_milli_db: orig.audio_link.gain_milli_db,
+                    muted: false,
+                    l_cut_offset: frames_t(0, fps),
+                    audio_tail_range: None,
+                };
+                audio.sync_parent = SyncParent {
+                    parent_clip_id: None,
+                    offset: frames_t(0, fps),
+                };
+                audio.origin = ClipOrigin {
+                    created_by: CreatedBy::Human,
+                    created_at_rev: new_rev,
+                    split_from_clip_id: Some(orig.clip_id.clone()),
+                };
+                audio.effects = orig
+                    .effects
+                    .iter()
+                    .filter(|l| l.kind == EffectKind::Audio)
+                    .cloned()
+                    .collect();
+                after.timeline.clips[pos].audio_link.muted = true;
+                after.timeline.clips[pos].audio_link.linked_audio_clip_id = Some(new_id);
+                after.timeline.clips.push(audio);
+            }
+        }
+        ManualCommand::ReattachAudio { clip_ids } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let ids = unique_clip_ids(clip_ids);
+            if ids.is_empty() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let mut pairs: Vec<(Id, Id)> = Vec::new();
+            for id in &ids {
+                let Some(clip) = before
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == *id)
+                    .cloned()
+                else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                let Some(link) = clip.audio_link.linked_audio_clip_id.clone() else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(clip.tl_range.start),
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                let Some(other) = before
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == link)
+                    .cloned()
+                else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(clip.tl_range.start),
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                let clip_is_audio = before
+                    .timeline
+                    .tracks
+                    .iter()
+                    .find(|t| t.track_id == clip.track_id)
+                    .is_some_and(|t| is_audio_kind(t.kind));
+                let other_is_audio = before
+                    .timeline
+                    .tracks
+                    .iter()
+                    .find(|t| t.track_id == other.track_id)
+                    .is_some_and(|t| is_audio_kind(t.kind));
+                let (orig_id, audio_id) = if clip_is_audio && !other_is_audio {
+                    (other.clip_id.clone(), clip.clip_id.clone())
+                } else if !clip_is_audio && other_is_audio {
+                    (clip.clip_id.clone(), other.clip_id.clone())
+                } else if clip.audio_link.muted && !other.audio_link.muted {
+                    (clip.clip_id.clone(), other.clip_id.clone())
+                } else {
+                    (other.clip_id.clone(), clip.clip_id.clone())
+                };
+                if !pairs.iter().any(|(o, a)| *o == orig_id || *a == audio_id) {
+                    pairs.push((orig_id, audio_id));
+                }
+            }
+            let mut remove_ids: BTreeSet<Id> = BTreeSet::new();
+            for (orig_id, audio_id) in pairs {
+                let gain = after
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == audio_id)
+                    .map(|c| c.audio_link.gain_milli_db)
+                    .unwrap_or(0);
+                if let Some(orig) = after
+                    .timeline
+                    .clips
+                    .iter_mut()
+                    .find(|c| c.clip_id == orig_id)
+                {
+                    orig.audio_link.linked_audio_clip_id = None;
+                    orig.audio_link.muted = false;
+                    orig.audio_link.gain_milli_db = gain;
+                }
+                remove_ids.insert(audio_id);
+            }
+            after
+                .timeline
+                .clips
+                .retain(|c| !remove_ids.contains(&c.clip_id));
+            clear_dangling_audio_links(&mut after);
         }
         ManualCommand::UpsertBeatMarker { beat } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;

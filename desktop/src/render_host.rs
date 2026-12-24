@@ -2,6 +2,7 @@
 //! and preview-vs-output 0f cut boundary verification for DEV-U08.
 
 use crate::decoder::{CompositorContext, PreviewRenderFlags};
+use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{AssetRole, MediaKind, Project, SequenceKind, TrackKind, TransitionKind};
 use montacut_ir::time::{Fps, RationalTime};
 use montacut_media::MediaError;
@@ -733,9 +734,22 @@ fn clip_produces_preview_audio(
             true
         }
         MediaKind::Video => {
-            asset.embedded_audio_present
-                && (!clip.audio_link.muted
-                    || !project.timeline.sequence.output_policy.embedded_audio_allowed)
+            if !asset.embedded_audio_present {
+                return false;
+            }
+            // Detached audio clips live on audio tracks and play the source's
+            // embedded audio when unmuted, independent of the MV export policy.
+            if is_audio_kind(track.kind) {
+                return !clip.audio_link.muted;
+            }
+            // A detached video clip keeps its link and must stay silent in
+            // preview even when the MV policy normally makes embedded audio
+            // preview-audible.
+            if clip.audio_link.linked_audio_clip_id.is_some() && clip.audio_link.muted {
+                return false;
+            }
+            !clip.audio_link.muted
+                || !project.timeline.sequence.output_policy.embedded_audio_allowed
         }
         _ => false,
     }

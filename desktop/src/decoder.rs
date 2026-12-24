@@ -3,6 +3,7 @@ use crate::subtitle_raster::SubtitleRasterCache;
 use crate::{
     PlaybackManifest, PoolAssetEntry, format_timecode, frames_to_seconds, project_canvas,
 };
+use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{MediaAsset, MediaKind, Project, TrackKind};
 use montacut_ir::time::Fps;
 use montacut_media::path_escape::resolve_tool_bin;
@@ -1088,6 +1089,14 @@ fn active_visual_clips<'a>(
             }
             let asset = project.assets.iter().find(|a| a.asset_id == c.asset_id)?;
             if !matches!(asset.media_kind, MediaKind::Video | MediaKind::Image) {
+                return None;
+            }
+            // A detached audio clip references the video asset but lives on an
+            // audio track; it must not be drawn as a second visual clip.
+            if asset.media_kind == MediaKind::Video
+                && is_audio_kind(track.kind)
+                && c.audio_link.linked_audio_clip_id.is_some()
+            {
                 return None;
             }
             let dur = c.tl_range.duration().ok()?.num;
