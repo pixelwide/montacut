@@ -1,3 +1,51 @@
+# 몬타컷 아스트라60 P95 후속 — 결함 대조·61차 증거 패키지 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`1e42182fd2092ed0ea4ac241a67f08db3998f1c2`** (`origin/main` 동일). 지시서의 선행 SHA `44a769f1`(P95 실작업 124초 인수·증거 종결)은 로컬 git 객체에 없고, 이전 지시서 해시 매핑 방식과 동일하게 로컬 `1e42182`(P95 종결 커밋, 소스는 `fb922aa`와 동일·문서/증거만 추가)에 대응한다.
+- 최종 main SHA: **`1e42182fd2092ed0ea4ac241a67f08db3998f1c2`** (제품 소스 변경 0건, 증거·보고만 추가).
+- 범위: 신규 독립 모듈·기능 확대 0건, hold 6건(`dc286192`·`16aaaf94`·`b55a8c9c`·`f0607c9d`·`0ce52480`·`32f46e3d`) release 0건, 2분할 구현 착수 0건, MV 제작 파일 수정 0건.
+
+## 1. P95 결과 대조 (완료·push만으로 통과 처리하지 않음)
+
+- 최종 SHA: P95 실행 시 `fb922aa3e9c240f9a5823451a296902edde71ca4`, 현재 main `1e42182`(문서/증거만 변경, 제품 소스 동일).
+- `evidence/astra60-p95-124s-acceptance/verify.json` **12/12 PASS**, `closure.json` `allClosed: true` 확인.
+- 124초 인수 실측 재대조:
+  - 싱크 시작·중간·끝: 2s lag 0f corr 0.99999 / 62s lag 0f corr 0.99992 / 121s lag 0f corr 0.99993 → **최대 lag 0f**.
+  - 사운드 정렬: `clp_align_probe` 1560f→1440f(기대 1440f), **오차 0f(≤1f)**.
+  - JSON 저장·재개: **2/2 사이클** 상태해시·클립·마커·시퀀스·에셋 동일(1차 프리뷰 diff 2/255, 2차 diff 0, 2차 수동 마커 유지).
+  - 다중마우스 `effect-stack-add` 연속 3회: 추가 1461/1339/1347ms, 적용 2834/2090/1993ms, 매회 4커서·자동 종료, **재발 0**.
+  - 최종 MP4 **1/1**: 320×180 24fps H.264 **2976프레임 124.000s** + AAC 48kHz 2ch, 10,197,740 bytes, SHA-256 `aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d`(사본 해시 일치, ffprobe·`ffmpeg -f null`·`afplay`·`ffplay` 재확인 PASS).
+- 종결 수치 대조: 비트 **16/16**, qc 치명 **3/3**, qc/split **16/16**, 병합결함 **25/25**, 연결 **6/11(≥3 충족: #2·#6·#7·#8·#9·#11, 미집계 #1·#3·#4·#5·#10)**, REPORT_NONE **1/1(REPORT_CLOSED)**.
+- 차단·중대 결함: **0건** → 코드 수정 없이 61차 증거 패키지 정리로 진행.
+- 참고(바이너리 해시 정합): P95 `verify.json`의 실행 바이너리 SHA `bf5f0cd…`는 실행 직후 게이트 cargo 테스트가 동일 소스(`fb922aa`) 바이너리를 재빌드해 현재 파일과 달라졌다. 소스·산출물(MP4 해시·수치)은 재확인 일치하며, 최종 main에서 `cargo build --locked --offline` 재빌드(`0f9563…`) 후 18/18을 재검증했다.
+
+## 2. 61차 목표 지표별 증거 패키지 (`evidence/astra60-p95-followup/package.json`)
+
+| 61차 목표 지표 | 판정 | 근거 |
+|---|---|---|
+| 최종 main 실앱 완주 **18/18** | **PASS 18/18** | `evidence/astra60-p95-followup/verification.json` — 기존 p65 walkthrough를 최종 main `1e42182`에서 최소 재실행(직전 18/18은 p78 UI 커밋 이전 `c923a82` 기록이므로 보완). binary SHA `0f9563…`, dist SHA `03003146…`, 정렬 0f·출력 sync 0f·JSON 2/2·프로젝트 JSON 열기 PASS·MP4 SHA `037937…` |
+| 다중마우스 재발 **0** | **PASS** | P95 연속 3회 전건 addOk/applyOk·자동 종료, 재발 0 + 최종 main 18/18 `multiMouseDisplayAndEdit` PASS |
+| 정렬·싱크 **≤1f** | **PASS** | P95 정렬 0f, 출력 싱크 3지점 lag 0f + 최종 main 18/18 정렬 0f·출력 sync maxLag 0f |
+| 124초 MP4 **1/1** | **PASS** | P95 최종 MP4 2976f/124.000s, SHA `aa1bff…` 1/1 |
+| JSON **2/2** | **PASS** | P95 저장·재개 2/2 + 최종 main 18/18 저장·재개 2/2 및 프로젝트 JSON 파일 열기 PASS |
+| 비트/qc/qc-split 수치 | **PASS** | 비트 **16/16**, qc 치명 **3/3**, qc/split **16/16** (`closure.json`) |
+| 병합결함 **25/25** | **PASS** | `closure.json` 25/25 |
+| 연결 **≥3/11 항목** | **PASS 6/11** | #2 타임라인 마커·챕터, #6 스펙트럼 비주얼라이저, #7 프로젝트 화면비율, #8 비율 아이콘 팝업, #9 클립 크롭 종횡비 잠금, #11 프리뷰 안전영역 다중 레이어 |
+| REPORT_NONE **1/1** | **PASS** | `REPORT_CLOSED 1/1` (MERGED, 보고 누락 종결) |
+| `01a2a8a1` 결과 또는 미확인 원인 | **미확인** | 로컬/원격 git 객체(HEAD·origin main `1e42182`, perf 브랜치 `652e8db`), `REPORT.md`·`docs/`·`evidence/`·프롬프트(지시서 제외), `mdfind`·CloudStorage 텍스트에서 미발견. 외부 트래킹 SHA로 추정되며 이 머신에 결과/매핑 증거 없음 |
+| p65·p78 GPT 본검수 상태 | **PENDING** | 기존 `evidence/gpt-review/{luna,sol}-review.log`는 astra55(`9b7eb7f`) 화면비율·p65 계약 한정 Luna/Sol PASS. p65(`8ce4e91`)·p78(`fb922aa`) 전용 GPT 본검수 로그는 없어 PENDING이며 최종 사후 검수는 GPT 몫(GLM 인계 없음) |
+| Neon·사장님 직접 인수 | **PENDING 분리** | Neon 최종 디자인 판정, 사장님 직접완주, Finder 드래그 드롭은 대리 합격 금지·PENDING 유지 |
+
+- **2분할(`0ce52480`) 해제 조건 판정(증거 기준)**: P95 124초 인수 12/12(싱크/정렬 0f, JSON 2/2, 다중마우스 재발 0, MP4 124s 1/1) + 최종 main 실앱 18/18 + P95 전수 게이트 PASS + 차단 결함 0으로 **기술적 착수 조건은 충족**. 단 이번 단위에서 **release/구현은 하지 않았고**(hold 유지), 61차 판정·GPT 사후검수 후 결정한다.
+
+## 3. 게이트·변경 파일
+
+- 코드 변경 0건이므로 P95 전수 게이트(소스 동일 `fb922aa`→`1e42182`)를 유지하고, 최종 main에서 `cargo build --locked --offline` 및 실앱 18/18만 최소 재실행했다. `check` 0 errors(경고 14), `npm test` vitest 27/176 + node 6,948/0, `test:scripts` 6,783/0, `build:web` PASS, desktop 123/0, engine 232/0 — `evidence/astra60-p95-124s-acceptance/gate/*.exit` 전건 0.
+- 변경 파일: `REPORT.md`, `evidence/astra60-p95-followup/*`(walkthrough 스크립트·fixture·스크린샷 26장·프레임 3장·`verification.json`·`package.json`·최종 MP4·로그·민감정보 스캔). 제품 소스 변경 0건, dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존.
+- 민감정보 스캔: `evidence/astra60-p95-followup/sensitive-scan.txt` 0건. 작성자: `pixelwide`.
+
+---
+
 # 몬타컷 아스트라60 P95 실작업 124초 인수·증거 종결 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

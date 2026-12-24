@@ -1,0 +1,6 @@
+scope: REPORT.md astra60 p95 followup added section + evidence/astra60-p95-followup scripts/json (walkthrough.mjs, verification.json, package.json); fixture/run/logs/binaries excluded
+email_hits: 0
+phone_rrn_hits: 0
+token_password_hits: 0
+ipv4_private_hits: 0
+home_path_hits: 0
