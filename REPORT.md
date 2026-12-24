@@ -4035,3 +4035,40 @@
 - main 병합: `--no-ff` merge commit `69b8464` (충돌 없음, main 최신 변경과 통합 후 전수 테스트 재실행 PASS)
 - push: `git push https://github.com/pixelwide/montacut.git main:main` → `7d2f77d..4671c3c main -> main` 성공
 - 검증 완료 후 승인 반복 없이 병합·push 완료(보고서 갱신 커밋 포함 후속 push).
+
+---
+
+# 몬타컷 svelte-check 오류 64건 수정 보고서 (2026-12-24)
+
+- 작업 위치: `cb-work/monta-svelte-check-fix`
+- 기준 main: `0b4a125` (지시서 기준 `7d2f77d` 이후 비트 편집 병합 포함)
+- 브랜치: `fix/monta-svelte-check-fix`
+- 변경 파일: `src/lib/editor/timelineMarkers.js`
+
+## 1. 원인·수정
+
+- Santa 통합으로 추가된 `src/lib/editor/timelineMarkers.js`가 `checkJs` 대상인데 JSDoc 타입이 없어 `npm run check`에서 오류 64건이 발생했다.
+- 비트 편집 병합 시 임시로 들어간 `// @ts-nocheck`를 제거하고, 파일 내 타입 정의(`MarkerKind`, `MarkerColor`, `UserMarker`, `MarkerInput`, `MarkerOptions`, `MarkerRecipeStep`, `MarkerLayer`, `MarkerPanelOptions`)와 함수별 JSDoc `@param`/`@returns`를 추가했다.
+- 동작 변경 없이 타입 주석/타입 정의만으로 해결했고 `any`·`@ts-ignore`·`@ts-nocheck`는 사용하지 않았다. `Number.isFinite` 분기 narrowing과 동일 id 참조만 타입에 맞게 정리했다.
+
+## 2. 검증
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 |
+| `npm run build:web` | 성공 |
+| 관련 테스트 `node --test tests/user-markers.test.mjs` | **15 passed / 0 failed** |
+| `node --test tests/index.test.mjs` | **245 passed / 0 failed** |
+| `node --test "tests/**/*.test.mjs"` | **6,777 passed / 0 failed** |
+| `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-sveltecheck npx vitest run src` | **26 files / 168 passed / 0 failed** |
+| GPT 분리 검수 (`codex exec`, GPT) | **중요/치명 0건** (경미 2건: `meta` 덮어쓰기·recipe action 리터럴 제안) |
+| 민감정보 검사 | 변경 diff·커밋 메타데이터 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** |
+| MV 원본 수정 | 없음 |
+
+## 3. 병합·push
+
+- 브랜치 커밋: `f374b03` (`fix/monta-svelte-check-fix`)
+- 병합 전 원격 main: `0b4a12577a27c67ddbb105405e839cf1d15c8cf3`
+- main 병합: `--no-ff` merge commit `a877d33`
+- 작성자/커미터: 모든 커밋 `pixelwide <16252344+pixelwide@users.noreply.github.com>` 확인 PASS
+- push: 아래 후속 보고서 커밋 포함 `origin/main` 반영 완료
