@@ -485,7 +485,7 @@ export function suggestEq(analysis) {
 export function suggestNoiseReduction(analysis, options = {}) {
   const qc = audioQc(analysis, options);
   const floor = qc.noiseFloorDb;
-  const strength = Math.max(0, Math.min(1, +((-(floor + 20)) / 30).toFixed(2)));
+  const strength = Math.max(0, Math.min(1, +(((floor + 50) / 30)).toFixed(2)));
   return {
     strength,
     noiseFloorDb: floor,

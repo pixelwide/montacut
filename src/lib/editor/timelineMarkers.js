@@ -59,7 +59,9 @@ export function normalizeUserMarker(marker, { totalFrames = null, fallbackId = '
   if (!marker || typeof marker !== 'object') {
     throw new TypeError('marker must be an object');
   }
-  const isRange = marker.kind === MARKER_KINDS.RANGE || marker.kind === 'range' || Number.isFinite(marker.endFrame);
+  const isRange = marker.kind === MARKER_KINDS.RANGE || marker.kind === 'range'
+    || (marker.kind !== MARKER_KINDS.POINT && marker.kind !== 'point'
+      && Number.isFinite(marker.endFrame) && marker.endFrame !== (marker.startFrame ?? marker.frame));
   const color = normalizeColor(marker.color);
   const id = typeof marker.id === 'string' && marker.id ? marker.id : fallbackId;
   const name = normalizeMarkerName(marker.name, '');
