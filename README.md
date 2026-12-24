@@ -1,6 +1,7 @@
 # Montacut
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL%20v3-blue.svg)](LICENSE)
+[![Commercial license](https://img.shields.io/badge/license-commercial%20available-green.svg)](LICENSING.md)
 [![Status: in development](https://img.shields.io/badge/status-in%20development-orange.svg)](#project-status)
 [![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)](#project-status)
 
@@ -223,4 +224,4 @@ and larger design changes are best discussed in an issue first.
 
 ## License
 
-[MIT](LICENSE) © pixelwide
+[AGPL-3.0-only](LICENSE) © pixelwide. Commercial license: see [LICENSING.md](LICENSING.md). Contributors: see [CLA.md](CLA.md). Names and marks: see [TRADEMARK.md](TRADEMARK.md). Previously published versions remain MIT; see [LICENSING.md](LICENSING.md).
