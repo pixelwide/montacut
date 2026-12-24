@@ -299,3 +299,13 @@ test('regression: preserveFields of a missing field returns {ok:false}, never Ty
   assert.equal(res.ok, false);
   assert.ok(Array.isArray(res.errors) && res.errors.length > 0);
 });
+
+test('regression: fontFamily alias is canonicalized; preserved non-list font is rejected on apply', () => {
+  const preset = createStylePreset({ fontId: 'noto-sans-kr' }).preset;
+  const alias = { ...preset, style: { ...preset.style, fontFamily: 'noto-sans-kr' } };
+  const restored = deserializeStylePreset(serializeStylePreset(alias));
+  assert.equal(restored.ok, true);
+  assert.equal(restored.preset.style.fontFamily, 'Noto Sans KR');
+  const res = applyStylePreset(baseStyle({ fontFamily: 'Arial' }), preset, { preserveFields: ['fontFamily'] });
+  assert.equal(res.ok, false);
+});

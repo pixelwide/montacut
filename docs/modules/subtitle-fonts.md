@@ -21,8 +21,6 @@ MontaCut 자막 스타일 프리셋(`src/modules/subtitle-style.mjs`)에서 고�
 | 5 | Nanum Myeongjo (나눔명조) | 명조 세리프 | ✅ | OFL-1.1 | https://hangeul.naver.com/font |
 | 6 | Nanum BarunGothic | 산세리프(본고딕 변형) | ✅ | OFL-1.1 | https://hangeul.naver.com/font |
 | 7 | Gmarket Sans (지마켓 산스) | 광고/자막용 산세리프 | ✅ | OFL-1.1 | https://corp.gmarket.com/fonts/ |
-
-> Gmarket Sans OFL-1.1 근거(2026-12-24 확인): 공식 배포 파일 https://corp.gmarket.com/fonts/GmarketSansTTF.zip 의 폰트 name-table 라이선스 메타데이터에 "Copyright © <2019.>, <eBay Korea Co., Ltd.> (<www.gmarket.co.kr>), with Reserved Font Name <Gmarket Sans Font>. This Font Software is licensed under the SIL Open Font License, Version 1.1." 로 명시돼 있다.
 | 8 | Pretendard | 현대적 다국어 산세리프 | ✅ | OFL-1.1 | https://github.com/orioncactus/pretendard |
 | 9 | IBM Plex Sans KR | 기업 산세리프 | ✅ | OFL-1.1 | https://github.com/IBM/plex |
 | 10 | Source Han Sans | CJK 통합 산세리프 | ✅ | OFL-1.1 | https://github.com/adobe-fonts/source-han-sans |
@@ -36,6 +34,8 @@ MontaCut 자막 스타일 프리셋(`src/modules/subtitle-style.mjs`)에서 고�
 | 18 | Inter | UI/본문 산세리프(라틴) | 부분 | OFL-1.1 | https://github.com/rsms/inter |
 | 19 | Rubik | 라운드 산세리프(라틴) | 부분 | OFL-1.1 | https://github.com/googlefonts/rubik |
 | 20 | JetBrains Mono | 고정폭(숫자 강조) | 부분 | OFL-1.1 | https://github.com/JetBrains/JetBrainsMono |
+
+> Gmarket Sans OFL-1.1 근거(2026-12-24 확인): 공식 배포 파일 https://corp.gmarket.com/fonts/GmarketSansTTF.zip 의 폰트 name-table 라이선스 메타데이터에 "Copyright © <2019.>, <eBay Korea Co., Ltd.> (<www.gmarket.co.kr>), with Reserved Font Name <Gmarket Sans Font>. This Font Software is licensed under the SIL Open Font License, Version 1.1." 로 명시돼 있다.
 
 한글 지원이 "부분"(라틴 전용)인 폰트는 한글 자막 본문에 쓰지 않고, 한글 자막과 함께 쓰는
 숫자/영문 강조·라벨 용도로만 쓴다.

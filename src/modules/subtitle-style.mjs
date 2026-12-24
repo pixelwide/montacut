@@ -245,7 +245,7 @@ function normalizeStyle(style) {
 /** 검증을 통과한 스타일의 값만 정리한다(내부 전용). */
 function normalizeStyleValues(style) {
   return {
-    fontFamily: style.fontFamily.trim(),
+    fontFamily: getFont(style.fontFamily)?.family ?? style.fontFamily.trim(),
     fontSize: style.fontSize,
     textColor: style.textColor.toLowerCase(),
     backgroundColor: style.backgroundColor.toLowerCase(),
@@ -340,6 +340,13 @@ export function applyStylePreset(style, idOrPreset, options = {}) {
   const planned = planStylePresetApply(style, idOrPreset, options);
   if (!planned.ok) return planned;
   const normalized = normalizeStyle(planned.plan.after);
+  if (normalized.ok) {
+    // preserveFields 로 유지된 fontFamily 도 허용 목록 검사를 통과해야 한다.
+    const font = getFont(normalized.style.fontFamily);
+    if (!font || !font.commercial) {
+      return { ok: false, errors: [{ field: 'style.fontFamily', code: 'unknown_font' }] };
+    }
+  }
   if (!normalized.ok) {
     // preserveFields 로 유지된 필드가 없거나 잘못된 경우: 계약대로 { ok:false } 로 거부한다.
     return { ok: false, errors: normalized.errors.map((e) => ({ field: `style.${e.field.replace(/^style\./, '')}`, code: e.code })) };
