@@ -1,3 +1,47 @@
+# 몬타컷 아스트라60 P95 후속 분리 검수 — 61차 목표 대조 확정 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 검수 기준 main SHA: **`7ff7a53e5514b7baf8b85e76d2db83ef0fce78b7`**. 지시서의 선행 SHA `be5185ad`(P95 후속·61차 증거패키지)는 로컬 git 객체에 없고, 동일 내용의 `7ff7a53`(제품 소스는 `fb922aa3e9c240f9a5823451a296902edde71ca4` 이후 문서·증거만 추가)에 대응한다.
+- 최종 main SHA: 이 검수 커밋(문서·증거만 추가, 제품 소스 변경 0건). 범위: 신규 독립 모듈·기능 확대 0건, hold 6건 release 0건, 2분할 구현 착수 0건, MV 제작 파일 수정 0건.
+
+## 1. 선행 단위 분리 검수
+
+- 대조 diff: `1e42182..7ff7a53` 51파일 = `REPORT.md` + `evidence/astra60-p95-followup/*`만 추가. 제품 소스(`src/`, `engine/`, `desktop/`, `scripts/`) 변경 0건, hold 해제 0건, `scripts/fix-waveform-import/waveform-evidence.json` dirty 보존.
+- 독립 재실행(최종 main `7ff7a53`, `desktop/target/debug/montacut_desktop` SHA `0f956320d855762ebb7cf26551e62f917a9f5334c77f5ccc73a05729b43bc5e5`, `dist/web/index.html` SHA `03003146d8bab95c1d2c3e5de618514a6f521bfcbe5c500470ac443c038f8e9d`): 기존 walkthrough를 임시 사본에서 재실행해 **18/18 PASS**, 기존 `verification.json`과 `checks`·`summary` 완전 동일, 정렬 0f·출력 sync 0f·JSON 2/2·프로젝트 JSON 열기 PASS·최종 MP4 SHA `03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e` 일치. 근거 `evidence/astra60-p95-sep-review/{verification.json,repro-walkthrough.log}`.
+- 타깃 독립 재실행: `node --test` 5개 파일 **46/46 PASS**, `npx vitest run src/lib/editor/previewSplit.test.ts` **4/4 PASS** (`evidence/astra60-p95-sep-review/{targeted-node-tests.txt,preview-split-vitest.txt}`).
+- 124초 MP4 독립 대조: `evidence/astra60-p95-124s-acceptance/output/astra60_124s_final.mp4` SHA-256 `aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d`, 10,197,740 bytes, ffprobe H.264 320×180 24fps 2976프레임 124.000s + AAC 48kHz 2ch, `ffmpeg -f null` exit 0, 1s/62s/123s 프레임 평균 RGB `[229.7,231.1,220.6]`/`[151.3,149.5,136.6]`/`[84.2,98.6,109.7]`로 비흑색 확인.
+- 선행 P95 게이트 로그 대조: `check` 0 errors/14 warnings, vitest 27/176, node 6,948/0, `test:scripts` 6,783/0, desktop 123/0, engine 232/0, `build:web` PASS, `gate/*.exit` 전건 0. `evidence/astra60-p95-124s-acceptance/verify.json` 12/12 PASS, `closure.json` `allClosed: true`.
+- **차단·중대 결함 0건** → 코드 수정 없음.
+
+## 2. 61차 목표 대조표 확정
+
+| 61차 목표 | 판정 | 근거 파일·SHA |
+|---|---|---|
+| 최종 main 실앱 완주 18/18 | **확인** | 독립 재실행 `evidence/astra60-p95-sep-review/verification.json` 18/18 PASS (기준 main `7ff7a53`, binary `0f9563…`, dist `03003146…`), 기존 `evidence/astra60-p95-followup/verification.json`과 동일 |
+| 다중마우스 연속 3회 재발 0 | **확인** | `evidence/astra60-p95-124s-acceptance/verify.json` `steps.multiMouse` 3회 전건 addOk/applyOk/cleared·재발 0 + 독립 18/18 `multiMouseDisplayAndEdit` PASS |
+| 정렬·싱크 ≤1f | **확인** | P95 `verify.json` 정렬 0f, 출력 싱크 2s/62s/121s lag 0f corr 0.99999/0.99992/0.99993 + 독립 재실행 정렬 0f·출력 lag 0f |
+| 124초 MP4 1/1(시작·중간·끝) | **확인** | `evidence/astra60-p95-124s-acceptance/output/astra60_124s_final.mp4` 1/1, SHA `aa1bffb2…`, 2976f/124.000s, 시작·중간·끝 프레임 비흑색 확인 |
+| JSON 2/2 | **확인** | P95 `verify.json` 저장·재개 2/2 + 독립 18/18 저장·재개 2/2 및 프로젝트 JSON 파일 열기 PASS |
+| 비트 16/16 | **확인** | `closure.json` 16/16, `evidence/astra59-integration-regression/targeted-node-tests.txt` 68 pass, 선행 게이트 desktop/engine PASS, 독립 타깃 46 pass |
+| qc 3/3 | **확인** | `closure.json` 3/3 + 독립 타깃 qc 12/12 PASS |
+| qc/split 16/16 | **확인** | `closure.json` 16/16(qc 12+split 4) + 독립 qc 12/12·previewSplit vitest 4/4 + 선행 게이트 preview_split 13/13 |
+| 병합결함 25/25 | **확인** | `closure.json` 25/25 + 독립 merged/preview-visual 타깃 PASS + 선행 게이트 `ai_review_host` 8/8 |
+| 연결 ≥3/11 항목 명시 | **확인** | **6/11**: #2 타임라인 마커·챕터, #6 스펙트럼 비주얼라이저, #7 프로젝트 화면비율, #8 비율 아이콘 팝업, #9 클립 크롭 종횡비 잠금, #11 프리뷰 안전영역 다중 레이어. #1·#3·#4·#5·#10은 감사 원문 미보존으로 미집계. 근거 `closure.json`, `visualizer-review-connect/verify.json` 18/18, `monta-visualizer/verify.json` 12/12, `aspect-p65/verify.json` 10/10 |
+| REPORT_NONE 1/1 | **확인** | `closure.json` `REPORT_CLOSED 1/1`, `REPORT.md` 아스트라59 2절(MERGED, 소스 재수정 0건) |
+| `01a2a8a1` 결과 또는 미확인 원인 | **미확인** | `git cat-file -t 01a2a8a1` 실패(로컬·원격 이력에 없음), `REPORT.md`·`docs/`·`evidence/`·프롬프트 검색 결과 지시서 외 없음, 원인 기록 `evidence/astra60-p95-followup/package.json` |
+| p65·p78 GPT 본검수 상태 | **확인(PENDING)** | p65 `8ce4e91`·p78 `fb922aa` 전용 GPT Luna/Sol 본검수 로그 없음. 기존 `evidence/gpt-review/{luna,sol}-review.log`는 astra55 `9b7eb7f` 한정 PASS. 최종 사후 검수는 GPT 몫(GLM 인계 없음) |
+| Neon·사장님 직접완주·Finder 드롭 | **PENDING 분리** | 대리 합격 금지, `package.json` `pendingSeparated` PENDING 유지 |
+
+- **2분할(`0ce52480`) 해제 조건**: 증거상 기술 조건 충족(12/12 + 18/18 + 전수 게이트 PASS + 차단 0)이나 이번 단위에서 release·구현 0건, hold 유지.
+
+## 3. 검수 게이트·변경 파일
+
+- 제품 코드 변경 0건이므로 선행 전수 게이트(소스 동일)를 유지하고 독립 최소 재실행(18/18 + 타깃 46 + vitest 4 + MP4 대조)만 수행했다.
+- 변경 파일: `REPORT.md`, `evidence/astra60-p95-sep-review/{review.json,verification.json,repro-walkthrough.log,targeted-node-tests.txt,preview-split-vitest.txt,sensitive-scan.txt}`. 작성자: `pixelwide`.
+- 민감정보 스캔: `evidence/astra60-p95-sep-review/sensitive-scan.txt` 0건(검수 추가분, 홈 경로 `~` 정규화).
+
+---
+
 # 몬타컷 아스트라60 P95 후속 — 결함 대조·61차 증거 패키지 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

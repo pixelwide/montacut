@@ -1,0 +1,84 @@
+{
+  "generatedAt": "2026-12-25T08:00:00+0900",
+  "scope": "astra60 p95 followup separation review + 61st target table confirmation",
+  "baseline": {
+    "reviewedPriorCommit": "7ff7a53e5514b7baf8b85e76d2db83ef0fce78b7",
+    "priorInstructionShaMapping": "be5185ad (not a local git object) -> 7ff7a53 (P95 followup + 61st evidence package)",
+    "productSourceCommit": "fb922aa3e9c240f9a5823451a296902edde71ca4",
+    "sourceDocsOnlyCommitsAfterProduct": ["1e42182fd2092ed0ea4ac241a67f08db3998f1c2", "7ff7a53e5514b7baf8b85e76d2db83ef0fce78b7"],
+    "priorDiffFiles": 51,
+    "priorDiffScope": "REPORT.md + evidence/astra60-p95-followup/* only",
+    "productSourceChanges": 0,
+    "holdReleased": [],
+    "split2ImplementationStarted": false
+  },
+  "independentChecks": {
+    "finalMainWalkthrough": {
+      "status": "PASS",
+      "passed": 18,
+      "total": 18,
+      "evidence": "evidence/astra60-p95-sep-review/verification.json",
+      "log": "evidence/astra60-p95-sep-review/repro-walkthrough.log",
+      "binarySha256": "0f956320d855762ebb7cf26551e62f917a9f5334c77f5ccc73a05729b43bc5e5",
+      "distIndexSha256": "03003146d8bab95c1d2c3e5de618514a6f521bfcbe5c500470ac443c038f8e9d",
+      "alignErrorFrames": 0,
+      "alignOutputLagFrames": 0,
+      "finalMp4Sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "matchesCommittedChecksAndSummary": true
+    },
+    "targetedNodeTests": {
+      "status": "PASS",
+      "passed": 46,
+      "failed": 0,
+      "evidence": "evidence/astra60-p95-sep-review/targeted-node-tests.txt"
+    },
+    "previewSplitVitest": {
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "evidence/astra60-p95-sep-review/preview-split-vitest.txt"
+    },
+    "p95_124s_mp4": {
+      "sha256": "aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d",
+      "sizeBytes": 10197740,
+      "ffprobe": "h264 320x180 24/1 2976 frames 124.000000s + aac 48000Hz 2ch",
+      "ffmpegNullDecodeExit": 0,
+      "frameAvgRgb": [
+        {"tSec": 1, "avgRgb": [229.7, 231.1, 220.6]},
+        {"tSec": 62, "avgRgb": [151.3, 149.5, 136.6]},
+        {"tSec": 123, "avgRgb": [84.2, 98.6, 109.7]}
+      ]
+    },
+    "p95VerifyJson": {"passed": 12, "total": 12, "allPass": true, "evidence": "evidence/astra60-p95-124s-acceptance/verify.json"},
+    "closureJson": {"allClosed": true, "evidence": "evidence/astra60-p95-124s-acceptance/closure.json"},
+    "priorGateLogs": {
+      "check": {"errors": 0, "warnings": 14},
+      "vitest": "27 files / 176 passed",
+      "nodeTests": "6948 passed / 0 failed",
+      "testScripts": "6783 passed / 0 failed",
+      "desktopCargo": "123 passed / 0 failed",
+      "engineCargo": "232 passed / 0 failed",
+      "buildWeb": "PASS",
+      "evidence": "evidence/astra60-p95-124s-acceptance/gate/*"
+    }
+  },
+  "sixtyFirstTargets": {
+    "finalMainWalkthrough18of18": {"verdict": "확인", "result": "18/18 PASS", "evidence": "evidence/astra60-p95-sep-review/verification.json (HEAD 7ff7a53, binary 0f9563, dist 030031)"},
+    "multiMouse3ConsecutiveRecurrence0": {"verdict": "확인", "result": "3/3 addOk/applyOk/cleared, recurrence 0", "evidence": "evidence/astra60-p95-124s-acceptance/verify.json steps.multiMouse + independent 18/18 multiMouseDisplayAndEdit PASS"},
+    "alignAndSyncLe1Frame": {"verdict": "확인", "result": "align 0f; output sync lag 0f at 2s/62s/121s; independent final-main align 0f / output lag 0f", "evidence": "evidence/astra60-p95-124s-acceptance/verify.json + evidence/astra60-p95-sep-review/verification.json"},
+    "mp4_124s_1of1_startMidEnd": {"verdict": "확인", "result": "1/1, 2976f/124.000s, sha aa1bffb2..., nonblack frames 1s/62s/123s, ffmpeg decode PASS", "evidence": "evidence/astra60-p95-124s-acceptance/output/astra60_124s_final.mp4"},
+    "jsonSaveResume2of2": {"verdict": "확인", "result": "P95 2/2 + independent final-main 2/2 and project JSON open PASS", "evidence": "evidence/astra60-p95-124s-acceptance/verify.json + evidence/astra60-p95-sep-review/verification.json"},
+    "beatEdit16of16": {"verdict": "확인", "result": "16/16", "evidence": "evidence/astra60-p95-124s-acceptance/closure.json + evidence/astra59-integration-regression/targeted-node-tests.txt + prior gate logs"},
+    "qcFatal3of3": {"verdict": "확인", "result": "3/3", "evidence": "evidence/astra60-p95-124s-acceptance/closure.json + independent qc 12/12 in targeted-node-tests.txt"},
+    "qcSplit16of16": {"verdict": "확인", "result": "qc 12 + split 4 = 16/16", "evidence": "closure.json + independent qc 12/12 + previewSplit vitest 4/4 + gate preview_split 13/13"},
+    "mergedDefects25of25": {"verdict": "확인", "result": "25/25", "evidence": "closure.json + independent merged/preview-visual targeted tests + gate ai_review_host 8/8"},
+    "connectionsGe3of11": {"verdict": "확인", "result": "6/11 >= 3: #2,#6,#7,#8,#9,#11; #1,#3,#4,#5,#10 unmeasured (audit original absent)", "evidence": "closure.json + evidence/visualizer-review-connect/verify.json 18/18 + evidence/monta-visualizer/verify.json 12/12 + evidence/aspect-p65/verify.json 10/10 + independent targeted node tests"},
+    "reportNone1of1": {"verdict": "확인", "result": "REPORT_CLOSED 1/1 (MERGED, no re-edit)", "evidence": "REPORT.md astra59 section 2 + closure.json"},
+    "01a2a8a1": {"verdict": "미확인", "result": "no local/remote git object or file result; cause recorded", "evidence": "git cat-file -t 01a2a8a1 fails; package.json sixtyFirstTargets.01a2a8a1"},
+    "p65P78GptReview": {"verdict": "확인(PENDING)", "result": "p65 PENDING, p78 PENDING; prior astra55 Luna/Sol PASS only", "evidence": "evidence/gpt-review/{luna,sol}-review.log + package.json"},
+    "pendingSeparated": {"verdict": "PENDING 분리", "result": "Neon design, boss direct walkthrough, Finder drag-drop PENDING; no proxy pass", "evidence": "package.json sixtyFirstTargets.pendingSeparated"}
+  },
+  "blockingDefects": 0,
+  "codeChanged": false,
+  "author": "pixelwide"
+}
