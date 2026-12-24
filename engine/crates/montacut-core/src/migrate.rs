@@ -336,6 +336,17 @@ pub fn migrate_0_2_0_to_0_2_1(mut val: Value) -> Result<Value, MigrateError> {
             }
         }
 
+        // Track solo default (added with solo/mute header controls).
+        if let Some(Value::Array(tracks)) = tl.get_mut("tracks") {
+            for track in tracks {
+                if let Value::Object(tm) = track
+                    && !tm.contains_key("solo")
+                {
+                    tm.insert("solo".into(), json!(false));
+                }
+            }
+        }
+
         // Clips fixed-point & boolean defaults
         if let Some(Value::Array(clips)) = tl.get_mut("clips") {
             for clip in clips {

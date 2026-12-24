@@ -212,6 +212,7 @@ export const Track = S.obj({
   order: S.u32,
   magnetic_mode: S.bool,
   muted: S.bool,
+  solo: S.withDefault(S.bool, false),
   export_enabled: S.bool,
 });
 export type Track = Infer<typeof Track>;

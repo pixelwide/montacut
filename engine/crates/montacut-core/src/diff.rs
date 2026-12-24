@@ -517,6 +517,7 @@ impl DiffEngine {
             .iter()
             .map(|t| (t.track_id.as_str(), t))
             .collect();
+        let any_solo = after.timeline.any_solo();
         let embedded_video_audio_unmuted =
             if !after.timeline.sequence.output_policy.embedded_audio_allowed {
                 after
@@ -524,10 +525,11 @@ impl DiffEngine {
                     .clips
                     .iter()
                     .filter(|c| {
-                        after_tracks
-                            .get(c.track_id.as_str())
-                            .is_some_and(|t| is_video_kind(t.kind))
-                            && !c.audio_link.muted
+                        after_tracks.get(c.track_id.as_str()).is_some_and(|t| {
+                            is_video_kind(t.kind)
+                                && t.is_output_active(any_solo)
+                                && !c.audio_link.muted
+                        })
                     })
                     .count() as i64
             } else {
@@ -541,7 +543,7 @@ impl DiffEngine {
         for c in &after.timeline.clips {
             if let Some(t) = after_tracks.get(c.track_id.as_str()).copied() {
                 if t.export_enabled
-                    && !t.muted
+                    && t.is_output_active(after.timeline.any_solo())
                     && !t.kind.is_guide_audio()
                     && let Some(a) = after_assets.get(c.asset_id.as_str()).copied()
                     && a.media_kind == montacut_ir::model::MediaKind::Audio
@@ -827,15 +829,15 @@ fn collect_mismatches_outside_allowed(
     for tid in track_ids {
         let bt = before_tracks.get(tid.as_str()).copied();
         let at = after_tracks.get(tid.as_str()).copied();
-        if bt.map(|t| (t.kind, t.muted, t.export_enabled))
-            != at.map(|t| (t.kind, t.muted, t.export_enabled))
+        if bt.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))
+            != at.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))
         {
             mismatches.push(FirstMismatch {
                 at_time: frames_t(0, fps),
                 track_id: tid.clone(),
                 attribute: "track_policy".into(),
-                expected: format!("{:?}", bt.map(|t| (t.kind, t.muted, t.export_enabled))),
-                actual: format!("{:?}", at.map(|t| (t.kind, t.muted, t.export_enabled))),
+                expected: format!("{:?}", bt.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))),
+                actual: format!("{:?}", at.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))),
             });
         }
         let kind = at.or(bt).map(|t| t.kind).unwrap_or(TrackKind::VideoPrimary);
@@ -1549,15 +1551,15 @@ mod tests {
         for tid in track_ids {
             let bt = before.timeline.tracks.iter().find(|t| t.track_id == tid);
             let at = after.timeline.tracks.iter().find(|t| t.track_id == tid);
-            if bt.map(|t| (t.kind, t.muted, t.export_enabled))
-                != at.map(|t| (t.kind, t.muted, t.export_enabled))
+            if bt.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))
+                != at.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))
             {
                 mismatches.push(FirstMismatch {
                     at_time: frames_t(0, fps),
                     track_id: tid.clone(),
                     attribute: "track_policy".into(),
-                    expected: format!("{:?}", bt.map(|t| (t.kind, t.muted, t.export_enabled))),
-                    actual: format!("{:?}", at.map(|t| (t.kind, t.muted, t.export_enabled))),
+                    expected: format!("{:?}", bt.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))),
+                    actual: format!("{:?}", at.map(|t| (t.kind, t.muted, t.solo, t.export_enabled))),
                 });
             }
             let kind = at.or(bt).map(|t| t.kind).unwrap_or(TrackKind::VideoPrimary);

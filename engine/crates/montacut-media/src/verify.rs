@@ -633,11 +633,12 @@ pub fn verify_render_pair(
     };
 
     // Check cut boundaries between primary video clips.
+    let any_solo = project.timeline.any_solo();
     let video_track_ids: BTreeSet<&str> = project
         .timeline
         .tracks
         .iter()
-        .filter(|t| is_video_kind(t.kind) && t.export_enabled && !t.muted)
+        .filter(|t| is_video_kind(t.kind) && t.export_enabled && t.is_output_active(any_solo))
         .map(|t| t.track_id.as_str())
         .collect();
     let clip_to_asset: BTreeMap<&str, &str> = project

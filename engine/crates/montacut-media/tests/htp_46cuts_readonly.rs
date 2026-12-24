@@ -628,6 +628,7 @@ fn htp_46cuts_readonly_ingest_dual_render_and_audit() {
             order: 0,
             magnetic_mode: true,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -636,6 +637,7 @@ fn htp_46cuts_readonly_ingest_dual_render_and_audit() {
             order: 1,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -644,6 +646,7 @@ fn htp_46cuts_readonly_ingest_dual_render_and_audit() {
             order: 2,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         },
         Track {
@@ -652,6 +655,7 @@ fn htp_46cuts_readonly_ingest_dual_render_and_audit() {
             order: 3,
             magnetic_mode: false,
             muted: true,
+            solo: false,
             export_enabled: false,
         },
     ];

@@ -831,6 +831,20 @@ export function applyRawCommand(project, cmd, newRev) {
       return { ok: true, directClipIds: [] };
     }
 
+    case 'SetTrackMuted': {
+      const track = findTrack(project, cmd.track_id);
+      if (!track) return reject('GAP_OR_DURATION', `unknown track ${cmd.track_id}`);
+      track.muted = Boolean(cmd.enabled);
+      return { ok: true, directClipIds: [] };
+    }
+
+    case 'SetTrackSolo': {
+      const track = findTrack(project, cmd.track_id);
+      if (!track) return reject('GAP_OR_DURATION', `unknown track ${cmd.track_id}`);
+      track.solo = Boolean(cmd.enabled);
+      return { ok: true, directClipIds: [] };
+    }
+
     case 'UpsertBeatMarker': {
       const beat = cmd.beat;
       if (!beat || !beat.beat_id || typeof beat.beat_id !== 'string') {

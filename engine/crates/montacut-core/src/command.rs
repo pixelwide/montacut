@@ -511,6 +511,14 @@ pub enum ManualCommand {
         track_id: Id,
         enabled: bool,
     },
+    SetTrackMuted {
+        track_id: Id,
+        enabled: bool,
+    },
+    SetTrackSolo {
+        track_id: Id,
+        enabled: bool,
+    },
     UpsertBeatMarker {
         beat: Beat,
     },

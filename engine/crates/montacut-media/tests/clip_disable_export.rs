@@ -177,6 +177,7 @@ fn disabled_clip_is_excluded_from_recipe_plan_video_and_audio_output() {
                     order: 0,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -185,6 +186,7 @@ fn disabled_clip_is_excluded_from_recipe_plan_video_and_audio_output() {
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],
@@ -412,6 +414,7 @@ fn overlapping_lower_clip_is_hidden_behind_topmost_in_plan_and_mp4() {
                     order: 0,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -420,6 +423,7 @@ fn overlapping_lower_clip_is_hidden_behind_topmost_in_plan_and_mp4() {
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],

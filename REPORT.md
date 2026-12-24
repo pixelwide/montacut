@@ -1,3 +1,75 @@
+# 몬타컷 트랙 솔로·뮤트 아이콘 보고서 (사장님 2026-12-24 07:46 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-track-solo-mute/repo` (브랜치 `feat/monta-track-solo-mute`)
+- 기준 main: `5aa710f` (`b70b7d8` 이후 최신 main, MV 원본 수정 없음·증거용 합성 미디어 복사본만 사용)
+- 실행 바이너리: `~/cb-work/monta-track-solo-mute/cargo-target-desktop/debug/montacut_desktop` SHA-256 `a2f516080ea32f7470be8c56661bd1a5427985cec5c23ba28252c3cf7d88c201`
+- 웹 빌드: `dist/web/index.html` SHA-256 `cd99e5a6b068edb9cf160249b8a2472c07cdd28154d3b2671603354f61ce6d9f`
+- 증거: `evidence/track-solo-mute/**` (전후 스크린샷·실측 JSON·재현 스크립트·프로젝트/미디어 사본)
+
+## 1. 구현 요구와 결과
+
+1. **트랙 헤더 솔로(S)·뮤트(M) 아이콘 토글**
+   - `TimelineDom.svelte`의 각 트랙 헤더 `.th-badges`에 `track-solo-toggle-<id>`(헤드폰 SVG), `track-mute-toggle-<id>`(스피커 뮤트 SVG) 아이콘 버튼을 추가했다. 버튼 텍스트는 비어 있고(아이콘 전용, 24×22px), 툴팁은 `트랙 솔로 (S) — 켜짐/꺼짐`, `트랙 뮤트 (M) — 켜짐/꺼짐`, `aria-pressed`/`aria-label`/`aria-keyshortcuts`를 병기한다.
+   - `EditorIcon.svelte`에 `solo` 아이콘을 추가했고, 트랙 헤더 포커스 시 `S`/`M` 키로도 토글된다.
+   - 뮤트 트랙과(솔로 활성 시) 비솔로 트랙은 행에 `track-muted`/`track-solo-masked` 클래스가 붙어 레인이 흐려지고, 솔로 트랙 헤더는 강조된다.
+2. **뮤트·솔로의 미리보기·MP4 출력 반영**
+   - IR `Track`에 `solo: bool`을 추가하고 `Track::is_output_active(any_solo)` 규칙을 단일 기준으로 삼았다: **뮤트가 항상 우선**, 하나라도 솔로가 켜지면 그 트랙만 출력(비솔로 트랙은 영상·소리 모두 제외).
+   - 이 규칙을 레시피/렌더(`recipe.rs`, `verify.rs`), IR 검증/해시(`validate.rs`, `framemap.rs`), diff 불변식(`diff.rs`), 데스크톱 미리보기 영상(`decoder.rs`), 미리보기 오디오·마스터 해석·컷 경계(`render_host.rs`), 프리뷰/프록시 경로(`server.rs`)에 모두 적용했다.
+   - 뮤트 트랙은 영상과 임베디드 오디오가 함께 빠지고, 솔로 트랙이 있으면 비솔로 트랙의 영상·오디오가 모두 빠진다.
+3. **프로젝트 저장·재개 및 Undo/Redo**
+   - `ManualCommand::SetTrackMuted { track_id, enabled }`, `ManualCommand::SetTrackSolo { track_id, enabled }`를 추가해 기존 커밋/히스토리 프레임 파이프라인을 그대로 탄다. 각 토글은 1리비전·1 Undo/Redo 단위다.
+   - `solo`는 IR에 저장되어 `ProjectStore` 세대 스냅샷 저장/재개에 유지된다. 구 0.2.0 마이그레이션과 기존 0.2.1(필드 없음) 프로젝트는 `solo=false`로 안전하게 읽힌다.
+   - `state_hash`·`frame_map_hash`가 트랙 솔로/뮤트 상태를 반영한다.
+4. **AI 자율 편집 API·레시피**
+   - `POST /api/tracks/control` (`desktop/src/track_host.rs`): `mute` / `unmute` / `solo` / `unsolo` / `toggle_mute` / `toggle_solo` / `set` 연산을 `track_ids`(단일 `track_id` 별칭 포함)로 호출하고, 결과 프로젝트·`applied`·`track_output_state`(트랙별 `muted`/`solo`/`output_active`)를 반환한다.
+   - 기존 `POST /api/session/edit`의 `ManualCommand` JSON(`SetTrackMuted`, `SetTrackSolo`)과 `src/lib/editor/api.ts`의 `editTrackControls()`도 사용 가능하다. UI 버튼도 동일한 `ManualCommand` 경로를 호출한다.
+5. **검증·증거**
+   - 전후 스크린샷·실측 JSON·재현 스크립트·합성 미디어/프로젝트 사본을 `evidence/track-solo-mute/`에 남겼다.
+
+## 2. 전후 실측 (`evidence/track-solo-mute/before.json` · `after.json`)
+
+검증 프로젝트는 `evidence/track-solo-mute/project-main.json`(합성 320×180 30fps 60f, `trk_v1` 빨강 440Hz 영상 + `trk_v2` 파랑 880Hz 영상 사본). 원본 MV/미디어는 수정하지 않았다.
+
+| 항목 | 전 (기준 main UI) | 후 (구현 UI) |
+|---|---|---|
+| 트랙 헤더 솔로·뮤트 아이콘 | 0개 (2트랙 모두 없음) | 트랙당 2개 = **4개**, 텍스트 빈 아이콘 전용 24×22px |
+| 툴팁 | 없음 | `트랙 솔로 (S) — 꺼짐`, `트랙 뮤트 (M) — 꺼짐` |
+| 자동 체크 | 0/2 PASS | **13/13 PASS** |
+| UI 뮤트 토글 | 없음 | `trk_v1.muted=true` 반영·아이콘 활성 |
+| 뮤트 `trk_v1` MP4 | - | 평균 RGB **[25,63,216]**(파랑=하위 트랙만), 880Hz **0.0882457**, 440Hz **0.0000002** |
+| UI 솔로 토글 | 없음 | `trk_v1.solo=true`, 비솔로 `trk_v2` 행 `track-solo-masked` |
+| 솔로 `trk_v1` MP4 | - | 평균 RGB **[225,56,36]**(빨강=솔로 트랙만), 440Hz **0.08822641**, 880Hz **0.00000092** |
+| API 뮤트(2트랙) MP4 | - | 평균 RGB **[0,0,0]**, RMS **0**, peak **0**, 440/880Hz **0/0** (완전 무음) |
+| API 솔로 `trk_v2` MP4 | - | 평균 RGB **[25,63,216]**, 880Hz **0.0882457**, 440Hz **0.0000002**, `output_active` **1개 트랙** |
+| UI Undo/Redo | - | 뮤트 Undo `muted=false` → Redo `muted=true` |
+| API Undo/Redo | - | 솔로 Undo `solo=false` → Redo `solo=true` |
+| 저장·재개 | - | save gen 2 → reopen_store `ok=true`, `state_hash` 동일(`sha256:bebb5555584fbb2db1af7f428dcc0ebb227ba6e1cae6a9cd29f76aab89eea703`), `trk_v2.solo=true` 유지 |
+
+- 렌더 산출물은 60프레임(2.0초)·48kHz 스테레오 WAV 96,000샘플 기준이며, 프레임 평균 RGB는 FFmpeg로 10번 프레임(320×180 rgb24 = 172,800바이트)을 디코드해 계산했다.
+
+## 3. 전후 스크린샷 (`evidence/track-solo-mute/`)
+
+- 전: `before-01-initial.png`
+- 후: `after-01-initial.png`, `after-02-muted-v1.png`, `after-03-solo-v1.png`, `after-04-muted-all.png`, `after-05-solo-v2.png`, `after-06-persisted-reopen.png`
+- 재현: `MONTACUT_BIN=~/cb-work/monta-track-solo-mute/cargo-target-desktop/debug/montacut_desktop node evidence/track-solo-mute/verify.mjs after`
+  (전 기준 UI 재현은 `MONTACUT_BIN=~/cb-work/monta-drag-select/montacut_desktop MONTACUT_DIST_DIR=~/cb-work/monta-drag-select/repo/dist/web node evidence/track-solo-mute/verify.mjs before`)
+
+## 4. 테스트·게이트
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | 0 errors, 기존 경고 10 |
+| `npx vitest run src` | 26 files / 167 passed / 0 failed |
+| `node --test "tests/**/*.test.mjs"` | **6,704 passed** / 0 failed (신규 `monta-track-solo-mute.test.mjs` 3건 포함) |
+| `MONTACUT_DESKTOP_BIN=... npm run test:scripts` | **6,763 passed** / 0 failed |
+| `npm run build:web` | 성공 |
+| `cd engine && cargo test --workspace --offline` | **199 passed** / 0 failed (신규 `track_solo_mute.rs` 1건, `track_solo_mute_export.rs` 1건 포함) |
+| `cd desktop && cargo test --locked --offline` | **75 passed** / 0 failed (신규 `track_host.rs` 1건 포함) |
+| 증거 스크립트 `node evidence/track-solo-mute/verify.mjs after` | **13/13 PASS** |
+
+- 민감정보 점검: 변경 diff·신규 파일에서 비밀번호/토큰/API 키/이메일/개인키 패턴 0건.
+
+
 # 몬타컷 클립 드래그 선택 보고서 (사장님 2026-12-24 07:46 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-drag-select/repo` (브랜치 `feat/monta-drag-select`)

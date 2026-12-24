@@ -1073,13 +1073,17 @@ fn active_visual_clips<'a>(
     project: &'a Project,
     timeline_frame: i64,
 ) -> Vec<&'a montacut_ir::model::Clip> {
+    let any_solo = project.timeline.any_solo();
     let mut rows: Vec<(&montacut_ir::model::Clip, u32, u8)> = project
         .timeline
         .clips
         .iter()
         .filter_map(|c| {
             let track = project.timeline.tracks.iter().find(|t| t.track_id == c.track_id)?;
-            if !c.enabled || track.kind == TrackKind::Subtitle || track.muted {
+            if !c.enabled
+                || track.kind == TrackKind::Subtitle
+                || !track.is_output_active(any_solo)
+            {
                 return None;
             }
             let asset = project.assets.iter().find(|a| a.asset_id == c.asset_id)?;
@@ -1953,6 +1957,7 @@ mod tests {
             order: 0,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         });
         let range = TimeRange {
@@ -2332,6 +2337,7 @@ mod tests {
             order: 1,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         });
         let mut lower_clip = project.timeline.clips[0].clone();
@@ -2395,6 +2401,7 @@ mod tests {
             order: 0,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         });
         p.timeline.tracks.push(Track {
@@ -2403,6 +2410,7 @@ mod tests {
             order: 1,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         });
         let mk = |clip_id: &str, track_id: &str, asset_id: &str, enabled: bool| Clip {

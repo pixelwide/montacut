@@ -202,6 +202,7 @@ export function frameMap(p: Project): Json {
       kind: t.kind,
       export_enabled: t.export_enabled,
       muted: t.muted,
+      solo: t.solo,
       runs
     });
   }

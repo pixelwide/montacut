@@ -198,6 +198,7 @@ fn build_25fps_project_with_30fps_assets() -> Project {
             order: 0,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -206,6 +207,7 @@ fn build_25fps_project_with_30fps_assets() -> Project {
             order: 1,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
         Track {
@@ -214,6 +216,7 @@ fn build_25fps_project_with_30fps_assets() -> Project {
             order: 2,
             magnetic_mode: false,
             muted: false,
+            solo: false,
             export_enabled: true,
         },
     ];

@@ -299,6 +299,7 @@ fn vfr_pts_map_proxy_and_cfr_render_roundtrip() {
                 order: 0,
                 magnetic_mode: true,
                 muted: false,
+                solo: false,
                 export_enabled: true,
             }],
             clips: vec![Clip {

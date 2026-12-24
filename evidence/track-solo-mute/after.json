@@ -1,0 +1,723 @@
+{
+  "generatedAt": "2026-12-24T03:21:07.166Z",
+  "label": "after",
+  "build": {
+    "binary": "~/cb-work/monta-track-solo-mute/cargo-target-desktop/debug/montacut_desktop",
+    "binarySha256": "a2f516080ea32f7470be8c56661bd1a5427985cec5c23ba28252c3cf7d88c201",
+    "distIndex": "dist/web/index.html",
+    "distIndexSha256": "cd99e5a6b068edb9cf160249b8a2472c07cdd28154d3b2671603354f61ce6d9f"
+  },
+  "steps": {
+    "initial": {
+      "rev": 0,
+      "can_undo": false,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "로드 완료 · 미리보기 준비됨"
+      }
+    },
+    "mutedV1": {
+      "rev": 1,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track track-muted",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 켜짐",
+              "title": "트랙 뮤트 (M) — 켜짐",
+              "pressed": "true",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "커밋 완료"
+      }
+    },
+    "render_muted_v1": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "b9cb54aedfbae1bd34113aafdb6fac1c8ca3a7f02b988f152c4fa05d1492e89e",
+      "wav_sha256": "69258901d7afa71d1b174257528687b628655ba21baac1a153b90960694ecd48",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          25,
+          63,
+          216
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.06240663,
+        "peak": 0.0921936,
+        "amp440": 2e-7,
+        "amp880": 0.0882457
+      }
+    },
+    "undoMute": {
+      "rev": 0,
+      "can_undo": false,
+      "can_redo": true,
+      "tracks": {
+        "trk_v1": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "실행 취소"
+      }
+    },
+    "redoMute": {
+      "rev": 1,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track track-muted",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 켜짐",
+              "title": "트랙 뮤트 (M) — 켜짐",
+              "pressed": "true",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "다시 실행"
+      }
+    },
+    "soloV1": {
+      "rev": 2,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "muted": false,
+          "solo": true,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track track-solo",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 켜짐",
+              "title": "트랙 솔로 (S) — 켜짐",
+              "pressed": "true",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video track-solo-masked",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "커밋 완료"
+      }
+    },
+    "render_solo_v1": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "4b802384423b0d4fb27e8819ee732510c7dbb3e898ec6925630d851a11b60e66",
+      "wav_sha256": "a2835a81267ad9050c4de10165e150182956227396671c56bf55e98f1ab3bee7",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          225,
+          56,
+          36
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.06239243,
+        "peak": 0.09094238,
+        "amp440": 0.08822641,
+        "amp880": 9.2e-7
+      }
+    },
+    "apiMutedAll": {
+      "rev": 5,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "커밋 완료"
+      }
+    },
+    "render_muted_all": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "6ba589364269de2a414c4432311e392c4b5b986148a022abe4d1ad50424eaf75",
+      "wav_sha256": "e3a90286b3b5420103c5d188beff5aeb90737b9ee66c505ee43582c8af92a32b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          0,
+          0,
+          0
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0,
+        "peak": 0,
+        "amp440": 0,
+        "amp880": 0
+      }
+    },
+    "apiMuteRecipe": {
+      "ok": true,
+      "applied": [
+        "mute:trk_v1:enabled=true",
+        "mute:trk_v2:enabled=true"
+      ],
+      "track_output_state": [
+        {
+          "export_enabled": true,
+          "kind": "video_primary",
+          "muted": true,
+          "output_active": false,
+          "solo": false,
+          "track_id": "trk_v1"
+        },
+        {
+          "export_enabled": true,
+          "kind": "video_overlay",
+          "muted": true,
+          "output_active": false,
+          "solo": false,
+          "track_id": "trk_v2"
+        }
+      ]
+    },
+    "apiSoloV2": {
+      "rev": 8,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": false,
+          "solo": true,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "커밋 완료"
+      }
+    },
+    "render_solo_v2": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4_sha256": "b9cb54aedfbae1bd34113aafdb6fac1c8ca3a7f02b988f152c4fa05d1492e89e",
+      "wav_sha256": "69258901d7afa71d1b174257528687b628655ba21baac1a153b90960694ecd48",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          25,
+          63,
+          216
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 96000,
+        "rms": 0.06240663,
+        "peak": 0.0921936,
+        "amp440": 2e-7,
+        "amp880": 0.0882457
+      }
+    },
+    "apiSoloRecipe": {
+      "ok": true,
+      "applied": [
+        "mute:trk_v1:enabled=false",
+        "mute:trk_v2:enabled=false",
+        "solo:trk_v2:enabled=true"
+      ],
+      "track_output_state": [
+        {
+          "export_enabled": true,
+          "kind": "video_primary",
+          "muted": false,
+          "output_active": false,
+          "solo": false,
+          "track_id": "trk_v1"
+        },
+        {
+          "export_enabled": true,
+          "kind": "video_overlay",
+          "muted": false,
+          "output_active": true,
+          "solo": true,
+          "track_id": "trk_v2"
+        }
+      ]
+    },
+    "persistedReopen": {
+      "rev": 8,
+      "can_undo": true,
+      "can_redo": false,
+      "tracks": {
+        "trk_v1": {
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "muted": false,
+          "solo": true,
+          "export_enabled": true
+        }
+      },
+      "ui": {
+        "rows": [
+          {
+            "trackId": "trk_v1",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video active-track",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          },
+          {
+            "trackId": "trk_v2",
+            "rowClasses": "tl-row svelte-3kprvl track-tone-video",
+            "solo": {
+              "text": "",
+              "ariaLabel": "트랙 솔로 꺼짐",
+              "title": "트랙 솔로 (S) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            },
+            "mute": {
+              "text": "",
+              "ariaLabel": "트랙 뮤트 꺼짐",
+              "title": "트랙 뮤트 (M) — 꺼짐",
+              "pressed": "false",
+              "icon": "svg",
+              "w": 24,
+              "h": 22
+            }
+          }
+        ],
+        "statusBanner": "커밋 완료"
+      }
+    },
+    "saveResume": {
+      "save": {
+        "ok": true,
+        "generation": 2,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-track-solo-mute/repo/evidence/track-solo-mute/run-after/store/generations/gen-000002/snapshot.json",
+        "dirty": false
+      },
+      "reopen": {
+        "ok": true,
+        "current_rev": 8,
+        "state_hash": "sha256:bebb5555584fbb2db1af7f428dcc0ebb227ba6e1cae6a9cd29f76aab89eea703"
+      },
+      "before_state_hash": "sha256:bebb5555584fbb2db1af7f428dcc0ebb227ba6e1cae6a9cd29f76aab89eea703",
+      "after_state_hash": "sha256:bebb5555584fbb2db1af7f428dcc0ebb227ba6e1cae6a9cd29f76aab89eea703"
+    },
+    "apiUndoRedo": {
+      "undo_changed": true,
+      "undo_solo_v2": false,
+      "redo_changed": true,
+      "redo_solo_v2": true
+    }
+  },
+  "checks": {
+    "soloMuteIconButtonsPresent": true,
+    "iconOnlyWithTooltips": true,
+    "uiMuteToggleUpdatesProject": true,
+    "mutedTrackExcludedFromMp4VideoAndAudio": true,
+    "undoRedoRestoresMute": true,
+    "uiSoloToggleUpdatesProject": true,
+    "soloTrackOnlyInMp4VideoAndAudio": true,
+    "mutedAllOutputsBlackAndSilent": true,
+    "apiRecipeReturnsEffectiveOutputState": true,
+    "apiSoloLeavesSingleActiveTrack": true,
+    "apiSoloOutputsOnlyLowerTrack": true,
+    "statePersistsAcrossSaveAndReopen": true,
+    "apiUndoRedoRestoresSolo": true
+  }
+}

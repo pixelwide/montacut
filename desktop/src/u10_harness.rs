@@ -201,6 +201,7 @@ fn with_overlay_track_for_u10(base: &Project) -> Result<Project, String> {
         order: next_order,
         magnetic_mode: false,
         muted: false,
+        solo: false,
         export_enabled: true,
     });
     let mut ovl_b = p

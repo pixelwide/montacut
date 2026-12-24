@@ -240,6 +240,31 @@ export function editSelection(params: {
   return postJson('/api/selection/edit', params);
 }
 
+/** Track solo/mute control recipe API (mute/unmute/solo/unsolo/toggle/set). */
+export function editTrackControls(params: {
+  operations: Array<Record<string, unknown>>;
+}): Promise<{
+  ok: boolean;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+  applied: string[];
+  track_output_state: Array<{
+    track_id: string;
+    kind: string;
+    muted: boolean;
+    solo: boolean;
+    export_enabled: boolean;
+    output_active: boolean;
+  }>;
+}> {
+  return postJson('/api/tracks/control', params);
+}
+
 export function commitUndo(): Promise<{
   changed: boolean;
   project: JsonProject;

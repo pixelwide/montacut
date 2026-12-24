@@ -34,7 +34,8 @@
     | 'lock'
     | 'shield'
     | 'volume'
-    | 'mute';
+    | 'mute'
+    | 'solo';
 
   interface Props {
     name: EditorIconName;
@@ -172,6 +173,10 @@
   {:else if name === 'mute'}
     <path d="M4 10v4h3l4 3V7l-4 3H4z" />
     <path d="M15 9l5 6M20 9l-5 6" />
+  {:else if name === 'solo'}
+    <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+    <rect x="3" y="13" width="4" height="7" rx="1.4" fill="currentColor" stroke="none" />
+    <rect x="17" y="13" width="4" height="7" rx="1.4" fill="currentColor" stroke="none" />
   {/if}
 </svg>
 

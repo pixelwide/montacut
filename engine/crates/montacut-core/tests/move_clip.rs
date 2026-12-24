@@ -171,6 +171,7 @@ fn drag_move_clip_to_another_combined_track_keeps_exact_start() {
         order: 9,
         magnetic_mode: false,
         muted: false,
+        solo: false,
         export_enabled: true,
     });
     let mut session = Session::new(project);

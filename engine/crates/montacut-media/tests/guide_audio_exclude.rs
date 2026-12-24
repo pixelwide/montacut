@@ -267,6 +267,7 @@ fn rendered_output_excludes_guide_audio_and_keeps_master_tone() {
                     order: 0,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -275,6 +276,7 @@ fn rendered_output_excludes_guide_audio_and_keeps_master_tone() {
                     order: 1,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
                 Track {
@@ -283,6 +285,7 @@ fn rendered_output_excludes_guide_audio_and_keeps_master_tone() {
                     order: 2,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     // Even with export_enabled=true the guide must be auto-excluded.
                     export_enabled: true,
                 },
@@ -292,6 +295,7 @@ fn rendered_output_excludes_guide_audio_and_keeps_master_tone() {
                     order: 3,
                     magnetic_mode: false,
                     muted: false,
+                    solo: false,
                     export_enabled: true,
                 },
             ],

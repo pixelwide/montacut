@@ -312,6 +312,7 @@
   const sortedTracks = $derived(
     [...project.timeline.tracks].sort((a, b) => a.order - b.order)
   );
+  const anySoloTrack = $derived(project.timeline.tracks.some((t) => t.solo));
   const magneticPreviewTrackLabel = $derived.by(() => {
     const preview = magneticPreview;
     if (!preview) return '';
@@ -1254,6 +1255,20 @@
   }
 
   function handleTrackHeaderKeydown(ev: KeyboardEvent, track: JsonTrack) {
+    if (!ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 's' || ev.key === 'S')) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onSelectTrack(track.track_id);
+      onCommand({ SetTrackSolo: { track_id: track.track_id, enabled: !track.solo } });
+      return;
+    }
+    if (!ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'm' || ev.key === 'M')) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onSelectTrack(track.track_id);
+      onCommand({ SetTrackMuted: { track_id: track.track_id, enabled: !track.muted } });
+      return;
+    }
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     ev.preventDefault();
     ev.stopPropagation();
@@ -1613,6 +1628,9 @@
         class:track-tone-subtitle={trackTone(track.kind) === 'subtitle'}
         style="min-height:{clipHeightPx + 8}px"
         class:active-track={selectedTrackId === track.track_id}
+        class:track-muted={track.muted}
+        class:track-solo={track.solo}
+        class:track-solo-masked={anySoloTrack && !track.solo && !track.muted}
         class:drop-target={dragState?.mode === 'move' && dragState.targetTrackId === track.track_id && dragState.targetTrackId !== dragState.originTrackId}
         data-track-id={track.track_id}
         data-track-kind={track.kind}
@@ -1635,6 +1653,48 @@
             <strong>{trackDisplayLabel(track)}</strong>
           </div>
           <div class="th-badges">
+            <button
+              type="button"
+              class="th-icon-btn solo-toggle"
+              class:on={track.solo}
+              aria-pressed={track.solo}
+              aria-keyshortcuts="S"
+              aria-label={`트랙 솔로 ${track.solo ? '켜짐' : '꺼짐'}`}
+              title={`트랙 솔로 (S) — ${track.solo ? '켜짐' : '꺼짐'}`}
+              data-testid={`track-solo-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onCommand({
+                  SetTrackSolo: {
+                    track_id: track.track_id,
+                    enabled: !track.solo,
+                  },
+                });
+              }}
+            >
+              <EditorIcon name="solo" size={13} />
+            </button>
+            <button
+              type="button"
+              class="th-icon-btn mute-toggle"
+              class:on={track.muted}
+              aria-pressed={track.muted}
+              aria-keyshortcuts="M"
+              aria-label={`트랙 뮤트 ${track.muted ? '켜짐' : '꺼짐'}`}
+              title={`트랙 뮤트 (M) — ${track.muted ? '켜짐' : '꺼짐'}`}
+              data-testid={`track-mute-toggle-${track.track_id}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onCommand({
+                  SetTrackMuted: {
+                    track_id: track.track_id,
+                    enabled: !track.muted,
+                  },
+                });
+              }}
+            >
+              <EditorIcon name="mute" size={13} />
+            </button>
             {#if isGuideTrack(track)}
               <button
                 type="button"
@@ -2500,6 +2560,27 @@
     background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
     border-color: var(--mc-tungsten-amber, #f2a33c);
     color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .th-icon-btn.solo-toggle.on {
+    background: rgba(250, 204, 21, 0.22);
+    border-color: #facc15;
+    color: #fde047;
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35);
+  }
+  .th-icon-btn.mute-toggle.on {
+    background: rgba(248, 113, 113, 0.22);
+    border-color: #f87171;
+    color: #fca5a5;
+  }
+  .tl-row.track-muted .track-lane,
+  .tl-row.track-solo-masked .track-lane {
+    opacity: 0.42;
+  }
+  .tl-row.track-muted .track-header {
+    background-color: #171a20;
+  }
+  .tl-row.track-solo .track-header {
+    box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45);
   }
   .th-icon-btn.warn {
     border-color: var(--mc-danger, #ef6b6b);

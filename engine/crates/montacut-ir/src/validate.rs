@@ -260,6 +260,7 @@ pub fn validate_project(p: &Project) -> Vec<Violation> {
         .iter()
         .map(|t| (t.track_id.as_str(), t))
         .collect();
+    let any_solo = p.timeline.any_solo();
     let clip_ids: BTreeSet<&str> = p
         .timeline
         .clips
@@ -369,7 +370,7 @@ pub fn validate_project(p: &Project) -> Vec<Violation> {
             }
             if a.media_kind == MediaKind::Audio
                 && t.export_enabled
-                && !t.muted
+                && t.is_output_active(any_solo)
                 && !t.kind.is_guide_audio()
                 && !a.role.is_guide_audio()
                 && !policy.allowed_audio_roles.contains(&a.role)

@@ -204,7 +204,37 @@ pub struct Track {
     pub order: u32,
     pub magnetic_mode: bool,
     pub muted: bool,
+    #[serde(default)]
+    pub solo: bool,
     pub export_enabled: bool,
+}
+
+impl Track {
+    /// True when this track contributes to preview/export output.
+    /// Mute always wins; when any track is soloed, only soloed tracks output.
+    pub fn is_output_active(&self, any_solo: bool) -> bool {
+        !self.muted && (!any_solo || self.solo)
+    }
+}
+
+impl TimelineState {
+    pub fn any_solo(&self) -> bool {
+        self.tracks.iter().any(|t| t.solo)
+    }
+
+    pub fn is_track_output_active(&self, track: &Track) -> bool {
+        track.is_output_active(self.any_solo())
+    }
+}
+
+impl Project {
+    pub fn any_track_solo(&self) -> bool {
+        self.timeline.any_solo()
+    }
+
+    pub fn is_track_output_active(&self, track: &Track) -> bool {
+        self.timeline.is_track_output_active(track)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

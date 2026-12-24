@@ -124,6 +124,7 @@ fn add_auto_track(after: &mut Project, asset_id: &str) -> Id {
         order,
         magnetic_mode: false,
         muted: false,
+        solo: false,
         export_enabled: true,
     });
     track_id
@@ -517,6 +518,42 @@ pub fn execute_manual_on_clone(
                 ));
             };
             trk.export_enabled = *enabled;
+        }
+        ManualCommand::SetTrackMuted { track_id, enabled } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(trk) = after
+                .timeline
+                .tracks
+                .iter_mut()
+                .find(|t| t.track_id == *track_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            trk.muted = *enabled;
+        }
+        ManualCommand::SetTrackSolo { track_id, enabled } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(trk) = after
+                .timeline
+                .tracks
+                .iter_mut()
+                .find(|t| t.track_id == *track_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            trk.solo = *enabled;
         }
         ManualCommand::LockHard { lock, origin_case } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
