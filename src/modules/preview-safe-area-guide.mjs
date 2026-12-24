@@ -337,6 +337,19 @@ export function normalizeSafeAreaGuideState(input = {}) {
   });
 }
 
+/** Default visibility flags for the action/subtitle/title safe, center and thirds layers. */
+export function getDefaultSafeAreaGuideVisibility() {
+  return deepFreeze({ ...DEFAULT_VISIBLE });
+}
+
+/** Derived overlay flags: which layers are currently visible (frozen copy). */
+export function getSafeAreaGuideVisibilityFlags(state) {
+  const current = normalizeSafeAreaGuideState(state);
+  const flags = {};
+  for (const layer of OVERLAY_LAYERS) flags[layer] = current.visible[layer];
+  return deepFreeze(flags);
+}
+
 /** Create a preview safe-area/guide state from partial options. */
 export function createSafeAreaGuideState(options = {}) {
   return normalizeSafeAreaGuideState(options);
@@ -361,6 +374,45 @@ export function setSafeAreaGuideLayerVisible(state, layer, visible) {
     ...current,
     visible: { ...current.visible, [layer]: visible },
   });
+}
+
+/**
+ * Set visibility for several overlay layers in one step.
+ * Layers not listed keep their current flag. Unknown layers or non-boolean
+ * flags reject the whole change (no partial application).
+ */
+export function setSafeAreaGuideLayersVisible(state, patch) {
+  const current = normalizeSafeAreaGuideState(state);
+  assertPlainObject(patch, 'visible');
+  assertAllowedKeys(patch, OVERLAY_LAYERS, 'visible');
+  const nextVisible = { ...current.visible };
+  for (const layer of OVERLAY_LAYERS) {
+    if (hasOwn(patch, layer)) {
+      nextVisible[layer] = assertBoolean(patch[layer], `visible.${layer}`);
+    }
+  }
+  return normalizeSafeAreaGuideState({ ...current, visible: nextVisible });
+}
+
+/**
+ * Toggle several overlay layers at once (independently, in the given order).
+ * A layer listed twice toggles twice, matching two separate toggles.
+ */
+export function toggleSafeAreaGuideLayers(state, layers) {
+  const current = normalizeSafeAreaGuideState(state);
+  validateLayerList(layers);
+  let next = current;
+  for (const layer of layers) next = toggleSafeAreaGuideLayer(next, layer);
+  return next;
+}
+
+/**
+ * Apply a visibility request that either lists layers to toggle (array) or
+ * maps each layer to an explicit boolean (object).
+ */
+export function applySafeAreaGuideToggles(state, toggles) {
+  if (Array.isArray(toggles)) return toggleSafeAreaGuideLayers(state, toggles);
+  return setSafeAreaGuideLayersVisible(state, toggles);
 }
 
 /** Set the canvas size/aspect and return a new frozen state. */
@@ -726,16 +778,14 @@ export function resolveSafeAreaGuideRender({
   const vw = assertPositiveNumber(viewport.width, 'viewport.width');
   const vh = assertPositiveNumber(viewport.height, 'viewport.height');
 
-  const viewTransform =
-    transform !== undefined && transform !== null
-      ? normalizeViewTransform(transform)
-      : composePreviewTransform({
-          canvas: current.canvas,
-          viewport: { width: vw, height: vh },
-          zoom: zoom === undefined ? 1 : zoom,
-          panX: panX === undefined ? 0 : panX,
-          panY: panY === undefined ? 0 : panY,
-        });
+  const viewTransform = resolveSafeAreaGuideTransform({
+    canvas: current.canvas,
+    viewport,
+    transform,
+    zoom,
+    panX,
+    panY,
+  });
 
   const canvasSpace = computeCanvasGuideGeometry(current);
   const viewportSpace = transformGuideGeometry(canvasSpace, viewTransform);
@@ -756,6 +806,105 @@ export function resolveSafeAreaGuideRender({
     },
     exportExclude: true,
     affectsRenderOutput: false,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Zoom-aware viewport geometry
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve a preview transform from either an explicit affine transform or a
+ * viewport plus zoom/pan. Shared by render resolution and the geometry helpers
+ * below so canvas-space guides stay fixed while viewport space follows zoom.
+ */
+export function resolveSafeAreaGuideTransform({
+  canvas,
+  viewport,
+  transform,
+  zoom,
+  panX,
+  panY,
+} = {}) {
+  const size = resolveCanvasSize(canvas);
+  if (transform !== undefined && transform !== null) {
+    return normalizeViewTransform(transform);
+  }
+  assertPlainObject(viewport, 'viewport');
+  assertAllowedKeys(viewport, ['width', 'height'], 'viewport');
+  const vw = assertPositiveNumber(viewport.width, 'viewport.width');
+  const vh = assertPositiveNumber(viewport.height, 'viewport.height');
+  return composePreviewTransform({
+    canvas: size,
+    viewport: { width: vw, height: vh },
+    zoom: zoom === undefined ? 1 : zoom,
+    panX: panX === undefined ? 0 : panX,
+    panY: panY === undefined ? 0 : panY,
+  });
+}
+
+/**
+ * Canvas-size and zoom aware guide geometry in one call.
+ * Canvas space is stable under zoom/pan; viewport space and the draw payload
+ * follow the composed contain+zoom+pan transform.
+ */
+export function resolveSafeAreaGuideGeometry({
+  state,
+  viewport,
+  transform,
+  zoom,
+  panX,
+  panY,
+} = {}) {
+  const current = normalizeSafeAreaGuideState(state);
+  const viewTransform = resolveSafeAreaGuideTransform({
+    canvas: current.canvas,
+    viewport,
+    transform,
+    zoom,
+    panX,
+    panY,
+  });
+  const canvasSpace = computeCanvasGuideGeometry(current);
+  const viewportSpace = transformGuideGeometry(canvasSpace, viewTransform);
+  return deepFreeze({
+    state: current,
+    canvas: canvasSpace.canvas,
+    transform: viewTransform,
+    canvasSpace,
+    viewportSpace,
+    visibleLayers: [...canvasSpace.visibleLayers],
+    draw: {
+      rects: viewportSpace.visibleRects,
+      lines: viewportSpace.visibleLines,
+      opacity: current.opacity,
+      lineWidth: current.lineWidth,
+    },
+  });
+}
+
+/**
+ * Re-resolve zoom-aware guide geometry from an explicit scale/offset transform
+ * without rebuilding the state.
+ */
+export function computeZoomedGuideGeometry({
+  state,
+  scale,
+  offsetX = 0,
+  offsetY = 0,
+} = {}) {
+  const current = normalizeSafeAreaGuideState(state);
+  const transform = normalizeViewTransform({ scale, offsetX, offsetY });
+  const canvasSpace = computeCanvasGuideGeometry(current);
+  const viewportSpace = transformGuideGeometry(canvasSpace, transform);
+  return deepFreeze({
+    space: 'viewport',
+    transform,
+    canvas: canvasSpace.canvas,
+    layers: viewportSpace.layers,
+    visibleLayers: [...viewportSpace.visibleLayers],
+    visibleRects: viewportSpace.visibleRects,
+    visibleLines: viewportSpace.visibleLines,
   });
 }
 
