@@ -521,7 +521,6 @@
                 src={previewInfo[pkey]?.thumbnail_url ??
                   buildAssetThumbnailUrl(asset.asset_id, asset.content_sha256.slice(0, 12))}
                 alt=""
-                loading="lazy"
                 decoding="async"
               />
             {/if}

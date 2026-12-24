@@ -2,7 +2,8 @@ mod common;
 
 use common::{assert_6state_immutable, frames, frames_t, load_project};
 use montacut_core::{
-    CommandOutcome, ManualCommand, ProjectStore, Session, StoreError, session_snapshot_hash,
+    CommandOutcome, ManualCommand, ProjectStore, Session, SessionViewIntent, StoreError,
+    TransportAction, session_snapshot_hash,
 };
 use montacut_ir::canon::{sha256_hex, state_hash};
 use montacut_ir::framemap::frame_map_hash;
@@ -319,4 +320,44 @@ fn tail_replay_restores_non_logged_host_defaults_before_session_hash_check() {
     assert_eq!(reopened.four_state_hashes().unwrap(), expected_hashes);
     assert_eq!(reopened.candidate_store().len(), 1);
     let _ = reopened_store.save_generation(&reopened);
+}
+
+#[test]
+fn save_and_reopen_restores_persisted_view_playhead() {
+    let dir = runtime_tmp_dir("view_playhead_restore");
+    let store_dir = dir.join("proj_store");
+    let mut session = Session::new(load_project(
+        "fixtures/synthetic/exchange/mv_v0.project.json",
+    ));
+    let (mut store, _) = ProjectStore::init_handle(&store_dir, &session).expect("init store");
+    let state_hash_before = session.state_hash().unwrap();
+    let rev_before = session.project().current_rev;
+
+    session
+        .apply_view_intent(SessionViewIntent::Transport(TransportAction::StepFrames(48)))
+        .expect("seek playhead");
+    session
+        .apply_view_intent(SessionViewIntent::SelectClips(vec!["clp_intro_I".into()]))
+        .expect("select clip");
+    assert_eq!(session.view_state().playhead.num, 48);
+    assert_eq!(session.state_hash().unwrap(), state_hash_before);
+    assert_eq!(session.project().current_rev, rev_before);
+
+    let expected_snapshot_hash = session_snapshot_hash(&session.export_snapshot()).unwrap();
+    store.save_generation(&session).expect("save generation");
+    drop(store);
+
+    let (reopened, report) = ProjectStore::open(&store_dir).expect("reopen store");
+    assert_eq!(report.replayed_tail_entries, 0);
+    assert_eq!(reopened.view_state().playhead.num, 48);
+    assert_eq!(
+        reopened.view_state().selected_clip_ids,
+        vec!["clp_intro_I".to_string()]
+    );
+    assert_eq!(reopened.state_hash().unwrap(), state_hash_before);
+    assert_eq!(reopened.project().current_rev, rev_before);
+    assert_eq!(
+        session_snapshot_hash(&reopened.export_snapshot()).unwrap(),
+        expected_snapshot_hash
+    );
 }

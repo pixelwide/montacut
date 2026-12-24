@@ -1,6 +1,6 @@
 //! In-memory `HistoryFrame`, `UndoPayload` builder, and serializable snapshot/log types for U04.
 
-use crate::command::{CommandOutcome, CoreError, ManualCommand};
+use crate::command::{CommandOutcome, CoreError, ManualCommand, SessionViewState};
 use montacut_ir::canon::{canonical_text, hash_value, to_value};
 use montacut_ir::framemap::frame_map_hash;
 use montacut_ir::model::{
@@ -173,6 +173,11 @@ pub struct SessionStateSnapshot {
     pub redo_stack: Vec<HistoryFrame>,
     pub revision_log: Vec<RevisionRecord>,
     pub applied_idempotency_keys: BTreeMap<String, IdempotentReceipt>,
+    /// Non-hashed view/navigation state (playhead, selection, in/out points).
+    /// Optional so pre-existing snapshots without this field keep their exact
+    /// canonical `session_snapshot_hash`; new snapshots persist the live view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<SessionViewState>,
 }
 
 /// Builds IR 0.2.1 `UndoPayload` summary between `before` and `after`.

@@ -105,7 +105,9 @@ impl Session {
     }
 
     pub fn from_snapshot(snap: SessionStateSnapshot) -> Result<Self, CoreError> {
-        let view = SessionViewState::for_project(&snap.project);
+        let view = snap
+            .view
+            .unwrap_or_else(|| SessionViewState::for_project(&snap.project));
         Ok(Self {
             project: snap.project,
             max_issued_rev: snap.max_issued_rev,
@@ -285,6 +287,7 @@ impl Session {
             redo_stack: self.redo_stack.clone(),
             revision_log: self.revision_log.clone(),
             applied_idempotency_keys: self.applied_idempotency_keys.clone(),
+            view: Some(self.view.clone()),
         }
     }
 
