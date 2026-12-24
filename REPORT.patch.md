@@ -21,7 +21,7 @@
   - 상수: `PREVIEW_VISUAL_FRAME_VERSION`, `PREVIEW_VISUAL_TRACK_KINDS`, `PREVIEW_VISUAL_TRACK_KINDS_IR`, `PREVIEW_TEXT_TRACK_KINDS`, `PREVIEW_VISUAL_GAP_REASON`
   - 함수: `isPreviewVisualTrackKind`, `visualTrackIds`, `subtitleTrackIds`, `projectHasPreviewVisualAtFrame`, `projectHasPreviewContentAtFrame`, `resolvePreviewUrlFrame`, `describePreviewGap`
   - 동작은 분리 전 호스트 인라인 로직과 동일하다(비활성 클립 제외, 비주얼 트랙만 커버리지, 드래그 초안 프레임이 빈 구간이면 플레이헤드 유지, `status=ready && hasFrame && !visual` → `'gap'`).
-  - 자막(`subtitle`) 트랙은 비주얼 프레임 판정에서는 제외하지만, 초안 프레임 유지 판정에는 포함한다(자막만 있는 프레임도 미리보기 이미지가 그려지므로 플레이헤드로 되돌리지 않는다).
+  - 자막(`subtitle`) 트랙은 비주얼 프레임 판정과 초안 프레임 유지 판정 모두에서 제외한다(자막만 있는 프레임은 커버가 아니며, 플레이헤드로 되돌리는 추출 전 동작을 유지한다. 2026-12-24 사전검수 수정).
 - 호스트: `src/components/editor/ViewerPanel.svelte`에는 import 1줄 + 호출 3줄만 남았다(+21 / -34, 인라인 판정 블록·중복 트랙 필터 삭제).
 - 노출: `src/index.mjs`에 `previewVisualFrame` 네임스페이스 1줄, `tests/index.test.mjs`의 `namespaces` 목록에 `previewVisualFrame` 등록.
 - 규칙 문서: `docs/PATCH-SPLIT-STRUCTURE.md`(세 계층, 새 기능 단위 추가 6단계, 코어 변경 최소화 체크리스트, `patch-split:` 커밋 접두사) + `docs/modules/preview-visual-frame.md`(파일 구성·호출 지점 표·판정 규칙·한계) + `docs/architecture.md`에 패치 분리 절 1개 추가.
