@@ -70,6 +70,10 @@
     if (kind === 'subtitle') return 'subtitle';
     return 'other';
   }
+  import {
+    computeMarqueeSelection,
+    normalizeMarqueeRect,
+  } from '../../modules/timeline-marquee-select.mjs';
   import { filmstripFrames, planClipStrip, resamplePeaks } from '../../lib/editor/clipStrip';
   import {
     formatClipAccessibleLabel,
@@ -121,6 +125,7 @@
     onToggleSnap: () => void;
     onSoundAlign?: (clipIds: string[]) => void;
     onReplaceSelected?: (clipIds?: string[]) => void;
+    onDuplicateSelected?: (clipIds?: string[]) => void;
     rangeSelection?: RangeFrames | null;
     onRangeChange?: (range: RangeFrames | null) => void;
     onEffectiveRangeChange?: (range: RangeFrames | null) => void;
@@ -162,6 +167,7 @@
     onToggleSnap,
     onSoundAlign,
     onReplaceSelected,
+    onDuplicateSelected,
     rangeSelection = null,
     onRangeChange = () => {},
     onEffectiveRangeChange = () => {},
@@ -245,6 +251,7 @@
     | {
         mode: 'move';
         clipId: string;
+        clipIds: string[];
         rawFrame: number;
         snappedFrame: number;
         snapTargetId: string | null;
@@ -267,6 +274,15 @@
     moved: boolean;
     startX: number;
     fromRuler: boolean;
+  } | null>(null);
+  let marqueeDrag = $state<{
+    startX: number;
+    startY: number;
+    currentX: number;
+    currentY: number;
+    moved: boolean;
+    additive: boolean;
+    subtractive: boolean;
   } | null>(null);
 
   $effect(() => {
@@ -430,6 +446,10 @@
   });
 
   export function cancelActiveDrag(): boolean {
+    if (marqueeDrag) {
+      marqueeDrag = null;
+      return true;
+    }
     if (!dragState) return false;
     dragState = null;
     onDragDraftUpdate(null, null);
@@ -465,6 +485,98 @@
       razorHoverFrame = null;
       onHoverScrub(null);
     }
+  }
+
+  function collectClipBoundsForMarquee() {
+    if (!focusRef) return [];
+    const viewportRect = focusRef.getBoundingClientRect();
+    const rows = new Map<string, HTMLElement>();
+    for (const el of Array.from(focusRef.querySelectorAll<HTMLElement>('.tl-row[data-track-id]'))) {
+      rows.set(el.dataset.trackId ?? '', el);
+    }
+    const bounds: Array<{
+      id: string;
+      trackId: string;
+      enabled: boolean;
+      bounds: { left: number; top: number; right: number; bottom: number };
+    }> = [];
+    for (const clip of project.timeline.clips) {
+      const row = rows.get(clip.track_id);
+      const lane = row?.querySelector<HTMLElement>('.track-lane');
+      if (!row || !lane) continue;
+      const rowRect = row.getBoundingClientRect();
+      const laneRect = lane.getBoundingClientRect();
+      const left = laneRect.left - viewportRect.left + frameToX(clip.tl_range.start.num, pxPerSec, fps, scrollPx);
+      const right = laneRect.left - viewportRect.left + frameToX(clip.tl_range.end.num, pxPerSec, fps, scrollPx);
+      bounds.push({
+        id: clip.clip_id,
+        trackId: clip.track_id,
+        enabled: clip.enabled !== false,
+        bounds: {
+          left,
+          top: rowRect.top - viewportRect.top + 4,
+          right,
+          bottom: rowRect.bottom - viewportRect.top - 4,
+        },
+      });
+    }
+    return bounds;
+  }
+
+  function startMarqueeDrag(ev: PointerEvent, trackId: string | null) {
+    if (ev.button !== 0 || toolMode === 'razor' || !focusRef) return;
+    const target = ev.target as HTMLElement | null;
+    if (target?.closest('.clip-box, .edge-handle, .roll-handle, .range-rail, button, input, select, .tl-overlay-lock')) {
+      return;
+    }
+    ev.preventDefault();
+    ev.stopPropagation();
+    suppressClipClick = false;
+    const rect = focusRef.getBoundingClientRect();
+    const localX = ev.clientX - rect.left;
+    const localY = ev.clientY - rect.top;
+    marqueeDrag = {
+      startX: localX,
+      startY: localY,
+      currentX: localX,
+      currentY: localY,
+      moved: false,
+      additive: ev.shiftKey || ev.metaKey || ev.ctrlKey,
+      subtractive: ev.altKey,
+    };
+    if (trackId) onSelectTrack(trackId);
+    focusRef.focus();
+  }
+
+  function finishMarqueeDrag(ev?: PointerEvent) {
+    if (!marqueeDrag) return;
+    const finished = marqueeDrag;
+    marqueeDrag = null;
+    const moved =
+      finished.moved ||
+      Math.hypot(finished.currentX - finished.startX, finished.currentY - finished.startY) >= 4;
+    if (!moved) {
+      onSelectClips([]);
+      const clientX =
+        ev?.clientX ??
+        (focusRef ? focusRef.getBoundingClientRect().left + finished.startX : 0);
+      onSeek(laneFrameFromClientX(clientX));
+      return;
+    }
+    const result = computeMarqueeSelection({
+      clips: collectClipBoundsForMarquee(),
+      drag: {
+        startX: finished.startX,
+        startY: finished.startY,
+        currentX: finished.currentX,
+        currentY: finished.currentY,
+      },
+      existingIds: selectedClipIds,
+      modifiers: { shiftKey: finished.additive, altKey: finished.subtractive },
+      minDragDistancePx: 4,
+      includeDisabled: true,
+    });
+    onSelectClips(result.selectedIds);
   }
 
   function startRangeDrag(ev: PointerEvent, trackId: string | null, fromRuler = false) {
@@ -540,6 +652,12 @@
       return;
     }
     moveRejectNote = '';
+    const existingIds = new Set(project.timeline.clips.map((c) => c.clip_id));
+    const keepMulti = selectedClipIds.includes(clip.clip_id);
+    const clipIds = keepMulti
+      ? selectedClipIds.filter((id) => existingIds.has(id))
+      : [clip.clip_id];
+    if (clipIds.length === 0) clipIds.push(clip.clip_id);
     const trackBounds =
       typeof document !== 'undefined'
         ? Array.from(document.querySelectorAll<HTMLElement>('.tl-row[data-track-id]'))
@@ -557,6 +675,7 @@
     dragState = {
       mode: 'move',
       clipId: clip.clip_id,
+      clipIds,
       rawFrame: clip.tl_range.start.num,
       snappedFrame: clip.tl_range.start.num,
       snapTargetId: null,
@@ -569,7 +688,7 @@
       trackBounds,
     };
     onSelectTrack(clip.track_id);
-    onSelectClips([clip.clip_id]);
+    if (!keepMulti) onSelectClips([clip.clip_id]);
     onDragDraftUpdate(clip.clip_id, clip.tl_range.start.num);
   }
 
@@ -579,6 +698,21 @@
       const relX = ev.clientX - rect.left - 190;
       const frame = Math.max(0, Math.min(totalFrames, xToFrame(relX, pxPerSec, fps, scrollPx)));
       onSeek(frame);
+    }
+    if (marqueeDrag) {
+      if (!focusRef) return;
+      const rect = focusRef.getBoundingClientRect();
+      const localX = ev.clientX - rect.left;
+      const localY = ev.clientY - rect.top;
+      marqueeDrag = {
+        ...marqueeDrag,
+        currentX: localX,
+        currentY: localY,
+        moved:
+          marqueeDrag.moved ||
+          Math.hypot(localX - marqueeDrag.startX, localY - marqueeDrag.startY) >= 4,
+      };
+      return;
     }
     if (rangeDrag) {
       const raw = laneFrameFromClientX(ev.clientX);
@@ -660,6 +794,10 @@
 
   function handleWindowPointerUp(ev?: PointerEvent) {
     scrubbing = false;
+    if (marqueeDrag) {
+      finishMarqueeDrag(ev);
+      return;
+    }
     if (rangeDrag) {
       const finished = rangeDrag;
       rangeDrag = null;
@@ -697,17 +835,47 @@
     if (finished.mode === 'move') {
       if (!finished.moved) return;
       const targetTrackChanged = finished.targetTrackId !== finished.originTrackId;
-      if (targetTrackChanged) onSelectTrack(finished.targetTrackId);
-      onPointerIntent({
-        DragMoveClip: {
-          clip_id: finished.clipId,
-          target_time: makeRationalTime(finished.snappedFrame, fps),
-          target_track_id: targetTrackChanged ? finished.targetTrackId : null,
-          // UI already resolved snapping (including hysteresis/Alt bypass); send
-          // no snap targets so the committed frame matches the drag preview.
-          snap_targets: [],
-        },
-      });
+      if (finished.clipIds.length > 1) {
+        const deltaFrames = finished.snappedFrame - finished.origFrame;
+        const originIndex = finished.trackBounds.findIndex((b) => b.id === finished.originTrackId);
+        const targetIndex = finished.trackBounds.findIndex((b) => b.id === finished.targetTrackId);
+        const trackDelta =
+          originIndex >= 0 && targetIndex >= 0 ? targetIndex - originIndex : 0;
+        const moves = finished.clipIds
+          .map((id) => {
+            const clip = project.timeline.clips.find((c) => c.clip_id === id);
+            if (!clip) return null;
+            let nextTrackId = clip.track_id;
+            if (trackDelta !== 0) {
+              const ci = finished.trackBounds.findIndex((b) => b.id === clip.track_id);
+              const ti = ci >= 0 ? ci + trackDelta : -1;
+              if (ti >= 0 && ti < finished.trackBounds.length) {
+                nextTrackId = finished.trackBounds[ti].id;
+              }
+            }
+            const nextStart = Math.max(0, clip.tl_range.start.num + deltaFrames);
+            return {
+              clip_id: id,
+              new_start: makeRationalTime(nextStart, fps),
+              target_track_id: nextTrackId !== clip.track_id ? nextTrackId : null,
+            };
+          })
+          .filter((m): m is NonNullable<typeof m> => m !== null);
+        if (targetTrackChanged) onSelectTrack(finished.targetTrackId);
+        if (moves.length > 0) onCommand({ MoveClips: { moves } });
+      } else {
+        if (targetTrackChanged) onSelectTrack(finished.targetTrackId);
+        onPointerIntent({
+          DragMoveClip: {
+            clip_id: finished.clipId,
+            target_time: makeRationalTime(finished.snappedFrame, fps),
+            target_track_id: targetTrackChanged ? finished.targetTrackId : null,
+            // UI already resolved snapping (including hysteresis/Alt bypass); send
+            // no snap targets so the committed frame matches the drag preview.
+            snap_targets: [],
+          },
+        });
+      }
     } else if (finished.mode === 'edge') {
       onPointerIntent({
         DragEdge: {
@@ -733,7 +901,7 @@
   function clipBoxGeometry(clip: JsonClip, baseLeftPx: number, baseWidthPx: number) {
     const drag = dragState;
     if (!drag) return { leftPx: baseLeftPx, widthPx: baseWidthPx, transform: undefined as string | undefined };
-    if (drag.mode === 'move' && drag.clipId === clip.clip_id) {
+    if (drag.mode === 'move' && drag.clipIds.includes(clip.clip_id)) {
       return {
         leftPx: baseLeftPx,
         widthPx: baseWidthPx,
@@ -1519,7 +1687,7 @@
           </div>
         </div>
 
-        <div class="track-lane" onpointerdown={(e) => startRangeDrag(e, track.track_id)}>
+        <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
           <div
             class="range-rail"
             data-testid={`range-rail-${track.track_id}`}
@@ -1569,7 +1737,7 @@
                 class:hard-lock={lock === 'HARD_LOCK'}
                 class:ai-guard={lock === 'AI_GUARD'}
                 class:dragging={dragState !== null && (
-                  (dragState.mode === 'move' && dragState.clipId === clip.clip_id) ||
+                  (dragState.mode === 'move' && dragState.clipIds.includes(clip.clip_id)) ||
                   (dragState.mode === 'edge' && dragState.clipId === clip.clip_id) ||
                   (dragState.mode === 'roll' && (dragState.leftClipId === clip.clip_id || dragState.rightClipId === clip.clip_id))
                 )}
@@ -1804,6 +1972,27 @@
       onpointerdown={(e) => startRangeDrag(e, null)}
     ></div>
 
+    <!-- Drag-select marquee box -->
+    {#if marqueeDrag && marqueeDrag.moved}
+      {@const mrect = normalizeMarqueeRect({
+        startX: marqueeDrag.startX,
+        startY: marqueeDrag.startY,
+        currentX: marqueeDrag.currentX,
+        currentY: marqueeDrag.currentY,
+      })}
+      <div
+        class="marquee-box"
+        data-testid="timeline-marquee-box"
+        data-left={Math.round(mrect.left)}
+        data-top={Math.round(mrect.top)}
+        data-width={Math.round(mrect.width)}
+        data-height={Math.round(mrect.height)}
+        style={`left:${mrect.left}px;top:${mrect.top + (focusRef?.scrollTop ?? 0)}px;width:${mrect.width}px;height:${mrect.height}px`}
+      >
+        <span class="marquee-tag">드래그 선택</span>
+      </div>
+    {/if}
+
     <!-- Snap Guide Line & Drag Ghost -->
     {#if dragState}
       <div
@@ -1812,7 +2001,7 @@
         style="left: {190 + frameToX(dragState.snappedFrame, pxPerSec, fps, scrollPx)}px"
       >
         <span class="ghost-tag" data-testid="timeline-drag-hud">
-          {dragState.mode === 'edge' ? '트림' : dragState.mode === 'roll' ? '롤' : '이동'}
+          {dragState.mode === 'edge' ? '트림' : dragState.mode === 'roll' ? '롤' : dragState.mode === 'move' && dragState.clipIds.length > 1 ? `다중 ${dragState.clipIds.length}개 이동` : '이동'}
           → {dragState.snappedFrame}f
           {#if dragState.snapTargetId} · {snapTargetLabel(dragState.snapTargetId)} 스냅{/if}
           · Esc 취소 · Alt 스냅 해제
@@ -1897,6 +2086,18 @@
         }}
       >
         선택 클립 교체 (동일길이)
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="timeline-duplicate-menu-item"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          onDuplicateSelected?.(ids);
+        }}
+      >
+        선택 클립 복제 (Cmd+D)
       </button>
     </div>
   {/if}
@@ -1986,6 +2187,26 @@
   }
   .range-frame-tag.end {
     right: 0;
+  }
+  .marquee-box {
+    position: absolute;
+    z-index: 18;
+    pointer-events: none;
+    box-sizing: border-box;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.9);
+    box-shadow: 0 0 0 1px rgba(8, 47, 73, 0.35) inset;
+  }
+  .marquee-tag {
+    position: absolute;
+    top: 2px;
+    left: 3px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: rgba(8, 47, 73, 0.92);
+    color: #bae6fd;
+    font-size: 9px;
+    white-space: nowrap;
   }
   .tl-toolbar {
     display: flex;

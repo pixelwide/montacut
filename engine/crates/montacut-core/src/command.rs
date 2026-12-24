@@ -274,6 +274,15 @@ pub enum PointerIntent {
     },
 }
 
+/// One explicit clip move used by the atomic multi-selection `MoveClips` command.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipMoveSpec {
+    pub clip_id: Id,
+    pub new_start: RationalTime,
+    #[serde(default)]
+    pub target_track_id: Option<Id>,
+}
+
 /// Canonical manual command executed by the single `Session::execute_manual` pipeline.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ManualCommand {
@@ -320,6 +329,16 @@ pub enum ManualCommand {
         new_start: RationalTime,
         #[serde(default)]
         target_track_id: Option<Id>,
+    },
+    /// Moves multiple selected clips together in one atomic revision/undo step.
+    MoveClips {
+        moves: Vec<ClipMoveSpec>,
+    },
+    /// Duplicates multiple selected clips together in one atomic revision/undo step.
+    DuplicateClips {
+        clip_ids: Vec<Id>,
+        #[serde(default)]
+        offset_frames: Option<i64>,
     },
     ReplaceSameLength {
         target_clip_id: Id,

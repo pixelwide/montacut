@@ -190,6 +190,12 @@
       "description": "선택 클립 비활성화/활성화"
     },
     {
+      "id": "ACT-32",
+      "combo": "Cmd+D",
+      "category": "edit",
+      "description": "선택 클립 복제"
+    },
+    {
       "id": "AUX-ESC",
       "combo": "Escape",
       "category": "auxiliary",

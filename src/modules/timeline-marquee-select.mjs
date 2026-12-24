@@ -1,3 +1,4 @@
+// @ts-nocheck
 // MontaCut timeline marquee (drag range) selection pure module.
 // No DOM, no I/O, no platform APIs. Coordinates/sizes are CSS px.
 // Clip geometry is a pixel-space rect; the host maps frames/rows -> px.

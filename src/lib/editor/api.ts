@@ -220,6 +220,26 @@ export function editRange(params: {
   return postJson('/api/range/edit', params);
 }
 
+/** Drag-select / multi-selection edit recipe API (select/move/delete/toggle/duplicate). */
+export function editSelection(params: {
+  operations: Array<Record<string, unknown>>;
+  selected_clip_ids?: string[];
+}): Promise<{
+  ok: boolean;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+  applied: string[];
+  selected_clip_ids: string[];
+  new_clip_ids: string[];
+}> {
+  return postJson('/api/selection/edit', params);
+}
+
 export function commitUndo(): Promise<{
   changed: boolean;
   project: JsonProject;

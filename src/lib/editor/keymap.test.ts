@@ -80,7 +80,7 @@ describe('shipped preset JSON matches runtime presets for every action', () => {
 
 describe('keymap 31+7 actions x 4 presets 0-conflict & physical key matching', () => {
   it('verifies all 38 catalog actions exist and have zero conflicts across all 4 presets', () => {
-    expect(ACTION_CATALOG.length).toBe(38);
+    expect(ACTION_CATALOG.length).toBe(39);
     for (const preset of ALL_PRESETS) {
       const resolved = resolveEffectiveKeymap(preset);
       const conflicts = validateKeymap(resolved);

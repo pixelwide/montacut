@@ -1756,6 +1756,369 @@ pub fn execute_manual_on_clone(
                 }
             }
         }
+        ManualCommand::MoveClips { moves } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if moves.is_empty() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let mut seen: BTreeSet<Id> = BTreeSet::new();
+            for m in moves {
+                if !seen.insert(m.clip_id.clone())
+                    || !after.timeline.clips.iter().any(|c| c.clip_id == m.clip_id)
+                {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        Some(m.new_start),
+                        Some(m.clip_id.clone()),
+                        None,
+                    ));
+                }
+            }
+            let zero = frames_t(0, fps);
+            let target_f = target_frame_limit(&after, fps);
+            // (index, clip_id, origin_track, dest_track, new_range)
+            let mut planned: Vec<(usize, Id, Id, Id, TimeRange)> = Vec::new();
+            for m in moves {
+                let idx = after
+                    .timeline
+                    .clips
+                    .iter()
+                    .position(|c| c.clip_id == m.clip_id)
+                    .expect("validated clip exists");
+                let clip = after.timeline.clips[idx].clone();
+                let dur = clip.tl_range.duration()?;
+                let mut ns = m.new_start;
+                if ns.cmp_time(&zero)? == Ordering::Less {
+                    ns = zero;
+                }
+                if target_f > 0
+                    && let (Ok(ns_f), Ok(dur_f)) = (to_frame(&ns, fps), to_frame(&dur, fps))
+                {
+                    let max_start_f = (target_f - dur_f).max(0);
+                    if ns_f > max_start_f {
+                        ns = frames_t(max_start_f, fps);
+                    }
+                }
+                let mut dest_track_id = m
+                    .target_track_id
+                    .clone()
+                    .unwrap_or_else(|| clip.track_id.clone());
+                let moved_asset = before.assets.iter().find(|a| a.asset_id == clip.asset_id);
+                let dest_ok = after
+                    .timeline
+                    .tracks
+                    .iter()
+                    .find(|t| t.track_id == dest_track_id)
+                    .is_some_and(|t| {
+                        t.kind != TrackKind::Subtitle
+                            && moved_asset.is_some_and(|a| {
+                                matches!(
+                                    a.media_kind,
+                                    MediaKind::Video | MediaKind::Image | MediaKind::Audio
+                                )
+                            })
+                    });
+                if !dest_ok {
+                    dest_track_id = add_auto_track(&mut after, &clip.asset_id);
+                }
+                let new_end = ns.add(&dur)?;
+                planned.push((
+                    idx,
+                    clip.clip_id.clone(),
+                    clip.track_id.clone(),
+                    dest_track_id,
+                    TimeRange {
+                        start: ns,
+                        end: new_end,
+                    },
+                ));
+            }
+            let moving_ids: BTreeSet<Id> = planned.iter().map(|p| p.1.clone()).collect();
+            let affected_tracks: BTreeSet<Id> = planned.iter().map(|p| p.3.clone()).collect();
+            let overlaps = |a: &TimeRange, b: &TimeRange| -> bool {
+                a.start
+                    .cmp_time(&b.end)
+                    .map(|o| o == Ordering::Less)
+                    .unwrap_or(false)
+                    && b.start
+                        .cmp_time(&a.end)
+                        .map(|o| o == Ordering::Less)
+                        .unwrap_or(false)
+            };
+            let mut overflow = false;
+            let mut stationary_updates: Vec<(usize, TimeRange)> = Vec::new();
+            for track in &affected_tracks {
+                let mut occupied_ends: Vec<TimeRange> = planned
+                    .iter()
+                    .filter(|p| p.3 == *track)
+                    .map(|p| p.4)
+                    .collect();
+                let mut stationary: Vec<(usize, TimeRange)> = after
+                    .timeline
+                    .clips
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| c.track_id == *track && !moving_ids.contains(&c.clip_id))
+                    .map(|(i, c)| (i, c.tl_range))
+                    .collect();
+                stationary.sort_by(|a, b| {
+                    a.1.start
+                        .cmp_time(&b.1.start)
+                        .unwrap_or(Ordering::Equal)
+                        .then(a.0.cmp(&b.0))
+                });
+                for (idx, initial) in stationary {
+                    let mut r = initial;
+                    let dur = r.duration()?;
+                    loop {
+                        let mut shift_to: Option<RationalTime> = None;
+                        for occ in &occupied_ends {
+                            if !overlaps(&r, occ) {
+                                continue;
+                            }
+                            shift_to = match shift_to {
+                                None => Some(occ.end),
+                                Some(cur) => {
+                                    if occ
+                                        .end
+                                        .cmp_time(&cur)
+                                        .unwrap_or(Ordering::Equal)
+                                        == Ordering::Greater
+                                    {
+                                        Some(occ.end)
+                                    } else {
+                                        Some(cur)
+                                    }
+                                }
+                            };
+                        }
+                        let Some(end) = shift_to else { break };
+                        if end
+                            .cmp_time(&r.start)
+                            .unwrap_or(Ordering::Equal)
+                            != Ordering::Greater
+                        {
+                            break;
+                        }
+                        let new_end = end.add(&dur)?;
+                        r = TimeRange {
+                            start: end,
+                            end: new_end,
+                        };
+                    }
+                    if target_f > 0
+                        && to_frame(&r.end, fps).is_ok_and(|e| e > target_f)
+                    {
+                        overflow = true;
+                        break;
+                    }
+                    if r != initial {
+                        stationary_updates.push((idx, r));
+                    }
+                    occupied_ends.push(r);
+                }
+                if overflow {
+                    break;
+                }
+            }
+            if overflow {
+                // A full/continuous timeline has no room to push later clips
+                // without exceeding the sequence duration: place the moved
+                // selection on fresh auto tracks, preserving relative layout.
+                let mut auto_map: BTreeMap<Id, Id> = BTreeMap::new();
+                for (idx, _, origin_track, dest, _) in planned.iter_mut() {
+                    let new_track = if let Some(t) = auto_map.get(origin_track) {
+                        t.clone()
+                    } else {
+                        let asset_id = after.timeline.clips[*idx].asset_id.clone();
+                        let t = add_auto_track(&mut after, &asset_id);
+                        auto_map.insert(origin_track.clone(), t.clone());
+                        t
+                    };
+                    *dest = new_track;
+                }
+                for (idx, _, _, dest, range) in &planned {
+                    after.timeline.clips[*idx].track_id = dest.clone();
+                    after.timeline.clips[*idx].tl_range = *range;
+                }
+            } else {
+                for (idx, _, _, dest, range) in &planned {
+                    after.timeline.clips[*idx].track_id = dest.clone();
+                    after.timeline.clips[*idx].tl_range = *range;
+                }
+                for (idx, range) in stationary_updates {
+                    after.timeline.clips[idx].tl_range = range;
+                }
+            }
+        }
+        ManualCommand::DuplicateClips {
+            clip_ids,
+            offset_frames,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            if clip_ids.is_empty() {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let mut sources: Vec<(usize, Clip)> = Vec::new();
+            for id in clip_ids {
+                let Some(pos) = after
+                    .timeline
+                    .clips
+                    .iter()
+                    .position(|c| c.clip_id == *id)
+                else {
+                    return Ok(reject_diag(
+                        pre_impact,
+                        ConflictCode::GapOrDuration,
+                        None,
+                        Some(id.clone()),
+                        None,
+                    ));
+                };
+                if !sources.iter().any(|(p, _)| *p == pos) {
+                    sources.push((pos, after.timeline.clips[pos].clone()));
+                }
+            }
+            sources.sort_by(|a, b| {
+                a.1.tl_range
+                    .start
+                    .cmp_time(&b.1.tl_range.start)
+                    .unwrap_or(Ordering::Equal)
+                    .then(a.1.clip_id.cmp(&b.1.clip_id))
+            });
+            let mut min_f = i64::MAX;
+            let mut max_f = i64::MIN;
+            for (_, c) in &sources {
+                let s_f = to_frame(&c.tl_range.start, fps)?;
+                let e_f = to_frame(&c.tl_range.end, fps)?;
+                min_f = min_f.min(s_f);
+                max_f = max_f.max(e_f);
+            }
+            let requested_offset = offset_frames.unwrap_or_else(|| (max_f - min_f).max(1));
+            if requested_offset <= 0 {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            let target_f = target_frame_limit(&after, fps);
+            let max_offset = if target_f > 0 {
+                (target_f - max_f).max(0)
+            } else {
+                requested_offset
+            };
+            let search_max = if target_f > 0 {
+                max_offset
+            } else {
+                requested_offset
+            };
+            let mut offset = requested_offset.min(max_offset);
+            let mut same_track_ok = false;
+            let mut target_ranges: Vec<TimeRange> = Vec::new();
+            if requested_offset <= search_max {
+                'candidates: for cand in requested_offset..=search_max {
+                    let mut ranges: Vec<TimeRange> = Vec::new();
+                    let mut ok = true;
+                    for (_, src) in &sources {
+                        let s_f = to_frame(&src.tl_range.start, fps)? + cand;
+                        let e_f = to_frame(&src.tl_range.end, fps)? + cand;
+                        if s_f < 0 || (target_f > 0 && e_f > target_f) {
+                            ok = false;
+                            break;
+                        }
+                        let candidate = TimeRange {
+                            start: frames_t(s_f, fps),
+                            end: frames_t(e_f, fps),
+                        };
+                        for other in &after.timeline.clips {
+                            if other.track_id != src.track_id {
+                                continue;
+                            }
+                            if other.tl_range.start.cmp_time(&candidate.end)? == Ordering::Less
+                                && candidate.start.cmp_time(&other.tl_range.end)? == Ordering::Less
+                            {
+                                ok = false;
+                                break;
+                            }
+                        }
+                        if !ok {
+                            break;
+                        }
+                        ranges.push(candidate);
+                    }
+                    if ok {
+                        offset = cand;
+                        target_ranges = ranges;
+                        same_track_ok = true;
+                        break 'candidates;
+                    }
+                }
+            }
+            if !same_track_ok {
+                target_ranges.clear();
+                for (_, src) in &sources {
+                    let s_f = to_frame(&src.tl_range.start, fps)? + offset;
+                    let e_f = to_frame(&src.tl_range.end, fps)? + offset;
+                    target_ranges.push(TimeRange {
+                        start: frames_t(s_f, fps),
+                        end: frames_t(e_f, fps),
+                    });
+                }
+            }
+            let mut auto_map: BTreeMap<Id, Id> = BTreeMap::new();
+            if !same_track_ok {
+                for (_, src) in &sources {
+                    if !auto_map.contains_key(&src.track_id) {
+                        let t = add_auto_track(&mut after, &src.asset_id);
+                        auto_map.insert(src.track_id.clone(), t);
+                    }
+                }
+            }
+            let mut used: BTreeSet<Id> = after
+                .timeline
+                .clips
+                .iter()
+                .map(|c| c.clip_id.clone())
+                .collect();
+            for ((_, src), range) in sources.iter().zip(target_ranges.into_iter()) {
+                let base = format!("{}_copy", src.clip_id);
+                let mut new_id = base.clone();
+                let mut n = 2;
+                while used.contains(&new_id) {
+                    new_id = format!("{base}_{n}");
+                    n += 1;
+                }
+                used.insert(new_id.clone());
+                let mut copy = src.clone();
+                copy.clip_id = new_id;
+                copy.tl_range = range;
+                copy.track_id = if same_track_ok {
+                    src.track_id.clone()
+                } else {
+                    auto_map.get(&src.track_id).cloned().unwrap_or_else(|| src.track_id.clone())
+                };
+                copy.origin.created_by = CreatedBy::Human;
+                copy.origin.created_at_rev = new_rev;
+                copy.origin.split_from_clip_id = None;
+                after.timeline.clips.push(copy);
+            }
+        }
         ManualCommand::ReplaceSameLength {
             target_clip_id,
             new_clip_id,

@@ -21,7 +21,7 @@ pub mod store;
 
 pub use apply::{ApplySimOutcome, apply_bundles_on_clone};
 pub use command::{
-    ClipEdge, CommandOutcome, CoreError, DragPreview, KeyboardIntent, ManualCommand, PendingReason,
+    ClipEdge, ClipMoveSpec, CommandOutcome, CoreError, DragPreview, KeyboardIntent, ManualCommand, PendingReason,
     PlaybackDirection, PointerIntent, SessionViewIntent, SessionViewState, SnapTarget,
     TransportAction, UndoRedoOutcome, normalize_keyboard, normalize_pointer,
     project_pointer_to_frame, snap_pointer_time,

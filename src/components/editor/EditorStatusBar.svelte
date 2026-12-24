@@ -78,6 +78,12 @@
     {/if}
     {#if selectedClips.length > 0}
       <span class="status-pill clip">클립</span>
+      <span
+        class="status-count"
+        data-testid="status-selected-count"
+        data-count={selectedClips.length}
+        title={`선택 클립 ${selectedClips.length}개`}
+      >{selectedClips.length}개 선택</span>
       <span class="status-value clip" data-testid="status-clip-summary" title={clipSummary}>
         {clipSummary}
       </span>
@@ -252,6 +258,17 @@
     align-items: center;
     gap: 6px;
     overflow: hidden;
+    white-space: nowrap;
+  }
+  .status-count {
+    flex: 0 0 auto;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--mc-tungsten-amber, #f2a33c);
+    background: rgba(242, 163, 60, 0.14);
+    border: 1px solid rgba(242, 163, 60, 0.45);
+    border-radius: 999px;
+    padding: 1px 6px;
     white-space: nowrap;
   }
   .status-pill {
