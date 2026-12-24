@@ -14,8 +14,8 @@
   const ACCEPT_ATTRIBUTE = '.mp4,.mov,.mkv,.webm,.avi,.wav,.mp3,.m4a';
   import {
     assetPreviewKey,
-    buildAssetPreviewMeta,
     buildAssetThumbnailUrl,
+    buildMediaCardSummary,
     canHoverPreview,
     fallbackAssetDurationLabel,
     pauseOtherMediaPreviews,
@@ -483,6 +483,11 @@
     {:else}
     {#each filteredAssets as asset (asset.asset_id)}
       {@const pkey = assetPreviewKey(asset)}
+      {@const summary = buildMediaCardSummary(
+        asset,
+        previewInfo[pkey],
+        fallbackAssetDurationLabel(asset, fps)
+      )}
       <button
         type="button"
         class="asset-card"
@@ -524,30 +529,19 @@
                 decoding="async"
               />
             {/if}
-            <span class="thumb-dur">
-              {previewInfo[pkey]
-                ? buildAssetPreviewMeta(previewInfo[pkey]).duration
-                : fallbackAssetDurationLabel(asset, fps)}
-            </span>
+            <span class="thumb-dur">{summary.duration}</span>
             {#if asset.media_kind === 'video'}
               <span class="thumb-play" aria-hidden="true">▶</span>
             {:else if asset.media_kind === 'audio'}
               <span class="thumb-play" aria-hidden="true">♪</span>
             {/if}
           </div>
-          <div class="asset-body">
+          <div class="asset-body" data-testid="media-card-summary">
             <div class="asset-top">
-              <span class="asset-id">{asset.asset_id}</span>
-              <span class="badge kind">{asset.media_kind}</span>
-            </div>
-            <div class="asset-meta">
-              <span class="badge role">{asset.role}</span>
-              <span class="status-pill" class:warn={asset.status !== 'online'}>
-                {reconcileAssetStatus(asset.status, []).label}
-              </span>
-              {#if asset.pool_status !== 'active_valid'}
-                <span class="pool-pill isolated">{asset.pool_status}</span>
-              {/if}
+              <span
+                class="asset-id"
+                title={[summary.detailTitle, asset.role].filter(Boolean).join(' · ') || asset.asset_id}
+              >{summary.filename}</span>
               {#if asset.media_kind === 'video' && proxyStatusText(proxyStatuses[asset.asset_id])}
                 <span
                   class="proxy-pill {proxyStatuses[asset.asset_id]?.status ?? 'none'}"
@@ -556,18 +550,18 @@
                 >{proxyStatusText(proxyStatuses[asset.asset_id])}</span>
               {/if}
             </div>
-            <div class="asset-meta preview-meta-line" data-testid="asset-preview-meta">
-              {#if previewInfo[pkey]}
-                <span class="dur">{buildAssetPreviewMeta(previewInfo[pkey]).duration}</span>
-                <span class="res">{buildAssetPreviewMeta(previewInfo[pkey]).resolution}</span>
-                <span class="audio-badge" class:off={!previewInfo[pkey].has_audio}>
-                  {previewInfo[pkey].has_audio ? '🔊 오디오' : '🔇 무음'}
-                </span>
-              {:else}
-                <span class="dur">{fallbackAssetDurationLabel(asset, fps)}</span>
-                <span class="res">정보 불러오는 중…</span>
-              {/if}
-            </div>
+            {#if asset.status !== 'online' || asset.pool_status !== 'active_valid'}
+              <div class="asset-meta">
+                {#if asset.status !== 'online'}
+                  <span class="status-pill warn">
+                    {reconcileAssetStatus(asset.status, []).label}
+                  </span>
+                {/if}
+                {#if asset.pool_status !== 'active_valid'}
+                  <span class="pool-pill isolated">{asset.pool_status}</span>
+                {/if}
+              </div>
+            {/if}
           </div>
         </div>
       </button>
@@ -605,9 +599,6 @@
       <div class="source-preview" data-testid="source-monitor">
         <div class="source-preview-head">
           <strong>소스 미리보기</strong>
-          {#if selectedPreviewInfo}
-            <span class="preview-dims">{buildAssetPreviewMeta(selectedPreviewInfo).resolution}</span>
-          {/if}
         </div>
         {#if selectedPreviewInfo}
           <div class="source-stage">
@@ -655,13 +646,18 @@
               <div class="preview-loading">자막 미리보기 없음</div>
             {/if}
           </div>
-          <div class="preview-meta" data-testid="source-preview-meta">
-            <span>{buildAssetPreviewMeta(selectedPreviewInfo).duration}</span>
-            <span>{buildAssetPreviewMeta(selectedPreviewInfo).resolution}</span>
-            <span>{buildAssetPreviewMeta(selectedPreviewInfo).audio}</span>
-            {#if buildAssetPreviewMeta(selectedPreviewInfo).fps}
-              <span>{buildAssetPreviewMeta(selectedPreviewInfo).fps}</span>
-            {/if}
+          {@const selectedSummary = buildMediaCardSummary(
+            selectedAsset,
+            selectedPreviewInfo,
+            fallbackAssetDurationLabel(selectedAsset, fps)
+          )}
+          <div
+            class="preview-meta"
+            data-testid="source-preview-meta"
+            title={selectedSummary.detailTitle || selectedAsset.asset_id}
+          >
+            <span class="preview-name">{selectedSummary.filename}</span>
+            <span class="preview-dims">{selectedSummary.duration}</span>
           </div>
         {:else if previewErrors[assetPreviewKey(selectedAsset)]}
           <div class="preview-error" role="status">미리보기 정보를 불러오지 못했습니다</div>
@@ -670,8 +666,8 @@
         {/if}
       </div>
       <div class="source-title">
-        <strong>{selectedAsset.asset_id}</strong>
-        <code class="sha">{selectedAsset.content_sha256.slice(0, 19)}</code>
+        <strong title={selectedAsset.asset_id}>{selectedAsset.asset_id}</strong>
+        <code class="sha" title="콘텐츠 해시">{selectedAsset.content_sha256.slice(0, 8)}</code>
       </div>
       <div class="io-row">
         <label>
@@ -955,16 +951,6 @@
     flex-direction: column;
     gap: 2px;
   }
-  .preview-meta-line {
-    flex-wrap: wrap;
-    row-gap: 2px;
-  }
-  .audio-badge {
-    color: var(--mc-ok, #57c98a);
-  }
-  .audio-badge.off {
-    color: #94a3b8;
-  }
   .asset-card.quarantined {
     opacity: 0.72;
     border-style: dashed;
@@ -983,13 +969,6 @@
     flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .badge {
-    font-size: 10px;
-    padding: 1px 5px;
-    border-radius: 4px;
-    background: #273247;
-    color: #cbd5e1;
   }
   .asset-meta {
     display: flex;
@@ -1046,6 +1025,15 @@
   .preview-dims {
     font-size: 10px;
     color: #94a3b8;
+  }
+  .preview-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: #cbd5e1;
   }
   .source-stage {
     display: flex;
