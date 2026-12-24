@@ -4493,3 +4493,49 @@
 - 문서: `docs/modules/{ai-review-mode,api-mcp-coverage,preview-visual-frame}.md`, `docs/PATCH-SPLIT-STRUCTURE.md`, `REPORT.patch.md`, `REPORT.md`
 - 테스트: `tests/merged-defects-20261224.test.mjs`
 - 금지 범위(qc/split/비트 담당 파일) 미변경, Z.AI GLM 미사용, 신규 독립 모듈·기능 확장 없음.
+
+---
+
+# 몬타컷 p63 비주얼라이저 분리검수 · Luna 연결감사 3항목 실연결 마감 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (기준/착수 HEAD `24087ae`, p63 병합본 `b43e6aa` 포함)
+- 제품 수정 커밋: **`b72d5d7ae1016179642d6129169231ac1eab0fc3`** (`fix(visualizer): sync alpha overlay trims; connect user markers, safe-area guide, crop aspect lock`)
+- dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존(스테이징/삭제 없음), MV 제작 파일 무수정.
+
+## 1. p63 사운드 비주얼라이저 분리검수
+
+- 범위: `9e9453e..24087ae` 53파일(+5,988/−55), 병합 트리 `24087ae^{tree} == b43e6aa^{tree}`, `b43e6aa`의 부모가 `9e9453e`라 충돌·병합 손실 0. 기존 main의 화면비율·멀티마우스·병합결함 수정과 파일 겹침은 병합 커밋에서 해소됐고, p63이 건드리지 않은 `desktop/Cargo.lock`도 불변.
+- 테스트 증거: `npm run check` 0 errors(14 warnings), vitest 27파일/176 pass, node 6,946 pass, engine workspace·desktop cargo pass, `evidence/monta-visualizer/verify.json` 12/12 PASS. 단, REPORT가 인용한 `evidence/monta-visualizer/*.log`는 `.gitignore`의 `*.log` 때문에 커밋에 포함되지 않은 경미 증거 누락이 있어 이번 게이트 로그로 재확인했다.
+- 민감정보: p63 추가 소스·테스트·증거 라인에서 이메일·전화/주민번호·토큰/비밀번호·사설 IP·홈 절대경로 0건.
+- **판정: 수정 필요 1건 발견 → 직접 수정 후 통과(차단 0).**
+  - 결함: `engine/crates/montacut-media/src/render.rs`의 알파 WebM 오버레이 export 필터가 `trim=start_frame=0:end_frame={타임라인 길이}`로 고정돼 클립의 `src_range` 시작/끝과 speed를 무시했다. 타임라인에서 비주얼라이저 클립을 왼쪽 트림하거나 속도를 바꾸면 미리보기와 MP4 출력이 다른 구간을 내보내는 실제 결함.
+  - 수정: `alpha_overlay_sync_stage()`로 기존 `video_sync_stage`(소스 구간·교차 fps·speed 반영)를 재사용하고 `tpad`/`trim`으로 타임라인 프레임 수를 보정. 회귀 테스트 `alpha_overlay_sync_stage_honours_trimmed_source_window` 추가(`cargo test -p montacut-media --lib alpha_overlay` PASS).
+  - 잔여 경미: JS 미리보기 비트는 `detectBeats`, Rust 렌더 비트는 `beat_host`를 쓰므로 곡에 따라 비트 펄스가 미세하게 다를 수 있음(현재 합성 120BPM 검증 12/12 PASS, 차단 아님).
+
+## 2. Luna 연결감사 11개 중 실제 연결 마감
+
+감사 11항목 중 기존에 실사용 연결이 확인된 항목(#6 스펙트럼 비주얼라이저=p63 UI·타임라인 리본·클립 저장/재개/출력, #7 프로젝트 화면비율=astra55, #8 비율 아이콘 팝업=astra55)에 더해, 아래 3개를 **화면 표시·타임라인·저장/재개**까지 새로 연결했다(코어+export만으로 집계하지 않음).
+
+| # | 감사 항목 | 새 연결 내용 | 화면/타임라인/저장 |
+|---:|---|---|---|
+| 2 | 일반 사용자 타임라인 마커·챕터 | `SetUserMarkers` 원자 명령(중복/범위/이름 검증, `project.marker_layer` 저장, `CoreFourStates`에 마커 레이어 추가로 undo/redo 복원). `UserMarkersPanel`(점/범위 추가·이름·색상·삭제·이전/다음 탐색·챕터 텍스트 생성/복사)을 인스펙터 마커 탭에, 마커 핀/범위 밴드를 타임라인 눈금자에 표시 | 인스펙터 패널 + 타임라인 핀/밴드 + 프로젝트 JSON 저장·재개 |
+| 11 | 프리뷰 안전영역 다중 레이어 | `preview-safe-area-guide.mjs`의 actionSafe/subtitleSafe/titleSafe/center/thirds 상태를 Viewer 캔버스 오버레이(실제 프로젝트 해상도 기준 %)와 토글 버튼으로 연결, `montacut-preview-safe-area-guide` localStorage 저장·복원 | 프리뷰 오버레이 + 토글 + 재시작 복원 |
+| 9 | 클립 크롭 종횡비 잠금 | `ClipCropPanel`을 비디오 클립 인스펙터에 연결. `monta-clip-crop-aspect-lock-ui-prep.mjs`의 프리셋(자유/16:9/9:16/1:1/4:5)·`adjustMargin`로 좌/우/상/하 크롭을 잠금 비율 유지하며 조절하고 `SetClipTransform`으로 커밋, 프리뷰·렌더·저장에 반영 | 인스펙터 크롭 패널 + 프리뷰/출력 반영 + 프로젝트 저장·재개 |
+
+- 실앱 증거: `evidence/visualizer-review-connect/verify.mjs` / `verify.json` **18/18 PASS** — API 마커 커밋·undo·redo·저장, UI 타임라인 마커 2개 표시·패널 추가 후 3개, 안전영역 center 토글·localStorage, 크롭 1:1(480×360→360×360) 커밋, 동일 출처 새로고침 복원, 서버 재시작 후 마커 3개·크롭 218750마이크로 복원.
+
+## 3. 게이트
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | **0 errors**, 14 warnings |
+| `npm test` | vitest **27 files / 176 passed**, node **6,946 passed / 0 failed** (신규 4건 포함) |
+| `npm run test:scripts` | **6,783 passed / 0 failed** |
+| `npm run build:web` | 성공 |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **PASS** (PATH에 `/opt/homebrew/bin` 포함; 신규 `user_markers` 2건·`render` 회귀 1건 포함) |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **PASS** |
+| `cargo build --manifest-path desktop/Cargo.toml --locked --offline` | 성공 |
+| 민감정보(변경 diff·신규 파일) | 이메일·전화/주민번호·토큰/비밀번호·사설 IP·홈 절대경로 **0건** |
+| 작성자 | pixelwide `<16252344+pixelwide@users.noreply.github.com>` |
+
+- 변경 파일: `engine/crates/montacut-core/src/{command,history,impact,manual}.rs`, `engine/crates/montacut-core/tests/user_markers.rs`, `engine/crates/montacut-media/src/render.rs`, `src/components/editor/{EditorShell,InspectorPanel,TimelineDom,ViewerPanel,UserMarkersPanel,ClipCropPanel}.svelte`, `src/lib/editor/types.ts`, `src/modules/{marker-chapter-ui,monta-clip-crop-aspect-lock-ui-prep,preview-safe-area-guide}.mjs`, `tests/visualizer-review-connect.test.mjs`, `evidence/visualizer-review-connect/{verify.mjs,verify.json}`, `REPORT.md`.
