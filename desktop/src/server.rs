@@ -15,6 +15,9 @@ use crate::range_host::{
 use crate::selection_host::{SelectionEditReq, execute_selection_edit};
 use crate::track_host::{TrackControlReq, execute_track_control};
 use crate::audio_detach_host::{AudioDetachReq, execute_audio_detach};
+use crate::beat_host::{
+    BeatAnalysis, BeatCutPlan, BeatEditOperation, BeatEditRequest, execute_beat_edit,
+};
 use crate::render_host::{
     LocalRenderRequest, LocalRenderResponse, RenderJobPhase, RenderJobState, RenderJobStatusDto,
     VerifyPairRequest, execute_local_render, execute_verify_pair, resolve_preview_audio_pcm,
@@ -1661,6 +1664,9 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/selection/edit", post(api_selection_edit))
         .route("/api/tracks/control", post(api_track_control))
         .route("/api/audio/detach", post(api_audio_detach))
+        .route("/api/beat/analyze", post(api_beat_analyze))
+        .route("/api/beat/plan", post(api_beat_plan))
+        .route("/api/beat/edit", post(api_beat_edit))
         .route("/api/audio/preview_wav", get(api_audio_preview_wav))
         .route("/api/session/preview_impact", post(api_preview_impact))
         .route("/api/session/edit", post(api_session_edit))
@@ -2346,6 +2352,141 @@ async fn api_audio_preview_wav(
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("read preview wav: {e}")))?;
     Ok(([(header::CONTENT_TYPE, "audio/wav")], bytes).into_response())
+}
+
+#[derive(Serialize)]
+struct BeatAnalyzeHttpResp {
+    ok: bool,
+    analysis: BeatAnalysis,
+}
+
+async fn api_beat_analyze(
+    State(state): State<Arc<ServerState>>,
+    Json(mut req): Json<BeatEditRequest>,
+) -> Result<Json<BeatAnalyzeHttpResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    req.operations = vec![BeatEditOperation::Analyze];
+    let res = execute_beat_edit(&mut host, &req)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let analysis = res
+        .analysis
+        .ok_or_else(|| (StatusCode::INTERNAL_SERVER_ERROR, "beat analysis missing".into()))?;
+    Ok(Json(BeatAnalyzeHttpResp { ok: true, analysis }))
+}
+
+#[derive(Serialize)]
+struct BeatPlanHttpResp {
+    ok: bool,
+    analysis: BeatAnalysis,
+    plan: BeatCutPlan,
+}
+
+async fn api_beat_plan(
+    State(state): State<Arc<ServerState>>,
+    Json(mut req): Json<BeatEditRequest>,
+) -> Result<Json<BeatPlanHttpResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    if req.operations.is_empty() {
+        req.operations = vec![
+            BeatEditOperation::Analyze,
+            BeatEditOperation::Plan {
+                beat_sync: None,
+                energy_strength: None,
+                min_clip_sec: None,
+                max_clip_sec: None,
+                base_clip_sec: None,
+            },
+        ];
+    } else if !req
+        .operations
+        .iter()
+        .any(|op| matches!(op, BeatEditOperation::Analyze))
+    {
+        req.operations.insert(0, BeatEditOperation::Analyze);
+    }
+    let res = execute_beat_edit(&mut host, &req)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let analysis = res
+        .analysis
+        .ok_or_else(|| (StatusCode::INTERNAL_SERVER_ERROR, "beat analysis missing".into()))?;
+    let plan = res
+        .plan
+        .ok_or_else(|| (StatusCode::INTERNAL_SERVER_ERROR, "beat plan missing".into()))?;
+    Ok(Json(BeatPlanHttpResp { ok: true, analysis, plan }))
+}
+
+#[derive(Serialize)]
+struct BeatEditHttpResp {
+    ok: bool,
+    project: Project,
+    view_state: SessionViewState,
+    hashes: FourStateHashes,
+    dirty: bool,
+    can_undo: bool,
+    can_redo: bool,
+    pre_render_gate: PreRenderStatusDto,
+    applied: Vec<String>,
+    analysis: Option<BeatAnalysis>,
+    plan: Option<BeatCutPlan>,
+    markers_added: usize,
+    markers_removed: usize,
+    new_clip_ids: Vec<String>,
+}
+
+async fn api_beat_edit(
+    State(state): State<Arc<ServerState>>,
+    Json(req): Json<BeatEditRequest>,
+) -> Result<Json<BeatEditHttpResp>, (StatusCode, String)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let res = execute_beat_edit(&mut host, &req)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    if !res.new_clip_ids.is_empty() {
+        if host.session.project().timeline.sequence.kind == SequenceKind::Shorts {
+            swap_audio_player_for_project(
+                &state.audio_player,
+                &state.audio_preview_source,
+                host.session.project(),
+                host.media_root.as_deref(),
+                &state.config.cache_dir,
+            );
+            state.proxy_manager.on_settings_changed();
+            state.proxy_manager.wake();
+        }
+        schedule_audio_refresh(&state);
+    }
+    let hashes = host
+        .session
+        .four_state_hashes_cached()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    Ok(Json(BeatEditHttpResp {
+        ok: true,
+        project: host.session.project().clone(),
+        view_state: host.session.view_state().clone(),
+        hashes,
+        dirty: host.is_dirty(),
+        can_undo: !host.session.undo_stack().is_empty(),
+        can_redo: !host.session.redo_stack().is_empty(),
+        pre_render_gate: host.pre_render_status(),
+        applied: res.applied,
+        analysis: res.analysis,
+        plan: res.plan,
+        markers_added: res.markers_added,
+        markers_removed: res.markers_removed,
+        new_clip_ids: res.new_clip_ids,
+    }))
 }
 
 async fn api_audio_detach(
@@ -6270,11 +6411,42 @@ async fn api_review_solve(
     body: Option<Json<SolveReviewRequest>>,
 ) -> Result<Json<SolveReviewResponse>, (StatusCode, String)> {
     state.touch_activity();
-    let req = body.map(|b| b.0).unwrap_or_default();
+    let mut req = body.map(|b| b.0).unwrap_or_default();
     let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    if req.beat_sync || req.energy_strength.is_some() {
+        let fps = host.session.project().timeline.sequence.fps;
+        let duration_frames = host.session.project().timeline.sequence.target_duration.num;
+        let analysis = match req.master_wav_path.as_deref().filter(|s| !s.trim().is_empty()) {
+            Some(wav) => crate::beat_host::analyze_audio_file(
+                std::path::Path::new(wav),
+                "master_wav",
+                fps,
+                duration_frames,
+                &crate::beat_host::BeatAnalysisOptions::default(),
+            ),
+            None => crate::beat_host::analyze_project_audio(
+                host.session.project(),
+                host.media_root.as_deref(),
+                host.project_root.as_deref(),
+                req.beat_asset_id.as_deref(),
+            ),
+        }
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        let mut overrides = req.overrides.take().unwrap_or_default();
+        let include_beats = req.beat_sync || req.energy_strength.unwrap_or(0.0) > 0.0;
+        let strength = req.energy_strength.or(if req.beat_sync { Some(0.6) } else { None });
+        crate::beat_host::inject_analysis_into_overrides(
+            &analysis,
+            fps,
+            &mut overrides,
+            strength,
+            include_beats,
+        );
+        req.overrides = Some(overrides);
+    }
     let mut store = host.store.take();
     let h = &mut *host;
     let res = execute_solve_review(

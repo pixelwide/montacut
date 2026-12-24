@@ -360,6 +360,13 @@
     return { startF, endF };
   });
 
+  const beatStrongCount = $derived(
+    project.timeline.markers.beats.filter((b) => b.is_downbeat === true).length
+  );
+  const beatWeakCount = $derived(
+    project.timeline.markers.beats.filter((b) => b.is_downbeat === false).length
+  );
+
   const snapTargets: SnapTarget[] = $derived.by(() => {
     const targets: SnapTarget[] = [
       { target_id: 'playhead', time: makeRationalTime(playheadFrame, fps) },
@@ -1684,7 +1691,13 @@
     <div class="tl-row ruler-row">
       <div class="track-header ruler-head">
         <strong>마커 · 눈금자</strong>
-        <span class="sub-info">{project.timeline.markers.beats.length} beats</span>
+        <span class="sub-info" data-testid="beat-marker-summary">
+          {project.timeline.markers.beats.length} beats · 강박 {beatStrongCount} · 약박 {beatWeakCount}
+        </span>
+        <span class="beat-legend" data-testid="beat-legend" aria-label="강박 약박 표시">
+          <em class="strong">◆ 강박</em>
+          <em class="weak">◇ 약박</em>
+        </span>
       </div>
       <div
         class="track-lane ruler-lane"
@@ -1736,21 +1749,28 @@
           <div class="pause-band" style="left:{x}px;width:{w}px" title="Dialogue Pause"></div>
         {/each}
 
-        <!-- Beats -->
+        <!-- Beats (strong/downbeat vs weak accents) -->
         {#each project.timeline.markers.beats as beat (beat.beat_id)}
+          {@const isDownbeat = beat.is_downbeat === true}
+          {@const isWeak = beat.is_downbeat === false}
           <button
             type="button"
             class="marker-pin beat"
+            class:downbeat={isDownbeat}
+            class:weak={isWeak}
+            class:auto={beat.source === 'auto'}
             class:verified={beat.human_verified}
+            data-beat-strength={isDownbeat ? 'downbeat' : isWeak ? 'weak' : 'unset'}
+            data-testid={`beat-marker-${beat.beat_id}`}
             style="left: {frameToX(beat.time.num, pxPerSec, fps, scrollPx)}px"
-            title={`${beat.beat_id} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind}) @ ${beat.time.num}f`}
+            title={`${beat.beat_id} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`}
             onclick={(e) => {
               e.stopPropagation();
               onSelectBeat(beat.beat_id);
               onSeek(beat.time.num);
             }}
           >
-            {beat.cut_intent ? '◆' : '◇'}
+            {isDownbeat ? '◆' : isWeak ? '◇' : (beat.cut_intent ? '◆' : '◇')}
           </button>
         {/each}
 
@@ -2913,8 +2933,37 @@
   .marker-pin.beat {
     color: var(--mc-tungsten-amber, #f2a33c);
   }
+  .marker-pin.beat.downbeat {
+    color: #f2a33c;
+    font-size: 14px;
+    text-shadow: 0 0 5px rgba(242, 163, 60, 0.55);
+  }
+  .marker-pin.beat.weak {
+    color: #7dd3fc;
+    font-size: 10px;
+    opacity: 0.92;
+  }
+  .marker-pin.beat.auto {
+    filter: drop-shadow(0 0 2px rgba(125, 211, 252, 0.35));
+  }
   .marker-pin.beat.verified {
     color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  .beat-legend {
+    display: inline-flex;
+    gap: 6px;
+    font-size: 9px;
+    font-style: normal;
+    line-height: 1.2;
+  }
+  .beat-legend em {
+    font-style: normal;
+  }
+  .beat-legend .strong {
+    color: #f2a33c;
+  }
+  .beat-legend .weak {
+    color: #7dd3fc;
   }
   .marker-pin.anchor {
     color: var(--mc-tungsten-amber, #f2a33c);

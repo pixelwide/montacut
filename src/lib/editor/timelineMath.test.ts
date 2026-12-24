@@ -192,4 +192,41 @@ describe('timelineMath', () => {
     expect(resolveRollDragRange(100, 200, 300, 50)).toEqual({ leftEnd: 101, rightStart: 101 });
     expect(resolveRollDragRange(100, 200, 300, 500)).toEqual({ leftEnd: 299, rightStart: 299 });
   });
+
+  it('snaps clip move, trim and razor cuts to auto beat markers (strong/weak)', () => {
+    const beatTargets: SnapTarget[] = [
+      { target_id: 'beat:beat_auto_000030', time: makeRationalTime(30, FPS30) },
+      { target_id: 'beat:beat_auto_000060', time: makeRationalTime(60, FPS30) },
+    ];
+    // Clip body move uses magnetic snap with hysteresis.
+    const move = snapFrameMagnetic(32, beatTargets, 4, true, null, false);
+    expect(move).toEqual({ frame: 30, snapped: true, targetId: 'beat:beat_auto_000030' });
+    const sticky = snapFrameMagnetic(35, beatTargets, 4, true, 'beat:beat_auto_000030', false);
+    expect(sticky.frame).toBe(30); // 5f <= 4f * 1.75 release tolerance
+    expect(snapFrameMagnetic(35, beatTargets, 4, true, 'beat:beat_auto_000030', true).snapped).toBe(false);
+
+    // Edge trim snaps to the nearest beat marker.
+    const trim = snapFrame(59, beatTargets, 4, true);
+    expect(trim).toEqual({ frame: 60, snapped: true, targetId: 'beat:beat_auto_000060' });
+
+    // Razor cut snaps to the beat marker inside the clip.
+    const clip = {
+      clip_id: 'c1',
+      track_id: 'v1',
+      asset_id: 'a1',
+      tl_range: { start: makeRationalTime(0, FPS30), end: makeRationalTime(90, FPS30) },
+    } as JsonClip;
+    const cut = resolveRazorSplitFrame({
+      clip,
+      clientX: 190 + (31 / 30) * 48,
+      timelineLeftPx: 0,
+      pxPerSec: 48,
+      fps: FPS30,
+      scrollPx: 0,
+      snapTargets: beatTargets,
+      snapToleranceFrames: 4,
+      snapEnabled: true,
+    });
+    expect(cut).toBe(30);
+  });
 });

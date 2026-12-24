@@ -1106,7 +1106,8 @@ pub fn compute_manual_impact(
         | ManualCommand::AddAssets { .. }
         | ManualCommand::VerifyVocalAnchor { .. }
         | ManualCommand::UpsertBeatMarker { .. }
-        | ManualCommand::DeleteBeatMarker { .. } => {}
+        | ManualCommand::DeleteBeatMarker { .. }
+        | ManualCommand::SyncBeatMarkers { .. } => {}
         ManualCommand::AddTrack { track } => {
             tracks.insert(track.track_id.clone());
         }

@@ -799,8 +799,42 @@ export function solveReviewCandidates(params?: {
   ruleset_path?: string;
   master_wav_path?: string;
   node_budget?: number;
+  beat_sync?: boolean;
+  energy_strength?: number;
+  beat_asset_id?: string;
 }): Promise<import('./types').SolveReviewResponse> {
   return postJson('/api/review/solve', params ?? {});
+}
+
+/** Analyze the song audio for beats + energy curve (no project mutation). */
+export function analyzeBeats(params: {
+  asset_id?: string;
+  clip_id?: string;
+  options?: Record<string, unknown>;
+}): Promise<{ ok: boolean; analysis: import('./types').BeatAnalysisResp }> {
+  return postJson('/api/beat/analyze', params);
+}
+
+/** Preview an energy-aware, beat-synced cut plan (no project mutation). */
+export function planBeatCuts(params: {
+  asset_id?: string;
+  clip_id?: string;
+  options?: Record<string, unknown>;
+  plan_options?: Record<string, unknown>;
+  operations?: Array<Record<string, unknown>>;
+}): Promise<{
+  ok: boolean;
+  analysis: import('./types').BeatAnalysisResp;
+  plan: import('./types').BeatCutPlanDto;
+}> {
+  return postJson('/api/beat/plan', params);
+}
+
+/** AI/API beat-edit recipe: analyze, auto-place markers, plan and/or apply cuts. */
+export function editBeatRecipe(
+  params: Record<string, unknown>,
+): Promise<import('./types').BeatEditHttpResp> {
+  return postJson('/api/beat/edit', params);
 }
 
 export function previewReviewDiff(params: {

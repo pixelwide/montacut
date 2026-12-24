@@ -3921,3 +3921,112 @@
 - main 병합: `--no-ff` merge commit `7783eb7`
 - push: `git push https://github.com/pixelwide/montacut.git main:main` → `852bc66..7783eb7 main -> main` 성공
 - 검증 완료 후 승인 반복 없이 병합·push 완료.
+
+---
+
+# 몬타컷 비트 편집점 자동 설정 · 자석 스냅 · AI 비트 동기화·에너지 컷 조절 보고서 (2026-12-24)
+
+- 작업 위치: `cb-work/monta-beat-edit`
+- 기준 main: `9848870` (`b70b7d8` 이후, 마커 강화·클립 페이드 핸들 병합 반영)
+- 브랜치: `feat/monta-beat-edit`
+- 증거: `evidence/beat-edit/**` (`verify.mjs`, `verify.json`, 전후 스크린샷)
+
+## 1. 구현 내용
+
+1. **곡 오디오 비트 검출 + 비트 마커 자동 배치**
+   - `desktop/src/beat_host.rs`: ffmpeg로 모노 22.05kHz f32le 디코드 후 1024pt FFT 스펙트럴 플럭스,
+     자기상관 + 콤(comb) 주기/위상 정밀 탐색으로 BPM과 비트 시각을 검출한다.
+   - 4/4 마디 기준 강박(`is_downbeat=true`)·약박(`is_downbeat=false`)을 구분해 `Beat` 마커로 배치한다.
+   - `SyncBeatMarkers` core 명령 추가: 기존 `source:auto` 마커만 원자적으로 교체하고 수동/문서 큐 마커는 보존하며 1회 undo로 되돌린다.
+   - UI: 인스펙터 **마커** 탭에 `비트 자동 편집` 패널(오디오 선택·비트 분석·비트 마커 자동 배치·컷 계획 미리보기·비트 동기화 컷 적용) 추가.
+   - 타임라인: 강박 `◆`(크게/호박색)·약박 `◇`(작게/하늘색) 구분 표시, 눈금자 헤더에 강박/약박 개수·범례 표시, 인스펙터에서 강박/약박 라벨 및 수동 강박 토글 지원.
+
+2. **자석 스냅 연동**
+   - 자동 배치 비트 마커가 기존 `beat:<beat_id>` 스냅 타깃에 그대로 포함되어 클립 이동(자기 스냅 히스테리시스)·트림·razor 컷·드롭이 비트에 스냅된다.
+   - 실앱 드래그 실측: `clp_video` 시작 12f → 강박 비트 `beat_auto_000017`(17f)에 스냅 커밋(`after-magnet-snap.png`).
+
+3. **AI 자동 편집 비트 동기화 옵션 + API/레시피**
+   - API: `POST /api/beat/analyze`, `POST /api/beat/plan`, `POST /api/beat/edit` 추가.
+   - `/api/beat/edit` 레시피 연산: `analyze` / `apply_markers` / `plan` / `apply_cuts` (마커·분할은 canonical `ManualCommand` 커밋, 하드 잠금 클립은 분할 제외).
+   - AI 후보 생성 `POST /api/review/solve`가 `beat_sync`, `energy_strength`, `beat_asset_id`를 받아
+     곡 분석 비트를 solver Stage1 overrides에 주입하고 에너지 곡선을 Stage3 컷 분할에 전달한다.
+     후보 비교 패널에도 `비트 동기화` 체크박스·`에너지 강도` 슬라이더를 추가했다.
+   - 순수 JS 모듈 `src/modules/beat-edit.mjs`: `buildBeatSyncEditRecipe`, `normalizeBeatEditRecipe`,
+     `planEnergyCuts`, `beatMarkersFromAnalysis`, `beatSnapTargets`, `summarizeBeatAnalysis` 등 AI/API 호출용 레시피 경계 제공.
+
+4. **곡 에너지 기반 컷 조절**
+   - 0.5초 창 RMS 에너지 곡선을 0..1로 정규화해 분석 결과에 포함한다.
+   - `energy_strength`(0..1): 목표 컷 길이 `base * (1 + strength * (0.5 - energy) * 1.5)`로
+     고에너지 구간은 짧게, 저에너지 구간은 길게 자동 조절한다. UI 슬라이더(0~100%)·API·solver Stage3 모두 동일 수식 사용.
+
+## 2. 전후 스크린샷 (`evidence/beat-edit/`)
+
+| 구분 | 파일 | 내용 |
+|---|---|---|
+| 전 | `before-marker-tab.png` | 기준 main: 마커 탭에 자동 편집 패널 없음, 비트 마커 0개 |
+| 후 | `after-beat-analyze.png` | 비트 분석 결과(BPM·강박/약박·에너지 곡선·처리 시간) 표시 |
+| 후 | `after-beat-markers.png` | 비트 마커 11개 자동 배치(강박 3/약박 8), 타임라인 강박◆·약박◇ 구분 |
+| 후 | `after-beat-plan.png` | 비트 동기화 컷 계획 미리보기(평균/최소~최대 컷 길이·에너지 강도) |
+| 후 | `after-magnet-snap.png` | 클립 드래그가 강박 비트 17f에 자석 스냅되어 17–147f로 커밋 |
+
+- 전/후 모두 동일 프로젝트 사본(`evidence/beat-edit/project-main.json`)과 동일 1480×920 뷰포트에서 실측했다.
+- 기준 main 스크린샷: 자동 편집 패널 없음(`beatEditPanel=false`), 비트 마커 0개.
+- 후 스크린샷: 패널 표시, 분석 요약·에너지 곡선 표시, 비트 마커 자동 배치, 강박/약박 구분, 컷 계획/스냅 동작 확인.
+
+## 3. 비트 검출 정확도·처리 시간 실측 (`verify.json`)
+
+합성 120 BPM 클릭 트랙(30초, 4박마다 강박 악센트, 전반 저에너지→후반 고에너지)을 실제 `/api/beat/analyze`로 분석했다.
+
+| 항목 | 실측값 |
+|---|---|
+| 기대 비트 / 검출 비트 | 60 / **60** |
+| 강박 / 약박 | **15 / 45** |
+| 추정 BPM / 오차 | **119.962** / 0.038 |
+| BPM 신뢰도 | 1.000 |
+| 평균 오차 | **5.07ms** |
+| 중앙값 오차 | **4.63ms** |
+| 최대 오차 | **23.22ms** |
+| 1프레임(30fps=33.34ms) 이내 | **60/60** |
+| 50ms 이내 | **60/60** |
+| 디코드 / 분석 / 전체 처리 | 215.36ms / 768.33ms / **983.70ms** (debug 바이너리, API 왕복 995ms) |
+
+- 에너지 컷 계획(`beat_sync=true`, `energy_strength=1.0`, min 0.5s / max 6s / base 2s):
+  총 **20컷**, 평균 **1.429s**, 최소 0.5s·최대 3.0s, 저에너지 전반 **5컷** vs 고에너지 후반 **15컷**
+  (`energy_high` 15컷, `energy_low` 5컷). 강도 0에서는 비트 간격 균일 컷, 강도 1에서 고에너지 구간이 더 짧게 분할됨을 단위 테스트로 확인했다.
+
+## 4. 변경 파일
+
+- `desktop/src/beat_host.rs`: 비트/에너지 분석, 마커 변환, 에너지 컷 계획, 레시피 실행(분할 포함)
+- `desktop/src/server.rs`: `/api/beat/analyze|plan|edit` 라우트·핸들러, `/api/review/solve` 비트 동기화 주입
+- `desktop/src/lib.rs`, `desktop/src/review_host.rs`, `desktop/src/u12_real_harness.rs`: 모듈 등록·요청 필드
+- `engine/crates/montacut-core/src/{command,manual,impact}.rs`: `SyncBeatMarkers` 명령
+- `engine/crates/montacut-solver/src/{stage1,stage3,lib}.rs`: 에너지 곡선 override·Stage3 에너지 기반 컷 선택
+- `src/modules/beat-edit.mjs`, `src/index.mjs`: 순수 JS 레시피/계획 모듈
+- `src/components/editor/{InspectorPanel,CandidateReviewPanel,TimelineDom,EditorShell}.svelte`: UI·강박/약박 표시·AI 옵션
+- `src/lib/editor/{api.ts,types.ts,timelineMath.test.ts}`: API 클라이언트·타입·비트 스냅 테스트
+- `tests/beat-edit.test.mjs`, `tests/index.test.mjs`: 모듈 테스트·barrel export 반영
+- `desktop/tests/{beat_host,beat_edit_recipe}.rs`, `engine/crates/montacut-core/tests/sync_beat_markers.rs`: Rust 테스트
+- `docs/modules/beat-edit.md`, `evidence/beat-edit/**`, `REPORT.md`
+
+## 5. 전수 테스트·검증
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 |
+| `npm run build:web` | 성공 |
+| `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-beat npx vitest run src` | **26 files / 168 passed / 0 failed** |
+| `node --test "tests/**/*.test.mjs"` | **6,726 passed / 0 failed** |
+| `PATH=/opt/homebrew/bin:$PATH MONTACUT_DESKTOP_BIN=<debug binary> npm run test:scripts` | **6,765 passed / 0 failed** |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **213 passed / 0 failed** |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **83 passed / 0 failed** |
+| UI/API 실측 `evidence/beat-edit/verify.mjs` | 13/13 체크 PASS (`verify.json`) |
+| 민감정보 검사 | 변경·추가 파일 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** |
+| MV 원본 수정 | 없음(프로젝트 사본과 합성 WAV만 사용) |
+
+- 분리 검수: 비트 분석/마커/스냅/에너지 컷/AI solver 연동/UI를 테스트와 별도로 diff 검토했다.
+  기존 `beat-sync.mjs`·`magnetic-snap.mjs` 계약과 기존 스냅 동작을 깨지 않았고, 마커 교체는 auto 마커만 대상으로 하며,
+  컷 분할은 하드 잠금 클립을 제외한다. 신규 비밀·인증정보는 0건이다.
+
+## 6. 병합·push
+
+- (병합·push 후 기록)

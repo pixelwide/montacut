@@ -553,6 +553,14 @@ pub enum ManualCommand {
     DeleteBeatMarker {
         beat_id: Id,
     },
+    /// Atomically replaces auto-generated beat markers with a freshly analyzed
+    /// beat grid (manual/document cues are preserved) and upserts the supplied
+    /// beats in one revision/undo step.
+    SyncBeatMarkers {
+        beats: Vec<Beat>,
+        #[serde(default)]
+        replace_auto: bool,
+    },
 }
 
 /// Reason a command or bundle application paused for human review without mutating state.

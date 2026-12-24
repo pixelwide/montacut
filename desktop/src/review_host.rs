@@ -644,6 +644,15 @@ pub struct SolveReviewRequest {
     pub master_wav_path: Option<String>,
     pub overrides: Option<Stage1Overrides>,
     pub node_budget: Option<usize>,
+    /// AI auto-edit option: analyze the song audio and cut on detected beats.
+    #[serde(default)]
+    pub beat_sync: bool,
+    /// 0..1 strength for energy-aware cut duration adjustment.
+    #[serde(default)]
+    pub energy_strength: Option<f64>,
+    /// Optional explicit audio asset id for beat analysis.
+    #[serde(default)]
+    pub beat_asset_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -1587,6 +1596,9 @@ pub fn execute_recompare(
             master_wav_path: req.master_wav_path,
             overrides: None,
             node_budget: req.node_budget,
+            beat_sync: false,
+            energy_strength: None,
+            beat_asset_id: None,
         },
     )
 }

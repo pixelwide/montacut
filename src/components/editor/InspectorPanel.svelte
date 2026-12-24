@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { checkShortsSubtitle, fetchAssetPreviewInfo } from '../../lib/editor/api';
+  import {
+    analyzeBeats,
+    checkShortsSubtitle,
+    editBeatRecipe,
+    fetchAssetPreviewInfo,
+    planBeatCuts,
+  } from '../../lib/editor/api';
   import { buildAssetPreviewMeta, buildAssetThumbnailUrl } from '../../lib/editor/mediaPreview';
   import { makeTimeRange } from '../../lib/editor/timelineMath';
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
@@ -9,6 +15,9 @@
   import EditorIcon from './EditorIcon.svelte';
   import type {
     AssetPreviewInfo,
+    BeatAnalysisResp,
+    BeatCutPlanDto,
+    BeatEditHttpResp,
     EditOutcomeResp,
     JsonBeat,
     JsonProject,
@@ -16,6 +25,7 @@
     PreRenderStatusDto,
     SubtitleCheckMetrics,
   } from '../../lib/editor/types';
+  import { summarizeBeatAnalysis } from '../../modules/beat-edit.mjs';
 
   interface Props {
     project: JsonProject;
@@ -34,6 +44,7 @@
     onStatusError?: (msg: string) => void;
     onImeCompositionStart: () => void;
     onImeCompositionEnd: () => void;
+    onBeatEditApplied?: (resp: BeatEditHttpResp) => void;
   }
 
   let {
@@ -53,6 +64,7 @@
     onStatusError,
     onImeCompositionStart,
     onImeCompositionEnd,
+    onBeatEditApplied = () => {},
   }: Props = $props();
 
   const fps = $derived(project.timeline.sequence.fps);
@@ -225,6 +237,33 @@
   let beatFrameDraft = $state(0);
   let beatKindDraft = $state<'downbeat_grid' | 'choreo_cue' | 'part_boundary'>('choreo_cue');
   let beatCutIntentDraft = $state(true);
+  let beatDownbeatDraft = $state(false);
+
+  // Beat auto-edit panel state (analysis, markers, energy-aware beat-sync cuts).
+  const audioAssets = $derived(
+    project.assets.filter((a) => a.media_kind === 'audio' || a.embedded_audio_present)
+  );
+  const defaultAudioAssetId = $derived(
+    audioAssets.find((a) => a.role === 'master_audio')?.asset_id ??
+      audioAssets.find((a) => a.media_kind === 'audio')?.asset_id ??
+      audioAssets[0]?.asset_id ??
+      ''
+  );
+  let beatAssetId = $state('');
+  let beatAnalysis = $state<BeatAnalysisResp | null>(null);
+  let beatPlan = $state<BeatCutPlanDto | null>(null);
+  let beatBusy = $state(false);
+  let beatError = $state<string | null>(null);
+  let beatStatus = $state('');
+  let beatEnergyStrength = $state(60);
+  let beatSyncEnabled = $state(true);
+
+  $effect(() => {
+    const fallback = defaultAudioAssetId;
+    if (!beatAssetId || !audioAssets.some((a) => a.asset_id === beatAssetId)) {
+      beatAssetId = fallback;
+    }
+  });
 
   $effect(() => {
     if (selectedSubtitle) {
@@ -239,8 +278,129 @@
       beatFrameDraft = selectedBeat.time.num;
       beatKindDraft = selectedBeat.kind;
       beatCutIntentDraft = selectedBeat.cut_intent;
+      beatDownbeatDraft = selectedBeat.is_downbeat === true;
     }
   });
+
+  function beatStrengthLabel(beat: JsonBeat): string {
+    if (beat.is_downbeat === true) return '강박';
+    if (beat.is_downbeat === false) return '약박';
+    return '미지정';
+  }
+
+  function beatPlanOptions() {
+    return {
+      beat_sync: beatSyncEnabled,
+      energy_strength: beatEnergyStrength / 100,
+      min_clip_sec: 0.5,
+      max_clip_sec: 6,
+      base_clip_sec: 3.25,
+      max_cuts: 500,
+    };
+  }
+
+  function beatAssetPayload() {
+    return beatAssetId ? { asset_id: beatAssetId } : {};
+  }
+
+  async function runBeatAnalyze() {
+    beatBusy = true;
+    beatError = null;
+    beatStatus = '비트 분석 중...';
+    try {
+      const resp = await analyzeBeats({ ...beatAssetPayload() });
+      beatAnalysis = resp.analysis;
+      beatPlan = null;
+      const sum = summarizeBeatAnalysis(resp.analysis);
+      beatStatus = sum.text;
+    } catch (err) {
+      beatError = err instanceof Error ? err.message : '비트 분석 실패';
+      beatStatus = beatError;
+    } finally {
+      beatBusy = false;
+    }
+  }
+
+  async function runBeatApplyMarkers() {
+    beatBusy = true;
+    beatError = null;
+    beatStatus = '비트 마커 자동 배치 중...';
+    try {
+      const resp = await editBeatRecipe({
+        ...beatAssetPayload(),
+        plan_options: beatPlanOptions(),
+        operations: [
+          { op: 'analyze' },
+          { op: 'apply_markers', replace_auto: true },
+        ],
+      });
+      beatAnalysis = resp.analysis;
+      beatPlan = resp.plan;
+      onBeatEditApplied(resp);
+      const sum = summarizeBeatAnalysis(resp.analysis);
+      beatStatus = `비트 마커 ${resp.markers_added}개 자동 배치 (교체 ${resp.markers_removed}개) · ${sum.text}`;
+    } catch (err) {
+      beatError = err instanceof Error ? err.message : '비트 마커 배치 실패';
+      beatStatus = beatError;
+    } finally {
+      beatBusy = false;
+    }
+  }
+
+  async function runBeatPlanPreview() {
+    beatBusy = true;
+    beatError = null;
+    beatStatus = '비트 동기화 컷 계획 계산 중...';
+    try {
+      const resp = await planBeatCuts({
+        ...beatAssetPayload(),
+        plan_options: beatPlanOptions(),
+      });
+      beatAnalysis = resp.analysis;
+      beatPlan = resp.plan;
+      beatStatus = `컷 계획 ${resp.plan.total_cuts}개 · 평균 ${resp.plan.avg_cut_sec.toFixed(2)}s (${resp.plan.min_cut_sec.toFixed(2)}~${resp.plan.max_cut_sec.toFixed(2)}s) · 에너지 강도 ${Math.round(resp.plan.energy_strength * 100)}%`;
+    } catch (err) {
+      beatError = err instanceof Error ? err.message : '컷 계획 실패';
+      beatStatus = beatError;
+    } finally {
+      beatBusy = false;
+    }
+  }
+
+  async function runBeatApplyCuts() {
+    beatBusy = true;
+    beatError = null;
+    beatStatus = '비트 동기화 컷 적용 중...';
+    try {
+      const resp = await editBeatRecipe({
+        ...beatAssetPayload(),
+        plan_options: beatPlanOptions(),
+        operations: [
+          { op: 'analyze' },
+          { op: 'apply_markers', replace_auto: true },
+          { op: 'plan' },
+          { op: 'apply_cuts' },
+        ],
+      });
+      beatAnalysis = resp.analysis;
+      beatPlan = resp.plan;
+      onBeatEditApplied(resp);
+      const cuts = resp.plan?.total_cuts ?? 0;
+      beatStatus = `비트 동기화 컷 ${cuts}개 적용 · 마커 ${resp.markers_added}개 · 클립 분할 ${resp.new_clip_ids.length}개`;
+    } catch (err) {
+      beatError = err instanceof Error ? err.message : '비트 동기화 컷 적용 실패';
+      beatStatus = beatError;
+    } finally {
+      beatBusy = false;
+    }
+  }
+
+  const beatPlanHighCount = $derived(
+    beatPlan ? beatPlan.cuts.filter((c) => c.reason === 'energy_high').length : 0
+  );
+  const beatPlanLowCount = $derived(
+    beatPlan ? beatPlan.cuts.filter((c) => c.reason === 'energy_low').length : 0
+  );
 
   function applyHardLock() {
     if (!primaryClip) return;
@@ -387,6 +547,7 @@
           ...selectedBeat,
           kind: beatKindDraft,
           cut_intent: beatCutIntentDraft,
+          is_downbeat: beatDownbeatDraft,
           human_verified: true,
           source: 'manual',
           time: { num: Math.max(0, beatFrameDraft), timebase: fps.num, rate_den: fps.den },
@@ -747,8 +908,84 @@
             <h4>마커</h4>
             <button type="button" class="btn" onclick={addBeatAtPlayhead}>+ 현재 헤드 마커</button>
           </div>
+          <div class="beat-edit-panel" data-testid="beat-edit-panel">
+            <div class="row-head">
+              <h4>비트 자동 편집</h4>
+              <span class="beat-pill" data-testid="beat-marker-count">{project.timeline.markers.beats.length} 마커</span>
+            </div>
+            <label class="beat-field">
+              분석 오디오
+              <select bind:value={beatAssetId} data-testid="beat-asset-select" disabled={beatBusy}>
+                {#each audioAssets as asset (asset.asset_id)}
+                  <option value={asset.asset_id}>{asset.asset_id} · {asset.role}</option>
+                {/each}
+              </select>
+            </label>
+            <div class="btn-row beat-actions">
+              <button type="button" class="btn" disabled={beatBusy || !beatAssetId} onclick={runBeatAnalyze} data-testid="beat-analyze-btn">
+                비트 분석
+              </button>
+              <button type="button" class="btn primary" disabled={beatBusy || !beatAssetId} onclick={runBeatApplyMarkers} data-testid="beat-apply-markers-btn">
+                비트 마커 자동 배치
+              </button>
+            </div>
+            <label class="chk-row">
+              <input type="checkbox" bind:checked={beatSyncEnabled} data-testid="beat-sync-toggle" />
+              컷 전환을 비트에 맞춤 (비트 동기화 AI 편집)
+            </label>
+            <label class="beat-field">
+              에너지 강도 <strong>{beatEnergyStrength}%</strong>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                bind:value={beatEnergyStrength}
+                data-testid="beat-energy-strength"
+                disabled={beatBusy}
+              />
+              <span class="beat-hint">높은 구간은 짧게, 낮은 구간은 길게 컷 조절</span>
+            </label>
+            <div class="btn-row beat-actions">
+              <button type="button" class="btn" disabled={beatBusy || !beatAssetId} onclick={runBeatPlanPreview} data-testid="beat-plan-btn">
+                컷 계획 미리보기
+              </button>
+              <button type="button" class="btn primary" disabled={beatBusy || !beatAssetId} onclick={runBeatApplyCuts} data-testid="beat-apply-cuts-btn">
+                비트 동기화 컷 적용
+              </button>
+            </div>
+            {#if beatAnalysis}
+              <div class="beat-summary" data-testid="beat-analysis-summary">
+                <div><strong>{beatAnalysis.bpm.toFixed(2)} BPM</strong> · 신뢰도 {(beatAnalysis.bpm_confidence * 100).toFixed(0)}%</div>
+                <div>비트 {beatAnalysis.beat_count}개 · <span class="strong-beat">강박 {beatAnalysis.downbeat_count}</span> / <span class="weak-beat">약박 {beatAnalysis.weak_count}</span></div>
+                <div>처리 {beatAnalysis.total_ms.toFixed(1)}ms (디코드 {beatAnalysis.decode_ms.toFixed(1)}ms + 분석 {beatAnalysis.analysis_ms.toFixed(1)}ms)</div>
+                <div class="energy-curve" data-testid="beat-energy-curve" aria-label="구간 에너지 곡선">
+                  {#each beatAnalysis.energy_curve as point (`ec:${point.frame}`)}
+                    <span
+                      class="energy-bar"
+                      class:high={point.energy > 0.66}
+                      class:low={point.energy < 0.33}
+                      style={`height:${Math.max(2, Math.round(point.energy * 26))}px`}
+                      title={`${point.time_sec.toFixed(1)}s · 에너지 ${(point.energy * 100).toFixed(0)}%`}
+                    ></span>
+                  {/each}
+                </div>
+              </div>
+            {/if}
+            {#if beatPlan}
+              <div class="beat-summary" data-testid="beat-plan-summary">
+                <div><strong>컷 {beatPlan.total_cuts}개</strong> · 평균 {beatPlan.avg_cut_sec.toFixed(2)}s ({beatPlan.min_cut_sec.toFixed(2)}~{beatPlan.max_cut_sec.toFixed(2)}s)</div>
+                <div>고에너지 짧은 컷 {beatPlanHighCount} · 저에너지 긴 컷 {beatPlanLowCount} · 강도 {Math.round(beatPlan.energy_strength * 100)}%</div>
+              </div>
+            {/if}
+            {#if beatStatus}
+              <div class="beat-status" class:error={Boolean(beatError)} data-testid="beat-edit-status">{beatStatus}</div>
+            {/if}
+          </div>
+
           {#if selectedBeat}
             <div class="kv"><span>마커</span><code>{selectedBeat.beat_id}</code></div>
+            <div class="kv"><span>강약</span><strong data-testid="beat-strength-label">{beatStrengthLabel(selectedBeat)}</strong></div>
             <div class="io-grid">
               <label>프레임 <input type="number" bind:value={beatFrameDraft} min="0" /></label>
               <label>
@@ -762,6 +999,9 @@
             </div>
             <label class="chk-row">
               <input type="checkbox" bind:checked={beatCutIntentDraft} /> 컷 기준으로 사용
+            </label>
+            <label class="chk-row">
+              <input type="checkbox" bind:checked={beatDownbeatDraft} data-testid="beat-downbeat-checkbox" /> 강박으로 표시
             </label>
             <div class="btn-row">
               <button type="button" class="btn" onclick={saveBeatMove}>마커 저장/이동</button>
@@ -1188,5 +1428,85 @@
       padding: 6px;
       gap: 4px;
     }
+  }
+
+  .beat-edit-panel {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #263042;
+    display: grid;
+    gap: 8px;
+  }
+  .beat-edit-panel .row-head {
+    margin-bottom: 0;
+  }
+  .beat-pill {
+    font-size: 10px;
+    color: #9fb0c7;
+    background: #0d121c;
+    border: 1px solid #253145;
+    border-radius: 999px;
+    padding: 2px 8px;
+  }
+  .beat-field {
+    display: grid;
+    gap: 4px;
+    font-size: 11px;
+    color: #b6c2d4;
+  }
+  .beat-field select,
+  .beat-field input[type='range'] {
+    width: 100%;
+  }
+  .beat-hint {
+    font-size: 10px;
+    color: #7f8da3;
+  }
+  .beat-actions {
+    flex-wrap: wrap;
+  }
+  .beat-summary {
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+    background: #0d121c;
+    border: 1px solid #253145;
+    border-radius: 6px;
+    font-size: 11px;
+    color: #c8d3e2;
+  }
+  .strong-beat {
+    color: #f2a33c;
+    font-weight: 700;
+  }
+  .weak-beat {
+    color: #7dd3fc;
+  }
+  .energy-curve {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 28px;
+    padding-top: 2px;
+  }
+  .energy-bar {
+    flex: 1 1 0;
+    min-width: 2px;
+    background: #4b6a88;
+    border-radius: 1px;
+  }
+  .energy-bar.high {
+    background: #f2a33c;
+  }
+  .energy-bar.low {
+    background: #3b82a0;
+  }
+  .beat-status {
+    font-size: 10px;
+    color: #8fd3a8;
+    word-break: break-word;
+  }
+  .beat-status.error {
+    color: #ef6b6b;
   }
 </style>

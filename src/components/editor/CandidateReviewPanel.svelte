@@ -27,7 +27,7 @@
     confirmedFlashKeys: string[];
     busy: boolean;
     onClose: () => void;
-    onSolve: () => void;
+    onSolve: (opts?: { beat_sync?: boolean; energy_strength?: number }) => void;
     onLoadMvPack: () => void;
     onRecompare: (staleBranchId: string | null) => void;
     onSelectBranch: (branchId: string | null) => void;
@@ -85,6 +85,9 @@
     selectedFlashRanges.filter((r) => confirmedFlashKeys.includes(flashKey(r)))
   );
 
+  let beatSyncSolve = $state(true);
+  let energyStrengthSolve = $state(60);
+
   const solverOutcome = $derived(reviewState?.solver_summary?.outcome ?? null);
   const noSolutionView = $derived(summarizeNoSolution(reviewState?.solver_summary));
   const baselineView = $derived(
@@ -114,7 +117,29 @@
       </div>
 
       <div class="header-actions">
-        <button type="button" class="rbtn" disabled={busy} onclick={onSolve} data-testid="u10-solve-btn">
+        <label class="solve-opt">
+          <input type="checkbox" bind:checked={beatSyncSolve} data-testid="solve-beat-sync-toggle" />
+          비트 동기화
+        </label>
+        <label class="solve-opt">
+          에너지 강도
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            bind:value={energyStrengthSolve}
+            data-testid="solve-energy-strength"
+          />
+          {energyStrengthSolve}%
+        </label>
+        <button
+          type="button"
+          class="rbtn"
+          disabled={busy}
+          onclick={() => onSolve({ beat_sync: beatSyncSolve, energy_strength: energyStrengthSolve / 100 })}
+          data-testid="u10-solve-btn"
+        >
           후보 생성 (Solve)
         </button>
         <button type="button" class="rbtn" disabled={busy} onclick={onLoadMvPack} data-testid="u10-load-mv-pack-btn">
@@ -742,5 +767,17 @@
   .baseline-table th {
     color: #94a3b8;
     font-weight: 600;
+  }
+
+  .solve-opt {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    color: #cbd5e1;
+    white-space: nowrap;
+  }
+  .solve-opt input[type='range'] {
+    width: 72px;
   }
 </style>

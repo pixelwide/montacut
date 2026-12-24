@@ -16,6 +16,12 @@ use std::path::Path;
 use crate::SolverError;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EnergyPoint {
+    pub frame: i64,
+    pub energy_milli: u16,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stage1Overrides {
     #[serde(default)]
     pub beat_offset_frames: i64,
@@ -29,6 +35,13 @@ pub struct Stage1Overrides {
     pub segment_tag_overrides: Vec<SegmentTag>,
     #[serde(default)]
     pub require_explicit_tags: bool,
+    /// Optional energy curve (integer-normalized) used by the solver to make
+    /// high-energy sections cut shorter and low-energy sections cut longer.
+    #[serde(default)]
+    pub energy_curve: Vec<EnergyPoint>,
+    /// 0..=1000 strength for energy-aware cut duration adjustment.
+    #[serde(default)]
+    pub energy_strength_milli: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -72,6 +85,8 @@ pub struct Stage1Context {
     pub wav_beats_generated: usize,
     pub beat_grid_unverified: bool,
     pub stage1_sha256: String,
+    pub energy_curve: Vec<EnergyPoint>,
+    pub energy_strength_milli: u16,
 }
 
 fn to_frame(t: &RationalTime, fps: Fps) -> Result<i64, SolverError> {
@@ -971,6 +986,10 @@ pub fn prepare_stage1(
         &excluded_sources,
     );
 
+    let mut energy_curve = overrides.energy_curve.clone();
+    energy_curve.sort_by_key(|p| p.frame);
+    energy_curve.dedup_by_key(|p| p.frame);
+
     Ok(Stage1Context {
         prepared_project: prepared,
         eligible_segments,
@@ -978,5 +997,7 @@ pub fn prepare_stage1(
         wav_beats_generated,
         beat_grid_unverified,
         stage1_sha256,
+        energy_curve,
+        energy_strength_milli: overrides.energy_strength_milli.min(1000),
     })
 }
