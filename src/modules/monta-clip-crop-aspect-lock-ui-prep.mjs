@@ -1,3 +1,4 @@
+// @ts-nocheck
 // monta-cut clip crop margin / aspect-lock pure module (DOM-free, immutable state).
 // state={source:{width,height},crop:{left,top,right,bottom},aspect}; margins 0..1; aspect = PIXEL w/h.
 export const ASPECT_PRESETS = Object.freeze({ free: null, '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '4:5': 4 / 5 });

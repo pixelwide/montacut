@@ -6,7 +6,7 @@ use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
     AssetRole, Beat, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope,
     DiffReport, EffectApplyMode, EffectKind, EffectLayer, Id, LockEntry, MediaAsset, Project,
-    RevisionRecord, SpeedRamp, Subtitle, Track, Transform, Transition,
+    RevisionRecord, SpeedRamp, Subtitle, Track, Transform, Transition, UserMarker,
 };
 use std::collections::BTreeMap;
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
@@ -762,6 +762,12 @@ pub enum ManualCommand {
         beats: Vec<Beat>,
         #[serde(default)]
         replace_auto: bool,
+    },
+    /// Replaces the user-placed timeline marker layer (point/range markers,
+    /// stored at `project.marker_layer`) in one atomic revision. These markers
+    /// are editor-only and never rendered into export output.
+    SetUserMarkers {
+        markers: Vec<UserMarker>,
     },
 }
 

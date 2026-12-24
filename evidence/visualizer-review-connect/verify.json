@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-12-24T19:50:39.867Z",
+  "binary": "desktop/target/debug/montacut_desktop",
+  "binarySha256": "f3e96b0539408335a53a7d11a61b016ff9ef7dc56d7ebbd082ac5bec1d5f0788",
+  "distIndexSha256": "dbf2bd95717cf3b3c065afd3a25b6cac892a6d19d5a5a4daf8995926fa87dc2d",
+  "checks": {
+    "apiSetUserMarkers": true,
+    "apiUndoUserMarkers": true,
+    "apiRedoUserMarkers": true,
+    "apiSetClipCrop": true,
+    "apiSave": true,
+    "uiTimelineUserMarkers": true,
+    "uiSafeAreaOverlay": true,
+    "uiSafeAreaToggle": true,
+    "uiSafeAreaPersistedKey": true,
+    "uiMarkerPanel": true,
+    "uiAddMarkerFromPanel": true,
+    "uiCropPanel": true,
+    "uiReloadMarkers": true,
+    "uiReloadSafeArea": true,
+    "uiReloadCropPanel": true,
+    "persistMarkers": true,
+    "persistCrop": true,
+    "restartReopenMarkers": true
+  },
+  "allPass": true
+}

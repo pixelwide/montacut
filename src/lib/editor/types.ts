@@ -448,6 +448,20 @@ export interface JsonProject {
       frame_fingerprint: string;
     }>;
   };
+  /** User-placed timeline markers (point/range), editor-only and never rendered. */
+  marker_layer?: {
+    schema_version: number;
+    render_include: boolean;
+    markers: Array<{
+      marker_id: string;
+      kind: 'point' | 'range';
+      start_frame: number;
+      end_frame: number;
+      name: string;
+      color: string;
+      source: string;
+    }>;
+  };
 }
 
 export interface SessionViewState {

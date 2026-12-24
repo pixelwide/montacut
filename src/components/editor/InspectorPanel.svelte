@@ -11,6 +11,8 @@
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
   import VisualizerPanel from './VisualizerPanel.svelte';
+  import UserMarkersPanel from './UserMarkersPanel.svelte';
+  import ClipCropPanel from './ClipCropPanel.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
   import AudioEffectsPanel from './AudioEffectsPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
@@ -55,6 +57,10 @@
     visualizerRenderStatus?: string;
     onVisualizerSettingsChange?: (next: { enabled: boolean; options: Record<string, any> }) => void;
     onVisualizerRender?: () => void;
+    userMarkers?: any[];
+    totalFrames?: number;
+    onUserMarkersChange?: (markers: any[]) => void;
+    onSeek?: (frame: number) => void;
   }
 
   let {
@@ -84,12 +90,19 @@
     visualizerRenderStatus = '',
     onVisualizerSettingsChange = () => {},
     onVisualizerRender = () => {},
+    userMarkers = [],
+    totalFrames = 0,
+    onUserMarkersChange = () => {},
+    onSeek = () => {},
   }: Props = $props();
 
   const fps = $derived(project.timeline.sequence.fps);
 
   const primaryClip = $derived(
     project.timeline.clips.find((c) => c.clip_id === selectedClipIds[0]) ?? null
+  );
+  const primaryClipAsset = $derived(
+    primaryClip ? (project.assets.find((a) => a.asset_id === primaryClip.asset_id) ?? null) : null
   );
 
   const activeLocks = $derived(
@@ -821,6 +834,15 @@
           {/if}
         </section>
 
+        {#if primaryClip && primaryClipAsset && primaryClipAsset.media_kind === 'video'}
+          <ClipCropPanel
+            clip={primaryClip}
+            sequenceWidth={project.timeline.sequence.width}
+            sequenceHeight={project.timeline.sequence.height}
+            {onCommand}
+          />
+        {/if}
+
         {#if project.timeline.sequence.kind === 'shorts'}
           <ShortsMixPanel
             {project}
@@ -1018,6 +1040,15 @@
             renderStatus={visualizerRenderStatus}
             onSettingsChange={onVisualizerSettingsChange}
             onRender={onVisualizerRender}
+          />
+
+          <UserMarkersPanel
+            markers={userMarkers}
+            {playheadFrame}
+            {totalFrames}
+            fps={fps.num / Math.max(1, fps.den)}
+            onMarkersChange={onUserMarkersChange}
+            {onSeek}
           />
 
           {#if selectedBeat}

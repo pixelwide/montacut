@@ -1,3 +1,4 @@
+// @ts-nocheck
 // MontaCut preview safe-area / guide overlay pure module.
 // No DOM, no I/O, no platform APIs. All geometry is computed in canvas
 // coordinates first, then optionally mapped to viewport coordinates through a

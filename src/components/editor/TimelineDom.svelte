@@ -28,6 +28,7 @@
     type RangeFrames,
   } from '../../lib/editor/rangeSelection';
   import EditorIcon from './EditorIcon.svelte';
+  import { colorHex } from '../../lib/editor/timelineMarkers.js';
 
   function trackKindLabel(kind: string): string {
     const map: Record<string, string> = {
@@ -119,6 +120,14 @@
     visualizerEnergy?: number[];
     visualizerFramesPerSec?: number;
     visualizerBeatTimes?: number[];
+    userMarkers?: Array<{
+      id: string;
+      kind: 'point' | 'range';
+      startFrame: number;
+      endFrame: number;
+      name: string;
+      color: string;
+    }>;
     onSeek: (frame: number) => void;
     onHoverScrub?: (frame: number | null) => void;
     onSelectClips: (ids: string[]) => void;
@@ -168,6 +177,7 @@
     visualizerEnergy = [],
     visualizerFramesPerSec = 30,
     visualizerBeatTimes = [],
+    userMarkers = [],
     onSeek,
     onHoverScrub = () => {},
     onSelectClips,
@@ -1832,6 +1842,43 @@
             ⚑
           </button>
         {/each}
+
+        <!-- User timeline markers (point/range, editor-only, never rendered) -->
+        {#each userMarkers as marker (marker.id)}
+          {#if marker.kind === 'range'}
+            {@const ux = frameToX(marker.startFrame, pxPerSec, fps, scrollPx)}
+            {@const uw = Math.max(4, frameToX(marker.endFrame, pxPerSec, fps, scrollPx) - ux)}
+            <button
+              type="button"
+              class="user-marker-band"
+              data-testid={`user-marker-${marker.id}`}
+              data-marker-kind="range"
+              style={`left:${ux}px;width:${uw}px;border-color:${colorHex(marker.color)}`}
+              title={`${marker.name || marker.id} (${marker.startFrame}–${marker.endFrame}f)`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onSeek(marker.startFrame);
+              }}
+            >
+              <span>{marker.name || '범위'}</span>
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="marker-pin user"
+              data-testid={`user-marker-${marker.id}`}
+              data-marker-kind="point"
+              style={`left:${frameToX(marker.startFrame, pxPerSec, fps, scrollPx)}px;border-color:${colorHex(marker.color)}`}
+              title={`${marker.name || marker.id} @ ${marker.startFrame}f`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onSeek(marker.startFrame);
+              }}
+            >
+              ◆
+            </button>
+          {/if}
+        {/each}
       </div>
     </div>
 
@@ -3017,6 +3064,29 @@
   }
   .marker-pin.anchor.human {
     color: var(--mc-ok, #57c98a);
+  }
+  .marker-pin.user {
+    color: #f5c518;
+    border-color: #f5c518;
+    background: rgba(245, 197, 24, 0.12);
+  }
+  .user-marker-band {
+    position: absolute;
+    bottom: 2px;
+    height: 10px;
+    min-width: 4px;
+    padding: 0 3px;
+    border: 1px solid #f5c518;
+    border-radius: 3px;
+    background: rgba(245, 197, 24, 0.18);
+    color: #f5c518;
+    font-size: 9px;
+    line-height: 8px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+    z-index: 2;
   }
   .marker-pin.reversal {
     color: var(--mc-danger, #ef6b6b);

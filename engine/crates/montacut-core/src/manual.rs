@@ -13,7 +13,7 @@ use montacut_ir::model::{
     AssetStatus, AudioLink, Beat, BeatKind, Clip, ClipOrigin, ConflictCode, CreatedBy, DiagnosticEnvelope,
     EffectApplyMode, EffectKind, EffectLayer, Id, LockCode, LockEntry, LockStrength, MediaKind,
     MarkerSource, PoolStatus, Project, ProtectedEntry, SyncParent, Track, TrackKind, Transform,
-    Transition, TransitionKind, VerifiedBy,
+    Transition, TransitionKind, UserMarkerKind, VerifiedBy,
 };
 use montacut_ir::synthetic::fingerprint;
 use montacut_ir::time::{Ratio, RationalTime, Speed, TimeRange};
@@ -3961,6 +3961,48 @@ pub fn execute_manual_on_clone(
                 ));
             };
             after.timeline.markers.beats.remove(pos);
+        }
+        ManualCommand::SetUserMarkers { markers } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let mut seen = BTreeSet::new();
+            let mut valid = true;
+            for marker in markers {
+                if marker.marker_id.trim().is_empty()
+                    || !seen.insert(marker.marker_id.clone())
+                    || marker.start_frame < 0
+                    || marker.end_frame < marker.start_frame
+                    || marker.name.chars().count() > 60
+                    || marker.color.trim().is_empty()
+                {
+                    valid = false;
+                    break;
+                }
+                match marker.kind {
+                    UserMarkerKind::Point => {
+                        if marker.end_frame != marker.start_frame {
+                            valid = false;
+                            break;
+                        }
+                    }
+                    UserMarkerKind::Range => {
+                        if marker.end_frame <= marker.start_frame {
+                            valid = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            if !valid {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            }
+            after.marker_layer.schema_version = montacut_ir::model::USER_MARKER_SCHEMA_VERSION;
+            after.marker_layer.markers = markers.clone();
         }
     }
 

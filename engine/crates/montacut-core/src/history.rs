@@ -22,6 +22,9 @@ pub struct CoreFourStates {
     pub cumulative_protected_set: CumulativeProtectedSet,
     pub active_branch_id: Option<Id>,
     pub assets: Vec<MediaAsset>,
+    /// Editor-only user marker layer; default keeps older snapshots loadable.
+    #[serde(default)]
+    pub marker_layer: montacut_ir::model::MarkerLayer,
 }
 
 impl CoreFourStates {
@@ -32,6 +35,7 @@ impl CoreFourStates {
             cumulative_protected_set: p.cumulative_protected_set.clone(),
             active_branch_id: p.active_branch_id.clone(),
             assets: p.assets.clone(),
+            marker_layer: p.marker_layer.clone(),
         }
     }
 
@@ -41,6 +45,7 @@ impl CoreFourStates {
         p.cumulative_protected_set = self.cumulative_protected_set.clone();
         p.active_branch_id = self.active_branch_id.clone();
         p.assets = self.assets.clone();
+        p.marker_layer = self.marker_layer.clone();
     }
 }
 

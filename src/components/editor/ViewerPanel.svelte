@@ -31,6 +31,10 @@
     visualizerRectPixels,
     visualizerResizeHandleAt,
   } from '../../modules/sound-visualizer.mjs';
+  import {
+    computeCanvasGuideGeometry,
+    getSafeAreaGuideToggleButtons,
+  } from '../../modules/preview-safe-area-guide.mjs';
   import type {
     JsonProject,
     PreviewBranchSlot,
@@ -78,6 +82,8 @@
     visualizerSequence?: any | null;
     onVisualizerRectChange?: (rect: { x: number; y: number; w: number; h: number }) => void;
     onToggleVisualizer?: () => void;
+    safeAreaGuide?: any | null;
+    onToggleSafeAreaGuideLayer?: (layer: string) => void;
   }
 
   let {
@@ -119,7 +125,15 @@
     visualizerSequence = null,
     onVisualizerRectChange = undefined,
     onToggleVisualizer = undefined,
+    safeAreaGuide = null,
+    onToggleSafeAreaGuideLayer = undefined,
   }: Props = $props();
+  const safeAreaGuideGeometry = $derived(
+    safeAreaGuide ? computeCanvasGuideGeometry(safeAreaGuide) : null,
+  );
+  const safeAreaGuideButtons = $derived(
+    safeAreaGuide ? getSafeAreaGuideToggleButtons(safeAreaGuide) : [],
+  );
 
   const hostOs = hostOsProp ?? detectHostOs();
 
@@ -730,6 +744,37 @@
               }}
             ></canvas>
           {/if}
+          {#if safeAreaGuideGeometry}
+            <div
+              class="safe-area-guide-overlay"
+              data-testid="safe-area-guide-overlay"
+              data-visible-layers={safeAreaGuideGeometry.visibleLayers.join(',')}
+              aria-hidden="true"
+            >
+              {#each safeAreaGuideGeometry.visibleRects as rect (rect.id)}
+                <div
+                  class="safe-guide-rect"
+                  data-testid={`safe-guide-${rect.id}`}
+                  style={`left:${(rect.x / safeAreaGuideGeometry.canvas.width) * 100}%;top:${(rect.y / safeAreaGuideGeometry.canvas.height) * 100}%;width:${(rect.width / safeAreaGuideGeometry.canvas.width) * 100}%;height:${(rect.height / safeAreaGuideGeometry.canvas.height) * 100}%`}
+                ></div>
+              {/each}
+              {#each safeAreaGuideGeometry.visibleLines as line (line.id)}
+                {#if line.orientation === 'vertical'}
+                  <div
+                    class="safe-guide-line vertical"
+                    data-testid={`safe-guide-${line.id}`}
+                    style={`left:${(line.x1 / safeAreaGuideGeometry.canvas.width) * 100}%`}
+                  ></div>
+                {:else}
+                  <div
+                    class="safe-guide-line horizontal"
+                    data-testid={`safe-guide-${line.id}`}
+                    style={`top:${(line.y1 / safeAreaGuideGeometry.canvas.height) * 100}%`}
+                  ></div>
+                {/if}
+              {/each}
+            </div>
+          {/if}
         </div>
         {#if previewStatus === 'loading' && !previewHasFrame}
           <div class="preview-state" data-testid="preview-loading" role="status">
@@ -806,6 +851,19 @@
       <label><input type="checkbox" data-testid="preview-overlay-tc" checked={showTimecode} onchange={() => onToggleOverlay('tc')} /> Timecode</label>
       <label><input type="checkbox" data-testid="preview-overlay-sub" checked={showSubtitles} onchange={() => onToggleOverlay('sub')} /> 자막</label>
       <label><input type="checkbox" data-testid="preview-overlay-visualizer" checked={visualizerEnabled} onchange={() => onToggleVisualizer?.()} /> 비주얼</label>
+      {#each safeAreaGuideButtons as btn (btn.id)}
+        <button
+          type="button"
+          class="guide-toggle"
+          class:active={btn.active}
+          aria-pressed={btn.ariaPressed}
+          data-testid={`safe-area-layer-${btn.layer}`}
+          title={btn.label}
+          onclick={() => onToggleSafeAreaGuideLayer?.(btn.layer)}
+        >
+          {btn.shortLabel}
+        </button>
+      {/each}
     </div>
   </div>
 </section>
@@ -1008,6 +1066,45 @@
     z-index: 1;
     touch-action: none;
     border-radius: 4px;
+  }
+  .safe-area-guide-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .safe-guide-rect {
+    position: absolute;
+    border: 1px dashed rgba(242, 163, 60, 0.78);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.28);
+  }
+  .safe-guide-line {
+    position: absolute;
+    background: rgba(34, 211, 238, 0.72);
+  }
+  .safe-guide-line.vertical {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+  }
+  .safe-guide-line.horizontal {
+    left: 0;
+    right: 0;
+    height: 1px;
+  }
+  .guide-toggle {
+    border: 1px solid var(--mc-border, #2e3641);
+    background: transparent;
+    color: var(--mc-text-muted, #9aa5b1);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .guide-toggle.active {
+    border-color: rgba(242, 163, 60, 0.85);
+    color: var(--mc-text, #e9edf2);
+    background: rgba(242, 163, 60, 0.16);
   }
   .visualizer-canvas.dragging {
     outline: 1px solid rgba(242, 163, 60, 0.7);

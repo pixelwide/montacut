@@ -4,8 +4,8 @@ use crate::codec_profile::{CodecBackend, probe_available_encoders, select_hw_enc
 use crate::effect_render::EffectRenderPlan;
 use crate::probe::{hash_file_streaming, probe_media_file};
 use crate::recipe::{
-    CompareMode, RenderPlan, build_render_plan, build_render_recipe, compute_transform_layout,
-    is_identity_transform,
+    CompareMode, RenderPlan, VideoSegmentPlan, build_render_plan, build_render_recipe,
+    compute_transform_layout, is_identity_transform,
 };
 use crate::subtitle_png::rasterize_subtitle_png;
 use crate::{
@@ -162,6 +162,24 @@ fn video_sync_stage(
             )
         }
     }
+}
+
+fn alpha_overlay_sync_stage(
+    seg: &VideoSegmentPlan,
+    plan_fps: Fps,
+    actual_src_fps: Option<Fps>,
+) -> String {
+    video_sync_stage(
+        seg.is_vfr,
+        seg.src_start_unit,
+        seg.src_end_unit,
+        seg.src_unit_num_tb,
+        seg.src_unit_den,
+        seg.speed_num,
+        seg.speed_den,
+        plan_fps,
+        actual_src_fps,
+    )
 }
 
 fn compile_scripts(
@@ -535,8 +553,12 @@ fn compile_scripts(
             let ov_label = format!("[aov{i}]");
             let end_inclusive = (seg.tl_end_frame - 1).max(seg.tl_start_frame);
             let dur_frames = (seg.tl_end_frame - seg.tl_start_frame).max(1);
+            let actual_src_fps = video_sources
+                .get(&seg.rel_path)
+                .and_then(|info| info.r_frame_rate);
+            let sync_stage = alpha_overlay_sync_stage(seg, plan.fps, actual_src_fps);
             vlines.push(format!(
-                "[{idx}:v]trim=start_frame=0:end_frame={dur_frames},setpts=PTS-STARTPTS+{}*{}/{}/TB,scale=w={}:h={}:flags=bilinear,format=rgba{ov_label}",
+                "[{idx}:v]{sync_stage},tpad=stop={dur_frames}:stop_mode=clone,trim=start_frame=0:end_frame={dur_frames},setpts=PTS-STARTPTS+{}*{}/{}/TB,scale=w={}:h={}:flags=bilinear,format=rgba{ov_label}",
                 seg.tl_start_frame.max(0),
                 plan.fps.den,
                 plan.fps.num,
@@ -1092,6 +1114,33 @@ mod tests {
         assert_eq!(
             stage,
             "trim=start_frame=79:end_frame=158,setpts=PTS-STARTPTS,fps=30/1:round=up"
+        );
+    }
+
+    #[test]
+    fn alpha_overlay_sync_stage_honours_trimmed_source_window() {
+        let seg = VideoSegmentPlan {
+            clip_id: "clp_vis".into(),
+            track_id: "trk_visualizer".into(),
+            asset_id: "ast_vis".into(),
+            rel_path: "visualizer/vis.webm".into(),
+            source_sha256: "sha256:00".into(),
+            is_vfr: false,
+            tl_start_frame: 30,
+            tl_end_frame: 90,
+            src_start_unit: 30,
+            src_end_unit: 90,
+            src_unit_num_tb: 30,
+            src_unit_den: 1,
+            speed_num: 1,
+            speed_den: 1,
+            freeze_pad_frames: 0,
+            transform: montacut_ir::model::Transform::identity(),
+        };
+        let stage = alpha_overlay_sync_stage(&seg, Fps { num: 30, den: 1 }, Some(Fps { num: 30, den: 1 }));
+        assert!(
+            stage.contains("trim=start_frame=30:end_frame=90"),
+            "trimmed overlay must start at its clip source offset, got {stage}"
         );
     }
 

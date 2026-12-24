@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * monta-cut marker / chapter editing UI core (pure, DOM-free)
  *

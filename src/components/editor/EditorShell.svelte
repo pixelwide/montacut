@@ -145,6 +145,17 @@
     normalizeVisualizerOptions,
     saveVisualizerSettings,
   } from '../../modules/sound-visualizer.mjs';
+  import {
+    deserializeMarkerLayer,
+    serializeMarkerLayer,
+  } from '../../lib/editor/timelineMarkers.js';
+  import {
+    createSafeAreaGuideState,
+    deserializeSafeAreaGuideState,
+    serializeSafeAreaGuideState,
+    setSafeAreaGuideCanvas,
+    toggleSafeAreaGuideLayer,
+  } from '../../modules/preview-safe-area-guide.mjs';
   import { pauseOtherMediaPreviews } from '../../lib/editor/mediaPreview';
   import {
     aspectStateFromProject,
@@ -184,6 +195,17 @@
 
   // Neon I-03: preview overlays default OFF.
   let showSafeArea = $state(false);
+  const SAFE_AREA_GUIDE_STORAGE_KEY = 'montacut-preview-safe-area-guide';
+  function loadSafeAreaGuideState() {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage?.getItem(SAFE_AREA_GUIDE_STORAGE_KEY) : null;
+      if (raw) return deserializeSafeAreaGuideState(raw);
+    } catch {
+      /* fall back to defaults on corrupt storage */
+    }
+    return createSafeAreaGuideState({ canvas: { width: 1920, height: 1080 } });
+  }
+  let safeAreaGuide = $state(loadSafeAreaGuideState());
   let showTimecode = $state(false);
   let showSubtitles = $state(false);
   // 미리보기 전/후 비교 분할 (미리보기 전용 · MP4 출력과 무관).
@@ -478,6 +500,34 @@
       : 30,
   );
   const visualizerBeats = $derived(visualizerSequence?.beats ?? []);
+  const userMarkers = $derived(
+    deserializeMarkerLayer(boot?.project?.marker_layer),
+  );
+  const userMarkerTotalFrames = $derived(
+    Math.max(1, boot?.project?.timeline?.sequence?.target_duration?.num ?? 1),
+  );
+  function handleUserMarkersChange(next: any[]) {
+    if (!boot) return;
+    const layer = serializeMarkerLayer(next);
+    void runCommand({ SetUserMarkers: { markers: layer.markers } });
+  }
+  function handleToggleSafeAreaGuideLayer(layer: string) {
+    safeAreaGuide = toggleSafeAreaGuideLayer(safeAreaGuide, layer);
+  }
+  $effect(() => {
+    if (!boot) return;
+    const seq = boot.project.timeline.sequence;
+    if (safeAreaGuide.canvas.width === seq.width && safeAreaGuide.canvas.height === seq.height) return;
+    safeAreaGuide = setSafeAreaGuideCanvas(safeAreaGuide, { width: seq.width, height: seq.height });
+  });
+  $effect(() => {
+    try {
+      const raw = serializeSafeAreaGuideState(safeAreaGuide);
+      if (typeof window !== 'undefined') window.localStorage?.setItem(SAFE_AREA_GUIDE_STORAGE_KEY, raw);
+    } catch {
+      /* storage unavailable: keep in-memory state */
+    }
+  });
 
   function updateVisualizerSettings(next: { enabled: boolean; options: Record<string, any> }) {
     visualizerSettings = saveVisualizerSettings(
@@ -3099,6 +3149,8 @@
           onTransport={handleTransport}
           onSetIn={() => executeAction('ACT-09')}
           onSetOut={() => executeAction('ACT-10')}
+          safeAreaGuide={safeAreaGuide}
+          onToggleSafeAreaGuideLayer={handleToggleSafeAreaGuideLayer}
           onToggleOverlay={(which: 'safe' | 'tc' | 'sub') => {
             if (which === 'safe') showSafeArea = !showSafeArea;
             else if (which === 'tc') showTimecode = !showTimecode;
@@ -3159,6 +3211,10 @@
           visualizerRenderStatus={visualizerRenderStatus}
           onVisualizerSettingsChange={updateVisualizerSettings}
           onVisualizerRender={handleVisualizerRender}
+          {userMarkers}
+          totalFrames={userMarkerTotalFrames}
+          onUserMarkersChange={handleUserMarkersChange}
+          onSeek={seekTo}
         />
       </div>
 
@@ -3245,6 +3301,7 @@
         visualizerEnergy={visualizerEnergy}
         visualizerFramesPerSec={visualizerFps}
         visualizerBeatTimes={visualizerBeats}
+        {userMarkers}
         onSeek={seekTo}
         onHoverScrub={(frame) => {
           hoverScrubFrame = frame;
