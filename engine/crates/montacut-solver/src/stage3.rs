@@ -728,11 +728,22 @@ fn generate_cut_partitions(
         Some(out)
     };
 
-    let valid_beats: Vec<i64> = beats_in_span
+    let mut valid_beats: Vec<i64> = beats_in_span
         .iter()
         .copied()
         .filter(|&b| b - s >= MIN_CUT_FRAMES && e - b >= MIN_CUT_FRAMES)
         .collect();
+    if valid_beats.is_empty() && !energy_curve.is_empty() {
+        // Energy-only solve (beat_sync off) may not inject beat markers; use
+        // the mapped energy curve frames as cut candidates instead.
+        valid_beats = energy_curve
+            .iter()
+            .map(|p| p.frame)
+            .filter(|&b| b - s >= MIN_CUT_FRAMES && e - b >= MIN_CUT_FRAMES)
+            .collect();
+        valid_beats.sort_unstable();
+        valid_beats.dedup();
+    }
 
     let want_dynamic = matches!(
         plan.priority_mode,
@@ -2312,6 +2323,30 @@ mod tests {
             partitions[0].len(),
             2,
             "energy partition must not be a zero-cut single slot first: {:?}",
+            partitions.iter().map(Vec::len).collect::<Vec<_>>()
+        );
+
+        let curve_frames = vec![
+            EnergyPoint { frame: 40, energy_milli: 800 },
+            EnergyPoint { frame: 80, energy_milli: 500 },
+            EnergyPoint { frame: 120, energy_milli: 200 },
+            EnergyPoint { frame: 160, energy_milli: 500 },
+            EnergyPoint { frame: 200, energy_milli: 800 },
+        ];
+        let partitions = generate_cut_partitions(
+            &span,
+            &plan,
+            &[],
+            true,
+            300,
+            AssetRole::Dance,
+            None,
+            &curve_frames,
+            1000,
+        );
+        assert!(
+            partitions.iter().any(|p| p.len() >= 2),
+            "energy-only solve without beat markers should still cut on energy curve: {:?}",
             partitions.iter().map(Vec::len).collect::<Vec<_>>()
         );
     }

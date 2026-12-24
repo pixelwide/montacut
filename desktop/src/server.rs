@@ -2516,33 +2516,41 @@ async fn api_beat_edit(
     let req = http_req.req;
     state.touch_activity();
     state.touch_edit_activity();
-    let (project, media_root, project_root) = {
+    let mut analysis_attempt = 0usize;
+    let (analysis, mut host) = loop {
+        analysis_attempt += 1;
+        let (project, snapshot_rev, media_root, project_root) = {
+            let host = state
+                .host
+                .lock()
+                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+            (
+                host.session.project().clone(),
+                host.session.project().current_rev,
+                host.media_root.clone(),
+                host.project_root.clone(),
+            )
+        };
+        let req_for_analysis = req.clone();
+        let analysis = tokio::task::spawn_blocking(move || {
+            crate::beat_host::analyze_request_for_project(
+                &project,
+                media_root.as_deref(),
+                project_root.as_deref(),
+                &req_for_analysis,
+            )
+        })
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("beat edit analyze task: {e}")))?
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
         let host = state
             .host
             .lock()
             .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-        (
-            host.session.project().clone(),
-            host.media_root.clone(),
-            host.project_root.clone(),
-        )
+        if host.session.project().current_rev == snapshot_rev || analysis_attempt >= 3 {
+            break (analysis, host);
+        }
     };
-    let req_for_analysis = req.clone();
-    let analysis = tokio::task::spawn_blocking(move || {
-        crate::beat_host::analyze_request_for_project(
-            &project,
-            media_root.as_deref(),
-            project_root.as_deref(),
-            &req_for_analysis,
-        )
-    })
-    .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("beat edit analyze task: {e}")))?
-    .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-    let mut host = state
-        .host
-        .lock()
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     let res = execute_beat_edit_with_analysis(&mut host, &req, Some(analysis))
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let multi_mouse = build_plan(
@@ -6568,22 +6576,25 @@ async fn api_review_solve(
             .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
         req.master_wav_path = Some(validated.to_string_lossy().into_owned());
     }
-    let analysis = if should_analyze_solve_beat(req.beat_sync, req.energy_strength) {
-        let (project, media_root, project_root) = {
-            let host = state
-                .host
-                .lock()
-                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-            (
-                host.session.project().clone(),
-                host.media_root.clone(),
-                host.project_root.clone(),
-            )
-        };
-        let master_wav = req.master_wav_path.clone();
-        let beat_asset_id = req.beat_asset_id.clone();
-        Some(
-            tokio::task::spawn_blocking(move || -> Result<BeatAnalysis, String> {
+    let (analysis, mut host) = if should_analyze_solve_beat(req.beat_sync, req.energy_strength) {
+        let mut analysis_attempt = 0usize;
+        loop {
+            analysis_attempt += 1;
+            let (project, snapshot_rev, media_root, project_root) = {
+                let host = state
+                    .host
+                    .lock()
+                    .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+                (
+                    host.session.project().clone(),
+                    host.session.project().current_rev,
+                    host.media_root.clone(),
+                    host.project_root.clone(),
+                )
+            };
+            let master_wav = req.master_wav_path.clone();
+            let beat_asset_id = req.beat_asset_id.clone();
+            let analysis = tokio::task::spawn_blocking(move || -> Result<BeatAnalysis, String> {
                 let fps = project.timeline.sequence.fps;
                 let duration_frames = project.timeline.sequence.target_duration.num;
                 match master_wav.as_deref().filter(|s| !s.trim().is_empty()) {
@@ -6612,15 +6623,24 @@ async fn api_review_solve(
                     format!("review solve beat analyze task: {e}"),
                 )
             })?
-            .map_err(|e| (StatusCode::BAD_REQUEST, e))?,
-        )
+            .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+            let host = state
+                .host
+                .lock()
+                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+            if host.session.project().current_rev == snapshot_rev || analysis_attempt >= 3 {
+                break (Some(analysis), host);
+            }
+        }
     } else {
-        None
+        (
+            None,
+            state
+                .host
+                .lock()
+                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?,
+        )
     };
-    let mut host = state
-        .host
-        .lock()
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     if let Some(analysis) = analysis {
         let fps = host.session.project().timeline.sequence.fps;
         let mut overrides = req.overrides.take().unwrap_or_default();
