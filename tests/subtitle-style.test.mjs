@@ -271,3 +271,31 @@ test('serialize/deserialize roundtrip and reject malformed payloads', () => {
   badStyle.preset.style.position = 'diagonal';
   assert.equal(hasCode(deserializeStylePreset(JSON.stringify(badStyle)), 'invalid_position'), true);
 });
+
+/* ------------------------------------------------ 사전검수 회귀 (2026-12-24) */
+
+test('regression: validateStylePreset rejects fonts outside the allow-list and id/family mismatch', () => {
+  const ok = createStylePreset({ fontId: 'noto-sans-kr' }).preset;
+  assert.deepEqual(validateStylePreset(ok), []);
+  // 목록 밖 fontFamily (Arial) 거부
+  const arial = { ...ok, style: { ...ok.style, fontFamily: 'Arial' } };
+  assert.ok(validateStylePreset(arial).some((e) => e.code === 'unknown_font'));
+  // fontId/fontFamily 불일치 거부 (둘 다 목록 안이어도)
+  const mismatch = { ...ok, style: { ...ok.style, fontFamily: 'Jua' } };
+  assert.ok(validateStylePreset(mismatch).some((e) => e.code === 'font_mismatch'));
+  // fontId 없이 목록 밖 family 만 있어도 거부
+  const noId = { ...ok, fontId: undefined, style: { ...ok.style, fontFamily: 'Arial' } };
+  assert.ok(validateStylePreset(noId).length > 0);
+});
+
+test('regression: preserveFields of a missing field returns {ok:false}, never TypeError', () => {
+  const preset = createStylePreset({ fontId: 'noto-sans-kr' }).preset;
+  const incomplete = baseStyle();
+  delete incomplete.fontFamily;
+  let res;
+  assert.doesNotThrow(() => {
+    res = applyStylePreset(incomplete, preset, { preserveFields: ['fontFamily'] });
+  });
+  assert.equal(res.ok, false);
+  assert.ok(Array.isArray(res.errors) && res.errors.length > 0);
+});

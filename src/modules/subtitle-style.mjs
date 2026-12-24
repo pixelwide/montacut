@@ -47,7 +47,15 @@ function slugify(name) {
   return s ? s.slice(0, 50) : 'font-subtitle';
 }
 
-/** 상업 사용 가능 무료 폰트 20종. `docs/modules/subtitle-fonts.md` 표 1번~20번 순서. */
+/**
+ * 상업 사용 가능 무료 폰트 20종. `docs/modules/subtitle-fonts.md` 표 1번~20번 순서.
+ *
+ * Gmarket Sans OFL-1.1 근거: 공식 배포 `GmarketSansTTF.zip` 폰트 name-table 라이선스 메타데이터
+ *   "Copyright © <2019.>, <eBay Korea Co., Ltd.> (<www.gmarket.co.kr>),
+ *    with Reserved Font Name <Gmarket Sans Font>.
+ *    This Font Software is licensed under the SIL Open Font License, Version 1.1."
+ * 공식 폰트 페이지: https://corp.gmarket.com/fonts/ (2026-12-24 확인)
+ */
 const RAW_FONTS = [
   { id: 'noto-sans-kr', family: 'Noto Sans KR', label: 'Noto Sans KR', script: 'korean', category: 'sans', license: 'OFL-1.1', source: 'https://github.com/notofonts/noto-cjk', note: '기본 자막 폰트' },
   { id: 'noto-serif-kr', family: 'Noto Serif KR', label: 'Noto Serif KR', script: 'korean', category: 'serif', license: 'OFL-1.1', source: 'https://github.com/notofonts/noto-cjk', note: '명조 계열' },
@@ -207,20 +215,35 @@ export function validateStylePreset(preset) {
   if (typeof preset.name !== 'string' || !preset.name.trim() || preset.name.trim().length > 60) {
     errors.push({ field: 'name', code: 'invalid_name' });
   }
-  if (typeof preset.fontId === 'string' && preset.fontId && !BY_ID.has(preset.fontId)) {
-    errors.push({ field: 'fontId', code: 'unknown_font' });
-  }
+  const hasFontId = typeof preset.fontId === 'string' && preset.fontId !== '';
+  const fontIdFont = hasFontId ? BY_ID.get(preset.fontId) : undefined;
+  if (hasFontId && !fontIdFont) errors.push({ field: 'fontId', code: 'unknown_font' });
   errors.push(...validateStyle(preset.style));
-  const font = getFont(preset.style?.fontFamily);
-  if (!errors.some((e) => e.code === 'invalid_font_family') && font && !font.commercial) {
-    errors.push({ field: 'style.fontFamily', code: 'font_not_commercial' });
+  // 폰트는 허용 목록에 있고 fontId·fontFamily 가 서로 일치할 때만 통과한다.
+  const familyFont = getFont(preset.style?.fontFamily);
+  if (!errors.some((e) => e.code === 'invalid_font_family')) {
+    if (!familyFont) {
+      errors.push({ field: 'style.fontFamily', code: 'unknown_font' });
+    } else if (!familyFont.commercial) {
+      errors.push({ field: 'style.fontFamily', code: 'font_not_commercial' });
+    } else if (fontIdFont && fontIdFont.id !== familyFont.id) {
+      errors.push({ field: 'fontId', code: 'font_mismatch' });
+    }
   }
   return errors;
 }
 
 /* ---------------------------------------------------------- 프리셋 생성 */
 
+/** 스타일을 정규화한 새 객체를 만든다. 유효하지 않으면 `{ ok: false, errors }` (TypeError 금지). */
 function normalizeStyle(style) {
+  const errors = validateStyle(style);
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, style: normalizeStyleValues(style) };
+}
+
+/** 검증을 통과한 스타일의 값만 정리한다(내부 전용). */
+function normalizeStyleValues(style) {
   return {
     fontFamily: style.fontFamily.trim(),
     fontSize: style.fontSize,
@@ -250,7 +273,7 @@ export function createStylePreset({ fontId, name, id, style } = {}) {
   };
   const errors = validateStylePreset(candidate);
   if (errors.length) return { ok: false, errors };
-  return { ok: true, preset: { ...candidate, name: candidate.name, style: normalizeStyle(candidate.style) } };
+  return { ok: true, preset: { ...candidate, name: candidate.name, style: normalizeStyleValues(candidate.style) } };
 }
 
 /** 20종 폰트 각각의 기본 프리셋(`createStylePreset({ fontId })`) 목록. */
@@ -316,7 +339,12 @@ export function planStylePresetApply(style, idOrPreset, options = {}) {
 export function applyStylePreset(style, idOrPreset, options = {}) {
   const planned = planStylePresetApply(style, idOrPreset, options);
   if (!planned.ok) return planned;
-  return { ok: true, style: normalizeStyle(planned.plan.after), plan: planned.plan };
+  const normalized = normalizeStyle(planned.plan.after);
+  if (!normalized.ok) {
+    // preserveFields 로 유지된 필드가 없거나 잘못된 경우: 계약대로 { ok:false } 로 거부한다.
+    return { ok: false, errors: normalized.errors.map((e) => ({ field: `style.${e.field.replace(/^style\./, '')}`, code: e.code })) };
+  }
+  return { ok: true, style: normalized.style, plan: planned.plan };
 }
 
 /** 계획의 `inverse` 로 스타일을 되돌린다. */
@@ -324,9 +352,9 @@ export function revertStylePresetApply(inverse) {
   if (!isObj(inverse) || !isObj(inverse.style)) {
     return { ok: false, errors: [{ field: 'inverse', code: 'invalid_inverse' }] };
   }
-  const errors = validateStyle(inverse.style);
-  if (errors.length) return { ok: false, errors };
-  return { ok: true, style: normalizeStyle(inverse.style) };
+  const normalized = normalizeStyle(inverse.style);
+  if (!normalized.ok) return { ok: false, errors: normalized.errors };
+  return { ok: true, style: normalized.style };
 }
 
 /* ------------------------------------------------------- 라이선스 고지 */
@@ -395,5 +423,7 @@ export function deserializeStylePreset(raw) {
   }
   const errors = validateStylePreset(data.preset);
   if (errors.length) return { ok: false, errors };
-  return { ok: true, preset: { ...data.preset, style: normalizeStyle(data.preset.style) } };
+  const normalized = normalizeStyle(data.preset.style);
+  if (!normalized.ok) return { ok: false, errors: normalized.errors };
+  return { ok: true, preset: { ...data.preset, style: normalized.style } };
 }
