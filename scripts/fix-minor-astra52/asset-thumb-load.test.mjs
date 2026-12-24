@@ -270,6 +270,7 @@ test('newly imported asset card thumbnail loads and reports complete even when o
       loading: i ? i.getAttribute('loading') : null,
       thumbLoaded: !!(i && i.complete && i.naturalWidth > 0),
       inViewport: r.top >= 0 && r.bottom <= window.innerHeight,
+      offscreen: r.bottom <= 0 || r.top >= window.innerHeight,
     };
   })()`);
   const deadline = Date.now() + 10000;
@@ -279,6 +280,8 @@ test('newly imported asset card thumbnail loads and reports complete even when o
     card = await readCard();
   }
   assert.ok(card, 'new asset card must exist');
+  assert.equal(card.inViewport, false, `new asset card must be outside viewport: ${JSON.stringify(card)}`);
+  assert.equal(card.offscreen, true, `new asset card must be fully offscreen: ${JSON.stringify(card)}`);
   assert.equal(card.thumbLoaded, true, `thumbnail must load: ${JSON.stringify(card)}`);
   assert.ok(card.naturalWidth > 0, `naturalWidth must be > 0: ${JSON.stringify(card)}`);
 });

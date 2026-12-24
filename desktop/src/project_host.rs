@@ -5,7 +5,7 @@ use crate::review_host::{
 use crate::u07_harness::register_default_readonly_ab;
 use montacut_core::command::{
     CommandOutcome, KeyboardIntent, ManualCommand, PointerIntent, SessionViewIntent,
-    UndoRedoOutcome, normalize_keyboard, normalize_pointer,
+    SessionViewState, UndoRedoOutcome, normalize_keyboard, normalize_pointer,
 };
 use montacut_core::impact::ImpactPlan;
 use montacut_core::relink::{MediaScanEntry, RelinkHashPolicy, RelinkReport, relink_asset_with_policy};
@@ -304,6 +304,10 @@ pub struct ProjectHost {
     pub project_root: Option<PathBuf>,
     pub open_report: Option<StoreOpenReport>,
     pub last_saved_rev: i64,
+    /// View/navigation state persisted in the last saved snapshot. View-only
+    /// changes do not advance `current_rev`, so dirty tracking must compare this
+    /// baseline as well to keep autosave and shutdown flush working.
+    pub last_saved_view: SessionViewState,
     pub review_sidecar: ReviewSidecarFile,
     pub preview_cache: PreviewProjectCache,
 }
@@ -378,6 +382,7 @@ impl ProjectHost {
                         let saved_rev = session.project().current_rev;
                         let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
                         register_default_readonly_ab(&mut session);
+                        let saved_view = session.view_state().clone();
                         let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                         return Ok(Self {
                             session,
@@ -387,6 +392,7 @@ impl ProjectHost {
                             project_root: project_root.clone(),
                             open_report: Some(report),
                             last_saved_rev: saved_rev,
+                            last_saved_view: saved_view,
                             review_sidecar,
                             preview_cache: PreviewProjectCache::default(),
                         });
@@ -407,6 +413,7 @@ impl ProjectHost {
                                 report.fallback_used = true;
                                 let saved_rev = session.project().current_rev;
                                 register_default_readonly_ab(&mut session);
+                                let saved_view = session.view_state().clone();
                                 let review_sidecar =
                                     ReviewSidecarFile::load_from_store_dir(Some(&recovered_dir));
                                 return Ok(Self {
@@ -417,6 +424,7 @@ impl ProjectHost {
                                     project_root: project_root.clone(),
                                     open_report: Some(report),
                                     last_saved_rev: saved_rev,
+                                    last_saved_view: saved_view,
                                     review_sidecar,
                                     preview_cache: PreviewProjectCache::default(),
                                 });
@@ -431,6 +439,7 @@ impl ProjectHost {
                         .map_err(|e| format!("init_from_project_file: {e}"))?;
                 let saved_rev = session.project().current_rev;
                 register_default_readonly_ab(&mut session);
+                let saved_view = session.view_state().clone();
                 let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                 return Ok(Self {
                     session,
@@ -440,6 +449,7 @@ impl ProjectHost {
                     project_root: project_root.clone(),
                     open_report: Some(report),
                     last_saved_rev: saved_rev,
+                    last_saved_view: saved_view,
                     review_sidecar,
                     preview_cache: PreviewProjectCache::default(),
                 });
@@ -465,6 +475,7 @@ impl ProjectHost {
                     let saved_rev = session.project().current_rev;
                     let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
                     register_default_readonly_ab(&mut session);
+                    let saved_view = session.view_state().clone();
                     let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&store_target));
                     return Ok(Self {
                         session,
@@ -474,6 +485,7 @@ impl ProjectHost {
                         project_root: project_root.clone(),
                         open_report: Some(report),
                         last_saved_rev: saved_rev,
+                        last_saved_view: saved_view,
                         review_sidecar,
                         preview_cache: PreviewProjectCache::default(),
                     });
@@ -491,6 +503,7 @@ impl ProjectHost {
             let (store, _meta) = ProjectStore::init_handle(&init_target, &session)
                 .map_err(|e| format!("init_handle: {e}"))?;
             let saved_rev = session.project().current_rev;
+            let saved_view = session.view_state().clone();
             return Ok(Self {
                 session,
                 store: Some(store),
@@ -499,6 +512,7 @@ impl ProjectHost {
                 project_root: project_root.clone(),
                 open_report: None,
                 last_saved_rev: saved_rev,
+                last_saved_view: saved_view,
                 review_sidecar: ReviewSidecarFile::default(),
                 preview_cache: PreviewProjectCache::default(),
             });
@@ -548,6 +562,7 @@ impl ProjectHost {
             };
         register_default_readonly_ab(&mut session);
         self.last_saved_rev = session.project().current_rev;
+        self.last_saved_view = session.view_state().clone();
         self.session = session;
         self.store = Some(store);
         self.store_dir = Some(store_target);
@@ -572,6 +587,7 @@ impl ProjectHost {
         let (store, _meta) = ProjectStore::init_handle(&store_target, &session)
             .map_err(|e| format!("init_handle: {e}"))?;
         self.last_saved_rev = session.project().current_rev;
+        self.last_saved_view = session.view_state().clone();
         self.session = session;
         self.store = Some(store);
         self.store_dir = Some(store_target);
@@ -612,11 +628,13 @@ impl ProjectHost {
         let _ = session.apply_view_intent(SessionViewIntent::ToggleSnap(true));
         register_default_readonly_ab(&mut session);
         let current_rev = session.project().current_rev;
+        let current_view = session.view_state().clone();
         let state_hash = session.state_hash().map_err(|e| e.to_string())?;
         let frame_map_hash = session.frame_map_hash().map_err(|e| e.to_string())?;
         let can_undo = !session.undo_stack().is_empty();
         let can_redo = !session.redo_stack().is_empty();
         self.last_saved_rev = current_rev;
+        self.last_saved_view = current_view;
         self.session = session;
         self.store = Some(store);
         self.open_report = Some(report.clone());
@@ -636,6 +654,7 @@ impl ProjectHost {
 
     pub fn is_dirty(&self) -> bool {
         self.session.project().current_rev != self.last_saved_rev
+            || self.session.view_state() != &self.last_saved_view
     }
 
     pub fn save_generation(&mut self) -> Result<GenerationMeta, String> {
@@ -646,6 +665,7 @@ impl ProjectHost {
             .save_generation(&self.session)
             .map_err(|e| format!("save_generation: {e}"))?;
         self.last_saved_rev = self.session.project().current_rev;
+        self.last_saved_view = self.session.view_state().clone();
         Ok(meta)
     }
 

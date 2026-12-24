@@ -521,6 +521,7 @@ pub fn run_u10_review_e2e(
             ProjectStore::init_handle(&a01_store, &Session::new(v0.clone()))
                 .map(|(st, _)| (st, Session::new(v0.clone()), ()))
                 .map_err(|e| format!("a01 init_handle: {e}"))?;
+        let last_saved_view = session.view_state().clone();
         let mut host = ProjectHost {
             session,
             store: Some(store),
@@ -529,6 +530,7 @@ pub fn run_u10_review_e2e(
             project_root: None,
             open_report: None,
             last_saved_rev: 0,
+            last_saved_view,
             review_sidecar: ReviewSidecarFile::default(),
             preview_cache: PreviewProjectCache::default(),
         };
@@ -645,6 +647,7 @@ pub fn run_u10_review_e2e(
     let init_sess = Session::new(v0.clone());
     let (store, _meta) = ProjectStore::init_handle(&store_dir, &init_sess)
         .map_err(|e| format!("main init_handle: {e}"))?;
+    let last_saved_view = init_sess.view_state().clone();
     let mut main_host = ProjectHost {
         session: init_sess,
         store: Some(store),
@@ -653,6 +656,7 @@ pub fn run_u10_review_e2e(
         project_root: None,
         open_report: None,
         last_saved_rev: 0,
+        last_saved_view,
         review_sidecar: ReviewSidecarFile::default(),
         preview_cache: PreviewProjectCache::default(),
     };
@@ -1708,14 +1712,17 @@ pub fn run_u10_a08_htp_chorus_2nd_edit(
     }
     let (store, _) = ProjectStore::init_handle(&a08_store, &Session::new(v0_htp.clone()))
         .map_err(|e| format!("a08 init_handle: {e}"))?;
+    let a08_session = Session::new(v0_htp.clone());
+    let a08_saved_view = a08_session.view_state().clone();
     let mut host = ProjectHost {
-        session: Session::new(v0_htp.clone()),
+        session: a08_session,
         store: Some(store),
         store_dir: Some(a08_store.clone()),
         media_root: Some(copy_root.clone()),
         project_root: None,
         open_report: None,
         last_saved_rev: v0_htp.current_rev,
+        last_saved_view: a08_saved_view,
         review_sidecar: ReviewSidecarFile::default(),
         preview_cache: PreviewProjectCache::default(),
     };

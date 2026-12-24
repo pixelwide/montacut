@@ -21,6 +21,7 @@ fn fixture_host() -> ProjectHost {
     project.cumulative_protected_set.entries.clear();
     project.cumulative_protected_set.protected_lock_id_set.clear();
     let session = Session::new(project);
+    let last_saved_view = session.view_state().clone();
     ProjectHost {
         session,
         store: None,
@@ -29,6 +30,7 @@ fn fixture_host() -> ProjectHost {
         project_root: None,
         open_report: None,
         last_saved_rev: 0,
+        last_saved_view,
         review_sidecar: Default::default(),
         preview_cache: Default::default(),
     }

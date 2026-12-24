@@ -863,14 +863,17 @@ pub fn run_u12_r01_htp_full_song(
 
     let (ab_store, _) = ProjectStore::init_handle(&review_store_dir, &Session::new(v0_full.clone()))
         .map_err(|e| format!("R01 init review store: {e}"))?;
+    let r01_session = Session::new(v0_full.clone());
+    let r01_saved_view = r01_session.view_state().clone();
     let mut host = ProjectHost {
-        session: Session::new(v0_full.clone()),
+        session: r01_session,
         store: Some(ab_store),
         store_dir: Some(review_store_dir.clone()),
         media_root: Some(htp_full_copy.to_path_buf()),
         project_root: None,
         open_report: None,
         last_saved_rev: v0_full.current_rev,
+        last_saved_view: r01_saved_view,
         review_sidecar: ReviewSidecarFile::default(),
         preview_cache: PreviewProjectCache::default(),
     };
