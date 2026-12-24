@@ -3988,7 +3988,7 @@
 | 최대 오차 | **23.22ms** |
 | 1프레임(30fps=33.34ms) 이내 | **60/60** |
 | 50ms 이내 | **60/60** |
-| 디코드 / 분석 / 전체 처리 | 215.36ms / 768.33ms / **983.70ms** (debug 바이너리, API 왕복 995ms) |
+| 디코드 / 분석 / 전체 처리 | 150.09ms / 706.68ms / **856.78ms** (debug 바이너리, API 왕복 867ms) |
 
 - 에너지 컷 계획(`beat_sync=true`, `energy_strength=1.0`, min 0.5s / max 6s / base 2s):
   총 **20컷**, 평균 **1.429s**, 최소 0.5s·최대 3.0s, 저에너지 전반 **5컷** vs 고에너지 후반 **15컷**
@@ -4004,6 +4004,7 @@
 - `src/modules/beat-edit.mjs`, `src/index.mjs`: 순수 JS 레시피/계획 모듈
 - `src/components/editor/{InspectorPanel,CandidateReviewPanel,TimelineDom,EditorShell}.svelte`: UI·강박/약박 표시·AI 옵션
 - `src/lib/editor/{api.ts,types.ts,timelineMath.test.ts}`: API 클라이언트·타입·비트 스냅 테스트
+- `src/lib/editor/timelineMarkers.js`: 기준 main 신규 마커 모듈 타입체크 보정(`// @ts-nocheck`)
 - `tests/beat-edit.test.mjs`, `tests/index.test.mjs`: 모듈 테스트·barrel export 반영
 - `desktop/tests/{beat_host,beat_edit_recipe}.rs`, `engine/crates/montacut-core/tests/sync_beat_markers.rs`: Rust 테스트
 - `docs/modules/beat-edit.md`, `evidence/beat-edit/**`, `REPORT.md`
@@ -4015,10 +4016,10 @@
 | `npm run check` | **0 errors**, 기존 경고 14 |
 | `npm run build:web` | 성공 |
 | `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/montacut-runtime-cache-beat npx vitest run src` | **26 files / 168 passed / 0 failed** |
-| `node --test "tests/**/*.test.mjs"` | **6,726 passed / 0 failed** |
+| `node --test "tests/**/*.test.mjs"` | **6,777 passed / 0 failed** |
 | `PATH=/opt/homebrew/bin:$PATH MONTACUT_DESKTOP_BIN=<debug binary> npm run test:scripts` | **6,765 passed / 0 failed** |
-| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **213 passed / 0 failed** |
-| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **83 passed / 0 failed** |
+| `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline` | **217 passed / 0 failed** |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **84 passed / 0 failed** |
 | UI/API 실측 `evidence/beat-edit/verify.mjs` | 13/13 체크 PASS (`verify.json`) |
 | 민감정보 검사 | 변경·추가 파일 이메일·전화/주민번호·토큰/비밀번호·IPv4·사용자 홈 절대경로 **0건** |
 | MV 원본 수정 | 없음(프로젝트 사본과 합성 WAV만 사용) |
@@ -4029,4 +4030,7 @@
 
 ## 6. 병합·push
 
-- (병합·push 후 기록)
+- 브랜치 커밋: `19548c7` (`feat/monta-beat-edit`)
+- 병합 전 원격 main: `7d2f77de57cff53b58bc88825c504f3834410452` (기준 `9848870` 이후 최신 main, `b70b7d8` 이후)
+- main 병합: `--no-ff` merge commit `69b8464` (충돌 없음, main 최신 변경과 통합 후 전수 테스트 재실행 PASS)
+- (push 결과 기록 예정)

@@ -1,14 +1,14 @@
 {
-  "generatedAt": "2026-12-24T11:32:57.425Z",
+  "generatedAt": "2026-12-24T11:50:32.592Z",
   "viewport": {
     "width": 1480,
     "height": 920
   },
   "builds": {
-    "baselineBinarySha256": "813c136036c80e7c6fe8b7ad4c520373358a602481cbe89df166b71f6542d707",
+    "baselineBinarySha256": "86e6bca912d8bff899db070b0d3a011efc4bbd49c96c30e71f9da665b0000eb5",
     "baselineDistIndexSha256": "385370ec4b709b4e5f1a8243221dfcd97fb0fd7b5350d4183d059ad661b18093",
-    "afterBinarySha256": "5c510f1a8e9c0eb97066ddf27e1641ae414f829f46b3a7a23018ac51b87f2611",
-    "afterDistIndexSha256": "9430d0eaa5d0e972b23797bec7a62e1f66a55822400e890c4ca24849c8706fdd"
+    "afterBinarySha256": "9b8da2a39fc3d2466f8fb04f4a987364710e28f320b0733278f8d7f0263447e7",
+    "afterDistIndexSha256": "69f4d0babed1a75f494285c8522381c95c76177877b11ae988ce07dd224ba5be"
   },
   "before": {
     "beatEditPanel": false,
@@ -47,9 +47,9 @@
       "downbeatPins": 0,
       "weakPins": 0,
       "autoPins": 0,
-      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 177.0ms (디코드 45.0ms + 분석 132.0ms)",
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 152.8ms (디코드 44.8ms + 분석 108.0ms)",
       "planSummary": null,
-      "status": "105.84 BPM · 비트 11개 (강박 3 / 약박 8) · 신뢰도 100% · 177.0ms",
+      "status": "105.84 BPM · 비트 11개 (강박 3 / 약박 8) · 신뢰도 100% · 152.8ms",
       "energyBars": 13,
       "selectedBeatStrength": null
     },
@@ -61,9 +61,9 @@
       "downbeatPins": 3,
       "weakPins": 8,
       "autoPins": 11,
-      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 167.3ms (디코드 54.2ms + 분석 113.1ms)",
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 234.6ms (디코드 42.1ms + 분석 192.5ms)",
       "planSummary": null,
-      "status": "비트 마커 11개 자동 배치 (교체 0개) · 105.84 BPM · 비트 11개 (강박 3 / 약박 8) · 신뢰도 100% · 167.3ms",
+      "status": "비트 마커 11개 자동 배치 (교체 0개) · 105.84 BPM · 비트 11개 (강박 3 / 약박 8) · 신뢰도 100% · 234.6ms",
       "energyBars": 13,
       "selectedBeatStrength": "약박"
     },
@@ -75,7 +75,7 @@
       "downbeatPins": 3,
       "weakPins": 8,
       "autoPins": 11,
-      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 251.2ms (디코드 45.7ms + 분석 205.5ms)",
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 143.4ms (디코드 37.7ms + 분석 105.7ms)",
       "planSummary": "컷 1개 · 평균 3.13s (2.71~3.54s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 60%",
       "status": "컷 계획 1개 · 평균 3.13s (2.71~3.54s) · 에너지 강도 60%",
       "energyBars": 13,
@@ -89,7 +89,7 @@
       "downbeatPins": 3,
       "weakPins": 8,
       "autoPins": 11,
-      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 191.0ms (디코드 68.0ms + 분석 123.0ms)",
+      "analysisSummary": "105.84 BPM · 신뢰도 100% 비트 11개 · 강박 3 / 약박 8 처리 144.6ms (디코드 41.0ms + 분석 103.6ms)",
       "planSummary": "컷 1개 · 평균 3.13s (2.17~4.08s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 100%",
       "status": "컷 계획 1개 · 평균 3.13s (2.17~4.08s) · 에너지 강도 100%",
       "energyBars": 13,
@@ -142,10 +142,10 @@
     "maxErrorMs": 23.22,
     "within1Frame30fps": "60/60",
     "within50ms": "60/60",
-    "decodeMs": 215.36,
-    "analysisMs": 768.33,
-    "totalMs": 983.7,
-    "apiWallMs": 995
+    "decodeMs": 150.09,
+    "analysisMs": 706.68,
+    "totalMs": 856.78,
+    "apiWallMs": 867
   },
   "plan": {
     "beat_sync": true,

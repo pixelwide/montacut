@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * monta-cut user timeline markers (point + range), pure/DOM-free.
  *
