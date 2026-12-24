@@ -190,6 +190,10 @@ export function analyzeAudio(samples, options = {}) {
 
   const total = mono.length;
   const frameCount = total === 0 ? 0 : Math.max(1, Math.floor((total - 1) / hop) + 1);
+  const maxFrames = options.maxFrames ?? 200000;
+  if (frameCount > maxFrames) {
+    throw new RangeError(`FFT_TOO_LONG: ${frameCount} frames exceeds maxFrames ${maxFrames}; split the audio or raise maxFrames explicitly`);
+  }
   const frames = [];
   const scratch = new Float64Array(fftSize);
 
