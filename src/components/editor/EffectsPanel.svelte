@@ -156,7 +156,8 @@
   function parseParamInput(original: unknown, raw: string): string | number | boolean {
     if (typeof original === 'number') {
       const n = Number(raw);
-      return Number.isFinite(n) ? n : 0;
+      if (!Number.isFinite(n)) return 0;
+      return Number.isInteger(n) ? n : String(n);
     }
     if (typeof original === 'boolean') return raw === 'true' || raw === 'on';
     return raw;

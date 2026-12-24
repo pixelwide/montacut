@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-audio-fx/repo
+
+
+ Test Files  26 passed (26)
+      Tests  167 passed (167)
+   Start at  16:07:32
+   Duration  4.09s (tests 62%, transform 23%, import 12%, worker 3%)
+
+    Isolate  26 workers spawned · ~148ms startup each (spawn + environment, per file)
+             at least ~280ms faster with isolate: false — reuses workers across files instead of one per file
+

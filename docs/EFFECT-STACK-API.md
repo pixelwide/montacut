@@ -20,8 +20,12 @@ disabling a layer restores the original output.
 - `kind`: `video` or `audio`.
 - Video types: `color`, `style`, `chromaKey`, `lut`, `sharpen`, `blur`, `noiseReduce`,
   `vignette`, `text`, `sticker`.
-- Audio types: `gain`, `fade`, `highpass`, `lowpass`, `compressor`, `limiter`,
-  `noiseGate`, `echo`, `reverb`, `pan`.
+- Audio types (priority order): `fade` (fade in/out, `curve`: `linear`|`smooth`),
+  `volumeKeyframes` (`keyframes: [{timeMs, db, easing}]`), `eq` (low/high shelf:
+  `lowDb`, `highDb`, `lowFreqHz`, `highFreqHz`), `noiseReduction` (`strength` 0..1),
+  `reverb`, `compressor`, `limiter`, `pitchSpeed` (`speed` 0.5..2,
+  `pitchSemitones` -12..12, `preservePitch` bool), plus `gain`, `highpass`,
+  `lowpass`, `noiseGate`, `echo`, `pan`.
 - Fractional numeric params are stored as decimal strings so IR canonical hashing stays
   integer-only; every preview/render/TS parser accepts both numbers and decimal strings.
 
@@ -51,6 +55,49 @@ Equivalent `ManualCommand` JSON can also be posted to `/api/session/edit`:
 `SetClipEffects`, `AddClipEffect`, `RemoveClipEffect`, `MoveClipEffect`,
 `SetClipEffectEnabled`, `SetClipEffectParams`, `ApplyClipEffects`, `PasteClipEffects`,
 `RemoveEffectFromClips`, `ClearClipEffects`.
+
+## Audio editing effects (inspector 오디오 탭 + AI API)
+
+The inspector **오디오** tab edits the same non-destructive `clip.effects` stack
+(audio layers only). Add/remove/reorder/toggle and parameter changes go through the
+normal `ManualCommand` path, so they persist with the project and are Undo/Redo targets.
+Preview PCM and MP4 export both read the ordered audio stack.
+
+Example: add a fade + volume keyframes + bass/treble EQ + noise reduction + pitch/speed
+chain to a clip via API:
+
+```bash
+curl -X POST $BASE/api/effects/apply -H 'Content-Type: application/json' -d '{
+  "clip_id": "clp1",
+  "effect": {"id":"fx-fade-1","kind":"audio","type":"fade","enabled":true,"bypass":false,
+             "params":{"fadeInSeconds":"0.5","fadeOutSeconds":"0.5","curve":"smooth"}}
+}'
+curl -X POST $BASE/api/effects/apply -H 'Content-Type: application/json' -d '{
+  "clip_id": "clp1",
+  "effect": {"id":"fx-vol-1","kind":"audio","type":"volumeKeyframes","enabled":true,"bypass":false,
+             "params":{"keyframes":[{"timeMs":0,"db":0},{"timeMs":2000,"db":"-12"}]}}
+}'
+curl -X POST $BASE/api/effects/params -H 'Content-Type: application/json' -d '{
+  "clip_id": "clp1", "effect_id": "fx-fade-1",
+  "params": {"fadeInSeconds":"1.0","fadeOutSeconds":"0.5","curve":"linear"}
+}'
+```
+
+Parameters for the priority audio effects:
+
+| Type | Params | Preview + MP4 behavior |
+| --- | --- | --- |
+| `fade` | `fadeInSeconds`, `fadeOutSeconds`, `curve` (`linear`/`smooth`) | linear or quarter-sine fade in/out |
+| `volumeKeyframes` | `keyframes: [{timeMs, db, easing}]` (hold outside range) | per-sample volume envelope (ffmpeg `volume=...:eval=frame`) |
+| `eq` | `lowDb`, `highDb` (-20..20), `lowFreqHz`, `highFreqHz` | low/high shelf EQ (ffmpeg `bass`/`treble`, RBJ biquad preview) |
+| `noiseReduction` | `strength` 0..1 | broadband noise reduction (`afftdn` / preview expander) |
+| `reverb` | `delayMs`, `decay` | feedback echo/reverb tail fitted to the clip slot |
+| `compressor` | `thresholdDb`, `ratio`, `attackMs`, `releaseMs` | dynamic range compression |
+| `limiter` | `limitDb` | peak limiting |
+| `pitchSpeed` | `speed` (0.5..2), `pitchSemitones` (-12..12), `preservePitch` | tempo and pitch adjusted independently; clip slot length preserved |
+
+Fractional params may be sent as numbers (the engine normalizes them to decimal
+strings for IR canonical hashing) or as decimal strings.
 
 ## AI render recipe
 

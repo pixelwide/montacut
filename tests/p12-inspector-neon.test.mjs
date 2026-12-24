@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('M-02: inspector uses four fixed horizontal tabs in the required order', () => {
+test('M-02: inspector uses five fixed horizontal tabs in the required order', () => {
   const inspector = read('src/components/editor/InspectorPanel.svelte');
-  const order = [...inspector.matchAll(/\{ id: '(clip|effects|subtitle|marker)', label: '([^']+)'/g)].map(
+  const order = [...inspector.matchAll(/\{ id: '(clip|audio|effects|subtitle|marker)', label: '([^']+)'/g)].map(
     (m) => [m[1], m[2]],
   );
   assert.deepEqual(order, [
     ['clip', '클립'],
+    ['audio', '오디오'],
     ['effects', '색감·효과'],
     ['subtitle', '자막'],
     ['marker', '마커'],
@@ -23,6 +24,7 @@ test('M-02: inspector uses four fixed horizontal tabs in the required order', ()
   assert.match(inspector, /aria-selected=\{activeTab === tab\.id\}/);
   assert.match(inspector, /data-testid={`inspector-tab-\$\{tab\.id\}`}/);
   assert.match(inspector, /data-testid="inspector-panel-clip"/);
+  assert.match(inspector, /data-testid="inspector-panel-audio"/);
   assert.match(inspector, /data-testid="inspector-panel-effects"/);
   assert.match(inspector, /data-testid="inspector-panel-subtitle"/);
   assert.match(inspector, /data-testid="inspector-panel-marker"/);
@@ -30,7 +32,7 @@ test('M-02: inspector uses four fixed horizontal tabs in the required order', ()
 
 test('§3 layout stability: fixed tab bar/body geometry and internal scrolling prevent CLS', () => {
   const inspector = read('src/components/editor/InspectorPanel.svelte');
-  assert.match(inspector, /\.inspector-tabs\s*\{[\s\S]*?grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(inspector, /\.inspector-tabs\s*\{[\s\S]*?grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(inspector, /\.inspector-tabs\s*\{[\s\S]*?height:\s*32px/);
   assert.match(inspector, /\.inspector-tab\s*\{[\s\S]*?height:\s*26px/);
   assert.match(inspector, /\.inspector-tab-body\s*\{[\s\S]*?flex:\s*1 1 auto;[\s\S]*?min-height:\s*0;[\s\S]*?overflow-y:\s*auto;[\s\S]*?scrollbar-gutter:\s*stable;/);
@@ -75,7 +77,7 @@ test('M-02: raw code strings are replaced with user language and icons', () => {
   assert.ok(template.includes("'mute'"));
   assert.ok(template.includes("'volume'"));
   const icon = read('src/components/editor/EditorIcon.svelte');
-  for (const name of ['clip', 'effects', 'subtitle', 'marker', 'lock', 'shield', 'volume', 'mute']) {
+  for (const name of ['clip', 'audio', 'effects', 'subtitle', 'marker', 'lock', 'shield', 'volume', 'mute']) {
     assert.ok(icon.includes(`'${name}'`), `missing icon ${name}`);
     assert.ok(icon.includes(`name === '${name}'`), `missing icon path ${name}`);
   }

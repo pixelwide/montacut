@@ -442,7 +442,7 @@ fn build_preview_audio_mix_stereo_f32(
             samples[i * 2] = v;
             samples[i * 2 + 1] = v;
         }
-        apply_audio_effect_layers(&mut samples, sr, &clip.effects);
+        let samples = apply_audio_effect_layers(samples, sr, &clip.effects);
         prepared.push(PreparedClip {
             tl_start,
             tl_end,
@@ -545,15 +545,260 @@ fn project_has_audio_effects(project: &Project) -> bool {
     })
 }
 
-fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir::model::EffectLayer]) {
-    let frames = samples.len() / 2;
-    if frames == 0 {
+fn audio_layer_param_bool(
+    params: &std::collections::BTreeMap<String, serde_json::Value>,
+    keys: &[&str],
+    default: bool,
+) -> bool {
+    for key in keys {
+        if let Some(v) = params.get(*key) {
+            if let Some(b) = v.as_bool() {
+                return b;
+            }
+            if let Some(s) = v.as_str() {
+                match s.trim().to_ascii_lowercase().as_str() {
+                    "true" | "1" | "on" | "yes" => return true,
+                    "false" | "0" | "off" | "no" => return false,
+                    _ => {}
+                }
+            }
+            if let Some(n) = v.as_f64() {
+                return n != 0.0;
+            }
+        }
+    }
+    default
+}
+
+fn json_value_f64(v: &serde_json::Value) -> Option<f64> {
+    if let Some(n) = v.as_f64() {
+        return Some(n);
+    }
+    v.as_str().and_then(|s| s.trim().parse::<f64>().ok())
+}
+
+fn json_object_f64(
+    obj: &serde_json::Map<String, serde_json::Value>,
+    keys: &[&str],
+    default: f64,
+) -> f64 {
+    for key in keys {
+        if let Some(v) = obj.get(*key) {
+            if let Some(n) = json_value_f64(v) {
+                return n;
+            }
+        }
+    }
+    default
+}
+
+fn volume_keyframes_from_params(
+    params: &std::collections::BTreeMap<String, serde_json::Value>,
+) -> Vec<(f64, f64, bool)> {
+    let mut items = None;
+    for key in ["keyframes", "points"] {
+        if let Some(serde_json::Value::Array(arr)) = params.get(key) {
+            items = Some(arr);
+            break;
+        }
+    }
+    let Some(items) = items else {
+        return Vec::new();
+    };
+    let mut out: Vec<(f64, f64, bool)> = Vec::new();
+    for item in items {
+        let Some(obj) = item.as_object() else { continue };
+        let time_ms = json_object_f64(obj, &["timeMs", "time_ms", "time"], 0.0).max(0.0);
+        let db = json_object_f64(obj, &["db", "gainDb", "gain_db", "gain"], 0.0).clamp(-60.0, 12.0);
+        let smooth = obj
+            .get("easing")
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| s.eq_ignore_ascii_case("smooth"));
+        out.push((time_ms, db, smooth));
+    }
+    out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let mut dedup: Vec<(f64, f64, bool)> = Vec::new();
+    for kf in out {
+        if let Some(last) = dedup.last_mut() {
+            if (last.0 - kf.0).abs() < 1e-9 {
+                *last = kf;
+                continue;
+            }
+        }
+        dedup.push(kf);
+    }
+    dedup
+}
+
+fn sample_volume_keyframes_db(ks: &[(f64, f64, bool)], time_ms: f64) -> f64 {
+    if ks.is_empty() {
+        return 0.0;
+    }
+    let t = time_ms.max(0.0);
+    if t <= ks[0].0 {
+        return ks[0].1;
+    }
+    let last = ks[ks.len() - 1];
+    if t >= last.0 {
+        return last.1;
+    }
+    for i in 0..ks.len() - 1 {
+        let (t0, db0, smooth) = ks[i];
+        let (t1, db1, _) = ks[i + 1];
+        if t < t0 || t > t1 {
+            continue;
+        }
+        let mut u = (t - t0) / (t1 - t0).max(1e-9);
+        if smooth {
+            u = u * u * (3.0 - 2.0 * u);
+        }
+        return db0 + (db1 - db0) * u;
+    }
+    last.1
+}
+
+fn apply_shelf(samples: &mut [f32], sr_f: f64, freq: f64, gain_db: f64, high: bool) {
+    if gain_db.abs() < 1e-9 {
         return;
     }
+    let frames = samples.len() / 2;
+    let f = freq.clamp(20.0, sr_f * 0.49);
+    let a = 10f64.powf(gain_db / 40.0);
+    let w0 = 2.0 * std::f64::consts::PI * f / sr_f;
+    let cos = w0.cos();
+    let sin = w0.sin();
+    let alpha = sin / (2.0 * std::f64::consts::FRAC_1_SQRT_2);
+    let s = 2.0 * a.sqrt() * alpha;
+    let (b0, b1, b2, a0, a1, a2) = if high {
+        (
+            a * (a + 1.0 + (a - 1.0) * cos + s),
+            -2.0 * a * (a - 1.0 + (a + 1.0) * cos),
+            a * (a + 1.0 + (a - 1.0) * cos - s),
+            a + 1.0 - (a - 1.0) * cos + s,
+            2.0 * (a - 1.0 - (a + 1.0) * cos),
+            a + 1.0 - (a - 1.0) * cos - s,
+        )
+    } else {
+        (
+            a * (a + 1.0 - (a - 1.0) * cos + s),
+            2.0 * a * (a - 1.0 - (a + 1.0) * cos),
+            a * (a + 1.0 - (a - 1.0) * cos - s),
+            a + 1.0 + (a - 1.0) * cos + s,
+            -2.0 * (a - 1.0 + (a + 1.0) * cos),
+            a + 1.0 + (a - 1.0) * cos - s,
+        )
+    };
+    let b0 = (b0 / a0) as f32;
+    let b1 = (b1 / a0) as f32;
+    let b2 = (b2 / a0) as f32;
+    let a1 = (a1 / a0) as f32;
+    let a2 = (a2 / a0) as f32;
+    let mut z1 = [0.0f32; 2];
+    let mut z2 = [0.0f32; 2];
+    for i in 0..frames {
+        for c in 0..2 {
+            let x = samples[i * 2 + c];
+            let y = b0 * x + z1[c];
+            z1[c] = b1 * x - a1 * y + z2[c];
+            z2[c] = b2 * x - a2 * y;
+            samples[i * 2 + c] = y;
+        }
+    }
+}
+
+fn resample_linear(samples: &[f32], ratio: f64) -> Vec<f32> {
+    let in_frames = samples.len() / 2;
+    if in_frames == 0 || (ratio - 1.0).abs() < 1e-9 {
+        return samples.to_vec();
+    }
+    let out_frames = ((in_frames as f64 / ratio).round() as usize).max(1);
+    let mut out = vec![0.0f32; out_frames * 2];
+    for i in 0..out_frames {
+        let pos = i as f64 * ratio;
+        let idx = pos.floor() as usize;
+        let frac = (pos - idx as f64) as f32;
+        for c in 0..2 {
+            let s0 = if idx < in_frames { samples[idx * 2 + c] } else { 0.0 };
+            let s1 = if idx + 1 < in_frames {
+                samples[(idx + 1) * 2 + c]
+            } else {
+                0.0
+            };
+            out[i * 2 + c] = s0 + (s1 - s0) * frac;
+        }
+    }
+    out
+}
+
+/// Hann-windowed overlap-add time stretch (tempo change, pitch preserved).
+fn time_stretch_ola(samples: &[f32], speed: f64, sr: u32) -> Vec<f32> {
+    let in_frames = samples.len() / 2;
+    if in_frames == 0 || (speed - 1.0).abs() < 1e-9 {
+        return samples.to_vec();
+    }
+    let out_frames = ((in_frames as f64 / speed).round() as usize).max(1);
+    let raw_win = ((sr.max(1) as f64 * 0.04).round() as usize).clamp(256, 2048);
+    let win = (raw_win / 2) * 2;
+    let hs = (win / 4).max(1);
+    let ha = (hs as f64 * speed).max(1.0);
+    let mut out = vec![0.0f32; out_frames * 2];
+    let mut norm = vec![0.0f32; out_frames];
+    let mut k = 0usize;
+    let max_blocks = out_frames / hs + 6;
+    while k < max_blocks {
+        let out_start = k * hs;
+        let in_start = (k as f64 * ha).round() as isize;
+        if out_start >= out_frames {
+            break;
+        }
+        for j in 0..win {
+            let oi = out_start + j;
+            if oi >= out_frames {
+                break;
+            }
+            let si = in_start + j as isize;
+            if si < 0 || si >= in_frames as isize {
+                continue;
+            }
+            let w = 0.5
+                - 0.5
+                    * (2.0 * std::f64::consts::PI * j as f64 / win as f64).cos();
+            let wf = w as f32;
+            for c in 0..2 {
+                out[oi * 2 + c] += samples[(si as usize) * 2 + c] * wf;
+            }
+            norm[oi] += wf;
+        }
+        k += 1;
+    }
+    for i in 0..out_frames {
+        if norm[i] > 1e-4 {
+            let inv = 1.0 / norm[i];
+            out[i * 2] *= inv;
+            out[i * 2 + 1] *= inv;
+        }
+    }
+    out
+}
+
+fn apply_audio_effect_layers(
+    samples: Vec<f32>,
+    sr: u32,
+    layers: &[montacut_ir::model::EffectLayer],
+) -> Vec<f32> {
+    let target_frames = samples.len() / 2;
+    if target_frames == 0 {
+        return samples;
+    }
+    let mut buf = samples;
     let sr_f = sr.max(1) as f64;
     for layer in layers {
         if !layer.enabled || layer.bypass || layer.kind != montacut_ir::model::EffectKind::Audio {
             continue;
+        }
+        let frames = buf.len() / 2;
+        if frames == 0 {
+            break;
         }
         let ty = layer.effect_type.trim();
         let p = &layer.params;
@@ -561,30 +806,113 @@ fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir
             "gain" | "volume" => {
                 let db = audio_layer_param_f64(p, &["gainDb", "gain_db", "db", "gain"], 0.0);
                 let lin = 10.0f64.powf(db / 20.0) as f32;
-                for s in samples.iter_mut() {
+                for s in buf.iter_mut() {
                     *s *= lin;
                 }
             }
             "fade" => {
-                let in_sec = audio_layer_param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0);
-                let out_sec = audio_layer_param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0);
+                let in_sec = audio_layer_param_f64(p, &["fadeInSeconds", "fade_in_seconds", "fadeIn"], 0.0).max(0.0);
+                let out_sec = audio_layer_param_f64(p, &["fadeOutSeconds", "fade_out_seconds", "fadeOut"], 0.0).max(0.0);
+                let smooth = ["curve", "fadeCurve", "fade_curve"]
+                    .iter()
+                    .find_map(|k| p.get(*k).and_then(|v| v.as_str()))
+                    .is_some_and(|s| s.eq_ignore_ascii_case("smooth"));
+                let curve = |x: f32| -> f32 {
+                    if smooth {
+                        (x * std::f32::consts::FRAC_PI_2).sin()
+                    } else {
+                        x
+                    }
+                };
                 let in_frames = (in_sec * sr_f).round().max(0.0) as usize;
                 let out_frames = (out_sec * sr_f).round().max(0.0) as usize;
                 if in_frames > 0 {
                     for i in 0..frames.min(in_frames) {
-                        let g = i as f32 / in_frames as f32;
-                        samples[i * 2] *= g;
-                        samples[i * 2 + 1] *= g;
+                        let g = curve(i as f32 / in_frames as f32);
+                        buf[i * 2] *= g;
+                        buf[i * 2 + 1] *= g;
                     }
                 }
                 if out_frames > 0 {
                     for i in 0..frames.min(out_frames) {
                         let idx = frames - 1 - i;
-                        let g = i as f32 / out_frames as f32;
-                        samples[idx * 2] *= g;
-                        samples[idx * 2 + 1] *= g;
+                        let g = curve(i as f32 / out_frames as f32);
+                        buf[idx * 2] *= g;
+                        buf[idx * 2 + 1] *= g;
                     }
                 }
+            }
+            "volumeKeyframes" | "volumeEnvelope" => {
+                let ks = volume_keyframes_from_params(p);
+                if !ks.is_empty() {
+                    for i in 0..frames {
+                        let time_ms = i as f64 / sr_f * 1000.0;
+                        let db = sample_volume_keyframes_db(&ks, time_ms);
+                        let g = 10.0f64.powf(db / 20.0) as f32;
+                        buf[i * 2] *= g;
+                        buf[i * 2 + 1] *= g;
+                    }
+                }
+            }
+            "eq" | "equalizer" => {
+                let low_db = audio_layer_param_f64(p, &["lowDb", "low_db", "bassDb", "bass"], 0.0).clamp(-20.0, 20.0);
+                let high_db = audio_layer_param_f64(p, &["highDb", "high_db", "trebleDb", "treble"], 0.0).clamp(-20.0, 20.0);
+                let low_f = audio_layer_param_f64(p, &["lowFreqHz", "low_freq_hz", "lowFreq", "low_freq"], 120.0);
+                let high_f = audio_layer_param_f64(p, &["highFreqHz", "high_freq_hz", "highFreq", "high_freq"], 8000.0);
+                apply_shelf(&mut buf, sr_f, low_f, low_db, false);
+                apply_shelf(&mut buf, sr_f, high_f, high_db, true);
+            }
+            "noiseReduction" | "denoise" => {
+                let strength = audio_layer_param_f64(p, &["strength", "amount", "nr"], 0.5).clamp(0.0, 1.0);
+                if strength > 0.0 {
+                    let threshold = 10.0f64.powf(-45.0 / 20.0) as f32;
+                    let ratio = (1.0 + strength * 4.0) as f32;
+                    let attack = (1.0 - (-1.0 / (0.005 * sr_f)).exp()) as f32;
+                    let release = (1.0 - (-1.0 / (0.050 * sr_f)).exp()) as f32;
+                    let mut env = 0.0f32;
+                    for i in 0..frames {
+                        let peak = buf[i * 2].abs().max(buf[i * 2 + 1].abs());
+                        env = if peak > env {
+                            env + attack * (peak - env)
+                        } else {
+                            env + release * (peak - env)
+                        };
+                        let g = if env < threshold && env > 0.0 {
+                            (env / threshold).powf(1.0 - 1.0 / ratio)
+                        } else if env == 0.0 {
+                            0.0
+                        } else {
+                            1.0
+                        };
+                        buf[i * 2] *= g;
+                        buf[i * 2 + 1] *= g;
+                    }
+                }
+            }
+            "pitchSpeed" | "pitch" => {
+                let speed = audio_layer_param_f64(p, &["speed", "tempo", "rate"], 1.0).clamp(0.25, 4.0);
+                let semis = audio_layer_param_f64(
+                    p,
+                    &["pitchSemitones", "pitch_semitones", "pitch", "semitones"],
+                    0.0,
+                )
+                .clamp(-12.0, 12.0);
+                let preserve = audio_layer_param_bool(p, &["preservePitch", "preserve_pitch"], true);
+                let p_semi = 2.0f64.powf(semis / 12.0);
+                let (rate, tempo) = if preserve {
+                    (p_semi, speed / p_semi)
+                } else {
+                    (speed * p_semi, 1.0 / p_semi)
+                };
+                let mut next = if (rate - 1.0).abs() > 1e-6 {
+                    resample_linear(&buf, rate)
+                } else {
+                    buf.clone()
+                };
+                if (tempo - 1.0).abs() > 1e-6 {
+                    next = time_stretch_ola(&next, tempo, sr);
+                }
+                buf = next;
             }
             "highpass" => {
                 let f = audio_layer_param_f64(p, &["frequency", "freq", "hz"], 80.0).clamp(1.0, sr_f * 0.49);
@@ -595,11 +923,11 @@ fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir
                 let mut prev_y = [0.0f32; 2];
                 for i in 0..frames {
                     for c in 0..2 {
-                        let x = samples[i * 2 + c];
+                        let x = buf[i * 2 + c];
                         let y = a * (prev_y[c] + x - prev_x[c]);
                         prev_x[c] = x;
                         prev_y[c] = y;
-                        samples[i * 2 + c] = y;
+                        buf[i * 2 + c] = y;
                     }
                 }
             }
@@ -611,9 +939,9 @@ fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir
                 let mut y = [0.0f32; 2];
                 for i in 0..frames {
                     for c in 0..2 {
-                        let x = samples[i * 2 + c];
+                        let x = buf[i * 2 + c];
                         y[c] += alpha * (x - y[c]);
-                        samples[i * 2 + c] = y[c];
+                        buf[i * 2 + c] = y[c];
                     }
                 }
             }
@@ -627,7 +955,7 @@ fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir
                 let threshold_lin = 10.0f64.powf(threshold_db / 20.0) as f32;
                 let mut env = 0.0f32;
                 for i in 0..frames {
-                    let peak = samples[i * 2].abs().max(samples[i * 2 + 1].abs());
+                    let peak = buf[i * 2].abs().max(buf[i * 2 + 1].abs());
                     env = if peak > env { env + attack * (peak - env) } else { env + release * (peak - env) };
                     let gain = if env > threshold_lin && env > 0.0 {
                         let over_db = 20.0 * (env / threshold_lin).log10();
@@ -636,14 +964,14 @@ fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir
                     } else {
                         1.0
                     };
-                    samples[i * 2] *= gain;
-                    samples[i * 2 + 1] *= gain;
+                    buf[i * 2] *= gain;
+                    buf[i * 2 + 1] *= gain;
                 }
             }
             "limiter" => {
                 let limit_db = audio_layer_param_f64(p, &["limitDb", "limit_db", "limit"], -1.0);
                 let limit = 10.0f64.powf(limit_db / 20.0) as f32;
-                for s in samples.iter_mut() {
+                for s in buf.iter_mut() {
                     *s = s.clamp(-limit, limit);
                 }
             }
@@ -652,14 +980,14 @@ fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir
                 let threshold = 10.0f64.powf(threshold_db / 20.0) as f32;
                 let ratio = audio_layer_param_f64(p, &["ratio"], 2.0).clamp(1.0, 20.0) as f32;
                 for i in 0..frames {
-                    let peak = samples[i * 2].abs().max(samples[i * 2 + 1].abs());
+                    let peak = buf[i * 2].abs().max(buf[i * 2 + 1].abs());
                     if peak < threshold && peak > 0.0 {
                         let g = (peak / threshold).powf(1.0 - 1.0 / ratio);
-                        samples[i * 2] *= g;
-                        samples[i * 2 + 1] *= g;
+                        buf[i * 2] *= g;
+                        buf[i * 2 + 1] *= g;
                     } else if peak == 0.0 {
-                        samples[i * 2] = 0.0;
-                        samples[i * 2 + 1] = 0.0;
+                        buf[i * 2] = 0.0;
+                        buf[i * 2 + 1] = 0.0;
                     }
                 }
             }
@@ -667,27 +995,35 @@ fn apply_audio_effect_layers(samples: &mut [f32], sr: u32, layers: &[montacut_ir
                 let delay_ms = audio_layer_param_f64(p, &["delayMs", "delay_ms", "delay"], 120.0).clamp(1.0, 900.0);
                 let decay = audio_layer_param_f64(p, &["decay"], 0.4).clamp(0.0, 0.95) as f32;
                 let delay_frames = ((delay_ms * 0.001 * sr_f).round() as usize).max(1);
-                let mut out = samples.to_vec();
+                let mut out = buf.clone();
                 for i in delay_frames..frames {
                     for c in 0..2 {
                         out[i * 2 + c] += decay * out[(i - delay_frames) * 2 + c];
                     }
                 }
-                samples.copy_from_slice(&out);
+                buf = out;
             }
             "pan" => {
                 let pan = audio_layer_param_f64(p, &["pan"], 0.0).clamp(-1.0, 1.0) as f32;
                 let l = ((1.0 - pan) * 0.5).max(0.0).sqrt();
                 let r = ((1.0 + pan) * 0.5).max(0.0).sqrt();
                 for i in 0..frames {
-                    let mono = (samples[i * 2] + samples[i * 2 + 1]) * 0.5;
-                    samples[i * 2] = mono * l;
-                    samples[i * 2 + 1] = mono * r;
+                    let mono = (buf[i * 2] + buf[i * 2 + 1]) * 0.5;
+                    buf[i * 2] = mono * l;
+                    buf[i * 2 + 1] = mono * r;
                 }
             }
             _ => {}
         }
     }
+    let cur_frames = buf.len() / 2;
+    if cur_frames != target_frames {
+        let mut out = vec![0.0f32; target_frames * 2];
+        let copy = cur_frames.min(target_frames);
+        out[..copy * 2].copy_from_slice(&buf[..copy * 2]);
+        buf = out;
+    }
+    buf
 }
 
 pub fn resolve_preview_audio_pcm(
@@ -697,6 +1033,7 @@ pub fn resolve_preview_audio_pcm(
 ) -> Option<(u32, Arc<Vec<f32>>)> {
     let preview_audio_clips = preview_audio_clip_refs(project);
     if !project_has_preview_guide(project)
+        && !project_has_audio_effects(project)
         && preview_audio_clips.len() <= 1
         && let Some(master) = resolve_master_audio_wav(project, media_root)
         && let Ok((sr, pcm)) = crate::decoder::load_wav_pcm_f32_stereo(&master)
@@ -2739,5 +3076,150 @@ printf 'RGB'\n",
         assert!(resolve_preview_audio_pcm(&proj, Some(&media), &cache).is_none());
         assert!(resolve_preview_audio_wav(&proj, Some(&media), &cache).is_none());
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn test_audio_layer(
+        id: &str,
+        ty: &str,
+        params: &[(&str, serde_json::Value)],
+    ) -> montacut_ir::model::EffectLayer {
+        let mut map = std::collections::BTreeMap::new();
+        for (k, v) in params {
+            map.insert((*k).to_string(), v.clone());
+        }
+        montacut_ir::model::EffectLayer {
+            id: id.into(),
+            kind: montacut_ir::model::EffectKind::Audio,
+            effect_type: ty.into(),
+            enabled: true,
+            bypass: false,
+            params: map,
+        }
+    }
+
+    #[test]
+    fn preview_audio_effects_fade_curve_and_volume_keyframes() {
+        // 1 second @ 1kHz for easy frame indexing.
+        let sr = 1000u32;
+        let frames = 1000usize;
+        let base = vec![0.5f32; frames * 2];
+        let fade = test_audio_layer(
+            "fx-fade",
+            "fade",
+            &[
+                ("fadeInSeconds", serde_json::json!("0.5")),
+                ("fadeOutSeconds", serde_json::json!("0.5")),
+                ("curve", serde_json::json!("smooth")),
+            ],
+        );
+        let out = apply_audio_effect_layers(base.clone(), sr, &[fade]);
+        assert!(out[0].abs() < 1e-4, "fade-in starts at zero: {}", out[0]);
+        let q = out[250 * 2];
+        assert!(
+            (q - 0.5 * std::f32::consts::FRAC_1_SQRT_2).abs() < 0.01,
+            "smooth fade quarter point expected ~0.3536, got {q}"
+        );
+        assert!((out[500 * 2] - 0.5).abs() < 1e-4);
+        assert!(out[(frames - 1) * 2].abs() < 1e-4, "fade-out ends at zero");
+        assert_eq!(out.len(), base.len(), "fade preserves clip duration");
+
+        let vol = test_audio_layer(
+            "fx-vol",
+            "volumeKeyframes",
+            &[(
+                "keyframes",
+                serde_json::json!([
+                    {"timeMs": 0, "db": 0, "easing": "linear"},
+                    {"timeMs": 1000, "db": -12, "easing": "linear"}
+                ]),
+            )],
+        );
+        let out = apply_audio_effect_layers(base, sr, &[vol]);
+        assert!((out[0] - 0.5).abs() < 1e-4, "0ms = 0dB");
+        let mid = out[500 * 2];
+        assert!((mid - 0.5 * 10f32.powf(-6.0 / 20.0)).abs() < 0.005, "500ms ~ -6dB, got {mid}");
+        let end = out[999 * 2];
+        assert!((end - 0.5 * 10f32.powf(-11.988 / 20.0)).abs() < 0.005, "1000ms ~ -12dB, got {end}");
+        assert_eq!(out.len(), frames * 2);
+    }
+
+    #[test]
+    fn preview_audio_effects_eq_noise_reduction_and_pitch_speed() {
+        let sr = 48_000u32;
+        let frames = 48_000usize;
+        let mut tone = vec![0.0f32; frames * 2];
+        for i in 0..frames {
+            let t = i as f64 / sr as f64;
+            let v = ((2.0 * std::f64::consts::PI * 440.0 * t).sin() * 0.4) as f32;
+            tone[i * 2] = v;
+            tone[i * 2 + 1] = v;
+        }
+        let peak_hz = |buf: &[f32], hz: f64| -> f64 {
+            let mut re = 0.0f64;
+            let mut im = 0.0f64;
+            let n = (buf.len() / 2).min(sr as usize);
+            for i in 0..n {
+                let x = buf[i * 2] as f64;
+                let a = 2.0 * std::f64::consts::PI * hz * i as f64 / sr as f64;
+                re += x * a.cos();
+                im -= x * a.sin();
+            }
+            (re * re + im * im).sqrt() / n as f64
+        };
+
+        let eq = test_audio_layer(
+            "fx-eq",
+            "eq",
+            &[
+                ("lowDb", serde_json::json!("6")),
+                ("highDb", serde_json::json!("-3")),
+            ],
+        );
+        let out = apply_audio_effect_layers(tone.clone(), sr, &[eq]);
+        assert_eq!(out.len(), tone.len());
+        assert!(out.iter().all(|v| v.is_finite()));
+
+        let nr = test_audio_layer(
+            "fx-nr",
+            "noiseReduction",
+            &[("strength", serde_json::json!("0.8"))],
+        );
+        let quiet = vec![0.001f32; sr as usize * 2];
+        let out = apply_audio_effect_layers(quiet, sr, &[nr]);
+        assert!(
+            out[out.len() - 1].abs() < 0.0008,
+            "noise reduction attenuates sub-threshold noise: {}",
+            out[out.len() - 1]
+        );
+
+        // +12 semitones at 1x speed shifts 440Hz -> 880Hz while keeping duration.
+        let pitch = test_audio_layer(
+            "fx-pitch",
+            "pitchSpeed",
+            &[
+                ("speed", serde_json::json!("1")),
+                ("pitchSemitones", serde_json::json!("12")),
+                ("preservePitch", serde_json::json!(true)),
+            ],
+        );
+        let out = apply_audio_effect_layers(tone.clone(), sr, &[pitch]);
+        assert_eq!(out.len(), tone.len(), "pitch shift keeps clip length");
+        let a440 = peak_hz(&out, 440.0);
+        let a880 = peak_hz(&out, 880.0);
+        assert!(a880 > a440 * 2.0, "expected 880Hz dominant: 440={a440}, 880={a880}");
+
+        // 1.5x speed with pitch preserve keeps length (padded/trimmed to clip slot).
+        let speed = test_audio_layer(
+            "fx-speed",
+            "pitchSpeed",
+            &[
+                ("speed", serde_json::json!("1.5")),
+                ("pitchSemitones", serde_json::json!("0")),
+                ("preservePitch", serde_json::json!(true)),
+            ],
+        );
+        let out = apply_audio_effect_layers(tone, sr, &[speed]);
+        assert_eq!(out.len(), frames * 2, "speed effect is fitted to clip slot");
+        assert!(out.iter().any(|v| v.abs() > 0.05));
     }
 }

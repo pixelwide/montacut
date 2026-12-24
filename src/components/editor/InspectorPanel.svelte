@@ -5,6 +5,7 @@
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
   import EffectsPanel from './EffectsPanel.svelte';
+  import AudioEffectsPanel from './AudioEffectsPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
   import type {
     AssetPreviewInfo,
@@ -118,9 +119,10 @@
       null
   );
 
-  type InspectorTab = 'clip' | 'effects' | 'subtitle' | 'marker';
-  const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string; icon: 'clip' | 'effects' | 'subtitle' | 'marker' }> = [
+  type InspectorTab = 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker';
+  const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string; icon: 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker' }> = [
     { id: 'clip', label: '클립', icon: 'clip' },
+    { id: 'audio', label: '오디오', icon: 'audio' },
     { id: 'effects', label: '색감·효과', icon: 'effects' },
     { id: 'subtitle', label: '자막', icon: 'subtitle' },
     { id: 'marker', label: '마커', icon: 'marker' },
@@ -642,6 +644,16 @@
           />
         {/if}
       </div>
+    {:else if activeTab === 'audio'}
+      <div
+        class="tab-panel"
+        role="tabpanel"
+        id="inspector-panel-audio"
+        aria-labelledby="inspector-tab-audio"
+        data-testid="inspector-panel-audio"
+      >
+        <AudioEffectsPanel clip={primaryClip} {fps} {playheadFrame} {onCommand} />
+      </div>
     {:else if activeTab === 'effects'}
       <div
         class="tab-panel"
@@ -798,7 +810,7 @@
   }
   .inspector-tabs {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
     height: 32px;
     padding: 2px;
@@ -1151,6 +1163,11 @@
   .subtitle-item.active {
     border-color: var(--mc-tungsten-amber, #f2a33c);
     color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  @media (max-width: 1600px) {
+    .inspector-tab :global(svg) {
+      display: none;
+    }
   }
   @media (max-width: 1100px) {
     .inspector {

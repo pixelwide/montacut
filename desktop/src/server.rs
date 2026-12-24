@@ -1660,6 +1660,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/selection/edit", post(api_selection_edit))
         .route("/api/tracks/control", post(api_track_control))
         .route("/api/audio/detach", post(api_audio_detach))
+        .route("/api/audio/preview_wav", get(api_audio_preview_wav))
         .route("/api/session/preview_impact", post(api_preview_impact))
         .route("/api/session/edit", post(api_session_edit))
         .route("/api/session/keyboard", post(api_session_keyboard))
@@ -2315,6 +2316,30 @@ struct AudioDetachHttpResp {
     new_clip_ids: Vec<String>,
     removed_clip_ids: Vec<String>,
     pairs: Vec<crate::audio_detach_host::DetachedPairInfo>,
+}
+
+async fn api_audio_preview_wav(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Response, (StatusCode, String)> {
+    state.touch_activity();
+    let (project, media_root) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        (host.session.project().clone(), host.media_root.clone())
+    };
+    let Some(wav) = resolve_preview_audio_wav(
+        &project,
+        media_root.as_deref(),
+        &state.config.cache_dir,
+    ) else {
+        return Err((StatusCode::NOT_FOUND, "no preview audio".into()));
+    };
+    let bytes = tokio::fs::read(&wav)
+        .await
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("read preview wav: {e}")))?;
+    Ok(([(header::CONTENT_TYPE, "audio/wav")], bytes).into_response())
 }
 
 async fn api_audio_detach(

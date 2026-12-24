@@ -26,15 +26,19 @@ export const VIDEO_EFFECT_TYPES = Object.freeze([
 ]);
 
 export const AUDIO_EFFECT_TYPES = Object.freeze([
-  'gain',
   'fade',
-  'highpass',
-  'lowpass',
+  'volumeKeyframes',
+  'eq',
+  'noiseReduction',
+  'reverb',
   'compressor',
   'limiter',
+  'pitchSpeed',
+  'gain',
+  'highpass',
+  'lowpass',
   'noiseGate',
   'echo',
-  'reverb',
   'pan',
 ]);
 
@@ -50,7 +54,14 @@ export const EFFECT_TEMPLATES = Object.freeze({
   text: { label: '텍스트', kind: 'video', params: { text: '텍스트', xPct: 50, yPct: 82, sizePx: 42, color: '#ffffff', font: 'sans-serif' } },
   sticker: { label: '스티커', kind: 'video', params: { label: '⭐', xPct: 82, yPct: 16, scale: 1, rotation: 0, opacity: 1 } },
   gain: { label: '게인', kind: 'audio', params: { gainDb: -6 } },
-  fade: { label: '페이드', kind: 'audio', params: { fadeInSeconds: 0.3, fadeOutSeconds: 0.3 } },
+  fade: { label: '페이드 인/아웃', kind: 'audio', params: { fadeInSeconds: 0.3, fadeOutSeconds: 0.3, curve: 'linear' } },
+  volumeKeyframes: {
+    label: '볼륨 키프레임',
+    kind: 'audio',
+    params: { keyframes: [{ timeMs: 0, db: 0, easing: 'linear' }, { timeMs: 1000, db: -6, easing: 'linear' }] },
+  },
+  eq: { label: 'EQ (저음·고음)', kind: 'audio', params: { lowDb: 0, highDb: 0, lowFreqHz: 120, highFreqHz: 8000 } },
+  noiseReduction: { label: '노이즈 감소', kind: 'audio', params: { strength: 0.5 } },
   highpass: { label: '하이패스', kind: 'audio', params: { frequency: 80 } },
   lowpass: { label: '로우패스', kind: 'audio', params: { frequency: 12000 } },
   compressor: { label: '컴프레서', kind: 'audio', params: { thresholdDb: -18, ratio: 4, attackMs: 20, releaseMs: 250 } },
@@ -58,6 +69,7 @@ export const EFFECT_TEMPLATES = Object.freeze({
   noiseGate: { label: '노이즈 게이트', kind: 'audio', params: { thresholdDb: -40, ratio: 2, attackMs: 10, releaseMs: 100 } },
   echo: { label: '에코', kind: 'audio', params: { delayMs: 120, decay: 0.4 } },
   reverb: { label: '리버브', kind: 'audio', params: { delayMs: 160, decay: 0.45 } },
+  pitchSpeed: { label: '피치·속도', kind: 'audio', params: { speed: 1, pitchSemitones: 0, preservePitch: true } },
   pan: { label: '팬', kind: 'audio', params: { pan: 0 } },
 });
 
@@ -379,6 +391,77 @@ export function effectStackVideoFilters(stack) {
   return out;
 }
 
+export function normalizeVolumeKeyframes(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  const out = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const timeMs = Math.max(0, num(item.timeMs ?? item.time_ms ?? item.time, 0));
+    const db = clamp(num(item.db ?? item.gainDb ?? item.gain_db ?? item.gain, 0), -60, 12);
+    const easing = String(item.easing ?? 'linear').toLowerCase() === 'smooth' ? 'smooth' : 'linear';
+    out.push({ timeMs, db, easing });
+  }
+  out.sort((a, b) => a.timeMs - b.timeMs);
+  // Same timestamp: last write wins.
+  const dedup = [];
+  for (const kf of out) {
+    if (dedup.length > 0 && dedup[dedup.length - 1].timeMs === kf.timeMs) dedup[dedup.length - 1] = kf;
+    else dedup.push(kf);
+  }
+  return dedup;
+}
+
+export function sampleVolumeKeyframesDb(keyframes, timeMs) {
+  const ks = normalizeVolumeKeyframes(keyframes);
+  if (ks.length === 0) return 0;
+  const t = Math.max(0, num(timeMs, 0));
+  if (t <= ks[0].timeMs) return ks[0].db;
+  if (t >= ks[ks.length - 1].timeMs) return ks[ks.length - 1].db;
+  for (let i = 0; i < ks.length - 1; i += 1) {
+    const a = ks[i];
+    const b = ks[i + 1];
+    if (t < a.timeMs || t > b.timeMs) continue;
+    let u = (t - a.timeMs) / Math.max(1e-9, b.timeMs - a.timeMs);
+    if (a.easing === 'smooth') u = u * u * (3 - 2 * u);
+    return a.db + (b.db - a.db) * u;
+  }
+  return ks[ks.length - 1].db;
+}
+
+function volumeKeyframeExpression(keyframes) {
+  const ks = normalizeVolumeKeyframes(keyframes);
+  if (ks.length === 0) return null;
+  if (ks.length === 1) return `pow(10,0.05*${f3(ks[0].db)})`;
+  const db = (v) => f3(v);
+  let expr = db(ks[ks.length - 1].db);
+  for (let i = ks.length - 2; i >= 0; i -= 1) {
+    const a = ks[i];
+    const b = ks[i + 1];
+    const dt = Math.max(1e-9, b.timeMs - a.timeMs);
+    const u = `((t*1000-${f3(a.timeMs)})/${f3(dt)})`;
+    const uExpr = a.easing === 'smooth' ? `(${u}*${u}*(3-2*${u}))` : u;
+    const seg = `${db(a.db)}+(${db(b.db)}-${db(a.db)})*${uExpr}`;
+    expr = `if(lt(t*1000,${f3(b.timeMs)}),${seg},${expr})`;
+  }
+  expr = `if(lt(t*1000,${f3(ks[0].timeMs)}),${db(ks[0].db)},${expr})`;
+  return `pow(10,0.05*(${expr}))`;
+}
+
+function atempoChain(tempo) {
+  const out = [];
+  let t = tempo;
+  while (t > 2.0 + 1e-9) {
+    out.push('atempo=2.000');
+    t /= 2.0;
+  }
+  while (t < 0.5 - 1e-9) {
+    out.push('atempo=0.500');
+    t /= 0.5;
+  }
+  if (Math.abs(t - 1.0) > 1e-6) out.push(`atempo=${f3(t)}`);
+  return out;
+}
+
 export function effectStackAudioFilters(stack) {
   const out = [];
   for (const layer of effectiveEffectLayers(stack)) {
@@ -392,10 +475,47 @@ export function effectStackAudioFilters(stack) {
         break;
       }
       case 'fade': {
-        const inSec = num(p.fadeInSeconds ?? p.fade_in_seconds ?? p.fadeIn, 0);
-        const outSec = num(p.fadeOutSeconds ?? p.fade_out_seconds ?? p.fadeOut, 0);
-        if (inSec > 0) out.push(`afade=t=in:st=0:d=${f3(inSec)}`);
-        if (outSec > 0) out.push('areverse', `afade=t=in:st=0:d=${f3(outSec)}`, 'areverse');
+        const inSec = Math.max(0, num(p.fadeInSeconds ?? p.fade_in_seconds ?? p.fadeIn, 0));
+        const outSec = Math.max(0, num(p.fadeOutSeconds ?? p.fade_out_seconds ?? p.fadeOut, 0));
+        const curve = String(p.curve ?? p.fadeCurve ?? 'linear').toLowerCase() === 'smooth' ? 'qsin' : 'tri';
+        if (inSec > 0) out.push(`afade=t=in:st=0:d=${f3(inSec)}:curve=${curve}`);
+        if (outSec > 0) out.push('areverse', `afade=t=in:st=0:d=${f3(outSec)}:curve=${curve}`, 'areverse');
+        break;
+      }
+      case 'volumeKeyframes':
+      case 'volumeEnvelope': {
+        const expr = volumeKeyframeExpression(p.keyframes ?? p.points);
+        if (expr) out.push(`volume='${expr}':eval=frame`);
+        break;
+      }
+      case 'eq':
+      case 'equalizer': {
+        const lowDb = clamp(num(p.lowDb ?? p.low_db ?? p.bassDb ?? p.bass, 0), -20, 20);
+        const highDb = clamp(num(p.highDb ?? p.high_db ?? p.trebleDb ?? p.treble, 0), -20, 20);
+        const lowF = Math.round(clamp(num(p.lowFreqHz ?? p.low_freq_hz ?? p.lowFreq ?? p.low_freq, 120), 20, 20000));
+        const highF = Math.round(clamp(num(p.highFreqHz ?? p.high_freq_hz ?? p.highFreq ?? p.high_freq, 8000), 20, 20000));
+        if (lowDb !== 0) out.push(`bass=g=${f3(lowDb)}:f=${lowF}`);
+        if (highDb !== 0) out.push(`treble=g=${f3(highDb)}:f=${highF}`);
+        break;
+      }
+      case 'noiseReduction':
+      case 'denoise': {
+        const strength = clamp(num(p.strength ?? p.amount ?? p.nr, 0.5), 0, 1);
+        if (strength > 0) out.push(`afftdn=nr=${f3(1 + strength * 24)}:nf=-50`);
+        break;
+      }
+      case 'pitchSpeed':
+      case 'pitch': {
+        const speed = clamp(num(p.speed ?? p.tempo ?? p.rate, 1), 0.25, 4);
+        const semis = clamp(num(p.pitchSemitones ?? p.pitch_semitones ?? p.pitch ?? p.semitones, 0), -12, 12);
+        const preserve = p.preservePitch !== false && p.preserve_pitch !== false;
+        const pSemi = 2 ** (semis / 12);
+        const rate = preserve ? pSemi : speed * pSemi;
+        const tempo = preserve ? speed / rate : 1 / pSemi;
+        if (Math.abs(rate - 1) > 1e-6) {
+          out.push(`asetrate=48000*${rate.toFixed(6)}`, 'aresample=48000');
+        }
+        if (Math.abs(tempo - 1) > 1e-6) out.push(...atempoChain(tempo));
         break;
       }
       case 'highpass': out.push(`highpass=f=${Math.round(Math.max(1, num(p.frequency ?? p.freq ?? p.hz, 80)))}`); break;
@@ -421,7 +541,7 @@ export function effectStackAudioFilters(stack) {
       case 'reverb': {
         const delay = clamp(num(p.delayMs ?? p.delay_ms ?? p.delay, 120), 1, 900);
         const decay = clamp(num(p.decay, 0.4), 0, 0.95);
-        out.push(`aecho=0.8:${f3(delay)}:${f3(decay)}:${f3(decay)}`);
+        out.push(`aecho=1.0:1.0:${f3(delay)}:${f3(decay)}`);
         break;
       }
       case 'pan': {
