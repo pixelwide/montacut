@@ -10,6 +10,7 @@ const namespaces = [
   'aiLiveView',
   'aiRecipePatchApply',
   'anchorPoint',
+  'aspectRatioIconPopup',
   'audioChannelMapping',
   'audioChannelSwapMono',
   'audioCompressorRatio',
@@ -2030,4 +2031,20 @@ test('aiEditPlanPreview namespace approves steps and returns executable order', 
   const request = M.createEditPlanCheckpointRequest(plan, { now: 2000 });
   assert.equal(request.type, M.AI_EDIT_PLAN_CHECKPOINT_ACTION_TYPE);
   assert.equal(request.stepCount, 2);
+});
+
+test('aspectRatioIconPopup namespace provides icon menu popup + aspect switching', () => {
+  const M = index.aspectRatioIconPopup;
+  assert.deepEqual(M.listAspectPresets().map((p) => p.id), ['16:9', '9:16', '1:1', '4:5', '21:9', '2.39:1']);
+  let state = M.createAspectState({ aspect: '16:9' });
+  state = M.selectAspect(state, '9:16');
+  assert.equal(state.width, 1080); assert.equal(state.height, 1920);
+  const model = M.buildAspectPopupModel(state);
+  assert.equal(model.items.length, 6);
+  assert.equal(model.selectedId, '9:16');
+  assert.equal(model.frame.cssAspectRatio, '1080 / 1920');
+  const recipe = M.runAspectRecipe(state, { type: 'setAspect', aspect: '21:9', mode: 'fill', previous: true });
+  assert.equal(recipe.state.aspect, '21:9');
+  assert.equal(M.revertAspectSnapshot(M.deserializeAspectSnapshot(recipe.snapshot)).aspect, '9:16');
+  assert.equal(recipe.exportSettings.aspect, '21:9');
 });
