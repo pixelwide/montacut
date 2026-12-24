@@ -1,0 +1,176 @@
+{
+  "generatedAt": "2026-12-25T08:13:10+0900",
+  "scope": "astra61 conditional followup: unconfirmed item minimal recheck + 2분할(0ce52480) condition judgment material + GPT(Codex Luna·Sol) post-review package",
+  "baseline": {
+    "mainShaAtStart": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "remoteMainAtStart": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "productSourceSha": "fb922aa3e9c240f9a5823451a296902edde71ca4",
+    "precedingUnit": {
+      "instructionSha": "9aacf727",
+      "localMapping": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+      "note": "지시서 선행 SHA 9aacf727은 로컬 git 객체에 없고, 동일 내용의 분리검수·61차 목표 대조 확정 커밋 2e23e23(제품 소스는 fb922aa 이후 변경 0)에 대응한다."
+    },
+    "latestAstraDirection61": {
+      "found": false,
+      "target": "2026-12-25 08:13 KST",
+      "note": "08:13 KST 기준 로컬 ~/cb-work/prompts·~/montacut-publish에서 61차 방향 판정 문서를 찾지 못했다. 있으면 확인한다는 조건부 지시이며, 발견 시 후속 반영 대상으로 남긴다."
+    }
+  },
+  "final": {
+    "sha": "이 패키지를 포함하는 커밋 HEAD (문서·증거만 추가, 제품 소스는 2e23e23/fb922aa와 동일)",
+    "sourceUnchangedFromBaseline": true,
+    "changedFiles": [
+      "REPORT.md (신규 아스트라61 절 추가)",
+      "evidence/astra61-followup/package.json",
+      "evidence/astra61-followup/split2-condition.json",
+      "evidence/astra61-followup/review.json",
+      "evidence/astra61-followup/verification.json",
+      "evidence/astra61-followup/repro-walkthrough.log",
+      "evidence/astra61-followup/targeted-node-tests.txt",
+      "evidence/astra61-followup/preview-split-vitest.txt",
+      "evidence/astra61-followup/p65-split-contract-tests.txt",
+      "evidence/astra61-followup/mp4-recheck.txt",
+      "evidence/astra61-followup/01a2a8a1-recheck.txt",
+      "evidence/astra61-followup/sensitive-scan.txt"
+    ],
+    "productSourceChanges": 0,
+    "dirtyPreserved": ["scripts/fix-waveform-import/waveform-evidence.json"],
+    "hold6Released": [],
+    "split2ImplementationStarted": false,
+    "mvProductionFilesModified": 0,
+    "author": "pixelwide"
+  },
+  "branchPerformed": {
+    "selected": "분기 1(미확인 01a2a8a1 최소 재검증) + 분기 2(잔존 차단·중대 결함 0에 대한 2분할 착수 조건 판정 자료 준비)",
+    "residualDefects": { "blocking": 0, "major": 0 },
+    "unconfirmedItems": [
+      {
+        "item": "01a2a8a1",
+        "status": "UNKNOWN (재확인)",
+        "evidence": "evidence/astra61-followup/01a2a8a1-recheck.txt",
+        "detail": "git cat-file 실패, 로컬 로그 grep 없음, 원격 ls-remote는 main 2e23e23·perf/monta-import-speed 652e8db만 존재, GitHub API /commits/01a2a8a1 HTTP 422 'No commit found for SHA: 01a2a8a1'. 로컬·원격에 결과/매핑 증거가 없어 외부 트래킹 SHA로 추정."
+      }
+    ]
+  },
+  "reverification": {
+    "codeChanged": false,
+    "realAppWalkthrough": {
+      "status": "PASS",
+      "passed": 18,
+      "total": 18,
+      "evidence": "evidence/astra61-followup/verification.json",
+      "log": "evidence/astra61-followup/repro-walkthrough.log",
+      "gitCommit": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+      "binarySha256": "0f956320d855762ebb7cf26551e62f917a9f5334c77f5ccc73a05729b43bc5e5",
+      "distIndexSha256": "03003146d8bab95c1d2c3e5de618514a6f521bfcbe5c500470ac443c038f8e9d",
+      "checksEqualPriorIndependentReview": true,
+      "priorIndependentReview": "evidence/astra60-p95-sep-review/verification.json (7ff7a53)",
+      "alignErrorFrames": 0,
+      "alignOutputLagFrames": 0,
+      "finalMp4Sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "jsonSaveResume": "2/2 cycles + project JSON file open PASS"
+    },
+    "targetedNodeTests": {
+      "status": "PASS",
+      "passed": 46,
+      "failed": 0,
+      "files": [
+        "tests/beat-review-fix.test.mjs",
+        "tests/merged-defects-20261224.test.mjs",
+        "tests/qc-engine-review-fix.test.mjs",
+        "tests/preview-visual-frame.test.mjs",
+        "tests/visualizer-review-connect.test.mjs"
+      ],
+      "evidence": "evidence/astra61-followup/targeted-node-tests.txt"
+    },
+    "previewSplitVitest": {
+      "status": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "evidence": "evidence/astra61-followup/preview-split-vitest.txt"
+    },
+    "p65AndSplitContractTests": {
+      "status": "PASS",
+      "passed": 15,
+      "failed": 0,
+      "breakdown": {
+        "p65-autoedit-recipe": 2,
+        "p65-batch-command-contract": 3,
+        "split-pip-layout-ui": 10
+      },
+      "evidence": "evidence/astra61-followup/p65-split-contract-tests.txt"
+    },
+    "mp4_124sRecheck": {
+      "status": "PASS",
+      "sha256": "aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d",
+      "sizeBytes": 10197740,
+      "ffprobe": "h264 320x180 24/1 2976 frames 124.000000s + aac 48000Hz 2ch 124.000000s",
+      "ffmpegNullDecodeExit": 0,
+      "evidence": "evidence/astra61-followup/mp4-recheck.txt"
+    },
+    "priorGateReference": {
+      "sourceSha": "fb922aa3e9c240f9a5823451a296902edde71ca4",
+      "check": { "errors": 0, "warnings": 14 },
+      "vitest": "27 files / 176 passed",
+      "nodeTests": "6948 passed / 0 failed",
+      "testScripts": "6783 passed / 0 failed",
+      "desktopCargo": "123 passed / 0 failed",
+      "engineCargo": "232 passed / 0 failed",
+      "buildWeb": "PASS",
+      "evidence": "evidence/astra60-p95-124s-acceptance/gate/*"
+    }
+  },
+  "split2ConditionMaterial": {
+    "path": "evidence/astra61-followup/split2-condition.json",
+    "latestMainSha": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "conditionMetByEvidence": true,
+    "implementationStarted": false,
+    "holdReleased": false,
+    "summary": "최신 main 실앱 18/18, 다중마우스 연속 3회 재발 0, 정렬·출력싱크 0f, 124초 MP4 1/1(2976f/124.000s), JSON 2/2, p65 계약 재사용 지점 및 예상 변경 파일·겹침 위험을 정리했다. 구현·release는 하지 않았다."
+  },
+  "gptPostReviewPackage": {
+    "reviewer": "GPT (Codex Luna·Sol)",
+    "notDelegatedToGLM": true,
+    "baselineSha": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "finalSha": "HEAD commit containing this package (docs/evidence only over 2e23e23)",
+    "changedFiles": "final.changedFiles 참조",
+    "testNumbers": {
+      "realAppWalkthrough": "18/18 PASS",
+      "targetedNodeTests": "46/46 PASS",
+      "previewSplitVitest": "4/4 PASS",
+      "p65SplitContractTests": "15/15 PASS",
+      "mp4_124s": "1/1 (2976f/124.000s, decode exit 0)",
+      "priorFullGate": "check 0 errors/14 warnings, vitest 27/176, node 6948/0, test:scripts 6783/0, desktop 123/0, engine 232/0, build:web PASS"
+    },
+    "unconfirmedItems": [
+      {
+        "item": "01a2a8a1",
+        "status": "UNKNOWN",
+        "cause": "로컬·원격 git 객체 및 GitHub API에 없음(HTTP 422). 외부 트래킹 SHA로 추정, 결과/매핑 증거 부재."
+      },
+      {
+        "item": "p65 GPT 본검수",
+        "status": "PENDING",
+        "detail": "p65(8ce4e91·afc92da) 전용 Luna/Sol 본검수 로그 없음. 기존 evidence/gpt-review는 astra55 9b7eb7f 한정 PASS."
+      },
+      {
+        "item": "p78 GPT 본검수",
+        "status": "PENDING",
+        "detail": "p78(fb922aa) 전용 Luna/Sol 본검수 로그 없음."
+      },
+      {
+        "item": "61차 아스트라 방향 판정",
+        "status": "미발견(08:13 KST 기준)",
+        "detail": "있으면 확인 조건. 로컬 prompts/REPORT/evidence에서 61차 방향 판정 문서 미발견."
+      }
+    ],
+    "pendingSeparated": {
+      "neonDesignAcceptance": "PENDING",
+      "bossDirectWalkthrough": "PENDING",
+      "finderDragDrop": "PENDING",
+      "proxyPassNotAccepted": true
+    },
+    "hold6": ["dc286192", "16aaaf94", "b55a8c9c", "f0607c9d", "0ce52480", "32f46e3d"],
+    "holdReleased": []
+  }
+}

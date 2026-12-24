@@ -1,0 +1,158 @@
+{
+  "generatedAt": "2026-12-25T08:13:10+0900",
+  "scope": "2분할(0ce52480) 착수 조건 판정 자료만 준비 — 구현/ release 없음",
+  "latestMain": {
+    "shaAtStart": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "remoteMainAtStart": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "productSourceSha": "fb922aa3e9c240f9a5823451a296902edde71ca4",
+    "sourceUnchangedSinceProduct": true,
+    "note": "fb922aa 이후 1e42182·7ff7a53·2e23e23은 REPORT.md와 evidence만 추가했다. 이 패키지 커밋도 문서·증거만 추가하며 제품 소스는 fb922aa와 동일하다."
+  },
+  "holdStatus": {
+    "hold6": ["dc286192", "16aaaf94", "b55a8c9c", "f0607c9d", "0ce52480", "32f46e3d"],
+    "released": [],
+    "split2ImplementationStarted": false,
+    "note": "0ce52480 hold 유지. 이번 단위는 착수 조건 판정 자료만 준비한다."
+  },
+  "conditionJudgment": {
+    "technicalPrerequisiteMetByEvidence": true,
+    "blockingOrMajorDefects": 0,
+    "basis": [
+      "최종 main 실앱 완주 18/18 PASS (2e23e23, binary 0f9563, dist 030031; 7ff7a53 독립 검수와 checks/summary 동일)",
+      "P95 124초 실소재 인수 12/12 PASS (정렬 0f, 출력 sync maxLag 0f, JSON 2/2, 다중마우스 연속 3회 재발 0, 124초 MP4 1/1)",
+      "P95 전수 게이트 PASS (check 0 errors, vitest 27/176, node 6948/0, test:scripts 6783/0, desktop 123/0, engine 232/0, build:web PASS)",
+      "차단·중대 결함 0건, 잔존 미확인 01a2a8a1은 로컬·원격 git 및 GitHub API에서도 미발견(외부 트래킹 SHA로 원인 기록)"
+    ],
+    "decisionBoundary": "기술적 착수 조건은 충족. 다만 hold release와 실제 구현 착수는 61차 방향 판정·GPT 사후검수 이후 결정한다."
+  },
+  "evidenceLocations": {
+    "realAppWalkthrough18of18": {
+      "path": "evidence/astra61-followup/verification.json",
+      "log": "evidence/astra61-followup/repro-walkthrough.log",
+      "sha": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+      "binarySha256": "0f956320d855762ebb7cf26551e62f917a9f5334c77f5ccc73a05729b43bc5e5",
+      "distIndexSha256": "03003146d8bab95c1d2c3e5de618514a6f521bfcbe5c500470ac443c038f8e9d",
+      "result": "18/18 PASS",
+      "checksEqualPriorIndependentReview": true,
+      "priorIndependentReview": "evidence/astra60-p95-sep-review/verification.json (7ff7a53)"
+    },
+    "multiMouse3Consecutive": {
+      "path": "evidence/astra60-p95-124s-acceptance/verify.json",
+      "jsonPath": "steps.multiMouse.runs",
+      "result": "3/3 runs addOk/applyOk/cleared true, recurrence 0",
+      "independentCheck": "evidence/astra61-followup/verification.json checks.multiMouseDisplayAndEdit PASS"
+    },
+    "alignAndOutputSyncLe1Frame": {
+      "p95Verify": "evidence/astra60-p95-124s-acceptance/verify.json",
+      "alignJsonPath": "steps.soundAlign",
+      "alignResult": "probe 1560f -> 1440f, expected 1440f, errorFrames 0",
+      "outputSyncJsonPath": "steps.check_finalMp4ExportExternalPlaybackAndSync3Points.outputSync",
+      "outputSyncResult": "maxLagFrames 0 at 2s/62s/121s (corr 0.99999/0.99992/0.99993)",
+      "independentCheck": "evidence/astra61-followup/verification.json checks.soundAlignWithinOneFrame + checks.soundAlignOutputSyncWithinOneFrame (errorFrames 0, maxLagFrames 0)"
+    },
+    "mp4_124s": {
+      "path": "evidence/astra60-p95-124s-acceptance/output/astra60_124s_final.mp4",
+      "sha256": "aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d",
+      "sizeBytes": 10197740,
+      "ffprobe": "h264 320x180 24/1 2976 frames 124.000000s + aac 48000Hz 2ch 124.000000s",
+      "recheck": "evidence/astra61-followup/mp4-recheck.txt (sha/size/ffprobe/ffmpeg -f null exit 0)"
+    },
+    "jsonSaveResume2of2": {
+      "p95Verify": "evidence/astra60-p95-124s-acceptance/verify.json",
+      "p95Checks": ["jsonSaveResumeCycle1", "jsonSaveCycle2Snapshot", "jsonSaveResumeCycle2"],
+      "independentCheck": "evidence/astra61-followup/verification.json checks.jsonSaveResumeCycle1/jsonSaveCycle2Snapshot/jsonSaveResumeCycle2/jsonProjectFileOpenRestores PASS"
+    }
+  },
+  "p65ContractReusePoints": [
+    {
+      "point": "공통 레이아웃 정규화(JS)",
+      "file": "src/modules/p65-batch-command-contract.mjs",
+      "symbols": ["normalizeP65Layout", "normalizeBatchArea", "normalizeCrop", "normalizeLayers", "AUTO_EDIT_DEFAULT_LAYOUT"],
+      "detail": "area(unit normalized|pixel, 0..1 또는 픽셀), crop(0..1), layers(order 연속·중복 금지) 단일 정의. 자동편집 레시피·AI API·MCP가 같은 정규화 결과를 소비한다. 2분할 구현 시 두 번째 셀/레이어를 같은 스키마로 표현하거나 split-pip-layout-ui 셀 rect를 이 스키마로 매핑하는 재사용 지점."
+    },
+    {
+      "point": "공통 레이아웃 미러(Rust)",
+      "file": "desktop/src/autoedit_host.rs",
+      "symbols": ["validate_layout", "normalize_auto_edit_recipe", "ERR_AREA", "ERR_CROP", "ERR_LAYER"],
+      "detail": "JS normalizeP65Layout와 필수 필드·오류 코드·path($.rules.layout.*) parity 유지. 레이아웃 스키마를 확장하면 JS/Rust 동시 수정과 parity 테스트가 필요하다."
+    },
+    {
+      "point": "레시피/API/MCP 실행 어댑터",
+      "file": "desktop/src/server.rs",
+      "symbols": ["/api/autoedit/recipe", "/api/mcp/tools/call", "run_auto_edit_recipe", "/api/session/edit", "montacut.auto_edit", "montacut.batch_edit"],
+      "detail": "POST /api/autoedit/recipe와 MCP montacut.auto_edit가 정규화 레시피를 실행한다. p65 배치 계약은 POST /api/session/edit {P65BatchEdit}·MCP montacut.batch_edit 호출 규약을 정의하며 서버 실행 어댑터는 후속이다. 2분할이 레시피/API/MCP에서 레이아웃을 소비하는 지점."
+    },
+    {
+      "point": "기존 분할·PIP 기하/할당 모듈",
+      "file": "src/modules/split-pip-layout-ui.mjs",
+      "symbols": ["createLayout", "computeCellRects", "getActiveCells", "computeCrop", "assignClip", "assignClips", "setPreset", "serializeLayout", "deserializeLayout", "applyOp"],
+      "detail": "split-v(좌우 2분할)·split-h(상하 2분할)·grid-3/4·pip 프리셋의 셀 기하·클립 할당·직렬화·undo inverse를 순수 ESM으로 제공. 2분할 착수 시 새 기하 로직을 중복 구현하지 않고 재사용할 1차 후보. src/index.mjs namespace splitPipLayout로 이미 노출."
+    },
+    {
+      "point": "계약 문서·실증",
+      "files": ["docs/P65-AUTOEDIT-CONTRACT.md", "docs/P65-BATCH-COMMAND-CONTRACT.md", "docs/modules/split-pip-layout-ui.md", "evidence/p65-autoedit-contract/verify.json", "evidence/p65-review-regression/verification.json"],
+      "detail": "P65-AUTOEDIT-CONTRACT §1 rules.layout와 §6 124초 MV 첫 인수검사 조건(0f 정렬·124초 MP4·오류 계약)이 2분할 인수 기준의 기반. 기존 실증은 20/20 PASS 및 완주 18/18 PASS."
+    },
+    {
+      "point": "p78 전후비교 미리보기(혼동 주의)",
+      "files": ["desktop/src/preview_split.rs", "src/lib/editor/previewSplit.ts", "src/components/editor/ViewerPanel.svelte", "src/components/editor/EditorShell.svelte"],
+      "detail": "p78 preview_split은 같은 프레임의 효과 적용 전/후를 미리보기 PNG로만 합성하는 view state다(프로젝트/출력 무영향). 2분할(0ce52480)은 두 클립/셀을 타임라인·출력에 반영하는 별개 기능이므로 상태·이름을 섞지 않는다."
+    }
+  ],
+  "expectedChangeFiles": {
+    "note": "구현 착수 전 예상 목록이며 설계 확정이 아니다. 이번 단위에서 아래 제품 소스 변경은 0건이다.",
+    "likely": [
+      "src/modules/split-pip-layout-ui.mjs (또는 2분할 전용 순수 모듈) + src/index.mjs namespace + tests/index.test.mjs namespaces 목록",
+      "src/components/editor/{ViewerPanel,EditorShell,TimelineDom,InspectorPanel}.svelte (2분할 진입·셀/클립 할당·미리보기 표시)",
+      "src/lib/editor/types.ts (+ 필요 시 src/lib/editor/api.ts) (프로젝트 레이아웃 상태·API)",
+      "engine/crates/montacut-ir/src/model.rs (+ wire/canon/migrate 필요 시) (레이아웃 프로젝트 저장·재개)",
+      "engine/crates/montacut-core/src/{command,history,manual}.rs (레이아웃 원자 커맨드·undo/redo)",
+      "engine/crates/montacut-media/src/render.rs (+ desktop/src/render_host.rs) (2분할 출력 합성)",
+      "desktop/src/server.rs (+ desktop/src/autoedit_host.rs) (API/MCP·p65 레시피 레이아웃 소비)",
+      "tests/*, docs/P65-*.md, docs/modules/split-pip-layout-ui.md, evidence/* (회귀·계약·실앱 증거)"
+    ]
+  },
+  "overlapRisks": [
+    {
+      "level": "높음",
+      "area": "p65 계약 파일",
+      "files": ["src/modules/p65-batch-command-contract.mjs", "desktop/src/autoedit_host.rs", "desktop/src/server.rs", "docs/P65-AUTOEDIT-CONTRACT.md", "docs/P65-BATCH-COMMAND-CONTRACT.md", "tests/p65-autoedit-recipe.test.mjs", "tests/p65-batch-command-contract.test.mjs"],
+      "risk": "레이아웃 스키마/layers 확장 시 JS·Rust 오류 코드·path parity가 깨지면 자동편집 API/MCP 계약(20/20)과 p65 계약 테스트 5건이 회귀한다. 이번 단위에서 p65 계약 재실행 15/15 PASS(자동편집 2 + 배치 3 + split-pip 10)."
+    },
+    {
+      "level": "높음",
+      "area": "p78 전후비교 미리보기와 UI 파일 겹침",
+      "files": ["src/components/editor/ViewerPanel.svelte", "src/components/editor/EditorShell.svelte", "src/lib/editor/previewSplit.ts", "src/lib/editor/types.ts", "desktop/src/preview_split.rs"],
+      "risk": "같은 ViewerPanel/EditorShell와 'split' 명칭을 쓰므로 2분할 상태가 preview_split view state·localStorage·preview-only 불변을 건드리면 p78 11/11 및 18/18 완주가 회귀할 수 있다."
+    },
+    {
+      "level": "중간",
+      "area": "출력 렌더 파이프라인",
+      "files": ["engine/crates/montacut-media/src/render.rs", "desktop/src/render_host.rs"],
+      "risk": "2분할 출력 합성이 기존 단일 transform 렌더 경로를 바꾸면 p63 알파 오버레이 trim 동기화·비트엑스 MP4 해시(037937…/aa1bff…)·124초 인수 증거가 흔들릴 수 있다. 출력 미사용 경로와 분리된 합성 경로 설계가 안전하다."
+    },
+    {
+      "level": "중간",
+      "area": "프로젝트 스키마·저장/재개·state hash",
+      "files": ["engine/crates/montacut-ir/src/model.rs", "engine/crates/montacut-ir/src/{wire,canon,migrate}.rs", "engine/crates/montacut-core/src/{command,history}.rs"],
+      "risk": "레이아웃 필드를 Project에 추가하면 canonical 직렬화·state_hash·기존 JSON 마이그레이션·저장/재개 2/2 증거에 영향. #[serde(default)] 등 하위 호환 설계 필요."
+    },
+    {
+      "level": "중간",
+      "area": "모듈 namespace 레지스트리",
+      "files": ["src/index.mjs", "tests/index.test.mjs"],
+      "risk": "신규 순수 모듈을 추가하면 namespaces 목록과 export 테스트를 함께 갱신해야 하며, 병렬 단위와 같은 파일에서 충돌하기 쉽다."
+    },
+    {
+      "level": "낮음",
+      "area": "작업 트리·MV 원본",
+      "files": ["scripts/fix-waveform-import/waveform-evidence.json", "/Volumes/montacut-vol/approved-copies/htp-full-song/*"],
+      "risk": "dirty untracked waveform-evidence.json은 보존하고, MV 제작 파일은 읽기 전용/파생 복사본만 사용한다."
+    }
+  ],
+  "notImplemented": {
+    "productSourceChanges": 0,
+    "holdReleased": [],
+    "split2ImplementationStarted": false
+  }
+}

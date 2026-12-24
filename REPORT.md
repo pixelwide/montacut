@@ -1,3 +1,46 @@
+# 몬타컷 아스트라61 후속 — 조건부 재검증·2분할 착수 조건 판정·GPT 사후검수 패키지 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`2e23e23636f5192279aac50708cfcb6b9a75ff8c`** (`origin/main` 동일). 지시서 선행 SHA `9aacf727`(P95 후속 분리검수·61차 증거 최종대조)은 로컬 git 객체에 없고, 동일 내용의 `2e23e23`(제품 소스는 `fb922aa3e9c240f9a5823451a296902edde71ca4` 이후 문서·증거만 추가)에 대응한다.
+- 최종 main SHA: 이 보고·패키지 커밋 HEAD(문서·증거만 추가, 제품 소스 변경 0건). 범위: 신규 독립 모듈·기능 확대 0건, hold 6건(`dc286192`·`16aaaf94`·`b55a8c9c`·`f0607c9d`·`0ce52480`·`32f46e3d`) release 0건, 2분할 구현 착수 0건, MV 제작 파일 수정 0건.
+- 최신 아스트라 61차 방향 판정(2026-12-25 08:13 목표): 08:13 KST 기준 로컬 `prompts`·`REPORT.md`·`evidence`에서 61차 방향 판정 문서 미발견(있으면 확인 조건).
+
+## 1. 수행 분기·잔존 결함 대조
+
+- **수행 분기: 1(미확인 항목 최소 재검증) + 2(잔존 차단·중대 결함 0 → 2분할 착수 조건 판정 자료만 준비)**. 구현·release 없음.
+- 선행 분리검수 대조표의 차단·중대 결함 **0건** 유지. 미확인 항목 `01a2a8a1`을 최소 범위로 재검증했다: `git cat-file -t 01a2a8a1` 실패, 로컬 로그 grep 없음, 원격 `ls-remote`는 `main 2e23e23`·`perf/monta-import-speed 652e8db`만 존재, GitHub API `/commits/01a2a8a1` **HTTP 422 `No commit found for SHA: 01a2a8a1`**. 로컬·원격에 결과/매핑 증거가 없어 **UNKNOWN(외부 트래킹 SHA 추정)** 유지 — 근거 `evidence/astra61-followup/01a2a8a1-recheck.txt`.
+- 독립 최소 재실행(현재 main `2e23e23`, `desktop/target/debug/montacut_desktop` SHA `0f9563…`, `dist/web/index.html` SHA `03003146…`): 실앱 완주 **18/18 PASS**, `checks`·`summary`가 `7ff7a53` 독립 검수 `evidence/astra60-p95-sep-review/verification.json`과 완전 동일, 정렬 0f·출력 sync 0f·JSON 2/2·프로젝트 JSON 열기 PASS·최종 MP4 SHA `03793745…` 일치. 근거 `evidence/astra61-followup/{verification.json,repro-walkthrough.log}`.
+- 타깃 재실행: node 5개 파일 **46/46 PASS**, `previewSplit` vitest **4/4 PASS**, p65·split 계약 **15/15 PASS**(자동편집 2 + 배치 3 + split-pip-layout 10). 근거 `evidence/astra61-followup/{targeted-node-tests.txt,preview-split-vitest.txt,p65-split-contract-tests.txt}`.
+- 124초 MP4 재대조: SHA-256 `aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d`, 10,197,740 bytes, H.264 320×180 24fps 2976프레임 124.000s + AAC 48kHz 2ch, `ffmpeg -f null` exit 0. 근거 `evidence/astra61-followup/mp4-recheck.txt`.
+
+## 2. 2분할(`0ce52480`) 착수 조건 판정 자료 (`evidence/astra61-followup/split2-condition.json`)
+
+| 항목 | 확인 결과·근거 |
+|---|---|
+| 최신 main SHA | `2e23e23636f5192279aac50708cfcb6b9a75ff8c` (제품 소스는 `fb922aa`와 동일, 문서·증거만 추가) |
+| 실앱 완주 18/18 | `evidence/astra61-followup/verification.json` 18/18 PASS (기준 `2e23e23`, binary `0f9563…`, dist `03003146…`), `evidence/astra60-p95-sep-review/verification.json`(7ff7a53)과 동일 |
+| 다중마우스 연속 3회 | `evidence/astra60-p95-124s-acceptance/verify.json` `steps.multiMouse.runs` 3/3 addOk/applyOk/cleared·재발 0 + 독립 18/18 `multiMouseDisplayAndEdit` PASS |
+| 정렬·싱크 ≤1f | P95 `steps.soundAlign` 1560f→1440f 오차 0f, `outputSync` 2s/62s/121s maxLag 0f + 독립 18/18 정렬 0f·출력 lag 0f |
+| 124초 MP4 | `evidence/astra60-p95-124s-acceptance/output/astra60_124s_final.mp4` 1/1, SHA `aa1bffb2…`, 2976f/124.000s |
+| JSON 2/2 | P95 `jsonSaveResumeCycle1`·`jsonSaveCycle2Snapshot`·`jsonSaveResumeCycle2` + 독립 18/18 저장·재개 2/2·JSON 파일 열기 PASS |
+| p65 계약 재사용 지점 | `normalizeP65Layout()`(`src/modules/p65-batch-command-contract.mjs`) ↔ Rust `validate_layout`(`desktop/src/autoedit_host.rs`), `desktop/src/server.rs`의 `/api/autoedit/recipe`·MCP `montacut.auto_edit`·`/api/session/edit`, 기존 `split-pip-layout-ui.mjs`의 `split-v`/`split-h` 셀 기하·할당·직렬화·`applyOp`, `docs/P65-AUTOEDIT-CONTRACT.md` §1·§6 |
+| 예상 변경 파일·겹침 위험 | 구현 전 예상: `split-pip-layout-ui.mjs`/`src/index.mjs`/`tests/index.test.mjs`, `ViewerPanel`·`EditorShell`·`TimelineDom`·`InspectorPanel`, `src/lib/editor/types.ts`, `engine/crates/montacut-{ir,core,media}`(모델·커맨드·렌더), `desktop/src/{server,render_host,autoedit_host}.rs`. 위험 높음: p65 계약 파일(JS/Rust 레이아웃 parity)과 p78 `preview_split` UI 파일(전후비교 view state와 혼동·preview-only 불변), 중간: 출력 렌더 해시·프로젝트 state hash·namespace 레지스트리 |
+
+- **판정: 증거 기준 기술적 착수 조건 충족(차단·중대 결함 0). 단 hold `0ce52480` 유지, 구현 착수 0건.** 61차 방향 판정·GPT 사후검수 후 release/착수 결정.
+
+## 3. GPT(Codex Luna·Sol) 사후 검수 패키지·PENDING 분리
+
+- 패키지: `evidence/astra61-followup/package.json` — 기준 SHA `2e23e23`, 최종 SHA 이 커밋 HEAD, 변경 파일, 테스트 수치(18/18·46/46·4/4·15/15·MP4 1/1·선행 전수 게이트), 미확인 항목, hold 6건 유지. **GLM 인계 없음.**
+- 미확인/PENDING 분리: `01a2a8a1` UNKNOWN(위 재확인), p65·p78 전용 GPT 본검수 PENDING(기존 `evidence/gpt-review`는 astra55 `9b7eb7f` 한정 PASS), 61차 방향 판정 미발견.
+- **Neon 최종판정·사장님 직접완주(Finder 드롭 포함)는 대리 합격 금지, PENDING 분리 유지.**
+
+## 4. 게이트·변경 파일
+
+- 제품 코드 변경 0건 → 선행 전수 게이트(소스 동일 `fb922aa`) 유지: `check` 0 errors/14 warnings, vitest 27/176, node 6,948/0, `test:scripts` 6,783/0, desktop 123/0, engine 232/0, `build:web` PASS. 최소 재실행 수치는 1절 참조.
+- 변경 파일: `REPORT.md`, `evidence/astra61-followup/*`(패키지·분할 조건·검수 JSON·실앱/타깃/계약/MP4/01a2a8a1 재검증 로그·민감정보 스캔). dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존. 작성자: `pixelwide`.
+
+---
+
 # 몬타컷 아스트라60 P95 후속 분리 검수 — 61차 목표 대조 확정 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

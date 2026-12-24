@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 ~/montacut-publish
+
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  08:02:44
+   Duration  102ms (tests 55%, import 23%, transform 12%, worker 10%)
+

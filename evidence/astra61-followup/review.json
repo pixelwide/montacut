@@ -1,0 +1,38 @@
+{
+  "generatedAt": "2026-12-25T08:13:10+0900",
+  "scope": "astra61 conditional followup: residual defect/unconfirmed recheck + split2 condition material + GPT post-review package",
+  "baselineMain": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+  "precedingUnitMapping": {
+    "instructionSha": "9aacf727",
+    "localMapping": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "note": "9aacf727 is not a local git object; 2e23e23 is the independent separation review + 61st target confirmation commit (docs/evidence only over 7ff7a53)."
+  },
+  "branchPerformed": {
+    "branch": "1+2",
+    "detail": "차단·중대 결함 0. 미확인 01a2a8a1 최소 재검증(여전히 UNKNOWN) 후, 2분할(0ce52480) 착수 조건 판정 자료만 준비(구현·release 없음)."
+  },
+  "checks": {
+    "blockingDefects": 0,
+    "majorDefects": 0,
+    "codeChanged": false,
+    "realAppWalkthrough": "18/18 PASS (2e23e23, binary 0f9563, dist 030031; checks equal prior 7ff7a53 independent review)",
+    "targetedNodeTests": "46/46 PASS",
+    "previewSplitVitest": "4/4 PASS",
+    "p65SplitContractTests": "15/15 PASS",
+    "mp4_124s": "SHA aa1bffb2…, 10,197,740 bytes, 2976f/124.000s, ffmpeg decode exit 0",
+    "01a2a8a1": "UNKNOWN (git cat-file fail; remote ls-remote only main/perf; GitHub API HTTP 422 No commit found)"
+  },
+  "split2Condition": {
+    "path": "evidence/astra61-followup/split2-condition.json",
+    "conditionMetByEvidence": true,
+    "implementationStarted": false,
+    "holdReleased": false
+  },
+  "pendingSeparated": {
+    "neonDesignAcceptance": "PENDING",
+    "bossDirectWalkthrough": "PENDING",
+    "finderDragDrop": "PENDING",
+    "gptPostReview": "GPT(Codex Luna·Sol) 몫, GLM 인계 없음"
+  },
+  "author": "pixelwide"
+}

@@ -1,0 +1,23 @@
+✔ auto-edit recipe: 클립 목록·사운드·배치 규칙 정규화와 공통 레이아웃 재사용 (2.529791ms)
+✔ auto-edit API/MCP/레시피 공통 호출 봉투와 결과·오류 계약 (1.434458ms)
+✔ p65 공통 배치 명령 스키마: 영역·소스·시간구간·크롭·레이어 순서 정규화 (2.82675ms)
+✔ p65 직렬화·저장/복원 왕복과 결정성 (0.480792ms)
+✔ p65 API/MCP 호출 봉투와 호출 테스트: transport 실패와 계약 실패 분리 (0.483292ms)
+✔ createLayout defaults, validation and canvas bounds (2.265416ms)
+✔ cell geometry per preset with margin, gap, border, radius (0.4355ms)
+✔ crop cover/contain and invalid inputs (0.20375ms)
+✔ cell clip assignment, replacement, clearing and clip-count edges (0.270875ms)
+✔ preset switch preserves assignments including inactive slots (0.137ms)
+✔ PIP move/resize clamp, aspect lock and positive-size guard (0.235333ms)
+✔ snap targets and magnetic snapping to edges/center (0.219333ms)
+✔ serialize/deserialize roundtrip is lossless and canonical (0.243583ms)
+✔ applyOp returns inverse ops that restore prior state (0.611625ms)
+✔ immutability: operations do not mutate input state (0.663042ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 61.846708

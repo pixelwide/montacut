@@ -1,0 +1,42 @@
+=== sha256
+aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d  evidence/astra60-p95-124s-acceptance/output/astra60_124s_final.mp4
+=== size
+10197740 bytes
+=== ffprobe
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 320,
+            "height": 180,
+            "r_frame_rate": "24/1",
+            "start_time": "0.000000",
+            "duration": "124.000000",
+            "nb_frames": "2976"
+        },
+        {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "channels": 2,
+            "r_frame_rate": "0/0",
+            "start_time": "0.000000",
+            "duration": "124.000000",
+            "nb_frames": "5814"
+        }
+    ],
+    "format": {
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "duration": "124.000000",
+        "size": "10197740"
+    }
+}
+=== decode
+ffmpeg_exit:0

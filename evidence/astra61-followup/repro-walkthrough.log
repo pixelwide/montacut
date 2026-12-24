@@ -1,0 +1,65 @@
+PASS importAddsAssetAndRev
+PASS playbackWorks
+PASS cutSplitsAtPlayhead
+PASS detachCreatesLinkedAudioAndKeepsSinglePlayback
+PASS detachUndoRedoAtomic
+PASS soundAlignWithinOneFrame
+PASS alignUndoRedo
+PASS soundAlignOutputSyncWithinOneFrame
+PASS beatMarkersDisplayAndEdit
+PASS energyPlanAdjustsCuts
+PASS multiMouseDisplayAndEdit
+PASS aspectPopupDisplayAndEdit
+PASS savePersistsState
+PASS jsonSaveResumeCycle1
+PASS jsonSaveCycle2Snapshot
+PASS jsonSaveResumeCycle2
+PASS finalMp4ExportAndExternalPlayer
+PASS jsonProjectFileOpenRestores
+{
+  "passed": 18,
+  "total": 18,
+  "allPass": true,
+  "checks": {
+    "importAddsAssetAndRev": true,
+    "playbackWorks": true,
+    "cutSplitsAtPlayhead": true,
+    "detachCreatesLinkedAudioAndKeepsSinglePlayback": true,
+    "detachUndoRedoAtomic": true,
+    "soundAlignWithinOneFrame": true,
+    "alignUndoRedo": true,
+    "soundAlignOutputSyncWithinOneFrame": true,
+    "beatMarkersDisplayAndEdit": true,
+    "energyPlanAdjustsCuts": true,
+    "multiMouseDisplayAndEdit": true,
+    "aspectPopupDisplayAndEdit": true,
+    "savePersistsState": true,
+    "jsonSaveResumeCycle1": true,
+    "jsonSaveCycle2Snapshot": true,
+    "jsonSaveResumeCycle2": true,
+    "finalMp4ExportAndExternalPlayer": true,
+    "jsonProjectFileOpenRestores": true
+  },
+  "summary": {
+    "alignErrorFrames": 0,
+    "alignOutputLagFrames": 0,
+    "finalMp4": "~/montacut-publish/evidence/astra61-followup-repro/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+    "finalMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+    "finalSummary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 180,
+      "height": 320,
+      "fps": "24/1",
+      "nb_frames": "180",
+      "duration": "7.500000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "7.500000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "7.500000"
+    }
+  }
+}
