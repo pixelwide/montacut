@@ -34,19 +34,19 @@ const reqNum = (v, code, path) => {
 };
 
 /** 배치 영역: 정규화(0..1) 또는 픽셀 사각형. */
-export function normalizeBatchArea(area) {
-  if (!isObj(area)) throw fail(P65_ERROR_CODES.AREA_INVALID, 'area object required', '$.batch.area');
+export function normalizeBatchArea(area, basePath = '$.batch.area') {
+  if (!isObj(area)) throw fail(P65_ERROR_CODES.AREA_INVALID, 'area object required', basePath);
   const unit = area.unit ?? 'normalized';
-  if (unit !== 'normalized' && unit !== 'pixel') throw fail(P65_ERROR_CODES.AREA_INVALID, `unknown unit: ${String(unit)}`, '$.batch.area.unit');
-  const x = reqNum(area.x, P65_ERROR_CODES.AREA_INVALID, '$.batch.area.x');
-  const y = reqNum(area.y, P65_ERROR_CODES.AREA_INVALID, '$.batch.area.y');
-  const w = reqNum(area.w, P65_ERROR_CODES.AREA_INVALID, '$.batch.area.w');
-  const h = reqNum(area.h, P65_ERROR_CODES.AREA_INVALID, '$.batch.area.h');
-  if (w <= 0 || h <= 0) throw fail(P65_ERROR_CODES.AREA_INVALID, 'w/h must be > 0', '$.batch.area');
+  if (unit !== 'normalized' && unit !== 'pixel') throw fail(P65_ERROR_CODES.AREA_INVALID, `unknown unit: ${String(unit)}`, `${basePath}.unit`);
+  const x = reqNum(area.x, P65_ERROR_CODES.AREA_INVALID, `${basePath}.x`);
+  const y = reqNum(area.y, P65_ERROR_CODES.AREA_INVALID, `${basePath}.y`);
+  const w = reqNum(area.w, P65_ERROR_CODES.AREA_INVALID, `${basePath}.w`);
+  const h = reqNum(area.h, P65_ERROR_CODES.AREA_INVALID, `${basePath}.h`);
+  if (w <= 0 || h <= 0) throw fail(P65_ERROR_CODES.AREA_INVALID, 'w/h must be > 0', basePath);
   if (unit === 'normalized' && (x < 0 || y < 0 || x + w > 1 + 1e-9 || y + h > 1 + 1e-9)) {
-    throw fail(P65_ERROR_CODES.AREA_INVALID, 'normalized area must stay inside 0..1', '$.batch.area');
+    throw fail(P65_ERROR_CODES.AREA_INVALID, 'normalized area must stay inside 0..1', basePath);
   }
-  if (unit === 'pixel' && (x < 0 || y < 0)) throw fail(P65_ERROR_CODES.AREA_INVALID, 'pixel x/y must be >= 0', '$.batch.area');
+  if (unit === 'pixel' && (x < 0 || y < 0)) throw fail(P65_ERROR_CODES.AREA_INVALID, 'pixel x/y must be >= 0', basePath);
   return Object.freeze({ unit, x, y, w, h });
 }
 
@@ -75,33 +75,33 @@ export function normalizeTimeRange(range) {
 }
 
 /** 크롭(정규화 0..1, 마이크로 아님 — 계약 경계는 0..1 비율). */
-export function normalizeCrop(crop) {
-  if (!isObj(crop)) throw fail(P65_ERROR_CODES.CROP_INVALID, 'crop object required', '$.crop');
+export function normalizeCrop(crop, basePath = '$.crop') {
+  if (!isObj(crop)) throw fail(P65_ERROR_CODES.CROP_INVALID, 'crop object required', basePath);
   const out = {};
   for (const k of ['top', 'right', 'bottom', 'left']) {
-    const v = reqNum(crop[k], P65_ERROR_CODES.CROP_INVALID, `$.crop.${k}`);
-    if (v < 0 || v > 1) throw fail(P65_ERROR_CODES.CROP_INVALID, `${k} must be within 0..1`, `$.crop.${k}`);
+    const v = reqNum(crop[k], P65_ERROR_CODES.CROP_INVALID, `${basePath}.${k}`);
+    if (v < 0 || v > 1) throw fail(P65_ERROR_CODES.CROP_INVALID, `${k} must be within 0..1`, `${basePath}.${k}`);
     out[k] = v;
   }
   if (out.top + out.bottom >= 1 || out.left + out.right >= 1) {
-    throw fail(P65_ERROR_CODES.CROP_INVALID, 'crop leaves no visible area', '$.crop');
+    throw fail(P65_ERROR_CODES.CROP_INVALID, 'crop leaves no visible area', basePath);
   }
   return Object.freeze(out);
 }
 
 /** 레이어 순서: order는 0부터 연속·중복 없음, 배열은 order 오름차순으로 정규화. */
-export function normalizeLayers(layers) {
-  if (!Array.isArray(layers)) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'layers array required', '$.layers');
+export function normalizeLayers(layers, basePath = '$.layers') {
+  if (!Array.isArray(layers)) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'layers array required', basePath);
   const seen = new Set();
   const normalized = layers.map((layer, i) => {
-    if (!isObj(layer)) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'layer object required', `$.layers[${i}]`);
-    const id = reqStr(layer.id, P65_ERROR_CODES.LAYER_INVALID, `$.layers[${i}].id`);
-    if (seen.has(id)) throw fail(P65_ERROR_CODES.LAYER_INVALID, `duplicate layer id: ${id}`, `$.layers[${i}].id`);
+    if (!isObj(layer)) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'layer object required', `${basePath}[${i}]`);
+    const id = reqStr(layer.id, P65_ERROR_CODES.LAYER_INVALID, `${basePath}[${i}].id`);
+    if (seen.has(id)) throw fail(P65_ERROR_CODES.LAYER_INVALID, `duplicate layer id: ${id}`, `${basePath}[${i}].id`);
     seen.add(id);
-    const type = reqStr(layer.type, P65_ERROR_CODES.LAYER_INVALID, `$.layers[${i}].type`);
-    const order = reqNum(layer.order, P65_ERROR_CODES.LAYER_INVALID, `$.layers[${i}].order`);
-    if (!Number.isInteger(order) || order < 0) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'order must be a non-negative integer', `$.layers[${i}].order`);
-    if (!isObj(layer.params ?? {})) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'params must be an object', `$.layers[${i}].params`);
+    const type = reqStr(layer.type, P65_ERROR_CODES.LAYER_INVALID, `${basePath}[${i}].type`);
+    const order = reqNum(layer.order, P65_ERROR_CODES.LAYER_INVALID, `${basePath}[${i}].order`);
+    if (!Number.isInteger(order) || order < 0) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'order must be a non-negative integer', `${basePath}[${i}].order`);
+    if (!isObj(layer.params ?? {})) throw fail(P65_ERROR_CODES.LAYER_INVALID, 'params must be an object', `${basePath}[${i}].params`);
     return Object.freeze({
       id, type, order,
       enabled: layer.enabled !== false,
@@ -110,7 +110,7 @@ export function normalizeLayers(layers) {
   }).sort((a, b) => a.order - b.order);
   normalized.forEach((layer, index) => {
     if (layer.order !== index) {
-      throw fail(P65_ERROR_CODES.LAYER_INVALID, `layer orders must be contiguous from 0 (got ${normalized.map((l) => l.order).join(',')})`, '$.layers');
+      throw fail(P65_ERROR_CODES.LAYER_INVALID, `layer orders must be contiguous from 0 (got ${normalized.map((l) => l.order).join(',')})`, basePath);
     }
   });
   return Object.freeze(normalized);
@@ -237,10 +237,10 @@ const autoFail = (code, message, path = '$') => {
 /** 자동편집·AI API·MCP가 함께 쓰는 단일 공통 레이아웃 정의(p65 배치 스키마 재사용). */
 export function normalizeP65Layout(layout) {
   const src = layout == null ? {} : layout;
-  if (!isObj(src)) throw fail(P65_ERROR_CODES.PAYLOAD_INVALID, 'layout object required', '$.layout');
-  const area = normalizeBatchArea(src.area ?? AUTO_EDIT_DEFAULT_LAYOUT.area);
-  const crop = normalizeCrop(src.crop ?? AUTO_EDIT_DEFAULT_LAYOUT.crop);
-  const layers = normalizeLayers(src.layers ?? AUTO_EDIT_DEFAULT_LAYOUT.layers);
+  if (!isObj(src)) throw fail(P65_ERROR_CODES.PAYLOAD_INVALID, 'layout object required', '$.rules.layout');
+  const area = normalizeBatchArea(src.area ?? AUTO_EDIT_DEFAULT_LAYOUT.area, '$.rules.layout.area');
+  const crop = normalizeCrop(src.crop ?? AUTO_EDIT_DEFAULT_LAYOUT.crop, '$.rules.layout.crop');
+  const layers = normalizeLayers(src.layers ?? AUTO_EDIT_DEFAULT_LAYOUT.layers, '$.rules.layout.layers');
   return Object.freeze({ area, crop, layers });
 }
 
@@ -305,6 +305,9 @@ function normalizeAutoEditRules(rules) {
 function normalizeAutoEditRender(render) {
   const src = render == null ? {} : render;
   if (!isObj(src)) throw autoFail(AUTO_EDIT_ERROR_CODES.RENDER_INVALID, 'render object required', '$.render');
+  if (src.enabled != null && typeof src.enabled !== 'boolean') {
+    throw autoFail(AUTO_EDIT_ERROR_CODES.RENDER_INVALID, 'enabled must be boolean', '$.render.enabled');
+  }
   const enabled = src.enabled === true;
   const preset = reqStr(src.preset ?? 'medium', AUTO_EDIT_ERROR_CODES.RENDER_INVALID, '$.render.preset');
   const outDirRaw = src.outDir ?? src.out_dir;

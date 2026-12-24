@@ -1,3 +1,54 @@
+# 몬타컷 아스트라59 p65 분리 검수·완주 회귀 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`c923a82654be02881674b7c585a5a3192efd3141`** (p94 `afc92da` + stray temp 정리 `c923a82` 반영 상태)
+- 실행 바이너리: `/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-cargo-target/debug/montacut_desktop` SHA-256 `08f4eff9a388ef95c1ff77b4c8b2ddd26bae65bf51a2e67ce07d312f0c3e8ad8`
+- 범위: 신규 독립 모듈·기능 확대 없음, hold 6건(`dc286192`·`16aaaf94`·`b55a8c9c`·`f0607c9d`·`0ce52480`·`32f46e3d`) release 없음, MV 제작 파일 수정 0건.
+
+## 1. p94 결과 대조 및 검수 결함 수정
+
+- p94(`afc92da`, p65 자동편집 레시피·호출 계약): `desktop/src/{autoedit_host.rs,server.rs,lib.rs}`, `src/modules/p65-batch-command-contract.mjs`, `tests/p65-autoedit-recipe.test.mjs`, 계약 문서·합성 실증 15/15 PASS 확인. 차단 결함 종료는 아니었으나 분리 검수에서 아래 결함을 확인해 범위 내 수정·회귀 추가했다.
+  1. `evidence/p65-autoedit-contract/verify.mjs`가 저장소의 오래된 `desktop/target/debug/montacut_desktop`을 우선 선택해 최신 main에서 `POST /api/autoedit/recipe` 404로 재현 실패 → env → 실제 cargo target(`.cargo/config.toml`) → 저장소 target 순으로 수정, 20/20 PASS.
+  2. 공통 레이아웃 JS/Rust 계약 불일치: Rust가 부분 `area`/`crop` 필드를 기본값으로 수용하고 비객체 `layers[].params`를 통과시키며 빈 `recipeId`/`sound.role`/`render.preset`을 기본값으로 덮고, 레이아웃 오류 path가 JS `$.batch.*`와 Rust `$.rules.layout.*`로 달랐다 → JS `normalizeP65Layout()`이 기존 p65 정규화 함수를 재사용하되 recipe 경로(`$.rules.layout.*`)를 전달하도록 수정, Rust `validate_layout`/필드 검증을 동일 규칙·코드·path로 정렬.
+  3. 타입 오류 코드 불일치: `rules.soundAlign`/`render.enabled` 비불리언이 Rust에서 `AUTO_EDIT_PAYLOAD_INVALID`로 뭉개짐 → `AUTO_EDIT_RULES_INVALID`/`AUTO_EDIT_RENDER_INVALID`와 해당 path로 정렬(JS `render.enabled`도 불리언 강제).
+- 회귀 테스트: `tests/p65-autoedit-recipe.test.mjs`에 경로·타입·빈 값·부분 레이아웃 단언 추가, `desktop/src/autoedit_host.rs`에 Rust 테스트 2건 추가(총 4건). `verify.mjs`에 JS/Rust 오류 parity 5건 추가(15 → 20 checks).
+
+## 2. 완주 회귀 (`evidence/p65-review-regression/verification.json`, 18/18 PASS)
+
+- 재현: `node evidence/p65-review-regression/walkthrough.mjs` (합성 320×180 24fps 픽스처, MV 원본 무수정, 실행 전 fixture를 run으로 복사)
+- 가져오기: Finder 드롭 대리 아님 — MediaBin 실제 `가져오기` 파일 input(`[data-testid="media-import-input"]`) change 이벤트로 `drop-single.mp4` 가져와 자산 1개·rev +1·DOM 카드 생성 확인(`importAddsAssetAndRev`).
+- 재생: 디태치 오디오 플레이어 실제 재생 `running=true`, `pcm_rms>0.001`(`playbackWorks`).
+- 편집: UI 분할 30f, 오디오 분리·연결·중복 재생 0, undo/redo 원자성, 멀티마우스 효과 적용, 화면비 9:16 전환(`cutSplitsAtPlayhead`·`detachCreatesLinkedAudioAndKeepsSinglePlayback`·`detachUndoRedoAtomic`·`multiMouseDisplayAndEdit`·`aspectPopupDisplayAndEdit`).
+- 사운드 정렬: UI 컨텍스트 메뉴→모달→적용, `clp_align_probe` 60→48f(기대 48f, **오차 0f**), 출력 WAV 대 마스터 3구간 상관 `corr=1`, **최대 lag 0f**(`soundAlignWithinOneFrame`·`soundAlignOutputSyncWithinOneFrame`).
+- JSON 저장·재개 2/2: 저장 스냅샷과 재개 1차·2차의 rev/stateHash/playhead/tracks/clips/markers/sequence/assets, 프리뷰 RGB diff 0, 재렌더 MP4 SHA 동일, 수동 마커 42f 유지(`savePersistsState`·`jsonSaveResumeCycle1`·`jsonSaveCycle2Snapshot`·`jsonSaveResumeCycle2`). 프로젝트 JSON 파일 열기 왕복도 일치(`jsonProjectFileOpenRestores`).
+- MP4 출력·외부 재생: UI 출력 모달→`run-local-render` 결과 H.264 180×320 24fps 180프레임 7.500s + AAC 48kHz 2ch, `ffmpeg -f null` 디코드·`afplay`·`ffplay`(audio/video) 모두 status 0, `evidence/p65-review-regression/output/astra56_final.mp4` 사본 SHA-256 `03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e`(`finalMp4ExportAndExternalPlayer`).
+
+## 3. 변경 파일
+
+- `src/modules/p65-batch-command-contract.mjs`, `tests/p65-autoedit-recipe.test.mjs`
+- `desktop/src/autoedit_host.rs`
+- `docs/P65-AUTOEDIT-CONTRACT.md`
+- `evidence/p65-autoedit-contract/verify.mjs`, `evidence/p65-autoedit-contract/verify.json`
+- `evidence/p65-review-regression/*` (walkthrough 스크립트·fixture·스크린샷 26장·verification.json·final MP4·로그)
+- `REPORT.md`
+- dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존, MV 제작 파일 변경 0건.
+
+## 4. 테스트·게이트
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 | `evidence/p65-review-regression/check.log` |
+| `npm test` | vitest 27 files / 176 passed, node **6,948 passed / 0 failed** | `evidence/p65-review-regression/npm-test.log` |
+| `npm run test:scripts` | **6,783 passed / 0 failed** | `evidence/p65-review-regression/test-scripts.log` |
+| desktop cargo `--locked --offline` | **123 passed / 0 failed** (lib 92 + integration 31, autoedit_host 4) | `evidence/p65-review-regression/desktop-tests.log` |
+| engine core/media lib | **33 passed / 0 failed** (core 3 + media 30) | `evidence/p65-review-regression/engine-tests.log` |
+| p65 자동편집 연결 실증 | **20/20 PASS** | `evidence/p65-autoedit-contract/verify.json` |
+| 완주 회귀 | **18/18 PASS** | `evidence/p65-review-regression/verification.json` |
+| 민감정보 스캔 | 변경 소스/문서/테스트/실증 JSON·스크립트 0 hits | `evidence/p65-review-regression/sensitive-scan.txt` |
+| 작성자 | `pixelwide` | 커밋 이력 |
+
+---
+
 # 몬타컷 아스트라59 p65 자동편집 레시피·호출 계약 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

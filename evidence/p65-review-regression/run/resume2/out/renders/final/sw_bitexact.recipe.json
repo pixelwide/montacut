@@ -1,0 +1,126 @@
+{
+  "project_id": "proj_astra51_integration",
+  "confirmed_rev": 31,
+  "assets": [
+    {
+      "asset_id": "ast_blue",
+      "content_sha256": "a8d3dfaad2a5e8c5a6fabe882eafd9e7ca35bba0264955a9c49e8f15824000bd"
+    },
+    {
+      "asset_id": "ast_master",
+      "content_sha256": "916663e53afbe3d707b1154555a11f12b47d5fe3c974bc6ac5c8f5b005e51d93"
+    },
+    {
+      "asset_id": "ast_red",
+      "content_sha256": "4da77a1f8a055092ebbd5934be05cc00a2c4213a01c8f43147d4b6e0e36b88da"
+    }
+  ],
+  "fonts": [],
+  "boundaries": [
+    {
+      "track_id": "trk_a_master",
+      "clip_id": "clp_master",
+      "tl_start_frame": 0,
+      "tl_end_frame": 150,
+      "src_start_unit": 0,
+      "tl_start_sample": 0,
+      "tl_end_sample": 300000
+    },
+    {
+      "track_id": "trk_v1",
+      "clip_id": "clp_red",
+      "tl_start_frame": 0,
+      "tl_end_frame": 30,
+      "src_start_unit": 0,
+      "tl_start_sample": 0,
+      "tl_end_sample": 60000
+    },
+    {
+      "track_id": "trk_v2",
+      "clip_id": "clp_blue",
+      "tl_start_frame": 0,
+      "tl_end_frame": 150,
+      "src_start_unit": 0,
+      "tl_start_sample": 0,
+      "tl_end_sample": 300000
+    },
+    {
+      "track_id": "trk_audio_detach_1",
+      "clip_id": "clp_audio_clp_spl_r_my22j89i",
+      "tl_start_frame": 30,
+      "tl_end_frame": 150,
+      "src_start_unit": 30,
+      "tl_start_sample": 60000,
+      "tl_end_sample": 300000
+    },
+    {
+      "track_id": "trk_v1",
+      "clip_id": "clp_spl_r_my22j89i",
+      "tl_start_frame": 30,
+      "tl_end_frame": 150,
+      "src_start_unit": 30,
+      "tl_start_sample": 60000,
+      "tl_end_sample": 300000
+    }
+  ],
+  "effect_order": [
+    "vfr_cfr_sync",
+    "scale_pad_letterbox",
+    "setparams_bt709",
+    "concat",
+    "audio_mix"
+  ],
+  "color_transform": "bt709_tv_yuv420p",
+  "mix_graph": [
+    {
+      "node_id": "mix_trk_a_align_probe",
+      "track_id": "trk_a_align_probe",
+      "gain_milli_db": 0,
+      "export_enabled": false
+    },
+    {
+      "node_id": "mix_trk_a_master",
+      "track_id": "trk_a_master",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    },
+    {
+      "node_id": "mix_trk_audio_detach_1",
+      "track_id": "trk_audio_detach_1",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    },
+    {
+      "node_id": "mix_trk_v1",
+      "track_id": "trk_v1",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    },
+    {
+      "node_id": "mix_trk_v2",
+      "track_id": "trk_v2",
+      "gain_milli_db": 0,
+      "export_enabled": true
+    }
+  ],
+  "tool_versions": [
+    {
+      "tool": "montacut-ir",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "montacut-media",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "ffmpeg",
+      "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    {
+      "tool": "ffprobe",
+      "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+    }
+  ],
+  "blind_normalization": null,
+  "recipe_hash": "sha256:fbd0dd8336ed8f6b04a6b03ecf4f5350e2d301413ddbd2752139e8cdf4349b41"
+}

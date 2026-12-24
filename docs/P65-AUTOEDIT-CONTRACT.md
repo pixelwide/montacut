@@ -111,6 +111,7 @@
   - MCP HTTP 브리지 호출도 동일 배치(75f/180f, moved=2) 확인.
   - 잘못된 레시피(`clips:[]`) → HTTP 400 `AUTO_EDIT_CLIP_INVALID` `$.clips` JSON 오류.
 - MV 제작 파일 수정 0건(합성 소재만 생성).
+- 분리 검수(2026-12-25): JS `normalizeP65Layout()`과 Rust `validate_layout`의 필수 필드·오류 코드·path(`$.rules.layout.*`) 일치, 빈 `recipeId`/`sound.role`/`render.preset` 거부, 타입 오류의 섹션별 코드(`AUTO_EDIT_RULES/RENDER_INVALID`) 일치 회귀 추가. `node evidence/p65-autoedit-contract/verify.mjs` **20/20 PASS**(오류 parity 5건 포함), 최신 main 완주 회귀 `evidence/p65-review-regression/verification.json` **18/18 PASS**.
 
 ## 6. 124초 MV 첫 인수검사 조건 (문서화)
 

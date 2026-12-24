@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-24T21:05:06.989Z",
+  "generatedAt": "2026-12-24T21:13:02.744Z",
   "binary": "/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-cargo-target/debug/montacut_desktop",
-  "binarySha256": "1f10fde4eb0ca70f0a272be0fa11e8a24332d6f4da1bfe953d3d41d786e7e85f",
+  "binarySha256": "08f4eff9a388ef95c1ff77b4c8b2ddd26bae65bf51a2e67ce07d312f0c3e8ad8",
   "recipe": {
     "kind": "montacut.auto-edit",
     "recipeId": "autoedit_synth_1",
@@ -230,10 +230,70 @@
           "path": "$.clips"
         }
       }
+    },
+    "error_parity_layout_area_partial": {
+      "pass": true,
+      "detail": {
+        "status": 400,
+        "body": {
+          "code": "P65_AREA_INVALID",
+          "message": "finite number required",
+          "ok": false,
+          "path": "$.rules.layout.area.x"
+        }
+      }
+    },
+    "error_parity_layout_crop_partial": {
+      "pass": true,
+      "detail": {
+        "status": 400,
+        "body": {
+          "code": "P65_CROP_INVALID",
+          "message": "finite number required",
+          "ok": false,
+          "path": "$.rules.layout.crop.right"
+        }
+      }
+    },
+    "error_parity_layout_layer_params": {
+      "pass": true,
+      "detail": {
+        "status": 400,
+        "body": {
+          "code": "P65_LAYER_INVALID",
+          "message": "params must be an object",
+          "ok": false,
+          "path": "$.rules.layout.layers[0].params"
+        }
+      }
+    },
+    "error_parity_rules_sound_align_type": {
+      "pass": true,
+      "detail": {
+        "status": 400,
+        "body": {
+          "code": "AUTO_EDIT_RULES_INVALID",
+          "message": "soundAlign must be boolean",
+          "ok": false,
+          "path": "$.rules.soundAlign"
+        }
+      }
+    },
+    "error_parity_render_enabled_type": {
+      "pass": true,
+      "detail": {
+        "status": 400,
+        "body": {
+          "code": "AUTO_EDIT_RENDER_INVALID",
+          "message": "enabled must be boolean",
+          "ok": false,
+          "path": "$.render.enabled"
+        }
+      }
     }
   },
   "evidence": {
-    "elapsedMs": 985,
+    "elapsedMs": 1089,
     "applied": [
       "insert_sound:clp_auto_sound",
       "insert_clip:clp_a",
@@ -283,7 +343,7 @@
       "run_a_mp4": "~/montacut-publish/evidence/p65-autoedit-contract/run/out/renders/sw_bitexact_a.mp4",
       "mp4_sha256": "aac9439eb2f8ba6c73e1a70481a2b39c4ac9b076fd18434c0d0c5d250bae06ae",
       "nb_frames": null,
-      "elapsed_ms": 664
+      "elapsed_ms": 749
     },
     "recipeEcho": {
       "clips": [
@@ -411,9 +471,56 @@
         "ok": false,
         "path": "$.clips"
       }
+    },
+    "errorParity": {
+      "layout_area_partial": {
+        "status": 400,
+        "body": {
+          "code": "P65_AREA_INVALID",
+          "message": "finite number required",
+          "ok": false,
+          "path": "$.rules.layout.area.x"
+        }
+      },
+      "layout_crop_partial": {
+        "status": 400,
+        "body": {
+          "code": "P65_CROP_INVALID",
+          "message": "finite number required",
+          "ok": false,
+          "path": "$.rules.layout.crop.right"
+        }
+      },
+      "layout_layer_params": {
+        "status": 400,
+        "body": {
+          "code": "P65_LAYER_INVALID",
+          "message": "params must be an object",
+          "ok": false,
+          "path": "$.rules.layout.layers[0].params"
+        }
+      },
+      "rules_sound_align_type": {
+        "status": 400,
+        "body": {
+          "code": "AUTO_EDIT_RULES_INVALID",
+          "message": "soundAlign must be boolean",
+          "ok": false,
+          "path": "$.rules.soundAlign"
+        }
+      },
+      "render_enabled_type": {
+        "status": 400,
+        "body": {
+          "code": "AUTO_EDIT_RENDER_INVALID",
+          "message": "enabled must be boolean",
+          "ok": false,
+          "path": "$.render.enabled"
+        }
+      }
     }
   },
   "ok": true,
-  "passed": 15,
-  "total": 15
+  "passed": 20,
+  "total": 20
 }

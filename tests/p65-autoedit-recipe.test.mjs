@@ -74,10 +74,29 @@ test('auto-edit recipe: 클립 목록·사운드·배치 규칙 정규화와 공
     [() => normalizeAutoEditRecipe(recipe({ rules: { startFrame: -1 } })), AUTO_EDIT_ERROR_CODES.RULES_INVALID],
     [() => normalizeAutoEditRecipe(recipe({ rules: { layout: { area: { unit: 'normalized', x: 0.8, y: 0, w: 0.5, h: 0.2 } } } })), P65_ERROR_CODES.AREA_INVALID],
     [() => normalizeAutoEditRecipe(recipe({ render: { enabled: true, preset: '' } })), AUTO_EDIT_ERROR_CODES.RENDER_INVALID],
+    [() => normalizeAutoEditRecipe(recipe({ render: { enabled: 'yes' } })), AUTO_EDIT_ERROR_CODES.RENDER_INVALID],
+    [() => normalizeAutoEditRecipe(recipe({ sound: { assetId: 'm', role: ' ' } })), AUTO_EDIT_ERROR_CODES.SOUND_INVALID],
+    [() => normalizeAutoEditRecipe(recipe({ recipeId: ' ' })), AUTO_EDIT_ERROR_CODES.PAYLOAD_INVALID],
+    [() => normalizeAutoEditRecipe(recipe({ rules: { soundAlign: 'yes' } })), AUTO_EDIT_ERROR_CODES.RULES_INVALID],
+    [() => normalizeAutoEditRecipe(recipe({ rules: { layout: { area: { w: 1, h: 1 } } } })), P65_ERROR_CODES.AREA_INVALID],
+    [() => normalizeAutoEditRecipe(recipe({ rules: { layout: { crop: { top: 0.1 } } } })), P65_ERROR_CODES.CROP_INVALID],
+    [() => normalizeAutoEditRecipe(recipe({ rules: { layout: { layers: [{ id: 'video', type: 'video', order: 0, params: 3 }] } } })), P65_ERROR_CODES.LAYER_INVALID],
   ];
   for (const [fn, code] of bad) {
     assert.throws(fn, (e) => e.code === code);
   }
+  assert.throws(
+    () => normalizeAutoEditRecipe(recipe({ rules: { layout: { crop: { top: 0.1 } } } })),
+    (e) => e.code === P65_ERROR_CODES.CROP_INVALID && e.path === '$.rules.layout.crop.right',
+  );
+  assert.throws(
+    () => normalizeAutoEditRecipe(recipe({ rules: { layout: { layers: [{ id: 'video', type: 'video', order: 0, params: 3 }] } } })),
+    (e) => e.code === P65_ERROR_CODES.LAYER_INVALID && e.path === '$.rules.layout.layers[0].params',
+  );
+  assert.throws(
+    () => normalizeAutoEditRecipe(recipe({ rules: { layout: { area: { w: 1, h: 1 } } } })),
+    (e) => e.code === P65_ERROR_CODES.AREA_INVALID && e.path === '$.rules.layout.area.x',
+  );
 });
 
 test('auto-edit API/MCP/레시피 공통 호출 봉투와 결과·오류 계약', async () => {

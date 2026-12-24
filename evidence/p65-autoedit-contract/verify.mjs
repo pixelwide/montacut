@@ -15,8 +15,8 @@ const OUT = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(OUT, '..', '..');
 const BIN_CANDIDATES = [
   process.env.MONTACUT_BIN,
-  path.resolve(ROOT, 'desktop', 'target', 'debug', 'montacut_desktop'),
   '/Volumes/HDD1/AI-Software-Factory/.build-cache/montacut-cargo-target/debug/montacut_desktop',
+  path.resolve(ROOT, 'desktop', 'target', 'debug', 'montacut_desktop'),
 ].filter(Boolean);
 const BIN = BIN_CANDIDATES.find((p) => fs.existsSync(p));
 if (!BIN) throw new Error('montacut_desktop binary not found');
@@ -255,6 +255,26 @@ try {
   }
   report.evidence.errorContract = errJson;
   check('error_contract_json', errJson?.status === 400 && errJson?.body?.ok === false && errJson?.body?.code === 'AUTO_EDIT_CLIP_INVALID' && errJson?.body?.path === '$.clips', errJson);
+
+  // Shared-layout and error-contract parity checks between JS contract and server adapter.
+  const errorCases = [
+    ['layout_area_partial', { ...recipe, rules: { ...recipe.rules, layout: { ...recipe.rules.layout, area: { w: 1, h: 1 } } } }, 'P65_AREA_INVALID', '$.rules.layout.area.x'],
+    ['layout_crop_partial', { ...recipe, rules: { ...recipe.rules, layout: { ...recipe.rules.layout, crop: { top: 0.1 } } } }, 'P65_CROP_INVALID', '$.rules.layout.crop.right'],
+    ['layout_layer_params', { ...recipe, rules: { ...recipe.rules, layout: { ...recipe.rules.layout, layers: [{ id: 'video', type: 'video', order: 0, params: 3 }] } } }, 'P65_LAYER_INVALID', '$.rules.layout.layers[0].params'],
+    ['rules_sound_align_type', { ...recipe, rules: { ...recipe.rules, soundAlign: 'yes' } }, 'AUTO_EDIT_RULES_INVALID', '$.rules.soundAlign'],
+    ['render_enabled_type', { ...recipe, render: { enabled: 'yes' } }, 'AUTO_EDIT_RENDER_INVALID', '$.render.enabled'],
+  ];
+  report.evidence.errorParity = {};
+  for (const [name, body, code, p] of errorCases) {
+    let got = null;
+    try {
+      await api(base, 'POST', '/api/autoedit/recipe', body);
+    } catch (e) {
+      got = { status: e.status, body: e.json };
+    }
+    report.evidence.errorParity[name] = got;
+    check(`error_parity_${name}`, got?.status === 400 && got?.body?.ok === false && got?.body?.code === code && got?.body?.path === p, got);
+  }
 
   report.ok = Object.values(report.checks).every((c) => c.pass);
   report.passed = Object.values(report.checks).filter((c) => c.pass).length;

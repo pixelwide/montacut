@@ -92,13 +92,13 @@ pub struct AutoEditSoundReq {
 #[serde(rename_all = "camelCase")]
 pub struct AutoEditRulesReq {
     #[serde(default)]
-    pub placement: Option<String>,
+    pub placement: Option<Value>,
     #[serde(default, alias = "start_frame")]
-    pub start_frame: Option<i64>,
+    pub start_frame: Option<Value>,
     #[serde(default, alias = "gap_frames")]
-    pub gap_frames: Option<i64>,
+    pub gap_frames: Option<Value>,
     #[serde(default, alias = "sound_align")]
-    pub sound_align: Option<bool>,
+    pub sound_align: Option<Value>,
     #[serde(default)]
     pub layout: Option<AutoEditLayoutReq>,
 }
@@ -118,28 +118,28 @@ pub struct AutoEditLayoutReq {
 #[serde(rename_all = "camelCase")]
 pub struct AutoEditAreaReq {
     #[serde(default)]
-    pub unit: Option<String>,
+    pub unit: Option<Value>,
     #[serde(default)]
-    pub x: f64,
+    pub x: Option<Value>,
     #[serde(default)]
-    pub y: f64,
+    pub y: Option<Value>,
     #[serde(default)]
-    pub w: f64,
+    pub w: Option<Value>,
     #[serde(default)]
-    pub h: f64,
+    pub h: Option<Value>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoEditCropReq {
     #[serde(default)]
-    pub top: f64,
+    pub top: Option<Value>,
     #[serde(default)]
-    pub right: f64,
+    pub right: Option<Value>,
     #[serde(default)]
-    pub bottom: f64,
+    pub bottom: Option<Value>,
     #[serde(default)]
-    pub left: f64,
+    pub left: Option<Value>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -161,11 +161,11 @@ pub struct AutoEditLayerReq {
 #[serde(rename_all = "camelCase")]
 pub struct AutoEditRenderReq {
     #[serde(default)]
-    pub enabled: Option<bool>,
+    pub enabled: Option<Value>,
     #[serde(default)]
-    pub preset: Option<String>,
+    pub preset: Option<Value>,
     #[serde(default, alias = "out_dir")]
-    pub out_dir: Option<String>,
+    pub out_dir: Option<Value>,
     #[serde(default, alias = "export_settings")]
     pub export_settings: Option<Value>,
 }
@@ -270,11 +270,71 @@ fn non_empty(value: Option<&str>) -> Option<String> {
         .map(str::to_string)
 }
 
+fn finite_number(value: Option<&Value>, code: &str, path: &str) -> Result<f64, AutoEditError> {
+    let n = match value {
+        Some(Value::Number(n)) => n.as_f64(),
+        _ => None,
+    };
+    match n {
+        Some(v) if v.is_finite() => Ok(v),
+        _ => Err(AutoEditError::new(
+            code,
+            "finite number required",
+            path,
+        )),
+    }
+}
+
+fn integer_field(
+    value: Option<Value>,
+    code: &str,
+    path: &str,
+    default: i64,
+) -> Result<i64, AutoEditError> {
+    match value {
+        None | Some(Value::Null) => Ok(default),
+        Some(Value::Number(n)) => n.as_i64().ok_or_else(|| {
+            AutoEditError::new(code, "integer required", path)
+        }),
+        Some(_) => Err(AutoEditError::new(code, "integer required", path)),
+    }
+}
+
+fn string_field(
+    value: Option<Value>,
+    code: &str,
+    path: &str,
+    default: Option<&str>,
+) -> Result<Option<String>, AutoEditError> {
+    match value {
+        None | Some(Value::Null) => Ok(default.map(str::to_string)),
+        Some(Value::String(s)) => {
+            let t = s.trim();
+            if t.is_empty() {
+                Err(AutoEditError::new(code, "non-empty string required", path))
+            } else {
+                Ok(Some(t.to_string()))
+            }
+        }
+        Some(_) => Err(AutoEditError::new(code, "non-empty string required", path)),
+    }
+}
+
 fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, AutoEditError> {
     let raw = layout.unwrap_or_default();
     let area = match raw.area {
         Some(a) => {
-            let unit = a.unit.unwrap_or_else(|| "normalized".into());
+            let unit = match a.unit {
+                None | Some(Value::Null) => "normalized".to_string(),
+                Some(Value::String(s)) => s.trim().to_string(),
+                Some(_) => {
+                    return Err(AutoEditError::new(
+                        ERR_AREA,
+                        "unknown unit",
+                        "$.rules.layout.area.unit",
+                    ));
+                }
+            };
             if unit != "normalized" && unit != "pixel" {
                 return Err(AutoEditError::new(
                     ERR_AREA,
@@ -282,14 +342,11 @@ fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, 
                     "$.rules.layout.area.unit",
                 ));
             }
-            if !a.x.is_finite() || !a.y.is_finite() || !a.w.is_finite() || !a.h.is_finite() {
-                return Err(AutoEditError::new(
-                    ERR_AREA,
-                    "area coordinates must be finite",
-                    "$.rules.layout.area",
-                ));
-            }
-            if a.w <= 0.0 || a.h <= 0.0 {
+            let x = finite_number(a.x.as_ref(), ERR_AREA, "$.rules.layout.area.x")?;
+            let y = finite_number(a.y.as_ref(), ERR_AREA, "$.rules.layout.area.y")?;
+            let w = finite_number(a.w.as_ref(), ERR_AREA, "$.rules.layout.area.w")?;
+            let h = finite_number(a.h.as_ref(), ERR_AREA, "$.rules.layout.area.h")?;
+            if w <= 0.0 || h <= 0.0 {
                 return Err(AutoEditError::new(
                     ERR_AREA,
                     "w/h must be > 0",
@@ -297,7 +354,7 @@ fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, 
                 ));
             }
             if unit == "normalized"
-                && (a.x < 0.0 || a.y < 0.0 || a.x + a.w > 1.0 + 1e-9 || a.y + a.h > 1.0 + 1e-9)
+                && (x < 0.0 || y < 0.0 || x + w > 1.0 + 1e-9 || y + h > 1.0 + 1e-9)
             {
                 return Err(AutoEditError::new(
                     ERR_AREA,
@@ -305,20 +362,14 @@ fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, 
                     "$.rules.layout.area",
                 ));
             }
-            if unit == "pixel" && (a.x < 0.0 || a.y < 0.0) {
+            if unit == "pixel" && (x < 0.0 || y < 0.0) {
                 return Err(AutoEditError::new(
                     ERR_AREA,
                     "pixel x/y must be >= 0",
                     "$.rules.layout.area",
                 ));
             }
-            AutoEditArea {
-                unit,
-                x: a.x,
-                y: a.y,
-                w: a.w,
-                h: a.h,
-            }
+            AutoEditArea { unit, x, y, w, h }
         }
         None => AutoEditArea {
             unit: "normalized".into(),
@@ -330,13 +381,17 @@ fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, 
     };
     let crop = match raw.crop {
         Some(c) => {
+            let top = finite_number(c.top.as_ref(), ERR_CROP, "$.rules.layout.crop.top")?;
+            let right = finite_number(c.right.as_ref(), ERR_CROP, "$.rules.layout.crop.right")?;
+            let bottom = finite_number(c.bottom.as_ref(), ERR_CROP, "$.rules.layout.crop.bottom")?;
+            let left = finite_number(c.left.as_ref(), ERR_CROP, "$.rules.layout.crop.left")?;
             for (name, v) in [
-                ("top", c.top),
-                ("right", c.right),
-                ("bottom", c.bottom),
-                ("left", c.left),
+                ("top", top),
+                ("right", right),
+                ("bottom", bottom),
+                ("left", left),
             ] {
-                if !v.is_finite() || !(0.0..=1.0).contains(&v) {
+                if !(0.0..=1.0).contains(&v) {
                     return Err(AutoEditError::new(
                         ERR_CROP,
                         format!("{name} must be within 0..1"),
@@ -344,19 +399,14 @@ fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, 
                     ));
                 }
             }
-            if c.top + c.bottom >= 1.0 || c.left + c.right >= 1.0 {
+            if top + bottom >= 1.0 || left + right >= 1.0 {
                 return Err(AutoEditError::new(
                     ERR_CROP,
                     "crop leaves no visible area",
                     "$.rules.layout.crop",
                 ));
             }
-            AutoEditCrop {
-                top: c.top,
-                right: c.right,
-                bottom: c.bottom,
-                left: c.left,
-            }
+            AutoEditCrop { top, right, bottom, left }
         }
         None => AutoEditCrop {
             top: 0.0,
@@ -398,12 +448,23 @@ fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, 
                 format!("{path}.order"),
             ));
         }
+        let params = match layer.params {
+            Some(v) if v.is_object() => v,
+            Some(_) => {
+                return Err(AutoEditError::new(
+                    ERR_LAYER,
+                    "params must be an object",
+                    format!("{path}.params"),
+                ));
+            }
+            None => Value::Object(Default::default()),
+        };
         layers.push(AutoEditLayer {
             id,
             layer_type,
             order: layer.order,
             enabled: layer.enabled.unwrap_or(true),
-            params: layer.params.unwrap_or_else(|| Value::Object(Default::default())),
+            params,
         });
     }
     layers.sort_by_key(|l| l.order);
@@ -439,7 +500,12 @@ pub fn normalize_auto_edit_recipe(
             "$.kind",
         ));
     }
-    let recipe_id = non_empty(req.recipe_id.as_deref()).unwrap_or_else(|| "autoedit".into());
+    let recipe_id = match req.recipe_id.as_deref() {
+        Some(raw) => non_empty(Some(raw)).ok_or_else(|| {
+            AutoEditError::new(ERR_PAYLOAD, "non-empty string required", "$.recipeId")
+        })?,
+        None => "autoedit".to_string(),
+    };
     if req.clips.is_empty() {
         return Err(AutoEditError::new(
             ERR_CLIP,
@@ -518,15 +584,29 @@ pub fn normalize_auto_edit_recipe(
             "$.sound",
         ));
     }
+    let sound_role = match sound_req.role.as_deref() {
+        Some(raw) => non_empty(Some(raw)).ok_or_else(|| {
+            AutoEditError::new(ERR_SOUND, "role must be non-empty", "$.sound.role")
+        })?,
+        None => "master_audio".to_string(),
+    };
     let sound = AutoEditSound {
         asset_id: sound_asset_id,
         clip_id: sound_clip_id,
-        role: non_empty(sound_req.role.as_deref()).unwrap_or_else(|| "master_audio".into()),
+        role: sound_role,
     };
     let rules_req = req.rules.unwrap_or_default();
-    let placement = rules_req
-        .placement
-        .unwrap_or_else(|| "sequential".into());
+    let placement = match rules_req.placement {
+        None | Some(Value::Null) => "sequential".to_string(),
+        Some(Value::String(s)) => s.trim().to_string(),
+        Some(_) => {
+            return Err(AutoEditError::new(
+                ERR_RULES,
+                "unknown placement",
+                "$.rules.placement",
+            ));
+        }
+    };
     if placement != "sequential" && placement != "source" {
         return Err(AutoEditError::new(
             ERR_RULES,
@@ -534,8 +614,18 @@ pub fn normalize_auto_edit_recipe(
             "$.rules.placement",
         ));
     }
-    let start_frame = rules_req.start_frame.unwrap_or(0);
-    let gap_frames = rules_req.gap_frames.unwrap_or(0);
+    let start_frame = integer_field(
+        rules_req.start_frame,
+        ERR_RULES,
+        "$.rules.startFrame",
+        0,
+    )?;
+    let gap_frames = integer_field(
+        rules_req.gap_frames,
+        ERR_RULES,
+        "$.rules.gapFrames",
+        0,
+    )?;
     if start_frame < 0 {
         return Err(AutoEditError::new(
             ERR_RULES,
@@ -550,22 +640,50 @@ pub fn normalize_auto_edit_recipe(
             "$.rules.gapFrames",
         ));
     }
+    let sound_align = match rules_req.sound_align {
+        None | Some(Value::Null) => true,
+        Some(Value::Bool(b)) => b,
+        Some(_) => {
+            return Err(AutoEditError::new(
+                ERR_RULES,
+                "soundAlign must be boolean",
+                "$.rules.soundAlign",
+            ));
+        }
+    };
     let layout = validate_layout(rules_req.layout)?;
     let rules = AutoEditRules {
         placement,
         start_frame,
         gap_frames,
-        sound_align: rules_req.sound_align.unwrap_or(true),
+        sound_align,
         layout,
     };
     let render_req = req.render.unwrap_or_default();
-    let preset = non_empty(render_req.preset.as_deref()).unwrap_or_else(|| "medium".into());
-    let out_dir = match render_req.out_dir.as_deref() {
-        Some(raw) => Some(non_empty(Some(raw)).ok_or_else(|| {
-            AutoEditError::new(ERR_RENDER, "outDir must be non-empty", "$.render.outDir")
-        })?),
-        None => None,
+    let enabled = match render_req.enabled {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(b)) => b,
+        Some(_) => {
+            return Err(AutoEditError::new(
+                ERR_RENDER,
+                "enabled must be boolean",
+                "$.render.enabled",
+            ));
+        }
     };
+    let preset = string_field(
+        render_req.preset,
+        ERR_RENDER,
+        "$.render.preset",
+        Some("medium"),
+    )?
+    .unwrap_or_else(|| "medium".into());
+    let out_dir = string_field(
+        render_req.out_dir,
+        ERR_RENDER,
+        "$.render.outDir",
+        None,
+    )?;
     if let Some(value) = render_req.export_settings.as_ref()
         && !value.is_object()
     {
@@ -576,7 +694,7 @@ pub fn normalize_auto_edit_recipe(
         ));
     }
     let render = AutoEditRender {
-        enabled: render_req.enabled.unwrap_or(false),
+        enabled,
         preset,
         out_dir,
         export_settings: render_req.export_settings,
@@ -616,6 +734,68 @@ mod tests {
         assert_eq!(out.rules.layout.area.unit, "normalized");
         assert_eq!(out.rules.layout.layers.len(), 1);
         assert!(!out.render.enabled);
+    }
+
+    #[test]
+    fn shared_layout_requires_complete_fields_and_object_params() {
+        let cases = [
+            (
+                json!({ "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m" }, "rules": { "layout": { "area": { "w": 1, "h": 1 } } } }),
+                ERR_AREA,
+                "$.rules.layout.area.x",
+            ),
+            (
+                json!({ "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m" }, "rules": { "layout": { "crop": { "top": 0.1 } } } }),
+                ERR_CROP,
+                "$.rules.layout.crop.right",
+            ),
+            (
+                json!({ "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m" }, "rules": { "layout": { "layers": [{ "id": "video", "type": "video", "order": 0, "params": 3 }] } } }),
+                ERR_LAYER,
+                "$.rules.layout.layers[0].params",
+            ),
+        ];
+        for (value, code, path) in cases {
+            let err = recipe(value).expect_err("must reject");
+            assert_eq!(err.code, code);
+            assert_eq!(err.path, path);
+        }
+    }
+
+    #[test]
+    fn field_error_codes_match_js_contract() {
+        let cases = [
+            (
+                json!({ "recipeId": " ", "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m" } }),
+                ERR_PAYLOAD,
+                "$.recipeId",
+            ),
+            (
+                json!({ "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m", "role": "" } }),
+                ERR_SOUND,
+                "$.sound.role",
+            ),
+            (
+                json!({ "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m" }, "rules": { "soundAlign": "yes" } }),
+                ERR_RULES,
+                "$.rules.soundAlign",
+            ),
+            (
+                json!({ "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m" }, "render": { "enabled": "yes" } }),
+                ERR_RENDER,
+                "$.render.enabled",
+            ),
+            (
+                json!({ "clips": [{ "assetId": "a", "srcRange": { "start": 0, "end": 5 } }], "sound": { "assetId": "m" }, "render": { "preset": "" } }),
+                ERR_RENDER,
+                "$.render.preset",
+            ),
+        ];
+        for (value, code, path) in cases {
+            let err = recipe(value).expect_err("must reject");
+            assert_eq!(err.code, code);
+            assert_eq!(err.path, path);
+        }
     }
 
     #[test]
