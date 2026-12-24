@@ -169,7 +169,7 @@ export function normalizeAspectState(state) {
 export function selectAspect(state, aspectId, { base, keepMode = true, mode } = {}) {
   const cur = normalizeAspectState(state);
   const p = resolveAspectPreset(aspectId);
-  const res = resolutionFor(p.id, isNum(base) && base > 0 ? base : cur.width);
+  const res = resolutionFor(p.id, isNum(base) && base > 0 ? base : Math.max(cur.width, cur.height));
   return Object.freeze({
     ...cur,
     aspect: p.id,

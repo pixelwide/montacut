@@ -253,27 +253,19 @@ function fnv1a(str) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-/** 결정적 캐시 키: PCM 내용(64샘플 블록 요약) + 계약 파라미터. */
+/** 결정적 캐시 키: PCM 전 샘플 해시 + 계약 파라미터. */
 export function analysisCacheKey(samples, options = {}) {
   const sampleRate = options.sampleRate ?? 48000;
   const fftSize = options.fftSize ?? FFT_ANALYSIS_CONTRACT.fftSize;
   const hopSamples = options.hopSamples ?? FFT_ANALYSIS_CONTRACT.hopSamples;
   const channelPolicy = options.channelPolicy ?? FFT_ANALYSIS_CONTRACT.channelPolicy;
   const scale = samples instanceof Int16Array ? 1 / 32768 : 1;
-  const BLOCK = 64;
-  const blocks = Math.max(1, Math.ceil(samples.length / BLOCK));
   let h = 2166136261;
-  let acc = 0;
-  for (let b = 0; b < blocks; b++) {
-    let sum = 0;
-    const from = b * BLOCK;
-    const end = Math.min(samples.length, from + BLOCK);
-    for (let i = from; i < end; i++) sum += samples[i] * scale;
-    acc += sum / Math.max(1, end - from);
-    h ^= Math.round(acc * 1e6) & 0xffffffff;
+  for (let i = 0; i < samples.length; i++) {
+    h ^= Math.round(samples[i] * scale * 1e6) & 0xffffffff;
     h = Math.imul(h, 16777619);
   }
-  const meta = `${sampleRate}|${fftSize}|${hopSamples}|${channelPolicy}|${samples.length}|${blocks}`;
+  const meta = `${sampleRate}|${fftSize}|${hopSamples}|${channelPolicy}|${samples.length}`;
   return `${fnv1a(meta)}-${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
@@ -428,7 +420,7 @@ export function audioQc(analysis, options = {}) {
   const rmsDb = frames.map((f) => f.rmsDb);
   const sorted = [...rmsDb].sort((a, b) => a - b);
   const noiseFloorDb = sorted.length ? sorted[Math.floor(sorted.length * 0.1)] : -120;
-  const peakDb = sorted.length ? sorted[sorted.length - 1] : -120;
+  const peakDb = frames.length ? toDb(Math.max(...frames.map((f) => f.peak)) ** 2) : -120;
   const clippingFrames = frames.filter((f) => f.peak >= clipLevel).map((f) => f.index);
   const lowMedian = median(frames.map((f) => f.lowDb));
   const humDetected = lowMedian > noiseFloorDb + 12;

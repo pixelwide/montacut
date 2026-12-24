@@ -48,10 +48,12 @@ under commercial terms, while contributors keep their own copyright.
   remains available under MIT terms for whoever already has a copy.
 - This change does not revoke rights already granted under MIT, and it does
   not apply retroactively to copies of those versions.
-- From the license transition commit onward, the project as a whole is
-  distributed under AGPL v3. New releases reuse development history that was
-  published under MIT; that earlier history stays MIT, and the resulting work
-  is distributed under AGPL v3.
+- From the license transition commit onward, new contributions are offered
+  under AGPL v3. Development history that was published under MIT stays MIT
+  and is included in new releases under those MIT terms (MIT permits this);
+  the AGPL v3 terms apply to the new contributions and to the combined work
+  only to the extent the respective rights holders have granted them. This
+  document does not relicense any past contribution.
 - MIT is compatible with AGPL v3 for this purpose: code that was published
   under MIT may be included in a project distributed under AGPL v3.
 - Contributors who contributed to the MIT-published versions (history authors

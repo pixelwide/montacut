@@ -36,6 +36,8 @@ export * as mediaPoolUnusedCleanup from './modules/monta-media-pool-unused-clean
 export * as timelineGapFindNav from './modules/monta-timeline-gap-find-nav-ui-prep.mjs';
 export * as projectCanvasResizeReframe from './modules/monta-project-canvas-resize-reframe-ui-prep.mjs';
 export * as aspectRatioIconPopup from './modules/monta-aspect-ratio-icon-popup-ui-prep.mjs';
+export * as timelineMarkers from './lib/editor/timelineMarkers.js';
+export * as fftAnalysis from './modules/fft-analysis.mjs';
 export * as timelineClipDurationBadgeGap from './modules/monta-timeline-clip-duration-badge-gap-ui-prep.mjs';
 export * as playbackDeleteClip from './modules/monta-playback-delete-clip-ui-prep.mjs';
 export * as importLargeFileProgress from './modules/monta-import-large-file-progress-ui-prep.mjs';
