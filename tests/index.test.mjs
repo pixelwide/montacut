@@ -170,6 +170,7 @@ const namespaces = [
   'previewPlaybackSpeed',
   'previewPlaybackSpeedStep',
   'previewSafeAreaGuide',
+  'previewVisualFrame',
   'previewZoomPan',
   'privacyBlurTrack',
   'projectBackupRestore',

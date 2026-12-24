@@ -12,6 +12,10 @@
     buildAspectPopupModel,
     resolveAspectPreset,
   } from '../../modules/monta-aspect-ratio-icon-popup-ui-prep.mjs';
+    describePreviewGap,
+    projectHasPreviewVisualAtFrame,
+    resolvePreviewUrlFrame,
+  } from '../../modules/preview-visual-frame.mjs';
   import type {
     JsonProject,
     PreviewBranchSlot,
@@ -116,38 +120,17 @@
   // During a drag, the draft target frame can be an empty gap in the current
   // (pre-commit) timeline, which would render a black gap frame. Keep showing
   // the actual playhead preview until the target frame has visual content.
-  const previewUrlFrame = $derived.by(() => {
-    if (previewFrame === null) return previewFrameValue;
-    const visualTrackIds = new Set(
-      project.timeline.tracks
-        .filter((t) => t.kind === 'video_primary' || t.kind === 'video_overlay')
-        .map((t) => t.track_id)
-    );
-    const covered = project.timeline.clips.some(
-      (c) =>
-        c.enabled !== false &&
-        visualTrackIds.has(c.track_id) &&
-        c.tl_range.start.num <= previewFrame &&
-        previewFrame < c.tl_range.end.num
-    );
-    return covered ? previewFrame : playheadFrame;
-  });
+  const previewUrlFrame = $derived(
+    resolvePreviewUrlFrame({
+      project,
+      previewFrame: previewFrame ?? null,
+      playheadFrame: previewFrameValue,
+    })
+  );
   let previewRetryAttempt = $state(0);
-  const previewFrameHasVisual = $derived.by(() => {
-    const frame = previewUrlFrame;
-    const visualTrackIds = new Set(
-      project.timeline.tracks
-        .filter((t) => t.kind === 'video_primary' || t.kind === 'video_overlay')
-        .map((t) => t.track_id)
-    );
-    return project.timeline.clips.some(
-      (c) =>
-        c.enabled !== false &&
-        visualTrackIds.has(c.track_id) &&
-        c.tl_range.start.num <= frame &&
-        frame < c.tl_range.end.num
-    );
-  });
+  const previewFrameHasVisual = $derived(
+    projectHasPreviewVisualAtFrame(project, previewUrlFrame)
+  );
   const previewPngUrl = $derived.by(() => {
     const base = buildPreviewPngUrl({
       timelineFrame: previewUrlFrame,
@@ -187,9 +170,12 @@
   $effect(() => {
     const status = previewStatus;
     const detail =
-      status === 'ready' && previewHasFrame && !previewFrameHasVisual
-        ? 'gap'
-        : (previewError ?? undefined);
+      describePreviewGap({
+        status,
+        hasFrame: previewHasFrame,
+        project,
+        frame: previewUrlFrame,
+      }) ?? previewError ?? undefined;
     untrack(() => onPreviewStatus?.(status, detail));
   });
 

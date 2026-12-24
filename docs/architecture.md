@@ -22,3 +22,8 @@ To avoid writing build artifacts or large media caches onto the internal system 
 - All workspace crates carry `license = "UNLICENSED"` and `publish = false`.
 - This repository is local-only and private (`git remote` count = 0). No external publication, distribution, paid tooling, or remote push is authorized without explicit boss approval (`D10`).
 - Existing MV production files, `design-collab/` design documents, and `factory/` manager sources remain strictly unmodified.
+
+## Patch-Split Structure (2026-12-24)
+- Feature decision logic lives in pure ESM modules under `src/modules/` (unit test in `tests/`, contract doc in `docs/modules/`).
+- Core files (`engine/`, `desktop/`, `src/lib/editor/`, `src/components/editor/*.svelte`) keep only a 1-line import plus 1–3 lines of calls; see `docs/PATCH-SPLIT-STRUCTURE.md`.
+- Release re-basing only replays the small core call-site diff; modules, tests and docs carry over unchanged.

@@ -45,8 +45,11 @@ test('B-03: viewer swaps preview frames through a preloaded hidden layer instead
   assert.match(viewer, /onload=\{\(e\) => handlePreviewLayerLoad\(layer\.slot, layer\.url, e\.currentTarget as HTMLImageElement\)\}/);
   assert.match(viewer, /function queuePreviewUrl/);
   assert.match(viewer, /function loadNextPendingPreview/);
-  assert.match(viewer, /const previewUrlFrame = \$derived\.by/);
-  assert.match(viewer, /return covered \? previewFrame : playheadFrame/);
+  // Patch-split: 프레임 커버리지 판정은 modules/preview-visual-frame.mjs 담당,
+  // 호스트는 resolvePreviewUrlFrame 호출만 남긴다.
+  assert.match(viewer, /const previewUrlFrame = \$derived\(\s*resolvePreviewUrlFrame\(\{/);
+  assert.match(viewer, /previewFrame: previewFrame \?\? null/);
+  assert.match(viewer, /playheadFrame: previewFrameValue/);
   assert.match(viewer, /\.embedded-img\.layer-preload\s*\{[\s\S]*?visibility:\s*visible/);
   assert.match(viewer, /\.embedded-img\.layer-active\s*\{[\s\S]*?visibility:\s*visible/);
 });
