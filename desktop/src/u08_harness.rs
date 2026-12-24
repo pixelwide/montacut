@@ -493,6 +493,7 @@ pub fn assemble_htp_chorus_v0_project(assets: Vec<MediaAsset>, project_id: &str)
     }];
 
     Project {
+        marker_layer: Default::default(),
         schema_version: SCHEMA_VERSION.into(),
         project_id: project_id.into(),
         current_rev: 1,

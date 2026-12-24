@@ -786,6 +786,7 @@ pub fn run_u12_r01_htp_full_song(
     }
 
     let v0_full = Project {
+        marker_layer: Default::default(),
         schema_version: SCHEMA_VERSION.into(),
         project_id: "prj_u12_r01_htp_full".into(),
         current_rev: 1,
@@ -1266,6 +1267,7 @@ pub fn run_u12_r01_htp_full_song(
     ));
 
     let ver_proj = Project {
+        marker_layer: Default::default(),
         schema_version: SCHEMA_VERSION.into(),
         project_id: "prj_u12_r01_proxy_ver".into(),
         current_rev: 1,
@@ -1954,6 +1956,7 @@ pub fn run_u12_r02_nakwon_shorts(
     shorts_seq.target_duration = f25(total_frames);
 
     let v0_shorts = Project {
+        marker_layer: Default::default(),
         schema_version: SCHEMA_VERSION.into(),
         project_id: "prj_u12_r02_nakwon_shorts".into(),
         current_rev: 1,

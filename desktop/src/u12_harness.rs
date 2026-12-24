@@ -905,6 +905,7 @@ pub fn build_long_timeline_20m_500cuts_project(
     }
 
     Project {
+        marker_layer: Default::default(),
         schema_version: SCHEMA_VERSION.into(),
         project_id: "prj_u12_20m_500cuts".into(),
         current_rev: 0,
@@ -1729,6 +1730,7 @@ pub fn run_u12_a05_ruleset_portability() -> Result<U12GateStatusEntry, String> {
         },
     ];
     let song_b = Project {
+        marker_layer: Default::default(),
         schema_version: SCHEMA_VERSION.into(),
         project_id: "prj_song_b_transfer".into(),
         current_rev: 0,
