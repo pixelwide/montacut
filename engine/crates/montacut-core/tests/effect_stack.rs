@@ -261,3 +261,88 @@ fn effect_stack_persists_across_save_and_reopen() {
     assert!(report.replayed_tail_entries == 0 || report.active_generation >= 1);
     assert_eq!(clip_effects(&session2, &first), expected);
 }
+
+#[test]
+fn effect_params_fractional_json_error_is_atomic_and_decimal_string_applies() {
+    let project = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
+    let first = project.timeline.clips[0].clip_id.clone();
+    let mut session = Session::new(project);
+    session
+        .execute_manual(ManualCommand::AddClipEffect {
+            clip_id: first.clone(),
+            effect: layer(
+                "fx-color-1",
+                EffectKind::Video,
+                "color",
+                &[
+                    ("brightness", serde_json::json!("0.35")),
+                    ("contrast", serde_json::json!("0.1")),
+                ],
+            ),
+            index: None,
+        })
+        .unwrap();
+
+    let dir = runtime_tmp_dir("atomic-params");
+    let (mut store, _meta) = ProjectStore::init_handle(&dir, &session).expect("init store");
+    store.save_generation(&session).expect("save generation");
+
+    let rev_before = session.project().current_rev;
+    let audit_before = session.project().audit_seq;
+    let hash_before = state_hash(session.project()).unwrap();
+    let params_before = clip_effects(&session, &first)[0].params.clone();
+
+    // Fractional JSON number is not canonical IR; the commit must fail before
+    // mutating state/rev/audit or appending to op_log.
+    let err = store
+        .commit_manual(
+            &mut session,
+            ManualCommand::SetClipEffectParams {
+                clip_id: first.clone(),
+                effect_id: "fx-color-1".into(),
+                params: BTreeMap::from([
+                    ("brightness".to_string(), serde_json::json!(0.42)),
+                    ("contrast".to_string(), serde_json::json!("0.1")),
+                ]),
+            },
+            true,
+        )
+        .unwrap_err();
+    assert!(matches!(err, montacut_core::StoreError::Core(_)));
+    assert_eq!(session.project().current_rev, rev_before);
+    assert_eq!(session.project().audit_seq, audit_before);
+    assert_eq!(state_hash(session.project()).unwrap(), hash_before);
+    assert_eq!(clip_effects(&session, &first)[0].params, params_before);
+    assert_eq!(store.last_log_seq(), 0);
+
+    // The normal UI path (decimal string) still commits and persists.
+    let out = store
+        .commit_manual(
+            &mut session,
+            ManualCommand::SetClipEffectParams {
+                clip_id: first.clone(),
+                effect_id: "fx-color-1".into(),
+                params: BTreeMap::from([
+                    ("brightness".to_string(), serde_json::json!("0.42")),
+                    ("contrast".to_string(), serde_json::json!("0.1")),
+                ]),
+            },
+            true,
+        )
+        .unwrap();
+    assert!(matches!(out, CommandOutcome::Committed { rev, .. } if rev == rev_before + 1));
+    assert_eq!(session.project().current_rev, rev_before + 1);
+    assert_eq!(
+        clip_effects(&session, &first)[0].params.get("brightness"),
+        Some(&serde_json::json!("0.42"))
+    );
+    assert_eq!(store.last_log_seq(), 1);
+
+    drop(store);
+    let (_reopened_store, session2, _report) =
+        ProjectStore::open_store_with_session_init(&dir, |_| {}).expect("reopen store");
+    assert_eq!(
+        clip_effects(&session2, &first)[0].params.get("brightness"),
+        Some(&serde_json::json!("0.42"))
+    );
+}

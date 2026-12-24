@@ -26,6 +26,12 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+fn validate_persisted_entry(entry: &PersistedLogEntry) -> Result<(), StoreError> {
+    let value = to_value(entry).map_err(CoreError::from)?;
+    canonical_text(&value).map_err(CoreError::from)?;
+    Ok(())
+}
+
 pub const STORE_FORMAT_VERSION: &str = "montacut-store/1";
 pub const GENESIS_ENTRY_SHA256: &str = "sha256:genesis";
 
@@ -641,6 +647,14 @@ impl ProjectStore {
         save_snapshot: bool,
     ) -> Result<CommandOutcome, StoreError> {
         let before_audit = session.project().audit_seq;
+        // Validate that the persisted log entry is canonical JSON before mutating
+        // session state/rev. A command carrying a fractional JSON number (for
+        // example SetClipEffectParams params.brightness = 0.42) would otherwise
+        // fail in append_op_log after execute_manual has already bumped rev.
+        validate_persisted_entry(&PersistedLogEntry {
+            audit_seq: before_audit.saturating_add(1),
+            kind: PersistedEntryKind::Manual(cmd.clone()),
+        })?;
         let outcome = session.execute_manual(cmd.clone())?;
         if session.project().audit_seq > before_audit {
             let entry = PersistedLogEntry {
