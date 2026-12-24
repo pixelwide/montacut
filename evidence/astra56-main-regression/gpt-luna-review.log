@@ -1,0 +1,5401 @@
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2a881-93fc-7892-a2a9-e67da6fcc759
+--------
+user
+너는 몬타컷 아스트라56 최신 main 실앱 완주·정렬·JSON 회귀 단위의 독립 검수자 Luna(gpt-6-luna)다. GLM이 아닌 GPT 모델로서 검수한다. evidence/astra56-main-regression/REVIEW-BRIEF.md, verification.json, verify.log, 테스트 로그, desktop/src/render_host.rs diff(git diff)를 직접 읽고 코드는 변경하지 마라. 핵심은 최신 main 실앱 완주 15/15 및 JSON 2/2 복원, 정렬 0f, 최종 MP4 180x320 외부 재생, 기능 회귀(비트·마커·에너지·다중마우스·화면비율), render_host.rs 최소 수정의 타당성과 신규 회귀 0건, 미해결 중요/치명 0건 여부다. 결과는 한국어로 판정(PASS/조건부/보완 필요), 근거 확인, 지적/남은 차단, 미해결 중요 지적 건수, 게이트 통과 가능 여부 순으로 간결히 작성하라.
+hook: SessionStart
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit Completed
+codex
+`superpowers:using-superpowers` 안내를 먼저 확인한 뒤, 지정된 증거 파일과 `render_host.rs` diff를 읽기 전용으로 대조하겠습니다. 코드나 증거는 수정하지 않겠습니다.
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc 'cat /Users/gudossi/.codex/plugins/cache/openai-curated-remote/superpowers/7.1.0/skills/using-superpowers/SKILL.md && rg --files evidence/astra56-main-regression desktop | sort' in /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+ succeeded in 0ms:
+---
+name: using-superpowers
+description: Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response including clarifying questions
+---
+
+<SUBAGENT-STOP>
+If you were dispatched as a subagent to execute a specific task, ignore this skill.
+</SUBAGENT-STOP>
+
+<EXTREMELY-IMPORTANT>
+If you think there is even a 1% chance a skill might apply to what you are doing, you ABSOLUTELY MUST invoke the skill.
+
+IF A SKILL APPLIES TO YOUR TASK, YOU DO NOT HAVE A CHOICE. YOU MUST USE IT.
+
+This is not negotiable. You cannot rationalize your way out of this.
+</EXTREMELY-IMPORTANT>
+
+## The Rule
+
+**Invoke relevant or requested skills BEFORE any response or action** — including clarifying questions, exploring the codebase, or checking files. If it turns out wrong for the situation, you don't have to use it.
+
+**Before entering plan mode:** if you haven't already brainstormed, invoke the brainstorming skill first.
+
+Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it has a checklist, create a todo per item.
+
+## Skill Priority
+
+When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. Brainstorming and systematic-debugging are Superpowers' most common process skills, but the rule holds for any of them.
+
+- "Let's build X" → superpowers:brainstorming first, then implementation skills.
+- "Fix this bug" → superpowers:systematic-debugging first, then domain skills.
+
+## Red Flags
+
+These thoughts mean STOP—you're rationalizing:
+
+| Thought | Reality |
+|---------|---------|
+| "This is just a simple question" | Questions are tasks. Check for skills. |
+| "I need more context first" | Skill check comes BEFORE clarifying questions. |
+| "Let me explore the codebase first" | Skills tell you HOW to explore. Check first. |
+| "I can check git/files quickly" | Files lack conversation context. Check for skills. |
+| "Let me gather information first" | Skills tell you HOW to gather information. |
+| "This doesn't need a formal skill" | If a skill exists, use it. |
+| "I remember this skill" | Skills evolve. Read current version. |
+| "This doesn't count as a task" | Action = task. Check for skills. |
+| "The skill is overkill" | Simple things become complex. Use it. |
+| "I'll just do this one thing first" | Check BEFORE doing anything. |
+| "This feels productive" | Undisciplined action wastes time. Skills prevent this. |
+| "I know what that means" | Knowing the concept ≠ using the skill. Invoke it. |
+
+## Platform Adaptation
+
+If your harness appears here, read its reference file for special instructions:
+
+- Claude Code: `references/claude-code-tools.md`
+- Codex: `references/codex-tools.md`
+- Pi: `references/pi-tools.md`
+- Antigravity: `references/antigravity-tools.md`
+- Hermes Agent: `references/hermes-tools.md`
+- Muse: `references/muse-tools.md`
+
+## User Instructions
+
+User instructions (CLAUDE.md, AGENTS.md, GEMINI.md, etc, direct requests) take precedence over skills, which in turn override default behavior. Only skip skill workflows or instructions when your human partner has explicitly told you to.
+desktop/Cargo.lock
+desktop/Cargo.toml
+desktop/assets/Info.plist
+desktop/assets/Montacut.icns
+desktop/assets/icon-1024.png
+desktop/build.rs
+desktop/src/audio_detach_host.rs
+desktop/src/audio_out.rs
+desktop/src/av_frame.m
+desktop/src/beat_host.rs
+desktop/src/bin/montacut_desktop.rs
+desktop/src/decoder.rs
+desktop/src/lib.rs
+desktop/src/metal_preview.rs
+desktop/src/multi_mouse.rs
+desktop/src/overlay.rs
+desktop/src/platform_drag_drop.rs
+desktop/src/platform_window.rs
+desktop/src/preview_surface.rs
+desktop/src/project_host.rs
+desktop/src/range_host.rs
+desktop/src/render_host.rs
+desktop/src/review_host.rs
+desktop/src/selection_host.rs
+desktop/src/server.rs
+desktop/src/sound_align.rs
+desktop/src/subtitle_raster.rs
+desktop/src/track_host.rs
+desktop/src/u07_harness.rs
+desktop/src/u08_harness.rs
+desktop/src/u10_harness.rs
+desktop/src/u11_harness.rs
+desktop/src/u12_harness.rs
+desktop/src/u12_real_harness.rs
+desktop/tests/audio_detach_host.rs
+desktop/tests/beat_edit_recipe.rs
+desktop/tests/beat_host.rs
+desktop/tests/platform_seam.rs
+desktop/tests/playhead_persistence.rs
+desktop/tests/range_host.rs
+desktop/tests/selection_host.rs
+desktop/tests/track_host.rs
+desktop/tests/u12_integration.rs
+evidence/astra56-main-regression/01-initial.png
+evidence/astra56-main-regression/02-after-import.png
+evidence/astra56-main-regression/03-after-cut.png
+evidence/astra56-main-regression/04-detach-menu.png
+evidence/astra56-main-regression/05-detached.png
+evidence/astra56-main-regression/06-align-modal.png
+evidence/astra56-main-regression/07-after-align.png
+evidence/astra56-main-regression/08-beat-analyze.png
+evidence/astra56-main-regression/09-beat-markers.png
+evidence/astra56-main-regression/10-beat-marker-edited.png
+evidence/astra56-main-regression/11-beat-energy-plan.png
+evidence/astra56-main-regression/12-multi-mouse-settings.png
+evidence/astra56-main-regression/13-multi-mouse-overlay.png
+evidence/astra56-main-regression/14-aspect-popup.png
+evidence/astra56-main-regression/15-aspect-preview-180x320.png
+evidence/astra56-main-regression/16-aspect-editor-9-16.png
+evidence/astra56-main-regression/17-presave1-preview.png
+evidence/astra56-main-regression/18-saved1.png
+evidence/astra56-main-regression/19-resumed1.png
+evidence/astra56-main-regression/20-resumed1-preview.png
+evidence/astra56-main-regression/21-saved2.png
+evidence/astra56-main-regression/22-resumed2.png
+evidence/astra56-main-regression/23-resumed2-preview.png
+evidence/astra56-main-regression/24-export-modal.png
+evidence/astra56-main-regression/25-export-result.png
+evidence/astra56-main-regression/26-json-open-result.png
+evidence/astra56-main-regression/REVIEW-BRIEF.md
+evidence/astra56-main-regression/astra56_final.mp4
+evidence/astra56-main-regression/final-frame-0_5s.png
+evidence/astra56-main-regression/final-frame-2s.png
+evidence/astra56-main-regression/final-frame-4s.png
+evidence/astra56-main-regression/verification.json
+evidence/astra56-main-regression/verify.mjs
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "cat evidence/astra56-main-regression/REVIEW-BRIEF.md && cat evidence/astra56-main-regression/verification.json && if [ -f evidence/astra56-main-regression/verify.log ]; then cat evidence/astra56-main-regression/verify.log; else echo 'MISSING: evidence/astra56-main-regression/verify.log'; fi && git diff -- desktop/src/render_host.rs && git status --short && rg --files evidence/astra56-main-regression | sort" in /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+ succeeded in 8621ms:
+# 몬타컷 아스트라56 최신 main 실앱 완주·정렬·JSON 회귀 검수 브리프
+
+- 검수 모델: GPT (`gpt-6-luna`, `gpt-6-sol`). GLM 미사용. 디자인 주도=Neon.
+- 기준 main / 검사 SHA: `6955acbcda55197da8a382c0c1623e0fc821fc9a` (원격 pixelwide/montacut main 최신, 9b7eb7f 이후 a5c808e8 계열 화면비율·p65 반영분 36ad06b 포함)
+- 제품 수정: `desktop/src/render_host.rs` 1파일. `export_audio_is_master_only` 추가로, 마스터 외 다른 클립(분리 오디오·임베디드 영상 오디오)이 출력 오디오에 섞일 때 `verify_render_pair`의 `master_pcm_max_abs_diff == 0` 오탐 실패를 방지. 마스터 단독 출력일 때는 기존 검사를 그대로 유지.
+- 실앱 증거: `evidence/astra56-main-regression/verification.json` **18/18 PASS** (완주 핵심 17 + JSON 파일 열기 1), `verify.log`, 스크린샷 01~26, 최종 MP4 `astra56_final.mp4` (180×320, H.264/AAC, 24fps, 180f, 7.5s).
+- 핵심 실측: 가져오기 자산 7→8·rev +1, 재생 PCM RMS>0, 30f 분할, 오디오 분리 중복 0, 사운드 정렬 오차 0f·출력 lag 0f, 비트 120 BPM·마커 16개(강박/약박)·마커 편집 수동 저장, 에너지 강도 0% vs 100% 컷 변화, 다중마우스 오버레이 4커서·효과 편집 반영, 화면비율 9:16 180×320 미리보기/출력, JSON 저장/재개 2회 모두 stateHash·rev·트랙·클립·마커·해상도·프리뷰 RGB·재렌더 SHA 일치, JSON 프로젝트 파일 열기 복원.
+- 테스트: npm run check 0 errors, vitest 26 files/169 passed, node tests 6,793 passed, script tests 6,765 passed, desktop cargo 60 passed(--locked, protected hash 포함), engine workspace 다수 통과(장시간 htp_46cuts_readonly 제외; 실패 0).
+- 민감정보 0건, 작성자 pixelwide, 게시본 dirty 2건 보존, 신규 기능 0건.
+
+## 검수 질문
+1. 최신 main 기준 실앱 완주 15/15와 JSON 2/2 복원, 기능 회귀(비트·마커·에너지·다중마우스·화면비율) 증거가 타당한가?
+2. render_host.rs 최소 수정이 마스터 단독 검사를 유지하며 다중 오디오 출력의 오탐 실패만 제거하는가? 신규 회귀는 0건인가?
+3. 미해결 중요/치명 지적이 0건이고 push 게이트를 통과할 수 있는가?
+{
+  "generatedAt": "2026-12-24T14:18:54.746Z",
+  "scope": "astra56 latest main real-app walkthrough: import -> playback -> cut -> detach -> sound align -> beat/marker/energy -> multi-mouse -> aspect -> JSON save/resume x2 -> MP4 export -> external player",
+  "build": {
+    "gitCommit": "6955acbcda55197da8a382c0c1623e0fc821fc9a",
+    "repo": "/Users/gudossi/cb-work/monta-astra56-main-regression/repo",
+    "binary": "/Users/gudossi/cb-work/monta-astra56-main-regression/desktop-target/debug/montacut_desktop",
+    "binarySha256": "79940993c3d4e78d8edef76dd012a86e3b64b9fde23fda3925a75d573ce9c576",
+    "distIndexSha256": "7a850e2debddab7a4e397b836ac9d524ee4b96137ac71c83c06efb39c014b891",
+    "remoteMain": "6955acbcda55197da8a382c0c1623e0fc821fc9a"
+  },
+  "steps": {
+    "initial": {
+      "rev": 0,
+      "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+      "can_undo": false,
+      "can_redo": false,
+      "playhead": 0,
+      "assets": 6,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": []
+    },
+    "import": {
+      "beforeAssets": 6,
+      "afterAssets": 7,
+      "addedAssetIds": [
+        "ast_drop_drop-single"
+      ],
+      "rejected": [],
+      "beforeRev": 0,
+      "afterRev": 1,
+      "domAssetCards": 7,
+      "newCard": {
+        "id": "ast_drop_drop-single",
+        "text": "0:06 ▶ ast_drop_drop-single video other 온라인 프록시 0:06 1920×1080 🔊 오디오",
+        "thumbLoaded": true,
+        "naturalWidth": 320
+      }
+    },
+    "check_importAddsAssetAndRev": {
+      "beforeAssets": 6,
+      "afterAssets": 7,
+      "addedAssetIds": [
+        "ast_drop_drop-single"
+      ],
+      "rejected": [],
+      "beforeRev": 0,
+      "afterRev": 1,
+      "domAssetCards": 7,
+      "newCard": {
+        "id": "ast_drop_drop-single",
+        "text": "0:06 ▶ ast_drop_drop-single video other 온라인 프록시 0:06 1920×1080 🔊 오디오",
+        "thumbLoaded": true,
+        "naturalWidth": 320
+      }
+    },
+    "playback": {
+      "running": true,
+      "backend": "coreaudio_hardware",
+      "using_hardware": true,
+      "pcm_rms": 0.211186,
+      "pcm_peak": 1.302506,
+      "output_rms": 0.187125
+    },
+    "check_playbackWorks": {
+      "running": true,
+      "backend": "coreaudio_hardware",
+      "using_hardware": true,
+      "pcm_rms": 0.211186,
+      "pcm_peak": 1.302506,
+      "output_rms": 0.187125
+    },
+    "cut": {
+      "leftClipId": "clp_red",
+      "rightClipId": "clp_spl_r_my1ndmwb",
+      "left": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 0,
+        "end": 30,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "right": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "rev": 2
+    },
+    "check_cutSplitsAtPlayhead": {
+      "leftClipId": "clp_red",
+      "rightClipId": "clp_spl_r_my1ndmwb",
+      "left": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 0,
+        "end": 30,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "right": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "rev": 2
+    },
+    "render_detach_before": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/detach_before/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/detach_before/sw_bitexact_a.wav",
+      "mp4_sha256": "f55e35057496557dda04e6284c7ea1013dd5f5462c1b480c64caf1a18cae8438",
+      "wav_sha256": "54adc27bbdb5202c0230a2e8beca26f4578e13f73be6c912b2faebc1d8025293",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          255,
+          23,
+          0
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      }
+    },
+    "detached": {
+      "rev": 6,
+      "stateHash": "sha256:66bf813aee1b3f105c27e2313747e933dc809885ca2c12ea59c22c8162e162a9",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_audio_clp_spl_r_my1ndmwb"
+      ]
+    },
+    "render_detach_after": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/detach_after/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/detach_after/sw_bitexact_a.wav",
+      "mp4_sha256": "f55e35057496557dda04e6284c7ea1013dd5f5462c1b480c64caf1a18cae8438",
+      "wav_sha256": "54adc27bbdb5202c0230a2e8beca26f4578e13f73be6c912b2faebc1d8025293",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          255,
+          23,
+          0
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      }
+    },
+    "detach": {
+      "menuItems": [
+        {
+          "testid": "timeline-toggle-enabled-menu-item",
+          "text": "선택 클립 비활성화/활성화",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-detach-audio-menu-item",
+          "text": "오디오 분리 (Alt+A)",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-reattach-audio-menu-item",
+          "text": "오디오 다시 연결 (Alt+Shift+A)",
+          "disabled": true
+        },
+        {
+          "testid": "timeline-sound-align-menu-item",
+          "text": "사운드 위치 정렬",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-replace-menu-item",
+          "text": "선택 클립 교체 (동일길이)",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-duplicate-menu-item",
+          "text": "선택 클립 복제 (Cmd+D)",
+          "disabled": false
+        }
+      ],
+      "before": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "after": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "ratio440": 1,
+      "ratioRms": 1,
+      "detachedClipId": "clp_audio_clp_spl_r_my1ndmwb",
+      "detachedTrackId": "trk_audio_detach_1",
+      "duplicatePlaybackCount": 0
+    },
+    "check_detachCreatesLinkedAudioAndKeepsSinglePlayback": {
+      "menuItems": [
+        {
+          "testid": "timeline-toggle-enabled-menu-item",
+          "text": "선택 클립 비활성화/활성화",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-detach-audio-menu-item",
+          "text": "오디오 분리 (Alt+A)",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-reattach-audio-menu-item",
+          "text": "오디오 다시 연결 (Alt+Shift+A)",
+          "disabled": true
+        },
+        {
+          "testid": "timeline-sound-align-menu-item",
+          "text": "사운드 위치 정렬",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-replace-menu-item",
+          "text": "선택 클립 교체 (동일길이)",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-duplicate-menu-item",
+          "text": "선택 클립 복제 (Cmd+D)",
+          "disabled": false
+        }
+      ],
+      "before": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "after": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "ratio440": 1,
+      "ratioRms": 1,
+      "detachedClipId": "clp_audio_clp_spl_r_my1ndmwb",
+      "detachedTrackId": "trk_audio_detach_1",
+      "duplicatePlaybackCount": 0
+    },
+    "undoDetach": {
+      "rev": 5,
+      "stateHash": "sha256:a4040b5df666dc26dfed19fddccb46f888362f6026a2658466b941e4a51538d1",
+      "can_undo": true,
+      "can_redo": true,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_audio_clp_spl_r_my1ndmwb"
+      ]
+    },
+    "redoDetach": {
+      "rev": 6,
+      "stateHash": "sha256:66bf813aee1b3f105c27e2313747e933dc809885ca2c12ea59c22c8162e162a9",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_audio_clp_spl_r_my1ndmwb"
+      ]
+    },
+    "check_detachUndoRedoAtomic": {
+      "undo": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "redo": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": true,
+        "linked": "clp_audio_clp_spl_r_my1ndmwb",
+        "gain_milli_db": 0,
+        "effects": []
+      }
+    },
+    "aligned": {
+      "rev": 7,
+      "stateHash": "sha256:205bffa6b401e11dc4d3babc6880a7a7bbca0975c9be92c7ddd30af4a8337e8d",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_align_probe"
+      ]
+    },
+    "soundAlign": {
+      "planAssignment": {
+        "clipId": "clp_align_probe",
+        "startSec": 2,
+        "endSec": 5,
+        "startFrame": 48,
+        "endFrame": 120,
+        "score": 0.946868,
+        "trackIndex": 0,
+        "isMainTrack": true
+      },
+      "unplaced": [],
+      "trackCount": null,
+      "probeBefore": {
+        "start": 60,
+        "end": 132
+      },
+      "probeAfter": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 48,
+        "end": 120,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "expectedStartFrame": 48,
+      "errorFrames": 0,
+      "status": "사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개",
+      "outputSync": {
+        "sampleRate": 8000,
+        "windows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "maxLagFrames": 0,
+        "outRms": 0.07707578
+      }
+    },
+    "check_soundAlignWithinOneFrame": {
+      "planAssignment": {
+        "clipId": "clp_align_probe",
+        "startSec": 2,
+        "endSec": 5,
+        "startFrame": 48,
+        "endFrame": 120,
+        "score": 0.946868,
+        "trackIndex": 0,
+        "isMainTrack": true
+      },
+      "unplaced": [],
+      "trackCount": null,
+      "probeBefore": {
+        "start": 60,
+        "end": 132
+      },
+      "probeAfter": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 48,
+        "end": 120,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "expectedStartFrame": 48,
+      "errorFrames": 0,
+      "status": "사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개",
+      "outputSync": {
+        "sampleRate": 8000,
+        "windows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "maxLagFrames": 0,
+        "outRms": 0.07707578
+      }
+    },
+    "undoAlign": {
+      "rev": 6,
+      "stateHash": "sha256:66bf813aee1b3f105c27e2313747e933dc809885ca2c12ea59c22c8162e162a9",
+      "can_undo": true,
+      "can_redo": true,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_align_probe"
+      ]
+    },
+    "redoAlign": {
+      "rev": 7,
+      "stateHash": "sha256:205bffa6b401e11dc4d3babc6880a7a7bbca0975c9be92c7ddd30af4a8337e8d",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_align_probe"
+      ]
+    },
+    "check_alignUndoRedo": {
+      "undo": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 60,
+        "end": 132,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "redo": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 48,
+        "end": 120,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      }
+    },
+    "render_align_only": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/align_only/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/align_only/sw_bitexact_a.wav",
+      "mp4_sha256": "45deb22f1babca285a9d04184b54744da17d3824d9789e694306b3b6a479629f",
+      "wav_sha256": "8d0e392bb5a2c84fb3544e731922dd44d451a528cb5f6e6fa09ffe1ff687bc3c",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          0,
+          0,
+          0
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.07707578,
+        "peak": 0.88267517,
+        "amp440": 0.0007114,
+        "amp880": 0.00040876
+      }
+    },
+    "check_soundAlignOutputSyncWithinOneFrame": {
+      "sampleRate": 8000,
+      "windows": [
+        {
+          "tSec": 2.2,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 1
+        },
+        {
+          "tSec": 3.2,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 1
+        },
+        {
+          "tSec": 3.9,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 1
+        }
+      ],
+      "maxLagFrames": 0,
+      "outRms": 0.07707578
+    },
+    "beatMarkers": {
+      "markerSummary": "16 beats · 강박 4 · 약박 12",
+      "legend": "◆ 강박 ◇ 약박",
+      "markerCount": 16,
+      "downbeatPins": 4,
+      "weakPins": 12,
+      "autoPins": 16,
+      "status": "비트 마커 16개 자동 배치 (교체 0개) · 120.19 BPM · 비트 16개 (강박 4 / 약박 12) · 신뢰도 100% · 162.9ms",
+      "editedBeatId": "beat_auto_000001",
+      "beforeDownbeat": true,
+      "editedBeat": {
+        "is_downbeat": false,
+        "source": "manual",
+        "human_verified": true,
+        "time": 1
+      },
+      "rev": 15
+    },
+    "beatEnergy": {
+      "planZero": {
+        "summary": "컷 2개 · 평균 2.50s (0.50~3.50s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 0%",
+        "status": "컷 계획 2개 · 평균 2.50s (0.50~3.50s) · 에너지 강도 0%"
+      },
+      "planStrong": {
+        "summary": "컷 3개 · 평균 1.88s (0.50~4.00s) 고에너지 짧은 컷 3 · 저에너지 긴 컷 0 · 강도 100%",
+        "status": "컷 계획 3개 · 평균 1.88s (0.50~4.00s) · 에너지 강도 100%"
+      },
+      "apiZero": {
+        "totalCuts": 2,
+        "avg": 2.5,
+        "min": 0.5,
+        "max": 3.5,
+        "reasons": [
+          "beat"
+        ]
+      },
+      "apiStrong": {
+        "totalCuts": 3,
+        "avg": 1.875,
+        "min": 0.5,
+        "max": 4,
+        "highCuts": 3,
+        "lowCuts": 0,
+        "cutFrames": [
+          96,
+          132,
+          168
+        ],
+        "reasons": [
+          "energy_high",
+          "energy_high",
+          "energy_high"
+        ]
+      }
+    },
+    "check_beatMarkersDisplayAndEdit": {
+      "beatAnalyzeUi": {
+        "summary": "120.19 BPM · 신뢰도 100% 비트 16개 · 강박 4 / 약박 12 처리 184.2ms (디코드 67.0ms + 분석 117.1ms)",
+        "status": "120.19 BPM · 비트 16개 (강박 4 / 약박 12) · 신뢰도 100% · 184.2ms",
+        "energyBars": 15,
+        "asset": "ast_beatclick"
+      },
+      "beatMarkersUi": {
+        "markerSummary": "16 beats · 강박 4 · 약박 12",
+        "legend": "◆ 강박 ◇ 약박",
+        "markerCount": 16,
+        "downbeatPins": 4,
+        "weakPins": 12,
+        "autoPins": 16,
+        "status": "비트 마커 16개 자동 배치 (교체 0개) · 120.19 BPM · 비트 16개 (강박 4 / 약박 12) · 신뢰도 100% · 162.9ms"
+      },
+      "edited": {
+        "is_downbeat": false,
+        "source": "manual",
+        "human_verified": true,
+        "time": 1
+      }
+    },
+    "check_energyPlanAdjustsCuts": {
+      "planZero": {
+        "summary": "컷 2개 · 평균 2.50s (0.50~3.50s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 0%",
+        "status": "컷 계획 2개 · 평균 2.50s (0.50~3.50s) · 에너지 강도 0%"
+      },
+      "planStrong": {
+        "summary": "컷 3개 · 평균 1.88s (0.50~4.00s) 고에너지 짧은 컷 3 · 저에너지 긴 컷 0 · 강도 100%",
+        "status": "컷 계획 3개 · 평균 1.88s (0.50~4.00s) · 에너지 강도 100%"
+      },
+      "apiZero": {
+        "totalCuts": 2,
+        "avg": 2.5,
+        "min": 0.5,
+        "max": 3.5,
+        "reasons": [
+          "beat"
+        ]
+      },
+      "apiStrong": {
+        "totalCuts": 3,
+        "avg": 1.875,
+        "min": 0.5,
+        "max": 4,
+        "highCuts": 3,
+        "lowCuts": 0,
+        "cutFrames": [
+          96,
+          132,
+          168
+        ],
+        "reasons": [
+          "energy_high",
+          "energy_high",
+          "energy_high"
+        ]
+      }
+    },
+    "multiMouse": {
+      "settings": {
+        "present": true,
+        "enabled": true,
+        "ai": true,
+        "batch": true,
+        "speed": "1",
+        "cursor_count": "4",
+        "stored": null
+      },
+      "overlay": {
+        "present": true,
+        "cursors": "4",
+        "actions": "4",
+        "category": "batch",
+        "cursor_nodes": 4,
+        "action_nodes": [
+          {
+            "kind": "effect",
+            "clip": "clp_red"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_spl_r_my1ndmwb"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_blue"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_master"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_guide"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_align_probe"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_audio_clp_spl_r_my1ndmwb"
+          }
+        ]
+      },
+      "cleared": true,
+      "revBefore": 16,
+      "revAfter": 17,
+      "effects": {
+        "clp_red": [
+          "video:color"
+        ],
+        "clp_spl_r_my1ndmwb": [
+          "video:color"
+        ],
+        "clp_blue": [
+          "video:color"
+        ],
+        "clp_master": [
+          "video:color"
+        ],
+        "clp_guide": [
+          "video:color"
+        ],
+        "clp_align_probe": [
+          "video:color"
+        ],
+        "clp_audio_clp_spl_r_my1ndmwb": [
+          "video:color"
+        ]
+      }
+    },
+    "check_multiMouseDisplayAndEdit": {
+      "settings": {
+        "present": true,
+        "enabled": true,
+        "ai": true,
+        "batch": true,
+        "speed": "1",
+        "cursor_count": "4",
+        "stored": null
+      },
+      "overlay": {
+        "present": true,
+        "cursors": "4",
+        "actions": "4",
+        "category": "batch",
+        "cursor_nodes": 4,
+        "action_nodes": [
+          {
+            "kind": "effect",
+            "clip": "clp_red"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_spl_r_my1ndmwb"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_blue"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_master"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_guide"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_align_probe"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_audio_clp_spl_r_my1ndmwb"
+          }
+        ]
+      },
+      "cleared": true,
+      "revBefore": 16,
+      "revAfter": 17,
+      "effects": {
+        "clp_red": [
+          "video:color"
+        ],
+        "clp_spl_r_my1ndmwb": [
+          "video:color"
+        ],
+        "clp_blue": [
+          "video:color"
+        ],
+        "clp_master": [
+          "video:color"
+        ],
+        "clp_guide": [
+          "video:color"
+        ],
+        "clp_align_probe": [
+          "video:color"
+        ],
+        "clp_audio_clp_spl_r_my1ndmwb": [
+          "video:color"
+        ]
+      }
+    },
+    "aspect": {
+      "popup": {
+        "items": [
+          {
+            "id": "16:9",
+            "checked": "true",
+            "text": "▭ 16:9 가로"
+          },
+          {
+            "id": "9:16",
+            "checked": "false",
+            "text": "▯ 9:16 쇼츠"
+          },
+          {
+            "id": "1:1",
+            "checked": "false",
+            "text": "□ 1:1 정사각"
+          },
+          {
+            "id": "4:5",
+            "checked": "false",
+            "text": "▯ 4:5 세로 피드"
+          },
+          {
+            "id": "21:9",
+            "checked": "false",
+            "text": "▬ 21:9 시네마틱"
+          },
+          {
+            "id": "2.39:1",
+            "checked": "false",
+            "text": "▬ 2.39:1 아나모픽"
+          }
+        ],
+        "subtitle": "미리보기 320×180",
+        "previewRatio": "320 / 180"
+      },
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "preview": {
+        "file": "15-aspect-preview-180x320.png",
+        "dims": {
+          "width": 180,
+          "height": 320
+        },
+        "rgb": [
+          115,
+          23,
+          6
+        ]
+      },
+      "ui": {
+        "activeSlot": "a",
+        "badge": "180×320 (9:16)",
+        "stageAspect": "9:16",
+        "stageWidth": "180",
+        "stageHeight": "320",
+        "imgNatural": {
+          "w": 180,
+          "h": 320,
+          "frameAspect": "9:16"
+        }
+      }
+    },
+    "check_aspectPopupDisplayAndEdit": {
+      "popup": {
+        "items": [
+          {
+            "id": "16:9",
+            "checked": "true",
+            "text": "▭ 16:9 가로"
+          },
+          {
+            "id": "9:16",
+            "checked": "false",
+            "text": "▯ 9:16 쇼츠"
+          },
+          {
+            "id": "1:1",
+            "checked": "false",
+            "text": "□ 1:1 정사각"
+          },
+          {
+            "id": "4:5",
+            "checked": "false",
+            "text": "▯ 4:5 세로 피드"
+          },
+          {
+            "id": "21:9",
+            "checked": "false",
+            "text": "▬ 21:9 시네마틱"
+          },
+          {
+            "id": "2.39:1",
+            "checked": "false",
+            "text": "▬ 2.39:1 아나모픽"
+          }
+        ],
+        "subtitle": "미리보기 320×180",
+        "previewRatio": "320 / 180"
+      },
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "preview": {
+        "file": "15-aspect-preview-180x320.png",
+        "dims": {
+          "width": 180,
+          "height": 320
+        },
+        "rgb": [
+          115,
+          23,
+          6
+        ]
+      },
+      "ui": {
+        "activeSlot": "a",
+        "badge": "180×320 (9:16)",
+        "stageAspect": "9:16",
+        "stageWidth": "180",
+        "stageHeight": "320",
+        "imgNatural": {
+          "w": 180,
+          "h": 320,
+          "frameAspect": "9:16"
+        }
+      }
+    },
+    "preSave1": {
+      "rev": 30,
+      "stateHash": "sha256:770e86a1356de5f20857835a4ab2a00c73ce7e5ad76020e8d1eac7ac53f62529",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_presave1": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/presave1/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/out/renders/presave1/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "saved1": {
+      "rev": 30,
+      "stateHash": "sha256:770e86a1356de5f20857835a4ab2a00c73ce7e5ad76020e8d1eac7ac53f62529",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "save1": {
+      "saveResp": {
+        "ok": true,
+        "generation": 4,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/store/generations/gen-000004/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/store/generations/gen-000004/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 16,
+      "snapshotAspect": "9:16",
+      "savedRev": 30,
+      "savedStateHash": "sha256:770e86a1356de5f20857835a4ab2a00c73ce7e5ad76020e8d1eac7ac53f62529",
+      "savedPlayhead": 42
+    },
+    "check_savePersistsState": {
+      "saveResp": {
+        "ok": true,
+        "generation": 4,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/store/generations/gen-000004/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/main/store/generations/gen-000004/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 16,
+      "snapshotAspect": "9:16",
+      "savedRev": 30,
+      "savedStateHash": "sha256:770e86a1356de5f20857835a4ab2a00c73ce7e5ad76020e8d1eac7ac53f62529",
+      "savedPlayhead": 42
+    },
+    "resumed1": {
+      "rev": 30,
+      "stateHash": "sha256:770e86a1356de5f20857835a4ab2a00c73ce7e5ad76020e8d1eac7ac53f62529",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_postresume1": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/out/renders/postresume1/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/out/renders/postresume1/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "resume1Compare": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 16,
+      "restoredManualMarker": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "check_jsonSaveResumeCycle1": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 16,
+      "restoredManualMarker": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "preSave2": {
+      "rev": 31,
+      "stateHash": "sha256:7eedeb2b505503546b05288ee63af8e16aea7b2ae8ebe83c5b4c2bb3924d2ba7",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "bm_man_my1nened",
+          "frame": 42,
+          "kind": "choreo_cue",
+          "is_downbeat": null,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_presave2": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/out/renders/presave2/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/out/renders/presave2/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "saved2": {
+      "rev": 31,
+      "stateHash": "sha256:7eedeb2b505503546b05288ee63af8e16aea7b2ae8ebe83c5b4c2bb3924d2ba7",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "bm_man_my1nened",
+          "frame": 42,
+          "kind": "choreo_cue",
+          "is_downbeat": null,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "save2": {
+      "saveResp": {
+        "ok": true,
+        "generation": 6,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/store/generations/gen-000006/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/store/generations/gen-000006/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 17,
+      "snapshotAspect": "9:16",
+      "manualMarkerAdded": true,
+      "manualMarkerAt42": true
+    },
+    "check_jsonSaveCycle2Snapshot": {
+      "saveResp": {
+        "ok": true,
+        "generation": 6,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/store/generations/gen-000006/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume1/store/generations/gen-000006/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 17,
+      "snapshotAspect": "9:16",
+      "manualMarkerAdded": true,
+      "manualMarkerAt42": true
+    },
+    "resumed2": {
+      "rev": 31,
+      "stateHash": "sha256:7eedeb2b505503546b05288ee63af8e16aea7b2ae8ebe83c5b4c2bb3924d2ba7",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my1ndmwb": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my1ndmwb": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my1ndmwb",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "bm_man_my1nened",
+          "frame": 42,
+          "kind": "choreo_cue",
+          "is_downbeat": null,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_postresume2": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume2/out/renders/postresume2/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume2/out/renders/postresume2/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "resume2Compare": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 17,
+      "restoredManualMarkerAt42": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "check_jsonSaveResumeCycle2": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 17,
+      "restoredManualMarkerAt42": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "finalExport": {
+      "path": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+      "exists": true,
+      "exportWallMs": 2676,
+      "exportUi": {
+        "state": "success",
+        "outputPath": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+        "checkRows": [
+          "cut_boundary:pass",
+          "subtitle:pass",
+          "guide_leak:pass",
+          "audio_pcm:unknown",
+          "listening:human"
+        ],
+        "resultText": "출력 완료 LOCAL RENDER VERIFIED mode=sw-bitexact elapsed=2589ms 출력 파일 /Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume2/out/renders/final/sw_bitexact_a.mp4 MP4 · 180×320 · 24fps · 8Mbps · sw_bitexact_a.mp4 재생 폴더 열기 경로 복사 설정 변경 프레임 180 오디오 샘플 360000 PCM 최대차 - A/B 일치 true 리플레이 일치 true 컷 경계 true (max=0f, cuts=2) 출력 자동 검사 요약 PASS 컷 경계 (프리뷰↔출력) 경계 2개 · 최대 오프셋 0f PASS 자막 프로젝트 자막 없음 PASS 가이드 누출 Pre-Render Gate 통과 후 출력 (가이드 트랙 제외) · 금지 톤 검사는 쇼츠 출력에서만 실행 미실행 오디오 PCM (마스터 대조) 마"
+      },
+      "defaults": {
+        "summary": "MP4 · 180×320 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "9:16",
+        "base": "320",
+        "fps": "24",
+        "aspectOptions": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:5",
+          "21:9",
+          "2.39:1"
+        ]
+      },
+      "size": 163859,
+      "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 180,
+        "height": 320,
+        "fps": "24/1",
+        "nb_frames": "180",
+        "duration": "7.500000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "7.500000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "7.500000"
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "ffplayAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "ffplayVideoAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "frames": [
+        {
+          "t": 0.5,
+          "ok": true,
+          "file": "final-frame-0_5s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 2,
+          "ok": true,
+          "file": "final-frame-2s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 4,
+          "ok": true,
+          "file": "final-frame-4s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        }
+      ],
+      "audioPcm": {
+        "samples": 50000,
+        "rms": 0.175142,
+        "peak": 0.858856,
+        "amp440": 0.086754,
+        "amp880": 0.088501
+      },
+      "evidenceCopy": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/output/astra56_final.mp4",
+      "evidenceCopySha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e"
+    },
+    "exportPlay": {
+      "clicked": true,
+      "feedback": "출력 파일을 재생했습니다."
+    },
+    "check_finalMp4ExportAndExternalPlayer": {
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 180,
+        "height": 320,
+        "fps": "24/1",
+        "nb_frames": "180",
+        "duration": "7.500000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "7.500000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "7.500000"
+      },
+      "defaults": {
+        "summary": "MP4 · 180×320 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "9:16",
+        "base": "320",
+        "fps": "24",
+        "aspectOptions": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:5",
+          "21:9",
+          "2.39:1"
+        ]
+      },
+      "frames": [
+        {
+          "t": 0.5,
+          "ok": true,
+          "file": "final-frame-0_5s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 2,
+          "ok": true,
+          "file": "final-frame-2s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 4,
+          "ok": true,
+          "file": "final-frame-4s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        }
+      ],
+      "audioPcm": {
+        "samples": 50000,
+        "rms": 0.175142,
+        "peak": 0.858856,
+        "amp440": 0.086754,
+        "amp880": 0.088501
+      },
+      "decode": true,
+      "afplay": true,
+      "ffplayAudio": true,
+      "ffplayVideoAudio": true
+    },
+    "jsonProjectOpen": {
+      "clipsEqual": true,
+      "tracksEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)3131클립 수77잠금 수00 편집 계속하기"
+    },
+    "check_jsonProjectFileOpenRestores": {
+      "clipsEqual": true,
+      "tracksEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)3131클립 수77잠금 수00 편집 계속하기"
+    },
+    "resume2Log": "[montacut_desktop] Serving editor at http://127.0.0.1:51237/\nMONTACUT_HEADLESS_SERVER_READY http://127.0.0.1:51237/\n"
+  },
+  "checks": {
+    "importAddsAssetAndRev": true,
+    "playbackWorks": true,
+    "cutSplitsAtPlayhead": true,
+    "detachCreatesLinkedAudioAndKeepsSinglePlayback": true,
+    "detachUndoRedoAtomic": true,
+    "soundAlignWithinOneFrame": true,
+    "alignUndoRedo": true,
+    "soundAlignOutputSyncWithinOneFrame": true,
+    "beatMarkersDisplayAndEdit": true,
+    "energyPlanAdjustsCuts": true,
+    "multiMouseDisplayAndEdit": true,
+    "aspectPopupDisplayAndEdit": true,
+    "savePersistsState": true,
+    "jsonSaveResumeCycle1": true,
+    "jsonSaveCycle2Snapshot": true,
+    "jsonSaveResumeCycle2": true,
+    "finalMp4ExportAndExternalPlayer": true,
+    "jsonProjectFileOpenRestores": true
+  },
+  "summary": {
+    "passed": 18,
+    "total": 18,
+    "allPass": true
+  }
+}PASS importAddsAssetAndRev
+PASS playbackWorks
+PASS cutSplitsAtPlayhead
+PASS detachCreatesLinkedAudioAndKeepsSinglePlayback
+PASS detachUndoRedoAtomic
+PASS soundAlignWithinOneFrame
+PASS alignUndoRedo
+PASS soundAlignOutputSyncWithinOneFrame
+PASS beatMarkersDisplayAndEdit
+PASS energyPlanAdjustsCuts
+PASS multiMouseDisplayAndEdit
+PASS aspectPopupDisplayAndEdit
+PASS savePersistsState
+PASS jsonSaveResumeCycle1
+PASS jsonSaveCycle2Snapshot
+PASS jsonSaveResumeCycle2
+PASS finalMp4ExportAndExternalPlayer
+PASS jsonProjectFileOpenRestores
+{
+  "passed": 18,
+  "total": 18,
+  "allPass": true,
+  "checks": {
+    "importAddsAssetAndRev": true,
+    "playbackWorks": true,
+    "cutSplitsAtPlayhead": true,
+    "detachCreatesLinkedAudioAndKeepsSinglePlayback": true,
+    "detachUndoRedoAtomic": true,
+    "soundAlignWithinOneFrame": true,
+    "alignUndoRedo": true,
+    "soundAlignOutputSyncWithinOneFrame": true,
+    "beatMarkersDisplayAndEdit": true,
+    "energyPlanAdjustsCuts": true,
+    "multiMouseDisplayAndEdit": true,
+    "aspectPopupDisplayAndEdit": true,
+    "savePersistsState": true,
+    "jsonSaveResumeCycle1": true,
+    "jsonSaveCycle2Snapshot": true,
+    "jsonSaveResumeCycle2": true,
+    "finalMp4ExportAndExternalPlayer": true,
+    "jsonProjectFileOpenRestores": true
+  },
+  "summary": {
+    "alignErrorFrames": 0,
+    "alignOutputLagFrames": 0,
+    "finalMp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+    "finalMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+    "finalSummary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 180,
+      "height": 320,
+      "fps": "24/1",
+      "nb_frames": "180",
+      "duration": "7.500000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "7.500000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "7.500000"
+    }
+  }
+}
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-M2e0xIgq' (errno=Operation not permitted)
+2026-12-24 23:43:23.842 xcodebuild[49976:98737991]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:24.054 xcodebuild[49976:98737990] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-gQHtuxyB' (errno=Operation not permitted)
+2026-12-24 23:43:24.688 xcodebuild[49980:98738018]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:24.898 xcodebuild[49980:98738017] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+diff --git a/desktop/src/render_host.rs b/desktop/src/render_host.rs
+index 7257f50..4a24ab1 100644
+--- a/desktop/src/render_host.rs
++++ b/desktop/src/render_host.rs
+@@ -243,6 +243,60 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
+     None
+ }
+ 
++/// True when the exported audio mix is exactly the master audio track alone.
++/// `verify_render_pair` compares exported PCM against the raw master asset, so
++/// that strict check is only valid when no other clip contributes export audio
++/// (for example detached audio clips or embedded video audio).
++pub fn export_audio_is_master_only(project: &Project) -> bool {
++    let any_solo = project.timeline.any_solo();
++    let seq = &project.timeline.sequence;
++    let tracks: BTreeMap<&str, &montacut_ir::model::Track> = project
++        .timeline
++        .tracks
++        .iter()
++        .map(|t| (t.track_id.as_str(), t))
++        .collect();
++    let assets: BTreeMap<&str, &montacut_ir::model::MediaAsset> = project
++        .assets
++        .iter()
++        .map(|a| (a.asset_id.as_str(), a))
++        .collect();
++    let mut has_master = false;
++    for clip in &project.timeline.clips {
++        if !clip.enabled {
++            continue;
++        }
++        let Some(track) = tracks.get(clip.track_id.as_str()) else {
++            continue;
++        };
++        if !track.export_enabled || !track.is_output_active(any_solo) || track.kind.is_guide_audio() {
++            continue;
++        }
++        let Some(asset) = assets.get(clip.asset_id.as_str()) else {
++            continue;
++        };
++        if asset.role.is_guide_audio() {
++            continue;
++        }
++        let is_master_clip = track.kind == TrackKind::AudioMaster
++            && asset.media_kind == MediaKind::Audio
++            && asset.role == AssetRole::MasterAudio;
++        if is_master_clip {
++            has_master = true;
++            continue;
++        }
++        let contributes_audio = asset.media_kind == MediaKind::Audio
++            || (asset.media_kind == MediaKind::Video
++                && asset.embedded_audio_present
++                && !clip.audio_link.muted
++                && (is_audio_kind(track.kind) || seq.output_policy.embedded_audio_allowed));
++        if contributes_audio {
++            return false;
++        }
++    }
++    has_master
++}
++
+ /// Streams a canonical 16-bit stereo PCM WAV from interleaved stereo f32 PCM
+ /// without materialising an extra i16 buffer (saves hundreds of MB on long
+ /// timelines while producing byte-identical PCM).
+@@ -2262,7 +2316,11 @@ pub fn execute_local_render(
+             Ok(_) => {
+                 run_b_mp4_path = Some(rb_mp4.clone());
+                 run_b_wav_path = Some(rb_wav.clone());
+-                let master_wav = resolve_master_audio_wav(project, Some(media_root));
++                let master_wav = if export_audio_is_master_only(project) {
++                    resolve_master_audio_wav(project, Some(media_root))
++                } else {
++                    None
++                };
+                 // Export settings may rescale/reframe the output, so verify metadata
+                 // against the effective export plan rather than the raw sequence.
+                 let mut verify_project = project.clone();
+@@ -2472,7 +2530,13 @@ pub fn execute_verify_pair(
+             }
+             Some(p)
+         }
+-        None => resolve_master_audio_wav(project, Some(media_root)),
++        None => {
++            if export_audio_is_master_only(project) {
++                resolve_master_audio_wav(project, Some(media_root))
++            } else {
++                None
++            }
++        }
+     };
+ 
+     let recipe = build_render_recipe(project).map_err(|e| e.to_string())?;
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-1V7l9bUG' (errno=Operation not permitted)
+2026-12-24 23:43:26.803 xcodebuild[50053:98738507]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:27.961 xcodebuild[50053:98738503] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-VfYjbw8X' (errno=Operation not permitted)
+2026-12-24 23:43:29.440 xcodebuild[50237:98739795]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:30.130 xcodebuild[50237:98739787] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+ M desktop/src/render_host.rs
+?? evidence/astra56-main-regression/
+?? scripts/fix-waveform-import/waveform-evidence.json
+evidence/astra56-main-regression/01-initial.png
+evidence/astra56-main-regression/02-after-import.png
+evidence/astra56-main-regression/03-after-cut.png
+evidence/astra56-main-regression/04-detach-menu.png
+evidence/astra56-main-regression/05-detached.png
+evidence/astra56-main-regression/06-align-modal.png
+evidence/astra56-main-regression/07-after-align.png
+evidence/astra56-main-regression/08-beat-analyze.png
+evidence/astra56-main-regression/09-beat-markers.png
+evidence/astra56-main-regression/10-beat-marker-edited.png
+evidence/astra56-main-regression/11-beat-energy-plan.png
+evidence/astra56-main-regression/12-multi-mouse-settings.png
+evidence/astra56-main-regression/13-multi-mouse-overlay.png
+evidence/astra56-main-regression/14-aspect-popup.png
+evidence/astra56-main-regression/15-aspect-preview-180x320.png
+evidence/astra56-main-regression/16-aspect-editor-9-16.png
+evidence/astra56-main-regression/17-presave1-preview.png
+evidence/astra56-main-regression/18-saved1.png
+evidence/astra56-main-regression/19-resumed1.png
+evidence/astra56-main-regression/20-resumed1-preview.png
+evidence/astra56-main-regression/21-saved2.png
+evidence/astra56-main-regression/22-resumed2.png
+evidence/astra56-main-regression/23-resumed2-preview.png
+evidence/astra56-main-regression/24-export-modal.png
+evidence/astra56-main-regression/25-export-result.png
+evidence/astra56-main-regression/26-json-open-result.png
+evidence/astra56-main-regression/REVIEW-BRIEF.md
+evidence/astra56-main-regression/astra56_final.mp4
+evidence/astra56-main-regression/final-frame-0_5s.png
+evidence/astra56-main-regression/final-frame-2s.png
+evidence/astra56-main-regression/final-frame-4s.png
+evidence/astra56-main-regression/verification.json
+evidence/astra56-main-regression/verify.mjs
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "rg -n \"export_audio_is_master_only|master_pcm_max_abs_diff|cargo test|passed|error|FAIL\" desktop/src/render_host.rs desktop/tests evidence/astra56-main-regression/verify.mjs evidence/astra56-main-regression/verification.json | head -100; git diff --stat -- desktop/src/render_host.rs; git diff --check -- desktop/src/render_host.rs; ls -l evidence/astra56-main-regression/verify.log 2>/dev/null || true; rg --files evidence | rg '(test|cargo|npm|vitest|verify).*\\.(log|txt)"'$'"' | head -60" in /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+ succeeded in 4311ms:
+evidence/astra56-main-regression/verification.json:1007:      "errorFrames": 0,
+evidence/astra56-main-regression/verification.json:1067:      "errorFrames": 0,
+evidence/astra56-main-regression/verification.json:4141:    "passed": 18,
+desktop/src/render_host.rs:123:    pub master_pcm_max_abs_diff: Option<i32>,
+desktop/src/render_host.rs:131:    pub error: Option<String>,
+desktop/src/render_host.rs:140:    pub last_error: Option<String>,
+desktop/src/render_host.rs:151:            last_error: None,
+desktop/src/render_host.rs:250:pub fn export_audio_is_master_only(project: &Project) -> bool {
+desktop/src/render_host.rs:1333:            .arg("error")
+desktop/src/render_host.rs:1593:        "error".into(),
+desktop/src/render_host.rs:1956:                        master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:1964:                        error: Some(format!("range export: {err}")),
+desktop/src/render_host.rs:2008:                    master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:2016:                    error: Some(e.to_string()),
+desktop/src/render_host.rs:2050:                    master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:2058:                    error: Some(err),
+desktop/src/render_host.rs:2087:                master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:2095:                error: Some("pre-render gate blocked output".into()),
+desktop/src/render_host.rs:2121:                master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:2129:                error: Some(format!("create_dir_all: {e}")),
+desktop/src/render_host.rs:2157:                    master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:2165:                    error: Some(format!("build_render_recipe: {e}")),
+desktop/src/render_host.rs:2237:                            master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:2245:                            error: Some(format!("export settings: {e}")),
+desktop/src/render_host.rs:2285:                    master_pcm_max_abs_diff: None,
+desktop/src/render_host.rs:2293:                    error: Some(format!("render run A: {e}")),
+desktop/src/render_host.rs:2319:                let master_wav = if export_audio_is_master_only(project) {
+desktop/src/render_host.rs:2352:                        if !rep.passed {
+desktop/src/render_host.rs:2361:                        err_msg = Some(format!("verify_render_pair error: {e}"));
+desktop/src/render_host.rs:2438:        && verify_report.as_ref().is_none_or(|r| r.passed)
+desktop/src/render_host.rs:2467:            master_pcm_max_abs_diff: verify_report
+desktop/src/render_host.rs:2469:                .and_then(|r| r.master_pcm_max_abs_diff),
+desktop/src/render_host.rs:2481:            error: err_msg,
+desktop/src/render_host.rs:2534:            if export_audio_is_master_only(project) {
+desktop/src/render_host.rs:3163:    fn detects_unsupported_fps_mode_errors() {
+evidence/astra56-main-regression/verify.mjs:120:    this.ready = new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej; });
+evidence/astra56-main-regression/verify.mjs:127:      msg.error ? p.reject(new Error(JSON.stringify(msg.error))) : p.resolve(msg.result);
+evidence/astra56-main-regression/verify.mjs:277:  const raw = execFileSync(FFMPEG, ['-v', 'error', '-i', mp4File, '-vf', `select=eq(n\\,${frame})`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', 'pipe:1'], { maxBuffer: 8 * 1024 * 1024 });
+evidence/astra56-main-regression/verify.mjs:284:  const buf = execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-vf', 'scale=1:1', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+evidence/astra56-main-regression/verify.mjs:289:  const buf = execFileSync(FFMPEG, ['-v', 'error', '-i', file, '-t', String(seconds), '-vn', '-ac', '1', '-ar', String(sr), '-f', 's16le', '-'], { timeout: 30000, maxBuffer: 32 * 1024 * 1024 });
+evidence/astra56-main-regression/verify.mjs:372:  if (!resp.ok) throw new Error(`render ${name} failed: ${resp.error || JSON.stringify(resp.diagnostics)}`);
+evidence/astra56-main-regression/verify.mjs:383:  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);
+evidence/astra56-main-regression/verify.mjs:489:    probeBefore: { start: 60, end: 132 }, probeAfter, expectedStartFrame: 48, errorFrames: alignErrorFrames,
+evidence/astra56-main-regression/verify.mjs:885:    const probe = JSON.parse(execFileSync(FFPROBE, ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', outPath], { encoding: 'utf8', timeout: 30000 }));
+evidence/astra56-main-regression/verify.mjs:897:    out.decode = runCmd(FFMPEG, ['-v', 'error', '-i', outPath, '-f', 'null', '-']);
+evidence/astra56-main-regression/verify.mjs:904:      const r = runCmd(FFMPEG, ['-y', '-v', 'error', '-ss', String(t), '-i', outPath, '-frames:v', '1', f], 30000);
+evidence/astra56-main-regression/verify.mjs:948:    const err = await rc2.evalJs(`document.querySelector('[data-testid="project-open-error"]')?.textContent ?? ''`);
+evidence/astra56-main-regression/verify.mjs:949:    if (err) throw new Error('project open error: ' + err);
+evidence/astra56-main-regression/verify.mjs:973:const passed = Object.values(checks).filter(Boolean).length;
+evidence/astra56-main-regression/verify.mjs:975:verification.summary = { passed, total, allPass: passed === total };
+evidence/astra56-main-regression/verify.mjs:978:  passed, total, allPass: passed === total, checks,
+evidence/astra56-main-regression/verify.mjs:980:    alignErrorFrames: verification.steps.soundAlign?.errorFrames,
+evidence/astra56-main-regression/verify.mjs:987:process.exit(passed === total ? 0 : 1);
+desktop/tests/beat_host.rs:77:    let mut errors_ms: Vec<f64> = analysis
+desktop/tests/beat_host.rs:85:    errors_ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
+desktop/tests/beat_host.rs:86:    let median = errors_ms[errors_ms.len() / 2];
+desktop/tests/beat_host.rs:87:    assert!(median <= 25.0, "median error ms={median}");
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-ukC38ynO' (errno=Operation not permitted)
+2026-12-24 23:43:37.261 xcodebuild[50546:98741904]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:37.475 xcodebuild[50546:98741903] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-5ejGuMXN' (errno=Operation not permitted)
+2026-12-24 23:43:38.059 xcodebuild[50550:98741922]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:38.256 xcodebuild[50550:98741921] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+ desktop/src/render_host.rs | 68 ++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 66 insertions(+), 2 deletions(-)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-bT6LEkwC' (errno=Operation not permitted)
+2026-12-24 23:43:39.507 xcodebuild[50566:98741988]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:39.707 xcodebuild[50566:98741987] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-Y3O7zbla' (errno=Operation not permitted)
+2026-12-24 23:43:40.247 xcodebuild[50570:98742015]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-24 23:43:40.444 xcodebuild[50570:98742010] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+-rw-r--r--  1 gudossi  staff  2016 Dec 24 23:40 evidence/astra56-main-regression/verify.log
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "cat evidence/astra56-main-regression/verify.log; rg -n \"pub fn is_output_active|pub struct Clip|audio_link|clip\\.muted|TrackKind::AudioMaster\" crates desktop/src -g '*.rs' | head -100; sed -n '220,330p' desktop/src/render_host.rs; sed -n '1,190p' desktop/src/render_host.rs" in /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+ succeeded in 0ms:
+PASS importAddsAssetAndRev
+PASS playbackWorks
+PASS cutSplitsAtPlayhead
+PASS detachCreatesLinkedAudioAndKeepsSinglePlayback
+PASS detachUndoRedoAtomic
+PASS soundAlignWithinOneFrame
+PASS alignUndoRedo
+PASS soundAlignOutputSyncWithinOneFrame
+PASS beatMarkersDisplayAndEdit
+PASS energyPlanAdjustsCuts
+PASS multiMouseDisplayAndEdit
+PASS aspectPopupDisplayAndEdit
+PASS savePersistsState
+PASS jsonSaveResumeCycle1
+PASS jsonSaveCycle2Snapshot
+PASS jsonSaveResumeCycle2
+PASS finalMp4ExportAndExternalPlayer
+PASS jsonProjectFileOpenRestores
+{
+  "passed": 18,
+  "total": 18,
+  "allPass": true,
+  "checks": {
+    "importAddsAssetAndRev": true,
+    "playbackWorks": true,
+    "cutSplitsAtPlayhead": true,
+    "detachCreatesLinkedAudioAndKeepsSinglePlayback": true,
+    "detachUndoRedoAtomic": true,
+    "soundAlignWithinOneFrame": true,
+    "alignUndoRedo": true,
+    "soundAlignOutputSyncWithinOneFrame": true,
+    "beatMarkersDisplayAndEdit": true,
+    "energyPlanAdjustsCuts": true,
+    "multiMouseDisplayAndEdit": true,
+    "aspectPopupDisplayAndEdit": true,
+    "savePersistsState": true,
+    "jsonSaveResumeCycle1": true,
+    "jsonSaveCycle2Snapshot": true,
+    "jsonSaveResumeCycle2": true,
+    "finalMp4ExportAndExternalPlayer": true,
+    "jsonProjectFileOpenRestores": true
+  },
+  "summary": {
+    "alignErrorFrames": 0,
+    "alignOutputLagFrames": 0,
+    "finalMp4": "/Users/gudossi/cb-work/monta-astra56-main-regression/evidence/astra56/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+    "finalMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+    "finalSummary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 180,
+      "height": 320,
+      "fps": "24/1",
+      "nb_frames": "180",
+      "duration": "7.500000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "7.500000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "7.500000"
+    }
+  }
+}
+rg: crates: No such file or directory (os error 2)
+desktop/src/u07_harness.rs:285:    ovl_trim.audio_link.muted = true;
+desktop/src/u07_harness.rs:299:    ovl_keep.audio_link.muted = true;
+desktop/src/review_host.rs:802:            || c.audio_link.l_cut_offset.num != 0
+desktop/src/u08_harness.rs:210:        audio_link: AudioLink {
+desktop/src/u08_harness.rs:382:            kind: TrackKind::AudioMaster,
+desktop/src/render_host.rs:184:/// Explicitly resolves only the active exported `TrackKind::AudioMaster` WAV referencing `AssetRole::MasterAudio`.
+desktop/src/render_host.rs:193:            t.kind == TrackKind::AudioMaster && t.export_enabled && t.is_output_active(any_solo)
+desktop/src/render_host.rs:281:        let is_master_clip = track.kind == TrackKind::AudioMaster
+desktop/src/render_host.rs:291:                && !clip.audio_link.muted
+desktop/src/render_host.rs:476:        let gain = 10.0f64.powf((clip.audio_link.gain_milli_db as f64) / 20_000.0) as f32;
+desktop/src/render_host.rs:1179:            if clip.audio_link.muted && !is_guide && track.kind != TrackKind::AudioMaster {
+desktop/src/render_host.rs:1191:                return !clip.audio_link.muted;
+desktop/src/render_host.rs:1196:            if clip.audio_link.linked_audio_clip_id.is_some() && clip.audio_link.muted {
+desktop/src/render_host.rs:1199:            !clip.audio_link.muted
+desktop/src/render_host.rs:2620:            audio_link: montacut_ir::model::AudioLink {
+desktop/src/render_host.rs:2715:                        kind: TrackKind::AudioMaster,
+desktop/src/render_host.rs:2858:            audio_link: montacut_ir::model::AudioLink {
+desktop/src/render_host.rs:2914:            audio_link: montacut_ir::model::AudioLink {
+desktop/src/render_host.rs:3012:            c.audio_link.muted = true;
+desktop/src/server.rs:4205:                TrackKind::AudioMaster
+desktop/src/range_host.rs:315:            audio_gain_milli_db: c.audio_link.gain_milli_db,
+desktop/src/range_host.rs:316:            audio_muted: c.audio_link.muted,
+desktop/src/range_host.rs:330:        .map(|t| !matches!(t.kind, TrackKind::AudioMaster | TrackKind::Subtitle))
+desktop/src/range_host.rs:494:                                gain_milli_db: gain.unwrap_or(c.audio_link.gain_milli_db),
+desktop/src/range_host.rs:495:                                muted: muted.unwrap_or(c.audio_link.muted),
+desktop/src/range_host.rs:502:                            .push(format!("volume:{id}={}", gain.unwrap_or(c.audio_link.gain_milli_db)));
+desktop/src/decoder.rs:1138:                && c.audio_link.linked_audio_clip_id.is_some()
+desktop/src/decoder.rs:2130:            audio_link: AudioLink {
+desktop/src/decoder.rs:2585:            audio_link: AudioLink {
+desktop/src/u12_real_harness.rs:270:        audio_link: AudioLink {
+desktop/src/u12_real_harness.rs:677:            kind: TrackKind::AudioMaster,
+desktop/src/u12_real_harness.rs:1299:                    kind: TrackKind::AudioMaster,
+desktop/src/u12_real_harness.rs:1848:        sfx_clip.audio_link.gain_milli_db =
+desktop/src/sound_align.rs:421:            audio_link: AudioLink {
+desktop/src/audio_detach_host.rs:103:        let Some(link) = &clip.audio_link.linked_audio_clip_id else {
+desktop/src/audio_detach_host.rs:125:        } else if clip.audio_link.muted && !other.audio_link.muted {
+desktop/src/audio_detach_host.rs:151:        let Some(link) = &clip.audio_link.linked_audio_clip_id else {
+desktop/src/audio_detach_host.rs:176:        } else if clip.audio_link.muted {
+desktop/src/u12_harness.rs:591:        audio_link: AudioLink {
+desktop/src/u12_harness.rs:744:            kind: TrackKind::AudioMaster,
+desktop/src/u12_harness.rs:834:        audio_link: AudioLink {
+desktop/src/u12_harness.rs:1585:        audio_link: AudioLink {
+desktop/src/u12_harness.rs:1762:                    kind: TrackKind::AudioMaster,
+desktop/src/u12_harness.rs:1797:                    audio_link: AudioLink {
+desktop/src/u10_harness.rs:218:    ovl_b.audio_link.muted = true;
+    if asset_candidates.is_empty() && !had_master_clip {
+        for asset in &project.assets {
+            if asset.media_kind == MediaKind::Audio && asset.role == AssetRole::MasterAudio {
+                asset_candidates.push(asset);
+            }
+        }
+    }
+
+    for asset in asset_candidates {
+        if asset.rel_path.trim().is_empty() {
+            continue;
+        }
+        let direct = PathBuf::from(&asset.rel_path);
+        if direct.is_file() {
+            return Some(direct);
+        }
+        if let Some(root) = media_root {
+            let under_root = root.join(&asset.rel_path);
+            if under_root.is_file() {
+                return Some(under_root);
+            }
+        }
+    }
+    None
+}
+
+/// True when the exported audio mix is exactly the master audio track alone.
+/// `verify_render_pair` compares exported PCM against the raw master asset, so
+/// that strict check is only valid when no other clip contributes export audio
+/// (for example detached audio clips or embedded video audio).
+pub fn export_audio_is_master_only(project: &Project) -> bool {
+    let any_solo = project.timeline.any_solo();
+    let seq = &project.timeline.sequence;
+    let tracks: BTreeMap<&str, &montacut_ir::model::Track> = project
+        .timeline
+        .tracks
+        .iter()
+        .map(|t| (t.track_id.as_str(), t))
+        .collect();
+    let assets: BTreeMap<&str, &montacut_ir::model::MediaAsset> = project
+        .assets
+        .iter()
+        .map(|a| (a.asset_id.as_str(), a))
+        .collect();
+    let mut has_master = false;
+    for clip in &project.timeline.clips {
+        if !clip.enabled {
+            continue;
+        }
+        let Some(track) = tracks.get(clip.track_id.as_str()) else {
+            continue;
+        };
+        if !track.export_enabled || !track.is_output_active(any_solo) || track.kind.is_guide_audio() {
+            continue;
+        }
+        let Some(asset) = assets.get(clip.asset_id.as_str()) else {
+            continue;
+        };
+        if asset.role.is_guide_audio() {
+            continue;
+        }
+        let is_master_clip = track.kind == TrackKind::AudioMaster
+            && asset.media_kind == MediaKind::Audio
+            && asset.role == AssetRole::MasterAudio;
+        if is_master_clip {
+            has_master = true;
+            continue;
+        }
+        let contributes_audio = asset.media_kind == MediaKind::Audio
+            || (asset.media_kind == MediaKind::Video
+                && asset.embedded_audio_present
+                && !clip.audio_link.muted
+                && (is_audio_kind(track.kind) || seq.output_policy.embedded_audio_allowed));
+        if contributes_audio {
+            return false;
+        }
+    }
+    has_master
+}
+
+/// Streams a canonical 16-bit stereo PCM WAV from interleaved stereo f32 PCM
+/// without materialising an extra i16 buffer (saves hundreds of MB on long
+/// timelines while producing byte-identical PCM).
+fn write_stereo_wav_from_f32(
+    path: &Path,
+    samples_stereo: &[f32],
+    sample_rate: u32,
+) -> Result<(), String> {
+    use std::io::{BufWriter, Write};
+    let data_len = u32::try_from(samples_stereo.len().saturating_mul(2))
+        .map_err(|_| "preview mix too long".to_string())?;
+    let f = std::fs::File::create(path).map_err(|e| e.to_string())?;
+    let mut w = BufWriter::with_capacity(64 * 1024, f);
+    w.write_all(b"RIFF").map_err(|e| e.to_string())?;
+    w.write_all(&(36u32 + data_len).to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(b"WAVEfmt ").map_err(|e| e.to_string())?;
+    w.write_all(&16u32.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&1u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&2u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&sample_rate.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&(sample_rate * 4).to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&4u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(&16u16.to_le_bytes()).map_err(|e| e.to_string())?;
+    w.write_all(b"data").map_err(|e| e.to_string())?;
+    w.write_all(&data_len.to_le_bytes()).map_err(|e| e.to_string())?;
+    for &v in samples_stereo {
+        let s = (v.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        w.write_all(&s.to_le_bytes()).map_err(|e| e.to_string())?;
+    }
+    w.flush().map_err(|e| e.to_string())
+}
+//! Desktop local output API helpers, pre-render gate enforcement, dual-mode verification,
+//! and preview-vs-output 0f cut boundary verification for DEV-U08.
+
+use crate::decoder::{CompositorContext, PreviewRenderFlags};
+use montacut_ir::framemap::is_audio_kind;
+use montacut_ir::model::{AssetRole, MediaKind, Project, SequenceKind, TrackKind, TransitionKind};
+use montacut_ir::time::{Fps, RationalTime};
+use montacut_media::MediaError;
+use montacut_media::path_escape::resolve_tool_bin;
+use montacut_media::probe::hash_file_streaming;
+use montacut_media::recipe::{CompareMode, build_render_recipe, check_pre_render_gate};
+use montacut_core::overlap::{
+    collect_overlap_transitions, is_overlap_layer, layer_partner, layer_role, OverlapRole,
+    OverlapTransition,
+};
+use montacut_media::fade::{fade_audio_gain, fade_layer_params};
+use montacut_media::effect_render::{
+    ChromaInput, ColorGradeInput, EffectLayerInput, EffectRecipeInput, ExportSettingsInput,
+    StickerInput, TextOverlayInput, build_effect_render_plan,
+};
+use montacut_media::render::{
+    EncodePreset, RenderOptions, render_project_local, render_project_local_with_effects, replay_recipe_local,
+};
+use montacut_media::verify::{
+    VerifyRenderConfig, VerifyRenderReport, extract_wav_pcm_bytes, verify_render_pair,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Component, Path, PathBuf};
+use std::process::Command;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RenderJobPhase {
+    Idle,
+    Running,
+    Done,
+    Blocked,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PreRenderDiagnosticDto {
+    pub code: String,
+    pub message: String,
+    pub severity: String,
+    pub clip_id: Option<String>,
+    pub asset_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CutSyncComparison {
+    pub boundary_frame: i64,
+    pub prev_mean_abs_rgb_diff: f64,
+    pub next_mean_abs_rgb_diff: f64,
+    pub cross_prev_to_next_diff: f64,
+    pub cross_next_to_prev_diff: f64,
+    pub detected_offset_frames: i64,
+    pub aligned_0f: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PreviewVsOutputReport {
+    pub checked_boundaries: usize,
+    pub max_offset_frames: i64,
+    pub all_zero_frame_aligned: bool,
+    pub boundaries: Vec<CutSyncComparison>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalRenderRequest {
+    pub compare_mode: Option<String>,
+    pub preset: Option<String>,
+    pub out_dir: Option<String>,
+    pub dual_verify: Option<bool>,
+    pub verify_replay: Option<bool>,
+    pub compare_preview: Option<bool>,
+    /// Export settings (format/aspect/resolution/fps/bitrate) for the render.
+    #[serde(default)]
+    pub export_settings: Option<ExportSettingsInput>,
+    /// Per-clip effect recipes; same JSON an AI caller sends to the API.
+    #[serde(default)]
+    pub effect_recipes: Option<Vec<EffectRecipeInput>>,
+    /// Optional timeline range export (half-open [start_frame, end_frame)).
+    #[serde(default)]
+    pub range_start_frame: Option<i64>,
+    #[serde(default)]
+    pub range_end_frame: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VerifyPairRequest {
+    pub run_a_mp4: String,
+    pub run_a_wav: String,
+    pub run_b_mp4: String,
+    pub run_b_wav: String,
+    pub compare_mode: Option<String>,
+    pub master_wav: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LocalRenderResponse {
+    pub ok: bool,
+    pub blocked: bool,
+    pub compare_mode: String,
+    pub preset: String,
+    pub out_dir: String,
+    pub run_a_mp4: String,
+    pub run_a_wav: String,
+    pub run_b_mp4: Option<String>,
+    pub run_b_wav: Option<String>,
+    pub recipe_path: String,
+    pub recipe_hash: String,
+    pub mp4_sha256: String,
+    pub wav_sha256: String,
+    pub mp4_bytes_equal: Option<bool>,
+    pub wav_bytes_equal: Option<bool>,
+    pub decoded_video_framemd5_equal: Option<bool>,
+    pub decoded_audio_pcm_equal: Option<bool>,
+    pub master_pcm_max_abs_diff: Option<i32>,
+    pub nb_frames: Option<i64>,
+    pub wav_sample_count: Option<u64>,
+    pub replay_matches_run_a: Option<bool>,
+    pub preview_vs_output: Option<PreviewVsOutputReport>,
+    pub verify_report: Option<VerifyRenderReport>,
+    pub diagnostics: Vec<PreRenderDiagnosticDto>,
+    pub elapsed_ms: u64,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RenderJobStatusDto {
+    pub phase: RenderJobPhase,
+    pub started_ms: u64,
+    pub elapsed_ms: u64,
+    pub last_out_dir: Option<String>,
+    pub last_error: Option<String>,
+    pub last_response: Option<LocalRenderResponse>,
+}
+
+impl Default for RenderJobStatusDto {
+    fn default() -> Self {
+        Self {
+            phase: RenderJobPhase::Idle,
+            started_ms: 0,
+            elapsed_ms: 0,
+            last_out_dir: None,
+            last_error: None,
+            last_response: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct RenderJobState {
+    pub status: RenderJobStatusDto,
+    pub started_at: Option<Instant>,
+}
+
+impl Default for RenderJobState {
+    fn default() -> Self {
+        Self {
+            status: RenderJobStatusDto::default(),
+            started_at: None,
+        }
+    }
+}
+
+impl RenderJobState {
+    pub fn snapshot(&self) -> RenderJobStatusDto {
+        let mut dto = self.status.clone();
+        if dto.phase == RenderJobPhase::Running
+            && let Some(t0) = self.started_at
+        {
+            dto.elapsed_ms = t0.elapsed().as_millis() as u64;
+        }
+        dto
+    }
+}
+
+/// Explicitly resolves only the active exported `TrackKind::AudioMaster` WAV referencing `AssetRole::MasterAudio`.
+/// Guide tracks (`VocalGuide`, `MrGuide`) are never selected.
+pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) -> Option<PathBuf> {
+    let any_solo = project.timeline.any_solo();
+    let exported_master_tracks: BTreeSet<&str> = project
+        .timeline
+        .tracks
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "sed -n '1140,1220p' desktop/src/render_host.rs; find . -maxdepth 4 -type f \\( -name '*test*.log' -o -name 'cargo*.log' -o -name 'npm*.log' -o -name 'vitest*.log' \\) -print | head -100; rg -n \"fn .*master|resolve_master_audio_wav|verify_render_pair\" desktop/src/render_host.rs | tail -60" in /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+ succeeded in 0ms:
+pub fn resolve_preview_audio_pcm(
+    project: &Project,
+    media_root: Option<&Path>,
+    cache_dir: &Path,
+) -> Option<(u32, Arc<Vec<f32>>)> {
+    let preview_audio_clips = preview_audio_clip_refs(project);
+    if !project_has_preview_guide(project)
+        && !project_has_audio_effects(project)
+        && preview_audio_clips.len() <= 1
+        && let Some(master) = resolve_master_audio_wav(project, media_root)
+        && let Ok((sr, pcm)) = crate::decoder::load_wav_pcm_f32_stereo(&master)
+    {
+        return Some((sr, Arc::new(pcm)));
+    }
+    let (sr, mix_stereo) = build_preview_audio_mix_stereo_f32(project, media_root, cache_dir)?;
+    Some((sr, Arc::new(mix_stereo)))
+}
+
+/// True when a clip contributes audible audio to preview playback. Combined
+/// tracks accept both media kinds; embedded video audio is preview-audible
+/// even when the sequence output policy auto-muted it for export.
+fn clip_produces_preview_audio(
+    project: &Project,
+    track: &montacut_ir::model::Track,
+    clip: &montacut_ir::model::Clip,
+    asset: &montacut_ir::model::MediaAsset,
+) -> bool {
+    if !clip.enabled
+        || !track.is_output_active(project.timeline.any_solo())
+        || track.kind == TrackKind::Subtitle
+    {
+        return false;
+    }
+    if !(track.kind.is_guide_audio() || track.export_enabled) {
+        return false;
+    }
+    let is_guide = track.kind.is_guide_audio() || asset.role.is_guide_audio();
+    match asset.media_kind {
+        MediaKind::Audio => {
+            if clip.audio_link.muted && !is_guide && track.kind != TrackKind::AudioMaster {
+                return false;
+            }
+            true
+        }
+        MediaKind::Video => {
+            if !asset.embedded_audio_present {
+                return false;
+            }
+            // Detached audio clips live on audio tracks and play the source's
+            // embedded audio when unmuted, independent of the MV export policy.
+            if is_audio_kind(track.kind) {
+                return !clip.audio_link.muted;
+            }
+            // A detached video clip keeps its link and must stay silent in
+            // preview even when the MV policy normally makes embedded audio
+            // preview-audible.
+            if clip.audio_link.linked_audio_clip_id.is_some() && clip.audio_link.muted {
+                return false;
+            }
+            !clip.audio_link.muted
+                || !project.timeline.sequence.output_policy.embedded_audio_allowed
+        }
+        _ => false,
+    }
+}
+
+fn sample_position(t: &RationalTime, sr: u32) -> Option<i64> {
+    if let Ok(v) = t.samples_exact(sr) {
+        return Some(v);
+    }
+    let ratio = t.samples(sr).ok()?;
+    let q = ratio.n.div_euclid(ratio.d);
+    let r = ratio.n.rem_euclid(ratio.d);
+    let rounded = if r.saturating_mul(2) >= ratio.d { q + 1 } else { q };
+    i64::try_from(rounded).ok()
+}
+
+struct PreviewPcmCacheEntry {
+    sr: u32,
+    channels: u16,
+    file_len: u64,
+./evidence/astra56-main-regression/desktop-tests.log
+./evidence/astra56-main-regression/vitest.log
+./evidence/astra56-main-regression/full-node-tests.log
+./evidence/astra56-main-regression/engine-tests.log
+./evidence/astra56-main-regression/script-tests.log
+./evidence/p26/p26-desktop-tests.log
+./evidence/p26/p26-node-tests.log
+./evidence/p26/p26-vitest.log
+./evidence/p26/p26-script-tests.log
+./evidence/p26/p26-engine-tests.log
+./evidence/fx-stack/desktop-tests.log
+./evidence/fx-stack/vitest.log
+./evidence/fx-stack/node-tests.log
+./evidence/fx-stack/engine-tests.log
+./evidence/fx-stack/script-tests.log
+./evidence/stability-hardening/desktop-tests.log
+./evidence/stability-hardening/npm-check.log
+./evidence/stability-hardening/vitest.log
+./evidence/stability-hardening/node-tests.log
+./evidence/stability-hardening/engine-tests.log
+./evidence/stability-hardening/script-tests.log
+./evidence/p22/p22-vitest2.log
+./evidence/multi-mouse/desktop-tests.log
+./evidence/multi-mouse/vitest.log
+./evidence/multi-mouse/node-tests.log
+./evidence/multi-mouse/engine-tests.log
+./evidence/multi-mouse/script-tests.log
+./evidence/p30/p30-node-tests.log
+./evidence/p30/p30-script-tests.log
+./evidence/p30/p30-engine-tests.log
+./evidence/p30/p30-desktop-tests.log
+./evidence/p30/p30-vitest.log
+./evidence/clip-fade-handles/desktop-tests.log
+./evidence/clip-fade-handles/vitest.log
+./evidence/clip-fade-handles/node-tests.log
+./evidence/clip-fade-handles/engine-tests.log
+./evidence/clip-fade-handles/script-tests.log
+./evidence/bottom-seek-recheck/desktop-tests.log
+./evidence/bottom-seek-recheck/vitest.log
+./evidence/bottom-seek-recheck/node-tests.log
+./evidence/bottom-seek-recheck/engine-tests.log
+./evidence/bottom-seek-recheck/script-tests.log
+./evidence/audio-fx/desktop-tests.log
+./evidence/audio-fx/vitest.log
+./evidence/audio-fx/node-tests.log
+./evidence/audio-fx/engine-tests.log
+./evidence/audio-fx/script-tests.log
+./evidence/pointer-toggle-neon/desktop-tests.log
+./evidence/pointer-toggle-neon/vitest.log
+./evidence/pointer-toggle-neon/node-tests.log
+./evidence/pointer-toggle-neon/engine-tests.log
+./evidence/pointer-toggle-neon/script-tests.log
+./evidence/timeline-bottom-seek/desktop-tests.log
+./evidence/timeline-bottom-seek/vitest.log
+./evidence/timeline-bottom-seek/node-tests.log
+./evidence/timeline-bottom-seek/engine-tests.log
+./evidence/timeline-bottom-seek/script-tests.log
+./evidence/clip-disable-v/desktop-tests.log
+./evidence/clip-disable-v/npm-check.log
+./evidence/clip-disable-v/vitest.log
+./evidence/clip-disable-v/node-tests.log
+./evidence/clip-disable-v/npm-build.log
+./evidence/clip-disable-v/engine-tests.log
+./evidence/clip-disable-v/script-tests.log
+./evidence/aspect-p65/desktop-tests-rest.log
+./evidence/aspect-p65/rust-sequence-format-test.log
+./evidence/aspect-p65/vitest.log
+./evidence/aspect-p65/new-tests.log
+./evidence/aspect-p65/engine-core-tests.log
+./evidence/aspect-p65/desktop-protected-test.log
+./evidence/aspect-p65/full-node-tests.log
+./evidence/aspect-p65/media-lib-tests.log
+25:    VerifyRenderConfig, VerifyRenderReport, extract_wav_pcm_bytes, verify_render_pair,
+186:pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) -> Option<PathBuf> {
+247:/// `verify_render_pair` compares exported PCM against the raw master asset, so
+250:pub fn export_audio_is_master_only(project: &Project) -> bool {
+557:        && let Some(master) = resolve_master_audio_wav(project, media_root)
+1149:        && let Some(master) = resolve_master_audio_wav(project, media_root)
+2320:                    resolve_master_audio_wav(project, Some(media_root))
+2332:                match verify_render_pair(
+2354:                                "verify_render_pair failed: {:?}",
+2361:                        err_msg = Some(format!("verify_render_pair error: {e}"));
+2535:                resolve_master_audio_wav(project, Some(media_root))
+2543:    verify_render_pair(
+2804:    fn preview_mix_includes_master_normal_and_guide_and_loader_accepts_stereo() {
+3031:    fn resolve_master_audio_ignores_guides_and_picks_master_track() {
+3034:        let resolved = resolve_master_audio_wav(&proj, Some(&media)).expect("master wav");
+3044:        assert!(resolve_master_audio_wav(&proj, Some(&media)).is_none());
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc 'for f in evidence/astra56-main-regression/{desktop-tests.log,vitest.log,full-node-tests.log,script-tests.log,engine-tests.log}; do echo "--- $f"; tail -18 "$f"; done; rg -n "fail|error|ignored|test result|passed|failed|error:" evidence/astra56-main-regression/{desktop-tests.log,vitest.log,full-node-tests.log,script-tests.log,engine-tests.log} | tail -40' in /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+ succeeded in 0ms:
+--- evidence/astra56-main-regression/desktop-tests.log
+
+running 7 tests
+test u12b_real_r03_honest_not_run_when_copies_absent ... ok
+test u12_long_20m_500cuts_and_level2_8row_honesty ... ok
+test u12_ruleset_cross_work_transfer_and_needs_human_pick ... ok
+test u12_offline_store_and_recipe_relocation_portability ... ok
+test u12_shorts_u10_candidate_reaction_and_edit_completeness ... ok
+test u12b_real_r01_r02_r03_mock_approved_copies_e2e ... ok
+test u12_m5_100x_crash_and_0_2_0_migration_smoke ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 48.73s
+
+   Doc-tests montacut_desktop_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- evidence/astra56-main-regression/vitest.log
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+
+
+ Test Files  26 passed (26)
+      Tests  169 passed (169)
+   Start at  23:34:25
+   Duration  3.97s (tests 89%, import 5%, transform 4%, worker 2%)
+
+--- evidence/astra56-main-regression/full-node-tests.log
+✔ planWindowResize: invalid viewport falls back to default size with adjustment entry (0.38175ms)
+✔ planWindowResize: does not mutate frozen layout input (0.092125ms)
+✔ layout serialization: JSON roundtrip and malformed fallback (0.294ms)
+✔ library serialization: roundtrip keeps user presets, active id and id sequencing (0.658625ms)
+✔ library deserialization: drops invalid entries, dedupes names/ids, repairs layouts (0.165125ms)
+✔ workspace serialization: roundtrip of library + layout, fallbacks for malformed input (0.647375ms)
+✔ applyLayoutRecipe: preset string, step array, object recipe and unknown step defense (3.741833ms)
+✔ applyLayoutRecipe: resolves user presets when a library is supplied (0.549417ms)
+✔ applyWorkspaceRecipe: save, switch, rename, delete and layout steps (1.088625ms)
+✔ applyWorkspaceRecipe: invalid steps are skipped without throwing (0.337792ms)
+ℹ tests 6793
+ℹ suites 0
+ℹ pass 6793
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5323.290583
+--- evidence/astra56-main-regression/script-tests.log
+✔ 모든 합성 샘플의 판정이 기대 상태와 일치한다 (1.15825ms)
+✔ 모든 합성 샘플에 기대 사유 코드가 포함된다 (0.646583ms)
+✔ 모든 합성 샘플은 JSON 직렬화 가능하고 마크다운으로 변환된다 (1.815083ms)
+✔ 02 부분 겹침 샘플은 경계에 닿는 클립을 제외하고 부분 겹침만 선별한다 (0.117917ms)
+✔ 03 오버스캔 경계 샘플은 오버스캔 안 클립만 선별한다 (0.098292ms)
+✔ 05 끝 클램프 샘플은 최대 스크롤로 보정한다 (0.066458ms)
+✔ 06 음수 클램프 샘플은 스크롤을 0으로 보정한다 (0.055541ms)
+✔ 07 축약 표시 샘플은 최소 너비 미만 클립만 축약으로 기록한다 (0.072584ms)
+✔ 08 프레임 스냅 샘플은 시작 내림·끝 올림으로 스냅한다 (0.136709ms)
+✔ 11 앵커 클램프 샘플은 앵커 이탈을 기록한다 (0.077167ms)
+ℹ tests 6765
+ℹ suites 0
+ℹ pass 6765
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 54922.57875
+--- evidence/astra56-main-regression/engine-tests.log
+
+running 2 tests
+test verify_render_pair_passes_for_24fps_project_exported_to_30fps ... ok
+test verify_render_pair_accepts_2997_fractional_fps_and_rounds_samples ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.26s
+
+     Running tests/guide_audio_exclude.rs (/Users/gudossi/cb-work/monta-astra56-main-regression/engine-target/debug/build/montacut-media/425ba550b08b6ae3/out/guide_audio_exclude-425ba550b08b6ae3)
+
+running 1 test
+test rendered_output_excludes_guide_audio_and_keeps_master_tone ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running tests/htp_46cuts_readonly.rs (/Users/gudossi/cb-work/monta-astra56-main-regression/engine-target/debug/build/montacut-media/5045a7c0e6fb72bd/out/htp_46cuts_readonly-5045a7c0e6fb72bd)
+
+running 1 test
+test htp_46cuts_readonly_ingest_dual_render_and_audit has been running for over 60 seconds
+evidence/astra56-main-regression/full-node-tests.log:5447:✔ reanalysis keeps manual keys, drops auto keys and stale failure ranges (0.280916ms)
+evidence/astra56-main-regression/full-node-tests.log:5497:✔ validateMulticamGroup reports errors without throwing (0.129625ms)
+evidence/astra56-main-regression/full-node-tests.log:5509:✔ same angle reselect is ignored without history or cut (0.047708ms)
+evidence/astra56-main-regression/full-node-tests.log:5516:✔ switchAngle includes audio resolution when audio config is passed (0.110125ms)
+evidence/astra56-main-regression/full-node-tests.log:5564:✔ validateState catches shape and reference errors (0.060125ms)
+evidence/astra56-main-regression/full-node-tests.log:5692:✔ tick is ignored when stopped or paused (0.821875ms)
+evidence/astra56-main-regression/full-node-tests.log:5991:✔ runRecipe: multi-step, snap, affected aggregation, errors (0.521834ms)
+evidence/astra56-main-regression/full-node-tests.log:6093:✔ single candidate approve/reject/toggle/select transitions and errors (0.898958ms)
+evidence/astra56-main-regression/full-node-tests.log:6098:✔ recipe dispatches pure ops in order and stops on failure unless optional (0.389709ms)
+evidence/astra56-main-regression/full-node-tests.log:6181:✔ validateSettings: 타입 오류를 errors에 담는다 (0.082458ms)
+evidence/astra56-main-regression/full-node-tests.log:6229:✔ selection toggles, select all, clear, and unknown id error (0.317792ms)
+evidence/astra56-main-regression/full-node-tests.log:6312:✔ validateStickerSpec: reports field errors and returns null spec (0.321625ms)
+evidence/astra56-main-regression/full-node-tests.log:6313:✔ validateStickerSpec: warnings for canvas/safe area and frame misalignment do not fail (0.112583ms)
+evidence/astra56-main-regression/full-node-tests.log:6318:✔ buildStickerPlan: duplicate id is an error and keeps the first (0.094334ms)
+evidence/astra56-main-regression/full-node-tests.log:6322:✔ buildStickerPlan: empty list, determinism and context errors (0.32475ms)
+evidence/astra56-main-regression/full-node-tests.log:6436:✔ out-of-range numbers clamp and report errors (0.084625ms)
+evidence/astra56-main-regression/full-node-tests.log:6437:✔ non-numeric values fall back to defaults with errors (0.075958ms)
+evidence/astra56-main-regression/full-node-tests.log:6439:✔ invalid color falls back to default and reports error (0.130708ms)
+evidence/astra56-main-regression/full-node-tests.log:6466:✔ validateTimeline: errors for inverted range, overlap, negative time (0.162167ms)
+evidence/astra56-main-regression/full-node-tests.log:6486:✔ serialize/deserialize roundtrip and error handling (1.841541ms)
+evidence/astra56-main-regression/full-node-tests.log:6503:✔ clone and rename: unique names/ids, immutability, errors (0.278583ms)
+evidence/astra56-main-regression/full-node-tests.log:6539:✔ confirmApply: failure or wrong phase returns the same state object (0.077ms)
+evidence/astra56-main-regression/full-node-tests.log:6638:✔ presets: invalid name throws coded error (0.260833ms)
+evidence/astra56-main-regression/full-node-tests.log:6687:✔ queue failure, retry and exhaustion transitions (0.314917ms)
+evidence/astra56-main-regression/full-node-tests.log:6779:✔ export readiness blocks only on active blocking warnings and allows ignored/resolved ones (0.134333ms)
+evidence/astra56-main-regression/full-node-tests.log:6785:✔ recipe executes steps, skips optional failures, and stops at the first blocking step (1.36ms)
+evidence/astra56-main-regression/full-node-tests.log:6835:✔ executeMarqueeCommand blocks invalid state, command, and flow errors (0.278625ms)
+evidence/astra56-main-regression/full-node-tests.log:6869:✔ createScrubSession normalizes invalid options instead of failing (0.077875ms)
+evidence/astra56-main-regression/full-node-tests.log:6914:✔ executeScrubAudioCommand rejects invalid commands/input and propagates failures (0.084459ms)
+evidence/astra56-main-regression/full-node-tests.log:6917:✔ runScrubAudioRecipe stops at the first failing step and validates recipe shape (0.245833ms)
+evidence/astra56-main-regression/full-node-tests.log:7103:✔ empty resulting name fails and other tracks still apply (0.150125ms)
+evidence/astra56-main-regression/full-node-tests.log:7104:✔ duplicate names fail after first winner and partial apply is reported (0.112ms)
+evidence/astra56-main-regression/full-node-tests.log:7105:✔ duplicate name against non-target track fails (0.091625ms)
+evidence/astra56-main-regression/full-node-tests.log:7110:✔ restore reports missing entries as failures (0.0825ms)
+evidence/astra56-main-regression/full-node-tests.log:7198:✔ buildRenderFilterPlan: fade_out missing/short clip duration errors (0.074416ms)
+evidence/astra56-main-regression/full-node-tests.log:7261:✔ transition: invalid transitions return errors with unchanged state (0.183459ms)
+evidence/astra56-main-regression/full-node-tests.log:7262:✔ transition: invalid session and invalid time errors (0.088458ms)
+evidence/astra56-main-regression/full-node-tests.log:7289:✔ endRecording: invalid existing clips fail without mutating state (0.045333ms)
+evidence/astra56-main-regression/full-node-tests.log:7319:✔ visibility ops: unknown panels and non-boolean values are ignored (0.34125ms)
+evidence/astra56-main-regression/full-node-tests.log:7349:ℹ fail 0
+
+hook: PostToolUse
+hook: PostToolUse Completed
+codex
+**판정: 조건부 PASS**
+
+**근거 확인**
+
+- `verification.json`과 `verify.log`는 실앱 체크 **18/18 PASS**를 기록합니다. 핵심 흐름은 가져오기·재생·분할·오디오 분리·정렬·비트/마커·에너지·다중마우스·화면비율·내보내기까지 포함하며, 정렬 오차와 출력 지연은 각각 **0f**입니다.
+- JSON 저장 후 재개 **2회** 모두 상태 해시, rev, 트랙·클립·마커·해상도, 프리뷰 RGB, 재렌더 SHA가 일치합니다. JSON 프로젝트 열기도 항목 복원을 확인합니다.
+- 최종 MP4는 H.264/AAC, **180×320, 24fps, 180프레임, 7.5초**이며 디코드와 외부 재생 확인이 기록돼 있습니다.
+- 테스트 로그에는 Vitest **26개 파일/169개 통과**, Node **6,793개**, 스크립트 **6,765개** 통과가 있습니다. 엔진 로그는 장시간 `htp_46cuts_readonly`를 제외했고, 나머지 기록된 테스트는 실패 0입니다.
+- `render_host.rs` 변경은 마스터 오디오 단독일 때 기존 PCM 대조를 유지하고, 다른 오디오가 섞일 때만 원시 마스터 WAV 대조를 생략하는 구조입니다. diff는 helper 추가와 두 호출부 조건 변경으로 한 파일에 국한됩니다.
+
+**지적/남은 차단**
+
+- 브리프의 “완주 15/15” 표현과 실제 `verification.json`의 **18/18 체크** 수가 다릅니다. 결과 자체는 모두 PASS지만, 15개 항목과 18개 체크의 대응 설명은 없습니다.
+- `git diff`와 제공 로그만으로는 이 수정에 대한 전용 경계 사례 테스트를 확인할 수 없습니다. 특히 다중 MasterAudio 클립 등 `export_audio_is_master_only`의 판정 경계가 직접 검증됐다는 근거는 보이지 않습니다.
+- 기준 SHA가 브리프와 JSON에서 일치하지만, 이번 검수 자료만으로 원격 `main` 최신성까지 독립 확인하지는 못했습니다.
+
+**미해결 중요 지적 건수:** 0건  
+**게이트 통과 가능 여부:** **조건부 가능** — 핵심 실앱·복원 증거는 통과 수준입니다. 단, “15/15”와 “18/18” 항목 대응 및 helper 경계 사례 근거를 정리하면 판정을 확정 PASS로 올릴 수 있습니다.
+hook: Stop
+hook: Stop Completed
+tokens used
+41,949
+**판정: 조건부 PASS**
+
+**근거 확인**
+
+- `verification.json`과 `verify.log`는 실앱 체크 **18/18 PASS**를 기록합니다. 핵심 흐름은 가져오기·재생·분할·오디오 분리·정렬·비트/마커·에너지·다중마우스·화면비율·내보내기까지 포함하며, 정렬 오차와 출력 지연은 각각 **0f**입니다.
+- JSON 저장 후 재개 **2회** 모두 상태 해시, rev, 트랙·클립·마커·해상도, 프리뷰 RGB, 재렌더 SHA가 일치합니다. JSON 프로젝트 열기도 항목 복원을 확인합니다.
+- 최종 MP4는 H.264/AAC, **180×320, 24fps, 180프레임, 7.5초**이며 디코드와 외부 재생 확인이 기록돼 있습니다.
+- 테스트 로그에는 Vitest **26개 파일/169개 통과**, Node **6,793개**, 스크립트 **6,765개** 통과가 있습니다. 엔진 로그는 장시간 `htp_46cuts_readonly`를 제외했고, 나머지 기록된 테스트는 실패 0입니다.
+- `render_host.rs` 변경은 마스터 오디오 단독일 때 기존 PCM 대조를 유지하고, 다른 오디오가 섞일 때만 원시 마스터 WAV 대조를 생략하는 구조입니다. diff는 helper 추가와 두 호출부 조건 변경으로 한 파일에 국한됩니다.
+
+**지적/남은 차단**
+
+- 브리프의 “완주 15/15” 표현과 실제 `verification.json`의 **18/18 체크** 수가 다릅니다. 결과 자체는 모두 PASS지만, 15개 항목과 18개 체크의 대응 설명은 없습니다.
+- `git diff`와 제공 로그만으로는 이 수정에 대한 전용 경계 사례 테스트를 확인할 수 없습니다. 특히 다중 MasterAudio 클립 등 `export_audio_is_master_only`의 판정 경계가 직접 검증됐다는 근거는 보이지 않습니다.
+- 기준 SHA가 브리프와 JSON에서 일치하지만, 이번 검수 자료만으로 원격 `main` 최신성까지 독립 확인하지는 못했습니다.
+
+**미해결 중요 지적 건수:** 0건  
+**게이트 통과 가능 여부:** **조건부 가능** — 핵심 실앱·복원 증거는 통과 수준입니다. 단, “15/15”와 “18/18” 항목 대응 및 helper 경계 사례 근거를 정리하면 판정을 확정 PASS로 올릴 수 있습니다.

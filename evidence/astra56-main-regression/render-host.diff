@@ -1,0 +1,93 @@
+diff --git a/desktop/src/render_host.rs b/desktop/src/render_host.rs
+index 7257f50..4a24ab1 100644
+--- a/desktop/src/render_host.rs
++++ b/desktop/src/render_host.rs
+@@ -243,6 +243,60 @@ pub fn resolve_master_audio_wav(project: &Project, media_root: Option<&Path>) ->
+     None
+ }
+ 
++/// True when the exported audio mix is exactly the master audio track alone.
++/// `verify_render_pair` compares exported PCM against the raw master asset, so
++/// that strict check is only valid when no other clip contributes export audio
++/// (for example detached audio clips or embedded video audio).
++pub fn export_audio_is_master_only(project: &Project) -> bool {
++    let any_solo = project.timeline.any_solo();
++    let seq = &project.timeline.sequence;
++    let tracks: BTreeMap<&str, &montacut_ir::model::Track> = project
++        .timeline
++        .tracks
++        .iter()
++        .map(|t| (t.track_id.as_str(), t))
++        .collect();
++    let assets: BTreeMap<&str, &montacut_ir::model::MediaAsset> = project
++        .assets
++        .iter()
++        .map(|a| (a.asset_id.as_str(), a))
++        .collect();
++    let mut has_master = false;
++    for clip in &project.timeline.clips {
++        if !clip.enabled {
++            continue;
++        }
++        let Some(track) = tracks.get(clip.track_id.as_str()) else {
++            continue;
++        };
++        if !track.export_enabled || !track.is_output_active(any_solo) || track.kind.is_guide_audio() {
++            continue;
++        }
++        let Some(asset) = assets.get(clip.asset_id.as_str()) else {
++            continue;
++        };
++        if asset.role.is_guide_audio() {
++            continue;
++        }
++        let is_master_clip = track.kind == TrackKind::AudioMaster
++            && asset.media_kind == MediaKind::Audio
++            && asset.role == AssetRole::MasterAudio;
++        if is_master_clip {
++            has_master = true;
++            continue;
++        }
++        let contributes_audio = asset.media_kind == MediaKind::Audio
++            || (asset.media_kind == MediaKind::Video
++                && asset.embedded_audio_present
++                && !clip.audio_link.muted
++                && (is_audio_kind(track.kind) || seq.output_policy.embedded_audio_allowed));
++        if contributes_audio {
++            return false;
++        }
++    }
++    has_master
++}
++
+ /// Streams a canonical 16-bit stereo PCM WAV from interleaved stereo f32 PCM
+ /// without materialising an extra i16 buffer (saves hundreds of MB on long
+ /// timelines while producing byte-identical PCM).
+@@ -2262,7 +2316,11 @@ pub fn execute_local_render(
+             Ok(_) => {
+                 run_b_mp4_path = Some(rb_mp4.clone());
+                 run_b_wav_path = Some(rb_wav.clone());
+-                let master_wav = resolve_master_audio_wav(project, Some(media_root));
++                let master_wav = if export_audio_is_master_only(project) {
++                    resolve_master_audio_wav(project, Some(media_root))
++                } else {
++                    None
++                };
+                 // Export settings may rescale/reframe the output, so verify metadata
+                 // against the effective export plan rather than the raw sequence.
+                 let mut verify_project = project.clone();
+@@ -2472,7 +2530,13 @@ pub fn execute_verify_pair(
+             }
+             Some(p)
+         }
+-        None => resolve_master_audio_wav(project, Some(media_root)),
++        None => {
++            if export_audio_is_master_only(project) {
++                resolve_master_audio_wav(project, Some(media_root))
++            } else {
++                None
++            }
++        }
+     };
+ 
+     let recipe = build_render_recipe(project).map_err(|e| e.to_string())?;

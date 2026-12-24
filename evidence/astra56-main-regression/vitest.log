@@ -1,0 +1,29 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/monta-astra56-main-regression/repo
+
+ ❯ src/lib/ir/roundtrip.test.ts (9 tests | 1 failed) 17356ms
+   ❯ Rust -> TS -> Rust round trip (1)
+     × Rust exports, TS re-serializes and hashes, Rust verifies; tampering is detected 16696ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/ir/roundtrip.test.ts > Rust -> TS -> Rust round trip > Rust exports, TS re-serializes and hashes, Rust verifies; tampering is detected
+SchemaError: /marker_layer: unknown member
+ ❯ Object.decode src/lib/ir/schema.ts:138:46
+    136|       if (!isPlainObject(v)) throw new SchemaError(path, 'expected an …
+    137|       for (const k of Object.keys(v))
+    138|         if (!Object.hasOwn(fields, k)) throw new SchemaError(`${path}/…
+       |                                              ^
+    139|       const out: Record<string, unknown> = {};
+    140|       for (const [k, s] of Object.entries(fields)) {
+ ❯ reserialize src/lib/ir/roundtrip.test.ts:60:22
+ ❯ src/lib/ir/roundtrip.test.ts:233:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 25 passed (26)
+      Tests  1 failed | 171 passed (172)
+   Start at  23:48:03
+   Duration  17.92s (tests 83%, import 8%, transform 8%, worker 1%)
+
