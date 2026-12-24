@@ -5,6 +5,7 @@
 - 실행 바이너리: `~/cb-work/monta-detach-audio/cargo-target-desktop/debug/montacut_desktop` SHA-256 `4f561d0701ad7ee83a64509d8755264cf229ff8ead7a67e1a856e28672ac70a6`
 - 웹 빌드: `dist/web/index.html` SHA-256 `55de2175c64e22a605a0e8577459001b2d8feac4f5b6d28721302b38090187db`
 - 증거: `evidence/audio-detach/**` (전후 스크린샷·실측 JSON·재현 스크립트·프로젝트/합성 미디어 사본)
+- 병합·push: main `ebd7148` (`feat/monta-detach-audio` `cb032cb` 병합 후 `origin/main` push 완료)
 
 ## 1. 구현 요구와 결과
 
