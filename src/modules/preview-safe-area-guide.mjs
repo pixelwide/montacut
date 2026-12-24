@@ -209,10 +209,14 @@ export function resolveCanvasSize(input) {
     assertAllowedKeys(input, ['aspectRatio', 'longEdge'], 'canvas');
     const ratioInput = input.aspectRatio;
     let ratio;
+    let presetSize = null;
     if (typeof ratioInput === 'string') {
-      ratio = hasOwn(CANVAS_PRESETS, ratioInput)
-        ? { width: CANVAS_PRESETS[ratioInput].width, height: CANVAS_PRESETS[ratioInput].height }
-        : parseRatioString(ratioInput);
+      if (hasOwn(CANVAS_PRESETS, ratioInput)) {
+        presetSize = CANVAS_PRESETS[ratioInput];
+        ratio = { width: presetSize.width, height: presetSize.height };
+      } else {
+        ratio = parseRatioString(ratioInput);
+      }
     } else {
       assertPlainObject(ratioInput, 'canvas.aspectRatio');
       assertAllowedKeys(ratioInput, ['width', 'height'], 'canvas.aspectRatio');
@@ -233,6 +237,9 @@ export function resolveCanvasSize(input) {
         width: Math.max(1, Math.round((longEdge * ratio.width) / ratio.height)),
         height: longEdge,
       });
+    }
+    if (presetSize) {
+      return deepFreeze({ width: presetSize.width, height: presetSize.height });
     }
     return deepFreeze(scaleRatioToPixels(ratio));
   }

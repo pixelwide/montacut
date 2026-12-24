@@ -41,7 +41,7 @@
 | 호스트 인라인 판정 블록 | `$derived.by` 2블록(트랙 필터 + 클립 커버리지 2중) + gap 삼항 | 없음(호출 3줄) |
 | 호스트 줄 수 | 859 | 846 (`+21 / -34`) |
 | 판정 로직 위치 | `ViewerPanel.svelte` | `src/modules/preview-visual-frame.mjs` |
-| 판정 테스트 | 없음 | `tests/preview-visual-frame.test.mjs` 10개(위임 테스트 포함) |
+| 판정 테스트 | 없음 | `tests/preview-visual-frame.test.mjs` 12개(위임 테스트 포함) |
 | 코어/호스트 외 변경 | — | 없음(다른 병렬 단위 충돌 0) |
 
 자세한 계약은 `docs/modules/preview-visual-frame.md`를 따른다.

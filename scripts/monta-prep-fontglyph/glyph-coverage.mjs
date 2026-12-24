@@ -106,14 +106,24 @@ function parseRangeToken(token) {
   return [cp, cp];
 }
 
+const HEX_TOKEN_RE = /^(?:[uU]\+|0[xX])?[0-9a-fA-F]+$/;
+const HEX_RANGE_RE = /^(?:[uU]\+|0[xX])?[0-9a-fA-F]+-(?:[uU]\+|0[xX])?[0-9a-fA-F]+$/;
+
 function addRangeEntry(out, entry) {
   if (typeof entry === "number") {
     out.add(assertCodepoint(entry, "codepoint"));
     return;
   }
   if (typeof entry === "string") {
-    const [lo, hi] = parseRangeToken(entry);
-    for (let cp = lo; cp <= hi; cp++) out.add(cp);
+    const t = entry.trim();
+    const isExplicitHex = /^(?:[uU]\+|0[xX])/.test(t) || t.includes("-");
+    const isHexToken = HEX_TOKEN_RE.test(t) && (t.length >= 2 || /[0-9]/.test(t));
+    if (isExplicitHex || isHexToken) {
+      const [lo, hi] = parseRangeToken(t);
+      for (let cp = lo; cp <= hi; cp++) out.add(cp);
+      return;
+    }
+    for (const ch of entry) out.add(ch.codePointAt(0));
     return;
   }
   if (Array.isArray(entry)) {
@@ -149,9 +159,18 @@ export function toCodepointSet(input) {
   if (typeof input === "string") {
     const t = input.trim();
     if (t === "") return out;
-    // hex 토큰/범위만 있는 경우와 실제 문자 텍스트를 구분한다.
-    if (/^[0-9a-fA-FuUxX+\s-,]+$/.test(t) && /[0-9a-fA-F]/.test(t)) {
-      for (const token of t.split(/[\s,]+/).filter(Boolean)) addRangeEntry(out, token);
+    // 명시적 hex 표기(U+/0x), 범위(-), 또는 2자 이상 hex 토큰 목록만 hex로 해석한다.
+    // "A", "face", "123" 같은 일반 텍스트는 문자 그대로 코드포인트로 취급한다.
+    const tokens = t.split(/[\s,]+/).filter(Boolean);
+    const allHexTokens = tokens.length > 0
+      && tokens.every((token) => HEX_TOKEN_RE.test(token) || HEX_RANGE_RE.test(token));
+    const hasExplicitHex = /[-,]/.test(t)
+      || tokens.some((token) => /^(?:[uU]\+|0[xX])/.test(token));
+    const multiHexTokens = tokens.length > 1
+      && allHexTokens
+      && tokens.every((token) => token.length >= 2);
+    if (hasExplicitHex || multiHexTokens) {
+      for (const token of tokens) addRangeEntry(out, token);
       return out;
     }
     for (const cp of charSampleCodepoints(input)) out.add(cp);

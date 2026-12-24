@@ -28,15 +28,16 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 function normalizePolicy(policy) {
   const merged = { ...DEFAULT_AI_REVIEW_POLICY, ...(policy || {}) };
   const n = (v, fallback) => (isNum(v) ? v : fallback);
+  const clamp01 = (v, fallback) => Math.min(1, Math.max(0, n(v, fallback)));
   return {
     basePromptTokens: Math.max(0, Math.round(n(merged.basePromptTokens, 400))),
     tokensPerFrame: Math.max(0, Math.round(n(merged.tokensPerFrame, 260))),
     tokensPerHardRule: Math.max(0, Math.round(n(merged.tokensPerHardRule, 45))),
     tokensPerExportPreset: Math.max(0, Math.round(n(merged.tokensPerExportPreset, 90))),
     maxAiFrames: Math.max(0, Math.round(n(merged.maxAiFrames, 3))),
-    minHardRuleScore: n(merged.minHardRuleScore, 0.5),
+    minHardRuleScore: clamp01(merged.minHardRuleScore, 0.5),
     maxLocalIssues: Math.max(0, Math.round(n(merged.maxLocalIssues, 3))),
-    minFrameScoreForAi: n(merged.minFrameScoreForAi, 0.65),
+    minFrameScoreForAi: clamp01(merged.minFrameScoreForAi, 0.65),
     maxFullAiFrames: Math.max(0, Math.round(n(merged.maxFullAiFrames, 24))),
   };
 }
@@ -73,9 +74,9 @@ const MODE_SPECS = Object.freeze({
 const MODE_ORDER = Object.freeze([REVIEW_MODES.FULL_AI, REVIEW_MODES.TOKEN_SAVER, REVIEW_MODES.LOCAL_ONLY]);
 
 const ALIAS_GROUPS = Object.freeze([
-  [REVIEW_MODES.FULL_AI, ['full', 'fullai', 'full-ai', 'full_ai', '전체', '전체ai', '전체-ai']],
-  [REVIEW_MODES.TOKEN_SAVER, ['token-saver', 'tokensaver', 'token_saver', '토큰절약', '토큰-절약', '절약']],
-  [REVIEW_MODES.LOCAL_ONLY, ['local', 'localonly', 'local-only', 'local_only', '로컬', '로컬만']],
+  [REVIEW_MODES.FULL_AI, ['full', 'fullai', 'full-ai', 'full_ai', 'thorough', '전체', '전체ai', '전체-ai', '정밀']],
+  [REVIEW_MODES.TOKEN_SAVER, ['token-saver', 'tokensaver', 'token_saver', 'standard', '토큰절약', '토큰-절약', '절약', '기본']],
+  [REVIEW_MODES.LOCAL_ONLY, ['local', 'localonly', 'local-only', 'local_only', 'off', '로컬', '로컬만', '꺼짐']],
 ]);
 
 const ALIAS_MAP = new Map();
@@ -124,7 +125,18 @@ function frameEntries(input) {
 export function selectAiCandidates(entries, policy = null) {
   const config = normalizePolicy(policy);
   const ordered = Array.isArray(entries) ? entries : [];
-  return ordered.filter((e) => localFilterPass(e, config).pass).slice(0, config.maxAiFrames);
+  return ordered
+    .map((entry, index) => ({ entry, index }))
+    .filter(({ entry }) => localFilterPass(entry, config).pass)
+    .sort((a, b) => {
+      const risk = (item) => {
+        const raw = isNum(item?.riskScore) ? item.riskScore : isNum(item?.score) ? item.score : 0;
+        return Math.min(1, Math.max(0, raw));
+      };
+      return (risk(b.entry) - risk(a.entry)) || (a.index - b.index);
+    })
+    .slice(0, config.maxAiFrames)
+    .map(({ entry }) => entry);
 }
 
 export function estimateReviewTokens(mode, input = {}, policy = null) {
@@ -199,14 +211,18 @@ export function stableStringify(value, seen = new WeakSet()) {
   if (t === 'object') {
     if (seen.has(value)) return '"[circular]"';
     seen.add(value);
+    let out;
     if (Array.isArray(value)) {
-      return `[${value.map((item) => stableStringify(item, seen)).join(',')}]`;
+      out = `[${value.map((item) => stableStringify(item, seen)).join(',')}]`;
+    } else {
+      const keys = Object.keys(value).sort();
+      const parts = keys
+        .filter((k) => typeof value[k] !== 'function' && typeof value[k] !== 'symbol' && value[k] !== undefined)
+        .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k], seen)}`);
+      out = `{${parts.join(',')}}`;
     }
-    const keys = Object.keys(value).sort();
-    const parts = keys
-      .filter((k) => typeof value[k] !== 'function' && typeof value[k] !== 'symbol' && value[k] !== undefined)
-      .map((k) => `${JSON.stringify(k)}:${stableStringify(value[k], seen)}`);
-    return `{${parts.join(',')}}`;
+    seen.delete(value);
+    return out;
   }
   return 'null';
 }
@@ -239,11 +255,10 @@ export function canReuseCachedReview(cacheKeyOrKey, cached, options = {}) {
   if (isNum(options.nowMs) && isNum(cached.expiresAt) && cached.expiresAt <= options.nowMs) {
     return { reusable: false, reason: 'expired' };
   }
-  if (options.expectedMediaHash && cached.mediaHash && cached.mediaHash !== options.expectedMediaHash) {
+  if (options.expectedMediaHash && cached.mediaHash !== options.expectedMediaHash) {
     return { reusable: false, reason: 'media-changed' };
   }
-  if (isNum(options.expectedPromptVersion) && isNum(cached.promptVersion)
-    && cached.promptVersion !== options.expectedPromptVersion) {
+  if (isNum(options.expectedPromptVersion) && cached.promptVersion !== options.expectedPromptVersion) {
     return { reusable: false, reason: 'prompt-changed' };
   }
   return { reusable: true, reason: 'hit' };

@@ -280,7 +280,7 @@ export function getCacheKeyParts(key) {
     contentHash: rawHash === 'h-' ? null : rawHash.slice(1),
     sampleRate: Number(rawSampleRate.slice(2)),
     channels: Number(rawChannels.slice(2)),
-    channelIndex: rawSelection === 'selall' ? null : rawSelection.slice(3),
+    channelIndex: rawSelection === 'selall' ? null : Number(rawSelection.slice(3)),
     range: rawRange,
     paramDigest: rawParams.slice(1),
   };
@@ -345,7 +345,7 @@ export function shouldInvalidateCacheEntry(entry, context) {
     if (request.assetId !== asset.assetId) {
       reasons.push('request-asset-mismatch');
     }
-    const expectedSelection = request.channelIndex === null ? null : String(request.channelIndex);
+    const expectedSelection = request.channelIndex;
     if (parts.channelIndex !== expectedSelection) {
       reasons.push('selection-changed');
     }
@@ -437,9 +437,7 @@ export function applyCacheInvalidationPolicy(entries, context, policy = createCa
   if (!Array.isArray(entries)) {
     throw new TypeError('entries must be an array');
   }
-  if (!isPlainObject(policy)) {
-    throw new TypeError('policy must be an object');
-  }
+  const normalizedPolicy = createCacheInvalidationPolicy(policy);
   const keep = [];
   const evict = [];
   for (const entry of entries) {
@@ -451,9 +449,9 @@ export function applyCacheInvalidationPolicy(entries, context, policy = createCa
       continue;
     }
     const reasons = verdict.reasons.filter((reason) => {
-      if (reason === 'params-changed' && policy.compareParams === false) return false;
-      if (reason === 'version-changed' && policy.compareVersion === false) return false;
-      if (reason === 'hash-changed' && policy.compareHash === false) return false;
+      if (reason === 'params-changed' && normalizedPolicy.compareParams === false) return false;
+      if (reason === 'version-changed' && normalizedPolicy.compareVersion === false) return false;
+      if (reason === 'hash-changed' && normalizedPolicy.compareHash === false) return false;
       return true;
     });
     if (reasons.length > 0) {
@@ -462,7 +460,7 @@ export function applyCacheInvalidationPolicy(entries, context, policy = createCa
       keep.push(entry);
     }
   }
-  const maxEntries = policy.maxEntries === undefined ? DEFAULT_MAX_ENTRIES : policy.maxEntries;
+  const maxEntries = normalizedPolicy.maxEntries;
   while (keep.length > maxEntries) {
     const dropped = keep.shift();
     evict.push({ entry: dropped, reasons: ['capacity'] });

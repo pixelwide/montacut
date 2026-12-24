@@ -118,7 +118,7 @@ export function listCommercialFonts() {
 export function getFont(idOrFamily) {
   const raw = typeof idOrFamily === 'string' ? idOrFamily : '';
   if (!raw.trim()) return undefined;
-  const found = BY_ID.get(raw.trim()) ?? BY_FAMILY.get(norm(raw)) ?? BY_LABEL.get(norm(raw));
+  const found = BY_ID.get(norm(raw)) ?? BY_FAMILY.get(norm(raw)) ?? BY_LABEL.get(norm(raw));
   return found ? copyFont(found) : undefined;
 }
 

@@ -2,7 +2,7 @@ import type { AssetPreviewInfo, JsonFps, JsonMediaAsset } from './types';
 
 /** Builds the browser-playable URL for a media-pool asset relative path. */
 export function buildAssetPreviewUrl(relPath: string): string {
-  const clean = relPath.replace(/^\/+/, '');
+  const clean = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
   return '/media/' + clean.split('/').map(encodeURIComponent).join('/');
 }
 
@@ -17,7 +17,7 @@ export function assetPreviewKey(asset: Pick<JsonMediaAsset, 'asset_id' | 'conten
   return `${asset.asset_id}:${asset.content_sha256}:${asset.rel_path}`;
 }
 
-/** mm:ss (or h:mm:ss for long clips); one decimal kept for sub-minute clips. */
+/** mm:ss (or h:mm:ss for long clips); fractional seconds are truncated. */
 export function formatPreviewDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return '0:00';
   const total = Math.floor(seconds + 1e-6);

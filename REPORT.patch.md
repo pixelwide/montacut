@@ -50,8 +50,8 @@
 
 | 명령 | 결과 |
 | --- | --- |
-| `node --test tests/preview-visual-frame.test.mjs` | **10 pass / 0 fail** |
-| `node --test tests/preview-visual-frame.test.mjs tests/index.test.mjs` | **253 pass / 0 fail** (모듈 surface 10 + 네임스페이스 목록 243) |
+| `node --test tests/preview-visual-frame.test.mjs` | **12 pass / 0 fail** |
+| `node --test tests/preview-visual-frame.test.mjs tests/index.test.mjs` | **253 pass / 0 fail** (모듈 surface 12 + 네임스페이스 목록 243) |
 | `node --test tests/playhead-preview-control.test.mjs tests/preview-integrated-default.test.mjs tests/monta-timeline-bottom-seek-gap-razor.test.mjs tests/ui-ux-design.test.mjs tests/luna-screen-fix.test.mjs tests/p13-language-integrate-neon.test.mjs tests/preview-visual-frame.test.mjs` | **76 pass / 0 fail** (ViewerPanel을 읽거나 미리보기를 계약으로 검증하는 테스트 전부) |
 | `node --test tests/empty-project-import-cta.test.mjs tests/recent-project-recovery-banner.test.mjs` | **59 pass / 0 fail** (`src/modules`·`src/components` 디렉토리 전수 스캔 테스트 2건) |
 | `npm run check` | **실행 불가** — 이 워크트리에 `node_modules`가 없다(`svelte-check: not found`). 의존성 설치(`npm ci`)는 lock/디스크 영향 때문에 레인 규칙상 하지 않았고, `svelte-check`가 볼 판정 로직 이동은 호스트 위임 테스트로 검증했다. |

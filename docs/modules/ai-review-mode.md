@@ -1,6 +1,7 @@
 # AI 검수 모드 (AI Review Mode) 설계 문서
 
 > 상태: 초안 (2026-12-24) · 담당: pixelwide · 대상 브랜치: `og/aireview3`
+> 구현 메모(2026-12-25): 실제 모듈 ID는 `full-ai` / `token-saver` / `local-only`이며, 이 문서의 `thorough` / `standard` / `off`는 각각의 별칭으로 정규화된다.
 > 범위: **설계 문서 단일 산출물**. 코드 수정 없음. 본 문서가 확정되기 전까지 `src/lib/qc` 외 연동 모듈은 변경하지 않는다.
 
 ## 1. 개요

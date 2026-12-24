@@ -13,13 +13,16 @@ pub const AI_REVIEW_SCHEMA: &str = "montacut-ai-review/0.1.0";
 
 /// Review mode chosen by the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "kebab-case")]
 pub enum AiReviewMode {
     /// Send full frames/payloads to the model.
+    #[serde(rename = "full-ai", alias = "full", alias = "full_ai", alias = "thorough")]
     Full,
     /// Send compact summaries/thumbnails only.
+    #[serde(rename = "token-saver", alias = "token_saver", alias = "standard")]
     TokenSaver,
     /// Never call the network; local heuristics only.
+    #[serde(rename = "local-only", alias = "local", alias = "local_only", alias = "off")]
     Local,
 }
 
@@ -32,9 +35,9 @@ impl Default for AiReviewMode {
 impl AiReviewMode {
     pub fn as_str(&self) -> &'static str {
         match self {
-            AiReviewMode::Full => "full",
-            AiReviewMode::TokenSaver => "token_saver",
-            AiReviewMode::Local => "local",
+            AiReviewMode::Full => "full-ai",
+            AiReviewMode::TokenSaver => "token-saver",
+            AiReviewMode::Local => "local-only",
         }
     }
 
@@ -116,16 +119,21 @@ impl AiReviewStore {
         Some(sum as f32 / self.reviews.len() as f32)
     }
 
-    /// Cache lookup: returns the stored review for `clip_id` only when its
-    /// payload hash matches. A mismatched hash is a cache miss.
-    pub fn lookup_by_hash(&self, clip_id: &str, payload_hash: &str) -> Option<&ClipReview> {
+    /// Cache lookup: returns the stored review for `clip_id` only when both its
+    /// payload hash and review mode match. A mismatch is a cache miss.
+    pub fn lookup_by_hash(
+        &self,
+        clip_id: &str,
+        payload_hash: &str,
+        mode: AiReviewMode,
+    ) -> Option<&ClipReview> {
         self.reviews
             .get(clip_id)
-            .filter(|r| r.payload_hash == payload_hash)
+            .filter(|r| r.payload_hash == payload_hash && r.mode == mode)
     }
 
-    pub fn contains_hash(&self, clip_id: &str, payload_hash: &str) -> bool {
-        self.lookup_by_hash(clip_id, payload_hash).is_some()
+    pub fn contains_hash(&self, clip_id: &str, payload_hash: &str, mode: AiReviewMode) -> bool {
+        self.lookup_by_hash(clip_id, payload_hash, mode).is_some()
     }
 
     pub fn to_json(&self) -> Result<String, serde_json::Error> {
@@ -165,18 +173,18 @@ pub fn estimate_tokens(mode: AiReviewMode, clip_count: u32, duration_ms: u64) ->
                 return 0;
             }
             let seconds = duration_ms as f32 / 1000.0;
-            let per_clip = (seconds * (TOKENS_PER_SECOND_BASE + FULL_IMAGE_TOKENS_PER_SECOND))
-                + PROMPT_OVERHEAD_TOKENS as f32;
-            (per_clip * clip_count as f32).ceil() as u32
+            let media_tokens = seconds * (TOKENS_PER_SECOND_BASE + FULL_IMAGE_TOKENS_PER_SECOND);
+            let prompt_tokens = PROMPT_OVERHEAD_TOKENS as f32 * clip_count as f32;
+            (media_tokens + prompt_tokens).ceil() as u32
         }
         AiReviewMode::TokenSaver => {
             if clip_count == 0 {
                 return 0;
             }
             let seconds = duration_ms as f32 / 1000.0;
-            let per_clip = (seconds * TOKENS_PER_SECOND_BASE * TOKEN_SAVER_FACTOR)
-                + (PROMPT_OVERHEAD_TOKENS / 2) as f32;
-            (per_clip * clip_count as f32).ceil() as u32
+            let media_tokens = seconds * TOKENS_PER_SECOND_BASE * TOKEN_SAVER_FACTOR;
+            let prompt_tokens = (PROMPT_OVERHEAD_TOKENS / 2) as f32 * clip_count as f32;
+            (media_tokens + prompt_tokens).ceil() as u32
         }
     }
 }
@@ -218,12 +226,22 @@ mod tests {
 
     #[test]
     fn mode_strings_and_network_flag() {
-        assert_eq!(AiReviewMode::Full.as_str(), "full");
-        assert_eq!(AiReviewMode::TokenSaver.as_str(), "token_saver");
-        assert_eq!(AiReviewMode::Local.as_str(), "local");
+        assert_eq!(AiReviewMode::Full.as_str(), "full-ai");
+        assert_eq!(AiReviewMode::TokenSaver.as_str(), "token-saver");
+        assert_eq!(AiReviewMode::Local.as_str(), "local-only");
         assert!(AiReviewMode::Full.is_network_allowed());
         assert!(!AiReviewMode::Local.is_network_allowed());
         assert_eq!(AiReviewMode::default(), AiReviewMode::TokenSaver);
+        for (json, mode) in [
+            ("\"full-ai\"", AiReviewMode::Full),
+            ("\"token-saver\"", AiReviewMode::TokenSaver),
+            ("\"local-only\"", AiReviewMode::Local),
+            ("\"thorough\"", AiReviewMode::Full),
+            ("\"standard\"", AiReviewMode::TokenSaver),
+            ("\"off\"", AiReviewMode::Local),
+        ] {
+            assert_eq!(serde_json::from_str::<AiReviewMode>(json).unwrap(), mode);
+        }
     }
 
     #[test]
@@ -258,10 +276,14 @@ mod tests {
             h.clone(),
             AiReviewMode::Full,
         ));
-        assert!(store.contains_hash("c1", &h));
-        assert_eq!(store.lookup_by_hash("c1", &h).unwrap().reason, "sharp");
-        assert!(store.lookup_by_hash("c1", "other-hash").is_none());
-        assert!(store.lookup_by_hash("c2", &h).is_none());
+        assert!(store.contains_hash("c1", &h, AiReviewMode::Full));
+        assert_eq!(
+            store.lookup_by_hash("c1", &h, AiReviewMode::Full).unwrap().reason,
+            "sharp"
+        );
+        assert!(store.lookup_by_hash("c1", "other-hash", AiReviewMode::Full).is_none());
+        assert!(store.lookup_by_hash("c1", &h, AiReviewMode::TokenSaver).is_none());
+        assert!(store.lookup_by_hash("c2", &h, AiReviewMode::Full).is_none());
     }
 
     #[test]
@@ -299,6 +321,12 @@ mod tests {
         assert_eq!(saver, 36);
         assert!(saver < full);
         assert!(estimate_tokens(AiReviewMode::Full, 2, 2000) > full);
+        // duration_ms is total duration: 2 clips x 2s total = 4s media + 2 prompts.
+        assert_eq!(estimate_tokens(AiReviewMode::Full, 2, 2000), 2 * 120 + 2 * 64);
+        assert_eq!(
+            estimate_tokens(AiReviewMode::TokenSaver, 2, 2000),
+            (2.0f32 * 24.0 * 0.15 + 2.0 * 32.0).ceil() as u32
+        );
     }
 
     #[test]

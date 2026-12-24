@@ -8,7 +8,7 @@
 | 파일 | 역할 |
 | --- | --- |
 | `src/modules/preview-visual-frame.mjs` | 순수 ESM 판정 모듈(DOM·I/O·플랫폼 API 없음). 상수 5종 + 순수 함수 7종 |
-| `tests/preview-visual-frame.test.mjs` | 판정 규칙·경계값·호스트 위임(중복 로직 0) 회귀 테스트 10개 |
+| `tests/preview-visual-frame.test.mjs` | 판정 규칙·경계값·호스트 위임(중복 로직 0) 회귀 테스트 12개 |
 | `docs/modules/preview-visual-frame.md` | 이 문서(계약·호출 지점·규칙) |
 
 ## 2. 본체 연결 지점 (`ViewerPanel.svelte`)

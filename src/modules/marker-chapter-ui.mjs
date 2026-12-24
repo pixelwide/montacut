@@ -162,8 +162,8 @@ export function mergeDuplicateMarkers(markers = [], { mergeBy = 'geometry+kind' 
     }
     const existing = result[indexByKey.get(key)];
     existing.label = mergeLabels(existing.label, marker.label);
-    const existingIds = existing.mergedIds || [existing.id];
-    const incomingIds = marker.mergedIds || [marker.id];
+    const existingIds = existing.mergedIds ? [...existing.mergedIds] : [existing.id];
+    const incomingIds = Array.isArray(marker.mergedIds) ? marker.mergedIds : [marker.id];
     for (const id of incomingIds) {
       if (!existingIds.includes(id)) existingIds.push(id);
     }
@@ -1030,6 +1030,8 @@ export function validateChapterMarkers(chapters = [], {
     });
   });
 
+  let maxEnd = entries[0]?.end ?? null;
+  let maxEndIndex = entries[0]?.index ?? null;
   for (let i = 1; i < entries.length; i += 1) {
     const prev = entries[i - 1];
     const cur = entries[i];
@@ -1041,9 +1043,7 @@ export function validateChapterMarkers(chapters = [], {
         start: cur.start,
         message: `챕터 ${cur.index} 시작 시간이 챕터 ${prev.index}와 중복됩니다.`,
       });
-      continue;
-    }
-    if (cur.start < prev.start - EPSILON) {
+    } else if (cur.start < prev.start - EPSILON) {
       issues.push({
         code: 'out_of_order',
         index: cur.index,
@@ -1052,15 +1052,19 @@ export function validateChapterMarkers(chapters = [], {
         message: `챕터 ${cur.index}가 챕터 ${prev.index}보다 이전에 시작합니다.`,
       });
     }
-    if (prev.end != null && cur.start < prev.end - EPSILON) {
+    if (maxEnd != null && cur.start < maxEnd - EPSILON) {
       issues.push({
         code: 'overlap',
         index: cur.index,
-        previousIndex: prev.index,
+        previousIndex: maxEndIndex,
         start: cur.start,
-        previousEnd: prev.end,
-        message: `챕터 ${cur.index}가 챕터 ${prev.index}와 겹칩니다.`,
+        previousEnd: maxEnd,
+        message: `챕터 ${cur.index}가 챕터 ${maxEndIndex}와 겹칩니다.`,
       });
+    }
+    if (cur.end != null && (maxEnd == null || cur.end > maxEnd)) {
+      maxEnd = cur.end;
+      maxEndIndex = cur.index;
     }
   }
 

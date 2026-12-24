@@ -35,9 +35,9 @@
 | 범위 잘라내기/추출 (range lift extract) | 타임라인 우클릭·단축키 | - | - | - | P0 |
 | 트랙 간 클립 정렬/균등 분배 (align distribute) | 타임라인 다중 선택 | - | - | - | P1 |
 | 클립 그룹/언그룹 · 링크 그룹 | 타임라인 컨텍스트 메뉴 | - | - | - | P1 |
-| 클립 일괄 속성 초기화 (attribute reset batch) | 컨텍스트 메뉴 | - | - | - | P1 |
-| 클립 일괄 색상 라벨 | 컨텍스트 메뉴 | ? `/api/selection/edit` | - | - | P1 |
-| 클립 복제 배열·오프셋 붙여넣기 | 클립 컨텍스트 메뉴 | - | - | - | P1 |
+| 클립 일괄 속성 초기화 (attribute reset batch) | 컨텍스트 메뉴 | - | - | Y `runClipAttributeResetRecipe` | P1 |
+| 클립 일괄 색상 라벨 | 컨텍스트 메뉴 | ? `/api/selection/edit` | - | Y `runClipColorLabelRecipe` | P1 |
+| 클립 복제 배열·오프셋 붙여넣기 | 클립 컨텍스트 메뉴 | - | - | Y `runClipPlacementRecipe` | P1 |
 | 슬립/슬라이드 트림 (`slip-slide-ui`) | 타임라인 드래그 | - | - | - | P1 |
 | 리플 트림 (`clip-trim-ripple`) | 단축키·드래그 | - | - | - | P1 |
 | 애니매틱 스냅 (`magnetic-snap`, snap tolerance) | 툴바 | Y `ToggleSnap`(engine) | - | - | P2 |
@@ -56,7 +56,7 @@
 | 클립 속도 리플 푸시·속도 램프 | 클립 속성 패널 | - | - | - | P1 |
 | 클립 포스터 프레임 지정 | 클립 속성 패널 | - | - | - | P1 |
 | 클립 메타데이터 태그 편집 | 클립 인스펙터 | - | - | - | P1 |
-| 클립 북마크 | 클립 인스펙터 | - | - | - | P2 |
+| 클립 북마크 | 클립 인스펙터 | - | - | Y `runBookmarkRecipe` | P2 |
 | 전환 duration 드래그·전환 계획 | 클립 경계 드래그 | - | - | - | P1 |
 | 클립 잠금/음소거/솔로 일괄 처리 | 트랙 헤더 | ? `/api/tracks/control` | - | - | P2 |
 
@@ -91,7 +91,7 @@
 | 페이드 곡선 핸들 편집 | 클립 페이드 핸들 | - | - | - | P1 |
 | 라우드니스 노멀라이즈 | 오디오 패널 | - | - | - | P1 |
 | 오디오 미터/피크 클립 표시 | 오디오 믹서 | UI | - | - | P2 |
-| 오디오 싱크 오프셋 넛지 | 타임라인 | ? `/api/audio/detach` 아님 | - | - | P1 |
+| 오디오 싱크 오프셋 넛지 | 타임라인 | ? `/api/audio/detach` 아님 | - | Y `runOffsetNudgeRecipe` | P1 |
 | 오디오 스템 익스포트 | 출력 패널 | - | 계약(recipe 모듈 존재) | Y `recipe.mjs` | P1 |
 | 보이스오버 녹음 (`voiceover-record-ui`) | 툴바 | - | - | - | P1 |
 | 오디오 전용 출력 포맷 | 출력 패널 | - | - | - | P1 |
@@ -112,7 +112,7 @@
 | 스타일 룩 | 이펙트 | - | - | - | P2 |
 | 프라이버시 블러 트랙 | 이펙트 | - | - | - | P1 |
 | 스코프/히스토그램 | 미리보기 | UI | - | - | P2 |
-| SAFE AREA 가이드 | 미리보기 | UI | - | - | P2 |
+| SAFE AREA 가이드 | 미리보기 | UI | - | Y `runSafeAreaGuideRecipe` | P2 |
 
 ## 5. 프로젝트 · 미디어 · 출력
 
@@ -125,10 +125,10 @@
 | 프로젝트 스냅샷 | 더보기 | - | - | - | P1 |
 | 프로젝트 미디어 컨소리데이트 | 파일 관리 | - | - | - | P1 |
 | 상대 경로 관리(`project-media-relative-path`) | 파일 관리 | - | - | - | P2 |
-| 미디어 풀 정렬·필터·검색 | 미디어 풀 | - | - | - | P2 |
-| 미디어 풀 폴더 정리 / 스마트 컬렉션 / 미사용 정리 | 미디어 풀 | - | - | - | P1 |
-| 미디어 풀 미사용 표시 | 미디어 풀 | - | - | - | P2 |
-| 미디어 임포트 중복 처리·실패 재시도 | 임포트 다이얼로그 | - | - | - | P1 |
+| 미디어 풀 정렬·필터·검색 | 미디어 풀 | - | - | Y `runRecipe` | P2 |
+| 미디어 풀 폴더 정리 / 스마트 컬렉션 / 미사용 정리 | 미디어 풀 | - | - | Y `runFolderOrganizeRecipe` / `runCollectionRecipe` / `runCleanupRecipe` | P1 |
+| 미디어 풀 미사용 표시 | 미디어 풀 | - | - | Y `runMediaPoolIndicatorRecipe` | P2 |
+| 미디어 임포트 중복 처리·실패 재시도 | 임포트 다이얼로그 | - | - | Y `runRecipe` | P1 |
 | 미디어 임포트 진행 취소·대용량 진행률 | 임포트 다이얼로그 | Y `/api/media/import_dialog` | - | - | P2 |
 | 누락 미디어 relink | 파일 관리 | Y `/api/relink` | - | - | - |
 | 자동 프록시 설정·생성 상태 | 더보기 | - | - | - | P1 |
@@ -143,9 +143,9 @@
 | 출력 차단 이유·해결 방법 안내 | 출력 패널 | UI | - | - | P2 |
 | 자막 사이드카 출력 | 출력 패널 | - | - | - | P1 |
 | GIF 익스포트 · 스틸 프레임 익스포트 | 출력 패널 | - | - | - | P1 |
-| 프레임 추출 / 추출 캐시 재생성 | 툴바·캐시 | - | - | - | P2 |
+| 프레임 추출 / 추출 캐시 재생성 | 툴바·캐시 | - | - | Y `runExtractRecipe` | P2 |
 | 템플릿 라이브러리 | 더보기 | - | - | - | P2 |
-| 워크스페이스 레이아웃 프리셋·도크 | 윈도우 | UI | - | - | P2 |
+| 워크스페이스 레이아웃 프리셋·도크 | 윈도우 | UI | - | Y `applyWorkspaceRecipe` | P2 |
 | 키맵/단축키 설정 | 더보기 | - | - | - | P2 |
 | 패널 밀도 설정 | 더보기 | UI | - | - | P2 |
 | 히스토리 패널 (undo 스택 뷰) | 히스토리 | ? `/api/session/undo` | - | - | P2 |
@@ -165,7 +165,7 @@
 | 텍스트 편집 세션 | 텍스트 캔버스 | - | - | - | P2 |
 | 스티커 계획 | 스티커 | - | - | - | P2 |
 | 마커·챕터 관리 | 타임라인 마커 | - | - | - | P1 |
-| 누락 폰트 대체 | 텍스트 패널 | - | - | - | P1 |
+| 누락 폰트 대체 | 텍스트 패널 | - | - | Y `runFontSubstituteRecipe` | P1 |
 | 자막 SRT/VTT 사이드카 내보내기 | 자막 패널 | - | - | - | P1 |
 | UpdateSubtitle 편집 | 자막 패널 | Y `UpdateSubtitle`(engine) | - | - | P1 |
 
@@ -173,13 +173,13 @@
 
 | 기능 | UI 위치 | API | MCP | 레시피 | 우선순위 |
 |---|---|---|---|---|---|
-| AI 편집 계획 미리보기 | 더보기 > AI | - | Y/계약 | - | P1 |
+| AI 편집 계획 미리보기 | 더보기 > AI | - | Y/계약 | Y `runEditPlanRecipe` | P1 |
 | AI 후보 검토 | 더보기 > 후보 검토 | - | - | - | P1 |
 | AI 레시피 패치 부분 적용·충돌 표시 | 더보기 > AI | - | - | Y | P1 |
 | AI 커서 계획 · 라이브 뷰 계획 | AI | UI | - | - | P2 |
 | 장면 전환 후보 검토·분할 적용 | 더보기 > 후보 검토 | - | Y/계약 | Y `runSceneCutReviewRecipe` | P1 |
 | 장면 감지 자동 분할 | 타임라인 | - | - | - | P1 |
-| 비트 분석·싱크·편집 계획 | 비트 패널 | Y `/api/beat/analyze`, `/plan`, `/edit` | - | - | - |
+| 비트 분석·싱크·편집 계획 | 비트 패널 | Y `/api/beat/analyze`, `/plan`, `/edit` | - | Y `runBeatEditRecipe` | - |
 | 타임라인 건강 경고 조회 | 경고 배지 | - | Y/계약 `montacut.timeline.healthWarnings` | Y `runTimelineHealthOperation` | P1 |
 | 클립 교체(테이크 교체) | 컨텍스트 메뉴 | - | Y/계약 `executeClipReplaceCommand` | Y `runClipReplaceRecipe` | P1 |
 | 사람 확인(확인 대기) 흐름 | 더보기 > 사람 확인 | - | - | - | P2 |

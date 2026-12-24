@@ -2,6 +2,7 @@ use montacut_ir::model::Project;
 use montacut_ir::time::Fps;
 use serde::{Deserialize, Serialize};
 
+pub mod ai_review_host;
 pub mod audio_detach_host;
 pub mod beat_host;
 pub mod audio_out;
