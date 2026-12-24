@@ -1,3 +1,40 @@
+# 몬타컷 아스트라61 반복 안정성 검증·GPT 인계 패키지 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`79284ce49a0930a1352e9db7a7c08d867b135ae7`** (`origin/main` 동일). 지시서 선행 SHA `9aacf727`(P95 후속 분리검수·61차 증거 최종대조)은 로컬 git 객체에 없고 `2e23e23636f5192279aac50708cfcb6b9a75ff8c`에 대응하며, 그 후속 `79284ce`(astra61 조건 재검증·GPT 패키지)까지 포함해 현재 main에서 검증했다. 제품 소스는 `fb922aa3e9c240f9a5823451a296902edde71ca4` 이후 변경 0건.
+- 최종 main SHA: 이 보고·패키지 커밋 HEAD(문서·증거만 추가, 제품 소스 변경 0건).
+- 범위: 신규 독립 모듈·기능 확대 0건, hold 6건(`dc286192`·`16aaaf94`·`b55a8c9c`·`f0607c9d`·`0ce52480`·`32f46e3d`) release 0건, 2분할 구현 착수 0건, MV 제작 파일 수정 0건. 61차 방향 판정 문서는 08:13 KST 기준 미발견.
+
+## 1. 선행 분리검수 확인
+
+- `evidence/astra61-followup/review.json`: 차단·중대 결함 **0건**, 수행 분기 1(미확인 `01a2a8a1` 최소 재검증)+2(2분할 착수 조건 판정 자료만 준비), 제품 소스 변경 0건. 수정 필요 없어 반복 안정성 검증으로 진행했다.
+
+## 2. 반복 안정성 검증 (기존 하네스 재사용, 신규 검사기 프로토타입 0)
+
+- 하네스: `evidence/astra60-p95-followup/walkthrough.mjs`와 `evidence/astra60-p95-124s-acceptance/verify.mjs`를 수정 없이 임시 사본으로 실행하고 증거만 보존했다. 실행 바이너리 `desktop/target/debug/montacut_desktop` SHA `0f956320…`, `dist/web/index.html` SHA `03003146…`, 기준 `79284ce`.
+
+| 반복 안정성 항목 | 실측 결과 | 증거 |
+|---|---|---|
+| 최종 통합 main 실앱 완주 18/18 | **18/18 PASS**, `checks`·`summary`가 `7ff7a53` 독립 검수와 동일, 정렬 0f·출력 sync 0f·JSON 2/2·프로젝트 JSON 열기 PASS·최종 MP4 SHA `03793745…` | `evidence/astra61-repeat-stability/{verification.json,repro-walkthrough.log}` |
+| 다중마우스 시간초과 연속 3회 재발 0 | **3/3 PASS**, 매회 addOk/applyOk/cleared true·오류 null, addMs 1437/1416/1349, applyMs 2788/2122/2037, v2 effect 1/2/3, **재발 0** | `evidence/astra61-repeat-stability/p95-verification.json` `steps.multiMouse.runs` |
+| 사운드 정렬 ≤1프레임 | 프로브 1560f→**1440f**(기대 1440f), **오차 0f**, 미배치 0 | 동 `steps.soundAlign` + `verification.json` |
+| 출력 싱크 ≤1프레임 | 2s/62s/121s **lag 0f**, `maxLagFrames 0`, corr 0.99999/0.99992/0.99993 | 동 `steps.finalExport.outputSync` + `verification.json` |
+| JSON 저장·재개 2/2 | 2사이클 모두 stateHash·clips·tracks·markers·sequence·assets 동일(프리뷰 diff 2→0), align 1440·다중마우스 효과 3개·수동 마커 복원, 프로젝트 JSON 파일 열기 PASS | 동 `steps.resume1Compare`·`resume2Compare` + `verification.json` |
+| 124초 MP4 재대조 | 2976f/124.000s, SHA `aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d`(기존과 동일), decode/afplay/ffplay PASS, 1s/62s/123s 비흑색 | 동 `steps.finalExport` |
+
+## 3. GPT(Codex Luna·Sol) 사후 본검수 인계 패키지
+
+- 패키지: `evidence/astra61-repeat-stability/package.json` (요약 `review.json`) — 기준 SHA `79284ce`, 최종 SHA 이 커밋 HEAD, 변경 파일, 테스트 결과, 61차 대조표(18/18·다중마우스 3회·정렬/싱크 0f·JSON 2/2·124초 MP4·비트 16/16·qc 3/3·qc/split 16/16·병합결함 25/25·연결 6/11·REPORT_NONE 1/1), 미확인 항목 분리. **GLM 인계 없음.**
+- 미확인/PENDING 분리: p65·p78 전용 GPT 본검수 **PENDING**(기존 `evidence/gpt-review`는 astra55 `9b7eb7f` 한정 PASS), Neon 최종판정 **PENDING**, 사장님 직접완주(Finder 드롭 포함) **PENDING**, `01a2a8a1` UNKNOWN, 61차 방향 판정 미발견. 대리 합격 없음.
+- hold 6건 유지·release 0건·2분할 구현 착수 0건.
+
+## 4. 게이트·변경 파일
+
+- 제품 코드 변경 0건: `npm run check` **0 errors / 14 warnings**, 타깃 node **46/46**, `previewSplit` vitest **4/4**, p65·split 계약 **15/15**. 선행 전수 게이트(소스 동일 `fb922aa`) 유지: vitest 27/176, node 6,948/0, `test:scripts` 6,783/0, desktop 123/0, engine 232/0, `build:web` PASS.
+- 변경 파일: `REPORT.md`, `evidence/astra61-repeat-stability/*`(검증 JSON·로그·타깃/타입 검사·패키지·리뷰·민감정보 스캔). dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존. 작성자: `pixelwide`.
+
+---
+
 # 몬타컷 아스트라61 후속 — 조건부 재검증·2분할 착수 조건 판정·GPT 사후검수 패키지 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

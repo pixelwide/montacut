@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-12-25T08:25:00+0900",
+  "scope": "astra61 repeat stability: final-main 18/18 rerun + multiMouse x3 + align/sync <=1f + JSON save/resume 2/2",
+  "baselineMain": "79284ce49a0930a1352e9db7a7c08d867b135ae7",
+  "precedingUnitMapping": {
+    "instructionSha": "9aacf727",
+    "localMapping": "2e23e23636f5192279aac50708cfcb6b9a75ff8c",
+    "note": "지시서 선행 9aacf727은 로컬 git 객체에 없고 P95 후속 분리검수·61차 목표 대조 확정 커밋 2e23e23에 대응한다. 그 후속 커밋 79284ce(astra61 followup: split2 조건 재확인·GPT 패키지)까지 포함해 현재 main 79284ce에서 작업했다."
+  },
+  "precedingReview": {
+    "path": "evidence/astra61-followup/review.json",
+    "blockingDefects": 0,
+    "majorDefects": 0,
+    "branch": "분기 1(미확인 01a2a8a1 최소 재검증) + 분기 2(2분할 착수 조건 판정 자료만 준비)",
+    "productSourceChanges": 0,
+    "holdReleased": [],
+    "split2ImplementationStarted": false
+  },
+  "branchPerformed": "차단·중대 결함 0 → 반복 안정성 검증(기존 하네스 재사용) + GPT 사후검수 인계 패키지",
+  "repeatStability": {
+    "realAppWalkthrough": "18/18 PASS (79284ce, binary 0f9563, dist 030031)",
+    "multiMouse3Consecutive": "3/3 runs addOk/applyOk/cleared true, recurrence 0",
+    "soundAlign": "1560f->1440f, expected 1440f, errorFrames 0",
+    "outputSync": "2s/62s/121s lag 0f, maxLagFrames 0",
+    "jsonSaveResume": "2/2 PASS, project JSON open PASS",
+    "mp4_124s": "SHA aa1bffb2…, 2976f/124.000s, decode/afplay/ffplay PASS"
+  },
+  "checks": {
+    "blockingDefects": 0,
+    "majorDefects": 0,
+    "codeChanged": false,
+    "targetedNodeTests": "46/46 PASS",
+    "previewSplitVitest": "4/4 PASS",
+    "p65SplitContractTests": "15/15 PASS",
+    "typeCheck": "0 errors / 14 warnings"
+  },
+  "pendingSeparated": {
+    "p65GptReview": "PENDING",
+    "p78GptReview": "PENDING",
+    "neonDesignAcceptance": "PENDING",
+    "bossDirectWalkthrough": "PENDING",
+    "finderDragDrop": "PENDING",
+    "proxyPassNotAccepted": true
+  },
+  "holdStatus": {
+    "hold6": [
+      "dc286192",
+      "16aaaf94",
+      "b55a8c9c",
+      "f0607c9d",
+      "0ce52480",
+      "32f46e3d"
+    ],
+    "released": [],
+    "split2ImplementationStarted": false
+  },
+  "author": "pixelwide"
+}

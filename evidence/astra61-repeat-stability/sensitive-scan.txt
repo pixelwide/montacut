@@ -1,0 +1,6 @@
+scope: REPORT.md astra61 repeat-stability added section + evidence/astra61-repeat-stability/* text files (home paths normalized ~; loopback 127.0.0.1 not counted)
+email_hits: 0
+phone_rrn_hits: 0
+token_password_hits: 0
+ipv4_private_hits: 0
+home_path_hits: 0
