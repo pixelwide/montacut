@@ -1189,4 +1189,33 @@
   .proxy-pill.done { background: #14532d; color: #86efac; }
   .proxy-pill.generating, .proxy-pill.pending { background: #4a3410; color: #fcd34d; }
   .proxy-pill.failed { background: #4c1d1d; color: #fca5a5; }
+  @media (max-width: 1100px) {
+    .media-bin {
+      gap: 5px;
+      padding: 7px;
+    }
+    .filters {
+      gap: 4px;
+    }
+    .input,
+    .select {
+      padding: 4px 6px;
+      font-size: 11px;
+    }
+    .asset-list {
+      flex-basis: 90px;
+      min-height: 58px;
+    }
+    .empty-dropzone {
+      min-height: 100px;
+      padding: 8px 6px;
+    }
+    .source-inspector {
+      flex: 0 1 112px;
+      min-height: 76px;
+      max-height: 46%;
+      gap: 4px;
+      padding-top: 5px;
+    }
+  }
 </style>

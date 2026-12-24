@@ -512,45 +512,38 @@
                   decoding="async"
                 />
                 <div class="source-card-body">
-                  <div class="kv"><span>교체 소스</span><code>{sourceAssetId}</code></div>
-                  <div class="kv">
-                    <span>범위</span>
-                    <code>
+                  <div class="source-line">
+                    <span>교체 소스</span>
+                    <code>{sourceAssetId}</code>
+                    <span class="source-range">
                       {sourceRangeFrames
                         ? `${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
-                        : '전체 범위'}
-                    </code>
+                        : '전체'}
+                    </span>
                   </div>
+                  {#if sourcePreviewInfo}
+                    <div class="source-meta" data-testid="inspector-source-preview-info">
+                      {buildAssetPreviewMeta(sourcePreviewInfo).duration} ·
+                      {buildAssetPreviewMeta(sourcePreviewInfo).resolution} ·
+                      {buildAssetPreviewMeta(sourcePreviewInfo).audio}
+                    </div>
+                  {:else if sourcePreviewError}
+                    <div class="source-meta error">소스 정보 없음</div>
+                  {:else}
+                    <div class="source-meta">소스 정보 불러오는 중…</div>
+                  {/if}
+                  {#if sourceAsset}
+                    <div class="source-kind">{sourceAsset.media_kind} · {sourceAsset.role}</div>
+                  {/if}
                 </div>
-              </div>
-              {#if sourcePreviewInfo}
-                <div class="kv" data-testid="inspector-source-preview-info">
-                  <span>소스 미리보기</span>
-                  <code>
-                    {buildAssetPreviewMeta(sourcePreviewInfo).duration} ·
-                    {buildAssetPreviewMeta(sourcePreviewInfo).resolution} ·
-                    {buildAssetPreviewMeta(sourcePreviewInfo).audio}
-                  </code>
-                </div>
-              {:else if sourcePreviewError}
-                <div class="kv"><span>소스 미리보기</span><code>정보 없음</code></div>
-              {:else}
-                <div class="kv"><span>소스 미리보기</span><code>불러오는 중…</code></div>
-              {/if}
-              {#if sourceAsset}
-                <div class="kv">
-                  <span>종류 / 역할</span>
-                  <code>{sourceAsset.media_kind} · {sourceAsset.role}</code>
-                </div>
-              {/if}
-              <div class="btn-row">
                 <button
                   type="button"
-                  class="btn primary"
+                  class="btn primary source-replace-btn"
                   data-testid="inspector-replace-btn"
+                  title="선택 클립 교체 (동일길이)"
                   onclick={() => onReplaceSelected?.()}
                 >
-                  선택 클립 교체 (동일길이)
+                  교체
                 </button>
               </div>
             </div>
@@ -842,22 +835,25 @@
     overflow-wrap: anywhere;
   }
   .source-card {
-    margin-top: 4px;
-    padding-top: 6px;
-    border-top: 1px solid #253145;
+    margin-top: 2px;
+    padding: 6px;
+    border: 1px solid #253145;
+    border-radius: 6px;
+    background: #0d1420;
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
   }
   .source-card-head {
     display: flex;
-    gap: 7px;
+    gap: 6px;
     align-items: center;
+    min-width: 0;
   }
   .source-thumb {
-    width: 64px;
-    height: 38px;
-    flex: 0 0 64px;
+    width: 48px;
+    height: 30px;
+    flex: 0 0 48px;
     object-fit: cover;
     border-radius: 4px;
     border: 1px solid #2a364b;
@@ -868,7 +864,46 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
+  }
+  .source-line {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    color: #94a3b8;
+    font-size: 10.5px;
+  }
+  .source-line code {
+    color: #e2e8f0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .source-range {
+    margin-left: auto;
+    color: var(--mc-tungsten-amber, #f2a33c);
+    font-size: 10px;
+    white-space: nowrap;
+  }
+  .source-meta,
+  .source-kind {
+    color: #94a3b8;
+    font-size: 10px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .source-meta.error {
+    color: #fca5a5;
+  }
+  .source-kind {
+    color: #64748b;
+  }
+  .source-replace-btn {
+    flex: 0 0 auto;
+    padding: 4px 7px;
+    font-size: 10.5px;
   }
   .btn-row {
     display: flex;
@@ -1011,5 +1046,25 @@
   .subtitle-item.active {
     border-color: var(--mc-tungsten-amber, #f2a33c);
     color: var(--mc-tungsten-amber, #f2a33c);
+  }
+  @media (max-width: 1100px) {
+    .inspector {
+      gap: 6px;
+      padding: 7px 8px;
+    }
+    .inspector-tabs {
+      height: 30px;
+    }
+    .inspector-tab {
+      height: 24px;
+      font-size: 10px;
+    }
+    .inspector-tab :global(svg) {
+      display: none;
+    }
+    .card {
+      padding: 6px;
+      gap: 4px;
+    }
   }
 </style>

@@ -783,6 +783,36 @@
     return raw;
   }
 
+  function handlePreviewStatus(state: 'loading' | 'ready' | 'error', detail?: string) {
+    if (state === 'error') {
+      statusBanner = detail ? `미리보기 로드 실패: ${detail}` : '미리보기 로드 실패';
+      return;
+    }
+    if (state === 'ready') {
+      if (
+        statusBanner === '로드 완료' ||
+        statusBanner === '로드 완료 · 미리보기 불러오는 중…' ||
+        statusBanner === '로드 완료 · 미리보기 준비됨' ||
+        statusBanner === '로드 완료 · 빈 프레임 (클립 없음)' ||
+        statusBanner.startsWith('미리보기 ')
+      ) {
+        statusBanner = detail === 'gap'
+          ? '로드 완료 · 빈 프레임 (클립 없음)'
+          : '로드 완료 · 미리보기 준비됨';
+      }
+      return;
+    }
+    if (
+      statusBanner === '로드 완료' ||
+      statusBanner === '로드 완료 · 미리보기 준비됨' ||
+      statusBanner.startsWith('미리보기 ')
+    ) {
+      statusBanner = statusBanner.startsWith('미리보기 ')
+        ? '미리보기 다시 불러오는 중…'
+        : '로드 완료 · 미리보기 불러오는 중…';
+    }
+  }
+
   async function presentAt(frame: number) {
     if (!boot) return;
     // In the default app-integrated preview the <img> URL reacts to playheadFrame
@@ -2182,6 +2212,7 @@
           {hostOs}
           previewWarning={reviewState?.preview_warning ?? null}
           selQuery={activeSelQuery}
+          onPreviewStatus={handlePreviewStatus}
           onTransport={handleTransport}
           onSetIn={() => executeAction('ACT-09')}
           onSetOut={() => executeAction('ACT-10')}
@@ -2934,7 +2965,48 @@
     margin-top: 12px;
   }
 
-  @media (max-width: 900px) {
+  /* Small desktop windows (e.g. 900x700): keep the three-column workspace and
+     timeline in the first screen instead of stacking the whole editor. */
+  @media (max-width: 1100px) {
+    .top-toolbar {
+      flex-wrap: wrap;
+      align-items: flex-start;
+      padding: 4px 8px;
+      gap: 4px 8px;
+    }
+    .brand-group,
+    .toolbar-actions {
+      flex: 1 1 auto;
+      flex-wrap: wrap;
+    }
+    .toolbar-actions {
+      justify-content: flex-end;
+    }
+    .status-text {
+      order: 3;
+      flex: 1 1 100%;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+    .project-name {
+      max-width: 160px;
+    }
+    .tselect {
+      max-width: 150px;
+    }
+    .workspace-grid {
+      grid-template-rows: minmax(230px, 44%) 1fr;
+    }
+    .upper-row {
+      grid-template-columns: 200px minmax(0, 1fr) 240px;
+    }
+    .boot-skel-upper {
+      grid-template-columns: 200px minmax(0, 1fr) 240px;
+    }
+  }
+
+  @media (max-width: 720px) {
     .boot-skel-upper {
       display: flex;
       flex-direction: column;

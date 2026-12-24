@@ -1,3 +1,84 @@
+# 몬타컷 Luna 화면 검수 약점 수정 보고서 (사장님 2026-12-24 지시)
+
+- 작업 위치: `~/cb-work/monta-luna-screen-fix` (브랜치 `fix/monta-luna-screen-fix`)
+- 기준 main: `03f7bd0` (`03f7bd01e1b517eef0e0ca80568842e3edd702b1`, MV 원본 수정 없음·복사 소재만 사용)
+- 실행 바이너리: `~/monta-target-00c/release/montacut_desktop` SHA-256 `de895605e1cc971c557d21051b2b4ea4b88144388362beb80ec5616aa274d8ad`
+- 웹 빌드: `dist/web/index.html` SHA-256 `75cb5bc5f238c23384bb0b0ff0174b3e6c92fabf34242be513b51f07a4346411`
+- 증거: `evidence/luna-screen-fix/**` (전후 스크린샷·실측 JSON·재현 스크립트·프로젝트 사본)
+
+## 1. 검수 지적과 수정
+
+1. **높음 — 작은 창(900×700)에서 미디어·미리보기 세로 적층으로 인스펙터·타임라인 이탈**
+   - 원인: `EditorShell.svelte`의 `@media (max-width: 900px)`가 900px 창에서도 전체 작업 영역을 세로 스택으로 바꿨다.
+   - 수정: `@media (max-width: 1100px)`에서 3열 작업 영역(200px / 가변 / 240px)과 타임라인을 첫 화면에 유지하고, 세로 스택은 `@media (max-width: 720px)` 모바일 폭으로 한정했다. 같은 구간에서 MediaBin·ViewerPanel·InspectorPanel·TimelineDom을 컴팩트 높이로 조정했다.
+2. **중간 — 인스펙터 섹션 적층·내부 스크롤, 탭 활용 일관성**
+   - 클립 탭의 교체 소스 블록을 썸네일·소스 ID·범위·미리보기 메타·교체 버튼이 한 줄에 모이는 컴팩트 카드로 정리해 기본 노출 높이를 112px → 56px로 줄였다(1480×920에서 본문 스크롤 없음). 좁은 폭에서는 탭 아이콘을 숨겨 4개 탭 라벨이 잘리지 않게 했다.
+3. **중간 — 좁은 화면 하단 상태·편집 컨트롤 빽빽함**
+   - `EditorStatusBar.svelte`에 `@media (max-width: 1100px)` 2단 고정 높이(86px) 배치를 추가해 선택 요약과 편집 도구를 분리하고, 구간 편집 시 10개 동작 버튼이 900px 폭에서도 가로 잘림 없이 모두 보이게 했다. 760px 이하에서는 자동 높이로 줄바꿈한다.
+4. **낮음 — 검은 미리보기·로드 오류 문구와 상태 표시 어긋남**
+   - 원인: 초기 플레이헤드 F:0이 첫 비디오 클립(12f 시작) 앞의 빈 프레임이라 검게 보였고, 미리보기 이미지 로딩/실패 상태가 상태 배너에 반영되지 않았다.
+   - 수정: ViewerPanel에 `미리보기 불러오는 중…`·`빈 프레임 · F:0 (클립 없음)`·`미리보기를 불러오지 못했습니다 / 다시 시도` 표시와 재시도 경로를 추가하고, 상태 배너를 `로드 완료 · 빈 프레임 (클립 없음)` / `로드 완료 · 미리보기 준비됨` / `미리보기 로드 실패: …`로 맞췄다.
+
+## 2. 전후 실측 (`evidence/luna-screen-fix/before.json` · `after.json`)
+
+| 항목 | 전 | 후 |
+|---|---|---|
+| 900×700 미디어 | y=96, 900×280 (세로 적층) | x=0, y=86, 200×232.3 |
+| 900×700 미리보기 | y=376, 900×634.6 | x=200, y=86, 460×232.3 |
+| 900×700 인스펙터 | y=1010.6, 900×340 (첫 화면 밖) | x=660, y=86, 240×232.3 |
+| 900×700 타임라인 | y=1350.6, bottom=1670.6 (첫 화면 밖) | y=318.3, h=295.7, bottom=614 |
+| 900×700 상태 바 | y=1670.6, h=46 (첫 화면 밖) | y=614, h=86, bottom=700 |
+| 인스펙터 교체 소스 카드 | 250×112, 버튼 별도 행 | 250×56, 교체 버튼 한 줄 배치 |
+| 900×700 구간 선택 하단 도구 | 구간 선택 자체가 첫 화면 밖 | 10개 동작 모두 가로 잘림 0 |
+| 초기 미리보기 문구 | 검은 화면 + `로드 완료` | `빈 프레임 · F:0 (클립 없음)` + `로드 완료 · 빈 프레임 (클립 없음)` |
+| 미리보기 요청 실패 | 검은 화면 + `로드 완료` | 오류 문구·`다시 시도` 버튼 + `미리보기 로드 실패: …` |
+| 재시도 성공 | 해당 없음 | 미리보기 복구 + `로드 완료 · 미리보기 준비됨` |
+
+`after.json` 자동 체크 13/13 PASS, `before.json`은 6/13 PASS(지적된 6개 항목 실패).
+
+## 3. 전후 스크린샷 (`evidence/luna-screen-fix/`)
+
+- 전: `before-01-1480-initial.png`, `before-02-1480-clip-selected.png`, `before-03-900x700-initial.png`, `before-04-900x700-range.png`, `before-05-900x700-preview-error.png`, `before-06-900x700-preview-recovered.png`
+- 후: `after-01-1480-initial.png`, `after-02-1480-clip-selected.png`, `after-03-900x700-initial.png`, `after-04-900x700-range.png`, `after-05-900x700-preview-error.png`, `after-06-900x700-preview-recovered.png`
+- 재현: `node evidence/luna-screen-fix/verify.mjs after` (이전 빌드는 `MONTACUT_DIST_DIR=<old dist/web> node evidence/luna-screen-fix/verify.mjs before`)
+
+## 4. 네온 판정 (적용 전후 캡처 대조)
+
+- 1480×920: 3열·타임라인 구조 유지, 인스펙터 교체 소스 카드가 한 줄로 줄어 내부 스크롤 없음, 초기 빈 프레임 문구가 검은 화면과 상태 배너를 일치시킴. **PASS**
+- 900×700: 미디어·미리보기·인스펙터가 같은 행에 남고 타임라인·하단 도구가 첫 화면(700px) 안에 들어옴. 4개 인스펙터 탭 라벨 잘림 없음, 구간 선택 시 하단 도구 10개가 한 화면에 보임. **PASS**
+- 미리보기 실패/재시도: 깨진 이미지 아이콘·검은 화면 대신 오류 문구와 `다시 시도`가 보이고, 상태 배너가 실패→복구를 따라감. **PASS**
+
+## 5. 테스트·게이트
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | 0 errors, 기존 경고 10 |
+| `TMPDIR=/Volumes/montacut-vol/tmp npx vitest run src` | 26 files / 167 passed / 0 failed |
+| `node --test "tests/**/*.test.mjs"` | 6,697 passed / 0 failed (신규 `tests/luna-screen-fix.test.mjs` 4건 포함) |
+| `MONTACUT_DESKTOP_BIN=~/monta-target-00c/release/montacut_desktop npm run test:scripts` | 6,763 passed / 0 failed |
+| `npm run build:web` | 성공 |
+| desktop `cargo test --manifest-path desktop/Cargo.toml --release --locked --offline` | 72 passed / 0 failed |
+| engine `cargo test --manifest-path engine/Cargo.toml --workspace --release --locked --offline` | 193 passed / 0 failed |
+| 민감정보 검사 | 변경 소스·테스트·증거 JSON/스크립트에서 이메일·전화/주민번호·토큰/비밀번호·IP·사용자 홈 절대경로 0건 |
+| MV 원본 | 수정 없음(검증 소재는 `~/cb-work/monta-statusbar/evidence/media` 복사본 사용) |
+
+## 6. 분리 검수
+
+- 테스트와 별도로 최신 main(`03f7bd0`) 위 diff를 재검토했다.
+- 레이아웃 변경은 1100px 이하 3열 축소와 720px 이하 모바일 스택으로 한정했고, 1480×920 데스크톱 3열·타임라인 비율은 유지된다.
+- 인스펙터는 기존 4탭 순서·`role=tablist`·`inspector-source-summary`/`inspector-replace-btn` 계약을 유지하며, 소스 카드만 컴팩트 행으로 바꿨다.
+- 미리보기 상태 변경은 표시 문구와 상태 배너에만 영향을 주고 프레임 URL/캐시/서버 계약은 건드리지 않는다.
+- 하단 상태 바는 1100px 이하에서만 2단 고정 높이를 쓰고 데스크톱 46px 규칙은 유지한다.
+- 신규 비밀·인증정보 0건, MV 원본 변경 0건을 확인했다.
+
+## 7. 병합·push 결과
+
+- 브랜치 커밋: (아래 병합 기록에서 갱신)
+- 병합 전 원격 main: `03f7bd01e1b517eef0e0ca80568842e3edd702b1`
+- main 병합·push: (실행 후 갱신)
+
+---
+
 # 몬타컷 효과 다중 적용·전체 적용·비파괴 스택 보고서 (사장님 2026-12-24 07:51 KST 지시)
 
 - 작업 위치: `~/cb-work/monta-fx-stack/repo` (브랜치 `feat/monta-fx-stack`)

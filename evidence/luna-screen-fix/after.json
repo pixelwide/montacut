@@ -1,0 +1,823 @@
+{
+  "generatedAt": "2026-12-24T00:18:59.332Z",
+  "label": "after",
+  "build": {
+    "binary": "~/monta-target-00c/release/montacut_desktop",
+    "binarySha256": "de895605e1cc971c557d21051b2b4ea4b88144388362beb80ec5616aa274d8ad",
+    "distIndex": "dist/web/index.html",
+    "distIndexSha256": "75cb5bc5f238c23384bb0b0ff0174b3e6c92fabf34242be513b51f07a4346411"
+  },
+  "steps": {
+    "initial1480": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "document": {
+        "scrollWidth": 1480,
+        "scrollHeight": 920
+      },
+      "media": {
+        "x": 0,
+        "y": 42,
+        "w": 280,
+        "h": 382.7,
+        "right": 280,
+        "bottom": 424.7
+      },
+      "viewer": {
+        "x": 280,
+        "y": 42,
+        "w": 890,
+        "h": 382.7,
+        "right": 1170,
+        "bottom": 424.7
+      },
+      "inspector": {
+        "x": 1170,
+        "y": 42,
+        "w": 310,
+        "h": 382.7,
+        "right": 1480,
+        "bottom": 424.7
+      },
+      "timeline": {
+        "x": 0,
+        "y": 424.7,
+        "w": 1480,
+        "h": 449.3,
+        "right": 1480,
+        "bottom": 874
+      },
+      "statusBar": {
+        "x": 0,
+        "y": 874,
+        "w": 1480,
+        "h": 46,
+        "right": 1480,
+        "bottom": 920
+      },
+      "rangeToolbar": {
+        "x": 169.6,
+        "y": 875,
+        "w": 1300.4,
+        "h": 45,
+        "right": 1470,
+        "bottom": 920
+      },
+      "statusBanner": "로드 완료 · 빈 프레임 (클립 없음)",
+      "preview": {
+        "loaded": true,
+        "imageCount": 1,
+        "loading": false,
+        "gap": true,
+        "gapText": "빈 프레임 · F:0 (클립 없음)",
+        "error": false,
+        "errorText": null,
+        "retryButton": false
+      },
+      "inspectorLayout": {
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32,
+          "right": 1466,
+          "bottom": 111
+        },
+        "tabLabelsClipped": false,
+        "bodyClientHeight": 296,
+        "bodyScrollHeight": 296,
+        "sourceCard": null,
+        "replaceBtn": null
+      },
+      "actions": {
+        "clientWidth": 1300,
+        "scrollWidth": 1300,
+        "clipped": false,
+        "buttons": [
+          {
+            "text": "플레이헤드 분할",
+            "right": 257.2,
+            "visible": true
+          },
+          {
+            "text": "클립 리플 삭제",
+            "right": 344.4,
+            "visible": true
+          }
+        ]
+      }
+    },
+    "clipSelected1480": {
+      "window": {
+        "w": 1480,
+        "h": 920
+      },
+      "document": {
+        "scrollWidth": 1480,
+        "scrollHeight": 920
+      },
+      "media": {
+        "x": 0,
+        "y": 42,
+        "w": 280,
+        "h": 382.7,
+        "right": 280,
+        "bottom": 424.7
+      },
+      "viewer": {
+        "x": 280,
+        "y": 42,
+        "w": 890,
+        "h": 382.7,
+        "right": 1170,
+        "bottom": 424.7
+      },
+      "inspector": {
+        "x": 1170,
+        "y": 42,
+        "w": 310,
+        "h": 382.7,
+        "right": 1480,
+        "bottom": 424.7
+      },
+      "timeline": {
+        "x": 0,
+        "y": 424.7,
+        "w": 1480,
+        "h": 449.3,
+        "right": 1480,
+        "bottom": 874
+      },
+      "statusBar": {
+        "x": 0,
+        "y": 874,
+        "w": 1480,
+        "h": 46,
+        "right": 1480,
+        "bottom": 920
+      },
+      "rangeToolbar": {
+        "x": 179.5,
+        "y": 875,
+        "w": 1290.5,
+        "h": 45,
+        "right": 1470,
+        "bottom": 920
+      },
+      "statusBanner": "로드 완료 · 미리보기 준비됨",
+      "preview": {
+        "loaded": true,
+        "imageCount": 2,
+        "loading": false,
+        "gap": false,
+        "gapText": null,
+        "error": false,
+        "errorText": null,
+        "retryButton": false
+      },
+      "inspectorLayout": {
+        "tabs": {
+          "x": 1181,
+          "y": 79,
+          "w": 285,
+          "h": 32,
+          "right": 1466,
+          "bottom": 111
+        },
+        "tabLabelsClipped": false,
+        "bodyClientHeight": 296,
+        "bodyScrollHeight": 296,
+        "sourceCard": {
+          "x": 1190,
+          "y": 262,
+          "w": 250,
+          "h": 56,
+          "right": 1440,
+          "bottom": 318
+        },
+        "replaceBtn": {
+          "x": 1396,
+          "y": 278,
+          "w": 37,
+          "h": 24,
+          "right": 1433,
+          "bottom": 302
+        }
+      },
+      "actions": {
+        "clientWidth": 1290,
+        "scrollWidth": 1290,
+        "clipped": false,
+        "buttons": [
+          {
+            "text": "플레이헤드 분할",
+            "right": 267.2,
+            "visible": true
+          },
+          {
+            "text": "클립 리플 삭제",
+            "right": 354.4,
+            "visible": true
+          }
+        ]
+      }
+    },
+    "initial900": {
+      "window": {
+        "w": 900,
+        "h": 700
+      },
+      "document": {
+        "scrollWidth": 900,
+        "scrollHeight": 700
+      },
+      "media": {
+        "x": 0,
+        "y": 86,
+        "w": 200,
+        "h": 232.3,
+        "right": 200,
+        "bottom": 318.3
+      },
+      "viewer": {
+        "x": 200,
+        "y": 86,
+        "w": 460,
+        "h": 232.3,
+        "right": 660,
+        "bottom": 318.3
+      },
+      "inspector": {
+        "x": 660,
+        "y": 86,
+        "w": 240,
+        "h": 232.3,
+        "right": 900,
+        "bottom": 318.3
+      },
+      "timeline": {
+        "x": 0,
+        "y": 318.3,
+        "w": 900,
+        "h": 295.7,
+        "right": 900,
+        "bottom": 614
+      },
+      "statusBar": {
+        "x": 0,
+        "y": 614,
+        "w": 900,
+        "h": 86,
+        "right": 900,
+        "bottom": 700
+      },
+      "rangeToolbar": {
+        "x": 8,
+        "y": 660,
+        "w": 884,
+        "h": 19,
+        "right": 892,
+        "bottom": 679
+      },
+      "statusBanner": "로드 완료 · 미리보기 준비됨",
+      "preview": {
+        "loaded": true,
+        "imageCount": 2,
+        "loading": false,
+        "gap": false,
+        "gapText": null,
+        "error": false,
+        "errorText": null,
+        "retryButton": false
+      },
+      "inspectorLayout": {
+        "tabs": {
+          "x": 669,
+          "y": 118,
+          "w": 223,
+          "h": 30,
+          "right": 892,
+          "bottom": 148
+        },
+        "tabLabelsClipped": false,
+        "bodyClientHeight": 157,
+        "bodyScrollHeight": 234,
+        "sourceCard": {
+          "x": 676,
+          "y": 312,
+          "w": 192,
+          "h": 69,
+          "right": 868,
+          "bottom": 381
+        },
+        "replaceBtn": {
+          "x": 824,
+          "y": 334.5,
+          "w": 37,
+          "h": 24,
+          "right": 861,
+          "bottom": 358.5
+        }
+      },
+      "actions": {
+        "clientWidth": 884,
+        "scrollWidth": 884,
+        "clipped": false,
+        "buttons": [
+          {
+            "text": "플레이헤드 분할",
+            "right": 91.7,
+            "visible": true
+          },
+          {
+            "text": "클립 리플 삭제",
+            "right": 172.9,
+            "visible": true
+          }
+        ]
+      }
+    },
+    "range900": {
+      "window": {
+        "w": 900,
+        "h": 700
+      },
+      "document": {
+        "scrollWidth": 900,
+        "scrollHeight": 700
+      },
+      "media": {
+        "x": 0,
+        "y": 86,
+        "w": 200,
+        "h": 232.3,
+        "right": 200,
+        "bottom": 318.3
+      },
+      "viewer": {
+        "x": 200,
+        "y": 86,
+        "w": 460,
+        "h": 232.3,
+        "right": 660,
+        "bottom": 318.3
+      },
+      "inspector": {
+        "x": 660,
+        "y": 86,
+        "w": 240,
+        "h": 232.3,
+        "right": 900,
+        "bottom": 318.3
+      },
+      "timeline": {
+        "x": 0,
+        "y": 318.3,
+        "w": 900,
+        "h": 295.7,
+        "right": 900,
+        "bottom": 614
+      },
+      "statusBar": {
+        "x": 0,
+        "y": 614,
+        "w": 900,
+        "h": 86,
+        "right": 900,
+        "bottom": 700
+      },
+      "rangeToolbar": {
+        "x": 8,
+        "y": 656,
+        "w": 884,
+        "h": 27,
+        "right": 892,
+        "bottom": 683
+      },
+      "statusBanner": "구간 선택 · F:24 → F:96 (72f · 3.00s)",
+      "preview": {
+        "loaded": true,
+        "imageCount": 2,
+        "loading": false,
+        "gap": false,
+        "gapText": null,
+        "error": false,
+        "errorText": null,
+        "retryButton": false
+      },
+      "inspectorLayout": {
+        "tabs": {
+          "x": 669,
+          "y": 118,
+          "w": 223,
+          "h": 30,
+          "right": 892,
+          "bottom": 148
+        },
+        "tabLabelsClipped": false,
+        "bodyClientHeight": 157,
+        "bodyScrollHeight": 234,
+        "sourceCard": {
+          "x": 676,
+          "y": 312,
+          "w": 192,
+          "h": 69,
+          "right": 868,
+          "bottom": 381
+        },
+        "replaceBtn": {
+          "x": 824,
+          "y": 334.5,
+          "w": 37,
+          "h": 24,
+          "right": 861,
+          "bottom": 358.5
+        }
+      },
+      "actions": {
+        "clientWidth": 884,
+        "scrollWidth": 884,
+        "clipped": false,
+        "buttons": [
+          {
+            "text": "분할",
+            "right": 41,
+            "visible": true
+          },
+          {
+            "text": "삭제(갭)",
+            "right": 94.9,
+            "visible": true
+          },
+          {
+            "text": "리플 삭제",
+            "right": 154,
+            "visible": true
+          },
+          {
+            "text": "복사",
+            "right": 191.1,
+            "visible": true
+          },
+          {
+            "text": "붙여넣기",
+            "right": 247.1,
+            "visible": true
+          },
+          {
+            "text": "속도 적용",
+            "right": 393,
+            "visible": true
+          },
+          {
+            "text": "볼륨 적용",
+            "right": 558.3,
+            "visible": true
+          },
+          {
+            "text": "스타일 적용",
+            "right": 717.1,
+            "visible": true
+          },
+          {
+            "text": "구간 출력",
+            "right": 783.1,
+            "visible": true
+          },
+          {
+            "text": "해제",
+            "right": 820.1,
+            "visible": true
+          }
+        ]
+      }
+    },
+    "previewError900": {
+      "window": {
+        "w": 900,
+        "h": 700
+      },
+      "document": {
+        "scrollWidth": 900,
+        "scrollHeight": 700
+      },
+      "media": {
+        "x": 0,
+        "y": 86,
+        "w": 200,
+        "h": 232.3,
+        "right": 200,
+        "bottom": 318.3
+      },
+      "viewer": {
+        "x": 200,
+        "y": 86,
+        "w": 460,
+        "h": 232.3,
+        "right": 660,
+        "bottom": 318.3
+      },
+      "inspector": {
+        "x": 660,
+        "y": 86,
+        "w": 240,
+        "h": 232.3,
+        "right": 900,
+        "bottom": 318.3
+      },
+      "timeline": {
+        "x": 0,
+        "y": 318.3,
+        "w": 900,
+        "h": 295.7,
+        "right": 900,
+        "bottom": 614
+      },
+      "statusBar": {
+        "x": 0,
+        "y": 614,
+        "w": 900,
+        "h": 86,
+        "right": 900,
+        "bottom": 700
+      },
+      "rangeToolbar": {
+        "x": 8,
+        "y": 656,
+        "w": 884,
+        "h": 27,
+        "right": 892,
+        "bottom": 683
+      },
+      "statusBanner": "미리보기 로드 실패: 미리보기 프레임을 불러오지 못했습니다",
+      "preview": {
+        "loaded": false,
+        "imageCount": 1,
+        "loading": false,
+        "gap": false,
+        "gapText": null,
+        "error": true,
+        "errorText": "미리보기를 불러오지 못했습니다 다시 시도",
+        "retryButton": true
+      },
+      "inspectorLayout": {
+        "tabs": {
+          "x": 669,
+          "y": 118,
+          "w": 223,
+          "h": 30,
+          "right": 892,
+          "bottom": 148
+        },
+        "tabLabelsClipped": false,
+        "bodyClientHeight": 157,
+        "bodyScrollHeight": 234,
+        "sourceCard": {
+          "x": 676,
+          "y": 312,
+          "w": 192,
+          "h": 69,
+          "right": 868,
+          "bottom": 381
+        },
+        "replaceBtn": {
+          "x": 824,
+          "y": 334.5,
+          "w": 37,
+          "h": 24,
+          "right": 861,
+          "bottom": 358.5
+        }
+      },
+      "actions": {
+        "clientWidth": 884,
+        "scrollWidth": 884,
+        "clipped": false,
+        "buttons": [
+          {
+            "text": "분할",
+            "right": 41,
+            "visible": true
+          },
+          {
+            "text": "삭제(갭)",
+            "right": 94.9,
+            "visible": true
+          },
+          {
+            "text": "리플 삭제",
+            "right": 154,
+            "visible": true
+          },
+          {
+            "text": "복사",
+            "right": 191.1,
+            "visible": true
+          },
+          {
+            "text": "붙여넣기",
+            "right": 247.1,
+            "visible": true
+          },
+          {
+            "text": "속도 적용",
+            "right": 393,
+            "visible": true
+          },
+          {
+            "text": "볼륨 적용",
+            "right": 558.3,
+            "visible": true
+          },
+          {
+            "text": "스타일 적용",
+            "right": 717.1,
+            "visible": true
+          },
+          {
+            "text": "구간 출력",
+            "right": 783.1,
+            "visible": true
+          },
+          {
+            "text": "해제",
+            "right": 820.1,
+            "visible": true
+          }
+        ]
+      }
+    },
+    "previewRecovered900": {
+      "window": {
+        "w": 900,
+        "h": 700
+      },
+      "document": {
+        "scrollWidth": 900,
+        "scrollHeight": 700
+      },
+      "media": {
+        "x": 0,
+        "y": 86,
+        "w": 200,
+        "h": 232.3,
+        "right": 200,
+        "bottom": 318.3
+      },
+      "viewer": {
+        "x": 200,
+        "y": 86,
+        "w": 460,
+        "h": 232.3,
+        "right": 660,
+        "bottom": 318.3
+      },
+      "inspector": {
+        "x": 660,
+        "y": 86,
+        "w": 240,
+        "h": 232.3,
+        "right": 900,
+        "bottom": 318.3
+      },
+      "timeline": {
+        "x": 0,
+        "y": 318.3,
+        "w": 900,
+        "h": 295.7,
+        "right": 900,
+        "bottom": 614
+      },
+      "statusBar": {
+        "x": 0,
+        "y": 614,
+        "w": 900,
+        "h": 86,
+        "right": 900,
+        "bottom": 700
+      },
+      "rangeToolbar": {
+        "x": 8,
+        "y": 656,
+        "w": 884,
+        "h": 27,
+        "right": 892,
+        "bottom": 683
+      },
+      "statusBanner": "로드 완료 · 미리보기 준비됨",
+      "preview": {
+        "loaded": true,
+        "imageCount": 2,
+        "loading": false,
+        "gap": false,
+        "gapText": null,
+        "error": false,
+        "errorText": null,
+        "retryButton": false
+      },
+      "inspectorLayout": {
+        "tabs": {
+          "x": 669,
+          "y": 118,
+          "w": 223,
+          "h": 30,
+          "right": 892,
+          "bottom": 148
+        },
+        "tabLabelsClipped": false,
+        "bodyClientHeight": 157,
+        "bodyScrollHeight": 234,
+        "sourceCard": {
+          "x": 676,
+          "y": 312,
+          "w": 192,
+          "h": 69,
+          "right": 868,
+          "bottom": 381
+        },
+        "replaceBtn": {
+          "x": 824,
+          "y": 334.5,
+          "w": 37,
+          "h": 24,
+          "right": 861,
+          "bottom": 358.5
+        }
+      },
+      "actions": {
+        "clientWidth": 884,
+        "scrollWidth": 884,
+        "clipped": false,
+        "buttons": [
+          {
+            "text": "분할",
+            "right": 41,
+            "visible": true
+          },
+          {
+            "text": "삭제(갭)",
+            "right": 94.9,
+            "visible": true
+          },
+          {
+            "text": "리플 삭제",
+            "right": 154,
+            "visible": true
+          },
+          {
+            "text": "복사",
+            "right": 191.1,
+            "visible": true
+          },
+          {
+            "text": "붙여넣기",
+            "right": 247.1,
+            "visible": true
+          },
+          {
+            "text": "속도 적용",
+            "right": 393,
+            "visible": true
+          },
+          {
+            "text": "볼륨 적용",
+            "right": 558.3,
+            "visible": true
+          },
+          {
+            "text": "스타일 적용",
+            "right": 717.1,
+            "visible": true
+          },
+          {
+            "text": "구간 출력",
+            "right": 783.1,
+            "visible": true
+          },
+          {
+            "text": "해제",
+            "right": 820.1,
+            "visible": true
+          }
+        ]
+      }
+    }
+  },
+  "checks": {
+    "initialPreviewVisibleAndStatusAccurate": true,
+    "previewLoadingIndicatorResolved": true,
+    "inspectorCompactNoScrollAt1480": true,
+    "inspectorSourceCardCompact": true,
+    "smallWindowKeepsThreeColumns": true,
+    "smallWindowInspectorTabLabelsFit": true,
+    "smallWindowTimelineInFirstScreen": true,
+    "smallWindowNoDocumentOverflow": true,
+    "smallWindowAllPanelsVisible": true,
+    "narrowRangeActionsNotClipped": true,
+    "narrowStatusHeightStable": true,
+    "previewErrorShowsMessageAndStatus": true,
+    "previewRetryRecovers": true
+  }
+}
