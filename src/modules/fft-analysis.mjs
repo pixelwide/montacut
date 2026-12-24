@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * fft-analysis.mjs — 몬타컷 FFT 분석 엔진 (본체 공통 모듈, 순수·결정적).
  *
@@ -282,6 +283,7 @@ const CACHE_MAX = 64;
 
 export function clearAnalysisCache() {
   CACHE.clear();
+  SPECTRUM_CACHE.clear();
 }
 
 export function analysisCacheSize() {
@@ -506,4 +508,128 @@ export function bandFrames(analysis) {
     mid: +f.mid.toFixed(6),
     high: +f.high.toFixed(6),
   }));
+}
+
+// ── 활용처 6: 비주얼라이저 스펙트럼 바(p63) ────────────────────────────────
+// p62 분석 결과(프레임 시각·fftSize·hop·샘플레이트·채널정책)를 그대로 재사용해
+// 로그 간격 주파수 밴드별 0..1 진폭을 계산한다. FFT 자체는 computeMagnitudes 를
+// 공유하므로 비트검출·에너지·EQ 와 같은 입력이 같은 스펙트럼을 본다.
+export const SPECTRUM_CONTRACT = Object.freeze({
+  version: 1,
+  minHz: 30,
+  maxHz: 16000,
+  floorDb: -60,
+  ceilingDb: -3,
+  bandScale: 'log',
+});
+
+const SPECTRUM_CACHE = new Map();
+const SPECTRUM_CACHE_MAX = 32;
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function resolveSpectrumRange(sampleRate, options) {
+  const nyquist = sampleRate / 2;
+  const minHz = Math.max(1, Math.min(options.minHz ?? SPECTRUM_CONTRACT.minHz, nyquist * 0.5));
+  const maxDefault = Math.min(SPECTRUM_CONTRACT.maxHz, nyquist * 0.95);
+  const maxHz = Math.max(minHz * 1.05, Math.min(options.maxHz ?? maxDefault, nyquist * 0.99));
+  return { minHz, maxHz };
+}
+
+/**
+ * p62 analysis + PCM -> 로그 간격 스펙트럼 바 프레임.
+ * 반환된 frames[i].bars 는 0..1 Float32Array(길이 barCount)이며,
+ * 타임스탬프는 analysis.frames 와 동일(윈도우 중심 = frameIndex * hop / rate).
+ */
+export function spectrumBars(analysis, samples, options = {}) {
+  assertAudio(samples);
+  if (!analysis || !Array.isArray(analysis.frames)) {
+    throw new TypeError('analysis must be an analyzeAudio() result');
+  }
+  const sampleRate = analysis.sampleRate ?? 48000;
+  const fftSize = analysis.fftSize ?? FFT_ANALYSIS_CONTRACT.fftSize;
+  const hop = analysis.hopSamples ?? FFT_ANALYSIS_CONTRACT.hopSamples;
+  const barCount = Math.round(Math.min(256, Math.max(4, options.barCount ?? options.bar_count ?? 48)));
+  const { minHz, maxHz } = resolveSpectrumRange(sampleRate, options);
+  const floorDb = options.floorDb ?? SPECTRUM_CONTRACT.floorDb;
+  const ceilingDb = options.ceilingDb ?? SPECTRUM_CONTRACT.ceilingDb;
+  const channelPolicy = analysis.channelPolicy ?? FFT_ANALYSIS_CONTRACT.channelPolicy;
+  const mono = toMono(samples, channelPolicy);
+  const scale = mono instanceof Int16Array ? 1 / 32768 : 1;
+  const baseKey = analysis.cacheKey ?? analysisCacheKey(mono, {
+    sampleRate,
+    fftSize,
+    hopSamples: hop,
+    channelPolicy,
+  });
+  const key = `${baseKey}|bars=${barCount}|range=${minHz.toFixed(3)}-${maxHz.toFixed(3)}|db=${floorDb}-${ceilingDb}`;
+  const hit = SPECTRUM_CACHE.get(key);
+  if (hit) return hit;
+
+  const win = hannWindow(fftSize);
+  const scratch = new Float64Array(fftSize);
+  const binHz = sampleRate / fftSize;
+  const half = fftSize / 2;
+  const ratio = Math.pow(maxHz / minHz, 1 / barCount);
+  const ranges = [];
+  for (let b = 0; b < barCount; b++) {
+    const lo = minHz * Math.pow(ratio, b);
+    const hi = minHz * Math.pow(ratio, b + 1);
+    const from = Math.max(1, Math.floor(lo / binHz));
+    const to = Math.max(from, Math.min(half, Math.ceil(hi / binHz)));
+    ranges.push([from, to]);
+  }
+  const span = Math.max(1e-6, ceilingDb - floorDb);
+  const total = mono.length;
+  const frames = [];
+  for (let f = 0; f < analysis.frames.length; f++) {
+    const frame = analysis.frames[f];
+    const center = frame.centerSample ?? Math.round(frame.t * sampleRate);
+    const start = center - (fftSize >> 1);
+    for (let i = 0; i < fftSize; i++) {
+      const src = start + i;
+      const v = src >= 0 && src < total ? mono[src] * scale : 0;
+      scratch[i] = v * win[i];
+    }
+    const mag = computeMagnitudes(scratch, fftSize);
+    const bars = new Float32Array(barCount);
+    for (let b = 0; b < barCount; b++) {
+      const [from, to] = ranges[b];
+      let sum = 0;
+      let count = 0;
+      for (let k = from; k <= to && k < mag.length; k++) {
+        sum += mag[k] * mag[k];
+        count++;
+      }
+      const amp = count > 0 ? Math.sqrt(sum / count) / half : 0;
+      const db = 20 * Math.log10(Math.max(amp, 1e-7));
+      bars[b] = clamp01((db - floorDb) / span);
+    }
+    frames.push({ t: frame.t, bars, rms: frame.rms ?? 0 });
+  }
+  const result = {
+    contract: SPECTRUM_CONTRACT,
+    barCount,
+    minHz,
+    maxHz,
+    floorDb,
+    ceilingDb,
+    hopSec: analysis.hopSec,
+    sampleRate,
+    fftSize,
+    frameCount: frames.length,
+    frames,
+    cacheKey: key,
+  };
+  if (SPECTRUM_CACHE.size >= SPECTRUM_CACHE_MAX) {
+    SPECTRUM_CACHE.delete(SPECTRUM_CACHE.keys().next().value);
+  }
+  SPECTRUM_CACHE.set(key, result);
+  return result;
+}
+
+export function spectrumCacheSize() {
+  return SPECTRUM_CACHE.size;
 }

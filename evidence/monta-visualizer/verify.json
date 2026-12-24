@@ -1,0 +1,308 @@
+{
+  "generatedAt": "2026-12-24T18:35:11.599Z",
+  "binary": "/Volumes/montacut-vol/cargo-target/debug/montacut_desktop",
+  "binarySha256": "122928e783a8076d58a5ee12dabd829b2d47333bc2da98824a474c5f3f2a35d9",
+  "distIndexSha256": "c8dd348b635546aebbdfe5e837ba409b956e957b961c92f977ab050a6f4dd825",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "checks": {
+    "liveOverlayVisible": true,
+    "timelineEnergyRibbon": true,
+    "styleSwitchRadial": true,
+    "panelControls": true,
+    "mouseDragMoves": true,
+    "mouseResizeScales": true,
+    "uiRenderCreatesClip": true,
+    "previewCompositesClip": true,
+    "apiRecipeCreatesTransparentWebm": true,
+    "exportIncludesVisualizer": true,
+    "saveReopenKeepsClip": true,
+    "reopenPreviewStillComposite": true
+  },
+  "timings": {
+    "apiAnalyzeMs": 206.733625,
+    "apiRender": {
+      "wallMs": 1172,
+      "totalMs": 1168.052125,
+      "analysisMs": 215.520833,
+      "renderMs": 0.455625,
+      "encodeMs": 938.138333,
+      "bytes": 311035,
+      "frames": 90
+    },
+    "exportMs": 1822
+  },
+  "evidence": {
+    "before": {
+      "clips": 1,
+      "tracks": 1,
+      "preview": {
+        "bytes": 6912,
+        "sha256": "8c1881c3d58d71272301a6102e4746c1f17b411c2662b4d86316d847990a6b3f"
+      }
+    },
+    "analysis": {
+      "bpm": 119.628906,
+      "beatCount": 6,
+      "frameCount": 282,
+      "barCount": 48,
+      "shares": {
+        "high": 0.003266,
+        "low": 0.96535,
+        "mid": 0.031384
+      },
+      "algorithm": "montacut-fft-2048-hann-spectrum-bars-v1",
+      "decodeMs": 32.335292,
+      "analysisMs": 174.340625
+    },
+    "uiBefore": {
+      "playheadAfterSeek": "F:00018 · 00:00:00:18",
+      "initial": {
+        "box": {
+          "x": 293,
+          "y": 126,
+          "w": 864,
+          "h": 239.71875
+        },
+        "rect": {
+          "x": 0.14,
+          "y": 0.62,
+          "w": 0.72,
+          "h": 0.26
+        },
+        "style": "bars",
+        "cursor": "default",
+        "canvasPixels": 10810
+      },
+      "radial": {
+        "box": {
+          "x": 293,
+          "y": 126,
+          "w": 864,
+          "h": 239.71875
+        },
+        "rect": {
+          "x": 0.14,
+          "y": 0.62,
+          "w": 0.72,
+          "h": 0.26
+        },
+        "style": "radial",
+        "cursor": "default",
+        "canvasPixels": 7413
+      },
+      "ribbon": {
+        "present": true,
+        "bars": 90,
+        "beats": 6
+      },
+      "panelState": {
+        "barCount": "64",
+        "speed": "1.75",
+        "sensitivity": "1.3",
+        "peakHoldMs": "450",
+        "summary": "bars · 바 64개 · 90프레임 · 120 BPM 에너지 피크 86% · 최대 바 82%"
+      },
+      "drag": {
+        "before": {
+          "x": 0.14,
+          "y": 0.62,
+          "w": 0.72,
+          "h": 0.26
+        },
+        "after": {
+          "x": 0.209444,
+          "y": 0.469824,
+          "w": 0.72,
+          "h": 0.26
+        }
+      },
+      "resize": {
+        "before": {
+          "x": 0.209444,
+          "y": 0.469824,
+          "w": 0.72,
+          "h": 0.26
+        },
+        "after": {
+          "x": 0.209444,
+          "y": 0.469824,
+          "w": 0.7825,
+          "h": 0.376804
+        }
+      }
+    },
+    "uiRender": {
+      "elapsedMs": 1719,
+      "status": "클립 생성 완료 · 1144ms (분석 213 · 렌더 0 · 인코딩 924) · 640×360 · 90f",
+      "clip": {
+        "clip_id": "clp_vis_572b124b",
+        "track_id": "trk_visualizer",
+        "asset_id": "ast_drop_vis_ast_stage_f180cca2f7",
+        "tl": [
+          0,
+          90
+        ]
+      },
+      "track": {
+        "track_id": "trk_visualizer",
+        "kind": "video_overlay",
+        "order": 1
+      },
+      "asset": {
+        "asset_id": "ast_drop_vis_ast_stage_f180cca2f7",
+        "rel_path": "visualizer/vis_ast_stage_f180cca2f7.webm",
+        "media_kind": "video",
+        "duration": {
+          "num": 90,
+          "timebase": 30,
+          "rate_den": 1
+        }
+      }
+    },
+    "afterPreviewDbg": {
+      "rev": 3,
+      "clips": 2,
+      "tracks": 2,
+      "frames": {
+        "0": {
+          "bytes": 17966,
+          "sha": "109280504d16a8ab8a186fa2de51b467772c124438330d2b34733d6ca9c5df48"
+        },
+        "18": {
+          "bytes": 59356,
+          "sha": "c6947992d330bc27248d678ef737db4d492d55ddac1bbb92c4a88344bca2af52"
+        },
+        "30": {
+          "bytes": 20812,
+          "sha": "0fa63978f6416ce95e25095d2f59849b760c0c757713d1a91082bf673d461c05"
+        }
+      }
+    },
+    "afterPreview": {
+      "preview": {
+        "bytes": 59356,
+        "sha256": "c6947992d330bc27248d678ef737db4d492d55ddac1bbb92c4a88344bca2af52"
+      },
+      "diffVsBefore": {
+        "meanAbsDiff": 25.682,
+        "changedPixels": 19937
+      }
+    },
+    "apiRender": {
+      "style": "radial",
+      "bar_count": 64,
+      "width": 640,
+      "height": 360,
+      "fps": 30,
+      "frame_count": 90,
+      "rel_path": "visualizer/vis_ast_stage_8eebfc7990.webm",
+      "webm_sha256": "6aeee22076920ce2dd12a6b1353a3f1fa2e180020539bd40a81b943f4af97ea8",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "vp9",
+            "width": 640,
+            "height": 360,
+            "pix_fmt": "yuv420p",
+            "r_frame_rate": "30/1",
+            "tags": {
+              "ALPHA_MODE": "1"
+            }
+          }
+        ]
+      },
+      "alpha": {
+        "bytes": 921600,
+        "transparent": 226793,
+        "opaque": 690
+      },
+      "recipe": {
+        "add_to_timeline": false,
+        "asset_id": "ast_stage",
+        "audio_start_sec": null,
+        "bar_count": null,
+        "clip_id": null,
+        "duration_sec": 3,
+        "fps": 30,
+        "glow": null,
+        "height": 360,
+        "kind": "montacut.sound-visualizer",
+        "multi_mouse": null,
+        "opacity": null,
+        "options": {
+          "bar_count": 64,
+          "glow": 0.7,
+          "opacity": null,
+          "peak_color": "#ffffff",
+          "peak_hold": true,
+          "peak_hold_ms": 500,
+          "primary_color": "#00f5d4",
+          "reaction_speed": 1.5,
+          "rect": {
+            "h": 0.42,
+            "w": 0.48,
+            "x": 0.26,
+            "y": 0.52
+          },
+          "secondary_color": "#ff4fd8",
+          "sensitivity": 1.2,
+          "style": "radial"
+        },
+        "peak_color": null,
+        "peak_hold": null,
+        "peak_hold_ms": null,
+        "primary_color": null,
+        "reaction_speed": null,
+        "rect": null,
+        "replace_existing": null,
+        "secondary_color": null,
+        "sensitivity": null,
+        "style": "radial",
+        "timeline_start_frame": 0,
+        "version": 1,
+        "width": 640
+      }
+    },
+    "export": {
+      "ok": true,
+      "mp4": "~/cb-work/monta-visualizer/evidence/monta-visualizer/run/out/sw_bitexact_a.mp4",
+      "probe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "width": 640,
+            "height": 360,
+            "nb_frames": "90"
+          },
+          {
+            "codec_name": "aac",
+            "nb_frames": "142"
+          }
+        ]
+      },
+      "diffVsBasePreview": {
+        "meanAbsDiff": 45.334,
+        "changedPixels": 230094
+      }
+    },
+    "saveReopen": {
+      "saveOk": true,
+      "reopenOk": true,
+      "clipStill": true,
+      "hashSame": true,
+      "stateHash": "sha256:d091979631be903384ed92470c02c514963171bb2e691524c186b5c650c84f47",
+      "preview": {
+        "bytes": 59356,
+        "sha256": "c6947992d330bc27248d678ef737db4d492d55ddac1bbb92c4a88344bca2af52"
+      }
+    }
+  },
+  "pass": true
+}

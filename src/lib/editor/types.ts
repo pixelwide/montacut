@@ -246,6 +246,68 @@ export interface BeatEditHttpResp {
   multi_mouse?: MultiMousePlanDto | null;
 }
 
+export interface VisualizerBandSharesDto {
+  low: number;
+  mid: number;
+  high: number;
+}
+
+export interface VisualizerAnalysisResp {
+  asset_id: string;
+  algorithm: string;
+  sample_rate: number;
+  fft_size: number;
+  hop_samples: number;
+  hop_sec: number;
+  duration_sec: number;
+  frame_count: number;
+  bar_count: number;
+  bpm: number;
+  beat_count: number;
+  beats: number[];
+  energy_curve: number[];
+  shares: VisualizerBandSharesDto;
+  decode_ms: number;
+  analysis_ms: number;
+  total_ms: number;
+}
+
+export interface VisualizerRenderResp {
+  ok: boolean;
+  source_asset_id: string;
+  new_asset_id: string | null;
+  clip_id: string | null;
+  track_id: string | null;
+  rel_path: string;
+  out_path: string;
+  webm_sha256: string;
+  webm_bytes: number;
+  width: number;
+  height: number;
+  fps: number;
+  frame_count: number;
+  duration_sec: number;
+  timeline_start_frame: number;
+  audio_start_sec: number;
+  style: string;
+  bar_count: number;
+  bpm: number;
+  beat_count: number;
+  shares: VisualizerBandSharesDto;
+  analysis_ms: number;
+  render_ms: number;
+  encode_ms: number;
+  total_ms: number;
+  applied: string[];
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+}
+
 export interface JsonSongSection {
   section_id: string;
   label: string;

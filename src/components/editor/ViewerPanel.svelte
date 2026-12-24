@@ -22,6 +22,15 @@
     projectHasPreviewVisualAtFrame,
     resolvePreviewUrlFrame,
   } from '../../modules/preview-visual-frame.mjs';
+  import {
+    drawVisualizerFrame,
+    moveVisualizerRect,
+    normalizeVisualizerOptions,
+    resizeVisualizerRect,
+    visualizerFrameAt,
+    visualizerRectPixels,
+    visualizerResizeHandleAt,
+  } from '../../modules/sound-visualizer.mjs';
   import type {
     JsonProject,
     PreviewBranchSlot,
@@ -64,6 +73,11 @@
     onSelectBranch: (branchId: string | null) => void;
     onSelectAspect?: (aspectId: string) => void | Promise<void>;
     aspectBusy?: boolean;
+    visualizerEnabled?: boolean;
+    visualizerOptions?: Record<string, any>;
+    visualizerSequence?: any | null;
+    onVisualizerRectChange?: (rect: { x: number; y: number; w: number; h: number }) => void;
+    onToggleVisualizer?: () => void;
   }
 
   let {
@@ -100,6 +114,11 @@
     onSelectBranch,
     onSelectAspect = undefined,
     aspectBusy = false,
+    visualizerEnabled = false,
+    visualizerOptions = {},
+    visualizerSequence = null,
+    onVisualizerRectChange = undefined,
+    onToggleVisualizer = undefined,
   }: Props = $props();
 
   const hostOs = hostOsProp ?? detectHostOs();
@@ -339,6 +358,186 @@
     await onSelectAspect?.(aspectId);
     aspectPopupOpen = false;
   }
+
+  // ── p63 사운드 비주얼라이저 미리보기 오버레이(드래그 이동·모서리 크기 조절) ──
+  const visOptions = $derived(normalizeVisualizerOptions(visualizerOptions ?? {}));
+  let visCanvas: HTMLCanvasElement | undefined = $state();
+  let visCanvasTick = $state(0);
+  let visDrag = $state<{ mode: string; startX: number; startY: number; rect: { x: number; y: number; w: number; h: number } } | null>(null);
+  let visHover = $state<string | null>(null);
+  const visFps = $derived(fpsToFloat(fps));
+
+  const activeVisualizerClip = $derived.by(() => {
+    const clip = project.timeline.clips.find((c) => {
+      if (!c.enabled) return false;
+      const track = project.timeline.tracks.find((t) => t.track_id === c.track_id);
+      if (!track || track.kind !== 'video_overlay') return false;
+      const asset = project.assets.find((a) => a.asset_id === c.asset_id);
+      if (!asset || !asset.rel_path.toLowerCase().endsWith('.webm')) return false;
+      return playheadFrame >= c.tl_range.start.num && playheadFrame < c.tl_range.end.num;
+    });
+    return clip ?? null;
+  });
+
+  function drawVisRectOverlay(ctx: CanvasRenderingContext2D, w: number, h: number) {
+    const r = visualizerRectPixels(visOptions.rect, w, h);
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = Math.max(1, Math.round(w / 500));
+    ctx.strokeStyle = visDrag ? 'rgba(242,163,60,0.95)' : 'rgba(34,211,238,0.8)';
+    ctx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1));
+    ctx.setLineDash([]);
+    const hs = Math.max(6, Math.round(Math.min(w, h) * 0.022));
+    ctx.fillStyle = 'rgba(248,250,252,0.95)';
+    ctx.strokeStyle = 'rgba(15,23,42,0.9)';
+    ctx.lineWidth = 1;
+    for (const [cx, cy] of [
+      [r.x, r.y],
+      [r.x + r.w, r.y],
+      [r.x, r.y + r.h],
+      [r.x + r.w, r.y + r.h],
+    ]) {
+      ctx.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+      ctx.strokeRect(cx - hs / 2, cy - hs / 2, hs, hs);
+    }
+    ctx.restore();
+  }
+
+  function redrawVisualizer() {
+    if (!visCanvas) return;
+    const ctx = visCanvas.getContext('2d');
+    if (!ctx) return;
+    const w = visCanvas.width;
+    const h = visCanvas.height;
+    if (w < 2 || h < 2) return;
+    if (!visualizerEnabled || !visualizerSequence) {
+      ctx.clearRect(0, 0, w, h);
+      return;
+    }
+    const sec = playheadFrame / Math.max(1, visFps);
+    const seqStart = visualizerSequence.startSec ?? 0;
+    const seqEnd = seqStart + (visualizerSequence.durationSec ?? 0);
+    const frame = visualizerFrameAt(visualizerSequence, sec);
+    // Once a transparent visualizer clip is active on the timeline, the engine
+    // compositor draws it; keep only the editable outline unless the user drags.
+    if (!frame || sec > seqEnd + 0.08 || (activeVisualizerClip && !visDrag)) {
+      ctx.clearRect(0, 0, w, h);
+      drawVisRectOverlay(ctx, w, h);
+      return;
+    }
+    drawVisualizerFrame(ctx, frame, visOptions, w, h);
+    drawVisRectOverlay(ctx, w, h);
+  }
+
+  $effect(() => {
+    const canvas = visCanvas;
+    if (!canvas) return;
+    const sync = () => {
+      const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+      const box = canvas.getBoundingClientRect();
+      const w = Math.max(1, Math.round(box.width * dpr));
+      const h = Math.max(1, Math.round(box.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      visCanvasTick += 1;
+    };
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  });
+
+  $effect(() => {
+    // Dependencies: canvas size tick, playhead, analysis sequence, options, enabled.
+    void visCanvasTick;
+    void playheadFrame;
+    void visualizerSequence;
+    void visualizerEnabled;
+    void activeVisualizerClip?.clip_id;
+    void visDrag;
+    void visOptions.style;
+    void visOptions.barCount;
+    void visOptions.reactionSpeed;
+    void visOptions.peakHold;
+    void visOptions.peakHoldMs;
+    void visOptions.primaryColor;
+    void visOptions.secondaryColor;
+    void visOptions.peakColor;
+    void visOptions.opacity;
+    void visOptions.glow;
+    void visOptions.rect.x;
+    void visOptions.rect.y;
+    void visOptions.rect.w;
+    void visOptions.rect.h;
+    untrack(() => redrawVisualizer());
+  });
+
+  function visPoint(ev: PointerEvent): { nx: number; ny: number } | null {
+    if (!visCanvas) return null;
+    const box = visCanvas.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return null;
+    return { nx: (ev.clientX - box.left) / box.width, ny: (ev.clientY - box.top) / box.height };
+  }
+
+  function handleVisPointerDown(ev: PointerEvent) {
+    if (!visualizerEnabled || !visualizerSequence) return;
+    const p = visPoint(ev);
+    if (!p) return;
+    const r = visOptions.rect;
+    const handle = visualizerResizeHandleAt(r, p.nx, p.ny, 0.035) as string | null;
+    const inside = p.nx >= r.x && p.nx <= r.x + r.w && p.ny >= r.y && p.ny <= r.y + r.h;
+    if (!handle && !inside) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    visDrag = { mode: handle ?? 'move', startX: p.nx, startY: p.ny, rect: { x: r.x, y: r.y, w: r.w, h: r.h } };
+    try {
+      (ev.currentTarget as HTMLCanvasElement).setPointerCapture(ev.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function handleVisPointerMove(ev: PointerEvent) {
+    if (!visualizerEnabled || !visualizerSequence) return;
+    const p = visPoint(ev);
+    if (!p) return;
+    if (visDrag) {
+      ev.preventDefault();
+      const dx = p.nx - visDrag.startX;
+      const dy = p.ny - visDrag.startY;
+      const next = visDrag.mode === 'move'
+        ? moveVisualizerRect(visDrag.rect, dx, dy)
+        : resizeVisualizerRect(visDrag.rect, visDrag.mode, dx, dy);
+      onVisualizerRectChange?.({ x: next.x, y: next.y, w: next.w, h: next.h });
+      return;
+    }
+    const r = visOptions.rect;
+    const handle = visualizerResizeHandleAt(r, p.nx, p.ny, 0.035) as string | null;
+    visHover = handle ?? (p.nx >= r.x && p.nx <= r.x + r.w && p.ny >= r.y && p.ny <= r.y + r.h ? 'move' : null);
+  }
+
+  function handleVisPointerUp(ev: PointerEvent) {
+    if (!visDrag) return;
+    visDrag = null;
+    try {
+      (ev.currentTarget as HTMLCanvasElement).releasePointerCapture(ev.pointerId);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function visCursor(): string {
+    const mode = visDrag?.mode ?? visHover;
+    if (mode === 'move') return visDrag ? 'grabbing' : 'grab';
+    if (mode === 'nw' || mode === 'se') return 'nwse-resize';
+    if (mode === 'ne' || mode === 'sw') return 'nesw-resize';
+    if (mode === 'n' || mode === 's') return 'ns-resize';
+    if (mode === 'e' || mode === 'w') return 'ew-resize';
+    return 'default';
+  }
 </script>
 
 <section class="panel viewer-panel" data-testid="viewer-panel">
@@ -508,6 +707,29 @@
               onerror={() => handlePreviewLayerError(layer.slot, layer.url)}
             />
           {/each}
+          {#if visualizerEnabled && visualizerSequence}
+            <canvas
+              bind:this={visCanvas}
+              class="visualizer-canvas"
+              class:dragging={Boolean(visDrag)}
+              style:cursor={visCursor()}
+              data-testid="visualizer-overlay"
+              data-rect-x={visOptions.rect.x}
+              data-rect-y={visOptions.rect.y}
+              data-rect-w={visOptions.rect.w}
+              data-rect-h={visOptions.rect.h}
+              data-style={visOptions.style}
+              data-frame={playheadFrame}
+              aria-label="사운드 비주얼라이저 미리보기 (드래그로 이동, 모서리로 크기 조절)"
+              onpointerdown={handleVisPointerDown}
+              onpointermove={handleVisPointerMove}
+              onpointerup={handleVisPointerUp}
+              onpointercancel={handleVisPointerUp}
+              onpointerleave={() => {
+                if (!visDrag) visHover = null;
+              }}
+            ></canvas>
+          {/if}
         </div>
         {#if previewStatus === 'loading' && !previewHasFrame}
           <div class="preview-state" data-testid="preview-loading" role="status">
@@ -583,6 +805,7 @@
       <label><input type="checkbox" data-testid="preview-overlay-safe" checked={showSafeArea} onchange={() => onToggleOverlay('safe')} /> 90% Safe</label>
       <label><input type="checkbox" data-testid="preview-overlay-tc" checked={showTimecode} onchange={() => onToggleOverlay('tc')} /> Timecode</label>
       <label><input type="checkbox" data-testid="preview-overlay-sub" checked={showSubtitles} onchange={() => onToggleOverlay('sub')} /> 자막</label>
+      <label><input type="checkbox" data-testid="preview-overlay-visualizer" checked={visualizerEnabled} onchange={() => onToggleVisualizer?.()} /> 비주얼</label>
     </div>
   </div>
 </section>
@@ -761,6 +984,7 @@
     justify-content: center;
   }
   .preview-layers {
+    position: relative;
     width: 100%;
     height: 100%;
     min-width: 0;
@@ -775,6 +999,18 @@
     width: 100%;
     height: 100%;
     object-fit: contain;
+  }
+  .visualizer-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    touch-action: none;
+    border-radius: 4px;
+  }
+  .visualizer-canvas.dragging {
+    outline: 1px solid rgba(242, 163, 60, 0.7);
   }
   .aspect-menu-wrap { position: relative; }
   .aspect-glyph { font-size: 17px; line-height: 1; color: var(--mc-tungsten-amber, #f2a33c); }

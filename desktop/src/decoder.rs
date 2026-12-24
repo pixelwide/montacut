@@ -556,6 +556,7 @@ pub struct ProxyDecoderPool {
     source_to_proxy: Mutex<HashMap<String, String>>,
     registration_errors: Mutex<HashMap<String, String>>,
     lru: Mutex<LruFrameStore>,
+    rgba_lru: Mutex<LruFrameStore>,
     default_use_cache: AtomicBool,
     active_pipes: Mutex<HashMap<String, Arc<Mutex<ClipSequentialPipe>>>>,
     active_pipe_order: Mutex<VecDeque<String>>,
@@ -569,6 +570,7 @@ impl ProxyDecoderPool {
             source_to_proxy: Mutex::new(HashMap::new()),
             registration_errors: Mutex::new(HashMap::new()),
             lru: Mutex::new(LruFrameStore::new(DEFAULT_SCRUB_CACHE_CAPACITY)),
+            rgba_lru: Mutex::new(LruFrameStore::new(DEFAULT_SCRUB_CACHE_CAPACITY)),
             default_use_cache: AtomicBool::new(enable_scrub_cache),
             active_pipes: Mutex::new(HashMap::new()),
             active_pipe_order: Mutex::new(VecDeque::new()),
@@ -1106,6 +1108,76 @@ impl ProxyDecoderPool {
         }
         Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false))
     }
+
+    /// Decode a frame as RGBA (alpha preserved) for transparent overlay clips
+    /// such as generated visualizer WebM files. Uses ffmpeg so VP9 alpha is kept.
+    pub fn decode_rgba_scrub(
+        &self,
+        proxy_asset_id: &str,
+        frame_idx: i64,
+    ) -> Result<(DecodedRgbFrame, f64, bool), String> {
+        let t0 = Instant::now();
+        let spec = self
+            .get_spec(proxy_asset_id)
+            .ok_or_else(|| format!("unknown proxy asset {proxy_asset_id}"))?;
+        let clamped = frame_idx.clamp(0, (spec.nb_frames - 1).max(0));
+        let key = (format!("rgba:{proxy_asset_id}"), clamped);
+        if let Ok(mut lru) = self.rgba_lru.lock()
+            && let Some(hit) = lru.get_and_promote(&key)
+        {
+            return Ok((hit, t0.elapsed().as_secs_f64() * 1000.0, true));
+        }
+        let seek_sec = frames_to_seconds(clamped, spec.fps);
+        let w = spec.width.max(2);
+        let h = spec.height.max(2);
+        let mut cmd = Command::new(resolve_tool_bin("ffmpeg"));
+        cmd.arg("-v").arg("error");
+        if spec
+            .path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("webm"))
+        {
+            // The native VP9 decoder drops WebM alpha; libvpx-vp9 keeps it.
+            cmd.arg("-c:v").arg("libvpx-vp9");
+        }
+        let out = cmd
+            .arg("-ss")
+            .arg(format!("{seek_sec:.6}"))
+            .arg("-i")
+            .arg(&spec.path)
+            .arg("-frames:v")
+            .arg("1")
+            .arg("-vf")
+            .arg(format!("scale={w}:{h}:flags=bilinear,format=rgba"))
+            .arg("-f")
+            .arg("rawvideo")
+            .arg("-pix_fmt")
+            .arg("rgba")
+            .arg("-")
+            .output()
+            .map_err(|e| format!("ffmpeg rgba seek {}: {e}", spec.path.display()))?;
+        let expected = (w * h * 4) as usize;
+        if !out.status.success() || out.stdout.len() != expected {
+            return Err(format!(
+                "ffmpeg rgba seek failed {} @ {}f: got {} bytes (expected {}), err={}",
+                spec.path.display(),
+                clamped,
+                out.stdout.len(),
+                expected,
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+        let frame = DecodedRgbFrame {
+            width: w,
+            height: h,
+            data: Arc::new(out.stdout),
+        };
+        if let Ok(mut lru) = self.rgba_lru.lock() {
+            lru.insert(key, frame.clone());
+        }
+        Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false))
+    }
 }
 
 /// Active video/image clips across every combined (non-subtitle) track,
@@ -1162,13 +1234,64 @@ fn active_visual_clips<'a>(
     rows.into_iter().map(|(c, _, _)| c).collect()
 }
 
+/// True for generated transparent visualizer clips on overlay tracks.
+fn is_alpha_overlay_clip(project: &Project, clip: &montacut_ir::model::Clip) -> bool {
+    let Some(track) = project.timeline.tracks.iter().find(|t| t.track_id == clip.track_id) else {
+        return false;
+    };
+    if track.kind != TrackKind::VideoOverlay {
+        return false;
+    }
+    let Some(asset) = project.assets.iter().find(|a| a.asset_id == clip.asset_id) else {
+        return false;
+    };
+    crate::visualizer_host::is_alpha_overlay_asset(asset)
+}
+
 /// The single topmost active visual clip shown full-screen in preview.
-/// Lower overlapping tracks are neither decoded nor composited.
+/// Lower overlapping tracks are neither decoded nor composited. Transparent
+/// visualizer overlay clips are excluded here and alpha-blended afterwards.
 fn active_visual_clip<'a>(
     project: &'a Project,
     timeline_frame: i64,
 ) -> Option<&'a montacut_ir::model::Clip> {
-    active_visual_clips(project, timeline_frame).into_iter().next()
+    active_visual_clips(project, timeline_frame)
+        .into_iter()
+        .find(|c| !is_alpha_overlay_clip(project, c))
+}
+
+fn blit_rgba_overlay(dst: &mut RgbaImage, src: &DecodedRgbFrame, opacity_micro: i64) {
+    if src.width == 0 || src.height == 0 || dst.width == 0 || dst.height == 0 {
+        return;
+    }
+    let opacity = (opacity_micro.clamp(0, 1_000_000) as f64) / 1_000_000.0;
+    if opacity <= 0.0 {
+        return;
+    }
+    for dy in 0..dst.height {
+        let sy = ((dy as u64 * src.height as u64) / dst.height as u64) as usize;
+        let sy = sy.min(src.height as usize - 1);
+        for dx in 0..dst.width {
+            let sx = ((dx as u64 * src.width as u64) / dst.width as u64) as usize;
+            let sx = sx.min(src.width as usize - 1);
+            let si = (sy * src.width as usize + sx) * 4;
+            let sa = (src.data[si + 3] as f64 / 255.0) * opacity;
+            if sa <= 0.0 {
+                continue;
+            }
+            let di = (dy as usize * dst.width as usize + dx as usize) * 4;
+            let da = dst.data[di + 3] as f64 / 255.0;
+            let out_a = sa + da * (1.0 - sa);
+            if out_a <= 0.0 {
+                continue;
+            }
+            for c in 0..3 {
+                let v = (src.data[si + c] as f64 * sa + dst.data[di + c] as f64 * da * (1.0 - sa)) / out_a;
+                dst.data[di + c] = v.round().clamp(0.0, 255.0) as u8;
+            }
+            dst.data[di + 3] = (out_a * 255.0).round().clamp(0.0, 255.0) as u8;
+        }
+    }
 }
 
 fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
@@ -1380,6 +1503,58 @@ impl CompositorContext {
         Ok((f, decode_ms, cache_hit))
     }
 
+    /// Alpha-blends generated transparent visualizer overlay clips (WebM with
+    /// alpha on video_overlay tracks) over an already composited frame.
+    fn apply_alpha_overlays(
+        &self,
+        project: &Project,
+        timeline_frame: i64,
+        fps: Fps,
+        img: &mut RgbaImage,
+    ) -> (f64, bool) {
+        let mut clips: Vec<&montacut_ir::model::Clip> = active_visual_clips(project, timeline_frame)
+            .into_iter()
+            .filter(|c| is_alpha_overlay_clip(project, c))
+            .collect();
+        if clips.is_empty() {
+            return (0.0, true);
+        }
+        // Draw bottom-most (highest order) first so the top-most ends on top.
+        clips.reverse();
+        let mut total_ms = 0.0;
+        let mut all_hit = true;
+        for clip in clips {
+            let Some(proxy_id) = self.decoders.proxy_id_for_source(&clip.asset_id) else {
+                continue;
+            };
+            let Some(spec) = self.decoders.get_spec(&proxy_id) else {
+                continue;
+            };
+            let src_frame = if spec.is_image {
+                0
+            } else {
+                source_frame_for_clip(clip, timeline_frame, fps, spec.fps)
+            };
+            match self.decoders.decode_rgba_scrub(&proxy_id, src_frame) {
+                Ok((frame, ms, hit)) => {
+                    blit_rgba_overlay(img, &frame, clip.transform.opacity_micro);
+                    total_ms += ms;
+                    all_hit = all_hit && hit;
+                }
+                Err(e) => {
+                    if std::env::var_os("MONTACUT_TRACE_VISUALIZER").is_some() {
+                        eprintln!(
+                            "[visualizer-overlay] decode failed clip={} asset={} frame={} spec={}x{} fps={}/{} path={}: {e}",
+                            clip.clip_id, clip.asset_id, src_frame, spec.width, spec.height,
+                            spec.fps.num, spec.fps.den, spec.path.display()
+                        );
+                    }
+                }
+            }
+        }
+        (total_ms, all_hit)
+    }
+
     /// Resolves the topmost active visual clip at `timeline_frame`, decodes it,
     /// and composites it full-screen. Lower overlapping tracks are skipped (no PIP)
     /// unless an active overlap-mode video crossfade blends the pair.
@@ -1458,8 +1633,9 @@ impl CompositorContext {
                     / tr.duration_frames.max(1) as f64)
                     .clamp(0.0, 1.0);
                 let mut img = blend_rgba_frames(&out_img, &in_img, progress);
+                let (ov_ms, ov_hit) = self.apply_alpha_overlays(project, timeline_frame, fps, &mut img);
                 draw_canvas_overlays(&mut img, &base_opts);
-                return Ok((img, out_ms + in_ms, out_hit && in_hit));
+                return Ok((img, out_ms + in_ms + ov_ms, out_hit && in_hit && ov_hit));
             }
         }
 
@@ -1490,14 +1666,15 @@ impl CompositorContext {
             },
         };
 
-        let img = if let Some(ref f1) = v1_frame {
+        let mut img = if let Some(ref f1) = v1_frame {
             composite_canvas_frame(&f1.data, f1.width, f1.height, None, &opts)
         } else {
             let empty_rgb = [0u8, 0, 0];
             composite_canvas_frame(&empty_rgb, 1, 1, None, &opts)
         };
+        let (ov_ms, ov_hit) = self.apply_alpha_overlays(project, timeline_frame, fps, &mut img);
 
-        Ok((img, decode_ms, cache_hit))
+        Ok((img, decode_ms + ov_ms, cache_hit && ov_hit))
     }
 
     /// Resolves the decoder proxy id and source frame that would be decoded for
@@ -1836,33 +2013,36 @@ fn resolve_video_spec_for_asset(
         });
     }
 
-    if let Some(ref map_ref) = asset.proxy_map_ref
-        && let Some(resolved_ref) = resolve_path_under_roots(map_ref, media_root, extra_roots)
-    {
-        if resolved_ref
-            .file_name()
-            .and_then(|s| s.to_str())
-            .is_some_and(|n| n.ends_with(".proxy_map.json"))
-            && let Some(spec) =
-                load_proxy_sidecar_and_video(&resolved_ref, &asset.asset_id, media_root, extra_roots)
+    let is_alpha_webm = asset.rel_path.to_ascii_lowercase().ends_with(".webm");
+    if !is_alpha_webm {
+        if let Some(ref map_ref) = asset.proxy_map_ref
+            && let Some(resolved_ref) = resolve_path_under_roots(map_ref, media_root, extra_roots)
         {
-            return Some(spec);
+            if resolved_ref
+                .file_name()
+                .and_then(|s| s.to_str())
+                .is_some_and(|n| n.ends_with(".proxy_map.json"))
+                && let Some(spec) =
+                    load_proxy_sidecar_and_video(&resolved_ref, &asset.asset_id, media_root, extra_roots)
+            {
+                return Some(spec);
+            }
+            let sibling_sidecar = resolved_ref.with_extension("proxy_map.json");
+            if sibling_sidecar.is_file()
+                && let Some(spec) = load_proxy_sidecar_and_video(
+                    &sibling_sidecar,
+                    &asset.asset_id,
+                    media_root,
+                    extra_roots,
+                )
+            {
+                return Some(spec);
+            }
         }
-        let sibling_sidecar = resolved_ref.with_extension("proxy_map.json");
-        if sibling_sidecar.is_file()
-            && let Some(spec) = load_proxy_sidecar_and_video(
-                &sibling_sidecar,
-                &asset.asset_id,
-                media_root,
-                extra_roots,
-            )
-        {
-            return Some(spec);
-        }
-    }
 
-    if let Some(spec) = find_sidecar_in_roots(&asset.asset_id, media_root, extra_roots) {
-        return Some(spec);
+        if let Some(spec) = find_sidecar_in_roots(&asset.asset_id, media_root, extra_roots) {
+            return Some(spec);
+        }
     }
 
     let fallback_path = asset

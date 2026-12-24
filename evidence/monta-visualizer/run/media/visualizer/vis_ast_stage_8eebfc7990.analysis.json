@@ -1,0 +1,25 @@
+{
+  "algorithm": "montacut-fft-2048-hann-spectrum-bars-v1",
+  "bar_count": 64,
+  "beat_count": 6,
+  "bpm": 119.628906,
+  "duration_sec": 3.0,
+  "fps": 30,
+  "frame_count": 90,
+  "height": 360,
+  "shares": {
+    "high": 0.003266,
+    "low": 0.96535,
+    "mid": 0.031384
+  },
+  "style": "radial",
+  "timings_ms": {
+    "analysis": 215.520833,
+    "encode": 938.138333,
+    "render": 0.455625,
+    "total": 1168.052125
+  },
+  "webm_bytes": 311035,
+  "webm_sha256": "6aeee22076920ce2dd12a6b1353a3f1fa2e180020539bd40a81b943f4af97ea8",
+  "width": 640
+}

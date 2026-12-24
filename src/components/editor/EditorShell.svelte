@@ -29,6 +29,7 @@
     previewReviewDiff,
     recompareReview,
     rejectReviewBranch,
+    renderVisualizerClip,
     relinkAsset,
     reopenProjectStore,
     runU08ChorusE2e,
@@ -136,6 +137,14 @@
     saveMultiMouseSettings,
     shouldShowMultiMouse,
   } from '../../modules/multi-mouse-edit.mjs';
+  import {
+    analyzeForVisualizer,
+    buildVisualizerRenderRequest,
+    buildVisualizerSequence,
+    loadVisualizerSettings,
+    normalizeVisualizerOptions,
+    saveVisualizerSettings,
+  } from '../../modules/sound-visualizer.mjs';
   import { pauseOtherMediaPreviews } from '../../lib/editor/mediaPreview';
   import {
     aspectStateFromProject,
@@ -416,6 +425,191 @@
   let multiMouseSeq = 0;
   let multiMouseActionSeq = 0;
   let multiMouseClearTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // ── p63 사운드 비주얼라이저: p62 FFT 분석 공유 + 미리보기/투명 클립 생성 ──
+  let visualizerSettings = $state(
+    loadVisualizerSettings(typeof window !== 'undefined' ? window.localStorage : undefined),
+  );
+  let visualizerAnalysisData = $state.raw<{ key: string; analysis: any; mono: Float32Array } | null>(null);
+  let visualizerSequence = $state.raw<any | null>(null);
+  let visualizerAnalysisStatus = $state<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  let visualizerAnalysisText = $state('');
+  let visualizerRenderBusy = $state(false);
+  let visualizerRenderStatus = $state('');
+
+  const visualizerAudioKey = $derived.by(() => {
+    if (!boot) return '';
+    const p = boot.project;
+    const assets = p.assets
+      .filter((a) => a.media_kind === 'audio' || a.embedded_audio_present)
+      .map((a) => `${a.asset_id}:${a.content_sha256}`)
+      .join(',');
+    return `${p.project_id}|${assets}`;
+  });
+  const visualizerAudioAssetId = $derived.by(() => {
+    if (!boot) return '';
+    const list = boot.project.assets.filter(
+      (a) => a.media_kind === 'audio' || a.embedded_audio_present,
+    );
+    return (
+      list.find((a) => a.role === 'master_audio')?.asset_id ??
+      list.find((a) => a.media_kind === 'audio')?.asset_id ??
+      list[0]?.asset_id ??
+      ''
+    );
+  });
+  const visualizerEnergy = $derived.by(() => {
+    if (!visualizerSequence) return [];
+    const frames = visualizerSequence.frames;
+    const bucket = Math.max(1, Math.ceil(frames.length / 300));
+    const out: number[] = [];
+    for (let i = 0; i < frames.length; i += bucket) {
+      let peak = 0;
+      for (let j = i; j < Math.min(frames.length, i + bucket); j++) {
+        peak = Math.max(peak, frames[j].energy ?? 0);
+      }
+      out.push(peak);
+    }
+    return out;
+  });
+  const visualizerFps = $derived(
+    visualizerSequence
+      ? visualizerSequence.fps / Math.max(1, Math.ceil(visualizerSequence.frames.length / 300))
+      : 30,
+  );
+  const visualizerBeats = $derived(visualizerSequence?.beats ?? []);
+
+  function updateVisualizerSettings(next: { enabled: boolean; options: Record<string, any> }) {
+    visualizerSettings = saveVisualizerSettings(
+      next,
+      typeof window !== 'undefined' ? window.localStorage : undefined,
+    );
+  }
+  function toggleVisualizerEnabled() {
+    updateVisualizerSettings({ ...visualizerSettings, enabled: !visualizerSettings.enabled });
+  }
+  function updateVisualizerRect(rect: { x: number; y: number; w: number; h: number }) {
+    updateVisualizerSettings({
+      enabled: visualizerSettings.enabled,
+      options: { ...visualizerSettings.options, rect },
+    });
+  }
+
+  $effect(() => {
+    if (!boot || !visualizerSettings.enabled) return;
+    const key = visualizerAudioKey;
+    if (!key || visualizerAnalysisData?.key === key) return;
+    let cancelled = false;
+    visualizerAnalysisStatus = 'loading';
+    visualizerAnalysisText = '오디오 분석 중…';
+    void (async () => {
+      try {
+        const res = await fetch('/api/audio/preview_wav', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`preview_wav ${res.status}`);
+        const raw = await res.arrayBuffer();
+        const AudioCtor = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (!AudioCtor) throw new Error('AudioContext 없음');
+        const ctx = new AudioCtor();
+        const audio = await ctx.decodeAudioData(raw.slice(0));
+        try {
+          await ctx.close();
+        } catch {
+          /* ignore */
+        }
+        const sr = audio.sampleRate;
+        const len = audio.length;
+        const mono = new Float32Array(len);
+        const chCount = Math.max(1, audio.numberOfChannels);
+        for (let c = 0; c < chCount; c++) {
+          const ch = audio.getChannelData(c);
+          for (let i = 0; i < len; i++) mono[i] += ch[i] / chCount;
+        }
+        const { analysis } = analyzeForVisualizer(mono, {
+          sampleRate: sr,
+          barCount: normalizeVisualizerOptions(visualizerSettings.options).barCount,
+          assetId: `preview:${key}`,
+        });
+        if (cancelled) return;
+        visualizerAnalysisData = { key, analysis, mono };
+        visualizerAnalysisStatus = 'ready';
+        visualizerAnalysisText = `${analysis.frames.length}프레임 분석`;
+      } catch (err) {
+        if (cancelled) return;
+        visualizerAnalysisData = null;
+        visualizerSequence = null;
+        visualizerAnalysisStatus = 'error';
+        visualizerAnalysisText = err instanceof Error ? err.message : '오디오 분석 실패';
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  $effect(() => {
+    const data = visualizerAnalysisData;
+    if (!data || !boot) {
+      visualizerSequence = null;
+      return;
+    }
+    const opts = normalizeVisualizerOptions(visualizerSettings.options);
+    const fps = Math.max(1, Math.round(boot.fps_float || 30));
+    visualizerSequence = buildVisualizerSequence({
+      analysis: data.analysis,
+      samples: data.mono,
+      options: opts,
+      fps,
+      durationSec: data.analysis.durationSec,
+    });
+  });
+
+  async function handleVisualizerRender() {
+    if (!boot || visualizerRenderBusy) return;
+    visualizerRenderBusy = true;
+    visualizerRenderStatus = '투명 비주얼라이저 클립 생성 중…';
+    try {
+      const seq = boot.project.timeline.sequence;
+      const fps = Math.max(1, Math.round(boot.fps_float || 30));
+      const opts = normalizeVisualizerOptions(visualizerSettings.options);
+      const audioDur = visualizerAnalysisData?.analysis?.durationSec ?? null;
+      const remaining = Math.max(0.1, (seq.target_duration.num - playheadFrame) / fps);
+      const dur = audioDur ? Math.min(remaining, audioDur) : remaining;
+      const recipe = buildVisualizerRenderRequest({
+        asset_id: visualizerAudioAssetId || undefined,
+        style: opts.style,
+        options: opts,
+        timeline_start_frame: playheadFrame,
+        duration_sec: Math.max(0.1, Math.min(dur, 600)),
+        width: seq.width,
+        height: seq.height,
+        fps,
+        add_to_timeline: true,
+        ...(shouldShowMultiMouse(multiMouseSettings, 'ai')
+          ? { multi_mouse: buildMultiMouseApiOption(multiMouseSettings, 'ai') }
+          : {}),
+      });
+      const resp = await renderVisualizerClip(recipe);
+      boot = {
+        ...boot,
+        project: resp.project,
+        view_state: resp.view_state,
+        hashes: resp.hashes,
+        dirty: resp.dirty,
+        can_undo: resp.can_undo,
+        can_redo: resp.can_redo,
+        pre_render_gate: resp.pre_render_gate,
+      };
+      visualizerRenderStatus = `클립 생성 완료 · ${Math.round(resp.total_ms)}ms (분석 ${Math.round(resp.analysis_ms)} · 렌더 ${Math.round(resp.render_ms)} · 인코딩 ${Math.round(resp.encode_ms)}) · ${resp.width}×${resp.height} · ${resp.frame_count}f`;
+      statusBanner = `비주얼라이저 클립 생성 · ${resp.rel_path}`;
+      void presentAt(playheadFrame);
+      void refreshReviewStateSilently();
+    } catch (err) {
+      visualizerRenderStatus = err instanceof Error ? err.message : '비주얼라이저 클립 생성 실패';
+      statusBanner = visualizerRenderStatus;
+    } finally {
+      visualizerRenderBusy = false;
+    }
+  }
 
   function updateMultiMouseSettings(
     patch: Partial<ReturnType<typeof loadMultiMouseSettings>>
@@ -2929,6 +3123,11 @@
           onSelectBranch={selectBranchSlot}
           onSelectAspect={handleSelectAspect}
           {aspectBusy}
+          visualizerEnabled={visualizerSettings.enabled}
+          visualizerOptions={visualizerSettings.options}
+          visualizerSequence={visualizerSequence}
+          onVisualizerRectChange={updateVisualizerRect}
+          onToggleVisualizer={toggleVisualizerEnabled}
         />
 
         <InspectorPanel
@@ -2952,6 +3151,14 @@
           multiMouseOption={shouldShowMultiMouse(multiMouseSettings, 'ai')
             ? buildMultiMouseApiOption(multiMouseSettings, 'ai')
             : null}
+          visualizerSettings={visualizerSettings}
+          visualizerSequence={visualizerSequence}
+          visualizerAnalysisStatus={visualizerAnalysisStatus}
+          visualizerAnalysisText={visualizerAnalysisText}
+          visualizerRenderBusy={visualizerRenderBusy}
+          visualizerRenderStatus={visualizerRenderStatus}
+          onVisualizerSettingsChange={updateVisualizerSettings}
+          onVisualizerRender={handleVisualizerRender}
         />
       </div>
 
@@ -3035,6 +3242,9 @@
         previewBranchId={boot.view_state.preview_branch_id}
         selectedReviewBundleIds={activeReviewSelectionIds}
         {reviewDiffResult}
+        visualizerEnergy={visualizerEnergy}
+        visualizerFramesPerSec={visualizerFps}
+        visualizerBeatTimes={visualizerBeats}
         onSeek={seekTo}
         onHoverScrub={(frame) => {
           hoverScrubFrame = frame;

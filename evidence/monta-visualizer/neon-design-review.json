@@ -1,0 +1,68 @@
+{
+  "generatedAt": "2026-12-24T18:35:11.599Z",
+  "role": "Neon design review (capture-based proxy verdict; Neon agent CLI not present in this environment)",
+  "evidence": {
+    "before": [
+      "evidence/monta-visualizer/before-01-editor-live-visualizer.png",
+      "evidence/monta-visualizer/before-02-panel-controls.png",
+      "evidence/monta-visualizer/before-02b-panel-bottom.png",
+      "evidence/monta-visualizer/before-03-style-radial.png",
+      "evidence/monta-visualizer/before-04-dragged.png",
+      "evidence/monta-visualizer/before-05-resized.png"
+    ],
+    "after": [
+      "evidence/monta-visualizer/after-01-clip-on-timeline.png",
+      "evidence/monta-visualizer/after-02-reopen.png",
+      "evidence/monta-visualizer/run/frames/before-preview.png",
+      "evidence/monta-visualizer/run/frames/after-preview.png",
+      "evidence/monta-visualizer/run/frames/export-frame18.png"
+    ],
+    "styles": "evidence/monta-visualizer/styles-contact-sheet.png"
+  },
+  "checks": [
+    {
+      "id": "D-01",
+      "item": "미리보기 비주얼이 배경 영상 위에 자연스럽게 얹히고 투명 배경이 유지된다",
+      "verdict": "PASS",
+      "note": "before-01 라이브 캔버스·after-preview PNG 모두 스테이지 색 위에 네온 바가 겹쳐 보이며 검은 사각 배경 없음"
+    },
+    {
+      "id": "D-02",
+      "item": "편집 상태(이동/크기 조절)가 화면에서 즉시 발견되고 조작 가능하다",
+      "verdict": "PASS",
+      "note": "점선 외곽선+4개 흰 모서리 핸들, before-04/05에서 실제 마우스 드래그로 rect x/y/w/h 변경 확인"
+    },
+    {
+      "id": "D-03",
+      "item": "스타일·속도·색상·피크 홀드 설정이 한 패널에서 명확히 조작된다",
+      "verdict": "PASS",
+      "note": "before-02: 5개 스타일 버튼 단일 행, 바 개수/반응 속도/감도/발광 슬라이더, 3색 픽커, 피크 홀드, 위치/크기 슬라이더, 분석 요약, 생성 버튼"
+    },
+    {
+      "id": "D-04",
+      "item": "다양한 스타일이 시각적으로 뚜렷이 구분된다",
+      "verdict": "PASS",
+      "note": "styles-contact-sheet.png에서 bars/mirror/waveform/radial/dots 5종 확인, radial은 와이드 rect에 타원형으로 채워짐"
+    },
+    {
+      "id": "D-05",
+      "item": "타임라인에서 비트·에너지 비주얼이 편집 흐름을 방해하지 않고 보인다",
+      "verdict": "PASS",
+      "note": "눈금자 하단 에너지 리본 + 앰버 비트 틱, before/after 스크린샷에서 확인"
+    },
+    {
+      "id": "D-06",
+      "item": "생성 클립이 타임라인 오버레이 트랙과 미리보기에 일관되게 반영된다",
+      "verdict": "PASS",
+      "note": "after-01: V2 오버레이 클립·미리보기 합성·상태 배지, after-02 재개 후 동일"
+    },
+    {
+      "id": "D-07",
+      "item": "정보 밀도·한국어 라벨·가독성이 기존 몬타컷 UI와 일관된다",
+      "verdict": "PASS",
+      "note": "스타일 버튼 라벨 줄바꿈 정리, 렌더 상태 줄바꿈 허용, 기존 패널 색/타이포 사용"
+    }
+  ],
+  "verdict": "PASS",
+  "failed": []
+}
