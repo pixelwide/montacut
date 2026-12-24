@@ -2,7 +2,7 @@
 
 - 작업 위치: `~/cb-work/monta-astra55-aspect-p65/repo` (작업 브랜치 커밋, 원격 `main` push)
 - 기준 main / 검사 SHA: `9b7eb7f0f594db034a1eae978e4f3b101c24d95d` (`git ls-remote origin main`, 7d2f77d 이후 전진)
-- 최종 커밋: `e74b1d3b0221a16878e072b9d9de3923ef980d6d`
+- 제품 변경 커밋: `e74b1d3b0221a16878e072b9d9de3923ef980d6d` (보고서·검수 로그 포함 커밋 `36ad06b2e4b2c20bc2a17448f2e4672e8beff3f5`)
 - 실행 바이너리: `~/cb-work/monta-astra55-aspect-p65/desktop-target/debug/montacut_desktop` SHA-256 `f30ba54e65f96719df5bf9ce777b82ffd91918d591b4d81508efb8af1cd24123`
 - 웹 빌드: `dist/web/index.html` (최종 소스 빌드)
 - 전제 확인 메모: Santa 통합 기록 `~/workspace/goals/montacut-ai/hidden_files/santa-integration-20261224.md`와 고아 `aspect_host.rs`는 맥2 환경에 부재하여 git 이력(`2c93081`, `a7d5c71`)으로 확인. 실행 중/대기 해시(a8746648/d0d3509a/22b0708d)는 로컬 git 객체에 없어 파일 겹침 없음 확인. FFT 분석 엔진 변경·재구현 0건(기존 `fft-analysis.mjs` 재사용).
