@@ -1,0 +1,20 @@
+✔ module surface is stable (1.16275ms)
+✔ visual track kind accepts json and IR enum spellings (0.099792ms)
+✔ track id helpers split visual, audio and subtitle tracks (0.108458ms)
+✔ visual coverage ignores disabled clips and non-visual tracks (0.123375ms)
+✔ audio-only project has no visual frame (0.076416ms)
+✔ non-finite frames and malformed ranges are not covered (0.06775ms)
+✔ subtitle-only frames do not count as preview content for the url frame (0.053917ms)
+✔ resolvePreviewUrlFrame keeps the playhead when the draft frame is a gap (0.078042ms)
+✔ describePreviewGap mirrors the previous ViewerPanel gap detail (0.082791ms)
+✔ host ViewerPanel delegates to the module instead of inline logic (3.452208ms)
+✔ regression: subtitle-only frames are not draft frame coverage (0.092583ms)
+✔ regression: uppercase kind spellings are rejected, exact kinds pass (0.057917ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 55.837166

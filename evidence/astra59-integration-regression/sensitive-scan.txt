@@ -1,0 +1,6 @@
+scope: REPORT.md + evidence/astra59-integration-regression/*.txt
+email_hits:
+phone/rrn_hits:
+token_password_hits:
+ipv4_hits:
+home_path_hits:

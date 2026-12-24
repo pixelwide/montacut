@@ -1,0 +1,14 @@
+# engine cargo test summary
+test beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip ... ok
+test manual_batch_rejection_leaves_session_untouched ... ok
+test manual_batch_commits_atomically_as_one_undo_unit ... ok
+test manual_batch_replays_from_store_op_log ... ok
+test sync_beat_markers_rejects_duplicate_ids_without_mutation ... ok
+test sync_beat_markers_does_not_overwrite_manual_marker_with_auto_id ... ok
+test sync_beat_markers_preserves_verified_and_document_queue_markers ... ok
+test sync_beat_markers_replaces_only_auto_and_is_one_undo_unit ... ok
+test stage3::tests::dynamic_energy_does_not_add_empty_cut_partition_when_energy_selection_empty ... ok
+test stage1_preserves_beat_human_verified_flag ... ok
+test u09_stage1_pcm_wav_onset_extraction_when_beat_grid_missing ... ok
+--- totals ---
+passed=232 failed=0

@@ -4539,3 +4539,158 @@
 | 작성자 | pixelwide `<16252344+pixelwide@users.noreply.github.com>` |
 
 - 변경 파일: `engine/crates/montacut-core/src/{command,history,impact,manual}.rs`, `engine/crates/montacut-core/tests/user_markers.rs`, `engine/crates/montacut-media/src/render.rs`, `src/components/editor/{EditorShell,InspectorPanel,TimelineDom,ViewerPanel,UserMarkersPanel,ClipCropPanel}.svelte`, `src/lib/editor/types.ts`, `src/modules/{marker-chapter-ui,monta-clip-crop-aspect-lock-ui-prep,preview-safe-area-guide}.mjs`, `tests/visualizer-review-connect.test.mjs`, `evidence/visualizer-review-connect/{verify.mjs,verify.json}`, `REPORT.md`.
+
+---
+
+# 몬타컷 아스트라59 통합 회귀·보고 종결 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (기준/착수 HEAD **`da90ddb6f668b839709fd84d9f57668ac9dffa7c`**, 착수 시 원격 `origin/main`과 동일)
+- SHA 확인 메모: 지시서의 `51568287`(비주얼라이저 연결 마감)은 로컬·원격 이력에 없고 동일 내용이 `b72d5d7`+`da90ddb`로 병합되어 있어 `da90ddb`를 기준으로 삼았다. `948a7930`(qc/split)도 이력에 없고 동일 내용이 `8911e47`(qc)+`5834665`(split)로 병합되어 있다.
+- 제품 코드 변경 0건(통합 회귀·보고 종결 단위), dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존, MV 제작 파일 무수정.
+
+## 1. 통합 회귀 대조
+
+### 1.1 비트 편집 16/16 유지
+
+| # | 결함 항목 | 테스트명 | 결과 |
+|---:|---|---|---|
+| 1 | 마커·분할 원자적 단일 커밋/undo, Rejected 반환 | `beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts`, `beat_edit_recipe_rejection_leaves_project_untouched`, `manual_batch_commits_atomically_as_one_undo_unit`, `manual_batch_rejection_leaves_session_untouched` | PASS |
+| 2 | 분할 ID 충돌 방지 | `beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts` (`new_clip_ids`) + `manual_batch_commits_atomically_as_one_undo_unit` | PASS |
+| 3 | ffmpeg 파이프 동시 드레인·곡 전체 디코드 | `beat_host::tests::run_piped_command_drains_large_stderr_without_deadlock`, `beat_analysis_does_not_truncate_long_song_to_target_duration` | PASS |
+| 4 | 클립 `src_range`/`tl_range`/speed 타임라인 좌표 매핑 | `beat_analysis_maps_clip_trim_offset_to_timeline` | PASS |
+| 5 | 분석 host 뮤텍스 밖 실행·개정 변경 시 재시도 | `server::beat_review_fix_tests::solve_beat_analysis_condition_ignores_disabled_zero_energy` + `api_beat_edit`/`api_review_solve` 재시도 루프 코드 대조 + 전수 회귀 | PASS |
+| 6 | `master_wav_path` 로컬 파일·스킴/옵션 주입 방어 | `validate_master_wav_path_rejects_unsafe_or_missing_paths` | PASS |
+| 7 | solve 비트 동기화 기본 off·꺼짐 시 energy 미전송 | `CandidateReviewPanel defaults beat sync off and omits energy when disabled`, `solve_beat_analysis_condition_ignores_disabled_zero_energy` | PASS |
+| 8 | `include_beats = beat_sync` | `inject_analysis_respects_include_beats_and_existing_override_ids` | PASS |
+| 9 | 기존 override ID 보존 | `inject_analysis_respects_include_beats_and_existing_override_ids` | PASS |
+| 10 | Stage1 `human_verified` 보존 | `stage1_preserves_beat_human_verified_flag` | PASS |
+| 11 | Stage3 빈 에너지 파티션 미추가 | `stage3::tests::dynamic_energy_does_not_add_empty_cut_partition_when_energy_selection_empty` | PASS |
+| 12 | 비트 없는 energy-only 컷 후보 | `stage3::tests::dynamic_energy_does_not_add_empty_cut_partition_when_energy_selection_empty` (energy curve assert) | PASS |
+| 13 | `SyncBeatMarkers` 미검증 자동만 교체 | `sync_beat_markers_replaces_only_auto_and_is_one_undo_unit`, `sync_beat_markers_preserves_verified_and_document_queue_markers` | PASS |
+| 14 | 수동 마커 ID 보존·중복 `beat_id` 거부 | `sync_beat_markers_does_not_overwrite_manual_marker_with_auto_id`, `sync_beat_markers_rejects_duplicate_ids_without_mutation` | PASS |
+| 15 | 분석 위상 원본 grid·음수 픽업 마디 정규화 | `beat_analysis_detects_tempo_downbeats_and_energy_curve`, `beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip` | PASS |
+| 16 | `is_downbeat=null` 보존·토글 off 시 `apply_markers` 생략 | `InspectorPanel preserves null is_downbeat when saving beat markers`, `InspectorPanel does not replace auto markers when beat sync toggle is off` | PASS |
+
+- 집계: **16/16 PASS**, `tests/beat-review-fix.test.mjs` 포함 타깃 회귀 68 pass / 0 fail.
+
+### 1.2 qc 치명 3/3
+
+| # | 치명 QC 게이트(판정 반전 축) | 테스트명 | 결과 |
+|---:|---|---|---|
+| 1 | sharpness 단위/임계값 불일치 | `qc sharpness uses a reachable percentage scale for the 4.0/5.0 gates` | PASS |
+| 2 | 음수 dBFS 임계값 penalty 오류 | `qc negative dBFS thresholds judge quiet vs clipped audio correctly` | PASS |
+| 3 | `ai_face_melt` 실패 방향 반전 | `qc ai_face_melt fails when blur is high, not when the clip is crisp` | PASS |
+
+- 원본 Luna 심각도표는 맥2에 부재하나, qc 12건 회귀 테스트 전건 PASS로 치명 3건 포함 12/12 유지 확인.
+
+### 1.3 qc/split 16/16
+
+| # | 구분 | 결함 항목 | 테스트명 | 결과 |
+|---:|---|---|---|---|
+| 1 | qc | sharpness 지표/임계값 단위 | `qc sharpness uses a reachable percentage scale for the 4.0/5.0 gates` | PASS |
+| 2 | qc | 음수 dBFS penalty | `qc negative dBFS thresholds judge quiet vs clipped audio correctly` | PASS |
+| 3 | qc | `ai_face_melt` 실패 방향 | `qc ai_face_melt fails when blur is high, not when the clip is crisp` | PASS |
+| 4 | qc | shake 14/18px 도달 | `qc shake detection can reach the 14/18 px thresholds` | PASS |
+| 5 | qc | background-melt/consistency 게이트 | `qc background-melt and consistency gates can fire` | PASS |
+| 6 | qc | 얼굴 미검출 hard fail | `qc face-missing clip warns instead of hard-failing` | PASS |
+| 7 | qc | 립싱크 시간축 | `qc lipsync resamples audio to actual sampled frame intervals` | PASS |
+| 8 | qc | 학습 가중치 누적·프로필 덮어쓰기 | `qc learning suggestions are idempotent and keep mode profile weights as base` | PASS |
+| 9 | qc | 청크/비동기 해시·클립 오류 격리 | `qc file hashing is chunked/async-compatible and per-clip batch errors are isolated` | PASS |
+| 10 | qc | CLI 진입 가드 | `qc CLI entry guard works through a symlink path with spaces` | PASS |
+| 11 | qc | 무음 오디오 -120dBFS | `qc silent audio is treated as -120 dBFS and fails the audio gate` | PASS |
+| 12 | qc | 프로필 검증 | `qc normalizeProfile rejects bad threshold/weight types, ranges and unknown keys` | PASS |
+| 13 | split | 서로 다른 크기 stride | `preview_split::tests::mismatched_widths_read_each_source_with_its_own_row_stride` | PASS |
+| 14 | split | 겹침 영역 테스트 기대값 | `preview_split::tests::mismatched_sizes_use_only_the_overlapping_region` | PASS |
+| 15 | split | 클라이언트 `off` 명시 | vitest `preview split request wiring > sends an explicit off mode so server-side split state cannot override the client` | PASS |
+| 16 | split | `setPreviewSplit(Partial)` 생략 필드 보존 | vitest `preview split request wiring > setPreviewSplit sends only provided fields so the server keeps the rest` | PASS |
+
+- 집계: **16/16 PASS** (qc 12/12, split 4/4).
+
+### 1.4 병합결함 25/25 유지
+
+| # | 결함 | 테스트/증거 | 결과 |
+|---:|---|---|---|
+| 1 | preview-visual-frame 문서·테스트 수 정합 | `tests/preview-visual-frame.test.mjs` 12/12 (`module surface is stable` 등) | PASS |
+| 2 | 폰트 id 대소문자/공백 무시 | `subtitle-style: font id lookup is case/whitespace insensitive` | PASS |
+| 3 | Windows 역슬래시 경로 정규화 | `mediaPreview: asset preview URL normalizes Windows separators` | PASS |
+| 4 | aspectRatio 프리셋 픽셀 일치 | `safe-area: aspectRatio preset object resolves to the same preset pixels` | PASS |
+| 5 | glyph 일반 텍스트 hex 오해 | `glyph: plain hex-looking text is treated as literal characters` | PASS |
+| 6 | glyph 배열 문자열 리터럴 | `glyph: array string entries accept literal text as documented` | PASS |
+| 7 | fft channelIndex 숫자 타입 | `fft: parsed cache key channelIndex is numeric and matches invalidation` | PASS |
+| 8 | fft maxEntries 검증 | `fft: invalidation policy validates maxEntries on direct policy objects` | PASS |
+| 9 | marker 비인접 겹침·입력 불변 | `marker: validateChapterMarkers detects overlap with a non-adjacent earlier chapter`, `marker: mergeDuplicateMarkers does not mutate input mergedIds arrays` | PASS |
+| 10 | API/MCP 문서 클립 속성·색상·복제·북마크 | `docs/modules/api-mcp-coverage.md` 대조 + 관련 모듈 테스트 344/344 | PASS |
+| 11 | API/MCP 문서 오디오 넛지·SAFE AREA | 동 문서 대조 + 관련 모듈 테스트 344/344 | PASS |
+| 12 | API/MCP 문서 미디어 풀·프레임 추출·워크스페이스 | 동 문서 대조 + 관련 모듈 테스트 344/344 | PASS |
+| 13 | API/MCP 문서 폰트 대체·AI 편집 계획·비트 편집 | 동 문서 대조 + 관련 모듈 테스트 344/344 | PASS |
+| 14 | JS 후보 위험도 정렬 | `aireview: selectAiCandidates sorts passing frames by risk descending` | PASS |
+| 15 | JS stableStringify 공유 참조 | `aireview: stableStringify does not mislabel shared non-circular references as circular` | PASS |
+| 16 | 캐시 media hash 검증 | `aireview: cache reuse rejects missing media hash / prompt version when expected` | PASS |
+| 17 | 캐시 prompt version 검증 | 동일 테스트 | PASS |
+| 18 | 정책 점수 임계값 0..1 | `aireview: policy score thresholds are clamped to 0..1` | PASS |
+| 19 | 모드 별칭 | `aireview: design-doc mode aliases normalize to implementation modes` | PASS |
+| 20 | Rust `ai_review_host` 등록 | `ai_review_host::tests::store_insert_get_average` 외 8건 | PASS |
+| 21 | Rust 토큰 추정 중복 곱산 | `ai_review_host::tests::token_estimate_per_mode` | PASS |
+| 22 | Rust 모드 문자열 일치 | `ai_review_host::tests::mode_strings_and_network_flag` | PASS |
+| 23 | Rust 모드 serde 별칭 | `ai_review_host::tests::mode_strings_and_network_flag` | PASS |
+| 24 | Rust `lookup_by_hash` mode 무시 | `ai_review_host::tests::hash_cache_hit_and_miss` | PASS |
+| 25 | Rust `contains_hash` mode 무시·문서 메모 | `ai_review_host::tests::hash_cache_hit_and_miss` + `docs/modules/ai-review-mode.md` 대조 | PASS |
+
+- 집계: **25/25 PASS**, `tests/merged-defects-20261224.test.mjs` 14/14 + `ai_review_host` 8/8.
+
+### 1.5 기존 split 병합 회귀검증(P0) 포함
+
+- Rust `preview_split` 13/13 PASS: `left_right_split_shows_before_on_the_left_and_after_on_the_right`, `top_bottom_split_shows_before_on_top_and_after_below`, `ratio_moves_the_divider_and_off_mode_returns_the_after_frame`, `ratio_is_clamped_so_neither_side_can_vanish`, `off_mode_returns_the_after_frame_without_stitching`, `mismatched_sizes_use_only_the_overlapping_region`, `mismatched_widths_read_each_source_with_its_own_row_stride`, `truncated_frame_data_does_not_panic`, `empty_canvas_produces_an_empty_frame_instead_of_panicking`, `split_line_for_is_none_when_the_mode_is_off`, `preview_render_flags_default_keeps_effects_enabled_for_the_output_path`, `preview_split_ratio_survives_canonical_snapshot_serialization`, `parse_split_query_reads_mode_and_ratio_and_defaults_to_off`.
+- TS `src/lib/editor/previewSplit.test.ts` 4/4 PASS (explicit off, active mode/clamp, normalize/toggle, partial PATCH 보존).
+- 합계 **17/17 PASS**.
+
+### 1.6 중대 결함 0 · 신규 회귀 0
+
+- 전수 `npm test`: vitest **27 files / 176 passed**, node **6,946 passed / 0 failed** (직전 비주얼라이저 마감 보고와 동일 수치, 신규 실패 0).
+- `npm run test:scripts` **6,783 passed / 0 failed**, desktop cargo **119 passed / 0 failed**, engine workspace cargo **232 passed / 0 failed**.
+- 중대(치명·중요) 잔존 0건, 신규 회귀 0건.
+
+## 2. REPORT_NONE(qc/split) 보고 보완 1/1 종결 기록
+
+| 상태 구분 | 값 | 근거 |
+|---|---|---|
+| 병합 상태 | **MERGED** | `8911e47`(qc) + `5834665`(split) 병합·push(`4c309ff..5834665 main -> main`), 현재 기준 `da90ddb`에 포함 |
+| 보고 상태(보완 전) | **REPORT_NONE** | `948a7930`은 로컬·원격 이력에 없고, qc/split 병합 시점 `REPORT.md`에 해당 보고 절이 없음 |
+| 보고 상태(보완 후) | **REPORT_CLOSED 1/1** | 이 절 추가로 병합 상태와 보고 상태를 분리 기록, qc/split 재실행·재수정 0건 |
+
+- 중복 실행 금지 준수: qc/split 소스 수정·재검수 없이 기존 커밋과 이번 전수 회귀 증거만 대조했다.
+
+## 3. 실제 연결 ≥3/11 상태(기존 결과 재사용, 중복 검수 금지)
+
+- 재사용 근거: `51568287`은 이력에 없으나 동일 마감이 `b72d5d7`+`da90ddb`로 병합됨. `evidence/visualizer-review-connect/verify.json` **18/18 PASS**, `tests/visualizer-review-connect.test.mjs` PASS.
+- 감사 11항목 중 맥2에 남은 기록으로 확인 가능한 항목은 아래 6개이며 **실제 연결 6/11(≥3 충족)**이다. 나머지 5개는 감사 원문이 맥2에 없어 이번 단위에서 중복 검수하지 않고 미집계로 둔다.
+
+| # | 감사 항목 | 상태 | 증거 |
+|---:|---|---|---|
+| 1 | (감사 원문 미보존) | 미집계 | 중복 검수 금지 |
+| 2 | 일반 사용자 타임라인 마커·챕터 | **연결완료** | `Luna #2 user markers: marker layer serializes, timeline/panel wire and chapters derive`, verify 18/18 (`uiTimelineUserMarkers`, `persistMarkers`, `restartReopenMarkers`) |
+| 3 | (감사 원문 미보존) | 미집계 | 중복 검수 금지 |
+| 4 | (감사 원문 미보존) | 미집계 | 중복 검수 금지 |
+| 5 | (감사 원문 미보존) | 미집계 | 중복 검수 금지 |
+| 6 | 스펙트럼 비주얼라이저 | **연결완료** | p63 UI·타임라인 리본·클립 저장/재개/출력, `evidence/monta-visualizer/verify.json` 12/12 PASS |
+| 7 | 프로젝트 화면비율 | **연결완료** | astra55 `evidence/aspect-p65/verify.json` 10/10 PASS |
+| 8 | 비율 아이콘 팝업 | **연결완료** | astra55 팝업·프리셋·저장/재개 PASS |
+| 9 | 클립 크롭 종횡비 잠금 | **연결완료** | `Luna #9 clip crop aspect lock: panel commits SetClipTransform and locks ratio`, verify 18/18 (`uiCropPanel`, `persistCrop`) |
+| 10 | (감사 원문 미보존) | 미집계 | 중복 검수 금지 |
+| 11 | 프리뷰 안전영역 다중 레이어 | **연결완료** | `Luna #11 safe-area guide: overlay, toggles and localStorage restore are wired`, verify 18/18 (`uiSafeAreaOverlay`, `uiReloadSafeArea`) |
+
+## 4. 게이트
+
+| 검사 | 결과 | 증거 |
+|---|---|---|
+| `npm run check` | **0 errors**, 14 warnings | `evidence/astra59-integration-regression/check.txt` |
+| `npm test` | vitest 27/176 PASS, node 6,946/0 PASS | `npm-test-summary.txt` |
+| `npm run test:scripts` | 6,783/0 PASS | `test-scripts-summary.txt` |
+| `npm run build:web` | 성공 | `build-web-summary.txt` |
+| desktop cargo `--locked --offline` | **119 passed / 0 failed** | `desktop-tests-summary.txt`, `desktop-targeted-tests.txt` |
+| engine workspace cargo `--locked --offline` | **232 passed / 0 failed** | `engine-tests-summary.txt` |
+| 타깃 회귀 | 68/68, preview split 4/4, preview-visual-frame 12/12, 병합 문서 모듈 344/344 | 각 summary txt |
+| 민감정보(신규 변경분) | 이메일·전화/주민번호·토큰/비밀번호·사설 IP·홈 절대경로 **0건** | `sensitive-scan.txt` |
+| 작성자 | pixelwide (기존 커밋과 동일) | 커밋 이력 |
+
+- 변경 파일: `REPORT.md`, `evidence/astra59-integration-regression/*` (증거 요약). 제품 소스 변경 0건.

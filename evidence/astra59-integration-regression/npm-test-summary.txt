@@ -1,0 +1,64 @@
+# npm test summary (vitest + node)
+
+> montacut@0.0.0 test
+> vitest run && node --test "tests/**/*.test.mjs" "tests/**/*.test.js"
+
+
+ RUN  v5.0.5 ~/montacut-publish
+
+
+ Test Files  27 passed (27)
+      Tests  176 passed (176)
+   Start at  05:12:29
+   Duration  3.34s (tests 88%, import 5%, transform 4%, worker 2%)
+
+✔ createState defaults and validation (1.576458ms)
+✔ createLayer clamps span/opacity, fills defaults, rejects overlap (0.627959ms)
+--- key regression tests ---
+✔ InspectorPanel preserves null is_downbeat when saving beat markers (1.456417ms)
+✔ InspectorPanel does not replace auto markers when beat sync toggle is off (0.246916ms)
+✔ CandidateReviewPanel defaults beat sync off and omits energy when disabled (0.153459ms)
+✔ REPORT beat-edit merge and push record is consistent (0.808708ms)
+✔ aireview: selectAiCandidates sorts passing frames by risk descending (1.138458ms)
+✔ aireview: stableStringify does not mislabel shared non-circular references as circular (0.248291ms)
+✔ aireview: cache reuse rejects missing media hash / prompt version when expected (3.077125ms)
+✔ aireview: design-doc mode aliases normalize to implementation modes (0.084208ms)
+✔ aireview: policy score thresholds are clamped to 0..1 (0.887875ms)
+✔ subtitle-style: font id lookup is case/whitespace insensitive (0.138334ms)
+✔ mediaPreview: asset preview URL normalizes Windows separators (0.1645ms)
+✔ safe-area: aspectRatio preset object resolves to the same preset pixels (0.248959ms)
+✔ glyph: plain hex-looking text is treated as literal characters (1.691666ms)
+✔ glyph: array string entries accept literal text as documented (0.855167ms)
+✔ fft: parsed cache key channelIndex is numeric and matches invalidation (0.377542ms)
+✔ fft: invalidation policy validates maxEntries on direct policy objects (0.291625ms)
+✔ marker: validateChapterMarkers detects overlap with a non-adjacent earlier chapter (0.841084ms)
+✔ marker: mergeDuplicateMarkers does not mutate input mergedIds arrays (9.239833ms)
+✔ qc sharpness uses a reachable percentage scale for the 4.0/5.0 gates (9.747208ms)
+✔ qc negative dBFS thresholds judge quiet vs clipped audio correctly (0.242292ms)
+✔ qc ai_face_melt fails when blur is high, not when the clip is crisp (0.109167ms)
+✔ qc shake detection can reach the 14/18 px thresholds (4.307292ms)
+✔ qc background-melt and consistency gates can fire (0.155875ms)
+✔ qc face-missing clip warns instead of hard-failing (0.091458ms)
+✔ qc lipsync resamples audio to actual sampled frame intervals (0.311875ms)
+✔ qc learning suggestions are idempotent and keep mode profile weights as base (0.761291ms)
+✔ qc file hashing is chunked/async-compatible and per-clip batch errors are isolated (12.294917ms)
+✔ qc CLI entry guard works through a symlink path with spaces (55.76825ms)
+✔ qc silent audio is treated as -120 dBFS and fails the audio gate (0.37175ms)
+✔ qc normalizeProfile rejects bad threshold/weight types, ranges and unknown keys (0.400834ms)
+✔ p63 review fix: alpha overlay export syncs trimmed source windows (0.585459ms)
+✔ Luna #2 user markers: marker layer serializes, timeline/panel wire and chapters derive (1.698208ms)
+✔ Luna #11 safe-area guide: overlay, toggles and localStorage restore are wired (1.001291ms)
+✔ Luna #9 clip crop aspect lock: panel commits SetClipTransform and locks ratio (0.558916ms)
+--- tail ---
+✔ applyLayoutRecipe: preset string, step array, object recipe and unknown step defense (0.456792ms)
+✔ applyLayoutRecipe: resolves user presets when a library is supplied (0.19ms)
+✔ applyWorkspaceRecipe: save, switch, rename, delete and layout steps (0.661958ms)
+✔ applyWorkspaceRecipe: invalid steps are skipped without throwing (0.303208ms)
+ℹ tests 6946
+ℹ suites 5
+ℹ pass 6946
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3158.547125

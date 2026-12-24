@@ -1,0 +1,36 @@
+# desktop cargo test summary
+## full suite (119 passed / 0 failed)
+test ai_review_host::tests::budget_selection_prefers_richer_mode ... ok
+test ai_review_host::tests::clip_review_score_is_clamped ... ok
+test ai_review_host::tests::token_estimate_per_mode ... ok
+test ai_review_host::tests::payload_hash_is_stable_and_distinct ... ok
+test ai_review_host::tests::store_json_roundtrip ... ok
+test ai_review_host::tests::hash_cache_hit_and_miss ... ok
+test ai_review_host::tests::mode_strings_and_network_flag ... ok
+test ai_review_host::tests::store_insert_get_average ... ok
+test preview_split::tests::empty_canvas_produces_an_empty_frame_instead_of_panicking ... ok
+test preview_split::tests::left_right_split_shows_before_on_the_left_and_after_on_the_right ... ok
+test preview_split::tests::mismatched_sizes_use_only_the_overlapping_region ... ok
+test preview_split::tests::mismatched_widths_read_each_source_with_its_own_row_stride ... ok
+test preview_split::tests::off_mode_returns_the_after_frame_without_stitching ... ok
+test preview_split::tests::parse_split_query_reads_mode_and_ratio_and_defaults_to_off ... ok
+test preview_split::tests::preview_render_flags_default_keeps_effects_enabled_for_the_output_path ... ok
+test preview_split::tests::preview_split_ratio_survives_canonical_snapshot_serialization ... ok
+test preview_split::tests::ratio_is_clamped_so_neither_side_can_vanish ... ok
+test preview_split::tests::ratio_moves_the_divider_and_off_mode_returns_the_after_frame ... ok
+test preview_split::tests::split_line_for_is_none_when_the_mode_is_off ... ok
+test preview_split::tests::top_bottom_split_shows_before_on_top_and_after_below ... ok
+test preview_split::tests::truncated_frame_data_does_not_panic ... ok
+test beat_host::tests::run_piped_command_drains_large_stderr_without_deadlock ... ok
+test server::beat_review_fix_tests::solve_beat_analysis_condition_ignores_disabled_zero_energy ... ok
+test beat_edit_recipe_rejection_leaves_project_untouched ... ok
+test beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts ... ok
+## targeted beat_host integration (6 passed / 0 failed)
+test validate_master_wav_path_rejects_unsafe_or_missing_paths ... ok
+test inject_analysis_respects_include_beats_and_existing_override_ids ... ok
+test beat_analysis_does_not_truncate_long_song_to_target_duration ... ok
+test energy_plan_makes_high_energy_section_cut_shorter ... ok
+test beat_analysis_maps_clip_trim_offset_to_timeline ... ok
+test beat_analysis_detects_tempo_downbeats_and_energy_curve ... ok
+## totals
+full suite: passed=119 failed=0

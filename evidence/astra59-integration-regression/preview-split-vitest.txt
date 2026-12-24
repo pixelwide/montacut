@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 ~/montacut-publish
+
+ ✓ src/lib/editor/previewSplit.test.ts > preview split request wiring > sends an explicit off mode so server-side split state cannot override the client 1ms
+ ✓ src/lib/editor/previewSplit.test.ts > preview split request wiring > passes the active mode and clamped ratio into the preview URL 0ms
+ ✓ src/lib/editor/previewSplit.test.ts > preview split request wiring > normalizes unknown modes and toggles off on the second press 0ms
+ ✓ src/lib/editor/previewSplit.test.ts > preview split request wiring > setPreviewSplit sends only provided fields so the server keeps the rest 13ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  05:24:38
+   Duration  92ms (tests 57%, import 22%, transform 13%, worker 7%)

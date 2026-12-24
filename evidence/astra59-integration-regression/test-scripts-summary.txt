@@ -1,0 +1,11 @@
+# test:scripts summary
+✔ 08 프레임 스냅 샘플은 시작 내림·끝 올림으로 스냅한다 (0.114375ms)
+✔ 11 앵커 클램프 샘플은 앵커 이탈을 기록한다 (0.099916ms)
+ℹ tests 6783
+ℹ suites 0
+ℹ pass 6783
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18289.358333
