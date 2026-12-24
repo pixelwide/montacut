@@ -8,6 +8,7 @@ pub mod audio_out;
 pub mod decoder;
 #[cfg(target_os = "macos")]
 pub mod metal_preview;
+pub mod multi_mouse;
 pub mod overlay;
 pub mod platform_drag_drop;
 pub mod platform_window;

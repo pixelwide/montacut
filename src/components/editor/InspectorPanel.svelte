@@ -45,6 +45,7 @@
     onImeCompositionStart: () => void;
     onImeCompositionEnd: () => void;
     onBeatEditApplied?: (resp: BeatEditHttpResp) => void;
+    multiMouseOption?: Record<string, unknown> | null;
   }
 
   let {
@@ -65,6 +66,7 @@
     onImeCompositionStart,
     onImeCompositionEnd,
     onBeatEditApplied = () => {},
+    multiMouseOption = null,
   }: Props = $props();
 
   const fps = $derived(project.timeline.sequence.fps);
@@ -321,6 +323,10 @@
     }
   }
 
+  function beatMultiMouseParam() {
+    return multiMouseOption ? { multi_mouse: multiMouseOption } : {};
+  }
+
   async function runBeatApplyMarkers() {
     beatBusy = true;
     beatError = null;
@@ -329,6 +335,7 @@
       const resp = await editBeatRecipe({
         ...beatAssetPayload(),
         plan_options: beatPlanOptions(),
+        ...beatMultiMouseParam(),
         operations: [
           { op: 'analyze' },
           { op: 'apply_markers', replace_auto: true },
@@ -375,6 +382,7 @@
       const resp = await editBeatRecipe({
         ...beatAssetPayload(),
         plan_options: beatPlanOptions(),
+        ...beatMultiMouseParam(),
         operations: [
           { op: 'analyze' },
           { op: 'apply_markers', replace_auto: true },

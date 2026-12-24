@@ -209,6 +209,25 @@ export interface BeatCutPlanDto {
   energy_curve: BeatEnergyCurvePoint[];
 }
 
+export interface MultiMouseActionDto {
+  id: string;
+  kind: string;
+  label: string;
+  clip_id?: string | null;
+  clip_ids?: string[];
+  scope?: string;
+  at_ms?: number;
+  duration_ms?: number;
+}
+
+export interface MultiMousePlanDto {
+  enabled: boolean;
+  speed: number;
+  cursor_count: number;
+  show_trail?: boolean;
+  actions: MultiMouseActionDto[];
+}
+
 export interface BeatEditHttpResp {
   ok: boolean;
   project: JsonProject;
@@ -224,6 +243,7 @@ export interface BeatEditHttpResp {
   markers_added: number;
   markers_removed: number;
   new_clip_ids: string[];
+  multi_mouse?: MultiMousePlanDto | null;
 }
 
 export interface JsonSongSection {
@@ -581,6 +601,7 @@ export interface EditOutcomeResp {
   can_redo: boolean;
   pre_render_gate: PreRenderStatusDto;
   engine_core_ms: number;
+  multi_mouse?: MultiMousePlanDto | null;
 }
 
 export interface SnapTarget {
@@ -1016,6 +1037,7 @@ export interface RangeEditResp {
   clipboard: RangeClipboardClip[] | null;
   effect_recipes: RangeEffectAssignment[];
   export_range: { start_frame: number; end_frame: number; duration_frames: number } | null;
+  multi_mouse?: MultiMousePlanDto | null;
 }
 
 export interface ProxySettingsDto {

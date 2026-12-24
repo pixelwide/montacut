@@ -127,6 +127,7 @@ const namespaces = [
   'mediaRelink',
   'missingFontSubstitute',
   'motionTracking',
+  'multiMouseEdit',
   'multicamAngleSwitch',
   'multicamSwitch',
   'nestedCompound',
