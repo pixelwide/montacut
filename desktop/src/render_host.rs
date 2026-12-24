@@ -1740,7 +1740,12 @@ pub fn compare_preview_vs_output_cuts(
 
         // At 0f alignment, frame b must match frame b much better than frame b-1 (and b-1 better than b)
         // whenever a cut boundary transitions distinct video content.
-        let identical_transition = (cross_p2n - next_diff).abs() < 0.25 && prev_diff < 12.0 && next_diff < 12.0;
+        // If the transition is visually identical (e.g. a split on the same asset),
+        // prev/next cross-diffs coincide with the same-frame diffs even when codec
+        // colour conversion pushes the absolute same-frame diff above 12.
+        let identical_frames = (cross_p2n - next_diff).abs() < 0.5 && (cross_n2p - prev_diff).abs() < 0.5;
+        let identical_transition = identical_frames
+            || ((cross_p2n - next_diff).abs() < 0.25 && prev_diff < 12.0 && next_diff < 12.0);
         let offset = if identical_transition || (prev_diff <= cross_p2n && next_diff <= cross_n2p) {
             0
         } else {
