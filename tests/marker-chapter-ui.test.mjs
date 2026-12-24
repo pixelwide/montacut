@@ -23,6 +23,9 @@ import {
   findActiveMarker,
   isMarkerActive,
   getPanelState,
+  validateChapterMarkers,
+  generateChapterText,
+  buildYouTubeChapterText,
 } from '../src/modules/marker-chapter-ui.mjs';
 
 const near = (actual, expected, eps = 1e-6) => {
@@ -555,4 +558,133 @@ test('getPanelState returns empty view when nothing matches', () => {
   assert.equal(state.hasVisible, false);
   assert.equal(state.activeMarker, null);
   assert.equal(state.hasActive, false);
+});
+
+test('validateChapterMarkers flags order, duplicate start, overlap, min length', () => {
+  const result = validateChapterMarkers([
+    { start: 0, end: 20, label: 'A' },
+    { start: 20, end: 40, label: 'B' },
+    { start: 20, end: 30, label: 'Dup' },
+    { start: 35, end: 45, label: 'Overlap' },
+    { start: 10, end: 15, label: 'Backwards' },
+  ], { duration: 60, minChapterLength: 10, minChapters: 3 });
+  const codes = result.issues.map(i => i.code);
+  assert.equal(result.valid, false);
+  assert.ok(codes.includes('duplicate_start'));
+  assert.ok(codes.includes('overlap'));
+  assert.ok(codes.includes('out_of_order'));
+  assert.ok(codes.includes('chapter_too_short'));
+  assert.equal(result.firstChapterAtZero, true);
+});
+
+test('validateChapterMarkers reports too short chapters and short first chapter', () => {
+  const result = validateChapterMarkers([
+    { start: 0, end: 4, label: 'Short intro' },
+    { start: 4, end: 40, label: 'Main' },
+  ], { duration: 60, minChapterLength: 10, minChapters: 2 });
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.codes, ['chapter_too_short']);
+  const shortIssues = result.issues.filter(i => i.code === 'chapter_too_short');
+  assert.equal(shortIssues.length, 1);
+  assert.equal(shortIssues[0].index, 1);
+});
+
+test('validateChapterMarkers accepts a clean ordered chapter list', () => {
+  const result = validateChapterMarkers([
+    { start: 0, label: 'A' },
+    { start: 20, label: 'B' },
+    { start: 40, label: 'C' },
+  ], { duration: 60, minChapterLength: 10, minChapters: 3 });
+  assert.equal(result.valid, true);
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.chapters.length, 3);
+});
+
+test('validateChapterMarkers handles invalid entries and duration edge cases', () => {
+  const result = validateChapterMarkers([
+    null,
+    { start: 'abc', label: 'bad' },
+    { start: 90, label: 'past end' },
+  ], { duration: 60, minChapters: 1 });
+  const codes = result.issues.map(i => i.code);
+  assert.ok(codes.includes('chapter_not_object'));
+  assert.ok(codes.includes('invalid_start'));
+  assert.ok(codes.includes('start_out_of_range'));
+  assert.equal(result.hasStructuralIssue, true);
+  assert.equal(result.firstChapterAtZero, false);
+
+  const zero = validateChapterMarkers([{ start: 0, label: 'A' }], { duration: 0, minChapters: 0 });
+  assert.ok(zero.issues.some(i => i.code === 'invalid_duration'));
+});
+
+test('generateChapterText produces YouTube formatted lines sorted by start', () => {
+  const out = generateChapterText([
+    { start: 65, label: 'B' },
+    { start: 0, label: '인트로' },
+    { start: 3723, label: 'Late' },
+  ], { minChapters: 1, minChapterLength: 1, duration: 3800 });
+  assert.equal(out.text, '0:00 인트로\n1:05 B\n1:02:03 Late');
+  assert.deepEqual(out.lines, ['0:00 인트로', '1:05 B', '1:02:03 Late']);
+  assert.equal(out.count, 3);
+  assert.deepEqual(out.skipped, []);
+  assert.equal(out.validation.valid, true);
+  assert.equal(out.valid, true);
+});
+
+test('generateChapterText falls back to default titles and keeps unsorted order when asked', () => {
+  const out = generateChapterText([
+    { start: 30, label: '' },
+    { start: 0, label: '  ' },
+  ], { sort: false, includeValidation: false, duration: 60 });
+  assert.equal(out.text, '0:30 챕터 1\n0:00 챕터 2');
+  assert.equal(out.validation, null);
+
+  const titled = generateChapterText([
+    { start: 0, label: '' },
+    { start: 20, label: '' },
+  ], { defaultTitle: '인트로', includeValidation: false });
+  assert.equal(titled.lines[0], '0:00 인트로');
+  assert.equal(titled.lines[1], '0:20 챕터 2');
+});
+
+test('generateChapterText skips invalid entries and reports validation issues', () => {
+  const out = generateChapterText([
+    { start: 0, label: 'A' },
+    { start: 20, label: 'B' },
+    { start: 20, label: 'Dup' },
+    null,
+    { start: NaN, label: 'NaN' },
+  ], { duration: 40, minChapterLength: 10, minChapters: 3 });
+  assert.equal(out.count, 3);
+  assert.deepEqual(out.skipped, [
+    { index: 4, reason: 'chapter_not_object' },
+    { index: 5, reason: 'invalid_start' },
+  ]);
+  assert.ok(out.validation.issues.some(i => i.code === 'duplicate_start'));
+  assert.equal(out.valid, false);
+  assert.ok(!out.text.includes('NaN'));
+});
+
+test('generateChapterText returns empty result for empty input without mutating input', () => {
+  const input = [{ start: 20, label: 'B' }, { start: 0, label: 'A' }];
+  const snapshot = JSON.stringify(input);
+  const out = generateChapterText(input, { includeValidation: false });
+  assert.equal(JSON.stringify(input), snapshot);
+  assert.equal(out.count, 2);
+  assert.equal(out.text, '0:00 A\n0:20 B');
+
+  const empty = generateChapterText([], { includeValidation: false });
+  assert.equal(empty.text, '');
+  assert.equal(empty.count, 0);
+  assert.deepEqual(empty.lines, []);
+});
+
+test('buildYouTubeChapterText is a thin alias over generateChapterText', () => {
+  const chapters = [{ start: 0, label: 'A' }, { start: 30, label: 'B' }];
+  const opts = { duration: 60, minChapterLength: 10, minChapters: 2 };
+  const alias = buildYouTubeChapterText(chapters, opts);
+  const direct = generateChapterText(chapters, opts);
+  assert.deepEqual(alias, direct);
+  assert.equal(alias.text, '0:00 A\n0:30 B');
+  assert.equal(alias.valid, true);
 });

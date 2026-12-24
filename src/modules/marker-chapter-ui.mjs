@@ -953,3 +953,241 @@ export function getPanelState({
     duration,
   };
 }
+
+/**
+ * Chapter list validation (order / minimum length / overlap / duplicate start).
+ *
+ * Input items are chapter-like objects: { start, end?, label?, index?, markerId? }.
+ * Issues are returned as plain objects; nothing is thrown and inputs are not mutated.
+ * Issue codes:
+ *  - chapter_not_object, invalid_start, start_out_of_range
+ *  - out_of_order (start earlier than previous chapter)
+ *  - duplicate_start (same start time as previous chapter)
+ *  - overlap (starts before previous chapter end)
+ *  - chapter_too_short (shorter than minChapterLength)
+ *  - invalid_duration
+ */
+export function validateChapterMarkers(chapters = [], {
+  duration = null,
+  minChapterLength = DEFAULT_MIN_CHAPTER_LENGTH,
+  minChapters = 3,
+  includeEnd = true,
+} = {}) {
+  const issues = [];
+  const list = Array.isArray(chapters) ? chapters : [];
+  const resolvedDuration = Number.isFinite(duration) && duration >= 0
+    ? roundTime(duration)
+    : null;
+  const minLength = Number.isFinite(minChapterLength) && minChapterLength > 0
+    ? minChapterLength
+    : 0;
+
+  if (resolvedDuration != null && resolvedDuration <= 0) {
+    issues.push({
+      code: 'invalid_duration',
+      message: '타임라인 길이가 0보다 커야 합니다.',
+    });
+  }
+
+  const entries = [];
+  list.forEach((chapter, position) => {
+    const index = position + 1;
+    if (!chapter || typeof chapter !== 'object') {
+      issues.push({
+        code: 'chapter_not_object',
+        index,
+        message: `챕터 ${index} 항목이 객체가 아닙니다.`,
+      });
+      return;
+    }
+    const rawStart = chapter.start;
+    if (!Number.isFinite(rawStart)) {
+      issues.push({
+        code: 'invalid_start',
+        index,
+        message: `챕터 ${index} 시작 시간이 유효하지 않습니다.`,
+      });
+      return;
+    }
+    const start = roundTime(Math.max(0, rawStart));
+    if (resolvedDuration != null && start > resolvedDuration + EPSILON) {
+      issues.push({
+        code: 'start_out_of_range',
+        index,
+        start,
+        message: `챕터 ${index} 시작 시간(${start}초)이 타임라인 길이(${resolvedDuration}초)를 넘습니다.`,
+      });
+    }
+    const rawEnd = includeEnd && Number.isFinite(chapter.end) ? chapter.end : null;
+    const end = rawEnd == null ? null : roundTime(Math.max(start, rawEnd));
+    const label = typeof chapter.label === 'string' ? chapter.label.trim() : '';
+    entries.push({
+      index,
+      start,
+      end,
+      label,
+      markerId: chapter.markerId ?? null,
+    });
+  });
+
+  for (let i = 1; i < entries.length; i += 1) {
+    const prev = entries[i - 1];
+    const cur = entries[i];
+    if (Math.abs(cur.start - prev.start) <= EPSILON) {
+      issues.push({
+        code: 'duplicate_start',
+        index: cur.index,
+        previousIndex: prev.index,
+        start: cur.start,
+        message: `챕터 ${cur.index} 시작 시간이 챕터 ${prev.index}와 중복됩니다.`,
+      });
+      continue;
+    }
+    if (cur.start < prev.start - EPSILON) {
+      issues.push({
+        code: 'out_of_order',
+        index: cur.index,
+        previousIndex: prev.index,
+        start: cur.start,
+        message: `챕터 ${cur.index}가 챕터 ${prev.index}보다 이전에 시작합니다.`,
+      });
+    }
+    if (prev.end != null && cur.start < prev.end - EPSILON) {
+      issues.push({
+        code: 'overlap',
+        index: cur.index,
+        previousIndex: prev.index,
+        start: cur.start,
+        previousEnd: prev.end,
+        message: `챕터 ${cur.index}가 챕터 ${prev.index}와 겹칩니다.`,
+      });
+    }
+  }
+
+  if (minLength > 0) {
+    entries.forEach((entry, i) => {
+      const next = entries[i + 1];
+      let end = entry.end;
+      if (end == null) {
+        if (next) end = next.start;
+        else if (resolvedDuration != null) end = resolvedDuration;
+      }
+      if (end == null) return;
+      const length = roundTime(end - entry.start);
+      if (length < minLength - EPSILON) {
+        issues.push({
+          code: 'chapter_too_short',
+          index: entry.index,
+          length,
+          minChapterLength: minLength,
+          message: `챕터 ${entry.index} 길이가 ${minLength}초 미만입니다.`,
+        });
+      }
+    });
+  }
+
+  if (entries.length < minChapters) {
+    issues.push({
+      code: 'too_few_chapters',
+      message: `YouTube 챕터는 최소 ${minChapters}개가 필요합니다 (현재 ${entries.length}개).`,
+    });
+  }
+
+  const codeSet = new Set(issues.map(issue => issue.code));
+  const hasStructuralIssue = entries.length < list.length
+    || codeSet.has('chapter_not_object')
+    || codeSet.has('invalid_start');
+  const isFirstAtZero = entries.length > 0 && Math.abs(entries[0].start) <= EPSILON;
+
+  return {
+    chapters: entries,
+    valid: issues.length === 0,
+    issues,
+    codes: [...codeSet],
+    minChapterLength: minLength,
+    duration: resolvedDuration,
+    hasStructuralIssue,
+    firstChapterAtZero: isFirstAtZero && !hasStructuralIssue,
+  };
+}
+
+/**
+ * Generate YouTube chapter text ("00:00 제목" lines) from a chapter/marker list.
+ *
+ * - Sorts chapters by start time (stable) unless sort: false.
+ * - Uses mm:ss (or h:mm:ss for >= 1h) timestamps from formatTimestamp.
+ * - Empty labels fall back to `챕터 N` or the defaultTitle option.
+ * - Non-object / invalid-start entries are skipped and reported in `skipped`.
+ */
+export function generateChapterText(chapters = [], {
+  sort = true,
+  fallbackTitle = (index) => `챕터 ${index}`,
+  defaultTitle = null,
+  includeValidation = true,
+  duration = null,
+  minChapterLength = DEFAULT_MIN_CHAPTER_LENGTH,
+  minChapters = 3,
+} = {}) {
+  const list = Array.isArray(chapters) ? chapters : [];
+  const skipped = [];
+  const entries = [];
+  list.forEach((chapter, position) => {
+    if (!chapter || typeof chapter !== 'object') {
+      skipped.push({ index: position + 1, reason: 'chapter_not_object' });
+      return;
+    }
+    if (!Number.isFinite(chapter.start)) {
+      skipped.push({ index: position + 1, reason: 'invalid_start' });
+      return;
+    }
+    entries.push({
+      start: roundTime(Math.max(0, chapter.start)),
+      end: Number.isFinite(chapter.end) ? roundTime(Math.max(0, chapter.end)) : null,
+      label: typeof chapter.label === 'string' ? chapter.label.trim() : '',
+      markerId: chapter.markerId ?? null,
+      originalIndex: position + 1,
+    });
+  });
+
+  const ordered = sort
+    ? entries
+      .map((entry, i) => { entry._order = i; return entry; })
+      .sort((a, b) => (a.start - b.start) || (a._order - b._order))
+      .map(({ _order, ...rest }) => rest)
+    : entries;
+
+  const lines = ordered.map((entry, i) => {
+    const index = i + 1;
+    let title = entry.label;
+    if (!title) {
+      const useDefault = index === 1 && typeof defaultTitle === 'string' && defaultTitle.trim();
+      const fallback = useDefault
+        ? defaultTitle.trim()
+        : (typeof fallbackTitle === 'function' ? fallbackTitle(index) : '');
+      title = typeof fallback === 'string' && fallback.trim() ? fallback.trim() : `챕터 ${index}`;
+    }
+    return `${formatTimestamp(entry.start)} ${title}`;
+  });
+
+  const text = lines.join('\n');
+  const validation = includeValidation
+    ? validateChapterMarkers(ordered, { duration, minChapterLength, minChapters })
+    : null;
+
+  return {
+    text,
+    lines,
+    chapters: ordered,
+    count: ordered.length,
+    skipped,
+    validation,
+    valid: validation ? validation.valid : (skipped.length === 0),
+  };
+}
+
+/**
+ * Convenience: validate markers/chapters and build YouTube chapter text in one call.
+ */
+export function buildYouTubeChapterText(chapters = [], options = {}) {
+  return generateChapterText(chapters, options);
+}
