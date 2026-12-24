@@ -259,13 +259,16 @@ export function analysisCacheKey(samples, options = {}) {
   const fftSize = options.fftSize ?? FFT_ANALYSIS_CONTRACT.fftSize;
   const hopSamples = options.hopSamples ?? FFT_ANALYSIS_CONTRACT.hopSamples;
   const channelPolicy = options.channelPolicy ?? FFT_ANALYSIS_CONTRACT.channelPolicy;
+  const bands = options.bands ?? FFT_ANALYSIS_CONTRACT.bands;
   const scale = samples instanceof Int16Array ? 1 / 32768 : 1;
+  const bits = new DataView(new ArrayBuffer(4));
   let h = 2166136261;
   for (let i = 0; i < samples.length; i++) {
-    h ^= Math.round(samples[i] * scale * 1e6) & 0xffffffff;
+    bits.setFloat32(0, samples[i] * scale);
+    h ^= bits.getUint32(0);
     h = Math.imul(h, 16777619);
   }
-  const meta = `${sampleRate}|${fftSize}|${hopSamples}|${channelPolicy}|${samples.length}`;
+  const meta = `${sampleRate}|${fftSize}|${hopSamples}|${channelPolicy}|${samples.length}|${JSON.stringify(bands)}`;
   return `${fnv1a(meta)}-${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
@@ -420,7 +423,8 @@ export function audioQc(analysis, options = {}) {
   const rmsDb = frames.map((f) => f.rmsDb);
   const sorted = [...rmsDb].sort((a, b) => a - b);
   const noiseFloorDb = sorted.length ? sorted[Math.floor(sorted.length * 0.1)] : -120;
-  const peakDb = frames.length ? toDb(Math.max(...frames.map((f) => f.peak)) ** 2) : -120;
+  let peakMax = 0; for (const f of frames) if (f.peak > peakMax) peakMax = f.peak;
+  const peakDb = frames.length ? toDb(peakMax ** 2) : -120;
   const clippingFrames = frames.filter((f) => f.peak >= clipLevel).map((f) => f.index);
   const lowMedian = median(frames.map((f) => f.lowDb));
   const humDetected = lowMedian > noiseFloorDb + 12;
