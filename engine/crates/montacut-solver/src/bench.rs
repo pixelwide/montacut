@@ -579,6 +579,7 @@ pub fn build_synthetic_500_pool_project(
         current_rev: 0,
         audit_seq: 0,
         active_branch_id: None,
+        marker_layer: Default::default(),
         assets,
         timeline: TimelineState {
             overlap_mode: false,

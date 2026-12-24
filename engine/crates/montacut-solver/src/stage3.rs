@@ -1446,6 +1446,7 @@ fn compact_verification_project(before: &Project, branch: &CandidateBranch) -> P
         current_rev: before.current_rev,
         audit_seq: before.audit_seq,
         active_branch_id: before.active_branch_id.clone(),
+        marker_layer: before.marker_layer.clone(),
         assets,
         segment_tags: Vec::new(),
         timeline: before.timeline.clone(),
