@@ -4322,3 +4322,33 @@
 
 ## 6. 작업 지식(옵시디언 인박스)
 - 기록 경로: `~/Library/CloudStorage/GoogleDrive-<account>/내 드라이브/내창고/인박스/2026-12-24-몬타컷-아스트라56-최신-main-실앱-회귀.md` (비밀·인증·결제·개인정보 제외)
+
+---
+
+# 몬타컷 비트 편집 사전검수 결함 16건 수정 보고서 (2026-12-24)
+
+- 작업 위치: `~/montacut-publish` (최신 main)
+- 기준: 비트 편집 단위 `0b4a125`, Sonnet 사전검수 + GPT 본검수 확정 실제 결함 16건만 수정(오탐 `plan_energy_cuts` NaN/간격, 판정불가 lock scope는 미변경)
+- 수정 커밋: `1f6c20a` (16건 수정·회귀 테스트), `b9ab456` (분리 검수 후속: 분석 중 개정 변경 재시도, energy-only 컷 후보 보완)
+
+## 수정 요약
+- `apply_cuts_for_host`/`execute_beat_edit`: 마커·분할 명령을 clone에서 전부 검증 후 단일 `ManualBatch` 커밋(1회 undo). Rejected/ReviewPending을 오류로 반환하고 부분 적용 제거. 분할 ID 충돌 방지.
+- `decode_audio_mono`/`analyze_audio_file`: stdout·stderr 동시 드레인(`wait_with_output`)으로 파이프 데드락 제거, 곡 전체 디코드, `clip_id`의 `src_range`·`tl_range`·speed를 타임라인 좌표로 매핑(비트·에너지 곡선).
+- `/api/beat/*`, `/api/review/solve`: 분석을 host 뮤텍스 밖 `spawn_blocking`으로 실행하고 재잠금 시 개정 불일치면 재분석. `master_wav_path` 로컬 파일·스킴/옵션 주입 방어 검증.
+- solve 회귀 방지: UI 비트 동기화 기본 off, 꺼짐 시 energy 미전송; `include_beats = beat_sync`, 기존 override ID 보존, Stage1이 `human_verified`를 덮어쓰지 않음.
+- Stage3: 에너지 선택이 비면 빈 컷 파티션을 추가하지 않고, 비트 마커 없는 energy-only solve는 매핑된 에너지 곡선 프레임을 컷 후보로 사용.
+- `SyncBeatMarkers`: 미검증 자동 `downbeat_grid`만 교체(검증/문서/큐 마커 보존), 수동 마커 ID 덮어쓰기 방지, 중복 `beat_id` 거부. 분석 위상은 원본 grid index 기준, `bar_index` 음수 픽업 마디 정상화.
+- `InspectorPanel`: `is_downbeat=null` 보존, 비트 동기화 토글 off 시 `apply_markers` 생략. `REPORT.md` 병합·push 해시 기록 정합.
+
+## 테스트
+- `npm run check`: 0 errors, 14 warnings
+- `npm run build:web`: 성공
+- `npm test`: vitest + node 전체 PASS (6,898 tests)
+- `npm run test:scripts`: PASS
+- `cargo test --manifest-path desktop/Cargo.toml --locked --offline`: 62 lib + 통합 전체 PASS
+- `cargo test --manifest-path engine/Cargo.toml --workspace --locked --offline`: 전체 PASS
+- `cargo test -p montacut-solver`: PASS (후속 수정 포함)
+- 신규/보강 회귀 테스트: `sync_beat_markers.rs`, `manual_batch.rs`, `beat_edit_recipe.rs`, `beat_host.rs`, `beat_override_verification.rs`, `stage3` 단위 테스트, `tests/beat-review-fix.test.mjs`
+- 민감정보 검사: 변경 diff 신규 이메일·전화/주민번호·토큰/비밀번호·IPv4·홈 절대경로 0건
+- 분리 검수: 독립 GPT 리뷰 지적 2건(에너지 단독 solve 컷 후보, 분석 중 개정 변경) 반영 후 중요/치명 0건
+- 작성자: 모든 커밋 `pixelwide <16252344+pixelwide@users.noreply.github.com>`
