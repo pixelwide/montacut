@@ -1,3 +1,60 @@
+# 몬타컷 아스트라60 P95 실작업 124초 인수·증거 종결 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`fb922aa3e9c240f9a5823451a296902edde71ca4`** (`origin/main` 동일). 지시서의 선행 SHA `93de65a3`(p65 분리검수·완주회귀)은 로컬 이력의 `8ce4e91`, `6c341fd0`(p78 전후비교 연결)은 `fb922aa`에 해당한다.
+- 선행 확인: p65 자동편집 계약 20/20 PASS(`evidence/p65-autoedit-contract/verify.json`), p65 완주 회귀 18/18 PASS(`evidence/p65-review-regression/verification.json`), p78 전후비교 연결 11/11 PASS(`evidence/p78-preview-compare/verify.json`). 차단 결함 없음.
+- 범위: 신규 독립 모듈·기능 확대 0건, hold 6건(`dc286192`·`16aaaf94`·`b55a8c9c`·`f0607c9d`·`0ce52480`·`32f46e3d`) release 0건, 2분할 구현 착수 0건, MV 제작 파일 수정 0건(읽기 전용 복사본만 사용). 제품 소스 변경 0건.
+- 실행 바이너리: `desktop/target/debug/montacut_desktop` SHA-256 `bf5f0cdaeebc02aaeae4d61817e65402c1ba99bc77ca73716c2f1586521bbbfc`, 웹 빌드 `dist/web/index.html` SHA-256 `03003146d8bab95c1d2c3e5de618514a6f521bfcbe5c500470ac443c038f8e9d`.
+
+## 1. 124초 실작업 인수 (`evidence/astra60-p95-124s-acceptance/verify.json`, 12/12 PASS)
+
+- 실소재 사유: 맥2에 정확히 124초인 기존 MV 프로젝트 사례가 없어, `htp-full-song` 승인 원본(읽기 전용)의 오리지널 믹스 0~124초와 실제 HTP 영상 클립 29개(총 129.67초 → 124초 트림)를 파생 소재로 사용했다. 파생 파일·원본 해시는 `media/source-hashes.json`, 생성 스크립트는 `make-media.mjs`. 124초 프로젝트는 24fps 2976프레임·320×180이며, 사운드 정렬 프로브는 마스터 60~72초 구간을 초기 65초(1560f)에 배치해 정답 60초(1440f)로의 이동을 검증했다.
+- 재현: `node evidence/astra60-p95-124s-acceptance/make-media.mjs` 후 `node evidence/astra60-p95-124s-acceptance/verify.mjs`.
+
+| 인수 항목 | 실측 결과 | 체크 |
+|---|---|---|
+| 가져오기 | MediaBin 실제 파일 input으로 `import_real.mp4`(실제 HTP 클립 파생) 가져오기: 자산 3→4, rev +1, DOM 카드 생성 | `importAddsAssetAndRev` PASS |
+| 재생 | 디태치 오디오 플레이어 `running=true`, `pcm_rms=0.1179` > 0.001 | `playbackWorks` PASS |
+| 편집 | UI 분할 600f(25초): `clp_v1` 0..600 + 우측 클립 600..1488, undo/redo 원자성 | `cutSplitsAtPlayhead`, `editUndoRedoAtomic` PASS |
+| 사운드 정렬 | UI 컨텍스트 메뉴→모달→적용, `clp_align_probe` 1560f→1440f(기대 1440f, **오차 0f**), 미배치 0, undo/redo | `soundAlignWithinOneFrame`, `alignUndoRedo` PASS |
+| 다중마우스 연속 3회 | `effect-stack-add` 3연속: 추가 1461/1339/1347ms, 적용 2834/2090/1993ms, 매회 오버레이 4커서·5클립 액션·자동 종료, 시간초과 0 | `multiMouseEffectStackAdd3Consecutive` PASS |
+| JSON 저장·재개 2/2 | 1차 저장→새 프로세스 재개: rev/stateHash/playhead/tracks/clips/markers/sequence/assets 동일, 프리뷰 RGB diff ≤2/255. 2차 수동 마커(600f) 추가·저장→재개: 동일 상태 + 마커 유지·프리뷰 RGB diff 0 | `savePersistsState`, `jsonSaveResumeCycle1`, `jsonSaveCycle2Snapshot`, `jsonSaveResumeCycle2` PASS |
+| MP4 출력·외부 재생 | UI 출력 모달→`sw_bitexact_a.mp4` H.264 320×180 24fps **2976프레임 124.000s**, AAC 48kHz 2ch 124.000s, 9.7MB, SHA-256 `aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d`. `ffmpeg -f null`·`afplay`·`ffplay`(audio/video) status 0. 시작(1s)/중간(62s)/끝(123s) 프레임 RGB 확인 | `finalMp4ExportExternalPlaybackAndSync3Points` PASS |
+| 출력 싱크 3지점 | 최종 MP4 오디오 vs 124초 마스터: 시작 2s lag 0f corr 0.99999, 중간 62s lag 0f corr 0.99992, 끝 121s lag 0f corr 0.99993 → **최대 lag 0f** | 동일 체크 PASS |
+
+- 산출물 사본: `evidence/astra60-p95-124s-acceptance/output/astra60_124s_final.mp4`, 스크린샷 17장, 프레임 3장(`final-frame-1s/62s/123s.png`).
+
+## 2. 증거 종결 대조 (`evidence/astra60-p95-124s-acceptance/closure.json`)
+
+| 항목 | 대조 결과 | 기존 증거 + 최소 재확인 |
+|---|---|---|
+| 비트 편집 | **16/16 PASS** | `REPORT.md` 아스트라59 1.1 표 16행, `evidence/astra59-integration-regression/targeted-node-tests.txt` 68 pass, `engine-tests-summary.txt`·`desktop-tests-summary.txt`. 최소 재확인 `gate/targeted-closure.log` beat 4 pass + 전수 게이트 PASS |
+| qc 치명 | **3/3 PASS** | `REPORT.md` 아스트라59 1.2 표 3행, `evidence/astra59-integration-regression/npm-test-summary.txt` qc 3 테스트명 PASS, `gate/targeted-closure.log` qc 12 pass |
+| qc/split | **16/16 PASS** (qc 12 + split 4) | `REPORT.md` 아스트라59 1.3 표 16행, `preview-split-vitest.txt` 4/4, `desktop-tests-summary.txt` preview_split 13/13, `gate/preview-split-vitest.log` 4/4 |
+| 병합결함 | **25/25 PASS** | `REPORT.md` 아스트라59 1.4 표 25행, `merged-defects` 14 pass + `ai_review_host` 8/8, `preview-visual-frame.txt` 12/12, `gate/targeted-closure.log` 14 pass |
+| 실제 연결 | **6/11 (≥3 충족)** — #2 타임라인 마커·챕터, #6 스펙트럼 비주얼라이저, #7 프로젝트 화면비율, #8 비율 아이콘 팝업, #9 클립 크롭 종횡비 잠금, #11 프리뷰 안전영역 다중 레이어. #1·#3·#4·#5·#10은 감사 원문 미보존으로 미집계 | `REPORT.md` 아스트라59 3절, `visualizer-review-connect/verify.json` 18/18, `monta-visualizer/verify.json` 12/12, `aspect-p65/verify.json` 10/10, `targeted-node-tests.txt` Luna #2/#9/#11 PASS |
+| REPORT_NONE 보완 | **1/1 REPORT_CLOSED** (병합 MERGED, 보고 누락 1건 종결) | `REPORT.md` 아스트라59 2절, qc/split 소스 재수정·재검수 0건 |
+
+## 3. 게이트
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors**, 기존 경고 14 | `evidence/astra60-p95-124s-acceptance/gate/check.log` |
+| `npm test` | vitest **27 files / 176 passed**, node **6,948 passed / 0 failed** | `gate/npm-test.log` |
+| `npm run test:scripts` | **6,783 passed / 0 failed** | `gate/test-scripts.log` |
+| `npm run build:web` | 성공 | `gate/build-web.log` |
+| desktop cargo `--locked --offline` | **123 passed / 0 failed** (lib 92 + integration 31) | `gate/desktop-tests.log` |
+| engine workspace cargo `--locked --offline` | **232 passed / 0 failed** | `gate/engine-tests.log` |
+| 124초 실작업 인수 | **12/12 PASS** | `evidence/astra60-p95-124s-acceptance/verify.json` |
+| 민감정보 스캔 | 이메일·전화/주민번호·토큰/비밀번호·사설 IP·홈 절대경로 **0건** | `evidence/astra60-p95-124s-acceptance/sensitive-scan.txt` |
+| 작성자 | pixelwide | 커밋 이력 |
+
+- 변경 파일: `REPORT.md`, `evidence/astra60-p95-124s-acceptance/*` (실증 스크립트·소재·게이트 로그·증거 JSON·스크린샷·최종 MP4). 제품 소스 변경 0건, dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존.
+- PENDING(대리 합격 금지): Finder 드래그 드롭 가져오기와 사장님 직접완주는 이번 단위에서 합격 처리하지 않고 PENDING으로 분리한다.
+- 최종 사후 검수는 GPT(Codex Luna·Sol) 몫으로 남기며 GLM으로 인계하지 않는다.
+
+---
+
 # 몬타컷 아스트라59 p65 분리 검수·완주 회귀 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

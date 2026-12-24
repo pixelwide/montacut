@@ -1,0 +1,38 @@
+✔ InspectorPanel preserves null is_downbeat when saving beat markers (1.049125ms)
+✔ InspectorPanel does not replace auto markers when beat sync toggle is off (0.217083ms)
+✔ CandidateReviewPanel defaults beat sync off and omits energy when disabled (0.138417ms)
+✔ REPORT beat-edit merge and push record is consistent (0.82775ms)
+✔ aireview: selectAiCandidates sorts passing frames by risk descending (1.034209ms)
+✔ aireview: stableStringify does not mislabel shared non-circular references as circular (0.212834ms)
+✔ aireview: cache reuse rejects missing media hash / prompt version when expected (0.254208ms)
+✔ aireview: design-doc mode aliases normalize to implementation modes (0.055875ms)
+✔ aireview: policy score thresholds are clamped to 0..1 (0.071792ms)
+✔ subtitle-style: font id lookup is case/whitespace insensitive (0.078417ms)
+✔ mediaPreview: asset preview URL normalizes Windows separators (0.087542ms)
+✔ safe-area: aspectRatio preset object resolves to the same preset pixels (0.179833ms)
+✔ glyph: plain hex-looking text is treated as literal characters (1.562209ms)
+✔ glyph: array string entries accept literal text as documented (0.838041ms)
+✔ fft: parsed cache key channelIndex is numeric and matches invalidation (0.341625ms)
+✔ fft: invalidation policy validates maxEntries on direct policy objects (0.277ms)
+✔ marker: validateChapterMarkers detects overlap with a non-adjacent earlier chapter (0.267708ms)
+✔ marker: mergeDuplicateMarkers does not mutate input mergedIds arrays (7.791167ms)
+✔ qc sharpness uses a reachable percentage scale for the 4.0/5.0 gates (5.500583ms)
+✔ qc negative dBFS thresholds judge quiet vs clipped audio correctly (0.243584ms)
+✔ qc ai_face_melt fails when blur is high, not when the clip is crisp (0.108ms)
+✔ qc shake detection can reach the 14/18 px thresholds (5.083833ms)
+✔ qc background-melt and consistency gates can fire (0.156625ms)
+✔ qc face-missing clip warns instead of hard-failing (0.103125ms)
+✔ qc lipsync resamples audio to actual sampled frame intervals (0.346708ms)
+✔ qc learning suggestions are idempotent and keep mode profile weights as base (0.709083ms)
+✔ qc file hashing is chunked/async-compatible and per-clip batch errors are isolated (7.753625ms)
+✔ qc CLI entry guard works through a symlink path with spaces (40.271875ms)
+✔ qc silent audio is treated as -120 dBFS and fails the audio gate (0.328542ms)
+✔ qc normalizeProfile rejects bad threshold/weight types, ranges and unknown keys (0.376167ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 116.079375

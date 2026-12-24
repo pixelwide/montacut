@@ -1,0 +1,103 @@
+PASS importAddsAssetAndRev
+PASS playbackWorks
+PASS cutSplitsAtPlayhead
+PASS editUndoRedoAtomic
+PASS soundAlignWithinOneFrame
+PASS alignUndoRedo
+PASS multiMouseEffectStackAdd3Consecutive
+PASS savePersistsState
+PASS jsonSaveResumeCycle1
+PASS jsonSaveCycle2Snapshot
+PASS jsonSaveResumeCycle2
+PASS finalMp4ExportExternalPlaybackAndSync3Points
+{
+  "passed": 12,
+  "total": 12,
+  "allPass": true,
+  "checks": {
+    "importAddsAssetAndRev": true,
+    "playbackWorks": true,
+    "cutSplitsAtPlayhead": true,
+    "editUndoRedoAtomic": true,
+    "soundAlignWithinOneFrame": true,
+    "alignUndoRedo": true,
+    "multiMouseEffectStackAdd3Consecutive": true,
+    "savePersistsState": true,
+    "jsonSaveResumeCycle1": true,
+    "jsonSaveCycle2Snapshot": true,
+    "jsonSaveResumeCycle2": true,
+    "finalMp4ExportExternalPlaybackAndSync3Points": true
+  },
+  "summary": {
+    "alignErrorFrames": 0,
+    "multiMouseRuns": [
+      {
+        "run": 1,
+        "addMs": 1461,
+        "applyMs": 2834,
+        "addOk": true,
+        "applyOk": true
+      },
+      {
+        "run": 2,
+        "addMs": 1339,
+        "applyMs": 2090,
+        "addOk": true,
+        "applyOk": true
+      },
+      {
+        "run": 3,
+        "addMs": 1347,
+        "applyMs": 1993,
+        "addOk": true,
+        "applyOk": true
+      }
+    ],
+    "finalMp4": "~/montacut-publish/evidence/astra60-p95-124s-acceptance/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+    "finalMp4Sha": "aa1bffb2b2cb986d375a16ac314a323654189c402a8e5065ccbae60326cad92d",
+    "finalSummary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 320,
+      "height": 180,
+      "fps": "24/1",
+      "nb_frames": "2976",
+      "duration": "124.000000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "124.000000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "124.000000"
+    },
+    "outputSync": {
+      "sampleRate": 8000,
+      "windows": [
+        {
+          "tSec": 2,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99999
+        },
+        {
+          "tSec": 62,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99992
+        },
+        {
+          "tSec": 121,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99993
+        }
+      ],
+      "maxLagFrames": 0,
+      "minCorr": 0.99992
+    }
+  }
+}

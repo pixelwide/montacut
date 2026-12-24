@@ -1,0 +1,527 @@
+{
+  "generatedAt": "2026-12-25T07:19:02+0900",
+  "scope": "astra60 p95 evidence closure reconciliation against existing evidence + minimal fresh targeted/full gate",
+  "reconciled": {
+    "beat_edit": {
+      "passed": 16,
+      "total": 16,
+      "status": "CLOSED",
+      "existingEvidence": [
+        "REPORT.md astra59 section 1.1 (16/16 table)",
+        "evidence/astra59-integration-regression/targeted-node-tests.txt (68 pass)",
+        "evidence/astra59-integration-regression/engine-tests-summary.txt",
+        "evidence/astra59-integration-regression/desktop-tests-summary.txt"
+      ],
+      "freshGate": [
+        "gate/targeted-closure.log (beat-review-fix 4 pass among 30)",
+        "gate/npm-test.log (vitest 27/176, node 6948/0)",
+        "gate/desktop-tests.log (123/0)",
+        "gate/engine-tests.log (232/0)"
+      ],
+      "items": [
+        {
+          "id": 1,
+          "defect": "마커·분할 원자적 단일 커밋/undo, Rejected 반환",
+          "test": "`beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts`, `beat_edit_recipe_rejection_leaves_project_untouched`, `manual_batch_commits_atomically_as_one_undo_unit`, `manual_batch_rejection_leaves_session_untouched`",
+          "result": "PASS"
+        },
+        {
+          "id": 2,
+          "defect": "분할 ID 충돌 방지",
+          "test": "`beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts` (`new_clip_ids`) + `manual_batch_commits_atomically_as_one_undo_unit`",
+          "result": "PASS"
+        },
+        {
+          "id": 3,
+          "defect": "ffmpeg 파이프 동시 드레인·곡 전체 디코드",
+          "test": "`beat_host::tests::run_piped_command_drains_large_stderr_without_deadlock`, `beat_analysis_does_not_truncate_long_song_to_target_duration`",
+          "result": "PASS"
+        },
+        {
+          "id": 4,
+          "defect": "클립 `src_range`/`tl_range`/speed 타임라인 좌표 매핑",
+          "test": "`beat_analysis_maps_clip_trim_offset_to_timeline`",
+          "result": "PASS"
+        },
+        {
+          "id": 5,
+          "defect": "분석 host 뮤텍스 밖 실행·개정 변경 시 재시도",
+          "test": "`server::beat_review_fix_tests::solve_beat_analysis_condition_ignores_disabled_zero_energy` + `api_beat_edit`/`api_review_solve` 재시도 루프 코드 대조 + 전수 회귀",
+          "result": "PASS"
+        },
+        {
+          "id": 6,
+          "defect": "`master_wav_path` 로컬 파일·스킴/옵션 주입 방어",
+          "test": "`validate_master_wav_path_rejects_unsafe_or_missing_paths`",
+          "result": "PASS"
+        },
+        {
+          "id": 7,
+          "defect": "solve 비트 동기화 기본 off·꺼짐 시 energy 미전송",
+          "test": "`CandidateReviewPanel defaults beat sync off and omits energy when disabled`, `solve_beat_analysis_condition_ignores_disabled_zero_energy`",
+          "result": "PASS"
+        },
+        {
+          "id": 8,
+          "defect": "`include_beats = beat_sync`",
+          "test": "`inject_analysis_respects_include_beats_and_existing_override_ids`",
+          "result": "PASS"
+        },
+        {
+          "id": 9,
+          "defect": "기존 override ID 보존",
+          "test": "`inject_analysis_respects_include_beats_and_existing_override_ids`",
+          "result": "PASS"
+        },
+        {
+          "id": 10,
+          "defect": "Stage1 `human_verified` 보존",
+          "test": "`stage1_preserves_beat_human_verified_flag`",
+          "result": "PASS"
+        },
+        {
+          "id": 11,
+          "defect": "Stage3 빈 에너지 파티션 미추가",
+          "test": "`stage3::tests::dynamic_energy_does_not_add_empty_cut_partition_when_energy_selection_empty`",
+          "result": "PASS"
+        },
+        {
+          "id": 12,
+          "defect": "비트 없는 energy-only 컷 후보",
+          "test": "`stage3::tests::dynamic_energy_does_not_add_empty_cut_partition_when_energy_selection_empty` (energy curve assert)",
+          "result": "PASS"
+        },
+        {
+          "id": 13,
+          "defect": "`SyncBeatMarkers` 미검증 자동만 교체",
+          "test": "`sync_beat_markers_replaces_only_auto_and_is_one_undo_unit`, `sync_beat_markers_preserves_verified_and_document_queue_markers`",
+          "result": "PASS"
+        },
+        {
+          "id": 14,
+          "defect": "수동 마커 ID 보존·중복 `beat_id` 거부",
+          "test": "`sync_beat_markers_does_not_overwrite_manual_marker_with_auto_id`, `sync_beat_markers_rejects_duplicate_ids_without_mutation`",
+          "result": "PASS"
+        },
+        {
+          "id": 15,
+          "defect": "분석 위상 원본 grid·음수 픽업 마디 정규화",
+          "test": "`beat_analysis_detects_tempo_downbeats_and_energy_curve`, `beat_marker_upsert_move_delete_undo_redo_and_store_roundtrip`",
+          "result": "PASS"
+        },
+        {
+          "id": 16,
+          "defect": "`is_downbeat=null` 보존·토글 off 시 `apply_markers` 생략",
+          "test": "`InspectorPanel preserves null is_downbeat when saving beat markers`, `InspectorPanel does not replace auto markers when beat sync toggle is off`",
+          "result": "PASS"
+        }
+      ]
+    },
+    "qc_fatal": {
+      "passed": 3,
+      "total": 3,
+      "status": "CLOSED",
+      "existingEvidence": [
+        "REPORT.md astra59 section 1.2 (3/3 table)",
+        "evidence/astra59-integration-regression/npm-test-summary.txt (qc 3 test names PASS)"
+      ],
+      "freshGate": [
+        "gate/targeted-closure.log (qc-engine-review-fix 12 pass)",
+        "gate/npm-test.log"
+      ],
+      "items": [
+        {
+          "id": 1,
+          "defect": "sharpness 단위/임계값 불일치",
+          "test": "`qc sharpness uses a reachable percentage scale for the 4.0/5.0 gates`",
+          "result": "PASS"
+        },
+        {
+          "id": 2,
+          "defect": "음수 dBFS 임계값 penalty 오류",
+          "test": "`qc negative dBFS thresholds judge quiet vs clipped audio correctly`",
+          "result": "PASS"
+        },
+        {
+          "id": 3,
+          "defect": "`ai_face_melt` 실패 방향 반전",
+          "test": "`qc ai_face_melt fails when blur is high, not when the clip is crisp`",
+          "result": "PASS"
+        }
+      ]
+    },
+    "qc_split": {
+      "passed": 16,
+      "total": 16,
+      "status": "CLOSED",
+      "existingEvidence": [
+        "REPORT.md astra59 section 1.3 (16/16 table: qc 12 + split 4)",
+        "evidence/astra59-integration-regression/preview-split-vitest.txt (4/4)",
+        "evidence/astra59-integration-regression/desktop-tests-summary.txt (preview_split 13/13)"
+      ],
+      "freshGate": [
+        "gate/targeted-closure.log",
+        "gate/preview-split-vitest.log (4/4)",
+        "gate/desktop-tests.log (preview_split 13/13)"
+      ],
+      "items": [
+        {
+          "id": 1,
+          "group": "qc",
+          "defect": "sharpness 지표/임계값 단위",
+          "test": "`qc sharpness uses a reachable percentage scale for the 4.0/5.0 gates`",
+          "result": "PASS"
+        },
+        {
+          "id": 2,
+          "group": "qc",
+          "defect": "음수 dBFS penalty",
+          "test": "`qc negative dBFS thresholds judge quiet vs clipped audio correctly`",
+          "result": "PASS"
+        },
+        {
+          "id": 3,
+          "group": "qc",
+          "defect": "`ai_face_melt` 실패 방향",
+          "test": "`qc ai_face_melt fails when blur is high, not when the clip is crisp`",
+          "result": "PASS"
+        },
+        {
+          "id": 4,
+          "group": "qc",
+          "defect": "shake 14/18px 도달",
+          "test": "`qc shake detection can reach the 14/18 px thresholds`",
+          "result": "PASS"
+        },
+        {
+          "id": 5,
+          "group": "qc",
+          "defect": "background-melt/consistency 게이트",
+          "test": "`qc background-melt and consistency gates can fire`",
+          "result": "PASS"
+        },
+        {
+          "id": 6,
+          "group": "qc",
+          "defect": "얼굴 미검출 hard fail",
+          "test": "`qc face-missing clip warns instead of hard-failing`",
+          "result": "PASS"
+        },
+        {
+          "id": 7,
+          "group": "qc",
+          "defect": "립싱크 시간축",
+          "test": "`qc lipsync resamples audio to actual sampled frame intervals`",
+          "result": "PASS"
+        },
+        {
+          "id": 8,
+          "group": "qc",
+          "defect": "학습 가중치 누적·프로필 덮어쓰기",
+          "test": "`qc learning suggestions are idempotent and keep mode profile weights as base`",
+          "result": "PASS"
+        },
+        {
+          "id": 9,
+          "group": "qc",
+          "defect": "청크/비동기 해시·클립 오류 격리",
+          "test": "`qc file hashing is chunked/async-compatible and per-clip batch errors are isolated`",
+          "result": "PASS"
+        },
+        {
+          "id": 10,
+          "group": "qc",
+          "defect": "CLI 진입 가드",
+          "test": "`qc CLI entry guard works through a symlink path with spaces`",
+          "result": "PASS"
+        },
+        {
+          "id": 11,
+          "group": "qc",
+          "defect": "무음 오디오 -120dBFS",
+          "test": "`qc silent audio is treated as -120 dBFS and fails the audio gate`",
+          "result": "PASS"
+        },
+        {
+          "id": 12,
+          "group": "qc",
+          "defect": "프로필 검증",
+          "test": "`qc normalizeProfile rejects bad threshold/weight types, ranges and unknown keys`",
+          "result": "PASS"
+        },
+        {
+          "id": 13,
+          "group": "split",
+          "defect": "서로 다른 크기 stride",
+          "test": "`preview_split::tests::mismatched_widths_read_each_source_with_its_own_row_stride`",
+          "result": "PASS"
+        },
+        {
+          "id": 14,
+          "group": "split",
+          "defect": "겹침 영역 테스트 기대값",
+          "test": "`preview_split::tests::mismatched_sizes_use_only_the_overlapping_region`",
+          "result": "PASS"
+        },
+        {
+          "id": 15,
+          "group": "split",
+          "defect": "클라이언트 `off` 명시",
+          "test": "vitest `preview split request wiring > sends an explicit off mode so server-side split state cannot override the client`",
+          "result": "PASS"
+        },
+        {
+          "id": 16,
+          "group": "split",
+          "defect": "`setPreviewSplit(Partial)` 생략 필드 보존",
+          "test": "vitest `preview split request wiring > setPreviewSplit sends only provided fields so the server keeps the rest`",
+          "result": "PASS"
+        }
+      ]
+    },
+    "merged_defects": {
+      "passed": 25,
+      "total": 25,
+      "status": "CLOSED",
+      "existingEvidence": [
+        "REPORT.md astra59 section 1.4 (25/25 table)",
+        "evidence/astra59-integration-regression/npm-test-summary.txt (merged-defects 14 test names PASS)",
+        "evidence/astra59-integration-regression/desktop-tests-summary.txt (ai_review_host 8/8)",
+        "evidence/astra59-integration-regression/preview-visual-frame.txt (12/12)"
+      ],
+      "freshGate": [
+        "gate/targeted-closure.log (merged-defects 14 pass)",
+        "gate/npm-test.log",
+        "gate/desktop-tests.log (ai_review_host 8/8)"
+      ],
+      "items": [
+        {
+          "id": 1,
+          "defect": "preview-visual-frame 문서·테스트 수 정합",
+          "testOrEvidence": "`tests/preview-visual-frame.test.mjs` 12/12 (`module surface is stable` 등)",
+          "result": "PASS"
+        },
+        {
+          "id": 2,
+          "defect": "폰트 id 대소문자/공백 무시",
+          "testOrEvidence": "`subtitle-style: font id lookup is case/whitespace insensitive`",
+          "result": "PASS"
+        },
+        {
+          "id": 3,
+          "defect": "Windows 역슬래시 경로 정규화",
+          "testOrEvidence": "`mediaPreview: asset preview URL normalizes Windows separators`",
+          "result": "PASS"
+        },
+        {
+          "id": 4,
+          "defect": "aspectRatio 프리셋 픽셀 일치",
+          "testOrEvidence": "`safe-area: aspectRatio preset object resolves to the same preset pixels`",
+          "result": "PASS"
+        },
+        {
+          "id": 5,
+          "defect": "glyph 일반 텍스트 hex 오해",
+          "testOrEvidence": "`glyph: plain hex-looking text is treated as literal characters`",
+          "result": "PASS"
+        },
+        {
+          "id": 6,
+          "defect": "glyph 배열 문자열 리터럴",
+          "testOrEvidence": "`glyph: array string entries accept literal text as documented`",
+          "result": "PASS"
+        },
+        {
+          "id": 7,
+          "defect": "fft channelIndex 숫자 타입",
+          "testOrEvidence": "`fft: parsed cache key channelIndex is numeric and matches invalidation`",
+          "result": "PASS"
+        },
+        {
+          "id": 8,
+          "defect": "fft maxEntries 검증",
+          "testOrEvidence": "`fft: invalidation policy validates maxEntries on direct policy objects`",
+          "result": "PASS"
+        },
+        {
+          "id": 9,
+          "defect": "marker 비인접 겹침·입력 불변",
+          "testOrEvidence": "`marker: validateChapterMarkers detects overlap with a non-adjacent earlier chapter`, `marker: mergeDuplicateMarkers does not mutate input mergedIds arrays`",
+          "result": "PASS"
+        },
+        {
+          "id": 10,
+          "defect": "API/MCP 문서 클립 속성·색상·복제·북마크",
+          "testOrEvidence": "`docs/modules/api-mcp-coverage.md` 대조 + 관련 모듈 테스트 344/344",
+          "result": "PASS"
+        },
+        {
+          "id": 11,
+          "defect": "API/MCP 문서 오디오 넛지·SAFE AREA",
+          "testOrEvidence": "동 문서 대조 + 관련 모듈 테스트 344/344",
+          "result": "PASS"
+        },
+        {
+          "id": 12,
+          "defect": "API/MCP 문서 미디어 풀·프레임 추출·워크스페이스",
+          "testOrEvidence": "동 문서 대조 + 관련 모듈 테스트 344/344",
+          "result": "PASS"
+        },
+        {
+          "id": 13,
+          "defect": "API/MCP 문서 폰트 대체·AI 편집 계획·비트 편집",
+          "testOrEvidence": "동 문서 대조 + 관련 모듈 테스트 344/344",
+          "result": "PASS"
+        },
+        {
+          "id": 14,
+          "defect": "JS 후보 위험도 정렬",
+          "testOrEvidence": "`aireview: selectAiCandidates sorts passing frames by risk descending`",
+          "result": "PASS"
+        },
+        {
+          "id": 15,
+          "defect": "JS stableStringify 공유 참조",
+          "testOrEvidence": "`aireview: stableStringify does not mislabel shared non-circular references as circular`",
+          "result": "PASS"
+        },
+        {
+          "id": 16,
+          "defect": "캐시 media hash 검증",
+          "testOrEvidence": "`aireview: cache reuse rejects missing media hash / prompt version when expected`",
+          "result": "PASS"
+        },
+        {
+          "id": 17,
+          "defect": "캐시 prompt version 검증",
+          "testOrEvidence": "동일 테스트",
+          "result": "PASS"
+        },
+        {
+          "id": 18,
+          "defect": "정책 점수 임계값 0..1",
+          "testOrEvidence": "`aireview: policy score thresholds are clamped to 0..1`",
+          "result": "PASS"
+        },
+        {
+          "id": 19,
+          "defect": "모드 별칭",
+          "testOrEvidence": "`aireview: design-doc mode aliases normalize to implementation modes`",
+          "result": "PASS"
+        },
+        {
+          "id": 20,
+          "defect": "Rust `ai_review_host` 등록",
+          "testOrEvidence": "`ai_review_host::tests::store_insert_get_average` 외 8건",
+          "result": "PASS"
+        },
+        {
+          "id": 21,
+          "defect": "Rust 토큰 추정 중복 곱산",
+          "testOrEvidence": "`ai_review_host::tests::token_estimate_per_mode`",
+          "result": "PASS"
+        },
+        {
+          "id": 22,
+          "defect": "Rust 모드 문자열 일치",
+          "testOrEvidence": "`ai_review_host::tests::mode_strings_and_network_flag`",
+          "result": "PASS"
+        },
+        {
+          "id": 23,
+          "defect": "Rust 모드 serde 별칭",
+          "testOrEvidence": "`ai_review_host::tests::mode_strings_and_network_flag`",
+          "result": "PASS"
+        },
+        {
+          "id": 24,
+          "defect": "Rust `lookup_by_hash` mode 무시",
+          "testOrEvidence": "`ai_review_host::tests::hash_cache_hit_and_miss`",
+          "result": "PASS"
+        },
+        {
+          "id": 25,
+          "defect": "Rust `contains_hash` mode 무시·문서 메모",
+          "testOrEvidence": "`ai_review_host::tests::hash_cache_hit_and_miss` + `docs/modules/ai-review-mode.md` 대조",
+          "result": "PASS"
+        }
+      ]
+    },
+    "connections": {
+      "passed": 6,
+      "total": 11,
+      "threshold": 3,
+      "meetsThreshold": true,
+      "status": "CLOSED_GE_3_OF_11",
+      "existingEvidence": [
+        "REPORT.md astra59 section 3 (6/11 table)",
+        "evidence/visualizer-review-connect/verify.json (18/18 PASS)",
+        "evidence/monta-visualizer/verify.json (12/12 PASS)",
+        "evidence/aspect-p65/verify.json (10/10 PASS)",
+        "evidence/astra59-integration-regression/targeted-node-tests.txt (Luna #2/#9/#11 tests PASS)"
+      ],
+      "note": "Audit original for items 1,3,4,5,10 is not preserved on this machine, so those remain unmeasured; no duplicate audit rerun.",
+      "items": [
+        {
+          "id": 2,
+          "name": "일반 사용자 타임라인 마커·챕터",
+          "status": "CONNECTED",
+          "evidence": "visualizer-review-connect/verify.json 18/18 (uiTimelineUserMarkers, persistMarkers, restartReopenMarkers) + targeted-node-tests Luna #2"
+        },
+        {
+          "id": 6,
+          "name": "스펙트럼 비주얼라이저",
+          "status": "CONNECTED",
+          "evidence": "monta-visualizer/verify.json 12/12 (UI/timeline/save/resume/export)"
+        },
+        {
+          "id": 7,
+          "name": "프로젝트 화면비율",
+          "status": "CONNECTED",
+          "evidence": "aspect-p65/verify.json 10/10"
+        },
+        {
+          "id": 8,
+          "name": "비율 아이콘 팝업",
+          "status": "CONNECTED",
+          "evidence": "aspect-p65/verify.json 10/10"
+        },
+        {
+          "id": 9,
+          "name": "클립 크롭 종횡비 잠금",
+          "status": "CONNECTED",
+          "evidence": "visualizer-review-connect/verify.json 18/18 (uiCropPanel, persistCrop) + targeted-node-tests Luna #9"
+        },
+        {
+          "id": 11,
+          "name": "프리뷰 안전영역 다중 레이어",
+          "status": "CONNECTED",
+          "evidence": "visualizer-review-connect/verify.json 18/18 (uiSafeAreaOverlay, uiReloadSafeArea) + targeted-node-tests Luna #11"
+        }
+      ],
+      "unmeasuredItemIds": [
+        1,
+        3,
+        4,
+        5,
+        10
+      ]
+    },
+    "report_none": {
+      "passed": 1,
+      "total": 1,
+      "status": "REPORT_CLOSED",
+      "mergedState": "MERGED (8911e47 qc + 5834665 split, included in baseline)",
+      "before": "REPORT_NONE (qc/split merge had no REPORT section)",
+      "after": "REPORT_CLOSED 1/1 (REPORT.md astra59 section 2)",
+      "evidence": [
+        "REPORT.md astra59 section 2",
+        "evidence/astra59-integration-regression/npm-test-summary.txt",
+        "gate/npm-test.log",
+        "gate/desktop-tests.log"
+      ],
+      "note": "No qc/split source re-edit or re-review; closed by existing commits + evidence reconciliation + fresh full gate."
+    }
+  },
+  "allClosed": true
+}

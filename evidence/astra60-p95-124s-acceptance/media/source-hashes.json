@@ -1,0 +1,271 @@
+{
+  "generatedAt": "2026-12-24T22:05:09.947Z",
+  "source": {
+    "root": "/Volumes/montacut-vol/approved-copies/htp-full-song",
+    "master": {
+      "path": "/Volumes/montacut-vol/approved-copies/htp-full-song/audio/Hold_That_Pose_Original_Mix.wav",
+      "sha256": "fb8b7f10dd8b04d39ddbbcf77cc3ef90fdc3b076c000fd0f5d959c44e04e9162",
+      "duration": 188.72
+    },
+    "videoClips": [
+      {
+        "assetId": "htp_s1_c10",
+        "relPath": "videos/s1/htp_s1_c10.mp4",
+        "frames": 74,
+        "seconds": 3.083333,
+        "sha256": "8c0ad060daf3605c2e57e9be742fd7b11c46f574796a9620a1eb1c66e26b6525"
+      },
+      {
+        "assetId": "htp_s1_c11",
+        "relPath": "videos/s1/htp_s1_c11.mp4",
+        "frames": 89,
+        "seconds": 3.708333,
+        "sha256": "8c87a7527bc81c2cfdddbb64a4662b586c498d5c617f361d7a80d60348311a6b"
+      },
+      {
+        "assetId": "htp_s1_c12",
+        "relPath": "videos/s1/htp_s1_c12.mp4",
+        "frames": 136,
+        "seconds": 5.666667,
+        "sha256": "cfc466a3096f3b1958c77bd3b8eb0df864dc2edeb6a06a4f6d0736104a39ac8d"
+      },
+      {
+        "assetId": "htp_s1_c13",
+        "relPath": "videos/s1/htp_s1_c13.mp4",
+        "frames": 133,
+        "seconds": 5.541667,
+        "sha256": "11eb6b4c9067ec6d1f166ab21a27ffd9b9af5a0bddbb0ecd3fe18fb152d3d462"
+      },
+      {
+        "assetId": "htp_s1_c14",
+        "relPath": "videos/s1/htp_s1_c14.mp4",
+        "frames": 99,
+        "seconds": 4.125,
+        "sha256": "052e32f2f15a1dd9c2c25985308dfb5f50d3b44aa6d5502d06a09bd44159181c"
+      },
+      {
+        "assetId": "htp_s1_c15",
+        "relPath": "videos/s1/htp_s1_c15.mp4",
+        "frames": 119,
+        "seconds": 4.958333,
+        "sha256": "d6902d9ffd14f7969e0c52ca2861b48cf67112a0e46db83af24dacd28f162356"
+      },
+      {
+        "assetId": "htp_s1_c16",
+        "relPath": "videos/s1/htp_s1_c16.mp4",
+        "frames": 113,
+        "seconds": 4.708333,
+        "sha256": "3306cd0ecea27cc6851d9c618fcb9a4abeb43cd070fdcc1b256f185ec2abdb66"
+      },
+      {
+        "assetId": "htp_s2_c10",
+        "relPath": "videos/s2/htp_s2_c10.mp4",
+        "frames": 74,
+        "seconds": 3.083333,
+        "sha256": "772be4b30b2a100a323adb84cfcdfed35ee33c4dde378c85b67509a8513cd5d1"
+      },
+      {
+        "assetId": "htp_s2_c11",
+        "relPath": "videos/s2/htp_s2_c11.mp4",
+        "frames": 89,
+        "seconds": 3.708333,
+        "sha256": "86eebbafcefa0d552b8d9e39cc06d229ee573a280fd8164ba4d88e3641d3dc37"
+      },
+      {
+        "assetId": "htp_s2_c12",
+        "relPath": "videos/s2/htp_s2_c12.mp4",
+        "frames": 136,
+        "seconds": 5.666667,
+        "sha256": "4a20d27a6c387528e94c285c0315d8591cf4f64103600addfd1cc17177e7f7de"
+      },
+      {
+        "assetId": "htp_s2_c13",
+        "relPath": "videos/s2/htp_s2_c13.mp4",
+        "frames": 133,
+        "seconds": 5.541667,
+        "sha256": "349295bf58918bed0caab0d0be1d8d8100736bdc5f46982f15cd84beae6b6843"
+      },
+      {
+        "assetId": "htp_s2_c14",
+        "relPath": "videos/s2/htp_s2_c14.mp4",
+        "frames": 99,
+        "seconds": 4.125,
+        "sha256": "0ce45cd4dddced38c64831b9465860599d0d4c6f3d03e8b47b34c184fd59628f"
+      },
+      {
+        "assetId": "htp_s2_c15",
+        "relPath": "videos/s2/htp_s2_c15.mp4",
+        "frames": 119,
+        "seconds": 4.958333,
+        "sha256": "5540da11c88e8a1516acc52a362bc8ad5efb47f66114161cbd4e205fdc1803b0"
+      },
+      {
+        "assetId": "htp_s2_c16",
+        "relPath": "videos/s2/htp_s2_c16.mp4",
+        "frames": 113,
+        "seconds": 4.708333,
+        "sha256": "28dfe832a95d4088e46576626fe5110ba59606a440639cf68f3b93042150d2b5"
+      },
+      {
+        "assetId": "htp_d1_c09",
+        "relPath": "videos/d1/htp_d1_c09.mp4",
+        "frames": 101,
+        "seconds": 4.208333,
+        "sha256": "eb53e2b0d3e79d7039aa087d8270eebe1b86d2bb46aade2a3297b41bb851e693"
+      },
+      {
+        "assetId": "htp_d1_c10",
+        "relPath": "videos/d1/htp_d1_c10.mp4",
+        "frames": 50,
+        "seconds": 2.083333,
+        "sha256": "44786da26b4eac84c4c1a6f7ff75432c79297c08d3eb09352fbd35bd97a30a95"
+      },
+      {
+        "assetId": "htp_d1_c11",
+        "relPath": "videos/d1/htp_d1_c11.mp4",
+        "frames": 109,
+        "seconds": 4.541667,
+        "sha256": "8c158f4820e74384ca2710c0319fccf203f807f31690dfc0b8f665d9e8f6c424"
+      },
+      {
+        "assetId": "htp_d1_c12",
+        "relPath": "videos/d1/htp_d1_c12.mp4",
+        "frames": 126,
+        "seconds": 5.25,
+        "sha256": "61eaf7e18d06344b58b26cbf2aa4e67210d10fb71faf7ea41a3343462883b66a"
+      },
+      {
+        "assetId": "htp_d1_c13",
+        "relPath": "videos/d1/htp_d1_c13.mp4",
+        "frames": 133,
+        "seconds": 5.541667,
+        "sha256": "91a2e1fdf25b567e4924f8a28cfbbbc445816f69eba8dff0d46f98a7313bd7d6"
+      },
+      {
+        "assetId": "htp_d1_c14",
+        "relPath": "videos/d1/htp_d1_c14.mp4",
+        "frames": 98,
+        "seconds": 4.083333,
+        "sha256": "cc9b4f36ebb3c1f07378efcfe7ae6a7f62fcc15c1861158d2328270d688844cf"
+      },
+      {
+        "assetId": "htp_d1_c15",
+        "relPath": "videos/d1/htp_d1_c15.mp4",
+        "frames": 120,
+        "seconds": 5,
+        "sha256": "e6bdcc9cc769bdfe2c1ba776744dc2ba112ad77d9f88127626656d4ec56a6006"
+      },
+      {
+        "assetId": "htp_d1_c16",
+        "relPath": "videos/d1/htp_d1_c16.mp4",
+        "frames": 112,
+        "seconds": 4.666667,
+        "sha256": "b05262da86ccc80df9f1659f1e7ed4fcee2b34c6e1b8ccc5010911af3d11021b"
+      },
+      {
+        "assetId": "htp_d2_c09",
+        "relPath": "videos/d2/htp_d2_c09.mp4",
+        "frames": 101,
+        "seconds": 4.208333,
+        "sha256": "2e9117bd510a9423f41efb873bc1e08feeae6bb5ac31f639e0ec36e96cceeb6d"
+      },
+      {
+        "assetId": "htp_d2_c10",
+        "relPath": "videos/d2/htp_d2_c10.mp4",
+        "frames": 50,
+        "seconds": 2.083333,
+        "sha256": "a490c8eb262b6348c13e4e11463f00e781728c8d4d9f921e3c1b2627089d7438"
+      },
+      {
+        "assetId": "htp_d2_c11",
+        "relPath": "videos/d2/htp_d2_c11.mp4",
+        "frames": 109,
+        "seconds": 4.541667,
+        "sha256": "16a711304ccb0619b65617b53d012511a859c1f8d583ab6928ca7c399a47e40f"
+      },
+      {
+        "assetId": "htp_d2_c12",
+        "relPath": "videos/d2/htp_d2_c12.mp4",
+        "frames": 126,
+        "seconds": 5.25,
+        "sha256": "5b583ab857ff5c51cade891e7e3f78736e67d8057b54b23dc76ddeb28b171b5a"
+      },
+      {
+        "assetId": "htp_d2_c13",
+        "relPath": "videos/d2/htp_d2_c13.mp4",
+        "frames": 133,
+        "seconds": 5.541667,
+        "sha256": "fd33a80a1a1475e68a02d4d427c5e70519d2409cb128aed5dcb17137b9b60b0b"
+      },
+      {
+        "assetId": "htp_d2_c14",
+        "relPath": "videos/d2/htp_d2_c14.mp4",
+        "frames": 98,
+        "seconds": 4.083333,
+        "sha256": "49b4df53902bd3285ac8a900c7c502080b3b887e0e4e5c02ceeb2815d1ae10c4"
+      },
+      {
+        "assetId": "htp_d2_c15",
+        "relPath": "videos/d2/htp_d2_c15.mp4",
+        "frames": 120,
+        "seconds": 5,
+        "sha256": "eb9186dd38b2b706a92f15a4a1c312410ff25312b6b6db72ca459372a5625985"
+      }
+    ],
+    "importClip": {
+      "assetId": "htp_s1_c15",
+      "relPath": "videos/s1/htp_s1_c15.mp4",
+      "sha256": "d6902d9ffd14f7969e0c52ca2861b48cf67112a0e46db83af24dacd28f162356"
+    },
+    "selectedFrames": 3112,
+    "selectedSeconds": 129.666667
+  },
+  "derived": {
+    "master": {
+      "file": "master.wav",
+      "sha256": "240f52644706283574ec79bb16bf7283100389e675f3cdbcabe440b60576d8b8",
+      "probe": "124.000000",
+      "streams": [
+        {
+          "codec": "pcm_s16le",
+          "sample_rate": "48000",
+          "channels": 1
+        }
+      ]
+    },
+    "probe": {
+      "file": "probe.wav",
+      "sha256": "aa906a919a81aecfe1bf236f153041272e8a0676f5d53965626960534094ed3c",
+      "probe": "12.000000",
+      "offsetSeconds": 60,
+      "lengthSeconds": 12
+    },
+    "mainVideo": {
+      "file": "main_video.mp4",
+      "sha256": "26ca6ae158bb458587e974169468b6753e5ed515b0caf681ad33ba062b95f6b0",
+      "probe": "124.000000",
+      "streams": [
+        {
+          "codec": "h264",
+          "width": 320,
+          "height": 180,
+          "r_frame_rate": "24/1",
+          "nb_frames": "2976"
+        }
+      ]
+    },
+    "importVideo": {
+      "file": "import_real.mp4",
+      "sha256": "f466b82b1b7400c7d5a555043b947f1b9d58bc27fb7ab740bffb5c77ef331720",
+      "probe": "4.000000",
+      "streams": [
+        {
+          "codec": "h264",
+          "width": 320,
+          "height": 180,
+          "r_frame_rate": "24/1"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "master": {
+    "file": "master.wav",
+    "sha256": "240f52644706283574ec79bb16bf7283100389e675f3cdbcabe440b60576d8b8",
+    "probe": "124.000000",
+    "streams": [
+      {
+        "codec": "pcm_s16le",
+        "sample_rate": "48000",
+        "channels": 1
+      }
+    ]
+  },
+  "probe": {
+    "file": "probe.wav",
+    "sha256": "aa906a919a81aecfe1bf236f153041272e8a0676f5d53965626960534094ed3c",
+    "probe": "12.000000",
+    "offsetSeconds": 60,
+    "lengthSeconds": 12
+  },
+  "mainVideo": {
+    "file": "main_video.mp4",
+    "sha256": "26ca6ae158bb458587e974169468b6753e5ed515b0caf681ad33ba062b95f6b0",
+    "probe": "124.000000",
+    "streams": [
+      {
+        "codec": "h264",
+        "width": 320,
+        "height": 180,
+        "r_frame_rate": "24/1",
+        "nb_frames": "2976"
+      }
+    ]
+  },
+  "importVideo": {
+    "file": "import_real.mp4",
+    "sha256": "f466b82b1b7400c7d5a555043b947f1b9d58bc27fb7ab740bffb5c77ef331720",
+    "probe": "4.000000",
+    "streams": [
+      {
+        "codec": "h264",
+        "width": 320,
+        "height": 180,
+        "r_frame_rate": "24/1"
+      }
+    ]
+  },
+  "chosen": 29,
+  "selectedSeconds": 129.666667
+}
