@@ -1,7 +1,7 @@
 {
   "ok": true,
   "unit": "wedding-w2",
-  "capturedAt": "2026-12-25T02:47:51.785Z",
+  "capturedAt": "2026-12-25T03:24:56.238Z",
   "checks": [
     {
       "id": "mood-lookbook-2x2-grid",
@@ -2357,11 +2357,11 @@
     "weddingSidecar": [
       {
         "path": "evidence/wedding-w2/persisted/wedding_state.json",
-        "bytes": 108202
+        "bytes": 109251
       },
       {
         "runtimePath": "evidence/wedding-w2/run/main/cache/stores/active/wedding_state.json",
-        "bytes": 108202
+        "bytes": 109251
       }
     ],
     "workflowSidecar": [

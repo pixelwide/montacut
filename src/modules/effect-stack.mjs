@@ -394,7 +394,20 @@ export function effectStackVideoFilters(stack, context = {}) {
       case 'temperature': out.push(...colorFilters({ temperature: num(p.value ?? p.temperature) })); break;
       case 'lut': {
         const file = String(p.file ?? p.lut ?? p.path ?? '').trim();
+        if (String(p.mode ?? '').toLowerCase() === 'bw') out.push('hue=s=0');
         if (file) out.push(`lut3d=file=${esc(file)}`);
+        break;
+      }
+      case 'skinGuard': {
+        if (p.enabled === false) break;
+        const level = String(p.level ?? 'standard').toLowerCase();
+        const strength = clamp(num(p.strength, level === 'strong' ? 0.65 : 0.35), 0, 1);
+        if (strength > 0) out.push(`colortemperature=temperature=${Math.round(6500 - strength * 0.1 * 2500)}`);
+        break;
+      }
+      case 'grain': {
+        const strength = clamp(num(p.strength ?? (String(p.preset ?? '') === 'editorial' ? 0.34 : String(p.preset ?? '') === 'subtle' ? 0.18 : 0), 0), 0, 1);
+        if (strength > 0) out.push(`noise=alls=${Math.round(strength * 60)}:allf=t`);
         break;
       }
       case 'style':
@@ -609,6 +622,17 @@ export function effectStackCssFilter(stack) {
       else if (style === '텔레비전') parts.push(`hue-rotate(${(8 * k).toFixed(1)}deg)`, `contrast(${f3(1 + 0.12 * k)})`);
     } else if (layer.type === 'blur') {
       parts.push(`blur(${clamp(num(p.radius ?? p.strength, 5), 0, 50)}px)`);
+    } else if (layer.type === 'lut') {
+      const mix = clamp(num(p.mix, 0.7), 0, 1);
+      const bw = String(p.mode ?? '').toLowerCase() === 'bw';
+      if (bw) parts.push(`grayscale(${f3(mix)})`);
+      parts.push(`contrast(${f3(1 + (bw ? 0.06 : 0.08) * mix)})`, `saturate(${f3(Math.max(0, bw ? 1 - mix : 1 - 0.06 * mix))})`);
+    } else if (layer.type === 'grain') {
+      // CSS grain is rendered as an overlay; preview keeps the same strength value.
+    } else if (layer.type === 'vignette') {
+      // CSS vignette is rendered as an overlay; preview keeps the same angle value.
+    } else if (layer.type === 'skinGuard') {
+      if (p.enabled !== false) parts.push(`sepia(${f3(0.05 * clamp(num(p.strength, 0.35), 0, 1))})`);
     }
   }
   return parts.join(' ');

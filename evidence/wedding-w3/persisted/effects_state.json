@@ -1,0 +1,61 @@
+{
+  "ok": true,
+  "stacks": {
+    "clp_red": [
+      {
+        "id": "wedding-look-lut",
+        "kind": "video",
+        "type": "lut",
+        "enabled": true,
+        "bypass": false,
+        "params": {
+          "cubeSize": 33,
+          "file": "luts/montacut_m1_editorial_classic_33.cube",
+          "magnetTicks": [
+            "0.7",
+            1
+          ],
+          "mix": "0.7",
+          "mode": "color"
+        }
+      },
+      {
+        "id": "wedding-skin-guard",
+        "kind": "video",
+        "type": "skinGuard",
+        "enabled": true,
+        "bypass": false,
+        "params": {
+          "level": "standard",
+          "strength": "0.35"
+        }
+      },
+      {
+        "id": "wedding-film-grain",
+        "kind": "video",
+        "type": "grain",
+        "enabled": false,
+        "bypass": false,
+        "params": {
+          "baked": false,
+          "preset": "off",
+          "strength": 0
+        }
+      },
+      {
+        "id": "wedding-film-vignette",
+        "kind": "video",
+        "type": "vignette",
+        "enabled": false,
+        "bypass": false,
+        "params": {
+          "angle": 0,
+          "baked": false,
+          "preset": "off",
+          "strength": 0
+        }
+      }
+    ]
+  },
+  "rev": 1
+}

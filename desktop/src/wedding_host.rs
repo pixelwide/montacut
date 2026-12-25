@@ -34,6 +34,428 @@ pub const SLOT_DURATIONS: [i64; 26] = [
 ];
 pub const VIDEO_SLOTS: [i64; 8] = [2, 5, 8, 11, 14, 17, 20, 23];
 
+pub const WEDDING_W3_VERSION: u32 = 1;
+pub const LUT_FILE: &str = "luts/montacut_m1_editorial_classic_33.cube";
+pub const LUT_CUBE_SIZE: i64 = 33;
+pub const LUT_MIX_TICKS: [f64; 2] = [0.7, 1.0];
+pub const LUT_MIX_TOLERANCE: f64 = 0.035;
+pub const SUBTITLE_SAFE_PERCENT: i64 = 15;
+pub const SUBTITLE_SAFE_WIDTH: i64 = 1344;
+pub const SUBTITLE_SAFE_HEIGHT: i64 = 756;
+pub const SUBTITLE_COUNT_MIN: usize = 7;
+pub const SUBTITLE_COUNT_MAX: usize = 9;
+pub const SUBTITLE_COUNT_WARN: usize = 10;
+
+fn font_pair(mood_id: &str) -> [&'static str; 2] {
+    match mood_id {
+        "M3" => ["Noto Sans KR", "Inter"],
+        "M4" => ["Gowun Dodum", "Cormorant"],
+        _ => ["Noto Serif KR", "Cormorant"],
+    }
+}
+
+fn default_grading() -> Value {
+    json!({
+        "fixedOrder": ["lookLut", "skinGuard", "filmTexture"],
+        "lookLut": {
+            "file": LUT_FILE,
+            "cubeSize": LUT_CUBE_SIZE,
+            "mode": "color",
+            "mix": 0.7,
+            "ticks": LUT_MIX_TICKS,
+            "applied": false,
+        },
+        "skinGuard": { "enabled": true, "level": "standard" },
+        "filmTexture": {
+            "grain": "off",
+            "vignette": "off",
+            "separateLayers": true,
+            "baked": false,
+        },
+    })
+}
+
+fn snap_lut_mix(raw: f64) -> f64 {
+    let value = raw.clamp(0.0, 1.0);
+    let mut best = value;
+    let mut best_dist = f64::MAX;
+    for tick in LUT_MIX_TICKS {
+        let d = (value - tick).abs();
+        if d < best_dist {
+            best_dist = d;
+            best = tick;
+        }
+    }
+    if best_dist <= LUT_MIX_TOLERANCE + 1e-9 {
+        round3(best)
+    } else {
+        round3(value)
+    }
+}
+
+fn normalize_grading(raw: Option<&Value>) -> Value {
+    let base = default_grading();
+    let src = raw.and_then(|v| v.as_object());
+    let lut = src.and_then(|o| o.get("lookLut")).and_then(|v| v.as_object());
+    let skin = src.and_then(|o| o.get("skinGuard")).and_then(|v| v.as_object());
+    let tex = src.and_then(|o| o.get("filmTexture")).and_then(|v| v.as_object());
+    let mode = lut
+        .and_then(|o| o.get("mode"))
+        .and_then(|v| v.as_str())
+        .filter(|m| *m == "color" || *m == "bw")
+        .unwrap_or("color");
+    let mix = match lut.and_then(|o| o.get("mix")).and_then(|v| v.as_f64()) {
+        Some(v) if v.is_finite() => snap_lut_mix(v),
+        _ => if mode == "bw" { 1.0 } else { 0.7 },
+    };
+    let file = lut
+        .and_then(|o| o.get("file"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty() && s.ends_with(".cube"))
+        .unwrap_or(LUT_FILE);
+    let enabled = skin.and_then(|o| o.get("enabled")).and_then(|v| v.as_bool()).unwrap_or(true);
+    let level = skin
+        .and_then(|o| o.get("level"))
+        .and_then(|v| v.as_str())
+        .filter(|l| *l == "standard" || *l == "strong")
+        .unwrap_or("standard");
+    let valid_tex = |v: Option<&str>| matches!(v, Some("off" | "subtle" | "editorial"));
+    let grain = tex.and_then(|o| o.get("grain")).and_then(|v| v.as_str()).filter(|v| valid_tex(Some(v))).unwrap_or("off");
+    let vignette = tex.and_then(|o| o.get("vignette")).and_then(|v| v.as_str()).filter(|v| valid_tex(Some(v))).unwrap_or("off");
+    let applied = lut.and_then(|o| o.get("applied")).and_then(|v| v.as_bool()).unwrap_or(false);
+    json!({
+        "fixedOrder": base["fixedOrder"],
+        "lookLut": {
+            "file": file,
+            "cubeSize": LUT_CUBE_SIZE,
+            "mode": mode,
+            "mix": mix,
+            "ticks": LUT_MIX_TICKS,
+            "applied": applied,
+        },
+        "skinGuard": { "enabled": enabled, "level": level },
+        "filmTexture": {
+            "grain": grain,
+            "vignette": vignette,
+            "separateLayers": true,
+            "baked": false,
+        },
+    })
+}
+
+fn default_typography(mood_id: &str) -> Value {
+    let pair = font_pair(mood_id);
+    json!({
+        "pinned": true,
+        "pair": [pair[0], pair[1]],
+        "accordionOpen": false,
+        "safeZone": {
+            "percent": SUBTITLE_SAFE_PERCENT,
+            "width": SUBTITLE_SAFE_WIDTH,
+            "height": SUBTITLE_SAFE_HEIGHT,
+            "autoOnSubtitleEdit": true,
+            "visible": false,
+        },
+        "subtitleEditing": false,
+        "subtitleBar": {
+            "mode": "none",
+            "blackBar": false,
+            "preset": null,
+            "toggleAllowed": false,
+            "blocked": true,
+        },
+        "subtitles": [],
+    })
+}
+
+fn normalize_typography(raw: Option<&Value>, mood_id: &str) -> Value {
+    let base = default_typography(mood_id);
+    let src = raw.and_then(|v| v.as_object());
+    let pair_val = src
+        .and_then(|o| o.get("pair"))
+        .and_then(|v| v.as_array())
+        .filter(|a| a.len() == 2 && a.iter().all(|x| x.as_str().map(|s| !s.trim().is_empty()).unwrap_or(false)))
+        .map(|a| json!([a[0], a[1]]))
+        .unwrap_or_else(|| base["pair"].clone());
+    let accordion_open = src.and_then(|o| o.get("accordionOpen")).and_then(|v| v.as_bool()).unwrap_or(false);
+    let editing = src.and_then(|o| o.get("subtitleEditing")).and_then(|v| v.as_bool()).unwrap_or(false)
+        || src.and_then(|o| o.get("safeZone")).and_then(|s| s.get("visible")).and_then(|v| v.as_bool()).unwrap_or(false);
+    let mut subtitles: Vec<Value> = Vec::new();
+    if let Some(arr) = src.and_then(|o| o.get("subtitles")).and_then(|v| v.as_array()) {
+        for (i, item) in arr.iter().enumerate() {
+            let text = item
+                .as_str()
+                .map(|s| s.to_string())
+                .or_else(|| item.get("text").and_then(|v| v.as_str()).map(|s| s.to_string()))
+                .map(|s| s.trim().chars().take(200).collect::<String>())
+                .unwrap_or_default();
+            if text.is_empty() {
+                continue;
+            }
+            let id = item
+                .get("id")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| format!("sub-{}", i + 1));
+            let slot_id = item
+                .get("slotId")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty());
+            subtitles.push(json!({ "id": id, "text": text, "slotId": slot_id }));
+        }
+    }
+    json!({
+        "pinned": true,
+        "pair": pair_val,
+        "accordionOpen": accordion_open,
+        "safeZone": {
+            "percent": SUBTITLE_SAFE_PERCENT,
+            "width": SUBTITLE_SAFE_WIDTH,
+            "height": SUBTITLE_SAFE_HEIGHT,
+            "autoOnSubtitleEdit": true,
+            "visible": editing,
+        },
+        "subtitleEditing": editing,
+        "subtitleBar": {
+            "mode": "none",
+            "blackBar": false,
+            "preset": null,
+            "toggleAllowed": false,
+            "blocked": true,
+        },
+        "subtitles": subtitles,
+    })
+}
+
+fn subtitle_counter_value(subtitles: &[Value]) -> Value {
+    let count = subtitles.len();
+    let warn = count >= SUBTITLE_COUNT_WARN;
+    let state = if warn {
+        "warn"
+    } else if (SUBTITLE_COUNT_MIN..=SUBTITLE_COUNT_MAX).contains(&count) {
+        "target"
+    } else if count > 0 {
+        "below"
+    } else {
+        "empty"
+    };
+    let label = if warn {
+        format!("앰버 경고 · 자막 {count}회 (권장 7~9)")
+    } else if (SUBTITLE_COUNT_MIN..=SUBTITLE_COUNT_MAX).contains(&count) {
+        format!("절제 OK · 자막 {count}회 (권장 7~9)")
+    } else {
+        format!("자막 {count}회 (권장 7~9)")
+    };
+    json!({
+        "count": count,
+        "min": SUBTITLE_COUNT_MIN,
+        "max": SUBTITLE_COUNT_MAX,
+        "warnAt": SUBTITLE_COUNT_WARN,
+        "state": state,
+        "warn": warn,
+        "amber": warn,
+        "label": label,
+    })
+}
+
+fn w3_forbidden_audit(state: &Value) -> Value {
+    let typo = normalize_typography(state.get("typography"), state.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"));
+    let pair: Vec<&str> = typo.get("pair").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
+    let calligraphy_default = pair.contains(&"Nanum Pen Script");
+    json!({
+        "pinkGoldGradient": false,
+        "heartIcon": false,
+        "calligraphyDefault": calligraphy_default,
+        "oneClickAutoEdit": false,
+        "blackSubtitleBar": false,
+        "accordionCollapsed": typo.get("accordionOpen").and_then(|v| v.as_bool()) == Some(false),
+    })
+}
+
+fn w3_summary(state: &Value) -> Value {
+    let grading = normalize_grading(state.get("grading"));
+    let typography = normalize_typography(
+        state.get("typography"),
+        state.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"),
+    );
+    let subs = typography.get("subtitles").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    let counter = subtitle_counter_value(&subs);
+    json!({
+        "version": WEDDING_W3_VERSION,
+        "gradeFixedOrder": grading["fixedOrder"],
+        "grading": grading,
+        "typography": {
+            "pinned": typography["pinned"],
+            "pair": typography["pair"],
+            "accordionOpen": typography["accordionOpen"],
+            "safeZone": typography["safeZone"],
+            "subtitleEditing": typography["subtitleEditing"],
+            "subtitleBar": typography["subtitleBar"],
+            "subtitleCount": subs.len(),
+            "counter": counter,
+            "forbiddenDefaults": {
+                "pinkGoldGradient": false,
+                "heartIcon": false,
+                "calligraphyDefault": false,
+                "oneClickAutoEdit": false,
+            },
+        },
+    })
+}
+
+fn with_w3_normalized(mut v: Value) -> Value {
+    let mood_id = v.get("moodId").and_then(|m| m.as_str()).unwrap_or("M1").to_string();
+    v["w3Version"] = json!(WEDDING_W3_VERSION);
+    v["grading"] = normalize_grading(v.get("grading"));
+    v["typography"] = normalize_typography(v.get("typography"), &mood_id);
+    if v.get("gradeAppliedClipId").is_none() {
+        v["gradeAppliedClipId"] = Value::Null;
+    }
+    v
+}
+
+fn apply_w3_action(state: &Value, name: &str, action: &Value) -> Result<Value, WeddingError> {
+    let mut out = state.clone();
+    match name {
+        "set_look_lut" | "set_lut_mix" => {
+            let mut grading = normalize_grading(out.get("grading"));
+            let mode_patch = action.get("mode").and_then(|v| v.as_str());
+            let next_mode = match mode_patch {
+                Some("color") | Some("bw") => mode_patch.unwrap().to_string(),
+                Some(other) => return Err(err("WEDDING_LUT_MODE_INVALID", format!("unknown LUT mode: {other}"), "$.mode")),
+                None => grading["lookLut"]["mode"].as_str().unwrap_or("color").to_string(),
+            };
+            let mix_patch = action.get("mix");
+            let next_mix = if let Some(v) = mix_patch {
+                let n = v.as_f64().filter(|x| x.is_finite()).ok_or_else(|| {
+                    err("WEDDING_LUT_MIX_INVALID", "LUT mix must be a finite number", "$.mix")
+                })?;
+                snap_lut_mix(n)
+            } else if mode_patch.is_some() {
+                if next_mode == "bw" { 1.0 } else { 0.7 }
+            } else {
+                grading["lookLut"]["mix"].as_f64().unwrap_or(0.7)
+            };
+            if let Some(file) = action.get("file").and_then(|v| v.as_str()) {
+                let file = file.trim();
+                if !file.ends_with(".cube") {
+                    return Err(err("WEDDING_LUT_CUBE_INVALID", "Look LUT must be a .cube file", "$.file"));
+                }
+                if let Some(size) = action.get("cubeSize").and_then(|v| v.as_i64()) {
+                    if size != LUT_CUBE_SIZE {
+                        return Err(err("WEDDING_LUT_CUBE_INVALID", format!("Look LUT must be {LUT_CUBE_SIZE}^3"), "$.cubeSize"));
+                    }
+                }
+                grading["lookLut"]["file"] = json!(file);
+            }
+            grading["lookLut"]["mode"] = json!(next_mode);
+            grading["lookLut"]["mix"] = json!(next_mix);
+            grading["lookLut"]["cubeSize"] = json!(LUT_CUBE_SIZE);
+            grading["lookLut"]["ticks"] = json!(LUT_MIX_TICKS);
+            if let Some(applied) = action.get("applied").and_then(|v| v.as_bool()) {
+                grading["lookLut"]["applied"] = json!(applied);
+            }
+            out["grading"] = grading;
+        }
+        "set_skin_guard" => {
+            let mut grading = normalize_grading(out.get("grading"));
+            if let Some(enabled) = action.get("enabled").and_then(|v| v.as_bool()) {
+                grading["skinGuard"]["enabled"] = json!(enabled);
+            }
+            if let Some(level) = action.get("level").and_then(|v| v.as_str()) {
+                if level != "standard" && level != "strong" {
+                    return Err(err("WEDDING_SKIN_GUARD_INVALID", format!("unknown skin guard level: {level}"), "$.level"));
+                }
+                grading["skinGuard"]["level"] = json!(level);
+            }
+            out["grading"] = grading;
+        }
+        "set_film_texture" => {
+            let mut grading = normalize_grading(out.get("grading"));
+            if action.get("baked").and_then(|v| v.as_bool()) == Some(true) {
+                return Err(err("WEDDING_TEXTURE_BAKING_FORBIDDEN", "film texture must stay non-destructive (baking forbidden)", "$.baked"));
+            }
+            let valid = |v: &str| matches!(v, "off" | "subtle" | "editorial");
+            if let Some(grain) = action.get("grain").and_then(|v| v.as_str()) {
+                if !valid(grain) {
+                    return Err(err("WEDDING_FILM_TEXTURE_INVALID", format!("unknown film texture preset: {grain}"), "$.grain"));
+                }
+                grading["filmTexture"]["grain"] = json!(grain);
+            }
+            if let Some(vignette) = action.get("vignette").and_then(|v| v.as_str()) {
+                if !valid(vignette) {
+                    return Err(err("WEDDING_FILM_TEXTURE_INVALID", format!("unknown film texture preset: {vignette}"), "$.vignette"));
+                }
+                grading["filmTexture"]["vignette"] = json!(vignette);
+            }
+            grading["filmTexture"]["separateLayers"] = json!(true);
+            grading["filmTexture"]["baked"] = json!(false);
+            out["grading"] = grading;
+        }
+        "apply_grade" => {
+            let mut grading = normalize_grading(out.get("grading"));
+            grading["lookLut"]["applied"] = json!(true);
+            out["grading"] = grading;
+            if let Some(clip) = opt_str(action, "clipId", "clip_id") {
+                out["gradeAppliedClipId"] = json!(clip);
+            }
+        }
+        "set_subtitle_editing" => {
+            let editing = action.get("editing").and_then(|v| v.as_bool()).unwrap_or(false);
+            let mut typo = normalize_typography(out.get("typography"), out.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"));
+            typo["subtitleEditing"] = json!(editing);
+            typo["safeZone"]["visible"] = json!(editing);
+            out["typography"] = typo;
+        }
+        "add_subtitle" => {
+            let mut typo = normalize_typography(out.get("typography"), out.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"));
+            let text = action.get("text").and_then(|v| v.as_str()).map(|s| s.trim().chars().take(200).collect::<String>()).unwrap_or_default();
+            if text.is_empty() {
+                return Err(err("WEDDING_SUBTITLE_INVALID", "subtitle text required", "$.text"));
+            }
+            let mut subs = typo.get("subtitles").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            let id = action.get("id").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+                .unwrap_or_else(|| format!("sub-{}", subs.len() + 1));
+            subs.retain(|s| s.get("id").and_then(|v| v.as_str()) != Some(id.as_str()));
+            let slot_id = action.get("slotId").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+            subs.push(json!({ "id": id, "text": text, "slotId": slot_id }));
+            typo["subtitles"] = json!(subs);
+            out["typography"] = typo;
+        }
+        "remove_subtitle" => {
+            let id = action.get("id").and_then(|v| v.as_str()).ok_or_else(|| err("WEDDING_SUBTITLE_INVALID", "subtitle id required", "$.id"))?;
+            let mut typo = normalize_typography(out.get("typography"), out.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"));
+            let mut subs = typo.get("subtitles").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+            subs.retain(|s| s.get("id").and_then(|v| v.as_str()) != Some(id));
+            typo["subtitles"] = json!(subs);
+            out["typography"] = typo;
+        }
+        "clear_subtitles" => {
+            let mut typo = normalize_typography(out.get("typography"), out.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"));
+            typo["subtitles"] = json!([]);
+            out["typography"] = typo;
+        }
+        "set_font_accordion" => {
+            let open = action.get("open").and_then(|v| v.as_bool()).unwrap_or(false);
+            let mut typo = normalize_typography(out.get("typography"), out.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"));
+            typo["accordionOpen"] = json!(open);
+            out["typography"] = typo;
+        }
+        "set_font_pair" => {
+            let pair = action.get("pair").and_then(|v| v.as_array()).filter(|a| a.len() == 2 && a.iter().all(|x| x.as_str().map(|s| !s.trim().is_empty()).unwrap_or(false))).ok_or_else(|| err("WEDDING_FONT_PAIR_INVALID", "font pair must be two font family names", "$.pair"))?;
+            let mut typo = normalize_typography(out.get("typography"), out.get("moodId").and_then(|v| v.as_str()).unwrap_or("M1"));
+            typo["pair"] = json!([pair[0].as_str().unwrap().trim(), pair[1].as_str().unwrap().trim()]);
+            typo["pinned"] = json!(true);
+            out["typography"] = typo;
+        }
+        _ => return Err(err("WEDDING_ACTION_INVALID", format!("unknown W3 action: {name}"), "$.action")),
+    }
+    Ok(with_w3_normalized(out))
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct WeddingError {
     pub code: String,
@@ -388,6 +810,10 @@ pub fn initial_state(mood_id: &str) -> WeddingState {
         "beatMarkers": [],
         "markerLegend": marker_legend(),
         "lastSnap": null,
+        "w3Version": WEDDING_W3_VERSION,
+        "grading": default_grading(),
+        "typography": default_typography(id),
+        "gradeAppliedClipId": null,
     }))
 }
 
@@ -410,7 +836,7 @@ impl WeddingState {
             .map_err(|e| e.to_string())
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).map_err(|e| e.to_string()))
         {
-            Ok(v) if v.get("kind").and_then(|k| k.as_str()) == Some(WEDDING_KIND) => WeddingState(v),
+            Ok(v) if v.get("kind").and_then(|k| k.as_str()) == Some(WEDDING_KIND) => WeddingState(with_w3_normalized(v)),
             Ok(_) => Self::default(),
             Err(e) => {
                 eprintln!(
@@ -644,6 +1070,10 @@ fn select_mood_state(state: &Value, mood_id: &str) -> Result<Value, WeddingError
     out["mood"] = mood_brief(&mood);
     out["specLock"] = mood_spec_lock(mood_id);
     out["fineTune"] = fine_tune_defaults(&mood);
+    let mut typo = normalize_typography(out.get("typography"), mood_id);
+    let pair = font_pair(mood_id);
+    typo["pair"] = json!([pair[0], pair[1]]);
+    out["typography"] = typo;
     Ok(out)
 }
 
@@ -1135,6 +1565,8 @@ pub fn wedding_summary(state: &Value) -> Value {
         "specLock": state.get("specLock"),
         "fineTune": state.get("fineTune"),
         "lastSnap": state.get("lastSnap"),
+        "w3": w3_summary(state),
+        "forbiddenAudit": w3_forbidden_audit(state),
     })
 }
 
@@ -1188,6 +1620,12 @@ pub fn apply_action(state: &WeddingState, action: &Value) -> Result<WeddingOutco
         }
         "snap_cut" | "snap_cut_point" => {
             let next = snap_cut_state(state, action)?;
+            Ok(WeddingOutcome { state: WeddingState(next), workflow_cuts: None, reset_workflow: false })
+        }
+        "set_look_lut" | "set_lut_mix" | "set_skin_guard" | "set_film_texture" | "apply_grade"
+        | "set_subtitle_editing" | "add_subtitle" | "remove_subtitle" | "clear_subtitles"
+        | "set_font_accordion" | "set_font_pair" => {
+            let next = apply_w3_action(state, name.as_str(), action)?;
             Ok(WeddingOutcome { state: WeddingState(next), workflow_cuts: None, reset_workflow: false })
         }
         "reset" => {
@@ -1322,6 +1760,64 @@ mod tests {
         assert_eq!(synced.cuts.len(), 26);
         assert_eq!(synced.cuts[0].slot_id, "S01");
         assert_eq!(synced.cuts[25].slot_id, "S26");
+    }
+
+    #[test]
+    fn w3_grading_fixed_block_lut_mix_skin_and_texture() {
+        let state = WeddingState::default();
+        assert_eq!(state.0.pointer("/grading/fixedOrder/0").and_then(|v| v.as_str()), Some("lookLut"));
+        assert_eq!(state.0.pointer("/grading/fixedOrder/2").and_then(|v| v.as_str()), Some("filmTexture"));
+        assert_eq!(state.0.pointer("/grading/lookLut/cubeSize").and_then(|v| v.as_i64()), Some(33));
+        assert_eq!(state.0.pointer("/grading/lookLut/mode").and_then(|v| v.as_str()), Some("color"));
+        assert_eq!(state.0.pointer("/grading/lookLut/mix").and_then(|v| v.as_f64()), Some(0.7));
+        assert_eq!(state.0.pointer("/grading/skinGuard/enabled").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(state.0.pointer("/grading/skinGuard/level").and_then(|v| v.as_str()), Some("standard"));
+        assert_eq!(state.0.pointer("/grading/filmTexture/baked").and_then(|v| v.as_bool()), Some(false));
+        assert_eq!(state.0.pointer("/grading/filmTexture/separateLayers").and_then(|v| v.as_bool()), Some(true));
+
+        let snap = apply_action(&state, &json!({ "action": "set_look_lut", "mix": 0.72 })).unwrap();
+        assert_eq!(snap.state.0.pointer("/grading/lookLut/mix").and_then(|v| v.as_f64()), Some(0.7));
+        let bw = apply_action(&state, &json!({ "action": "set_look_lut", "mode": "bw" })).unwrap();
+        assert_eq!(bw.state.0.pointer("/grading/lookLut/mode").and_then(|v| v.as_str()), Some("bw"));
+        assert_eq!(bw.state.0.pointer("/grading/lookLut/mix").and_then(|v| v.as_f64()), Some(1.0));
+        let strong = apply_action(&state, &json!({ "action": "set_skin_guard", "level": "strong" })).unwrap();
+        assert_eq!(strong.state.0.pointer("/grading/skinGuard/level").and_then(|v| v.as_str()), Some("strong"));
+        let tex = apply_action(&state, &json!({ "action": "set_film_texture", "grain": "subtle", "vignette": "editorial" })).unwrap();
+        assert_eq!(tex.state.0.pointer("/grading/filmTexture/grain").and_then(|v| v.as_str()), Some("subtle"));
+        assert_eq!(tex.state.0.pointer("/grading/filmTexture/vignette").and_then(|v| v.as_str()), Some("editorial"));
+        let baked = apply_action(&state, &json!({ "action": "set_film_texture", "baked": true }));
+        assert_eq!(baked.err().unwrap().code, "WEDDING_TEXTURE_BAKING_FORBIDDEN");
+        let bad_mix = apply_action(&state, &json!({ "action": "set_look_lut", "mix": "nope" }));
+        assert_eq!(bad_mix.err().unwrap().code, "WEDDING_LUT_MIX_INVALID");
+    }
+
+    #[test]
+    fn w3_typography_safe_zone_and_subtitle_counter() {
+        let state = WeddingState::default();
+        assert_eq!(state.0.pointer("/typography/pair/0").and_then(|v| v.as_str()), Some("Noto Serif KR"));
+        assert_eq!(state.0.pointer("/typography/pair/1").and_then(|v| v.as_str()), Some("Cormorant"));
+        assert_eq!(state.0.pointer("/typography/accordionOpen").and_then(|v| v.as_bool()), Some(false));
+        assert_eq!(state.0.pointer("/typography/safeZone/width").and_then(|v| v.as_i64()), Some(1344));
+        assert_eq!(state.0.pointer("/typography/safeZone/height").and_then(|v| v.as_i64()), Some(756));
+        assert_eq!(state.0.pointer("/typography/safeZone/visible").and_then(|v| v.as_bool()), Some(false));
+        let editing = apply_action(&state, &json!({ "action": "set_subtitle_editing", "editing": true })).unwrap();
+        assert_eq!(editing.state.0.pointer("/typography/safeZone/visible").and_then(|v| v.as_bool()), Some(true));
+        let mut cur = editing.state;
+        for i in 1..=9 {
+            cur = apply_action(&cur, &json!({ "action": "add_subtitle", "id": format!("s{i}"), "text": format!("자막 {i}"), "slotId": "S02" })).unwrap().state;
+        }
+        let summary9 = wedding_summary(&cur.0);
+        assert_eq!(summary9.pointer("/w3/typography/counter/count").and_then(|v| v.as_u64()), Some(9));
+        assert_eq!(summary9.pointer("/w3/typography/counter/state").and_then(|v| v.as_str()), Some("target"));
+        cur = apply_action(&cur, &json!({ "action": "add_subtitle", "id": "s10", "text": "자막 10", "slotId": "S02" })).unwrap().state;
+        let summary10 = wedding_summary(&cur.0);
+        assert_eq!(summary10.pointer("/w3/typography/counter/warn").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(summary10.pointer("/w3/typography/counter/amber").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(summary10.pointer("/forbiddenAudit/calligraphyDefault").and_then(|v| v.as_bool()), Some(false));
+        assert_eq!(summary10.pointer("/forbiddenAudit/oneClickAutoEdit").and_then(|v| v.as_bool()), Some(false));
+        let m2 = apply_action(&state, &json!({ "action": "select_mood", "moodId": "M2" })).unwrap();
+        assert_eq!(m2.state.0.pointer("/typography/pair/0").and_then(|v| v.as_str()), Some("Noto Serif KR"));
+        assert_eq!(m2.state.0.pointer("/typography/pair/1").and_then(|v| v.as_str()), Some("Cormorant"));
     }
 
     #[test]

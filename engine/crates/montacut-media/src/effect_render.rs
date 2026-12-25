@@ -533,10 +533,44 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
         "temperature" => color_filters(0.0, 0.0, 0.0, param_f64(p, &["value", "temperature"], 0.0), 0.0, ""),
         "lut" => {
             let file = param_str(p, &["file", "lut", "path"], "");
-            if file.trim().is_empty() {
-                Vec::new()
+            let mode = param_str(p, &["mode"], "color");
+            let mut out = Vec::new();
+            if mode.eq_ignore_ascii_case("bw") {
+                out.push("hue=s=0".to_string());
+            }
+            if !file.trim().is_empty() {
+                out.push(format!("lut3d=file={}", escape_filter_value(file.trim())));
+            }
+            out
+        }
+        "skinGuard" => {
+            if !param_bool(p, &["enabled"], true) {
+                return Vec::new();
+            }
+            let level = param_str(p, &["level"], "standard");
+            let default_strength = if level == "strong" { 0.65 } else { 0.35 };
+            let strength = clamp(param_f64(p, &["strength"], default_strength), 0.0, 1.0);
+            if strength > 0.0 {
+                vec![format!(
+                    "colortemperature=temperature={}",
+                    (6500.0 - strength * 0.10 * 2500.0).round() as i64
+                )]
             } else {
-                vec![format!("lut3d=file={}", escape_filter_value(file.trim()))]
+                Vec::new()
+            }
+        }
+        "grain" => {
+            let preset = param_str(p, &["preset"], "off");
+            let default_strength = match preset.as_str() {
+                "editorial" => 0.34,
+                "subtle" => 0.18,
+                _ => 0.0,
+            };
+            let strength = clamp(param_f64(p, &["strength"], default_strength), 0.0, 1.0);
+            if strength > 0.0 {
+                vec![format!("noise=alls={}:allf=t", (strength * 60.0).round() as i64)]
+            } else {
+                Vec::new()
             }
         }
         "style" | "look" => {

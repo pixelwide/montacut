@@ -1114,6 +1114,35 @@
     "transitionSoftness": 0.5,
     "warmth": 0.65
   },
+  "gradeAppliedClipId": null,
+  "grading": {
+    "filmTexture": {
+      "baked": false,
+      "grain": "off",
+      "separateLayers": true,
+      "vignette": "off"
+    },
+    "fixedOrder": [
+      "lookLut",
+      "skinGuard",
+      "filmTexture"
+    ],
+    "lookLut": {
+      "applied": false,
+      "cubeSize": 33,
+      "file": "luts/montacut_m1_editorial_classic_33.cube",
+      "mix": 0.7,
+      "mode": "color",
+      "ticks": [
+        0.7,
+        1.0
+      ]
+    },
+    "skinGuard": {
+      "enabled": true,
+      "level": "standard"
+    }
+  },
   "kind": "montacut.wedding",
   "lastSnap": {
     "deltaFrames": 6,
@@ -2789,5 +2818,30 @@
     },
     "moodId": "M1"
   },
-  "version": 1
+  "typography": {
+    "accordionOpen": false,
+    "pair": [
+      "Noto Serif KR",
+      "Cormorant"
+    ],
+    "pinned": true,
+    "safeZone": {
+      "autoOnSubtitleEdit": true,
+      "height": 756,
+      "percent": 15,
+      "visible": false,
+      "width": 1344
+    },
+    "subtitleBar": {
+      "blackBar": false,
+      "blocked": true,
+      "mode": "none",
+      "preset": null,
+      "toggleAllowed": false
+    },
+    "subtitleEditing": false,
+    "subtitles": []
+  },
+  "version": 1,
+  "w3Version": 1
 }

@@ -1,0 +1,1846 @@
+{
+  "audio": {
+    "assetId": "wed_audio_master",
+    "bpm": 96.0,
+    "file": "audio/wedding_master.wav",
+    "offsetFrames": 72
+  },
+  "beatMarkers": [],
+  "cards": {
+    "S01": {
+      "label": "오프닝 타이틀",
+      "placeholder": true,
+      "role": "opening_title",
+      "slotId": "S01",
+      "subtitle": "우리, 결혼합니다",
+      "title": "신랑 · 신부",
+      "typography": {
+        "align": "center",
+        "color": "#f7f1e8",
+        "font": "Editorial Serif",
+        "sizePx": 96,
+        "tracking": 0.08,
+        "weight": 600
+      }
+    },
+    "S26": {
+      "label": "엔딩 감사",
+      "placeholder": true,
+      "role": "ending_thanks",
+      "slotId": "S26",
+      "subtitle": "함께해 주셔서 감사합니다",
+      "title": "감사합니다",
+      "typography": {
+        "align": "center",
+        "color": "#f7f1e8",
+        "font": "Editorial Serif",
+        "sizePx": 84,
+        "tracking": 0.08,
+        "weight": 500
+      }
+    }
+  },
+  "fallbackPool": [
+    {
+      "file": "stills/fallback_01.jpg",
+      "id": "FB01",
+      "label": "예비 스틸 1",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2860%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB01%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+    },
+    {
+      "file": "stills/fallback_02.jpg",
+      "id": "FB02",
+      "label": "예비 스틸 2",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2897%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+    },
+    {
+      "file": "stills/fallback_03.jpg",
+      "id": "FB03",
+      "label": "예비 스틸 3",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28134%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+    },
+    {
+      "file": "stills/fallback_04.jpg",
+      "id": "FB04",
+      "label": "예비 스틸 4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28171%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+    },
+    {
+      "file": "stills/fallback_05.jpg",
+      "id": "FB05",
+      "label": "예비 스틸 5",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28208%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+    },
+    {
+      "file": "stills/fallback_06.jpg",
+      "id": "FB06",
+      "label": "예비 스틸 6",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28245%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+    }
+  ],
+  "fineTune": {
+    "contrast": 0.5,
+    "grain": 0.3,
+    "transitionSoftness": 0.5,
+    "warmth": 0.5
+  },
+  "gradeAppliedClipId": "clp_red",
+  "grading": {
+    "filmTexture": {
+      "baked": false,
+      "grain": "subtle",
+      "separateLayers": true,
+      "vignette": "editorial"
+    },
+    "fixedOrder": [
+      "lookLut",
+      "skinGuard",
+      "filmTexture"
+    ],
+    "lookLut": {
+      "applied": true,
+      "cubeSize": 33,
+      "file": "luts/montacut_m1_editorial_classic_33.cube",
+      "mix": 1.0,
+      "mode": "bw",
+      "ticks": [
+        0.7,
+        1.0
+      ]
+    },
+    "skinGuard": {
+      "enabled": true,
+      "level": "strong"
+    }
+  },
+  "kind": "montacut.wedding",
+  "lastSnap": null,
+  "manifest": {
+    "audio": {
+      "assetId": "wed_audio_master",
+      "bpm": 96.0,
+      "file": "audio/wedding_master.wav",
+      "offsetFrames": 72
+    },
+    "cards": {
+      "S01": {
+        "label": "오프닝 타이틀",
+        "placeholder": true,
+        "role": "opening_title",
+        "slotId": "S01",
+        "subtitle": "우리, 결혼합니다",
+        "title": "신랑 · 신부",
+        "typography": {
+          "align": "center",
+          "color": "#f7f1e8",
+          "font": "Editorial Serif",
+          "sizePx": 96,
+          "tracking": 0.08,
+          "weight": 600
+        }
+      },
+      "S26": {
+        "label": "엔딩 감사",
+        "placeholder": true,
+        "role": "ending_thanks",
+        "slotId": "S26",
+        "subtitle": "함께해 주셔서 감사합니다",
+        "title": "감사합니다",
+        "typography": {
+          "align": "center",
+          "color": "#f7f1e8",
+          "font": "Editorial Serif",
+          "sizePx": 84,
+          "tracking": 0.08,
+          "weight": 500
+        }
+      }
+    },
+    "couple": {
+      "bride": "신부",
+      "groom": "신랑"
+    },
+    "fallbackPool": [
+      {
+        "file": "stills/fallback_01.jpg",
+        "id": "FB01",
+        "label": "예비 스틸 1",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2860%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB01%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "file": "stills/fallback_02.jpg",
+        "id": "FB02",
+        "label": "예비 스틸 2",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2897%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "file": "stills/fallback_03.jpg",
+        "id": "FB03",
+        "label": "예비 스틸 3",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28134%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "file": "stills/fallback_04.jpg",
+        "id": "FB04",
+        "label": "예비 스틸 4",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28171%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "file": "stills/fallback_05.jpg",
+        "id": "FB05",
+        "label": "예비 스틸 5",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28208%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "file": "stills/fallback_06.jpg",
+        "id": "FB06",
+        "label": "예비 스틸 6",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28245%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3EFB06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      }
+    ],
+    "media": [
+      {
+        "assetId": "wed_video_01",
+        "durationFrames": 132,
+        "file": "media/wedding_video_01.mp4",
+        "kind": "video",
+        "slotId": "S02",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_02",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_02.jpg",
+        "kind": "photo",
+        "slotId": "S03",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_03",
+        "durationFrames": 138,
+        "file": "media/wedding_photo_03.jpg",
+        "kind": "photo",
+        "slotId": "S04",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_video_04",
+        "durationFrames": 132,
+        "file": "media/wedding_video_04.mp4",
+        "kind": "video",
+        "slotId": "S05",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28131%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_05",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_05.jpg",
+        "kind": "photo",
+        "slotId": "S06",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28168%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_06",
+        "durationFrames": 120,
+        "file": "media/wedding_photo_06.jpg",
+        "kind": "photo",
+        "slotId": "S07",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28205%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES07%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_video_07",
+        "durationFrames": 132,
+        "file": "media/wedding_video_07.mp4",
+        "kind": "video",
+        "slotId": "S08",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28242%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES08%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_08",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_08.jpg",
+        "kind": "photo",
+        "slotId": "S09",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28279%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES09%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_09",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_09.jpg",
+        "kind": "photo",
+        "slotId": "S10",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28316%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES10%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_video_10",
+        "durationFrames": 120,
+        "file": "media/wedding_video_10.mp4",
+        "kind": "video",
+        "slotId": "S11",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28353%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES11%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_11",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_11.jpg",
+        "kind": "photo",
+        "slotId": "S12",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2830%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES12%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_12",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_12.jpg",
+        "kind": "photo",
+        "slotId": "S13",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2867%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES13%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_video_13",
+        "durationFrames": 126,
+        "file": "media/wedding_video_13.mp4",
+        "kind": "video",
+        "slotId": "S14",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28104%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES14%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_14",
+        "durationFrames": 114,
+        "file": "media/wedding_photo_14.jpg",
+        "kind": "photo",
+        "slotId": "S15",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28141%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES15%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_15",
+        "durationFrames": 108,
+        "file": "media/wedding_photo_15.jpg",
+        "kind": "photo",
+        "slotId": "S16",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28178%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES16%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_video_16",
+        "durationFrames": 120,
+        "file": "media/wedding_video_16.mp4",
+        "kind": "video",
+        "slotId": "S17",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28215%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES17%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_17",
+        "durationFrames": 114,
+        "file": "media/wedding_photo_17.jpg",
+        "kind": "photo",
+        "slotId": "S18",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28252%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES18%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_18",
+        "durationFrames": 108,
+        "file": "media/wedding_photo_18.jpg",
+        "kind": "photo",
+        "slotId": "S19",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28289%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES19%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_video_19",
+        "durationFrames": 120,
+        "file": "media/wedding_video_19.mp4",
+        "kind": "video",
+        "slotId": "S20",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28326%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES20%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_20",
+        "durationFrames": 114,
+        "file": "media/wedding_photo_20.jpg",
+        "kind": "photo",
+        "slotId": "S21",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%283%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES21%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_21",
+        "durationFrames": 108,
+        "file": "media/wedding_photo_21.jpg",
+        "kind": "photo",
+        "slotId": "S22",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2840%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES22%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_video_22",
+        "durationFrames": 126,
+        "file": "media/wedding_video_22.mp4",
+        "kind": "video",
+        "slotId": "S23",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2877%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES23%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_23",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_23.jpg",
+        "kind": "photo",
+        "slotId": "S24",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28114%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES24%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      {
+        "assetId": "wed_photo_24",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_24.jpg",
+        "kind": "photo",
+        "slotId": "S25",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28151%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES25%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      }
+    ],
+    "projectId": "wedding-synthetic-w2",
+    "title": "우리, 결혼합니다"
+  },
+  "markerLegend": [
+    {
+      "color": "#f2a33c",
+      "label": "다운비트",
+      "type": "downbeat"
+    },
+    {
+      "color": "#a78bfa",
+      "label": "구조 전환",
+      "type": "structural"
+    },
+    {
+      "color": "#7dd3fc",
+      "label": "자막 인아웃",
+      "type": "subtitle"
+    }
+  ],
+  "mood": {
+    "avgCutSeconds": 5.2,
+    "id": "M1",
+    "implemented": true,
+    "name": "에디토리얼 클래식",
+    "nameEn": "Editorial Classic",
+    "statusLabel": "M1 풀 구현"
+  },
+  "moodId": "M1",
+  "output": {
+    "blackLeaderSecondsAfter": 3,
+    "blackLeaderSecondsBefore": 3,
+    "fps": 24,
+    "height": 1080,
+    "leaderAfterFrames": 72,
+    "leaderBeforeFrames": 72,
+    "mainFrames": 3240,
+    "mainSeconds": 135,
+    "totalFrames": 3384,
+    "totalSeconds": 141,
+    "width": 1920
+  },
+  "projectId": "wedding-synthetic-w2",
+  "skeleton": {
+    "acts": [
+      {
+        "endFrame": 588,
+        "firstSlot": 1,
+        "id": "opening",
+        "label": "오프닝",
+        "slotCount": 4,
+        "slotIds": [
+          "S01",
+          "S02",
+          "S03",
+          "S04"
+        ],
+        "startFrame": 72
+      },
+      {
+        "endFrame": 1860,
+        "firstSlot": 5,
+        "id": "narrative",
+        "label": "서사",
+        "slotCount": 10,
+        "slotIds": [
+          "S05",
+          "S06",
+          "S07",
+          "S08",
+          "S09",
+          "S10",
+          "S11",
+          "S12",
+          "S13",
+          "S14"
+        ],
+        "startFrame": 588
+      },
+      {
+        "endFrame": 2766,
+        "firstSlot": 15,
+        "id": "climax",
+        "label": "클라이맥스",
+        "slotCount": 8,
+        "slotIds": [
+          "S15",
+          "S16",
+          "S17",
+          "S18",
+          "S19",
+          "S20",
+          "S21",
+          "S22"
+        ],
+        "startFrame": 1860
+      },
+      {
+        "endFrame": 3312,
+        "firstSlot": 23,
+        "id": "ending",
+        "label": "엔딩",
+        "slotCount": 4,
+        "slotIds": [
+          "S23",
+          "S24",
+          "S25",
+          "S26"
+        ],
+        "startFrame": 2766
+      }
+    ],
+    "avgCutSeconds": 5.2,
+    "cardSlotCount": 2,
+    "mediaSlotCount": 24,
+    "moodId": "M1",
+    "output": {
+      "blackLeaderSecondsAfter": 3,
+      "blackLeaderSecondsBefore": 3,
+      "fps": 24,
+      "height": 1080,
+      "leaderAfterFrames": 72,
+      "leaderBeforeFrames": 72,
+      "mainFrames": 3240,
+      "mainSeconds": 135,
+      "totalFrames": 3384,
+      "totalSeconds": 141,
+      "width": 1920
+    },
+    "slotCount": 26,
+    "slots": [
+      {
+        "act": "opening",
+        "actLabel": "오프닝",
+        "assigned": null,
+        "card": {
+          "label": "오프닝 타이틀",
+          "placeholder": true,
+          "role": "opening_title",
+          "slotId": "S01",
+          "subtitle": "우리, 결혼합니다",
+          "title": "신랑 · 신부",
+          "typography": {
+            "align": "center",
+            "color": "#f7f1e8",
+            "font": "Editorial Serif",
+            "sizePx": 96,
+            "tracking": 0.08,
+            "weight": 600
+          }
+        },
+        "durationFrames": 120,
+        "durationSeconds": 5.0,
+        "endFrame": 192,
+        "fallbackStill": null,
+        "index": 0,
+        "kind": "card",
+        "localEndFrame": 120,
+        "localStartFrame": 0,
+        "role": "opening_title",
+        "slotId": "S01",
+        "snap": null,
+        "startFrame": 72,
+        "structuralTransition": false
+      },
+      {
+        "act": "opening",
+        "actLabel": "오프닝",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 132,
+        "durationSeconds": 5.5,
+        "endFrame": 324,
+        "fallbackStill": null,
+        "index": 1,
+        "kind": "video",
+        "localEndFrame": 252,
+        "localStartFrame": 120,
+        "role": "media",
+        "slotId": "S02",
+        "snap": null,
+        "startFrame": 192,
+        "structuralTransition": false
+      },
+      {
+        "act": "opening",
+        "actLabel": "오프닝",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 126,
+        "durationSeconds": 5.25,
+        "endFrame": 450,
+        "fallbackStill": null,
+        "index": 2,
+        "kind": "photo",
+        "localEndFrame": 378,
+        "localStartFrame": 252,
+        "role": "media",
+        "slotId": "S03",
+        "snap": null,
+        "startFrame": 324,
+        "structuralTransition": false
+      },
+      {
+        "act": "opening",
+        "actLabel": "오프닝",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 138,
+        "durationSeconds": 5.75,
+        "endFrame": 588,
+        "fallbackStill": null,
+        "index": 3,
+        "kind": "photo",
+        "localEndFrame": 516,
+        "localStartFrame": 378,
+        "role": "media",
+        "slotId": "S04",
+        "snap": null,
+        "startFrame": 450,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 132,
+        "durationSeconds": 5.5,
+        "endFrame": 720,
+        "fallbackStill": null,
+        "index": 4,
+        "kind": "video",
+        "localEndFrame": 648,
+        "localStartFrame": 516,
+        "role": "media",
+        "slotId": "S05",
+        "snap": null,
+        "startFrame": 588,
+        "structuralTransition": true
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 126,
+        "durationSeconds": 5.25,
+        "endFrame": 846,
+        "fallbackStill": null,
+        "index": 5,
+        "kind": "photo",
+        "localEndFrame": 774,
+        "localStartFrame": 648,
+        "role": "media",
+        "slotId": "S06",
+        "snap": null,
+        "startFrame": 720,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 120,
+        "durationSeconds": 5.0,
+        "endFrame": 966,
+        "fallbackStill": null,
+        "index": 6,
+        "kind": "photo",
+        "localEndFrame": 894,
+        "localStartFrame": 774,
+        "role": "media",
+        "slotId": "S07",
+        "snap": null,
+        "startFrame": 846,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 132,
+        "durationSeconds": 5.5,
+        "endFrame": 1098,
+        "fallbackStill": null,
+        "index": 7,
+        "kind": "video",
+        "localEndFrame": 1026,
+        "localStartFrame": 894,
+        "role": "media",
+        "slotId": "S08",
+        "snap": null,
+        "startFrame": 966,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 126,
+        "durationSeconds": 5.25,
+        "endFrame": 1224,
+        "fallbackStill": null,
+        "index": 8,
+        "kind": "photo",
+        "localEndFrame": 1152,
+        "localStartFrame": 1026,
+        "role": "media",
+        "slotId": "S09",
+        "snap": null,
+        "startFrame": 1098,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 132,
+        "durationSeconds": 5.5,
+        "endFrame": 1356,
+        "fallbackStill": null,
+        "index": 9,
+        "kind": "photo",
+        "localEndFrame": 1284,
+        "localStartFrame": 1152,
+        "role": "media",
+        "slotId": "S10",
+        "snap": null,
+        "startFrame": 1224,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 120,
+        "durationSeconds": 5.0,
+        "endFrame": 1476,
+        "fallbackStill": null,
+        "index": 10,
+        "kind": "video",
+        "localEndFrame": 1404,
+        "localStartFrame": 1284,
+        "role": "media",
+        "slotId": "S11",
+        "snap": null,
+        "startFrame": 1356,
+        "structuralTransition": true
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 126,
+        "durationSeconds": 5.25,
+        "endFrame": 1602,
+        "fallbackStill": null,
+        "index": 11,
+        "kind": "photo",
+        "localEndFrame": 1530,
+        "localStartFrame": 1404,
+        "role": "media",
+        "slotId": "S12",
+        "snap": null,
+        "startFrame": 1476,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 132,
+        "durationSeconds": 5.5,
+        "endFrame": 1734,
+        "fallbackStill": null,
+        "index": 12,
+        "kind": "photo",
+        "localEndFrame": 1662,
+        "localStartFrame": 1530,
+        "role": "media",
+        "slotId": "S13",
+        "snap": null,
+        "startFrame": 1602,
+        "structuralTransition": false
+      },
+      {
+        "act": "narrative",
+        "actLabel": "서사",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 126,
+        "durationSeconds": 5.25,
+        "endFrame": 1860,
+        "fallbackStill": null,
+        "index": 13,
+        "kind": "video",
+        "localEndFrame": 1788,
+        "localStartFrame": 1662,
+        "role": "media",
+        "slotId": "S14",
+        "snap": null,
+        "startFrame": 1734,
+        "structuralTransition": false
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 114,
+        "durationSeconds": 4.75,
+        "endFrame": 1974,
+        "fallbackStill": null,
+        "index": 14,
+        "kind": "photo",
+        "localEndFrame": 1902,
+        "localStartFrame": 1788,
+        "role": "media",
+        "slotId": "S15",
+        "snap": null,
+        "startFrame": 1860,
+        "structuralTransition": true
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 108,
+        "durationSeconds": 4.5,
+        "endFrame": 2082,
+        "fallbackStill": null,
+        "index": 15,
+        "kind": "photo",
+        "localEndFrame": 2010,
+        "localStartFrame": 1902,
+        "role": "media",
+        "slotId": "S16",
+        "snap": null,
+        "startFrame": 1974,
+        "structuralTransition": false
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 120,
+        "durationSeconds": 5.0,
+        "endFrame": 2202,
+        "fallbackStill": null,
+        "index": 16,
+        "kind": "video",
+        "localEndFrame": 2130,
+        "localStartFrame": 2010,
+        "role": "media",
+        "slotId": "S17",
+        "snap": null,
+        "startFrame": 2082,
+        "structuralTransition": false
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 114,
+        "durationSeconds": 4.75,
+        "endFrame": 2316,
+        "fallbackStill": null,
+        "index": 17,
+        "kind": "photo",
+        "localEndFrame": 2244,
+        "localStartFrame": 2130,
+        "role": "media",
+        "slotId": "S18",
+        "snap": null,
+        "startFrame": 2202,
+        "structuralTransition": false
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 108,
+        "durationSeconds": 4.5,
+        "endFrame": 2424,
+        "fallbackStill": null,
+        "index": 18,
+        "kind": "photo",
+        "localEndFrame": 2352,
+        "localStartFrame": 2244,
+        "role": "media",
+        "slotId": "S19",
+        "snap": null,
+        "startFrame": 2316,
+        "structuralTransition": false
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 120,
+        "durationSeconds": 5.0,
+        "endFrame": 2544,
+        "fallbackStill": null,
+        "index": 19,
+        "kind": "video",
+        "localEndFrame": 2472,
+        "localStartFrame": 2352,
+        "role": "media",
+        "slotId": "S20",
+        "snap": null,
+        "startFrame": 2424,
+        "structuralTransition": true
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 114,
+        "durationSeconds": 4.75,
+        "endFrame": 2658,
+        "fallbackStill": null,
+        "index": 20,
+        "kind": "photo",
+        "localEndFrame": 2586,
+        "localStartFrame": 2472,
+        "role": "media",
+        "slotId": "S21",
+        "snap": null,
+        "startFrame": 2544,
+        "structuralTransition": false
+      },
+      {
+        "act": "climax",
+        "actLabel": "클라이맥스",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 108,
+        "durationSeconds": 4.5,
+        "endFrame": 2766,
+        "fallbackStill": null,
+        "index": 21,
+        "kind": "photo",
+        "localEndFrame": 2694,
+        "localStartFrame": 2586,
+        "role": "media",
+        "slotId": "S22",
+        "snap": null,
+        "startFrame": 2658,
+        "structuralTransition": false
+      },
+      {
+        "act": "ending",
+        "actLabel": "엔딩",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 126,
+        "durationSeconds": 5.25,
+        "endFrame": 2892,
+        "fallbackStill": null,
+        "index": 22,
+        "kind": "video",
+        "localEndFrame": 2820,
+        "localStartFrame": 2694,
+        "role": "media",
+        "slotId": "S23",
+        "snap": null,
+        "startFrame": 2766,
+        "structuralTransition": false
+      },
+      {
+        "act": "ending",
+        "actLabel": "엔딩",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 132,
+        "durationSeconds": 5.5,
+        "endFrame": 3024,
+        "fallbackStill": null,
+        "index": 23,
+        "kind": "photo",
+        "localEndFrame": 2952,
+        "localStartFrame": 2820,
+        "role": "media",
+        "slotId": "S24",
+        "snap": null,
+        "startFrame": 2892,
+        "structuralTransition": true
+      },
+      {
+        "act": "ending",
+        "actLabel": "엔딩",
+        "assigned": null,
+        "card": null,
+        "durationFrames": 132,
+        "durationSeconds": 5.5,
+        "endFrame": 3156,
+        "fallbackStill": null,
+        "index": 24,
+        "kind": "photo",
+        "localEndFrame": 3084,
+        "localStartFrame": 2952,
+        "role": "media",
+        "slotId": "S25",
+        "snap": null,
+        "startFrame": 3024,
+        "structuralTransition": false
+      },
+      {
+        "act": "ending",
+        "actLabel": "엔딩",
+        "assigned": null,
+        "card": {
+          "label": "엔딩 감사",
+          "placeholder": true,
+          "role": "ending_thanks",
+          "slotId": "S26",
+          "subtitle": "함께해 주셔서 감사합니다",
+          "title": "감사합니다",
+          "typography": {
+            "align": "center",
+            "color": "#f7f1e8",
+            "font": "Editorial Serif",
+            "sizePx": 84,
+            "tracking": 0.08,
+            "weight": 500
+          }
+        },
+        "durationFrames": 156,
+        "durationSeconds": 6.5,
+        "endFrame": 3312,
+        "fallbackStill": null,
+        "index": 25,
+        "kind": "card",
+        "localEndFrame": 3240,
+        "localStartFrame": 3084,
+        "role": "ending_thanks",
+        "slotId": "S26",
+        "snap": null,
+        "startFrame": 3156,
+        "structuralTransition": false
+      }
+    ],
+    "structuralTransitionSlots": [
+      "S05",
+      "S11",
+      "S15",
+      "S20",
+      "S24"
+    ]
+  },
+  "slots": [
+    {
+      "act": "opening",
+      "actLabel": "오프닝",
+      "assigned": null,
+      "card": {
+        "label": "오프닝 타이틀",
+        "placeholder": true,
+        "role": "opening_title",
+        "slotId": "S01",
+        "subtitle": "우리, 결혼합니다",
+        "title": "신랑 · 신부",
+        "typography": {
+          "align": "center",
+          "color": "#f7f1e8",
+          "font": "Editorial Serif",
+          "sizePx": 96,
+          "tracking": 0.08,
+          "weight": 600
+        }
+      },
+      "durationFrames": 120,
+      "durationSeconds": 5.0,
+      "endFrame": 192,
+      "fallbackStill": "stills/fallback_01.jpg",
+      "index": 0,
+      "kind": "card",
+      "localEndFrame": 120,
+      "localStartFrame": 0,
+      "role": "opening_title",
+      "slotId": "S01",
+      "snap": null,
+      "startFrame": 72,
+      "structuralTransition": false
+    },
+    {
+      "act": "opening",
+      "actLabel": "오프닝",
+      "assigned": {
+        "assetId": "wed_video_01",
+        "durationFrames": 132,
+        "file": "media/wedding_video_01.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 132,
+      "durationSeconds": 5.5,
+      "endFrame": 324,
+      "fallbackStill": "stills/fallback_02.jpg",
+      "index": 1,
+      "kind": "video",
+      "localEndFrame": 252,
+      "localStartFrame": 120,
+      "role": "media",
+      "slotId": "S02",
+      "snap": null,
+      "startFrame": 192,
+      "structuralTransition": false
+    },
+    {
+      "act": "opening",
+      "actLabel": "오프닝",
+      "assigned": {
+        "assetId": "wed_photo_02",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_02.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 126,
+      "durationSeconds": 5.25,
+      "endFrame": 450,
+      "fallbackStill": "stills/fallback_03.jpg",
+      "index": 2,
+      "kind": "photo",
+      "localEndFrame": 378,
+      "localStartFrame": 252,
+      "role": "media",
+      "slotId": "S03",
+      "snap": null,
+      "startFrame": 324,
+      "structuralTransition": false
+    },
+    {
+      "act": "opening",
+      "actLabel": "오프닝",
+      "assigned": {
+        "assetId": "wed_photo_03",
+        "durationFrames": 138,
+        "file": "media/wedding_photo_03.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 138,
+      "durationSeconds": 5.75,
+      "endFrame": 588,
+      "fallbackStill": "stills/fallback_04.jpg",
+      "index": 3,
+      "kind": "photo",
+      "localEndFrame": 516,
+      "localStartFrame": 378,
+      "role": "media",
+      "slotId": "S04",
+      "snap": null,
+      "startFrame": 450,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_video_04",
+        "durationFrames": 132,
+        "file": "media/wedding_video_04.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28131%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 132,
+      "durationSeconds": 5.5,
+      "endFrame": 720,
+      "fallbackStill": "stills/fallback_05.jpg",
+      "index": 4,
+      "kind": "video",
+      "localEndFrame": 648,
+      "localStartFrame": 516,
+      "role": "media",
+      "slotId": "S05",
+      "snap": null,
+      "startFrame": 588,
+      "structuralTransition": true
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_photo_05",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_05.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28168%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 126,
+      "durationSeconds": 5.25,
+      "endFrame": 846,
+      "fallbackStill": "stills/fallback_06.jpg",
+      "index": 5,
+      "kind": "photo",
+      "localEndFrame": 774,
+      "localStartFrame": 648,
+      "role": "media",
+      "slotId": "S06",
+      "snap": null,
+      "startFrame": 720,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_photo_06",
+        "durationFrames": 120,
+        "file": "media/wedding_photo_06.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28205%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES07%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 120,
+      "durationSeconds": 5.0,
+      "endFrame": 966,
+      "fallbackStill": "stills/fallback_01.jpg",
+      "index": 6,
+      "kind": "photo",
+      "localEndFrame": 894,
+      "localStartFrame": 774,
+      "role": "media",
+      "slotId": "S07",
+      "snap": null,
+      "startFrame": 846,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_video_07",
+        "durationFrames": 132,
+        "file": "media/wedding_video_07.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28242%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES08%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 132,
+      "durationSeconds": 5.5,
+      "endFrame": 1098,
+      "fallbackStill": "stills/fallback_02.jpg",
+      "index": 7,
+      "kind": "video",
+      "localEndFrame": 1026,
+      "localStartFrame": 894,
+      "role": "media",
+      "slotId": "S08",
+      "snap": null,
+      "startFrame": 966,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_photo_08",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_08.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28279%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES09%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 126,
+      "durationSeconds": 5.25,
+      "endFrame": 1224,
+      "fallbackStill": "stills/fallback_03.jpg",
+      "index": 8,
+      "kind": "photo",
+      "localEndFrame": 1152,
+      "localStartFrame": 1026,
+      "role": "media",
+      "slotId": "S09",
+      "snap": null,
+      "startFrame": 1098,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_photo_09",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_09.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28316%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES10%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 132,
+      "durationSeconds": 5.5,
+      "endFrame": 1356,
+      "fallbackStill": "stills/fallback_04.jpg",
+      "index": 9,
+      "kind": "photo",
+      "localEndFrame": 1284,
+      "localStartFrame": 1152,
+      "role": "media",
+      "slotId": "S10",
+      "snap": null,
+      "startFrame": 1224,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_video_10",
+        "durationFrames": 120,
+        "file": "media/wedding_video_10.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28353%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES11%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 120,
+      "durationSeconds": 5.0,
+      "endFrame": 1476,
+      "fallbackStill": "stills/fallback_05.jpg",
+      "index": 10,
+      "kind": "video",
+      "localEndFrame": 1404,
+      "localStartFrame": 1284,
+      "role": "media",
+      "slotId": "S11",
+      "snap": null,
+      "startFrame": 1356,
+      "structuralTransition": true
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_photo_11",
+        "durationFrames": 126,
+        "file": "media/wedding_photo_11.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2830%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES12%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 126,
+      "durationSeconds": 5.25,
+      "endFrame": 1602,
+      "fallbackStill": "stills/fallback_06.jpg",
+      "index": 11,
+      "kind": "photo",
+      "localEndFrame": 1530,
+      "localStartFrame": 1404,
+      "role": "media",
+      "slotId": "S12",
+      "snap": null,
+      "startFrame": 1476,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_photo_12",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_12.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2867%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES13%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 132,
+      "durationSeconds": 5.5,
+      "endFrame": 1734,
+      "fallbackStill": "stills/fallback_01.jpg",
+      "index": 12,
+      "kind": "photo",
+      "localEndFrame": 1662,
+      "localStartFrame": 1530,
+      "role": "media",
+      "slotId": "S13",
+      "snap": null,
+      "startFrame": 1602,
+      "structuralTransition": false
+    },
+    {
+      "act": "narrative",
+      "actLabel": "서사",
+      "assigned": {
+        "assetId": "wed_video_13",
+        "durationFrames": 126,
+        "file": "media/wedding_video_13.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28104%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES14%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 126,
+      "durationSeconds": 5.25,
+      "endFrame": 1860,
+      "fallbackStill": "stills/fallback_02.jpg",
+      "index": 13,
+      "kind": "video",
+      "localEndFrame": 1788,
+      "localStartFrame": 1662,
+      "role": "media",
+      "slotId": "S14",
+      "snap": null,
+      "startFrame": 1734,
+      "structuralTransition": false
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_photo_14",
+        "durationFrames": 114,
+        "file": "media/wedding_photo_14.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28141%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES15%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 114,
+      "durationSeconds": 4.75,
+      "endFrame": 1974,
+      "fallbackStill": "stills/fallback_03.jpg",
+      "index": 14,
+      "kind": "photo",
+      "localEndFrame": 1902,
+      "localStartFrame": 1788,
+      "role": "media",
+      "slotId": "S15",
+      "snap": null,
+      "startFrame": 1860,
+      "structuralTransition": true
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_photo_15",
+        "durationFrames": 108,
+        "file": "media/wedding_photo_15.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28178%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES16%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 108,
+      "durationSeconds": 4.5,
+      "endFrame": 2082,
+      "fallbackStill": "stills/fallback_04.jpg",
+      "index": 15,
+      "kind": "photo",
+      "localEndFrame": 2010,
+      "localStartFrame": 1902,
+      "role": "media",
+      "slotId": "S16",
+      "snap": null,
+      "startFrame": 1974,
+      "structuralTransition": false
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_video_16",
+        "durationFrames": 120,
+        "file": "media/wedding_video_16.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28215%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES17%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 120,
+      "durationSeconds": 5.0,
+      "endFrame": 2202,
+      "fallbackStill": "stills/fallback_05.jpg",
+      "index": 16,
+      "kind": "video",
+      "localEndFrame": 2130,
+      "localStartFrame": 2010,
+      "role": "media",
+      "slotId": "S17",
+      "snap": null,
+      "startFrame": 2082,
+      "structuralTransition": false
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_photo_17",
+        "durationFrames": 114,
+        "file": "media/wedding_photo_17.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28252%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES18%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 114,
+      "durationSeconds": 4.75,
+      "endFrame": 2316,
+      "fallbackStill": "stills/fallback_06.jpg",
+      "index": 17,
+      "kind": "photo",
+      "localEndFrame": 2244,
+      "localStartFrame": 2130,
+      "role": "media",
+      "slotId": "S18",
+      "snap": null,
+      "startFrame": 2202,
+      "structuralTransition": false
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_photo_18",
+        "durationFrames": 108,
+        "file": "media/wedding_photo_18.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28289%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES19%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 108,
+      "durationSeconds": 4.5,
+      "endFrame": 2424,
+      "fallbackStill": "stills/fallback_01.jpg",
+      "index": 18,
+      "kind": "photo",
+      "localEndFrame": 2352,
+      "localStartFrame": 2244,
+      "role": "media",
+      "slotId": "S19",
+      "snap": null,
+      "startFrame": 2316,
+      "structuralTransition": false
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_video_19",
+        "durationFrames": 120,
+        "file": "media/wedding_video_19.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28326%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES20%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 120,
+      "durationSeconds": 5.0,
+      "endFrame": 2544,
+      "fallbackStill": "stills/fallback_02.jpg",
+      "index": 19,
+      "kind": "video",
+      "localEndFrame": 2472,
+      "localStartFrame": 2352,
+      "role": "media",
+      "slotId": "S20",
+      "snap": null,
+      "startFrame": 2424,
+      "structuralTransition": true
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_photo_20",
+        "durationFrames": 114,
+        "file": "media/wedding_photo_20.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%283%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES21%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 114,
+      "durationSeconds": 4.75,
+      "endFrame": 2658,
+      "fallbackStill": "stills/fallback_03.jpg",
+      "index": 20,
+      "kind": "photo",
+      "localEndFrame": 2586,
+      "localStartFrame": 2472,
+      "role": "media",
+      "slotId": "S21",
+      "snap": null,
+      "startFrame": 2544,
+      "structuralTransition": false
+    },
+    {
+      "act": "climax",
+      "actLabel": "클라이맥스",
+      "assigned": {
+        "assetId": "wed_photo_21",
+        "durationFrames": 108,
+        "file": "media/wedding_photo_21.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2840%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES22%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 108,
+      "durationSeconds": 4.5,
+      "endFrame": 2766,
+      "fallbackStill": "stills/fallback_04.jpg",
+      "index": 21,
+      "kind": "photo",
+      "localEndFrame": 2694,
+      "localStartFrame": 2586,
+      "role": "media",
+      "slotId": "S22",
+      "snap": null,
+      "startFrame": 2658,
+      "structuralTransition": false
+    },
+    {
+      "act": "ending",
+      "actLabel": "엔딩",
+      "assigned": {
+        "assetId": "wed_video_22",
+        "durationFrames": 126,
+        "file": "media/wedding_video_22.mp4",
+        "kind": "video",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2877%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES23%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 126,
+      "durationSeconds": 5.25,
+      "endFrame": 2892,
+      "fallbackStill": "stills/fallback_05.jpg",
+      "index": 22,
+      "kind": "video",
+      "localEndFrame": 2820,
+      "localStartFrame": 2694,
+      "role": "media",
+      "slotId": "S23",
+      "snap": null,
+      "startFrame": 2766,
+      "structuralTransition": false
+    },
+    {
+      "act": "ending",
+      "actLabel": "엔딩",
+      "assigned": {
+        "assetId": "wed_photo_23",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_23.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28114%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES24%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 132,
+      "durationSeconds": 5.5,
+      "endFrame": 3024,
+      "fallbackStill": "stills/fallback_06.jpg",
+      "index": 23,
+      "kind": "photo",
+      "localEndFrame": 2952,
+      "localStartFrame": 2820,
+      "role": "media",
+      "slotId": "S24",
+      "snap": null,
+      "startFrame": 2892,
+      "structuralTransition": true
+    },
+    {
+      "act": "ending",
+      "actLabel": "엔딩",
+      "assigned": {
+        "assetId": "wed_photo_24",
+        "durationFrames": 132,
+        "file": "media/wedding_photo_24.jpg",
+        "kind": "photo",
+        "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28151%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES25%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E"
+      },
+      "card": null,
+      "durationFrames": 132,
+      "durationSeconds": 5.5,
+      "endFrame": 3156,
+      "fallbackStill": "stills/fallback_01.jpg",
+      "index": 24,
+      "kind": "photo",
+      "localEndFrame": 3084,
+      "localStartFrame": 2952,
+      "role": "media",
+      "slotId": "S25",
+      "snap": null,
+      "startFrame": 3024,
+      "structuralTransition": false
+    },
+    {
+      "act": "ending",
+      "actLabel": "엔딩",
+      "assigned": null,
+      "card": {
+        "label": "엔딩 감사",
+        "placeholder": true,
+        "role": "ending_thanks",
+        "slotId": "S26",
+        "subtitle": "함께해 주셔서 감사합니다",
+        "title": "감사합니다",
+        "typography": {
+          "align": "center",
+          "color": "#f7f1e8",
+          "font": "Editorial Serif",
+          "sizePx": 84,
+          "tracking": 0.08,
+          "weight": 500
+        }
+      },
+      "durationFrames": 156,
+      "durationSeconds": 6.5,
+      "endFrame": 3312,
+      "fallbackStill": "stills/fallback_02.jpg",
+      "index": 25,
+      "kind": "card",
+      "localEndFrame": 3240,
+      "localStartFrame": 3084,
+      "role": "ending_thanks",
+      "slotId": "S26",
+      "snap": null,
+      "startFrame": 3156,
+      "structuralTransition": false
+    }
+  ],
+  "specLock": {
+    "adjustableKeys": [
+      "warmth",
+      "contrast",
+      "grain",
+      "transitionSoftness"
+    ],
+    "adjustableRatio": 0.2,
+    "badge": "규격 80% 잠금 · 미세조정 20%",
+    "locked": true,
+    "lockedRatio": 0.8,
+    "lockedSpec": {
+      "acts": {
+        "climax": 8,
+        "ending": 4,
+        "narrative": 10,
+        "opening": 4
+      },
+      "avgCutSeconds": 5.2,
+      "beatSync": "downbeat",
+      "blackLeaderSeconds": 3,
+      "cardSlotCount": 2,
+      "colorProfile": "editorial-classic",
+      "fps": 24,
+      "height": 1080,
+      "mainSeconds": 135,
+      "mediaSlotCount": 24,
+      "slotCount": 26,
+      "snapToleranceFrames": 4,
+      "totalSeconds": 141,
+      "transitionStyle": "soft-cut",
+      "typography": {
+        "body": "Humanist Sans",
+        "heading": "Editorial Serif",
+        "tracking": 0.08
+      },
+      "width": 1920
+    },
+    "moodId": "M1"
+  },
+  "typography": {
+    "accordionOpen": false,
+    "pair": [
+      "Noto Serif KR",
+      "Cormorant"
+    ],
+    "pinned": true,
+    "safeZone": {
+      "autoOnSubtitleEdit": true,
+      "height": 756,
+      "percent": 15,
+      "visible": true,
+      "width": 1344
+    },
+    "subtitleBar": {
+      "blackBar": false,
+      "blocked": true,
+      "mode": "none",
+      "preset": null,
+      "toggleAllowed": false
+    },
+    "subtitleEditing": true,
+    "subtitles": [
+      {
+        "id": "sub-1",
+        "slotId": "S02",
+        "text": "우리, 결혼합니다"
+      },
+      {
+        "id": "s2",
+        "slotId": "S02",
+        "text": "자막 2"
+      },
+      {
+        "id": "s3",
+        "slotId": "S02",
+        "text": "자막 3"
+      },
+      {
+        "id": "s4",
+        "slotId": "S02",
+        "text": "자막 4"
+      },
+      {
+        "id": "s5",
+        "slotId": "S02",
+        "text": "자막 5"
+      },
+      {
+        "id": "s6",
+        "slotId": "S02",
+        "text": "자막 6"
+      },
+      {
+        "id": "s7",
+        "slotId": "S02",
+        "text": "자막 7"
+      },
+      {
+        "id": "s8",
+        "slotId": "S02",
+        "text": "자막 8"
+      },
+      {
+        "id": "s9",
+        "slotId": "S02",
+        "text": "자막 9"
+      },
+      {
+        "id": "s10",
+        "slotId": "S02",
+        "text": "자막 10"
+      }
+    ]
+  },
+  "version": 1,
+  "w3Version": 1
+}

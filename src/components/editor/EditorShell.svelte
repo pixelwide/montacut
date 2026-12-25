@@ -39,6 +39,7 @@
     runU08ChorusE2e,
     saveKeymapDoc,
     saveProjectSnapshot,
+    setClipEffects,
     summarizeProject,
     selectPreviewBranch,
     sendViewIntent,
@@ -158,6 +159,8 @@
     deserializeSafeAreaGuideState,
     serializeSafeAreaGuideState,
     setSafeAreaGuideCanvas,
+    setSafeAreaGuideLayerVisible,
+    setSafeAreaGuideRatio,
     toggleSafeAreaGuideLayer,
   } from '../../modules/preview-safe-area-guide.mjs';
   import { pauseOtherMediaPreviews } from '../../lib/editor/mediaPreview';
@@ -187,6 +190,7 @@
   } from '../../modules/montacut-workflow.mjs';
   import {
     createWeddingState,
+    ensureGradeBlockAtTop,
     normalizeWeddingState,
   } from '../../modules/montacut-wedding.mjs';
 
@@ -229,11 +233,43 @@
       if (res.workflowCuts && res.workflowCuts.length > 0) {
         await refreshWorkflowState();
       }
+      if (action.action === 'set_subtitle_editing') {
+        const editing = action.editing === true;
+        if (editing) {
+          safeAreaGuide = setSafeAreaGuideRatio(safeAreaGuide, 'titleSafe', 0.7);
+          safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', true);
+        } else {
+          safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', false);
+        }
+      }
       statusBanner = `웨딩 · ${String(action.action)} 완료`;
     } catch (err) {
       statusBanner = `웨딩 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
     } finally {
       weddingBusy = false;
+    }
+  }
+
+  const weddingSelectedClipId = $derived(
+    boot?.view_state?.selected_clip_ids?.[0] ?? boot?.project?.timeline?.clips?.[0]?.clip_id ?? null,
+  );
+
+  async function handleApplyWeddingGrade(clipId: string, _layers: any[]) {
+    if (!boot) return;
+    const clip = boot.project.timeline.clips.find((c) => c.clip_id === clipId) ?? boot.project.timeline.clips[0];
+    const targetId = clip?.clip_id ?? clipId;
+    if (!targetId) {
+      statusBanner = '그레이딩 적용 대상 클립이 없습니다';
+      return;
+    }
+    try {
+      const merged = ensureGradeBlockAtTop(clip?.effects ?? [], weddingState.grading);
+      const resp = await setClipEffects(targetId, merged);
+      applyEditOutcome(resp);
+      await handleWeddingAction({ action: 'apply_grade', clipId: targetId });
+      statusBanner = `웨딩 그레이딩 3단 고정 블록 적용 · ${targetId}`;
+    } catch (err) {
+      statusBanner = `그레이딩 적용 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
     }
   }
 
@@ -3238,6 +3274,16 @@
         wedding={weddingState}
         workflow={workflowState}
         busy={weddingBusy}
+        selectedClipId={weddingSelectedClipId}
+        onApplyGrade={handleApplyWeddingGrade}
+        onSubtitleEditing={(editing) => {
+          if (editing) {
+            safeAreaGuide = setSafeAreaGuideRatio(safeAreaGuide, 'titleSafe', 0.7);
+            safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', true);
+          } else {
+            safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', false);
+          }
+        }}
         onAction={(action) => void handleWeddingAction(action)}
         onClose={() => (weddingBoardOpen = false)}
       />

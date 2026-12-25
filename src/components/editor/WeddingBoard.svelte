@@ -5,6 +5,12 @@
     WEDDING_OUTPUT,
     SNAP_TOLERANCE_FRAMES,
     markerCounts,
+    CALLIGRAPHY_FONTS,
+    accordionFonts,
+    buildWeddingGradePlan,
+    normalizeGrading,
+    normalizeTypography,
+    subtitleCounter,
   } from '../../modules/montacut-wedding.mjs';
 
   interface Props {
@@ -13,12 +19,71 @@
     busy: boolean;
     onAction: (action: Record<string, unknown>) => void;
     onClose: () => void;
+    selectedClipId?: string | null;
+    onApplyGrade?: (clipId: string, layers: any[]) => void | Promise<void>;
+    onSubtitleEditing?: (editing: boolean) => void;
   }
 
-  let { wedding, workflow, busy, onAction, onClose }: Props = $props();
+  let {
+    wedding,
+    workflow,
+    busy,
+    onAction,
+    onClose,
+    selectedClipId = null,
+    onApplyGrade = undefined,
+    onSubtitleEditing = undefined,
+  }: Props = $props();
 
   let selectedSlotId = $state<string>('S02');
   let snapTarget = $state<number>(75);
+  let subtitleDraft = $state('');
+  let subtitleEditingLocal = $state(false);
+
+  const grading = $derived<any>(normalizeGrading(wedding.grading));
+  const typography = $derived<any>(normalizeTypography(wedding.typography, wedding.moodId));
+  const gradePlan = $derived<any>(buildWeddingGradePlan(grading));
+  const counter = $derived<any>(subtitleCounter(typography.subtitles));
+  const pinnedFonts = $derived<string[]>(typography.pair);
+  const foldedFonts = $derived<string[]>(accordionFonts(wedding.moodId));
+  const guideVisible = $derived<boolean>(subtitleEditingLocal || Boolean(typography.safeZone?.visible) || Boolean(typography.subtitleEditing));
+
+  function setLutMode(mode: 'color' | 'bw') {
+    onAction({ action: 'set_look_lut', mode });
+  }
+  function onMixChange(e: Event) {
+    const value = Number((e.currentTarget as HTMLInputElement).value) / 100;
+    onAction({ action: 'set_look_lut', mix: value, mode: grading.lookLut.mode });
+  }
+  function setSkinEnabled(e: Event) {
+    onAction({ action: 'set_skin_guard', enabled: (e.currentTarget as HTMLInputElement).checked });
+  }
+  function setSkinLevel(level: 'standard' | 'strong') {
+    onAction({ action: 'set_skin_guard', level });
+  }
+  function setTexture(kind: 'grain' | 'vignette', preset: 'off' | 'subtle' | 'editorial') {
+    onAction({ action: 'set_film_texture', [kind]: preset });
+  }
+  function setSubtitleEditing(on: boolean) {
+    subtitleEditingLocal = on;
+    onSubtitleEditing?.(on);
+    onAction({ action: 'set_subtitle_editing', editing: on });
+  }
+  function submitSubtitle() {
+    const text = subtitleDraft.trim();
+    if (!text) return;
+    onAction({ action: 'add_subtitle', text, slotId: selectedSlotId });
+    subtitleDraft = '';
+  }
+  async function applyGradeToClip() {
+    if (!selectedClipId || !onApplyGrade) return;
+    await onApplyGrade(selectedClipId, gradePlan.layers);
+  }
+  function slotFrame(slotId: string | null | undefined) {
+    if (!slotId) return 72;
+    const slot = slots.find((s) => s.slotId === slotId);
+    return slot ? slot.startFrame + Math.round(slot.durationFrames * 0.25) : 72;
+  }
 
   const totalFrames = WEDDING_OUTPUT.totalFrames;
   const leaderBefore = WEDDING_OUTPUT.leaderBeforeFrames;
@@ -168,6 +233,232 @@
         {/each}
         <span class="spec-locked-fields">잠금 규격 · 평균 {wedding.specLock?.lockedSpec?.avgCutSeconds ?? 5.2}초 · {wedding.specLock?.lockedSpec?.slotCount ?? 26}슬롯 · {wedding.specLock?.lockedSpec?.colorProfile ?? 'editorial-classic'}</span>
       </div>
+
+    </section>
+
+    <section class="wd-w3" data-testid="wedding-w3" data-mood={wedding.moodId}>
+      <div class="w3-grid">
+        <section class="w3-card w3-grade" data-testid="wedding-grade-block" data-fixed-order={grading.fixedOrder.join(',')}>
+          <div class="wd-section-head">
+            <h4>그레이딩 3단 고정 블록 <span>효과 스택 최상단 · 비파괴</span></h4>
+            <span class="w3-badge">Look LUT · 피부톤 가드 · 필름 질감</span>
+          </div>
+
+          <div class="grade-row" data-testid="wedding-grade-look-lut">
+            <div class="grade-label">
+              <strong>1. Look LUT</strong>
+              <span>.cube 33 · {grading.lookLut.file.split('/').pop()}</span>
+            </div>
+            <div class="seg">
+              <button type="button" class:active={grading.lookLut.mode === 'color'} data-testid="wedding-lut-mode-color" disabled={busy} onclick={() => setLutMode('color')}>컬러 컷</button>
+              <button type="button" class:active={grading.lookLut.mode === 'bw'} data-testid="wedding-lut-mode-bw" disabled={busy} onclick={() => setLutMode('bw')}>흑백 컷</button>
+            </div>
+            <label class="mix-slider">
+              <span>Mix</span>
+              <span class="slider-wrap">
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  value={Math.round((grading.lookLut.mix ?? 0.7) * 100)}
+                  data-testid="wedding-lut-mix"
+                  onchange={onMixChange}
+                />
+                <i class="tick tick-70" style="left:70%" data-testid="wedding-lut-tick-70" title="컬러 컷 자석 틱 70%"></i>
+                <i class="tick tick-100" style="left:100%" data-testid="wedding-lut-tick-100" title="흑백 컷 자석 틱 100%"></i>
+              </span>
+              <em data-testid="wedding-lut-mix-value">{Math.round((grading.lookLut.mix ?? 0.7) * 100)}%</em>
+            </label>
+            <span class="tick-note">자석 틱 · 컬러 70 / 흑백 100</span>
+          </div>
+
+          <div class="grade-row" data-testid="wedding-grade-skin-guard" data-enabled={grading.skinGuard.enabled ? 'true' : 'false'} data-level={grading.skinGuard.level}>
+            <div class="grade-label">
+              <strong>2. 피부톤 가드</strong>
+              <span>기본 ON · 표준/강함</span>
+            </div>
+            <label class="w3-toggle">
+              <input type="checkbox" checked={grading.skinGuard.enabled} data-testid="wedding-skin-guard-toggle" onchange={setSkinEnabled} /> {grading.skinGuard.enabled ? 'ON' : 'OFF'}
+            </label>
+            <div class="seg">
+              <button type="button" class:active={grading.skinGuard.level === 'standard'} data-testid="wedding-skin-guard-standard" disabled={busy} onclick={() => setSkinLevel('standard')}>표준</button>
+              <button type="button" class:active={grading.skinGuard.level === 'strong'} data-testid="wedding-skin-guard-strong" disabled={busy} onclick={() => setSkinLevel('strong')}>강함</button>
+            </div>
+          </div>
+
+          <div class="grade-row texture-row" data-testid="wedding-grade-film-texture" data-baked="false" data-separate="true">
+            <div class="grade-label">
+              <strong>3. 필름 질감</strong>
+              <span>그레인·비네트 분리 레이어 · 베이킹 없음</span>
+            </div>
+            <div class="texture-group">
+              <span>그레인</span>
+              <div class="seg">
+                {#each ['off', 'subtle', 'editorial'] as preset}
+                  <button type="button" class:active={grading.filmTexture.grain === preset} data-testid={`wedding-texture-grain-${preset}`} disabled={busy} onclick={() => setTexture('grain', preset as 'off' | 'subtle' | 'editorial')}>{preset === 'off' ? 'Off' : preset === 'subtle' ? 'Subtle' : 'Editorial'}</button>
+                {/each}
+              </div>
+            </div>
+            <div class="texture-group">
+              <span>비네트</span>
+              <div class="seg">
+                {#each ['off', 'subtle', 'editorial'] as preset}
+                  <button type="button" class:active={grading.filmTexture.vignette === preset} data-testid={`wedding-texture-vignette-${preset}`} disabled={busy} onclick={() => setTexture('vignette', preset as 'off' | 'subtle' | 'editorial')}>{preset === 'off' ? 'Off' : preset === 'subtle' ? 'Subtle' : 'Editorial'}</button>
+                {/each}
+              </div>
+            </div>
+          </div>
+
+          <div class="grade-compare" data-testid="wedding-grade-compare" data-match={gradePlan.match ? 'true' : 'false'} data-mode={grading.lookLut.mode} data-mix={grading.lookLut.mix}>
+            <div class="compare-frame">
+              <span>적용 전</span>
+              <div class="scene" data-testid="wedding-grade-before">
+                <svg viewBox="0 0 160 90" role="img" aria-label="그레이딩 전후 비교 원본">
+                  <rect width="160" height="90" fill="#7fa8c9" />
+                  <rect y="56" width="160" height="34" fill="#6f8f5c" />
+                  <circle cx="42" cy="38" r="16" fill="#d7b08c" />
+                  <path d="M26 36c2-14 30-14 32 0-6-6-26-6-32 0z" fill="#3a2f28" />
+                  <rect x="27" y="54" width="30" height="22" rx="4" fill="#e8e2d6" />
+                  <circle cx="112" cy="34" r="13" fill="#d7b08c" />
+                  <path d="M99 32c2-11 24-11 26 0-5-5-21-5-26 0z" fill="#3a2f28" />
+                  <rect x="98" y="47" width="28" height="20" rx="4" fill="#d9c7b4" />
+                </svg>
+              </div>
+            </div>
+            <div class="compare-frame">
+              <span>적용 후 · Mix {Math.round(grading.lookLut.mix * 100)}%</span>
+              <div class="scene after" style={`filter:${gradePlan.previewCssFilter}`} data-testid="wedding-grade-after" data-filter={gradePlan.previewCssFilter}>
+                <svg viewBox="0 0 160 90" role="img" aria-label="그레이딩 적용 후">
+                  <rect width="160" height="90" fill="#7fa8c9" />
+                  <rect y="56" width="160" height="34" fill="#6f8f5c" />
+                  <circle cx="42" cy="38" r="16" fill="#d7b08c" />
+                  <path d="M26 36c2-14 30-14 32 0-6-6-26-6-32 0z" fill="#3a2f28" />
+                  <rect x="27" y="54" width="30" height="22" rx="4" fill="#e8e2d6" />
+                  <circle cx="112" cy="34" r="13" fill="#d7b08c" />
+                  <path d="M99 32c2-11 24-11 26 0-5-5-21-5-26 0z" fill="#3a2f28" />
+                  <rect x="98" y="47" width="28" height="20" rx="4" fill="#d9c7b4" />
+                </svg>
+                {#if gradePlan.effective.grain.strength > 0}
+                  <i class="grain-overlay" style={`opacity:${gradePlan.preview.grainOpacity}`}></i>
+                {/if}
+                {#if gradePlan.preview.vignetteStrength > 0}
+                  <i class="vignette-overlay" style={`opacity:${gradePlan.preview.vignetteStrength}`}></i>
+                {/if}
+              </div>
+            </div>
+            <div class="compare-meta">
+              <strong data-testid="wedding-grade-plan-match" data-match={gradePlan.match ? 'true' : 'false'}>{gradePlan.match ? '미리보기 = 출력 일치' : '미리보기/출력 불일치'}</strong>
+              <code data-testid="wedding-grade-preview-filter">{gradePlan.previewCssFilter}</code>
+              <code data-testid="wedding-grade-output-filters">{gradePlan.outputFilters.join(' → ')}</code>
+              <span class="apply-note" data-testid="wedding-grade-applied-clip">{wedding.gradeAppliedClipId ? `적용 클립: ${wedding.gradeAppliedClipId}` : `대상 클립: ${selectedClipId ?? '선택 없음'}`}</span>
+              <button type="button" class="wd-btn primary" data-testid="wedding-grade-apply-clip" disabled={busy || !selectedClipId || !onApplyGrade} onclick={applyGradeToClip}>선택 클립에 그레이딩 적용</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="w3-card w3-typo" data-testid="wedding-typography">
+          <div class="wd-section-head">
+            <h4>타이포 가드레일 <span>추천 페어 고정 핀 · 자막 절제</span></h4>
+            <span class="w3-badge">자막 {counter.count} / 7~9</span>
+          </div>
+
+          <div class="pinned-pair" data-testid="wedding-typography-pinned" data-pinned="true" data-fonts={pinnedFonts.join('|')}>
+            <strong>추천 페어 고정 핀</strong>
+            {#each pinnedFonts as font, i}
+              <span class="font-chip" data-testid={`wedding-pinned-font-${i}`}>{i === 0 ? '제목' : '라틴'} · {font}</span>
+            {/each}
+          </div>
+
+          <details
+            class="font-accordion"
+            data-testid="wedding-font-accordion"
+            open={typography.accordionOpen}
+            ontoggle={(e) => onAction({ action: 'set_font_accordion', open: e.currentTarget.open })}
+          >
+            <summary>다른 폰트 {foldedFonts.length}종 접힌 아코디언</summary>
+            <div class="font-list">
+              {#each foldedFonts as font}
+                <span class="font-item" data-calligraphy={CALLIGRAPHY_FONTS.includes(font) ? 'true' : 'false'}>{font}</span>
+              {/each}
+            </div>
+          </details>
+
+          <div class="subtitle-bar-block" data-testid="wedding-subtitle-bar-blocked" data-black-bar-blocked="true" data-toggle-allowed="false">
+            검정 자막바 프리셋·토글 차단
+          </div>
+
+          <div class="subtitle-stage" data-testid="wedding-subtitle-stage" data-canvas-width="1920" data-canvas-height="1080">
+            <div class="stage-canvas">
+              <div
+                class="safe-zone"
+                class:visible={guideVisible}
+                data-testid="wedding-safe-zone-guide"
+                data-visible={guideVisible ? 'true' : 'false'}
+                data-width="1344"
+                data-height="756"
+                data-percent="15"
+                data-auto-on="true"
+              >
+                <span>세이프존 15% · 1344×756</span>
+              </div>
+              {#each typography.subtitles.slice(0, 10) as sub, idx (sub.id)}
+                <span class="sub-line" style={`bottom:${10 + (idx % 4) * 7}%`}>{sub.text}</span>
+              {/each}
+            </div>
+          </div>
+
+          <div class="subtitle-controls">
+            <button
+              type="button"
+              class="wd-btn"
+              class:active={guideVisible}
+              data-testid="wedding-subtitle-edit-toggle"
+              disabled={busy}
+              onclick={() => setSubtitleEditing(!guideVisible)}
+            >{guideVisible ? '자막 편집 종료' : '자막 편집 시작'}</button>
+            <input
+              type="text"
+              placeholder="자막 입력 (7~9회 절제)"
+              value={subtitleDraft}
+              data-testid="wedding-subtitle-input"
+              onfocus={() => { if (!guideVisible) setSubtitleEditing(true); }}
+              oninput={(e) => (subtitleDraft = e.currentTarget.value)}
+              onkeydown={(e) => { if (e.key === 'Enter') submitSubtitle(); }}
+            />
+            <button type="button" class="wd-btn primary" data-testid="wedding-subtitle-add" disabled={busy} onclick={submitSubtitle}>+ 자막 추가</button>
+            <button type="button" class="wd-btn" data-testid="wedding-subtitle-clear" disabled={busy || counter.count === 0} onclick={() => onAction({ action: 'clear_subtitles' })}>비우기</button>
+          </div>
+
+          <div
+            class="subtitle-counter"
+            class:target={counter.state === 'target'}
+            class:warn={counter.warn}
+            data-testid="wedding-subtitle-counter"
+            data-count={counter.count}
+            data-state={counter.state}
+            data-warn={counter.warn ? 'true' : 'false'}
+            data-amber={counter.amber ? 'true' : 'false'}
+          >
+            <strong>{counter.label}</strong>
+            <span>권장 7~9 · 10회 이상 앰버 경고</span>
+            <div class="counter-bar" aria-hidden="true">
+              {#each Array.from({ length: Math.max(counter.count, 10) }) as _, i}
+                <i class:on={i < counter.count} class:warn={counter.warn && i >= 9}></i>
+              {/each}
+            </div>
+          </div>
+
+          <div class="subtitle-list-w3" data-testid="wedding-subtitle-list">
+            {#each typography.subtitles as sub (sub.id)}
+              <span class="sub-chip" data-subtitle-id={sub.id}>
+                {sub.id} · {sub.text}
+                <button type="button" aria-label={`${sub.id} 삭제`} onclick={() => onAction({ action: 'remove_subtitle', id: sub.id })}>×</button>
+              </span>
+            {/each}
+          </div>
+        </section>
+      </div>
     </section>
 
     <section class="wd-skeleton" aria-label="M1 타임라인 스켈레톤" data-testid="wedding-skeleton">
@@ -229,6 +520,8 @@
             data-state={wfState(slot.slotId)}
             data-approved={approved ? 'true' : 'false'}
             data-assigned={slot.assigned ? 'true' : 'false'}
+            data-grade-mode={grading.lookLut.mode}
+            data-grade-mix={grading.lookLut.mix}
             title={`${slot.slotId} ${slot.actLabel} ${slot.kind} ${slot.startFrame}–${slot.endFrame}f`}
             onclick={() => selectSlot(slot)}
           >
@@ -246,6 +539,18 @@
               style={`left:${pct(m.frame)}%;background:${m.color}`}
               title={`${m.label} @ ${m.frame}f`}
             ></span>
+          {/each}
+        </div>
+      </div>
+
+      <div class="w3-timeline-strip" data-testid="wedding-w3-timeline" data-grade-mode={grading.lookLut.mode} data-grade-mix={grading.lookLut.mix} data-subtitle-count={counter.count}>
+        <span class="w3-strip-badge">LUT {grading.lookLut.mode === 'bw' ? '흑백' : '컬러'} {Math.round(grading.lookLut.mix * 100)}%</span>
+        <span>피부톤 {grading.skinGuard.enabled ? 'ON' : 'OFF'} · {grading.skinGuard.level === 'strong' ? '강함' : '표준'}</span>
+        <span>그레인 {grading.filmTexture.grain} · 비네트 {grading.filmTexture.vignette}</span>
+        <span class="strip-sub" class:warn={counter.warn}>자막 {counter.count} / 권장 7~9</span>
+        <div class="strip-markers" aria-hidden="true">
+          {#each typography.subtitles as sub (sub.id)}
+            <i class="sub-marker" style={`left:${pct(slotFrame(sub.slotId))}%`} title={sub.text}></i>
           {/each}
         </div>
       </div>
@@ -564,7 +869,136 @@
   .pool-item { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; font-size: 7px; color: #8fa3bd; }
   .pool-item img { width: 32px; height: 18px; object-fit: cover; border-radius: 3px; border: 1px solid #3d506b; }
   .pool-item em { font-style: normal; }
+  .wd-w3 { }
+  .w3-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 8px; }
+  .w3-card {
+    background: #101724;
+    border: 1px solid #243047;
+    border-radius: 8px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .w3-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid #3a4a63;
+    background: #172030;
+    color: #b9c6d8;
+    font-size: 9px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .grade-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 5px 6px;
+    border-radius: 6px;
+    background: #0b111a;
+    border: 1px solid #223049;
+  }
+  .grade-label { display: flex; flex-direction: column; gap: 1px; min-width: 130px; }
+  .grade-label strong { color: #f8fafc; font-size: 10px; }
+  .grade-label span { color: #7f8ea3; font-size: 9px; }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 5px; background: #121b29; border: 1px solid #2a3950; }
+  .seg button {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #9fb0c7;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 9px;
+    cursor: pointer;
+  }
+  .seg button.active { background: rgba(242, 163, 60, 0.16); border-color: #f2a33c; color: #ffd08a; font-weight: 700; }
+  .seg button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .w3-toggle { display: inline-flex; align-items: center; gap: 4px; color: #dbe5f1; font-size: 9px; }
+  .w3-toggle input { accent-color: #f2a33c; }
+  .mix-slider { display: inline-flex; align-items: center; gap: 5px; color: #9fb0c7; font-size: 9px; }
+  .slider-wrap { position: relative; display: inline-flex; align-items: center; width: 150px; height: 18px; }
+  .slider-wrap input { width: 150px; accent-color: #f2a33c; }
+  .slider-wrap .tick { position: absolute; top: 0; width: 1px; height: 18px; background: #f2a33c; pointer-events: none; opacity: 0.85; }
+  .slider-wrap .tick-100 { background: #e2e8f0; }
+  .mix-slider em { color: #ffd08a; font-style: normal; font-weight: 800; min-width: 32px; text-align: right; }
+  .tick-note { color: #7f8ea3; font-size: 8px; }
+  .texture-row { gap: 10px; }
+  .texture-group { display: inline-flex; align-items: center; gap: 4px; color: #9fb0c7; font-size: 9px; }
+  .grade-compare {
+    display: grid;
+    grid-template-columns: 150px 150px minmax(0, 1fr);
+    gap: 7px;
+    align-items: stretch;
+    padding: 6px;
+    border-radius: 6px;
+    background: #0b111a;
+    border: 1px solid #223049;
+  }
+  .compare-frame { display: flex; flex-direction: column; gap: 3px; color: #9fb0c7; font-size: 8px; }
+  .scene { position: relative; width: 150px; height: 84px; border-radius: 5px; overflow: hidden; border: 1px solid #2f405a; background: #7fa8c9; }
+  .scene svg { display: block; width: 100%; height: 100%; }
+  .grain-overlay { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(255,255,255,0.18) 0.5px, transparent 0.6px); background-size: 3px 3px; }
+  .vignette-overlay { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 42%, rgba(0,0,0,0.85) 100%); }
+  .compare-meta { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .compare-meta strong { color: #7ddba6; font-size: 10px; }
+  .compare-meta strong[data-match='false'] { color: #fca5a5; }
+  .compare-meta code { display: block; color: #ffd08a; font-size: 8px; word-break: break-all; line-height: 1.35; }
+  .apply-note { color: #8fa3bd; font-size: 8px; }
+  .pinned-pair { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 5px 6px; border-radius: 6px; background: #0b111a; border: 1px solid #223049; }
+  .pinned-pair strong { color: #ffd08a; font-size: 9px; }
+  .font-chip { padding: 2px 6px; border-radius: 999px; background: rgba(242, 163, 60, 0.12); border: 1px solid rgba(242, 163, 60, 0.5); color: #ffe0b0; font-size: 9px; font-weight: 700; }
+  .font-accordion { border-radius: 6px; background: #0b111a; border: 1px solid #223049; padding: 4px 6px; }
+  .font-accordion summary { cursor: pointer; color: #9fb0c7; font-size: 9px; }
+  .font-list { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+  .font-item { padding: 1px 5px; border-radius: 4px; background: #141e2e; border: 1px solid #2a3950; color: #b9c6d8; font-size: 8px; }
+  .font-item[data-calligraphy='true'] { color: #9aa8bb; }
+  .subtitle-bar-block { align-self: flex-start; padding: 2px 6px; border-radius: 4px; border: 1px solid #3a4a63; background: #141e2e; color: #9aa8bb; font-size: 9px; }
+  .subtitle-stage { border-radius: 6px; border: 1px solid #2a3950; background: #0b111a; padding: 5px; }
+  .stage-canvas { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 4px; overflow: hidden; background: #1b2637; border: 1px solid #2f405a; }
+  .safe-zone {
+    position: absolute;
+    left: 15%;
+    top: 15%;
+    width: 70%;
+    height: 70%;
+    border: 1px dashed rgba(125, 211, 252, 0.35);
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    opacity: 0.35;
+    transition: opacity 0.12s ease;
+  }
+  .safe-zone.visible { border: 1px solid #7dd3fc; opacity: 1; background: rgba(125, 211, 252, 0.06); }
+  .safe-zone span { padding: 1px 4px; background: rgba(11, 17, 26, 0.82); color: #7dd3fc; font-size: 8px; font-weight: 700; }
+  .sub-line { position: absolute; left: 18%; max-width: 64%; padding: 1px 4px; border-radius: 3px; background: rgba(11, 17, 26, 0.55); color: #f8fafc; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .subtitle-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .subtitle-controls input { flex: 1 1 120px; min-width: 90px; background: #0f1724; border: 1px solid #2e3b52; border-radius: 4px; color: #e2e8f0; font-size: 10px; padding: 3px 5px; }
+  .wd-btn.active { border-color: #7dd3fc; color: #7dd3fc; }
+  .subtitle-counter { display: flex; flex-direction: column; gap: 3px; padding: 5px 6px; border-radius: 6px; background: #0b111a; border: 1px solid #223049; }
+  .subtitle-counter strong { color: #cbd5e1; font-size: 10px; }
+  .subtitle-counter span { color: #7f8ea3; font-size: 8px; }
+  .subtitle-counter.target { border-color: rgba(87, 201, 138, 0.6); }
+  .subtitle-counter.target strong { color: #7ddba6; }
+  .subtitle-counter.warn { border-color: #f2a33c; background: rgba(242, 163, 60, 0.12); }
+  .subtitle-counter.warn strong { color: #ffd08a; }
+  .counter-bar { display: flex; gap: 2px; }
+  .counter-bar i { width: 9px; height: 4px; border-radius: 2px; background: #1e293b; }
+  .counter-bar i.on { background: #57c98a; }
+  .counter-bar i.on.warn { background: #f2a33c; }
+  .subtitle-list-w3 { display: flex; flex-wrap: wrap; gap: 3px; max-height: 46px; overflow: auto; }
+  .sub-chip { display: inline-flex; align-items: center; gap: 3px; padding: 1px 5px; border-radius: 4px; background: #141e2e; border: 1px solid #2a3950; color: #b9c6d8; font-size: 8px; }
+  .sub-chip button { border: none; background: transparent; color: #fca5a5; cursor: pointer; font-size: 9px; padding: 0 1px; }
+  .w3-timeline-strip { position: relative; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; padding: 4px 6px; border-radius: 6px; background: #0b111a; border: 1px solid #243047; color: #9fb0c7; font-size: 9px; }
+  .w3-strip-badge { color: #ffd08a; font-weight: 800; }
+  .strip-sub.warn { color: #f2a33c; font-weight: 800; }
+  .strip-markers { position: relative; flex: 1 1 100px; height: 6px; min-width: 80px; background: #111a28; border-radius: 3px; overflow: hidden; }
+  .sub-marker { position: absolute; top: 0; bottom: 0; width: 2px; background: #7dd3fc; }
   @media (max-width: 900px) {
     .mood-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .w3-grid { grid-template-columns: 1fr; }
+    .grade-compare { grid-template-columns: 1fr 1fr; }
   }
 </style>

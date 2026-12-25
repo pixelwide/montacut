@@ -163,12 +163,92 @@ fn apply_style_layer(rgb: &mut [u8], style: &str, strength: f64) {
     }
 }
 
+fn apply_preview_lut_layer(rgb: &mut [u8], mode: &str, mix: f64) {
+    let m = mix.clamp(0.0, 1.0);
+    let bw = mode.eq_ignore_ascii_case("bw");
+    for px in rgb.chunks_exact_mut(3) {
+        let or = px[0] as f64 / 255.0;
+        let og = px[1] as f64 / 255.0;
+        let ob = px[2] as f64 / 255.0;
+        let (tr, tg, tb) = if bw {
+            let l = (0.299 * or + 0.587 * og + 0.114 * ob - 0.5) * 1.06 + 0.5;
+            (l, l, l)
+        } else {
+            (
+                ((or * 1.04 + 0.012 - 0.5) * 1.08 + 0.5).clamp(0.0, 1.0),
+                ((og * 1.005 + 0.004 - 0.5) * 1.08 + 0.5).clamp(0.0, 1.0),
+                ((ob * 0.96 + 0.006 - 0.5) * 1.08 + 0.5).clamp(0.0, 1.0),
+            )
+        };
+        px[0] = (((or * (1.0 - m) + tr * m).clamp(0.0, 1.0)) * 255.0).round() as u8;
+        px[1] = (((og * (1.0 - m) + tg * m).clamp(0.0, 1.0)) * 255.0).round() as u8;
+        px[2] = (((ob * (1.0 - m) + tb * m).clamp(0.0, 1.0)) * 255.0).round() as u8;
+    }
+}
+
+fn apply_preview_skin_guard_layer(rgb: &mut [u8], enabled: bool, level: &str, strength: f64) {
+    if !enabled {
+        return;
+    }
+    let s = if strength > 0.0 {
+        strength
+    } else if level == "strong" {
+        0.65
+    } else {
+        0.35
+    };
+    let temp = (s * 0.10 * 255.0) as f64;
+    for px in rgb.chunks_exact_mut(3) {
+        px[0] = ((px[0] as f64 + temp).clamp(0.0, 255.0)).round() as u8;
+        px[2] = ((px[2] as f64 - temp * 0.6).clamp(0.0, 255.0)).round() as u8;
+    }
+}
+
+fn apply_preview_grain_layer(rgb: &mut [u8], strength: f64, local_frame: i64) {
+    if strength <= 0.0 {
+        return;
+    }
+    let amp = (strength * 60.0).clamp(0.0, 60.0);
+    let seed = (local_frame as u64).wrapping_mul(0x9E3779B97F4A7C15);
+    for (i, px) in rgb.chunks_exact_mut(3).enumerate() {
+        let mut h = seed ^ (i as u64).wrapping_mul(0xBF58476D1CE4E5B9);
+        h ^= h >> 27;
+        h = h.wrapping_mul(0x94D049BB133111EB);
+        h ^= h >> 31;
+        let delta = ((h % 2001) as f64 / 1000.0 - 1.0) * amp;
+        for c in px.iter_mut() {
+            *c = ((*c as f64 + delta).clamp(0.0, 255.0)).round() as u8;
+        }
+    }
+}
+
+fn apply_preview_vignette_layer(rgb: &mut [u8], angle: f64, width: u32, height: u32) {
+    if angle <= 0.0 || width == 0 || height == 0 {
+        return;
+    }
+    let cx = width as f64 / 2.0;
+    let cy = height as f64 / 2.0;
+    let max_r = (cx * cx + cy * cy).sqrt().max(1.0);
+    let k = (angle.clamp(0.0, 1.5) * 0.55) as f64;
+    for (i, px) in rgb.chunks_exact_mut(3).enumerate() {
+        let x = (i as u32 % width) as f64 - cx;
+        let y = (i as u32 / width) as f64 - cy;
+        let d = ((x * x + y * y).sqrt() / max_r).clamp(0.0, 1.0);
+        let f = 1.0 - k * d * d;
+        for c in px.iter_mut() {
+            *c = ((*c as f64) * f).clamp(0.0, 255.0).round() as u8;
+        }
+    }
+}
+
 fn apply_preview_video_effect_stack(
     rgb: &mut [u8],
     effects: &[montacut_ir::model::EffectLayer],
     local_frame: i64,
     total_frames: usize,
     fps: f64,
+    width: u32,
+    height: u32,
 ) {
     for layer in effects {
         if !layer.enabled || layer.bypass {
@@ -225,6 +305,31 @@ fn apply_preview_video_effect_stack(
                         px[2] = ((px[2] as f64) * gain).round().clamp(0.0, 255.0) as u8;
                     }
                 }
+            }
+            "lut" => {
+                let mode = effect_param_str(p, &["mode"], "color");
+                let mix = effect_param_f64(p, &["mix"], 0.7);
+                apply_preview_lut_layer(rgb, &mode, mix);
+            }
+            "skinGuard" => {
+                let enabled = effect_param_bool(p, &["enabled"], true);
+                let level = effect_param_str(p, &["level"], "standard");
+                let strength = effect_param_f64(p, &["strength"], 0.0);
+                apply_preview_skin_guard_layer(rgb, enabled, &level, strength);
+            }
+            "grain" => {
+                let preset = effect_param_str(p, &["preset"], "off");
+                let default_strength = match preset.as_str() {
+                    "editorial" => 0.34,
+                    "subtle" => 0.18,
+                    _ => 0.0,
+                };
+                let strength = effect_param_f64(p, &["strength"], default_strength);
+                apply_preview_grain_layer(rgb, strength, local_frame);
+            }
+            "vignette" => {
+                let angle = effect_param_f64(p, &["angle", "strength"], 0.5);
+                apply_preview_vignette_layer(rgb, angle, width, height);
             }
             "chromaKey" | "chroma" => {
                 if !effect_param_bool(p, &["enabled"], true) {
@@ -1497,6 +1602,8 @@ impl CompositorContext {
                 local_frame,
                 total_clip_frames,
                 fps_f,
+                f.width,
+                f.height,
             );
             f.data = Arc::new(data);
         }

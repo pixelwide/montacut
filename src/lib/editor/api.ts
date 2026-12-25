@@ -124,6 +124,10 @@ export interface WeddingStateDto {
   beatMarkers: Array<Record<string, any>>;
   markerLegend: Array<Record<string, unknown>>;
   lastSnap?: Record<string, unknown> | null;
+  w3Version?: number;
+  grading?: Record<string, any>;
+  typography?: Record<string, any>;
+  gradeAppliedClipId?: string | null;
 }
 
 export interface WeddingActionResp {

@@ -2,6 +2,19 @@
 // Montacut W2 wedding M1 recipe — mood lookbook, 141s/26-slot skeleton, 3-color beat markers,
 // ±4f magnetic cut-point snap, manifest placement, fallback pool and API/MCP/recipe contract.
 // Pure module: no DOM/server imports; every operation returns a new state.
+import {
+  WEDDING_W3_VERSION,
+  applyW3Action,
+  createDefaultGrading,
+  createDefaultTypography,
+  moodFontPair,
+  normalizeGrading,
+  normalizeTypography,
+  w3Summary,
+  w3ForbiddenAudit,
+} from './montacut-wedding-w3.mjs';
+
+export * from './montacut-wedding-w3.mjs';
 
 export const WEDDING_KIND = 'montacut.wedding';
 export const WEDDING_VERSION = 1;
@@ -350,19 +363,31 @@ export function createWeddingState(seed = {}) {
     beatMarkers: Array.isArray(src.beatMarkers) ? clone(src.beatMarkers) : [],
     markerLegend: clone(MARKER_LEGEND),
     lastSnap: isObj(src.lastSnap) ? clone(src.lastSnap) : null,
+    w3Version: WEDDING_W3_VERSION,
+    grading: normalizeGrading(src.grading ?? createDefaultGrading()),
+    typography: normalizeTypography(
+      src.typography ?? { ...createDefaultTypography(moodId), pair: moodFontPair(moodId) },
+      moodId,
+    ),
+    gradeAppliedClipId: typeof src.gradeAppliedClipId === 'string' ? src.gradeAppliedClipId : null,
   };
 }
 
 export function normalizeWeddingState(raw) {
   if (!isObj(raw) || raw.kind !== WEDDING_KIND) return createWeddingState();
+  const moodId = raw.moodId && MOOD_BY_ID[raw.moodId] ? raw.moodId : 'M1';
   const base = createWeddingState(raw);
-  return {
+  const merged = {
     ...base,
     ...clone(raw),
     version: WEDDING_VERSION,
     kind: WEDDING_KIND,
-    specLock: moodSpecLock(raw.moodId && MOOD_BY_ID[raw.moodId] ? raw.moodId : 'M1'),
+    specLock: moodSpecLock(moodId),
   };
+  merged.w3Version = WEDDING_W3_VERSION;
+  merged.grading = normalizeGrading(merged.grading);
+  merged.typography = normalizeTypography(merged.typography, moodId);
+  return merged;
 }
 
 export function selectMood(state, moodId) {
@@ -379,6 +404,9 @@ export function selectMood(state, moodId) {
   };
   out.specLock = moodSpecLock(mood.id);
   out.fineTune = clone(mood.fineTuneDefaults);
+  const typography = normalizeTypography(out.typography, mood.id);
+  typography.pair = moodFontPair(mood.id);
+  out.typography = typography;
   return out;
 }
 
@@ -786,6 +814,8 @@ export function weddingSummary(state) {
     specLock: state.specLock,
     fineTune: clone(state.fineTune),
     lastSnap: state.lastSnap ? clone(state.lastSnap) : null,
+    w3: w3Summary(state),
+    forbiddenAudit: w3ForbiddenAudit(state),
   };
 }
 
@@ -821,6 +851,18 @@ export function applyWeddingAction(state, rawAction) {
     case 'snap_cut':
     case 'snap_cut_point':
       return snapCutPoint(state, action.slotId ?? action.slot_id, action.targetFrame ?? action.target_frame, action.tolerance ?? SNAP_TOLERANCE_FRAMES);
+    case 'set_look_lut':
+    case 'set_lut_mix':
+    case 'set_skin_guard':
+    case 'set_film_texture':
+    case 'apply_grade':
+    case 'set_subtitle_editing':
+    case 'add_subtitle':
+    case 'remove_subtitle':
+    case 'clear_subtitles':
+    case 'set_font_accordion':
+    case 'set_font_pair':
+      return applyW3Action(state, action);
     case 'reset':
       return createWeddingState({ moodId: action.moodId ?? state.moodId });
     default:
