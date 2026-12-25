@@ -1,0 +1,80 @@
+{
+  "generatedAt": "2026-12-26T05:58:00+09:00",
+  "head": "7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27",
+  "bundleBinarySha256": "d53a6a93cdc04a49b7b4d92e9b20f4512361a3e5520c31a4e771374f83263b8f",
+  "check": {
+    "command": "npm run check",
+    "errors": 0,
+    "warnings": 17,
+    "result": "PASS"
+  },
+  "targetedAspectTests": {
+    "command": "node --test tests/monta-aspect-ratio-icon-popup-ui-prep.test.mjs tests/aspect-ratio-integration.test.mjs tests/monta-project-canvas-resize-reframe-ui-prep.test.mjs tests/monta-clip-crop-aspect-lock-ui-prep.test.mjs",
+    "tests": 31,
+    "pass": 31,
+    "fail": 0,
+    "result": "PASS"
+  },
+  "fullTest": {
+    "command": "npm test",
+    "gateSelfcheck": "PASS",
+    "vitest": {
+      "files": 28,
+      "tests": 178,
+      "pass": 178,
+      "fail": 0
+    },
+    "nodeTest": {
+      "tests": 6999,
+      "pass": 6999,
+      "fail": 0
+    },
+    "result": "PASS"
+  },
+  "realAppWalkthrough": {
+    "command": "MONTACUT_SOAK_BUNDLE_ONLY=1 node scripts/bundle-e2e-walkthrough.mjs",
+    "checks": {
+      "importAddsAssetAndRev": true,
+      "playbackWorks": true,
+      "cutSplitsAtPlayhead": true,
+      "detachCreatesLinkedAudioAndKeepsSinglePlayback": true,
+      "detachUndoRedoAtomic": true,
+      "soundAlignWithinOneFrame": true,
+      "alignUndoRedo": true,
+      "soundAlignOutputSyncWithinOneFrame": true,
+      "beatMarkersDisplayAndEdit": true,
+      "energyPlanAdjustsCuts": true,
+      "multiMouseDisplayAndEdit": true,
+      "aspectPopupDisplayAndEdit": true,
+      "savePersistsState": true,
+      "jsonSaveResumeCycle1": true,
+      "jsonSaveCycle2Snapshot": true,
+      "jsonSaveResumeCycle2": true,
+      "finalMp4ExportAndExternalPlayer": true,
+      "jsonProjectFileOpenRestores": true
+    },
+    "passed": 18,
+    "total": 18,
+    "durationMs": 45482,
+    "finalMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+    "finalSummary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 180,
+      "height": 320,
+      "fps": "24/1",
+      "nb_frames": "180",
+      "duration": "7.500000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "7.500000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "7.500000"
+    },
+    "result": "PASS"
+  },
+  "productSourceChanged": false,
+  "cargoLockChanged": false
+}

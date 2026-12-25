@@ -1,0 +1,125 @@
+{
+  "generatedAt": "2026-12-26T05:58:00+09:00",
+  "head": "7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27",
+  "originMain": "7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27",
+  "bundle": {
+    "path": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app",
+    "binarySha256": "d53a6a93cdc04a49b7b4d92e9b20f4512361a3e5520c31a4e771374f83263b8f",
+    "distIndexSha256": "2d0127cd5e6254f864fa464e48f9e2a6f45e9c7483fb91c638d13e8e5fc1c559"
+  },
+  "a1a": [
+    {
+      "commit": "2c93081c16c4c2058e70be8895bd67c8361419bb",
+      "date": "2026-12-24T20:05:02+09:00",
+      "role": "A1a pure module",
+      "files": [
+        "src/modules/monta-aspect-ratio-icon-popup-ui-prep.mjs",
+        "tests/monta-aspect-ratio-icon-popup-ui-prep.test.mjs",
+        "src/index.mjs"
+      ],
+      "scope": [
+        "6 aspect presets",
+        "even resolution",
+        "preview frame",
+        "fit/fill/keep-ratio data",
+        "serialization/snapshot",
+        "AI recipe"
+      ],
+      "uiWired": "partial: aspect/resolution/preview/export only; fit modes/clipSelections/runAspectRecipe not used by components"
+    },
+    {
+      "commit": "a7d5c712c5d7033ad92abddc23aeebe86944c859",
+      "date": "2026-12-24T20:05:02+09:00",
+      "role": "A1a base fix",
+      "files": [
+        "src/modules/monta-aspect-ratio-icon-popup-ui-prep.mjs"
+      ],
+      "scope": [
+        "selectAspect base uses max(width,height)"
+      ]
+    },
+    {
+      "commit": "36ad06b2e4b2c20bc2a17448f2e4672e8beff3f5",
+      "date": "2026-12-24T22:54:16+09:00",
+      "role": "A1a editor/persistence/export wiring",
+      "files": [
+        "src/components/editor/ViewerPanel.svelte",
+        "src/components/editor/EditorShell.svelte",
+        "src/components/editor/ExportModal.svelte",
+        "engine/crates/montacut-core/src/command.rs",
+        "engine/crates/montacut-core/src/manual.rs",
+        "engine/crates/montacut-core/src/impact.rs",
+        "engine/crates/montacut-core/src/session.rs",
+        "engine/crates/montacut-core/tests/sequence_format.rs",
+        "desktop/src/project_host.rs",
+        "engine/crates/montacut-media/src/effect_render.rs",
+        "src/lib/editor/effectPlan.ts",
+        "src/lib/editor/effectPlan.test.ts",
+        "src/lib/editor/types.ts",
+        "src/modules/output-format-settings.mjs",
+        "tests/aspect-ratio-integration.test.mjs"
+      ],
+      "scope": [
+        "popup click",
+        "SetSequenceFormat manual command",
+        "sequence aspect/width/height persistence",
+        "preview frame/stage",
+        "export modal defaults/dims"
+      ],
+      "mixedCommit": "also adds p65-batch-command-contract.mjs/tests (separate p65 scope)"
+    },
+    {
+      "commit": "146dcc245fdaa23be72eebba16fa48ee2702d6f9",
+      "date": "2026-12-25T10:03:23+09:00",
+      "role": "A1a export saved aspect allowlist fix",
+      "files": [
+        "src/components/editor/ExportModal.svelte",
+        "tests/aspect-ratio-integration.test.mjs"
+      ],
+      "scope": [
+        "saved export aspect allowlist extended to all ASPECT_PRESETS"
+      ]
+    }
+  ],
+  "a1b": [
+    {
+      "commit": "394104722e87fd4339ccfa1a5b9f4eb971a8a040",
+      "date": "2026-12-19T04:15:15+09:00",
+      "role": "A1b pure module (batch AP)",
+      "files": [
+        "src/modules/monta-project-canvas-resize-reframe-ui-prep.mjs",
+        "tests/monta-project-canvas-resize-reframe-ui-prep.test.mjs",
+        "docs/modules/monta-project-canvas-resize-reframe-ui-prep.md",
+        "src/index.mjs"
+      ],
+      "scope": [
+        "canvas resize/reframe pure module",
+        "keep-ratio/fit/fill clip placement",
+        "text/subtitle safe margins",
+        "undo serialization",
+        "AI recipe"
+      ],
+      "uiWired": false,
+      "componentImports": 0
+    }
+  ],
+  "relatedSeparate": [
+    {
+      "commits": [
+        "6fea33f",
+        "b72d5d7ae1016179642d6129169231ac1eab0fc3"
+      ],
+      "role": "clip crop aspect lock (separate from project canvas A1)",
+      "files": [
+        "src/modules/monta-clip-crop-aspect-lock-ui-prep.mjs",
+        "src/components/editor/ClipCropPanel.svelte",
+        "tests/monta-clip-crop-aspect-lock-ui-prep.test.mjs"
+      ]
+    }
+  ],
+  "conclusion": {
+    "a1a": "wired and real-app verified across 6 ratios; partial module subset used by UI",
+    "a1b": "pure module only; not wired to editor UI/persistence/export",
+    "a1Overall": "A1a complete evidence / A1b incomplete -> A1 overall not fully accepted"
+  }
+}

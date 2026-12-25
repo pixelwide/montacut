@@ -1,0 +1,24 @@
+{
+  "generatedAt": "2026-12-26T05:58:00+09:00",
+  "decision": "HOLD (A2 release not possible)",
+  "requestedA2Sha": "0d3a8e79",
+  "gitObjectExists": false,
+  "checks": {
+    "gitCatFileType": "fatal: Not a valid object name 0d3a8e79",
+    "remoteRefs": [
+      "main 7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27",
+      "gpt/gate-selfcheck 4f232251ff435a08ca1b9c615cff47a0bfba12f8",
+      "perf/monta-import-speed 652e8db75afc124910235be57d8e74fdcc2b85cd"
+    ],
+    "fsckUnreachableMatch": false,
+    "otherLocalReposMatch": false,
+    "remoteObjectAbsenceScope": "ls-remote refs only (not a full remote object database proof)"
+  },
+  "unmetConditions": [
+    "A1b monta-project-canvas-resize-reframe-ui-prep.mjs is not wired to editor UI/persistence/export (component imports 0)",
+    "A1a module fit/fill/clipSelections/runAspectRecipe are not wired to editor UI",
+    "A1 scope acceptance record (A1a only vs A1a+A1b) not finalized",
+    "A2 commit 0d3a8e79 is not a local git object and is not found in remote refs (ls-remote main/gpt/gate-selfcheck/perf/monta-import-speed); no diff/tests/real-app evidence to attribute"
+  ],
+  "note": "If A1 is scoped to A1a only, A1a technical evidence is satisfied by this unit; remaining A2 blocker is the missing 0d3a8e79 object. Under current A1(Aspect Profile) including A1b, A2 remains on hold."
+}

@@ -1,0 +1,39 @@
+✔ aspect popup is wired into the real editor, project command, and export modal (1.287583ms)
+✔ selected aspect propagates to preview frame, persisted project, and export dims (1.293875ms)
+✔ 아이콘 메뉴 팝업 비율 목록: 쇼츠·가로·시네마틱 등 (1.599041ms)
+✔ 비율 → 프로젝트 해상도(짝수 픽셀, 21:9·2.39:1 포함) (0.226416ms)
+✔ 미리보기 프레임: css aspect-ratio + 뷰포트 contain (0.211041ms)
+✔ 아이콘 클릭 한 번 → 비율·해상도·미리보기 프레임 동시 변경 (0.243791ms)
+✔ 클립별 채우기/맞추기 선택과 전역 모드 (0.339958ms)
+✔ 팝업 렌더 모델: 아이콘 목록·선택 상태·현재 비율 트리거 (0.425416ms)
+✔ 저장·재개 직렬화 왕복과 되돌리기 (0.477ms)
+✔ 프로젝트 스냅샷에서 상태 복원 (0.171667ms)
+✔ MP4 export settings 반영 (0.166708ms)
+✔ AI 레시피: 적용·상태 조회·거부 (0.967584ms)
+✔ constants and normalizeCrop (1.554958ms)
+✔ createState: defaults, immutability, validation (0.25ms)
+✔ presets lock pixel aspect ratio, centered, inside frame (0.338ms)
+✔ adjustMargin locked: opposite axis auto-corrects, center preserved (0.18ms)
+✔ adjustMargin free: clamps to min size, rejects bad args (0.162709ms)
+✔ locked adjustMargin extreme keeps min size and aspect (0.081583ms)
+✔ setAspect keeps center, fits inside crop, free keeps margins (0.142209ms)
+✔ setMargins: locked aspect re-fits and preserves center (0.119166ms)
+✔ toPixelRect: pixel conversion, rounding and bounds (0.122042ms)
+✔ serialize/deserialize: roundtrip and invalid rejection (0.325ms)
+✔ applyAction/runRecipe: AI recipe drives the same operations (0.938125ms)
+✔ 상수·캔버스 프리셋·커스텀 크기 검증 (1.511292ms)
+✔ 모드별 16:9 → 9:16 전체 프레임 클립 재배치 (0.37625ms)
+✔ keep-ratio는 정규화 중심 유지, fit은 경계 클램프, fill은 덮음 (0.130666ms)
+✔ 자막·텍스트 안전영역 유지, 비디오는 미적용 (0.116583ms)
+✔ 미리보기 전후 값·클립별 모드·원본 불변 (0.319084ms)
+✔ 적용·되돌리기·직렬화 왕복과 불일치 거부 (0.622334ms)
+✔ 잘못된 프로젝트·클립 입력 거부 (0.25025ms)
+✔ AI 레시피: 적용·미리보기·모드 별칭·거부 (0.188084ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 82.297417

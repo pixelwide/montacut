@@ -1,0 +1,5 @@
+# sensitive scan (report/evidence metadata, excludes run/chrome profiles and node_modules)
+scope: REPORT.md REVIEW-BRIEF.md evidence/*.json evidence/*.txt evidence/*.log evidence/regression/*.log evidence/ratio-realapp/*.mjs evidence/i18n-status/*.mjs evidence/gpt-review/*.log
+secret_pattern_hits=6 (benign: GPT log quotes repo text "Secrets available in workflow" + 4 self-referential scan output lines; no secret values)
+token_word_hits_benign=4 (test names in npm-test.log: track token/startIndex, proper noun token, preview token, token sequencing)
+customer_data=0 (synthetic fixture evidence/astra60-p95-followup/fixture only)

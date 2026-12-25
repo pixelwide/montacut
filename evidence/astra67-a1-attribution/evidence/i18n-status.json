@@ -1,0 +1,53 @@
+{
+  "generatedAt": "2026-12-25T20:56:12.672Z",
+  "build": {
+    "gitCommit": "7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27",
+    "binarySha256": "d53a6a93cdc04a49b7b4d92e9b20f4512361a3e5520c31a4e771374f83263b8f",
+    "distIndexSha256": "2d0127cd5e6254f864fa464e48f9e2a6f45e9c7483fb91c638d13e8e5fc1c559"
+  },
+  "steps": {
+    "firstRun": {
+      "screenVisible": true,
+      "editorVisible": false,
+      "options": [
+        "한국어 Korean",
+        "English 영어"
+      ],
+      "docLang": "ko",
+      "stored": null
+    },
+    "englishEditor": {
+      "stored": "en",
+      "docLang": "en",
+      "toggleText": "EN → 한국어",
+      "statusBanner": "로드 완료 · 미리보기 준비됨",
+      "aspectPopupTitle": "화면 비율",
+      "aspectPopupSubtitle": "미리보기 320×180",
+      "aspectPopupFirstItem": "▭ 16:9 가로",
+      "aspectPopupHasHangul": true,
+      "aspectTriggerAria": "화면 비율 16:9 (320×180)"
+    },
+    "englishExportModal": {
+      "title": "Local Export proj_astra51_integration",
+      "aspectOptions": [
+        "16:9 Landscape",
+        "9:16 Shorts",
+        "1:1 Square",
+        "4:5 Portrait Feed",
+        "21:9 Cinematic",
+        "2.39:1 Anamorphic"
+      ],
+      "hasHangul": false
+    },
+    "koreanToggle": {
+      "stored": "ko",
+      "docLang": "ko",
+      "toggleText": "KO → English"
+    }
+  },
+  "findings": {
+    "appLanguageImplemented": true,
+    "aspectPopupLocalized": false,
+    "exportModalEnglish": true
+  }
+}

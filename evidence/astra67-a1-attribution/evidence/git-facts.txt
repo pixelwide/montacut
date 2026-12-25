@@ -1,0 +1,26 @@
+# git facts (captured 2026-12-26 KST)
+HEAD=7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27
+origin_main=7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27
+ls_remote:
+7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27	HEAD
+4f232251ff435a08ca1b9c615cff47a0bfba12f8	refs/heads/gpt/gate-selfcheck
+7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27	refs/heads/main
+652e8db75afc124910235be57d8e74fdcc2b85cd	refs/heads/perf/monta-import-speed
+cat_file_0d3a8e79:
+fatal: Not a valid object name 0d3a8e79
+fsck_unreachable_0d3a8e79:
+(none)
+component_imports_monta_project_canvas_resize_reframe=0
+component_imports_fit_or_recipe=0
+commits:
+2c93081 2026-12-24 20:05:02 +0900 feat(aspect): aspect ratio icon menu popup pure module (presets, preview frame, fit/fill, persistence, AI recipe)
+a7d5c71 2026-12-24 20:05:02 +0900 fix: address GPT review on Santa integration (fft cache key, peak dB, aspect base, licensing wording, module exports)
+36ad06b 2026-12-24 22:54:16 +0900 feat: connect aspect ratio popup to editor, persistence, export and add p65 batch contract
+146dcc2 2026-12-25 10:03:23 +0900 fix(p0-3): make multi-op recipes atomic, fix fade-out luma, close marker/FFT/aspect wiring
+3941047 2026-12-19 04:15:15 +0900 feat: integrate batch AP completed modules (3 modules)
+6fea33f 2026-12-19 02:39:34 +0900 feat: integrate batch AN completed modules (25 modules)
+b72d5d7 2026-12-25 04:51:28 +0900 fix(visualizer): sync alpha overlay trims; connect user markers, safe-area guide, crop aspect lock
+status:
+?? evidence/wedding-w5/run/
+?? evidence/wedding-w66/run/
+?? scripts/fix-waveform-import/waveform-evidence.json

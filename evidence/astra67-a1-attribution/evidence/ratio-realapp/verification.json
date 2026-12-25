@@ -1,0 +1,489 @@
+{
+  "generatedAt": "2026-12-25T20:54:27.543Z",
+  "scope": "Aspect Profile A1 real-app verification across all 6 popup presets",
+  "build": {
+    "gitCommit": "7aeff81f6d5ca5b7cbb23ab89b451e98a9e13b27",
+    "binarySha256": "d53a6a93cdc04a49b7b4d92e9b20f4512361a3e5520c31a4e771374f83263b8f",
+    "distIndexSha256": "2d0127cd5e6254f864fa464e48f9e2a6f45e9c7483fb91c638d13e8e5fc1c559",
+    "bundleOnly": true
+  },
+  "ratios": {
+    "16:9": {
+      "expected": {
+        "width": 320,
+        "height": 180
+      },
+      "popupItems": [
+        {
+          "id": "16:9",
+          "checked": "true",
+          "text": "▭ 16:9 가로"
+        },
+        {
+          "id": "9:16",
+          "checked": "false",
+          "text": "▯ 9:16 쇼츠"
+        },
+        {
+          "id": "1:1",
+          "checked": "false",
+          "text": "□ 1:1 정사각"
+        },
+        {
+          "id": "4:5",
+          "checked": "false",
+          "text": "▯ 4:5 세로 피드"
+        },
+        {
+          "id": "21:9",
+          "checked": "false",
+          "text": "▬ 21:9 시네마틱"
+        },
+        {
+          "id": "2.39:1",
+          "checked": "false",
+          "text": "▬ 2.39:1 아나모픽"
+        }
+      ],
+      "sequence": {
+        "aspect": "16:9",
+        "width": 320,
+        "height": 180
+      },
+      "ui": {
+        "activeSlot": "a",
+        "badge": "320×180 (16:9)",
+        "stageAspect": "16:9",
+        "stageWidth": "320",
+        "stageHeight": "180",
+        "imgNatural": {
+          "w": 320,
+          "h": 180,
+          "frameAspect": "16:9"
+        },
+        "triggerTitle": "화면 비율 · 16:9 (320×180)"
+      },
+      "previewDims": {
+        "width": 320,
+        "height": 180
+      },
+      "exportDefaults": {
+        "summary": "MP4 · 320×180 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "16:9",
+        "base": "320",
+        "fps": "24"
+      },
+      "rendered": null
+    },
+    "9:16": {
+      "expected": {
+        "width": 180,
+        "height": 320
+      },
+      "popupItems": [
+        {
+          "id": "16:9",
+          "checked": "true",
+          "text": "▭ 16:9 가로"
+        },
+        {
+          "id": "9:16",
+          "checked": "false",
+          "text": "▯ 9:16 쇼츠"
+        },
+        {
+          "id": "1:1",
+          "checked": "false",
+          "text": "□ 1:1 정사각"
+        },
+        {
+          "id": "4:5",
+          "checked": "false",
+          "text": "▯ 4:5 세로 피드"
+        },
+        {
+          "id": "21:9",
+          "checked": "false",
+          "text": "▬ 21:9 시네마틱"
+        },
+        {
+          "id": "2.39:1",
+          "checked": "false",
+          "text": "▬ 2.39:1 아나모픽"
+        }
+      ],
+      "sequence": {
+        "aspect": "9:16",
+        "width": 180,
+        "height": 320
+      },
+      "ui": {
+        "activeSlot": "b",
+        "badge": "180×320 (9:16)",
+        "stageAspect": "9:16",
+        "stageWidth": "180",
+        "stageHeight": "320",
+        "imgNatural": {
+          "w": 180,
+          "h": 320,
+          "frameAspect": "9:16"
+        },
+        "triggerTitle": "화면 비율 · 9:16 (180×320)"
+      },
+      "previewDims": {
+        "width": 180,
+        "height": 320
+      },
+      "exportDefaults": {
+        "summary": "MP4 · 180×320 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "9:16",
+        "base": "320",
+        "fps": "24"
+      },
+      "rendered": null
+    },
+    "1:1": {
+      "expected": {
+        "width": 320,
+        "height": 320
+      },
+      "popupItems": [
+        {
+          "id": "16:9",
+          "checked": "false",
+          "text": "▭ 16:9 가로"
+        },
+        {
+          "id": "9:16",
+          "checked": "true",
+          "text": "▯ 9:16 쇼츠"
+        },
+        {
+          "id": "1:1",
+          "checked": "false",
+          "text": "□ 1:1 정사각"
+        },
+        {
+          "id": "4:5",
+          "checked": "false",
+          "text": "▯ 4:5 세로 피드"
+        },
+        {
+          "id": "21:9",
+          "checked": "false",
+          "text": "▬ 21:9 시네마틱"
+        },
+        {
+          "id": "2.39:1",
+          "checked": "false",
+          "text": "▬ 2.39:1 아나모픽"
+        }
+      ],
+      "sequence": {
+        "aspect": "1:1",
+        "width": 320,
+        "height": 320
+      },
+      "ui": {
+        "activeSlot": "a",
+        "badge": "320×320 (1:1)",
+        "stageAspect": "1:1",
+        "stageWidth": "320",
+        "stageHeight": "320",
+        "imgNatural": {
+          "w": 320,
+          "h": 320,
+          "frameAspect": "1:1"
+        },
+        "triggerTitle": "화면 비율 · 1:1 (320×320)"
+      },
+      "previewDims": {
+        "width": 320,
+        "height": 320
+      },
+      "exportDefaults": {
+        "summary": "MP4 · 320×320 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "1:1",
+        "base": "320",
+        "fps": "24"
+      },
+      "rendered": {
+        "path": "/Users/gudossi/cb-work/monta-astra67-a1-attribution/evidence/ratio-realapp/run/main/out/renders/ratio-1-1/sw_bitexact_a.mp4",
+        "exists": true,
+        "size": 164292,
+        "sha256": "4b985182476c9182f37948f930e516088fa40d5d149128193c47d9e38b26354e",
+        "wallMs": 1971,
+        "summary": {
+          "width": 320,
+          "height": 320,
+          "fps": "24/1",
+          "nb_frames": "180",
+          "duration": "7.500000",
+          "video_codec": "h264",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2
+        },
+        "decode": {
+          "ok": true,
+          "status": 0
+        }
+      }
+    },
+    "4:5": {
+      "expected": {
+        "width": 256,
+        "height": 320
+      },
+      "popupItems": [
+        {
+          "id": "16:9",
+          "checked": "false",
+          "text": "▭ 16:9 가로"
+        },
+        {
+          "id": "9:16",
+          "checked": "false",
+          "text": "▯ 9:16 쇼츠"
+        },
+        {
+          "id": "1:1",
+          "checked": "true",
+          "text": "□ 1:1 정사각"
+        },
+        {
+          "id": "4:5",
+          "checked": "false",
+          "text": "▯ 4:5 세로 피드"
+        },
+        {
+          "id": "21:9",
+          "checked": "false",
+          "text": "▬ 21:9 시네마틱"
+        },
+        {
+          "id": "2.39:1",
+          "checked": "false",
+          "text": "▬ 2.39:1 아나모픽"
+        }
+      ],
+      "sequence": {
+        "aspect": "4:5",
+        "width": 256,
+        "height": 320
+      },
+      "ui": {
+        "activeSlot": "b",
+        "badge": "256×320 (4:5)",
+        "stageAspect": "4:5",
+        "stageWidth": "256",
+        "stageHeight": "320",
+        "imgNatural": {
+          "w": 256,
+          "h": 320,
+          "frameAspect": "4:5"
+        },
+        "triggerTitle": "화면 비율 · 4:5 (256×320)"
+      },
+      "previewDims": {
+        "width": 256,
+        "height": 320
+      },
+      "exportDefaults": {
+        "summary": "MP4 · 256×320 · 24fps · 8Mbps 예상 약 60.0MB/분",
+        "aspect": "4:5",
+        "base": "320",
+        "fps": "24"
+      },
+      "rendered": {
+        "path": "/Users/gudossi/cb-work/monta-astra67-a1-attribution/evidence/ratio-realapp/run/main/out/renders/ratio-4-5/sw_bitexact_a.mp4",
+        "exists": true,
+        "size": 163950,
+        "sha256": "1fff816f871ba73a06f9d709208466b739c91e50bd48b3582e96bb13e1db635c",
+        "wallMs": 1966,
+        "summary": {
+          "width": 256,
+          "height": 320,
+          "fps": "24/1",
+          "nb_frames": "180",
+          "duration": "7.500000",
+          "video_codec": "h264",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2
+        },
+        "decode": {
+          "ok": true,
+          "status": 0
+        }
+      }
+    },
+    "21:9": {
+      "expected": {
+        "width": 320,
+        "height": 138
+      },
+      "popupItems": [
+        {
+          "id": "16:9",
+          "checked": "false",
+          "text": "▭ 16:9 가로"
+        },
+        {
+          "id": "9:16",
+          "checked": "false",
+          "text": "▯ 9:16 쇼츠"
+        },
+        {
+          "id": "1:1",
+          "checked": "false",
+          "text": "□ 1:1 정사각"
+        },
+        {
+          "id": "4:5",
+          "checked": "true",
+          "text": "▯ 4:5 세로 피드"
+        },
+        {
+          "id": "21:9",
+          "checked": "false",
+          "text": "▬ 21:9 시네마틱"
+        },
+        {
+          "id": "2.39:1",
+          "checked": "false",
+          "text": "▬ 2.39:1 아나모픽"
+        }
+      ],
+      "sequence": {
+        "aspect": "21:9",
+        "width": 320,
+        "height": 138
+      },
+      "ui": {
+        "activeSlot": "a",
+        "badge": "320×138 (21:9)",
+        "stageAspect": "21:9",
+        "stageWidth": "320",
+        "stageHeight": "138",
+        "imgNatural": {
+          "w": 320,
+          "h": 138,
+          "frameAspect": "21:9"
+        },
+        "triggerTitle": "화면 비율 · 21:9 (320×138)"
+      },
+      "previewDims": {
+        "width": 320,
+        "height": 138
+      },
+      "exportDefaults": {
+        "summary": "MP4 · 320×138 · 24fps · 8Mbps 예상 약 60.0MB/분",
+        "aspect": "21:9",
+        "base": "320",
+        "fps": "24"
+      },
+      "rendered": null
+    },
+    "2.39:1": {
+      "expected": {
+        "width": 320,
+        "height": 134
+      },
+      "popupItems": [
+        {
+          "id": "16:9",
+          "checked": "false",
+          "text": "▭ 16:9 가로"
+        },
+        {
+          "id": "9:16",
+          "checked": "false",
+          "text": "▯ 9:16 쇼츠"
+        },
+        {
+          "id": "1:1",
+          "checked": "false",
+          "text": "□ 1:1 정사각"
+        },
+        {
+          "id": "4:5",
+          "checked": "false",
+          "text": "▯ 4:5 세로 피드"
+        },
+        {
+          "id": "21:9",
+          "checked": "true",
+          "text": "▬ 21:9 시네마틱"
+        },
+        {
+          "id": "2.39:1",
+          "checked": "false",
+          "text": "▬ 2.39:1 아나모픽"
+        }
+      ],
+      "sequence": {
+        "aspect": "2.39:1",
+        "width": 320,
+        "height": 134
+      },
+      "ui": {
+        "activeSlot": "b",
+        "badge": "320×134 (2.39:1)",
+        "stageAspect": "2.39:1",
+        "stageWidth": "320",
+        "stageHeight": "134",
+        "imgNatural": {
+          "w": 320,
+          "h": 134,
+          "frameAspect": "2.39:1"
+        },
+        "triggerTitle": "화면 비율 · 2.39:1 (320×134)"
+      },
+      "previewDims": {
+        "width": 320,
+        "height": 134
+      },
+      "exportDefaults": {
+        "summary": "MP4 · 320×134 · 24fps · 8Mbps 예상 약 60.0MB/분",
+        "aspect": "2.39:1",
+        "base": "320",
+        "fps": "24"
+      },
+      "rendered": null
+    }
+  },
+  "checks": {
+    "16:9_realapp": true,
+    "16:9_export": true,
+    "9:16_realapp": true,
+    "9:16_export": true,
+    "1:1_realapp": true,
+    "1:1_export": true,
+    "4:5_realapp": true,
+    "4:5_export": true,
+    "21:9_realapp": true,
+    "21:9_export": true,
+    "2.39:1_realapp": true,
+    "2.39:1_export": true,
+    "save45Snapshot": true,
+    "resume45": true
+  },
+  "errors": [],
+  "save": {
+    "snapshotPath": "/Users/gudossi/cb-work/monta-astra67-a1-attribution/evidence/ratio-realapp/run/main/store/generations/gen-000003/snapshot.json",
+    "snapshotSequence": {
+      "aspect_ratio": "4:5",
+      "width": 256,
+      "height": 320
+    }
+  },
+  "resume": {
+    "sequence": {
+      "aspect_ratio": "4:5",
+      "width": 256,
+      "height": 320
+    },
+    "rev": 6
+  }
+}
