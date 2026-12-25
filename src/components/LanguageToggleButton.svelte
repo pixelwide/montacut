@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Language } from '../lib/i18n';
+  import { LANGUAGE_LABELS, nextLanguage, type Language } from '../lib/i18n';
 
   interface Props {
     language: Language;
@@ -9,11 +9,20 @@
 
   let { language, onToggle, testId = 'language-toggle-btn' }: Props = $props();
 
-  const nextLabel = $derived(language === 'ko' ? 'English' : '한국어');
+  const next = $derived(nextLanguage(language));
+  const NEXT_LABELS: Record<Language, Record<Language, string>> = {
+    ko: { ko: '한국어', en: 'English', ja: '日本語' },
+    en: { ko: 'Korean', en: 'English', ja: 'Japanese' },
+    ja: { ko: '韓国語', en: 'English', ja: '日本語' },
+  };
+  const nextLabel = $derived(NEXT_LABELS[language][next] ?? LANGUAGE_LABELS[next]);
+  const code = $derived(language.toUpperCase());
   const ariaLabel = $derived(
     language === 'ko'
-      ? '언어: 한국어 · 클릭하여 English로 전환'
-      : 'Language: English · Click to switch to 한국어'
+      ? `언어: 한국어 · 클릭하여 ${nextLabel}로 전환`
+      : language === 'ja'
+        ? `言語: 日本語 · クリックで${nextLabel}に切替`
+        : `Language: English · Click to switch to ${nextLabel}`
   );
 </script>
 
@@ -22,11 +31,12 @@
   class="language-toggle"
   data-testid={testId}
   data-language={language}
+  data-next-language={next}
   aria-label={ariaLabel}
   title={ariaLabel}
   onclick={onToggle}
 >
-  <span class="code">{language === 'ko' ? 'KO' : 'EN'}</span>
+  <span class="code">{code}</span>
   <span class="sr-only"> → {nextLabel}</span>
 </button>
 

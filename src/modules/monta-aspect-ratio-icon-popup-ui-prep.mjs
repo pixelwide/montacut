@@ -26,12 +26,12 @@ const evenRound = (n) => Math.round(n / 2) * 2;
 
 /** 아이콘 메뉴 팝업 목록(UI 순서 고정). ratio = width / height (픽셀 기준). */
 export const ASPECT_PRESETS = Object.freeze([
-  Object.freeze({ id: '16:9', ratio: 16 / 9, base: 1920, glyph: '▭', kind: 'landscape', labelKo: '16:9 가로', labelEn: '16:9 Landscape', shortKo: '가로', shortEn: 'Wide' }),
-  Object.freeze({ id: '9:16', ratio: 9 / 16, base: 1920, glyph: '▯', kind: 'shorts', labelKo: '9:16 쇼츠', labelEn: '9:16 Shorts', shortKo: '쇼츠', shortEn: 'Shorts' }),
-  Object.freeze({ id: '1:1', ratio: 1, base: 1080, glyph: '□', kind: 'square', labelKo: '1:1 정사각', labelEn: '1:1 Square', shortKo: '정사각', shortEn: 'Square' }),
-  Object.freeze({ id: '4:5', ratio: 4 / 5, base: 1920, glyph: '▯', kind: 'portrait', labelKo: '4:5 세로 피드', labelEn: '4:5 Portrait Feed', shortKo: '피드', shortEn: 'Feed' }),
-  Object.freeze({ id: '21:9', ratio: 21 / 9, base: 2520, glyph: '▬', kind: 'cinema', labelKo: '21:9 시네마틱', labelEn: '21:9 Cinematic', shortKo: '시네마', shortEn: 'Cinema' }),
-  Object.freeze({ id: '2.39:1', ratio: 2.39, base: 2390, glyph: '▬', kind: 'cinema', labelKo: '2.39:1 아나모픽', labelEn: '2.39:1 Anamorphic', shortKo: '아나모픽', shortEn: 'Anamorphic' }),
+  Object.freeze({ id: '16:9', ratio: 16 / 9, base: 1920, glyph: '▭', kind: 'landscape', labelKo: '16:9 가로', labelEn: '16:9 Landscape', labelJa: '16:9 横', shortKo: '가로', shortEn: 'Wide', shortJa: '横' }),
+  Object.freeze({ id: '9:16', ratio: 9 / 16, base: 1920, glyph: '▯', kind: 'shorts', labelKo: '9:16 쇼츠', labelEn: '9:16 Shorts', labelJa: '9:16 ショート', shortKo: '쇼츠', shortEn: 'Shorts', shortJa: 'ショート' }),
+  Object.freeze({ id: '1:1', ratio: 1, base: 1080, glyph: '□', kind: 'square', labelKo: '1:1 정사각', labelEn: '1:1 Square', labelJa: '1:1 正方形', shortKo: '정사각', shortEn: 'Square', shortJa: '正方形' }),
+  Object.freeze({ id: '4:5', ratio: 4 / 5, base: 1920, glyph: '▯', kind: 'portrait', labelKo: '4:5 세로 피드', labelEn: '4:5 Portrait Feed', labelJa: '4:5 縦フィード', shortKo: '피드', shortEn: 'Feed', shortJa: 'フィード' }),
+  Object.freeze({ id: '21:9', ratio: 21 / 9, base: 2520, glyph: '▬', kind: 'cinema', labelKo: '21:9 시네마틱', labelEn: '21:9 Cinematic', labelJa: '21:9 シネマ', shortKo: '시네마', shortEn: 'Cinema', shortJa: 'シネマ' }),
+  Object.freeze({ id: '2.39:1', ratio: 2.39, base: 2390, glyph: '▬', kind: 'cinema', labelKo: '2.39:1 아나모픽', labelEn: '2.39:1 Anamorphic', labelJa: '2.39:1 アナモルフィック', shortKo: '아나모픽', shortEn: 'Anamorphic', shortJa: 'アナモルフィック' }),
 ]);
 const BY_ID = new Map(ASPECT_PRESETS.map((p) => [p.id, p]));
 /** 별칭: 21:9 == 2.33:1, 2.39:1 == 239:100 등 자주 쓰는 표기. */
@@ -214,11 +214,12 @@ export function buildAspectPopupModel(state, { language = 'ko',
   viewportW = 0, viewportH = 0, clipIds = null } = {}) {
   const cur = normalizeAspectState(state);
   const en = language === 'en';
+  const ja = language === 'ja';
   const frame = previewFrameFor(cur.aspect, { width: cur.width, height: cur.height }, { viewportW, viewportH });
   const items = ASPECT_PRESETS.map((p) => Object.freeze({
     id: p.id, glyph: p.glyph, kind: p.kind, ratio: p.ratio,
-    label: en ? p.labelEn : p.labelKo,
-    short: en ? p.shortEn : p.shortKo,
+    label: ja ? p.labelJa : en ? p.labelEn : p.labelKo,
+    short: ja ? p.shortJa : en ? p.shortEn : p.shortKo,
     selected: p.id === cur.aspect,
     ariaPressed: p.id === cur.aspect,
     testId: `aspect-popup-item-${p.id.replace(/[^0-9a-z]/gi, '-')}`,
@@ -228,8 +229,8 @@ export function buildAspectPopupModel(state, { language = 'ko',
   }));
   return Object.freeze({
     open: true,
-    title: en ? 'Aspect ratio' : '화면 비율',
-    subtitle: en ? `Preview ${cur.width}×${cur.height}` : `미리보기 ${cur.width}×${cur.height}`,
+    title: ja ? '画面比率' : en ? 'Aspect ratio' : '화면 비율',
+    subtitle: ja ? `プレビュー ${cur.width}×${cur.height}` : en ? `Preview ${cur.width}×${cur.height}` : `미리보기 ${cur.width}×${cur.height}`,
     items: Object.freeze(items),
     selectedId: cur.aspect,
     mode: cur.mode,

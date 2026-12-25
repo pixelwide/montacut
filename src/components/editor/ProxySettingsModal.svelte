@@ -22,9 +22,11 @@
   } from '../../modules/monta-auto-proxy-settings.mjs';
   import { deriveProxyAssetDisplay, summarizeProxyIconStatus } from '../../modules/proxy-status-icon-ui.mjs';
   import EditorIcon from './EditorIcon.svelte';
+  import type { Language } from '../../lib/i18n';
 
-  interface Props { open: boolean; onClose: () => void; }
-  let { open, onClose }: Props = $props();
+  interface Props { open: boolean; language?: Language; onClose: () => void; }
+  let { open, language = 'ko', onClose }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
 
   let status = $state<ProxyStatusResp | null>(null);
   let settings = $state<ProxySettingsDto>({ ...DEFAULT_PROXY_SETTINGS });
@@ -33,9 +35,9 @@
   let error = $state('');
   let pollTimer: ReturnType<typeof setInterval> | null = null;
 
-  const summary = $derived(summarizeProxyStatus(status));
-  const proxyIcon = $derived(summarizeProxyIconStatus(status));
-  const assetProxyDisplay = (asset: any) => deriveProxyAssetDisplay(asset);
+  const summary = $derived(summarizeProxyStatus(status, language));
+  const proxyIcon = $derived(summarizeProxyIconStatus(status, { language }));
+  const assetProxyDisplay = (asset: any) => deriveProxyAssetDisplay(asset, { language });
 
   function syncSettingsFromStatus(next: ProxyStatusResp | null) {
     if (!next?.settings) return;
@@ -48,7 +50,7 @@
       status = next;
       syncSettingsFromStatus(next);
     } catch (err) {
-      error = err instanceof Error ? err.message : '프록시 상태를 불러오지 못했습니다.';
+      error = err instanceof Error ? err.message : tr('프록시 상태를 불러오지 못했습니다.', 'Could not load proxy status.', 'プロキシ状態を読み込めませんでした。');
     }
   }
 
@@ -92,9 +94,9 @@
       const next = await saveProxySettings(normalized);
       status = next;
       localStorage.setItem(STORAGE_KEY, serializeProxySettings(normalized));
-      note = '저장됨 · 설정은 이 기기와 캐시에 유지됩니다.';
+      note = tr('저장됨 · 설정은 이 기기와 캐시에 유지됩니다.', 'Saved · settings are kept on this device and cache.', '保存済み · 設定はこの端末とキャッシュに保持されます。');
     } catch (err) {
-      error = err instanceof Error ? err.message : '프록시 설정 저장 실패';
+      error = err instanceof Error ? err.message : tr('프록시 설정 저장 실패', 'Failed to save proxy settings', 'プロキシ設定の保存に失敗');
     } finally {
       busy = false;
     }
@@ -106,9 +108,9 @@
     note = '';
     try {
       status = await generateProxies();
-      note = '프록시 생성을 시작했습니다. 편집은 계속 가능합니다.';
+      note = tr('프록시 생성을 시작했습니다. 편집은 계속 가능합니다.', 'Proxy generation started. You can keep editing.', 'プロキシ生成を開始しました。編集は続けられます。');
     } catch (err) {
-      error = err instanceof Error ? err.message : '프록시 생성 시작 실패';
+      error = err instanceof Error ? err.message : tr('프록시 생성 시작 실패', 'Failed to start proxy generation', 'プロキシ生成の開始に失敗');
     } finally {
       busy = false;
     }
@@ -120,9 +122,9 @@
     note = '';
     try {
       status = await cleanupProxyCache(all);
-      note = all ? '프록시 캐시를 모두 비웠습니다.' : '캐시 상한에 맞춰 오래된 프록시를 정리했습니다.';
+      note = all ? tr('프록시 캐시를 모두 비웠습니다.', 'Cleared the entire proxy cache.', 'プロキシキャッシュをすべて消去しました。') : tr('캐시 상한에 맞춰 오래된 프록시를 정리했습니다.', 'Removed old proxies to fit the cache limit.', 'キャッシュ上限に合わせて古いプロキシを整理しました。');
     } catch (err) {
-      error = err instanceof Error ? err.message : '프록시 캐시 정리 실패';
+      error = err instanceof Error ? err.message : tr('프록시 캐시 정리 실패', 'Failed to clean the proxy cache', 'プロキシキャッシュの整理に失敗');
     } finally {
       busy = false;
     }
@@ -134,12 +136,12 @@
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="proxy-title"
       use:modalA11y={{ onEscape: onClose }} data-testid="proxy-settings-modal">
       <header>
-        <h3 id="proxy-title">자동 프록시 설정</h3>
+        <h3 id="proxy-title">{tr('자동 프록시 설정', 'Auto proxy settings', '自動プロキシ設定')}</h3>
         <button
           type="button"
           class="icon-only"
-          aria-label="프록시 설정 닫기"
-          title="닫기 (Esc)"
+          aria-label={tr('프록시 설정 닫기', 'Close proxy settings', 'プロキシ設定を閉じる')}
+          title={tr('닫기 (Esc)', 'Close (Esc)', '閉じる (Esc)')}
           onclick={onClose}
         >
           <EditorIcon name="clear" size={15} />
@@ -160,47 +162,47 @@
           </span>
           {summary.headline}
         </strong>
-        <div class="progress-track" aria-label="프록시 준비 진행률">
+        <div class="progress-track" aria-label={tr('프록시 준비 진행률', 'Proxy preparation progress', 'プロキシ準備の進捗')}>
           <div class="progress-fill" style="width:{summary.percent}%"></div>
         </div>
         <span class="muted">
-          캐시 {summary.cacheUsedLabel} · {status?.resolved_cache_root ?? '—'}
-          {#if summary.throttled} · 재생 중 완만 생성{/if}
+          {tr('캐시', 'Cache', 'キャッシュ')} {summary.cacheUsedLabel} · {status?.resolved_cache_root ?? '—'}
+          {#if summary.throttled} · {tr('재생 중 완만 생성', 'gentle generation during playback', '再生中は緩やかに生成')}{/if}
         </span>
       </div>
 
       <label class="row">
         <input type="checkbox" bind:checked={settings.auto_generate} data-testid="proxy-auto-generate" />
-        자동 프록시 생성 (프록시 없는 클립은 원본으로 바로 편집 시작)
+        {tr('자동 프록시 생성 (프록시 없는 클립은 원본으로 바로 편집 시작)', 'Auto-generate proxies (clips without proxies start editing from the original immediately)', 'プロキシ自動生成（プロキシ未作成のクリップは元データで直ちに編集開始）')}
       </label>
 
       <div class="grid">
-        <label>프록시 해상도
+        <label>{tr('프록시 해상도', 'Proxy resolution', 'プロキシ解像度')}
           <select bind:value={settings.resolution} data-testid="proxy-resolution">
             {#each PROXY_RESOLUTIONS as option (option.id)}
-              <option value={option.id}>{option.label} · {option.description}</option>
+              <option value={option.id}>{language === 'ja' ? option.labelJa : language === 'en' ? option.labelEn : option.label} · {language === 'ja' ? option.descriptionJa : language === 'en' ? option.descriptionEn : option.description}</option>
             {/each}
           </select>
         </label>
-        <label>생성 시점
+        <label>{tr('생성 시점', 'Generation timing', '生成タイミング')}
           <select bind:value={settings.generate_timing} data-testid="proxy-generate-timing">
             {#each PROXY_TIMINGS as option (option.id)}
-              <option value={option.id}>{option.label} · {option.description}</option>
+              <option value={option.id}>{language === 'ja' ? option.labelJa : language === 'en' ? option.labelEn : option.label} · {language === 'ja' ? option.descriptionJa : language === 'en' ? option.descriptionEn : option.description}</option>
             {/each}
           </select>
         </label>
       </div>
 
-      <label>캐시 위치 (비우면 프로젝트 캐시 폴더)
-        <input type="text" bind:value={settings.cache_dir} placeholder="예: ~/Library/Caches/MontaCut/proxy"
+      <label>{tr('캐시 위치 (비우면 프로젝트 캐시 폴더)', 'Cache location (empty uses project cache folder)', 'キャッシュ位置（空欄ならプロジェクトキャッシュフォルダ）')}
+        <input type="text" bind:value={settings.cache_dir} placeholder={tr('예: ~/Library/Caches/MontaCut/proxy', 'e.g. ~/Library/Caches/MontaCut/proxy', '例: ~/Library/Caches/MontaCut/proxy')}
           data-testid="proxy-cache-dir" />
       </label>
-      <label>캐시 용량 상한 (MB)
+      <label>{tr('캐시 용량 상한 (MB)', 'Cache size limit (MB)', 'キャッシュ容量上限 (MB)')}
         <input type="number" min="64" step="64" bind:value={settings.cache_limit_mb}
           data-testid="proxy-cache-limit" />
       </label>
 
-      <p class="note">편집·미리보기는 준비된 프록시를 자동 사용하고, MP4 출력은 항상 원본을 사용합니다. 생성 중에도 편집은 원본으로 계속됩니다.</p>
+      <p class="note">{tr('편집·미리보기는 준비된 프록시를 자동 사용하고, MP4 출력은 항상 원본을 사용합니다. 생성 중에도 편집은 원본으로 계속됩니다.', 'Editing and preview automatically use ready proxies, while MP4 export always uses originals. Editing continues from originals while proxies generate.', '編集・プレビューは準備済みプロキシを自動使用し、MP4 書き出しは常に元データを使用します。生成中も元データで編集を続けられます。')}</p>
 
       {#if status?.assets?.length}
         <div class="asset-status-list" data-testid="proxy-asset-list">
@@ -216,7 +218,7 @@
                 role="img"
               >
                 <EditorIcon name={display.icon} size={15} />
-                <span class="asset-status-label">{statusLabel(asset.status)}</span>
+                <span class="asset-status-label">{statusLabel(asset.status, language)}</span>
               </span>
               <span class="muted">
                 {#if asset.status === 'generating'}
@@ -238,17 +240,17 @@
       {#if note}<p class="saved">{note}</p>{/if}
 
       <div class="actions">
-        <button type="button" class="primary" onclick={save} disabled={busy} title="프록시 설정 저장" data-testid="proxy-save-btn">
-          <EditorIcon name="save" size={14} /> 저장
+        <button type="button" class="primary" onclick={save} disabled={busy} title={tr('프록시 설정 저장', 'Save proxy settings', 'プロキシ設定を保存')} data-testid="proxy-save-btn">
+          <EditorIcon name="save" size={14} /> {tr('저장', 'Save', '保存')}
         </button>
-        <button type="button" onclick={generateNow} disabled={busy} title="지금 프록시 생성" data-testid="proxy-generate-btn">
-          <EditorIcon name="proxy-generating" size={14} /> 지금 생성
+        <button type="button" onclick={generateNow} disabled={busy} title={tr('지금 프록시 생성', 'Generate proxies now', '今すぐプロキシ生成')} data-testid="proxy-generate-btn">
+          <EditorIcon name="proxy-generating" size={14} /> {tr('지금 생성', 'Generate now', '今すぐ生成')}
         </button>
-        <button type="button" onclick={() => cleanup(false)} disabled={busy} title="캐시 상한에 맞춰 오래된 프록시 정리" data-testid="proxy-cleanup-btn">
-          <EditorIcon name="storage" size={14} /> 캐시 정리
+        <button type="button" onclick={() => cleanup(false)} disabled={busy} title={tr('캐시 상한에 맞춰 오래된 프록시 정리', 'Remove old proxies to fit the cache limit', 'キャッシュ上限に合わせて古いプロキシを整理')} data-testid="proxy-cleanup-btn">
+          <EditorIcon name="storage" size={14} /> {tr('캐시 정리', 'Clean cache', 'キャッシュ整理')}
         </button>
-        <button type="button" onclick={() => cleanup(true)} disabled={busy} title="프록시 캐시 전체 삭제" data-testid="proxy-clear-btn">
-          <EditorIcon name="trash" size={14} /> 전체 삭제
+        <button type="button" onclick={() => cleanup(true)} disabled={busy} title={tr('프록시 캐시 전체 삭제', 'Delete the entire proxy cache', 'プロキシキャッシュをすべて削除')} data-testid="proxy-clear-btn">
+          <EditorIcon name="trash" size={14} /> {tr('전체 삭제', 'Delete all', 'すべて削除')}
         </button>
       </div>
     </div>
@@ -257,17 +259,18 @@
 
 <style>
   .backdrop { position: fixed; inset: 0; background: rgba(6,9,15,.76); display: grid; place-items: center; z-index: 75; }
-  .modal { width: min(620px, 94vw); max-height: 90vh; overflow: auto; background: #141925; border: 1px solid #3b4c6b; border-radius: 10px; padding: 16px; color: #e2e8f0; display: grid; gap: 10px; font-size: 12px; }
+  .modal { width: min(620px, 94vw); max-height: 90vh; overflow-y: auto; overflow-x: hidden; background: #141925; border: 1px solid #3b4c6b; border-radius: 10px; padding: 16px; color: #e2e8f0; display: grid; gap: 10px; font-size: 12px; }
   header { display: flex; justify-content: space-between; align-items: center; }
   h3 { margin: 0; font-size: 15px; }
   label { display: grid; gap: 4px; color: #94a3b8; }
   label.row { display: flex; align-items: center; gap: 6px; color: #e2e8f0; }
-  input[type='text'], input[type='number'], select { background: #090d14; color: #e2e8f0; border: 1px solid #2f3d56; border-radius: 4px; padding: 5px 7px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  input[type='text'], input[type='number'], select { background: #090d14; color: #e2e8f0; border: 1px solid #2f3d56; border-radius: 4px; padding: 5px 7px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .grid > label { min-width: 0; }
   .status-card { display: grid; gap: 6px; padding: 10px; background: #0d121b; border: 1px solid #2b364a; border-radius: 8px; }
   .progress-track { height: 8px; background: #1e293b; border-radius: 999px; overflow: hidden; }
   .progress-fill { height: 100%; background: linear-gradient(90deg, #f2a33c, #57c98a); transition: width .25s ease; }
-  .muted { color: #94a3b8; font-size: 11px; }
+  .muted { color: #94a3b8; font-size: 11px; overflow-wrap: anywhere; }
   .note { color: #94a3b8; margin: 0; line-height: 1.5; }
   .saved { color: var(--mc-ok, #57c98a); margin: 0; }
   .error { color: #f87171; margin: 0; }

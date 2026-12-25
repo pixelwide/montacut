@@ -72,7 +72,7 @@ test('I-02: topbar status strings drop debug fields and duplicate rev/project te
   assert.ok(shell.includes("statusBanner = '저장 완료';"));
   assert.ok(!shell.includes('core=${resp.engine_core_ms'));
   assert.ok(!shell.includes('로드 완료 · ${data.project.project_id}'));
-  assert.match(shell, /title="프로젝트 개정">rev \{boot\.project\.current_rev\}<\/span>/);
+  assert.match(shell, /title=\{tr\('프로젝트 개정'[^}]*\)\}>rev \{boot\.project\.current_rev\}<\/span>/);
   assert.ok(!shell.includes('audit_seq}'));
 });
 

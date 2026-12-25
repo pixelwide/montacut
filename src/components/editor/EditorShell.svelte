@@ -179,7 +179,7 @@
   import ViewerPanel from './ViewerPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
   import LanguageToggleButton from '../LanguageToggleButton.svelte';
-  import type { Language } from '../../lib/i18n';
+  import { nextLanguage, type Language } from '../../lib/i18n';
   import {
     createWorkflowState,
     normalizeWorkflowState,
@@ -207,6 +207,28 @@
   }
 
   let { onOpenReference, language, onLanguageChange }: Props = $props();
+
+  function tr(ko: string, en: string, ja: string): string {
+    return language === 'ja' ? ja : language === 'en' ? en : ko;
+  }
+
+  const STATUS_KEYS: ReadonlyArray<readonly [string, string, string]> = [
+    ['로드 완료', 'Loaded', '読み込み完了'],
+    ['로드 완료 · 미리보기 불러오는 중…', 'Loaded · loading preview…', '読み込み完了 · プレビュー読込中…'],
+    ['로드 완료 · 미리보기 준비됨', 'Loaded · preview ready', '読み込み完了 · プレビュー準備完了'],
+    ['로드 완료 · 빈 프레임 (클립 없음)', 'Loaded · empty frame (no clips)', '読み込み完了 · 空フレーム（クリップなし）'],
+    ['저장 완료', 'Saved', '保存完了'],
+    ['커밋 완료', 'Committed', 'コミット完了'],
+    ['실행 취소', 'Undo', '元に戻す'],
+    ['다시 실행', 'Redo', 'やり直す'],
+  ];
+  $effect(() => {
+    const current = language;
+    const match = STATUS_KEYS.find((row) => row.includes(statusBanner));
+    if (!match) return;
+    const next = current === 'ja' ? match[2] : current === 'en' ? match[1] : match[0];
+    if (next !== statusBanner) statusBanner = next;
+  });
 
   let boot = $state<BootstrapResp | null>(null);
   let bootLoading = $state(true);
@@ -375,7 +397,7 @@
     URL.revokeObjectURL(url);
     statusBanner = `handoff.json 내보내기 · 통과 ${manifest.approvedSlotIds.length} · 해치 ${manifest.hatchSlotIds.length}`;
   }
-  let statusBanner = $state<string>('데스크톱 호스트 연결 중...');
+  let statusBanner = $state<string>(tr('데스크톱 호스트 연결 중...', 'Connecting to desktop host...', 'デスクトップホストに接続中...'));
   let scrubEpoch = $state(0);
 
   let playheadFrame = $state(0);
@@ -1095,7 +1117,7 @@
     return reviewState.draft_selections[brId] ?? [];
   });
   const activeSelQuery = $derived(buildPreviewSelQueryParam(activeReviewSelectionIds));
-  const proxyTriggerDisplay = $derived(summarizeProxyIconStatus(proxyStatus));
+  const proxyTriggerDisplay = $derived(summarizeProxyIconStatus(proxyStatus, { language }));
   const proxyStatusMap = $derived<Record<string, { status: string; progress: number }>>(
     Object.fromEntries((proxyStatus?.assets ?? []).map((a) => [a.asset_id, { status: a.status, progress: a.progress }]))
   );
@@ -1169,7 +1191,8 @@
       keymapOverrides = parsedKm.overrides;
     }
     loadError = null;
-    statusBanner = '로드 완료';
+    if (language === 'ko') statusBanner = '로드 완료';
+    else statusBanner = tr('로드 완료', 'Loaded', '読み込み完了');
     void presentAt(playheadFrame);
     if (data.view_state.preview_branch_id && data.review_state) {
       const sel = data.review_state.draft_selections[data.view_state.preview_branch_id] ?? [];
@@ -1445,7 +1468,7 @@
       loadedBoot = data;
     } catch (err) {
       loadError = err instanceof Error ? err.message : '데스크톱 호스트(/api/bootstrap)에 연결할 수 없습니다.';
-      statusBanner = '호스트 미연결 (/reference 에서 U01 셸 열기 가능)';
+      statusBanner = tr('호스트 미연결 (/reference 에서 U01 셸 열기 가능)', 'Host disconnected (U01 shell is available at /reference)', 'ホスト未接続（/reference で U01 シェルを開けます）');
     } finally {
       bootLoading = false;
     }
@@ -1563,32 +1586,34 @@
   }
 
   function handlePreviewStatus(state: 'loading' | 'ready' | 'error', detail?: string) {
+    const loaded = tr('로드 완료', 'Loaded', '読み込み完了');
+    const previewLoading = tr('로드 완료 · 미리보기 불러오는 중…', 'Loaded · loading preview…', '読み込み完了 · プレビュー読込中…');
+    const previewReady = tr('로드 완료 · 미리보기 준비됨', 'Loaded · preview ready', '読み込み完了 · プレビュー準備完了');
+    const previewGap = tr('로드 완료 · 빈 프레임 (클립 없음)', 'Loaded · empty frame (no clips)', '読み込み完了 · 空フレーム（クリップなし）');
+    const previewPrefix = tr('미리보기 ', 'Preview ', 'プレビュー ');
+    const previewRetry = tr('미리보기 다시 불러오는 중…', 'Preview reloading…', 'プレビュー再読込中…');
     if (state === 'error') {
-      statusBanner = detail ? `미리보기 로드 실패: ${detail}` : '미리보기 로드 실패';
+      statusBanner = detail ? `${tr('미리보기 로드 실패', 'Preview load failed', 'プレビュー読込失敗')}: ${detail}` : tr('미리보기 로드 실패', 'Preview load failed', 'プレビュー読込失敗');
       return;
     }
     if (state === 'ready') {
       if (
-        statusBanner === '로드 완료' ||
-        statusBanner === '로드 완료 · 미리보기 불러오는 중…' ||
-        statusBanner === '로드 완료 · 미리보기 준비됨' ||
-        statusBanner === '로드 완료 · 빈 프레임 (클립 없음)' ||
-        statusBanner.startsWith('미리보기 ')
+        statusBanner === loaded ||
+        statusBanner === previewLoading ||
+        statusBanner === previewReady ||
+        statusBanner === previewGap ||
+        statusBanner.startsWith(previewPrefix)
       ) {
-        statusBanner = detail === 'gap'
-          ? '로드 완료 · 빈 프레임 (클립 없음)'
-          : '로드 완료 · 미리보기 준비됨';
+        statusBanner = detail === 'gap' ? previewGap : previewReady;
       }
       return;
     }
     if (
-      statusBanner === '로드 완료' ||
-      statusBanner === '로드 완료 · 미리보기 준비됨' ||
-      statusBanner.startsWith('미리보기 ')
+      statusBanner === loaded ||
+      statusBanner === previewReady ||
+      statusBanner.startsWith(previewPrefix)
     ) {
-      statusBanner = statusBanner.startsWith('미리보기 ')
-        ? '미리보기 다시 불러오는 중…'
-        : '로드 완료 · 미리보기 불러오는 중…';
+      statusBanner = statusBanner.startsWith(previewPrefix) ? previewRetry : previewLoading;
     }
   }
 
@@ -1666,7 +1691,8 @@
       return;
     }
     if (resp.outcome.Committed) {
-      statusBanner = '커밋 완료';
+      if (language === 'ko') statusBanner = '커밋 완료';
+      else statusBanner = tr('커밋 완료', 'Committed', 'コミット完了');
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     }
@@ -1777,7 +1803,7 @@
       completeMultiMouseEffect(handle, performance.now() - t0);
     } catch (err) {
       completeMultiMouseEffect(handle, performance.now() - t0);
-      statusBanner = err instanceof Error ? err.message : '명령 실행 실패';
+      statusBanner = err instanceof Error ? err.message : tr('명령 실행 실패', 'Command failed', 'コマンド実行失敗');
     }
   }
 
@@ -1795,7 +1821,7 @@
       completeMultiMouseEffect(handle, performance.now() - t0);
     } catch (err) {
       completeMultiMouseEffect(handle, performance.now() - t0);
-      statusBanner = err instanceof Error ? err.message : '키보드 명령 실패';
+      statusBanner = err instanceof Error ? err.message : tr('키보드 명령 실패', 'Keyboard command failed', 'キーボードコマンド失敗');
     }
   }
 
@@ -1813,7 +1839,7 @@
       completeMultiMouseEffect(handle, performance.now() - t0);
     } catch (err) {
       completeMultiMouseEffect(handle, performance.now() - t0);
-      statusBanner = err instanceof Error ? err.message : '포인터 명령 실패';
+      statusBanner = err instanceof Error ? err.message : tr('포인터 명령 실패', 'Pointer command failed', 'ポインターコマンド失敗');
     }
   }
 
@@ -1907,7 +1933,8 @@
       pre_render_gate: resp.pre_render_gate,
     };
     if (resp.changed) {
-      statusBanner = '실행 취소';
+      if (language === 'ko') statusBanner = '실행 취소';
+      else statusBanner = tr('실행 취소', 'Undo', '元に戻す');
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     }
@@ -1927,7 +1954,8 @@
       pre_render_gate: resp.pre_render_gate,
     };
     if (resp.changed) {
-      statusBanner = '다시 실행';
+      if (language === 'ko') statusBanner = '다시 실행';
+      else statusBanner = tr('다시 실행', 'Redo', 'やり直す');
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     }
@@ -2123,7 +2151,8 @@
     try {
       const res = await saveProjectSnapshot();
       boot = { ...boot, dirty: res.dirty };
-      statusBanner = '저장 완료';
+      if (language === 'ko') statusBanner = '저장 완료';
+      else statusBanner = tr('저장 완료', 'Saved', '保存完了');
     } catch (err) {
       statusBanner = `저장 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'} (미저장 변경 유지)`;
       if (rethrow) throw err;
@@ -2948,9 +2977,9 @@
     const doc = createCustomKeymapDoc(preset, overrides);
     try {
       await saveKeymapDoc(doc);
-      statusBanner = `키맵 저장 완료 (${PRESET_LABELS[preset]} · 충돌 0)`;
+      statusBanner = tr(`키맵 저장 완료 (${PRESET_LABELS[preset]} · 충돌 0)`, `Keymap saved (${PRESET_LABELS[preset]} · 0 conflicts)`, `キーマップ保存完了 (${PRESET_LABELS[preset]} · 競合 0)`);
     } catch {
-      statusBanner = `메모리 키맵 전환됨 (${PRESET_LABELS[preset]})`;
+      statusBanner = tr(`메모리 키맵 전환됨 (${PRESET_LABELS[preset]})`, `In-memory keymap switched (${PRESET_LABELS[preset]})`, `メモリ上のキーマップを切替 (${PRESET_LABELS[preset]})`);
     }
   }
 </script>
@@ -2968,8 +2997,8 @@
             class="tbtn icon-only"
             aria-haspopup="menu"
             aria-expanded={fileMenuOpen}
-            aria-label="파일 메뉴"
-            title={`파일 메뉴 (열기 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · 저장 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`}
+            aria-label={tr('파일 메뉴', 'File menu', 'ファイルメニュー')}
+            title={tr(`파일 메뉴 (열기 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · 저장 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `File menu (Open ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · Save ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `ファイルメニュー (開く ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · 保存 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`)}
             data-testid="file-menu-btn"
             onclick={() => (fileMenuOpen = !fileMenuOpen)}
           >
@@ -2981,14 +3010,14 @@
                 type="button"
                 role="menuitem"
                 data-testid="file-menu-open"
-                title={`열기 · 재개 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`}
+                title={tr(`열기 · 재개 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`, `Open · Resume (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`, `開く · 再開 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`)}
                 onclick={() => {
                   fileMenuOpen = false;
                   projectOpenDialogOpen = true;
                 }}
               >
                 <EditorIcon name="folder-open" size={14} />
-                <span>열기 · 재개…</span>
+                <span>{tr('열기 · 재개…', 'Open · Resume…', '開く · 再開…')}</span>
                 <span class="menu-shortcut">{hostOs === 'macos' ? '⌘O' : 'Ctrl+O'}</span>
               </button>
               <button
@@ -2996,28 +3025,28 @@
                 role="menuitem"
                 data-testid="file-menu-save"
                 disabled={saveBusy}
-                title={`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`}
+                title={tr(`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `Save (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `保存 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`)}
                 onclick={() => {
                   fileMenuOpen = false;
                   void handleSave();
                 }}
               >
                 <EditorIcon name="save" size={14} />
-                <span>저장</span>
+                <span>{tr('저장', 'Save', '保存')}</span>
                 <span class="menu-shortcut">{hostOs === 'macos' ? '⌘S' : 'Ctrl+S'}</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="file-menu-resume"
-                title="저장소에서 최근 프로젝트 재개"
+                title={tr('저장소에서 최근 프로젝트 재개', 'Resume the latest project from storage', 'ストレージから最新プロジェクトを再開')}
                 onclick={() => {
                   fileMenuOpen = false;
                   projectOpenDialogOpen = true;
                 }}
               >
                 <EditorIcon name="history" size={14} />
-                <span>저장소에서 재개…</span>
+                <span>{tr('저장소에서 재개…', 'Resume from storage…', 'ストレージから再開…')}</span>
               </button>
             </div>
           {/if}
@@ -3025,9 +3054,9 @@
         <span class="project-name" data-testid="project-name" title={boot.project.project_id}>
           {summarizeProject(boot).name}
         </span>
-        <span class="pill" title="프로젝트 개정">rev {boot.project.current_rev}</span>
-        <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}>
-          {boot.dirty ? '미저장' : '저장됨'}
+        <span class="pill" title={tr('프로젝트 개정', 'Project revision', 'プロジェクト改訂')}>rev {boot.project.current_rev}</span>
+        <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? tr('미저장 변경 있음', 'Unsaved changes', '未保存の変更あり') : tr('저장 동기화됨', 'Saved and synced', '保存同期済み')}>
+          {boot.dirty ? tr('미저장', 'Unsaved', '未保存') : tr('저장됨', 'Saved', '保存済み')}
         </span>
         {#if weddingActive && weddingGate.blocked}
           <button
@@ -3036,28 +3065,28 @@
             data-testid="wedding-header-gate-blocked"
             title={weddingGate.reasons.join(' · ')}
             onclick={() => void handleWorkflowStage('deliver')}
-          >출력 차단 · {weddingGate.reasons.length}건</button>
+          >{tr(`출력 차단 · ${weddingGate.reasons.length}건`, `Export blocked · ${weddingGate.reasons.length}`, `書き出しブロック · ${weddingGate.reasons.length}件`)}</button>
         {:else if weddingActive}
-          <span class="pill ok" data-testid="wedding-header-gate-ready" title="W4 출력 준비 완료">출력 가능</span>
+          <span class="pill ok" data-testid="wedding-header-gate-ready" title={tr('W4 출력 준비 완료', 'W4 export ready', 'W4 書き出し準備完了')}>{tr('출력 가능', 'Ready', '書き出し可')}</span>
         {:else if !hasRenderableClips(boot.project)}
           <span
             class="pill empty-pill"
             data-testid="export-empty-pill"
-            title="타임라인에 클립이 없어 출력할 수 없습니다"
+            title={tr('타임라인에 클립이 없어 출력할 수 없습니다', 'No clips on the timeline, so export is unavailable', 'タイムラインにクリップがないため書き出せません')}
           >
-            클립 없음
+            {tr('클립 없음', 'No clips', 'クリップなし')}
           </span>
         {:else if boot.pre_render_gate.ok}
-          <span class="pill ok" title="출력 준비 완료">출력 가능</span>
+          <span class="pill ok" title={tr('출력 준비 완료', 'Ready to export', '書き出し準備完了')}>{tr('출력 가능', 'Ready', '書き出し可')}</span>
         {:else}
           <button
             type="button"
             class="pill blocked-pill"
             data-testid="export-blocked-btn"
-            title="출력 차단 이유와 해결 방법 보기"
+            title={tr('출력 차단 이유와 해결 방법 보기', 'View export block reasons and fixes', '書き出しブロック理由と対処を見る')}
             onclick={() => openExportModal()}
           >
-            출력 차단 · 이유
+            {tr('출력 차단 · 이유', 'Export blocked · details', '書き出しブロック · 理由')}
           </button>
         {/if}
       {/if}
@@ -3068,15 +3097,15 @@
     <div class="toolbar-actions">
       {#if boot}
         <label class="source-picker">
-          <span>소스</span>
+          <span>{tr('소스', 'Source', 'ソース')}</span>
           <select
             class="tselect"
             bind:value={sourceAssetId}
             onchange={() => (sourceRangeFrames = null)}
-            aria-label="소스 에셋 선택"
+            aria-label={tr('소스 에셋 선택', 'Select source asset', 'ソースアセットを選択')}
             data-testid="source-asset-select"
           >
-            <option value="">소스 에셋 선택…</option>
+            <option value="">{tr('소스 에셋 선택…', 'Select source asset…', 'ソースアセットを選択…')}</option>
             {#each boot.project.assets as asset (asset.asset_id)}
               <option value={asset.asset_id}>{asset.asset_id} · {asset.role}</option>
             {/each}
@@ -3087,8 +3116,8 @@
           class="tbtn icon-only"
           disabled={!boot.can_undo}
           onclick={handleUndo}
-          aria-label="실행 취소"
-          title={`실행 취소 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`}
+          aria-label={tr('실행 취소', 'Undo', '元に戻す')}
+          title={tr(`실행 취소 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`, `Undo (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`, `元に戻す (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`)}
           data-testid="undo-btn"
         >
           <EditorIcon name="undo" size={16} />
@@ -3098,8 +3127,8 @@
           class="tbtn icon-only"
           disabled={!boot.can_redo}
           onclick={handleRedo}
-          aria-label="다시 실행"
-          title={`다시 실행 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`}
+          aria-label={tr('다시 실행', 'Redo', 'やり直す')}
+          title={tr(`다시 실행 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`, `Redo (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`, `やり直す (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`)}
           data-testid="redo-btn"
         >
           <EditorIcon name="redo" size={16} />
@@ -3109,26 +3138,26 @@
           class="tbtn icon-text"
           onclick={() => handleSave()}
           disabled={saveBusy}
-          title={`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`}
+          title={tr(`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `Save (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `保存 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`)}
           data-testid="toolbar-save-btn"
         >
-          <EditorIcon name="save" size={15} /> 저장
+          <EditorIcon name="save" size={15} /> {tr('저장', 'Save', '保存')}
         </button>
         <button
           type="button"
           class="tbtn primary icon-text"
           onclick={() => weddingActive ? void openWeddingExportModal() : openExportModal()}
           disabled={weddingActive && weddingGate.blocked}
-          title={weddingActive && weddingGate.blocked ? weddingGate.reasons.join(' · ') : '로컬 출력'}
+          title={weddingActive && weddingGate.blocked ? weddingGate.reasons.join(' · ') : tr('로컬 출력', 'Local export', 'ローカル書き出し')}
           data-testid="open-export-modal-btn"
         >
-          <EditorIcon name="export" size={15} /> 출력
+          <EditorIcon name="export" size={15} /> {tr('출력', 'Export', '書き出し')}
         </button>
         <button
           type="button"
           class="tbtn icon-only"
-          aria-label="단축키 도움말"
-          title={`단축키 도움말 (${hostOs === 'macos' ? '?' : '?'} / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`}
+          aria-label={tr('단축키 도움말', 'Shortcut help', 'ショートカットヘルプ')}
+          title={tr(`단축키 도움말 (? / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`, `Shortcut help (? / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`, `ショートカットヘルプ (? / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`)}
           data-testid="shortcut-help-btn"
           onclick={() => (helpOverlayOpen = true)}
         >
@@ -3140,8 +3169,8 @@
             class="tbtn icon-only"
             aria-haspopup="menu"
             aria-expanded={moreMenuOpen}
-            aria-label="더보기"
-            title="더보기 (키맵 · 파일 관리 · AI · 후보 검토 · 사람 확인)"
+            aria-label={tr('더보기', 'More', 'その他')}
+            title={tr('더보기 (키맵 · 파일 관리 · AI · 후보 검토 · 사람 확인)', 'More (keymap · storage · AI · review · human check)', 'その他 (キーマップ · ファイル管理 · AI · 候補検討 · 人による確認)')}
             data-testid="more-menu-btn"
             onclick={() => (moreMenuOpen = !moreMenuOpen)}
           >
@@ -3152,72 +3181,72 @@
               <button
                 type="button"
                 role="menuitem"
-                title="키맵 설정"
+                title={tr('키맵 설정', 'Keymap settings', 'キーマップ設定')}
                 onclick={() => {
                   moreMenuOpen = false;
                   keymapModalOpen = true;
                 }}
               >
                 <EditorIcon name="keyboard" size={14} />
-                <span>키맵: {PRESET_LABELS[activePreset]}</span>
+                <span>{tr('키맵', 'Keymap', 'キーマップ')}: {PRESET_LABELS[activePreset]}</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="more-menu-shortcut-help"
-                title="단축키 도움말 (? / Cmd+/)"
+                title={tr('단축키 도움말 (? / Cmd+/)', 'Shortcut help (? / Cmd+/)', 'ショートカットヘルプ (? / Cmd+/)')}
                 onclick={() => {
                   moreMenuOpen = false;
                   helpOverlayOpen = true;
                 }}
               >
                 <EditorIcon name="help" size={14} />
-                <span>단축키 도움말</span>
+                <span>{tr('단축키 도움말', 'Shortcut help', 'ショートカットヘルプ')}</span>
                 <span class="menu-shortcut">? / ⌘/</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="more-menu-preview-split"
-                title="전후 비교 분할 (Shift+\)"
+                title={tr('전후 비교 분할 (Shift+\)', 'Before/after split (Shift+\)', '前後比較分割 (Shift+\)')}
                 onclick={() => {
                   moreMenuOpen = false;
                   togglePreviewSplit();
                 }}
               >
                 <EditorIcon name="compare" size={14} />
-                <span>{previewSplit.mode === 'off' ? '전후 비교 분할 켜기' : '전후 비교 분할 끄기'}</span>
+                <span>{previewSplit.mode === 'off' ? tr('전후 비교 분할 켜기', 'Turn before/after split on', '前後比較分割をオン') : tr('전후 비교 분할 끄기', 'Turn before/after split off', '前後比較分割をオフ')}</span>
                 <span class="menu-shortcut">⇧\</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="open-storage-settings-btn"
-                title="파일 관리 · 저장 폴더와 캐시 설정"
+                title={tr('파일 관리 · 저장 폴더와 캐시 설정', 'Storage · folders and cache settings', 'ファイル管理 · 保存フォルダとキャッシュ設定')}
                 onclick={() => {
                   moreMenuOpen = false;
                   storageModalOpen = true;
                 }}
               >
                 <EditorIcon name="storage" size={14} />
-                <span>파일 관리</span>
+                <span>{tr('파일 관리', 'Storage', 'ファイル管理')}</span>
               </button>
-              <div class="more-row" role="group" aria-label="AI 보기 설정">
-                <span>AI 보기</span>
-                <select bind:value={aiViewMode} data-testid="ai-view-mode" aria-label="AI 보기 방식">
-                  <option value="live">실시간</option>
-                  <option value="background">백그라운드</option>
+              <div class="more-row" role="group" aria-label={tr('AI 보기 설정', 'AI view settings', 'AI 表示設定')}>
+                <span>{tr('AI 보기', 'AI view', 'AI 表示')}</span>
+                <select bind:value={aiViewMode} data-testid="ai-view-mode" aria-label={tr('AI 보기 방식', 'AI view mode', 'AI 表示方式')}>
+                  <option value="live">{tr('실시간', 'Live', 'リアルタイム')}</option>
+                  <option value="background">{tr('백그라운드', 'Background', 'バックグラウンド')}</option>
                 </select>
-                <label>커서 <input type="number" min="1" max="6" bind:value={aiCursorCount} /></label>
-                <label>속도 <input type="number" min="0.25" max="4" step="0.25" bind:value={aiSpeed} /></label>
+                <label>{tr('커서', 'Cursors', 'カーソル')} <input type="number" min="1" max="6" bind:value={aiCursorCount} /></label>
+                <label>{tr('속도', 'Speed', '速度')} <input type="number" min="0.25" max="4" step="0.25" bind:value={aiSpeed} /></label>
               </div>
               <div
                 class="more-row multi-mouse-settings"
                 data-testid="multi-mouse-settings"
                 role="group"
-                aria-label="다중 마우스 편집 효과 설정"
+                aria-label={tr('다중 마우스 편집 효과 설정', 'Multi-mouse edit effect settings', 'マルチマウス編集エフェクト設定')}
               >
-                <span>다중 마우스</span>
+                <span>{tr('다중 마우스', 'Multi-mouse', 'マルチマウス')}</span>
                 <label class="mm-check">
                   <input
                     type="checkbox"
@@ -3225,7 +3254,7 @@
                     data-testid="multi-mouse-enabled-toggle"
                     onchange={(e) =>
                       updateMultiMouseSettings({ enabled: e.currentTarget.checked })}
-                  /> 켜기
+                  /> {tr('켜기', 'On', 'オン')}
                 </label>
                 <label class="mm-check">
                   <input
@@ -3243,9 +3272,9 @@
                     disabled={!multiMouseSettings.enabled}
                     data-testid="multi-mouse-batch-toggle"
                     onchange={(e) => updateMultiMouseSettings({ batch: e.currentTarget.checked })}
-                  /> 일괄
+                  /> {tr('일괄', 'Batch', '一括')}
                 </label>
-                <label>속도
+                <label>{tr('속도', 'Speed', '速度')}
                   <input
                     type="number"
                     min="0.25"
@@ -3253,12 +3282,12 @@
                     step="0.25"
                     value={multiMouseSettings.speed}
                     data-testid="multi-mouse-speed"
-                    aria-label="다중 마우스 효과 속도"
+                    aria-label={tr('다중 마우스 효과 속도', 'Multi-mouse effect speed', 'マルチマウス効果速度')}
                     oninput={(e) =>
                       updateMultiMouseSettings({ speed: Number(e.currentTarget.value) })}
                   />
                 </label>
-                <label>커서
+                <label>{tr('커서', 'Cursors', 'カーソル')}
                   <input
                     type="number"
                     min="1"
@@ -3266,22 +3295,22 @@
                     step="1"
                     value={multiMouseSettings.cursorCount}
                     data-testid="multi-mouse-cursor-count"
-                    aria-label="다중 마우스 커서 수"
+                    aria-label={tr('다중 마우스 커서 수', 'Multi-mouse cursor count', 'マルチマウスカーソル数')}
                     oninput={(e) =>
                       updateMultiMouseSettings({ cursorCount: Number(e.currentTarget.value) })}
                   />
                 </label>
                 <span class="mm-summary" data-testid="multi-mouse-settings-summary">
                   {multiMouseSettings.enabled
-                    ? `${multiMouseSettings.speed}× · ${multiMouseSettings.cursorCount}커서${multiMouseSession ? ' · 재생 중' : ''}`
-                    : '꺼짐'}
+                    ? tr(`${multiMouseSettings.speed}× · ${multiMouseSettings.cursorCount}커서${multiMouseSession ? ' · 재생 중' : ''}`, `${multiMouseSettings.speed}× · ${multiMouseSettings.cursorCount} cursors${multiMouseSession ? ' · playing' : ''}`, `${multiMouseSettings.speed}× · カーソル${multiMouseSettings.cursorCount}${multiMouseSession ? ' · 再生中' : ''}`)
+                    : tr('꺼짐', 'Off', 'オフ')}
                 </span>
               </div>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="export-ai-recording-btn"
-                title="AI 녹화 내보내기"
+                title={tr('AI 녹화 내보내기', 'Export AI recording', 'AI 録画を書き出す')}
                 onclick={() => {
                   moreMenuOpen = false;
                   exportAiRecording();
@@ -3289,33 +3318,33 @@
                 disabled={aiEvents.length === 0}
               >
                 <EditorIcon name="record" size={14} />
-                <span>AI 녹화 내보내기 ({aiEvents.length})</span>
+                <span>{tr('AI 녹화 내보내기', 'Export AI recording', 'AI 録画を書き出す')} ({aiEvents.length})</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="toggle-review-panel-btn"
-                title="후보 검토 패널"
+                title={tr('후보 검토 패널', 'Candidate review panel', '候補検討パネル')}
                 onclick={() => {
                   moreMenuOpen = false;
                   reviewPanelOpen = !reviewPanelOpen;
                 }}
               >
                 <EditorIcon name="review" size={14} />
-                <span>후보 검토{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''}</span>
+                <span>{tr('후보 검토', 'Candidate review', '候補検討')}{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''}</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 class="warn-text"
-                title="사람 확인 대기 · 시편"
+                title={tr('사람 확인 대기 · 시편', 'Human check pending · specimen', '人による確認待ち · 試片')}
                 onclick={() => {
                   moreMenuOpen = false;
                   humanDrawerOpen = true;
                 }}
               >
                 <EditorIcon name="user-check" size={14} />
-                <span>사람 확인 대기 · 시편</span>
+                <span>{tr('사람 확인 대기 · 시편', 'Human check pending · specimen', '人による確認待ち · 試片')}</span>
               </button>
               <button
                 type="button"
@@ -3347,8 +3376,8 @@
         class="tbtn icon-only proxy-settings-trigger {proxyTriggerDisplay.state}"
         data-testid="open-proxy-settings-btn"
         data-proxy-state={proxyTriggerDisplay.state}
-        aria-label={`자동 프록시 설정 · ${proxyTriggerDisplay.ariaLabel}`}
-        title={`${proxyTriggerDisplay.tooltip} · 클릭해서 자동 프록시 설정 열기`}
+        aria-label={tr(`자동 프록시 설정 · ${proxyTriggerDisplay.ariaLabel}`, `Auto proxy settings · ${proxyTriggerDisplay.ariaLabel}`, `自動プロキシ設定 · ${proxyTriggerDisplay.ariaLabel}`)}
+        title={`${proxyTriggerDisplay.tooltip}${tr(' · 클릭해서 자동 프록시 설정 열기', ' · Click to open auto proxy settings', ' · クリックで自動プロキシ設定を開く')}`}
         onclick={() => (proxyModalOpen = true)}
       >
         <EditorIcon name={proxyTriggerDisplay.icon} size={16} />
@@ -3358,13 +3387,14 @@
       </button>
       <LanguageToggleButton
         {language}
-        onToggle={() => onLanguageChange(language === 'ko' ? 'en' : 'ko')}
+        onToggle={() => onLanguageChange(nextLanguage(language))}
       />
     </div>
   </header>
 
   {#if boot}
     <WorkflowRibbon
+      {language}
       workflow={workflowState}
       counts={workflowCountsView}
       busy={workflowBusy}
@@ -3745,6 +3775,7 @@
     </main>
 
     <EditorStatusBar
+      {language}
       project={boot.project}
       {playheadFrame}
       selectedClipIds={boot.view_state.selected_clip_ids}
@@ -3788,9 +3819,10 @@
       onSkip={skipMultiMouse}
     />
     <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} />
-    <StorageSettingsModal open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
-    <ProxySettingsModal open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
+    <StorageSettingsModal {language} open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
+    <ProxySettingsModal {language} open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
     <KeymapSettingsModal
+      {language}
       open={keymapModalOpen}
       preset={activePreset}
       overrides={keymapOverrides}

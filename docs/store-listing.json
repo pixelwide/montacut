@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "app": "Montacut",
+  "version": "0.1.0-preview",
+  "updatedAt": "2026-12-26",
+  "supportedUiLanguages": ["ko", "en", "ja"],
+  "defaultLanguage": "ko",
+  "languageDetection": "device locale on first run, confirmed on the language selection screen, changeable from the top-right language button",
+  "channels": {
+    "macos": {
+      "bundleId": "net.pixelwide.montacut",
+      "title": {
+        "ko": "몬타컷 — AI 보조 영상 편집기",
+        "en": "Montacut — AI-Assisted Video Editor",
+        "ja": "Montacut — AI 支援の動画編集"
+      },
+      "shortDescription": {
+        "ko": "컷·비트·후보 검토에 집중한 로컬 우선 영상 편집기",
+        "en": "Local-first video editor focused on cut-heavy editing and candidate review",
+        "ja": "カット編集と候補検討に集中したローカル優先の動画編集"
+      },
+      "fullDescription": {
+        "ko": "몬타컷은 뮤직비디오·쇼츠처럼 컷이 많은 편집을 위한 AI 보조 영상 편집기입니다. AI가 편집 후보를 제안하면 사람이 검토·잠금·수정하고, 렌더는 결정적 레시피로 재현됩니다. 프로젝트와 미디어는 기기에 보관되며 macOS 데스크톱에서 동작합니다. 핵심 편집 UI는 한국어·English·日本語를 지원합니다(보조 패널 일부 번역 진행 중).",
+        "en": "Montacut is an AI-assisted video editor built for cut-heavy work such as music videos and shorts. AI proposes edit candidates, a human reviews, locks, and refines them, and renders stay reproducible through deterministic recipes. Projects and media stay on your device on macOS desktop. The core editing UI supports Korean, English, and Japanese (some secondary panels are still being localized).",
+        "ja": "Montacut はミュージックビデオやショートなどカットの多い編集のための AI 支援動画編集アプリです。AI が編集候補を提案し、人が検討・ロック・修正し、レンダーは決定論的レシピで再現できます。プロジェクトとメディアは端末内に保存され、macOS デスクトップで動作します。コア編集 UI は韓国語・English・日本語に対応しています（一部の補助パネルは翻訳中）。"
+      },
+      "releaseNotes": {
+        "ko": "다국어 출시 준비: 첫 실행 언어 선택과 기기 언어 자동 감지를 추가하고 한국어·English·日本語 전환을 지원합니다. 편집 상단 도구모음, 출력 모달, 설정(키맵·파일 관리·프록시), 단축키 도움말을 세 언어로 제공합니다.",
+        "en": "Multilingual release prep: added first-run language selection and device-language detection with Korean, English, and Japanese switching. The editor toolbar, export modal, settings (keymap, storage, proxy), and shortcut help are available in all three languages.",
+        "ja": "多言語リリース準備: 初回言語選択と端末言語の自動検出を追加し、韓国語・English・日本語の切替に対応しました。編集ツールバー、書き出しモーダル、設定（キーマップ・ファイル管理・プロキシ）、ショートカットヘルプを3言語で提供します。"
+      }
+    }
+  }
+}

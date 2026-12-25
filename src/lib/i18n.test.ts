@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   LANGUAGE_STORAGE_KEY,
   applyDocumentLanguage,
+  detectDeviceLanguage,
+  nextLanguage,
   normalizeLanguage,
   readStoredLanguage,
   writeStoredLanguage,
@@ -24,15 +26,31 @@ describe('language preference persistence', () => {
     expect(readStoredLanguage(memoryStorage({ [LANGUAGE_STORAGE_KEY]: 'fr' }))).toBeNull();
     expect(normalizeLanguage('ko')).toBe('ko');
     expect(normalizeLanguage('en')).toBe('en');
+    expect(normalizeLanguage('ja')).toBe('ja');
     expect(normalizeLanguage('KO')).toBeNull();
   });
 
-  it('persists Korean and English and restores them on relaunch', () => {
+  it('persists Korean, English and Japanese and restores them on relaunch', () => {
     const storage = memoryStorage();
-    expect(writeStoredLanguage('en', storage)).toBe(true);
-    expect(readStoredLanguage(storage)).toBe('en');
-    expect(writeStoredLanguage('ko', storage)).toBe(true);
-    expect(readStoredLanguage(storage)).toBe('ko');
+    for (const language of ['ko', 'en', 'ja'] as Language[]) {
+      expect(writeStoredLanguage(language, storage)).toBe(true);
+      expect(readStoredLanguage(storage)).toBe(language);
+    }
+  });
+
+  it('detects Korean, English and Japanese device locales with a Korean fallback', () => {
+    expect(detectDeviceLanguage('ko-KR')).toBe('ko');
+    expect(detectDeviceLanguage('en-US')).toBe('en');
+    expect(detectDeviceLanguage('ja-JP')).toBe('ja');
+    expect(detectDeviceLanguage('ja')).toBe('ja');
+    expect(detectDeviceLanguage('fr-FR')).toBe('ko');
+    expect(detectDeviceLanguage('')).toBe('ko');
+  });
+
+  it('cycles through all supported languages in the language toggle', () => {
+    expect(nextLanguage('ko')).toBe('en');
+    expect(nextLanguage('en')).toBe('ja');
+    expect(nextLanguage('ja')).toBe('ko');
   });
 
   it('does not throw when storage is unavailable', () => {
@@ -54,13 +72,15 @@ describe('language preference persistence', () => {
     const doc = { documentElement: { lang: 'ko' } };
     applyDocumentLanguage('en', doc);
     expect(doc.documentElement.lang).toBe('en');
+    applyDocumentLanguage('ja', doc);
+    expect(doc.documentElement.lang).toBe('ja');
     applyDocumentLanguage('ko', doc);
     expect(doc.documentElement.lang).toBe('ko');
   });
 
   it('keeps storage key stable and language codes minimal', () => {
     const storage = memoryStorage();
-    const languages: Language[] = ['ko', 'en'];
+    const languages: Language[] = ['ko', 'en', 'ja'];
     for (const language of languages) {
       writeStoredLanguage(language, storage);
       expect(storage.getItem(LANGUAGE_STORAGE_KEY)).toBe(language);

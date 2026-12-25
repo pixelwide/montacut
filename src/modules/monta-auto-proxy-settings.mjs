@@ -3,16 +3,16 @@ export const SCHEMA_VERSION = 1;
 export const STORAGE_KEY = 'montacut-proxy-settings-v1';
 
 export const PROXY_RESOLUTIONS = Object.freeze([
-  Object.freeze({ id: '1/2', label: '1/2 해상도', description: '원본 대비 50% (1920×1080 → 960×540)' }),
-  Object.freeze({ id: '1/4', label: '1/4 해상도', description: '원본 대비 25% (1920×1080 → 480×270)' }),
-  Object.freeze({ id: '960p', label: '960p', description: '높이 960px 상한 (고화질 프록시)' }),
-  Object.freeze({ id: '540p', label: '540p', description: '높이 540px 상한 (1920×1080 → 960×540)' }),
+  Object.freeze({ id: '1/2', label: '1/2 해상도', description: '원본 대비 50% (1920×1080 → 960×540)', labelEn: '1/2 resolution', descriptionEn: '50% of source (1920×1080 → 960×540)', labelJa: '1/2 解像度', descriptionJa: '元の50% (1920×1080 → 960×540)' }),
+  Object.freeze({ id: '1/4', label: '1/4 해상도', description: '원본 대비 25% (1920×1080 → 480×270)', labelEn: '1/4 resolution', descriptionEn: '25% of source (1920×1080 → 480×270)', labelJa: '1/4 解像度', descriptionJa: '元の25% (1920×1080 → 480×270)' }),
+  Object.freeze({ id: '960p', label: '960p', description: '높이 960px 상한 (고화질 프록시)', labelEn: '960p', descriptionEn: 'Max height 960px (high-quality proxy)', labelJa: '960p', descriptionJa: '高さ960px上限（高画質プロキシ）' }),
+  Object.freeze({ id: '540p', label: '540p', description: '높이 540px 상한 (1920×1080 → 960×540)', labelEn: '540p', descriptionEn: 'Max height 540px (1920×1080 → 960×540)', labelJa: '540p', descriptionJa: '高さ540px上限 (1920×1080 → 960×540)' }),
 ]);
 
 export const PROXY_TIMINGS = Object.freeze([
-  Object.freeze({ id: 'immediate', label: '가져오기 즉시', description: '편집 중에도 백그라운드로 생성' }),
-  Object.freeze({ id: 'idle', label: '유휴 시', description: '재생·편집이 멈춘 뒤 몰아서 생성' }),
-  Object.freeze({ id: 'manual', label: '수동', description: '‘지금 생성’을 누를 때만 생성' }),
+  Object.freeze({ id: 'immediate', label: '가져오기 즉시', description: '편집 중에도 백그라운드로 생성', labelEn: 'On import', descriptionEn: 'Generate in the background while editing', labelJa: '取り込み直後', descriptionJa: '編集中もバックグラウンドで生成' }),
+  Object.freeze({ id: 'idle', label: '유휴 시', description: '재생·편집이 멈춘 뒤 몰아서 생성', labelEn: 'When idle', descriptionEn: 'Generate in batches after playback and editing stop', labelJa: 'アイドル時', descriptionJa: '再生・編集が止まってからまとめて生成' }),
+  Object.freeze({ id: 'manual', label: '수동', description: '‘지금 생성’을 누를 때만 생성', labelEn: 'Manual', descriptionEn: 'Generate only when “Generate now” is pressed', labelJa: '手動', descriptionJa: '「今すぐ生成」を押した時のみ生成' }),
 ]);
 
 export const DEFAULT_PROXY_SETTINGS = Object.freeze({
@@ -161,20 +161,23 @@ export function formatBytes(bytes) {
   return `${(n / 1024 ** 3).toFixed(2)} GB`;
 }
 
-/** @param {any} status */
-export function statusLabel(status) {
+/** @param {any} language @param {string} ko @param {string} en @param {string} ja */
+const pickLang = (language, ko, en, ja) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
+/** @param {any} status @param {any} [language] */
+export function statusLabel(status, language = 'ko') {
   switch (status) {
-    case 'done': return '준비됨';
-    case 'generating': return '생성 중';
-    case 'pending': return '대기';
-    case 'failed': return '실패';
-    case 'none': return '없음';
-    default: return status ? String(status) : '없음';
+    case 'done': return pickLang(language, '준비됨', 'Ready', '準備完了');
+    case 'generating': return pickLang(language, '생성 중', 'Generating', '生成中');
+    case 'pending': return pickLang(language, '대기', 'Pending', '待機');
+    case 'failed': return pickLang(language, '실패', 'Failed', '失敗');
+    case 'none': return pickLang(language, '없음', 'None', 'なし');
+    default: return status ? String(status) : pickLang(language, '없음', 'None', 'なし');
   }
 }
 
-/** @param {any} payload */
-export function summarizeProxyStatus(payload) {
+/** @param {any} payload @param {any} [language] */
+export function summarizeProxyStatus(payload, language = 'ko') {
   const summary = payload?.summary ?? {};
   const total = Number(summary.total) || 0;
   const ready = Number(summary.ready) || 0;
@@ -184,11 +187,11 @@ export function summarizeProxyStatus(payload) {
   const cacheBytes = Number(summary.cache_bytes) || 0;
   const cacheLimitBytes = Number(summary.cache_limit_bytes) || 0;
   let headline;
-  if (total === 0) headline = '프록시 대상 영상 없음';
-  else if (ready === total) headline = `프록시 준비 완료 ${ready}/${total}`;
-  else if (generating > 0) headline = `프록시 생성 중 ${ready}/${total}`;
-  else if (failed > 0) headline = `프록시 준비 ${ready}/${total} · 실패 ${failed}`;
-  else headline = `프록시 대기 ${ready}/${total}`;
+  if (total === 0) headline = pickLang(language, '프록시 대상 영상 없음', 'No videos need proxies', 'プロキシ対象の動画なし');
+  else if (ready === total) headline = pickLang(language, `프록시 준비 완료 ${ready}/${total}`, `Proxies ready ${ready}/${total}`, `プロキシ準備完了 ${ready}/${total}`);
+  else if (generating > 0) headline = pickLang(language, `프록시 생성 중 ${ready}/${total}`, `Generating proxies ${ready}/${total}`, `プロキシ生成中 ${ready}/${total}`);
+  else if (failed > 0) headline = pickLang(language, `프록시 준비 ${ready}/${total} · 실패 ${failed}`, `Proxies ready ${ready}/${total} · failed ${failed}`, `プロキシ準備 ${ready}/${total} · 失敗 ${failed}`);
+  else headline = pickLang(language, `프록시 대기 ${ready}/${total}`, `Proxies pending ${ready}/${total}`, `プロキシ待機 ${ready}/${total}`);
   return {
     total,
     ready,

@@ -1,5 +1,7 @@
 <script lang="ts">
+  import type { Language } from '../../lib/i18n';
   interface Props {
+    language?: Language;
     workflow: any;
     counts: any;
     busy: boolean;
@@ -14,23 +16,24 @@
     onToggleWedding: () => void;
   }
 
-  let { workflow, counts, busy, boardOpen, weddingOpen, devTools = false, safeZone15On = false, onToggleSafeZone15, onStage, onToggleBoard, onSeed, onToggleWedding }: Props = $props();
+  let { language = 'ko', workflow, counts, busy, boardOpen, weddingOpen, devTools = false, safeZone15On = false, onToggleSafeZone15, onStage, onToggleBoard, onSeed, onToggleWedding }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
 
-  const stages = [
-    { id: 'brief', label: 'Brief', sub: '구성' },
-    { id: 'slate', label: 'Slate', sub: '생성·검수' },
-    { id: 'edit', label: 'Edit', sub: '마감' },
-    { id: 'deliver', label: 'Deliver', sub: '출력' },
-  ];
+  const stages = $derived([
+    { id: 'brief', label: 'Brief', sub: tr('구성', 'Plan', '構成') },
+    { id: 'slate', label: 'Slate', sub: tr('생성·검수', 'Generate · Review', '生成・検収') },
+    { id: 'edit', label: 'Edit', sub: tr('마감', 'Finish', '仕上げ') },
+    { id: 'deliver', label: 'Deliver', sub: tr('출력', 'Export', '書き出し') },
+  ]);
 </script>
 
 <nav
   class="workflow-ribbon"
-  aria-label="몬타컷 워크플로우 단계"
+  aria-label={tr('몬타컷 워크플로우 단계', 'Montacut workflow stages', 'モンタカット ワークフロー段階')}
   data-testid="workflow-ribbon"
   data-stage={workflow.stage}
 >
-  <div class="wf-stages" role="tablist" aria-label="워크플로우 4단계">
+  <div class="wf-stages" role="tablist" aria-label={tr('워크플로우 4단계', '4-step workflow', 'ワークフロー4段階')}>
     {#each stages as stage, i (stage.id)}
       <button
         type="button"
@@ -53,11 +56,11 @@
   </div>
 
   <div class="wf-summary" data-testid="workflow-summary">
-    <span class="wf-chip">컷 {counts.total}</span>
-    <span class="wf-chip ok">통과 {counts.approved}</span>
-    <span class="wf-chip warn">검수 {counts.pendingReview}</span>
-    <span class="wf-chip hatch">해치 {counts.hatch}</span>
-    <span class="wf-chip queue">큐 {counts.queued}</span>
+    <span class="wf-chip">{tr('컷', 'Cuts', 'カット')} {counts.total}</span>
+    <span class="wf-chip ok">{tr('통과', 'Approved', '合格')} {counts.approved}</span>
+    <span class="wf-chip warn">{tr('검수', 'Review', '検収')} {counts.pendingReview}</span>
+    <span class="wf-chip hatch">{tr('해치', 'Hatch', 'ハッチ')} {counts.hatch}</span>
+    <span class="wf-chip queue">{tr('큐', 'Queue', 'キュー')} {counts.queued}</span>
   </div>
 
   <div class="wf-actions">
@@ -68,7 +71,7 @@
       data-testid="workflow-board-toggle"
       onclick={onToggleBoard}
     >
-      {boardOpen ? '보드 닫기' : '컷 보드 · 슬롯 도크'}
+      {boardOpen ? tr('보드 닫기', 'Close board', 'ボードを閉じる') : tr('컷 보드 · 슬롯 도크', 'Cut board · slot dock', 'カットボード · スロットドック')}
     </button>
     {#if devTools}
     <button
@@ -76,10 +79,10 @@
       class="wf-btn"
       data-testid="workflow-seed-btn"
       disabled={busy}
-      title="합성 6컷으로 6개 상태를 채웁니다"
+      title={tr('합성 6컷으로 6개 상태를 채웁니다', 'Fill 6 states with 6 synthetic cuts', '合成6カットで6状態を埋めます')}
       onclick={() => onSeed?.()}
     >
-      합성 컷
+      {tr('합성 컷', 'Synthetic cuts', '合成カット')}
     </button>
     {/if}
     <button
@@ -89,16 +92,16 @@
       aria-pressed={safeZone15On}
       data-testid="workflow-safezone15-toggle"
       onclick={() => onToggleSafeZone15?.()}
-    >세이프존 15%</button>
+    >{tr('세이프존 15%', 'Safe zone 15%', 'セーフゾーン 15%')}</button>
     <button
       type="button"
       class="wf-btn"
       class:primary={weddingOpen}
       data-testid="wedding-board-toggle"
-      title="웨딩 M1 무드 룩북 · 141초 26슬롯 타임라인"
+      title={tr('웨딩 M1 무드 룩북 · 141초 26슬롯 타임라인', 'Wedding M1 mood lookbook · 141s 26-slot timeline', 'ウェディング M1 ムードルックブック · 141秒 26スロットタイムライン')}
       onclick={onToggleWedding}
     >
-      웨딩 M1
+      {tr('웨딩 M1', 'Wedding M1', 'ウェディング M1')}
     </button>
   </div>
 </nav>

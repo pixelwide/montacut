@@ -23,7 +23,18 @@
   const groups = $derived(getShortcutHelpGroups(language));
   const modKey = $derived(hostOs === 'macos' ? 'Cmd' : 'Ctrl');
   const text = $derived(
-    language === 'en'
+    language === 'ja'
+      ? {
+          title: 'ショートカットヘルプ',
+          preset: presetLabel ? ` · 現在のプリセット ${presetLabel}` : '',
+          close: '閉じる (Esc)',
+          searchPlaceholder: '操作やキーを検索 (例: 分割, 削除, undo, Cmd+B)',
+          searchLabel: 'ショートカットを検索',
+          tabsLabel: 'ショートカット分類',
+          all: 'すべて',
+          empty: '該当する操作がありません。別の操作名やキーで検索してください。',
+        }
+      : language === 'en'
       ? {
           title: 'Shortcut Help',
           preset: presetLabel ? ` · Current preset ${presetLabel}` : '',
@@ -68,7 +79,12 @@
         <div>
           <h3 id="shortcut-help-title">{text.title}</h3>
           <p class="help-sub">
-            {#if language === 'en'}
+            {#if language === 'ja'}
+              FCP · CapCut 準拠{text.preset}
+              · <kbd>B</kbd> カミソリ · <kbd>{modKey}+B</kbd> 分割
+              · <kbd>Delete</kbd> リップル削除 · <kbd>Space</kbd> 再生 · <kbd>J/K/L</kbd> シャトル · <kbd>I/O</kbd> 範囲
+              · <kbd>Shift+\</kbd> 前後比較
+            {:else if language === 'en'}
               FCP · CapCut conventions{text.preset}
               · <kbd>B</kbd> razor · <kbd>{modKey}+B</kbd> split
               · <kbd>Delete</kbd> ripple delete · <kbd>Space</kbd> play · <kbd>J/K/L</kbd> shuttle · <kbd>I/O</kbd> range
@@ -120,7 +136,9 @@
       </div>
 
       <div class="help-meta" role="status">
-        {#if language === 'en'}
+        {#if language === 'ja'}
+          {view.matched} / {view.total} 操作 · 物理キー基準({modKey} 表記) · IME 入力中は Esc で確定を抜けてから使用
+        {:else if language === 'en'}
           {view.matched} / {view.total} actions · Physical keys ({modKey} labels) · When an IME is active, press Esc to leave composition first
         {:else}
           {view.matched} / {view.total}개 동작 · 물리 키 기준({modKey} 표기) · 한글 입력 중에는 Esc로 입력을 빠져나온 뒤 사용
@@ -294,9 +312,8 @@
   .help-row-text span {
     font-size: 10px;
     color: #94a3b8;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
   .help-key {
     flex: none;

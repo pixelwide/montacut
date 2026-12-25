@@ -158,49 +158,58 @@ export function summarizeExportChecks(
 ): ExportCheckRow[] {
   const rows: ExportCheckRow[] = [];
   const report = (resp.verify_report ?? null) as VerifyReportShape | null;
-  const en = opts.language === 'en';
+  const lang = opts.language ?? 'ko';
+  const pick = (ko: string, en: string, ja: string) => (lang === 'ja' ? ja : lang === 'en' ? en : ko);
 
   const pv = resp.preview_vs_output;
   if (pv) {
     rows.push({
       key: 'cut_boundary',
-      label: en ? 'Cut boundary (preview↔output)' : '컷 경계 (프리뷰↔출력)',
+      label: pick('컷 경계 (프리뷰↔출력)', 'Cut boundary (preview↔output)', 'カット境界（プレビュー↔出力）'),
       status: pv.all_zero_frame_aligned ? 'pass' : 'fail',
-      detail: en
-        ? `${pv.checked_boundaries} boundaries · max offset ${pv.max_offset_frames}f`
-        : `경계 ${pv.checked_boundaries}개 · 최대 오프셋 ${pv.max_offset_frames}f`,
+      detail: pick(
+        `경계 ${pv.checked_boundaries}개 · 최대 오프셋 ${pv.max_offset_frames}f`,
+        `${pv.checked_boundaries} boundaries · max offset ${pv.max_offset_frames}f`,
+        `境界 ${pv.checked_boundaries}件 · 最大オフセット ${pv.max_offset_frames}f`,
+      ),
     });
   } else if (report && typeof report.cut_boundary_max_frame_diff === 'number') {
     rows.push({
       key: 'cut_boundary',
-      label: en ? 'Cut boundary (output verification)' : '컷 경계 (출력 검증)',
+      label: pick('컷 경계 (출력 검증)', 'Cut boundary (output verification)', 'カット境界（出力検証）'),
       status: report.cut_boundary_max_frame_diff === 0 ? 'pass' : 'fail',
-      detail: en
-        ? `${report.cut_boundaries?.length ?? 0} boundaries · max frame diff ${report.cut_boundary_max_frame_diff}f`
-        : `경계 ${report.cut_boundaries?.length ?? 0}개 · 최대 프레임 차 ${report.cut_boundary_max_frame_diff}f`,
+      detail: pick(
+        `경계 ${report.cut_boundaries?.length ?? 0}개 · 최대 프레임 차 ${report.cut_boundary_max_frame_diff}f`,
+        `${report.cut_boundaries?.length ?? 0} boundaries · max frame diff ${report.cut_boundary_max_frame_diff}f`,
+        `境界 ${report.cut_boundaries?.length ?? 0}件 · 最大フレーム差 ${report.cut_boundary_max_frame_diff}f`,
+      ),
     });
   } else {
     rows.push({
       key: 'cut_boundary',
-      label: en ? 'Cut boundary' : '컷 경계',
+      label: pick('컷 경계', 'Cut boundary', 'カット境界'),
       status: 'unknown',
-      detail: en
-        ? 'Cut boundary compare not run (preview compare/dual verification off)'
-        : '컷 경계 대조 미실행 (프리뷰 대조/이중 검증 꺼짐)',
+      detail: pick(
+        '컷 경계 대조 미실행 (프리뷰 대조/이중 검증 꺼짐)',
+        'Cut boundary compare not run (preview compare/dual verification off)',
+        'カット境界の対照未実行（プレビュー対照/二重検証オフ）',
+      ),
     });
   }
 
   const subtitleCount = opts.subtitleCount ?? 0;
   rows.push({
     key: 'subtitle',
-    label: en ? 'Subtitles' : '자막',
+    label: pick('자막', 'Subtitles', '字幕'),
     status: subtitleCount === 0 ? 'pass' : 'human',
     detail:
       subtitleCount === 0
-        ? (en ? 'No project subtitles' : '프로젝트 자막 없음')
-        : en
-          ? `${subtitleCount} project subtitles · output burn-in is not auto-verified (human check)`
-          : `프로젝트 자막 ${subtitleCount}개 · 출력 번인 여부는 자동 검사 없음 (사람 확인)`,
+        ? pick('프로젝트 자막 없음', 'No project subtitles', 'プロジェクト字幕なし')
+        : pick(
+            `프로젝트 자막 ${subtitleCount}개 · 출력 번인 여부는 자동 검사 없음 (사람 확인)`,
+            `${subtitleCount} project subtitles · output burn-in is not auto-verified (human check)`,
+            `プロジェクト字幕 ${subtitleCount}件 · 出力焼き込みは自動検査なし（人による確認）`,
+          ),
   });
 
   const tones = report?.forbidden_tones_hz ?? [];
@@ -208,36 +217,44 @@ export function summarizeExportChecks(
     const dirty = tones.filter((t) => !t.clean);
     rows.push({
       key: 'guide_leak',
-      label: en ? 'Guide leak (forbidden tones)' : '가이드 누출 (금지 톤)',
+      label: pick('가이드 누출 (금지 톤)', 'Guide leak (forbidden tones)', 'ガイド漏れ（禁止トーン）'),
       status: dirty.length === 0 ? 'pass' : 'fail',
       detail:
         dirty.length === 0
-          ? en
-            ? `No forbidden tones detected (${tones.map((t) => `${t.freq_hz}Hz`).join(', ')})`
-            : `금지 톤 ${tones.map((t) => `${t.freq_hz}Hz`).join(', ')} 검출 없음`
-          : en
-            ? `Forbidden tones detected: ${dirty.map((t) => `${t.freq_hz}Hz`).join(', ')}`
-            : `금지 톤 검출: ${dirty.map((t) => `${t.freq_hz}Hz`).join(', ')}`,
+          ? pick(
+              `금지 톤 ${tones.map((t) => `${t.freq_hz}Hz`).join(', ')} 검출 없음`,
+              `No forbidden tones detected (${tones.map((t) => `${t.freq_hz}Hz`).join(', ')})`,
+              `禁止トーン ${tones.map((t) => `${t.freq_hz}Hz`).join(', ')} 検出なし`,
+            )
+          : pick(
+              `금지 톤 검출: ${dirty.map((t) => `${t.freq_hz}Hz`).join(', ')}`,
+              `Forbidden tones detected: ${dirty.map((t) => `${t.freq_hz}Hz`).join(', ')}`,
+              `禁止トーン検出: ${dirty.map((t) => `${t.freq_hz}Hz`).join(', ')}`,
+            ),
     });
   } else {
     rows.push({
       key: 'guide_leak',
-      label: en ? 'Guide leak' : '가이드 누출',
+      label: pick('가이드 누출', 'Guide leak', 'ガイド漏れ'),
       status: resp.ok && !resp.blocked ? 'pass' : 'unknown',
       detail:
         resp.ok && !resp.blocked
-          ? en
-            ? 'Exported after Pre-Render Gate pass (guide track excluded) · forbidden-tone check runs only for Shorts output'
-            : 'Pre-Render Gate 통과 후 출력 (가이드 트랙 제외) · 금지 톤 검사는 쇼츠 출력에서만 실행'
-          : en
-            ? 'Leak check not run because export was blocked/failed'
-            : '출력 차단/실패로 누출 검사 미실행',
+          ? pick(
+              'Pre-Render Gate 통과 후 출력 (가이드 트랙 제외) · 금지 톤 검사는 쇼츠 출력에서만 실행',
+              'Exported after Pre-Render Gate pass (guide track excluded) · forbidden-tone check runs only for Shorts output',
+              'Pre-Render Gate 通過後に出力（ガイドトラック除外） · 禁止トーン検査はショート出力のみ実行',
+            )
+          : pick(
+              '출력 차단/실패로 누출 검사 미실행',
+              'Leak check not run because export was blocked/failed',
+              '出力ブロック/失敗のため漏れ検査未実行',
+            ),
     });
   }
 
   rows.push({
     key: 'audio_pcm',
-    label: en ? 'Audio PCM (master compare)' : '오디오 PCM (마스터 대조)',
+    label: pick('오디오 PCM (마스터 대조)', 'Audio PCM (master compare)', 'オーディオ PCM（マスター対照）'),
     status:
       resp.master_pcm_max_abs_diff === null
         ? 'unknown'
@@ -246,19 +263,23 @@ export function summarizeExportChecks(
           : 'fail',
     detail:
       resp.master_pcm_max_abs_diff === null
-        ? (en ? 'Master PCM compare not run' : '마스터 PCM 대조 미실행')
-        : en
-          ? `Max absolute diff ${resp.master_pcm_max_abs_diff} · samples ${resp.wav_sample_count ?? '-'}`
-          : `최대 절대 차 ${resp.master_pcm_max_abs_diff} · 샘플 ${resp.wav_sample_count ?? '-'}`,
+        ? pick('마스터 PCM 대조 미실행', 'Master PCM compare not run', 'マスター PCM 対照未実行')
+        : pick(
+            `최대 절대 차 ${resp.master_pcm_max_abs_diff} · 샘플 ${resp.wav_sample_count ?? '-'}`,
+            `Max absolute diff ${resp.master_pcm_max_abs_diff} · samples ${resp.wav_sample_count ?? '-'}`,
+            `最大絶対差 ${resp.master_pcm_max_abs_diff} · サンプル ${resp.wav_sample_count ?? '-'}`,
+          ),
   });
 
   rows.push({
     key: 'listening',
-    label: en ? 'Listening' : '청감',
+    label: pick('청감', 'Listening', '試聴'),
     status: 'human',
-    detail: en
-      ? 'Cannot be automated · a human listens to the output (M-01~M-05 pending)'
-      : '자동 검사로 대체 불가 · 사람이 출력물을 듣고 확인 (M-01~M-05 대기)',
+    detail: pick(
+      '자동 검사로 대체 불가 · 사람이 출력물을 듣고 확인 (M-01~M-05 대기)',
+      'Cannot be automated · a human listens to the output (M-01~M-05 pending)',
+      '自動検査では代替不可 · 人が出力を聴いて確認（M-01~M-05 待機）',
+    ),
   });
 
   return rows;

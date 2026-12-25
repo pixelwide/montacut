@@ -49,10 +49,18 @@ const SHORTCUT_HELP_GROUPS_EN: ReadonlyArray<{ id: ShortcutHelpGroupId; label: s
   { id: 'other', label: 'Other' },
 ];
 
+const SHORTCUT_HELP_GROUPS_JA: ReadonlyArray<{ id: ShortcutHelpGroupId; label: string }> = [
+  { id: 'playback', label: '再生 · ナビゲーション' },
+  { id: 'edit', label: 'カット · トリム' },
+  { id: 'timeline', label: 'タイムライン · 比較' },
+  { id: 'file', label: 'ファイル · 取り消し' },
+  { id: 'other', label: 'その他' },
+];
+
 export const SHORTCUT_HELP_GROUPS = SHORTCUT_HELP_GROUPS_KO;
 
 export function getShortcutHelpGroups(language: Language = 'ko') {
-  return language === 'en' ? SHORTCUT_HELP_GROUPS_EN : SHORTCUT_HELP_GROUPS_KO;
+  return language === 'ja' ? SHORTCUT_HELP_GROUPS_JA : language === 'en' ? SHORTCUT_HELP_GROUPS_EN : SHORTCUT_HELP_GROUPS_KO;
 }
 
 const GROUP_BY_ACTION: Record<string, ShortcutHelpGroupId> = {
@@ -189,12 +197,57 @@ const DESCRIPTIONS_EN: Record<string, string> = {
   'HELP-OPEN': 'Open this shortcut help overlay',
 };
 
+const DESCRIPTIONS_JA: Record<string, string> = {
+  'ACT-01': '再生または一時停止します',
+  'ACT-02': '押している間は逆再生します',
+  'ACT-03': '再生を停止し再生ヘッドを維持します',
+  'ACT-04': '順方向に再生します',
+  'ACT-05': '再生ヘッドを1フレーム戻します',
+  'ACT-06': '再生ヘッドを1フレーム進めます',
+  'ACT-07': '前の編集点へ移動します',
+  'ACT-08': '次の編集点へ移動します',
+  'ACT-09': '現在位置をイン点にします',
+  'ACT-10': '現在位置をアウト点にします',
+  'ACT-11': '選択クリップまたは再生ヘッド位置を2つに分割します (FCP · CapCut)',
+  'ACT-12': '選択ツールに切り替えます',
+  'ACT-13': 'クリック位置で分割するカミソリツールに切り替えます',
+  'ACT-14': '選択範囲を挿入編集します',
+  'ACT-15': '選択範囲を上書き編集します',
+  'ACT-16': '選択範囲を同じ長さで置換します',
+  'ACT-17': '選択クリップを削除し隙間を残します (⌫)',
+  'ACT-18': '選択クリップを削除し後続を詰めます (Delete ⌦ / Shift+⌫)',
+  'ACT-19': '選択クリップの開始境界を1フレームトリムします',
+  'ACT-20': '選択クリップの終了境界を1フレームトリムします',
+  'ACT-21': '隣接する2クリップの境界を1フレーム左へロールします',
+  'ACT-22': '隣接する2クリップの境界を1フレーム右へロールします',
+  'ACT-23': 'スナップのオン/オフを切り替えます',
+  'ACT-24': 'タイムラインを拡大します',
+  'ACT-25': 'タイムラインを縮小します',
+  'ACT-26': '最後の編集を元に戻します',
+  'ACT-27': '元に戻した編集をやり直します',
+  'ACT-28': '現在のプロジェクトを保存します',
+  'ACT-29': '選択クリップの固定ロックを切り替えます',
+  'ACT-30': '次のマーカーへ移動します',
+  'ACT-31': '選択クリップを無効化/有効化します (V)',
+  'ACT-32': '選択クリップをまとめて複製します (Cmd+D)',
+  'ACT-33': '選択した動画クリップの音声を独立した音声クリップへ分離します (Alt+A)',
+  'ACT-34': '分離した音声クリップを元の動画クリップへ再リンクします (Alt+Shift+A)',
+  'AUX-ESC': '進行中のドラッグを取消またはオーバーレイを閉じます',
+  'AUX-STEP5L': '再生ヘッドを5フレーム戻します',
+  'AUX-STEP5R': '再生ヘッドを5フレーム進めます',
+  'AUX-PREVMARKER': '前のマーカーへ移動します',
+  'REV-ORIG': '元版を読み取り専用でプレビューします',
+  'REV-A': '候補Aを読み取り専用でプレビューします',
+  'REV-B': '候補Bを読み取り専用でプレビューします',
+  'HELP-OPEN': 'このショートカットヘルプを開きます',
+};
+
 function groupFor(actionId: string): ShortcutHelpGroupId {
   return GROUP_BY_ACTION[actionId] ?? 'other';
 }
 
 function groupLabel(id: ShortcutHelpGroupId, language: Language): string {
-  return getShortcutHelpGroups(language).find((g) => g.id === id)?.label ?? (language === 'en' ? 'Other' : '기타');
+  return getShortcutHelpGroups(language).find((g) => g.id === id)?.label ?? (language === 'ja' ? 'その他' : language === 'en' ? 'Other' : '기타');
 }
 
 export function buildShortcutHelpEntries(
@@ -202,8 +255,8 @@ export function buildShortcutHelpEntries(
   hostOs: HostOs = 'macos',
   language: Language = 'ko'
 ): ShortcutHelpEntry[] {
-  const descriptions = language === 'en' ? DESCRIPTIONS_EN : DESCRIPTIONS_KO;
-  const unassigned = language === 'en' ? 'Unassigned' : '미할당';
+  const descriptions = language === 'ja' ? DESCRIPTIONS_JA : language === 'en' ? DESCRIPTIONS_EN : DESCRIPTIONS_KO;
+  const unassigned = language === 'ja' ? '未割当' : language === 'en' ? 'Unassigned' : '미할당';
   const entries: ShortcutHelpEntry[] = ACTION_CATALOG.map((meta) => {
     const group = groupFor(meta.id);
     const rawBadge = formatBindingBadge(keymap[meta.id], hostOs);
@@ -212,7 +265,7 @@ export function buildShortcutHelpEntries(
     return {
       id: meta.id,
       actionId: meta.id,
-      label: language === 'en' ? meta.labelEn : meta.labelKo,
+      label: language === 'ja' ? meta.labelJa : language === 'en' ? meta.labelEn : meta.labelKo,
       description: descriptions[meta.id] ?? meta.coreCommandLabel,
       keys,
       group,
@@ -222,7 +275,7 @@ export function buildShortcutHelpEntries(
   entries.push({
     id: 'HELP-OPEN',
     actionId: 'HELP-OPEN',
-    label: language === 'en' ? 'Open Shortcut Help' : '단축키 도움말 열기',
+    label: language === 'ja' ? 'ショートカットヘルプを開く' : language === 'en' ? 'Open Shortcut Help' : '단축키 도움말 열기',
     description: descriptions['HELP-OPEN'],
     keys: hostOs === 'macos' ? '? / Cmd+/' : '? / Ctrl+/',
     group: 'file',
@@ -242,7 +295,7 @@ export function filterShortcutHelpEntries(
   const needle = normalizeQuery(options.query);
   const category = String(options.category ?? 'all');
   const categoryFilter =
-    category === '' || category === 'all' || category === '전체' || category === 'All' ? null : category;
+    category === '' || category === 'all' || category === '전체' || category === 'All' || category === 'すべて' ? null : category;
   return entries.filter((entry) => {
     if (categoryFilter && entry.group !== categoryFilter) return false;
     if (!needle) return true;

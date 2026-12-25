@@ -19,6 +19,14 @@ decisions the human already made.
 > verified on macOS. Windows and Linux support is in preparation, not yet
 > verified on real hardware.
 
+## Languages
+
+The core editor UI supports **한국어 · English · 日本語** (some secondary editing panels
+are still being localized). On first run it detects the device language, shows a
+language selection screen with the detected language marked, and lets you change the
+language anytime from the top-right language button. Store listing copy and release
+notes are prepared in `docs/store-listing.json`.
+
 ## Why Montacut?
 
 General editors are excellent at manual editing, and AI auto-editors are good
@@ -59,7 +67,7 @@ latest commits:
   detection, subtitle QC and safe areas, multicam sync offsets, loudness and
   true-peak checks, J/L-cut offsets, keyframe easing, export planning and
   recovery, and more — each with its own test suite.
-- **3,600+ automated script tests**, plus Rust workspace tests and UI tests,
+- **7,000+ automated tests** (180 UI tests + 7,002 Node tests), plus Rust workspace tests,
   run as a single gate (`scripts/test-all.sh`) on every integration.
 
 What is **not** done yet: a public release, real-hardware verification on
@@ -132,7 +140,7 @@ npm run check
 # UI tests
 npm test
 
-# Editing-assist module tests (3,600+ tests)
+# Editing-assist module tests (7,000+ Node tests)
 npm run test:scripts
 
 # Build the web UI

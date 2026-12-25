@@ -71,6 +71,94 @@
   }: Props = $props();
 
   const TEXT = {
+    ja: {
+      title: 'ローカル書き出し',
+      close: '閉じる',
+      clipNone: 'クリップなし',
+      gateReady: '書き出し準備完了',
+      gateBlocked: '書き出しブロック',
+      gateReadyNote: 'すべての事前チェックに合格しました。',
+      gateEmptyNote: 'タイムラインにクリップがないため書き出せません。',
+      moveToProblem: '問題位置へ移動',
+      noLocationLong: '位置情報なし — タイムラインで対象アセット/ロックを直接確認してください',
+      noLocationShort: '位置情報なし —',
+      runningHead: '書き出し・検証を実行中…',
+      cancelRequesting: 'キャンセル要求中…',
+      cancelHint: 'キャンセルボタンで中断できます。',
+      rangeShort: '範囲',
+      cancelledTitle: '書き出しをキャンセルしました。',
+      cancelledBody: '同じ設定で再実行できます。',
+      failureTitle: '書き出し失敗',
+      settingsTitle: '書き出し設定',
+      settingsSub: '形式・比率・解像度・フレームレートがレンダー結果にそのまま適用されます。',
+      estimatePrefix: '推定',
+      estimateSuffix: 'MB/分',
+      formatLabel: 'ファイル形式',
+      formatGif: 'GIF（短い区間）',
+      aspectLabel: '画面比率',
+      aspect169: '16:9 横',
+      aspect916: '9:16 縦',
+      aspect11: '1:1 正方形',
+      resLabel: '解像度（長辺）',
+      fpsLabel: 'フレームレート',
+      fpsProjectSuffix: '（プロジェクト）',
+      bitrateLabel: 'ビットレート (Mbps)',
+      folderLabel: '出力フォルダ',
+      folderPlaceholder: '既定の renders ディレクトリを使用',
+      selecting: '選択中…',
+      selectFolder: 'フォルダ選択',
+      gifNote: 'GIF 計画: 最大30秒 · 960×960 · 50fps · 25MB、2パスパレット (scripts/gif-export)',
+      advancedTitle: '詳細 QA オプション',
+      advancedHint: '比較モード · プリセット · 検証項目',
+      compareModeLabel: '比較モード',
+      compareSw: '精密比較 (SwBitExact · ビット一致)',
+      compareHw: 'ハードウェア加速比較 (HwDecodeExact)',
+      presetLabel: 'エンコードプリセット',
+      presetMedium: '標準品質 (medium)',
+      presetVeryfast: '高速 (veryfast)',
+      presetShorts: 'ショート 1080×1920 (30fps)',
+      dualVerify: 'A/B 二重検証',
+      comparePreview: 'プレビュー↔出力 カット境界対照',
+      verifyReplay: 'レシピ再実行検証',
+      resultKicker: '書き出し完了',
+      resultTitle: '書き出し完了',
+      outputFile: '出力ファイル',
+      playing: '再生中…',
+      play: '再生',
+      opening: '開いています…',
+      reveal: 'フォルダを開く',
+      copyPath: 'パスをコピー',
+      changeSettings: '設定を変更',
+      frames: 'フレーム',
+      audioSamples: 'オーディオサンプル',
+      pcmMaxDiff: 'PCM 最大差',
+      abMatch: 'A/B 一致',
+      replayMatch: 'リプレイ一致',
+      cutBoundary: 'カット境界',
+      checksTitle: '書き出し自動検査サマリー',
+      statusPass: 'PASS',
+      statusFail: 'FAIL',
+      statusHuman: '人による確認',
+      statusUnknown: '未実行',
+      qaLog: 'QA 詳細ログ',
+      blockHintEmpty: 'タイムラインにクリップがないため書き出せません。',
+      blockHintBlocked: 'Pre-Render Gate がブロック中のため書き出しは無効です。',
+      cancel: '閉じる',
+      cancelBusy: 'キャンセル中…',
+      cancelRender: '書き出しキャンセル',
+      retry: '再試行',
+      rerun: '再書き出し',
+      runExport: '書き出し実行',
+      exporting: '書き出し中',
+      done: '書き出し完了',
+      failed: '書き出し失敗',
+      cancelled: '書き出しキャンセル',
+      noClips: 'クリップなし',
+      ready: '書き出し準備完了',
+      blocked: '書き出しブロック',
+      rangePrefix: '選択範囲を書き出し:',
+      framesUnit: 'フレーム',
+    },
     ko: {
       title: '로컬 출력',
       close: '닫기',
@@ -249,8 +337,9 @@
     },
   } as const;
   const T = $derived(language === 'en' ? TEXT.en : TEXT.ko);
-  function tr(ko: string, en: string) {
-    return language === 'en' ? en : ko;
+  const TX = $derived(language === 'ja' ? TEXT.ja : T);
+  function tr(ko: string, en: string, jaText: string) {
+    return language === 'ja' ? jaText : language === 'en' ? en : ko;
   }
 
   let compareMode = $state<'sw-bitexact' | 'hw-decode-exact'>('sw-bitexact');
@@ -419,10 +508,10 @@
       const cancelled = /cancelled|canceled/i.test(data.error ?? '') || (cancelRequested && !data.ok);
       if (cancelled) {
         renderState = 'cancelled';
-        errText = tr('출력이 취소되었습니다.', 'Export cancelled.');
+        errText = tr('출력이 취소되었습니다.', 'Export cancelled.', '書き出しをキャンセルしました。');
       } else if (!data.ok) {
         renderState = 'failure';
-        errText = data.error ?? (data.blocked ? tr('Pre-Render Gate 차단됨 (0 bytes)', 'Blocked by Pre-Render Gate (0 bytes)') : tr('출력 실패', 'Export failed'));
+        errText = data.error ?? (data.blocked ? tr('Pre-Render Gate 차단됨 (0 bytes)', 'Blocked by Pre-Render Gate (0 bytes)', 'Pre-Render Gate によりブロック (0 bytes)') : tr('출력 실패', 'Export failed', '書き出し失敗'));
       } else {
         renderState = 'success';
         onRendered?.(data);
@@ -430,10 +519,10 @@
     } catch (err) {
       if (cancelRequested) {
         renderState = 'cancelled';
-        errText = tr('출력이 취소되었습니다.', 'Export cancelled.');
+        errText = tr('출력이 취소되었습니다.', 'Export cancelled.', '書き出しをキャンセルしました。');
       } else {
         renderState = 'failure';
-        errText = err instanceof Error ? err.message : tr('로컬 출력 요청 실패', 'Local export request failed');
+        errText = err instanceof Error ? err.message : tr('로컬 출력 요청 실패', 'Local export request failed', 'ローカル書き出し要求に失敗');
       }
     } finally {
       clearInterval(timer);
@@ -458,7 +547,7 @@
       lastSubmittedSummary = weddingGate?.summary ?? '';
       renderState = 'success';
     } catch (err) {
-      errText = err instanceof Error ? err.message : '웨딩 출력 실패';
+      errText = err instanceof Error ? err.message : tr('웨딩 출력 실패', 'Wedding export failed', 'ウェディング書き出し失敗');
       renderState = 'failure';
     } finally {
       running = false;
@@ -484,7 +573,7 @@
       const resp = await selectExportFolder(outDir.trim() || defaultOutDir || undefined);
       if (resp.path) outDir = resp.path;
     } catch (err) {
-      actionFeedback = err instanceof Error ? err.message : tr('폴더 선택 실패', 'Folder selection failed');
+      actionFeedback = err instanceof Error ? err.message : tr('폴더 선택 실패', 'Folder selection failed', 'フォルダ選択に失敗');
     } finally {
       folderBusy = false;
     }
@@ -511,7 +600,7 @@
         el.remove();
       } catch { copied = false; }
     }
-    actionFeedback = copied ? tr('경로가 복사되었습니다.', 'Path copied.') : tr('경로 복사에 실패했습니다.', 'Failed to copy path.');
+    actionFeedback = copied ? tr('경로가 복사되었습니다.', 'Path copied.', 'パスをコピーしました。') : tr('경로 복사에 실패했습니다.', 'Failed to copy path.', 'パスのコピーに失敗しました。');
   }
 
   function changeSettings() {
@@ -537,12 +626,12 @@
     try {
       const out = kind === 'reveal' ? await revealRenderPath(target) : await playRenderPath(target);
       if (out.ok) {
-        actionFeedback = kind === 'reveal' ? tr('폴더를 열었습니다.', 'Folder opened.') : tr('출력 파일을 재생했습니다.', 'Output file playback started.');
+        actionFeedback = kind === 'reveal' ? tr('폴더를 열었습니다.', 'Folder opened.', 'フォルダを開きました。') : tr('출력 파일을 재생했습니다.', 'Output file playback started.', '出力ファイルの再生を開始しました。');
       } else {
-        actionFeedback = out.message ?? (kind === 'reveal' ? tr('폴더 열기 실패', 'Failed to open folder') : tr('재생 실패', 'Playback failed'));
+        actionFeedback = out.message ?? (kind === 'reveal' ? tr('폴더 열기 실패', 'Failed to open folder', 'フォルダを開けませんでした') : tr('재생 실패', 'Playback failed', '再生に失敗'));
       }
     } catch (err) {
-      actionFeedback = err instanceof Error ? err.message : tr('작업 실패', 'Action failed');
+      actionFeedback = err instanceof Error ? err.message : tr('작업 실패', 'Action failed', '操作に失敗');
     } finally {
       actionBusy = null;
     }
@@ -550,18 +639,18 @@
 
   const stateLabel = $derived(
     renderState === 'running'
-      ? T.exporting
+      ? TX.exporting
       : renderState === 'success'
-        ? T.done
+        ? TX.done
         : renderState === 'failure'
-          ? T.failed
+          ? TX.failed
           : renderState === 'cancelled'
-            ? T.cancelled
+            ? TX.cancelled
             : !hasClips
-              ? T.noClips
+              ? TX.noClips
               : preRenderGate.ok
-                ? T.ready
-                : T.blocked,
+                ? TX.ready
+                : TX.blocked,
   );
   const stateTone = $derived(
     renderState === 'success'
@@ -596,22 +685,22 @@
         <div class="head-title">
           <span class="eyebrow">LOCAL EXPORT</span>
           <h3 id="export-modal-title">
-            {T.title} <span class="modal-sub">{projectId}</span>
+            {TX.title} <span class="modal-sub">{projectId}</span>
           </h3>
         </div>
         <div class="head-right">
           <span class="state-badge {stateTone}" data-testid="export-state-badge" data-state={renderState}>
             {stateLabel}
           </span>
-          <button type="button" class="ghost-btn close-btn" onclick={onClose} disabled={running}>{T.close}</button>
+          <button type="button" class="ghost-btn close-btn" onclick={onClose} disabled={running}>{TX.close}</button>
         </div>
       </header>
 
       <div class="modal-body" data-testid="export-modal-body">
         {#if range}
           <div class="range-export-note" data-testid="export-range-note">
-            {T.rangePrefix} <strong>F:{range.startFrame} → F:{range.endFrame}</strong>
-            ({range.endFrame - range.startFrame}{language === 'en' ? ` ${T.framesUnit}` : T.framesUnit})
+            {TX.rangePrefix} <strong>F:{range.startFrame} → F:{range.endFrame}</strong>
+            ({range.endFrame - range.startFrame}{language === 'ko' ? TX.framesUnit : ` ${TX.framesUnit}`})
           </div>
         {/if}
 
@@ -619,8 +708,8 @@
         <section class="gate-box" class:blocked={!exportReady} data-gate-state={weddingMode ? (weddingGate?.blocked ? 'BLOCKED' : 'READY') : gateState}>
           <div class="gate-title">
             <span class="gate-dot"></span>
-            <strong>{#if weddingMode}{weddingGate?.blocked ? 'W4 출력 차단' : '웨딩 출력 준비 완료'}{:else if language === 'en'}{hasClips ? (preRenderGate.ok ? T.gateReady : T.gateBlocked) : T.clipNone}{:else}{!hasClips ? '클립 없음' : preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}{/if}</strong>
-            <span class="gate-note">{#if weddingMode}{hasClips ? (weddingGate?.blocked ? 'W4 출력 게이트를 통과하지 못했습니다.' : 'W4 프리체크를 통과했습니다.') : T.gateEmptyNote}{:else}{!hasClips ? T.gateEmptyNote : preRenderGate.ok ? T.gateReadyNote : preRenderGate.note}{/if}</span>
+            <strong>{#if weddingMode}{weddingGate?.blocked ? tr('W4 출력 차단', 'W4 export blocked', 'W4 書き出しブロック') : tr('웨딩 출력 준비 완료', 'Wedding export ready', 'ウェディング書き出し準備完了')}{:else}{hasClips ? (preRenderGate.ok ? TX.gateReady : TX.gateBlocked) : TX.clipNone}{/if}</strong>
+            <span class="gate-note">{#if weddingMode}{hasClips ? (weddingGate?.blocked ? tr('W4 출력 게이트를 통과하지 못했습니다.', 'W4 export gate was not passed.', 'W4 書き出しゲートを通過できませんでした。') : tr('W4 프리체크를 통과했습니다.', 'W4 precheck passed.', 'W4 プリチェックに合格しました。')) : TX.gateEmptyNote}{:else}{!hasClips ? TX.gateEmptyNote : preRenderGate.ok ? TX.gateReadyNote : preRenderGate.note}{/if}</span>
           </div>
           {#if weddingMode && weddingGate?.blocked}
             <ul class="diag-list" data-testid="wedding-export-gate-reasons">
@@ -645,11 +734,11 @@
                       data-clip-id={target.clipId ?? ''}
                       onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
                     >
-                      {T.moveToProblem} ({target.label})
+                      {TX.moveToProblem} ({target.label})
                     </button>
                   {:else}
                     <span class="diag-no-location" data-testid="diag-no-location">
-                      {T.noLocationLong} — {target.label}
+                      {TX.noLocationLong} — {target.label}
                     </span>
                   {/if}
                 </li>
@@ -661,29 +750,29 @@
         {#if renderState === 'running'}
           <section class="progress-box" role="status" data-testid="export-progress">
             <div class="progress-head">
-              <strong>{T.runningHead}</strong>
+              <strong>{TX.runningHead}</strong>
               <span class="progress-elapsed">{jobStatus?.elapsed_ms ?? 0}ms</span>
             </div>
             <div class="progress-track"><div class="progress-fill"></div></div>
             <div class="progress-meta">
               {lastSubmittedSummary}
-              {#if range} · {T.rangeShort} F:{range.startFrame}–F:{range.endFrame}{/if}
-              · {cancelBusy ? T.cancelRequesting : T.cancelHint}
+              {#if range} · {TX.rangeShort} F:{range.startFrame}–F:{range.endFrame}{/if}
+              · {cancelBusy ? TX.cancelRequesting : TX.cancelHint}
             </div>
           </section>
         {/if}
 
         {#if renderState === 'cancelled'}
           <section class="state-card cancelled" role="status" data-testid="export-cancelled-card">
-            <strong>{T.cancelledTitle}</strong>
-            <span>{T.cancelledBody}</span>
+            <strong>{TX.cancelledTitle}</strong>
+            <span>{TX.cancelledBody}</span>
           </section>
         {/if}
 
         {#if renderState === 'failure'}
           <section class="error-box" role="alert" data-testid="export-failure-card">
             <div class="error-head">
-              <strong>{T.failureTitle}</strong>
+              <strong>{TX.failureTitle}</strong>
               <span>HTTP {httpStatus ?? '-'}{errText ? ` · ${errText}` : ''}</span>
             </div>
             {#if result?.diagnostics && result.diagnostics.length > 0}
@@ -701,11 +790,11 @@
                         data-clip-id={target.clipId ?? ''}
                         onclick={() => onJumpToDiagnostic?.(target.frame ?? 0, target.clipId)}
                       >
-                        {T.moveToProblem} ({target.label})
+                        {TX.moveToProblem} ({target.label})
                       </button>
                     {:else}
                       <span class="diag-no-location" data-testid="diag-no-location">
-                        {T.noLocationShort} {target.label}
+                        {TX.noLocationShort} {target.label}
                       </span>
                     {/if}
                   </li>
@@ -717,65 +806,65 @@
 
         {#if weddingMode}
           <section class="panel settings-panel" data-testid="wedding-export-preset">
-            <div class="section-head"><div><h4>잠금 웨딩 프리셋</h4></div></div>
+            <div class="section-head"><div><h4>{tr('잠금 웨딩 프리셋', 'Locked wedding preset', '固定ウェディングプリセット')}</h4></div></div>
             <p class="section-sub">{weddingGate?.summary}</p>
           </section>
         {:else}
         <section class="panel settings-panel">
           <div class="section-head">
             <div>
-              <h4>{T.settingsTitle}</h4>
-              <p class="section-sub">{T.settingsSub}</p>
+              <h4>{TX.settingsTitle}</h4>
+              <p class="section-sub">{TX.settingsSub}</p>
             </div>
             <div class="settings-summary" data-testid="export-settings-summary">
               {exportFormat.toUpperCase()} · {exportDims.width}×{exportDims.height} · {exportFps}fps · {exportBitrate}Mbps
-              <span data-testid="export-size-estimate">{T.estimatePrefix} {((exportBitrate * 60) / 8).toFixed(1)}{T.estimateSuffix}</span>
+              <span data-testid="export-size-estimate">{TX.estimatePrefix} {((exportBitrate * 60) / 8).toFixed(1)}{TX.estimateSuffix}</span>
             </div>
           </div>
 
           <div class="form-grid" data-testid="export-settings">
-            <label><span>{T.formatLabel}</span>
+            <label><span>{TX.formatLabel}</span>
               <select bind:value={exportFormat} disabled={running}>
-                <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">{T.formatGif}</option>
+                <option value="mp4">MP4</option><option value="mov">MOV</option><option value="gif">{TX.formatGif}</option>
               </select></label>
-            <label><span>{T.aspectLabel}</span>
+            <label><span>{TX.aspectLabel}</span>
               <select bind:value={exportAspect} disabled={running} data-testid="export-aspect-select">
                 {#each ASPECT_PRESETS as p (p.id)}
-                  <option value={p.id}>{language === 'en' ? p.labelEn : p.labelKo}</option>
+                  <option value={p.id}>{language === 'ja' ? p.labelJa : language === 'en' ? p.labelEn : p.labelKo}</option>
                 {/each}
               </select></label>
-            <label><span>{T.resLabel}</span>
+            <label><span>{TX.resLabel}</span>
               <select bind:value={exportBase} disabled={running} data-testid="export-base-select">
                 {#each exportBaseOptions as baseOpt}
                   <option value={baseOpt}>{baseOpt}{baseOpt === 3840 ? ' (4K)' : baseOpt === 2560 ? ' (QHD)' : baseOpt === 1920 ? ' (FHD)' : baseOpt === 1280 ? ' (HD)' : ''}</option>
                 {/each}
               </select></label>
             <label>
-              <span>{T.fpsLabel} <em class="sync-hint" data-testid="export-fps-project-hint">{#if language === 'en'}Project {projectFpsRounded}fps sync{:else}프로젝트 {projectFpsRounded}fps 연동{/if}</em></span>
+              <span>{TX.fpsLabel} <em class="sync-hint" data-testid="export-fps-project-hint">{#if language === 'ja'}プロジェクト {projectFpsRounded}fps 連動{:else if language === 'en'}Project {projectFpsRounded}fps sync{:else}프로젝트 {projectFpsRounded}fps 연동{/if}</em></span>
               <select bind:value={exportFps} disabled={running} data-testid="export-fps-select">
                 {#each fpsOptions as fps}
-                  <option value={fps}>{fps}fps{fps === projectFpsRounded ? ` ${T.fpsProjectSuffix}` : ''}</option>
+                  <option value={fps}>{fps}fps{fps === projectFpsRounded ? ` ${TX.fpsProjectSuffix}` : ''}</option>
                 {/each}
               </select>
             </label>
-            <label><span>{T.bitrateLabel}</span>
+            <label><span>{TX.bitrateLabel}</span>
               <input type="number" min="1" max="200" bind:value={exportBitrate} disabled={running} /></label>
             <label class="full-span">
-              <span>{T.folderLabel}</span>
+              <span>{TX.folderLabel}</span>
               <div class="folder-row">
-                <input type="text" bind:value={outDir} disabled={running} placeholder={T.folderPlaceholder} />
+                <input type="text" bind:value={outDir} disabled={running} placeholder={TX.folderPlaceholder} />
                 <button
                   type="button"
                   class="secondary-btn"
                   onclick={chooseOutFolder}
                   disabled={running || folderBusy}
                   data-testid="export-folder-select-btn"
-                >{folderBusy ? T.selecting : T.selectFolder}</button>
+                >{folderBusy ? TX.selecting : TX.selectFolder}</button>
               </div>
             </label>
           </div>
           {#if exportFormat === 'gif'}
-            <div class="gif-note" data-testid="gif-export-note">{T.gifNote}</div>
+            <div class="gif-note" data-testid="gif-export-note">{TX.gifNote}</div>
           {/if}
         </section>
         {/if}
@@ -784,31 +873,31 @@
         {#if renderState !== 'success' && !weddingMode}
         <details class="advanced-qa panel" data-testid="export-advanced-qa">
           <summary>
-            <span>{T.advancedTitle}</span>
-            <span class="qa-summary-hint">{T.advancedHint}</span>
+            <span>{TX.advancedTitle}</span>
+            <span class="qa-summary-hint">{TX.advancedHint}</span>
           </summary>
           <div class="advanced-body">
             <div class="form-grid qa-grid">
               <label>
-                <span>{T.compareModeLabel}</span>
+                <span>{TX.compareModeLabel}</span>
                 <select bind:value={compareMode} disabled={running}>
-                  <option value="sw-bitexact">{T.compareSw}</option>
-                  <option value="hw-decode-exact">{T.compareHw}</option>
+                  <option value="sw-bitexact">{TX.compareSw}</option>
+                  <option value="hw-decode-exact">{TX.compareHw}</option>
                 </select>
               </label>
               <label>
-                <span>{T.presetLabel}</span>
+                <span>{TX.presetLabel}</span>
                 <select bind:value={preset} disabled={running}>
-                  <option value="medium">{T.presetMedium}</option>
-                  <option value="veryfast">{T.presetVeryfast}</option>
-                  <option value="shorts_1080x1920">{T.presetShorts}</option>
+                  <option value="medium">{TX.presetMedium}</option>
+                  <option value="veryfast">{TX.presetVeryfast}</option>
+                  <option value="shorts_1080x1920">{TX.presetShorts}</option>
                 </select>
               </label>
             </div>
             <div class="checks-row">
-              <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> {T.dualVerify}</label>
-              <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> {T.comparePreview}</label>
-              <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> {T.verifyReplay}</label>
+              <label><input type="checkbox" bind:checked={dualVerify} disabled={running} /> {TX.dualVerify}</label>
+              <label><input type="checkbox" bind:checked={comparePreview} disabled={running} /> {TX.comparePreview}</label>
+              <label><input type="checkbox" bind:checked={verifyReplay} disabled={running} /> {TX.verifyReplay}</label>
             </div>
           </div>
         </details>
@@ -818,20 +907,20 @@
           <section class="result-card ok" data-testid="export-result-card">
             {#if weddingMode}
               <div class="result-head">
-                <div><span class="result-kicker">W4</span><strong class="result-title">{language === 'en' ? 'Export complete' : '출력 완료'}</strong></div>
+                <div><span class="result-kicker">W4</span><strong class="result-title">{tr('출력 완료', 'Export complete', '書き出し完了')}</strong></div>
               </div>
               <div class="result-summary">
                 <div class="summary-main">
-                  <span class="summary-label">출력 프리셋</span>
+                  <span class="summary-label">{tr('출력 프리셋', 'Export preset', '書き出しプリセット')}</span>
                   <span class="summary-sub">{weddingGate?.summary}</span>
-                  <span class="summary-sub" data-testid="wedding-export-loudness">{#if weddingGate?.loudness}I {weddingGate.loudness.integratedLufs.toFixed(1)} LUFS · TP {weddingGate.loudness.truePeakDbtp.toFixed(1)} dBTP{:else}라우드니스 측정 리포트 없음{/if}</span>
+                  <span class="summary-sub" data-testid="wedding-export-loudness">{#if weddingGate?.loudness}I {weddingGate.loudness.integratedLufs.toFixed(1)} LUFS · TP {weddingGate.loudness.truePeakDbtp.toFixed(1)} dBTP{:else}{tr('라우드니스 측정 리포트 없음', 'No loudness report', 'ラウドネス測定レポートなし')}{/if}</span>
                 </div>
               </div>
             {:else if result}
             <div class="result-head">
               <div>
-                <span class="result-kicker">{T.resultKicker}</span>
-                <strong class="result-title">{weddingMode ? (language === 'en' ? 'Export complete' : '출력 완료') : T.resultTitle}</strong>
+                <span class="result-kicker">{TX.resultKicker}</span>
+                <strong class="result-title">{weddingMode ? tr('출력 완료', 'Export complete', '書き出し完了') : TX.resultTitle}</strong>
               </div>
               {#if !weddingMode}<div class="result-meta">
                 <span>mode={result.compare_mode}</span>
@@ -841,10 +930,10 @@
 
             <div class="result-summary">
               <div class="summary-main">
-                <span class="summary-label">{T.outputFile}</span>
+                <span class="summary-label">{TX.outputFile}</span>
                 {#if !weddingMode}<code class="output-path" data-testid="export-output-path">{result?.run_a_mp4 || result?.out_dir}</code>{/if}
                 <span class="summary-sub">{#if weddingMode}{weddingGate?.summary}{:else}{lastSubmittedSummary}{outputFileName ? ` · ${outputFileName}` : ''}{/if}</span>
-                {#if weddingMode}<span class="summary-sub" data-testid="wedding-export-loudness">{#if weddingGate?.loudness}I {weddingGate.loudness.integratedLufs.toFixed(1)} LUFS · TP {weddingGate.loudness.truePeakDbtp.toFixed(1)} dBTP{:else}라우드니스 측정 리포트 없음{/if}</span>{/if}
+                {#if weddingMode}<span class="summary-sub" data-testid="wedding-export-loudness">{#if weddingGate?.loudness}I {weddingGate.loudness.integratedLufs.toFixed(1)} LUFS · TP {weddingGate.loudness.truePeakDbtp.toFixed(1)} dBTP{:else}{tr('라우드니스 측정 리포트 없음', 'No loudness report', 'ラウドネス測定レポートなし')}{/if}</span>{/if}
               </div>
               <div class="result-actions" data-testid="export-result-actions">
                 <button
@@ -853,26 +942,26 @@
                   onclick={() => runPostAction('play')}
                   disabled={actionBusy !== null}
                   data-testid="export-result-play-btn"
-                >{actionBusy === 'play' ? T.playing : T.play}</button>
+                >{actionBusy === 'play' ? TX.playing : TX.play}</button>
                 <button
                   type="button"
                   class="secondary-btn"
                   onclick={() => runPostAction('reveal')}
                   disabled={actionBusy !== null}
                   data-testid="export-result-reveal-btn"
-                >{actionBusy === 'reveal' ? T.opening : T.reveal}</button>
+                >{actionBusy === 'reveal' ? TX.opening : TX.reveal}</button>
                 <button
                   type="button"
                   class="secondary-btn"
                   onclick={copyResultPath}
                   data-testid="export-result-copy-btn"
-                >{T.copyPath}</button>
+                >{TX.copyPath}</button>
                 <button
                   type="button"
                   class="ghost-btn"
                   onclick={changeSettings}
                   data-testid="export-change-settings-btn"
-                >{T.changeSettings}</button>
+                >{TX.changeSettings}</button>
               </div>
             </div>
             {#if actionFeedback}
@@ -880,23 +969,23 @@
             {/if}
 
             <div class="result-metrics">
-              <div><span>{T.frames}</span><code>{result.nb_frames ?? '-'}</code></div>
+              <div><span>{TX.frames}</span><code>{result.nb_frames ?? '-'}</code></div>
             </div>
 
             <details class="qa-details" data-testid="export-result-qa-details">
-              <summary>{T.qaLog}</summary>
+              <summary>{TX.qaLog}</summary>
               <div class="export-checks" data-testid="export-check-summary">
-                <strong>{T.checksTitle}</strong>
+                <strong>{TX.checksTitle}</strong>
                 {#each summarizeExportChecks(result, { subtitleCount, language }) as row (row.key)}
                   <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
                     <span class="check-status {row.status}">
                       {row.status === 'pass'
-                        ? T.statusPass
+                        ? TX.statusPass
                         : row.status === 'fail'
-                          ? T.statusFail
+                          ? TX.statusFail
                           : row.status === 'human'
-                            ? T.statusHuman
-                            : T.statusUnknown}
+                            ? TX.statusHuman
+                            : TX.statusUnknown}
                     </span>
                     <span class="check-label">{row.label}</span>
                     <span class="check-detail">{row.detail}</span>
@@ -904,10 +993,10 @@
                 {/each}
               </div>
               <div class="result-metrics">
-                <div><span>{T.pcmMaxDiff}</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
-                <div><span>{T.abMatch}</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
-                <div><span>{T.replayMatch}</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
-                <div><span>{T.cutBoundary}</span><code>{result.preview_vs_output ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})` : '-'}</code></div>
+                <div><span>{TX.pcmMaxDiff}</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
+                <div><span>{TX.abMatch}</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
+                <div><span>{TX.replayMatch}</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
+                <div><span>{TX.cutBoundary}</span><code>{result.preview_vs_output ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})` : '-'}</code></div>
               </div>
               <div class="paths-box">
                 <div><span>recipe_hash</span><code>{result.recipe_hash}</code></div>
@@ -925,7 +1014,7 @@
         {/if}
 
         {#if !exportReady && renderState === 'idle'}
-          <div class="block-hint">{#if !hasClips}{T.blockHintEmpty}{:else if weddingMode}{weddingGate?.reasons.join(' · ')}{:else}{T.blockHintBlocked}{/if}</div>
+          <div class="block-hint">{#if !hasClips}{TX.blockHintEmpty}{:else if weddingMode}{weddingGate?.reasons.join(' · ')}{:else}{TX.blockHintBlocked}{/if}</div>
         {/if}
       </div>
 
@@ -934,7 +1023,7 @@
           {#if actionFeedback && renderState !== 'success'}{actionFeedback}{/if}
         </div>
         <div class="footer-actions">
-          <button type="button" class="ghost-btn" onclick={onClose} disabled={running}>{T.cancel}</button>
+          <button type="button" class="ghost-btn" onclick={onClose} disabled={running}>{TX.cancel}</button>
           {#if renderState === 'running'}
             <button
               type="button"
@@ -942,7 +1031,7 @@
               onclick={cancelRender}
               disabled={weddingMode || cancelBusy}
               data-testid="export-cancel-btn"
-            >{cancelBusy ? T.cancelBusy : T.cancelRender}</button>
+            >{cancelBusy ? TX.cancelBusy : TX.cancelRender}</button>
           {:else if renderState === 'failure' || renderState === 'cancelled'}
             <button
               type="button"
@@ -950,7 +1039,7 @@
               onclick={() => weddingMode ? runWeddingExport() : runLocalRender()}
               disabled={!exportReady}
               data-testid="export-retry-btn"
-            >{T.retry}</button>
+            >{TX.retry}</button>
           {:else}
             <button
               type="button"
@@ -958,7 +1047,7 @@
               disabled={!exportReady || running}
               onclick={() => weddingMode ? runWeddingExport() : runLocalRender()}
               data-testid="run-local-render-btn"
-            >{renderState === 'success' ? T.rerun : T.runExport}</button>
+            >{renderState === 'success' ? TX.rerun : TX.runExport}</button>
           {/if}
         </div>
       </footer>

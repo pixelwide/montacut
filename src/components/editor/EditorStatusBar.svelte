@@ -4,8 +4,10 @@
   import type { JsonProject, ProxyStatusResp } from '../../lib/editor/types';
   import EditorIcon from './EditorIcon.svelte';
   import { summarizeProxyIconStatus } from '../../modules/proxy-status-icon-ui.mjs';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
+    language?: Language;
     project: JsonProject;
     playheadFrame: number;
     selectedClipIds: string[];
@@ -19,6 +21,7 @@
   }
 
   let {
+    language = 'ko',
     project,
     playheadFrame,
     selectedClipIds,
@@ -31,6 +34,7 @@
     proxyStatus = null,
   }: Props = $props();
 
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
   let rangeSpeed = $state(1);
   let rangeVolumeDb = $state(0);
   let rangeStyle = $state('필름');
@@ -51,7 +55,7 @@
     if (selectedClips.length === 0) return '';
     const duration = `${selectedDurationFrames}f · ${(selectedDurationFrames / fpsVal).toFixed(2)}s`;
     if (selectedClips.length === 1) return `${selectedClips[0].clip_id} · ${duration}`;
-    return `${selectedClips[0].clip_id} 외 ${selectedClips.length - 1}개 · ${duration}`;
+    return tr(`${selectedClips[0].clip_id} 외 ${selectedClips.length - 1}개 · ${duration}`, `${selectedClips[0].clip_id} +${selectedClips.length - 1} · ${duration}`, `${selectedClips[0].clip_id} 他${selectedClips.length - 1}件 · ${duration}`);
   });
   const canSplitAtPlayhead = $derived(
     project.timeline.clips.some(
@@ -63,7 +67,7 @@
     ...new Set(selectedClips.map((clip) => clip.asset_id).filter(Boolean)),
   ]);
   const proxyDisplay = $derived(
-    summarizeProxyIconStatus(proxyStatus, { project, selectedAssetIds })
+    summarizeProxyIconStatus(proxyStatus, { project, selectedAssetIds, language })
   );
 </script>
 
@@ -81,25 +85,25 @@
     aria-atomic="true"
   >
     {#if rangeSelection}
-      <span class="status-pill range">구간</span>
+      <span class="status-pill range">{tr('구간', 'Range', '範囲')}</span>
       <span class="status-value range" data-testid="range-summary">
         {formatRangeLabel(rangeSelection, fps)}
       </span>
     {/if}
     {#if selectedClips.length > 0}
-      <span class="status-pill clip">클립</span>
+      <span class="status-pill clip">{tr('클립', 'Clip', 'クリップ')}</span>
       <span
         class="status-count"
         data-testid="status-selected-count"
         data-count={selectedClips.length}
-        title={`선택 클립 ${selectedClips.length}개`}
-      >{selectedClips.length}개 선택</span>
+        title={tr(`선택 클립 ${selectedClips.length}개`, `${selectedClips.length} selected clips`, `選択クリップ ${selectedClips.length}件`)}
+      >{tr(`${selectedClips.length}개 선택`, `${selectedClips.length} selected`, `${selectedClips.length}件選択`)}</span>
       <span class="status-value clip" data-testid="status-clip-summary" title={clipSummary}>
         {clipSummary}
       </span>
     {/if}
     {#if !rangeSelection && selectedClips.length === 0}
-      <span class="status-pill idle">선택 없음</span>
+      <span class="status-pill idle">{tr('선택 없음', 'No selection', '選択なし')}</span>
       <span class="status-value idle" data-testid="status-idle-summary">
         F:{playheadFrame} · {formatTimecode(playheadFrame, fps)}
       </span>
@@ -125,7 +129,7 @@
     data-testid="range-toolbar"
     data-active={rangeSelection ? 'true' : 'false'}
     role="toolbar"
-    aria-label="선택 편집 동작"
+    aria-label={tr('선택 편집 동작', 'Range edit actions', '範囲編集操作')}
   >
     {#if rangeSelection}
       <div class="tool-group">
@@ -133,8 +137,8 @@
           type="button"
           class="tbtn icon-only"
           data-testid="range-split-btn"
-          aria-label="구간 분할"
-          title="구간 분할 (Cmd+B)"
+          aria-label={tr('구간 분할', 'Split range', '範囲を分割')}
+          title={tr('구간 분할 (Cmd+B)', 'Split range (Cmd+B)', '範囲を分割 (Cmd+B)')}
           onclick={() => onRangeAction('split')}
         >
           <EditorIcon name="split" size={15} />
@@ -143,8 +147,8 @@
           type="button"
           class="tbtn icon-only"
           data-testid="range-delete-btn"
-          aria-label="선택 구간 삭제 (갭 유지)"
-          title="선택 구간 삭제 · 갭 유지"
+          aria-label={tr('선택 구간 삭제 (갭 유지)', 'Delete range (keep gap)', '選択範囲を削除（隙間維持）')}
+          title={tr('선택 구간 삭제 · 갭 유지', 'Delete range · keep gap', '選択範囲を削除 · 隙間維持')}
           onclick={() => onRangeAction('delete', { ripple: false })}
         >
           <EditorIcon name="trash" size={15} />
@@ -153,8 +157,8 @@
           type="button"
           class="tbtn icon-only"
           data-testid="range-ripple-delete-btn"
-          aria-label="선택 구간 리플 삭제"
-          title="선택 구간 리플 삭제 (뒤 클립 당김)"
+          aria-label={tr('선택 구간 리플 삭제', 'Ripple delete range', '選択範囲をリップル削除')}
+          title={tr('선택 구간 리플 삭제 (뒤 클립 당김)', 'Ripple delete range (pull following clips)', '選択範囲をリップル削除（後続クリップを詰める）')}
           onclick={() => onRangeAction('delete', { ripple: true })}
         >
           <EditorIcon name="ripple-delete" size={15} />
@@ -163,8 +167,8 @@
           type="button"
           class="tbtn icon-only"
           data-testid="range-copy-btn"
-          aria-label="선택 구간 복사"
-          title="선택 구간 복사 (Cmd+C)"
+          aria-label={tr('선택 구간 복사', 'Copy range', '選択範囲をコピー')}
+          title={tr('선택 구간 복사 (Cmd+C)', 'Copy range (Cmd+C)', '選択範囲をコピー (Cmd+C)')}
           onclick={() => onRangeAction('copy')}
         >
           <EditorIcon name="copy" size={15} />
@@ -174,8 +178,8 @@
           class="tbtn icon-only"
           data-testid="range-paste-btn"
           disabled={!rangeClipboardAvailable}
-          aria-label="선택 구간 붙여넣기"
-          title="선택 구간 붙여넣기 (Cmd+V)"
+          aria-label={tr('선택 구간 붙여넣기', 'Paste range', '選択範囲を貼り付け')}
+          title={tr('선택 구간 붙여넣기 (Cmd+V)', 'Paste range (Cmd+V)', '選択範囲を貼り付け (Cmd+V)')}
           onclick={() => onRangeAction('paste')}
         >
           <EditorIcon name="paste" size={15} />
@@ -183,7 +187,7 @@
       </div>
       <span class="tool-divider" aria-hidden="true"></span>
       <div class="tool-group">
-        <label class="range-field">속도
+        <label class="range-field">{tr('속도', 'Speed', '速度')}
           <input
             type="number"
             min="0.1"
@@ -197,13 +201,13 @@
           type="button"
           class="tbtn icon-only"
           data-testid="range-speed-apply-btn"
-          aria-label="구간 속도 적용"
-          title="구간 속도 적용"
+          aria-label={tr('구간 속도 적용', 'Apply range speed', '範囲速度を適用')}
+          title={tr('구간 속도 적용', 'Apply range speed', '範囲速度を適用')}
           onclick={() => onRangeAction('batch', { speed: rangeSpeed, speed_ripple: true })}
         >
           <EditorIcon name="speed" size={15} />
         </button>
-        <label class="range-field">볼륨(dB)
+        <label class="range-field">{tr('볼륨(dB)', 'Volume (dB)', '音量 (dB)')}
           <input
             type="number"
             min="-60"
@@ -217,29 +221,29 @@
           type="button"
           class="tbtn icon-only"
           data-testid="range-volume-apply-btn"
-          aria-label="구간 볼륨 적용"
-          title="구간 볼륨 적용"
+          aria-label={tr('구간 볼륨 적용', 'Apply range volume', '範囲音量を適用')}
+          title={tr('구간 볼륨 적용', 'Apply range volume', '範囲音量を適用')}
           onclick={() =>
             onRangeAction('batch', { volume_milli_db: Math.round(rangeVolumeDb * 1000) })}
         >
           <EditorIcon name="volume" size={15} />
         </button>
-        <label class="range-field">스타일
+        <label class="range-field">{tr('스타일', 'Style', 'スタイル')}
           <select bind:value={rangeStyle} data-testid="range-style-select">
-            <option value="필름">필름</option>
-            <option value="90년대">90년대</option>
-            <option value="빈티지">빈티지</option>
-            <option value="흑백">흑백</option>
-            <option value="네온">네온</option>
-            <option value="없음">없음</option>
+            <option value="필름">{tr('필름', 'Film', 'フィルム')}</option>
+            <option value="90년대">{tr('90년대', '90s', '90年代')}</option>
+            <option value="빈티지">{tr('빈티지', 'Vintage', 'ビンテージ')}</option>
+            <option value="흑백">{tr('흑백', 'B&W', 'モノクロ')}</option>
+            <option value="네온">{tr('네온', 'Neon', 'ネオン')}</option>
+            <option value="없음">{tr('없음', 'None', 'なし')}</option>
           </select>
         </label>
         <button
           type="button"
           class="tbtn icon-only"
           data-testid="range-style-apply-btn"
-          aria-label="구간 스타일 적용"
-          title="구간 스타일 적용"
+          aria-label={tr('구간 스타일 적용', 'Apply range style', '範囲スタイルを適用')}
+          title={tr('구간 스타일 적용', 'Apply range style', '範囲スタイルを適用')}
           onclick={() =>
             onRangeAction('batch', { style: rangeStyle, style_strength: rangeStyleStrength })}
         >
@@ -252,8 +256,8 @@
           type="button"
           class="tbtn primary icon-only"
           data-testid="range-export-btn"
-          aria-label="선택 구간 출력"
-          title="선택 구간 출력"
+          aria-label={tr('선택 구간 출력', 'Export range', '選択範囲を書き出し')}
+          title={tr('선택 구간 출력', 'Export range', '選択範囲を書き出し')}
           onclick={() => onRangeAction('export')}
         >
           <EditorIcon name="export" size={15} />
@@ -262,8 +266,8 @@
           type="button"
           class="tbtn icon-only"
           data-testid="range-clear-btn"
-          aria-label="구간 선택 해제"
-          title="구간 선택 해제 (Esc)"
+          aria-label={tr('구간 선택 해제', 'Clear range selection', '範囲選択を解除')}
+          title={tr('구간 선택 해제 (Esc)', 'Clear range selection (Esc)', '範囲選択を解除 (Esc)')}
           onclick={() => onRangeChange(null)}
         >
           <EditorIcon name="clear" size={15} />
@@ -276,8 +280,8 @@
           class="tbtn icon-only"
           data-testid="status-split-btn"
           disabled={!canSplitAtPlayhead}
-          aria-label="플레이헤드에서 분할"
-          title="플레이헤드에서 분할 (Cmd+B)"
+          aria-label={tr('플레이헤드에서 분할', 'Split at playhead', '再生ヘッドで分割')}
+          title={tr('플레이헤드에서 분할 (Cmd+B)', 'Split at playhead (Cmd+B)', '再生ヘッドで分割 (Cmd+B)')}
           onclick={() => onSplitAtPlayhead?.()}
         >
           <EditorIcon name="split" size={15} />
@@ -287,8 +291,8 @@
           class="tbtn icon-only"
           data-testid="status-ripple-delete-btn"
           disabled={!canDeleteSelectedClip}
-          aria-label="선택 클립 리플 삭제"
-          title="선택 클립 리플 삭제 (Delete / Shift+Backspace)"
+          aria-label={tr('선택 클립 리플 삭제', 'Ripple delete selected clip', '選択クリップをリップル削除')}
+          title={tr('선택 클립 리플 삭제 (Delete / Shift+Backspace)', 'Ripple delete selected clip (Delete / Shift+Backspace)', '選択クリップをリップル削除 (Delete / Shift+Backspace)')}
           onclick={() => onDeleteRipple?.()}
         >
           <EditorIcon name="ripple-delete" size={15} />
@@ -296,7 +300,7 @@
       </div>
       <span class="tool-divider" aria-hidden="true"></span>
       <span class="status-hint" data-testid="status-action-hint">
-        구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다
+        {tr('구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다', 'Drag a range to show range edit actions here', '範囲をドラッグすると範囲編集操作がここに表示されます')}
       </span>
     {/if}
   </div>

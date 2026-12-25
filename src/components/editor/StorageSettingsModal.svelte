@@ -6,8 +6,10 @@
     type StorageSettings,
   } from '../../lib/editor/storageSettings';
 
-  interface Props { open: boolean; onClose: () => void; }
-  let { open, onClose }: Props = $props();
+  import type { Language } from '../../lib/i18n';
+  interface Props { open: boolean; language?: Language; onClose: () => void; }
+  let { open, language = 'ko', onClose }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
   const KEY = 'montacut-storage-settings';
   let settings = $state<StorageSettings>({ ...DEFAULT_STORAGE_SETTINGS });
   let savedNote = $state('');
@@ -23,7 +25,7 @@
   function save() {
     settings = normalizeStorageSettings(settings);
     localStorage.setItem(KEY, JSON.stringify(settings));
-    savedNote = '저장됨. 원본 자동 삭제는 어떤 설정에서도 하지 않습니다.';
+    savedNote = tr('저장됨. 원본 자동 삭제는 어떤 설정에서도 하지 않습니다.', 'Saved. Originals are never deleted automatically under any setting.', '保存済み。元データはどの設定でも自動削除しません。');
   }
 </script>
 
@@ -31,25 +33,25 @@
   <div class="backdrop" role="presentation">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="storage-title"
       use:modalA11y={{ onEscape: onClose }} data-testid="storage-settings-modal">
-      <header><h3 id="storage-title">파일 관리 설정</h3>
-        <button type="button" onclick={onClose}>닫기</button></header>
-      <label class="row"><input type="checkbox" bind:checked={settings.autoManage} /> 자동 관리 켜기</label>
-      <label>활성 폴더 (내부 SSD)
-        <input type="text" bind:value={settings.activeDir} placeholder="활성 프로젝트·프록시·캐시" /></label>
-      <label>아카이브 폴더 (외장 디스크)
-        <input type="text" bind:value={settings.archiveDir} placeholder="원본·종료 프로젝트" /></label>
-      <label>프록시·캐시 위치
-        <input type="text" bind:value={settings.proxyCacheDir} placeholder="비우면 활성 폴더 사용" /></label>
+      <header><h3 id="storage-title">{tr('파일 관리 설정', 'Storage settings', 'ファイル管理設定')}</h3>
+        <button type="button" onclick={onClose}>{tr('닫기', 'Close', '閉じる')}</button></header>
+      <label class="row"><input type="checkbox" bind:checked={settings.autoManage} /> {tr('자동 관리 켜기', 'Enable auto management', '自動管理をオン')}</label>
+      <label>{tr('활성 폴더 (내부 SSD)', 'Active folder (internal SSD)', 'アクティブフォルダ (内蔵 SSD)')}
+        <input type="text" bind:value={settings.activeDir} placeholder={tr('활성 프로젝트·프록시·캐시', 'Active projects · proxies · cache', 'アクティブプロジェクト・プロキシ・キャッシュ')} /></label>
+      <label>{tr('아카이브 폴더 (외장 디스크)', 'Archive folder (external disk)', 'アーカイブフォルダ (外付けディスク)')}
+        <input type="text" bind:value={settings.archiveDir} placeholder={tr('원본·종료 프로젝트', 'Originals · finished projects', '元データ・完了プロジェクト')} /></label>
+      <label>{tr('프록시·캐시 위치', 'Proxy / cache location', 'プロキシ・キャッシュ位置')}
+        <input type="text" bind:value={settings.proxyCacheDir} placeholder={tr('비우면 활성 폴더 사용', 'Leave empty to use the active folder', '空欄ならアクティブフォルダを使用')} /></label>
       <div class="grid">
-        <label>미사용 기준 (일)
+        <label>{tr('미사용 기준 (일)', 'Unused threshold (days)', '未使用基準 (日)')}
           <input type="number" min="1" bind:value={settings.unusedDays} /></label>
-        <label>여유 경고 기준 (GiB)
+        <label>{tr('여유 경고 기준 (GiB)', 'Low-space warning (GiB)', '空き容量警告基準 (GiB)')}
           <input type="number" min="1" bind:value={settings.lowSpaceWarnGiB} /></label>
       </div>
-      <label class="row"><input type="checkbox" bind:checked={settings.confirmBeforeMove} /> 이동 전 확인</label>
-      <p class="note">이동은 복사 → 해시 검증 → 경로 전환 순서로만 하며, 원본 자동 삭제는 하지 않습니다. 재개 시 아카이브에서 활성 폴더로 복귀합니다.</p>
+      <label class="row"><input type="checkbox" bind:checked={settings.confirmBeforeMove} /> {tr('이동 전 확인', 'Confirm before moving', '移動前に確認')}</label>
+      <p class="note">{tr('이동은 복사 → 해시 검증 → 경로 전환 순서로만 하며, 원본 자동 삭제는 하지 않습니다. 재개 시 아카이브에서 활성 폴더로 복귀합니다.', 'Moves only run copy → hash verify → path switch, and never delete originals automatically. Resuming restores from the archive to the active folder.', '移動はコピー → ハッシュ検証 → パス切替の順のみで、元データを自動削除しません。再開時はアーカイブからアクティブフォルダへ戻します。')}</p>
       {#if savedNote}<p class="saved">{savedNote}</p>{/if}
-      <button type="button" class="primary" onclick={save}>저장</button>
+      <button type="button" class="primary" onclick={save}>{tr('저장', 'Save', '保存')}</button>
     </div>
   </div>
 {/if}
