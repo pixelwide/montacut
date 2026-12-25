@@ -1,0 +1,422 @@
+{
+  "generatedAt": "2026-12-25T13:11:15.553Z",
+  "unit": "wedding-w67",
+  "scope": "W66 wedding baseline repeat comparison (2 full real-app runs, same input)",
+  "inputIdentityRun1": {
+    "runId": "run-1",
+    "projectSha256": "56234d6316783f80b9db0b4d075a2728bf3b12f863170eb2645d04c75e114411",
+    "manifestCanonicalSha256": "a6372cbc8d2e92aebb8f3a95306a8da1494ed34250552c99766bf7665dbea512",
+    "corpusSha256": "2eefa9726455a28c33e1f704e0b5db6355b4c0684027f4606050054ecc3581ad",
+    "corpusFileCount": 28,
+    "corpusBytes": 30644419,
+    "audioSha256": "8b913caf449019d4d29efe7a155ae700a205c5a6d13690db9db1d2b590e436bb",
+    "harnessSha256": "3030ad8416ca3f9eec38271dbea35176a93b547b86dabb4ec3aea57d46f248c7",
+    "bundleBinarySha256": "d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e",
+    "bundleIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "syntheticOnly": true,
+    "customerDataUsed": false
+  },
+  "inputIdentityRun2": {
+    "runId": "run-2",
+    "projectSha256": "56234d6316783f80b9db0b4d075a2728bf3b12f863170eb2645d04c75e114411",
+    "manifestCanonicalSha256": "a6372cbc8d2e92aebb8f3a95306a8da1494ed34250552c99766bf7665dbea512",
+    "corpusSha256": "2eefa9726455a28c33e1f704e0b5db6355b4c0684027f4606050054ecc3581ad",
+    "corpusFileCount": 28,
+    "corpusBytes": 30644419,
+    "audioSha256": "8b913caf449019d4d29efe7a155ae700a205c5a6d13690db9db1d2b590e436bb",
+    "harnessSha256": "3030ad8416ca3f9eec38271dbea35176a93b547b86dabb4ec3aea57d46f248c7",
+    "bundleBinarySha256": "d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e",
+    "bundleIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "syntheticOnly": true,
+    "customerDataUsed": false
+  },
+  "inputIdentical": true,
+  "comparison": {
+    "comparedSnapshotSections": [
+      "inputIdentity",
+      "decisions",
+      "persisted",
+      "output"
+    ],
+    "normalization": "inputIdentity.runId removed; decisions.collection.manifest reduced to basename (run-scoped harness paths only)",
+    "rawPathMetadataDifferences": [
+      {
+        "path": "$.decisions.collection.manifest",
+        "run1": "evidence/wedding-w67/run-1/wedding-sample-manifest.json",
+        "run2": "evidence/wedding-w67/run-2/wedding-sample-manifest.json"
+      },
+      {
+        "path": "$.inputIdentity.runId",
+        "run1": "run-1",
+        "run2": "run-2"
+      }
+    ],
+    "differenceCount": 0,
+    "identical": true,
+    "firstDivergence": null,
+    "differences": [],
+    "mp4": {
+      "run1Sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+      "run2Sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+      "identical": true,
+      "firstByteDiff": null
+    }
+  },
+  "runs": {
+    "run1": {
+      "verifySummary": {
+        "passed": 25,
+        "total": 25,
+        "allPass": true,
+        "failedChecks": [],
+        "finalMp4": "~/montacut-publish/evidence/wedding-w67/run-1/run/main/out/renders/final/sw_bitexact_a.mp4",
+        "finalMp4Sha": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+        "finalMp4Size": 6201965,
+        "finalMp4Summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.000000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "141.000000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "141.000000"
+        },
+        "exportWallMs": 112382,
+        "syncMaxErrorMs": 0,
+        "syncMaxLagFrames": 0,
+        "alignErrorFrames": 0,
+        "syntheticOnly": true,
+        "customerDataUsed": false
+      },
+      "bench": {
+        "phasesMs": {
+          "sampleGeneration": 4190,
+          "appReady": 6132,
+          "import": 3468,
+          "collection": 3693,
+          "reviewAndHandoff": 9412,
+          "soundAlignAndEditGrading": 13532,
+          "saveAndResume": 14058,
+          "exportUiFlow": 112382,
+          "exportPostDecodeSyncCopy": 6388,
+          "baselineTotalMs": 174888,
+          "totalMs": 179965
+        },
+        "memory": {
+          "serverRssPeakKb": 1521680,
+          "serverTreeRssPeakKb": 2642992,
+          "harnessRssPeakKb": 222608,
+          "samples": 673,
+          "serverRssPeakMb": 1486,
+          "serverTreeRssPeakMb": 2581,
+          "harnessRssPeakMb": 217.4
+        },
+        "output": {
+          "exportWallMs": 112382,
+          "renderElapsedMs": 112236,
+          "encodeFps": 30.11,
+          "mp4Size": 6201965,
+          "mp4Sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+          "totalFrames": 3384,
+          "durationSeconds": 141
+        },
+        "totalMs": 179965
+      },
+      "failureReproduction": {
+        "baseline": {
+          "reproduced": true,
+          "weddingSubtitleCount": 10,
+          "timelineSubtitleCount": 0,
+          "finalMp4Sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+          "finalMp4Size": 6201965,
+          "note": "W66 Sol major failure: wedding_state typography has 10 subtitles while project.timeline.subtitles is empty, so final MP4 render has no subtitle_segments (no wedding subtitle burn-in)."
+        },
+        "subtitleReexport": {
+          "projectedSubtitles": 10,
+          "recipeProjection": {
+            "status": 200,
+            "ok": true,
+            "timelineSubtitles": 10,
+            "hashes": {
+              "active_branch_pointer_hash": "sha256:c74e111ce2a85da7aa2bf8f0e0290d37b79c3a66b22ae31702bfdd7a2d486d0c",
+              "cumulative_protected_set_hash": "sha256:851050f622f1db17ffe861e35092c704644427b454b6d6ef22b2c3b3d67fae26",
+              "frame_map_hash": "sha256:6c688cf966cb293f1f01a089ed6b4e0eb2f31a0d5899592d2b3c4dc9bd424eaa",
+              "lock_table_hash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "state_hash": "sha256:daf851b0dcbd026d7a51b2500122e5f2f09c22d58203bf4e1484fce28758a719",
+              "timeline_state_hash": "sha256:5035fd6a48ab02fbb4472345b6fbe862ef03074be75c16283596181150f77b30"
+            }
+          },
+          "reexport": {
+            "timedOut": false,
+            "timeoutMs": 300000,
+            "wallMs": 224,
+            "ui": {
+              "state": "failure",
+              "failureText": "출력 실패 HTTP 409 · pre-render gate blocked output CONFLICT_GAP_OR_DURATION CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_1' has 7 missing glyphs: ['우', '리', '결', '혼', '합', '니', '다'] 위치 정보 없음 — 위치 정보 없음 CONFLICT_GAP_OR_DURATION CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_2' has 2 missing glyphs: ['자', '막'] 위치 정보 없음 — 위치 정보 없음 CONFLICT_GAP_OR_DURATION CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_3' has 2 missing glyphs: ['자', '막'] 위치 정보 없음 — 위치 정보 없음 CONFLICT_GAP_OR_DURATION CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_4' has 2 missing glyphs: ['자', '막'] 위치 정보 없음 — 위치 정보 없음 CONFLICT_GAP_OR_DURATION CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_5' has 2 missing glyphs: ['자', '막'] 위치 정보 없음 — 위치 정보 없음 CONFLICT_GAP_OR_DURATION CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_6' has 2 missing glyphs: ['자', '막'] 위치 정보 없음 — 위치 정보 없음 CONFLICT_GAP_OR_DURATION CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_7' has 2 missing glyphs: ['자', '막'] 위치 정보 없음 — 위치 정보 없음 CONFLICT_GAP_OR_DURATION"
+            },
+            "renderStatus": {
+              "phase": "blocked",
+              "started_ms": 0,
+              "elapsed_ms": 2,
+              "last_out_dir": "/Users/gudossi/montacut-publish/evidence/wedding-w67/run-1/run/main/out/renders/subtitle-repro",
+              "last_error": "pre-render gate blocked output",
+              "last_response": {
+                "ok": false,
+                "blocked": true,
+                "compare_mode": "sw-bitexact",
+                "preset": "veryfast",
+                "out_dir": "/Users/gudossi/montacut-publish/evidence/wedding-w67/run-1/run/main/out/renders/subtitle-repro",
+                "run_a_mp4": "",
+                "run_a_wav": "",
+                "run_b_mp4": null,
+                "run_b_wav": null,
+                "recipe_path": "",
+                "recipe_hash": "",
+                "mp4_sha256": "",
+                "wav_sha256": "",
+                "mp4_bytes_equal": null,
+                "wav_bytes_equal": null,
+                "decoded_video_framemd5_equal": null,
+                "decoded_audio_pcm_equal": null,
+                "master_pcm_max_abs_diff": null,
+                "nb_frames": null,
+                "wav_sample_count": null,
+                "replay_matches_run_a": null,
+                "preview_vs_output": null,
+                "verify_report": null,
+                "diagnostics": [
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_1' has 7 missing glyphs: ['우', '리', '결', '혼', '합', '니', '다']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_2' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_3' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_4' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_5' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_6' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_7' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_8' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_9' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  },
+                  {
+                    "code": "CONFLICT_GAP_OR_DURATION",
+                    "message": "CONFLICT_GAP_OR_DURATION: subtitle 'sub_txt_api_10' has 2 missing glyphs: ['자', '막']",
+                    "severity": "block",
+                    "clip_id": null,
+                    "asset_id": null
+                  }
+                ],
+                "elapsed_ms": 2,
+                "error": "pre-render gate blocked output"
+              }
+            },
+            "outputPath": null,
+            "exists": false,
+            "sha256": null,
+            "size": null
+          }
+        }
+      },
+      "m2MinimalCorpus": {
+        "input": {
+          "projectSha256": "300400741ed6c25bfab26967246a3561f2f2fe6eb908c8d550eeaf31eed3599c",
+          "stillSha256": "82f52533b93bef1647bb602f4d5a133e1e92769d942684e08c3449d2ee133a14",
+          "wavSha256": "0829e8486d33569bfca7e5c9b781ffe2e2e13aafb1f5b7723dc230e61d93cf6d",
+          "manifestSha256": "2940804091b3087862e352ae188e5dc486ed5101fb9a311445b87067de5481fe"
+        },
+        "comparison": {
+          "identicalDecisionState": true,
+          "identicalInput": true
+        },
+        "checksA": {
+          "moodM2": true,
+          "fontPair": true,
+          "slots26": true,
+          "assigned1": true,
+          "fallback5": true,
+          "cards2": true,
+          "lockedSpecRejected": true,
+          "fineTuneAllowed": true,
+          "beatsDownbeatStructural": true,
+          "resumeEqual": true
+        },
+        "checksB": {
+          "moodM2": true,
+          "fontPair": true,
+          "slots26": true,
+          "assigned1": true,
+          "fallback5": true,
+          "cards2": true,
+          "lockedSpecRejected": true,
+          "fineTuneAllowed": true,
+          "beatsDownbeatStructural": true,
+          "resumeEqual": true
+        }
+      }
+    },
+    "run2": {
+      "verifySummary": {
+        "passed": 24,
+        "total": 24,
+        "allPass": true,
+        "failedChecks": [],
+        "finalMp4": "~/montacut-publish/evidence/wedding-w67/run-2/run/main/out/renders/final/sw_bitexact_a.mp4",
+        "finalMp4Sha": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+        "finalMp4Size": 6201965,
+        "finalMp4Summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.000000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "141.000000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "141.000000"
+        },
+        "exportWallMs": 115638,
+        "syncMaxErrorMs": 0,
+        "syncMaxLagFrames": 0,
+        "alignErrorFrames": 0,
+        "syntheticOnly": true,
+        "customerDataUsed": false
+      },
+      "bench": {
+        "phasesMs": {
+          "sampleGeneration": 4293,
+          "appReady": 6219,
+          "import": 3628,
+          "collection": 3697,
+          "reviewAndHandoff": 9488,
+          "soundAlignAndEditGrading": 13419,
+          "saveAndResume": 13339,
+          "exportUiFlow": 115638,
+          "exportPostDecodeSyncCopy": 6485,
+          "baselineTotalMs": 177830,
+          "totalMs": 180653
+        },
+        "memory": {
+          "serverRssPeakKb": 1454672,
+          "serverTreeRssPeakKb": 2640048,
+          "harnessRssPeakKb": 222848,
+          "samples": 675,
+          "serverRssPeakMb": 1420.6,
+          "serverTreeRssPeakMb": 2578.2,
+          "harnessRssPeakMb": 217.6
+        },
+        "output": {
+          "exportWallMs": 115638,
+          "renderElapsedMs": 115462,
+          "encodeFps": 29.26,
+          "mp4Size": 6201965,
+          "mp4Sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+          "totalFrames": 3384,
+          "durationSeconds": 141
+        },
+        "totalMs": 180653
+      },
+      "m2MinimalCorpus": {
+        "input": {
+          "projectSha256": "300400741ed6c25bfab26967246a3561f2f2fe6eb908c8d550eeaf31eed3599c",
+          "stillSha256": "82f52533b93bef1647bb602f4d5a133e1e92769d942684e08c3449d2ee133a14",
+          "wavSha256": "0829e8486d33569bfca7e5c9b781ffe2e2e13aafb1f5b7723dc230e61d93cf6d",
+          "manifestSha256": "2940804091b3087862e352ae188e5dc486ed5101fb9a311445b87067de5481fe"
+        },
+        "comparison": {
+          "identicalDecisionState": true,
+          "identicalInput": true
+        },
+        "checksA": {
+          "moodM2": true,
+          "fontPair": true,
+          "slots26": true,
+          "assigned1": true,
+          "fallback5": true,
+          "cards2": true,
+          "lockedSpecRejected": true,
+          "fineTuneAllowed": true,
+          "beatsDownbeatStructural": true,
+          "resumeEqual": true
+        },
+        "checksB": {
+          "moodM2": true,
+          "fontPair": true,
+          "slots26": true,
+          "assigned1": true,
+          "fallback5": true,
+          "cards2": true,
+          "lockedSpecRejected": true,
+          "fineTuneAllowed": true,
+          "beatsDownbeatStructural": true,
+          "resumeEqual": true
+        }
+      }
+    }
+  },
+  "firstDivergenceSegment": {
+    "segment": null,
+    "detail": "no divergence: all compared edit decisions, persisted states, hashes, sync and MP4 bytes are identical across run-1 and run-2"
+  }
+}
