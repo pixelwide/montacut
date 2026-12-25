@@ -1,0 +1,34 @@
+{
+  "task": "P0-3: multi-operation atomicity + fade-out luma + marker/FFT/aspect connection close",
+  "generatedAt": "2026-12-25T10:05:00+09:00",
+  "defectLedgerClosureEvidence": {
+    "atomicity": {
+      "apiE2E": ["evidence/process-p0-atomicity/atomicity-verify.json", "evidence/process-p0-atomicity/atomicity-verify.log"],
+      "hostRegressionTests": "evidence/process-p0-atomicity/atomicity-host-tests.log",
+      "checks": 5,
+      "allPass": true
+    },
+    "fadeOutLuma": {
+      "nodeMp4LumaTest": "evidence/process-p0-atomicity/fade-out-luma-node-test.log",
+      "rustEngineMp4LumaTest": "evidence/process-p0-atomicity/fade-out-luma-rust-test.log",
+      "blackoutFrames": 0,
+      "allPass": true
+    },
+    "connectionsE2E": {
+      "report": ["evidence/process-p0-atomicity/connections-e2e.json", "evidence/process-p0-atomicity/connections-e2e.log"],
+      "checks": 8,
+      "allPass": true,
+      "scope": "user markers + shared FFT visualizer + aspect ratio: screen, timeline, save/reopen/restart"
+    }
+  },
+  "gates": {
+    "check": { "exit": 0, "errors": 0, "warnings": 14, "log": "evidence/process-p0-atomicity/check.log" },
+    "npmTest": { "exit": 0, "vitestFiles": 27, "vitestPassed": 176, "nodePassed": 6952, "nodeFailed": 0, "log": "evidence/process-p0-atomicity/npm-test.log" },
+    "testScripts": { "exit": 0, "passed": 6783, "failed": 0, "log": "evidence/process-p0-atomicity/scripts-test.log" },
+    "desktopCargo": { "exit": 0, "passed": 128, "failed": 0, "log": "evidence/process-p0-atomicity/desktop-tests.log" },
+    "engineCargo": { "exit": 0, "passed": 233, "failed": 0, "log": "evidence/process-p0-atomicity/engine-tests.log" },
+    "buildWeb": { "exit": 0, "log": "evidence/process-p0-atomicity/build-web.log" },
+    "sensitiveInfoHits": 0,
+    "author": "pixelwide"
+  }
+}

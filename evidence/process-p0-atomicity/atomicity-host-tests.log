@@ -1,0 +1,242 @@
+warning: unused import: `run_tool`
+ --> ~/montacut-publish/engine/crates/montacut-media/src/proxy.rs:5:63
+  |
+5 | use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
+  |                                                               ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `patched_plan` is never read
+   --> ~/montacut-publish/engine/crates/montacut-media/src/render.rs:731:28
+    |
+731 |     let mut patched_plan = None;
+    |                            ^^^^ this value is reassigned later and never used
+...
+736 |             patched_plan = Some(p);
+    |             ------------ `patched_plan` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-media` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-media` to apply 1 suggestion)
+   Compiling montacut-desktop v0.1.0 (~/montacut-publish/desktop)
+warning: unused import: `SyncPolicy`
+  --> ~/montacut-publish/engine/crates/montacut-solver/src/stage3.rs:17:28
+   |
+17 |     Project, ReviewBundle, SyncPolicy, TrackKind, VerifiedBy, VocalSyncAnchor,
+   |                            ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `track_id` is never read
+   --> ~/montacut-publish/engine/crates/montacut-solver/src/stage3.rs:288:5
+    |
+287 | struct EditableClipSpan<'a> {
+    |        ---------------- field in this struct
+288 |     track_id: Id,
+    |     ^^^^^^^^
+    |
+    = note: `EditableClipSpan` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-solver` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-solver` to apply 1 suggestion)
+warning: unused import: `AtomicU64`
+  --> src/decoder.rs:22:37
+   |
+22 | use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+   |                                     ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `render_project_local`
+  --> src/render_host.rs:22:34
+   |
+22 |     EncodePreset, RenderOptions, render_project_local, render_project_local_with_effects, replay_recipe_local,
+   |                                  ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `generate_proxy`
+  --> src/server.rs:92:89
+   |
+92 | use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_...
+   |                                                                                         ^^^^^^^^^^^^^^
+
+warning: unused imports: `AtomicU64` and `Ordering`
+  --> src/u08_harness.rs:29:25
+   |
+29 | use std::sync::atomic::{AtomicU64, Ordering};
+   |                         ^^^^^^^^^  ^^^^^^^^
+
+warning: unused import: `LocalRenderResponse`
+  --> src/u12_harness.rs:12:25
+   |
+12 |     LocalRenderRequest, LocalRenderResponse, execute_local_render, sha256_of_file,
+   |                         ^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `montacut_core::FourStateHashes`
+  --> src/u12_harness.rs:19:5
+   |
+19 | use montacut_core::FourStateHashes;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `state_hash`
+  --> src/u12_harness.rs:26:40
+   |
+26 | use montacut_ir::canon::{payload_hash, state_hash};
+   |                                        ^^^^^^^^^^
+
+warning: unused import: `HypothesisPreset`
+  --> src/u12_harness.rs:32:25
+   |
+32 |     EditIntent, EditOp, HypothesisPreset, LockCode, LockConstraints, LockEntry, LockScope,
+   |                         ^^^^^^^^^^^^^^^^
+
+warning: value assigned to `a01_ok` is never read
+   --> src/u10_harness.rs:512:22
+    |
+512 |       let mut a01_ok = false;
+    |                        ^^^^^ this value is reassigned later and never used
+...
+610 | /         a01_ok = matches!(summary.outcome, SolverOutcomeKind::Feasible | SolverOutcomeKind::SingleSolution)
+611 | |             && no_u07_shadow
+612 | |             && base_diffs_330 > 0
+613 | |             && outside_diffs == 0
+614 | |             && zero_mutation
+615 | |             && toggles_ok >= 16;
+    | |_______________________________- `a01_ok` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `a01_detail` is never read
+   --> src/u10_harness.rs:513:26
+    |
+513 |     let mut a01_detail = String::new();
+    |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+616 |         a01_detail = format!(
+    |         ---------- `a01_detail` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_ok` is never read
+    --> src/u10_harness.rs:950:22
+     |
+ 950 |     let mut a04_ok = false;
+     |                      ^^^^^ this value is reassigned later and never used
+...
+1055 |         a04_ok = advanced && stale_rejected && preview_flagged && old_marked_stale && new_parent_rev_ok;
+     |         ----------------------------------------------------------------------------------------------- `a04_ok` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_detail` is never read
+    --> src/u10_harness.rs:951:26
+     |
+ 951 |     let mut a04_detail = String::new();
+     |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+1056 |         a04_detail = format!(
+     |         ---------- `a04_detail` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+   --> src/u11_harness.rs:281:9
+    |
+281 |     let mut session = Session::new(s0_project.clone());
+    |         ----^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:1520:9
+     |
+1520 |     let mut clean_violations = lint_ruleset(&ruleset);
+     |         ----^^^^^^^^^^^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:2689:9
+     |
+2689 |     let mut sess_a = Session::new(extract_proj.clone());
+     |         ----^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: type `CachedPlaybackFrame` is more private than the item `ServerState::playback_frame_cache`
+    --> src/server.rs:1252:5
+     |
+1252 |     pub playback_frame_cache: Mutex<VecDeque<CachedPlaybackFrame>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `ServerState::playback_frame_cache` is reachable at visibility `pub`
+     |
+note: but type `CachedPlaybackFrame` is only usable at visibility `pub(self)`
+    --> src/server.rs:248:1
+     |
+ 248 | struct CachedPlaybackFrame {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: fields `width` and `height` are never read
+   --> src/decoder.rs:283:5
+    |
+279 | struct ClipSequentialPipe {
+    |        ------------------ fields in this struct
+...
+283 |     width: u32,
+    |     ^^^^^
+284 |     height: u32,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `select_video_tracks` is never used
+    --> src/decoder.rs:1297:4
+     |
+1297 | fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `active_clip_on_track` is never used
+    --> src/decoder.rs:1328:4
+     |
+1328 | fn active_clip_on_track<'a>(
+     |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `apply_audio_effect_layers` is never used
+   --> src/render_host.rs:849:4
+    |
+849 | fn apply_audio_effect_layers(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `montacut-desktop` (lib) generated 20 warnings (run `cargo fix --lib -p montacut-desktop` to apply 11 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.27s
+     Running tests/audio_detach_host.rs (desktop/target/debug/build/montacut-desktop/cc423bae64b79d22/out/audio_detach_host-cc423bae64b79d22)
+
+running 3 tests
+test audio_detach_multi_operation_failure_rolls_back_to_pre_state_hash ... ok
+test audio_detach_recipe_detaches_lists_and_reattaches ... ok
+test preview_audio_plays_detached_audio_once_and_respects_mute ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/range_host.rs (desktop/target/debug/build/montacut-desktop/2a80242fc55df50d/out/range_host-2a80242fc55df50d)
+
+running 4 tests
+test range_copy_paste_and_trim_for_export ... ok
+test range_multi_operation_failure_rolls_back_to_pre_state_hash ... ok
+test range_batch_applies_speed_volume_effect_and_marks_export ... ok
+test range_split_and_delete_isolate_exact_range ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/selection_host.rs (desktop/target/debug/build/montacut-desktop/09bd2ba7842f1bc9/out/selection_host-09bd2ba7842f1bc9)
+
+running 3 tests
+test selection_multi_operation_failure_rolls_back_to_pre_state_hash ... ok
+test selection_recipe_explicit_moves_preserve_relative_layout ... ok
+test selection_recipe_select_move_toggle_delete_duplicate ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/track_host.rs (desktop/target/debug/build/montacut-desktop/2446f9d7b8bc0b61/out/track_host-2446f9d7b8bc0b61)
+
+running 2 tests
+test track_control_multi_operation_failure_rolls_back_to_pre_state_hash ... ok
+test track_control_recipe_mutes_solos_and_undoes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+

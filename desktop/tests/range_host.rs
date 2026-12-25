@@ -160,3 +160,49 @@ fn range_copy_paste_and_trim_for_export() {
         .iter()
         .all(|c| c.tl_range.start.num >= 0 && c.tl_range.end.num <= 120));
 }
+
+#[test]
+fn range_multi_operation_failure_rolls_back_to_pre_state_hash() {
+    let mut host = fixture_host();
+    let before_hash = host.session.state_hash().unwrap();
+    let before_rev = host.session.project().current_rev;
+    let before_clips = host.session.project().timeline.clips.len();
+    let err = execute_range_edit(
+        &mut host,
+        &req(
+            300,
+            420,
+            vec![
+                RangeOperation::Batch {
+                    speed: Some(2.0),
+                    speed_ripple: Some(true),
+                    volume_milli_db: Some(-600),
+                    gain_milli_db: None,
+                    muted: None,
+                    opacity_micro: None,
+                    style: None,
+                    style_strength: None,
+                    preset: None,
+                    preset_strength: None,
+                },
+                RangeOperation::Batch {
+                    speed: Some(0.0),
+                    speed_ripple: Some(true),
+                    volume_milli_db: None,
+                    gain_milli_db: None,
+                    muted: None,
+                    opacity_micro: None,
+                    style: None,
+                    style_strength: None,
+                    preset: None,
+                    preset_strength: None,
+                },
+            ],
+        ),
+    );
+    assert!(err.unwrap_err().contains("speed"));
+    assert_eq!(host.session.state_hash().unwrap(), before_hash);
+    assert_eq!(host.session.project().current_rev, before_rev);
+    assert_eq!(host.session.project().timeline.clips.len(), before_clips);
+    assert!(host.session.undo_stack().is_empty());
+}

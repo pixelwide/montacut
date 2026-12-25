@@ -575,10 +575,29 @@
           const ch = audio.getChannelData(c);
           for (let i = 0; i < len; i++) mono[i] += ch[i] / chCount;
         }
+        const providerAsset = boot?.project?.assets?.find(
+          (a) => a.asset_id === visualizerAudioAssetId,
+        );
+        const provider = providerAsset?.content_sha256
+          ? {
+              assetId: providerAsset.asset_id,
+              sampleRate: sr,
+              channels: chCount,
+              contentHash: providerAsset.content_sha256,
+            }
+          : null;
+        const analysisAssetId = provider?.assetId ?? `preview:${key}`;
         const { analysis } = analyzeForVisualizer(mono, {
           sampleRate: sr,
           barCount: normalizeVisualizerOptions(visualizerSettings.options).barCount,
-          assetId: `preview:${key}`,
+          assetId: analysisAssetId,
+          provider,
+          request: {
+            assetId: analysisAssetId,
+            channelIndex: null,
+            startSample: 0,
+            frameCount: null,
+          },
         });
         if (cancelled) return;
         visualizerAnalysisData = { key, analysis, mono };
@@ -2208,6 +2227,7 @@
       ...boot.project.timeline.markers.beats.map((b) => b.time.num),
       ...boot.project.timeline.markers.vocal_sync_anchors.map((a) => a.song_time.num),
       ...boot.project.timeline.markers.reversal_points.map((r) => r.first_frame_time.num),
+      ...userMarkers.map((m) => m.startFrame),
     ].sort((a, b) => a - b);
     const target = forward
       ? points.find((f) => f > playheadFrame) ?? points[0]

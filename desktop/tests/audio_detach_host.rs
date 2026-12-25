@@ -318,3 +318,34 @@ fn preview_audio_plays_detached_audio_once_and_respects_mute() {
     );
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn audio_detach_multi_operation_failure_rolls_back_to_pre_state_hash() {
+    let mut host = fixture_host();
+    let before_hash = host.session.state_hash().unwrap();
+    let before_rev = host.session.project().current_rev;
+    let before_clips = host.session.project().timeline.clips.len();
+    let err = execute_audio_detach(
+        &mut host,
+        &AudioDetachReq {
+            operations: vec![
+                AudioDetachOperation::Detach {
+                    clip_ids: vec!["clp_intro_I".into()],
+                    clip_id: None,
+                    target_track_id: None,
+                },
+                AudioDetachOperation::Reattach {
+                    clip_ids: vec!["clp_missing".into()],
+                    clip_id: None,
+                },
+            ],
+            selected_clip_ids: vec![],
+        },
+    );
+    assert!(err.is_err());
+    assert_eq!(host.session.state_hash().unwrap(), before_hash);
+    assert_eq!(host.session.project().current_rev, before_rev);
+    assert_eq!(host.session.project().timeline.clips.len(), before_clips);
+    assert!(host.session.undo_stack().is_empty());
+    assert!(detached_pairs(host.session.project()).is_empty());
+}

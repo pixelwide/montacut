@@ -1,3 +1,58 @@
+# 몬타컷 개발과정 개선 P0-3: 복수 operation 원자성 + 페이드아웃 암전 + 연결 잔여 종결 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`b7611dafe50b5229dec63db4c17bfa1e7ff8cd7b`** (`docs: record packaged app bundle soak and preflight evidence`)
+- 최종 main SHA: 이 보고·증거 커밋 HEAD(제품 변경은 아래 커밋에 포함). 범위: P0-3 3개 항목만 수정, MV 제작 파일 수정 0건, 비밀·인증·결제·고객 개인정보 0건.
+- 작성자: `pixelwide`
+
+## 1. 복수 operation 배치 원자성 (all-or-nothing)
+
+- `desktop/src/recipe_txn.rs` 신규: 모든 복수 operation 레시피(`/api/range/edit`, `/api/selection/edit`, `/api/audio/detach`, `/api/tracks/control`)가 각 operation을 작업 클론에 `execute_manual_on_clone`으로 시뮬레이션하고 `ManualCommand`로 스테이징한 뒤 `commit_manual_batch`로 **1회 원자 커밋**(1 undo 단위)한다. 중간 operation 실패 시 `RecipeTxn`이 드롭되어 세션·rev·undo/redo·state_hash가 변하지 않는다.
+- 대상 호스트 리팩터: `desktop/src/{range_host,selection_host,audio_detach_host,track_host}.rs`.
+- 회귀 테스트(중간 강제 실패 시 실행 전 프로젝트 `state_hash` 100% 일치):
+  - `range_multi_operation_failure_rolls_back_to_pre_state_hash` — 1차 Batch 적용 후 2차 Batch speed=0 실패
+  - `selection_multi_operation_failure_rolls_back_to_pre_state_hash` — Move 성공 후 존재하지 않는 클립 Move 실패
+  - `audio_detach_multi_operation_failure_rolls_back_to_pre_state_hash` — Detach 성공 후 없는 클립 Reattach 실패
+  - `track_control_multi_operation_failure_rolls_back_to_pre_state_hash` — Mute 성공 후 없는 트랙 Set 실패
+  - `evidence/process-p0-atomicity/atomicity-verify.mjs` — 실제 서버+store에서 4개 HTTP 엔드포인트 모두 400 응답 후 `state_hash`·프로젝트 JSON 완전 동일, 성공 배치 1회 커밋+1회 undo 확인 **5/5 PASS**.
+- 증거: `evidence/process-p0-atomicity/{atomicity-verify.json,atomicity-verify.log,atomicity-host-tests.log}`
+
+## 2. 페이드아웃 st=0 암전 수정 + 출력 MP4 휘도 자동 검사
+
+- 결함: 클립 컨텍스트 없이 생성되는 영상 페이드아웃 필터가 `fade=t=out:st=0:d=...`라서 페이드가 클립 시작에 걸려 이후 구간이 암전됐다. `src/modules/effect-stack.mjs`에서 컨텍스트 없는 페이드아웃을 `reverse,fade=t=in:st=0:d=...:color=black,reverse`로 끝단 고정(중간 암전 0)으로 수정했고, 클립 frame/fps 컨텍스트가 있으면 기존 엔진과 동일한 `fade=t=out:start_frame=...:nb_frames=...`를 유지한다.
+- 자동 검사 테스트(실제 출력 MP4를 ffmpeg로 디코드해 프레임별 RGB→Rec.709 luma 계산, 암전 임계 luma<8):
+  - `tests/fade-out-luma.test.mjs` — 컨텍스트/폴백 필터 모두 출력 MP4 60프레임 검사, 컨텍스트 경로 **암전 0/60**, 중간 프레임 밝음 유지, 페이드아웃 종단 감소 확인 **2/2 PASS**.
+  - `engine/crates/montacut-media/tests/fade_out_luma.rs` — 실제 Rust 엔진 `render_project_local`로 60f MP4 출력 후 60프레임 전수 luma 검사, **암전 0/60**, f30>150, f45>f59 확인 **1/1 PASS**.
+- 증거: `evidence/process-p0-atomicity/{fade-out-luma-node-test.log,fade-out-luma-rust-test.log}`
+
+## 3. 마커·FFT·화면비율 연결 잔여 종결 + 화면·타임라인·저장 E2E
+
+- 마커: 전역 이전/다음 마커 이동(`jumpMarker`)이 사용자 마커(`userMarkers`) 시작 프레임도 포함하도록 연결했다.
+- FFT: `src/modules/fft-supply-contract.mjs`를 실제 FFT 캐시 경로에 연결했다. `fft-analysis.mjs`의 `getAnalysis`가 provider 메타데이터(assetId·sampleRate·channels·contentHash)를 받으면 canonical `fft-cache-v1` 계약 키를 사용하고, `sound-visualizer.mjs`와 `EditorShell.svelte`가 프로젝트 자산 메타데이터를 전달한다(자산 해시 변경 시 캐시 키 변경).
+- 화면비율: `ExportModal.svelte`의 저장 설정 복원 허용 목록을 3개에서 전체 `ASPECT_PRESETS` 6개(4:5·21:9·2.39:1 포함)로 확장했다.
+- 통합 실앱 E2E(`evidence/process-p0-atomicity/connections-e2e.mjs`, **8/8 PASS**):
+  - 마커: API 시드 2개 → 인스펙터 패널 추가 1개 → 타임라인 핀 3개 → 저장/재개/서버 재시작 후 3개 유지.
+  - FFT 비주얼라이저: 화면 캔버스 렌더 픽셀>40 + 타임라인 에너지 리본(90바·6비트) + 투명 클립 생성·타임라인 배치 + 재시작 후 오버레이/리본 복원.
+  - 화면비율: 팝업 6프리셋 → 9:16 선택 → 360×640 미리보기 비율 일치 → 저장/재개/재시작 후 유지, state_hash 동일.
+- 증거: `evidence/process-p0-atomicity/{connections-e2e.json,connections-e2e.log,connections-e2e.mjs}`
+
+## 4. 게이트·변경 파일
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors / 14 warnings** | `evidence/process-p0-atomicity/check.log` |
+| `npm test` | vitest **27 files / 176 passed**, node **6,952 passed / 0 failed** | `evidence/process-p0-atomicity/npm-test.log` |
+| `npm run test:scripts` | **6,783 passed / 0 failed** | `evidence/process-p0-atomicity/scripts-test.log` |
+| desktop `cargo test --locked --offline` | **128 passed / 0 failed** | `evidence/process-p0-atomicity/desktop-tests.log` |
+| engine `cargo test --workspace --locked --offline` | **233 passed / 0 failed** | `evidence/process-p0-atomicity/engine-tests.log` |
+| `npm run build:web` | PASS | `evidence/process-p0-atomicity/build-web.log` |
+| 민감정보 스캔 | 변경 소스·증거 0 hits (홈 경로 `~` 정규화) | `evidence/process-p0-atomicity/sensitive-scan.txt` |
+
+- 변경 파일: `desktop/src/{recipe_txn.rs,lib.rs,range_host.rs,selection_host.rs,audio_detach_host.rs,track_host.rs}`, `desktop/tests/{range_host,selection_host,audio_detach_host,track_host}.rs`, `src/modules/{effect-stack.mjs,fft-analysis.mjs,fft-supply-contract.mjs,sound-visualizer.mjs}`, `src/components/editor/{EditorShell.svelte,ExportModal.svelte}`, `tests/{fade-out-luma.test.mjs,aspect-ratio-integration.test.mjs,sound-visualizer.test.mjs,visualizer-review-connect.test.mjs}`, `engine/crates/montacut-media/tests/fade_out_luma.rs`, `evidence/process-p0-atomicity/*`, `REPORT.md`.
+- dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존.
+
+---
+
 # 몬타컷 아스트라61 반복 안정성 검증·GPT 인계 패키지 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

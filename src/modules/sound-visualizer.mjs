@@ -963,9 +963,14 @@ export function analyzeForVisualizer(samples, options = {}) {
   const analysisOptions = {
     sampleRate: options.sampleRate ?? 48000,
     channelPolicy: options.channelPolicy,
+    ...(options.provider ? { provider: options.provider } : {}),
+    ...(options.request ? { request: options.request } : {}),
+    ...(options.fftSize ? { fftSize: options.fftSize } : {}),
+    ...(options.hopSamples ? { hopSamples: options.hopSamples } : {}),
   };
-  const analysis = options.assetId
-    ? getAnalysis(options.assetId, samples, analysisOptions)
+  const assetId = options.assetId ?? options.provider?.assetId ?? null;
+  const analysis = assetId
+    ? getAnalysis(assetId, samples, analysisOptions)
     : analyzeAudio(samples, analysisOptions);
   const spectrum = spectrumBars(analysis, samples, {
     barCount: normalizeVisualizerOptions(options).barCount,

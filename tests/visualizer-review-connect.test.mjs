@@ -59,6 +59,7 @@ test('Luna #2 user markers: marker layer serializes, timeline/panel wire and cha
   assert.match(panel, /data-testid="user-marker-add-point"/);
   assert.match(panel, /data-testid="user-chapters-text"/);
 
+  assert.match(shell, /function jumpMarker\(forward: boolean\)[\s\S]*?\.\.\.userMarkers\.map\(\(m\) => m\.startFrame\)/);
   const layer = serializeMarkerLayer(
     addMarker([], { frame: 30, name: '훅', color: 'blue' }, { totalFrames: 300 }).markers,
   );

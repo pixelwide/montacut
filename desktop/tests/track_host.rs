@@ -72,9 +72,9 @@ fn track_control_recipe_mutes_solos_and_undoes() {
         .collect();
     assert_eq!(active, vec!["trk_a_master"]);
 
-    host.session.undo().unwrap().expect("undo solo");
+    // Both operations in one recipe commit as a single atomic undo unit.
+    host.session.undo().unwrap().expect("undo multi-operation batch");
     assert_eq!(flags(&host, "trk_a_master"), (false, false));
-    host.session.undo().unwrap().expect("undo mute");
     assert_eq!(flags(&host, "trk_v1"), (false, false));
 
     let res = execute_track_control(
@@ -108,4 +108,33 @@ fn track_control_recipe_mutes_solos_and_undoes() {
         },
     );
     assert!(err.unwrap_err().contains("unknown track"));
+}
+
+#[test]
+fn track_control_multi_operation_failure_rolls_back_to_pre_state_hash() {
+    let mut host = fixture_host();
+    let before_hash = host.session.state_hash().unwrap();
+    let before_rev = host.session.project().current_rev;
+    let err = execute_track_control(
+        &mut host,
+        &TrackControlReq {
+            operations: vec![
+                TrackControlOperation::Mute {
+                    track_ids: vec!["trk_v1".into()],
+                    track_id: None,
+                },
+                TrackControlOperation::Set {
+                    track_ids: vec!["missing".into()],
+                    track_id: None,
+                    muted: Some(true),
+                    solo: None,
+                },
+            ],
+        },
+    );
+    assert!(err.unwrap_err().contains("unknown track"));
+    assert_eq!(host.session.state_hash().unwrap(), before_hash);
+    assert_eq!(host.session.project().current_rev, before_rev);
+    assert_eq!(flags(&host, "trk_v1"), (false, false));
+    assert!(host.session.undo_stack().is_empty());
 }

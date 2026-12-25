@@ -15,6 +15,11 @@
  *     독립 자동검출 신설 금지.
  */
 
+import {
+  createFftCacheKey,
+  validatePcmProvider,
+} from './fft-supply-contract.mjs';
+
 export const FFT_ANALYSIS_CONTRACT = Object.freeze({
   version: 1,
   name: 'montacut-fft-analysis',
@@ -292,11 +297,36 @@ export function analysisCacheSize() {
 
 export function getAnalysis(assetId, samples, options = {}) {
   assertAudio(samples);
-  const base = analysisCacheKey(toMono(samples, options.channelPolicy ?? FFT_ANALYSIS_CONTRACT.channelPolicy), options);
-  const key = `${assetId ?? 'pcm'}:${base}`;
+  let key;
+  const providerInput = options.provider ?? options.assetProvider ?? null;
+  if (providerInput) {
+    // App/screen callers with asset metadata share the canonical supply
+    // contract cache key (asset version/content hash + PCM format + range +
+    // analysis params), so cache invalidation matches the FFT contract.
+    const provider = validatePcmProvider(providerInput);
+    const request = {
+      assetId: provider.assetId,
+      channelIndex: options.request?.channelIndex
+        ?? (typeof options.channelPolicy === 'number' ? options.channelPolicy : null),
+      startSample: options.request?.startSample ?? 0,
+      frameCount: options.request?.frameCount ?? null,
+    };
+    const params = {
+      windowSize: options.fftSize ?? FFT_ANALYSIS_CONTRACT.fftSize,
+      hopSize: options.hopSamples ?? FFT_ANALYSIS_CONTRACT.hopSamples,
+      window: options.window ?? 'hann',
+      scale: options.scale ?? 'linear',
+      normalize: options.normalize === true,
+      smoothing: options.smoothing ?? 0,
+    };
+    key = createFftCacheKey({ asset: provider, request, params });
+  } else {
+    const base = analysisCacheKey(toMono(samples, options.channelPolicy ?? FFT_ANALYSIS_CONTRACT.channelPolicy), options);
+    key = `${assetId ?? 'pcm'}:${base}`;
+  }
   const hit = CACHE.get(key);
   if (hit) return hit;
-  const analysis = analyzeAudio(samples, { ...options, assetId: assetId ?? null });
+  const analysis = analyzeAudio(samples, { ...options, assetId: assetId ?? options.provider?.assetId ?? null });
   analysis.cacheKey = key;
   if (CACHE.size >= CACHE_MAX) CACHE.delete(CACHE.keys().next().value);
   CACHE.set(key, analysis);

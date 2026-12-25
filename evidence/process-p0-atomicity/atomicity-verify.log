@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2026-12-25T00:43:25.134Z",
+  "binary": "desktop/target/debug/montacut_desktop",
+  "binarySha256": "ab734748775ccefba379b5c071d9b2869fbb5cfd1e2fb1ab5a4e8eb0fbc6cd91",
+  "checks": {
+    "range_multi_operation_mid_failure": true,
+    "selection_multi_operation_mid_failure": true,
+    "audio_detach_multi_operation_mid_failure": true,
+    "track_control_multi_operation_mid_failure": true,
+    "track_multi_operation_success_single_undo": true
+  },
+  "cases": {
+    "range_multi_operation_mid_failure": {
+      "httpStatus": 400,
+      "error": "speed must be a finite number in (0, 16]",
+      "beforeHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "afterHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "revBefore": 0,
+      "revAfter": 0,
+      "sameStateHash": true,
+      "identicalProject": true,
+      "same": true
+    },
+    "selection_multi_operation_mid_failure": {
+      "httpStatus": 400,
+      "error": "unknown clip: clp_missing",
+      "beforeHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "afterHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "revBefore": 0,
+      "revAfter": 0,
+      "sameStateHash": true,
+      "identicalProject": true,
+      "same": true
+    },
+    "audio_detach_multi_operation_mid_failure": {
+      "httpStatus": 400,
+      "error": "CONFLICT_GAP_OR_DURATION:",
+      "beforeHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "afterHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "revBefore": 0,
+      "revAfter": 0,
+      "sameStateHash": true,
+      "identicalProject": true,
+      "same": true
+    },
+    "track_control_multi_operation_mid_failure": {
+      "httpStatus": 400,
+      "error": "unknown track: trk_missing",
+      "beforeHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "afterHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "revBefore": 0,
+      "revAfter": 0,
+      "sameStateHash": true,
+      "identicalProject": true,
+      "same": true
+    },
+    "track_multi_operation_success_single_undo": {
+      "httpStatus": 200,
+      "revBefore": 0,
+      "revAfter": 1,
+      "undoStatus": 200,
+      "undoHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "beforeHash": "sha256:d9b3ff3d40c80f4862f24e62a578f496a3f9821e54b9aa25a813dc3e8953a656",
+      "flagsAfterUndo": {
+        "track_id": "trk_v1",
+        "kind": "video_primary",
+        "order": 0,
+        "magnetic_mode": false,
+        "muted": false,
+        "solo": false,
+        "export_enabled": true
+      }
+    }
+  },
+  "allPass": true
+}

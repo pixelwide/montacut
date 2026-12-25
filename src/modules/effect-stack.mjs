@@ -379,8 +379,11 @@ export function effectStackVideoFilters(stack, context = {}) {
             out.push(`geq=lum='${lum}':cb='${cb}':cr='${cr}'`);
           }
         } else {
+          // Without clip frame/fps context, fade-out cannot use a numeric
+          // start time (`st=0` would black out the clip right after the fade).
+          // Reverse -> fade-in from zero -> reverse anchors the fade to the end.
           if (inSec > 0) out.push(`fade=t=in:st=0:d=${f3(inSec)}:color=black`);
-          if (outSec > 0) out.push(`fade=t=out:st=0:d=${f3(outSec)}:color=black`);
+          if (outSec > 0) out.push('reverse', `fade=t=in:st=0:d=${f3(outSec)}:color=black`, 'reverse');
         }
         break;
       }

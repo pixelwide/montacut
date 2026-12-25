@@ -1,0 +1,6 @@
+scope: P0-3 changed source/tests/REPORT.md + evidence/process-p0-atomicity text/json/log/mjs (home paths normalized ~; loopback 127.0.0.1 not counted; code identifier `token` excluded)
+email_hits: 0
+phone_rrn_hits: 0
+token_password_hits: 0
+ipv4_private_hits: 0
+home_path_hits: 0

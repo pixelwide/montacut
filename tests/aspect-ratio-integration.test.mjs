@@ -36,6 +36,7 @@ test('aspect popup is wired into the real editor, project command, and export mo
   assert.match(shell, /projectHeight=\{boot\.project\.timeline\.sequence\.height\}/);
   assert.match(modal, /data-testid="export-aspect-select"/);
   assert.match(modal, /projectAspectId\(\)/);
+  assert.match(modal, /ASPECT_PRESETS\.some\(\(p\) => p\.id === saved\.aspect\)/);
   assert.match(command, /SetSequenceFormat \{[\s\S]*?width: u32,[\s\S]*?height: u32,[\s\S]*?aspect_ratio: String/);
   assert.match(manual, /ManualCommand::SetSequenceFormat \{/);
   assert.match(manual, /after\.timeline\.sequence\.width = \*width/);

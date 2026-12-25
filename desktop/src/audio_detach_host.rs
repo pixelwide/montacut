@@ -6,7 +6,8 @@
 //! undoable/redoable revision.
 
 use crate::project_host::ProjectHost;
-use montacut_core::command::{CommandOutcome, ManualCommand, SessionViewIntent};
+use crate::recipe_txn::RecipeTxn;
+use montacut_core::command::{ManualCommand, SessionViewIntent};
 use montacut_ir::framemap::is_audio_kind;
 use montacut_ir::model::{Id, Project};
 use serde::{Deserialize, Serialize};
@@ -67,32 +68,6 @@ fn operation_ids(clip_ids: &[Id], clip_id: &Option<Id>) -> Vec<Id> {
         }
     }
     out
-}
-
-fn outcome_error(out: CommandOutcome) -> String {
-    match out {
-        CommandOutcome::Committed { .. } => String::new(),
-        CommandOutcome::ReviewPending { reason, .. } => format!("review pending: {reason:?}"),
-        CommandOutcome::Rejected { diagnostics, .. } => diagnostics
-            .first()
-            .map(|d| {
-                format!(
-                    "{}:{}",
-                    d.diagnostic.primary_code.as_str(),
-                    d.detail.suggested_resolutions.join(",")
-                )
-            })
-            .unwrap_or_else(|| "REJECTED".into()),
-    }
-}
-
-fn commit_checked(host: &mut ProjectHost, cmd: ManualCommand) -> Result<(), String> {
-    let out = host.commit_manual(cmd)?;
-    if matches!(out, CommandOutcome::Committed { .. }) {
-        Ok(())
-    } else {
-        Err(outcome_error(out))
-    }
 }
 
 /// Lists detached original/audio clip pairs from the current project.
@@ -198,6 +173,7 @@ pub fn execute_audio_detach(
     } else {
         req.selected_clip_ids.clone()
     };
+    let mut txn = RecipeTxn::new(host);
     let mut selection_touched = false;
 
     for op in &req.operations {
@@ -214,24 +190,19 @@ pub fn execute_audio_detach(
                 if ids.is_empty() {
                     return Err("detach needs clip_ids".into());
                 }
-                let before: BTreeSet<Id> = host
-                    .session
-                    .project()
+                let before: BTreeSet<Id> = txn
+                    .working
                     .timeline
                     .clips
                     .iter()
                     .map(|c| c.clip_id.clone())
                     .collect();
-                commit_checked(
-                    host,
-                    ManualCommand::DetachAudio {
-                        clip_ids: ids.clone(),
-                        target_track_id: target_track_id.clone(),
-                    },
-                )?;
-                let created: Vec<Id> = host
-                    .session
-                    .project()
+                txn.stage(ManualCommand::DetachAudio {
+                    clip_ids: ids.clone(),
+                    target_track_id: target_track_id.clone(),
+                })?;
+                let created: Vec<Id> = txn
+                    .working
                     .timeline
                     .clips
                     .iter()
@@ -258,19 +229,17 @@ pub fn execute_audio_detach(
                 if ids.is_empty() {
                     return Err("reattach needs clip_ids".into());
                 }
-                let original_ids = resolve_original_ids(host.session.project(), &ids);
-                let before: BTreeSet<Id> = host
-                    .session
-                    .project()
+                let original_ids = resolve_original_ids(&txn.working, &ids);
+                let before: BTreeSet<Id> = txn
+                    .working
                     .timeline
                     .clips
                     .iter()
                     .map(|c| c.clip_id.clone())
                     .collect();
-                commit_checked(host, ManualCommand::ReattachAudio { clip_ids: ids.clone() })?;
-                let after_ids: BTreeSet<Id> = host
-                    .session
-                    .project()
+                txn.stage(ManualCommand::ReattachAudio { clip_ids: ids.clone() })?;
+                let after_ids: BTreeSet<Id> = txn
+                    .working
                     .timeline
                     .clips
                     .iter()
@@ -297,6 +266,7 @@ pub fn execute_audio_detach(
         }
     }
 
+    txn.commit(host)?;
     result.pairs = detached_pairs(host.session.project());
     if selection_touched || !selected.is_empty() {
         host.apply_view_intent(SessionViewIntent::SelectClips(selected.clone()))

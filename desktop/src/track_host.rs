@@ -5,7 +5,8 @@
 //! is a persisted, undoable/redoable revision.
 
 use crate::project_host::ProjectHost;
-use montacut_core::command::{CommandOutcome, ManualCommand};
+use crate::recipe_txn::RecipeTxn;
+use montacut_core::command::ManualCommand;
 use montacut_ir::model::{Id, Project};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -86,35 +87,8 @@ fn operation_ids(
     out
 }
 
-fn outcome_error(out: CommandOutcome) -> String {
-    match out {
-        CommandOutcome::Committed { .. } => String::new(),
-        CommandOutcome::ReviewPending { reason, .. } => format!("review pending: {reason:?}"),
-        CommandOutcome::Rejected { diagnostics, .. } => diagnostics
-            .first()
-            .map(|d| {
-                format!(
-                    "{}:{}",
-                    d.diagnostic.primary_code.as_str(),
-                    d.detail.suggested_resolutions.join(",")
-                )
-            })
-            .unwrap_or_else(|| "REJECTED".into()),
-    }
-}
-
-fn commit_checked(host: &mut ProjectHost, cmd: ManualCommand) -> Result<(), String> {
-    let out = host.commit_manual(cmd)?;
-    if matches!(out, CommandOutcome::Committed { .. }) {
-        Ok(())
-    } else {
-        Err(outcome_error(out))
-    }
-}
-
-fn track_flags(host: &ProjectHost, id: &Id) -> Result<(bool, bool), String> {
-    host.session
-        .project()
+fn track_flags(project: &Project, id: &Id) -> Result<(bool, bool), String> {
+    project
         .timeline
         .tracks
         .iter()
@@ -131,6 +105,7 @@ pub fn execute_track_control(
         return Err("recipe needs at least one operation".into());
     }
     let mut result = TrackControlResult::default();
+    let mut txn = RecipeTxn::new(host);
     for op in &req.operations {
         let (ids, muted, solo, is_toggle_mute, is_toggle_solo) = match op {
             TrackControlOperation::Mute {
@@ -174,31 +149,26 @@ pub fn execute_track_control(
             return Err("track control operation needs track_ids".into());
         }
         for id in ids {
-            let (cur_muted, cur_solo) = track_flags(host, &id)?;
+            let (cur_muted, cur_solo) = track_flags(&txn.working, &id)?;
             if let Some(value) = muted.or_else(|| is_toggle_mute.then_some(!cur_muted)) {
-                commit_checked(
-                    host,
-                    ManualCommand::SetTrackMuted {
-                        track_id: id.clone(),
-                        enabled: value,
-                    },
-                )?;
+                txn.stage(ManualCommand::SetTrackMuted {
+                    track_id: id.clone(),
+                    enabled: value,
+                })?;
                 result
                     .applied
                     .push(format!("mute:{id}:enabled={value}"));
             }
             if let Some(value) = solo.or_else(|| is_toggle_solo.then_some(!cur_solo)) {
-                commit_checked(
-                    host,
-                    ManualCommand::SetTrackSolo {
-                        track_id: id.clone(),
-                        enabled: value,
-                    },
-                )?;
+                txn.stage(ManualCommand::SetTrackSolo {
+                    track_id: id.clone(),
+                    enabled: value,
+                })?;
                 result.applied.push(format!("solo:{id}:enabled={value}"));
             }
         }
     }
+    txn.commit(host)?;
     Ok(result)
 }
 

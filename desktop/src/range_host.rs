@@ -6,12 +6,11 @@
 //! pipeline so revisions, undo/redo and lock checks stay consistent.
 
 use crate::project_host::ProjectHost;
-use montacut_core::command::{CommandOutcome, ManualCommand};
-use montacut_core::impact::ImpactPlan;
+use crate::recipe_txn::RecipeTxn;
+use montacut_core::command::ManualCommand;
 use montacut_ir::model::{AssetRole, Project, TrackKind};
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeRange};
 use serde::{Deserialize, Serialize};
-use std::cmp::Ordering;
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct RangeSpecReq {
@@ -158,33 +157,7 @@ fn speed_from_f64(v: f64) -> Result<Speed, String> {
     Ok(Speed { num, den })
 }
 
-fn outcome_error(out: CommandOutcome) -> String {
-    match out {
-        CommandOutcome::Committed { .. } => String::new(),
-        CommandOutcome::ReviewPending { reason, .. } => format!("review pending: {reason:?}"),
-        CommandOutcome::Rejected { diagnostics, .. } => diagnostics
-            .first()
-            .map(|d| {
-                format!(
-                    "{}:{}",
-                    d.diagnostic.primary_code.as_str(),
-                    d.detail.suggested_resolutions.join(",")
-                )
-            })
-            .unwrap_or_else(|| "REJECTED".into()),
-    }
-}
-
-fn commit_checked(host: &mut ProjectHost, cmd: ManualCommand) -> Result<(), String> {
-    let out = host.commit_manual(cmd)?;
-    if matches!(out, CommandOutcome::Committed { .. }) {
-        Ok(())
-    } else {
-        Err(outcome_error(out))
-    }
-}
-
-fn resolve_range(host: &ProjectHost, req: &RangeEditReq) -> Result<(i64, i64), String> {
+fn resolve_range(project: &Project, req: &RangeEditReq) -> Result<(i64, i64), String> {
     let (start, end) = if let Some(r) = &req.range {
         (r.start_frame, r.end_frame)
     } else {
@@ -193,11 +166,8 @@ fn resolve_range(host: &ProjectHost, req: &RangeEditReq) -> Result<(i64, i64), S
     let (Some(s), Some(e)) = (start, end) else {
         return Err("range start_frame/end_frame required".into());
     };
-    let fps = host.session.project().timeline.sequence.fps;
-    let total = frame_of(
-        &host.session.project().timeline.sequence.target_duration,
-        fps,
-    )?;
+    let fps = project.timeline.sequence.fps;
+    let total = frame_of(&project.timeline.sequence.target_duration, fps)?;
     let s = s.max(0).min(total);
     let e = e.max(0).min(total);
     if e <= s {
@@ -208,9 +178,9 @@ fn resolve_range(host: &ProjectHost, req: &RangeEditReq) -> Result<(i64, i64), S
 
 /// Splits every clip straddling the range boundaries. Boundaries are processed
 /// from high to low so the original clip id always remains the left piece.
-fn split_boundaries(host: &mut ProjectHost, start: i64, end: i64) -> Result<Vec<String>, String> {
-    let fps = host.session.project().timeline.sequence.fps;
-    let snapshot = host.session.project().timeline.clips.clone();
+fn split_boundaries(txn: &mut RecipeTxn, start: i64, end: i64) -> Result<Vec<String>, String> {
+    let fps = txn.working.timeline.sequence.fps;
+    let snapshot = txn.working.timeline.clips.clone();
     let mut targets: Vec<(i64, String)> = Vec::new();
     for c in &snapshot {
         let cs = frame_of(&c.tl_range.start, fps)?;
@@ -224,10 +194,9 @@ fn split_boundaries(host: &mut ProjectHost, start: i64, end: i64) -> Result<Vec<
     targets.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut applied = Vec::new();
     for (boundary, clip_id) in targets {
-        let fps = host.session.project().timeline.sequence.fps;
-        let Some(clip) = host
-            .session
-            .project()
+        let fps = txn.working.timeline.sequence.fps;
+        let Some(clip) = txn
+            .working
             .timeline
             .clips
             .iter()
@@ -243,24 +212,21 @@ fn split_boundaries(host: &mut ProjectHost, start: i64, end: i64) -> Result<Vec<
         }
         let right_id = format!("{}__r{}", clip_id, boundary);
         let split_time = frames_t(boundary, fps);
-        commit_checked(
-            host,
-            ManualCommand::SplitClip {
-                clip_id: clip_id.clone(),
-                split_time,
-                left_clip_id: clip_id.clone(),
-                right_clip_id: right_id,
-            },
-        )?;
+        txn.stage(ManualCommand::SplitClip {
+            clip_id: clip_id.clone(),
+            split_time,
+            left_clip_id: clip_id.clone(),
+            right_clip_id: right_id,
+        })?;
         applied.push(format!("split:{clip_id}@{boundary}"));
     }
     Ok(applied)
 }
 
-fn clips_inside_range(host: &ProjectHost, start: i64, end: i64) -> Result<Vec<String>, String> {
-    let fps = host.session.project().timeline.sequence.fps;
+fn clips_inside_range(project: &Project, start: i64, end: i64) -> Result<Vec<String>, String> {
+    let fps = project.timeline.sequence.fps;
     let mut ids = Vec::new();
-    for c in &host.session.project().timeline.clips {
+    for c in &project.timeline.clips {
         let cs = frame_of(&c.tl_range.start, fps)?;
         let ce = frame_of(&c.tl_range.end, fps)?;
         if cs >= start && ce <= end {
@@ -271,14 +237,14 @@ fn clips_inside_range(host: &ProjectHost, start: i64, end: i64) -> Result<Vec<St
     Ok(ids)
 }
 
-fn copy_range(host: &ProjectHost, start: i64, end: i64) -> Result<Vec<RangeClipboardClip>, String> {
-    let fps = host.session.project().timeline.sequence.fps;
+fn copy_range(project: &Project, start: i64, end: i64) -> Result<Vec<RangeClipboardClip>, String> {
+    let fps = project.timeline.sequence.fps;
     let range = TimeRange {
         start: frames_t(start, fps),
         end: frames_t(end, fps),
     };
     let mut out = Vec::new();
-    let mut clips = host.session.project().timeline.clips.clone();
+    let mut clips = project.timeline.clips.clone();
     clips.sort_by(|a, b| {
         frame_of(&a.tl_range.start, fps)
             .unwrap_or(0)
@@ -320,9 +286,8 @@ fn copy_range(host: &ProjectHost, start: i64, end: i64) -> Result<Vec<RangeClipb
     Ok(out)
 }
 
-fn mixable_track(host: &ProjectHost, track_id: &str) -> bool {
-    host.session
-        .project()
+fn mixable_track(project: &Project, track_id: &str) -> bool {
+    project
         .timeline
         .tracks
         .iter()
@@ -332,13 +297,13 @@ fn mixable_track(host: &ProjectHost, track_id: &str) -> bool {
 }
 
 fn paste_clipboard(
-    host: &mut ProjectHost,
+    txn: &mut RecipeTxn,
     clipboard: &[RangeClipboardClip],
     at_frame: i64,
     track_override: Option<&str>,
     suffix: &str,
 ) -> Result<Vec<String>, String> {
-    let fps = host.session.project().timeline.sequence.fps;
+    let fps = txn.working.timeline.sequence.fps;
     let mut applied = Vec::new();
     for (idx, item) in clipboard.iter().enumerate() {
         let off = frame_of(&item.relative_offset, fps)?;
@@ -347,43 +312,34 @@ fn paste_clipboard(
         let e = s + dur;
         let track_id = track_override.unwrap_or(&item.track_id).to_string();
         let new_id = format!("clp_range_{suffix}_{idx}");
-        commit_checked(
-            host,
-            ManualCommand::OverwriteClip {
-                track_id: track_id.clone(),
-                tl_range: TimeRange {
-                    start: frames_t(s, fps),
-                    end: frames_t(e, fps),
-                },
-                asset_id: item.asset_id.clone(),
-                src_range: item.src_range,
-                new_clip_id: new_id.clone(),
-                role_hint: item.role_hint,
+        txn.stage(ManualCommand::OverwriteClip {
+            track_id: track_id.clone(),
+            tl_range: TimeRange {
+                start: frames_t(s, fps),
+                end: frames_t(e, fps),
             },
-        )?;
+            asset_id: item.asset_id.clone(),
+            src_range: item.src_range,
+            new_clip_id: new_id.clone(),
+            role_hint: item.role_hint,
+        })?;
         if !item.speed.is_one() {
-            commit_checked(
-                host,
-                ManualCommand::SetClipSpeed {
-                    clip_id: new_id.clone(),
-                    speed: item.speed,
-                    ripple: false,
-                },
-            )?;
+            txn.stage(ManualCommand::SetClipSpeed {
+                clip_id: new_id.clone(),
+                speed: item.speed,
+                ripple: false,
+            })?;
         }
-        if mixable_track(host, &track_id)
+        if mixable_track(&txn.working, &track_id)
             && (item.audio_gain_milli_db != 0 || item.audio_muted)
         {
-            commit_checked(
-                host,
-                ManualCommand::SetClipAudioMix {
-                    clip_id: new_id.clone(),
-                    gain_milli_db: item.audio_gain_milli_db,
-                    muted: item.audio_muted,
-                    fade_in_frames: 0,
-                    fade_out_frames: 0,
-                },
-            )?;
+            txn.stage(ManualCommand::SetClipAudioMix {
+                clip_id: new_id.clone(),
+                gain_milli_db: item.audio_gain_milli_db,
+                muted: item.audio_muted,
+                fade_in_frames: 0,
+                fade_out_frames: 0,
+            })?;
         }
         applied.push(format!("paste:{new_id}@{s}..{e}"));
     }
@@ -391,41 +347,37 @@ fn paste_clipboard(
 }
 
 pub fn execute_range_edit(host: &mut ProjectHost, req: &RangeEditReq) -> Result<RangeEditResult, String> {
-    let (start, end) = resolve_range(host, req)?;
+    let (start, end) = resolve_range(host.session.project(), req)?;
     let mut result = RangeEditResult {
         clipboard: req.clipboard.clone(),
         ..Default::default()
     };
     let mut clipboard = req.clipboard.clone();
     let suffix = format!("{}_{}", std::process::id(), start);
-    let fps = host.session.project().timeline.sequence.fps;
-    let _ = fps;
+    let mut txn = RecipeTxn::new(host);
 
     for op in &req.operations {
         match op {
             RangeOperation::Split => {
-                let mut a = split_boundaries(host, start, end)?;
+                let mut a = split_boundaries(&mut txn, start, end)?;
                 result.applied.append(&mut a);
             }
             RangeOperation::Delete { ripple } => {
-                let mut a = split_boundaries(host, start, end)?;
+                let mut a = split_boundaries(&mut txn, start, end)?;
                 result.applied.append(&mut a);
-                let ids = clips_inside_range(host, start, end)?;
+                let ids = clips_inside_range(&txn.working, start, end)?;
                 if !ids.is_empty() {
-                    commit_checked(
-                        host,
-                        ManualCommand::RangeDelete {
-                            clip_ids: ids.clone(),
-                            ripple: *ripple,
-                        },
-                    )?;
+                    txn.stage(ManualCommand::RangeDelete {
+                        clip_ids: ids.clone(),
+                        ripple: *ripple,
+                    })?;
                     for id in ids {
                         result.applied.push(format!("delete:{id}:ripple={ripple}"));
                     }
                 }
             }
             RangeOperation::Copy => {
-                let clips = copy_range(host, start, end)?;
+                let clips = copy_range(&txn.working, start, end)?;
                 result.applied.push(format!("copy:{}clips", clips.len()));
                 result.clipboard = Some(clips.clone());
                 clipboard = Some(clips);
@@ -438,7 +390,7 @@ pub fn execute_range_edit(host: &mut ProjectHost, req: &RangeEditReq) -> Result<
                     .or(req.paste_at_frame)
                     .unwrap_or(end);
                 let track = track_id.as_deref().or(req.target_track_id.as_deref());
-                let mut a = paste_clipboard(host, cb, at, track, &suffix)?;
+                let mut a = paste_clipboard(&mut txn, cb, at, track, &suffix)?;
                 result.applied.append(&mut a);
             }
             RangeOperation::Batch {
@@ -453,29 +405,25 @@ pub fn execute_range_edit(host: &mut ProjectHost, req: &RangeEditReq) -> Result<
                 preset,
                 preset_strength,
             } => {
-                let mut a = split_boundaries(host, start, end)?;
+                let mut a = split_boundaries(&mut txn, start, end)?;
                 result.applied.append(&mut a);
-                let ids = clips_inside_range(host, start, end)?;
+                let ids = clips_inside_range(&txn.working, start, end)?;
                 let gain = volume_milli_db.or(*gain_milli_db);
                 if let Some(speed_val) = speed {
                     let sp = speed_from_f64(*speed_val)?;
                     for id in &ids {
-                        commit_checked(
-                            host,
-                            ManualCommand::SetClipSpeed {
-                                clip_id: id.clone(),
-                                speed: sp,
-                                ripple: speed_ripple.unwrap_or(true),
-                            },
-                        )?;
+                        txn.stage(ManualCommand::SetClipSpeed {
+                            clip_id: id.clone(),
+                            speed: sp,
+                            ripple: speed_ripple.unwrap_or(true),
+                        })?;
                         result.applied.push(format!("speed:{id}={}", speed_val));
                     }
                 }
                 if gain.is_some() || muted.is_some() {
                     for id in &ids {
-                        let Some(c) = host
-                            .session
-                            .project()
+                        let Some(c) = txn
+                            .working
                             .timeline
                             .clips
                             .iter()
@@ -484,19 +432,16 @@ pub fn execute_range_edit(host: &mut ProjectHost, req: &RangeEditReq) -> Result<
                         else {
                             continue;
                         };
-                        if !mixable_track(host, &c.track_id) {
+                        if !mixable_track(&txn.working, &c.track_id) {
                             continue;
                         }
-                        commit_checked(
-                            host,
-                            ManualCommand::SetClipAudioMix {
-                                clip_id: id.clone(),
-                                gain_milli_db: gain.unwrap_or(c.audio_link.gain_milli_db),
-                                muted: muted.unwrap_or(c.audio_link.muted),
-                                fade_in_frames: 0,
-                                fade_out_frames: 0,
-                            },
-                        )?;
+                        txn.stage(ManualCommand::SetClipAudioMix {
+                            clip_id: id.clone(),
+                            gain_milli_db: gain.unwrap_or(c.audio_link.gain_milli_db),
+                            muted: muted.unwrap_or(c.audio_link.muted),
+                            fade_in_frames: 0,
+                            fade_out_frames: 0,
+                        })?;
                         result
                             .applied
                             .push(format!("volume:{id}={}", gain.unwrap_or(c.audio_link.gain_milli_db)));
@@ -504,9 +449,8 @@ pub fn execute_range_edit(host: &mut ProjectHost, req: &RangeEditReq) -> Result<
                 }
                 if let Some(op_val) = opacity_micro {
                     for id in &ids {
-                        let Some(c) = host
-                            .session
-                            .project()
+                        let Some(c) = txn
+                            .working
                             .timeline
                             .clips
                             .iter()
@@ -517,13 +461,10 @@ pub fn execute_range_edit(host: &mut ProjectHost, req: &RangeEditReq) -> Result<
                         };
                         let mut t = c.transform;
                         t.opacity_micro = *op_val;
-                        commit_checked(
-                            host,
-                            ManualCommand::SetClipTransform {
-                                clip_id: id.clone(),
-                                transform: t,
-                            },
-                        )?;
+                        txn.stage(ManualCommand::SetClipTransform {
+                            clip_id: id.clone(),
+                            transform: t,
+                        })?;
                         result.applied.push(format!("opacity:{id}={op_val}"));
                     }
                 }
@@ -550,6 +491,7 @@ pub fn execute_range_edit(host: &mut ProjectHost, req: &RangeEditReq) -> Result<
             }
         }
     }
+    txn.commit(host)?;
     Ok(result)
 }
 

@@ -18,6 +18,7 @@ pub mod preview_split;
 pub mod preview_surface;
 pub mod project_host;
 pub mod range_host;
+pub mod recipe_txn;
 pub mod render_host;
 pub mod review_host;
 pub mod selection_host;

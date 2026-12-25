@@ -310,7 +310,7 @@
         const saved = JSON.parse(localStorage.getItem('montacut-export-settings') ?? 'null');
         if (saved) {
           if (['mp4', 'mov', 'gif'].includes(saved.format)) exportFormat = saved.format;
-          if (['16:9', '9:16', '1:1'].includes(saved.aspect)) exportAspect = saved.aspect;
+          if (ASPECT_PRESETS.some((p) => p.id === saved.aspect)) exportAspect = saved.aspect;
           if (saved.base) exportBase = saved.base;
           if (saved.fps) exportFps = saved.fps;
           if (saved.bitrate) exportBitrate = saved.bitrate;

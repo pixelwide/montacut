@@ -160,3 +160,40 @@ fn selection_recipe_explicit_moves_preserve_relative_layout() {
     assert_eq!(start_of(&host, "clp_dance_D"), Some(360));
     assert_eq!(res.selected_clip_ids.len(), 2);
 }
+
+#[test]
+fn selection_multi_operation_failure_rolls_back_to_pre_state_hash() {
+    let mut host = fixture_host();
+    let before_hash = host.session.state_hash().unwrap();
+    let before_rev = host.session.project().current_rev;
+    let err = execute_selection_edit(
+        &mut host,
+        &SelectionEditReq {
+            operations: vec![
+                SelectionOperation::Move {
+                    clip_ids: vec!["clp_intro_I".into()],
+                    delta_frames: Some(30),
+                    target_track_id: None,
+                    moves: None,
+                },
+                SelectionOperation::Move {
+                    clip_ids: vec![],
+                    delta_frames: None,
+                    target_track_id: None,
+                    moves: Some(vec![SelectionMoveSpec {
+                        clip_id: "clp_missing".into(),
+                        new_start_frame: Some(60),
+                        new_start: None,
+                        target_track_id: None,
+                    }]),
+                },
+            ],
+            selected_clip_ids: vec!["clp_intro_I".into()],
+        },
+    );
+    assert!(err.unwrap_err().contains("unknown clip"));
+    assert_eq!(host.session.state_hash().unwrap(), before_hash);
+    assert_eq!(host.session.project().current_rev, before_rev);
+    assert_eq!(start_of(&host, "clp_intro_I"), Some(0));
+    assert!(host.session.undo_stack().is_empty());
+}

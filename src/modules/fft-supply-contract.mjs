@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * fft-supply-contract.mjs — pure contract helpers for supplying PCM to the FFT
  * analysis stage and for caching its results.

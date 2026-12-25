@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 import {
   SOUND_VISUALIZER_CONTRACT,
@@ -323,4 +324,44 @@ test('rawVisualizerBarsAt applies sensitivity and clamps', () => {
   const high = rawVisualizerBarsAt(spectrum, 0.25, { barCount: 16, sensitivity: 4 });
   assert.ok(Math.max(...high) >= Math.max(...low));
   assert.ok(Math.max(...high) <= 1);
+});
+
+test('analyzeForVisualizer uses fft-supply-contract provider cache key and invalidates on hash change', () => {
+  clearAnalysisCache();
+  const pcm = clickTrack(1.0, 120);
+  const provider = {
+    assetId: 'ast_provider',
+    sampleRate: RATE,
+    channels: 1,
+    contentHash: 'hash-v1',
+  };
+  const first = analyzeForVisualizer(pcm, {
+    sampleRate: RATE,
+    barCount: 24,
+    provider,
+    request: { assetId: 'ast_provider', channelIndex: null, startSample: 0, frameCount: null },
+  });
+  assert.match(first.analysis.cacheKey, /^fft-cache-v1\|ast_provider\|/);
+  const again = analyzeForVisualizer(pcm, {
+    sampleRate: RATE,
+    barCount: 24,
+    provider,
+    request: { assetId: 'ast_provider', channelIndex: null, startSample: 0, frameCount: null },
+  });
+  assert.equal(again.analysis, first.analysis);
+  const changed = analyzeForVisualizer(pcm, {
+    sampleRate: RATE,
+    barCount: 24,
+    provider: { ...provider, contentHash: 'hash-v2' },
+    request: { assetId: 'ast_provider', channelIndex: null, startSample: 0, frameCount: null },
+  });
+  assert.notEqual(changed.analysis, first.analysis);
+  assert.notEqual(changed.analysis.cacheKey, first.analysis.cacheKey);
+});
+
+test('EditorShell feeds project asset metadata into the shared FFT contract', () => {
+  const shell = fs.readFileSync(new URL('../src/components/editor/EditorShell.svelte', import.meta.url), 'utf8');
+  assert.match(shell, /contentHash: providerAsset\.content_sha256/);
+  assert.match(shell, /provider,/);
+  assert.match(shell, /request: \{\s*assetId: analysisAssetId/);
 });

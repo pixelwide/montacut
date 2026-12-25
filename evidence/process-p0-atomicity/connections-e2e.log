@@ -1,0 +1,56 @@
+{
+  "generatedAt": "2026-12-25T00:42:42.515Z",
+  "binary": "desktop/target/debug/montacut_desktop",
+  "binarySha256": "ab734748775ccefba379b5c071d9b2869fbb5cfd1e2fb1ab5a4e8eb0fbc6cd91",
+  "distIndexSha256": "c1770b67e1119649d137f6312a6eaf3e904e23a6fbe5c2fb9a89724045f9decb",
+  "checks": {
+    "apiSeedUserMarkers": true,
+    "uiTimelineMarkers": true,
+    "uiMarkerPanelAndAdd": true,
+    "fftVisualizerScreenAndTimeline": true,
+    "fftVisualizerCreatesTimelineClip": true,
+    "aspectPopupAndPreview": true,
+    "saveReopenKeepsAllThree": true,
+    "restartUiTimelineAndSave": true
+  },
+  "evidence": {
+    "reopenState": {
+      "saveOk": true,
+      "reopenOk": true,
+      "markers": 3,
+      "visualizerClip": true,
+      "aspect": "9:16",
+      "width": 360,
+      "height": 640,
+      "hashSame": true,
+      "stateHash": "sha256:c1d3e92c71b76b59ed1c9c9d4ea10edbf07a6a31f3e95b89087bf735eb6ff550"
+    },
+    "restart": {
+      "markers": 3,
+      "visualizerClip": true,
+      "aspect": "9:16",
+      "width": 360,
+      "height": 640,
+      "hashSame": true
+    },
+    "restartUi": {
+      "markerPins": 3,
+      "visualizer": true,
+      "ribbon": true,
+      "aspect": "9:16"
+    },
+    "before": {
+      "markers": 2,
+      "aspect": "16:9",
+      "visualizer": {
+        "present": true,
+        "style": "bars",
+        "canvasPixels": 4890,
+        "ribbon": true,
+        "ribbonBars": 90,
+        "ribbonBeats": 6
+      }
+    }
+  },
+  "allPass": true
+}

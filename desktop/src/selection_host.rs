@@ -5,9 +5,8 @@
 //! `ManualCommand` pipeline so each edit is a single undo/redo unit.
 
 use crate::project_host::ProjectHost;
-use montacut_core::command::{
-    ClipMoveSpec, CommandOutcome, ManualCommand, SessionViewIntent,
-};
+use crate::recipe_txn::RecipeTxn;
+use montacut_core::command::{ClipMoveSpec, ManualCommand, SessionViewIntent};
 use montacut_ir::model::{Id, Project};
 use montacut_ir::time::{Fps, RationalTime};
 use serde::{Deserialize, Serialize};
@@ -87,32 +86,6 @@ fn frame_of(t: &RationalTime, fps: Fps) -> Result<i64, String> {
     t.frame_index(fps.num, fps.den).map_err(|e| e.to_string())
 }
 
-fn outcome_error(out: CommandOutcome) -> String {
-    match out {
-        CommandOutcome::Committed { .. } => String::new(),
-        CommandOutcome::ReviewPending { reason, .. } => format!("review pending: {reason:?}"),
-        CommandOutcome::Rejected { diagnostics, .. } => diagnostics
-            .first()
-            .map(|d| {
-                format!(
-                    "{}:{}",
-                    d.diagnostic.primary_code.as_str(),
-                    d.detail.suggested_resolutions.join(",")
-                )
-            })
-            .unwrap_or_else(|| "REJECTED".into()),
-    }
-}
-
-fn commit_checked(host: &mut ProjectHost, cmd: ManualCommand) -> Result<(), String> {
-    let out = host.commit_manual(cmd)?;
-    if matches!(out, CommandOutcome::Committed { .. }) {
-        Ok(())
-    } else {
-        Err(outcome_error(out))
-    }
-}
-
 fn unique_ids(ids: &[Id]) -> Vec<Id> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
@@ -144,14 +117,15 @@ pub fn execute_selection_edit(
     } else {
         req.selected_clip_ids.clone()
     };
-    selected = existing_ids(host.session.project(), &selected);
+    let mut txn = RecipeTxn::new(host);
+    selected = existing_ids(&txn.working, &selected);
     let mut selection_touched = false;
 
     for op in &req.operations {
-        let fps = host.session.project().timeline.sequence.fps;
+        let fps = txn.working.timeline.sequence.fps;
         match op {
             SelectionOperation::Select { clip_ids, mode } => {
-                let hits = existing_ids(host.session.project(), clip_ids);
+                let hits = existing_ids(&txn.working, clip_ids);
                 match mode.as_deref().unwrap_or("replace") {
                     "add" => {
                         for id in hits {
@@ -185,9 +159,8 @@ pub fn execute_selection_edit(
                         return Err("move needs clip_ids or moves".into());
                     }
                     for m in explicit {
-                        let Some(clip) = host
-                            .session
-                            .project()
+                        let Some(clip) = txn
+                            .working
                             .timeline
                             .clips
                             .iter()
@@ -211,7 +184,7 @@ pub fn execute_selection_edit(
                         });
                     }
                 } else {
-                    let ids = existing_ids(host.session.project(), clip_ids);
+                    let ids = existing_ids(&txn.working, clip_ids);
                     if ids.is_empty() {
                         return Err("move needs clip_ids or moves".into());
                     }
@@ -219,9 +192,8 @@ pub fn execute_selection_edit(
                         return Err("move.delta_frames required".into());
                     };
                     for id in ids {
-                        let clip = host
-                            .session
-                            .project()
+                        let clip = txn
+                            .working
                             .timeline
                             .clips
                             .iter()
@@ -237,24 +209,21 @@ pub fn execute_selection_edit(
                     }
                 }
                 let count = specs.len();
-                commit_checked(host, ManualCommand::MoveClips { moves: specs })?;
+                txn.stage(ManualCommand::MoveClips { moves: specs })?;
                 for id in clip_ids {
                     result.applied.push(format!("move:{id}"));
                 }
                 result.applied.push(format!("move_total:{count}clips"));
             }
             SelectionOperation::Delete { clip_ids, ripple } => {
-                let ids = existing_ids(host.session.project(), clip_ids);
+                let ids = existing_ids(&txn.working, clip_ids);
                 if ids.is_empty() {
                     return Err("delete needs clip_ids".into());
                 }
-                commit_checked(
-                    host,
-                    ManualCommand::RangeDelete {
-                        clip_ids: ids.clone(),
-                        ripple: *ripple,
-                    },
-                )?;
+                txn.stage(ManualCommand::RangeDelete {
+                    clip_ids: ids.clone(),
+                    ripple: *ripple,
+                })?;
                 for id in &ids {
                     result
                         .applied
@@ -265,21 +234,17 @@ pub fn execute_selection_edit(
                 selection_touched = true;
             }
             SelectionOperation::Toggle { clip_ids, enabled } => {
-                let ids = existing_ids(host.session.project(), clip_ids);
+                let ids = existing_ids(&txn.working, clip_ids);
                 if ids.is_empty() {
                     return Err("toggle needs clip_ids".into());
                 }
-                commit_checked(
-                    host,
-                    ManualCommand::SetClipEnabled {
-                        clip_ids: ids.clone(),
-                        enabled: *enabled,
-                    },
-                )?;
+                txn.stage(ManualCommand::SetClipEnabled {
+                    clip_ids: ids.clone(),
+                    enabled: *enabled,
+                })?;
                 let next = enabled.unwrap_or_else(|| {
                     let all_enabled = ids.iter().all(|id| {
-                        host.session
-                            .project()
+                        txn.working
                             .timeline
                             .clips
                             .iter()
@@ -298,28 +263,23 @@ pub fn execute_selection_edit(
                 clip_ids,
                 offset_frames,
             } => {
-                let ids = existing_ids(host.session.project(), clip_ids);
+                let ids = existing_ids(&txn.working, clip_ids);
                 if ids.is_empty() {
                     return Err("duplicate needs clip_ids".into());
                 }
-                let before: BTreeSet<Id> = host
-                    .session
-                    .project()
+                let before: BTreeSet<Id> = txn
+                    .working
                     .timeline
                     .clips
                     .iter()
                     .map(|c| c.clip_id.clone())
                     .collect();
-                commit_checked(
-                    host,
-                    ManualCommand::DuplicateClips {
-                        clip_ids: ids.clone(),
-                        offset_frames: *offset_frames,
-                    },
-                )?;
-                let created: Vec<Id> = host
-                    .session
-                    .project()
+                txn.stage(ManualCommand::DuplicateClips {
+                    clip_ids: ids.clone(),
+                    offset_frames: *offset_frames,
+                })?;
+                let created: Vec<Id> = txn
+                    .working
                     .timeline
                     .clips
                     .iter()
@@ -336,6 +296,7 @@ pub fn execute_selection_edit(
         }
     }
 
+    txn.commit(host)?;
     if selection_touched || !selected.is_empty() {
         host.apply_view_intent(SessionViewIntent::SelectClips(selected.clone()))
             .map_err(|e| e.to_string())?;

@@ -1,0 +1,10 @@
+✔ fade-out filter without clip context does not use st=0 blackout (1.191917ms)
+✔ output MP4 fade-out luma has zero blackout frames (contextual and fallback) (176.040333ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 230.254917
