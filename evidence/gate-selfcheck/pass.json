@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "branch": "gpt/gate-selfcheck",
+  "counts": {
+    "vitest": 179,
+    "node": 6988
+  },
+  "batchCommitLimit": 1,
+  "commits": 1,
+  "cacheRoot": "/var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-3wfRGY",
+  "checks": [
+    "PASS tests/** routed to node --test",
+    "PASS vitest excludes node:test files",
+    "PASS roundtrip and Cargo target use isolated cache override (/var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-3wfRGY/runtime-cache/u02/ts-roundtrip, /var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-3wfRGY/runtime-cache/u02/cargo-target)",
+    "PASS test collection vitest=179 node=6988",
+    "PASS isolated cache /var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-3wfRGY/runtime-cache",
+    "PASS merge batch commits=1/1",
+    "PASS placeholder scan"
+  ]
+}
