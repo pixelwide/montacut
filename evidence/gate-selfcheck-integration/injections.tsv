@@ -1,0 +1,8 @@
+low-tests	1	GATE FAIL: test collection below floor or unavailable (vitest 0/20, node 0/5000)
+node-collection-fail	1	GATE FAIL: test collection below floor or unavailable (vitest 176/20, node null/5000)
+cache-leak	1	GATE FAIL: cache escapes isolated temporary root (/Volumes/montacut-vol/tmp/outside-gate-cache)
+batch-overflow	1	GATE FAIL: merge batch exceeds 1 commit(s) (got 2)
+missing-base	1	GATE FAIL: merge batch base unavailable (refs/heads/main, refs/remotes/origin/main) or invalid commit count (got null)
+empty-rev-list	1	GATE FAIL: merge batch base unavailable (refs/heads/main, refs/remotes/origin/main) or invalid commit count (got null)
+placeholder	1	GATE FAIL: placeholder URL or sha256 detected
+changed-read-fail	1	GATE FAIL: placeholder scan failed to read changed files (injected read failure)

@@ -5409,3 +5409,147 @@
 - push 결과: **완료**. `git push origin main` → `4e0bfc6..96facef main -> main` 성공, `origin/main` = `96facef58f8d3b74193ca5cdd94cc5ecf843ee9b` 확인.
 - 작성자 확인: `4e0bfc6..96facef` 3커밋(구현·보고·병합) 모두 `pixelwide <16252344+pixelwide@users.noreply.github.com>` 0 bad.
 - 게시본 `~/montacut-publish` main도 동일 SHA로 동기화됨(기존 untracked `scripts/fix-waveform-import/waveform-evidence.json` 보존).
+# 몬타컷 게이트 자가검증 2차 수정 (맥2, 2026-12-25)
+
+- 작업 위치: `~/cb-work/gate-selfcheck-fix2` (`gpt/gate-selfcheck-fix2`)
+- 착수 기준 main SHA: **`ae821681a15a03e93b10f1a375d18f177da9cfaf`** (`refs/heads/main` = `refs/remotes/origin/main` 동일)
+- 최종 HEAD: 이 보고·증거를 포함하는 커밋 HEAD (main 기준 1커밋, push 전)
+- 작성자: `pixelwide` · MV 제작 파일 수정 0건 · `package-lock.json` 보존 · push 금지 준수
+- 범위: `scripts/gate-selfcheck.mjs`, `scripts/gate-selfcheck.test.mjs`, `package.json`, `src/lib/ir/roundtrip.test.ts`, 관련 문서·증거·보고만 수정.
+
+## 1. GPT 재검수 차단 결함 5건 fail-closed 수정
+
+| 결함 | 수정 내용 |
+|---|---|
+| 1. Node 테스트 하한이 소스 정규식 정적 추정치 | `collectedNodeCount()`가 실제 `node --test --test-reporter=tap "tests/**/*.test.mjs" "tests/**/*.test.js"`를 실행해 TAP 요약 `# tests <N>`을 파싱한다. 러너 실행/수집 실패로 요약이 없거나 형식이 비정상이면 `null`로 두어 `GATE FAIL`로 닫힌다. Vitest도 `vitest list --json` 실제 수집 수를 유지한다. |
+| 2. 짧은 기준 참조명의 태그 오인 | `BASE_REFS = ['refs/heads/main', 'refs/remotes/origin/main']` 전체 참조명으로 `git merge-base HEAD <full-ref>`를 수행하고 결과가 40~64자리 커밋 해시인지 검증한다. `main` 태그만 있는 저장소는 기준 없음으로 차단한다. |
+| 3. `rev-list` 빈 출력 `Number('')=0` 통과 | `parseRevListCount()`가 공백 제거 후 `0` 또는 선행 0 없는 십진 정수만 허용한다. 빈 문자열·공백·비정상 형식은 `null`로 두어 차단한다. |
+| 4. 한글 경로 이스케이프로 placeholder 읽기 실패를 빈 문자열 처리 | `git diff --name-only -z --no-renames ...`와 `git status --porcelain=v1 -z`를 NUL 구분으로 읽는다. 변경 파일 읽기 실패 시 빈 문자열을 반환하지 않고 `GATE FAIL: placeholder scan failed to read changed files (...)`로 차단한다. |
+| 5. `batch-overflow` 주입 JSON `commits` 불일치 | 주입 시 검사에 사용한 실제 값 `2`를 JSON `commits`에도 기록한다. `low-tests`/`node-collection-fail` 주입도 JSON `counts`에 주입값을 기록한다. |
+
+- 회귀 테스트: `node --test scripts/gate-selfcheck.test.mjs` **9/9 PASS**
+  - 실제 수집 파서의 정상/비정상 출력 차단
+  - 기준 없는 저장소 및 `origin/main` 폴백
+  - `main` 태그가 있어도 `refs/heads/main`을 사용하고, 태그만 있으면 차단
+  - `rev-list` 빈/공백/비정상 출력 차단
+  - 한글 경로 파일의 placeholder 검출 및 읽기 실패 차단
+
+## 2. 결함 주입 GATE FAIL 재현 (8/8, exit 1)
+
+| 주입 | 결과 | 증거 |
+|---|---|---|
+| `low-tests` | `GATE FAIL: test collection below floor or unavailable (vitest 0/20, node 0/5000)` | `evidence/gate-selfcheck/fail-test-floor.log` |
+| `node-collection-fail` | `GATE FAIL: test collection below floor or unavailable (vitest 176/20, node null/5000)` | `evidence/gate-selfcheck/fail-node-collection.log` |
+| `cache-leak` | `GATE FAIL: cache escapes isolated temporary root (...)` | `evidence/gate-selfcheck/fail-cache-isolation.log` |
+| `batch-overflow` | `GATE FAIL: merge batch exceeds 1 commit(s) (got 2)`, JSON `commits: 2` | `evidence/gate-selfcheck/fail-batch-limit.log` |
+| `missing-base` | `GATE FAIL: merge batch base unavailable (refs/heads/main, refs/remotes/origin/main) or invalid commit count (got null)` | `evidence/gate-selfcheck/fail-missing-base.log` |
+| `empty-rev-list` | `GATE FAIL: merge batch base unavailable (...) or invalid commit count (got null)` | `evidence/gate-selfcheck/fail-empty-rev-list.log` |
+| `placeholder` | `GATE FAIL: placeholder URL or sha256 detected` | `evidence/gate-selfcheck/fail-placeholder.log` |
+| `changed-read-fail` | `GATE FAIL: placeholder scan failed to read changed files (...)` | `evidence/gate-selfcheck/fail-changed-read.log` |
+
+- 정상 실행 `npm run gate:selfcheck`: `status: PASS`, `vitest: 176`, `node: 6971`, `commits: 1/1` — `evidence/gate-selfcheck/pass.json`
+
+## 3. 전수 테스트·민감정보
+
+- 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `TMPDIR=/Volumes/montacut-vol/tmp`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/cache/montacut-runtime-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`
+- `npm test`: **PASS** — pretest `gate:selfcheck` PASS, Vitest **27 files / 176 passed**, Node **6971 passed / 0 failed** (`evidence/gate-selfcheck/npm-test.log`)
+- `npm run test:scripts`: **PASS** — 6792 tests (6791 passed, 1 skipped, 0 failed) (`evidence/gate-selfcheck/scripts-test.log`)
+- 민감정보(신규 변경분) **0건** — `evidence/gate-selfcheck/sensitive-scan.txt`
+- GPT 재검수 전 push 금지 준수: 로컬 커밋만 생성, push 미실행.
+
+---
+
+# 몬타컷 게이트 자가검증 2차 수정 통합 (맥2, 2026-12-25)
+
+- 작업 위치: `~/cb-work/gate-fix2-integrate`
+- 통합 브랜치: `cb/integrate-20261225-gate-fix2`
+- 이 섹션은 `3916b2a` 통합 당시(기준 `ae09a14`)의 역사 기록이다. 최신 main `39014db` 위 최종 통합 수치는 말미 최종 섹션을 따르며, 아래 `node 6979`는 당시 기준 수치다.
+- 착수 시점 원격 main 실측 SHA: **`ae09a141e12dfb9b78dab2dc393c361c6ea0b24f`** (`git ls-remote https://github.com/pixelwide/montacut.git refs/heads/main`, `origin/main` 동일)
+- 적용 원본 단위: **`9ca65adea77ed1211d579f6bb2c6d9a91672da17`** (기준 `ae82168`, `gpt/gate-selfcheck-fix2`). 옛 커밋 `4f23225`·`ee34323`은 단독 병합하지 않았다.
+- 통합 커밋: 이 보고·증거를 포함하는 **단일 커밋 HEAD** (main 기준 `commits=1/1`, 작성자 `pixelwide`, push 미실행). 적용 원본 diff 19개 파일에 통합 증거·보고만 추가했다.
+- 범위: 게이트 통합만 수행(신규 기능 0), MV 제작 파일 수정 0건, `package-lock.json` 보존, main 직접 수정·병합·push 0건.
+
+## 1. GPT Luna·Sol 분리 재검수 차단 5건 통합 대조
+
+| 차단 항목 | 통합 코드 확인(diff) | 통합 상태 재현 결과 | 증거 |
+|---|---|---|---|
+| 1. Node 테스트 하한이 소스 정규식 정적 추정치 | `collectedNodeCount()`가 실제 `node --test --test-reporter=tap "tests/**/*.test.mjs" "tests/**/*.test.js"`를 실행하고 `parseNodeTapCount()`가 TAP 요약 `# tests <N>`만 파싱한다. 요약 부재·형식 이상은 `null`로 두어 `GATE FAIL`로 닫힌다. | 정상 수집 `vitest=176`, `node=6979` PASS. `--inject=node-collection-fail`에서 `node null/5000`으로 **GATE FAIL(exit 1)**. 파서 비정상 출력 단위 테스트 9/9 PASS. | `evidence/gate-selfcheck-integration/{pass.json,fail-node-collection-fail.log,gate-unit-test.log}` |
+| 2. 짧은 기준 참조명의 태그 오인 | `BASE_REFS = ['refs/heads/main', 'refs/remotes/origin/main']` 전체 참조명으로 `git merge-base HEAD <full-ref>`를 수행하고 결과가 40~64자리 커밋 해시인지 검증한다. | 통합 브랜치 기준 `ae09a14`로 `commits=1/1` PASS. `main` 태그가 브랜치를 가려도 `refs/heads/main`을 사용하고 태그만 있으면 기준 없음으로 **GATE FAIL**하는 단위 테스트 PASS. `--inject=missing-base`도 **GATE FAIL(exit 1)**. | `evidence/gate-selfcheck-integration/{pass.json,fail-missing-base.log,gate-unit-test.log}` |
+| 3. `rev-list` 빈 출력 `Number('')=0` 통과 | `parseRevListCount()`가 공백 제거 후 `0` 또는 선행 0 없는 십진 정수만 허용하고 빈 문자열·공백·비정상 형식은 `null`로 반환한다. | `--inject=empty-rev-list`에서 `commits: null` 및 `GATE FAIL: merge batch base unavailable ... (got null)` **exit 1**. 빈/공백/`abc`/`-1`/`1.5` 단위 테스트 PASS. | `evidence/gate-selfcheck-integration/{fail-empty-rev-list.log,gate-unit-test.log}` |
+| 4. placeholder `-z` 경로 읽기·읽기 실패 차단 | `changedText()`가 `git diff --name-only -z --no-renames ...`와 `git status --porcelain=v1 -z`를 NUL 구분으로 읽고, 변경 파일 읽기 실패 시 예외를 던져 `GATE FAIL: placeholder scan failed to read changed files (...)`로 차단한다. | 한글 경로 파일 placeholder 검출 및 삭제 후 읽기 실패 차단 단위 테스트 PASS. `--inject=changed-read-fail` **GATE FAIL(exit 1)**. 정상 placeholder 스캔 PASS. | `evidence/gate-selfcheck-integration/{fail-placeholder.log,fail-changed-read-fail.log,gate-unit-test.log}` |
+| 5. `batch-overflow` JSON 실제값 기록 | 주입 시 검사에 사용한 실제 값 `commits = 2`를 JSON `commits`에도 기록하고, `low-tests`·`node-collection-fail` 주입값도 JSON `counts`에 기록한다. | `--inject=batch-overflow` JSON `"commits": 2`와 `GATE FAIL: merge batch exceeds 1 commit(s) (got 2)` **exit 1**. `low-tests` JSON `vitest: 0, node: 0`, `node-collection-fail` JSON `node: null` 확인. | `evidence/gate-selfcheck-integration/{fail-batch-overflow.log,fail-low-tests.log,fail-node-collection-fail.log}` |
+
+## 2. 통합 상태 전수 테스트·결함주입·민감정보
+
+- 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `TMPDIR=/Volumes/montacut-vol/tmp`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/cache/montacut-runtime-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`
+- `npm run gate:selfcheck`: **PASS** — `vitest=176`, `node=6979`, `commits=1/1`, 브랜치 `cb/integrate-20261225-gate-fix2` (`evidence/gate-selfcheck-integration/pass.json`)
+- `node --test scripts/gate-selfcheck.test.mjs`: **9/9 PASS** (`evidence/gate-selfcheck-integration/gate-unit-test.log`)
+- `npm test`: **PASS** — pretest `gate:selfcheck` PASS, Vitest **27 files / 176 passed**, Node **6979 passed / 0 failed** (`evidence/gate-selfcheck-integration/npm-test.log`)
+- `npm run test:scripts`: **PASS** — **6792 tests (6791 passed, 1 skipped, 0 failed)** (`evidence/gate-selfcheck-integration/scripts-test.log`). 통합 HEAD에서 빌드한 `desktop/target` 대응 바이너리를 `MONTACUT_DESKTOP_BIN=/Volumes/montacut-vol/cargo-target/debug/montacut_desktop`로 지정해 실행했다.
+- 결함주입 **8/8 GATE FAIL(exit 1)**:
+
+| 주입 | exit | 통합 상태 결과 | 증거 |
+|---|---:|---|---|
+| `low-tests` | 1 | `GATE FAIL: test collection below floor or unavailable (vitest 0/20, node 0/5000)` | `fail-low-tests.log` |
+| `node-collection-fail` | 1 | `GATE FAIL: test collection below floor or unavailable (vitest 176/20, node null/5000)` | `fail-node-collection-fail.log` |
+| `cache-leak` | 1 | `GATE FAIL: cache escapes isolated temporary root (...)` | `fail-cache-leak.log` |
+| `batch-overflow` | 1 | `GATE FAIL: merge batch exceeds 1 commit(s) (got 2)`, JSON `commits: 2` | `fail-batch-overflow.log` |
+| `missing-base` | 1 | `GATE FAIL: merge batch base unavailable (refs/heads/main, refs/remotes/origin/main) or invalid commit count (got null)` | `fail-missing-base.log` |
+| `empty-rev-list` | 1 | `GATE FAIL: merge batch base unavailable (...) or invalid commit count (got null)` | `fail-empty-rev-list.log` |
+| `placeholder` | 1 | `GATE FAIL: placeholder URL or sha256 detected` | `fail-placeholder.log` |
+| `changed-read-fail` | 1 | `GATE FAIL: placeholder scan failed to read changed files (injected read failure)` | `fail-changed-read-fail.log` |
+
+- 민감정보(신규 변경분) **0건** — `evidence/gate-selfcheck-integration/sensitive-scan.txt`
+- 작성자 `pixelwide` 확인, `git diff --check` 이상 0건.
+
+## 3. 변경 파일·W5/W4 겹침
+
+- 변경 파일(적용 원본 19개): `scripts/gate-selfcheck.mjs`, `scripts/gate-selfcheck.test.mjs`, `package.json`, `src/lib/ir/roundtrip.test.ts`, `docs/superpowers/specs/2026-12-25-gate-selfcheck-design.md`, `docs/superpowers/plans/2026-12-25-gate-selfcheck.md`, `evidence/gate-selfcheck/*`, `REPORT.md`
+- 통합 추가 파일: `evidence/gate-selfcheck-integration/{pass.json,gate-unit-test.log,npm-test.log,scripts-test.log,injections.tsv,fail-*.log,sensitive-scan.txt}`
+- W5(지시서 `5c83ed70`): 착수 시점 로컬·원격 git 객체에 해당 해시가 없었고, 실측 원격 main의 W5 최종 커밋은 `ae09a14`였다. W5 작업 파일 `desktop/src/decoder.rs`, `src/components/editor/ViewerPanel.svelte`, `evidence/wedding-w5/*`는 건드리지 않았다. 겹침은 `REPORT.md` 1개이며 W5 섹션은 수정하지 않고 말미에 통합 섹션만 추가했다. `~/montacut-publish`와 그 dirty `scripts/fix-waveform-import/waveform-evidence.json`도 건드리지 않았다.
+- W4(지시서 `e0fe8fc1`): 착수 시점 로컬·원격 git 객체에 해당 해시와 `wedding-w4` 파일이 없었다. 확인된 겹침은 `REPORT.md` 잠재 겹침 1개뿐이며 W4 관련 파일은 수정하지 않았다.
+
+## 4. GPT(Codex Luna·Sol) 사후 검수 요청 항목
+
+1. 통합 브랜치 `cb/integrate-20261225-gate-fix2`의 단일 커밋(main `ae09a14` 기준 1/1)에서 위 차단 5건이 모두 fail-closed로 해소됐는지 diff와 재현 증거로 확인.
+2. 통합 상태 `npm test`(Vitest 27/176, Node 6979/0), `npm run test:scripts`(6792 중 6791 pass·1 skip·0 fail), self-check 단위 테스트 9/9, 결함주입 8/8 exit 1 수치가 로그와 일치하는지 확인.
+3. 신규 기능 추가 0건·게이트 통합 범위만 변경됐는지, `package-lock.json`과 MV 제작 파일이 보존됐는지 확인.
+4. W5/W4 작업 파일과 겹침이 `REPORT.md` 1개로 한정되고 해당 섹션을 훼손하지 않았는지 확인.
+5. 민감정보 0건, 작성자 `pixelwide`, push 미실행(main 직접 수정·병합 0) 확인. 통과 전 push 금지이며 최종 병합·push는 몬타컷 채팅 몫이다.
+
+---
+
+# 몬타컷 게이트 최종 통합·게시 (아스트라65차 ①, 맥2, 2026-12-25)
+
+- 작업 위치: `~/cb-work/monta-astra65-gate-final/repo` (격리 clone, 브랜치 `cb/integrate-20261225-gate-final`)
+- 착수 시점 원격 main 실측 SHA: **`39014db01b0a95943d6bc441d8b1bf79deed8ae0`** (`git ls-remote` = `origin/main`, W4 `4e0bfc6` 및 프록시 아이콘 병합 `96facef` 포함)
+- 적용 원본: **`3916b2aff58853a7b9ae8dabdc6386ca059776b2`** (기준 `ae09a14`, `cb/integrate-20261225-gate-fix2`)
+- 통합 커밋: 이 보고·증거를 포함하는 main 기준 단일 커밋 HEAD (`commits=1/1`, 작성자 `pixelwide`, push 결과는 말미 기록)
+- 범위: 게이트 통합만 수행(신규 기능 0), MV 제작 파일·`package-lock.json` 보존.
+
+## 1. 최신 main 위 적용·충돌·통합 차이
+
+- `3916b2a`를 `39014db` 위에 cherry-pick: 코드·문서·증거 파일은 자동 병합, **충돌은 `REPORT.md` 1개**였다. 원인은 최신 main에 추가된 W4·프록시 아이콘 보고 섹션과 `3916b2a` 말미의 게이트 통합 섹션이 같은 위치에 추가됐기 때문이며, 두 섹션을 모두 보존해 해소했다(W4·프록시 섹션 내용 변경 0).
+- 통합 차이: `39014db`의 W4·프록시 아이콘 변경은 그대로 유지되고, 게이트 변경 파일은 `scripts/gate-selfcheck.mjs`, `scripts/gate-selfcheck.test.mjs`, `package.json`, `src/lib/ir/roundtrip.test.ts`, 게이트 문서·증거·보고로 한정된다.
+- 기존 evidence 로그 홈경로 지적(통합 evidence `npm-test.log`·`scripts-test.log`의 홈 절대경로 2건, 원본 `evidence/gate-selfcheck/` 동일 2건)은 최종본에서 홈 경로를 `~`로 정규화해 **원시 홈경로 0건**으로 해소했다.
+
+## 2. 최종 상태 검사 재확인
+
+- 환경변수(맥2): `PATH=/opt/homebrew/bin:$PATH`, `TMPDIR=/Volumes/montacut-vol/tmp`, `MONTACUT_RUNTIME_CACHE=/Volumes/montacut-vol/cache/montacut-runtime-cache`, `CARGO_TARGET_DIR=/Volumes/montacut-vol/cargo-target`, `MONTACUT_U05_CACHE=/Volumes/montacut-vol/u05-cache`, `MONTACUT_DESKTOP_BIN=/Volumes/montacut-vol/cargo-target/debug/montacut_desktop`
+- `npm run gate:selfcheck`: **PASS** — `vitest=176`, `node=6992`, `commits=1/1` (`evidence/gate-selfcheck-integration/pass.json`)
+- `node --test scripts/gate-selfcheck.test.mjs`: **9/9 PASS** (`evidence/gate-selfcheck-integration/gate-unit-test.log`)
+- `npm test`: **PASS** — Vitest **27 files / 176 passed**, Node **6992 passed / 0 failed** (`evidence/gate-selfcheck-integration/npm-test.log`)
+- `npm run test:scripts`: **PASS** — **6792 tests (6791 passed, 1 skipped, 0 failed)** (`evidence/gate-selfcheck-integration/scripts-test.log`)
+- 결함주입 **8/8 GATE FAIL(exit 1)** — `low-tests`, `node-collection-fail`, `cache-leak`, `batch-overflow`(JSON `commits: 2`), `missing-base`, `empty-rev-list`, `placeholder`, `changed-read-fail` (`evidence/gate-selfcheck-integration/injections.tsv`, `fail-*.log`)
+- 민감정보(신규 변경분) **0건**, 홈경로 원시 절대경로 0건 (`evidence/gate-selfcheck-integration/sensitive-scan.txt`)
+- 디스크 여유: `/System/Volumes/Data` **13Gi** (≥6Gi), 작성자 `pixelwide`, `git diff --check` 이상 0건.
+
+## 3. GPT(Codex Luna·Sol) 독립 재검수 (2/2 PASS)
+
+- 1차 독립 재검수(HEAD `5c04e21`): **Luna(gpt-6-luna) 조건부 PASS**(중요 지적 1건: 구 통합 섹션 `node 6979`와 최종 `6992` 불일치 → 역사 기록 명시로 정정), **Sol(gpt-6-sol) 조건부 PASS**(미해결 중요 지적 0건, 세션 모델 ID 자기확인 불가 참고). 두 로그 모두 CLI 실행 헤더 `model: gpt-6-luna`/`model: gpt-6-sol` 확인.
+- 2차 최종 재검수(HEAD `347e1c9`, 정정 후): **Luna(gpt-6-luna) PASS** — 미해결 중요 지적 0건, 게이트 통과 가능. **Sol(gpt-6-sol) PASS** — 미해결 중요 지적 0건, 게이트 통과 가능. **2/2 승인 확보**(Sol 미실행 아님, 두 로그 모두 실행 헤더 `model: gpt-6-luna`/`model: gpt-6-sol` 확인).
+- 검수 로그: `evidence/gpt-review/{luna-review.log,sol-review.log}` (홈경로 `~` 정규화·공개 작성자 이메일 표기 정리). GLM 신규 인계 0건, Z.AI 경로 미사용.
+
+## 4. push 결과
+
+- GPT 2/2 승인과 검사 통과 확보 후 추가 승인 없이 `git push origin main` 실행. 원격 `refs/heads/main` = 최종 HEAD SHA 일치 확인(원격 SHA 실측값은 작업 로그 `~/cb-work/logs/monta-astra65-gate-final.log`에 기록).

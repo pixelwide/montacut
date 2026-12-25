@@ -1,0 +1,21 @@
+{
+  "status": "FAIL",
+  "branch": "cb/integrate-20261225-gate-final",
+  "counts": {
+    "vitest": 176,
+    "node": 6992
+  },
+  "batchCommitLimit": 1,
+  "commits": 0,
+  "cacheRoot": "/Volumes/montacut-vol/tmp/montacut-gate-selfcheck-pBL2Rl",
+  "checks": [
+    "PASS tests/** routed to node --test",
+    "PASS vitest excludes node:test files",
+    "PASS gate:selfcheck wired into npm test",
+    "PASS roundtrip and Cargo target use isolated cache override (/Volumes/montacut-vol/tmp/montacut-gate-selfcheck-pBL2Rl/runtime-cache/u02/ts-roundtrip, /Volumes/montacut-vol/tmp/montacut-gate-selfcheck-pBL2Rl/runtime-cache/u02/cargo-target)",
+    "PASS test collection vitest=176 node=6992",
+    "PASS isolated cache /Volumes/montacut-vol/tmp/montacut-gate-selfcheck-pBL2Rl/runtime-cache",
+    "PASS merge batch commits=0/1",
+    "GATE FAIL: placeholder URL or sha256 detected"
+  ]
+}

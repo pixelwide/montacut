@@ -66,7 +66,7 @@ function runIrTool(args: string[]): { status: number | null; out: string } {
     encoding: 'utf8',
     env: {
       ...process.env,
-      ...(process.env.CARGO_TARGET_DIR ? { CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR } : {}),
+      CARGO_TARGET_DIR: path.resolve(RUNTIME, '..', 'cargo-target'),
       CARGO_NET_OFFLINE: 'true'
     }
   });
