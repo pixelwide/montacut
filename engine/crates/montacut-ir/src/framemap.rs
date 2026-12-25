@@ -174,11 +174,15 @@ pub fn frame_map(p: &Project) -> Result<Value, FrameMapError> {
             subs.sort_by_key(|s| s.subtitle_id.clone());
             let mut out = Vec::new();
             for s in subs {
-                out.push(json!({
+                let mut run = json!({
                     "tl_start_frame": s.tl_range.start.frame_index(seq.fps.num, seq.fps.den)?,
                     "tl_end_frame": s.tl_range.end.frame_index(seq.fps.num, seq.fps.den)?,
                     "text": s.text, "language": s.language, "font_sha256": s.font_sha256,
-                }));
+                });
+                if let Some(style) = &s.style {
+                    run["style"] = json!(style);
+                }
+                out.push(run);
             }
             out
         } else {

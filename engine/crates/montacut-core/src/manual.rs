@@ -2740,6 +2740,7 @@ pub fn execute_manual_on_clone(
             subtitle_id,
             new_tl_range,
             new_text,
+            new_style,
         } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;
             if new_tl_range.check().is_err() {
@@ -2800,6 +2801,9 @@ pub fn execute_manual_on_clone(
             };
             s.tl_range = *new_tl_range;
             s.text = new_text.clone();
+            if let Some(style) = new_style {
+                s.style = Some(style.clone());
+            }
         }
         ManualCommand::SetClipEnabled { clip_ids, enabled } => {
             let pre_impact = compute_manual_impact(before, cmd, None)?;

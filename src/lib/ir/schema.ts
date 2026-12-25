@@ -110,6 +110,15 @@ function opt<T>(s: Schema<T>): Schema<T | null> {
   };
 }
 
+/** Optional member that is omitted from encoded output when null (matches Rust skip_serializing_if). */
+function optOmit<T>(s: Schema<T>): Schema<T | null> {
+  return {
+    decode: (v, path) => (v === null || v === undefined ? null : s.decode(v, path)),
+    encode: (v) => (v === null ? undefined : s.encode(v)),
+    absent: () => null
+  };
+}
+
 function withDefault<T>(s: Schema<T>, value: T): Schema<T> {
   return { decode: (v, path) => s.decode(v, path), encode: (v) => s.encode(v), absent: () => value };
 }
@@ -146,13 +155,16 @@ function obj<F extends Fields>(fields: F): ObjSchema<F> {
     },
     encode(v) {
       const out: Record<string, unknown> = {};
-      for (const [k, s] of Object.entries(fields)) out[k] = s.encode((v as Record<string, unknown>)[k]);
+      for (const [k, s] of Object.entries(fields)) {
+        const encoded = s.encode((v as Record<string, unknown>)[k]);
+        if (encoded !== undefined) out[k] = encoded;
+      }
       return out;
     }
   };
 }
 
-export const S = { str, bool, u32, i64, enum: enumOf, opt, withDefault, arr, obj };
+export const S = { str, bool, u32, i64, enum: enumOf, opt, optOmit, withDefault, arr, obj };
 
 // ---------------------------------------------------------------- JSON text
 

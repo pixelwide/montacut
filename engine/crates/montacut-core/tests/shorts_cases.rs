@@ -269,6 +269,7 @@ fn shorts_lock05_paths_positive_edit_and_undo() {
                     subtitle_id: sub2.subtitle_id.clone(),
                     new_tl_range: sub2.tl_range,
                     new_text: "리액션 자막 수정".into(),
+                    new_style: None,
                 })
                 .unwrap();
             assert!(matches!(out_sub, CommandOutcome::Committed { .. }));

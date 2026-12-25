@@ -314,6 +314,26 @@ export const Clip = S.obj({
 });
 export type Clip = Infer<typeof Clip>;
 
+export const TextClipPosition = S.enum([
+  'top_left', 'top_center', 'top_right',
+  'middle_left', 'middle_center', 'middle_right',
+  'bottom_left', 'bottom_center', 'bottom_right',
+] as const);
+export type TextClipPosition = Infer<typeof TextClipPosition>;
+
+export const TextClipStyle = S.obj({
+  preset: S.withDefault(S.str, 'subtitle'),
+  font_family: S.withDefault(S.str, 'AppleSDGothicNeo'),
+  font_size_px: S.withDefault(S.u32, 48),
+  color: S.withDefault(S.str, '#ffffff'),
+  position: S.withDefault(TextClipPosition, 'bottom_center'),
+  background_color: S.withDefault(S.str, '#000000'),
+  background_alpha: S.withDefault(S.u32, 176),
+  outline_color: S.withDefault(S.str, '#000000'),
+  outline_width_px: S.withDefault(S.u32, 2),
+});
+export type TextClipStyle = Infer<typeof TextClipStyle>;
+
 export const Subtitle = S.obj({
   subtitle_id: S.str,
   track_id: S.str,
@@ -321,6 +341,7 @@ export const Subtitle = S.obj({
   text: S.str,
   language: S.str,
   font_sha256: S.opt(S.str),
+  style: S.optOmit(TextClipStyle),
 });
 export type Subtitle = Infer<typeof Subtitle>;
 

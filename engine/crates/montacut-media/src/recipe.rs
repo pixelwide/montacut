@@ -1,7 +1,7 @@
 //! Deterministic `RenderRecipe` builder, external `RenderPlan`, and mandatory pre-render gates.
 
 use crate::probe::hash_file_streaming;
-use crate::subtitle_png::{inspect_subtitle_layout, resolve_subtitle_font_info};
+use crate::subtitle_png::resolve_subtitle_font_info;
 use crate::{MediaError, detect_tool_versions, resolve_safe_media_path};
 use montacut_core::command::{empty_detail, make_diagnostic};
 use montacut_ir::canon::recipe_hash;
@@ -107,6 +107,7 @@ pub struct SubtitleSegmentPlan {
     pub text: String,
     pub language: String,
     pub font_sha256: Option<String>,
+    pub style: Option<montacut_ir::model::TextClipStyle>,
 }
 
 /// Deterministic integer video transform layout shared by FFmpeg export and desktop preview.
@@ -760,7 +761,17 @@ pub fn check_pre_render_gate(
         if !exported_tracks.contains(sub.track_id.as_str()) || sub.text.trim().is_empty() {
             continue;
         }
-        match inspect_subtitle_layout(&sub.text, seq.width, seq.height) {
+        let sub_style = crate::subtitle_png::subtitle_style_for_text_clip(
+            seq.width,
+            seq.height,
+            sub.style.as_ref(),
+        );
+        match crate::subtitle_png::inspect_subtitle_layout_with_style(
+            &sub.text,
+            seq.width,
+            seq.height,
+            &sub_style,
+        ) {
             Ok(metrics) => {
                 if let Some(expected_font) = &sub.font_sha256
                     && &metrics.font_sha256 != expected_font
@@ -1181,6 +1192,7 @@ pub fn build_render_plan(
                 text: sub.text.clone(),
                 language: sub.language.clone(),
                 font_sha256: sub.font_sha256.clone(),
+                style: sub.style.clone(),
             });
         }
     }

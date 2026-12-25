@@ -11,7 +11,8 @@ use crate::wedding_host::{
 };
 use crate::wedding_output::{measure_and_normalize_loudness, run_w4_output};
 use crate::autoedit_host::{
-    AutoEditError, AutoEditRecipeReq, NormalizedAutoEditRecipe, normalize_auto_edit_recipe,
+    AutoEditError, AutoEditRecipeReq, AutoEditTextClipReq, NormalizedAutoEditRecipe,
+    normalize_auto_edit_recipe, normalize_text_clip_reqs,
 };
 use crate::decoder::{CompositorContext, PreviewRenderFlags, load_wav_pcm_f32_stereo};
 use crate::overlay::RgbaImage;
@@ -94,7 +95,7 @@ use crate::sound_align::{
 };
 use montacut_ir::model::{
     AssetRole, Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, Project,
-    SequenceKind, Track, TrackKind, Transform,
+    SequenceKind, Subtitle, Track, TrackKind, Transform,
 };
 use montacut_ir::time::{RationalTime, TimeRange};
 use montacut_media::path_escape::resolve_tool_bin;
@@ -1736,6 +1737,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/beat/plan", post(api_beat_plan))
         .route("/api/beat/edit", post(api_beat_edit))
         .route("/api/autoedit/recipe", post(api_autoedit_recipe))
+        .route("/api/text-clips/recipe", post(api_text_clips_recipe))
         .route("/api/workflow/state", get(api_workflow_state))
         .route("/api/workflow/action", post(api_workflow_action))
         .route("/api/workflow/handoff", get(api_workflow_handoff))
@@ -5015,6 +5017,7 @@ async fn run_auto_edit_recipe(
         fps,
         applied_insert,
         clip_ids,
+        text_clip_ids,
         sound_clip_id,
         video_track_id,
     ) = {
@@ -5193,6 +5196,88 @@ async fn run_auto_edit_recipe(
             clip_ids.push(new_id);
         }
 
+        let mut text_clip_ids: Vec<String> = Vec::new();
+        if !recipe.text_clips.is_empty() {
+            let mut subtitle_track_id = project
+                .timeline
+                .tracks
+                .iter()
+                .find(|t| t.kind == TrackKind::Subtitle)
+                .map(|t| t.track_id.clone());
+            if subtitle_track_id.is_none() {
+                let max_order = project.timeline.tracks.iter().map(|t| t.order).max().unwrap_or(0);
+                let mut track_id = "trk_sub".to_string();
+                let mut n = 1u32;
+                while project.timeline.tracks.iter().any(|t| t.track_id == track_id) {
+                    n += 1;
+                    track_id = format!("trk_sub_{n}");
+                }
+                commands.push(ManualCommand::AddTrack {
+                    track: Track {
+                        track_id: track_id.clone(),
+                        kind: TrackKind::Subtitle,
+                        order: max_order + 1,
+                        magnetic_mode: false,
+                        muted: false,
+                        solo: false,
+                        export_enabled: true,
+                    },
+                });
+                applied.push(format!("add_track:{track_id}"));
+                subtitle_track_id = Some(track_id);
+            }
+            let subtitle_track_id = subtitle_track_id.unwrap_or_else(|| "trk_sub".to_string());
+            let existing_subtitle_ids: BTreeSet<String> = project
+                .timeline
+                .subtitles
+                .iter()
+                .map(|s| s.subtitle_id.clone())
+                .collect();
+            let mut used_subtitle_ids = existing_subtitle_ids.clone();
+            for (i, tc) in recipe.text_clips.iter().enumerate() {
+                let subtitle_id = match tc.subtitle_id.as_deref() {
+                    Some(id) => id.to_string(),
+                    None => {
+                        let mut base = format!("sub_txt_auto_{}", i + 1);
+                        let mut n = 1u32;
+                        while used_subtitle_ids.contains(&base) {
+                            n += 1;
+                            base = format!("sub_txt_auto_{}_{n}", i + 1);
+                        }
+                        base
+                    }
+                };
+                used_subtitle_ids.insert(subtitle_id.clone());
+                let tl_range = TimeRange {
+                    start: frames_t(tc.start_frame, fps),
+                    end: frames_t(tc.end_frame, fps),
+                };
+                if existing_subtitle_ids.contains(&subtitle_id) {
+                    commands.push(ManualCommand::UpdateSubtitle {
+                        subtitle_id: subtitle_id.clone(),
+                        new_tl_range: tl_range,
+                        new_text: tc.text.clone(),
+                        new_style: Some(tc.style.clone()),
+                    });
+                    applied.push(format!("update_text_clip:{subtitle_id}"));
+                } else {
+                    commands.push(ManualCommand::AddSubtitle {
+                        subtitle: Subtitle {
+                            subtitle_id: subtitle_id.clone(),
+                            track_id: subtitle_track_id.clone(),
+                            tl_range,
+                            text: tc.text.clone(),
+                            language: "ko".into(),
+                            font_sha256: None,
+                            style: Some(tc.style.clone()),
+                        },
+                    });
+                    applied.push(format!("add_text_clip:{subtitle_id}"));
+                }
+                text_clip_ids.push(subtitle_id);
+            }
+        }
+
         if !commands.is_empty() {
             let out = host.commit_manual_batch(commands).map_err(|e| {
                 auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", e, "$")
@@ -5210,6 +5295,7 @@ async fn run_auto_edit_recipe(
             fps,
             applied,
             clip_ids,
+            text_clip_ids,
             sound_clip_id,
             video_track_id,
         )
@@ -5436,12 +5522,33 @@ async fn run_auto_edit_recipe(
         render_resp = Some(resp);
     }
 
+    let text_clips_resp: Vec<serde_json::Value> = text_clip_ids
+        .iter()
+        .filter_map(|id| {
+            final_project
+                .timeline
+                .subtitles
+                .iter()
+                .find(|s| &s.subtitle_id == id)
+                .map(|s| {
+                    serde_json::json!({
+                        "subtitleId": s.subtitle_id,
+                        "trackId": s.track_id,
+                        "startFrame": s.tl_range.start.num,
+                        "endFrame": s.tl_range.end.num,
+                        "text": s.text,
+                        "style": s.style,
+                    })
+                })
+        })
+        .collect();
     Ok(serde_json::json!({
         "ok": true,
         "recipeId": recipe.recipe_id,
         "recipe": recipe,
         "applied": applied,
         "placements": placements,
+        "textClips": text_clips_resp,
         "soundAlign": sound_align_summary,
         "render": render_resp,
         "project": final_project,
@@ -5463,6 +5570,171 @@ async fn api_autoedit_recipe(
     let resp = run_auto_edit_recipe(&state, raw).await?;
     schedule_audio_refresh(&state);
     Ok(Json(resp))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct TextClipRecipeReq {
+    #[serde(default, alias = "text_clips")]
+    text_clips: Vec<AutoEditTextClipReq>,
+}
+
+/// AI/API recipe endpoint dedicated to adding/updating timeline text clips.
+async fn api_text_clips_recipe(
+    State(state): State<Arc<ServerState>>,
+    Json(raw): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let t0 = Instant::now();
+    let req: TextClipRecipeReq = serde_json::from_value(raw).map_err(|e| {
+        auto_edit_error(
+            "AUTO_EDIT_PAYLOAD_INVALID",
+            format!("invalid text clip recipe shape: {e}"),
+            "$",
+        )
+    })?;
+    if req.text_clips.is_empty() {
+        return Err(auto_edit_error(
+            "AUTO_EDIT_TEXT_CLIP_INVALID",
+            "textClips must contain at least one entry",
+            "$.textClips",
+        ));
+    }
+    let entries = normalize_text_clip_reqs(req.text_clips).map_err(auto_edit_error_response)?;
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", "host lock", "$"))?;
+    let project = host.session.project().clone();
+    let fps = project.timeline.sequence.fps;
+    let mut commands: Vec<ManualCommand> = Vec::new();
+    let mut applied: Vec<String> = Vec::new();
+    let mut subtitle_track_id = project
+        .timeline
+        .tracks
+        .iter()
+        .find(|t| t.kind == TrackKind::Subtitle)
+        .map(|t| t.track_id.clone());
+    if subtitle_track_id.is_none() {
+        let max_order = project.timeline.tracks.iter().map(|t| t.order).max().unwrap_or(0);
+        let mut track_id = "trk_sub".to_string();
+        let mut n = 1u32;
+        while project.timeline.tracks.iter().any(|t| t.track_id == track_id) {
+            n += 1;
+            track_id = format!("trk_sub_{n}");
+        }
+        commands.push(ManualCommand::AddTrack {
+            track: Track {
+                track_id: track_id.clone(),
+                kind: TrackKind::Subtitle,
+                order: max_order + 1,
+                magnetic_mode: false,
+                muted: false,
+                solo: false,
+                export_enabled: true,
+            },
+        });
+        applied.push(format!("add_track:{track_id}"));
+        subtitle_track_id = Some(track_id);
+    }
+    let subtitle_track_id = subtitle_track_id.unwrap_or_else(|| "trk_sub".to_string());
+    let existing_subtitle_ids: BTreeSet<String> = project
+        .timeline
+        .subtitles
+        .iter()
+        .map(|s| s.subtitle_id.clone())
+        .collect();
+    let mut used_subtitle_ids = existing_subtitle_ids.clone();
+    let mut text_clip_ids: Vec<String> = Vec::new();
+    for (i, tc) in entries.iter().enumerate() {
+        let subtitle_id = match tc.subtitle_id.as_deref() {
+            Some(id) => id.to_string(),
+            None => {
+                let mut base = format!("sub_txt_api_{}", i + 1);
+                let mut n = 1u32;
+                while used_subtitle_ids.contains(&base) {
+                    n += 1;
+                    base = format!("sub_txt_api_{}_{n}", i + 1);
+                }
+                base
+            }
+        };
+        used_subtitle_ids.insert(subtitle_id.clone());
+        let tl_range = TimeRange {
+            start: frames_t(tc.start_frame, fps),
+            end: frames_t(tc.end_frame, fps),
+        };
+        if existing_subtitle_ids.contains(&subtitle_id) {
+            commands.push(ManualCommand::UpdateSubtitle {
+                subtitle_id: subtitle_id.clone(),
+                new_tl_range: tl_range,
+                new_text: tc.text.clone(),
+                new_style: Some(tc.style.clone()),
+            });
+            applied.push(format!("update_text_clip:{subtitle_id}"));
+        } else {
+            commands.push(ManualCommand::AddSubtitle {
+                subtitle: Subtitle {
+                    subtitle_id: subtitle_id.clone(),
+                    track_id: subtitle_track_id.clone(),
+                    tl_range,
+                    text: tc.text.clone(),
+                    language: "ko".into(),
+                    font_sha256: None,
+                    style: Some(tc.style.clone()),
+                },
+            });
+            applied.push(format!("add_text_clip:{subtitle_id}"));
+        }
+        text_clip_ids.push(subtitle_id);
+    }
+    let outcome = host.commit_manual_batch(commands).map_err(|e| {
+        auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", e, "$")
+    })?;
+    if !matches!(outcome, CommandOutcome::Committed { .. }) {
+        return Err(auto_edit_error(
+            "AUTO_EDIT_EXECUTION_FAILED",
+            auto_edit_outcome_error(outcome),
+            "$",
+        ));
+    }
+    let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    let resp = build_state_snapshot_resp(&host, outcome, elapsed_ms)
+        .map_err(|e| auto_edit_error("AUTO_EDIT_EXECUTION_FAILED", e, "$"))?;
+    let text_clips_resp: Vec<serde_json::Value> = text_clip_ids
+        .iter()
+        .filter_map(|id| {
+            resp.project
+                .timeline
+                .subtitles
+                .iter()
+                .find(|s| &s.subtitle_id == id)
+                .map(|s| {
+                    serde_json::json!({
+                        "subtitleId": s.subtitle_id,
+                        "trackId": s.track_id,
+                        "startFrame": s.tl_range.start.num,
+                        "endFrame": s.tl_range.end.num,
+                        "text": s.text,
+                        "style": s.style,
+                    })
+                })
+        })
+        .collect();
+    schedule_audio_refresh(&state);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "applied": applied,
+        "textClips": text_clips_resp,
+        "project": resp.project,
+        "view_state": resp.view_state,
+        "hashes": resp.hashes,
+        "dirty": resp.dirty,
+        "can_undo": resp.can_undo,
+        "can_redo": resp.can_redo,
+        "pre_render_gate": resp.pre_render_gate,
+    })))
 }
 
 async fn api_mcp_tools_call(

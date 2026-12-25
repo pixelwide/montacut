@@ -695,6 +695,7 @@ pub fn run_core_parity_suite(
             subtitle_id: "sub_01".into(),
             new_tl_range: tr(0, 150, sh_fps),
             new_text: "반전 직후 반응 자막 01".into(),
+            new_style: None,
         })
         .map_err(|e| e.to_string())?;
     let sub_text_ok = sub_sess

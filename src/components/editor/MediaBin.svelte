@@ -10,6 +10,12 @@
   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
   import EditorIcon from './EditorIcon.svelte';
   import { deriveProxyAssetDisplay } from '../../modules/proxy-status-icon-ui.mjs';
+  import {
+    TEXT_CLIP_PRESETS,
+    buildAddTextClipCommand,
+    defaultTextClipEndFrame,
+    makeTextClipId,
+  } from '../../modules/monta-media-tabs-text.mjs';
 
   // Mirrors src/modules/empty-project-import-cta/formats.mjs for the empty dropzone UI.
   const SUPPORTED_FORMAT_HINT = 'MP4·MOV·MKV·WebM·AVI / WAV·MP3·M4A';
@@ -34,7 +40,8 @@
     sourceRangeFrames: { start: number; end: number } | null;
     onSourceSelect: (assetId: string) => void;
     onSourceRangeChange: (range: { start: number; end: number } | null) => void;
-    onCommand: (cmd: unknown) => void;
+    onCommand: (cmd: unknown) => unknown | Promise<unknown>;
+    onSelectSubtitle?: (subtitleId: string) => void;
     onRelink: (assetId: string, candidatePath: string, dryRun: boolean, acceptHashMismatch?: boolean) => void;
     onSoundAlign?: (clipIds: string[]) => void;
     onImportPaths?: (paths: string[]) => void;
@@ -57,6 +64,7 @@
     onSourceSelect,
     onSourceRangeChange,
     onCommand,
+    onSelectSubtitle,
     onRelink,
     onSoundAlign,
     onImportPaths,
@@ -99,6 +107,8 @@
   let assetContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
   let mediaDragDepth = $state(0);
   let mediaDragOver = $state(false);
+  let activeTab = $state<'media' | 'text'>('media');
+  let textAddBusy = $state(false);
 
   function dragCarriesFiles(ev: DragEvent): boolean {
     try {
@@ -246,6 +256,83 @@
       return true;
     })
   );
+
+  function previewPositionStyle(position: string): string {
+    if (position.startsWith('top')) return 'align-items:flex-start;';
+    if (position.startsWith('middle')) return 'align-items:center;';
+    return 'align-items:flex-end;';
+  }
+
+  function previewJustify(position: string): string {
+    if (position.endsWith('left')) return 'justify-content:flex-start;';
+    if (position.endsWith('right')) return 'justify-content:flex-end;';
+    return 'justify-content:center;';
+  }
+
+  function presetPreviewStyle(style: {
+    font_family: string;
+    font_size_px: number;
+    color: string;
+    background_color: string;
+    background_alpha: number;
+    outline_color: string;
+    outline_width_px: number;
+  }): string {
+    const alpha = Math.max(0, Math.min(255, style.background_alpha)) / 255;
+    const size = Math.max(12, Math.min(30, Math.round(style.font_size_px / 3.2)));
+    const outline = Math.max(0, Math.min(4, style.outline_width_px / 2));
+    return [
+      `font-family:'${style.font_family}',sans-serif`,
+      `font-size:${size}px`,
+      `color:${style.color}`,
+      `background:${style.background_color}`,
+      `background:rgba(${parseInt(style.background_color.slice(1, 3), 16)},${parseInt(style.background_color.slice(3, 5), 16)},${parseInt(style.background_color.slice(5, 7), 16)},${alpha})`,
+      `text-shadow:0 0 ${outline}px ${style.outline_color}, 0 1px ${outline}px ${style.outline_color}`,
+    ].join(';');
+  }
+
+  async function addTextClipPreset(preset: (typeof TEXT_CLIP_PRESETS)[number]) {
+    if (textAddBusy) return;
+    textAddBusy = true;
+    try {
+      let trackId = project.timeline.tracks.find((t) => t.kind === 'subtitle')?.track_id;
+      if (!trackId) {
+        trackId = 'trk_sub';
+        const maxOrder = project.timeline.tracks.reduce((max, t) => Math.max(max, t.order), 0);
+        await onCommand({
+          AddTrack: {
+            track: {
+              track_id: trackId,
+              kind: 'subtitle',
+              order: maxOrder + 1,
+              magnetic_mode: false,
+              muted: false,
+              solo: false,
+              export_enabled: true,
+            },
+          },
+        });
+      }
+      const targetFrames = project.timeline.sequence.target_duration.num;
+      const startFrame = Math.max(0, Math.min(Math.max(0, targetFrames - 1), playheadFrame));
+      const endFrame = defaultTextClipEndFrame(startFrame, fps, targetFrames);
+      const subtitleId = makeTextClipId();
+      await onCommand(
+        buildAddTextClipCommand({
+          presetId: preset.id,
+          startFrame,
+          endFrame,
+          fps,
+          trackId,
+          subtitleId,
+          targetDurationFrames: targetFrames,
+        })
+      );
+      onSelectSubtitle?.(subtitleId);
+    } finally {
+      textAddBusy = false;
+    }
+  }
 
   function selectAsset(asset: JsonMediaAsset) {
     // Selecting a source never promotes it; promotion stays the explicit button below.
@@ -431,6 +518,28 @@
     </div>
   </header>
 
+  <div class="bin-tabs" role="tablist" aria-label="미디어 영역 탭" data-testid="media-bin-tabs">
+    <button
+      type="button"
+      role="tab"
+      class="bin-tab"
+      class:active={activeTab === 'media'}
+      aria-selected={activeTab === 'media'}
+      data-testid="media-bin-tab-media"
+      onclick={() => (activeTab = 'media')}
+    >미디어</button>
+    <button
+      type="button"
+      role="tab"
+      class="bin-tab"
+      class:active={activeTab === 'text'}
+      aria-selected={activeTab === 'text'}
+      data-testid="media-bin-tab-text"
+      onclick={() => (activeTab = 'text')}
+    >텍스트</button>
+  </div>
+
+  {#if activeTab === 'media'}
   <div class="filters">
     <input
       type="search"
@@ -833,6 +942,39 @@
         </div>
       {/if}
     </section>
+  {/if}
+  {:else}
+    <div class="text-clip-panel" role="tabpanel" data-testid="media-bin-text-panel">
+      <div class="text-panel-hint">
+        프리셋을 누르면 현재 재생헤드({playheadFrame}f)에 텍스트 클립이 추가됩니다. 추가 후 인스펙터에서 내용·폰트·크기·색상·위치를 수정하세요.
+      </div>
+      <div class="text-preset-list">
+        {#each TEXT_CLIP_PRESETS as preset (preset.id)}
+          <button
+            type="button"
+            class="text-preset-card"
+            data-testid={`text-clip-preset-${preset.id}`}
+            data-preset-id={preset.id}
+            title={`${preset.label} · ${preset.description}`}
+            disabled={textAddBusy}
+            onclick={() => void addTextClipPreset(preset)}
+          >
+            <div
+              class="text-preset-preview"
+              style={`${previewPositionStyle(preset.style.position)}${previewJustify(preset.style.position)}`}
+            >
+              <span class="text-preset-sample" style={presetPreviewStyle(preset.style)}>
+                {preset.sampleText}
+              </span>
+            </div>
+            <div class="text-preset-meta">
+              <strong>{preset.label}</strong>
+              <span>{preset.description}</span>
+            </div>
+          </button>
+        {/each}
+      </div>
+    </div>
   {/if}
 </aside>
 
@@ -1272,5 +1414,112 @@
       gap: 4px;
       padding-top: 5px;
     }
+  }
+
+  .bin-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    background: #0d1118;
+    border: 1px solid #263042;
+    border-radius: 7px;
+  }
+  .bin-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    border-radius: 5px;
+    padding: 5px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .bin-tab:hover {
+    color: #e2e8f0;
+  }
+  .bin-tab.active {
+    background: #1d2a40;
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    color: #f8fafc;
+  }
+  .text-clip-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .text-panel-hint {
+    font-size: 10px;
+    line-height: 1.45;
+    color: #94a3b8;
+    padding: 6px 7px;
+    border: 1px solid #263042;
+    border-radius: 6px;
+    background: #101622;
+  }
+  .text-preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .text-preset-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid #2a364b;
+    border-radius: 7px;
+    background: #192130;
+    color: #e2e8f0;
+    text-align: left;
+    cursor: pointer;
+  }
+  .text-preset-card:hover:not(:disabled),
+  .text-preset-card:focus-visible {
+    border-color: var(--mc-tungsten-amber, #f2a33c);
+    background: #1d2a40;
+  }
+  .text-preset-card:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+  .text-preset-preview {
+    display: flex;
+    min-height: 46px;
+    padding: 5px 7px;
+    border-radius: 5px;
+    background: #080c12;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .text-preset-sample {
+    display: inline-block;
+    padding: 1px 4px;
+    border-radius: 3px;
+    line-height: 1.15;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .text-preset-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .text-preset-meta strong {
+    font-size: 12px;
+    color: #f1f5f9;
+  }
+  .text-preset-meta span {
+    font-size: 10px;
+    color: #94a3b8;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 </style>

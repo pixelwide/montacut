@@ -6,7 +6,7 @@ use montacut_ir::framemap::FrameMapError;
 use montacut_ir::model::{
     AssetRole, Beat, ConflictCode, ConflictDiagnostic, DiagnosticDetail, DiagnosticEnvelope,
     DiffReport, EffectApplyMode, EffectKind, EffectLayer, Id, LockEntry, MediaAsset, Project,
-    RevisionRecord, SpeedRamp, Subtitle, Track, Transform, Transition, UserMarker,
+    RevisionRecord, SpeedRamp, Subtitle, TextClipStyle, Track, Transform, Transition, UserMarker,
 };
 use std::collections::BTreeMap;
 use montacut_ir::time::{Fps, RationalTime, Speed, TimeError, TimeRange};
@@ -568,6 +568,8 @@ pub enum ManualCommand {
         subtitle_id: Id,
         new_tl_range: TimeRange,
         new_text: String,
+        #[serde(default)]
+        new_style: Option<TextClipStyle>,
     },
     SetClipTransform {
         clip_id: Id,

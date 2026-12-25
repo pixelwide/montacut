@@ -931,6 +931,7 @@ pub fn build_shorts(spec: &SpecimenSpec) -> Project {
                     text: "그 순간, 모든 게 바뀌었다".into(),
                     language: "ko".into(),
                     font_sha256: None,
+                    style: None,
                 },
                 Subtitle {
                     subtitle_id: "sub_02".into(),
@@ -939,6 +940,7 @@ pub fn build_shorts(spec: &SpecimenSpec) -> Project {
                     text: "다음 날 아침,\n아무도 몰랐다".into(),
                     language: "ko".into(),
                     font_sha256: None,
+                    style: None,
                 },
             ],
             markers: Markers {

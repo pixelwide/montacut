@@ -1686,7 +1686,12 @@ impl CompositorContext {
                 .filter(|s| !s.text.trim().is_empty())
                 .and_then(|s| {
                     self.subtitle_cache
-                        .get_or_rasterize(&s.text, canvas.width, canvas.height)
+                        .get_or_rasterize_styled(
+                            &s.text,
+                            canvas.width,
+                            canvas.height,
+                            s.style.as_ref(),
+                        )
                         .ok()
                 })
         } else {
