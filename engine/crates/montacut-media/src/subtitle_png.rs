@@ -66,7 +66,7 @@ impl SubtitleStyle {
 
 fn parse_hex_rgb(raw: &str, fallback: [u8; 3]) -> [u8; 3] {
     let s = raw.trim().trim_start_matches('#');
-    if s.len() != 6 && s.len() != 8 {
+    if !s.is_ascii() || (s.len() != 6 && s.len() != 8) {
         return fallback;
     }
     let parse = |i: usize| u8::from_str_radix(&s[i..i + 2], 16).ok();
@@ -1174,6 +1174,16 @@ fn hex_lower(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hex_color_regression() {
+        let parse = |raw: &str| super::parse_hex_rgb(raw, [1, 2, 3]);
+        for raw in ["#가나", "가나다", "#가나00", "가"] {
+            assert_eq!(parse(raw), [1, 2, 3]);
+        }
+        assert_eq!(parse("#00ff00"), [0, 255, 0]);
+        assert_eq!(parse("ff8800"), [255, 136, 0]);
+    }
+
     use super::*;
 
     #[test]

@@ -703,6 +703,9 @@ pub fn build_frames(
 
 fn parse_hex(hex: &str) -> [u8; 4] {
     let s = hex.trim().trim_start_matches('#');
+    if !s.is_ascii() {
+        return [255; 4];
+    }
     let expanded = match s.len() {
         3 => s.chars().flat_map(|c| [c, c]).collect::<String>(),
         6 => format!("{s}ff"),
@@ -1299,6 +1302,16 @@ pub fn write_analysis_sidecar(artifact: &VisualizerRenderArtifact) -> Result<Pat
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hex_color_regression() {
+        let parse = |raw: &str| super::parse_hex(raw);
+        for raw in ["#가나", "가나다", "#가나00", "가"] {
+            assert_eq!(parse(raw), [255; 4]);
+        }
+        assert_eq!(parse("#00ff00"), [0, 255, 0, 255]);
+        assert_eq!(parse("ff8800"), [255, 136, 0, 255]);
+    }
+
     use super::*;
 
     fn sine(freq: f64, seconds: f64, rate: u32) -> Vec<f32> {

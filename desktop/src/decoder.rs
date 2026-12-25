@@ -241,6 +241,16 @@ fn apply_preview_vignette_layer(rgb: &mut [u8], angle: f64, width: u32, height: 
     }
 }
 
+fn parse_key_color(raw: &str) -> (u8, u8, u8) {
+    let key = raw.trim();
+    let key = key.strip_prefix('#').unwrap_or(key);
+    if key.len() != 6 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return (0, 255, 0);
+    }
+    let [_, r, g, b] = u32::from_str_radix(key, 16).unwrap_or(0x00ff00).to_be_bytes();
+    (r, g, b)
+}
+
 fn apply_preview_video_effect_stack(
     rgb: &mut [u8],
     effects: &[montacut_ir::model::EffectLayer],
@@ -336,16 +346,7 @@ fn apply_preview_video_effect_stack(
                     continue;
                 }
                 let key = effect_param_str(p, &["keyColor", "key_color", "color"], "#00ff00");
-                let key = key.trim().trim_start_matches('#');
-                let (kr, kg, kb) = if key.len() >= 6 {
-                    (
-                        u8::from_str_radix(&key[0..2], 16).unwrap_or(0),
-                        u8::from_str_radix(&key[2..4], 16).unwrap_or(255),
-                        u8::from_str_radix(&key[4..6], 16).unwrap_or(0),
-                    )
-                } else {
-                    (0, 255, 0)
-                };
+                let (kr, kg, kb) = parse_key_color(&key);
                 let tol = effect_param_f64(p, &["tolerance"], 0.35).clamp(0.0, 1.0) * 255.0;
                 for px in rgb.chunks_exact_mut(3) {
                     let dr = (px[0] as f64 - kr as f64).abs();
@@ -2199,6 +2200,16 @@ fn resolve_video_spec_for_asset(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hex_color_regression() {
+        let parse = |raw: &str| super::parse_key_color(raw);
+        for raw in ["#가나", "가나다", "#가나00", "가", "ff00zz", "ff8800ff"] {
+            assert_eq!(parse(raw), (0, 255, 0));
+        }
+        assert_eq!(parse("#00ff00"), (0, 255, 0));
+        assert_eq!(parse("ff8800"), (255, 136, 0));
+    }
+
     use super::*;
     use montacut_ir::model::{
         AssetRole, AssetStatus, AudioLink, BeatGridStatus, Clip, ClipOrigin, CreatedBy,

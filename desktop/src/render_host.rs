@@ -2207,7 +2207,11 @@ pub fn execute_local_render(
         req.export_settings.is_some() || !merged_recipes.is_empty() || project.timeline.overlap_mode;
     let effect_plan = match has_effects {
         true => {
-            match build_effect_render_plan(effective_settings, &merged_recipes) {
+            match build_effect_render_plan(
+                project.timeline.sequence.audio_sample_rate,
+                effective_settings,
+                &merged_recipes,
+            ) {
                 Ok(mut plan) => {
                     if project.timeline.overlap_mode {
                         plan.overlap_video_graph = true;

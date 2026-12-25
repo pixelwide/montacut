@@ -262,7 +262,7 @@ fn verify_render_pair_passes_for_24fps_project_exported_to_30fps() {
         fps: 30,
         bitrate_mbps: 2.0,
     };
-    let effect_plan = build_effect_render_plan(&settings, &[]).expect("effect plan");
+    let effect_plan = build_effect_render_plan(48_000, &settings, &[]).expect("effect plan");
     let opts = RenderOptions {
         compare_mode: CompareMode::SwBitExact,
         preset: EncodePreset::Veryfast,

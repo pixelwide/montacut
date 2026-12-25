@@ -6036,6 +6036,9 @@ fn sync_workflow_cuts_to_timeline(
         let Some(asset_id) = file_to_asset.get(file) else {
             return Err(format!("workflow asset missing after probe: {file}"));
         };
+        let Some(asset) = assets.iter().find(|asset| asset.asset_id == *asset_id) else {
+            return Err(format!("workflow asset missing after probe: {file}"));
+        };
         if clip.asset_id == *asset_id {
             continue;
         }
@@ -6046,16 +6049,31 @@ fn sync_workflow_cuts_to_timeline(
         let src_dur = tl_dur
             .scale(clip.speed)
             .map_err(|e| format!("workflow clip {slot_id} speed scale error: {e}"))?;
-        let new_src_end = clip
-            .src_range
-            .start
+        // A replacement asset has its own source origin; never carry the old clip's offset
+        // across the replacement. Keep the timeline duration by scaling it with clip speed.
+        let new_src_end = asset
+            .source_start
             .add(&src_dur)
             .map_err(|e| format!("workflow clip {slot_id} src range error: {e}"))?;
+        let asset_end = asset
+            .source_start
+            .add(&asset.duration)
+            .map_err(|e| format!("workflow asset {file} source range error: {e}"))?;
+        if new_src_end
+            .cmp_time(&asset_end)
+            .map_err(|e| format!("workflow clip {slot_id} asset duration comparison error: {e}"))?
+            == std::cmp::Ordering::Greater
+        {
+            return Err(format!(
+                "workflow cut {slot_id} asset is too short: clip needs {src_dur:?} from {:?}, asset ends at {asset_end:?}",
+                asset.source_start
+            ));
+        }
         cmds.push(ManualCommand::ReplaceClipAsset {
             clip_id: clip.clip_id.clone(),
             asset_id: asset_id.clone(),
             src_range: TimeRange {
-                start: clip.src_range.start,
+                start: asset.source_start,
                 end: new_src_end,
             },
         });
@@ -9873,5 +9891,339 @@ mod beat_review_fix_tests {
         assert!(should_analyze_solve_beat(false, Some(0.6)));
         assert!(should_analyze_solve_beat(true, None));
         assert!(should_analyze_solve_beat(true, Some(0.0)));
+    }
+}
+#[cfg(test)]
+mod workflow_cut_sync_tests {
+    use super::*;
+    use crate::project_host::ProjectHost;
+    use crate::review_host::ReviewSidecarFile;
+    use crate::wedding_host::WeddingState;
+    use crate::workflow_host::{WorkflowCut, WorkflowState};
+    use montacut_core::session::Session;
+
+    fn test_root() -> PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "montacut-workflow-sync-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn cut(slot_id: &str, state: &str, file: &str) -> WorkflowCut {
+        serde_json::from_value(serde_json::json!({
+            "slotId": slot_id,
+            "cutId": slot_id,
+            "title": slot_id,
+            "state": state,
+            "beatIndex": 0,
+            "durationFrames": 60,
+            "file": file,
+            "thumbnail": null,
+            "fallbackStill": "",
+            "version": 1,
+            "revisionCount": 0,
+            "approvedBy": "human",
+            "fallbackSelected": state == "fallback",
+            "versions": []
+        }))
+        .unwrap()
+    }
+
+    fn host(root: &Path, cut: WorkflowCut) -> ProjectHost {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+        let raw = fs::read(fixture).unwrap();
+        let mut project: Project = serde_json::from_slice(&raw).unwrap();
+        project.lock_table.clear();
+        project.cumulative_protected_set.entries.clear();
+        project
+            .cumulative_protected_set
+            .protected_lock_id_set
+            .clear();
+        let clip = project
+            .timeline
+            .clips
+            .iter_mut()
+            .find(|clip| clip.clip_id == "clp_expr_F")
+            .unwrap();
+        clip.clip_id = format!("clp_{}", cut.slot_id);
+        clip.src_range = TimeRange {
+            start: RationalTime::new(40, 30, 1),
+            end: RationalTime::new(100, 30, 1),
+        };
+        clip.speed = montacut_ir::time::Speed { num: 3, den: 2 };
+        let session = Session::new(project);
+        let last_saved_view = session.view_state().clone();
+        ProjectHost {
+            session,
+            store: None,
+            store_dir: None,
+            media_root: Some(root.to_path_buf()),
+            project_root: None,
+            open_report: None,
+            last_saved_rev: 0,
+            last_saved_view,
+            review_sidecar: ReviewSidecarFile::default(),
+            workflow_sidecar: WorkflowState {
+                cuts: vec![cut],
+                ..WorkflowState::default()
+            },
+            wedding_sidecar: WeddingState::default(),
+            preview_cache: Default::default(),
+        }
+    }
+
+    fn copy_fixture(root: &Path, fixture: &str, target: &str) {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join(fixture);
+        fs::copy(source, root.join(target)).unwrap();
+    }
+
+    #[test]
+    fn approved_cut_uses_new_asset_start_and_speed_scaled_duration() {
+        let root = test_root();
+        copy_fixture(
+            &root,
+            "evidence/p65-review-regression/fixture/media/src/red_440.mp4",
+            "cut.mp4",
+        );
+        let mut host = host(&root, cut("S01", "approved", "cut.mp4"));
+        let target_tl = host
+            .session
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == "clp_S01")
+            .unwrap()
+            .tl_range;
+        let untouched_before = host
+            .session
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == "clp_dance_D")
+            .unwrap()
+            .clone();
+
+        sync_workflow_cuts_to_timeline(&mut host).unwrap();
+
+        let project = host.session.project();
+        let clip = project
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == "clp_S01")
+            .unwrap();
+        let asset = project
+            .assets
+            .iter()
+            .find(|a| a.asset_id == clip.asset_id)
+            .unwrap();
+        assert_eq!(clip.src_range.start, asset.source_start);
+        assert_eq!(
+            clip.src_range
+                .duration()
+                .unwrap()
+                .cmp_time(&target_tl.duration().unwrap().scale(clip.speed).unwrap()),
+            Ok(std::cmp::Ordering::Equal)
+        );
+        assert_eq!(clip.asset_id, "ast_wf_cut");
+        assert_eq!(
+            project
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == "clp_dance_D")
+                .unwrap(),
+            &untouched_before
+        );
+        assert_eq!(
+            project
+                .assets
+                .iter()
+                .filter(|a| a.rel_path == "cut.mp4")
+                .count(),
+            1
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn fallback_cut_replaces_the_clip_mapped_by_its_slot() {
+        let root = test_root();
+        copy_fixture(
+            &root,
+            "evidence/p65-review-regression/fixture/media/src/red_440.mp4",
+            "fallback.mp4",
+        );
+        let mut host = host(&root, cut("S01", "fallback", "fallback.mp4"));
+
+        sync_workflow_cuts_to_timeline(&mut host).unwrap();
+
+        let project = host.session.project();
+        let clip = project
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == "clp_S01")
+            .unwrap();
+        let asset = project
+            .assets
+            .iter()
+            .find(|a| a.asset_id == clip.asset_id)
+            .unwrap();
+        assert_eq!(asset.rel_path, "fallback.mp4");
+        assert_eq!(clip.src_range.start, asset.source_start);
+        assert_eq!(
+            clip.src_range
+                .duration()
+                .unwrap()
+                .cmp_time(&clip.tl_range.duration().unwrap().scale(clip.speed).unwrap()),
+            Ok(std::cmp::Ordering::Equal)
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn invalid_workflow_file_leaves_project_and_workflow_unchanged() {
+        let root = test_root();
+        fs::write(root.join("broken.mp4"), b"not a media file").unwrap();
+        let mut host = host(&root, cut("S01", "review_pending", "broken.mp4"));
+        let before_project = host.session.state_hash().unwrap();
+        let before_workflow = serde_json::to_value(&host.workflow_sidecar).unwrap();
+
+        let error = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "approve_cut", "actor": "human", "slotId": "S01"}),
+        )
+        .unwrap_err();
+
+        assert_eq!(error.0, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(error.1.0["code"], "WORKFLOW_TIMELINE_SYNC_FAILED");
+        assert!(
+            error.1.0["message"]
+                .as_str()
+                .unwrap()
+                .contains("probe failed")
+        );
+        assert_eq!(host.session.state_hash().unwrap(), before_project);
+        assert_eq!(
+            serde_json::to_value(&host.workflow_sidecar).unwrap(),
+            before_workflow
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn missing_workflow_file_leaves_project_and_workflow_unchanged() {
+        let root = test_root();
+        let mut host = host(&root, cut("S01", "review_pending", "missing.mp4"));
+        let before_project = host.session.state_hash().unwrap();
+        let before_workflow = serde_json::to_value(&host.workflow_sidecar).unwrap();
+
+        let error = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "approve_cut", "actor": "human", "slotId": "S01"}),
+        )
+        .unwrap_err();
+
+        assert_eq!(error.0, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(
+            error.1.0["message"]
+                .as_str()
+                .unwrap()
+                .contains("not found on disk")
+        );
+        assert_eq!(host.session.state_hash().unwrap(), before_project);
+        assert_eq!(
+            serde_json::to_value(&host.workflow_sidecar).unwrap(),
+            before_workflow
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn too_short_workflow_asset_rejects_without_partial_batch_commit() {
+        let root = test_root();
+        copy_fixture(
+            &root,
+            "evidence/p65-review-regression/fixture/media/src/red_440.mp4",
+            "short.mp4",
+        );
+        let mut host = host(&root, cut("S01", "review_pending", "short.mp4"));
+        let mut project = host.session.project().clone();
+        let clip = project
+            .timeline
+            .clips
+            .iter_mut()
+            .find(|c| c.clip_id == "clp_S01")
+            .unwrap();
+        clip.tl_range = TimeRange {
+            start: RationalTime::new(0, 30, 1),
+            end: RationalTime::new(240, 30, 1),
+        };
+        clip.src_range = TimeRange {
+            start: RationalTime::new(0, 30, 1),
+            end: RationalTime::new(240, 30, 1),
+        };
+        host.session = Session::new(project);
+        let before_project = host.session.state_hash().unwrap();
+        let before_assets = host.session.project().assets.len();
+
+        let error = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "approve_cut", "actor": "human", "slotId": "S01"}),
+        )
+        .unwrap_err();
+
+        assert_eq!(error.0, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(error.1.0["message"].as_str().unwrap().contains("too short"));
+        assert_eq!(host.session.state_hash().unwrap(), before_project);
+        assert_eq!(host.session.project().assets.len(), before_assets);
+        assert_eq!(
+            serde_json::to_value(&host.workflow_sidecar).unwrap()["cuts"][0]["state"],
+            "review_pending"
+        );
+        assert_eq!(
+            host.session
+                .project()
+                .timeline
+                .clips
+                .iter()
+                .find(|c| c.clip_id == "clp_S01")
+                .unwrap()
+                .asset_id,
+            "ast_expr_F"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn repeated_workflow_sync_is_idempotent() {
+        let root = test_root();
+        copy_fixture(
+            &root,
+            "evidence/p65-review-regression/fixture/media/src/red_440.mp4",
+            "cut.mp4",
+        );
+        let mut host = host(&root, cut("S01", "approved", "cut.mp4"));
+        sync_workflow_cuts_to_timeline(&mut host).unwrap();
+        let after_first_hash = host.session.state_hash().unwrap();
+        let assets_after_first = host.session.project().assets.len();
+
+        sync_workflow_cuts_to_timeline(&mut host).unwrap();
+
+        assert_eq!(host.session.state_hash().unwrap(), after_first_hash);
+        assert_eq!(host.session.project().assets.len(), assets_after_first);
+        let _ = fs::remove_dir_all(root);
     }
 }

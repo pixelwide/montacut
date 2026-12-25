@@ -507,7 +507,8 @@ function atempoChain(tempo) {
   return out;
 }
 
-export function effectStackAudioFilters(stack) {
+export function effectStackAudioFilters(stack, sampleRate = 48000) {
+  if (!Number.isInteger(sampleRate) || sampleRate < 8000 || sampleRate > 384000) sampleRate = 48000;
   const out = [];
   for (const layer of effectiveEffectLayers(stack)) {
     if (layer.kind !== EFFECT_KINDS.AUDIO) continue;
@@ -558,7 +559,7 @@ export function effectStackAudioFilters(stack) {
         const rate = preserve ? pSemi : speed * pSemi;
         const tempo = preserve ? speed / rate : 1 / pSemi;
         if (Math.abs(rate - 1) > 1e-6) {
-          out.push(`asetrate=48000*${rate.toFixed(6)}`, 'aresample=48000');
+          out.push(`asetrate=${sampleRate}*${rate.toFixed(6)}`, `aresample=${sampleRate}`);
         }
         if (Math.abs(tempo - 1) > 1e-6) out.push(...atempoChain(tempo));
         break;
@@ -591,7 +592,7 @@ export function effectStackAudioFilters(stack) {
       }
       case 'pan': {
         const pan = clamp(num(p.pan, 0), -1, 1);
-        out.push(`pan=stereo|c0=${f3(Math.sqrt(Math.max(0, (1 - pan) / 2)))}:c1=${f3(Math.sqrt(Math.max(0, (1 + pan) / 2)))}`);
+        out.push(`pan=stereo|c0=${f3(Math.sqrt(Math.max(0, (1 - pan) / 2)))}*c0|c1=${f3(Math.sqrt(Math.max(0, (1 + pan) / 2)))}*c1`);
         break;
       }
       default: break;

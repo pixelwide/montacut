@@ -154,3 +154,17 @@ test('audio editing effects: fade curve, volume keyframes, EQ, noise reduction, 
     assert.equal(FX.EFFECT_TEMPLATES[type].kind, 'audio');
   }
 });
+
+test('stereo pan maps each input channel to its output', () => {
+  const pan = FX.createEffectLayer({ type: 'pan', params: { pan: 0 } });
+  assert.deepEqual(FX.effectStackAudioFilters([pan]), ['pan=stereo|c0=0.707*c0|c1=0.707*c1']);
+});
+
+test('pitch uses the sequence sample rate', () => {
+  const pitch = FX.createEffectLayer({
+    type: 'pitchSpeed', params: { speed: 1, pitchSemitones: 12, preservePitch: true },
+  });
+  assert.deepEqual(FX.effectStackAudioFilters([pitch], 44100),
+    ['asetrate=44100*2.000000', 'aresample=44100', 'atempo=0.500']);
+  assert.deepEqual(FX.effectStackAudioFilters([pitch], 0), FX.effectStackAudioFilters([pitch]));
+});

@@ -773,12 +773,13 @@ fn atempo_chain(tempo: f64) -> Vec<String> {
 
 /// Audio stack layer -> ffmpeg audio filters. Fade-out is implemented with a
 /// reverse/fade/reverse chain so no clip duration is needed here.
-fn stack_audio_layer_filters(layer: &EffectLayerInput) -> Vec<String> {
-    stack_audio_layer_filters_with_overlap(layer, None)
+fn stack_audio_layer_filters(layer: &EffectLayerInput, sample_rate: u32) -> Vec<String> {
+    stack_audio_layer_filters_with_overlap(layer, sample_rate, None)
 }
 
 fn stack_audio_layer_filters_with_overlap(
     layer: &EffectLayerInput,
+    sample_rate: u32,
     overlap: Option<(OverlapRole, f64, f64)>,
 ) -> Vec<String> {
     if !layer_kind_is_audio(layer) || !layer_active(layer) {
@@ -873,8 +874,12 @@ fn stack_audio_layer_filters_with_overlap(
             let tempo = if preserve { speed / rate } else { 1.0 / p_semi };
             let mut out = Vec::new();
             if (rate - 1.0).abs() > 1e-6 {
-                out.push(format!("asetrate=48000*{rate:.6}"));
-                out.push("aresample=48000".into());
+                let sample_rate = match sample_rate {
+                    8_000..=384_000 => sample_rate,
+                    _ => 48_000,
+                };
+                out.push(format!("asetrate={sample_rate}*{rate:.6}"));
+                out.push(format!("aresample={sample_rate}"));
             }
             if (tempo - 1.0).abs() > 1e-6 {
                 out.extend(atempo_chain(tempo));
@@ -932,7 +937,7 @@ fn stack_audio_layer_filters_with_overlap(
             let l = ((1.0 - pan) / 2.0).sqrt();
             let r = ((1.0 + pan) / 2.0).sqrt();
             vec![format!(
-                "pan=stereo|c0={}:c1={}",
+                "pan=stereo|c0={}*c0|c1={}*c1",
                 f3(l),
                 f3(r)
             )]
@@ -1056,6 +1061,7 @@ fn collect_recipe_overlap_transitions(
 
 fn clip_audio_filters_with_transitions(
     r: &EffectRecipeInput,
+    sample_rate: u32,
     transitions: &[OverlapTransitionPlan],
 ) -> Vec<String> {
     let mut plan = Vec::new();
@@ -1087,13 +1093,14 @@ fn clip_audio_filters_with_transitions(
                 let dur = tr.duration_frames as f64 / fps;
                 plan.extend(stack_audio_layer_filters_with_overlap(
                     layer,
+                    sample_rate,
                     role.map(|role| (role, local_start, dur)),
                 ));
             }
             // No resolved pair => transition was removed/incomplete: skip the layer.
             continue;
         }
-        plan.extend(stack_audio_layer_filters(layer));
+        plan.extend(stack_audio_layer_filters(layer, sample_rate));
     }
     plan
 }
@@ -1112,10 +1119,10 @@ pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
     plan
 }
 
-pub fn clip_audio_filters(r: &EffectRecipeInput) -> Vec<String> {
+pub fn clip_audio_filters(r: &EffectRecipeInput, sample_rate: u32) -> Vec<String> {
     let mut plan = Vec::new();
     for layer in &r.effect_stack {
-        plan.extend(stack_audio_layer_filters(layer));
+        plan.extend(stack_audio_layer_filters(layer, sample_rate));
     }
     plan
 }
@@ -1132,6 +1139,7 @@ fn fnv1a_hex(bytes: &[u8]) -> String {
 /// Build the deterministic plan from export settings + clip recipes.
 /// Input order does not matter: recipes are sorted by clip_id.
 pub fn build_effect_render_plan(
+    audio_sample_rate: u32,
     settings: &ExportSettingsInput,
     recipes: &[EffectRecipeInput],
 ) -> Result<EffectRenderPlan, String> {
@@ -1155,7 +1163,7 @@ pub fn build_effect_render_plan(
     let overlap_video_graph = overlap_transitions.iter().any(|t| t.kind == "video");
     for r in recipes {
         by_clip.insert(r.clip_id.clone(), clip_effect_filters(r));
-        let audio_filters = clip_audio_filters_with_transitions(r, &overlap_transitions);
+        let audio_filters = clip_audio_filters_with_transitions(r, audio_sample_rate, &overlap_transitions);
         if !audio_filters.is_empty() {
             audio_by_clip.insert(r.clip_id.clone(), audio_filters);
         }
@@ -1345,7 +1353,7 @@ pub fn build_project_effect_render_plan(project: &montacut_ir::model::Project) -
         fps: seq.fps.num,
         bitrate_mbps: 8.0,
     };
-    let mut plan = build_effect_render_plan(&settings, &recipes).ok()?;
+    let mut plan = build_effect_render_plan(seq.audio_sample_rate, &settings, &recipes).ok()?;
     if project.timeline.overlap_mode {
         plan.overlap_video_graph = true;
     }
@@ -1388,8 +1396,8 @@ mod tests {
 
     #[test]
     fn same_recipe_same_plan_regardless_of_input_order() {
-        let a = build_effect_render_plan(&settings(), &[recipe("c2"), recipe("c1")]).unwrap();
-        let b = build_effect_render_plan(&settings(), &[recipe("c1"), recipe("c2")]).unwrap();
+        let a = build_effect_render_plan(48_000, &settings(), &[recipe("c2"), recipe("c1")]).unwrap();
+        let b = build_effect_render_plan(48_000, &settings(), &[recipe("c1"), recipe("c2")]).unwrap();
         assert_eq!(a, b);
         assert_eq!(a.plan_hash, b.plan_hash);
         assert_eq!(a.clip_filters[0].clip_id, "c1");
@@ -1397,7 +1405,7 @@ mod tests {
 
     #[test]
     fn filters_cover_color_style_chroma_sticker_text() {
-        let plan = build_effect_render_plan(&settings(), &[recipe("c1")]).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[recipe("c1")]).unwrap();
         let joined = plan.clip_filters[0].filters.join(",");
         assert!(joined.contains("eq=brightness="), "{joined}");
         assert!(joined.contains("colortemperature=temperature="), "{joined}");
@@ -1417,12 +1425,12 @@ mod tests {
         s.format = "mov".into();
         s.fps = 60;
         s.bitrate_mbps = 8.0;
-        let plan = build_effect_render_plan(&s, &[]).unwrap();
+        let plan = build_effect_render_plan(48_000, &s, &[]).unwrap();
         assert!(plan.output_filter.contains("scale=w=1080:h=1920"));
         assert!(plan.output_filter.contains("fps=60"));
         assert!(plan.encode_args.windows(2).any(|w| w == ["-b:v", "8000k"]));
         assert!(plan.encode_args.windows(2).any(|w| w == ["-f", "mov"]));
-        let other = build_effect_render_plan(&settings(), &[]).unwrap();
+        let other = build_effect_render_plan(48_000, &settings(), &[]).unwrap();
         assert_ne!(plan.plan_hash, other.plan_hash);
     }
 
@@ -1447,7 +1455,7 @@ mod tests {
         }))
         .unwrap();
         r.clip_id = "c1".into();
-        let plan = build_effect_render_plan(&settings(), &[r]).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[r]).unwrap();
         let video = plan.clip_filters[0].filters.join(",");
         assert!(video.contains("eq=brightness=0.250:contrast=1.000:saturation=1.200"), "{video}");
         assert!(video.contains("noise=alls=9"), "{video}");
@@ -1456,6 +1464,22 @@ mod tests {
         assert!(audio.contains("volume=-6.000dB"), "{audio}");
         assert!(audio.contains("agate="), "{audio}");
         assert!(!audio.contains("volume=6.000dB"), "disabled layer excluded: {audio}");
+    }
+
+    #[test]
+    fn pan_and_pitch_use_sequence_audio_settings() {
+        let r: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "effectStack": [
+                {"id":"pan", "kind":"audio", "type":"pan", "params":{"pan":0}},
+                {"id":"pitch", "kind":"audio", "type":"pitchSpeed",
+                 "params":{"pitchSemitones":12,"speed":1,"preservePitch":true}}
+            ]
+        })).unwrap();
+        let plan = build_effect_render_plan(44100, &settings(), std::slice::from_ref(&r)).unwrap();
+        assert_eq!(plan.audio_filters[0].filters.join(","),
+            "pan=stereo|c0=0.707*c0|c1=0.707*c1,asetrate=44100*2.000000,aresample=44100,atempo=0.500");
+        assert_eq!(clip_audio_filters(&r, 0)[1], "asetrate=48000*2.000000");
     }
 
     #[test]
@@ -1479,7 +1503,7 @@ mod tests {
         }))
         .unwrap();
         r.clip_id = "c1".into();
-        let plan = build_effect_render_plan(&settings(), &[r]).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[r]).unwrap();
         let audio = plan.audio_filters[0].filters.join(",");
         assert!(audio.contains("afade=t=in:st=0:d=0.500:curve=qsin"), "{audio}");
         assert!(audio.contains("volume='pow(10,0.05*("), "{audio}");
@@ -1505,7 +1529,7 @@ mod tests {
         }))
         .unwrap();
         r.clip_id = "c1".into();
-        let plan = build_effect_render_plan(&settings(), &[r]).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[r]).unwrap();
         let video = plan.clip_filters[0].filters.join(",");
         assert!(video.contains("fade=t=in:start_frame=0:nb_frames=15:color=black"), "{video}");
         assert!(video.contains("fade=t=out:start_frame=52:nb_frames=8:color=black"), "{video}");
@@ -1522,7 +1546,7 @@ mod tests {
         }))
         .unwrap();
         smooth.clip_id = "c1".into();
-        let plan = build_effect_render_plan(&settings(), &[smooth]).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[smooth]).unwrap();
         let video = plan.clip_filters[0].filters.join(",");
         assert!(video.contains("geq=lum='16+(lum(X,Y)-16)*1*if(lt(N,15),sin(PI/2*N/15),1)*if(gte(N,52),sin(PI/2*(60-N)/8),1)'"), "{video}");
         assert!(video.contains(":cb='128+(cb(X,Y)-128)*1*if(lt(N,15)"), "{video}");
@@ -1533,6 +1557,6 @@ mod tests {
     fn unknown_format_is_rejected() {
         let mut s = settings();
         s.format = "avi".into();
-        assert!(build_effect_render_plan(&s, &[]).is_err());
+        assert!(build_effect_render_plan(48_000, &s, &[]).is_err());
     }
 }
