@@ -1,0 +1,50 @@
+{
+  "unit": "wedding-w66",
+  "reviewer": "neon-design-proxy-review",
+  "note": "이 환경에 Neon 에이전트 CLI가 없어 실앱 1920x1080 캡처(C01~C10, C05b/C05c)와 verify.json 실측으로 Neon 기준 체크리스트를 대리 판정했다. 실 Neon 최종 승인은 별도 PENDING으로 분리한다.",
+  "verdict": "PASS (proxy)",
+  "dimensions": {
+    "screenComposition": {
+      "result": "PASS",
+      "checks": [
+        "C01 수집/구성: 26슬롯(24 미디어+2 카드)·141s 타임라인 스켈레톤·3색 비트 마커 범례·폴백 6장이 한 화면에 정리됨",
+        "C02~C04 생성 인계·검수 상태 공존(통과/재생성/폴백/생성중)·수정 루프가 컷 보드에서 구분됨",
+        "C05/C05c 타임라인 인계 26/26 및 사운드 정렬 후 상태가 보드/타임라인에 반영됨",
+        "C10 출력 결과 카드에서 1920x1080/24fps/141s H.264/AAC 결과와 경로가 표시됨"
+      ],
+      "evidence": ["C01-collection-skeleton.png","C02-generation-handoff.png","C03-review-states.png","C04-revision-loop.png","C05-timeline-handoff.png","C05b-align-modal.png","C05c-after-align.png","C10-export-result.png"]
+    },
+    "captions": {
+      "result": "PASS",
+      "checks": [
+        "C08에서 자막 편집 시 15% 세이프존(1344x756) 자동 점등",
+        "자막 10회에서 앰버 경고(data-count=10, data-amber=true, data-state=warn)",
+        "추천 폰트 페어 Noto Serif KR|Cormorant 고정 및 검정 자막바 차단 확인"
+      ],
+      "evidence": ["C08-safe-zone-subtitles.png","verify.json:steps.w3.typoUi"]
+    },
+    "transitions": {
+      "result": "PASS",
+      "checks": [
+        "26슬롯 구조 전환 마커 5개·다운비트·자막 인아웃 3색 마커가 타임라인에 표시됨",
+        "컷 경계 27개 출력 QA에서 최대 오프셋 0f, A/B·리플레이 일치 확인(W5 W4 연계 증거)",
+        "C06/C07 그레이딩 3단 고정 블록(컬러 Mix70/흑백 Mix100) 전환 전후 비교가 화면에 반영됨"
+      ],
+      "evidence": ["C06-color-mix70.png","C07-bw-mix100.png","verify.json:steps.collection.markerCounts","verify.json:steps.finalExport"]
+    },
+    "weddingCompleteness": {
+      "result": "PASS",
+      "checks": [
+        "합성 웨딩 샘플(고객 자료 0건)로 가져오기→재생→수집→생성 인계→검수/선별→타임라인 인계→편집/그레이딩→사운드 정렬→마감/납품→저장/재개→141s MP4 출력→외부 재생 완주",
+        "저장 후 서버 재시작 재개에서 26컷·수정 v2·폴백·자막 10·마감/납품·프로젝트 편집 상태 유지",
+        "출력 MP4 1920x1080 24fps 3384f 141.000s H.264/AAC, ffmpeg decode/afplay/ffplay PASS, 싱크 최대오차 0.0ms"
+      ],
+      "evidence": ["verify.json","finder-launch.txt","output/wedding_w5_final.mp4"]
+    }
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING (proxy 판정을 실 Neon 최종 승인으로 승격하지 않음)",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING"
+  }
+}

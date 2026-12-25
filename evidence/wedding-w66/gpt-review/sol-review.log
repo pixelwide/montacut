@@ -1,0 +1,2661 @@
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: ~/montacut-publish
+model: gpt-6-sol
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2acfc-8bd1-76d2-97d8-91de452f9a0f
+--------
+user
+너는 Sol(gpt-6-sol)다. 몬타컷 W66 웨딩 실앱 완주 GPT 독립 검수자다. ~/montacut-publish/evidence/wedding-w66/REVIEW-BRIEF.md, verify.json, neon-judgment.json, finder-launch.txt, git diff desktop/src/bin/montacut_desktop.rs 를 read-only로 대조하라. 6개 검수 질문에 대해 판정(PASS/조건부/보완 필요), 지적, 미해결 중요 건수, 게이트 통과 가능 여부를 한국어로 간결히 작성하라.
+hook: SessionStart
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit Completed
+codex
+지정한 증거 파일과 Rust 변경분을 읽기 전용으로 대조해 6개 검수 질문별 판정을 정리하겠습니다.
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc 'cat ~/.codex/plugins/cache/openai-curated-remote/superpowers/7.1.0/skills/using-superpowers/SKILL.md' in ~/montacut-publish
+ succeeded in 0ms:
+---
+name: using-superpowers
+description: Use when starting any conversation - establishes how to find and use skills, requiring skill invocation before ANY response including clarifying questions
+---
+
+<SUBAGENT-STOP>
+If you were dispatched as a subagent to execute a specific task, ignore this skill.
+</SUBAGENT-STOP>
+
+<EXTREMELY-IMPORTANT>
+If you think there is even a 1% chance a skill might apply to what you are doing, you ABSOLUTELY MUST invoke the skill.
+
+IF A SKILL APPLIES TO YOUR TASK, YOU DO NOT HAVE A CHOICE. YOU MUST USE IT.
+
+This is not negotiable. You cannot rationalize your way out of this.
+</EXTREMELY-IMPORTANT>
+
+## The Rule
+
+**Invoke relevant or requested skills BEFORE any response or action** — including clarifying questions, exploring the codebase, or checking files. If it turns out wrong for the situation, you don't have to use it.
+
+**Before entering plan mode:** if you haven't already brainstormed, invoke the brainstorming skill first.
+
+Then announce "Using [skill] to [purpose]" and follow the skill exactly. If it has a checklist, create a todo per item.
+
+## Skill Priority
+
+When multiple skills apply, process skills come first — they set the approach, then implementation skills (frontend-design, etc.) carry it out. Brainstorming and systematic-debugging are Superpowers' most common process skills, but the rule holds for any of them.
+
+- "Let's build X" → superpowers:brainstorming first, then implementation skills.
+- "Fix this bug" → superpowers:systematic-debugging first, then domain skills.
+
+## Red Flags
+
+These thoughts mean STOP—you're rationalizing:
+
+| Thought | Reality |
+|---------|---------|
+| "This is just a simple question" | Questions are tasks. Check for skills. |
+| "I need more context first" | Skill check comes BEFORE clarifying questions. |
+| "Let me explore the codebase first" | Skills tell you HOW to explore. Check first. |
+| "I can check git/files quickly" | Files lack conversation context. Check for skills. |
+| "Let me gather information first" | Skills tell you HOW to gather information. |
+| "This doesn't need a formal skill" | If a skill exists, use it. |
+| "I remember this skill" | Skills evolve. Read current version. |
+| "This doesn't count as a task" | Action = task. Check for skills. |
+| "The skill is overkill" | Simple things become complex. Use it. |
+| "I'll just do this one thing first" | Check BEFORE doing anything. |
+| "This feels productive" | Undisciplined action wastes time. Skills prevent this. |
+| "I know what that means" | Knowing the concept ≠ using the skill. Invoke it. |
+
+## Platform Adaptation
+
+If your harness appears here, read its reference file for special instructions:
+
+- Claude Code: `references/claude-code-tools.md`
+- Codex: `references/codex-tools.md`
+- Pi: `references/pi-tools.md`
+- Antigravity: `references/antigravity-tools.md`
+- Hermes Agent: `references/hermes-tools.md`
+- Muse: `references/muse-tools.md`
+
+## User Instructions
+
+User instructions (CLAUDE.md, AGENTS.md, GEMINI.md, etc, direct requests) take precedence over skills, which in turn override default behavior. Only skip skill workflows or instructions when your human partner has explicitly told you to.
+
+hook: PostToolUse
+hook: PostToolUse Completed
+codex
+`using-superpowers` 스킬의 검토 절차를 적용합니다. 우선 요청된 네 증거와 변경 diff에서 질문 문구와 주장 근거를 확인하겠습니다.
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "cat 'evidence/wedding-w66/verify.json'" in ~/montacut-publish
+ succeeded in 0ms:
+{
+  "generatedAt": "2026-12-25T11:30:54.015Z",
+  "unit": "wedding-w66",
+  "scope": "current-main synthetic wedding sample real-app full flow: import -> playback -> collection -> generation handoff -> review/selection -> timeline handoff -> edit/grading -> sound align -> finalize/deliver -> save atomicity -> restart/resume -> 141s MP4 export/decode/external playback -> output sync ms",
+  "syntheticOnly": true,
+  "customerDataUsed": false,
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "build": {
+    "gitCommit": "3531765a4bc21969ed46c67ffe6551cd4ffbbb72",
+    "bundle": "~/montacut-publish/dist/mac/Montacut.app",
+    "binary": "~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "binarySha256": "d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e",
+    "distIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "bundleSha256": "d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e",
+    "bundleIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "remoteMain": "3531765a4bc21969ed46c67ffe6551cd4ffbbb72",
+    "sourceBinding": "bundle binary/index built from 14631a0 runtime; 14631a0..3531765 changes only scripts/gate-selfcheck*.mjs (runtime unchanged)"
+  },
+  "checks": [
+    {
+      "id": "ui-file-import-adds-asset",
+      "ok": true,
+      "detail": {
+        "importFileCount": 0,
+        "beforeAssets": 28,
+        "afterAssets": 29,
+        "added": [
+          "ast_drop_wedding_drop"
+        ],
+        "importCard": {
+          "id": "ast_drop_wedding_drop",
+          "text": "0:07\n▶\nwedding_drop.mp4\n99%"
+        },
+        "revBefore": 0,
+        "revAfter": 1
+      }
+    },
+    {
+      "id": "playback-works",
+      "ok": true,
+      "detail": {
+        "running": true,
+        "backend": "coreaudio_hardware",
+        "pcm_rms": 0.042198457,
+        "pcm_peak": 1.1689453,
+        "output_rms": 0.15493126
+      }
+    },
+    {
+      "id": "collection-26slots-24media-2cards-fallback6",
+      "ok": true,
+      "detail": {
+        "slots": 26,
+        "assigned": 24,
+        "cards": 2,
+        "fallback": 6
+      }
+    },
+    {
+      "id": "beats-three-colors-types",
+      "ok": true,
+      "detail": {
+        "downbeat": 56,
+        "subtitle": 48,
+        "structural": 5
+      }
+    },
+    {
+      "id": "workflow-seeded-26-unborn",
+      "ok": true,
+      "detail": 26
+    },
+    {
+      "id": "mock-generation-handoff-queue",
+      "ok": true,
+      "detail": {
+        "genCounts": {
+          "review_pending": 25,
+          "generating": 1
+        },
+        "queue": [
+          {
+            "defectChips": [],
+            "id": "q_S05_v1",
+            "kind": "initial",
+            "memo": "",
+            "slotId": "S05",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "revision-loop-request-reinjected",
+      "ok": true,
+      "detail": {
+        "s03rev": {
+          "approvedBy": null,
+          "beatIndex": 2,
+          "cutId": "S03",
+          "defectChips": [
+            "face_off"
+          ],
+          "durationFrames": 126,
+          "fallbackSelected": false,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "media/wedding_photo_02.jpg",
+          "lastRevision": {
+            "defectChips": [
+              "face_off"
+            ],
+            "memo": "표정 완화 · 얼굴 중앙 유지"
+          },
+          "memo": "표정 완화 · 얼굴 중앙 유지",
+          "revisionCount": 1,
+          "slotId": "S03",
+          "state": "regenerating",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "오프닝 S03",
+          "version": 1,
+          "versions": [
+            {
+              "defectChips": [],
+              "file": "media/wedding_photo_02.jpg",
+              "kind": "initial",
+              "memo": "",
+              "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+              "version": 1
+            }
+          ]
+        },
+        "qRev": {
+          "defectChips": [
+            "face_off"
+          ],
+          "id": "q_S03_v2_r1",
+          "kind": "revision",
+          "memo": "표정 완화 · 얼굴 중앙 유지",
+          "slotId": "S03",
+          "version": 2
+        }
+      }
+    },
+    {
+      "id": "review-approved-regenerating-fallback-coexist",
+      "ok": true,
+      "detail": {
+        "S02": "approved",
+        "S03": "regenerating",
+        "S04": "fallback",
+        "S05": "generating"
+      }
+    },
+    {
+      "id": "revision-loop-new-version-same-slot",
+      "ok": true,
+      "detail": {
+        "version": 2,
+        "versions": [
+          {
+            "defectChips": [],
+            "file": "media/wedding_photo_02.jpg",
+            "kind": "initial",
+            "memo": "",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 1
+          },
+          {
+            "defectChips": [
+              "face_off"
+            ],
+            "file": "media/wedding_photo_02.jpg",
+            "kind": "revision",
+            "memo": "표정 완화 · 얼굴 중앙 유지",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "timeline-handoff-all-26-placed",
+      "ok": true,
+      "detail": {
+        "slots": 26,
+        "placed": 26,
+        "handoffApproved": 26,
+        "hatch": 0
+      }
+    },
+    {
+      "id": "wedding-gate-26-of-26-handoff-view",
+      "ok": true,
+      "detail": "통과 26/26 · 마감 대기 · 납품 대기"
+    },
+    {
+      "id": "sound-align-within-one-frame",
+      "ok": true,
+      "detail": {
+        "assignment": {
+          "clipId": "clp_align_probe",
+          "startSec": 2,
+          "endSec": 5,
+          "startFrame": 48,
+          "endFrame": 120,
+          "score": 0.946868,
+          "trackIndex": 0,
+          "isMainTrack": true
+        },
+        "unplaced": [],
+        "probeBefore": {
+          "start": 60,
+          "end": 132
+        },
+        "probeAfter": {
+          "start": 48,
+          "end": 120
+        },
+        "alignErrorFrames": 0
+      }
+    },
+    {
+      "id": "c06-color-mix70-before-after",
+      "ok": true,
+      "detail": {
+        "mode": "color",
+        "mix": "0.7",
+        "match": "true",
+        "after": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)"
+      }
+    },
+    {
+      "id": "grade-applied-fixed-order-top",
+      "ok": true,
+      "detail": [
+        {
+          "id": "wedding-look-lut",
+          "params": {
+            "cubeSize": 33,
+            "file": "luts/montacut_m1_editorial_classic_33.cube",
+            "magnetTicks": [
+              "0.7",
+              1
+            ],
+            "mix": "0.7",
+            "mode": "color"
+          }
+        },
+        {
+          "id": "wedding-skin-guard",
+          "params": {
+            "level": "standard",
+            "strength": "0.35"
+          }
+        },
+        {
+          "id": "wedding-film-grain",
+          "params": {
+            "baked": false,
+            "preset": "off",
+            "strength": 0
+          }
+        },
+        {
+          "id": "wedding-film-vignette",
+          "params": {
+            "angle": 0,
+            "baked": false,
+            "preset": "off",
+            "strength": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c07-bw-mix100-texture-separate",
+      "ok": true,
+      "detail": {
+        "mode": "bw",
+        "mix": "1",
+        "match": "true",
+        "after": "grayscale(1.000) brightness(1.010) contrast(1.060) saturate(0.000) sepia(0.013)",
+        "skin": "strong",
+        "baked": "false",
+        "separate": "true",
+        "output": "hue=s=0 → eq=brightness=0.010:contrast=1.060:saturation=0.000 → colortemperature=temperature=6435 → noise=alls=11:allf=t → vignette=angle=0.336"
+      }
+    },
+    {
+      "id": "c08-safe-zone-subtitle-counter-amber",
+      "ok": true,
+      "detail": {
+        "count": "10",
+        "state": "warn",
+        "amber": "true",
+        "label": "앰버 경고 · 자막 10회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고",
+        "safeVisible": "true",
+        "safeWidth": "1344",
+        "safeHeight": "756",
+        "safePercent": "15",
+        "barBlocked": "true",
+        "pinned": "Noto Serif KR|Cormorant"
+      }
+    },
+    {
+      "id": "finalize-deliver-human-gates",
+      "ok": true,
+      "detail": {
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "manifest": "fcp.handoff.json",
+        "approved": 26
+      }
+    },
+    {
+      "id": "save-sidecars-persisted",
+      "ok": true,
+      "detail": {
+        "saveResp": {
+          "ok": true,
+          "generation": 4,
+          "snapshot_path": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+          "dirty": false
+        },
+        "weddingSidecars": [
+          "~/montacut-publish/evidence/wedding-w66/run/main/store/wedding_state.json"
+        ],
+        "workflowSidecars": [
+          "~/montacut-publish/evidence/wedding-w66/run/main/store/workflow_state.json"
+        ]
+      }
+    },
+    {
+      "id": "save-atomic-no-tmp-valid-json",
+      "ok": true,
+      "detail": {
+        "storeFiles": [
+          "CURRENT",
+          "generations/gen-000001/snapshot.json",
+          "generations/gen-000002/snapshot.json",
+          "generations/gen-000003/snapshot.json",
+          "generations/gen-000004/snapshot.json",
+          "op_log.jsonl",
+          "wedding_state.json",
+          "workflow_state.json",
+          "writer.lock"
+        ],
+        "tmpLeft": [],
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "snapshotPath": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+        "snapshotClips": 28,
+        "saveImpl": "tmp+sync_all+rename"
+      }
+    },
+    {
+      "id": "restart-resume-project-edit-state",
+      "ok": true,
+      "detail": {
+        "beforeHash": "sha256:e8be3a949bf22bdd031749370ad2879d4eab184f9354cda2ce726904301292a2",
+        "afterHash": "sha256:e8be3a949bf22bdd031749370ad2879d4eab184f9354cda2ce726904301292a2",
+        "clips": 28,
+        "assets": 29,
+        "alignStart": 48,
+        "s01Effects": 0
+      }
+    },
+    {
+      "id": "restart-resume-wedding-and-workflow",
+      "ok": true,
+      "detail": {
+        "projectId": "wedding-synthetic-w2",
+        "mode": "bw",
+        "subs": 10,
+        "markers": 109,
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "approved": 26,
+        "s03Version": 2,
+        "s04State": "fallback"
+      }
+    },
+    {
+      "id": "final-mp4-export-external-playback",
+      "ok": true,
+      "detail": {
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.000000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "141.000000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "141.000000"
+        },
+        "defaults": {
+          "summary": "MP4 · 1920×1080 · 24fps · 16Mbps 예상 약 120.0MB/분",
+          "aspect": "16:9",
+          "base": "1920",
+          "fps": "24",
+          "aspectOptions": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:5",
+            "21:9",
+            "2.39:1"
+          ]
+        },
+        "exportWallMs": 112355,
+        "frames": [
+          {
+            "t": 1,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 5,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              107,
+              75,
+              23
+            ]
+          },
+          {
+            "t": 70,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              40,
+              51,
+              115
+            ]
+          },
+          {
+            "t": 136,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              27,
+              100,
+              51
+            ]
+          },
+          {
+            "t": 140,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "audioPcm": {
+          "samples": 32000,
+          "rms": 0.1295,
+          "peak": 0.7189
+        },
+        "decode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true,
+        "sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+        "size": 6201965
+      }
+    },
+    {
+      "id": "final-mp4-output-sync",
+      "ok": true,
+      "detail": {
+        "sampleRate": 8000,
+        "refSamples": 1128000,
+        "outSamples": 1128000,
+        "windows": [
+          {
+            "tSec": 2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99971
+          },
+          {
+            "tSec": 5,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99979
+          },
+          {
+            "tSec": 8,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99976
+          },
+          {
+            "tSec": 70,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          },
+          {
+            "tSec": 130,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          }
+        ],
+        "maxAbsLagMs": 0,
+        "maxLagFrames": 0,
+        "note": "2/5/8s windows in unique fixture-master region searched ±400 samples (±50ms); 70/130s pure 220Hz windows searched ±18 samples (±2.25ms, half-period non-ambiguous)"
+      }
+    }
+  ],
+  "steps": {
+    "import": {
+      "via": "ui-file-input",
+      "path": "~/montacut-publish/evidence/wedding-w66/run/main/import-src/wedding_drop.mp4",
+      "addedAssetIds": [
+        "ast_drop_wedding_drop"
+      ],
+      "beforeRev": 0,
+      "afterRev": 1,
+      "card": {
+        "id": "ast_drop_wedding_drop",
+        "text": "0:07\n▶\nwedding_drop.mp4\n99%"
+      }
+    },
+    "playback": {
+      "running": true,
+      "backend": "coreaudio_hardware",
+      "pcm_rms": 0.042198457,
+      "pcm_peak": 1.1689453,
+      "output_rms": 0.15493126
+    },
+    "collection": {
+      "manifest": "evidence/wedding-w66/wedding-sample-manifest.json",
+      "projectAssets": 28,
+      "projectClips": 28,
+      "slotCount": 26,
+      "assigned": 24,
+      "cards": 2,
+      "fallbackPool": 6,
+      "markerCounts": {
+        "downbeat": 56,
+        "subtitle": 48,
+        "structural": 5
+      },
+      "markerTotal": 109
+    },
+    "generationHandoff": {
+      "counts": {
+        "review_pending": 25,
+        "generating": 1
+      },
+      "queue": [
+        {
+          "defectChips": [],
+          "id": "q_S05_v1",
+          "kind": "initial",
+          "memo": "",
+          "slotId": "S05",
+          "version": 1
+        }
+      ]
+    },
+    "review": {
+      "approved": "approved",
+      "regenerating": "regenerating",
+      "fallback": "fallback",
+      "s03Version": 2,
+      "s03Versions": [
+        {
+          "version": 1,
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        },
+        {
+          "version": 2,
+          "kind": "revision",
+          "defectChips": [
+            "face_off"
+          ],
+          "memo": "표정 완화 · 얼굴 중앙 유지"
+        }
+      ],
+      "s04Final": {
+        "approvedBy": "human",
+        "beatIndex": 3,
+        "cutId": "S04",
+        "defectChips": [
+          "framing_margin"
+        ],
+        "durationFrames": 138,
+        "fallbackSelected": true,
+        "fallbackStill": "stills/fallback_04.jpg",
+        "file": "stills/fallback_04.jpg",
+        "lastRevision": {
+          "defectChips": [
+            "framing_margin"
+          ],
+          "memo": "구도 재생성 3"
+        },
+        "memo": "구도 재생성 3",
+        "revisionCount": 3,
+        "slotId": "S04",
+        "state": "fallback",
+        "thumbnail": "stills/fallback_04.jpg",
+        "title": "오프닝 S04",
+        "version": 4,
+        "versions": [
+          {
+            "defectChips": [],
+            "file": "media/wedding_photo_03.jpg",
+            "kind": "initial",
+            "memo": "",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 1
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v2.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 1",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 2
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v3.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 2",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 3
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v4.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 3",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 4
+          }
+        ]
+      },
+      "counts": {
+        "total": 26,
+        "byState": {
+          "unborn": 0,
+          "generating": 0,
+          "review_pending": 0,
+          "approved": 25,
+          "regenerating": 0,
+          "fallback": 1
+        },
+        "approved": 26,
+        "pendingReview": 0,
+        "queued": 0,
+        "hatch": 0
+      },
+      "timelineSlotsPlaced": 26,
+      "handoffSchema": "fcp.handoff.json",
+      "handoffApprovedSlotIds": 26
+    },
+    "soundAlign": {
+      "planAssignment": {
+        "clipId": "clp_align_probe",
+        "startSec": 2,
+        "endSec": 5,
+        "startFrame": 48,
+        "endFrame": 120,
+        "score": 0.946868,
+        "trackIndex": 0,
+        "isMainTrack": true
+      },
+      "unplaced": [],
+      "probeBefore": {
+        "start": 60,
+        "end": 132
+      },
+      "probeAfter": {
+        "start": 48,
+        "end": 120
+      },
+      "expectedStartFrame": 48,
+      "alignErrorFrames": 0
+    },
+    "w3": {
+      "purePlan": {
+        "signature": "93edad15a7d176d1",
+        "match": true,
+        "previewCssFilter": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)",
+        "outputFilters": [
+          "eq=brightness=0.007:contrast=1.056:saturation=0.958",
+          "lut3d=file=luts/montacut_m1_editorial_classic_33.cube",
+          "colortemperature=temperature=6413"
+        ]
+      },
+      "colorCompare": {
+        "mode": "color",
+        "mix": "0.7",
+        "match": "true",
+        "after": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)"
+      },
+      "bwUi": {
+        "mode": "bw",
+        "mix": "1",
+        "match": "true",
+        "after": "grayscale(1.000) brightness(1.010) contrast(1.060) saturate(0.000) sepia(0.013)",
+        "skin": "strong",
+        "baked": "false",
+        "separate": "true",
+        "output": "hue=s=0 → eq=brightness=0.010:contrast=1.060:saturation=0.000 → colortemperature=temperature=6435 → noise=alls=11:allf=t → vignette=angle=0.336"
+      },
+      "typoUi": {
+        "count": "10",
+        "state": "warn",
+        "amber": "true",
+        "label": "앰버 경고 · 자막 10회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고",
+        "safeVisible": "true",
+        "safeWidth": "1344",
+        "safeHeight": "756",
+        "safePercent": "15",
+        "barBlocked": "true",
+        "pinned": "Noto Serif KR|Cormorant"
+      },
+      "appliedClip": "clp_align_probe",
+      "appliedStackTop": [
+        "wedding-look-lut",
+        "wedding-skin-guard",
+        "wedding-film-grain",
+        "wedding-film-vignette"
+      ]
+    },
+    "saveAtomicity": {
+      "storeFiles": [
+        "CURRENT",
+        "generations/gen-000001/snapshot.json",
+        "generations/gen-000002/snapshot.json",
+        "generations/gen-000003/snapshot.json",
+        "generations/gen-000004/snapshot.json",
+        "op_log.jsonl",
+        "wedding_state.json",
+        "workflow_state.json",
+        "writer.lock"
+      ],
+      "tmpLeft": 0,
+      "jsonChecks": {
+        "generations/gen-000001/snapshot.json": true,
+        "generations/gen-000002/snapshot.json": true,
+        "generations/gen-000003/snapshot.json": true,
+        "generations/gen-000004/snapshot.json": true,
+        "wedding_state.json": true,
+        "workflow_state.json": true
+      },
+      "snapshotClips": 28,
+      "ok": true
+    },
+    "saveResume": {
+      "saveResp": {
+        "ok": true,
+        "snapshot_path": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+        "generation": 4,
+        "dirty": false
+      },
+      "persistedFiles": [
+        "project_snapshot.json",
+        "wedding_state.json",
+        "workflow_state.json"
+      ],
+      "before": {
+        "projectId": "wedding-synthetic-w2",
+        "subtitleCount": 10,
+        "approved": 26
+      },
+      "after": {
+        "projectId": "wedding-synthetic-w2",
+        "subtitleCount": 10,
+        "approved": 26,
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "s03Version": 2,
+        "s04State": "fallback"
+      },
+      "resumedWeddingOk": true,
+      "resumedWorkflowOk": true,
+      "projectEditResumeOk": true
+    },
+    "finalExport": {
+      "path": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+      "exists": true,
+      "exportWallMs": 112355,
+      "exportUi": {
+        "state": "success",
+        "outputPath": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+        "checkRows": [
+          "cut_boundary:pass",
+          "subtitle:pass",
+          "guide_leak:pass",
+          "audio_pcm:pass",
+          "listening:human"
+        ],
+        "resultText": "출력 완료 LOCAL RENDER VERIFIED mode=sw-bitexact elapsed=112172ms 출력 파일 ~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4 MP4 · 1920×1080 · 24fps · 1Mbps · sw_bitexact_a.mp4 재생 폴더 열기 경로 복사 설정 변경 프레임 3384 오디오 샘플 6768000 PCM 최대차 0 A/B 일치 true 리플레이 일치 true 컷 경계 true (max=0f, cuts=27) 출력 자동 검사 요약 PASS 컷 경계 (프리뷰↔출력) 경계 27개 · 최대 오프셋 0f PASS 자막 프로젝트 자막 없음 PASS 가이드 누출 Pre-Render Gate 통과 후 출력 (가이드 트랙 제외) · 금지 톤 검사는 쇼츠 출력에서만 실행 PASS 오디오 PCM (마스터 대조) 최대 절대 차 0 · "
+      },
+      "defaults": {
+        "summary": "MP4 · 1920×1080 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "16:9",
+        "base": "1920",
+        "fps": "24",
+        "aspectOptions": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:5",
+          "21:9",
+          "2.39:1"
+        ]
+      },
+      "size": 6201965,
+      "sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+      "ffprobe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+            "profile": "High",
+            "codec_type": "video",
+            "codec_tag_string": "avc1",
+            "codec_tag": "0x31637661",
+            "width": 1920,
+            "height": 1080,
+            "coded_width": 1920,
+            "coded_height": 1080,
+            "has_b_frames": 2,
+            "sample_aspect_ratio": "1:1",
+            "display_aspect_ratio": "16:9",
+            "pix_fmt": "yuv420p",
+            "level": 41,
+            "color_range": "tv",
+            "color_space": "bt709",
+            "color_transfer": "bt709",
+            "color_primaries": "bt709",
+            "chroma_location": "left",
+            "field_order": "progressive",
+            "refs": 1,
+            "is_avc": "true",
+            "nal_length_size": "4",
+            "id": "0x1",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 1732608,
+            "duration": "141.000000",
+            "bit_rate": "153685",
+            "bits_per_raw_sample": "8",
+            "nb_frames": "3384",
+            "extradata_size": 50,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "VideoHandler",
+              "vendor_id": "[0][0][0][0]",
+              "encoder": "Lavc libx264"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_long_name": "AAC (Advanced Audio Coding)",
+            "profile": "LC",
+            "codec_type": "audio",
+            "codec_tag_string": "mp4a",
+            "codec_tag": "0x6134706d",
+            "sample_fmt": "fltp",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "bits_per_sample": 0,
+            "initial_padding": 0,
+            "id": "0x2",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 6768000,
+            "duration": "141.000000",
+            "bit_rate": "192541",
+            "nb_frames": "6611",
+            "extradata_size": 5,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "SoundHandler",
+              "vendor_id": "[0][0][0][0]"
+            }
+          }
+        ],
+        "format": {
+          "filename": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+          "nb_streams": 2,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "141.000000",
+          "size": "6201965",
+          "bit_rate": "351884",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "isom",
+            "minor_version": "512",
+            "compatible_brands": "isomiso2avc1mp41"
+          }
+        }
+      },
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 1920,
+        "height": 1080,
+        "fps": "24/1",
+        "nb_frames": "3384",
+        "duration": "141.000000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "141.000000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "141.000000"
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "ffplayAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "ffplayVideoAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "frames": [
+        {
+          "t": 1,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-1s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            0,
+            0,
+            0
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-1s.png"
+        },
+        {
+          "t": 5,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-5s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            107,
+            75,
+            23
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-5s.png"
+        },
+        {
+          "t": 70,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-70s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            40,
+            51,
+            115
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-70s.png"
+        },
+        {
+          "t": 136,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-136s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            27,
+            100,
+            51
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-136s.png"
+        },
+        {
+          "t": 140,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-140s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            0,
+            0,
+            0
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-140s.png"
+        }
+      ],
+      "audioPcm": {
+        "samples": 32000,
+        "rms": 0.1295,
+        "peak": 0.7189
+      },
+      "outputSync": {
+        "sampleRate": 8000,
+        "refSamples": 1128000,
+        "outSamples": 1128000,
+        "windows": [
+          {
+            "tSec": 2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99971
+          },
+          {
+            "tSec": 5,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99979
+          },
+          {
+            "tSec": 8,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99976
+          },
+          {
+            "tSec": 70,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          },
+          {
+            "tSec": 130,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          }
+        ],
+        "maxAbsLagMs": 0,
+        "maxLagFrames": 0,
+        "note": "2/5/8s windows in unique fixture-master region searched ±400 samples (±50ms); 70/130s pure 220Hz windows searched ±18 samples (±2.25ms, half-period non-ambiguous)"
+      },
+      "evidenceCopy": "evidence/wedding-w66/output/wedding_w5_final.mp4",
+      "evidenceCopySha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c"
+    }
+  },
+  "screenshots": [
+    {
+      "id": "C01",
+      "file": "C01-collection-skeleton.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "합성 웨딩 샘플 수집/구성: 26슬롯·24미디어·2카드·폴백6·141s·3색 비트 마커"
+    },
+    {
+      "id": "C02",
+      "file": "C02-generation-handoff.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "생성 모의 인계: 26컷 생성 요청/완료 후 25 review_pending + 1 generating + queue"
+    },
+    {
+      "id": "C04",
+      "file": "C04-revision-loop.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "수정 루프: S03 결함 칩(얼굴 이탈)+메모 → regenerating, 같은 슬롯 새 버전 대기"
+    },
+    {
+      "id": "C03",
+      "file": "C03-review-states.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "검수 상태 공존: 통과(approved)·재생성(regenerating)·폴백(fallback)·생성중(generating)"
+    },
+    {
+      "id": "C05",
+      "file": "C05-timeline-handoff.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "타임라인 인계: 26슬롯 통과/폴백 26/26, 타임라인 슬롯 26 배치, handoff 준비"
+    },
+    {
+      "id": "C06",
+      "file": "C06-color-mix70.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "그레이딩 컬러 컷 Mix 70% 전후 비교 + 미리보기=출력 서명 일치"
+    },
+    {
+      "id": "C07",
+      "file": "C07-bw-mix100.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "그레이딩 흑백 컷 Mix 100% + 피부톤 가드 강함 + 분리형 필름 질감(그레인/비네트)"
+    },
+    {
+      "id": "C08",
+      "file": "C08-safe-zone-subtitles.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "타이포 가드레일: 자막 편집 시 15% 세이프존(1344x756) 자동 점등 + 10회 앰버 경고 + 검정 자막바 차단"
+    },
+    {
+      "id": "C09",
+      "file": "C09-finalized-resumed.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "마감/납품 + 저장 후 서버 재시작·재개: 26컷 통과/폴백·수정 버전·마감 확정·납품 완료 유지"
+    },
+    {
+      "id": "C10",
+      "file": "C10-export-result.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "마감 타임라인 MP4 출력 결과: 1920x1080 24fps 141s H.264/AAC, 출력 경로/QA 체크 표시"
+    }
+  ],
+  "summary": {
+    "passed": 23,
+    "total": 23,
+    "allPass": true,
+    "failedChecks": [],
+    "finalMp4": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+    "finalMp4Sha": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+    "finalMp4Size": 6201965,
+    "finalMp4Summary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 1920,
+      "height": 1080,
+      "fps": "24/1",
+      "nb_frames": "3384",
+      "duration": "141.000000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "141.000000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "141.000000"
+    },
+    "exportWallMs": 112355,
+    "syncMaxErrorMs": 0,
+    "syncMaxLagFrames": 0,
+    "alignErrorFrames": 0,
+    "syntheticOnly": true,
+    "customerDataUsed": false
+  },
+  "pageErrors": []
+}
+exec
+/bin/zsh -lc "cat 'evidence/wedding-w66/REVIEW-BRIEF.md'" in ~/montacut-publish
+exec
+/bin/zsh -lc "cat 'evidence/wedding-w66/finder-launch.txt'" in ~/montacut-publish
+exec
+/bin/zsh -lc "cat 'evidence/wedding-w66/neon-judgment.json'" in ~/montacut-publish
+exec
+/bin/zsh -lc "cat '~/.codex/plugins/cache/openai-curated-remote/superpowers/7.1.0/skills/using-superpowers/references/codex-tools.md'" in ~/montacut-publish
+ succeeded in 0ms:
+# Finder launch evidence 2026-12-25T20:33:58+09:00
+app=~/montacut-publish/dist/mac/Montacut.app
+binary_sha256=d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e
+index_sha256=fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37
+before_count=0
+--- osascript Finder open (no args, cwd from LaunchServices)
+osascript_exit=0
+after_count=1
+--- new process
+47006       00:05 ~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop
+--- lsappinfo
+    bundle path="~/montacut-publish/dist/mac/Montacut.app"
+    executable path="~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop"
+    pid = 47006 type="Foreground" flavor=3 Version="1" fileType="APPL" creator="????" Arch=ARM64 
+    coalition: 455111  { 47006 47007 47008 47009 47011 }
+    launch time =  4 seconds ago, 2026/12/25 20:33:58 ( 4.22303 seconds ago )
+--- quit via pkill
+pkill_exit=0
+after_quit_count=0
+
+ succeeded in 0ms:
+# 몬타컷 웨딩 실앱 완주 W66 GPT 독립 검수 브리프
+
+- 검수 모델: GPT `gpt-6-luna` 실행 검증, `gpt-6-sol` 독립 판정. GLM 본검수 금지(Z.AI 미사용), read-only 검수.
+- 검사 대상: 원격 main `3531765a4bc21969ed46c67ffe6551cd4ffbbb72` + 이번 단위 코드 수정 1건(`desktop/src/bin/montacut_desktop.rs`)과 증거 `evidence/wedding-w66/**`.
+- 작성자: pixelwide. 고객 개인정보·실제 웨딩 자료 0건(합성 샘플만 사용).
+- 번들: `~/montacut-publish/dist/mac/Montacut.app`, binary SHA-256 `d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e`, dist index SHA-256 `fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37`.
+- 런타임 소스 바인딩: dist/web는 `14631a0` 런타임과 동일, `14631a0..3531765`는 gate 스크립트 2파일만 변경. 이번 단위에서 Finder 무인자 실행 결함 1건을 최소 수정하고 release 번들을 재패키징했다.
+
+## 1. 이번 단위 결과 요약
+
+- 실앱 완주 `evidence/wedding-w66/verify.json`: **23/23 PASS**, `pageErrors=0`, 캡처 C01~C10 1920x1080.
+- 단계: UI 파일 가져오기(자산 +1, rev 0→1) → 재생(detached playback running, pcm_rms 0.0422) → 웨딩 수집(26슬롯/24미디어/2카드/폴백6) → 생성 모의 인계(25 review_pending+1 generating) → 검수/선별(approved/regenerating/fallback 공존, S03 수정 v2) → 타임라인 인계 26/26 → 그레이딩/타이포(C06~C08) → 사운드 정렬(probe 60→48f, alignErrorFrames=0) → 사람 마감/납품 → 저장/재개 → 141s MP4 출력 → ffmpeg decode/afplay/ffplay 외부 재생.
+- 저장 원자성: store에 `.tmp` 잔여 0, snapshot/sidecar JSON 전건 파싱 성공, snapshotClips 28. `save_atomic` 구현은 tmp write + sync_all + rename.
+- 재개: 서버 재시작 후 project `state_hash`/rev/clips/assets/효과/정렬 상태 동일, wedding 26슬롯·자막 10·마감/납품·S03 v2·S04 fallback 유지.
+- 출력 MP4: 1920x1080, 24/1 fps, 3384f, 141.000s, H.264 High/AAC 48k stereo, 6,201,965 bytes, SHA-256 `6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c`, ffmpeg decode/afplay/ffplay PASS.
+- 싱크 실측: 출력 MP4 vs 141s 마스터 WAV, 8kHz PCM 5창(2/5/8s ±50ms 탐색, 70/130s ±2.25ms 비모호 창) 모두 lagSamples 0, **최대오차 0.0ms**, lagFrames 0, corr 0.99971~0.99997. 사운드 정렬 오차 0프레임.
+- Finder 실행: `evidence/wedding-w66/finder-launch.txt` — 수정 후 `osascript Finder open`(무인자, LaunchServices cwd `/`)로 pid 생성·Foreground 실행 확인. 수정 전에는 상대 경로 fallback fixture 부재로 panic하던 결함을 재현했다.
+- A1(Aspect Profile) 분리: A1a(화면비 팝업 16:9/9:16/1:1/4:5, 저장/재개/출력 반영)는 main 연결·기존 동일 번들 18/18 증거 존재. A1b(`monta-project-canvas-resize-reframe-ui-prep.mjs` 순수 모듈)는 본체 UI/저장/출력 미연결. 이번 웨딩 완주는 16:9 1920x1080 고정으로 수행했고 화면비 변경은 적용하지 않았다. A2~A4 구현 0건.
+- Neon: CLI 부재로 `evidence/wedding-w66/neon-judgment.json` 대리 판정(4개 차원 PASS, proxy), 실 Neon 최종은 PENDING 분리.
+- 사장님 직접완주·시각 승인: PENDING 분리.
+- 수직완료 1/15: 기존 W5 1건에 더해 이번 W66이 **현재 main + W4 반영 + Finder/저장원자성/재개/사운드정렬/싱크 실측**을 충족한 동일 계열 웨딩 완주 1건으로 인정 가능(조건부). 다만 실 Neon 최종·사장님 직접완주/시각은 PENDING이므로 최종 인수 15건 완료로 승격하지 않는다.
+
+## 2. 코드 변경 (최소 1파일)
+
+`desktop/src/bin/montacut_desktop.rs`: `--project`/`--store-dir` 없이 GUI를 실행할 때 현재 cwd에 `fixtures/synthetic/exchange/mv_v0.project.json`이 없으면 실행 파일 조상 디렉터리에서 해당 fixture를 찾아 cwd를 저장소 루트로 이동. Finder/LaunchServices가 cwd `/`로 앱을 띄워 상대 경로 fixture/dist/cache 기본값이 실패하던 문제를 해결. 기존 명시 인자 실행 경로는 변경하지 않음.
+
+## 3. 검수 질문
+
+1. `verify.json` 23/23 PASS와 C01~C10 캡처가 웨딩 전체 흐름(가져오기→재생→생성 인계→검수/선별→편집→사운드 정렬→마감/납품→저장/재개→MP4 출력→외부 재생)을 실제로 입증하는가?
+2. 저장 원자성(`.tmp` 0, JSON 파싱, snapshot/sidecar)과 재개 상태 비교(state_hash/rev/clips/효과/정렬, wedding/workflow 유지)가 충분한가?
+3. 사운드 정렬 0f 및 출력 싱크 최대 0.0ms(5창, ±50ms/±2.25ms) 측정이 타당한가?
+4. Finder 무인자 실행 수정(`current_exe` 조상에서 fixture 탐색 후 `set_current_dir`)이 타당하고 회귀 위험이 낮은가?
+5. A1 적용 범위/실제 결과 분리와 A2~A4 미구현, Neon 대리 판정·사장님 PENDING 분리가 과장 없이 정확한가?
+6. 미해결 중요/치명 지적이 0건이며 게이트 통과 가능한가? (PASS/조건부/보완 필요, 지적, 미해결 중요 건수, 통과 가능 여부를 한국어로 간결히)
+
+ succeeded in 0ms:
+{
+  "unit": "wedding-w66",
+  "reviewer": "neon-design-proxy-review",
+  "note": "이 환경에 Neon 에이전트 CLI가 없어 실앱 1920x1080 캡처(C01~C10, C05b/C05c)와 verify.json 실측으로 Neon 기준 체크리스트를 대리 판정했다. 실 Neon 최종 승인은 별도 PENDING으로 분리한다.",
+  "verdict": "PASS (proxy)",
+  "dimensions": {
+    "screenComposition": {
+      "result": "PASS",
+      "checks": [
+        "C01 수집/구성: 26슬롯(24 미디어+2 카드)·141s 타임라인 스켈레톤·3색 비트 마커 범례·폴백 6장이 한 화면에 정리됨",
+        "C02~C04 생성 인계·검수 상태 공존(통과/재생성/폴백/생성중)·수정 루프가 컷 보드에서 구분됨",
+        "C05/C05c 타임라인 인계 26/26 및 사운드 정렬 후 상태가 보드/타임라인에 반영됨",
+        "C10 출력 결과 카드에서 1920x1080/24fps/141s H.264/AAC 결과와 경로가 표시됨"
+      ],
+      "evidence": ["C01-collection-skeleton.png","C02-generation-handoff.png","C03-review-states.png","C04-revision-loop.png","C05-timeline-handoff.png","C05b-align-modal.png","C05c-after-align.png","C10-export-result.png"]
+    },
+    "captions": {
+      "result": "PASS",
+      "checks": [
+        "C08에서 자막 편집 시 15% 세이프존(1344x756) 자동 점등",
+        "자막 10회에서 앰버 경고(data-count=10, data-amber=true, data-state=warn)",
+        "추천 폰트 페어 Noto Serif KR|Cormorant 고정 및 검정 자막바 차단 확인"
+      ],
+      "evidence": ["C08-safe-zone-subtitles.png","verify.json:steps.w3.typoUi"]
+    },
+    "transitions": {
+      "result": "PASS",
+      "checks": [
+        "26슬롯 구조 전환 마커 5개·다운비트·자막 인아웃 3색 마커가 타임라인에 표시됨",
+        "컷 경계 27개 출력 QA에서 최대 오프셋 0f, A/B·리플레이 일치 확인(W5 W4 연계 증거)",
+        "C06/C07 그레이딩 3단 고정 블록(컬러 Mix70/흑백 Mix100) 전환 전후 비교가 화면에 반영됨"
+      ],
+      "evidence": ["C06-color-mix70.png","C07-bw-mix100.png","verify.json:steps.collection.markerCounts","verify.json:steps.finalExport"]
+    },
+    "weddingCompleteness": {
+      "result": "PASS",
+      "checks": [
+        "합성 웨딩 샘플(고객 자료 0건)로 가져오기→재생→수집→생성 인계→검수/선별→타임라인 인계→편집/그레이딩→사운드 정렬→마감/납품→저장/재개→141s MP4 출력→외부 재생 완주",
+        "저장 후 서버 재시작 재개에서 26컷·수정 v2·폴백·자막 10·마감/납품·프로젝트 편집 상태 유지",
+        "출력 MP4 1920x1080 24fps 3384f 141.000s H.264/AAC, ffmpeg decode/afplay/ffplay PASS, 싱크 최대오차 0.0ms"
+      ],
+      "evidence": ["verify.json","finder-launch.txt","output/wedding_w5_final.mp4"]
+    }
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING (proxy 판정을 실 Neon 최종 승인으로 승격하지 않음)",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING"
+  }
+}
+
+ succeeded in 0ms:
+## Subagent dispatch requires multi-agent support
+
+Which tools you get depends on the multi-agent version your model
+preset selects (current presets run V2; older ones run V1). Trust your
+actual tool list over any table — including this one — when they
+disagree.
+
+- **Spawning:** give children a clean context with
+  `spawn_agent {fork_turns: "none"}`; the default `"all"` copies your
+  entire transcript into the child. On Codex 0.145+, role files under
+  `~/.codex/agents/` attach to isolated forks via `agent_type`.
+  Full-history forks (`fork_turns: "all"`) reject `model`,
+  `reasoning_effort`, and `agent_type` overrides — use
+  `fork_turns: "none"`.
+- **Fix rounds:** resume the implementer with `followup_task` — it
+  delivers your message, triggers a turn, and transparently reloads a
+  child the harness evicted. Never dispatch a fresh implementer on the
+  theory that a spawned agent cannot be messaged again; on V2 it
+  always can.
+- **Lifecycle:** V2 has no `close_agent`. Finished children are
+  evicted automatically when slots are needed; leaving them unclosed
+  costs nothing. Only V1 sessions have `close_agent` — there, close
+  reviewers when their review returns, and close each implementer
+  after its task's review passes.
+- **Model names:** never copy a model name from a skill, table, or old
+  session into `spawn_agent` without checking it against your current
+  spawn allowlist — V2 accepts only V2-capable presets and hard-errors
+  on the rest.
+
+## Waiting on children
+
+`wait_agent` is an event subscription, not a poll: a long wait wakes
+the moment a child produces mailbox activity, with the same latency as
+a short one. Short-timeout polling buys nothing and costs a tool call —
+and a context rebill — per poll. In measured sessions, roughly
+two-thirds of all wait calls were short polls that timed out.
+
+- While you still have local work, do not wait at all. A completed
+  child's final answer is pushed into your mailbox and arrives with
+  your next turn.
+- When you are genuinely idle with children outstanding, wait in
+  bounded stretches: `wait_agent` with `timeout_ms` 300000-600000
+  (5-10 minutes). After each stretch — wake or timeout — post one
+  status line, run `list_agents`, and chase any child that finished
+  without reporting. Never stack polls shorter than five minutes; the
+  event subscription wakes a bounded stretch just as fast as a short
+  one.
+- Completion mail cannot wake an idle controller (it is delivered
+  without triggering a turn); covering that idle window is
+  `wait_agent`'s only job. A stretch that times out with no activity
+  is your cue to reconcile, not to shorten the next stretch.
+
+## Model routing on spawns
+
+Every `spawn_agent` you issue — including when you are yourself a
+spawned child running a fan-out — sets `model` AND `reasoning_effort`
+explicitly, per the Model Selection rules of the skill you are
+executing. Setting `model` alone is a trap: the child's effort
+silently resets to that model's default, not to yours.
+
+Ask your human partner to add a machine-level backstop to
+`~/.codex/config.toml` so any spawn that slips through still routes to
+a deliberate tier instead of silently inheriting the session's most
+expensive model:
+
+```toml
+[agents]
+default_subagent_model = "<a mid-tier model from your spawn allowlist>"
+default_subagent_reasoning_effort = "medium"
+```
+
+## Environment Detection
+
+Skills that create worktrees or finish branches should detect their
+environment with read-only git commands before proceeding:
+
+```bash
+GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
+GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
+BRANCH=$(git branch --show-current)
+```
+
+- `GIT_DIR != GIT_COMMON` → already in a linked worktree (skip creation)
+- `BRANCH` empty → detached HEAD (cannot branch/push/PR from sandbox)
+
+See `using-git-worktrees` Step 0 and `finishing-a-development-branch`
+Step 2 for how each skill uses these signals.
+
+In Codex App, a manual `git worktree add` leaves the App task bound to
+the parent checkout: its diff view, branch, and PR controls keep
+showing the parent while your commands write elsewhere. Native
+task/worktree tools may be deferred — search your tool catalog before
+deciding Step 1a does not apply. If you fall back to `git worktree add`
+anyway, tell your human partner before the first write. Codex CLI's
+`create_worktree` does not move the task either: run everything in the
+`workspaceRoot` it returns, and pass `ref` when you need a base other
+than the remote default branch.
+
+## Codex App Finishing
+
+When the sandbox blocks branch/push operations (detached HEAD in an
+externally managed worktree), the agent commits all work and informs
+the user to use the App's native controls:
+
+- **"Create branch"** — names the branch, then commit/push/PR via App UI
+- **"Hand off to local"** — transfers work to the user's local checkout
+
+The agent can still run tests, stage files, and output suggested branch
+names, commit messages, and PR descriptions for the user to copy.
+
+hook: PostToolUse
+hook: PostToolUse
+hook: PostToolUse
+hook: PostToolUse
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "jq '{checks:[.checks[]|{id,ok,detail:(if (.id|test(\"save|resume|sound|export|import|playback|handoff|final\")) then .detail else null end)}],steps:(.steps|keys),summary,pageErrors}' evidence/wedding-w66/verify.json" in ~/montacut-publish
+ succeeded in 0ms:
+{
+  "checks": [
+    {
+      "id": "ui-file-import-adds-asset",
+      "ok": true,
+      "detail": {
+        "importFileCount": 0,
+        "beforeAssets": 28,
+        "afterAssets": 29,
+        "added": [
+          "ast_drop_wedding_drop"
+        ],
+        "importCard": {
+          "id": "ast_drop_wedding_drop",
+          "text": "0:07\n▶\nwedding_drop.mp4\n99%"
+        },
+        "revBefore": 0,
+        "revAfter": 1
+      }
+    },
+    {
+      "id": "playback-works",
+      "ok": true,
+      "detail": {
+        "running": true,
+        "backend": "coreaudio_hardware",
+        "pcm_rms": 0.042198457,
+        "pcm_peak": 1.1689453,
+        "output_rms": 0.15493126
+      }
+    },
+    {
+      "id": "collection-26slots-24media-2cards-fallback6",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "beats-three-colors-types",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "workflow-seeded-26-unborn",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "mock-generation-handoff-queue",
+      "ok": true,
+      "detail": {
+        "genCounts": {
+          "review_pending": 25,
+          "generating": 1
+        },
+        "queue": [
+          {
+            "defectChips": [],
+            "id": "q_S05_v1",
+            "kind": "initial",
+            "memo": "",
+            "slotId": "S05",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "revision-loop-request-reinjected",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "review-approved-regenerating-fallback-coexist",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "revision-loop-new-version-same-slot",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "timeline-handoff-all-26-placed",
+      "ok": true,
+      "detail": {
+        "slots": 26,
+        "placed": 26,
+        "handoffApproved": 26,
+        "hatch": 0
+      }
+    },
+    {
+      "id": "wedding-gate-26-of-26-handoff-view",
+      "ok": true,
+      "detail": "통과 26/26 · 마감 대기 · 납품 대기"
+    },
+    {
+      "id": "sound-align-within-one-frame",
+      "ok": true,
+      "detail": {
+        "assignment": {
+          "clipId": "clp_align_probe",
+          "startSec": 2,
+          "endSec": 5,
+          "startFrame": 48,
+          "endFrame": 120,
+          "score": 0.946868,
+          "trackIndex": 0,
+          "isMainTrack": true
+        },
+        "unplaced": [],
+        "probeBefore": {
+          "start": 60,
+          "end": 132
+        },
+        "probeAfter": {
+          "start": 48,
+          "end": 120
+        },
+        "alignErrorFrames": 0
+      }
+    },
+    {
+      "id": "c06-color-mix70-before-after",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "grade-applied-fixed-order-top",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "c07-bw-mix100-texture-separate",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "c08-safe-zone-subtitle-counter-amber",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "id": "finalize-deliver-human-gates",
+      "ok": true,
+      "detail": {
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "manifest": "fcp.handoff.json",
+        "approved": 26
+      }
+    },
+    {
+      "id": "save-sidecars-persisted",
+      "ok": true,
+      "detail": {
+        "saveResp": {
+          "ok": true,
+          "generation": 4,
+          "snapshot_path": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+          "dirty": false
+        },
+        "weddingSidecars": [
+          "~/montacut-publish/evidence/wedding-w66/run/main/store/wedding_state.json"
+        ],
+        "workflowSidecars": [
+          "~/montacut-publish/evidence/wedding-w66/run/main/store/workflow_state.json"
+        ]
+      }
+    },
+    {
+      "id": "save-atomic-no-tmp-valid-json",
+      "ok": true,
+      "detail": {
+        "storeFiles": [
+          "CURRENT",
+          "generations/gen-000001/snapshot.json",
+          "generations/gen-000002/snapshot.json",
+          "generations/gen-000003/snapshot.json",
+          "generations/gen-000004/snapshot.json",
+          "op_log.jsonl",
+          "wedding_state.json",
+          "workflow_state.json",
+          "writer.lock"
+        ],
+        "tmpLeft": [],
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "snapshotPath": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+        "snapshotClips": 28,
+        "saveImpl": "tmp+sync_all+rename"
+      }
+    },
+    {
+      "id": "restart-resume-project-edit-state",
+      "ok": true,
+      "detail": {
+        "beforeHash": "sha256:e8be3a949bf22bdd031749370ad2879d4eab184f9354cda2ce726904301292a2",
+        "afterHash": "sha256:e8be3a949bf22bdd031749370ad2879d4eab184f9354cda2ce726904301292a2",
+        "clips": 28,
+        "assets": 29,
+        "alignStart": 48,
+        "s01Effects": 0
+      }
+    },
+    {
+      "id": "restart-resume-wedding-and-workflow",
+      "ok": true,
+      "detail": {
+        "projectId": "wedding-synthetic-w2",
+        "mode": "bw",
+        "subs": 10,
+        "markers": 109,
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "approved": 26,
+        "s03Version": 2,
+        "s04State": "fallback"
+      }
+    },
+    {
+      "id": "final-mp4-export-external-playback",
+      "ok": true,
+      "detail": {
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.000000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "141.000000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "141.000000"
+        },
+        "defaults": {
+          "summary": "MP4 · 1920×1080 · 24fps · 16Mbps 예상 약 120.0MB/분",
+          "aspect": "16:9",
+          "base": "1920",
+          "fps": "24",
+          "aspectOptions": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:5",
+            "21:9",
+            "2.39:1"
+          ]
+        },
+        "exportWallMs": 112355,
+        "frames": [
+          {
+            "t": 1,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 5,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              107,
+              75,
+              23
+            ]
+          },
+          {
+            "t": 70,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              40,
+              51,
+              115
+            ]
+          },
+          {
+            "t": 136,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              27,
+              100,
+              51
+            ]
+          },
+          {
+            "t": 140,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "audioPcm": {
+          "samples": 32000,
+          "rms": 0.1295,
+          "peak": 0.7189
+        },
+        "decode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true,
+        "sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+        "size": 6201965
+      }
+    },
+    {
+      "id": "final-mp4-output-sync",
+      "ok": true,
+      "detail": {
+        "sampleRate": 8000,
+        "refSamples": 1128000,
+        "outSamples": 1128000,
+        "windows": [
+          {
+            "tSec": 2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99971
+          },
+          {
+            "tSec": 5,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99979
+          },
+          {
+            "tSec": 8,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99976
+          },
+          {
+            "tSec": 70,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          },
+          {
+            "tSec": 130,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          }
+        ],
+        "maxAbsLagMs": 0,
+        "maxLagFrames": 0,
+        "note": "2/5/8s windows in unique fixture-master region searched ±400 samples (±50ms); 70/130s pure 220Hz windows searched ±18 samples (±2.25ms, half-period non-ambiguous)"
+      }
+    }
+  ],
+  "steps": [
+    "collection",
+    "finalExport",
+    "generationHandoff",
+    "import",
+    "playback",
+    "review",
+    "saveAtomicity",
+    "saveResume",
+    "soundAlign",
+    "w3"
+  ],
+  "summary": {
+    "passed": 23,
+    "total": 23,
+    "allPass": true,
+    "failedChecks": [],
+    "finalMp4": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+    "finalMp4Sha": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+    "finalMp4Size": 6201965,
+    "finalMp4Summary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 1920,
+      "height": 1080,
+      "fps": "24/1",
+      "nb_frames": "3384",
+      "duration": "141.000000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "141.000000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "141.000000"
+    },
+    "exportWallMs": 112355,
+    "syncMaxErrorMs": 0,
+    "syncMaxLagFrames": 0,
+    "alignErrorFrames": 0,
+    "syntheticOnly": true,
+    "customerDataUsed": false
+  },
+  "pageErrors": []
+}
+
+hook: PostToolUse
+hook: PostToolUse Completed
+exec
+/bin/zsh -lc "rg -n 'A1|A2|A3|A4|PENDING|수직완료|gate|게이트' evidence/wedding-w66/REVIEW-BRIEF.md" in ~/montacut-publish
+ succeeded in 0ms:
+7:- 런타임 소스 바인딩: dist/web는 `14631a0` 런타임과 동일, `14631a0..3531765`는 gate 스크립트 2파일만 변경. 이번 단위에서 Finder 무인자 실행 결함 1건을 최소 수정하고 release 번들을 재패키징했다.
+18:- A1(Aspect Profile) 분리: A1a(화면비 팝업 16:9/9:16/1:1/4:5, 저장/재개/출력 반영)는 main 연결·기존 동일 번들 18/18 증거 존재. A1b(`monta-project-canvas-resize-reframe-ui-prep.mjs` 순수 모듈)는 본체 UI/저장/출력 미연결. 이번 웨딩 완주는 16:9 1920x1080 고정으로 수행했고 화면비 변경은 적용하지 않았다. A2~A4 구현 0건.
+19:- Neon: CLI 부재로 `evidence/wedding-w66/neon-judgment.json` 대리 판정(4개 차원 PASS, proxy), 실 Neon 최종은 PENDING 분리.
+20:- 사장님 직접완주·시각 승인: PENDING 분리.
+21:- 수직완료 1/15: 기존 W5 1건에 더해 이번 W66이 **현재 main + W4 반영 + Finder/저장원자성/재개/사운드정렬/싱크 실측**을 충족한 동일 계열 웨딩 완주 1건으로 인정 가능(조건부). 다만 실 Neon 최종·사장님 직접완주/시각은 PENDING이므로 최종 인수 15건 완료로 승격하지 않는다.
+33:5. A1 적용 범위/실제 결과 분리와 A2~A4 미구현, Neon 대리 판정·사장님 PENDING 분리가 과장 없이 정확한가?
+34:6. 미해결 중요/치명 지적이 0건이며 게이트 통과 가능한가? (PASS/조건부/보완 필요, 지적, 미해결 중요 건수, 통과 가능 여부를 한국어로 간결히)
+
+hook: PostToolUse
+hook: PostToolUse Completed
+exec
+/bin/zsh -lc 'git diff -- desktop/src/bin/montacut_desktop.rs' in ~/montacut-publish
+exec
+/bin/zsh -lc 'git status --short' in ~/montacut-publish
+ succeeded in 2324ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-9sxgyo4j' (errno=Operation not permitted)
+2026-12-25 20:36:15.582 xcodebuild[47864:103524402]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-25 20:36:15.805 xcodebuild[47864:103524399] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-M9J3ZuDs' (errno=Operation not permitted)
+2026-12-25 20:36:16.412 xcodebuild[47870:103524430]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-25 20:36:16.632 xcodebuild[47870:103524428] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+diff --git a/desktop/src/bin/montacut_desktop.rs b/desktop/src/bin/montacut_desktop.rs
+index 75988d0..8d1dc0d 100644
+--- a/desktop/src/bin/montacut_desktop.rs
++++ b/desktop/src/bin/montacut_desktop.rs
+@@ -8,7 +8,7 @@ use montacut_desktop_lib::server::{
+ };
+ use std::env;
+ use std::net::SocketAddr;
+-use std::path::PathBuf;
++use std::path::{Path, PathBuf};
+ use std::process;
+ use std::sync::atomic::Ordering;
+ use std::sync::{Arc, Mutex};
+@@ -77,6 +77,25 @@ fn flush_project_on_shutdown(state: &ServerState) {
+ 
+ fn main() {
+     let args: Vec<String> = env::args().skip(1).collect();
++    // Finder/LaunchServices starts GUI launches with cwd `/`; when no explicit
++    // project/store path is given, resolve relative fixture/dist/cache defaults
++    // from the nearest ancestor that contains the repository fallback fixture.
++    if !args
++        .iter()
++        .any(|a| a == "--project" || a == "--store-dir")
++    {
++        let fixture_rel = Path::new("fixtures/synthetic/exchange/mv_v0.project.json");
++        if !fixture_rel.exists()
++            && let Ok(exe) = env::current_exe()
++        {
++            for anc in exe.ancestors().skip(1) {
++                if anc.join(fixture_rel).is_file() {
++                    let _ = env::set_current_dir(anc);
++                    break;
++                }
++            }
++        }
++    }
+     // Separate-process reopen verification (`MV-X4-PROD`) or headless U08 CLI mode before GUI init.
+     if args.first().map(String::as_str) == Some("--verify-reopen-store") {
+         let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-store <store_dir>"));
+
+hook: PostToolUse
+hook: PostToolUse Completed
+ succeeded in 2352ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-l17KTcdo' (errno=Operation not permitted)
+2026-12-25 20:36:15.582 xcodebuild[47863:103524401]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-25 20:36:15.808 xcodebuild[47863:103524400] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-sl1PelLV' (errno=Operation not permitted)
+2026-12-25 20:36:16.412 xcodebuild[47869:103524429]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-25 20:36:16.632 xcodebuild[47869:103524427] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+ M desktop/Cargo.lock
+ M desktop/src/bin/montacut_desktop.rs
+?? evidence/wedding-w5/run/
+?? evidence/wedding-w66/
+?? scripts/fix-waveform-import/waveform-evidence.json
+
+hook: PostToolUse
+hook: PostToolUse Completed
+codex
+수치상 23개 체크는 모두 통과지만, “실제 완주”로 해석할 때 두 경계를 확인 중입니다. 가져오기 증거의 `importFileCount=0`와 출력 카드의 `프로젝트 자막 없음` 문구가 브리프의 표현과 어떻게 맞물리는지 살펴보겠습니다.
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "sed -n '1,150p' desktop/src/bin/montacut_desktop.rs" in ~/montacut-publish
+ succeeded in 0ms:
+use montacut_desktop_lib::platform_drag_drop;
+use montacut_desktop_lib::platform_window;
+use montacut_desktop_lib::preview_surface::{PreviewSurface, create_preview_surface};
+use montacut_desktop_lib::project_canvas;
+use montacut_desktop_lib::server::{
+    HostEvent, HostRuntimeConfig, ServerState, WindowActionReport, load_saved_surface_mode,
+    normalize_surface_mode, router,
+};
+use std::env;
+use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
+use std::process;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tao::dpi::{LogicalPosition, LogicalSize};
+use tao::event::{ElementState, Event, StartCause, WindowEvent};
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::keyboard::ModifiersState;
+use tao::window::{Window, WindowBuilder};
+use tokio::net::TcpListener;
+use wry::{WebView, WebViewBuilder};
+
+fn ensure_visible_monitor(
+    window: &Window,
+    detached: Option<&Window>,
+    detached_visible: bool,
+    monitors: &[tao::monitor::MonitorHandle],
+) {
+    if platform_window::window_is_unoccluded(window) {
+        return;
+    }
+    for m in monitors {
+        let p = m.position();
+        window.set_outer_position(tao::dpi::PhysicalPosition::new(p.x + 60, p.y + 60));
+        if detached_visible && let Some(dw) = detached {
+            platform_window::place_detached_beside_main(window, dw);
+        }
+        platform_window::activate_app(window, detached, detached_visible);
+        std::thread::sleep(Duration::from_millis(80));
+        if platform_window::window_is_unoccluded(window) {
+            return;
+        }
+    }
+}
+
+fn build_webview(
+    window: &Window,
+    url: &str,
+    event_proxy: tao::event_loop::EventLoopProxy<HostEvent>,
+) -> Result<WebView, String> {
+    let builder = WebViewBuilder::new()
+        .with_url(url)
+        .with_background_color((11, 15, 23, 255))
+        .with_devtools(false)
+        .with_autoplay(true);
+    let builder = platform_drag_drop::install_file_drag_drop(builder, move |payload| {
+        let _ = event_proxy.send_event(HostEvent::ExternalFilesDropped(payload));
+    });
+    builder
+        .build(window)
+        .map_err(|e| format!("wry WebViewBuilder::build: {e}"))
+}
+
+fn key_code_string(code: tao::keyboard::KeyCode) -> String {
+    format!("{code:?}")
+}
+
+fn flush_project_on_shutdown(state: &ServerState) {
+    if let Ok(mut host) = state.host.lock()
+        && host.store.is_some()
+        && host.is_dirty()
+    {
+        let _ = host.save_generation();
+    }
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    // Finder/LaunchServices starts GUI launches with cwd `/`; when no explicit
+    // project/store path is given, resolve relative fixture/dist/cache defaults
+    // from the nearest ancestor that contains the repository fallback fixture.
+    if !args
+        .iter()
+        .any(|a| a == "--project" || a == "--store-dir")
+    {
+        let fixture_rel = Path::new("fixtures/synthetic/exchange/mv_v0.project.json");
+        if !fixture_rel.exists()
+            && let Ok(exe) = env::current_exe()
+        {
+            for anc in exe.ancestors().skip(1) {
+                if anc.join(fixture_rel).is_file() {
+                    let _ = env::set_current_dir(anc);
+                    break;
+                }
+            }
+        }
+    }
+    // Separate-process reopen verification (`MV-X4-PROD`) or headless U08 CLI mode before GUI init.
+    if args.first().map(String::as_str) == Some("--verify-reopen-store") {
+        let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-store <store_dir>"));
+        let report_path = PathBuf::from(args.get(2).expect("--verify-reopen-store <store_dir> <report_json>"));
+        let rep = montacut_desktop_lib::u08_harness::verify_reopen_store_sequence(&store_dir, true)
+            .unwrap_or_else(|e| {
+                eprintln!("[montacut_desktop] verify-reopen-store failed: {e}");
+                process::exit(1);
+            });
+        let ok = rep.ok;
+        let json = serde_json::to_vec_pretty(&rep).expect("serialize reopen report");
+        if let Some(p) = report_path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        std::fs::write(&report_path, json).expect("write reopen report");
+        process::exit(if ok { 0 } else { 1 });
+    }
+    if args.first().map(String::as_str) == Some("--verify-reopen-u10") {
+        let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-u10 <store_dir>"));
+        let report_path = PathBuf::from(args.get(2).expect("--verify-reopen-u10 <store_dir> <report_json>"));
+        let rep = montacut_desktop_lib::u10_harness::verify_reopen_u10_sequence(&store_dir, true)
+            .unwrap_or_else(|e| {
+                eprintln!("[montacut_desktop] verify-reopen-u10 failed: {e}");
+                process::exit(1);
+            });
+        let ok = rep.ok;
+        let json = serde_json::to_vec_pretty(&rep).expect("serialize u10 reopen report");
+        if let Some(p) = report_path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        std::fs::write(&report_path, json).expect("write u10 reopen report");
+        process::exit(if ok { 0 } else { 1 });
+    }
+    if args.first().map(String::as_str) == Some("--verify-reopen-u12") {
+        let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-u12 <store_dir>"));
+        let report_path = PathBuf::from(args.get(2).expect("--verify-reopen-u12 <store_dir> <report_json>"));
+        let rep = montacut_desktop_lib::u12_harness::verify_reopen_u12_sequence(&store_dir, true)
+            .unwrap_or_else(|e| {
+                eprintln!("[montacut_desktop] verify-reopen-u12 failed: {e}");
+                process::exit(1);
+            });
+        let ok = rep.ok;
+        let json = serde_json::to_vec_pretty(&rep).expect("serialize u12 reopen report");
+        if let Some(p) = report_path.parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        std::fs::write(&report_path, json).expect("write u12 reopen report");
+        process::exit(if ok { 0 } else { 1 });
+    }
+
+    let mut surface_mode_arg: Option<String> = None;
+    let mut autorun = "none".to_string();
+
+exec
+/bin/zsh -lc "jq '{import:.steps.import,w3:.steps.w3,saveResume:.steps.saveResume,soundAlign:.steps.soundAlign,finalExport:{exportUi:.steps.finalExport.exportUi,outputSync:.steps.finalExport.outputSync}}' evidence/wedding-w66/verify.json" in ~/montacut-publish
+ succeeded in 0ms:
+{
+  "import": {
+    "via": "ui-file-input",
+    "path": "~/montacut-publish/evidence/wedding-w66/run/main/import-src/wedding_drop.mp4",
+    "addedAssetIds": [
+      "ast_drop_wedding_drop"
+    ],
+    "beforeRev": 0,
+    "afterRev": 1,
+    "card": {
+      "id": "ast_drop_wedding_drop",
+      "text": "0:07\n▶\nwedding_drop.mp4\n99%"
+    }
+  },
+  "w3": {
+    "purePlan": {
+      "signature": "93edad15a7d176d1",
+      "match": true,
+      "previewCssFilter": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)",
+      "outputFilters": [
+        "eq=brightness=0.007:contrast=1.056:saturation=0.958",
+        "lut3d=file=luts/montacut_m1_editorial_classic_33.cube",
+        "colortemperature=temperature=6413"
+      ]
+    },
+    "colorCompare": {
+      "mode": "color",
+      "mix": "0.7",
+      "match": "true",
+      "after": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)"
+    },
+    "bwUi": {
+      "mode": "bw",
+      "mix": "1",
+      "match": "true",
+      "after": "grayscale(1.000) brightness(1.010) contrast(1.060) saturate(0.000) sepia(0.013)",
+      "skin": "strong",
+      "baked": "false",
+      "separate": "true",
+      "output": "hue=s=0 → eq=brightness=0.010:contrast=1.060:saturation=0.000 → colortemperature=temperature=6435 → noise=alls=11:allf=t → vignette=angle=0.336"
+    },
+    "typoUi": {
+      "count": "10",
+      "state": "warn",
+      "amber": "true",
+      "label": "앰버 경고 · 자막 10회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고",
+      "safeVisible": "true",
+      "safeWidth": "1344",
+      "safeHeight": "756",
+      "safePercent": "15",
+      "barBlocked": "true",
+      "pinned": "Noto Serif KR|Cormorant"
+    },
+    "appliedClip": "clp_align_probe",
+    "appliedStackTop": [
+      "wedding-look-lut",
+      "wedding-skin-guard",
+      "wedding-film-grain",
+      "wedding-film-vignette"
+    ]
+  },
+  "saveResume": {
+    "saveResp": {
+      "ok": true,
+      "snapshot_path": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+      "generation": 4,
+      "dirty": false
+    },
+    "persistedFiles": [
+      "project_snapshot.json",
+      "wedding_state.json",
+      "workflow_state.json"
+    ],
+    "before": {
+      "projectId": "wedding-synthetic-w2",
+      "subtitleCount": 10,
+      "approved": 26
+    },
+    "after": {
+      "projectId": "wedding-synthetic-w2",
+      "subtitleCount": 10,
+      "approved": 26,
+      "finalize": {
+        "by": "human",
+        "done": true
+      },
+      "deliver": true,
+      "s03Version": 2,
+      "s04State": "fallback"
+    },
+    "resumedWeddingOk": true,
+    "resumedWorkflowOk": true,
+    "projectEditResumeOk": true
+  },
+  "soundAlign": {
+    "planAssignment": {
+      "clipId": "clp_align_probe",
+      "startSec": 2,
+      "endSec": 5,
+      "startFrame": 48,
+      "endFrame": 120,
+      "score": 0.946868,
+      "trackIndex": 0,
+      "isMainTrack": true
+    },
+    "unplaced": [],
+    "probeBefore": {
+      "start": 60,
+      "end": 132
+    },
+    "probeAfter": {
+      "start": 48,
+      "end": 120
+    },
+    "expectedStartFrame": 48,
+    "alignErrorFrames": 0
+  },
+  "finalExport": {
+    "exportUi": {
+      "state": "success",
+      "outputPath": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+      "checkRows": [
+        "cut_boundary:pass",
+        "subtitle:pass",
+        "guide_leak:pass",
+        "audio_pcm:pass",
+        "listening:human"
+      ],
+      "resultText": "출력 완료 LOCAL RENDER VERIFIED mode=sw-bitexact elapsed=112172ms 출력 파일 ~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4 MP4 · 1920×1080 · 24fps · 1Mbps · sw_bitexact_a.mp4 재생 폴더 열기 경로 복사 설정 변경 프레임 3384 오디오 샘플 6768000 PCM 최대차 0 A/B 일치 true 리플레이 일치 true 컷 경계 true (max=0f, cuts=27) 출력 자동 검사 요약 PASS 컷 경계 (프리뷰↔출력) 경계 27개 · 최대 오프셋 0f PASS 자막 프로젝트 자막 없음 PASS 가이드 누출 Pre-Render Gate 통과 후 출력 (가이드 트랙 제외) · 금지 톤 검사는 쇼츠 출력에서만 실행 PASS 오디오 PCM (마스터 대조) 최대 절대 차 0 · "
+    },
+    "outputSync": {
+      "sampleRate": 8000,
+      "refSamples": 1128000,
+      "outSamples": 1128000,
+      "windows": [
+        {
+          "tSec": 2,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99971
+        },
+        {
+          "tSec": 5,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99979
+        },
+        {
+          "tSec": 8,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99976
+        },
+        {
+          "tSec": 70,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99997
+        },
+        {
+          "tSec": 130,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 0.99997
+        }
+      ],
+      "maxAbsLagMs": 0,
+      "maxLagFrames": 0,
+      "note": "2/5/8s windows in unique fixture-master region searched ±400 samples (±50ms); 70/130s pure 220Hz windows searched ±18 samples (±2.25ms, half-period non-ambiguous)"
+    }
+  }
+}
+
+hook: PostToolUse
+hook: PostToolUse
+exec
+/bin/zsh -lc "rg -n 'save_atomic|sync_all|rename' desktop/src | head -60" in ~/montacut-publish
+ succeeded in 0ms:
+desktop/src/track_host.rs:15:#[serde(tag = "op", rename_all = "snake_case")]
+desktop/src/visualizer_host.rs:1167:    fs::rename(&tmp_path, &out_path).map_err(|e| format!("rename visualizer webm: {e}"))?;
+desktop/src/selection_host.rs:28:#[serde(tag = "op", rename_all = "snake_case")]
+desktop/src/ai_review_host.rs:16:#[serde(rename_all = "kebab-case")]
+desktop/src/ai_review_host.rs:19:    #[serde(rename = "full-ai", alias = "full", alias = "full_ai", alias = "thorough")]
+desktop/src/ai_review_host.rs:22:    #[serde(rename = "token-saver", alias = "token_saver", alias = "standard")]
+desktop/src/ai_review_host.rs:25:    #[serde(rename = "local-only", alias = "local", alias = "local_only", alias = "off")]
+desktop/src/review_host.rs:162:    pub fn save_atomic(&self, store_dir: Option<&Path>) -> Result<(), String> {
+desktop/src/review_host.rs:179:            f.sync_all()
+desktop/src/review_host.rs:182:        fs::rename(&tmp, &target).map_err(|e| {
+desktop/src/review_host.rs:184:                "rename {} -> {}: {e}",
+desktop/src/review_host.rs:1065:    sidecar.save_atomic(store_dir)?;
+desktop/src/review_host.rs:1155:    sidecar.save_atomic(store_dir)?;
+desktop/src/review_host.rs:1175:    let _ = sidecar.save_atomic(store_dir);
+desktop/src/review_host.rs:1400:    sidecar.save_atomic(store_dir)?;
+desktop/src/review_host.rs:1436:    sidecar.save_atomic(store_dir)?;
+desktop/src/review_host.rs:1528:        sidecar.save_atomic(store_dir)?;
+desktop/src/workflow_host.rs:59:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:85:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:107:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:129:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:149:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:171:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:180:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:193:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:219:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:232:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:239:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:248:#[serde(rename_all = "camelCase")]
+desktop/src/workflow_host.rs:307:    pub fn save_atomic(&self, store_dir: Option<&Path>) -> Result<(), String> {
+desktop/src/workflow_host.rs:324:            f.sync_all()
+desktop/src/workflow_host.rs:327:        fs::rename(&tmp, &target)
+desktop/src/workflow_host.rs:328:            .map_err(|e| format!("rename {} -> {}: {e}", tmp.display(), target.display()))?;
+desktop/src/workflow_host.rs:1353:        state.save_atomic(Some(&dir)).unwrap();
+desktop/src/wedding_host.rs:1048:    pub fn save_atomic(&self, store_dir: Option<&Path>) -> Result<(), String> {
+desktop/src/wedding_host.rs:1065:            f.sync_all()
+desktop/src/wedding_host.rs:1068:        fs::rename(&tmp, &target)
+desktop/src/wedding_host.rs:1069:            .map_err(|e| format!("rename {} -> {}: {e}", tmp.display(), target.display()))?;
+desktop/src/wedding_host.rs:2185:        state.save_atomic(Some(&dir)).unwrap();
+desktop/src/wedding_host.rs:2255:        with_report.save_atomic(Some(&dir)).unwrap();
+desktop/src/project_host.rs:84:/// Copies to a same-directory temp file and renames into place so concurrent
+desktop/src/project_host.rs:108:        fs::rename(&tmp, target)
+desktop/src/render_host.rs:35:#[serde(rename_all = "snake_case")]
+desktop/src/render_host.rs:1356:            std::fs::rename(&tmp_wav, &out_wav)?;
+desktop/src/beat_host.rs:209:#[serde(tag = "op", rename_all = "snake_case")]
+desktop/src/server.rs:189:    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+desktop/src/server.rs:359:    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+desktop/src/server.rs:2299:        .save_atomic(host.store_dir.as_deref())
+desktop/src/server.rs:2302:        .save_atomic(host.store_dir.as_deref())
+desktop/src/server.rs:4551:    if fs::rename(&tmp, cache_path).is_err() {
+desktop/src/server.rs:5576:#[serde(rename_all = "camelCase")]
+desktop/src/server.rs:5861:    next.save_atomic(host.store_dir.as_deref()).map_err(|e| {
+desktop/src/server.rs:5958:    outcome.state.save_atomic(host.store_dir.as_deref()).map_err(|e| {
+desktop/src/server.rs:5970:        wf.save_atomic(host.store_dir.as_deref()).map_err(|e| {
+desktop/src/server.rs:6328:        .and_then(|_| fs::rename(&tmp, &path))
+desktop/src/audio_detach_host.rs:17:#[serde(tag = "op", rename_all = "snake_case")]
+desktop/src/range_host.rs:42:#[serde(tag = "op", rename_all = "snake_case")]
+desktop/src/wedding_output.rs:228:    fs::rename(&tmp_wav, &normalized_wav).map_err(|e| format!("rename normalized wav: {e}"))?;
+desktop/src/wedding_output.rs:259:        fs::rename(&tmp_wav, &normalized_wav).map_err(|e| format!("rename adjusted wav: {e}"))?;
+desktop/src/sound_align.rs:24:#[serde(rename_all = "camelCase")]
+
+exec
+/bin/zsh -lc 'ls -l evidence/wedding-w66/C*.png evidence/wedding-w66/output/wedding_w5_final.mp4 2>&1' in ~/montacut-publish
+ succeeded in 0ms:
+-rw-r--r--  1 gudossi  staff   210036 Dec 25 20:31 evidence/wedding-w66/C01-collection-skeleton.png
+-rw-r--r--  1 gudossi  staff   217014 Dec 25 20:31 evidence/wedding-w66/C02-generation-handoff.png
+-rw-r--r--  1 gudossi  staff   227061 Dec 25 20:31 evidence/wedding-w66/C03-review-states.png
+-rw-r--r--  1 gudossi  staff   230521 Dec 25 20:31 evidence/wedding-w66/C04-revision-loop.png
+-rw-r--r--  1 gudossi  staff   203621 Dec 25 20:31 evidence/wedding-w66/C05-timeline-handoff.png
+-rw-r--r--  1 gudossi  staff   266653 Dec 25 20:31 evidence/wedding-w66/C05b-align-modal.png
+-rw-r--r--  1 gudossi  staff   241714 Dec 25 20:31 evidence/wedding-w66/C05c-after-align.png
+-rw-r--r--  1 gudossi  staff   162301 Dec 25 20:31 evidence/wedding-w66/C06-color-mix70.png
+-rw-r--r--  1 gudossi  staff   168736 Dec 25 20:31 evidence/wedding-w66/C07-bw-mix100.png
+-rw-r--r--  1 gudossi  staff   175917 Dec 25 20:31 evidence/wedding-w66/C08-safe-zone-subtitles.png
+-rw-r--r--  1 gudossi  staff   222592 Dec 25 20:31 evidence/wedding-w66/C09-finalized-resumed.png
+-rw-r--r--  1 gudossi  staff   280569 Dec 25 20:33 evidence/wedding-w66/C10-export-result.png
+-rw-r--r--  1 gudossi  staff  6201965 Dec 25 20:33 evidence/wedding-w66/output/wedding_w5_final.mp4
+
+hook: PostToolUse Completed
+hook: PostToolUse
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+codex
+**W66 독립 검수: 보완 필요.** [브리프](~/montacut-publish/evidence/wedding-w66/REVIEW-BRIEF.md), [검증 결과](~/montacut-publish/evidence/wedding-w66/verify.json), [Neon 대리 판정](~/montacut-publish/evidence/wedding-w66/neon-judgment.json), [Finder 실행 기록](~/montacut-publish/evidence/wedding-w66/finder-launch.txt)과 Rust diff를 읽기 전용으로 대조했다.
+
+| 질문 | 판정 | 지적 |
+|---|---|---|
+| 1. 전체 흐름 | **조건부** | 23/23 PASS와 단계별 기록은 합성 샘플의 앱 흐름을 뒷받침한다. 생성은 *모의 인계*다. 저장된 자막 10개와 달리 출력 QA에는 **“프로젝트 자막 없음”**이 표시되어 최종 MP4의 자막 반영은 입증되지 않는다. |
+| 2. 저장·재개 | **PASS** | `.tmp` 0건, JSON 파싱, 재시작 전후 해시와 웨딩 상태 일치가 확인된다. 전원 장애 시 내구성까지 검증한 결과는 아니다. |
+| 3. 사운드 싱크 | **조건부** | 정렬 0프레임과 5개 측정창의 지연 0샘플은 타당하다. **0.0ms는 해당 창·탐색 범위에서의 측정값**이며 전 구간의 절대 보증은 아니다. |
+| 4. Finder 수정 | **조건부** | 저장소 안의 번들은 무인자 Finder 실행에 성공했다. 수정 조건이 `--project`·`--store-dir`만 제외하므로, 다른 CLI 명령의 상대 경로도 작업 디렉터리 변경 영향을 받을 수 있다. |
+| 5. 범위·승인 분리 | **조건부** | A1b·A2~A4 미적용, Neon 대리 판정과 사장님 승인 PENDING은 명확히 분리됐다. A1a의 기존 18/18 근거는 지정 자료만으로 독립 확인할 수 없다. |
+| 6. 중요 지적·게이트 | **보완 필요** | **미해결 중요 1건, 치명 0건.** 자막 10개가 최종 출력에 반영됐는지 확인하거나, 출력 대상이 아님을 명시해야 한다. 현재 증거로는 **최종 게이트 통과 불가**다. |
+
+Finder의 CLI 경로 영향은 추가 확인이 필요한 보통 지적이다. 실 Neon 최종 판정과 사장님 직접 완주·시각 승인은 별도 PENDING으로 유지해야 한다.
+hook: Stop
+hook: Stop Completed
+tokens used
+29,634
+**W66 독립 검수: 보완 필요.** [브리프](~/montacut-publish/evidence/wedding-w66/REVIEW-BRIEF.md), [검증 결과](~/montacut-publish/evidence/wedding-w66/verify.json), [Neon 대리 판정](~/montacut-publish/evidence/wedding-w66/neon-judgment.json), [Finder 실행 기록](~/montacut-publish/evidence/wedding-w66/finder-launch.txt)과 Rust diff를 읽기 전용으로 대조했다.
+
+| 질문 | 판정 | 지적 |
+|---|---|---|
+| 1. 전체 흐름 | **조건부** | 23/23 PASS와 단계별 기록은 합성 샘플의 앱 흐름을 뒷받침한다. 생성은 *모의 인계*다. 저장된 자막 10개와 달리 출력 QA에는 **“프로젝트 자막 없음”**이 표시되어 최종 MP4의 자막 반영은 입증되지 않는다. |
+| 2. 저장·재개 | **PASS** | `.tmp` 0건, JSON 파싱, 재시작 전후 해시와 웨딩 상태 일치가 확인된다. 전원 장애 시 내구성까지 검증한 결과는 아니다. |
+| 3. 사운드 싱크 | **조건부** | 정렬 0프레임과 5개 측정창의 지연 0샘플은 타당하다. **0.0ms는 해당 창·탐색 범위에서의 측정값**이며 전 구간의 절대 보증은 아니다. |
+| 4. Finder 수정 | **조건부** | 저장소 안의 번들은 무인자 Finder 실행에 성공했다. 수정 조건이 `--project`·`--store-dir`만 제외하므로, 다른 CLI 명령의 상대 경로도 작업 디렉터리 변경 영향을 받을 수 있다. |
+| 5. 범위·승인 분리 | **조건부** | A1b·A2~A4 미적용, Neon 대리 판정과 사장님 승인 PENDING은 명확히 분리됐다. A1a의 기존 18/18 근거는 지정 자료만으로 독립 확인할 수 없다. |
+| 6. 중요 지적·게이트 | **보완 필요** | **미해결 중요 1건, 치명 0건.** 자막 10개가 최종 출력에 반영됐는지 확인하거나, 출력 대상이 아님을 명시해야 한다. 현재 증거로는 **최종 게이트 통과 불가**다. |
+
+Finder의 CLI 경로 영향은 추가 확인이 필요한 보통 지적이다. 실 Neon 최종 판정과 사장님 직접 완주·시각 승인은 별도 PENDING으로 유지해야 한다.
+sol_exit=0

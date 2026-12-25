@@ -1,0 +1,1310 @@
+{
+  "generatedAt": "2026-12-25T11:30:54.015Z",
+  "unit": "wedding-w66",
+  "scope": "current-main synthetic wedding sample real-app full flow: import -> playback -> collection -> generation handoff -> review/selection -> timeline handoff -> edit/grading -> sound align -> finalize/deliver -> save atomicity -> restart/resume -> 141s MP4 export/decode/external playback -> output sync ms",
+  "syntheticOnly": true,
+  "customerDataUsed": false,
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "build": {
+    "gitCommit": "3531765a4bc21969ed46c67ffe6551cd4ffbbb72",
+    "bundle": "~/montacut-publish/dist/mac/Montacut.app",
+    "binary": "~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "binarySha256": "d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e",
+    "distIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "bundleSha256": "d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e",
+    "bundleIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "remoteMain": "3531765a4bc21969ed46c67ffe6551cd4ffbbb72",
+    "sourceBinding": "bundle binary/index built from 14631a0 runtime; 14631a0..3531765 changes only scripts/gate-selfcheck*.mjs (runtime unchanged)"
+  },
+  "checks": [
+    {
+      "id": "ui-file-import-adds-asset",
+      "ok": true,
+      "detail": {
+        "importFileCount": 0,
+        "beforeAssets": 28,
+        "afterAssets": 29,
+        "added": [
+          "ast_drop_wedding_drop"
+        ],
+        "importCard": {
+          "id": "ast_drop_wedding_drop",
+          "text": "0:07\n▶\nwedding_drop.mp4\n99%"
+        },
+        "revBefore": 0,
+        "revAfter": 1
+      }
+    },
+    {
+      "id": "playback-works",
+      "ok": true,
+      "detail": {
+        "running": true,
+        "backend": "coreaudio_hardware",
+        "pcm_rms": 0.042198457,
+        "pcm_peak": 1.1689453,
+        "output_rms": 0.15493126
+      }
+    },
+    {
+      "id": "collection-26slots-24media-2cards-fallback6",
+      "ok": true,
+      "detail": {
+        "slots": 26,
+        "assigned": 24,
+        "cards": 2,
+        "fallback": 6
+      }
+    },
+    {
+      "id": "beats-three-colors-types",
+      "ok": true,
+      "detail": {
+        "downbeat": 56,
+        "subtitle": 48,
+        "structural": 5
+      }
+    },
+    {
+      "id": "workflow-seeded-26-unborn",
+      "ok": true,
+      "detail": 26
+    },
+    {
+      "id": "mock-generation-handoff-queue",
+      "ok": true,
+      "detail": {
+        "genCounts": {
+          "review_pending": 25,
+          "generating": 1
+        },
+        "queue": [
+          {
+            "defectChips": [],
+            "id": "q_S05_v1",
+            "kind": "initial",
+            "memo": "",
+            "slotId": "S05",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "revision-loop-request-reinjected",
+      "ok": true,
+      "detail": {
+        "s03rev": {
+          "approvedBy": null,
+          "beatIndex": 2,
+          "cutId": "S03",
+          "defectChips": [
+            "face_off"
+          ],
+          "durationFrames": 126,
+          "fallbackSelected": false,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "media/wedding_photo_02.jpg",
+          "lastRevision": {
+            "defectChips": [
+              "face_off"
+            ],
+            "memo": "표정 완화 · 얼굴 중앙 유지"
+          },
+          "memo": "표정 완화 · 얼굴 중앙 유지",
+          "revisionCount": 1,
+          "slotId": "S03",
+          "state": "regenerating",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "오프닝 S03",
+          "version": 1,
+          "versions": [
+            {
+              "defectChips": [],
+              "file": "media/wedding_photo_02.jpg",
+              "kind": "initial",
+              "memo": "",
+              "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+              "version": 1
+            }
+          ]
+        },
+        "qRev": {
+          "defectChips": [
+            "face_off"
+          ],
+          "id": "q_S03_v2_r1",
+          "kind": "revision",
+          "memo": "표정 완화 · 얼굴 중앙 유지",
+          "slotId": "S03",
+          "version": 2
+        }
+      }
+    },
+    {
+      "id": "review-approved-regenerating-fallback-coexist",
+      "ok": true,
+      "detail": {
+        "S02": "approved",
+        "S03": "regenerating",
+        "S04": "fallback",
+        "S05": "generating"
+      }
+    },
+    {
+      "id": "revision-loop-new-version-same-slot",
+      "ok": true,
+      "detail": {
+        "version": 2,
+        "versions": [
+          {
+            "defectChips": [],
+            "file": "media/wedding_photo_02.jpg",
+            "kind": "initial",
+            "memo": "",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 1
+          },
+          {
+            "defectChips": [
+              "face_off"
+            ],
+            "file": "media/wedding_photo_02.jpg",
+            "kind": "revision",
+            "memo": "표정 완화 · 얼굴 중앙 유지",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "timeline-handoff-all-26-placed",
+      "ok": true,
+      "detail": {
+        "slots": 26,
+        "placed": 26,
+        "handoffApproved": 26,
+        "hatch": 0
+      }
+    },
+    {
+      "id": "wedding-gate-26-of-26-handoff-view",
+      "ok": true,
+      "detail": "통과 26/26 · 마감 대기 · 납품 대기"
+    },
+    {
+      "id": "sound-align-within-one-frame",
+      "ok": true,
+      "detail": {
+        "assignment": {
+          "clipId": "clp_align_probe",
+          "startSec": 2,
+          "endSec": 5,
+          "startFrame": 48,
+          "endFrame": 120,
+          "score": 0.946868,
+          "trackIndex": 0,
+          "isMainTrack": true
+        },
+        "unplaced": [],
+        "probeBefore": {
+          "start": 60,
+          "end": 132
+        },
+        "probeAfter": {
+          "start": 48,
+          "end": 120
+        },
+        "alignErrorFrames": 0
+      }
+    },
+    {
+      "id": "c06-color-mix70-before-after",
+      "ok": true,
+      "detail": {
+        "mode": "color",
+        "mix": "0.7",
+        "match": "true",
+        "after": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)"
+      }
+    },
+    {
+      "id": "grade-applied-fixed-order-top",
+      "ok": true,
+      "detail": [
+        {
+          "id": "wedding-look-lut",
+          "params": {
+            "cubeSize": 33,
+            "file": "luts/montacut_m1_editorial_classic_33.cube",
+            "magnetTicks": [
+              "0.7",
+              1
+            ],
+            "mix": "0.7",
+            "mode": "color"
+          }
+        },
+        {
+          "id": "wedding-skin-guard",
+          "params": {
+            "level": "standard",
+            "strength": "0.35"
+          }
+        },
+        {
+          "id": "wedding-film-grain",
+          "params": {
+            "baked": false,
+            "preset": "off",
+            "strength": 0
+          }
+        },
+        {
+          "id": "wedding-film-vignette",
+          "params": {
+            "angle": 0,
+            "baked": false,
+            "preset": "off",
+            "strength": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c07-bw-mix100-texture-separate",
+      "ok": true,
+      "detail": {
+        "mode": "bw",
+        "mix": "1",
+        "match": "true",
+        "after": "grayscale(1.000) brightness(1.010) contrast(1.060) saturate(0.000) sepia(0.013)",
+        "skin": "strong",
+        "baked": "false",
+        "separate": "true",
+        "output": "hue=s=0 → eq=brightness=0.010:contrast=1.060:saturation=0.000 → colortemperature=temperature=6435 → noise=alls=11:allf=t → vignette=angle=0.336"
+      }
+    },
+    {
+      "id": "c08-safe-zone-subtitle-counter-amber",
+      "ok": true,
+      "detail": {
+        "count": "10",
+        "state": "warn",
+        "amber": "true",
+        "label": "앰버 경고 · 자막 10회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고",
+        "safeVisible": "true",
+        "safeWidth": "1344",
+        "safeHeight": "756",
+        "safePercent": "15",
+        "barBlocked": "true",
+        "pinned": "Noto Serif KR|Cormorant"
+      }
+    },
+    {
+      "id": "finalize-deliver-human-gates",
+      "ok": true,
+      "detail": {
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "manifest": "fcp.handoff.json",
+        "approved": 26
+      }
+    },
+    {
+      "id": "save-sidecars-persisted",
+      "ok": true,
+      "detail": {
+        "saveResp": {
+          "ok": true,
+          "generation": 4,
+          "snapshot_path": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+          "dirty": false
+        },
+        "weddingSidecars": [
+          "~/montacut-publish/evidence/wedding-w66/run/main/store/wedding_state.json"
+        ],
+        "workflowSidecars": [
+          "~/montacut-publish/evidence/wedding-w66/run/main/store/workflow_state.json"
+        ]
+      }
+    },
+    {
+      "id": "save-atomic-no-tmp-valid-json",
+      "ok": true,
+      "detail": {
+        "storeFiles": [
+          "CURRENT",
+          "generations/gen-000001/snapshot.json",
+          "generations/gen-000002/snapshot.json",
+          "generations/gen-000003/snapshot.json",
+          "generations/gen-000004/snapshot.json",
+          "op_log.jsonl",
+          "wedding_state.json",
+          "workflow_state.json",
+          "writer.lock"
+        ],
+        "tmpLeft": [],
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "snapshotPath": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+        "snapshotClips": 28,
+        "saveImpl": "tmp+sync_all+rename"
+      }
+    },
+    {
+      "id": "restart-resume-project-edit-state",
+      "ok": true,
+      "detail": {
+        "beforeHash": "sha256:e8be3a949bf22bdd031749370ad2879d4eab184f9354cda2ce726904301292a2",
+        "afterHash": "sha256:e8be3a949bf22bdd031749370ad2879d4eab184f9354cda2ce726904301292a2",
+        "clips": 28,
+        "assets": 29,
+        "alignStart": 48,
+        "s01Effects": 0
+      }
+    },
+    {
+      "id": "restart-resume-wedding-and-workflow",
+      "ok": true,
+      "detail": {
+        "projectId": "wedding-synthetic-w2",
+        "mode": "bw",
+        "subs": 10,
+        "markers": 109,
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "approved": 26,
+        "s03Version": 2,
+        "s04State": "fallback"
+      }
+    },
+    {
+      "id": "final-mp4-export-external-playback",
+      "ok": true,
+      "detail": {
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.000000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "141.000000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "141.000000"
+        },
+        "defaults": {
+          "summary": "MP4 · 1920×1080 · 24fps · 16Mbps 예상 약 120.0MB/분",
+          "aspect": "16:9",
+          "base": "1920",
+          "fps": "24",
+          "aspectOptions": [
+            "16:9",
+            "9:16",
+            "1:1",
+            "4:5",
+            "21:9",
+            "2.39:1"
+          ]
+        },
+        "exportWallMs": 112355,
+        "frames": [
+          {
+            "t": 1,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 5,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              107,
+              75,
+              23
+            ]
+          },
+          {
+            "t": 70,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              40,
+              51,
+              115
+            ]
+          },
+          {
+            "t": 136,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              27,
+              100,
+              51
+            ]
+          },
+          {
+            "t": 140,
+            "ok": true,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "audioPcm": {
+          "samples": 32000,
+          "rms": 0.1295,
+          "peak": 0.7189
+        },
+        "decode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true,
+        "sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+        "size": 6201965
+      }
+    },
+    {
+      "id": "final-mp4-output-sync",
+      "ok": true,
+      "detail": {
+        "sampleRate": 8000,
+        "refSamples": 1128000,
+        "outSamples": 1128000,
+        "windows": [
+          {
+            "tSec": 2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99971
+          },
+          {
+            "tSec": 5,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99979
+          },
+          {
+            "tSec": 8,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99976
+          },
+          {
+            "tSec": 70,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          },
+          {
+            "tSec": 130,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          }
+        ],
+        "maxAbsLagMs": 0,
+        "maxLagFrames": 0,
+        "note": "2/5/8s windows in unique fixture-master region searched ±400 samples (±50ms); 70/130s pure 220Hz windows searched ±18 samples (±2.25ms, half-period non-ambiguous)"
+      }
+    }
+  ],
+  "steps": {
+    "import": {
+      "via": "ui-file-input",
+      "path": "~/montacut-publish/evidence/wedding-w66/run/main/import-src/wedding_drop.mp4",
+      "addedAssetIds": [
+        "ast_drop_wedding_drop"
+      ],
+      "beforeRev": 0,
+      "afterRev": 1,
+      "card": {
+        "id": "ast_drop_wedding_drop",
+        "text": "0:07\n▶\nwedding_drop.mp4\n99%"
+      }
+    },
+    "playback": {
+      "running": true,
+      "backend": "coreaudio_hardware",
+      "pcm_rms": 0.042198457,
+      "pcm_peak": 1.1689453,
+      "output_rms": 0.15493126
+    },
+    "collection": {
+      "manifest": "evidence/wedding-w66/wedding-sample-manifest.json",
+      "projectAssets": 28,
+      "projectClips": 28,
+      "slotCount": 26,
+      "assigned": 24,
+      "cards": 2,
+      "fallbackPool": 6,
+      "markerCounts": {
+        "downbeat": 56,
+        "subtitle": 48,
+        "structural": 5
+      },
+      "markerTotal": 109
+    },
+    "generationHandoff": {
+      "counts": {
+        "review_pending": 25,
+        "generating": 1
+      },
+      "queue": [
+        {
+          "defectChips": [],
+          "id": "q_S05_v1",
+          "kind": "initial",
+          "memo": "",
+          "slotId": "S05",
+          "version": 1
+        }
+      ]
+    },
+    "review": {
+      "approved": "approved",
+      "regenerating": "regenerating",
+      "fallback": "fallback",
+      "s03Version": 2,
+      "s03Versions": [
+        {
+          "version": 1,
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        },
+        {
+          "version": 2,
+          "kind": "revision",
+          "defectChips": [
+            "face_off"
+          ],
+          "memo": "표정 완화 · 얼굴 중앙 유지"
+        }
+      ],
+      "s04Final": {
+        "approvedBy": "human",
+        "beatIndex": 3,
+        "cutId": "S04",
+        "defectChips": [
+          "framing_margin"
+        ],
+        "durationFrames": 138,
+        "fallbackSelected": true,
+        "fallbackStill": "stills/fallback_04.jpg",
+        "file": "stills/fallback_04.jpg",
+        "lastRevision": {
+          "defectChips": [
+            "framing_margin"
+          ],
+          "memo": "구도 재생성 3"
+        },
+        "memo": "구도 재생성 3",
+        "revisionCount": 3,
+        "slotId": "S04",
+        "state": "fallback",
+        "thumbnail": "stills/fallback_04.jpg",
+        "title": "오프닝 S04",
+        "version": 4,
+        "versions": [
+          {
+            "defectChips": [],
+            "file": "media/wedding_photo_03.jpg",
+            "kind": "initial",
+            "memo": "",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 1
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v2.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 1",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 2
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v3.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 2",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 3
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v4.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 3",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 4
+          }
+        ]
+      },
+      "counts": {
+        "total": 26,
+        "byState": {
+          "unborn": 0,
+          "generating": 0,
+          "review_pending": 0,
+          "approved": 25,
+          "regenerating": 0,
+          "fallback": 1
+        },
+        "approved": 26,
+        "pendingReview": 0,
+        "queued": 0,
+        "hatch": 0
+      },
+      "timelineSlotsPlaced": 26,
+      "handoffSchema": "fcp.handoff.json",
+      "handoffApprovedSlotIds": 26
+    },
+    "soundAlign": {
+      "planAssignment": {
+        "clipId": "clp_align_probe",
+        "startSec": 2,
+        "endSec": 5,
+        "startFrame": 48,
+        "endFrame": 120,
+        "score": 0.946868,
+        "trackIndex": 0,
+        "isMainTrack": true
+      },
+      "unplaced": [],
+      "probeBefore": {
+        "start": 60,
+        "end": 132
+      },
+      "probeAfter": {
+        "start": 48,
+        "end": 120
+      },
+      "expectedStartFrame": 48,
+      "alignErrorFrames": 0
+    },
+    "w3": {
+      "purePlan": {
+        "signature": "93edad15a7d176d1",
+        "match": true,
+        "previewCssFilter": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)",
+        "outputFilters": [
+          "eq=brightness=0.007:contrast=1.056:saturation=0.958",
+          "lut3d=file=luts/montacut_m1_editorial_classic_33.cube",
+          "colortemperature=temperature=6413"
+        ]
+      },
+      "colorCompare": {
+        "mode": "color",
+        "mix": "0.7",
+        "match": "true",
+        "after": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)"
+      },
+      "bwUi": {
+        "mode": "bw",
+        "mix": "1",
+        "match": "true",
+        "after": "grayscale(1.000) brightness(1.010) contrast(1.060) saturate(0.000) sepia(0.013)",
+        "skin": "strong",
+        "baked": "false",
+        "separate": "true",
+        "output": "hue=s=0 → eq=brightness=0.010:contrast=1.060:saturation=0.000 → colortemperature=temperature=6435 → noise=alls=11:allf=t → vignette=angle=0.336"
+      },
+      "typoUi": {
+        "count": "10",
+        "state": "warn",
+        "amber": "true",
+        "label": "앰버 경고 · 자막 10회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고",
+        "safeVisible": "true",
+        "safeWidth": "1344",
+        "safeHeight": "756",
+        "safePercent": "15",
+        "barBlocked": "true",
+        "pinned": "Noto Serif KR|Cormorant"
+      },
+      "appliedClip": "clp_align_probe",
+      "appliedStackTop": [
+        "wedding-look-lut",
+        "wedding-skin-guard",
+        "wedding-film-grain",
+        "wedding-film-vignette"
+      ]
+    },
+    "saveAtomicity": {
+      "storeFiles": [
+        "CURRENT",
+        "generations/gen-000001/snapshot.json",
+        "generations/gen-000002/snapshot.json",
+        "generations/gen-000003/snapshot.json",
+        "generations/gen-000004/snapshot.json",
+        "op_log.jsonl",
+        "wedding_state.json",
+        "workflow_state.json",
+        "writer.lock"
+      ],
+      "tmpLeft": 0,
+      "jsonChecks": {
+        "generations/gen-000001/snapshot.json": true,
+        "generations/gen-000002/snapshot.json": true,
+        "generations/gen-000003/snapshot.json": true,
+        "generations/gen-000004/snapshot.json": true,
+        "wedding_state.json": true,
+        "workflow_state.json": true
+      },
+      "snapshotClips": 28,
+      "ok": true
+    },
+    "saveResume": {
+      "saveResp": {
+        "ok": true,
+        "snapshot_path": "~/montacut-publish/evidence/wedding-w66/run/main/store/generations/gen-000004/snapshot.json",
+        "generation": 4,
+        "dirty": false
+      },
+      "persistedFiles": [
+        "project_snapshot.json",
+        "wedding_state.json",
+        "workflow_state.json"
+      ],
+      "before": {
+        "projectId": "wedding-synthetic-w2",
+        "subtitleCount": 10,
+        "approved": 26
+      },
+      "after": {
+        "projectId": "wedding-synthetic-w2",
+        "subtitleCount": 10,
+        "approved": 26,
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": true,
+        "s03Version": 2,
+        "s04State": "fallback"
+      },
+      "resumedWeddingOk": true,
+      "resumedWorkflowOk": true,
+      "projectEditResumeOk": true
+    },
+    "finalExport": {
+      "path": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+      "exists": true,
+      "exportWallMs": 112355,
+      "exportUi": {
+        "state": "success",
+        "outputPath": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+        "checkRows": [
+          "cut_boundary:pass",
+          "subtitle:pass",
+          "guide_leak:pass",
+          "audio_pcm:pass",
+          "listening:human"
+        ],
+        "resultText": "출력 완료 LOCAL RENDER VERIFIED mode=sw-bitexact elapsed=112172ms 출력 파일 ~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4 MP4 · 1920×1080 · 24fps · 1Mbps · sw_bitexact_a.mp4 재생 폴더 열기 경로 복사 설정 변경 프레임 3384 오디오 샘플 6768000 PCM 최대차 0 A/B 일치 true 리플레이 일치 true 컷 경계 true (max=0f, cuts=27) 출력 자동 검사 요약 PASS 컷 경계 (프리뷰↔출력) 경계 27개 · 최대 오프셋 0f PASS 자막 프로젝트 자막 없음 PASS 가이드 누출 Pre-Render Gate 통과 후 출력 (가이드 트랙 제외) · 금지 톤 검사는 쇼츠 출력에서만 실행 PASS 오디오 PCM (마스터 대조) 최대 절대 차 0 · "
+      },
+      "defaults": {
+        "summary": "MP4 · 1920×1080 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "16:9",
+        "base": "1920",
+        "fps": "24",
+        "aspectOptions": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:5",
+          "21:9",
+          "2.39:1"
+        ]
+      },
+      "size": 6201965,
+      "sha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+      "ffprobe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+            "profile": "High",
+            "codec_type": "video",
+            "codec_tag_string": "avc1",
+            "codec_tag": "0x31637661",
+            "width": 1920,
+            "height": 1080,
+            "coded_width": 1920,
+            "coded_height": 1080,
+            "has_b_frames": 2,
+            "sample_aspect_ratio": "1:1",
+            "display_aspect_ratio": "16:9",
+            "pix_fmt": "yuv420p",
+            "level": 41,
+            "color_range": "tv",
+            "color_space": "bt709",
+            "color_transfer": "bt709",
+            "color_primaries": "bt709",
+            "chroma_location": "left",
+            "field_order": "progressive",
+            "refs": 1,
+            "is_avc": "true",
+            "nal_length_size": "4",
+            "id": "0x1",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 1732608,
+            "duration": "141.000000",
+            "bit_rate": "153685",
+            "bits_per_raw_sample": "8",
+            "nb_frames": "3384",
+            "extradata_size": 50,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "VideoHandler",
+              "vendor_id": "[0][0][0][0]",
+              "encoder": "Lavc libx264"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_long_name": "AAC (Advanced Audio Coding)",
+            "profile": "LC",
+            "codec_type": "audio",
+            "codec_tag_string": "mp4a",
+            "codec_tag": "0x6134706d",
+            "sample_fmt": "fltp",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "bits_per_sample": 0,
+            "initial_padding": 0,
+            "id": "0x2",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 6768000,
+            "duration": "141.000000",
+            "bit_rate": "192541",
+            "nb_frames": "6611",
+            "extradata_size": 5,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "SoundHandler",
+              "vendor_id": "[0][0][0][0]"
+            }
+          }
+        ],
+        "format": {
+          "filename": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+          "nb_streams": 2,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "141.000000",
+          "size": "6201965",
+          "bit_rate": "351884",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "isom",
+            "minor_version": "512",
+            "compatible_brands": "isomiso2avc1mp41"
+          }
+        }
+      },
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 1920,
+        "height": 1080,
+        "fps": "24/1",
+        "nb_frames": "3384",
+        "duration": "141.000000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "141.000000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "141.000000"
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "ffplayAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "ffplayVideoAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "frames": [
+        {
+          "t": 1,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-1s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            0,
+            0,
+            0
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-1s.png"
+        },
+        {
+          "t": 5,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-5s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            107,
+            75,
+            23
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-5s.png"
+        },
+        {
+          "t": 70,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-70s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            40,
+            51,
+            115
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-70s.png"
+        },
+        {
+          "t": 136,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-136s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            27,
+            100,
+            51
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-136s.png"
+        },
+        {
+          "t": 140,
+          "ok": true,
+          "file": "~/montacut-publish/evidence/wedding-w66/run/frames/wedding-w5-frame-140s.png",
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            0,
+            0,
+            0
+          ],
+          "evidenceCopy": "evidence/wedding-w66/output/wedding-w5-frame-140s.png"
+        }
+      ],
+      "audioPcm": {
+        "samples": 32000,
+        "rms": 0.1295,
+        "peak": 0.7189
+      },
+      "outputSync": {
+        "sampleRate": 8000,
+        "refSamples": 1128000,
+        "outSamples": 1128000,
+        "windows": [
+          {
+            "tSec": 2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99971
+          },
+          {
+            "tSec": 5,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99979
+          },
+          {
+            "tSec": 8,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99976
+          },
+          {
+            "tSec": 70,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          },
+          {
+            "tSec": 130,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 0.99997
+          }
+        ],
+        "maxAbsLagMs": 0,
+        "maxLagFrames": 0,
+        "note": "2/5/8s windows in unique fixture-master region searched ±400 samples (±50ms); 70/130s pure 220Hz windows searched ±18 samples (±2.25ms, half-period non-ambiguous)"
+      },
+      "evidenceCopy": "evidence/wedding-w66/output/wedding_w5_final.mp4",
+      "evidenceCopySha256": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c"
+    }
+  },
+  "screenshots": [
+    {
+      "id": "C01",
+      "file": "C01-collection-skeleton.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "합성 웨딩 샘플 수집/구성: 26슬롯·24미디어·2카드·폴백6·141s·3색 비트 마커"
+    },
+    {
+      "id": "C02",
+      "file": "C02-generation-handoff.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "생성 모의 인계: 26컷 생성 요청/완료 후 25 review_pending + 1 generating + queue"
+    },
+    {
+      "id": "C04",
+      "file": "C04-revision-loop.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "수정 루프: S03 결함 칩(얼굴 이탈)+메모 → regenerating, 같은 슬롯 새 버전 대기"
+    },
+    {
+      "id": "C03",
+      "file": "C03-review-states.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "검수 상태 공존: 통과(approved)·재생성(regenerating)·폴백(fallback)·생성중(generating)"
+    },
+    {
+      "id": "C05",
+      "file": "C05-timeline-handoff.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "타임라인 인계: 26슬롯 통과/폴백 26/26, 타임라인 슬롯 26 배치, handoff 준비"
+    },
+    {
+      "id": "C06",
+      "file": "C06-color-mix70.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "그레이딩 컬러 컷 Mix 70% 전후 비교 + 미리보기=출력 서명 일치"
+    },
+    {
+      "id": "C07",
+      "file": "C07-bw-mix100.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "그레이딩 흑백 컷 Mix 100% + 피부톤 가드 강함 + 분리형 필름 질감(그레인/비네트)"
+    },
+    {
+      "id": "C08",
+      "file": "C08-safe-zone-subtitles.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "타이포 가드레일: 자막 편집 시 15% 세이프존(1344x756) 자동 점등 + 10회 앰버 경고 + 검정 자막바 차단"
+    },
+    {
+      "id": "C09",
+      "file": "C09-finalized-resumed.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "마감/납품 + 저장 후 서버 재시작·재개: 26컷 통과/폴백·수정 버전·마감 확정·납품 완료 유지"
+    },
+    {
+      "id": "C10",
+      "file": "C10-export-result.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "마감 타임라인 MP4 출력 결과: 1920x1080 24fps 141s H.264/AAC, 출력 경로/QA 체크 표시"
+    }
+  ],
+  "summary": {
+    "passed": 23,
+    "total": 23,
+    "allPass": true,
+    "failedChecks": [],
+    "finalMp4": "~/montacut-publish/evidence/wedding-w66/run/main/out/renders/final/sw_bitexact_a.mp4",
+    "finalMp4Sha": "6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c",
+    "finalMp4Size": 6201965,
+    "finalMp4Summary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 1920,
+      "height": 1080,
+      "fps": "24/1",
+      "nb_frames": "3384",
+      "duration": "141.000000",
+      "video_codec": "h264",
+      "video_start": "0.000000",
+      "video_duration": "141.000000",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_start": "0.000000",
+      "audio_duration": "141.000000"
+    },
+    "exportWallMs": 112355,
+    "syncMaxErrorMs": 0,
+    "syncMaxLagFrames": 0,
+    "alignErrorFrames": 0,
+    "syntheticOnly": true,
+    "customerDataUsed": false
+  },
+  "pageErrors": []
+}

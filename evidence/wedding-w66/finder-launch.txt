@@ -1,0 +1,19 @@
+# Finder launch evidence 2026-12-25T20:33:58+09:00
+app=~/montacut-publish/dist/mac/Montacut.app
+binary_sha256=d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e
+index_sha256=fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37
+before_count=0
+--- osascript Finder open (no args, cwd from LaunchServices)
+osascript_exit=0
+after_count=1
+--- new process
+47006       00:05 ~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop
+--- lsappinfo
+    bundle path="~/montacut-publish/dist/mac/Montacut.app"
+    executable path="~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop"
+    pid = 47006 type="Foreground" flavor=3 Version="1" fileType="APPL" creator="????" Arch=ARM64 
+    coalition: 455111  { 47006 47007 47008 47009 47011 }
+    launch time =  4 seconds ago, 2026/12/25 20:33:58 ( 4.22303 seconds ago )
+--- quit via pkill
+pkill_exit=0
+after_quit_count=0

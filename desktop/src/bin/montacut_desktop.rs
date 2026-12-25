@@ -8,7 +8,7 @@ use montacut_desktop_lib::server::{
 };
 use std::env;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -77,6 +77,25 @@ fn flush_project_on_shutdown(state: &ServerState) {
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
+    // Finder/LaunchServices starts GUI launches with cwd `/`; when no explicit
+    // project/store path is given, resolve relative fixture/dist/cache defaults
+    // from the nearest ancestor that contains the repository fallback fixture.
+    if !args
+        .iter()
+        .any(|a| a == "--project" || a == "--store-dir")
+    {
+        let fixture_rel = Path::new("fixtures/synthetic/exchange/mv_v0.project.json");
+        if !fixture_rel.exists()
+            && let Ok(exe) = env::current_exe()
+        {
+            for anc in exe.ancestors().skip(1) {
+                if anc.join(fixture_rel).is_file() {
+                    let _ = env::set_current_dir(anc);
+                    break;
+                }
+            }
+        }
+    }
     // Separate-process reopen verification (`MV-X4-PROD`) or headless U08 CLI mode before GUI init.
     if args.first().map(String::as_str) == Some("--verify-reopen-store") {
         let store_dir = PathBuf::from(args.get(1).expect("--verify-reopen-store <store_dir>"));

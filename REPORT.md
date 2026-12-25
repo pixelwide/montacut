@@ -5609,3 +5609,12 @@
 
 - 분리 검수: 신규 순수 모듈·UI 배선 테스트(`tests/monta-media-tabs-text.test.mjs`), IR 스타일 직렬화 테스트(`src/lib/ir/textClipStyle.test.ts`), Rust 스타일 렌더 단위 테스트(`subtitle_png::tests::styled_text_clip_applies_font_color_and_position`), 레시피 정규화 테스트(`autoedit_host`), 실앱 API/프리뷰/MP4 증거를 분리해 확인했고 기존 테스트 수정 0건이다.
 - 최신 main(`c78dc53`, gate-selfcheck) 통합 후 `npm test` 재실행 **178/6,997 PASS · 0 fail** 확인 후 push했다.
+
+# 몬타컷 웨딩 실앱 완주 W66 (아스트라66차)
+
+- 상세 보고: `evidence/wedding-w66/REPORT.md`
+- 결과: 현재 main 런타임 + W4 반영 번들에서 합성 웨딩 샘플 실앱 완주 **23/23 PASS**, `pageErrors=0`, 141s MP4(SHA-256 `6c7c9b3b952536f926a08d398a53bf2c9159dffc34c548f246775243bc75471c`) ffmpeg decode/afplay/ffplay PASS, 저장 `.tmp` 0·JSON 파싱·재개 상태 일치, 사운드 정렬 0f·출력 싱크 최대 **0.0ms**(5창), Finder 무인자 실행 수정·성공.
+- 코드 수정: `desktop/src/bin/montacut_desktop.rs` Finder/LaunchServices cwd `/` fallback fixture 탐색 1건. release 번들 binary SHA-256 `d039f3511cc80bdd722f0c37164c4690bcb8984bc573e80851d32aec5005208e`.
+- A1(Aspect Profile): A1a(화면비 팝업) main 연결·기존 18/18 근거, W66은 16:9 고정 수행. A1b(canvas resize prep 순수 모듈) UI 미연결. A2~A4 0건.
+- 검수: Neon 대리 판정 PASS(proxy, 실 Neon 최종 PENDING). GPT Luna 조건부 PASS(중요 0), Sol 보완 필요(중요 1: 최종 MP4 웨딩 자막 번인 미포함, 900s 재출력 타임아웃으로 미충족 분리). 사장님 직접완주·시각 PENDING.
+- 수직완료 1/15: 기술 기준 조건부 인정 가능, 최종 인수 승격은 자막 번인·실 Neon·사장님 PENDING으로 보류.
