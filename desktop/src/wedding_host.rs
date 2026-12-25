@@ -494,7 +494,29 @@ fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, W
                     "$.report",
                 ));
             }
-            w4["report"] = raw.cloned().unwrap_or(Value::Null);
+            if let Some(report) = raw {
+                if let Some(measured) = report.get("ebur128") {
+                    let mut normalized = normalize_loudness_report(Some(measured));
+                    if normalized.is_object() {
+                        let prev = w4.get("loudness").cloned().unwrap_or(Value::Null);
+                        if let (Some(dst), Some(src)) =
+                            (normalized.as_object_mut(), prev.as_object())
+                        {
+                            for key in ["normalizedWav", "normalizedWavSha256"] {
+                                if dst.get(key).is_none()
+                                    && let Some(value) = src.get(key)
+                                {
+                                    dst.insert(key.to_string(), value.clone());
+                                }
+                            }
+                        }
+                        w4["loudness"] = normalized;
+                    }
+                }
+                w4["report"] = report.clone();
+            } else {
+                w4["report"] = Value::Null;
+            }
         }
         "clear_output_report" => {
             w4["report"] = Value::Null;

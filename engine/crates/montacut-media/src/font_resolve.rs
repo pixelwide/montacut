@@ -10,9 +10,10 @@
 
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub const ENV_SUBTITLE_FONT_PATH: &str = "MONTACUT_SUBTITLE_FONT_PATH";
+pub const ENV_FONT_DIR: &str = "MONTACUT_FONT_DIR";
 pub const DEFAULT_MACOS_SUBTITLE_FONT_PATH: &str = "/System/Library/Fonts/AppleSDGothicNeo.ttc";
 pub const DEFAULT_MACOS_SUBTITLE_FONT_ID: &str = "AppleSDGothicNeo";
 pub const FALLBACK_BITMAP_FONT_ID: &str = "montacut_fallback_5x7";
@@ -42,15 +43,155 @@ pub const FONT_FAMILY_FILES: &[(&str, &str)] = &[
 
 /// Resolves a selectable font family to a concrete font file and hash.
 pub fn resolve_font_family(family: &str, target_os: &str) -> Option<ResolvedFont> {
-    let (_, path) = FONT_FAMILY_FILES
-        .iter()
-        .find(|(name, _)| *name == family)?;
+    if is_wedding_serif(family) {
+        return wedding_font_candidates(family)
+            .into_iter()
+            .find_map(|path| {
+                path.is_file()
+                    .then(|| font_from_file(path.to_string_lossy().as_ref(), target_os))
+                    .flatten()
+                    .map(|mut f| {
+                        f.font_id = canonical_wedding_family(family).to_string();
+                        f
+                    })
+            });
+    }
+    let (_, path) = FONT_FAMILY_FILES.iter().find(|(name, _)| *name == family)?;
     if !Path::new(path).is_file() {
         return None;
     }
     let mut font = font_from_file(path, target_os)?;
     font.font_id = family.to_string();
     Some(font)
+}
+
+pub fn is_wedding_serif(family: &str) -> bool {
+    matches!(
+        family.trim().to_ascii_lowercase().as_str(),
+        "noto serif kr" | "cormorant garamond" | "cormorant"
+    )
+}
+
+fn canonical_wedding_family(family: &str) -> &'static str {
+    if family.trim().eq_ignore_ascii_case("noto serif kr") {
+        "Noto Serif KR"
+    } else {
+        "Cormorant Garamond"
+    }
+}
+
+fn family_patterns(family: &str) -> &'static [&'static str] {
+    if family.trim().eq_ignore_ascii_case("noto serif kr") {
+        &["notoserifkr", "noto serif kr"]
+    } else {
+        &["cormorantgaramond", "cormorant garamond", "cormorant"]
+    }
+}
+
+fn wedding_font_candidates(family: &str) -> Vec<PathBuf> {
+    wedding_font_candidates_in_dirs(family, &wedding_font_search_roots())
+}
+
+fn wedding_font_search_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(dir) = std::env::var_os(ENV_FONT_DIR) {
+        roots.push(PathBuf::from(dir));
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        roots.extend(exe.ancestors().map(|p| p.join("assets/fonts")));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.extend(cwd.ancestors().map(|p| p.join("assets/fonts")));
+    }
+    if let Some(home) = std::env::var_os("HOME") {
+        roots.push(PathBuf::from(home).join("Library/Fonts"));
+    }
+    roots.extend([
+        PathBuf::from("/Library/Fonts"),
+        PathBuf::from("/System/Library/Fonts/Supplemental"),
+    ]);
+    roots
+}
+
+fn wedding_font_candidates_in_dirs(family: &str, roots: &[PathBuf]) -> Vec<PathBuf> {
+    let patterns = family_patterns(family);
+    let mut found = Vec::new();
+    for root in roots {
+        if !root.is_dir() {
+            continue;
+        }
+        let Ok(entries) = std::fs::read_dir(root) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if path.is_file()
+                && [".ttf", ".otf", ".ttc"]
+                    .iter()
+                    .any(|ext| name.ends_with(ext))
+                && patterns.iter().any(|p| name.contains(p))
+            {
+                found.push(path);
+            }
+        }
+    }
+    found
+}
+
+pub fn resolve_wedding_font_family(family: &str, target_os: &str) -> Result<ResolvedFont, String> {
+    if !is_wedding_serif(family) {
+        return resolve_font_family(family, target_os)
+            .ok_or_else(|| format!("subtitle font not found: {family}"));
+    }
+    let roots = wedding_font_search_roots();
+    let candidates = wedding_font_candidates_in_dirs(family, &roots);
+    resolve_wedding_font_from_dirs(family, target_os, &candidates, &roots)
+}
+
+fn resolve_wedding_font_from_dirs(
+    family: &str,
+    target_os: &str,
+    candidates: &[PathBuf],
+    search_roots: &[PathBuf],
+) -> Result<ResolvedFont, String> {
+    candidates.iter().find_map(|path| {
+        path.is_file().then(|| font_from_file(path.to_string_lossy().as_ref(), target_os)).flatten().map(|mut f| {
+            f.font_id = canonical_wedding_family(family).to_string();
+            f
+        })
+    }).ok_or_else(|| {
+        let searched = search_roots.iter().map(|path| path.display().to_string()).collect::<Vec<_>>().join(", ");
+        format!("required wedding serif font '{family}' was not found; searched: {searched}. Install the OFL font files NotoSerifKR-Medium.ttf or CormorantGaramond-Medium.ttf, or set MONTACUT_FONT_DIR.")
+    })
+}
+
+#[cfg(test)]
+mod wedding_font_tests {
+    use super::*;
+
+    #[test]
+    fn missing_wedding_font_reports_family_and_install_locations() {
+        let family = "Cormorant Garamond";
+        let temp = std::env::temp_dir().join(format!("montacut-no-font-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        let candidates = wedding_font_candidates_in_dirs(family, std::slice::from_ref(&temp));
+        let message = resolve_wedding_font_from_dirs(
+            family,
+            "macos",
+            &candidates,
+            std::slice::from_ref(&temp),
+        )
+        .unwrap_err();
+        assert!(message.contains(family));
+        assert!(message.contains(temp.to_str().unwrap()));
+        let _ = std::fs::remove_dir_all(temp);
+    }
 }
 pub const WINDOWS_FONT_CANDIDATES: &[&str] = &[
     r"C:\Windows\Fonts\malgun.ttf",

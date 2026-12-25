@@ -43,7 +43,7 @@ test('p14 new strings have KO/EN dictionaries with identical key sets and Englis
 test('I-01: save/output CTA hierarchy uses neutral save and tungsten amber output primary', () => {
   const shell = read('src/components/editor/EditorShell.svelte');
   assert.match(shell, /class="tbtn icon-text"\s+onclick=\{\(\) => handleSave\(\)\}[\s\S]*?data-testid="toolbar-save-btn"/);
-  assert.match(shell, /class="tbtn primary icon-text"\s+onclick=\{\(\) => openExportModal\(\)\}[\s\S]*?data-testid="open-export-modal-btn"/);
+  assert.match(shell, /class="tbtn primary icon-text"\s+onclick=\{\(\) => weddingActive \? void openWeddingExportModal\(\) : openExportModal\(\)\}[\s\S]*?data-testid="open-export-modal-btn"/);
   assert.match(shell, /\.tbtn\.primary\s*\{[\s\S]*?var\(--mc-tungsten-amber/);
   assert.match(shell, /\.tbtn\.primary\s*\{[\s\S]*?color:\s*var\(--mc-neutral-950/);
   const app = read('src/app.css');

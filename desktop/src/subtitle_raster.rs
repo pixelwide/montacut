@@ -4,8 +4,8 @@
 use crate::overlay::RgbaImage;
 use montacut_ir::model::TextClipStyle;
 use montacut_media::subtitle_png::{
-    SubtitleCheckMetrics, inspect_subtitle_layout, rasterize_subtitle_png_with_style,
-    subtitle_style_for_text_clip,
+    SubtitleCheckMetrics, SubtitleStyle, inspect_subtitle_layout,
+    rasterize_subtitle_png_with_style, subtitle_style_for_text_clip,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -55,6 +55,35 @@ impl SubtitleRasterCache {
 
         let render_style = subtitle_style_for_text_clip(width, height, style);
         let raster = rasterize_subtitle_png_with_style(text, width, height, &render_style)?;
+        let img = Arc::new(RgbaImage {
+            width: raster.metrics.width,
+            height: raster.metrics.height,
+            data: raster.rgba,
+        });
+        if let Ok(mut guard) = self.entries.lock() {
+            if guard.len() >= 64 {
+                guard.clear();
+            }
+            guard.insert(key, Arc::clone(&img));
+        }
+        Ok(img)
+    }
+
+    pub fn get_or_rasterize_wedding(
+        &self,
+        text: &str,
+        width: u32,
+        height: u32,
+    ) -> Result<Arc<RgbaImage>, String> {
+        let style = SubtitleStyle::wedding_default(width, height);
+        let style_key = serde_json::to_string(&style).unwrap_or_else(|_| "wedding-default".into());
+        let key = (text.to_string(), width, height, style_key);
+        if let Ok(guard) = self.entries.lock()
+            && let Some(cached) = guard.get(&key)
+        {
+            return Ok(Arc::clone(cached));
+        }
+        let raster = rasterize_subtitle_png_with_style(text, width, height, &style)?;
         let img = Arc::new(RgbaImage {
             width: raster.metrics.width,
             height: raster.metrics.height,

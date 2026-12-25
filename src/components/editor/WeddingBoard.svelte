@@ -10,6 +10,8 @@
     buildWeddingGradePlan,
     normalizeGrading,
     normalizeTypography,
+    WEDDING_SUBTITLE_STYLE,
+    previewSubtitle,
     subtitleCounter,
     W4_OUTPUT_PRESET,
     normalizeW4State,
@@ -25,6 +27,7 @@
     onClose: () => void;
     selectedClipId?: string | null;
     gradeTargetNotice?: string | null;
+    selectedSubtitleId?: string | null;
     onApplyGrade?: (clipId: string, layers: any[]) => void | Promise<void>;
     onSubtitleEditing?: (editing: boolean) => void;
   }
@@ -37,6 +40,7 @@
     onClose,
     selectedClipId = null,
     gradeTargetNotice = null,
+    selectedSubtitleId = null,
     onApplyGrade = undefined,
     onSubtitleEditing = undefined,
   }: Props = $props();
@@ -50,6 +54,7 @@
   const typography = $derived<any>(normalizeTypography(wedding.typography, wedding.moodId));
   const gradePlan = $derived<any>(buildWeddingGradePlan(grading));
   const counter = $derived<any>(subtitleCounter(typography.subtitles));
+  const previewSub = $derived<any>(previewSubtitle(typography.subtitles, selectedSubtitleId));
   const w4 = $derived<any>(normalizeW4State(wedding.w4));
   const precheck = $derived<any>(buildOutputPrecheck({ ...wedding, w4 }, workflow));
   const loudnessReport = $derived<any>(w4.loudness);
@@ -429,9 +434,16 @@
               >
                 <span>세이프존 15% · 1344×756</span>
               </div>
-              {#each typography.subtitles.slice(0, 10) as sub, idx (sub.id)}
-                <span class="sub-line" style={`bottom:${10 + (idx % 4) * 7}%`}>{sub.text}</span>
-              {/each}
+              {#if previewSub}
+                <span
+                  class="sub-line"
+                  data-testid="wedding-subtitle-preview"
+                  data-subtitle-id={previewSub.id}
+                  data-single="true"
+                  data-safe-bottom-ratio={WEDDING_SUBTITLE_STYLE.safeBottomRatio}
+                  style={`bottom:${(1 - WEDDING_SUBTITLE_STYLE.safeBottomRatio) * 100}%;color:${WEDDING_SUBTITLE_STYLE.textColor};text-shadow:${WEDDING_SUBTITLE_STYLE.shadow.offsetX}px ${WEDDING_SUBTITLE_STYLE.shadow.offsetY}px ${WEDDING_SUBTITLE_STYLE.shadow.blurPx}px ${WEDDING_SUBTITLE_STYLE.shadow.color};-webkit-text-stroke:${WEDDING_SUBTITLE_STYLE.stroke.widthPx}px ${WEDDING_SUBTITLE_STYLE.stroke.color}`}
+                >{previewSub.text}</span>
+              {/if}
             </div>
           </div>
 
@@ -1161,7 +1173,7 @@
   }
   .safe-zone.visible { border: 1px solid #7dd3fc; opacity: 1; background: rgba(125, 211, 252, 0.06); }
   .safe-zone span { padding: 1px 4px; background: rgba(11, 17, 26, 0.82); color: #7dd3fc; font-size: 8px; font-weight: 700; }
-  .sub-line { position: absolute; left: 18%; max-width: 64%; padding: 1px 4px; border-radius: 3px; background: rgba(11, 17, 26, 0.55); color: #f8fafc; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub-line { position: absolute; left: 18%; max-width: 64%; padding: 0; background: transparent; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .subtitle-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .subtitle-controls input { flex: 1 1 120px; min-width: 90px; background: #0f1724; border: 1px solid #2e3b52; border-radius: 4px; color: #e2e8f0; font-size: 10px; padding: 3px 5px; }
   .wd-btn.active { border-color: #7dd3fc; color: #7dd3fc; }

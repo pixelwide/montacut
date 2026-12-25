@@ -61,7 +61,6 @@
   </div>
 
   <div class="wf-actions">
-    {#if devTools}
     <button
       type="button"
       class="wf-btn"
@@ -71,6 +70,7 @@
     >
       {boardOpen ? '보드 닫기' : '컷 보드 · 슬롯 도크'}
     </button>
+    {#if devTools}
     <button
       type="button"
       class="wf-btn"

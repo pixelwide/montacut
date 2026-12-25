@@ -95,7 +95,7 @@ use crate::sound_align::{
 };
 use montacut_ir::model::{
     AssetRole, Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, PoolStatus, Project,
-    SequenceKind, Subtitle, TextClipStyle, Track, TrackKind, Transform,
+    SequenceKind, Subtitle, TextClipPosition, TextClipStyle, Track, TrackKind, Transform,
 };
 use montacut_ir::time::{RationalTime, TimeRange};
 use montacut_media::path_escape::resolve_tool_bin;
@@ -6195,6 +6195,22 @@ async fn api_wedding_state(
     })))
 }
 
+/// Wedding captions are always no-box Noto Serif KR; the shared rasterizer
+/// enforces the 85% bottom safe line and soft shadow for this family.
+fn wedding_subtitle_style() -> Option<TextClipStyle> {
+    Some(TextClipStyle {
+        preset: "subtitle".into(),
+        font_family: "Noto Serif KR".into(),
+        font_size_px: 48,
+        color: "#ffffff".into(),
+        position: TextClipPosition::BottomCenter,
+        background_color: "#000000".into(),
+        background_alpha: 0,
+        outline_color: "#000000".into(),
+        outline_width_px: 1,
+    })
+}
+
 /// Projects wedding typography subtitles onto the render timeline so the 10 wedding
 /// captions are actually burned into the final MP4. Subtitles stay anchored to their
 /// slot; multiple captions on one slot split that slot's frame range deterministically.
@@ -6336,7 +6352,7 @@ fn sync_wedding_subtitles_to_timeline(
         subtitle_track_id = Some(track_id);
     }
     let subtitle_track_id = subtitle_track_id.unwrap_or_else(|| "trk_sub".to_string());
-    let style = Some(TextClipStyle::default());
+    let style = wedding_subtitle_style();
     for (id, text, s, e) in &desired {
         let tl_range = TimeRange {
             start: frames_t(*s, fps),
@@ -9619,6 +9635,21 @@ mod tests {
         fs::write(preview_prefs_path(&dir), b"{not-json").expect("write corrupt");
         assert_eq!(load_saved_surface_mode(&dir), None);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wedding_subtitle_style_forces_serif_without_bar() {
+        let style = wedding_subtitle_style().expect("wedding style");
+        assert_eq!(style.font_family, "Noto Serif KR");
+        assert_eq!(style.background_alpha, 0);
+        assert_eq!(style.position, TextClipPosition::BottomCenter);
+        let effective = montacut_media::subtitle_png::subtitle_style_for_text_clip(
+            1920,
+            1080,
+            Some(&style),
+        );
+        assert_eq!(effective.bg_alpha, 0);
+        assert_eq!(effective.font_family.as_deref(), Some("Noto Serif KR"));
     }
 
     #[test]

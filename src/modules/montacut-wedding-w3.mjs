@@ -42,6 +42,27 @@ export const SUBTITLE_SAFE_ZONE = Object.freeze({
   autoOnSubtitleEdit: true,
 });
 
+export const WEDDING_SUBTITLE_STYLE = Object.freeze({
+  backgroundAlpha: 0,
+  fontFamily: 'Noto Serif KR',
+  latinFontFamily: 'Cormorant Garamond',
+  textColor: '#FFFFFF',
+  shadow: Object.freeze({ color: 'rgba(0,0,0,0.45)', blurPx: 8, offsetX: 0, offsetY: 2 }),
+  stroke: Object.freeze({ widthPx: 0.8, color: 'rgba(0,0,0,0.22)' }),
+  safeBottomRatio: 0.85,
+});
+
+export function clampSubtitleBoxY(boxY, boxH, canvasHeight = 1080) {
+  const maxY = Math.max(0, canvasHeight * WEDDING_SUBTITLE_STYLE.safeBottomRatio - Math.max(0, boxH));
+  return clamp(Number.isFinite(boxY) ? boxY : 0, 0, maxY);
+}
+
+export function previewSubtitle(subtitles, selectedId) {
+  const list = Array.isArray(subtitles) ? subtitles : [];
+  const selected = list.find((item) => item?.id === selectedId);
+  return selected ?? list.at(-1) ?? null;
+}
+
 export const SUBTITLE_COUNT_TARGET = Object.freeze({
   min: 7,
   max: 9,
@@ -403,6 +424,7 @@ export function createDefaultTypography(moodId = 'M1') {
       toggleAllowed: false,
       blocked: true,
     },
+    subtitleStyle: { ...WEDDING_SUBTITLE_STYLE },
     subtitles: [],
   };
 }
@@ -470,6 +492,7 @@ export function normalizeTypography(raw, moodId = 'M1') {
       toggleAllowed: false,
       blocked: true,
     },
+    subtitleStyle: { ...WEDDING_SUBTITLE_STYLE, backgroundAlpha: 0 },
     subtitles,
   };
 }

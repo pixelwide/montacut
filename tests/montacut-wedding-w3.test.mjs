@@ -7,6 +7,9 @@ import {
   LUT_FILE,
   LUT_MIX_TICKS,
   SUBTITLE_SAFE_ZONE,
+  WEDDING_SUBTITLE_STYLE,
+  clampSubtitleBoxY,
+  previewSubtitle,
   FORBIDDEN_DEFAULTS,
   W3_ERROR_CODES,
   addSubtitle,
@@ -16,6 +19,7 @@ import {
   createWeddingState,
   ensureGradeBlockAtTop,
   normalizeWeddingState,
+  normalizeTypography,
   setFilmTexture,
   setLookLut,
   setSkinGuard,
@@ -168,6 +172,22 @@ test('W3 subtitle edit auto-lights 15% safe zone 1344x756 and counter warns ambe
   const summary = weddingSummary(state);
   assert.equal(summary.w3.typography.counter.warn, true);
   assert.equal(summary.w3.typography.safeZone.width, 1344);
+});
+
+test('wedding subtitle style always disables bars, clamps bottom and previews one selected subtitle', () => {
+  assert.equal(WEDDING_SUBTITLE_STYLE.backgroundAlpha, 0);
+  const typography = normalizeTypography({
+    subtitleStyle: { backgroundAlpha: 176 },
+    subtitles: [{ id: 'one', text: '첫 문장' }, { id: 'two', text: '우리, 결혼합니다' }],
+  });
+  assert.equal(typography.subtitleStyle.backgroundAlpha, 0);
+  const y = clampSubtitleBoxY(999, 100, 1080);
+  assert.equal(y, 818);
+  assert.ok(y + 100 <= 918);
+  assert.equal(clampSubtitleBoxY(999, 0, 1080), 918);
+  assert.deepEqual(previewSubtitle(typography.subtitles, 'one'), { id: 'one', text: '첫 문장', slotId: null });
+  assert.deepEqual(previewSubtitle(typography.subtitles, 'missing'), { id: 'two', text: '우리, 결혼합니다', slotId: null });
+  assert.equal(previewSubtitle([], 'missing'), null);
 });
 
 test('W3 forbidden defaults absent: no pink/gold gradient, heart, calligraphy default or one-click autoedit', () => {

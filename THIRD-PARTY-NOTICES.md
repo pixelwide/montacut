@@ -20,6 +20,8 @@ and the SBOM summary.
 
 - macOS system fonts such as AppleSDGothicNeo.ttc are referenced from the
   operating system only and are not redistributed.
+- Noto Serif KR and Cormorant Garamond wedding subtitle fonts are SIL Open Font
+  License 1.1 assets vendored under `assets/fonts/` with their license texts.
 
 ## Notes
 

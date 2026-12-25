@@ -22,6 +22,8 @@ import {
   w4Summary,
 } from './montacut-wedding-w4.mjs';
 
+export { WEDDING_SUBTITLE_STYLE, clampSubtitleBoxY, previewSubtitle } from './montacut-wedding-w3.mjs';
+
 export * from './montacut-wedding-w3.mjs';
 export * from './montacut-wedding-w4.mjs';
 

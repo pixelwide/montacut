@@ -1176,6 +1176,7 @@
       void refreshPreviewDiffSilently(data.view_state.preview_branch_id, sel);
     }
     void refreshWorkflowState();
+    void refreshWeddingState();
   }
 
   function applyReviewStateSync(next: ReviewStateDto) {
@@ -3383,6 +3384,7 @@
         workflow={workflowState}
         busy={weddingBusy}
         selectedClipId={weddingSelectedClipId}
+        selectedSubtitleId={selectedSubtitleId}
         gradeTargetNotice={weddingGradeTarget.notice}
         onApplyGrade={handleApplyWeddingGrade}
         onSubtitleEditing={(editing) => {

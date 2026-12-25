@@ -9,11 +9,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Mutex, OnceLock};
 
+use crate::font_resolve::{self, ResolvedFont};
 pub use crate::font_resolve::{
     DEFAULT_MACOS_SUBTITLE_FONT_ID, DEFAULT_MACOS_SUBTITLE_FONT_PATH, FALLBACK_BITMAP_FONT_ID,
     WIN_LINUX_SUBTITLE_RASTER_UNVERIFIED,
 };
-use crate::font_resolve::{self, ResolvedFont};
 
 pub const SAFE_LEFT_PCT: i32 = 6;
 pub const SAFE_RIGHT_PCT: i32 = 94;
@@ -33,9 +33,13 @@ pub struct SubtitleStyle {
     pub text_color: [u8; 3],
     pub outline_color: [u8; 3],
     pub outline_width_px: f64,
+    pub outline_alpha: f64,
     pub position: TextClipPosition,
     pub font_family: Option<String>,
     pub max_lines: usize,
+    pub shadow_alpha: u8,
+    pub shadow_blur_px: f64,
+    pub shadow_offset_y: f64,
 }
 
 impl SubtitleStyle {
@@ -57,10 +61,27 @@ impl SubtitleStyle {
             text_color: [255, 255, 255],
             outline_color: [0, 0, 0],
             outline_width_px: (font_size_px * 0.08).clamp(2.5, 5.0),
+            outline_alpha: 0.95,
             position: TextClipPosition::BottomCenter,
             font_family: None,
             max_lines: MAX_SUBTITLE_LINES,
+            shadow_alpha: 0,
+            shadow_blur_px: 0.0,
+            shadow_offset_y: 0.0,
         }
+    }
+
+    pub fn wedding_default(width: u32, height: u32) -> Self {
+        let mut style = Self::shorts_default(width, height);
+        style.bg_alpha = 0;
+        style.font_family = Some("Noto Serif KR".into());
+        style.outline_width_px = 0.8;
+        style.outline_color = [0, 0, 0];
+        style.outline_alpha = 0.22;
+        style.shadow_alpha = 115;
+        style.shadow_blur_px = 8.0;
+        style.shadow_offset_y = 2.0;
+        style
     }
 }
 
@@ -103,6 +124,18 @@ pub fn subtitle_style_for_text_clip(
         } else {
             Some(fam.to_string())
         };
+        if style
+            .font_family
+            .as_deref()
+            .is_some_and(font_resolve::is_wedding_serif)
+        {
+            style.bg_alpha = 0;
+            style.outline_width_px = style.outline_width_px.min(0.8);
+            style.outline_alpha = 0.22;
+            style.shadow_alpha = 115;
+            style.shadow_blur_px = 8.0;
+            style.shadow_offset_y = 2.0;
+        }
     }
     style
 }
@@ -234,10 +267,25 @@ fn rasterize_internal(
     if width == 0 || height == 0 {
         return Err("subtitle canvas dimensions must be non-zero".into());
     }
+    if let Some(family) = style
+        .font_family
+        .as_deref()
+        .filter(|f| font_resolve::is_wedding_serif(f))
+    {
+        font_resolve::resolve_wedding_font_family(family, std::env::consts::OS)?;
+    }
     let safe_left = (width as i32 * SAFE_LEFT_PCT) / 100;
     let safe_right = (width as i32 * SAFE_RIGHT_PCT) / 100;
     let safe_top = (height as i32 * SAFE_TOP_PCT) / 100;
-    let safe_bottom = (height as i32 * SAFE_BOTTOM_PCT) / 100;
+    let safe_bottom = if style
+        .font_family
+        .as_deref()
+        .is_some_and(font_resolve::is_wedding_serif)
+    {
+        (height as f64 * 0.85).floor() as i32
+    } else {
+        (height as i32 * SAFE_BOTTOM_PCT) / 100
+    };
     let safe_width = (safe_right - safe_left).max(16) as u32;
     let max_text_width = (safe_width as i32 - style.padding_x_px * 2).max(16) as f64;
 
@@ -429,6 +477,15 @@ fn compute_box_origin(
     };
     let max_x = (width as i32 - box_w).max(0);
     let max_y = (height as i32 - box_h).max(0);
+    let y = if style
+        .font_family
+        .as_deref()
+        .is_some_and(font_resolve::is_wedding_serif)
+    {
+        y.min(safe_bottom - box_h)
+    } else {
+        y
+    };
     (x.clamp(0, max_x), y.clamp(0, max_y))
 }
 
@@ -442,9 +499,9 @@ fn text_align_offset(hpos: i32, box_x: i32, box_w: i32, pad_x: i32, line_w: f64)
 
 fn horizontal_position_index(pos: TextClipPosition) -> i32 {
     match pos {
-        TextClipPosition::TopLeft
-        | TextClipPosition::MiddleLeft
-        | TextClipPosition::BottomLeft => 0,
+        TextClipPosition::TopLeft | TextClipPosition::MiddleLeft | TextClipPosition::BottomLeft => {
+            0
+        }
         TextClipPosition::TopRight
         | TextClipPosition::MiddleRight
         | TextClipPosition::BottomRight => 2,
@@ -465,7 +522,13 @@ fn rasterize_fallback(
     safe_width: u32,
     max_text_width: f64,
 ) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
-    let resolved = resolved_font();
+    let wedding_resolved = style
+        .font_family
+        .as_deref()
+        .filter(|family| font_resolve::is_wedding_serif(family))
+        .map(|family| font_resolve::resolve_wedding_font_family(family, std::env::consts::OS))
+        .transpose()?;
+    let resolved = wedding_resolved.as_ref().unwrap_or_else(|| resolved_font());
     let missing_glyphs = if resolved.is_fallback_bitmap {
         font_resolve::missing_glyphs_for_bitmap_fallback(text)
     } else {
@@ -474,7 +537,9 @@ fn rasterize_fallback(
     let missing_glyph_count = missing_glyphs.len();
     let font_fallback_unverified = resolved.font_fallback_unverified;
     let char_w = (style.font_size_px * 0.55).max(8.0);
-    let lines = wrap_paragraphs(text, max_text_width, |s| (s.chars().count() as f64) * char_w);
+    let lines = wrap_paragraphs(text, max_text_width, |s| {
+        (s.chars().count() as f64) * char_w
+    });
     let line_count = lines.len();
     let line_h = (style.font_size_px * 1.15).ceil() as i32;
     let max_w = lines
@@ -574,6 +639,13 @@ mod macos_ct {
     type CTLineRef = *const c_void;
     type CGColorSpaceRef = *const c_void;
     type CGContextRef = *const c_void;
+    type CGColorRef = *const c_void;
+
+    #[repr(C)]
+    struct CGSize {
+        width: f64,
+        height: f64,
+    }
 
     const K_CF_STRING_ENCODING_UTF8: u32 = 0x0800_0100;
     // Byte-addressed premultiplied RGBA (`[R, G, B, A]`): `kCGImageAlphaPremultipliedLast = 1`.
@@ -652,6 +724,13 @@ mod macos_ct {
         fn CGContextSetRGBStrokeColor(c: CGContextRef, r: f64, g: f64, b: f64, a: f64);
         fn CGContextSetLineWidth(c: CGContextRef, width: f64);
         fn CGContextSetTextDrawingMode(c: CGContextRef, mode: i32);
+        fn CGContextSetShadowWithColor(
+            c: CGContextRef,
+            offset: CGSize,
+            blur: f64,
+            color: CGColorRef,
+        );
+        fn CGColorCreateGenericRGB(r: f64, g: f64, b: f64, a: f64) -> CGColorRef;
     }
 
     #[link(name = "CoreText", kind = "framework")]
@@ -713,7 +792,7 @@ mod macos_ct {
 
     unsafe fn load_subtitle_ct_font(
         font_path: &str,
-        _font_family: Option<&str>,
+        font_family: Option<&str>,
         size_px: f64,
     ) -> Result<CfOwned, String> {
         // Load the resolved font file directly. CTFontCreateWithName("AppleSDGothicNeo")
@@ -747,6 +826,12 @@ mod macos_ct {
                 }
             }
         }
+        if font_family.is_some_and(font_resolve::is_wedding_serif) {
+            return Err(format!(
+                "unable to load requested wedding serif font '{}' from {font_path}",
+                font_family.unwrap_or("unknown")
+            ));
+        }
         let fallback_name = unsafe { make_cf_string(DEFAULT_MACOS_SUBTITLE_FONT_ID)? };
         let font = unsafe { CTFontCreateWithName(fallback_name.0, size_px, ptr::null()) };
         if font.is_null() {
@@ -778,7 +863,10 @@ mod macos_ct {
         Ok(CfOwned(dict as CFTypeRef))
     }
 
-    unsafe fn make_ct_line(s: &str, attrs: CFDictionaryRef) -> Result<(CfOwned, f64, f64, f64), String> {
+    unsafe fn make_ct_line(
+        s: &str,
+        attrs: CFDictionaryRef,
+    ) -> Result<(CfOwned, f64, f64, f64), String> {
         let cf_str = unsafe { make_cf_string(s)? };
         let attr_str = unsafe { CFAttributedStringCreate(ptr::null(), cf_str.0, attrs) };
         if attr_str.is_null() {
@@ -792,7 +880,8 @@ mod macos_ct {
         let mut ascent = 0.0f64;
         let mut descent = 0.0f64;
         let mut leading = 0.0f64;
-        let width = unsafe { CTLineGetTypographicBounds(line, &mut ascent, &mut descent, &mut leading) };
+        let width =
+            unsafe { CTLineGetTypographicBounds(line, &mut ascent, &mut descent, &mut leading) };
         Ok((CfOwned(line), width, ascent, descent))
     }
 
@@ -975,6 +1064,26 @@ mod macos_ct {
                 }
                 let _ctx_guard = CtxGuard(ctx);
 
+                let shadow_color = if style.shadow_alpha > 0 {
+                    let color =
+                        CGColorCreateGenericRGB(0.0, 0.0, 0.0, style.shadow_alpha as f64 / 255.0);
+                    if !color.is_null() {
+                        // CGContext is bottom-up; negative Y places the shadow below the glyph.
+                        CGContextSetShadowWithColor(
+                            ctx,
+                            CGSize {
+                                width: 0.0,
+                                height: -style.shadow_offset_y,
+                            },
+                            style.shadow_blur_px.clamp(6.0, 10.0),
+                            color,
+                        );
+                    }
+                    color
+                } else {
+                    ptr::null()
+                };
+
                 CGContextSetTextMatrix(
                     ctx,
                     CGAffineTransform {
@@ -995,13 +1104,7 @@ mod macos_ct {
                 for m in &measured {
                     let baseline_topdown = top_y + m.ascent;
                     let cg_y = (height as f64) - baseline_topdown;
-                    let draw_x = text_align_offset(
-                        hpos,
-                        box_x,
-                        box_w,
-                        style.padding_x_px,
-                        m.width,
-                    );
+                    let draw_x = text_align_offset(hpos, box_x, box_w, style.padding_x_px, m.width);
 
                     if stroke_w > 0.0 {
                         CGContextSetRGBStrokeColor(
@@ -1009,7 +1112,7 @@ mod macos_ct {
                             or_ as f64 / 255.0,
                             og as f64 / 255.0,
                             ob as f64 / 255.0,
-                            0.95,
+                            style.outline_alpha,
                         );
                         CGContextSetLineWidth(ctx, stroke_w);
                         CGContextSetTextDrawingMode(ctx, K_CG_TEXT_STROKE);
@@ -1029,6 +1132,18 @@ mod macos_ct {
                     CTLineDraw(m.ct_line.0, ctx);
 
                     top_y += m.ascent + m.descent + style.line_spacing_px;
+                }
+                if !shadow_color.is_null() {
+                    CGContextSetShadowWithColor(
+                        ctx,
+                        CGSize {
+                            width: 0.0,
+                            height: 0.0,
+                        },
+                        0.0,
+                        ptr::null(),
+                    );
+                    CFRelease(shadow_color);
                 }
                 drop(_ctx_guard);
 
@@ -1188,7 +1303,9 @@ mod tests {
 
     #[test]
     fn png_encoder_produces_valid_signature_and_chunks() {
-        let rgba = vec![255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 255, 255, 255, 255];
+        let rgba = vec![
+            255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 255, 255, 255, 255, 255,
+        ];
         let png = encode_rgba_png(2, 2, &rgba).expect("encode 2x2 png");
         assert_eq!(&png[0..8], &[137, 80, 78, 71, 13, 10, 26, 10]);
         assert_eq!(&png[12..16], b"IHDR");
@@ -1213,7 +1330,10 @@ mod tests {
         let res = rasterize_subtitle_png_with_style("테스트 제목", 1280, 720, &style)
             .expect("styled raster");
         assert_eq!(res.metrics.line_count, 1);
-        assert!(res.metrics.box_x < 640, "top-left box should not be centered");
+        assert!(
+            res.metrics.box_x < 640,
+            "top-left box should not be centered"
+        );
         assert!(res.metrics.box_y < 360, "top-left box should be near top");
         assert_eq!(res.metrics.font_id, "AppleMyungjo");
         let has_blue_bg = res
@@ -1235,7 +1355,11 @@ mod tests {
         let res = rasterize_subtitle_png_with_style("우리, 결혼합니다", 1920, 1080, &style)
             .expect("default styled raster");
         assert_eq!(res.metrics.font_id, "AppleSDGothicNeo");
-        assert_eq!(res.metrics.missing_glyph_count, 0, "missing: {:?}", res.metrics.missing_glyphs);
+        assert_eq!(
+            res.metrics.missing_glyph_count, 0,
+            "missing: {:?}",
+            res.metrics.missing_glyphs
+        );
         assert!(!res.metrics.clipped);
         assert!(!res.metrics.out_of_safe_area);
     }
@@ -1249,5 +1373,45 @@ mod tests {
         assert!(!res.metrics.out_of_safe_area);
         assert_eq!(res.metrics.missing_glyph_count, 0);
         assert!(res.rgba.iter().skip(3).step_by(4).any(|&a| a > 0));
+    }
+
+    #[test]
+    fn wedding_defaults_and_clip_override_cannot_render_a_bar() {
+        let style = SubtitleStyle::wedding_default(1920, 1080);
+        assert_eq!(style.bg_alpha, 0);
+        assert!(style.outline_width_px <= 0.8);
+        assert_eq!(style.shadow_alpha, 115);
+        assert_eq!(style.shadow_blur_px, 8.0);
+        assert_eq!(style.shadow_offset_y, 2.0);
+        let clip = TextClipStyle {
+            preset: "wedding".into(),
+            font_family: "Noto Serif KR".into(),
+            font_size_px: 64,
+            color: "#ffffff".into(),
+            position: TextClipPosition::BottomCenter,
+            background_color: "#000000".into(),
+            background_alpha: 176,
+            outline_color: "#000000".into(),
+            outline_width_px: 12,
+        };
+        let forced = subtitle_style_for_text_clip(1920, 1080, Some(&clip));
+        assert_eq!(forced.bg_alpha, 0);
+        assert!(forced.outline_width_px <= 0.8);
+        assert_eq!(forced.shadow_alpha, 115);
+    }
+
+    #[test]
+    fn wedding_serif_file_is_resolved_and_box_stays_below_85_percent() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../assets/fonts/NotoSerifKR-Medium.ttf");
+        if !path.is_file() {
+            return;
+        }
+        let font = font_resolve::resolve_wedding_font_family("Noto Serif KR", "macos").unwrap();
+        assert_eq!(font.font_id, "Noto Serif KR");
+        let style = SubtitleStyle::wedding_default(1920, 1080);
+        let metrics =
+            inspect_subtitle_layout_with_style("우리, 결혼합니다", 1920, 1080, &style).unwrap();
+        assert!(metrics.box_y + metrics.box_h <= 918);
     }
 }

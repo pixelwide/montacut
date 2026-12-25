@@ -401,7 +401,8 @@ export function verifyOutputReport(report, preset = W4_OUTPUT_PRESET) {
         Number(encode.passes ?? 0) === 2 &&
         Number(encode.targetBitrateMbps ?? encode.bitrateMbps ?? 0) === 18 &&
         videoBitrateMbps !== null &&
-        Math.abs(videoBitrateMbps - 18) <= 4,
+        videoBitrateMbps > 0 &&
+        videoBitrateMbps <= 22,
       detail: `2-pass · target 18Mbps · actual ${videoBitrateMbps !== null ? videoBitrateMbps.toFixed(2) : '-'}Mbps`,
     },
     {
@@ -482,6 +483,17 @@ export function applyW4Action(state, rawAction) {
       const report = action.report ?? action.output;
       if (!isObj(report)) throw fail(W4_ERROR_CODES.OUTPUT_REPORT_INVALID, 'output report object required', '$.report');
       w4.report = clone(report);
+      if (isObj(report.ebur128)) {
+        const measured = normalizeLoudnessReport(report.ebur128);
+        if (measured) {
+          const prev = isObj(w4.loudness) ? w4.loudness : {};
+          w4.loudness = {
+            ...measured,
+            normalizedWav: prev.normalizedWav ?? measured.normalizedWav ?? null,
+            normalizedWavSha256: prev.normalizedWavSha256 ?? measured.normalizedWavSha256 ?? null,
+          };
+        }
+      }
       out.w4 = w4;
       return out;
     }

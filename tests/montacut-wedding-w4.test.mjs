@@ -243,7 +243,8 @@ test('W4 actions persist through normalizeWeddingState and API/MCP/recipe transp
   assert.equal(state.w4.report.pass, true);
   const restored = JSON.parse(JSON.stringify(state));
   const norm = normalizeW4State(restored.w4);
-  assert.equal(norm.loudness.integratedLufs, -14.1);
+  assert.equal(norm.loudness.integratedLufs, -14.05);
+  assert.equal(norm.loudness.truePeakDbtp, -2.4);
   assert.equal(norm.report.ffprobe.video.level, 42);
   assert.equal(normalizeW4State(null).presetLocked, true);
   assert.deepEqual(normalizeW4State(null), createDefaultW4State());
