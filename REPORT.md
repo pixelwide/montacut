@@ -5021,3 +5021,66 @@
 | 작성자 | pixelwide (기존 커밋과 동일) | 커밋 이력 |
 
 - 변경 파일: `REPORT.md`, `evidence/astra59-integration-regression/*` (증거 요약). 제품 소스 변경 0건.
+
+## 아스트라 P0-2: 패키징 .app 번들 + 3연속 완주 게이트 (2026-12-25)
+
+- 착수 기준 main: `cb4efe96e0fd5033baeb983c080bad16116bb621`
+- 후보(제품·스크립트) 커밋: `e5cfebcdc105fdaf938ec7e912b184130b7cde2b` (`fix: package mac app bundle and remove multi-mouse timeout race`)
+- 최종 HEAD: 이 보고·증거를 포함하는 커밋(제품 소스는 후보 커밋과 동일)
+- 작성자: pixelwide · MV 제작 파일 수정 0건 · dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존
+
+### 1. 개발 서버 없는 자체완결 `.app` 번들
+
+- 패키징 스크립트: `scripts/package-mac-bundle.mjs`
+- 산출물: `dist/mac/Montacut.app`
+  - `Contents/MacOS/montacut_desktop` (release 빌드, SHA-256 `1b29f2b8d42ac9347a4fa1716b881209a8b338bd8b18ca60db9eed1793f81697`)
+  - `Contents/Resources/dist/web/index.html` + `assets/*` 포함 (index SHA-256 `f1a94697d91368334a19130f791fa7203bc5aeb2a97f3caa806f1ee5227da569`)
+  - `Contents/Resources/Montacut.icns` (SHA-256 `098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a`)
+  - `Contents/Info.plist` (SHA-256 `a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b`), `CFBundleIconFile=Montacut`
+- 검증: 번들 밖 작업 디렉터리(저장소 밖 per-run cwd)에서 번들 바이너리만 기동, `--dist-dir` 오버라이드·개발 서버 없이 `/` 200 및 `/assets/*.js` 200 확인. 3회 완주 모두 이 번들만 사용(`bundleOnlyLaunch=true`, `devServerUsed=false`, `distDirOverrideUsed=false`).
+
+### 2. 다중 마우스 시간초과(FLAKY-multimouse-timeout) 원인 규명·수정
+
+- **재현**: 첫 번들 스모크 실행에서 18/18이 다중 마우스 단계의 `wait([data-testid="effect-stack-add"], 8000)`에서 시간초과로 중단됐다.
+- **원인 1(직접 원인)**: `EditorShell`의 `onSelectClips`가 `/api/session/intent` 응답을 기다린 뒤에야 선택 상태를 반영했고, `InspectorPanel`의 `$effect`는 선택 클립이 바뀌면 `activeTab='clip'`으로 되돌린다. 테스트가 클립 선택 후 곧바로 효과 탭을 누른 뒤 늦게 도착한 선택 응답이 탭을 클립 탭으로 되돌려 `effect-stack-add`가 사라졌다.
+  - **수정**: 클립 선택을 요청 전에 낙관적으로 즉시 반영하고, `selectionClipSeq`로 오래된 응답을 무시하며, 트랙 선택 응답은 현재 클립 선택을 보존하도록 병합했다.
+- **원인 2(증폭 요인)**: `/api/bootstrap`가 매 폴링마다 `host` 뮤텍스를 잡은 채 `host.scan_media()`로 모든 자산을 `ffprobe`+SHA-256 재해시했다. 완주 하네스의 150ms 폴링이 편집 커밋과 같은 뮤텍스를 두고 경합해 편집 응답을 지연·시간초과시킬 수 있었다.
+  - **수정**: 자산 목록·파일 메타데이터(len+mtime) 지문으로 스캔 결과를 캐시(`media_scan_cache`)하고, 스캔을 `host` 뮤텍스 밖에서 수행하도록 분리했다.
+- **회귀 검증**: Rust 단위 테스트 `media_scan_fingerprint_tracks_asset_and_file_metadata_changes` PASS, UI 배선 테스트에 낙관적 선택/시퀀스 가드 검증 추가, 번들 3연속 완주에서 `multiMouseDisplayAndEdit` 3/3 PASS(재시도 0회).
+
+### 3. `bundle-e2e-soak` 3연속 완주 리포트
+
+- 스크립트: `scripts/bundle-e2e-soak.mjs` (오케스트레이터, 재시도 0회) + `scripts/bundle-e2e-walkthrough.mjs` (실앱 18/18 단계별 타이머·ffprobe 기록)
+- 리포트: `evidence/bundle-e2e-soak/report.json`, 첫 실행 리포트 `evidence/bundle-e2e-soak/first-run.json`
+- 결과: **PASS · 3/3 연속 18/18**, 재시도 **0회**, 각 실행 `attempts=1`, `FLAKY` 아님
+
+| 실행 | 체크 | 소요(ms) | MP4 SHA-256 |
+|---:|---|---:|---|
+| 1 | 18/18 PASS | 87052 | `03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e` |
+| 2 | 18/18 PASS | 82117 | `03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e` |
+| 3 | 18/18 PASS | 89967 | `03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e` |
+
+- 첫 실행 단계별 소요(ms): import 7282 · playback 583 · cut 2603 · detach 5729 · detachUndoRedo 1607 · soundAlign 5713 · alignUndoRedo 1499 · alignOutputSync 913 · beatMarkers 9939 · energyPlan 1 · multiMouse 7657 · aspect 4600 · save1 2832 · resumeCycle1 8562 · save2 3109 · resumeCycle2 9020 · finalMp4Export 10906 · jsonProjectOpen 3911 (전체 18단계는 `first-run.json`/`report.json`의 `stepTimings`).
+- MP4 ffprobe(3회 동일): `mov,mp4,m4a,3gp,3g2,mj2` · H.264 180×320 24/1 180프레임 7.500s · AAC 48000Hz 2ch 7.500s · size 163859 bytes.
+
+### 4. release-gate/preflight 기준 해시 일치 증거
+
+- 증거: `evidence/bundle-e2e-soak/preflight.json`
+- 후보 커밋 `e5cfebc` = 번들 빌드 소스 = soak 리포트 후보 커밋 일치.
+- release 빌드 바이너리 SHA-256 = 번들 내 바이너리 SHA-256 = soak 리포트 바이너리 SHA-256: `1b29f2b8…f81697`.
+- 저장소 `dist/web` 파일 목록·해시 = 번들 `Contents/Resources/dist/web` 파일 목록·해시, index SHA-256 `f1a94697…da569`.
+- 참고: 지시서의 VM 경로 `~/workspace/montacut-merge-tools/release-gate/preflight.py`는 이 호스트에 존재하지 않아, 동일 기준(후보 커밋·바이너리 해시·웹 자산 해시 일치)을 독립 계산해 기록했다(`preflight.json`의 `releaseGate.existsOnThisMachine=false`).
+
+### 5. 게이트
+
+| 검사 | 결과 | 증거 |
+|---|---|---|
+| `npm run check` | **0 errors**, 14 warnings(3 files) | `evidence/bundle-e2e-soak/gate/check.log` |
+| `npm test` | vitest 27 files/176 PASS, node **6948/0 PASS** | `evidence/bundle-e2e-soak/gate/npm-test.log` |
+| `npm run test:scripts` | **6783/0 PASS** | `evidence/bundle-e2e-soak/gate/scripts.log` |
+| desktop cargo `--locked --offline` | **124/0 PASS** | `evidence/bundle-e2e-soak/gate/desktop-tests.log` |
+| engine workspace cargo `--locked --offline` | **232/0 PASS** | `evidence/bundle-e2e-soak/gate/engine-tests.log` |
+| 민감정보(신규 변경분) | **0건** | `evidence/bundle-e2e-soak/sensitive-scan.txt` |
+| 작성자 | pixelwide | 후보 커밋 |
+
+- PENDING(대리 합격 금지): Finder 드래그 드롭 가져오기, 사장님 직접 완주는 이번에도 PENDING으로 분리한다.

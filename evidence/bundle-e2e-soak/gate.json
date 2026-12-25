@@ -1,0 +1,43 @@
+{
+  "generatedAt": "2026-12-25T00:20:20.580Z",
+  "candidateCommit": "e5cfebcdc105fdaf938ec7e912b184130b7cde2b",
+  "check": {
+    "exit": 0,
+    "errors": 0,
+    "warnings": 14,
+    "warningFiles": 3,
+    "log": "gate/check.log"
+  },
+  "npmTest": {
+    "exit": 0,
+    "vitestFiles": 27,
+    "vitestPassed": 176,
+    "nodePassed": 6948,
+    "nodeFailed": 0,
+    "log": "gate/npm-test.log"
+  },
+  "testScripts": {
+    "exit": 0,
+    "passed": 6783,
+    "failed": 0,
+    "log": "gate/scripts.log"
+  },
+  "desktopCargo": {
+    "exit": 0,
+    "passed": 124,
+    "failed": 0,
+    "log": "gate/desktop-tests.log"
+  },
+  "engineCargo": {
+    "exit": 0,
+    "passed": 232,
+    "failed": 0,
+    "log": "gate/engine-tests.log"
+  },
+  "author": "pixelwide",
+  "sensitiveInfo": {
+    "hits": 0,
+    "report": "sensitive-scan.txt"
+  },
+  "mvProductionFilesModified": 0
+}

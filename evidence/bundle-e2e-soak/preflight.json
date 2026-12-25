@@ -1,0 +1,117 @@
+{
+  "generatedAt": "2026-12-25T00:19:31.830Z",
+  "scope": "release-gate/preflight.py criteria: candidate commit, binary hash, web asset hash consistency",
+  "releaseGate": {
+    "requestedPath": "~/workspace/montacut-merge-tools/release-gate/preflight.py",
+    "existsOnThisMachine": false,
+    "note": "VM ~/workspace/montacut-merge-tools/release-gate/preflight.py not present on this host; equivalent hash/commit consistency checks recorded."
+  },
+  "candidate": {
+    "commit": "e5cfebcdc105fdaf938ec7e912b184130b7cde2b",
+    "subject": "fix: package mac app bundle and remove multi-mouse timeout race",
+    "branch": "main",
+    "remoteMain": "cb4efe96e0fd5033baeb983c080bad16116bb621",
+    "preservedUntracked": [
+      "scripts/fix-waveform-import/waveform-evidence.json"
+    ]
+  },
+  "binary": {
+    "builtPath": "desktop/target/release/montacut_desktop",
+    "builtSha256": "1b29f2b8d42ac9347a4fa1716b881209a8b338bd8b18ca60db9eed1793f81697",
+    "bundlePath": "dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "bundleSha256": "1b29f2b8d42ac9347a4fa1716b881209a8b338bd8b18ca60db9eed1793f81697",
+    "match": true
+  },
+  "web": {
+    "repoDistDir": "dist/web",
+    "bundleDistDir": "dist/mac/Montacut.app/Contents/Resources/dist/web",
+    "repoIndexSha256": "f1a94697d91368334a19130f791fa7203bc5aeb2a97f3caa806f1ee5227da569",
+    "bundleIndexSha256": "f1a94697d91368334a19130f791fa7203bc5aeb2a97f3caa806f1ee5227da569",
+    "indexMatch": true,
+    "repoFiles": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-B3EPT0R0.js",
+        "bytes": 1040,
+        "sha256": "1ef23f5b524d4805b2e5d31f70bf4f89ffe3f3a0c58aa4802ee215fcbf8a48ca"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web-DmVlnBDi.js",
+        "bytes": 607709,
+        "sha256": "56319915e67202765bb1f6d846ca5d8ed9f9876f142c589e1b3a6975e680fe12"
+      },
+      {
+        "path": "assets/web-Mk7kgcjL.css",
+        "bytes": 127185,
+        "sha256": "4cc37965e1c5fb6a4f1adecce27af4cd2cffa97392c3b662f07773f4d41acd5f"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "f1a94697d91368334a19130f791fa7203bc5aeb2a97f3caa806f1ee5227da569"
+      }
+    ],
+    "bundleFiles": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-B3EPT0R0.js",
+        "bytes": 1040,
+        "sha256": "1ef23f5b524d4805b2e5d31f70bf4f89ffe3f3a0c58aa4802ee215fcbf8a48ca"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web-DmVlnBDi.js",
+        "bytes": 607709,
+        "sha256": "56319915e67202765bb1f6d846ca5d8ed9f9876f142c589e1b3a6975e680fe12"
+      },
+      {
+        "path": "assets/web-Mk7kgcjL.css",
+        "bytes": 127185,
+        "sha256": "4cc37965e1c5fb6a4f1adecce27af4cd2cffa97392c3b662f07773f4d41acd5f"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "f1a94697d91368334a19130f791fa7203bc5aeb2a97f3caa806f1ee5227da569"
+      }
+    ],
+    "allFilesMatch": true
+  },
+  "bundleMeta": {
+    "infoPlistSha256": "a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b",
+    "iconSha256": "098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a"
+  },
+  "consistency": {
+    "candidateCommitMatchesSoakReport": true,
+    "binaryHashMatchesSoakReport": true,
+    "webIndexHashMatchesSoakReport": true
+  },
+  "result": "PASS"
+}

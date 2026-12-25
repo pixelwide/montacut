@@ -1,0 +1,432 @@
+warning: unused import: `SyncPolicy`
+  --> ~/montacut-publish/engine/crates/montacut-solver/src/stage3.rs:17:28
+   |
+17 |     Project, ReviewBundle, SyncPolicy, TrackKind, VerifiedBy, VocalSyncAnchor,
+   |                            ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `track_id` is never read
+   --> ~/montacut-publish/engine/crates/montacut-solver/src/stage3.rs:288:5
+    |
+287 | struct EditableClipSpan<'a> {
+    |        ---------------- field in this struct
+288 |     track_id: Id,
+    |     ^^^^^^^^
+    |
+    = note: `EditableClipSpan` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-solver` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-solver` to apply 1 suggestion)
+   Compiling montacut-desktop v0.1.0 (~/montacut-publish/desktop)
+warning: unused import: `run_tool`
+ --> ~/montacut-publish/engine/crates/montacut-media/src/proxy.rs:5:63
+  |
+5 | use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
+  |                                                               ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `patched_plan` is never read
+   --> ~/montacut-publish/engine/crates/montacut-media/src/render.rs:731:28
+    |
+731 |     let mut patched_plan = None;
+    |                            ^^^^ this value is reassigned later and never used
+...
+736 |             patched_plan = Some(p);
+    |             ------------ `patched_plan` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-media` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-media` to apply 1 suggestion)
+warning: unused import: `montacut_core::impact::ImpactPlan`
+  --> src/range_host.rs:10:5
+   |
+10 | use montacut_core::impact::ImpactPlan;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `std::cmp::Ordering`
+  --> src/range_host.rs:14:5
+   |
+14 | use std::cmp::Ordering;
+   |     ^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `render_project_local`
+  --> src/render_host.rs:22:34
+   |
+22 |     EncodePreset, RenderOptions, render_project_local, render_project_local_with_effects, replay_recipe_local,
+   |                                  ^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `generate_proxy`
+  --> src/server.rs:92:89
+   |
+92 | use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_...
+   |                                                                                         ^^^^^^^^^^^^^^
+
+warning: unused import: `LocalRenderResponse`
+  --> src/u12_harness.rs:12:25
+   |
+12 |     LocalRenderRequest, LocalRenderResponse, execute_local_render, sha256_of_file,
+   |                         ^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `montacut_core::FourStateHashes`
+  --> src/u12_harness.rs:19:5
+   |
+19 | use montacut_core::FourStateHashes;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `state_hash`
+  --> src/u12_harness.rs:26:40
+   |
+26 | use montacut_ir::canon::{payload_hash, state_hash};
+   |                                        ^^^^^^^^^^
+
+warning: unused import: `HypothesisPreset`
+  --> src/u12_harness.rs:32:25
+   |
+32 |     EditIntent, EditOp, HypothesisPreset, LockCode, LockConstraints, LockEntry, LockScope,
+   |                         ^^^^^^^^^^^^^^^^
+
+warning: unused import: `AtomicU64`
+  --> src/decoder.rs:22:37
+   |
+22 | use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+   |                                     ^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `montacut_core::impact::ImpactPlan`
+  --> src/range_host.rs:10:5
+   |
+10 | use montacut_core::impact::ImpactPlan;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused imports: `AtomicU64` and `Ordering`
+  --> src/u08_harness.rs:29:25
+   |
+29 | use std::sync::atomic::{AtomicU64, Ordering};
+   |                         ^^^^^^^^^  ^^^^^^^^
+
+warning: value assigned to `a01_ok` is never read
+   --> src/u10_harness.rs:512:22
+    |
+512 |       let mut a01_ok = false;
+    |                        ^^^^^ this value is reassigned later and never used
+...
+610 | /         a01_ok = matches!(summary.outcome, SolverOutcomeKind::Feasible | SolverOutcomeKind::SingleSolution)
+611 | |             && no_u07_shadow
+612 | |             && base_diffs_330 > 0
+613 | |             && outside_diffs == 0
+614 | |             && zero_mutation
+615 | |             && toggles_ok >= 16;
+    | |_______________________________- `a01_ok` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `a01_detail` is never read
+   --> src/u10_harness.rs:513:26
+    |
+513 |     let mut a01_detail = String::new();
+    |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+616 |         a01_detail = format!(
+    |         ---------- `a01_detail` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_ok` is never read
+    --> src/u10_harness.rs:950:22
+     |
+ 950 |     let mut a04_ok = false;
+     |                      ^^^^^ this value is reassigned later and never used
+...
+1055 |         a04_ok = advanced && stale_rejected && preview_flagged && old_marked_stale && new_parent_rev_ok;
+     |         ----------------------------------------------------------------------------------------------- `a04_ok` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_detail` is never read
+    --> src/u10_harness.rs:951:26
+     |
+ 951 |     let mut a04_detail = String::new();
+     |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+1056 |         a04_detail = format!(
+     |         ---------- `a04_detail` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+   --> src/u11_harness.rs:281:9
+    |
+281 |     let mut session = Session::new(s0_project.clone());
+    |         ----^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:1520:9
+     |
+1520 |     let mut clean_violations = lint_ruleset(&ruleset);
+     |         ----^^^^^^^^^^^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:2689:9
+     |
+2689 |     let mut sess_a = Session::new(extract_proj.clone());
+     |         ----^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: type `CachedPlaybackFrame` is more private than the item `ServerState::playback_frame_cache`
+    --> src/server.rs:1252:5
+     |
+1252 |     pub playback_frame_cache: Mutex<VecDeque<CachedPlaybackFrame>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `ServerState::playback_frame_cache` is reachable at visibility `pub`
+     |
+note: but type `CachedPlaybackFrame` is only usable at visibility `pub(self)`
+    --> src/server.rs:248:1
+     |
+ 248 | struct CachedPlaybackFrame {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: fields `width` and `height` are never read
+   --> src/decoder.rs:283:5
+    |
+279 | struct ClipSequentialPipe {
+    |        ------------------ fields in this struct
+...
+283 |     width: u32,
+    |     ^^^^^
+284 |     height: u32,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `select_video_tracks` is never used
+    --> src/decoder.rs:1297:4
+     |
+1297 | fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `active_clip_on_track` is never used
+    --> src/decoder.rs:1328:4
+     |
+1328 | fn active_clip_on_track<'a>(
+     |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: function `apply_audio_effect_layers` is never used
+   --> src/render_host.rs:849:4
+    |
+849 | fn apply_audio_effect_layers(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: `montacut-desktop` (lib test) generated 19 warnings (run `cargo fix --lib -p montacut-desktop --tests` to apply 11 suggestions)
+warning: `montacut-desktop` (lib) generated 22 warnings (18 duplicates) (run `cargo fix --lib -p montacut-desktop` to apply 3 suggestions)
+warning: unused dependency `objc2-core-graphics`
+  --> Cargo.toml:43:1
+   |
+43 | objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGGeometry", "CGImage", "CGBitmapContext", "CGColorSpace"] }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_dependencies` is set to `warn` by default
+help: consider removing the dependency on `objc2-core-graphics`
+warning: `montacut-desktop` (manifest) generated 1 warning
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.51s
+     Running unittests src/lib.rs (desktop/target/debug/build/montacut-desktop/581e891f4c7255df/out/montacut_desktop_lib-581e891f4c7255df)
+
+running 93 tests
+test ai_review_host::tests::token_estimate_per_mode ... ok
+test ai_review_host::tests::clip_review_score_is_clamped ... ok
+test ai_review_host::tests::budget_selection_prefers_richer_mode ... ok
+test ai_review_host::tests::mode_strings_and_network_flag ... ok
+test ai_review_host::tests::store_insert_get_average ... ok
+test ai_review_host::tests::hash_cache_hit_and_miss ... ok
+test ai_review_host::tests::payload_hash_is_stable_and_distinct ... ok
+test autoedit_host::tests::rejects_invalid_contract_fields_with_codes ... ok
+test autoedit_host::tests::normalizes_defaults_and_shared_layout ... ok
+test autoedit_host::tests::shared_layout_requires_complete_fields_and_object_params ... ok
+test autoedit_host::tests::field_error_codes_match_js_contract ... ok
+test ai_review_host::tests::store_json_roundtrip ... ok
+test decoder::tests::disabled_clip_is_excluded_from_active_visual_clips_for_preview ... ok
+test decoder::tests::lru_eviction_and_recency_promotion_bound_at_256 ... ok
+test multi_mouse::tests::builds_plan_with_actions_and_respects_disabled ... ok
+test multi_mouse::tests::parses_bool_and_object_options_with_clamps ... ok
+test decoder::tests::load_wav_pcm_supports_24bit_stereo_and_16bit_mono_for_preview_audio ... ok
+test overlay::tests::composite_canvas_frame_layers_does_not_draw_overlay_pip ... ok
+test overlay::tests::empty_gap_frame_background_can_be_black ... ok
+test overlay::tests::overlay_pip_rects_cover_single_and_seven_track_layouts_inside_canvas ... ok
+test preview_split::tests::empty_canvas_produces_an_empty_frame_instead_of_panicking ... ok
+test preview_split::tests::left_right_split_shows_before_on_the_left_and_after_on_the_right ... ok
+test preview_split::tests::mismatched_sizes_use_only_the_overlapping_region ... ok
+test preview_split::tests::mismatched_widths_read_each_source_with_its_own_row_stride ... ok
+test preview_split::tests::off_mode_returns_the_after_frame_without_stitching ... ok
+test preview_split::tests::parse_split_query_reads_mode_and_ratio_and_defaults_to_off ... ok
+test preview_split::tests::preview_render_flags_default_keeps_effects_enabled_for_the_output_path ... ok
+test preview_split::tests::preview_split_ratio_survives_canonical_snapshot_serialization ... ok
+test preview_split::tests::ratio_is_clamped_so_neither_side_can_vanish ... ok
+test preview_split::tests::ratio_moves_the_divider_and_off_mode_returns_the_after_frame ... ok
+test preview_split::tests::split_line_for_is_none_when_the_mode_is_off ... ok
+test preview_split::tests::top_bottom_split_shows_before_on_top_and_after_below ... ok
+test preview_split::tests::truncated_frame_data_does_not_panic ... ok
+test beat_host::tests::run_piped_command_drains_large_stderr_without_deadlock ... ok
+test project_host::tests::guide_filenames_classify_as_guide_roles_without_matching_generic_names ... ok
+test render_host::tests::collect_exported_cut_boundaries_extracts_internal_cuts ... ok
+test render_host::tests::detects_unsupported_fps_mode_errors ... ok
+test decoder::tests::register_project_assets_uses_proxy_map_sidecar_dimensions ... ok
+test render_host::tests::frame_extract_args_prefer_fps_mode_and_keep_legacy_fallback ... ok
+test render_host::tests::disabled_clip_is_excluded_from_preview_audio_mix ... ok
+test render_host::tests::preview_audio_effects_fade_curve_and_volume_keyframes ... ok
+test overlay::tests::composite_handles_shorts_portrait_and_landscape_without_panic ... ok
+test render_host::tests::preview_audio_effects_eq_noise_reduction_and_pitch_speed ... ok
+test render_host::tests::resolve_master_audio_ignores_guides_and_picks_master_track ... ok
+test render_host::tests::resolve_safe_out_dir_allows_default_render_dir_under_media_root ... ok
+test render_host::tests::resolve_safe_out_dir_blocks_traversal_and_media_root ... ok
+test project_host::tests::corrupt_store_falls_back_to_project_json_and_preserves_damaged_store ... ok
+test render_host::tests::timeline_frame_maps_to_export_fps_output_frame ... ok
+test server::beat_review_fix_tests::solve_beat_analysis_condition_ignores_disabled_zero_energy ... ok
+test server::tests::content_types_cover_web_and_media_extensions ... ok
+test server::tests::media_scan_fingerprint_tracks_asset_and_file_metadata_changes ... ok
+test server::tests::playback_catch_up_skips_only_when_two_or_more_frames_behind_audio ... ok
+test server::tests::preview_info_cache_key_tracks_content_path_kind_and_sequence_fps ... ok
+test server::tests::preview_png_dims_fit_optional_display_caps_without_upscaling ... ok
+test server::tests::preview_png_downscale_box_averages_source_pixels ... ok
+test server::tests::preview_surface_mode_defaults_to_embedded_and_persists_choice ... ok
+test decoder::tests::image_asset_registers_and_renders_static_frames ... ok
+test server::tests::proxy_settings_normalize_persist_and_resolve_cache_root ... ok
+test server::tests::relative_out_dir_is_absolutized_before_bootstrap_and_render ... ok
+test server::tests::static_path_guard_rejects_traversal_and_absolute_paths ... ok
+test sound_align::tests::envelope_slice_matches_clip_source_range ... ok
+test decoder::tests::overlapping_preview_renders_only_topmost_track_without_pip ... ok
+test tests::fit_rect_preserves_aspect_for_landscape_and_shorts_portrait ... ok
+test tests::rational_fps_and_timecode_work_across_rates ... ok
+test sound_align::tests::places_excerpt_at_matching_offset_and_skips_locked ... ok
+test u07_harness::tests::u07b_human_check_template_never_claims_pass ... ok
+test u07_harness::tests::u07b_percentile_ceil_math_matches_spec ... ok
+test decoder::tests::overlap_mode_preview_blends_cross_dissolve_and_mode_off_restores_topmost ... ok
+test u08_harness::tests::u08_human_checks_stay_pending_human_check ... ok
+test server::tests::proxy_cache_eviction_removes_oldest_pairs_to_stay_under_limit ... ok
+test audio_out::tests::output_gain_is_unity_and_silence_is_reported ... ok
+test u11_harness::tests::u11_human_checks_stay_pending_human_check ... ok
+test audio_out::tests::replace_pcm_updates_buffer_and_resets_cursor ... ok
+test u12_harness::tests::u12_all_23_human_checks_always_pending_and_unique ... ok
+test u12_harness::tests::u12_level2_8row_matrix_never_declares_pass_without_real_and_human ... ok
+test u12_harness::tests::u12_long_20m_500_cuts_project_passes_ir_validation ... ok
+test render_host::tests::preview_includes_embedded_video_audio_and_loader_accepts_mix ... ok
+test u12_harness::tests::u12_protected_files_baseline_hashes_match_repo_root ... ok
+test u12_harness::tests::u12_pure_ruleset_portability_and_needs_human_pick ... ok
+test visualizer_host::tests::ensure_visualizer_track_reuses_existing_overlay_or_creates_one ... ok
+test visualizer_host::tests::frames_peak_hold_decays_and_reaction_speed_changes_rise ... ok
+test visualizer_host::tests::options_normalize_aliases_and_clamps ... ok
+test visualizer_host::tests::rasterize_is_transparent_outside_rect ... ok
+test visualizer_host::tests::spectrum_bars_separate_low_and_high_tones ... ok
+test render_host::tests::run_ffmpeg_frame_extract_falls_back_to_vsync_for_old_ffmpeg ... ok
+test u10_harness::tests::u10_a08_executes_when_isolated_htp_copy_manifest_is_supplied ... ok
+test render_host::tests::preview_mix_includes_master_normal_and_guide_and_loader_accepts_stereo ... ok
+test u08_harness::tests::u08_chorus_edit_undo_redo_reopen_and_6_negatives_pass_offline ... ok
+test u11_harness::tests::u11_shorts_s0_s2_reopen_negatives_offline ... ok
+test decoder::tests::real_mp4_asset_playback_frames_advance ... ok
+test u10_harness::tests::u10_suite_in_process_passes_a01_through_a07 ... ok
+test u07_harness::tests::u07b_core_parity_ux20_and_ab_suite_passes_offline ... ok
+test u12_harness::tests::u12_m5_100x_recovery_and_edit_completeness_pure_unit ... ok
+
+test result: ok. 93 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.39s
+
+     Running unittests src/bin/montacut_desktop.rs (desktop/target/debug/build/montacut-desktop/8eeeb71819c8251b/out/montacut_desktop-8eeeb71819c8251b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/audio_detach_host.rs (desktop/target/debug/build/montacut-desktop/cc423bae64b79d22/out/audio_detach_host-cc423bae64b79d22)
+
+running 2 tests
+test audio_detach_recipe_detaches_lists_and_reattaches ... ok
+test preview_audio_plays_detached_audio_once_and_respects_mute ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/beat_edit_recipe.rs (desktop/target/debug/build/montacut-desktop/0d15c8369d3054f0/out/beat_edit_recipe-0d15c8369d3054f0)
+
+running 2 tests
+test beat_edit_recipe_rejection_leaves_project_untouched ... ok
+test beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.63s
+
+     Running tests/beat_host.rs (desktop/target/debug/build/montacut-desktop/381b9720a6a4faab/out/beat_host-381b9720a6a4faab)
+
+running 6 tests
+test validate_master_wav_path_rejects_unsafe_or_missing_paths ... ok
+test inject_analysis_respects_include_beats_and_existing_override_ids ... ok
+test beat_analysis_does_not_truncate_long_song_to_target_duration ... ok
+test beat_analysis_maps_clip_trim_offset_to_timeline ... ok
+test energy_plan_makes_high_energy_section_cut_shorter ... ok
+test beat_analysis_detects_tempo_downbeats_and_energy_curve ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.94s
+
+     Running tests/platform_seam.rs (desktop/target/debug/build/montacut-desktop/dad01c267366b1af/out/platform_seam-dad01c267366b1af)
+
+running 7 tests
+test detached_preview_placement_avoids_covering_main_window ... ok
+test platform_backend_labels_match_expected_seam_names ... ok
+test platform_window_helpers_are_callable_without_macos_crates_at_call_site ... ok
+test preview_surface_trait_is_implemented_by_both_backends ... ok
+test software_fallback_surface_keeps_last_rgba_frame ... ok
+test headless_surface_selection_reports_fallback_contract ... ok
+test audio_player_facade_keeps_alias_and_reports_backend ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/playhead_persistence.rs (desktop/target/debug/build/montacut-desktop/44a1bf59116442d0/out/playhead_persistence-44a1bf59116442d0)
+
+running 1 test
+test playhead_only_change_is_dirty_and_restored_after_save_and_reopen ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/range_host.rs (desktop/target/debug/build/montacut-desktop/2a80242fc55df50d/out/range_host-2a80242fc55df50d)
+
+running 3 tests
+test range_copy_paste_and_trim_for_export ... ok
+test range_split_and_delete_isolate_exact_range ... ok
+test range_batch_applies_speed_volume_effect_and_marks_export ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
+
+     Running tests/selection_host.rs (desktop/target/debug/build/montacut-desktop/09bd2ba7842f1bc9/out/selection_host-09bd2ba7842f1bc9)
+
+running 2 tests
+test selection_recipe_explicit_moves_preserve_relative_layout ... ok
+test selection_recipe_select_move_toggle_delete_duplicate ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/track_host.rs (desktop/target/debug/build/montacut-desktop/2446f9d7b8bc0b61/out/track_host-2446f9d7b8bc0b61)
+
+running 1 test
+test track_control_recipe_mutes_solos_and_undoes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/u12_integration.rs (desktop/target/debug/build/montacut-desktop/1b861f3548567000/out/u12_integration-1b861f3548567000)
+
+running 7 tests
+test u12b_real_r03_honest_not_run_when_copies_absent ... ok
+test u12_long_20m_500cuts_and_level2_8row_honesty ... ok
+test u12_ruleset_cross_work_transfer_and_needs_human_pick ... ok
+test u12_offline_store_and_recipe_relocation_portability ... ok
+test u12_shorts_u10_candidate_reaction_and_edit_completeness ... ok
+test u12b_real_r01_r02_r03_mock_approved_copies_e2e ... ok
+test u12_m5_100x_crash_and_0_2_0_migration_smoke ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 45.86s
+
+   Doc-tests montacut_desktop_lib
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

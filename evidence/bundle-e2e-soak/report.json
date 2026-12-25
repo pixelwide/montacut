@@ -1,0 +1,1531 @@
+{
+  "generatedAt": "2026-12-25T00:18:19.691Z",
+  "scope": "bundle-e2e-soak: packaged Montacut.app only, real-app 18/18 walkthrough x3 consecutive, zero retries",
+  "status": "PASS",
+  "gate": {
+    "requiredRuns": 3,
+    "completedRuns": 3,
+    "retries": 0,
+    "consecutivePasses": 3,
+    "allPass": true,
+    "flaky": false,
+    "blockReason": null
+  },
+  "candidate": {
+    "gitCommit": "e5cfebcdc105fdaf938ec7e912b184130b7cde2b",
+    "gitSubject": "fix: package mac app bundle and remove multi-mouse timeout race",
+    "branch": "main",
+    "remoteMain": "cb4efe96e0fd5033baeb983c080bad16116bb621",
+    "dirty": true
+  },
+  "bundle": {
+    "appPath": "~/montacut-publish/dist/mac/Montacut.app",
+    "binaryPath": "~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "binarySha256": "1b29f2b8d42ac9347a4fa1716b881209a8b338bd8b18ca60db9eed1793f81697",
+    "infoPlistSha256": "a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b",
+    "iconPath": "~/montacut-publish/dist/mac/Montacut.app/Contents/Resources/Montacut.icns",
+    "iconSha256": "098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a",
+    "distWebDir": "~/montacut-publish/dist/mac/Montacut.app/Contents/Resources/dist/web",
+    "containsIndexHtml": true,
+    "distIndexSha256": "f1a94697d91368334a19130f791fa7203bc5aeb2a97f3caa806f1ee5227da569",
+    "webAssets": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-B3EPT0R0.js",
+        "bytes": 1040,
+        "sha256": "1ef23f5b524d4805b2e5d31f70bf4f89ffe3f3a0c58aa4802ee215fcbf8a48ca"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web-DmVlnBDi.js",
+        "bytes": 607709,
+        "sha256": "56319915e67202765bb1f6d846ca5d8ed9f9876f142c589e1b3a6975e680fe12"
+      },
+      {
+        "path": "assets/web-Mk7kgcjL.css",
+        "bytes": 127185,
+        "sha256": "4cc37965e1c5fb6a4f1adecce27af4cd2cffa97392c3b662f07773f4d41acd5f"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "f1a94697d91368334a19130f791fa7203bc5aeb2a97f3caa806f1ee5227da569"
+      }
+    ],
+    "bundleOnlyLaunch": true,
+    "serverCwd": "per-run cwd outside repo",
+    "devServerUsed": false,
+    "distDirOverrideUsed": false
+  },
+  "runs": [
+    {
+      "run": 1,
+      "status": "PASS",
+      "attempts": 1,
+      "retries": 0,
+      "exitCode": 0,
+      "signal": null,
+      "startedAt": "2026-12-25T00:14:00.542Z",
+      "finishedAt": "2026-12-25T00:15:27.595Z",
+      "durationMs": 87052,
+      "verificationPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/verification.json",
+      "logPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/run.log",
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "allPass": true,
+      "stepTimings": [
+        {
+          "step": "importAddsAssetAndRev",
+          "ok": true,
+          "durationMs": 7282,
+          "atMs": 7282
+        },
+        {
+          "step": "playbackWorks",
+          "ok": true,
+          "durationMs": 583,
+          "atMs": 7865
+        },
+        {
+          "step": "cutSplitsAtPlayhead",
+          "ok": true,
+          "durationMs": 2603,
+          "atMs": 10468
+        },
+        {
+          "step": "detachCreatesLinkedAudioAndKeepsSinglePlayback",
+          "ok": true,
+          "durationMs": 5729,
+          "atMs": 16197
+        },
+        {
+          "step": "detachUndoRedoAtomic",
+          "ok": true,
+          "durationMs": 1607,
+          "atMs": 17804
+        },
+        {
+          "step": "soundAlignWithinOneFrame",
+          "ok": true,
+          "durationMs": 5713,
+          "atMs": 23517
+        },
+        {
+          "step": "alignUndoRedo",
+          "ok": true,
+          "durationMs": 1499,
+          "atMs": 25016
+        },
+        {
+          "step": "soundAlignOutputSyncWithinOneFrame",
+          "ok": true,
+          "durationMs": 913,
+          "atMs": 25929
+        },
+        {
+          "step": "beatMarkersDisplayAndEdit",
+          "ok": true,
+          "durationMs": 9939,
+          "atMs": 35868
+        },
+        {
+          "step": "energyPlanAdjustsCuts",
+          "ok": true,
+          "durationMs": 1,
+          "atMs": 35869
+        },
+        {
+          "step": "multiMouseDisplayAndEdit",
+          "ok": true,
+          "durationMs": 7657,
+          "atMs": 43526
+        },
+        {
+          "step": "aspectPopupDisplayAndEdit",
+          "ok": true,
+          "durationMs": 4600,
+          "atMs": 48126
+        },
+        {
+          "step": "savePersistsState",
+          "ok": true,
+          "durationMs": 2832,
+          "atMs": 50958
+        },
+        {
+          "step": "jsonSaveResumeCycle1",
+          "ok": true,
+          "durationMs": 8562,
+          "atMs": 59520
+        },
+        {
+          "step": "jsonSaveCycle2Snapshot",
+          "ok": true,
+          "durationMs": 3109,
+          "atMs": 62629
+        },
+        {
+          "step": "jsonSaveResumeCycle2",
+          "ok": true,
+          "durationMs": 9020,
+          "atMs": 71649
+        },
+        {
+          "step": "finalMp4ExportAndExternalPlayer",
+          "ok": true,
+          "durationMs": 10906,
+          "atMs": 82555
+        },
+        {
+          "step": "jsonProjectFileOpenRestores",
+          "ok": true,
+          "durationMs": 3911,
+          "atMs": 86466
+        }
+      ],
+      "totalDurationMs": 86967,
+      "multiMouse": {
+        "settings": {
+          "present": true,
+          "enabled": true,
+          "ai": true,
+          "batch": true,
+          "speed": "1",
+          "cursor_count": "4",
+          "stored": null
+        },
+        "overlay": {
+          "present": true,
+          "cursors": "4",
+          "actions": "6",
+          "category": "batch",
+          "cursor_nodes": 4,
+          "action_nodes": [
+            {
+              "kind": "effect",
+              "clip": "clp_red"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_spl_r_my28myzy"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_blue"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_master"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_guide"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_align_probe"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_audio_clp_spl_r_my28myzy"
+            }
+          ]
+        },
+        "cleared": true,
+        "revBefore": 16,
+        "revAfter": 17,
+        "effects": {
+          "clp_red": [
+            "video:color"
+          ],
+          "clp_spl_r_my28myzy": [
+            "video:color"
+          ],
+          "clp_blue": [
+            "video:color"
+          ],
+          "clp_master": [
+            "video:color"
+          ],
+          "clp_guide": [
+            "video:color"
+          ],
+          "clp_align_probe": [
+            "video:color"
+          ],
+          "clp_audio_clp_spl_r_my28myzy": [
+            "video:color"
+          ]
+        }
+      },
+      "finalMp4": {
+        "path": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/output/astra56_final.mp4",
+        "exists": true,
+        "size": 163859,
+        "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+        "evidenceCopySha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+        "ffprobe": {
+          "streams": [
+            {
+              "index": 0,
+              "codec_name": "h264",
+              "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+              "profile": "High",
+              "codec_type": "video",
+              "codec_tag_string": "avc1",
+              "codec_tag": "0x31637661",
+              "width": 180,
+              "height": 320,
+              "coded_width": 180,
+              "coded_height": 320,
+              "has_b_frames": 2,
+              "sample_aspect_ratio": "1:1",
+              "display_aspect_ratio": "9:16",
+              "pix_fmt": "yuv420p",
+              "level": 41,
+              "color_range": "tv",
+              "color_space": "bt709",
+              "color_transfer": "bt709",
+              "color_primaries": "bt709",
+              "chroma_location": "left",
+              "field_order": "progressive",
+              "refs": 1,
+              "is_avc": "true",
+              "nal_length_size": "4",
+              "id": "0x1",
+              "r_frame_rate": "24/1",
+              "avg_frame_rate": "24/1",
+              "time_base": "1/12288",
+              "start_pts": 0,
+              "start_time": "0.000000",
+              "duration_ts": 92160,
+              "duration": "7.500000",
+              "bit_rate": "3956",
+              "bits_per_raw_sample": "8",
+              "nb_frames": "180",
+              "extradata_size": 48,
+              "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+              },
+              "tags": {
+                "language": "und",
+                "handler_name": "VideoHandler",
+                "vendor_id": "[0][0][0][0]",
+                "encoder": "Lavc libx264"
+              }
+            },
+            {
+              "index": 1,
+              "codec_name": "aac",
+              "codec_long_name": "AAC (Advanced Audio Coding)",
+              "profile": "LC",
+              "codec_type": "audio",
+              "codec_tag_string": "mp4a",
+              "codec_tag": "0x6134706d",
+              "sample_fmt": "fltp",
+              "sample_rate": "48000",
+              "channels": 2,
+              "channel_layout": "stereo",
+              "bits_per_sample": 0,
+              "initial_padding": 0,
+              "id": "0x2",
+              "r_frame_rate": "0/0",
+              "avg_frame_rate": "0/0",
+              "time_base": "1/48000",
+              "start_pts": 0,
+              "start_time": "0.000000",
+              "duration_ts": 360000,
+              "duration": "7.500000",
+              "bit_rate": "163275",
+              "nb_frames": "353",
+              "extradata_size": 5,
+              "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+              },
+              "tags": {
+                "language": "und",
+                "handler_name": "SoundHandler",
+                "vendor_id": "[0][0][0][0]"
+              }
+            }
+          ],
+          "format": {
+            "filename": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "nb_streams": 2,
+            "nb_programs": 0,
+            "nb_stream_groups": 0,
+            "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+            "format_long_name": "QuickTime / MOV",
+            "start_time": "0.000000",
+            "duration": "7.500000",
+            "size": "163859",
+            "bit_rate": "174782",
+            "probe_score": 100,
+            "tags": {
+              "major_brand": "isom",
+              "minor_version": "512",
+              "compatible_brands": "isomiso2avc1mp41"
+            }
+          }
+        },
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 180,
+          "height": 320,
+          "fps": "24/1",
+          "nb_frames": "180",
+          "duration": "7.500000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "7.500000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "7.500000"
+        }
+      }
+    },
+    {
+      "run": 2,
+      "status": "PASS",
+      "attempts": 1,
+      "retries": 0,
+      "exitCode": 0,
+      "signal": null,
+      "startedAt": "2026-12-25T00:15:27.601Z",
+      "finishedAt": "2026-12-25T00:16:49.718Z",
+      "durationMs": 82117,
+      "verificationPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-2/verification.json",
+      "logPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-2/run.log",
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "allPass": true,
+      "stepTimings": [
+        {
+          "step": "importAddsAssetAndRev",
+          "ok": true,
+          "durationMs": 5406,
+          "atMs": 5406
+        },
+        {
+          "step": "playbackWorks",
+          "ok": true,
+          "durationMs": 583,
+          "atMs": 5989
+        },
+        {
+          "step": "cutSplitsAtPlayhead",
+          "ok": true,
+          "durationMs": 2448,
+          "atMs": 8437
+        },
+        {
+          "step": "detachCreatesLinkedAudioAndKeepsSinglePlayback",
+          "ok": true,
+          "durationMs": 5526,
+          "atMs": 13963
+        },
+        {
+          "step": "detachUndoRedoAtomic",
+          "ok": true,
+          "durationMs": 1630,
+          "atMs": 15593
+        },
+        {
+          "step": "soundAlignWithinOneFrame",
+          "ok": true,
+          "durationMs": 5823,
+          "atMs": 21416
+        },
+        {
+          "step": "alignUndoRedo",
+          "ok": true,
+          "durationMs": 1691,
+          "atMs": 23107
+        },
+        {
+          "step": "soundAlignOutputSyncWithinOneFrame",
+          "ok": true,
+          "durationMs": 918,
+          "atMs": 24025
+        },
+        {
+          "step": "beatMarkersDisplayAndEdit",
+          "ok": true,
+          "durationMs": 10590,
+          "atMs": 34615
+        },
+        {
+          "step": "energyPlanAdjustsCuts",
+          "ok": true,
+          "durationMs": 0,
+          "atMs": 34615
+        },
+        {
+          "step": "multiMouseDisplayAndEdit",
+          "ok": true,
+          "durationMs": 8092,
+          "atMs": 42707
+        },
+        {
+          "step": "aspectPopupDisplayAndEdit",
+          "ok": true,
+          "durationMs": 4019,
+          "atMs": 46726
+        },
+        {
+          "step": "savePersistsState",
+          "ok": true,
+          "durationMs": 2756,
+          "atMs": 49482
+        },
+        {
+          "step": "jsonSaveResumeCycle1",
+          "ok": true,
+          "durationMs": 8487,
+          "atMs": 57969
+        },
+        {
+          "step": "jsonSaveCycle2Snapshot",
+          "ok": true,
+          "durationMs": 3141,
+          "atMs": 61110
+        },
+        {
+          "step": "jsonSaveResumeCycle2",
+          "ok": true,
+          "durationMs": 5065,
+          "atMs": 66175
+        },
+        {
+          "step": "finalMp4ExportAndExternalPlayer",
+          "ok": true,
+          "durationMs": 11063,
+          "atMs": 77238
+        },
+        {
+          "step": "jsonProjectFileOpenRestores",
+          "ok": true,
+          "durationMs": 4284,
+          "atMs": 81522
+        }
+      ],
+      "totalDurationMs": 82024,
+      "multiMouse": {
+        "settings": {
+          "present": true,
+          "enabled": true,
+          "ai": true,
+          "batch": true,
+          "speed": "1",
+          "cursor_count": "4",
+          "stored": null
+        },
+        "overlay": {
+          "present": true,
+          "cursors": "4",
+          "actions": "6",
+          "category": "batch",
+          "cursor_nodes": 4,
+          "action_nodes": [
+            {
+              "kind": "effect",
+              "clip": "clp_red"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_spl_r_my28osmg"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_blue"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_master"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_guide"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_align_probe"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_audio_clp_spl_r_my28osmg"
+            }
+          ]
+        },
+        "cleared": true,
+        "revBefore": 16,
+        "revAfter": 17,
+        "effects": {
+          "clp_red": [
+            "video:color"
+          ],
+          "clp_spl_r_my28osmg": [
+            "video:color"
+          ],
+          "clp_blue": [
+            "video:color"
+          ],
+          "clp_master": [
+            "video:color"
+          ],
+          "clp_guide": [
+            "video:color"
+          ],
+          "clp_align_probe": [
+            "video:color"
+          ],
+          "clp_audio_clp_spl_r_my28osmg": [
+            "video:color"
+          ]
+        }
+      },
+      "finalMp4": {
+        "path": "~/montacut-publish/evidence/bundle-e2e-soak/run-2/output/astra56_final.mp4",
+        "exists": true,
+        "size": 163859,
+        "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+        "evidenceCopySha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+        "ffprobe": {
+          "streams": [
+            {
+              "index": 0,
+              "codec_name": "h264",
+              "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+              "profile": "High",
+              "codec_type": "video",
+              "codec_tag_string": "avc1",
+              "codec_tag": "0x31637661",
+              "width": 180,
+              "height": 320,
+              "coded_width": 180,
+              "coded_height": 320,
+              "has_b_frames": 2,
+              "sample_aspect_ratio": "1:1",
+              "display_aspect_ratio": "9:16",
+              "pix_fmt": "yuv420p",
+              "level": 41,
+              "color_range": "tv",
+              "color_space": "bt709",
+              "color_transfer": "bt709",
+              "color_primaries": "bt709",
+              "chroma_location": "left",
+              "field_order": "progressive",
+              "refs": 1,
+              "is_avc": "true",
+              "nal_length_size": "4",
+              "id": "0x1",
+              "r_frame_rate": "24/1",
+              "avg_frame_rate": "24/1",
+              "time_base": "1/12288",
+              "start_pts": 0,
+              "start_time": "0.000000",
+              "duration_ts": 92160,
+              "duration": "7.500000",
+              "bit_rate": "3956",
+              "bits_per_raw_sample": "8",
+              "nb_frames": "180",
+              "extradata_size": 48,
+              "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+              },
+              "tags": {
+                "language": "und",
+                "handler_name": "VideoHandler",
+                "vendor_id": "[0][0][0][0]",
+                "encoder": "Lavc libx264"
+              }
+            },
+            {
+              "index": 1,
+              "codec_name": "aac",
+              "codec_long_name": "AAC (Advanced Audio Coding)",
+              "profile": "LC",
+              "codec_type": "audio",
+              "codec_tag_string": "mp4a",
+              "codec_tag": "0x6134706d",
+              "sample_fmt": "fltp",
+              "sample_rate": "48000",
+              "channels": 2,
+              "channel_layout": "stereo",
+              "bits_per_sample": 0,
+              "initial_padding": 0,
+              "id": "0x2",
+              "r_frame_rate": "0/0",
+              "avg_frame_rate": "0/0",
+              "time_base": "1/48000",
+              "start_pts": 0,
+              "start_time": "0.000000",
+              "duration_ts": 360000,
+              "duration": "7.500000",
+              "bit_rate": "163275",
+              "nb_frames": "353",
+              "extradata_size": 5,
+              "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+              },
+              "tags": {
+                "language": "und",
+                "handler_name": "SoundHandler",
+                "vendor_id": "[0][0][0][0]"
+              }
+            }
+          ],
+          "format": {
+            "filename": "~/montacut-publish/evidence/bundle-e2e-soak/run-2/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "nb_streams": 2,
+            "nb_programs": 0,
+            "nb_stream_groups": 0,
+            "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+            "format_long_name": "QuickTime / MOV",
+            "start_time": "0.000000",
+            "duration": "7.500000",
+            "size": "163859",
+            "bit_rate": "174782",
+            "probe_score": 100,
+            "tags": {
+              "major_brand": "isom",
+              "minor_version": "512",
+              "compatible_brands": "isomiso2avc1mp41"
+            }
+          }
+        },
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 180,
+          "height": 320,
+          "fps": "24/1",
+          "nb_frames": "180",
+          "duration": "7.500000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "7.500000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "7.500000"
+        }
+      }
+    },
+    {
+      "run": 3,
+      "status": "PASS",
+      "attempts": 1,
+      "retries": 0,
+      "exitCode": 0,
+      "signal": null,
+      "startedAt": "2026-12-25T00:16:49.722Z",
+      "finishedAt": "2026-12-25T00:18:19.689Z",
+      "durationMs": 89967,
+      "verificationPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-3/verification.json",
+      "logPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-3/run.log",
+      "checksPassed": 18,
+      "checksTotal": 18,
+      "allPass": true,
+      "stepTimings": [
+        {
+          "step": "importAddsAssetAndRev",
+          "ok": true,
+          "durationMs": 7427,
+          "atMs": 7427
+        },
+        {
+          "step": "playbackWorks",
+          "ok": true,
+          "durationMs": 583,
+          "atMs": 8010
+        },
+        {
+          "step": "cutSplitsAtPlayhead",
+          "ok": true,
+          "durationMs": 2601,
+          "atMs": 10611
+        },
+        {
+          "step": "detachCreatesLinkedAudioAndKeepsSinglePlayback",
+          "ok": true,
+          "durationMs": 5685,
+          "atMs": 16296
+        },
+        {
+          "step": "detachUndoRedoAtomic",
+          "ok": true,
+          "durationMs": 1575,
+          "atMs": 17871
+        },
+        {
+          "step": "soundAlignWithinOneFrame",
+          "ok": true,
+          "durationMs": 6105,
+          "atMs": 23976
+        },
+        {
+          "step": "alignUndoRedo",
+          "ok": true,
+          "durationMs": 1582,
+          "atMs": 25558
+        },
+        {
+          "step": "soundAlignOutputSyncWithinOneFrame",
+          "ok": true,
+          "durationMs": 910,
+          "atMs": 26468
+        },
+        {
+          "step": "beatMarkersDisplayAndEdit",
+          "ok": true,
+          "durationMs": 10234,
+          "atMs": 36702
+        },
+        {
+          "step": "energyPlanAdjustsCuts",
+          "ok": true,
+          "durationMs": 1,
+          "atMs": 36703
+        },
+        {
+          "step": "multiMouseDisplayAndEdit",
+          "ok": true,
+          "durationMs": 8167,
+          "atMs": 44870
+        },
+        {
+          "step": "aspectPopupDisplayAndEdit",
+          "ok": true,
+          "durationMs": 4258,
+          "atMs": 49128
+        },
+        {
+          "step": "savePersistsState",
+          "ok": true,
+          "durationMs": 3003,
+          "atMs": 52131
+        },
+        {
+          "step": "jsonSaveResumeCycle1",
+          "ok": true,
+          "durationMs": 9143,
+          "atMs": 61274
+        },
+        {
+          "step": "jsonSaveCycle2Snapshot",
+          "ok": true,
+          "durationMs": 3393,
+          "atMs": 64667
+        },
+        {
+          "step": "jsonSaveResumeCycle2",
+          "ok": true,
+          "durationMs": 8983,
+          "atMs": 73650
+        },
+        {
+          "step": "finalMp4ExportAndExternalPlayer",
+          "ok": true,
+          "durationMs": 11116,
+          "atMs": 84766
+        },
+        {
+          "step": "jsonProjectFileOpenRestores",
+          "ok": true,
+          "durationMs": 4583,
+          "atMs": 89349
+        }
+      ],
+      "totalDurationMs": 89851,
+      "multiMouse": {
+        "settings": {
+          "present": true,
+          "enabled": true,
+          "ai": true,
+          "batch": true,
+          "speed": "1",
+          "cursor_count": "4",
+          "stored": null
+        },
+        "overlay": {
+          "present": true,
+          "cursors": "4",
+          "actions": "6",
+          "category": "batch",
+          "cursor_nodes": 4,
+          "action_nodes": [
+            {
+              "kind": "effect",
+              "clip": "clp_red"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_spl_r_my28qloi"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_blue"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_master"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_guide"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_align_probe"
+            },
+            {
+              "kind": "effect",
+              "clip": "clp_audio_clp_spl_r_my28qloi"
+            }
+          ]
+        },
+        "cleared": true,
+        "revBefore": 16,
+        "revAfter": 17,
+        "effects": {
+          "clp_red": [
+            "video:color"
+          ],
+          "clp_spl_r_my28qloi": [
+            "video:color"
+          ],
+          "clp_blue": [
+            "video:color"
+          ],
+          "clp_master": [
+            "video:color"
+          ],
+          "clp_guide": [
+            "video:color"
+          ],
+          "clp_align_probe": [
+            "video:color"
+          ],
+          "clp_audio_clp_spl_r_my28qloi": [
+            "video:color"
+          ]
+        }
+      },
+      "finalMp4": {
+        "path": "~/montacut-publish/evidence/bundle-e2e-soak/run-3/output/astra56_final.mp4",
+        "exists": true,
+        "size": 163859,
+        "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+        "evidenceCopySha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+        "ffprobe": {
+          "streams": [
+            {
+              "index": 0,
+              "codec_name": "h264",
+              "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+              "profile": "High",
+              "codec_type": "video",
+              "codec_tag_string": "avc1",
+              "codec_tag": "0x31637661",
+              "width": 180,
+              "height": 320,
+              "coded_width": 180,
+              "coded_height": 320,
+              "has_b_frames": 2,
+              "sample_aspect_ratio": "1:1",
+              "display_aspect_ratio": "9:16",
+              "pix_fmt": "yuv420p",
+              "level": 41,
+              "color_range": "tv",
+              "color_space": "bt709",
+              "color_transfer": "bt709",
+              "color_primaries": "bt709",
+              "chroma_location": "left",
+              "field_order": "progressive",
+              "refs": 1,
+              "is_avc": "true",
+              "nal_length_size": "4",
+              "id": "0x1",
+              "r_frame_rate": "24/1",
+              "avg_frame_rate": "24/1",
+              "time_base": "1/12288",
+              "start_pts": 0,
+              "start_time": "0.000000",
+              "duration_ts": 92160,
+              "duration": "7.500000",
+              "bit_rate": "3956",
+              "bits_per_raw_sample": "8",
+              "nb_frames": "180",
+              "extradata_size": 48,
+              "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+              },
+              "tags": {
+                "language": "und",
+                "handler_name": "VideoHandler",
+                "vendor_id": "[0][0][0][0]",
+                "encoder": "Lavc libx264"
+              }
+            },
+            {
+              "index": 1,
+              "codec_name": "aac",
+              "codec_long_name": "AAC (Advanced Audio Coding)",
+              "profile": "LC",
+              "codec_type": "audio",
+              "codec_tag_string": "mp4a",
+              "codec_tag": "0x6134706d",
+              "sample_fmt": "fltp",
+              "sample_rate": "48000",
+              "channels": 2,
+              "channel_layout": "stereo",
+              "bits_per_sample": 0,
+              "initial_padding": 0,
+              "id": "0x2",
+              "r_frame_rate": "0/0",
+              "avg_frame_rate": "0/0",
+              "time_base": "1/48000",
+              "start_pts": 0,
+              "start_time": "0.000000",
+              "duration_ts": 360000,
+              "duration": "7.500000",
+              "bit_rate": "163275",
+              "nb_frames": "353",
+              "extradata_size": 5,
+              "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+              },
+              "tags": {
+                "language": "und",
+                "handler_name": "SoundHandler",
+                "vendor_id": "[0][0][0][0]"
+              }
+            }
+          ],
+          "format": {
+            "filename": "~/montacut-publish/evidence/bundle-e2e-soak/run-3/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "nb_streams": 2,
+            "nb_programs": 0,
+            "nb_stream_groups": 0,
+            "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+            "format_long_name": "QuickTime / MOV",
+            "start_time": "0.000000",
+            "duration": "7.500000",
+            "size": "163859",
+            "bit_rate": "174782",
+            "probe_score": 100,
+            "tags": {
+              "major_brand": "isom",
+              "minor_version": "512",
+              "compatible_brands": "isomiso2avc1mp41"
+            }
+          }
+        },
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 180,
+          "height": 320,
+          "fps": "24/1",
+          "nb_frames": "180",
+          "duration": "7.500000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "7.500000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "7.500000"
+        }
+      }
+    }
+  ],
+  "firstRun": {
+    "run": 1,
+    "status": "PASS",
+    "attempts": 1,
+    "retries": 0,
+    "exitCode": 0,
+    "signal": null,
+    "startedAt": "2026-12-25T00:14:00.542Z",
+    "finishedAt": "2026-12-25T00:15:27.595Z",
+    "durationMs": 87052,
+    "verificationPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/verification.json",
+    "logPath": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/run.log",
+    "checksPassed": 18,
+    "checksTotal": 18,
+    "allPass": true,
+    "stepTimings": [
+      {
+        "step": "importAddsAssetAndRev",
+        "ok": true,
+        "durationMs": 7282,
+        "atMs": 7282
+      },
+      {
+        "step": "playbackWorks",
+        "ok": true,
+        "durationMs": 583,
+        "atMs": 7865
+      },
+      {
+        "step": "cutSplitsAtPlayhead",
+        "ok": true,
+        "durationMs": 2603,
+        "atMs": 10468
+      },
+      {
+        "step": "detachCreatesLinkedAudioAndKeepsSinglePlayback",
+        "ok": true,
+        "durationMs": 5729,
+        "atMs": 16197
+      },
+      {
+        "step": "detachUndoRedoAtomic",
+        "ok": true,
+        "durationMs": 1607,
+        "atMs": 17804
+      },
+      {
+        "step": "soundAlignWithinOneFrame",
+        "ok": true,
+        "durationMs": 5713,
+        "atMs": 23517
+      },
+      {
+        "step": "alignUndoRedo",
+        "ok": true,
+        "durationMs": 1499,
+        "atMs": 25016
+      },
+      {
+        "step": "soundAlignOutputSyncWithinOneFrame",
+        "ok": true,
+        "durationMs": 913,
+        "atMs": 25929
+      },
+      {
+        "step": "beatMarkersDisplayAndEdit",
+        "ok": true,
+        "durationMs": 9939,
+        "atMs": 35868
+      },
+      {
+        "step": "energyPlanAdjustsCuts",
+        "ok": true,
+        "durationMs": 1,
+        "atMs": 35869
+      },
+      {
+        "step": "multiMouseDisplayAndEdit",
+        "ok": true,
+        "durationMs": 7657,
+        "atMs": 43526
+      },
+      {
+        "step": "aspectPopupDisplayAndEdit",
+        "ok": true,
+        "durationMs": 4600,
+        "atMs": 48126
+      },
+      {
+        "step": "savePersistsState",
+        "ok": true,
+        "durationMs": 2832,
+        "atMs": 50958
+      },
+      {
+        "step": "jsonSaveResumeCycle1",
+        "ok": true,
+        "durationMs": 8562,
+        "atMs": 59520
+      },
+      {
+        "step": "jsonSaveCycle2Snapshot",
+        "ok": true,
+        "durationMs": 3109,
+        "atMs": 62629
+      },
+      {
+        "step": "jsonSaveResumeCycle2",
+        "ok": true,
+        "durationMs": 9020,
+        "atMs": 71649
+      },
+      {
+        "step": "finalMp4ExportAndExternalPlayer",
+        "ok": true,
+        "durationMs": 10906,
+        "atMs": 82555
+      },
+      {
+        "step": "jsonProjectFileOpenRestores",
+        "ok": true,
+        "durationMs": 3911,
+        "atMs": 86466
+      }
+    ],
+    "totalDurationMs": 86967,
+    "multiMouse": {
+      "settings": {
+        "present": true,
+        "enabled": true,
+        "ai": true,
+        "batch": true,
+        "speed": "1",
+        "cursor_count": "4",
+        "stored": null
+      },
+      "overlay": {
+        "present": true,
+        "cursors": "4",
+        "actions": "6",
+        "category": "batch",
+        "cursor_nodes": 4,
+        "action_nodes": [
+          {
+            "kind": "effect",
+            "clip": "clp_red"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_spl_r_my28myzy"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_blue"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_master"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_guide"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_align_probe"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_audio_clp_spl_r_my28myzy"
+          }
+        ]
+      },
+      "cleared": true,
+      "revBefore": 16,
+      "revAfter": 17,
+      "effects": {
+        "clp_red": [
+          "video:color"
+        ],
+        "clp_spl_r_my28myzy": [
+          "video:color"
+        ],
+        "clp_blue": [
+          "video:color"
+        ],
+        "clp_master": [
+          "video:color"
+        ],
+        "clp_guide": [
+          "video:color"
+        ],
+        "clp_align_probe": [
+          "video:color"
+        ],
+        "clp_audio_clp_spl_r_my28myzy": [
+          "video:color"
+        ]
+      }
+    },
+    "finalMp4": {
+      "path": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/output/astra56_final.mp4",
+      "exists": true,
+      "size": 163859,
+      "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "evidenceCopySha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "ffprobe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+            "profile": "High",
+            "codec_type": "video",
+            "codec_tag_string": "avc1",
+            "codec_tag": "0x31637661",
+            "width": 180,
+            "height": 320,
+            "coded_width": 180,
+            "coded_height": 320,
+            "has_b_frames": 2,
+            "sample_aspect_ratio": "1:1",
+            "display_aspect_ratio": "9:16",
+            "pix_fmt": "yuv420p",
+            "level": 41,
+            "color_range": "tv",
+            "color_space": "bt709",
+            "color_transfer": "bt709",
+            "color_primaries": "bt709",
+            "chroma_location": "left",
+            "field_order": "progressive",
+            "refs": 1,
+            "is_avc": "true",
+            "nal_length_size": "4",
+            "id": "0x1",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 92160,
+            "duration": "7.500000",
+            "bit_rate": "3956",
+            "bits_per_raw_sample": "8",
+            "nb_frames": "180",
+            "extradata_size": 48,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "VideoHandler",
+              "vendor_id": "[0][0][0][0]",
+              "encoder": "Lavc libx264"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_long_name": "AAC (Advanced Audio Coding)",
+            "profile": "LC",
+            "codec_type": "audio",
+            "codec_tag_string": "mp4a",
+            "codec_tag": "0x6134706d",
+            "sample_fmt": "fltp",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "bits_per_sample": 0,
+            "initial_padding": 0,
+            "id": "0x2",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 360000,
+            "duration": "7.500000",
+            "bit_rate": "163275",
+            "nb_frames": "353",
+            "extradata_size": 5,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "SoundHandler",
+              "vendor_id": "[0][0][0][0]"
+            }
+          }
+        ],
+        "format": {
+          "filename": "~/montacut-publish/evidence/bundle-e2e-soak/run-1/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+          "nb_streams": 2,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "7.500000",
+          "size": "163859",
+          "bit_rate": "174782",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "isom",
+            "minor_version": "512",
+            "compatible_brands": "isomiso2avc1mp41"
+          }
+        }
+      },
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 180,
+        "height": 320,
+        "fps": "24/1",
+        "nb_frames": "180",
+        "duration": "7.500000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "7.500000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "7.500000"
+      }
+    }
+  }
+}
