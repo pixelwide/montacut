@@ -5139,3 +5139,43 @@
 | 작성자 | pixelwide | 후보 커밋 |
 
 - PENDING(대리 합격 금지): Finder 드래그 드롭 가져오기, 사장님 직접 완주는 이번에도 PENDING으로 분리한다.
+
+## 몬타컷 W1: 생성→검수→편집 통합 워크플로우 코어 (2026-12-25)
+
+- 구현 커밋: `b94adc9` (`feat(workflow): integrate generation-review-edit ribbon, state machine, handoff and AI surfaces`)
+- 작성자: pixelwide · MV 제작 파일 수정 0건 · dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존
+
+### 1. 구현 요약
+
+| 요구 | 구현 |
+|---|---|
+| 상단 40px 4단계 리본 + 하단 타임라인 고정 앵커, 기존 3열 골격 유지 | `WorkflowRibbon.svelte` (Brief→Slate→Edit→Deliver 40px), 기존 `.upper-row` 3열/`.workspace-grid` 하단 타임라인 유지, `WorkflowBoard.svelte`는 오버레이 도크 |
+| 컷 6상태 상태기계 | `src/modules/montacut-workflow.mjs`: unborn/generating/review_pending/approved/regenerating/fallback. 통과(승인 폴백 포함)만 자동 배치, 미통과는 해치+썸네일 null. 재생성 3회 상한·소진 시 비활성+폴백 바 |
+| FCP handoff.json 호환 | `buildHandoffManifest`/Rust `build_handoff_manifest`: cutId, file, beatIndex, length, reviewStatus, fallbackStill, safeZone, loudness, blackLeader, moodLut. 생성 큐→검수 통과 자동 인계, 결함 칩 5종+메모 수정 요청 재투입·같은 슬롯 새 버전 연결 |
+| AI 표면 API·MCP·레시피 | `GET /api/workflow/state`, `POST /api/workflow/action`, `GET /api/workflow/handoff`, MCP `montacut.workflow`, `buildWorkflowCall/invokeWorkflowCall/runWorkflowRecipe`. 사람 게이트(통과/폴백/마감/납품)와 미검수 삽입·자동 납품 차단 |
+| 슬롯 ID 1:1 · 양방향 호버 · 플레이헤드 동기화 기반 | `slotId === cutId`, 컷 보드↔슬롯 도크 hover 동기화, 슬롯 클릭 시 기존 타임라인 플레이헤드 이동 |
+| 화면·타임라인·저장 연결 | EditorShell 배선, 슬롯 타임라인 앵커, `store_dir/workflow_state.json` 원자적 사이드카(서버 재시작/재개 영속), 프로젝트 저장 시 사이드카 동기 저장 |
+| 시각 승인 대기 분리 | `safeZone`/`loudness`/`blackLeader`/`moodLut`를 `pendingApproval: true` 설정값으로 분리 |
+
+### 2. 변경 파일
+
+- 코어/호스트: `src/modules/montacut-workflow.mjs`, `desktop/src/workflow_host.rs`, `desktop/src/lib.rs`, `desktop/src/project_host.rs`, `desktop/src/server.rs`, `desktop/src/u10_harness.rs`, `desktop/src/u12_real_harness.rs`, `desktop/tests/{audio_detach_host,beat_edit_recipe,range_host,selection_host,track_host}.rs`
+- UI/API: `src/components/editor/WorkflowRibbon.svelte`, `src/components/editor/WorkflowBoard.svelte`, `src/components/editor/EditorShell.svelte`, `src/lib/editor/api.ts`
+- 문서/테스트/증거: `docs/modules/montacut-workflow.md`, `tests/montacut-workflow.test.mjs`, `evidence/wedding-w1/*`
+
+### 3. 검증
+
+| 검사 | 결과 |
+|---|---|
+| `npm run check` | **0 errors**, 16 warnings (기존 4파일) |
+| `npm test` | vitest + node **6962 pass / 0 fail** (신규 `tests/montacut-workflow.test.mjs` 10/10 포함) |
+| `npm run test:scripts` | **6783 pass / 0 fail** |
+| `npm run build:web` | 성공 |
+| desktop `cargo test --locked --offline -- --test-threads=1` | **전건 PASS** (lib 98 + integration 전체) |
+| engine `cargo test --workspace --locked --offline` | **전건 PASS** |
+| 실앱 증거 `node evidence/wedding-w1/verify.mjs` | **25/25 PASS** |
+| 민감정보(신규 변경분) | 이메일·전화/주민번호·토큰/비밀번호·사설 IP·홈 절대경로 **0건** |
+| 작성자 | pixelwide |
+
+- 실앱 캡처: `evidence/wedding-w1/01-ribbon.png`, `02-board-six-states-hatch.png`(6상태 공존+해치 슬롯), `03-hover-sync.png`, `04-revision-regenerating.png`, `05-deliver-handoff.png`, `06-persisted-after-restart.png`
+- 증거 요약: `evidence/wedding-w1/verify.json` (40px 리본·4단계·3열/타임라인 앵커, 6상태 공존, 슬롯 ID 1:1, 미통과 해치 무썸네일, 양방향 호버, 플레이헤드 동기화, API/MCP/handoff, 사람 게이트, 수정 루프 새 버전 같은 슬롯, 마감/납품, 서버 재시작 영속)
