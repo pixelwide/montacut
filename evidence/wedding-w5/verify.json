@@ -9,11 +9,13 @@
     "height": 1080
   },
   "build": {
-    "gitCommit": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+    "gitCommit": "534ef15343bf9d986d2c17bd5dd4445768bc5e29",
     "bundle": "~/montacut-publish/dist/mac/Montacut.app",
     "binary": "~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
     "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",
-    "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767"
+    "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767",
+    "parentMain": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+    "sourceBinding": "binary SHA bf8edb98… built from commit 534ef15 (W5 image frame-0 decode fix included); verify run executed on that bundle before commit2 docs binding."
   },
   "checks": [
     {
