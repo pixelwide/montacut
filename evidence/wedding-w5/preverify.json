@@ -2,7 +2,7 @@
   "generatedAt": "2026-12-25T14:40:00+09:00",
   "scope": "Astra63 additional instruction: current-main pre-verification with same bundle x3 full runs (import->playback->edit->sound align->MP4 export->save/resume), separate 18/18, multi-mouse 3/3, packaging/save-resume 3/3 metrics",
   "baselineMainSha": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
-  "workingTreeNote": "preverify-final bundle includes W5 decoder fix (534ef15) and ViewerPanel visCanvasTick effect self-loop fix on top of 44170c7; final commit records both fixes + W5 evidence.",
+  "workingTreeNote": "preverify-final bundle includes code commits 534ef15 (decoder image frame-0 fix) and 48c7141 (ViewerPanel visCanvasTick effect self-loop fix) on top of 44170c7; soak report candidate field shows 5ee6c73 because viewer fix was in working tree during final soak, bundle binary/dist SHA are recorded.",
   "sameBundle": {
     "bundle": "dist/mac/Montacut.app",
     "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",

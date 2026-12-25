@@ -9,11 +9,17 @@
     "height": 1080
   },
   "build": {
-    "gitCommit": "5ee6c738cf44404c9b28578162e767af98af8337",
+    "gitCommit": "48c7141b0a7a244d532cd158d7df40869e07135e",
     "bundle": "~/montacut-publish/dist/mac/Montacut.app",
     "binary": "~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
     "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",
-    "distIndexSha256": "0a9acedf9630aace1bc44cfa5c383c5c84472af32bf167947ac7f99695512c66"
+    "distIndexSha256": "0a9acedf9630aace1bc44cfa5c383c5c84472af32bf167947ac7f99695512c66",
+    "codeCommits": [
+      "534ef15343bf9d986d2c17bd5dd4445768bc5e29",
+      "48c7141b0a7a244d532cd158d7df40869e07135e"
+    ],
+    "parentMain": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+    "sourceBinding": "verify run executed on packaged bundle built from code commits 534ef15 (decoder image frame-0 fix) + 48c7141 (ViewerPanel visCanvasTick effect self-loop fix); pageErrors=0."
   },
   "checks": [
     {
