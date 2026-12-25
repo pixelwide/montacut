@@ -401,8 +401,7 @@ export function verifyOutputReport(report, preset = W4_OUTPUT_PRESET) {
         Number(encode.passes ?? 0) === 2 &&
         Number(encode.targetBitrateMbps ?? encode.bitrateMbps ?? 0) === 18 &&
         videoBitrateMbps !== null &&
-        videoBitrateMbps > 0 &&
-        videoBitrateMbps <= 22,
+        Math.abs(videoBitrateMbps - 18) <= 4,
       detail: `2-pass · target 18Mbps · actual ${videoBitrateMbps !== null ? videoBitrateMbps.toFixed(2) : '-'}Mbps`,
     },
     {

@@ -490,10 +490,14 @@ pub fn run_w4_output(
         "yuv420p".into(),
         "-b:v".into(),
         "18M".into(),
+        "-minrate".into(),
+        "18M".into(),
         "-maxrate".into(),
-        "27M".into(),
+        "18M".into(),
         "-bufsize".into(),
         "36M".into(),
+        "-x264-params".into(),
+        "nal-hrd=cbr".into(),
     ];
 
     let mut pass1: Vec<String> = vec![
@@ -615,8 +619,7 @@ pub fn run_w4_output(
         && fps_str == "24/1"
         && nb_frames == TOTAL_FRAMES
         && (duration - 141.0).abs() < 0.1;
-    // VBR 2-pass targets 18Mbps; low-complexity content may legitimately undershoot the target.
-    let bitrate_pass = video_mbps > 0.0 && video_mbps <= VIDEO_BITRATE_MBPS + 4.0;
+    let bitrate_pass = (video_mbps - VIDEO_BITRATE_MBPS).abs() <= 4.0;
     let audio_pass = a_codec == "aac"
         && a_sr == AUDIO_SAMPLE_RATE
         && a_ch == 2
