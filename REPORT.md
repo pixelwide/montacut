@@ -5405,4 +5405,7 @@
 
 ## 4. 병합·push
 
-- main 병합·push 결과: 아래 후속 기록 참조.
+- main 병합 커밋: `96facef58f8d3b74193ca5cdd94cc5ecf843ee9b` (`merge: show proxy status icons and expand icon-centric menus`)
+- push 결과: **완료**. `git push origin main` → `4e0bfc6..96facef main -> main` 성공, `origin/main` = `96facef58f8d3b74193ca5cdd94cc5ecf843ee9b` 확인.
+- 작성자 확인: `4e0bfc6..96facef` 3커밋(구현·보고·병합) 모두 `pixelwide <16252344+pixelwide@users.noreply.github.com>` 0 bad.
+- 게시본 `~/montacut-publish` main도 동일 SHA로 동기화됨(기존 untracked `scripts/fix-waveform-import/waveform-evidence.json` 보존).
