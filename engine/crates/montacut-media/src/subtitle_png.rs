@@ -713,16 +713,12 @@ mod macos_ct {
 
     unsafe fn load_subtitle_ct_font(
         font_path: &str,
-        font_family: Option<&str>,
+        _font_family: Option<&str>,
         size_px: f64,
     ) -> Result<CfOwned, String> {
-        if let Some(family) = font_family.map(str::trim).filter(|f| !f.is_empty()) {
-            let cf_name = unsafe { make_cf_string(family)? };
-            let font = unsafe { CTFontCreateWithName(cf_name.0, size_px, ptr::null()) };
-            if !font.is_null() {
-                return Ok(CfOwned(font));
-            }
-        }
+        // Load the resolved font file directly. CTFontCreateWithName("AppleSDGothicNeo")
+        // resolves to Helvetica on macOS (the CoreText family name is "Apple SD Gothic Neo"),
+        // which silently dropped Hangul glyphs and blocked export at the pre-render gate.
         if Path::new(font_path).is_file() {
             let url = unsafe {
                 CFURLCreateFromFileSystemRepresentation(
@@ -1220,6 +1216,18 @@ mod tests {
             .any(|px| px[3] > 100 && px[0] > 180 && px[1] < 100 && px[2] < 100);
         assert!(has_blue_bg, "custom background color must render");
         assert!(has_red_text, "custom text color must render");
+    }
+
+    #[test]
+    fn styled_default_font_clip_keeps_hangul_glyphs() {
+        let clip = TextClipStyle::default();
+        let style = subtitle_style_for_text_clip(1920, 1080, Some(&clip));
+        let res = rasterize_subtitle_png_with_style("우리, 결혼합니다", 1920, 1080, &style)
+            .expect("default styled raster");
+        assert_eq!(res.metrics.font_id, "AppleSDGothicNeo");
+        assert_eq!(res.metrics.missing_glyph_count, 0, "missing: {:?}", res.metrics.missing_glyphs);
+        assert!(!res.metrics.clipped);
+        assert!(!res.metrics.out_of_safe_area);
     }
 
     #[test]

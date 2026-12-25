@@ -95,7 +95,7 @@ use crate::sound_align::{
 };
 use montacut_ir::model::{
     AssetRole, Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, Project,
-    SequenceKind, Subtitle, Track, TrackKind, Transform,
+    SequenceKind, Subtitle, TextClipStyle, Track, TrackKind, Transform,
 };
 use montacut_ir::time::{RationalTime, TimeRange};
 use montacut_media::path_escape::resolve_tool_bin;
@@ -5917,10 +5917,13 @@ async fn api_wedding_state(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     state.touch_activity();
-    let host = state
+    let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    // Reconcile legacy/resumed wedding sidecars whose captions were never projected to the timeline.
+    sync_wedding_subtitles_to_timeline(&mut host)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("subtitle sync: {e}")))?;
     let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(Json(serde_json::json!({
@@ -5933,6 +5936,187 @@ async fn api_wedding_state(
         "precheck": precheck,
         "w4": w4,
     })))
+}
+
+/// Projects wedding typography subtitles onto the render timeline so the 10 wedding
+/// captions are actually burned into the final MP4. Subtitles stay anchored to their
+/// slot; multiple captions on one slot split that slot's frame range deterministically.
+fn sync_wedding_subtitles_to_timeline(
+    host: &mut crate::project_host::ProjectHost,
+) -> Result<(), String> {
+    let project = host.session.project().clone();
+    let fps = project.timeline.sequence.fps;
+    let wedding = host.wedding_sidecar.0.clone();
+    let subs = wedding
+        .pointer("/typography/subtitles")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    let mut slot_ranges: Vec<(String, i64, i64)> = Vec::new();
+    if let Some(slots) = wedding.get("slots").and_then(|v| v.as_array()) {
+        for slot in slots {
+            let Some(slot_id) = slot.get("slotId").and_then(|v| v.as_str()) else { continue };
+            let start = slot.get("startFrame").and_then(|v| v.as_i64()).unwrap_or(0);
+            let end = slot
+                .get("endFrame")
+                .and_then(|v| v.as_i64())
+                .or_else(|| {
+                    slot.get("durationFrames")
+                        .and_then(|v| v.as_i64())
+                        .map(|d| start + d)
+                })
+                .unwrap_or(start);
+            if end > start {
+                slot_ranges.push((slot_id.to_string(), start, end));
+            }
+        }
+    }
+
+    let mut slot_groups: Vec<Vec<(String, String)>> = vec![Vec::new(); slot_ranges.len()];
+    let mut orphans: Vec<(String, String)> = Vec::new();
+    for (idx, sub) in subs.iter().enumerate() {
+        let text = sub.get("text").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+        if text.is_empty() {
+            continue;
+        }
+        let raw_id = sub
+            .get("id")
+            .and_then(|v| v.as_str())
+            .map(|v| v.trim())
+            .filter(|v| !v.is_empty())
+            .map(|v| v.to_string())
+            .unwrap_or_else(|| format!("sub-{}", idx + 1));
+        let id = format!("sub_wedding_{raw_id}");
+        let slot_id = sub.get("slotId").and_then(|v| v.as_str());
+        if let Some(pos) = slot_id
+            .and_then(|sid| slot_ranges.iter().position(|(id, _, _)| id == sid))
+        {
+            slot_groups[pos].push((id, text));
+        } else {
+            orphans.push((id, text));
+        }
+    }
+
+    let mut desired: Vec<(String, String, i64, i64)> = Vec::new();
+    for (si, group) in slot_groups.iter().enumerate() {
+        if group.is_empty() {
+            continue;
+        }
+        let (_, start, end) = slot_ranges[si];
+        let dur = (end - start).max(1);
+        let n = group.len() as i64;
+        for (i, (id, text)) in group.iter().enumerate() {
+            let s = start + (dur * i as i64) / n;
+            let mut e = start + (dur * (i as i64 + 1)) / n;
+            if e <= s {
+                e = s + 1;
+            }
+            desired.push((id.clone(), text.clone(), s, e));
+        }
+    }
+    if !orphans.is_empty() {
+        let total = project.timeline.sequence.target_duration.num.max(1);
+        let n = orphans.len() as i64;
+        for (i, (id, text)) in orphans.iter().enumerate() {
+            let s = (total * i as i64) / n;
+            let mut e = (total * (i as i64 + 1)) / n;
+            if e <= s {
+                e = s + 1;
+            }
+            desired.push((id.clone(), text.clone(), s, e));
+        }
+    }
+
+    let existing: Vec<Subtitle> = project
+        .timeline
+        .subtitles
+        .iter()
+        .filter(|s| s.subtitle_id.starts_with("sub_wedding_"))
+        .cloned()
+        .collect();
+    if desired.is_empty() && existing.is_empty() {
+        return Ok(());
+    }
+
+    let mut commands: Vec<ManualCommand> = Vec::new();
+    let mut subtitle_track_id = project
+        .timeline
+        .tracks
+        .iter()
+        .find(|t| t.kind == TrackKind::Subtitle)
+        .map(|t| t.track_id.clone());
+    if subtitle_track_id.is_none() && !desired.is_empty() {
+        let max_order = project.timeline.tracks.iter().map(|t| t.order).max().unwrap_or(0);
+        let mut track_id = "trk_sub".to_string();
+        let mut n = 1u32;
+        while project.timeline.tracks.iter().any(|t| t.track_id == track_id) {
+            n += 1;
+            track_id = format!("trk_sub_{n}");
+        }
+        commands.push(ManualCommand::AddTrack {
+            track: Track {
+                track_id: track_id.clone(),
+                kind: TrackKind::Subtitle,
+                order: max_order + 1,
+                magnetic_mode: false,
+                muted: false,
+                solo: false,
+                export_enabled: true,
+            },
+        });
+        subtitle_track_id = Some(track_id);
+    }
+    let subtitle_track_id = subtitle_track_id.unwrap_or_else(|| "trk_sub".to_string());
+    let style = Some(TextClipStyle::default());
+    for (id, text, s, e) in &desired {
+        let tl_range = TimeRange {
+            start: frames_t(*s, fps),
+            end: frames_t(*e, fps),
+        };
+        if let Some(existing_sub) = existing.iter().find(|x| &x.subtitle_id == id) {
+            if existing_sub.tl_range != tl_range
+                || existing_sub.text != *text
+                || existing_sub.style != style
+                || existing_sub.track_id != subtitle_track_id
+            {
+                commands.push(ManualCommand::UpdateSubtitle {
+                    subtitle_id: id.clone(),
+                    new_tl_range: tl_range,
+                    new_text: text.clone(),
+                    new_style: style.clone(),
+                });
+            }
+        } else {
+            commands.push(ManualCommand::AddSubtitle {
+                subtitle: Subtitle {
+                    subtitle_id: id.clone(),
+                    track_id: subtitle_track_id.clone(),
+                    tl_range,
+                    text: text.clone(),
+                    language: "ko".into(),
+                    font_sha256: None,
+                    style: style.clone(),
+                },
+            });
+        }
+    }
+    for old in &existing {
+        if !desired.iter().any(|(id, _, _, _)| id == &old.subtitle_id) {
+            commands.push(ManualCommand::DeleteSubtitle {
+                subtitle_id: old.subtitle_id.clone(),
+            });
+        }
+    }
+    if commands.is_empty() {
+        return Ok(());
+    }
+    let out = host.commit_manual_batch(commands)?;
+    if matches!(out, CommandOutcome::Committed { .. }) {
+        Ok(())
+    } else {
+        Err(format!("timeline subtitle sync rejected: {out:?}"))
+    }
 }
 
 fn apply_wedding_action_to_host(
@@ -5981,6 +6165,17 @@ fn apply_wedding_action_to_host(
         host.workflow_sidecar = wf;
     }
     host.wedding_sidecar = outcome.state;
+    sync_wedding_subtitles_to_timeline(host).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WEDDING_SUBTITLE_SYNC_FAILED",
+                "message": e,
+                "path": "$.typography.subtitles",
+            })),
+        )
+    })?;
     let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(serde_json::json!({
