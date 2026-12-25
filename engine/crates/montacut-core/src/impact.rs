@@ -899,6 +899,7 @@ pub fn compute_manual_impact(
             }
         }
         ManualCommand::ReplaceSameLength { target_clip_id, .. }
+        | ManualCommand::ReplaceClipAsset { clip_id: target_clip_id, .. }
         | ManualCommand::DeleteClip {
             clip_id: target_clip_id,
             ..

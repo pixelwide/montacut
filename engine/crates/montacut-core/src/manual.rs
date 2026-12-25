@@ -2369,6 +2369,63 @@ pub fn execute_manual_on_clone(
                 effects: old.effects.clone(),
             };
         }
+        ManualCommand::ReplaceClipAsset {
+            clip_id,
+            asset_id,
+            src_range,
+        } => {
+            let pre_impact = compute_manual_impact(before, cmd, None)?;
+            let Some(pos) = after
+                .timeline
+                .clips
+                .iter()
+                .position(|c| c.clip_id == *clip_id)
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::GapOrDuration,
+                    None,
+                    None,
+                    None,
+                ));
+            };
+            let Some(asset) = after
+                .assets
+                .iter()
+                .find(|a| a.asset_id == *asset_id)
+                .cloned()
+            else {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    Some(after.timeline.clips[pos].tl_range.start),
+                    Some(asset_id.clone()),
+                    None,
+                ));
+            };
+            if asset.pool_status != PoolStatus::ActiveValid
+                || matches!(asset.status, AssetStatus::Offline | AssetStatus::HashMismatch)
+            {
+                return Ok(reject_diag(
+                    pre_impact,
+                    ConflictCode::UnusableOrIsolated,
+                    Some(after.timeline.clips[pos].tl_range.start),
+                    Some(asset_id.clone()),
+                    None,
+                ));
+            }
+            after.timeline.clips[pos].asset_id = asset_id.clone();
+            after.timeline.clips[pos].src_range = *src_range;
+            after.timeline.clips[pos].role_hint = Some(asset.role);
+            let impact_plan = compute_manual_impact(before, cmd, Some(&after))?;
+            return Ok(ManualSimOutcome::Ready {
+                after,
+                impact_plan,
+                warnings: Vec::new(),
+                directly_edited_lock_ids: Vec::new(),
+                allowed_ranges: Vec::new(),
+            });
+        }
         ManualCommand::RangeDelete { clip_ids, ripple } => {
             is_delete_op = true;
             let pre_impact = compute_manual_impact(before, cmd, None)?;

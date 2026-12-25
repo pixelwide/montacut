@@ -544,6 +544,13 @@ pub enum ManualCommand {
         speed_approved: bool,
         new_audio_muted: Option<bool>,
     },
+    /// Replaces only a clip's source asset and src_range, preserving id, timeline
+    /// range, transform, transitions, audio link, speed and effects (workflow handoff).
+    ReplaceClipAsset {
+        clip_id: Id,
+        asset_id: Id,
+        src_range: TimeRange,
+    },
     DeleteClip {
         clip_id: Id,
         ripple: bool,

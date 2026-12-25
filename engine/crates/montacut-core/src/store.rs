@@ -677,13 +677,43 @@ impl ProjectStore {
             audit_seq: before_audit.saturating_add(1),
             kind: PersistedEntryKind::ManualBatch(cmds.clone()),
         })?;
+        let before_session = session.clone();
+        let before_log_seq = self.last_log_seq;
+        let before_entry_sha = self.last_entry_sha256.clone();
+        let before_log_end = self.last_log_end_bytes;
         let outcome = session.execute_manual_batch(cmds.clone())?;
         if session.project().audit_seq > before_audit {
             let entry = PersistedLogEntry {
                 audit_seq: session.project().audit_seq,
                 kind: PersistedEntryKind::ManualBatch(cmds),
             };
-            self.persist_committed_entry(session, entry, save_snapshot)?;
+            if let Err(e) = self.persist_committed_entry(session, entry, save_snapshot) {
+                *session = before_session;
+                self.last_log_seq = before_log_seq;
+                self.last_entry_sha256 = before_entry_sha;
+                self.last_log_end_bytes = before_log_end;
+                let op_log_path = self.root.join("op_log.jsonl");
+                let rollback_err = if op_log_path.exists() {
+                    match OpenOptions::new().write(true).open(&op_log_path) {
+                        Ok(f) => {
+                            if let Err(re) = f.set_len(before_log_end) {
+                                Some(format!("op_log truncate failed: {re}"))
+                            } else if let Err(re) = f.sync_all() {
+                                Some(format!("op_log rollback sync failed: {re}"))
+                            } else {
+                                None
+                            }
+                        }
+                        Err(re) => Some(format!("op_log rollback open failed: {re}")),
+                    }
+                } else {
+                    None
+                };
+                return Err(match rollback_err {
+                    Some(re) => StoreError::Io(format!("{e}; {re}")),
+                    None => e,
+                });
+            }
         }
         Ok(outcome)
     }

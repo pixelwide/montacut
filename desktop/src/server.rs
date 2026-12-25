@@ -94,7 +94,7 @@ use crate::sound_align::{
     plan_sound_align,
 };
 use montacut_ir::model::{
-    AssetRole, Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, Project,
+    AssetRole, Clip, EffectApplyMode, EffectKind, EffectLayer, LockStrength, MediaAsset, MediaKind, PoolStatus, Project,
     SequenceKind, Subtitle, TextClipStyle, Track, TrackKind, Transform,
 };
 use montacut_ir::time::{RationalTime, TimeRange};
@@ -2140,6 +2140,8 @@ fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String>
         media_root,
     ) = {
         let mut host = state.host.lock().map_err(|_| "host lock".to_string())?;
+        sync_workflow_cuts_to_timeline(&mut host)
+            .map_err(|e| format!("workflow timeline reconcile failed: {e}"))?;
         let pre_render_gate = host.pre_render_status();
         let project = host.session.project().clone();
         let view_state = host.session.view_state().clone();
@@ -5829,10 +5831,13 @@ async fn api_workflow_state(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     state.touch_activity();
-    let host = state
+    let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow timeline reconcile failed: {e}"))
+    })?;
     Ok(Json(serde_json::json!({
         "ok": true,
         "state": host.workflow_sidecar,
@@ -5846,17 +5851,232 @@ async fn api_workflow_handoff(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     state.touch_activity();
-    let host = state
+    let mut host = state
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow timeline reconcile failed: {e}"))
+    })?;
     Ok(Json(build_handoff_manifest(&host.workflow_sidecar, None)))
+}
+
+/// Applies approved/fallback workflow cut files to the edit project timeline so
+/// generation review selections flow into the edit project and final render
+/// without manual re-entry. Existing clips (`clp_<slotId>`) keep their ids,
+/// timeline ranges and effects; only the source asset is replaced. Asset
+/// registration and clip replacement are committed as one atomic batch.
+fn workflow_media_kind(path: &Path) -> Option<MediaKind> {
+    let ext = path.extension().and_then(|s| s.to_str())?.to_ascii_lowercase();
+    match ext.as_str() {
+        "mp4" | "mov" | "mkv" | "webm" | "avi" | "m4v" | "mpg" | "mpeg" | "ts" => Some(MediaKind::Video),
+        "mp3" | "wav" | "m4a" | "aac" | "flac" | "ogg" | "opus" | "wma" | "aiff" => Some(MediaKind::Audio),
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "tiff" | "tif" | "heic" | "svg" | "avif" => Some(MediaKind::Image),
+        _ => None,
+    }
+}
+
+fn sync_workflow_cuts_to_timeline(
+    host: &mut crate::project_host::ProjectHost,
+) -> Result<(), String> {
+    let cuts = host.workflow_sidecar.cuts.clone();
+    let project = host.session.project().clone();
+    let media_root = host.media_root.clone();
+    let project_root = host.project_root.clone();
+    let sequence = project.timeline.sequence.clone();
+    let fps = sequence.fps;
+    let target_frames = sequence
+        .target_duration
+        .frame_index_rounded(fps.num, fps.den)
+        .unwrap_or(0);
+    let all_cut_frames: i64 = cuts.iter().map(|c| c.duration_frames).sum();
+    let has_wedding_clips = !cuts.is_empty()
+        && project
+            .timeline
+            .clips
+            .iter()
+            .filter(|c| c.clip_id.starts_with("clp_S"))
+            .count()
+            >= cuts.len();
+    let wedding_project = host
+        .wedding_sidecar
+        .0
+        .get("projectId")
+        .and_then(|v| v.as_str())
+        .is_some();
+    let is_wedding_timeline = has_wedding_clips
+        || (wedding_project
+            && all_cut_frames > 0
+            && target_frames >= all_cut_frames
+            && project.timeline.clips.len() >= cuts.len());
+    if !is_wedding_timeline {
+        return Ok(());
+    }
+    let mut pending: Vec<(String, String, String)> = Vec::new();
+    for cut in &cuts {
+        if cut.state != "approved" && cut.state != "fallback" {
+            continue;
+        }
+        let clip_id = format!("clp_{}", cut.slot_id);
+        let clip = project
+            .timeline
+            .clips
+            .iter()
+            .find(|c| c.clip_id == clip_id)
+            .ok_or_else(|| format!("workflow cut {} has no edit clip {clip_id}", cut.slot_id))?;
+        let file = cut
+            .file
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| format!("workflow cut {} passed without file", cut.slot_id))?
+            .to_string();
+        let abs = [media_root.as_ref(), project_root.as_ref()]
+            .into_iter()
+            .flatten()
+            .map(|root| root.join(&file))
+            .find(|p| p.is_file())
+            .or_else(|| {
+                let p = PathBuf::from(&file);
+                if p.is_absolute() && p.is_file() { Some(p) } else { None }
+            })
+            .ok_or_else(|| format!("workflow approved file not found on disk: {file}"))?;
+        let current_rel = project
+            .assets
+            .iter()
+            .find(|a| a.asset_id == clip.asset_id)
+            .map(|a| a.rel_path.as_str());
+        if current_rel == Some(file.as_str()) {
+            let _ = abs;
+            continue;
+        }
+        pending.push((clip_id, cut.slot_id.clone(), file));
+    }
+    if pending.is_empty() {
+        return Ok(());
+    }
+
+    let mut assets = project.assets.clone();
+    let mut new_assets: Vec<MediaAsset> = Vec::new();
+    let mut file_to_asset: HashMap<String, String> = HashMap::new();
+    let mut asset_ids: BTreeSet<String> = assets.iter().map(|a| a.asset_id.clone()).collect();
+    for (_, _, file) in &pending {
+        if file_to_asset.contains_key(file) {
+            continue;
+        }
+        if let Some(existing) = assets.iter().find(|a| a.rel_path == *file) {
+            file_to_asset.insert(file.clone(), existing.asset_id.clone());
+            continue;
+        }
+        let abs = [media_root.as_ref(), project_root.as_ref()]
+            .into_iter()
+            .flatten()
+            .map(|root| root.join(file))
+            .find(|p| p.is_file())
+            .or_else(|| {
+                let p = PathBuf::from(file);
+                if p.is_absolute() && p.is_file() { Some(p) } else { None }
+            })
+            .ok_or_else(|| format!("workflow approved file not found on disk: {file}"))?;
+        let kind = workflow_media_kind(&abs)
+            .ok_or_else(|| format!("unsupported workflow file type: {file}"))?;
+        let probe = montacut_media::probe::probe_media_file(&abs)
+            .map_err(|e| format!("workflow file probe failed ({file}): {e}"))?;
+        let stem = Path::new(file)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("cut");
+        let clean: String = stem
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '_' })
+            .collect();
+        let mut asset_id = format!("ast_wf_{clean}");
+        let mut n = 2u32;
+        while asset_ids.contains(&asset_id) {
+            asset_id = format!("ast_wf_{clean}_{n}");
+            n += 1;
+        }
+        asset_ids.insert(asset_id.clone());
+        let entry = montacut_media::probe::IngestManifestEntry {
+            asset_id: asset_id.clone(),
+            rel_path: file.clone(),
+            media_kind: kind,
+            role: if kind == MediaKind::Audio { AssetRole::Other } else { AssetRole::Drama },
+            sub_role: None,
+            source_part_id: Some("workflow-handoff".into()),
+            pool_status: PoolStatus::ActiveValid,
+            quarantine_reason: None,
+            rights_note: "workflow_approved_cut".into(),
+        };
+        let asset = montacut_media::probe::probe_to_media_asset(
+            &entry,
+            &probe,
+            sequence.fps,
+            sequence.audio_sample_rate,
+        )
+        .map_err(|e| format!("workflow asset build failed ({file}): {e}"))?;
+        file_to_asset.insert(file.clone(), asset_id);
+        assets.push(asset.clone());
+        new_assets.push(asset);
+    }
+
+    let pending_len = pending.len();
+    let mut cmds: Vec<ManualCommand> = Vec::new();
+    if !new_assets.is_empty() {
+        cmds.push(ManualCommand::AddAssets { assets: new_assets });
+    }
+    let mut seen_clips = BTreeSet::new();
+    for (clip_id, slot_id, file) in &pending {
+        if !seen_clips.insert(clip_id.clone()) {
+            continue;
+        }
+        let Some(clip) = project.timeline.clips.iter().find(|c| c.clip_id == *clip_id) else {
+            return Err(format!("workflow clip disappeared: {clip_id}"));
+        };
+        let Some(asset_id) = file_to_asset.get(file) else {
+            return Err(format!("workflow asset missing after probe: {file}"));
+        };
+        if clip.asset_id == *asset_id {
+            continue;
+        }
+        let tl_dur = clip
+            .tl_range
+            .duration()
+            .map_err(|e| format!("workflow clip {slot_id} duration error: {e}"))?;
+        let src_dur = tl_dur
+            .scale(clip.speed)
+            .map_err(|e| format!("workflow clip {slot_id} speed scale error: {e}"))?;
+        let new_src_end = clip
+            .src_range
+            .start
+            .add(&src_dur)
+            .map_err(|e| format!("workflow clip {slot_id} src range error: {e}"))?;
+        cmds.push(ManualCommand::ReplaceClipAsset {
+            clip_id: clip.clip_id.clone(),
+            asset_id: asset_id.clone(),
+            src_range: TimeRange {
+                start: clip.src_range.start,
+                end: new_src_end,
+            },
+        });
+    }
+    if pending_len > 0 && cmds.is_empty() {
+        return Err("workflow timeline sync produced no commands for pending cuts".into());
+    }
+    if cmds.is_empty() {
+        return Ok(());
+    }
+    match host.commit_manual_batch(cmds)? {
+        CommandOutcome::Committed { .. } => Ok(()),
+        other => Err(format!("workflow timeline sync rejected: {other:?}")),
+    }
 }
 
 fn apply_workflow_action_to_host(
     host: &mut crate::project_host::ProjectHost,
     raw: serde_json::Value,
 ) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    let previous = host.workflow_sidecar.clone();
     let next = apply_workflow_action(&host.workflow_sidecar, &raw).map_err(workflow_error_response)?;
     next.save_atomic(host.store_dir.as_deref()).map_err(|e| {
         (
@@ -5870,6 +6090,25 @@ fn apply_workflow_action_to_host(
         )
     })?;
     host.workflow_sidecar = next;
+    let prev_session = host.session.clone();
+    if let Err(e) = sync_workflow_cuts_to_timeline(host) {
+        host.session = prev_session;
+        host.workflow_sidecar = previous.clone();
+        let rollback = previous.save_atomic(host.store_dir.as_deref());
+        let message = match rollback {
+            Ok(()) => e,
+            Err(re) => format!("{e} (workflow rollback save failed: {re})"),
+        };
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WORKFLOW_TIMELINE_SYNC_FAILED",
+                "message": message,
+                "path": "$.timeline",
+            })),
+        ));
+    }
     let manifest = build_handoff_manifest(&host.workflow_sidecar, None);
     Ok(serde_json::json!({
         "ok": true,
@@ -6134,6 +6373,8 @@ fn apply_wedding_action_to_host(
     host: &mut crate::project_host::ProjectHost,
     raw: serde_json::Value,
 ) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    let prev_wedding = host.wedding_sidecar.clone();
+    let prev_workflow = host.workflow_sidecar.clone();
     let outcome = apply_wedding_action(&host.wedding_sidecar, &raw).map_err(wedding_error_response)?;
     let next_workflow = if let Some(cuts) = outcome.workflow_cuts.as_ref() {
         if outcome.reset_workflow {
@@ -6150,18 +6391,7 @@ fn apply_wedding_action_to_host(
     } else {
         None
     };
-    outcome.state.save_atomic(host.store_dir.as_deref()).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({
-                "ok": false,
-                "code": "WEDDING_PERSIST_FAILED",
-                "message": e,
-                "path": "$.store",
-            })),
-        )
-    })?;
-    if let Some(wf) = next_workflow {
+    if let Some(ref wf) = next_workflow {
         wf.save_atomic(host.store_dir.as_deref()).map_err(|e| {
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -6173,9 +6403,55 @@ fn apply_wedding_action_to_host(
                 })),
             )
         })?;
+    }
+    if let Err(e) = outcome.state.save_atomic(host.store_dir.as_deref()) {
+        let rollback = if next_workflow.is_some() {
+            prev_workflow.save_atomic(host.store_dir.as_deref())
+        } else {
+            Ok(())
+        };
+        let message = match rollback {
+            Ok(()) => e,
+            Err(re) => format!("{e} (workflow rollback save failed: {re})"),
+        };
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WEDDING_PERSIST_FAILED",
+                "message": message,
+                "path": "$.store",
+            })),
+        ));
+    }
+    if let Some(wf) = next_workflow {
         host.workflow_sidecar = wf;
     }
     host.wedding_sidecar = outcome.state;
+    let prev_session = host.session.clone();
+    if let Err(e) = sync_workflow_cuts_to_timeline(host) {
+        host.session = prev_session;
+        host.wedding_sidecar = prev_wedding.clone();
+        host.workflow_sidecar = prev_workflow.clone();
+        let wb = prev_wedding.save_atomic(host.store_dir.as_deref());
+        let kf = prev_workflow.save_atomic(host.store_dir.as_deref());
+        let message = match (wb, kf) {
+            (Ok(()), Ok(())) => e,
+            (wb, kf) => format!(
+                "{e} (rollback save failed: wedding={:?}, workflow={:?})",
+                wb.err(), kf.err()
+            ),
+        };
+        return Err((
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WORKFLOW_TIMELINE_SYNC_FAILED",
+                "message": message,
+                "path": "$.timeline",
+            })),
+        ));
+    }
     sync_wedding_subtitles_to_timeline(host).map_err(|e| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -6255,10 +6531,13 @@ async fn api_wedding_output_precheck(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     state.touch_activity();
-    let host = state
+    let mut host = state
         .host
         .lock()
         .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
+        wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
+    })?;
     let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(Json(serde_json::json!({
@@ -6282,10 +6561,13 @@ async fn run_wedding_measure_loudness(
     state.touch_activity();
     state.touch_edit_activity();
     let (project, media_root, work_dir) = {
-        let host = state
+        let mut host = state
             .host
             .lock()
             .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+        sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
+            wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
+        })?;
         let media_root = host
             .media_root
             .clone()
@@ -6328,10 +6610,13 @@ async fn run_wedding_output(
     state.touch_activity();
     state.touch_edit_activity();
     let (project, media_root, out_dir, wedding_state) = {
-        let host = state
+        let mut host = state
             .host
             .lock()
             .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+        sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
+            wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
+        })?;
         let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
         if precheck.get("ok").and_then(|v| v.as_bool()) != Some(true) {
             let reasons = precheck.get("reasons").cloned().unwrap_or(serde_json::json!([]));
@@ -6393,10 +6678,13 @@ async fn get_wedding_output_report(
     state: &Arc<ServerState>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     state.touch_activity();
-    let host = state
+    let mut host = state
         .host
         .lock()
         .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
+        wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
+    })?;
     let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     let report = w4.get("report").cloned().unwrap_or(serde_json::Value::Null);
