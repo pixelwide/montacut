@@ -46,6 +46,9 @@ pub const SUBTITLE_COUNT_MIN: usize = 7;
 pub const SUBTITLE_COUNT_MAX: usize = 9;
 pub const SUBTITLE_COUNT_WARN: usize = 10;
 
+pub const WEDDING_W4_VERSION: u32 = 1;
+pub const W4_PENDING_APPROVAL: &str = "PENDING_OWNER_VISUAL_APPROVAL";
+
 fn font_pair(mood_id: &str) -> [&'static str; 2] {
     match mood_id {
         "M3" => ["Noto Sans KR", "Inter"],
@@ -91,6 +94,147 @@ fn snap_lut_mix(raw: f64) -> f64 {
     } else {
         round3(value)
     }
+}
+
+fn w4_preset() -> Value {
+    json!({
+        "id": "montacut-wedding-m1-output",
+        "locked": true,
+        "container": "mp4",
+        "video": {
+            "codec": "h264",
+            "profile": "High",
+            "level": "4.2",
+            "levelNumber": 42,
+            "width": OUTPUT_WIDTH,
+            "height": OUTPUT_HEIGHT,
+            "fps": OUTPUT_FPS,
+            "rateControl": "VBR",
+            "passes": 2,
+            "bitrateMbps": 18,
+            "pixFmt": "yuv420p",
+            "colorSpace": "bt709",
+            "colorPrimaries": "bt709",
+            "colorTransfer": "bt709",
+        },
+        "audio": {
+            "codec": "aac",
+            "sampleRate": 48000,
+            "channels": 2,
+            "bitrateKbps": 320,
+        },
+        "faststart": true,
+        "blackLeader": {
+            "beforeSeconds": LEADER_SECONDS,
+            "afterSeconds": LEADER_SECONDS,
+            "beforeFrames": LEADER_FRAMES,
+            "afterFrames": LEADER_FRAMES,
+            "pendingApproval": true,
+            "source": W4_PENDING_APPROVAL,
+        },
+        "loudness": {
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakMaxDbtp": -1.0,
+            "measure": "ebur128",
+            "pendingApproval": true,
+            "source": W4_PENDING_APPROVAL,
+        },
+        "safeZone": {
+            "percent": SUBTITLE_SAFE_PERCENT,
+            "width": SUBTITLE_SAFE_WIDTH,
+            "height": SUBTITLE_SAFE_HEIGHT,
+            "pendingApproval": true,
+            "source": W4_PENDING_APPROVAL,
+        },
+        "subtitleCounter": {
+            "targetMin": SUBTITLE_COUNT_MIN,
+            "targetMax": SUBTITLE_COUNT_MAX,
+            "warnAt": SUBTITLE_COUNT_WARN,
+        },
+    })
+}
+
+fn default_w4_state() -> Value {
+    json!({
+        "version": WEDDING_W4_VERSION,
+        "presetLocked": true,
+        "outputPreset": w4_preset(),
+        "loudness": Value::Null,
+        "report": Value::Null,
+    })
+}
+
+fn json_num(v: Option<&Value>) -> Option<f64> {
+    match v {
+        Some(Value::Number(n)) => n.as_f64().filter(|x| x.is_finite()),
+        Some(Value::String(s)) => s.trim().parse::<f64>().ok().filter(|x| x.is_finite()),
+        _ => None,
+    }
+}
+
+fn normalize_loudness_report(raw: Option<&Value>) -> Value {
+    let Some(obj) = raw.and_then(|v| v.as_object()) else {
+        return Value::Null;
+    };
+    let out_obj = obj.get("output").and_then(|v| v.as_object());
+    let ver_obj = obj.get("verification").and_then(|v| v.as_object());
+    let integrated = json_num(obj.get("integratedLufs"))
+        .or_else(|| out_obj.and_then(|o| json_num(o.get("integratedLufs"))))
+        .or_else(|| ver_obj.and_then(|o| json_num(o.get("integratedLufs"))));
+    let true_peak = json_num(obj.get("truePeakDbtp"))
+        .or_else(|| out_obj.and_then(|o| json_num(o.get("truePeakDbtp"))))
+        .or_else(|| ver_obj.and_then(|o| json_num(o.get("truePeakDbtp"))));
+    let target_obj = obj.get("target").and_then(|v| v.as_object());
+    let target_lufs = target_obj
+        .and_then(|o| json_num(o.get("integratedLufs")))
+        .or_else(|| json_num(obj.get("targetLufs")))
+        .unwrap_or(-14.0);
+    let tolerance = target_obj
+        .and_then(|o| json_num(o.get("toleranceLufs")))
+        .or_else(|| json_num(obj.get("toleranceLufs")))
+        .unwrap_or(1.0);
+    let tp_max = target_obj
+        .and_then(|o| json_num(o.get("truePeakMaxDbtp")))
+        .or_else(|| json_num(obj.get("truePeakMaxDbtp")))
+        .unwrap_or(-1.0);
+    let computed = match (integrated, true_peak) {
+        (Some(i), Some(tp)) => {
+            (i - target_lufs).abs() <= tolerance + 1e-9 && tp <= tp_max + 1e-9
+        }
+        _ => false,
+    };
+    let declared = obj.get("pass").and_then(|v| v.as_bool()).unwrap_or(computed);
+    let mut out = Value::Object(obj.clone());
+    out["integratedLufs"] = integrated.map(|v| json!(v)).unwrap_or(Value::Null);
+    out["truePeakDbtp"] = true_peak.map(|v| json!(v)).unwrap_or(Value::Null);
+    out["target"] = json!({
+        "integratedLufs": target_lufs,
+        "toleranceLufs": tolerance,
+        "truePeakMaxDbtp": tp_max,
+    });
+    out["pass"] = json!(declared && computed);
+    if out.get("source").and_then(|v| v.as_str()).is_none() {
+        out["source"] = json!("ebur128");
+    }
+    out
+}
+
+fn normalize_w4_state(raw: Option<&Value>) -> Value {
+    let src = raw.and_then(|v| v.as_object());
+    let loudness = normalize_loudness_report(src.and_then(|o| o.get("loudness")));
+    let report = src
+        .and_then(|o| o.get("report"))
+        .filter(|v| v.is_object())
+        .cloned()
+        .unwrap_or(Value::Null);
+    json!({
+        "version": WEDDING_W4_VERSION,
+        "presetLocked": true,
+        "outputPreset": w4_preset(),
+        "loudness": loudness,
+        "report": report,
+    })
 }
 
 fn normalize_grading(raw: Option<&Value>) -> Value {
@@ -314,7 +458,58 @@ fn with_w3_normalized(mut v: Value) -> Value {
     if v.get("gradeAppliedClipId").is_none() {
         v["gradeAppliedClipId"] = Value::Null;
     }
+    v["w4Version"] = json!(WEDDING_W4_VERSION);
+    v["w4"] = normalize_w4_state(v.get("w4"));
     v
+}
+
+fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, WeddingError> {
+    let mut out = state.clone();
+    let mut w4 = normalize_w4_state(out.get("w4"));
+    match name {
+        "lock_output_preset" | "set_output_preset" => {
+            w4["presetLocked"] = json!(true);
+            w4["outputPreset"] = w4_preset();
+        }
+        "set_loudness_report" => {
+            let raw = action.get("report").or_else(|| action.get("loudness"));
+            if raw.and_then(|v| v.as_object()).is_none() {
+                return Err(err(
+                    "WEDDING_LOUDNESS_REPORT_INVALID",
+                    "loudness report object required",
+                    "$.report",
+                ));
+            }
+            w4["loudness"] = normalize_loudness_report(raw);
+        }
+        "clear_loudness_report" => {
+            w4["loudness"] = Value::Null;
+        }
+        "set_output_report" => {
+            let raw = action.get("report").or_else(|| action.get("output"));
+            if raw.and_then(|v| v.as_object()).is_none() {
+                return Err(err(
+                    "WEDDING_OUTPUT_REPORT_INVALID",
+                    "output report object required",
+                    "$.report",
+                ));
+            }
+            w4["report"] = raw.cloned().unwrap_or(Value::Null);
+        }
+        "clear_output_report" => {
+            w4["report"] = Value::Null;
+        }
+        _ => {
+            return Err(err(
+                "WEDDING_W4_ACTION_INVALID",
+                format!("unknown W4 action: {name}"),
+                "$.action",
+            ));
+        }
+    }
+    out["w4Version"] = json!(WEDDING_W4_VERSION);
+    out["w4"] = w4;
+    Ok(out)
 }
 
 fn apply_w3_action(state: &Value, name: &str, action: &Value) -> Result<Value, WeddingError> {
@@ -814,6 +1009,8 @@ pub fn initial_state(mood_id: &str) -> WeddingState {
         "grading": default_grading(),
         "typography": default_typography(id),
         "gradeAppliedClipId": null,
+        "w4Version": WEDDING_W4_VERSION,
+        "w4": default_w4_state(),
     }))
 }
 
@@ -1524,6 +1721,153 @@ pub fn build_workflow_cuts(state: &Value) -> Vec<Value> {
     out
 }
 
+fn w4_summary(state: &Value) -> Value {
+    let w4 = normalize_w4_state(state.get("w4"));
+    let report = w4.get("report").cloned().unwrap_or(Value::Null);
+    let report_passed = report.get("pass").and_then(|v| v.as_bool()).unwrap_or(false);
+    json!({
+        "version": WEDDING_W4_VERSION,
+        "presetLocked": true,
+        "preset": w4["outputPreset"],
+        "pendingApproval": {
+            "blackLeader": true,
+            "loudness": true,
+            "safeZone": true,
+            "source": W4_PENDING_APPROVAL,
+        },
+        "loudness": w4["loudness"],
+        "report": report,
+        "outputPassed": report_passed,
+        "outputBlocked": true,
+    })
+}
+
+fn get_i64(v: &Value, ptr: &str) -> Option<i64> {
+    v.pointer(ptr).and_then(|x| x.as_i64())
+}
+
+pub fn build_output_precheck(state: &Value, workflow: &crate::workflow_host::WorkflowState) -> Value {
+    let cuts_len = workflow.cuts.len();
+    let passed_cuts = workflow
+        .cuts
+        .iter()
+        .filter(|c| c.state == "approved" || c.state == "fallback")
+        .count();
+    let unpassed = cuts_len.saturating_sub(passed_cuts);
+    let cuts_pass = cuts_len > 0 && unpassed == 0;
+
+    let slots = state.get("slots").and_then(|v| v.as_array());
+    let first_start = slots
+        .and_then(|a| a.first())
+        .and_then(|s| s.get("startFrame"))
+        .and_then(|v| v.as_i64());
+    let last_end = slots
+        .and_then(|a| a.last())
+        .and_then(|s| s.get("endFrame"))
+        .and_then(|v| v.as_i64());
+    let total_frames = get_i64(state, "/output/totalFrames").unwrap_or(0);
+    let black_pass = get_i64(state, "/output/blackLeaderSecondsBefore") == Some(LEADER_SECONDS)
+        && get_i64(state, "/output/blackLeaderSecondsAfter") == Some(LEADER_SECONDS)
+        && get_i64(state, "/output/leaderBeforeFrames") == Some(LEADER_FRAMES)
+        && get_i64(state, "/output/leaderAfterFrames") == Some(LEADER_FRAMES)
+        && total_frames == TOTAL_FRAMES
+        && first_start == Some(LEADER_FRAMES)
+        && last_end == Some(TOTAL_FRAMES - LEADER_FRAMES)
+        && total_frames - last_end.unwrap_or(0) == LEADER_FRAMES;
+
+    let safe_percent = get_i64(state, "/typography/safeZone/percent");
+    let safe_width = get_i64(state, "/typography/safeZone/width");
+    let safe_height = get_i64(state, "/typography/safeZone/height");
+    let safe_auto = state
+        .pointer("/typography/safeZone/autoOnSubtitleEdit")
+        .and_then(|v| v.as_bool());
+    let safe_pass = safe_percent == Some(SUBTITLE_SAFE_PERCENT)
+        && safe_width == Some(SUBTITLE_SAFE_WIDTH)
+        && safe_height == Some(SUBTITLE_SAFE_HEIGHT)
+        && safe_auto == Some(true);
+
+    let subtitle_count = state
+        .pointer("/typography/subtitles")
+        .and_then(|v| v.as_array())
+        .map(|a| a.len())
+        .unwrap_or(0);
+    let subtitle_warn = subtitle_count >= SUBTITLE_COUNT_WARN;
+    let subtitle_pass = !subtitle_warn;
+
+    let loudness = normalize_loudness_report(state.pointer("/w4/loudness"));
+    let loud_i = json_num(loudness.get("integratedLufs"));
+    let loud_tp = json_num(loudness.get("truePeakDbtp"));
+    let loud_declared = loudness.get("pass").and_then(|v| v.as_bool()).unwrap_or(false);
+    let loud_pass = loud_declared
+        && loud_i.is_some_and(|i| (i + 14.0).abs() <= 1.0 + 1e-9)
+        && loud_tp.is_some_and(|tp| tp <= -1.0 + 1e-9);
+
+    let checks = vec![
+        json!({
+            "id": "cuts",
+            "label": "미통과 컷 0건",
+            "pass": cuts_pass,
+            "detail": if cuts_len > 0 { format!("통과/폴백 {passed_cuts}/{cuts_len}") } else { "워크플로우 컷 없음".into() },
+            "reason": if cuts_pass { Value::Null } else if cuts_len == 0 { json!("워크플로우 컷이 없습니다") } else { json!(format!("미통과 컷 {unpassed}건 (통과/폴백 {passed_cuts}/{cuts_len})")) },
+        }),
+        json!({
+            "id": "blackLeader",
+            "label": "블랙리더 앞뒤 각 3초",
+            "pass": black_pass,
+            "detail": format!("앞 {LEADER_SECONDS}초({LEADER_FRAMES}f) · 뒤 {LEADER_SECONDS}초({LEADER_FRAMES}f)"),
+            "reason": if black_pass { Value::Null } else { json!("블랙리더 3s×2(72f+72f) 또는 141s/3384f 규격이 아닙니다") },
+        }),
+        json!({
+            "id": "safeZone",
+            "label": "세이프존 15% (1344×756)",
+            "pass": safe_pass,
+            "detail": format!("{}% · {}×{}", safe_percent.unwrap_or(0), safe_width.unwrap_or(0), safe_height.unwrap_or(0)),
+            "reason": if safe_pass { Value::Null } else { json!("자막 세이프존 15%(1344×756) 설정이 아닙니다") },
+        }),
+        json!({
+            "id": "subtitleCounter",
+            "label": "자막 카운터",
+            "pass": subtitle_pass,
+            "detail": format!("자막 {subtitle_count}회 (권장 7~9)"),
+            "reason": if subtitle_pass { Value::Null } else { json!(format!("자막 {subtitle_count}회 — {SUBTITLE_COUNT_WARN}회 이상 앰버 경고")) },
+        }),
+        json!({
+            "id": "loudness",
+            "label": "라우드니스 -14 LUFS ±1.0 · TP ≤ -1.0 dBTP",
+            "pass": loud_pass,
+            "detail": match (loud_i, loud_tp) {
+                (Some(i), Some(tp)) => format!("I {:.1} LUFS · TP {:.1} dBTP", i, tp),
+                _ => "측정 리포트 없음".into(),
+            },
+            "reason": if loud_pass { Value::Null } else if loud_i.is_some() && loud_tp.is_some() {
+                json!(format!("라우드니스 기준 미달 (I {} LUFS / TP {} dBTP)", loud_i.unwrap(), loud_tp.unwrap()))
+            } else {
+                json!("라우드니스 측정·정규화 미실행")
+            },
+        }),
+    ];
+    let reasons: Vec<Value> = checks
+        .iter()
+        .filter(|c| c.get("pass").and_then(|v| v.as_bool()) != Some(true))
+        .filter_map(|c| c.get("reason").cloned())
+        .filter(|v| !v.is_null())
+        .collect();
+    let passed = checks
+        .iter()
+        .filter(|c| c.get("pass").and_then(|v| v.as_bool()) == Some(true))
+        .count();
+    json!({
+        "ok": reasons.is_empty(),
+        "passed": passed,
+        "total": checks.len(),
+        "checks": checks,
+        "reasons": reasons,
+        "presetLocked": true,
+        "preset": w4_preset(),
+        "checkedAt": Value::Null,
+    })
+}
+
 pub fn wedding_summary(state: &Value) -> Value {
     let slots = state.get("slots").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let media_count = slots.iter().filter(|s| s.get("kind").and_then(|v| v.as_str()) != Some("card")).count();
@@ -1566,6 +1910,7 @@ pub fn wedding_summary(state: &Value) -> Value {
         "fineTune": state.get("fineTune"),
         "lastSnap": state.get("lastSnap"),
         "w3": w3_summary(state),
+        "w4": w4_summary(state),
         "forbiddenAudit": w3_forbidden_audit(state),
     })
 }
@@ -1626,6 +1971,11 @@ pub fn apply_action(state: &WeddingState, action: &Value) -> Result<WeddingOutco
         | "set_subtitle_editing" | "add_subtitle" | "remove_subtitle" | "clear_subtitles"
         | "set_font_accordion" | "set_font_pair" => {
             let next = apply_w3_action(state, name.as_str(), action)?;
+            Ok(WeddingOutcome { state: WeddingState(next), workflow_cuts: None, reset_workflow: false })
+        }
+        "lock_output_preset" | "set_output_preset" | "set_loudness_report"
+        | "clear_loudness_report" | "set_output_report" | "clear_output_report" => {
+            let next = apply_w4_action(state, name.as_str(), action)?;
             Ok(WeddingOutcome { state: WeddingState(next), workflow_cuts: None, reset_workflow: false })
         }
         "reset" => {
@@ -1848,4 +2198,66 @@ mod tests {
         );
         let _ = fs::remove_dir_all(&dir);
     }
+    #[test]
+    fn w4_output_preset_precheck_and_persistence() {
+        let state = WeddingState::default();
+        assert_eq!(state.0.pointer("/w4/presetLocked").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(state.0.pointer("/w4/outputPreset/video/profile").and_then(|v| v.as_str()), Some("High"));
+        assert_eq!(state.0.pointer("/w4/outputPreset/video/levelNumber").and_then(|v| v.as_i64()), Some(42));
+        assert_eq!(state.0.pointer("/w4/outputPreset/video/bitrateMbps").and_then(|v| v.as_i64()), Some(18));
+        assert_eq!(state.0.pointer("/w4/outputPreset/audio/bitrateKbps").and_then(|v| v.as_i64()), Some(320));
+        assert_eq!(state.0.pointer("/w4/outputPreset/blackLeader/beforeFrames").and_then(|v| v.as_i64()), Some(72));
+        assert_eq!(state.0.pointer("/w4/outputPreset/loudness/source").and_then(|v| v.as_str()), Some(W4_PENDING_APPROVAL));
+
+        let cur = created();
+        let cuts = build_workflow_cuts(&cur.0);
+        let mut wf = crate::workflow_host::workflow_from_cuts(&cuts, Some("wedding-synthetic-w2"));
+        for cut in &mut wf.cuts {
+            cut.state = "approved".into();
+        }
+        let mut s = cur;
+        for i in 1..=8 {
+            s = apply_action(&s, &json!({"action":"add_subtitle","id":format!("s{i}"),"text":format!("자막 {i}"),"slotId":"S02"})).unwrap().state;
+        }
+        let before = build_output_precheck(&s.0, &wf);
+        assert_eq!(before.get("ok").and_then(|v| v.as_bool()), Some(false));
+        assert_eq!(before.pointer("/checks/0/pass").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(before.pointer("/checks/4/pass").and_then(|v| v.as_bool()), Some(false));
+
+        let with_loud = apply_action(&s, &json!({
+            "action": "set_loudness_report",
+            "report": {
+                "source": "ebur128",
+                "output": {"integratedLufs": -14.1, "truePeakDbtp": -2.5, "lra": 1.0},
+                "integratedLufs": -14.1,
+                "truePeakDbtp": -2.5,
+                "pass": true
+            }
+        })).unwrap().state;
+        let after = build_output_precheck(&with_loud.0, &wf);
+        assert_eq!(after.get("ok").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(after.get("passed").and_then(|v| v.as_u64()), Some(5));
+        let with_report = apply_action(&with_loud, &json!({
+            "action": "set_output_report",
+            "report": {"ok": true, "pass": true, "outputPath": "/tmp/wedding_w4_final.mp4"}
+        })).unwrap().state;
+        let summary = wedding_summary(&with_report.0);
+        assert_eq!(summary.pointer("/w4/outputPassed").and_then(|v| v.as_bool()), Some(true));
+        let locked = apply_action(&with_report, &json!({"action":"lock_output_preset"})).unwrap().state;
+        assert_eq!(locked.0.pointer("/w4/outputPreset/locked").and_then(|v| v.as_bool()), Some(true));
+
+        let dir = std::env::temp_dir().join(format!(
+            "montacut-wedding-w4-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        with_report.save_atomic(Some(&dir)).unwrap();
+        let loaded = WeddingState::load_from_store_dir(Some(&dir));
+        assert_eq!(loaded.0.pointer("/w4/loudness/pass").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(loaded.0.pointer("/w4/report/pass").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(loaded.0.pointer("/w4/outputPreset/video/levelNumber").and_then(|v| v.as_i64()), Some(42));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
 }

@@ -13,8 +13,17 @@ import {
   w3Summary,
   w3ForbiddenAudit,
 } from './montacut-wedding-w3.mjs';
+import {
+  WEDDING_W4_VERSION,
+  W4_ACTIONS,
+  applyW4Action,
+  createDefaultW4State,
+  normalizeW4State,
+  w4Summary,
+} from './montacut-wedding-w4.mjs';
 
 export * from './montacut-wedding-w3.mjs';
+export * from './montacut-wedding-w4.mjs';
 
 export const WEDDING_KIND = 'montacut.wedding';
 export const WEDDING_VERSION = 1;
@@ -370,6 +379,8 @@ export function createWeddingState(seed = {}) {
       moodId,
     ),
     gradeAppliedClipId: typeof src.gradeAppliedClipId === 'string' ? src.gradeAppliedClipId : null,
+    w4Version: WEDDING_W4_VERSION,
+    w4: normalizeW4State(src.w4 ?? createDefaultW4State()),
   };
 }
 
@@ -387,6 +398,8 @@ export function normalizeWeddingState(raw) {
   merged.w3Version = WEDDING_W3_VERSION;
   merged.grading = normalizeGrading(merged.grading);
   merged.typography = normalizeTypography(merged.typography, moodId);
+  merged.w4Version = WEDDING_W4_VERSION;
+  merged.w4 = normalizeW4State(merged.w4);
   return merged;
 }
 
@@ -815,6 +828,7 @@ export function weddingSummary(state) {
     fineTune: clone(state.fineTune),
     lastSnap: state.lastSnap ? clone(state.lastSnap) : null,
     w3: w3Summary(state),
+    w4: w4Summary(state),
     forbiddenAudit: w3ForbiddenAudit(state),
   };
 }
@@ -863,6 +877,13 @@ export function applyWeddingAction(state, rawAction) {
     case 'set_font_accordion':
     case 'set_font_pair':
       return applyW3Action(state, action);
+    case 'lock_output_preset':
+    case 'set_output_preset':
+    case 'set_loudness_report':
+    case 'clear_loudness_report':
+    case 'set_output_report':
+    case 'clear_output_report':
+      return applyW4Action(state, action);
     case 'reset':
       return createWeddingState({ moodId: action.moodId ?? state.moodId });
     default:

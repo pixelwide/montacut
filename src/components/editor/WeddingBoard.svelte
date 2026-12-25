@@ -11,6 +11,11 @@
     normalizeGrading,
     normalizeTypography,
     subtitleCounter,
+    W4_OUTPUT_PRESET,
+    W4_PENDING_APPROVAL,
+    normalizeW4State,
+    buildOutputPrecheck,
+    verifyOutputReport,
   } from '../../modules/montacut-wedding.mjs';
 
   interface Props {
@@ -44,6 +49,11 @@
   const typography = $derived<any>(normalizeTypography(wedding.typography, wedding.moodId));
   const gradePlan = $derived<any>(buildWeddingGradePlan(grading));
   const counter = $derived<any>(subtitleCounter(typography.subtitles));
+  const w4 = $derived<any>(normalizeW4State(wedding.w4));
+  const precheck = $derived<any>(buildOutputPrecheck({ ...wedding, w4 }, workflow));
+  const loudnessReport = $derived<any>(w4.loudness);
+  const outputReport = $derived<any>(w4.report);
+  const outputReportCheck = $derived<any>(outputReport ? verifyOutputReport(outputReport) : null);
   const pinnedFonts = $derived<string[]>(typography.pair);
   const foldedFonts = $derived<string[]>(accordionFonts(wedding.moodId));
   const guideVisible = $derived<boolean>(subtitleEditingLocal || Boolean(typography.safeZone?.visible) || Boolean(typography.subtitleEditing));
@@ -135,6 +145,16 @@
   function nudge(delta: number) {
     snapTarget = Math.max(0, Math.min(totalFrames, Number(snapTarget) + delta));
     runSnap();
+  }
+  function runLoudness() {
+    onAction({ action: 'measure_loudness' });
+  }
+  function runOutput() {
+    if (!precheck.ok) return;
+    onAction({ action: 'run_output' });
+  }
+  function refreshOutputReport() {
+    onAction({ action: 'get_output_report' });
   }
 </script>
 
@@ -461,6 +481,152 @@
       </div>
     </section>
 
+    <section
+      class="wd-w4"
+      aria-label="W4 출력 프리셋·프리체크"
+      data-testid="wedding-w4"
+      data-preset-locked="true"
+      data-precheck-ok={precheck.ok ? 'true' : 'false'}
+      data-output-passed={outputReportCheck?.ok ? 'true' : 'false'}
+      data-video-codec="h264"
+      data-video-profile={W4_OUTPUT_PRESET.video.profile}
+      data-video-level={W4_OUTPUT_PRESET.video.level}
+      data-video-width={W4_OUTPUT_PRESET.video.width}
+      data-video-height={W4_OUTPUT_PRESET.video.height}
+      data-fps={W4_OUTPUT_PRESET.video.fps}
+      data-rate-control={W4_OUTPUT_PRESET.video.rateControl}
+      data-passes={W4_OUTPUT_PRESET.video.passes}
+      data-bitrate-mbps={W4_OUTPUT_PRESET.video.bitrateMbps}
+      data-audio-codec={W4_OUTPUT_PRESET.audio.codec}
+      data-audio-sample-rate={W4_OUTPUT_PRESET.audio.sampleRate}
+      data-audio-bitrate-kbps={W4_OUTPUT_PRESET.audio.bitrateKbps}
+      data-faststart={W4_OUTPUT_PRESET.faststart ? 'true' : 'false'}
+    >
+      <div class="wd-section-head">
+        <h4>W4 출력 프리셋 · 프리체크 <span>H.264 High@L4.2 · 1920×1080/24fps · VBR 2-pass 18Mbps · AAC 48kHz 320kbps · faststart</span></h4>
+        <span class="w4-badge" data-testid="wedding-w4-preset-badge" data-locked="true">프리셋 잠금</span>
+      </div>
+
+      <div class="w4-preset-grid" data-testid="wedding-w4-preset">
+        <span>MP4</span>
+        <span>H.264 {W4_OUTPUT_PRESET.video.profile}@L{W4_OUTPUT_PRESET.video.level}</span>
+        <span>{W4_OUTPUT_PRESET.video.width}×{W4_OUTPUT_PRESET.video.height} · {W4_OUTPUT_PRESET.video.fps}fps</span>
+        <span>{W4_OUTPUT_PRESET.video.rateControl} {W4_OUTPUT_PRESET.video.passes}-pass · {W4_OUTPUT_PRESET.video.bitrateMbps}Mbps</span>
+        <span>AAC {W4_OUTPUT_PRESET.audio.sampleRate / 1000}kHz · {W4_OUTPUT_PRESET.audio.bitrateKbps}kbps</span>
+        <span>faststart</span>
+        <span>블랙리더 {W4_OUTPUT_PRESET.blackLeader.beforeSeconds}s×2 ({W4_OUTPUT_PRESET.blackLeader.beforeFrames}f+{W4_OUTPUT_PRESET.blackLeader.afterFrames}f)</span>
+        <span>라우드니스 {W4_OUTPUT_PRESET.loudness.targetLufs} LUFS ±{W4_OUTPUT_PRESET.loudness.toleranceLufs.toFixed(1)} · TP ≤ {W4_OUTPUT_PRESET.loudness.truePeakMaxDbtp.toFixed(1)} dBTP</span>
+      </div>
+      <div class="w4-pending" data-testid="wedding-w4-pending" data-source={W4_PENDING_APPROVAL}>
+        사장님 시각 승인 대기 항목은 확정이 아닌 설정값으로 분리: 블랙리더 · 라우드니스 · 세이프존 ({W4_PENDING_APPROVAL})
+      </div>
+
+      <div class="w4-grid">
+        <div class="w4-precheck">
+          <div class="w4-precheck-head">
+            <strong
+              data-testid="wedding-precheck-summary"
+              data-pass={precheck.ok ? 'true' : 'false'}
+              data-passed={precheck.passed}
+              data-total={precheck.total}
+            >{precheck.ok ? `프리체크 통과 ${precheck.passed}/${precheck.total}` : `출력 차단 · ${precheck.total - precheck.passed}건 실패`}</strong>
+            <span>하나라도 실패하면 출력 차단 · 사유 표시</span>
+          </div>
+          <ul class="w4-checks">
+            {#each precheck.checks as c (c.id)}
+              <li
+                data-testid={`wedding-precheck-${c.id}`}
+                data-status={c.pass ? 'pass' : 'fail'}
+                data-check-id={c.id}
+              >
+                <span class="w4-status" class:pass={c.pass} class:fail={!c.pass}>{c.pass ? 'PASS' : 'FAIL'}</span>
+                <span class="w4-check-label">{c.label}</span>
+                <span class="w4-check-detail">{c.detail}</span>
+                {#if !c.pass && c.reason}
+                  <em class="w4-reason" data-testid={`wedding-precheck-reason-${c.id}`}>{c.reason}</em>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+          {#if !precheck.ok}
+            <div class="w4-block-reasons" data-testid="wedding-precheck-reasons">
+              출력 차단 사유: {precheck.reasons.join(' · ')}
+            </div>
+          {/if}
+          <div class="w4-actions">
+            <button
+              type="button"
+              class="wd-btn"
+              data-testid="wedding-loudness-btn"
+              disabled={busy}
+              onclick={runLoudness}
+            >라우드니스 측정·정규화 (ebur128)</button>
+            <button
+              type="button"
+              class="wd-btn primary"
+              data-testid="wedding-output-btn"
+              disabled={busy || !precheck.ok}
+              onclick={runOutput}
+            >출력 실행 (MP4)</button>
+            <button
+              type="button"
+              class="wd-btn"
+              data-testid="wedding-report-refresh-btn"
+              disabled={busy}
+              onclick={refreshOutputReport}
+            >검증 리포트 조회</button>
+          </div>
+          {#if loudnessReport}
+            <div
+              class="w4-loudness"
+              data-testid="wedding-loudness-report"
+              data-pass={loudnessReport.pass ? 'true' : 'false'}
+              data-integrated={loudnessReport.integratedLufs}
+              data-true-peak={loudnessReport.truePeakDbtp}
+            >
+              <strong>라우드니스 {loudnessReport.pass ? 'PASS' : 'FAIL'}</strong>
+              <span>I {Number(loudnessReport.integratedLufs ?? 0).toFixed(1)} LUFS · TP {Number(loudnessReport.truePeakDbtp ?? 0).toFixed(1)} dBTP · ebur128</span>
+              <span>정규화 {loudnessReport.normalizedWav ? String(loudnessReport.normalizedWav).split('/').pop() : '-'}</span>
+            </div>
+          {/if}
+        </div>
+
+        <div class="w4-report">
+          <div class="w4-report-head">
+            <strong>출력 검증 리포트</strong>
+            {#if outputReport}
+              <span
+                class="w4-status"
+                class:pass={outputReportCheck?.ok}
+                class:fail={!outputReportCheck?.ok}
+                data-testid="wedding-output-report-status"
+                data-pass={outputReportCheck?.ok ? 'true' : 'false'}
+              >{outputReportCheck?.ok ? 'PASS' : 'FAIL'}</span>
+            {:else}
+              <span class="w4-muted">미실행</span>
+            {/if}
+          </div>
+          {#if outputReport}
+            <div
+              class="w4-report-body"
+              data-testid="wedding-output-report"
+              data-pass={outputReportCheck?.ok ? 'true' : 'false'}
+              data-output-path={outputReport.outputPath ?? ''}
+            >
+              <code>{outputReport.outputPath}</code>
+              <span>ffprobe: {outputReport.ffprobe?.video?.codec} {outputReport.ffprobe?.video?.profile}@L{Number(outputReport.ffprobe?.video?.level ?? 0) / 10} · {outputReport.ffprobe?.video?.width}×{outputReport.ffprobe?.video?.height} · {outputReport.ffprobe?.video?.fps} · {outputReport.ffprobe?.video?.nbFrames}f</span>
+              <span>bitrate: video {((outputReport.ffprobe?.video?.bitRate ?? 0) / 1e6).toFixed(2)}Mbps · audio {((outputReport.ffprobe?.audio?.bitRate ?? 0) / 1000).toFixed(0)}kbps · {outputReport.ffprobe?.audio?.sampleRate}Hz</span>
+              <span>ebur128: I {Number(outputReport.ebur128?.integratedLufs ?? 0).toFixed(1)} LUFS · TP {Number(outputReport.ebur128?.truePeakDbtp ?? 0).toFixed(1)} dBTP · faststart {String(outputReport.faststart)}</span>
+              <span>black leader: before max {Number(outputReport.blackLeader?.beforeMaxLuma ?? 0).toFixed(1)} · after max {Number(outputReport.blackLeader?.afterMaxLuma ?? 0).toFixed(1)}</span>
+              <span>report: {outputReport.reportPath}</span>
+            </div>
+          {:else}
+            <div class="w4-muted" data-testid="wedding-output-report-empty">출력 실행 후 ffprobe + ebur128 검증 리포트가 자동 저장됩니다.</div>
+          {/if}
+        </div>
+      </div>
+    </section>
+
     <section class="wd-skeleton" aria-label="M1 타임라인 스켈레톤" data-testid="wedding-skeleton">
       <div class="wd-section-head">
         <h4>M1 타임라인 스켈레톤 <span>본편 135s + 블랙리더 3s×2 = 141s · 3384f @ 24fps</span></h4>
@@ -553,6 +719,21 @@
             <i class="sub-marker" style={`left:${pct(slotFrame(sub.slotId))}%`} title={sub.text}></i>
           {/each}
         </div>
+      </div>
+
+      <div
+        class="w4-timeline-strip"
+        data-testid="wedding-w4-timeline"
+        data-precheck-ok={precheck.ok ? 'true' : 'false'}
+        data-output-passed={outputReportCheck?.ok ? 'true' : 'false'}
+        data-leader-before="72"
+        data-leader-after="72"
+      >
+        <span class="w4-strip-badge" class:blocked={!precheck.ok}>출력 게이트 {precheck.ok ? 'PASS' : 'BLOCKED'}</span>
+        <span>블랙리더 72f + 72f · 141s/3384f</span>
+        <span>18Mbps 2-pass · AAC 320k · faststart</span>
+        <span>라우드니스 {loudnessReport?.pass ? 'PASS' : '미측정'}</span>
+        <span>출력 검증 {outputReportCheck?.ok ? 'PASS' : '미실행'}</span>
       </div>
 
       <div class="snap-bar" data-testid="wedding-snap-bar">
@@ -1001,4 +1182,132 @@
     .w3-grid { grid-template-columns: 1fr; }
     .grade-compare { grid-template-columns: 1fr 1fr; }
   }
+
+  .wd-w4 {
+    background: #101724;
+    border: 1px solid #243047;
+    border-radius: 8px;
+    padding: 7px;
+  }
+  .w4-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(87, 201, 138, 0.55);
+    background: rgba(87, 201, 138, 0.12);
+    color: #7ddba6;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .w4-preset-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 5px;
+  }
+  .w4-preset-grid span {
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #172030;
+    border: 1px solid #2e3b52;
+    color: #cbd5e1;
+    font-size: 9px;
+  }
+  .w4-pending {
+    color: #ffd08a;
+    font-size: 9px;
+    margin-bottom: 6px;
+  }
+  .w4-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 8px;
+  }
+  .w4-precheck, .w4-report {
+    background: #0c121d;
+    border: 1px solid #243047;
+    border-radius: 6px;
+    padding: 7px;
+    min-width: 0;
+  }
+  .w4-precheck-head, .w4-report-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+  .w4-precheck-head span { color: #7f8ea3; font-size: 9px; }
+  .w4-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+  .w4-checks li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 3px 5px;
+    border-radius: 4px;
+    background: #131c2b;
+    border: 1px solid #223047;
+  }
+  .w4-checks li[data-status="fail"] { border-color: rgba(239, 107, 107, 0.55); background: rgba(239, 107, 107, 0.08); }
+  .w4-status {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: #252c35;
+    color: #cbd5e1;
+  }
+  .w4-status.pass { background: rgba(87, 201, 138, 0.14); color: #7ddba6; }
+  .w4-status.fail { background: rgba(239, 107, 107, 0.14); color: #ff9b9b; }
+  .w4-check-label { color: #e2e8f0; font-weight: 600; }
+  .w4-check-detail { color: #8fa3bd; font-size: 9px; }
+  .w4-reason { color: #ff9b9b; font-size: 9px; font-style: normal; margin-left: auto; }
+  .w4-block-reasons {
+    margin-top: 5px;
+    color: #ff9b9b;
+    font-size: 9px;
+    font-weight: 600;
+  }
+  .w4-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .w4-loudness {
+    margin-top: 6px;
+    padding: 5px 6px;
+    border-radius: 5px;
+    background: #131c2b;
+    border: 1px solid #2e3b52;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    font-size: 9px;
+    color: #9fb0c7;
+  }
+  .w4-loudness[data-pass="false"] { border-color: rgba(239, 107, 107, 0.55); }
+  .w4-loudness strong { color: #7ddba6; }
+  .w4-loudness[data-pass="false"] strong { color: #ff9b9b; }
+  .w4-report-body { display: grid; gap: 3px; font-size: 9px; color: #9fb0c7; }
+  .w4-report-body code { color: #dbe5f1; word-break: break-all; font-size: 9px; }
+  .w4-muted { color: #7f8ea3; font-size: 9px; }
+  .w4-timeline-strip {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 5px 6px;
+    border-radius: 5px;
+    background: #0c121d;
+    border: 1px solid #243047;
+    color: #9fb0c7;
+    font-size: 9px;
+  }
+  .w4-strip-badge {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(87, 201, 138, 0.14);
+    color: #7ddba6;
+    font-weight: 700;
+  }
+  .w4-strip-badge.blocked { background: rgba(239, 107, 107, 0.14); color: #ff9b9b; }
 </style>

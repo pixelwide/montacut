@@ -128,6 +128,8 @@ export interface WeddingStateDto {
   grading?: Record<string, any>;
   typography?: Record<string, any>;
   gradeAppliedClipId?: string | null;
+  w4Version?: number;
+  w4?: Record<string, any>;
 }
 
 export interface WeddingActionResp {
@@ -135,6 +137,10 @@ export interface WeddingActionResp {
   state: WeddingStateDto;
   summary?: Record<string, unknown>;
   workflowCuts?: Array<Record<string, unknown>>;
+  precheck?: Record<string, unknown>;
+  w4?: Record<string, unknown>;
+  report?: Record<string, unknown> | null;
+  output?: Record<string, unknown> | null;
 }
 
 export async function fetchWeddingState(): Promise<WeddingActionResp> {

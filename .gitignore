@@ -30,3 +30,7 @@ engine/target/
 spike/u06-surface/dist-spike/
 .build-cache/
 desktop/target
+
+# W4 large synthetic output artifacts (kept locally; report + stills are committed)
+evidence/wedding-w4/run/
+evidence/wedding-w4/output/wedding_w4_final.mp4

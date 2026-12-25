@@ -5,9 +5,11 @@ use crate::workflow_host::{
     workflow_counts, workflow_from_cuts,
 };
 use crate::wedding_host::{
-    WeddingError, apply_action as apply_wedding_action, build_workflow_cuts as build_wedding_workflow_cuts,
-    wedding_summary,
+    WeddingError, apply_action as apply_wedding_action,
+    build_output_precheck as build_wedding_output_precheck,
+    build_workflow_cuts as build_wedding_workflow_cuts, wedding_summary,
 };
+use crate::wedding_output::{measure_and_normalize_loudness, run_w4_output};
 use crate::autoedit_host::{
     AutoEditError, AutoEditRecipeReq, NormalizedAutoEditRecipe, normalize_auto_edit_recipe,
 };
@@ -1739,6 +1741,10 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/workflow/handoff", get(api_workflow_handoff))
         .route("/api/wedding/state", get(api_wedding_state))
         .route("/api/wedding/action", post(api_wedding_action))
+        .route("/api/wedding/output/precheck", get(api_wedding_output_precheck))
+        .route("/api/wedding/output/loudness", post(api_wedding_output_loudness))
+        .route("/api/wedding/output", post(api_wedding_output_run))
+        .route("/api/wedding/output/report", get(api_wedding_output_report))
         .route("/api/mcp/tools/call", post(api_mcp_tools_call))
         .route("/api/visualizer/analyze", post(api_visualizer_analyze))
         .route("/api/visualizer/render", post(api_visualizer_render))
@@ -5482,6 +5488,16 @@ async fn api_mcp_tools_call(
         })?;
     if tool == "montacut.wedding" {
         state.touch_edit_activity();
+        let action_name = payload.get("action").and_then(|v| v.as_str()).unwrap_or("");
+        if matches!(action_name, "measure_loudness" | "analyze_loudness") {
+            return run_wedding_measure_loudness(&state).await;
+        }
+        if action_name == "run_output" {
+            return run_wedding_output(&state, Some(payload)).await;
+        }
+        if action_name == "get_output_report" {
+            return get_wedding_output_report(&state).await;
+        }
         let mut host = state.host.lock().map_err(|_| {
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -5633,6 +5649,8 @@ async fn api_wedding_state(
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(Json(serde_json::json!({
         "ok": true,
         "state": host.wedding_sidecar,
@@ -5640,6 +5658,8 @@ async fn api_wedding_state(
         "workflowCuts": build_wedding_workflow_cuts(&host.wedding_sidecar.0),
         "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
         "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
+        "precheck": precheck,
+        "w4": w4,
     })))
 }
 
@@ -5689,6 +5709,8 @@ fn apply_wedding_action_to_host(
         host.workflow_sidecar = wf;
     }
     host.wedding_sidecar = outcome.state;
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(serde_json::json!({
         "ok": true,
         "state": host.wedding_sidecar,
@@ -5696,6 +5718,8 @@ fn apply_wedding_action_to_host(
         "workflowCuts": build_wedding_workflow_cuts(&host.wedding_sidecar.0),
         "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
         "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
+        "precheck": precheck,
+        "w4": w4,
     }))
 }
 
@@ -5705,6 +5729,16 @@ async fn api_wedding_action(
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     state.touch_activity();
     state.touch_edit_activity();
+    let action_name = raw.get("action").and_then(|v| v.as_str()).unwrap_or("");
+    if matches!(action_name, "measure_loudness" | "analyze_loudness") {
+        return run_wedding_measure_loudness(&state).await;
+    }
+    if action_name == "run_output" {
+        return run_wedding_output(&state, Some(raw)).await;
+    }
+    if action_name == "get_output_report" {
+        return get_wedding_output_report(&state).await;
+    }
     let mut host = state.host.lock().map_err(|_| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -5718,6 +5752,186 @@ async fn api_wedding_action(
     })?;
     let resp = apply_wedding_action_to_host(&mut host, raw)?;
     Ok(Json(resp))
+}
+
+fn wedding_output_error(
+    status: StatusCode,
+    code: &str,
+    message: impl Into<String>,
+    precheck: Option<serde_json::Value>,
+) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        status,
+        Json(serde_json::json!({
+            "ok": false,
+            "blocked": status == StatusCode::CONFLICT,
+            "code": code,
+            "message": message.into(),
+            "path": "$.output",
+            "precheck": precheck,
+        })),
+    )
+}
+
+async fn api_wedding_output_precheck(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "precheck": precheck,
+        "preset": w4.get("outputPreset"),
+        "loudness": w4.get("loudness"),
+        "report": w4.get("report"),
+    })))
+}
+
+async fn api_wedding_output_loudness(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    run_wedding_measure_loudness(&state).await
+}
+
+async fn run_wedding_measure_loudness(
+    state: &Arc<ServerState>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let (project, media_root, work_dir) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+        let media_root = host
+            .media_root
+            .clone()
+            .or_else(|| state.config.u08_htp_copy.clone())
+            .unwrap_or_else(|| PathBuf::from("."));
+        let work_dir = host
+            .store_dir
+            .clone()
+            .unwrap_or_else(|| server_out_dir(state).join("renders"));
+        (host.session.project().clone(), media_root, work_dir)
+    };
+    let report = tokio::task::spawn_blocking(move || {
+        measure_and_normalize_loudness(&project, &media_root, &work_dir)
+    })
+    .await
+    .map_err(|e| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_LOUDNESS_FAILED", format!("task join: {e}"), None))?
+    .map_err(|e| wedding_output_error(StatusCode::BAD_REQUEST, "WEDDING_LOUDNESS_FAILED", e, None))?;
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    let resp = apply_wedding_action_to_host(
+        &mut host,
+        serde_json::json!({ "action": "set_loudness_report", "report": report }),
+    )?;
+    Ok(Json(resp))
+}
+
+async fn api_wedding_output_run(
+    State(state): State<Arc<ServerState>>,
+    Json(raw): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    run_wedding_output(&state, Some(raw)).await
+}
+
+async fn run_wedding_output(
+    state: &Arc<ServerState>,
+    raw: Option<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let (project, media_root, out_dir, wedding_state) = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+        let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+        if precheck.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+            let reasons = precheck.get("reasons").cloned().unwrap_or(serde_json::json!([]));
+            let message = reasons
+                .as_array()
+                .map(|a| a.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(" · "))
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "output precheck failed".into());
+            return Err(wedding_output_error(
+                StatusCode::CONFLICT,
+                "WEDDING_OUTPUT_PRECHECK_FAILED",
+                message,
+                Some(precheck),
+            ));
+        }
+        let media_root = host
+            .media_root
+            .clone()
+            .or_else(|| state.config.u08_htp_copy.clone())
+            .unwrap_or_else(|| PathBuf::from("."));
+        let out_dir = raw
+            .as_ref()
+            .and_then(|v| v.get("out_dir").or_else(|| v.get("outDir")))
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| server_out_dir(state).join("renders").join("wedding_w4"));
+        (
+            host.session.project().clone(),
+            media_root,
+            out_dir,
+            host.wedding_sidecar.0.clone(),
+        )
+    };
+    let report = tokio::task::spawn_blocking(move || {
+        run_w4_output(&project, &media_root, &wedding_state, &out_dir)
+    })
+    .await
+    .map_err(|e| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_OUTPUT_FAILED", format!("task join: {e}"), None))?
+    .map_err(|e| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_OUTPUT_FAILED", e, None))?;
+    let mut host = state
+        .host
+        .lock()
+        .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    let resp = apply_wedding_action_to_host(
+        &mut host,
+        serde_json::json!({ "action": "set_output_report", "report": report }),
+    )?;
+    Ok(Json(resp))
+}
+
+async fn api_wedding_output_report(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    get_wedding_output_report(&state).await
+}
+
+async fn get_wedding_output_report(
+    state: &Arc<ServerState>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
+    let report = w4.get("report").cloned().unwrap_or(serde_json::Value::Null);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "state": host.wedding_sidecar,
+        "summary": wedding_summary(&host.wedding_sidecar.0),
+        "precheck": precheck,
+        "preset": w4.get("outputPreset"),
+        "loudness": w4.get("loudness"),
+        "report": report,
+        "output": report,
+    })))
 }
 
 async fn api_proxy_status(
