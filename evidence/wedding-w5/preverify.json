@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-25T13:50:00+09:00",
+  "generatedAt": "2026-12-25T14:40:00+09:00",
   "scope": "Astra63 additional instruction: current-main pre-verification with same bundle x3 full runs (import->playback->edit->sound align->MP4 export->save/resume), separate 18/18, multi-mouse 3/3, packaging/save-resume 3/3 metrics",
   "baselineMainSha": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
-  "workingTreeNote": "preverify-current bundle includes W5 decoder fix (image frame-0 ffmpeg -ss 0 fallback) on top of 44170c7; final commit records fix + W5 evidence.",
+  "workingTreeNote": "preverify-final bundle includes W5 decoder fix (534ef15) and ViewerPanel visCanvasTick effect self-loop fix on top of 44170c7; final commit records both fixes + W5 evidence.",
   "sameBundle": {
     "bundle": "dist/mac/Montacut.app",
     "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",
-    "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767",
+    "distIndexSha256": "0a9acedf9630aace1bc44cfa5c383c5c84472af32bf167947ac7f99695512c66",
     "bundleOnlyLaunch": true,
     "devServerUsed": false,
     "distDirOverrideUsed": false
@@ -585,8 +585,8 @@
     ]
   },
   "currentBundleSoak": {
-    "label": "current bundle bf8edb (includes image frame-0 decode fix)",
-    "reportPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/report.json",
+    "label": "final current bundle (decoder frame-0 fix + viewer effect self-loop fix)",
+    "reportPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/report.json",
     "status": "PASS",
     "gate": {
       "requiredRuns": 3,
@@ -598,8 +598,8 @@
       "blockReason": null
     },
     "candidate": {
-      "gitCommit": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
-      "gitSubject": "feat(wedding): add W3 mood LUT grading block, typography guardrails and subtitle safe zone",
+      "gitCommit": "5ee6c738cf44404c9b28578162e767af98af8337",
+      "gitSubject": "docs(wedding): bind W5 verify evidence to code commit 534ef15",
       "branch": "main",
       "remoteMain": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
       "dirty": true
@@ -607,7 +607,7 @@
     "bundle": {
       "appPath": "~/montacut-publish/dist/mac/Montacut.app",
       "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",
-      "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767",
+      "distIndexSha256": "0a9acedf9630aace1bc44cfa5c383c5c84472af32bf167947ac7f99695512c66",
       "bundleOnlyLaunch": true,
       "serverCwd": "per-run cwd outside repo",
       "devServerUsed": false,
@@ -617,11 +617,10 @@
       {
         "run": 1,
         "status": "PASS",
-        "durationMs": 86864,
+        "durationMs": 44183,
         "exitCode": 0,
-        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-1/run.log",
-        "verificationPath": "evidence/wedding-w5/prerun-current/run-1/verification.json",
-        "hasVerification": true,
+        "verificationPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/verification.json",
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/run.log",
         "checksPassed": 18,
         "checksTotal": 18,
         "allPass": true,
@@ -652,7 +651,7 @@
         "outputSyncMaxLagFrames": 0,
         "outputSyncMaxAbsLagMs": 0,
         "finalMp4": {
-          "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-1/final.mp4",
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/final.mp4",
           "exists": true,
           "size": 163859,
           "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
@@ -717,11 +716,10 @@
       {
         "run": 2,
         "status": "PASS",
-        "durationMs": 87355,
+        "durationMs": 43600,
         "exitCode": 0,
-        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-2/run.log",
-        "verificationPath": "evidence/wedding-w5/prerun-current/run-2/verification.json",
-        "hasVerification": true,
+        "verificationPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-2/verification.json",
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-2/run.log",
         "checksPassed": 18,
         "checksTotal": 18,
         "allPass": true,
@@ -752,7 +750,7 @@
         "outputSyncMaxLagFrames": 0,
         "outputSyncMaxAbsLagMs": 0,
         "finalMp4": {
-          "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-2/final.mp4",
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-2/final.mp4",
           "exists": true,
           "size": 163859,
           "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
@@ -817,11 +815,10 @@
       {
         "run": 3,
         "status": "PASS",
-        "durationMs": 95123,
+        "durationMs": 43836,
         "exitCode": 0,
-        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-3/run.log",
-        "verificationPath": "evidence/wedding-w5/prerun-current/run-3/verification.json",
-        "hasVerification": true,
+        "verificationPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-3/verification.json",
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-3/run.log",
         "checksPassed": 18,
         "checksTotal": 18,
         "allPass": true,
@@ -852,7 +849,7 @@
         "outputSyncMaxLagFrames": 0,
         "outputSyncMaxAbsLagMs": 0,
         "finalMp4": {
-          "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-3/final.mp4",
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-3/final.mp4",
           "exists": true,
           "size": 163859,
           "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
@@ -1318,19 +1315,19 @@
             "run": 1,
             "status": "PASS",
             "checks": "18/18",
-            "durationMs": 86864
+            "durationMs": 44183
           },
           {
             "run": 2,
             "status": "PASS",
             "checks": "18/18",
-            "durationMs": 87355
+            "durationMs": 43600
           },
           {
             "run": 3,
             "status": "PASS",
             "checks": "18/18",
-            "durationMs": 95123
+            "durationMs": 43836
           }
         ]
       },
@@ -1409,7 +1406,7 @@
         "perRun": [
           {
             "run": 1,
-            "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-1/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/final.mp4",
             "exists": true,
             "size": 163859,
             "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
@@ -1436,7 +1433,7 @@
           },
           {
             "run": 2,
-            "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-2/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-2/final.mp4",
             "exists": true,
             "size": 163859,
             "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
@@ -1463,7 +1460,7 @@
           },
           {
             "run": 3,
-            "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-3/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-3/final.mp4",
             "exists": true,
             "size": 163859,
             "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",

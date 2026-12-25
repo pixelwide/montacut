@@ -546,7 +546,11 @@
         canvas.width = w;
         canvas.height = h;
       }
-      visCanvasTick += 1;
+      // The canvas-size effect must not track the tick it writes, otherwise
+      // Svelte re-runs it forever (effect_update_depth_exceeded).
+      untrack(() => {
+        visCanvasTick += 1;
+      });
     };
     sync();
     if (typeof ResizeObserver === 'undefined') return;

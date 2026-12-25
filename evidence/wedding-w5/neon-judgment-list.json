@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-25T04:58:42.208Z",
+  "generatedAt": "2026-12-25T05:29:04.305Z",
   "unit": "wedding-w5",
   "purpose": "Neon 재판정용 캡처 목록 (실앱 1920x1080, 더미 박스 금지)",
   "specSources": {
@@ -157,7 +157,7 @@
         "audio_start": "0.000000",
         "audio_duration": "141.000000"
       },
-      "wallMs": 117787
+      "wallMs": 112847
     },
     "w3": {
       "purePlan": {
@@ -229,7 +229,8 @@
       "timelineSlotsPlaced": 26,
       "handoffSchema": "fcp.handoff.json",
       "handoffApprovedSlotIds": 26
-    }
+    },
+    "pageErrors": 0
   },
   "pendingSeparated": {
     "neonFinalVerdict": "PENDING",

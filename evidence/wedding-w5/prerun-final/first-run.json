@@ -1,0 +1,429 @@
+{
+  "generatedAt": "2026-12-25T05:34:14.547Z",
+  "status": "PASS",
+  "attempts": 1,
+  "retries": 0,
+  "candidate": {
+    "gitCommit": "5ee6c738cf44404c9b28578162e767af98af8337",
+    "gitSubject": "docs(wedding): bind W5 verify evidence to code commit 534ef15",
+    "branch": "main",
+    "remoteMain": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+    "dirty": true
+  },
+  "bundle": {
+    "appPath": "~/montacut-publish/dist/mac/Montacut.app",
+    "binaryPath": "~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",
+    "infoPlistSha256": "a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b",
+    "iconPath": "~/montacut-publish/dist/mac/Montacut.app/Contents/Resources/Montacut.icns",
+    "iconSha256": "098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a",
+    "distWebDir": "~/montacut-publish/dist/mac/Montacut.app/Contents/Resources/dist/web",
+    "containsIndexHtml": true,
+    "distIndexSha256": "0a9acedf9630aace1bc44cfa5c383c5c84472af32bf167947ac7f99695512c66",
+    "webAssets": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-BUCzugIa.js",
+        "bytes": 1040,
+        "sha256": "69643152c0673be0eeabfda4b8d99a38e57f6a3609b31ce3dd3cb525d3a65bfe"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web-CguSzeIp.css",
+        "bytes": 153107,
+        "sha256": "910139bc2fa8616a03ccfeb0a0b68336527d9c1811f44b9af46eb4897d8a2e72"
+      },
+      {
+        "path": "assets/web-PdHA80AF.js",
+        "bytes": 685707,
+        "sha256": "ae0ca8c598f0619e94ecd59356e528fab6348dd3fd3c117320357cdc4064a595"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "0a9acedf9630aace1bc44cfa5c383c5c84472af32bf167947ac7f99695512c66"
+      }
+    ],
+    "bundleOnlyLaunch": true,
+    "serverCwd": "per-run cwd outside repo",
+    "devServerUsed": false,
+    "distDirOverrideUsed": false
+  },
+  "firstRun": {
+    "run": 1,
+    "status": "PASS",
+    "attempts": 1,
+    "retries": 0,
+    "exitCode": 0,
+    "signal": null,
+    "startedAt": "2026-12-25T05:32:02.918Z",
+    "finishedAt": "2026-12-25T05:32:47.102Z",
+    "durationMs": 44183,
+    "verificationPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/verification.json",
+    "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/run.log",
+    "checksPassed": 18,
+    "checksTotal": 18,
+    "allPass": true,
+    "stepTimings": [
+      {
+        "step": "importAddsAssetAndRev",
+        "ok": true,
+        "durationMs": 4572,
+        "atMs": 4572
+      },
+      {
+        "step": "playbackWorks",
+        "ok": true,
+        "durationMs": 595,
+        "atMs": 5167
+      },
+      {
+        "step": "cutSplitsAtPlayhead",
+        "ok": true,
+        "durationMs": 776,
+        "atMs": 5943
+      },
+      {
+        "step": "detachCreatesLinkedAudioAndKeepsSinglePlayback",
+        "ok": true,
+        "durationMs": 2655,
+        "atMs": 8598
+      },
+      {
+        "step": "detachUndoRedoAtomic",
+        "ok": true,
+        "durationMs": 937,
+        "atMs": 9535
+      },
+      {
+        "step": "soundAlignWithinOneFrame",
+        "ok": true,
+        "durationMs": 2140,
+        "atMs": 11675
+      },
+      {
+        "step": "alignUndoRedo",
+        "ok": true,
+        "durationMs": 938,
+        "atMs": 12613
+      },
+      {
+        "step": "soundAlignOutputSyncWithinOneFrame",
+        "ok": true,
+        "durationMs": 918,
+        "atMs": 13531
+      },
+      {
+        "step": "beatMarkersDisplayAndEdit",
+        "ok": true,
+        "durationMs": 3929,
+        "atMs": 17460
+      },
+      {
+        "step": "energyPlanAdjustsCuts",
+        "ok": true,
+        "durationMs": 0,
+        "atMs": 17460
+      },
+      {
+        "step": "multiMouseDisplayAndEdit",
+        "ok": true,
+        "durationMs": 2619,
+        "atMs": 20079
+      },
+      {
+        "step": "aspectPopupDisplayAndEdit",
+        "ok": true,
+        "durationMs": 1053,
+        "atMs": 21132
+      },
+      {
+        "step": "savePersistsState",
+        "ok": true,
+        "durationMs": 1845,
+        "atMs": 22977
+      },
+      {
+        "step": "jsonSaveResumeCycle1",
+        "ok": true,
+        "durationMs": 4438,
+        "atMs": 27415
+      },
+      {
+        "step": "jsonSaveCycle2Snapshot",
+        "ok": true,
+        "durationMs": 1602,
+        "atMs": 29017
+      },
+      {
+        "step": "jsonSaveResumeCycle2",
+        "ok": true,
+        "durationMs": 4778,
+        "atMs": 33795
+      },
+      {
+        "step": "finalMp4ExportAndExternalPlayer",
+        "ok": true,
+        "durationMs": 8417,
+        "atMs": 42212
+      },
+      {
+        "step": "jsonProjectFileOpenRestores",
+        "ok": true,
+        "durationMs": 1399,
+        "atMs": 43611
+      }
+    ],
+    "totalDurationMs": 44112,
+    "multiMouse": {
+      "settings": {
+        "present": true,
+        "enabled": true,
+        "ai": true,
+        "batch": true,
+        "speed": "1",
+        "cursor_count": "4",
+        "stored": null
+      },
+      "overlay": {
+        "present": true,
+        "cursors": "4",
+        "actions": "4",
+        "category": "batch",
+        "cursor_nodes": 4,
+        "action_nodes": [
+          {
+            "kind": "effect",
+            "clip": "clp_red"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_spl_r_my2jzvjy"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_blue"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_master"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_guide"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_align_probe"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_audio_clp_spl_r_my2jzvjy"
+          }
+        ]
+      },
+      "cleared": true,
+      "revBefore": 10,
+      "revAfter": 11,
+      "effects": {
+        "clp_red": [
+          "video:color"
+        ],
+        "clp_spl_r_my2jzvjy": [
+          "video:color"
+        ],
+        "clp_blue": [
+          "video:color"
+        ],
+        "clp_master": [
+          "video:color"
+        ],
+        "clp_guide": [
+          "video:color"
+        ],
+        "clp_align_probe": [
+          "video:color"
+        ],
+        "clp_audio_clp_spl_r_my2jzvjy": [
+          "video:color"
+        ]
+      }
+    },
+    "finalMp4": {
+      "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/output/astra56_final.mp4",
+      "exists": true,
+      "size": 163859,
+      "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "evidenceCopySha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "ffprobe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+            "profile": "High",
+            "codec_type": "video",
+            "codec_tag_string": "avc1",
+            "codec_tag": "0x31637661",
+            "width": 180,
+            "height": 320,
+            "coded_width": 180,
+            "coded_height": 320,
+            "has_b_frames": 2,
+            "sample_aspect_ratio": "1:1",
+            "display_aspect_ratio": "9:16",
+            "pix_fmt": "yuv420p",
+            "level": 41,
+            "color_range": "tv",
+            "color_space": "bt709",
+            "color_transfer": "bt709",
+            "color_primaries": "bt709",
+            "chroma_location": "left",
+            "field_order": "progressive",
+            "refs": 1,
+            "is_avc": "true",
+            "nal_length_size": "4",
+            "id": "0x1",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 92160,
+            "duration": "7.500000",
+            "bit_rate": "3956",
+            "bits_per_raw_sample": "8",
+            "nb_frames": "180",
+            "extradata_size": 48,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "VideoHandler",
+              "vendor_id": "[0][0][0][0]",
+              "encoder": "Lavc libx264"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_long_name": "AAC (Advanced Audio Coding)",
+            "profile": "LC",
+            "codec_type": "audio",
+            "codec_tag_string": "mp4a",
+            "codec_tag": "0x6134706d",
+            "sample_fmt": "fltp",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "bits_per_sample": 0,
+            "initial_padding": 0,
+            "id": "0x2",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 360000,
+            "duration": "7.500000",
+            "bit_rate": "163275",
+            "nb_frames": "353",
+            "extradata_size": 5,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "SoundHandler",
+              "vendor_id": "[0][0][0][0]"
+            }
+          }
+        ],
+        "format": {
+          "filename": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+          "nb_streams": 2,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "7.500000",
+          "size": "163859",
+          "bit_rate": "174782",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "isom",
+            "minor_version": "512",
+            "compatible_brands": "isomiso2avc1mp41"
+          }
+        }
+      },
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 180,
+        "height": 320,
+        "fps": "24/1",
+        "nb_frames": "180",
+        "duration": "7.500000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "7.500000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "7.500000"
+      }
+    }
+  }
+}
