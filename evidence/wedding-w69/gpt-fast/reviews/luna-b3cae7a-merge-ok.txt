@@ -1,0 +1,13 @@
+MERGE_OK
+
+- **(1) RESOLVED** — [server.rs](/Users/gudossi/cb-work/gpt-fast-integrate-20261226/desktop/src/server.rs:6052) now builds the replacement range from the new asset’s `source_start`, and rejects clips that exceed the asset duration. The approved-cut test checks the start and speed-scaled duration at lines 9945–9954.
+- **(2) RESOLVED** — Tests exercise real sync and probing paths: approved and fallback cuts call `sync_workflow_cuts_to_timeline` with media fixtures (server.rs:9931–10031); missing and invalid files go through `apply_workflow_action_to_host` and assert both project and workflow state remain unchanged (10033–10093). The too-short asset case also checks no partial asset or clip replacement (10095–10151).
+- **(3) RESOLVED** — [decoder.rs](/Users/gudossi/cb-work/gpt-fast-integrate-20261226/desktop/src/decoder.rs:243) validates six ASCII hex bytes before parsing; regression cases include multibyte input (2203–2210). The subtitle and visualizer parsers also guard against non-ASCII before byte slicing.
+- **(4) RESOLVED** — [effect_render.rs](/Users/gudossi/cb-work/gpt-fast-integrate-20261226/engine/crates/montacut-media/src/effect_render.rs:935) emits per-channel FFmpeg pan expressions. The 44.1 kHz regression assertion checks the generated filter string at lines 1479–1482; `verify-effect-audio.mjs` runs that pan filter through FFmpeg (lines 14–15).
+- **(5) RESOLVED** — Sequence sample rate is passed from render and project planning into audio filter generation (render_host.rs:2210; effect_render.rs:1356). The 44.1 kHz test checks `asetrate` and `aresample`; the verification script checks output rate, duration, and pitch (verify-effect-audio.mjs:18–45).
+
+- **New critical/major defects:** none found.
+- **Minor notes:** The audio verification script defaults to a Homebrew-specific FFmpeg path; other environments need `FFMPEG_BIN`.
+- **Sensitive info:** 0 found.
+
+Gate rationale: The source-origin defect is fixed, and the added tests cover successful replacement, fallback mapping, file validation, and rollback through the actual sync/action helpers. The pan and pitch changes have matching generated-filter assertions and an FFmpeg verification script; static review found no remaining merge-blocking issue. No tests or builds were run.

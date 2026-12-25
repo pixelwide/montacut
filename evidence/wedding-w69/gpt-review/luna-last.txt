@@ -1,0 +1,10 @@
+## W69 재검수
+
+| 질문 | 판정 | 지적 |
+|---|---|---|
+| 1. W68 반려 5건과 프리뷰 클리핑 | **PASS** | `b3cae7a`의 컷 기준점·롤백·UTF-8·pan·pitchSpeed 수정과 `abb8b8b`의 프리뷰 피크 제한을 diff 및 테스트 기록에서 확인했습니다. W69 재생 피크도 0.98999995입니다. |
+| 2. 현재 HEAD 실앱 재현 | **PASS** | 34/34, 자막 10/10, 누락 컷·수동 개입 0, 싱크 최대오차 0ms, 저장·재개 및 재출력 SHA 동일이 [verify.json](/Users/gudossi/montacut-publish/evidence/wedding-w69/run-1/verify.json)과 [gate 로그](/Users/gudossi/montacut-publish/evidence/wedding-w69/gate/run-1.log)에서 맞습니다. |
+| 3. desktop·기존 증거 재사용 | **조건부 PASS** | desktop 155/155, W68 각 28/28, W68-link 34/34는 기록과 일치합니다. GPT fast 실앱 18/18·실 MV 16/16은 보조 근거로 인정하되, fast 실앱의 기록상 커밋 객체는 현재 저장소에서 확인되지 않아 현재 HEAD 증거로 간주하지 않습니다. |
+| 4. 중요 결함 0·최종 인수·push | **조건부** | 코드의 미해결 중요/치명 결함은 **0건**입니다. `sensitive-scan.txt`는 존재하며 hits=0이나 `run/**` 산출물은 검사 범위에서 제외됩니다. Neon 최종 및 사장님 직접·시각 확인은 PENDING입니다. |
+
+**최종 판정:** 1/15 **기술 인수는 조건부 가능**입니다. 사람 확인 PENDING을 포함한 최종 제품 승인으로 확대하면 안 됩니다. `HEAD`는 `origin/main`과 같아 코드 push는 이미 반영된 상태이고, W69 증거는 미추적 파일이므로 현재 상태로는 push에 포함되지 않습니다.

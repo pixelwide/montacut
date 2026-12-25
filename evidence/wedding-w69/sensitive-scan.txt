@@ -1,0 +1,4 @@
+scan_root=evidence/wedding-w69 (text evidence; run/** regenerated artifacts excluded) + b3cae7a/abb8b8b diff
+text_only=true
+patterns=token,email,rrn_with_hyphen,phone_with_hyphen
+hits=0

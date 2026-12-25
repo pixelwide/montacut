@@ -1,0 +1,45 @@
+{
+  "unit": "wedding-w69",
+  "reviewer": "neon-design-proxy-review",
+  "note": "이 환경에 Neon 에이전트 CLI가 없어 W68 디자인 대리 판정과 W69 독립 재현의 최종 MP4 자막 10/10 프레임·세이프존 실측을 재사용해 대리 판정했다. 실 Neon 최종 승인은 PENDING으로 분리한다.",
+  "verdict": "PASS (proxy)",
+  "dimensions": {
+    "legibility": {
+      "result": "PASS",
+      "checks": [
+        "자막 10/10 번인, 고유 마스크 해시 10개, 흰색 픽셀 3,270~5,278",
+        "각 4.0초 표시·0.5초 간격, 전후 경계 흰색 픽셀 0"
+      ],
+      "evidence": [
+        "run-1/verify.json:steps.subtitleBurnin",
+        "run-1/output/subtitle-frames/sub-*.png"
+      ]
+    },
+    "placement": {
+      "result": "PASS",
+      "checks": [
+        "바운딩 박스 x 721~1199 / y 803~845, 15% 세이프존 내, 잘림 없음"
+      ],
+      "evidence": [
+        "run-1/verify.json:steps.subtitleBurnin.segments"
+      ]
+    },
+    "outputIntegration": {
+      "result": "PASS",
+      "checks": [
+        "141초 MP4 1920x1080 24fps H.264/AAC, 자막 10개 포함, 2차 재출력 바이트 동일",
+        "W68 디자인 대리 판정 PASS 재사용"
+      ],
+      "evidence": [
+        "run-1/verify.json:steps.finalExport",
+        "run-1/verify.json:steps.reexport2",
+        "evidence/wedding-w68/neon-judgment.json"
+      ]
+    }
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING (proxy 판정을 실 Neon 최종 승인으로 승격하지 않음)",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING"
+  }
+}

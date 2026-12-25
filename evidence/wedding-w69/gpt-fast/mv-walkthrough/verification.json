@@ -1,0 +1,391 @@
+{
+  "main": "b3cae7af65c03083b41d8cf84d7334f206e9b981",
+  "steps": {
+    "bootstrap": {
+      "assets": 1,
+      "clips": [
+        [
+          "clp_momi_scene01",
+          "trk_v1",
+          0,
+          198
+        ]
+      ],
+      "rev": 0
+    },
+    "import_scene02": {
+      "status": 200,
+      "asset_ids": [
+        "ast_momi_scene01",
+        "ast_drop_scene02"
+      ]
+    },
+    "import_master": {
+      "status": 200,
+      "asset_ids": [
+        "ast_momi_scene01",
+        "ast_drop_scene02",
+        "ast_drop_master"
+      ]
+    },
+    "preview_frame30": {
+      "status": 200,
+      "bytes": 1482823,
+      "sha256": "ce07b6bea1e1961c0f2ef132fe5a9a964de21ee086cb7791aa0812b01206bd6f"
+    },
+    "playback": {
+      "play_status": 200,
+      "status": {
+        "running": true,
+        "rate": 1.0,
+        "error": null,
+        "audio": {
+          "backend": "coreaudio_hardware",
+          "using_hardware": true,
+          "src_sample_rate": 48000,
+          "hw_sample_rate": 44100,
+          "pcm_frames": 8676480,
+          "pcm_rms": 0.14623395,
+          "pcm_peak": 0.8916321,
+          "output_frames": 50803,
+          "output_samples": 101606,
+          "output_rms": 0.16657577,
+          "output_peak": 0.835114,
+          "output_silent_callbacks": 0,
+          "underruns": 0
+        }
+      }
+    },
+    "seek30": {
+      "status": 200
+    },
+    "range_split": {
+      "status": 200,
+      "clips": [
+        [
+          "clp_momi_scene01",
+          "trk_v1",
+          0,
+          30
+        ],
+        [
+          "clp_momi_scene01__r30",
+          "trk_v1",
+          30,
+          31
+        ],
+        [
+          "clp_momi_scene01__r31",
+          "trk_v1",
+          31,
+          198
+        ]
+      ],
+      "resp_head": "{'ok': True, 'project': {'schema_version': 'montacut-ir/0.2.1', 'project_id': 'proj_momi_test_20261218', 'current_rev': 3, 'audit_seq': 3, 'active_branch_id': None, 'assets': [{'asset_id': 'ast_momi_scene01', 'rel_path': 'scene01.mp4', 'content_sha256': 'sha256:fd7c9b30cb347d1718f1c614af0a8f8dca2f000e85424587bd22b2b583db5e03', 'media_kind': 'video', 'role': 'dance', 'sub_role': None, 'source_part_id': None, 'pool_status': 'active_valid', 'quarantine_reason': None, 'stream_timebase': 30, 'source_"
+    },
+    "insert_master": {
+      "status": 200,
+      "clips": [
+        [
+          "clp_momi_scene01",
+          "trk_v1",
+          0,
+          30
+        ],
+        [
+          "clp_momi_scene01__r30",
+          "trk_v1",
+          30,
+          31
+        ],
+        [
+          "clp_momi_scene01__r31",
+          "trk_v1",
+          31,
+          198
+        ],
+        [
+          "clp_master",
+          "trk_a_master",
+          0,
+          900
+        ]
+      ],
+      "resp_head": "{'outcome': {'Committed': {'rev': 4, 'audit_seq': 4, 'impact_plan': {'base_rev': 3, 'base_state_hash': 'sha256:7019286de2440824d7b2366c53ddddfacb25e861a0a0a0aa8a4f43a4a630fbc1', 'direct_clip_ids': [], 'direct_subtitle_ids': [], 'target_tracks': ['trk_a_master'], 'affected_ranges': [['trk_a_master', {'start': {'num': 0, 'timebase': 30, 'rate_den': 1}, 'end': {'num': 900, 'timebase': 30, 'rate_den': 1}}]], 'linked_clip_ids': [], 'sync_children_ids': [], 'adjacent_intrusions': [], 'ripple_shifts': "
+    },
+    "playback_master": {
+      "status": {
+        "running": true,
+        "rate": 1.0,
+        "error": null,
+        "audio": {
+          "backend": "coreaudio_hardware",
+          "using_hardware": true,
+          "src_sample_rate": 48000,
+          "hw_sample_rate": 44100,
+          "pcm_frames": 1440000,
+          "pcm_rms": 0.19210075,
+          "pcm_peak": 1.7329559,
+          "output_frames": 63975,
+          "output_samples": 127950,
+          "output_rms": 0.33105332,
+          "output_peak": 1.686661,
+          "output_silent_callbacks": 0,
+          "underruns": 0
+        }
+      }
+    },
+    "sound_align": {
+      "status": 200,
+      "assignments": [
+        {
+          "clipId": "clp_momi_scene01",
+          "startSec": 0.0,
+          "endSec": 1.0,
+          "startFrame": 0,
+          "endFrame": 30,
+          "score": 0.992655,
+          "trackIndex": 0,
+          "isMainTrack": true
+        }
+      ],
+      "unplaced": [],
+      "keys": [
+        "ok",
+        "hop_sec",
+        "fps",
+        "sample_rate",
+        "lod",
+        "main_clip_id",
+        "main_track_index",
+        "master_envelope",
+        "clips",
+        "plan"
+      ]
+    },
+    "render_mp4": {
+      "status": 200,
+      "ok": true,
+      "mp4": "/Users/gudossi/cb-work/mv-real-walkthrough-20261226/cache/runtime/desktop/u07_out/renders/render-real1/sw_bitexact_a.mp4",
+      "elapsed_ms": 4822,
+      "error": null
+    },
+    "external_decode": {
+      "rc": 0,
+      "stderr": "",
+      "ffprobe": {
+        "programs": [],
+        "stream_groups": [],
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1344,
+            "height": 768,
+            "r_frame_rate": "30/1"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio",
+            "sample_rate": "48000",
+            "r_frame_rate": "0/0"
+          }
+        ],
+        "format": {
+          "duration": "30.000000",
+          "size": "2642868"
+        }
+      }
+    },
+    "output_frame": {
+      "bytes": 641543
+    },
+    "save": {
+      "status": 200,
+      "resp": {
+        "ok": true,
+        "generation": 2,
+        "snapshot_path": "/Users/gudossi/cb-work/mv-real-walkthrough-20261226/store/generations/gen-000002/snapshot.json",
+        "dirty": false
+      },
+      "saved_state": {
+        "rev": 4,
+        "assets": 3,
+        "clips": [
+          [
+            "clp_momi_scene01",
+            "trk_v1",
+            0,
+            30
+          ],
+          [
+            "clp_momi_scene01__r30",
+            "trk_v1",
+            30,
+            31
+          ],
+          [
+            "clp_momi_scene01__r31",
+            "trk_v1",
+            31,
+            198
+          ],
+          [
+            "clp_master",
+            "trk_a_master",
+            0,
+            900
+          ]
+        ]
+      }
+    },
+    "resume": {
+      "resumed": {
+        "rev": 4,
+        "assets": 3,
+        "clips": [
+          [
+            "clp_momi_scene01",
+            "trk_v1",
+            0,
+            30
+          ],
+          [
+            "clp_momi_scene01__r30",
+            "trk_v1",
+            30,
+            31
+          ],
+          [
+            "clp_momi_scene01__r31",
+            "trk_v1",
+            31,
+            198
+          ],
+          [
+            "clp_master",
+            "trk_a_master",
+            0,
+            900
+          ]
+        ]
+      },
+      "saved": {
+        "rev": 4,
+        "assets": 3,
+        "clips": [
+          [
+            "clp_momi_scene01",
+            "trk_v1",
+            0,
+            30
+          ],
+          [
+            "clp_momi_scene01__r30",
+            "trk_v1",
+            30,
+            31
+          ],
+          [
+            "clp_momi_scene01__r31",
+            "trk_v1",
+            31,
+            198
+          ],
+          [
+            "clp_master",
+            "trk_a_master",
+            0,
+            900
+          ]
+        ]
+      }
+    },
+    "resume_preview": {
+      "status": 200,
+      "bytes": 1223524
+    }
+  },
+  "checks": {
+    "bootstrap": true,
+    "import_scene02": true,
+    "import_master": true,
+    "preview_frame30": true,
+    "playback": true,
+    "seek30": true,
+    "range_split": true,
+    "insert_master": true,
+    "playback_master": true,
+    "sound_align": true,
+    "render_mp4": true,
+    "external_decode": true,
+    "output_frame": true,
+    "save": true,
+    "resume": true,
+    "resume_preview": true
+  },
+  "base": "http://127.0.0.1:64531",
+  "mp4": "/Users/gudossi/cb-work/mv-real-walkthrough-20261226/cache/runtime/desktop/u07_out/renders/render-real1/sw_bitexact_a.mp4",
+  "mp4_sha256": "4f7ee4e53d96bf6d4d724e4ba690183db2ca5ae725c2f3af0349604809a1c9af",
+  "mp4_bytes": 2642868,
+  "ffprobe": {
+    "programs": [],
+    "stream_groups": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1344,
+        "height": 768,
+        "r_frame_rate": "30/1"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio",
+        "sample_rate": "48000",
+        "r_frame_rate": "0/0"
+      }
+    ],
+    "format": {
+      "duration": "30.000000",
+      "size": "2642868"
+    }
+  },
+  "saved_state": {
+    "rev": 4,
+    "assets": 3,
+    "clips": [
+      [
+        "clp_momi_scene01",
+        "trk_v1",
+        0,
+        30
+      ],
+      [
+        "clp_momi_scene01__r30",
+        "trk_v1",
+        30,
+        31
+      ],
+      [
+        "clp_momi_scene01__r31",
+        "trk_v1",
+        31,
+        198
+      ],
+      [
+        "clp_master",
+        "trk_a_master",
+        0,
+        900
+      ]
+    ]
+  },
+  "media_sha256": {
+    "scene01.mp4": "fd7c9b30cb347d1718f1c614af0a8f8dca2f000e85424587bd22b2b583db5e03",
+    "scene02.mp4": "8d5ca65c547e500b26e83430db476405f88f1f09874eee8d4c5a337b2b485e0a",
+    "master.wav": "4a879d4607910e9cee617692b2178ea3af3e3a6e1de2c2d928ba2f38f25126a3"
+  },
+  "binary_sha256": "a63666185454d74ad4fcbfe9274c60d030d318395095717681a4a583a462836b",
+  "all_pass": true
+}
