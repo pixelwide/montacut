@@ -1,0 +1,239 @@
+{
+  "generatedAt": "2026-12-25T04:58:42.208Z",
+  "unit": "wedding-w5",
+  "purpose": "Neon 재판정용 캡처 목록 (실앱 1920x1080, 더미 박스 금지)",
+  "specSources": {
+    "prompt": "~/cb-work/prompts/PROMPT-wedding-w5-sample-verify.md",
+    "w2Doc": "docs/modules/montacut-wedding-w2.md",
+    "w3Doc": "docs/modules/montacut-wedding-w3.md",
+    "hiddenFilesNote": "~/workspace/goals/montacut-ai/hidden_files/wedding-workflow-20261225/{neon-verdict.txt,REQUIREMENTS.md} 및 ~/poetry-memory/.../SPEC-mood-lut.md 는 맥2에 부재하여 지시서 본문·W2/W3 문서를 기준으로 대조했다."
+  },
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "dummyBoxFree": true,
+  "captures": [
+    {
+      "id": "C01",
+      "file": "C01-collection-skeleton.png",
+      "screen": "웨딩 M1 레시피 · 수집/구성",
+      "judgeItems": [
+        "합성 웨딩 샘플 26슬롯(24 미디어+2 카드) 배치",
+        "141s = 135s 본편 + 블랙리더 3s×2, 1920×1080/24fps",
+        "4막 26슬롯 타임라인 스켈레톤",
+        "3색 비트 마커 범례·마커(다운비트/구조 전환/자막 인아웃)",
+        "예비 폴백 풀 6장",
+        "더미 박스 없음"
+      ],
+      "evidence": "evidence/wedding-w5/C01-collection-skeleton.png"
+    },
+    {
+      "id": "C02",
+      "file": "C02-generation-handoff.png",
+      "screen": "워크플로우 컷 보드 · 생성 모의 인계",
+      "judgeItems": [
+        "26컷 생성 요청/완료 모의 인계",
+        "25 review_pending + 1 generating + queue 1 표시",
+        "슬롯 ID 1:1·해치 플레이스홀더"
+      ],
+      "evidence": "evidence/wedding-w5/C02-generation-handoff.png"
+    },
+    {
+      "id": "C03",
+      "file": "C03-review-states.png",
+      "screen": "워크플로우 컷 보드 · 검수 상태 공존",
+      "judgeItems": [
+        "통과(approved S02)",
+        "재생성(regenerating S03)",
+        "폴백(fallback S04)",
+        "생성중(generating S05)",
+        "승인/폴백만 타임라인 자동 배치·미통과 해치"
+      ],
+      "evidence": "evidence/wedding-w5/C03-review-states.png"
+    },
+    {
+      "id": "C04",
+      "file": "C04-revision-loop.png",
+      "screen": "수정 루프 · S03 재생성",
+      "judgeItems": [
+        "결함 칩(얼굴 이탈)+메모 입력",
+        "수정 요청 후 regenerating 상태",
+        "같은 슬롯 새 버전 대기(queue revision)"
+      ],
+      "evidence": "evidence/wedding-w5/C04-revision-loop.png"
+    },
+    {
+      "id": "C05",
+      "file": "C05-timeline-handoff.png",
+      "screen": "웨딩 보드 · 타임라인 인계 26/26",
+      "judgeItems": [
+        "통과/폴백 26/26",
+        "타임라인 슬롯 26 배치",
+        "마감 대기·납품 대기 게이트",
+        "카드 2슬롯·폴백 6장"
+      ],
+      "evidence": "evidence/wedding-w5/C05-timeline-handoff.png"
+    },
+    {
+      "id": "C06",
+      "file": "C06-color-mix70.png",
+      "screen": "그레이딩 3단 고정 블록 · 컬러 컷 Mix 70%",
+      "judgeItems": [
+        "효과 스택 최상단 고정 순서 lookLut→skinGuard→filmTexture",
+        "Look LUT .cube 33, 컬러 컷 Mix 70% 자석 틱",
+        "전후 비교 및 미리보기=출력 서명 일치"
+      ],
+      "evidence": "evidence/wedding-w5/C06-color-mix70.png"
+    },
+    {
+      "id": "C07",
+      "file": "C07-bw-mix100.png",
+      "screen": "그레이딩 · 흑백 컷 Mix 100% + 분리형 필름 질감",
+      "judgeItems": [
+        "흑백 컷 Mix 100%",
+        "피부톤 가드 강함",
+        "그레인/비네트 분리 레이어(Off/Subtle/Editorial), 베이킹 금지",
+        "미리보기=출력 필터 일치"
+      ],
+      "evidence": "evidence/wedding-w5/C07-bw-mix100.png"
+    },
+    {
+      "id": "C08",
+      "file": "C08-safe-zone-subtitles.png",
+      "screen": "타이포 가드레일 · 세이프존/자막 카운터",
+      "judgeItems": [
+        "자막 편집 시 15% 세이프존(1344×756) 자동 점등",
+        "자막 7~9 권장, 10회 이상 앰버 경고",
+        "검정 자막바 프리셋·토글 차단",
+        "추천 페어 Noto Serif KR+Cormorant 고정 핀, 폰트 아코디언 접힘"
+      ],
+      "evidence": "evidence/wedding-w5/C08-safe-zone-subtitles.png"
+    },
+    {
+      "id": "C09",
+      "file": "C09-finalized-resumed.png",
+      "screen": "마감/납품 + 저장 후 재시작 재개",
+      "judgeItems": [
+        "사람 마감 확정·사람 납품 완료",
+        "26컷 통과/폴백 유지",
+        "S03 수정 버전 2 유지·S04 폴백 유지",
+        "서버 재시작 후 상태 유지"
+      ],
+      "evidence": "evidence/wedding-w5/C09-finalized-resumed.png"
+    },
+    {
+      "id": "C10",
+      "file": "C10-export-result.png",
+      "screen": "로컬 출력 결과 · 1920×1080 141s MP4",
+      "judgeItems": [
+        "출력 완료 상태·출력 경로 표시",
+        "MP4 1920×1080 24fps 141s H.264/AAC",
+        "컷 경계 27개·최대 오프셋 0f",
+        "A/B 일치·리플레이 일치·오디오 PCM 최대차 0",
+        "사람 청감 확인은 사장님/사람 PENDING으로 분리"
+      ],
+      "evidence": "evidence/wedding-w5/C10-export-result.png"
+    }
+  ],
+  "measurements": {
+    "verifyChecks": "17/17 PASS",
+    "finalMp4": {
+      "sha256": "de107d33e4e33c1ac766c4c0f2e5d74dd447ba8f51a457bb8aa1734e39ce8019",
+      "size": 6196022,
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 1920,
+        "height": 1080,
+        "fps": "24/1",
+        "nb_frames": "3384",
+        "duration": "141.000000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "141.000000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "141.000000"
+      },
+      "wallMs": 117787
+    },
+    "w3": {
+      "purePlan": {
+        "signature": "93edad15a7d176d1",
+        "match": true,
+        "previewCssFilter": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)",
+        "outputFilters": [
+          "eq=brightness=0.007:contrast=1.056:saturation=0.958",
+          "lut3d=file=luts/montacut_m1_editorial_classic_33.cube",
+          "colortemperature=temperature=6413"
+        ]
+      },
+      "colorCompare": {
+        "mode": "color",
+        "mix": "0.7",
+        "match": "true",
+        "after": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)"
+      },
+      "bwUi": {
+        "mode": "bw",
+        "mix": "1",
+        "match": "true",
+        "after": "grayscale(1.000) brightness(1.010) contrast(1.060) saturate(0.000) sepia(0.013)",
+        "skin": "strong",
+        "baked": "false",
+        "separate": "true",
+        "output": "hue=s=0 → eq=brightness=0.010:contrast=1.060:saturation=0.000 → colortemperature=temperature=6435 → noise=alls=11:allf=t → vignette=angle=0.336"
+      },
+      "typoUi": {
+        "count": "10",
+        "state": "warn",
+        "amber": "true",
+        "label": "앰버 경고 · 자막 10회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고",
+        "safeVisible": "true",
+        "safeWidth": "1344",
+        "safeHeight": "756",
+        "safePercent": "15",
+        "barBlocked": "true",
+        "pinned": "Noto Serif KR|Cormorant"
+      },
+      "appliedClip": "clp_S01",
+      "appliedStackTop": [
+        "wedding-look-lut",
+        "wedding-skin-guard",
+        "wedding-film-grain",
+        "wedding-film-vignette"
+      ]
+    },
+    "review": {
+      "approved": "approved",
+      "regenerating": "regenerating",
+      "fallback": "fallback",
+      "s03Version": 2,
+      "counts": {
+        "total": 26,
+        "byState": {
+          "unborn": 0,
+          "generating": 0,
+          "review_pending": 0,
+          "approved": 25,
+          "regenerating": 0,
+          "fallback": 1
+        },
+        "approved": 26,
+        "pendingReview": 0,
+        "queued": 0,
+        "hatch": 0
+      },
+      "timelineSlotsPlaced": 26,
+      "handoffSchema": "fcp.handoff.json",
+      "handoffApprovedSlotIds": 26
+    }
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING",
+    "bossVisualApproval": "PENDING (safeZone/loudness/blackLeader/moodLut 등은 설정값으로 분리, 확정 취급 금지)",
+    "bossDirectWalkthrough": "PENDING"
+  }
+}

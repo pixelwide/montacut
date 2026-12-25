@@ -1169,11 +1169,14 @@ impl ProxyDecoderPool {
                 return Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false));
             }
         }
-        let out = Command::new(resolve_tool_bin("ffmpeg"))
-            .arg("-v")
-            .arg("error")
-            .arg("-ss")
-            .arg(format!("{seek_sec:.6}"))
+        let mut ffmpeg_cmd = Command::new(resolve_tool_bin("ffmpeg"));
+        ffmpeg_cmd.arg("-v").arg("error");
+        // Still images (and frame 0) fail on some ffmpeg builds when `-ss 0` is
+        // placed before `-i` (0-byte stdout). Only seek when actually seeking.
+        if seek_sec > 0.0 {
+            ffmpeg_cmd.arg("-ss").arg(format!("{seek_sec:.6}"));
+        }
+        let out = ffmpeg_cmd
             .arg("-i")
             .arg(&spec.path)
             .arg("-frames:v")

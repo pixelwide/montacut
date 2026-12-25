@@ -1,0 +1,90 @@
+{
+  "package": "wedding-w5-neon-rejudgment",
+  "generatedAt": "2026-12-25T04:58:42.208Z",
+  "capturesDir": "captures/",
+  "viewport": "1920x1080",
+  "specSources": {
+    "prompt": "~/cb-work/prompts/PROMPT-wedding-w5-sample-verify.md",
+    "w2Doc": "docs/modules/montacut-wedding-w2.md",
+    "w3Doc": "docs/modules/montacut-wedding-w3.md",
+    "hiddenFilesNote": "~/workspace/goals/montacut-ai/hidden_files/wedding-workflow-20261225/{neon-verdict.txt,REQUIREMENTS.md} 및 ~/poetry-memory/.../SPEC-mood-lut.md 는 맥2에 부재하여 지시서 본문·W2/W3 문서를 기준으로 대조했다."
+  },
+  "comparisonTable": [
+    {
+      "requirement": "합성 웨딩 샘플(실제 고객 자료 금지)",
+      "spec": "지시서 W5 1",
+      "observed": "syntheticOnly=true, customerDataUsed=false, 26 visual+1 audio synthetic assets",
+      "capture": "C01",
+      "status": "PASS"
+    },
+    {
+      "requirement": "수집→생성 모의 인계→검수(통과/재생성/폴백 각 1건 이상)",
+      "spec": "지시서 W5 1 / W1 워크플로우",
+      "observed": "26컷 배치, 생성 모의 인계 25+1, S02 approved·S03 regenerating·S04 fallback 공존",
+      "capture": "C01,C02,C03",
+      "status": "PASS"
+    },
+    {
+      "requirement": "타임라인 인계 26/26 + handoff",
+      "spec": "지시서 W5 1 / W1",
+      "observed": "timelineSlots 26 placed, handoff fcp.handoff.json approvedSlotIds 26, hatch 0",
+      "capture": "C05",
+      "status": "PASS"
+    },
+    {
+      "requirement": "수정 루프 1회(결함 칩+메모→재생성→새 버전 같은 슬롯)",
+      "spec": "지시서 W5 1 / W1",
+      "observed": "S03 face_off+memo → regenerating → v2 revision → approved",
+      "capture": "C04",
+      "status": "PASS"
+    },
+    {
+      "requirement": "마감→납품 사람 게이트",
+      "spec": "지시서 W5 1 / W1",
+      "observed": "finalize human done, deliver human done, manifest fcp.handoff.json, approved 26",
+      "capture": "C09",
+      "status": "PASS"
+    },
+    {
+      "requirement": "출력→외부 재생",
+      "spec": "지시서 W5 1",
+      "observed": "UI export success 1920×1080 24fps 3384f 141.000s h264/aac, decode/afplay/ffplay PASS, frames 5s/70s/136s non-black, 1s/140s black leaders, SHA de107d33… size 6196022",
+      "capture": "C10",
+      "status": "PASS"
+    },
+    {
+      "requirement": "세이프존 15%(1344×756) 자동 점등 + 자막 카운터 7~9/10회 앰버 + 검정 자막바 차단",
+      "spec": "W3 / 지시서",
+      "observed": "safeVisible=true, 1344×756, percent 15, count 10 warn amber, barBlocked true",
+      "capture": "C08",
+      "status": "PASS"
+    },
+    {
+      "requirement": "컬러 컷 Mix70% / 흑백 컷 Mix100% 전후비교 + 미리보기=출력",
+      "spec": "W3",
+      "observed": "color mix 0.7 plan match true, bw mix 1 grayscale(1.000), output filters hue=s=0/noise/vignette, plan match true",
+      "capture": "C06,C07",
+      "status": "PASS"
+    },
+    {
+      "requirement": "사장님 시각 승인 대기 항목은 설정값으로 분리(확정 취급 금지)",
+      "spec": "지시서 공통",
+      "observed": "pendingSeparated에 Neon 최종판정·사장님 직접완주·시각 승인 PENDING 유지, proxy pass 미인정",
+      "capture": "-",
+      "status": "PENDING_SEPARATED"
+    },
+    {
+      "requirement": "실패·플레이키는 PASS로 기록하지 않음",
+      "spec": "지시서 W5 3",
+      "observed": "초기 soak run-3 redo align timeout을 FLAKY로 기록, 현재 번들 3/3 PASS와 분리",
+      "capture": "-",
+      "status": "FLAKY_RECORDED"
+    }
+  ],
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING",
+    "bossVisualApproval": "PENDING (safeZone/loudness/blackLeader/moodLut 등은 설정값으로 분리, 확정 취급 금지)",
+    "bossDirectWalkthrough": "PENDING"
+  },
+  "author": "pixelwide"
+}

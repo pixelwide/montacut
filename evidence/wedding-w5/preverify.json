@@ -1,0 +1,1531 @@
+{
+  "generatedAt": "2026-12-25T13:50:00+09:00",
+  "scope": "Astra63 additional instruction: current-main pre-verification with same bundle x3 full runs (import->playback->edit->sound align->MP4 export->save/resume), separate 18/18, multi-mouse 3/3, packaging/save-resume 3/3 metrics",
+  "baselineMainSha": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+  "workingTreeNote": "preverify-current bundle includes W5 decoder fix (image frame-0 ffmpeg -ss 0 fallback) on top of 44170c7; final commit records fix + W5 evidence.",
+  "sameBundle": {
+    "bundle": "dist/mac/Montacut.app",
+    "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",
+    "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767",
+    "bundleOnlyLaunch": true,
+    "devServerUsed": false,
+    "distDirOverrideUsed": false
+  },
+  "initialSoak": {
+    "label": "initial soak (pre-fix bundle ada67cb)",
+    "reportPath": "~/montacut-publish/evidence/wedding-w5/prerun/report.json",
+    "status": "FLAKY",
+    "gate": {
+      "requiredRuns": 3,
+      "completedRuns": 3,
+      "retries": 0,
+      "consecutivePasses": 2,
+      "allPass": false,
+      "flaky": true,
+      "blockReason": "FLAKY: run 3 failed"
+    },
+    "candidate": {
+      "gitCommit": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+      "gitSubject": "feat(wedding): add W3 mood LUT grading block, typography guardrails and subtitle safe zone",
+      "branch": "main",
+      "remoteMain": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+      "dirty": true
+    },
+    "bundle": {
+      "appPath": "~/montacut-publish/dist/mac/Montacut.app",
+      "binarySha256": "ada67cb18ad00643aa2903cdfc6ee6432f536c156d2f83d45a7f7c0e0479249e",
+      "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767",
+      "bundleOnlyLaunch": true,
+      "serverCwd": "per-run cwd outside repo",
+      "devServerUsed": false,
+      "distDirOverrideUsed": false
+    },
+    "runs": [
+      {
+        "run": 1,
+        "status": "PASS",
+        "durationMs": 87021,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun/run-1/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun/run-1/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun/run-1/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      },
+      {
+        "run": 2,
+        "status": "PASS",
+        "durationMs": 83482,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun/run-2/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun/run-2/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun/run-2/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      },
+      {
+        "run": 3,
+        "status": "FAIL",
+        "durationMs": 31602,
+        "exitCode": 1,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun/run-3/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun/run-3/verification.json",
+        "hasVerification": false
+      }
+    ]
+  },
+  "rerunOnInitialBundle": {
+    "label": "rerun on pre-fix bundle ada67cb",
+    "reportPath": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/report.json",
+    "status": "PASS",
+    "gate": {
+      "requiredRuns": 3,
+      "completedRuns": 3,
+      "retries": 0,
+      "consecutivePasses": 3,
+      "allPass": true,
+      "flaky": false,
+      "blockReason": null
+    },
+    "candidate": {
+      "gitCommit": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+      "gitSubject": "feat(wedding): add W3 mood LUT grading block, typography guardrails and subtitle safe zone",
+      "branch": "main",
+      "remoteMain": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+      "dirty": true
+    },
+    "bundle": {
+      "appPath": "~/montacut-publish/dist/mac/Montacut.app",
+      "binarySha256": "ada67cb18ad00643aa2903cdfc6ee6432f536c156d2f83d45a7f7c0e0479249e",
+      "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767",
+      "bundleOnlyLaunch": true,
+      "serverCwd": "per-run cwd outside repo",
+      "devServerUsed": false,
+      "distDirOverrideUsed": false
+    },
+    "runs": [
+      {
+        "run": 1,
+        "status": "PASS",
+        "durationMs": 86942,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-1/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun-rerun1/run-1/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-1/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      },
+      {
+        "run": 2,
+        "status": "PASS",
+        "durationMs": 85103,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-2/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun-rerun1/run-2/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-2/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      },
+      {
+        "run": 3,
+        "status": "PASS",
+        "durationMs": 86661,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-3/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun-rerun1/run-3/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-3/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      }
+    ]
+  },
+  "currentBundleSoak": {
+    "label": "current bundle bf8edb (includes image frame-0 decode fix)",
+    "reportPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/report.json",
+    "status": "PASS",
+    "gate": {
+      "requiredRuns": 3,
+      "completedRuns": 3,
+      "retries": 0,
+      "consecutivePasses": 3,
+      "allPass": true,
+      "flaky": false,
+      "blockReason": null
+    },
+    "candidate": {
+      "gitCommit": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+      "gitSubject": "feat(wedding): add W3 mood LUT grading block, typography guardrails and subtitle safe zone",
+      "branch": "main",
+      "remoteMain": "44170c76ea3ded482bc95bb7dd0b9d968d4701e7",
+      "dirty": true
+    },
+    "bundle": {
+      "appPath": "~/montacut-publish/dist/mac/Montacut.app",
+      "binarySha256": "bf8edb98e028c5ab52d8588d4ba66e8ae798d0127720ac3d28b70533a32e9d6d",
+      "distIndexSha256": "2387f4945991ec0f2e08d90cbc44d1ab2a54d9a5bb4fb388322c75a37600a767",
+      "bundleOnlyLaunch": true,
+      "serverCwd": "per-run cwd outside repo",
+      "devServerUsed": false,
+      "distDirOverrideUsed": false
+    },
+    "runs": [
+      {
+        "run": 1,
+        "status": "PASS",
+        "durationMs": 86864,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-1/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun-current/run-1/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-1/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      },
+      {
+        "run": 2,
+        "status": "PASS",
+        "durationMs": 87355,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-2/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun-current/run-2/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-2/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      },
+      {
+        "run": 3,
+        "status": "PASS",
+        "durationMs": 95123,
+        "exitCode": 0,
+        "logPath": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-3/run.log",
+        "verificationPath": "evidence/wedding-w5/prerun-current/run-3/verification.json",
+        "hasVerification": true,
+        "checksPassed": 18,
+        "checksTotal": 18,
+        "allPass": true,
+        "alignErrorFrames": 0,
+        "outputSyncWindows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "outputSyncMaxLagFrames": 0,
+        "outputSyncMaxAbsLagMs": 0,
+        "finalMp4": {
+          "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-3/final.mp4",
+          "exists": true,
+          "size": 163859,
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decodeOk": true,
+          "afplayOk": true,
+          "ffplayAudioOk": true,
+          "ffplayVideoAudioOk": true
+        },
+        "resume": {
+          "cycle1StateHashEqual": true,
+          "cycle1ClipsEqual": true,
+          "cycle1TracksEqual": true,
+          "cycle1MarkersEqual": true,
+          "cycle1RenderShaEqual": true,
+          "cycle1RestoredMarkers": 16,
+          "cycle1RestoredAspect": "9:16",
+          "cycle1RestoredAlignStart": 48,
+          "cycle2StateHashEqual": true,
+          "cycle2ClipsEqual": true,
+          "cycle2TracksEqual": true,
+          "cycle2MarkersEqual": true,
+          "cycle2RenderShaEqual": true,
+          "cycle2RestoredMarkers": 17,
+          "cycle2RestoredManualMarkerAt42": true,
+          "jsonProjectFileOpenRestores": {
+            "clipsEqual": true,
+            "tracksEqual": true,
+            "markersEqual": true,
+            "sequenceEqual": true,
+            "assetsEqual": true,
+            "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+          }
+        },
+        "multiMouse": {
+          "present": true,
+          "enabled": true,
+          "overlayPresent": true,
+          "cursors": "4",
+          "actionNodes": 7,
+          "cleared": true,
+          "revBefore": 10,
+          "revAfter": 11,
+          "effectsOnClips": 7
+        }
+      }
+    ]
+  },
+  "separatedNumbers": {
+    "initialBundle": {
+      "realApp18of18": {
+        "status": "FLAKY",
+        "passedRuns": 2,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 87021
+          },
+          {
+            "run": 2,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 83482
+          },
+          {
+            "run": 3,
+            "status": "FAIL",
+            "checks": "0/0",
+            "durationMs": 31602
+          }
+        ]
+      },
+      "multiMouse3of3": {
+        "status": "FAIL",
+        "passedRuns": 2,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 2,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 3,
+            "cursors": null,
+            "actionNodes": null,
+            "cleared": null,
+            "rev": "None->None"
+          }
+        ]
+      },
+      "packagingSaveResume3of3": {
+        "status": "FAIL",
+        "bundleOnlyLaunch": true,
+        "devServerUsed": false,
+        "distDirOverrideUsed": false,
+        "passedRuns": 2,
+        "totalRuns": 3,
+        "saveResumeCyclesPassed": 4,
+        "saveResumeCyclesTotal": 6,
+        "perRun": [
+          {
+            "run": 1,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 2,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 3,
+            "cycle1HashEqual": null,
+            "cycle2HashEqual": null,
+            "jsonProjectOpen": null,
+            "restoredMarkers": [
+              null,
+              null
+            ]
+          }
+        ]
+      },
+      "mp4Actual": {
+        "status": "FAIL",
+        "perRun": [
+          {
+            "run": 1,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun/run-1/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 2,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun/run-2/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 3,
+            "path": null,
+            "exists": null,
+            "size": null,
+            "sha256": null,
+            "summary": null,
+            "decodeOk": null,
+            "afplayOk": null,
+            "ffplayAudioOk": null,
+            "ffplayVideoAudioOk": null
+          }
+        ]
+      },
+      "syncMaxErrorMs": {
+        "status": "PASS",
+        "alignErrorFramesPerRun": [
+          0,
+          0,
+          null
+        ],
+        "outputSyncMaxLagFramesPerRun": [
+          0,
+          0,
+          null
+        ],
+        "outputSyncMaxAbsLagMsPerRun": [
+          0,
+          0,
+          null
+        ],
+        "overallMaxAbsLagMs": 0,
+        "note": "outputSync lag measured by 8kHz PCM cross-correlation at 2.2s/3.2s/3.9s windows; lagSamples=0 => 0.0ms. align errorFrames=0."
+      }
+    },
+    "rerunOnInitialBundle": {
+      "realApp18of18": {
+        "status": "PASS",
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 86942
+          },
+          {
+            "run": 2,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 85103
+          },
+          {
+            "run": 3,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 86661
+          }
+        ]
+      },
+      "multiMouse3of3": {
+        "status": "PASS",
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 2,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 3,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          }
+        ]
+      },
+      "packagingSaveResume3of3": {
+        "status": "PASS",
+        "bundleOnlyLaunch": true,
+        "devServerUsed": false,
+        "distDirOverrideUsed": false,
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "saveResumeCyclesPassed": 6,
+        "saveResumeCyclesTotal": 6,
+        "perRun": [
+          {
+            "run": 1,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 2,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 3,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          }
+        ]
+      },
+      "mp4Actual": {
+        "status": "PASS",
+        "perRun": [
+          {
+            "run": 1,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-1/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 2,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-2/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 3,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-rerun1/run-3/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          }
+        ]
+      },
+      "syncMaxErrorMs": {
+        "status": "PASS",
+        "alignErrorFramesPerRun": [
+          0,
+          0,
+          0
+        ],
+        "outputSyncMaxLagFramesPerRun": [
+          0,
+          0,
+          0
+        ],
+        "outputSyncMaxAbsLagMsPerRun": [
+          0,
+          0,
+          0
+        ],
+        "overallMaxAbsLagMs": 0,
+        "note": "outputSync lag measured by 8kHz PCM cross-correlation at 2.2s/3.2s/3.9s windows; lagSamples=0 => 0.0ms. align errorFrames=0."
+      }
+    },
+    "currentBundle": {
+      "realApp18of18": {
+        "status": "PASS",
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 86864
+          },
+          {
+            "run": 2,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 87355
+          },
+          {
+            "run": 3,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 95123
+          }
+        ]
+      },
+      "multiMouse3of3": {
+        "status": "PASS",
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 2,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 3,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          }
+        ]
+      },
+      "packagingSaveResume3of3": {
+        "status": "PASS",
+        "bundleOnlyLaunch": true,
+        "devServerUsed": false,
+        "distDirOverrideUsed": false,
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "saveResumeCyclesPassed": 6,
+        "saveResumeCyclesTotal": 6,
+        "perRun": [
+          {
+            "run": 1,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 2,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 3,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          }
+        ]
+      },
+      "mp4Actual": {
+        "status": "PASS",
+        "perRun": [
+          {
+            "run": 1,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-1/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 2,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-2/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 3,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-current/run-3/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          }
+        ]
+      },
+      "syncMaxErrorMs": {
+        "status": "PASS",
+        "alignErrorFramesPerRun": [
+          0,
+          0,
+          0
+        ],
+        "outputSyncMaxLagFramesPerRun": [
+          0,
+          0,
+          0
+        ],
+        "outputSyncMaxAbsLagMsPerRun": [
+          0,
+          0,
+          0
+        ],
+        "overallMaxAbsLagMs": 0,
+        "note": "outputSync lag measured by 8kHz PCM cross-correlation at 2.2s/3.2s/3.9s windows; lagSamples=0 => 0.0ms. align errorFrames=0."
+      }
+    }
+  },
+  "flakyRecord": {
+    "occurred": true,
+    "recordedStatus": "FLAKY",
+    "where": "evidence/wedding-w5/prerun/report.json run-3",
+    "failedCheck": "redo align waitFor timeout (8s) after undo align; checks 0/18 recorded because walkthrough exits before writing verification.json",
+    "bundleSha256": "ada67cb18ad00643aa2903cdfc6ee6432f536c156d2f83d45a7f7c0e0479249e",
+    "note": "not recorded as PASS; initial soak is FLAKY. Fresh rerun on same initial bundle 3/3 PASS and post-fix current bundle 3/3 PASS are recorded separately."
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING",
+    "bossDirectWalkthrough": "PENDING",
+    "finderDragDrop": "PENDING",
+    "w3W4PostChangeReverificationAndFinalAcceptance": "PENDING (W4 not present in current main; W1-W3 only)",
+    "proxyPassNotAccepted": true
+  },
+  "author": "pixelwide"
+}
