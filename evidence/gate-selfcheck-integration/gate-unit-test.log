@@ -1,0 +1,17 @@
+✔ test collection below its floor is blocked (0.491125ms)
+✔ actual collection parsers reject malformed or missing output (0.24525ms)
+✔ missing main and origin/main base fails closed instead of counting zero commits (263.466459ms)
+✔ base resolution uses full refs so a tag named main cannot shadow refs/heads/main (334.522792ms)
+✔ cache outside the isolated temporary root is blocked (0.170833ms)
+✔ more than one commit in a merge batch is blocked (0.060709ms)
+✔ placeholder URLs and hashes are blocked (0.317709ms)
+✔ placeholder scan reads NUL-delimited Korean paths and fails closed on read errors (185.823292ms)
+✔ roundtrip runtime and Cargo target resolve inside the forced temp cache (2.267458ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 835.368833

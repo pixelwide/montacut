@@ -1,0 +1,21 @@
+{
+  "status": "FAIL",
+  "branch": "gpt/gate-selfcheck-fix2",
+  "counts": {
+    "vitest": 176,
+    "node": 6971
+  },
+  "batchCommitLimit": 1,
+  "commits": null,
+  "cacheRoot": "/var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-RpvMK8",
+  "checks": [
+    "PASS tests/** routed to node --test",
+    "PASS vitest excludes node:test files",
+    "PASS gate:selfcheck wired into npm test",
+    "PASS roundtrip and Cargo target use isolated cache override (/var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-RpvMK8/runtime-cache/u02/ts-roundtrip, /var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-RpvMK8/runtime-cache/u02/cargo-target)",
+    "PASS test collection vitest=176 node=6971",
+    "PASS isolated cache /var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-RpvMK8/runtime-cache",
+    "GATE FAIL: merge batch base unavailable (refs/heads/main, refs/remotes/origin/main) or invalid commit count (got null)",
+    "PASS placeholder scan"
+  ]
+}
