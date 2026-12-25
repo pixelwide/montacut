@@ -1,3 +1,80 @@
+# 몬타컷 웨딩 W5: 합성 샘플 실앱 완주 검증 · GPT 검수 · Neon 재판정 패키지 (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`44170c76ea3ded482bc95bb7dd0b9d968d4701e7`** (`feat(wedding): add W3 mood LUT grading block, typography guardrails and subtitle safe zone`)
+- 코드 커밋: **`534ef15343bf9d986d2c17bd5dd4445768bc5e29`** (W5 실앱 검증 + 이미지 frame-0 디코드 수정), **`48c7141b0a7a244d532cd158d7df40869e07135e`** (ViewerPanel effect self-loop 수정 + W5 증거 갱신), **`2d263c5a73caf49636a1a133bcac4b96da179ef1`** (증거-코드 커밋 바인딩)
+- 최종 main SHA: 이 보고·GPT 검수 로그를 포함하는 HEAD 커밋.
+- 작성자: `pixelwide`. 비밀·인증·결제·고객 개인정보 0건, MV 제작 파일 수정 0건. 합성 웨딩 샘플만 사용(실제 고객 자료 0건).
+- hidden files(`~/workspace/goals/montacut-ai/hidden_files/wedding-workflow-20261225/{neon-verdict.txt,REQUIREMENTS.md}`, `~/poetry-memory/wedding-system-impl-20261225/unit6/SPEC-mood-lut.md`)는 맥2에 부재하여 지시서 본문과 `docs/modules/montacut-wedding-w2.md`·`w3.md`로 대조했다.
+
+## 1. 합성 웨딩 샘플 실앱 완주 (17/17 PASS)
+
+- 하네스/증거: `evidence/wedding-w5/verify.mjs`, `verify.json` — **17/17 PASS**, `pageErrors=0`.
+- 샘플: `evidence/wedding-w5/wedding-sample-manifest.json` — 합성 그라디언트 미디어 24개 + 카드 2개 + 합성 오디오 1개, 1920×1080/24fps, 141s(3384f), 실제 고객 자료 0건·더미 박스 없음.
+- 흐름 실측:
+  1. 수집/구성: 합성 웨딩 프로젝트 생성, 26슬롯(24 미디어+2 카드)·폴백 6장·3색 비트 마커(다운비트 56/구조 5/자막 48).
+  2. 생성 모의 인계: 26컷 생성 요청/완료, 25 `review_pending` + 1 `generating` + queue 1.
+  3. 검수: `approved`(S02)·`regenerating`(S03)·`fallback`(S04)·`generating`(S05) 공존 확인.
+  4. 수정 루프 1회: S03 결함 칩 `face_off` + 메모 → `regenerating` → 같은 슬롯 v2 revision → `approved`.
+  5. 타임라인 인계: 승인/폴백 26/26, timelineSlots 26 placed, `fcp.handoff.json` approvedSlotIds 26, hatch 0.
+  6. 마감/납품: 사람 `finalize`/`deliver` 완료, manifest schema `fcp.handoff.json`.
+  7. 저장/재개: UI 저장 + `/api/project/save`, `wedding_state.json`/`workflow_state.json` 사이드카 저장, 서버 재시작 후 26컷 상태·S03 v2·S04 fallback·W3 그레이딩·자막 10개·세이프존·마감/납품 유지.
+  8. 출력/외부 재생: UI ExportModal `success`, MP4 **1920×1080, 24fps, 3384프레임, 141.000s, H.264/AAC**, SHA-256 `de107d33e4e33c1ac766c4c0f2e5d74dd447ba8f51a457bb8aa1734e39ce8019`, 6196022 bytes, wall 112847ms. `cut_boundary:pass`, ffmpeg decode/afplay/ffplay PASS. 프레임 5s/70s/136s 비흑색, 1s/140s는 스펙상 블랙리더(3s×2) 흑색.
+- W3 그레이딩/타이포 연결 재확인: 컬러 Mix70%·흑백 Mix100% 전후비교, 효과 스택 최상단 고정 4레이어(.cube 33), 피부톤 가드 강함, 분리형 필름 질감, 세이프존 15%(1344×756) 자동 점등, 자막 10회 앰버 경고, 검정 자막바 차단, 미리보기=출력 서명 일치.
+- W5에서 발견·수정한 실결함 2건:
+  1. `desktop/src/decoder.rs` (커밋 `534ef15`): ffmpeg 8에서 `-ss 0.000000`을 `-i` 앞에 두면 정지 이미지(JPG) 디코드가 0바이트로 실패하여 `compare_preview_vs_output_cuts`가 HTTP 500을 내던 문제. `seek_sec > 0`일 때만 `-ss`를 붙이도록 수정.
+  2. `src/components/editor/ViewerPanel.svelte` (커밋 `48c7141`): 캔버스 크기 동기화 `$effect`가 스스로 읽고 쓰는 `visCanvasTick`으로 무한 재실행(`effect_update_depth_exceeded`)되던 문제. `untrack`으로 tick 갱신을 감싸 수정, `pageErrors=0` 확인.
+
+## 2. 아스트라63 선검증: 동일 번들 3회 완주 수치 분리
+
+- 증거: `evidence/wedding-w5/preverify.json`, `evidence/wedding-w5/prerun*/report.json`
+- 최종 번들: `dist/mac/Montacut.app` (binary SHA `bf8edb98…`, dist index SHA `0a9acedf…`, bundle-only launch·dev server 미사용·dist override 미사용).
+
+| 항목 | 실측 결과 | 근거 |
+|---|---|---|
+| 실앱 18/18 완주 | **3/3 PASS** (각 18/18, 44.2s/43.6s/43.8s) | `prerun-final/report.json` |
+| 다중마우스 | **3/3 PASS** (cursors 4, actionNodes 7, cleared true, rev 10→11) | `preverify.json` `separatedNumbers.currentBundle.multiMouse3of3` |
+| 패키징/저장·재개 | **3/3 PASS**, JSON save/resume cycle **6/6**, project JSON open PASS, bundle-only launch | 동 `packagingSaveResume3of3` |
+| MP4 실물 | 3/3 동일 SHA `03793745…`, 163,859 bytes, 180×320 24fps 180f 7.5s H.264/AAC, decode/afplay/ffplay PASS | 동 `mp4Actual` |
+| 싱크 최대오차 | **0.0 ms** (8kHz PCM 3윈도우 lagSamples 0), align errorFrames **0** | 동 `syncMaxErrorMs` |
+| 저장/재개 동일성 | cycle1/2 모두 stateHash·clips·tracks·markers 동일, render SHA 동일 | 각 run `verification.json` |
+| **FLAKY 기록** | 초기 번들(`ada67cb…`) 첫 soak run-3 `redo align` waitFor timeout으로 **FLAKY**(checks 0/18), PASS로 합산하지 않음. 동일 번들 재실행 3/3 PASS 및 최종 번들 3/3 PASS와 분리 | `prerun/report.json`, `preverify.json.flakyRecord` |
+
+- 선검증은 W5 종결 근거가 아니며, **W3·W4 반영 후 변경 영향 재검증·최종 인수는 남음**(현재 main에는 W1~W3만 존재, W4 미반영).
+- Neon 최종판정·사장님 직접완주·시각 승인·Finder 드롭은 **PENDING**으로 분리(대리 합격 금지, proxy pass 미인정).
+
+## 3. C01~C10 캡처 · Neon 판정 목록 · 재판정 패키지
+
+- 캡처 10장 모두 실앱 **1920×1080**, 더미 박스 없음: `evidence/wedding-w5/C01-collection-skeleton.png` ~ `C10-export-result.png`.
+- Neon 판정 목록: `evidence/wedding-w5/neon-judgment-list.json` (캡처별 판정 항목·실측·PENDING 분리).
+- Neon 재판정 패키지: `evidence/wedding-w5/neon-rejudgment/{README.md,spec-comparison.json,captures/C01~C10}` (캡처+규격 대조표).
+- 사장님 시각 승인 대기 항목(safeZone/loudness/blackLeader/moodLut)은 확정 취급하지 않고 설정값/PENDING으로 분리.
+
+## 4. GPT Luna 실행 검증 · Sol 독립 판정 패키지 (GLM 인계 없음)
+
+- 브리프/로그: `evidence/wedding-w5/gpt-review/{REVIEW-BRIEF.md,luna-review.log,luna-verdict.md,sol-review.log,sol-verdict.md}`
+- **Luna(gpt-6-luna)**: 조건부 PASS, 미해결 중요 지적 **0건**. W5 실행 증거 게이트 통과 가능, 전체 최종 인수는 PENDING 항목 완료 후.
+- **Sol(gpt-6-sol)**: 조건부 PASS, 미해결 중요 지적 **0건**. W5 증거 게이트 가능, 최종 인수는 PENDING. 비차단 메모: C06/C07 전후 비교는 도식형 썸네일이며 출력 UI는 프로젝트 자막 없음 표시 → 해당 캡처만으로 실제 영상 색 일치·자막 출력 승인은 별도(PENDING/Neon·사장님 판단).
+- 패키지 요약: `evidence/wedding-w5/package.json`.
+
+## 5. 게이트·변경 파일
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors / 17 warnings (5 files)** | `evidence/wedding-w5/gate/check.log` |
+| `npm test` | vitest **27 files / 176 passed**, node **6,979 passed / 0 failed** | `evidence/wedding-w5/gate/npm-test.log` |
+| `npm run test:scripts` | **6,783 passed / 0 failed** | `evidence/wedding-w5/gate/scripts-test.log` |
+| desktop `cargo test --locked --offline` | **141 passed / 0 failed** | `evidence/wedding-w5/gate/desktop-tests.log` |
+| engine `cargo test --workspace --locked --offline` | **233 passed / 0 failed** | `evidence/wedding-w5/gate/engine-tests.log` |
+| `npm run build:web` | PASS | `evidence/wedding-w5/gate/build-web.log` |
+| 민감정보 스캔 | **0 hits** (홈 경로 `~` 정규화) | `evidence/wedding-w5/sensitive-scan.txt` |
+| 작성자 | `pixelwide` | git author |
+
+- 변경 파일: `desktop/src/decoder.rs`, `src/components/editor/ViewerPanel.svelte`, `evidence/wedding-w5/*` (verify.mjs/json, C01~C10, wedding-sample-manifest.json, preverify.json, prerun*/report+verification, persisted/*, output/*, neon-judgment-list.json, neon-rejudgment/*, gpt-review/*, gate/*, package.json, sensitive-scan.txt), `REPORT.md`.
+- dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존.
+
+---
+
 # 몬타컷 개발과정 개선 P0-3: 복수 operation 원자성 + 페이드아웃 암전 + 연결 잔여 종결 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

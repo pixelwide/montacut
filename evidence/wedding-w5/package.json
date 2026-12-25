@@ -1,0 +1,327 @@
+{
+  "generatedAt": "2026-12-25T05:29:04.305Z",
+  "unit": "wedding-w5",
+  "scope": "wedding W5 synthetic sample full flow + Astra63 preverify + Neon rejudgment package + GPT Luna/Sol review",
+  "codeCommits": [
+    "534ef15343bf9d986d2c17bd5dd4445768bc5e29",
+    "48c7141b0a7a244d532cd158d7df40869e07135e"
+  ],
+  "bindingCommit": "2d263c5a73caf49636a1a133bcac4b96da179ef1",
+  "finalCommit": "HEAD commit containing REPORT.md + this package",
+  "changedFiles": [
+    "desktop/src/decoder.rs",
+    "src/components/editor/ViewerPanel.svelte",
+    "evidence/wedding-w5/verify.mjs",
+    "evidence/wedding-w5/verify.json",
+    "evidence/wedding-w5/wedding-sample-manifest.json",
+    "evidence/wedding-w5/C01-collection-skeleton.png",
+    "evidence/wedding-w5/C02-generation-handoff.png",
+    "evidence/wedding-w5/C03-review-states.png",
+    "evidence/wedding-w5/C04-revision-loop.png",
+    "evidence/wedding-w5/C05-timeline-handoff.png",
+    "evidence/wedding-w5/C06-color-mix70.png",
+    "evidence/wedding-w5/C07-bw-mix100.png",
+    "evidence/wedding-w5/C08-safe-zone-subtitles.png",
+    "evidence/wedding-w5/C09-finalized-resumed.png",
+    "evidence/wedding-w5/C10-export-result.png",
+    "evidence/wedding-w5/preverify.json",
+    "evidence/wedding-w5/prerun/*",
+    "evidence/wedding-w5/prerun-rerun1/*",
+    "evidence/wedding-w5/prerun-final/*",
+    "evidence/wedding-w5/persisted/*",
+    "evidence/wedding-w5/output/*",
+    "evidence/wedding-w5/neon-judgment-list.json",
+    "evidence/wedding-w5/neon-rejudgment/*",
+    "evidence/wedding-w5/gpt-review/*",
+    "evidence/wedding-w5/gate/*",
+    "evidence/wedding-w5/package.json",
+    "evidence/wedding-w5/sensitive-scan.txt",
+    "REPORT.md"
+  ],
+  "w5RealApp": {
+    "status": "PASS",
+    "checks": "17/17",
+    "pageErrors": 0,
+    "captures": "C01~C10 1920x1080",
+    "syntheticOnly": true,
+    "customerDataUsed": false,
+    "finalMp4": {
+      "sha256": "de107d33e4e33c1ac766c4c0f2e5d74dd447ba8f51a457bb8aa1734e39ce8019",
+      "size": 6196022,
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 1920,
+        "height": 1080,
+        "fps": "24/1",
+        "nb_frames": "3384",
+        "duration": "141.000000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "141.000000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "141.000000"
+      },
+      "exportWallMs": 112847
+    }
+  },
+  "astra63Preverify": {
+    "initialBundleFlaky": {
+      "occurred": true,
+      "recordedStatus": "FLAKY",
+      "where": "evidence/wedding-w5/prerun/report.json run-3",
+      "failedCheck": "redo align waitFor timeout (8s) after undo align; checks 0/18 recorded because walkthrough exits before writing verification.json",
+      "bundleSha256": "ada67cb18ad00643aa2903cdfc6ee6432f536c156d2f83d45a7f7c0e0479249e",
+      "note": "not recorded as PASS; initial soak is FLAKY. Fresh rerun on same initial bundle 3/3 PASS and post-fix current bundle 3/3 PASS are recorded separately."
+    },
+    "currentBundle": {
+      "realApp18of18": {
+        "status": "PASS",
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 44183
+          },
+          {
+            "run": 2,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 43600
+          },
+          {
+            "run": 3,
+            "status": "PASS",
+            "checks": "18/18",
+            "durationMs": 43836
+          }
+        ]
+      },
+      "multiMouse3of3": {
+        "status": "PASS",
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "perRun": [
+          {
+            "run": 1,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 2,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          },
+          {
+            "run": 3,
+            "cursors": "4",
+            "actionNodes": 7,
+            "cleared": true,
+            "rev": "10->11"
+          }
+        ]
+      },
+      "packagingSaveResume3of3": {
+        "status": "PASS",
+        "bundleOnlyLaunch": true,
+        "devServerUsed": false,
+        "distDirOverrideUsed": false,
+        "passedRuns": 3,
+        "totalRuns": 3,
+        "saveResumeCyclesPassed": 6,
+        "saveResumeCyclesTotal": 6,
+        "perRun": [
+          {
+            "run": 1,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 2,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          },
+          {
+            "run": 3,
+            "cycle1HashEqual": true,
+            "cycle2HashEqual": true,
+            "jsonProjectOpen": true,
+            "restoredMarkers": [
+              16,
+              17
+            ]
+          }
+        ]
+      },
+      "mp4Actual": {
+        "status": "PASS",
+        "perRun": [
+          {
+            "run": 1,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-1/final.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 2,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-2/final.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          },
+          {
+            "run": 3,
+            "path": "~/montacut-publish/evidence/wedding-w5/prerun-final/run-3/final.mp4",
+            "exists": true,
+            "size": 163859,
+            "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+            "summary": {
+              "format": "mov,mp4,m4a,3gp,3g2,mj2",
+              "width": 180,
+              "height": 320,
+              "fps": "24/1",
+              "nb_frames": "180",
+              "duration": "7.500000",
+              "video_codec": "h264",
+              "video_start": "0.000000",
+              "video_duration": "7.500000",
+              "audio_codec": "aac",
+              "audio_rate": "48000",
+              "audio_channels": 2,
+              "audio_start": "0.000000",
+              "audio_duration": "7.500000"
+            },
+            "decodeOk": true,
+            "afplayOk": true,
+            "ffplayAudioOk": true,
+            "ffplayVideoAudioOk": true
+          }
+        ]
+      },
+      "syncMaxErrorMs": {
+        "status": "PASS",
+        "alignErrorFramesPerRun": [
+          0,
+          0,
+          0
+        ],
+        "outputSyncMaxLagFramesPerRun": [
+          0,
+          0,
+          0
+        ],
+        "outputSyncMaxAbsLagMsPerRun": [
+          0,
+          0,
+          0
+        ],
+        "overallMaxAbsLagMs": 0,
+        "note": "outputSync lag measured by 8kHz PCM cross-correlation at 2.2s/3.2s/3.9s windows; lagSamples=0 => 0.0ms. align errorFrames=0."
+      }
+    },
+    "pendingSeparated": {
+      "neonFinalVerdict": "PENDING",
+      "bossDirectWalkthrough": "PENDING",
+      "finderDragDrop": "PENDING",
+      "w3W4PostChangeReverificationAndFinalAcceptance": "PENDING (W4 not present in current main; W1-W3 only)",
+      "proxyPassNotAccepted": true
+    }
+  },
+  "gptReview": {
+    "notDelegatedToGLM": true,
+    "luna": {
+      "model": "gpt-6-luna",
+      "verdict": "조건부 PASS",
+      "majorIssues": 0,
+      "log": "evidence/wedding-w5/gpt-review/luna-review.log"
+    },
+    "sol": {
+      "model": "gpt-6-sol",
+      "verdict": "조건부 PASS",
+      "majorIssues": 0,
+      "log": "evidence/wedding-w5/gpt-review/sol-review.log"
+    }
+  },
+  "gate": {
+    "check": "0 errors / 17 warnings (5 files)",
+    "vitest": "27 files / 176 passed",
+    "nodeTests": "6979 passed / 0 failed",
+    "testScripts": "6783 passed / 0 failed",
+    "desktopCargo": "141 passed / 0 failed",
+    "engineCargo": "233 passed / 0 failed",
+    "buildWeb": "PASS",
+    "sensitiveInfoHits": 0,
+    "author": "pixelwide"
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING",
+    "finderDragDrop": "PENDING",
+    "w3W4PostChangeReverificationAndFinalAcceptance": "PENDING (W4 absent in current main; W1-W3 only)",
+    "c06c07SchematicCompareAndProjectSubtitleOutputCaveat": "non-blocking Sol note; Neon/boss visual judgment pending",
+    "proxyPassNotAccepted": true
+  },
+  "mvProductionFilesModified": 0,
+  "author": "pixelwide"
+}
