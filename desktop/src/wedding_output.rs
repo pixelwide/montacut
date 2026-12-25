@@ -490,14 +490,12 @@ pub fn run_w4_output(
         "yuv420p".into(),
         "-b:v".into(),
         "18M".into(),
-        "-minrate".into(),
-        "18M".into(),
         "-maxrate".into(),
         "18M".into(),
         "-bufsize".into(),
         "36M".into(),
         "-x264-params".into(),
-        "nal-hrd=cbr".into(),
+        "filler=1".into(),
     ];
 
     let mut pass1: Vec<String> = vec![

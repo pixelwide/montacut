@@ -1173,7 +1173,7 @@
   }
   .safe-zone.visible { border: 1px solid #7dd3fc; opacity: 1; background: rgba(125, 211, 252, 0.06); }
   .safe-zone span { padding: 1px 4px; background: rgba(11, 17, 26, 0.82); color: #7dd3fc; font-size: 8px; font-weight: 700; }
-  .sub-line { position: absolute; left: 18%; max-width: 64%; padding: 0; background: transparent; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif; font-size: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub-line { position: absolute; z-index: 2; display: block; left: 18%; max-width: 64%; padding: 0; background: transparent; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .subtitle-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .subtitle-controls input { flex: 1 1 120px; min-width: 90px; background: #0f1724; border: 1px solid #2e3b52; border-radius: 4px; color: #e2e8f0; font-size: 10px; padding: 3px 5px; }
   .wd-btn.active { border-color: #7dd3fc; color: #7dd3fc; }
