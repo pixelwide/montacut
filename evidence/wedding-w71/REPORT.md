@@ -55,7 +55,13 @@
 - 실 Neon 최종 디자인 판정과 사장님 직접완주·시각승인은 **PENDING**으로 분리한다(`neon-judgment.json`).
 - 기존 미추적 `evidence/wedding-w5/run/`, `evidence/wedding-w66/run/`, `scripts/fix-waveform-import/waveform-evidence.json`은 이번 커밋에서 제외한다.
 
-## 5. 재실행
+## 5. GPT Luna·Sol 분리 검수
+
+- GPT `gpt-6-luna`(실앱·회귀, read-only): **PASS** — 차단 6건·47/47·자막 10/10·싱크 0ms·재출력 SHA 동일·desktop 156/156·node 7002·vitest 178 확인, 미해결 중요/치명 0건, push 가능. C08 단일 세리프 미리보기 문구 확인. 원문: `gpt-review/luna-last.txt`.
+- GPT `gpt-6-sol`(출력·인수, read-only): **조건부 PASS(기술 검수)** — 차단 6건·자막 10/10 세리프/no-bar·실제 17.97Mbps·AAC 320k·-14.0 LUFS/TP -1.3 dBTP·재출력 SHA 동일·desktop 156/156 확인, 미해결 중요/치명 0건, push 가능. 18Mbps MP4 2개는 Git 제외·로컬 보관 지적. 원문: `gpt-review/sol-last.txt`.
+- GLM 본검수·Z.AI 미사용.
+
+## 6. 재실행
 
 ```bash
 cd ~/montacut-publish

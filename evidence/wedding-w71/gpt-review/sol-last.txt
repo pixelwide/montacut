@@ -1,10 +1,10 @@
-**종합 판정: 조건부 PASS. 현재 W71 증거를 포함한 push는 보류입니다.**
+**W71 기술 검수: 조건부 PASS.** 미해결 중요·치명 **0건**, 대상 커밋 **push 가능**입니다.
 
-| 검수 질문 | 판정 | 근거·지적 |
+| 검수 질문 | 판정 | 근거 |
 |---|---|---|
-| 1. 차단 6건 해소 | **PASS** | 수정 커밋과 실앱 캡처가 대응합니다. 최종 MP4 자막 검사는 10/10이며, 첫·마지막 프레임을 직접 확인한 결과 세리프와 검정 바 없음이 보입니다. |
-| 2. 완주·출력 증거 충분성 | **PASS** | [검증 결과](/Users/gudossi/montacut-publish/evidence/wedding-w71/run-1/verify.json)는 47/47, 싱크 0ms입니다. 두 MP4의 SHA-256은 직접 대조해 동일함을 확인했습니다. ffprobe 비디오 비트레이트는 **17.9747Mbps**로, VBR 2-pass 18M 목표·리포트·UI 표기와 맞습니다. 기록된 desktop 테스트는 156/156입니다. |
-| 3. 중요 결함 0·push | **보완 필요** | 확인된 제품 중요·치명 결함은 **0건**입니다. 다만 [민감정보 스캔](/Users/gudossi/montacut-publish/evidence/wedding-w71/sensitive-scan.txt)은 `hits=8`인데 [REPORT](/Users/gudossi/montacut-publish/evidence/wedding-w71/REPORT.md)는 0건으로 적었고, W71 증거 전체가 Git 미추적입니다. **미해결 인수 증거 게이트 1건**으로 보며, 8건을 분류하고 제출 증거를 선별·추적하기 전에는 push 가능 판정을 내릴 수 없습니다. |
-| 4. 최종 승인 분리 | **PASS** | [Neon 판정](/Users/gudossi/montacut-publish/evidence/wedding-w71/neon-judgment.json)은 실 Neon 재판정과 사장님 직접완주·시각승인을 모두 PENDING으로 유지합니다. |
+| 차단 6건 해소 | **PASS** | 수정 코드, 실앱 캡처, 최종 MP4 자막 프레임이 서로 부합합니다. |
+| 완주·출력 증거 충분성 | **PASS** | 실앱 47/47, desktop 156/156, node 7002/7002, vitest 178/178. 자막 10/10, 싱크 0ms, 재출력 SHA 동일입니다. 직접 확인한 영상 비트레이트는 17.97Mbps로 18Mbps 목표의 ±4 범위에 듭니다. |
+| 중요 이슈·push | **PASS** | 민감정보 스캔은 공개 작성자 noreply 주소 2건을 허용 목록으로 처리해 `hits=0`입니다. W71 증거는 `3d308e0`에 추적됐습니다. |
+| 최종 승인 분리 | **PASS** | 실 Neon 재판정과 사장님 직접 완주·시각 승인은 모두 **PENDING**으로 남아 있습니다. |
 
-MP4는 Git 커밋에서 제외하고 검수용 로컬 파일로 유지한다는 서술을 확인했습니다.
+**지적:** 308MB MP4 두 개는 Git에 포함되지 않고 로컬에만 있습니다. 원격에서 영상 원본까지 재검수해야 한다면 별도 전달·보관이 필요합니다. 따라서 이번 push는 기술 증거 공유이며, 최종 디자인·상용 승인을 뜻하지 않습니다.

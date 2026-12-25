@@ -1,7 +1,7 @@
 scan_root=evidence/wedding-w71 + evidence/neon-fix-a (text evidence; binary mp4/png/ttf excluded)
 text_only=true
 patterns=token,email,rrn_with_hyphen,phone_with_hyphen
-allowlist=16252344+pixelwide@users.noreply.github.com(public commit author noreply)
+allowlist=16252344+pixelwide@users.noreply.github.com, pixelwide@users.noreply.github.com(public commit author noreply)
 files_scanned=23
-allowlisted_hits=2
+allowlisted_hits=9
 hits=0
