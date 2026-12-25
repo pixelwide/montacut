@@ -3553,6 +3553,7 @@
         bind:this={timelineComponent}
         bind:focusRef={timelineFocusEl}
         project={boot.project}
+        weddingSlots={workflowTimelineSlots}
         {playheadFrame}
         inFrame={boot.view_state.in_point ? boot.view_state.in_point.num : null}
         outFrame={boot.view_state.out_point ? boot.view_state.out_point.num : null}

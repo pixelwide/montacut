@@ -540,6 +540,8 @@ export function buildTimelineSlots(state) {
     const startFrame = cursor;
     const endFrame = cursor + cut.durationFrames;
     cursor = endFrame;
+    const previewable = cut.state === 'review_pending' || passed;
+    const latestVersion = cut.versions?.at(-1);
     return {
       slotId: cut.slotId,
       cutId: cut.cutId,
@@ -551,6 +553,8 @@ export function buildTimelineSlots(state) {
       hatch: !passed,
       thumbnail: passed ? cut.thumbnail : null,
       file: passed ? cut.file : null,
+      previewThumbnail: previewable ? (cut.thumbnail ?? latestVersion?.thumbnail ?? null) : null,
+      previewFile: previewable ? (cut.file ?? latestVersion?.file ?? null) : null,
       fallbackStill: cut.fallbackStill,
       beatIndex: cut.beatIndex,
       durationFrames: cut.durationFrames,
@@ -611,7 +615,8 @@ export function buildHandoffManifest(state, options = {}) {
     generatedAt: options.generatedAt ?? null,
     settings: clone(state.settings),
     cuts,
-    timeline: slots,
+    // Keep preview-only review assets out of the handoff timeline contract.
+    timeline: slots.map(({ previewThumbnail, previewFile, ...slot }) => slot),
     approvedSlotIds: slots.filter((s) => s.approved).map((s) => s.slotId),
     hatchSlotIds: slots.filter((s) => s.hatch).map((s) => s.slotId),
     finalize: clone(state.finalize),

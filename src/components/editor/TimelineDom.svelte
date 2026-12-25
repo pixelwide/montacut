@@ -101,6 +101,15 @@
 
   interface Props {
     project: JsonProject;
+    weddingSlots?: Array<{
+      slotId: string;
+      state: string;
+      stateLabel?: string;
+      hatch: boolean;
+      approved: boolean;
+      startFrame: number;
+      endFrame: number;
+    }>;
     playheadFrame: number;
     inFrame: number | null;
     outFrame: number | null;
@@ -158,6 +167,7 @@
 
   let {
     project,
+    weddingSlots = [],
     playheadFrame,
     inFrame,
     outFrame,
@@ -246,6 +256,19 @@
       maxWidth: 320,
       maxHeight: 180,
     });
+  }
+  function weddingSlotForClip(clip: JsonClip, track: JsonTrack) {
+    if (track.kind !== 'video_primary' || weddingSlots.length === 0) return null;
+    const tokenMatch = weddingSlots.find((slot) => {
+      const escaped = slot.slotId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp('(^|[_-])' + escaped + '($|[_-])').test(clip.clip_id);
+    });
+    if (tokenMatch) return tokenMatch;
+    const clipStart = clip.tl_range.start.num;
+    const clipDuration = clip.tl_range.end.num - clipStart;
+    return weddingSlots.find((slot) =>
+      slot.startFrame === clipStart && slot.endFrame - slot.startFrame === clipDuration
+    ) ?? null;
   }
 
   // Magnetic toggle preview state (DR-01 explicit confirmation)
@@ -2071,11 +2094,14 @@
               {@const plan = stripPlan(cw)}
               {@const geom = clipBoxGeometry(clip, cx, cw)}
               {@const fadeState = fadeDisplayState(clip)}
+              {@const weddingSlot = weddingSlotForClip(clip, track)}
+              {@const weddingHatch = weddingSlot?.hatch === true}
               {@const clipFrames = Math.max(1, clip.tl_range.end.num - clip.tl_range.start.num)}
               {@const fadeInPct = Math.min(100, Math.max(0, ((fadeState.fadeInSeconds * fpsVal) / clipFrames) * 100))}
               {@const fadeOutPct = Math.min(100, Math.max(0, ((fadeState.fadeOutSeconds * fpsVal) / clipFrames) * 100))}
               <div
                 class="clip-box"
+                class:wedding-hatch={weddingHatch}
                 class:selected={selectedClipIds.includes(clip.clip_id)}
                 class:clip-disabled={clip.enabled === false}
                 class:hard-lock={lock === 'HARD_LOCK'}
@@ -2092,6 +2118,9 @@
                 aria-label={clipAriaLabel(clip)}
                 aria-pressed={selectedClipIds.includes(clip.clip_id)}
                 data-clip-id={clip.clip_id}
+                data-wedding-slot={weddingSlot?.slotId ?? undefined}
+                data-wedding-state={weddingSlot?.state ?? undefined}
+                data-hatch={weddingSlot ? (weddingHatch ? 'true' : 'false') : undefined}
                 data-enabled={clip.enabled !== false}
                 data-testid={`clip-body-${clip.clip_id}`}
                 style:transform={geom.transform}
@@ -2176,7 +2205,14 @@
                   {/if}
                 </div>
 
-                {#if clipIsVisual(clip) && !plan.thumbnailsOmitted}
+                {#if weddingHatch && weddingSlot}
+                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={`${weddingSlot.slotId} 미통과 · 해치 · ${weddingSlot.stateLabel ?? weddingSlot.state}`}>
+                    <strong>{weddingSlot.slotId} · 미통과 · 해치</strong>
+                    <span>{weddingSlot.stateLabel ?? weddingSlot.state}</span>
+                  </div>
+                {/if}
+
+                {#if !weddingHatch && clipIsVisual(clip) && !plan.thumbnailsOmitted}
                   <div
                     class="filmstrip"
                     data-testid="clip-filmstrip"
@@ -2192,7 +2228,7 @@
                     {/each}
                   </div>
                 {/if}
-                {#if peaks && peaks.length > 0}
+                {#if !weddingHatch && peaks && peaks.length > 0}
                   <div
                     class="wf-strip"
                     data-testid="clip-waveform"
@@ -2205,7 +2241,7 @@
                       <span class="wf-bar" style="height:{hPct}%"></span>
                     {/each}
                   </div>
-                {:else if clipHasAudio(clip) && !clipIsVisual(clip)}
+                {:else if !weddingHatch && clipHasAudio(clip) && !clipIsVisual(clip)}
                   <div class="wf-strip wf-loading" style="height:{plan.waveformHeightPx}px" aria-hidden="true"></div>
                 {/if}
 
@@ -3142,6 +3178,29 @@
     overflow: hidden;
     user-select: none;
   }
+  .clip-box.wedding-hatch {
+    background-color: #182235;
+    background-image: repeating-linear-gradient(135deg, rgba(125, 145, 174, 0.24) 0 7px, rgba(18, 27, 42, 0.88) 7px 14px);
+    border-color: #687a96;
+  }
+  .wedding-hatch-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px;
+    box-sizing: border-box;
+    color: #e1e9f5;
+    text-align: center;
+    background: repeating-linear-gradient(135deg, rgba(17, 26, 40, 0.58) 0 7px, rgba(37, 49, 69, 0.58) 7px 14px);
+    pointer-events: none;
+  }
+  .wedding-hatch-overlay strong { font-size: 10px; }
+  .wedding-hatch-overlay span { padding: 1px 5px; border: 1px solid #687a96; border-radius: 999px; background: #172235; color: #c4d0e0; font-size: 9px; }
   .tl-row.track-tone-guide .clip-box:not(.hard-lock):not(.subtitle-box) {
     background-image: repeating-linear-gradient(
       -45deg,

@@ -176,7 +176,7 @@ test('defect chips: exactly 5 required categories and memo loop metadata', () =>
   assert.equal(done.cuts[0].versions.at(-1).memo, '손 위치가 프레임 밖');
 });
 
-test('only approved (including approved fallback) cuts auto-place; unapproved are hatch with no thumbnail', () => {
+test('only approved cuts auto-place; review-pending previews remain visible while unpassed slots stay hatched', () => {
   const state = seedSyntheticWorkflow(createWorkflowState());
   assert.equal(state.cuts.length, 6);
   assert.deepEqual(Object.keys(workflowCounts(state).byState), [...CUT_STATES]);
@@ -192,10 +192,22 @@ test('only approved (including approved fallback) cuts auto-place; unapproved ar
     if (slot.approved) {
       assert.equal(slot.hatch, false);
       assert.equal(slot.placed, true);
+      const cut = state.cuts.find((item) => item.slotId === slot.slotId);
+      assert.equal(slot.previewThumbnail, cut.thumbnail ?? cut.versions.at(-1)?.thumbnail ?? null);
+      assert.equal(slot.previewFile, cut.file ?? cut.versions.at(-1)?.file ?? null);
     } else {
       assert.equal(slot.hatch, true);
+      assert.equal(slot.placed, false);
       assert.equal(slot.thumbnail, null);
       assert.equal(slot.file, null);
+      const cut = state.cuts.find((item) => item.slotId === slot.slotId);
+      if (slot.state === 'review_pending') {
+        assert.equal(slot.previewThumbnail, cut.thumbnail ?? cut.versions.at(-1)?.thumbnail ?? null);
+        assert.equal(slot.previewFile, cut.file ?? cut.versions.at(-1)?.file ?? null);
+      } else {
+        assert.equal(slot.previewThumbnail, null);
+        assert.equal(slot.previewFile, null);
+      }
     }
   }
   // auto placement is contiguous and deterministic
@@ -207,6 +219,8 @@ test('only approved (including approved fallback) cuts auto-place; unapproved ar
   }
   assert.equal(resolveSlotAtFrame(state, 0)?.slotId, 'W01');
   assert.equal(resolveSlotAtFrame(state, 100000), null);
+  assert.equal(Object.hasOwn(buildHandoffManifest(state).timeline[0], 'previewThumbnail'), false);
+  assert.equal(Object.hasOwn(buildHandoffManifest(state).timeline[0], 'previewFile'), false);
 });
 
 test('insertion gate blocks unapproved cut and allows approved/fallback only', () => {
