@@ -447,6 +447,7 @@
   let multiMouseSeq = 0;
   let multiMouseActionSeq = 0;
   let multiMouseClearTimer: ReturnType<typeof setTimeout> | null = null;
+  let selectionClipSeq = 0;
 
   // ── p63 사운드 비주얼라이저: p62 FFT 분석 공유 + 미리보기/투명 클립 생성 ──
   let visualizerSettings = $state(
@@ -3322,12 +3323,42 @@
           }
         }}
         onSelectClips={async (ids) => {
+          const seq = ++selectionClipSeq;
+          // Apply selection optimistically so a late view-intent response cannot
+          // reset the inspector tab after the user already switched tabs.
+          if (boot) {
+            boot = {
+              ...boot,
+              view_state: { ...boot.view_state, selected_clip_ids: ids },
+            };
+          }
           const res = await sendViewIntent({ intent: { SelectClips: ids } });
-          if (res.view_state && boot) boot = { ...boot, view_state: res.view_state };
+          if (seq !== selectionClipSeq) return;
+          if (res.view_state && boot) {
+            boot = {
+              ...boot,
+              view_state: { ...res.view_state, selected_clip_ids: ids },
+            };
+          }
         }}
         onSelectTrack={async (trackId) => {
+          if (boot) {
+            boot = {
+              ...boot,
+              view_state: { ...boot.view_state, selected_track_id: trackId },
+            };
+          }
           const res = await sendViewIntent({ intent: { SelectTrack: trackId } });
-          if (res.view_state && boot) boot = { ...boot, view_state: res.view_state };
+          if (res.view_state && boot) {
+            boot = {
+              ...boot,
+              view_state: {
+                ...res.view_state,
+                selected_track_id: trackId,
+                selected_clip_ids: boot.view_state.selected_clip_ids,
+              },
+            };
+          }
         }}
         onSelectSubtitle={(subId) => {
           selectedSubtitleId = subId;

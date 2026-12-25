@@ -87,6 +87,8 @@ use montacut_ir::model::{
 };
 use montacut_ir::time::{RationalTime, TimeRange};
 use montacut_media::path_escape::resolve_tool_bin;
+use montacut_media::relink_fs::scan_project_media_on_disk;
+use montacut_media::resolve_safe_media_path;
 use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_and_progress, load_waveform_lod};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
@@ -1219,6 +1221,10 @@ pub struct ServerState {
     pub host: Mutex<ProjectHost>,
     pub waveform_cache: Mutex<HashMap<(String, u32), Vec<i16>>>,
     pub preview_info_cache: Mutex<HashMap<String, AssetPreviewInfoResp>>,
+    /// Cached `/api/bootstrap` media scan keyed by asset list + on-disk metadata.
+    /// Re-probing/hashing every asset on each poll held the host mutex and could
+    /// starve concurrent edit commits (FLAKY-multimouse-timeout).
+    pub media_scan_cache: Mutex<Option<(String, Vec<MediaScanEntry>)>>,
     pub compositor: Arc<CompositorContext>,
     pub audio_player: Arc<AudioPlayer>,
     pub audio_preview_source: Mutex<AudioPreviewLoaded>,
@@ -1603,6 +1609,7 @@ impl ServerState {
             host: Mutex::new(host),
             waveform_cache: Mutex::new(HashMap::new()),
             preview_info_cache: Mutex::new(HashMap::new()),
+            media_scan_cache: Mutex::new(None),
             compositor,
             audio_player,
             audio_preview_source: Mutex::new(AudioPreviewLoaded {
@@ -2031,31 +2038,127 @@ fn default_human_checks() -> Vec<PendingHumanCheckItem> {
     ]
 }
 
+/// Fingerprint for cached bootstrap media scans. Includes project asset identity
+/// and cheap file metadata (len + mtime) so changed/removed files still rescan.
+fn media_scan_fingerprint(project: &Project, media_root: Option<&Path>) -> String {
+    let Some(root) = media_root else {
+        return "no-root".to_string();
+    };
+    let mut key = String::new();
+    key.push_str(&root.to_string_lossy());
+    for a in &project.assets {
+        key.push('|');
+        key.push_str(&a.asset_id);
+        key.push(':');
+        key.push_str(&a.rel_path);
+        key.push(':');
+        key.push_str(&a.content_sha256);
+        key.push(':');
+        key.push_str(&format!("{:?}", a.media_kind));
+        key.push(':');
+        key.push_str(&format!("{:?}", a.pool_status));
+        match resolve_safe_media_path(root, &a.rel_path) {
+            Ok(path) => match fs::metadata(&path) {
+                Ok(meta) => {
+                    let mtime_ns = meta
+                        .modified()
+                        .ok()
+                        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0);
+                    key.push_str(&format!(":{}:{}", meta.len(), mtime_ns));
+                }
+                Err(_) => key.push_str(":missing"),
+            },
+            Err(_) => key.push_str(":invalid"),
+        }
+    }
+    key
+}
+
+fn cached_media_scan(
+    state: &ServerState,
+    project: &Project,
+    media_root: Option<&Path>,
+) -> Vec<MediaScanEntry> {
+    let key = media_scan_fingerprint(project, media_root);
+    let Ok(mut cache) = state.media_scan_cache.lock() else {
+        return Vec::new();
+    };
+    if let Some((cached_key, entries)) = cache.as_ref()
+        && *cached_key == key
+    {
+        return entries.clone();
+    }
+    let entries = match media_root {
+        Some(root) if root.exists() => {
+            let mut scanned = project.clone();
+            scan_project_media_on_disk(&mut scanned, root).unwrap_or_default()
+        }
+        _ => Vec::new(),
+    };
+    *cache = Some((key, entries.clone()));
+    entries
+}
+
 fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String> {
-    let mut host = state.host.lock().map_err(|_| "host lock".to_string())?;
-    let media_scan = host.scan_media();
-    let pre_render_gate = host.pre_render_status();
-    let project = host.session.project().clone();
-    let view_state = host.session.view_state().clone();
-    let hashes = host
-        .session
-        .four_state_hashes_cached()
-        .map_err(|e| e.to_string())?;
-    let canvas = project_canvas(&project);
-    let fps_float = fps_to_f64(project.timeline.sequence.fps);
-    let dirty = host.is_dirty();
-    let can_undo = !host.session.undo_stack().is_empty();
-    let can_redo = !host.session.redo_stack().is_empty();
-    let branch_slots = host.preview_branch_slots();
-    let open_report = host.open_report.clone();
-    let review_preview = host.resolved_preview(None, None);
-    let review_state = build_review_state_dto(
-        &host.session,
-        &host.review_sidecar,
-        branch_slots.clone(),
-        review_preview.preview_warning,
-    );
-    drop(host);
+    let (
+        project,
+        view_state,
+        hashes,
+        canvas,
+        fps_float,
+        dirty,
+        can_undo,
+        can_redo,
+        branch_slots,
+        open_report,
+        pre_render_gate,
+        review_state,
+        media_root,
+    ) = {
+        let mut host = state.host.lock().map_err(|_| "host lock".to_string())?;
+        let pre_render_gate = host.pre_render_status();
+        let project = host.session.project().clone();
+        let view_state = host.session.view_state().clone();
+        let hashes = host
+            .session
+            .four_state_hashes_cached()
+            .map_err(|e| e.to_string())?;
+        let canvas = project_canvas(&project);
+        let fps_float = fps_to_f64(project.timeline.sequence.fps);
+        let dirty = host.is_dirty();
+        let can_undo = !host.session.undo_stack().is_empty();
+        let can_redo = !host.session.redo_stack().is_empty();
+        let branch_slots = host.preview_branch_slots();
+        let open_report = host.open_report.clone();
+        let review_preview = host.resolved_preview(None, None);
+        let review_state = build_review_state_dto(
+            &host.session,
+            &host.review_sidecar,
+            branch_slots.clone(),
+            review_preview.preview_warning,
+        );
+        let media_root = host.media_root.clone();
+        (
+            project,
+            view_state,
+            hashes,
+            canvas,
+            fps_float,
+            dirty,
+            can_undo,
+            can_redo,
+            branch_slots,
+            open_report,
+            pre_render_gate,
+            review_state,
+            media_root,
+        )
+    };
+    // Run/cached media scan outside the host lock so bootstrap polling never
+    // blocks an in-flight edit commit on the same mutex.
+    let media_scan = cached_media_scan(state, &project, media_root.as_deref());
 
     let keymap_path = state.resolved_keymap_path();
     let keymap_raw = fs::read(&keymap_path)
@@ -8280,6 +8383,34 @@ mod tests {
         assert!(!is_safe_relative_path("../secret.json"));
         assert!(!is_safe_relative_path("foo/../../etc/passwd"));
         assert!(!is_safe_relative_path("/etc/passwd"));
+    }
+
+    #[test]
+    fn media_scan_fingerprint_tracks_asset_and_file_metadata_changes() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+        let raw = fs::read(&fixture).expect("read fixture");
+        let mut project: Project = serde_json::from_slice(&raw).expect("parse fixture");
+        let base = std::env::temp_dir().join(format!(
+            "montacut-media-scan-cache-test-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        let asset = project.assets.first_mut().expect("fixture asset");
+        asset.rel_path = "media.bin".into();
+        let path = base.join("media.bin");
+        fs::write(&path, b"aaaa").unwrap();
+        let first = media_scan_fingerprint(&project, Some(&base));
+        let same = media_scan_fingerprint(&project, Some(&base));
+        assert_eq!(first, same);
+        fs::write(&path, b"bbbbb").unwrap();
+        let changed = media_scan_fingerprint(&project, Some(&base));
+        assert_ne!(first, changed);
+        fs::remove_file(&path).unwrap();
+        let missing = media_scan_fingerprint(&project, Some(&base));
+        assert_ne!(changed, missing);
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

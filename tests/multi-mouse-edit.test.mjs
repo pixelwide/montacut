@@ -285,4 +285,8 @@ test('편집기 UI·설정·스킵·레시피 옵션 배선이 존재한다', as
   assert.ok(server.includes('actions_from_applied'));
   assert.ok(multiMouseRs.includes('pub struct MultiMousePlan'));
   assert.ok(multiMouseRs.includes('pub fn build_plan'));
+  // 선택 응답이 늦게 도착해도 다중 마우스 단계의 효과 탭이 클립 탭으로 되돌아가지 않도록
+  // 선택 상태를 요청 전에 즉시 반영하고 오래된 응답은 무시한다.
+  assert.match(shell, /const seq = \+\+selectionClipSeq;/);
+  assert.match(shell, /selected_clip_ids: ids[\s\S]*?await sendViewIntent/);
 });
