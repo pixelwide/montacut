@@ -1,0 +1,7 @@
+scan_root=evidence/delivery-d68 (text evidence; binary png/mp4 excluded)
+text_only=true
+patterns=token,email,rrn_with_hyphen,phone_with_hyphen
+allowlist=pixelwide@users.noreply.github.com (public commit author noreply)
+files_scanned=15
+allowlisted_hits=0
+hits=0

@@ -1,0 +1,15 @@
+# Finder open evidence 2026-12-26T07:52:22+09:00
+app=/Users/gudossi/montacut-publish/dist/mac/Montacut.app
+binary_sha256=9fb0e9d43d698c3b314b61e71146e51d8a8c60cf72d95729a0389c4685443a05
+index_sha256=43908831940f67d424ceb5b6ef8408b9d183d920ba9615e913f9847392a6236c
+before_count=0
+osascript_exit=0
+pid=13244
+13244 00:03 /Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop
+"pid"=13244
+"CFBundleIdentifier"="net.pixelwide.montacut"
+"type"=[ NULL ] 
+port=60030
+bootstrap_http=200
+project=undefined rev=0 clips=10 assets=16
+after_quit_count=0

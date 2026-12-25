@@ -1,0 +1,59 @@
+{
+  "generatedAt": "2026-12-25T22:50:20.102Z",
+  "app": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app",
+  "bundleId": "net.pixelwide.montacut",
+  "binary": {
+    "source": "/Users/gudossi/montacut-publish/desktop/target/release/montacut_desktop",
+    "bundled": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "bytes": 22315728,
+    "sha256": "9fb0e9d43d698c3b314b61e71146e51d8a8c60cf72d95729a0389c4685443a05"
+  },
+  "infoPlistSha256": "a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b",
+  "icon": {
+    "path": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/Montacut.icns",
+    "bytes": 896963,
+    "sha256": "098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a"
+  },
+  "web": {
+    "dir": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/dist/web",
+    "hasIndexHtml": true,
+    "indexSha256": "43908831940f67d424ceb5b6ef8408b9d183d920ba9615e913f9847392a6236c",
+    "files": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-C4h2lTD2.js",
+        "bytes": 1040,
+        "sha256": "135e4d0099221e876b928899f54b246edd6f8ad5ac1654c98323939d40b74827"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web-CZyUwCmG.css",
+        "bytes": 165101,
+        "sha256": "e50a7c3a32d9462b7b32afddd49b226a9ff850fb474d4f5315ca86452c2814cf"
+      },
+      {
+        "path": "assets/web-Mj4_qq0g.js",
+        "bytes": 748204,
+        "sha256": "c218f005b46c25e4fd43524a07da37b374c75ada64e44c1a8f6e9b03ad68398f"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "43908831940f67d424ceb5b6ef8408b9d183d920ba9615e913f9847392a6236c"
+      }
+    ]
+  }
+}

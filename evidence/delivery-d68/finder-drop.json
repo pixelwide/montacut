@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-12-25T22:51:35.735Z",
+  "scope": "D68 packaged bundle runtime (binary + bundled dist/web, cwd outside repo, no --dist-dir) native external-drop bridge event (same CustomEvent emitted by Finder drag-drop handler)",
+  "head": "1893877a2103953781d556cfbbc0e2dbaa422846",
+  "remoteMain": "1893877a2103953781d556cfbbc0e2dbaa422846",
+  "binary": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+  "binarySha256": "9fb0e9d43d698c3b314b61e71146e51d8a8c60cf72d95729a0389c4685443a05",
+  "distIndexSha256": "43908831940f67d424ceb5b6ef8408b9d183d920ba9615e913f9847392a6236c",
+  "dropFile": "/Users/gudossi/montacut-publish/evidence/delivery-d68/finder-drop-run/main/media/d68-drop-sample.mp4",
+  "dropFileSha256": "fd7c9b30cb347d1718f1c614af0a8f8dca2f000e85424587bd22b2b583db5e03",
+  "dropPoint": {
+    "x": 140,
+    "y": 262
+  },
+  "assetCardsBefore": 5,
+  "assetCardsAfter": 6,
+  "bootstrapAssetsBefore": 5,
+  "bootstrapAssetsAfter": 6,
+  "bootstrapRevBefore": 0,
+  "bootstrapRevAfter": 1,
+  "statusBanner": "외부 파일 1개를 미디어 풀에 등록",
+  "newDropAssetIds": [
+    "ast_drop_d68-drop-sample"
+  ],
+  "pass": true
+}

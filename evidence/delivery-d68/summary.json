@@ -1,0 +1,116 @@
+{
+  "generatedAt": "2026-12-26T07:55:00+09:00",
+  "unit": "delivery-d68",
+  "author": "pixelwide",
+  "head": "1893877a2103953781d556cfbbc0e2dbaa422846",
+  "remoteMain": "1893877a2103953781d556cfbbc0e2dbaa422846",
+  "w71CodeCommit": "4990440d25b3de9454564910254feac00ca1a28c",
+  "headDelta": "4990440..1893877 = .gitignore + W71 docs/evidence only",
+  "build": {
+    "webExit": 0,
+    "cargoReleaseExit": 0,
+    "packageExit": 0,
+    "binarySha256": "9fb0e9d43d698c3b314b61e71146e51d8a8c60cf72d95729a0389c4685443a05",
+    "distIndexSha256": "43908831940f67d424ceb5b6ef8408b9d183d920ba9615e913f9847392a6236c",
+    "matchesW71Bundle": true,
+    "manifest": "evidence/delivery-d68/build-manifest.json"
+  },
+  "newRuns": {
+    "bundleWalkthrough": {
+      "status": "PASS",
+      "checks": "18/18",
+      "allPass": true,
+      "bundleOnly": true,
+      "durationMs": 44640,
+      "finalMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "finalMp4Size": 163859,
+      "finalMp4Summary": {
+        "width": 180,
+        "height": 320,
+        "fps": "24/1",
+        "nb_frames": "180",
+        "duration": "7.500000",
+        "video_codec": "h264",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2
+      },
+      "exportWallMs": 1831,
+      "externalPlayback": {
+        "decode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true
+      },
+      "soundAlignErrorFrames": 0,
+      "outputSyncMaxLagFrames": 0,
+      "outputSyncMaxLagMs": 0,
+      "saveResumeCycles": 2,
+      "previewRgbDiff": 0,
+      "renderShaEqual": true,
+      "jsonProjectOpenRestores": true,
+      "evidence": "evidence/delivery-d68/bundle-run/verification.json"
+    },
+    "finderDropBridge": {
+      "status": "PASS",
+      "assetCards": "5->6",
+      "bootstrapAssets": "5->6",
+      "bootstrapRev": "0->1",
+      "newAssetIds": ["ast_drop_d68-drop-sample"],
+      "statusBanner": "외부 파일 1개를 미디어 풀에 등록",
+      "evidence": "evidence/delivery-d68/finder-drop.json"
+    },
+    "finderOpen": {
+      "status": "PASS",
+      "method": "osascript Finder open (no args)",
+      "bootstrapHttp": 200,
+      "project": "default fixture rev0 clips=10 assets=16",
+      "afterQuitCount": 0,
+      "evidence": "evidence/delivery-d68/finder-open.txt"
+    }
+  },
+  "reusedEvidence": {
+    "w71": {
+      "checks": "47/47",
+      "codeCommit": "4990440d25b3de9454564910254feac00ca1a28c",
+      "subtitleBurnin": "10/10",
+      "readability": {
+        "font": "Noto Serif KR",
+        "nearBlackMaxPx": 0,
+        "bboxX": [693, 1225],
+        "bboxY": [835, 883],
+        "previewBottomGapRatio": 0.161,
+        "background": "rgba(0, 0, 0, 0)"
+      },
+      "reexport2WallMs": [58255, 52887],
+      "reexportShaSame": true,
+      "finalMp4Sha": "e2af391c8714b1f3c61e586404868aea6d3a71ef8b4bf65e78118ad45e1e949b",
+      "finalMp4Size": 322546511,
+      "finalMp4Bitrate": 17974704,
+      "syncMaxErrorMs": 0,
+      "syncMaxLagFrames": 0,
+      "w4ReportPass": "8/8",
+      "loudness": "I -14.0 LUFS · TP -1.3 dBTP",
+      "desktopTests": "156/156",
+      "nodeTests": "7002/7002",
+      "vitest": "178/178",
+      "evidence": "evidence/wedding-w71/REPORT.md"
+    },
+    "w68": {
+      "checks": "28/28",
+      "baseChecks": "23/23",
+      "subtitleBurnin": "10/10",
+      "syncMaxErrorMs": 0,
+      "reexport2WallMs": [116253, 116301],
+      "evidence": "evidence/wedding-w68/REPORT.md"
+    },
+    "d67": {
+      "mp4ExternalPlayback": "PASS",
+      "evidence": "evidence/delivery-d67/REPORT.md"
+    }
+  },
+  "pendingSeparated": {
+    "bossDirectWalkthrough": "PENDING (자동화로 대체하지 않음)",
+    "bossVisualApproval": "PENDING"
+  }
+}
