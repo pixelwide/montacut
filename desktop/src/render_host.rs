@@ -388,6 +388,20 @@ fn preview_audio_clip_refs<'a>(
         .collect()
 }
 
+fn cap_preview_mix_peak(mix_stereo: &mut [f32]) {
+    const PEAK_CEILING: f32 = 0.99;
+
+    let peak = mix_stereo
+        .iter()
+        .fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
+    if peak > PEAK_CEILING {
+        let scale = PEAK_CEILING / peak;
+        for sample in mix_stereo {
+            *sample *= scale;
+        }
+    }
+}
+
 /// Mixes every preview-audible clip into interleaved stereo f32 PCM at the
 /// sequence sample rate. Shared by WAV materialization (tests/legacy) and the
 /// in-memory audio player path so playback start does not write/re-read a
@@ -536,6 +550,7 @@ fn build_preview_audio_mix_stereo_f32(
             mix_stereo[out + 1] += pc.samples[src + 1];
         }
     }
+    cap_preview_mix_peak(&mut mix_stereo);
     Some((sr, mix_stereo))
 }
 
@@ -2804,6 +2819,27 @@ mod tests {
         wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
         wav.extend_from_slice(&data);
         std::fs::write(path, wav).unwrap();
+    }
+
+    #[test]
+    fn preview_mix_peak_ceiling_scales_without_changing_channel_ratio() {
+        let mut mix = vec![1.7_f32, -0.85_f32];
+
+        cap_preview_mix_peak(&mut mix);
+
+        assert!(mix.iter().all(|sample| sample.abs() <= 0.99));
+        assert!((mix[1] + 0.495).abs() < 1.0e-6);
+        assert!((mix[0] - 0.99).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn preview_mix_below_peak_ceiling_is_unchanged() {
+        let mut mix = vec![0.25_f32, -0.75_f32, 0.5_f32];
+        let original = mix.clone();
+
+        cap_preview_mix_peak(&mut mix);
+
+        assert_eq!(mix, original);
     }
 
     #[test]

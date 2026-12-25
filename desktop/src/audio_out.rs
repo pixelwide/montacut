@@ -38,6 +38,10 @@ const STATS_FP: f64 = 1_000_000.0;
 /// device unchanged (the previous fixed 0.14 gain made audible mixes ~-17 dB).
 const OUTPUT_GAIN: f32 = 1.0;
 
+fn clamp_output_sample(sample: f32) -> f32 {
+    sample.clamp(-1.0, 1.0)
+}
+
 fn pcm_stats(pcm: &[f32]) -> (f32, f32) {
     if pcm.is_empty() {
         return (0.0, 0.0);
@@ -258,11 +262,11 @@ impl AudioPlayer {
                 let is_right = ch_count.is_multiple_of(2);
                 for sample in ch.iter_mut() {
                     let src_f = ((f_fp / FP_SCALE) as usize) % (total_src_frames as usize).max(1);
-                    let out = if is_right {
+                    let out = clamp_output_sample(if is_right {
                         pcm[src_f * 2 + 1] * OUTPUT_GAIN
                     } else {
                         pcm[src_f * 2] * OUTPUT_GAIN
-                    };
+                    });
                     *sample = out;
                     let v = out as f64;
                     block_energy += v * v;
@@ -503,5 +507,12 @@ mod tests {
         assert_eq!(diag.pcm_rms, 0.0);
         assert_eq!(diag.output_frames, 0);
         assert!(!diag.using_hardware || diag.backend == COREAUDIO_HARDWARE_BACKEND);
+    }
+
+    #[test]
+    fn output_sample_is_clamped_to_unit_range() {
+        assert_eq!(clamp_output_sample(1.7), 1.0);
+        assert_eq!(clamp_output_sample(-1.7), -1.0);
+        assert_eq!(clamp_output_sample(0.5), 0.5);
     }
 }
