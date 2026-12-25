@@ -16,7 +16,7 @@ W2 M1 레시피 위에 웨딩 컷의 색감·타이포·자막 가드레일을 �
 - 자막 편집 시 15% 세이프존(1920×1080 기준 1344×756) 가이드 자동 점등.
 - 자막 절제 카운터: 7~9 권장, 10회 이상 앰버 경고.
 - 검정 자막바 프리셋·토글 차단 (`subtitleBar.blackBar: false`, `toggleAllowed: false`, `blocked: true`).
-- 타임라인 투영(W68): 웨딩 자막 목록은 `add_subtitle`/`remove_subtitle`/`clear_subtitles`와 `/api/wedding/state` 로드 시 `project.timeline.subtitles` 자막 트랙으로 동기화되어 최종 MP4에 번인된다. 같은 슬롯에 여러 자막이 있으면 해당 슬롯 프레임 구간을 순서대로 분할한다.
+- 타임라인 투영(W68): 웨딩 자막 목록은 `add_subtitle`/`remove_subtitle`/`clear_subtitles`와 `/api/wedding/state` 로드 시 `project.timeline.subtitles` 자막 트랙으로 동기화되어 최종 MP4에 번인된다. 단일 자막은 해당 슬롯 프레임 구간에 배치하고, 같은 슬롯에 여러 자막이 있으면 가독성을 위해 슬롯 시작을 앵커로 4초 표시+0.5초 간격으로 메인 타임라인 끝(뒤 리더 72f 전)까지 후속 구간에 순차 배치한다.
 
 ## 3. 금지 기본값 차단
 
