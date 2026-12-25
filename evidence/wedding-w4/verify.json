@@ -1,0 +1,688 @@
+{
+  "generatedAt": "2026-12-25T06:39:49.540Z",
+  "unit": "wedding-w4",
+  "scope": "wedding screening output preset lock, ebur128 loudness, precheck panel, blocked-output reason, API/MCP/recipe output/report, actual MP4 ffprobe+ebur128+external playback",
+  "syntheticOnly": true,
+  "customerDataUsed": false,
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "build": {
+    "gitCommit": "b97271ef12be7184ccb55b337394d081abe44861",
+    "bundle": "~/montacut-publish/dist/mac/Montacut.app",
+    "binary": "~/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "binarySha256": "39402c694b8395cb8522212eb6ebb210357ca6200581b7255cc279ba0a966727",
+    "distIndexSha256": "27f1072dd2f3f0f72fa1bde741005550939cc9d54fd7d50a74f3ba45f6f1090b"
+  },
+  "checks": [
+    {
+      "id": "all-26-cuts-approved",
+      "ok": true,
+      "detail": {
+        "approved": 26,
+        "byState": {
+          "approved": 26,
+          "fallback": 0,
+          "generating": 0,
+          "regenerating": 0,
+          "review_pending": 0,
+          "unborn": 0
+        },
+        "hatch": 0,
+        "pendingReview": 0,
+        "queued": 0,
+        "total": 26
+      }
+    },
+    {
+      "id": "preset-locked-ui-attrs",
+      "ok": true,
+      "detail": {
+        "locked": "true",
+        "profile": "High",
+        "level": "4.2",
+        "width": "1920",
+        "height": "1080",
+        "fps": "24",
+        "rateControl": "VBR",
+        "passes": "2",
+        "bitrateMbps": "18",
+        "audioCodec": "aac",
+        "audioSampleRate": "48000",
+        "audioBitrateKbps": "320",
+        "faststart": "true",
+        "pending": "사장님 시각 승인 대기 항목은 확정이 아닌 설정값으로 분리: 블랙리더 · 라우드니스 · 세이프존 (PENDING_OWNER_VISUAL_APPROVAL)"
+      }
+    },
+    {
+      "id": "precheck-blocked-before-loudness-with-reason",
+      "ok": true,
+      "detail": {
+        "summary": "출력 차단 · 1건 실패",
+        "pass": "false",
+        "passed": "4",
+        "total": "5",
+        "cuts": "pass",
+        "blackLeader": "pass",
+        "safeZone": "pass",
+        "subtitleCounter": "pass",
+        "loudness": "fail",
+        "reasons": "출력 차단 사유: 라우드니스 측정·정규화 미실행",
+        "outputDisabled": true
+      }
+    },
+    {
+      "id": "api-output-blocked-409-reason",
+      "ok": true,
+      "detail": {
+        "status": 409,
+        "code": "WEDDING_OUTPUT_PRECHECK_FAILED",
+        "message": "라우드니스 측정·정규화 미실행",
+        "precheck": [
+          "라우드니스 측정·정규화 미실행"
+        ]
+      }
+    },
+    {
+      "id": "loudness-normalized-and-precheck-5-of-5",
+      "ok": true,
+      "detail": {
+        "pass": "true",
+        "integrated": -14,
+        "truePeak": -13.1,
+        "summary": "프리체크 통과 5/5",
+        "passed": "5",
+        "total": "5",
+        "outputDisabled": false,
+        "checks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ]
+      }
+    },
+    {
+      "id": "loudness-ebur128-report-persisted-in-state",
+      "ok": true,
+      "detail": {
+        "integratedLufs": -14,
+        "truePeakDbtp": -13.1,
+        "normalizedWav": "~/montacut-publish/evidence/wedding-w4/run/main/store/wedding_w4_master_norm.wav"
+      }
+    },
+    {
+      "id": "ui-output-report-pass-and-persisted",
+      "ok": true,
+      "detail": {
+        "pass": true,
+        "outputPath": "~/montacut-publish/evidence/wedding-w4/run/main/out/renders/wedding_w4/wedding_w4_final.mp4",
+        "reportPath": "~/montacut-publish/evidence/wedding-w4/run/main/out/renders/wedding_w4/wedding_w4_output_report.json",
+        "uiRenderMs": 175172
+      }
+    },
+    {
+      "id": "mcp-get-output-report",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "pass": true,
+        "sha": "27cda40c571a8fbb6bdd70209e66906231d60eab7e72337cc9ee1036c966469a"
+      }
+    },
+    {
+      "id": "recipe-get-output-report",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "pass": true
+      }
+    },
+    {
+      "id": "recipe-run-output",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "pass": true,
+        "elapsedMs": 176953
+      }
+    },
+    {
+      "id": "final-mp4-ffprobe-ebur128-external-playback",
+      "ok": true,
+      "detail": {
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.014000",
+          "video_codec": "h264",
+          "profile": "High",
+          "level": 42,
+          "video_bitrate": 17990772,
+          "pix_fmt": "yuv420p",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_bitrate": 320041,
+          "audio_duration": "141.014000"
+        },
+        "faststart": true,
+        "moovPos": 36,
+        "mdatPos": 92271,
+        "ebur128": {
+          "integratedLufs": -14,
+          "lra": 0,
+          "truePeakDbtp": -13,
+          "pass": true
+        },
+        "decode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true,
+        "quicklookThumbnail": true,
+        "sha256": "ea08e5ea33c21bf3864e8636852b45a7bf76a97f839c22054bbda6cffd04e257",
+        "bytes": 322822665,
+        "frames": [
+          {
+            "t": 1,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "t": 5,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              109,
+              75,
+              24
+            ]
+          },
+          {
+            "t": 70,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              41,
+              51,
+              116
+            ]
+          },
+          {
+            "t": 136,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              29,
+              100,
+              52
+            ]
+          },
+          {
+            "t": 140,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "stills": [
+          {
+            "file": "C10-output-still-1.png",
+            "t": 5,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              109,
+              75,
+              24
+            ]
+          },
+          {
+            "file": "C10-output-still-2.png",
+            "t": 70,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              41,
+              51,
+              116
+            ]
+          },
+          {
+            "file": "C10-output-still-3.png",
+            "t": 136,
+            "dims": {
+              "width": 1920,
+              "height": 1080
+            },
+            "avgRgb": [
+              29,
+              100,
+              52
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "save-restart-resume-w4-state-and-report",
+      "ok": true,
+      "detail": {
+        "saveOk": true,
+        "resumedUi": {
+          "precheck": "true",
+          "loudness": "true",
+          "report": "true",
+          "preset": "High@4.2",
+          "timeline": "true"
+        },
+        "reportPass": true,
+        "persisted": [
+          "wedding_state.json",
+          "workflow_state.json"
+        ]
+      }
+    }
+  ],
+  "steps": {
+    "precheck": {
+      "presetUi": {
+        "locked": "true",
+        "profile": "High",
+        "level": "4.2",
+        "width": "1920",
+        "height": "1080",
+        "fps": "24",
+        "rateControl": "VBR",
+        "passes": "2",
+        "bitrateMbps": "18",
+        "audioCodec": "aac",
+        "audioSampleRate": "48000",
+        "audioBitrateKbps": "320",
+        "faststart": "true",
+        "pending": "사장님 시각 승인 대기 항목은 확정이 아닌 설정값으로 분리: 블랙리더 · 라우드니스 · 세이프존 (PENDING_OWNER_VISUAL_APPROVAL)"
+      },
+      "preBefore": {
+        "summary": "출력 차단 · 1건 실패",
+        "pass": "false",
+        "passed": "4",
+        "total": "5",
+        "cuts": "pass",
+        "blackLeader": "pass",
+        "safeZone": "pass",
+        "subtitleCounter": "pass",
+        "loudness": "fail",
+        "reasons": "출력 차단 사유: 라우드니스 측정·정규화 미실행",
+        "outputDisabled": true
+      },
+      "loudUi": {
+        "pass": "true",
+        "integrated": -14,
+        "truePeak": -13.1,
+        "summary": "프리체크 통과 5/5",
+        "passed": "5",
+        "total": "5",
+        "outputDisabled": false,
+        "checks": [
+          "pass",
+          "pass",
+          "pass",
+          "pass",
+          "pass"
+        ]
+      },
+      "blockedResp": {
+        "status": 409,
+        "code": "WEDDING_OUTPUT_PRECHECK_FAILED",
+        "message": "라우드니스 측정·정규화 미실행"
+      }
+    },
+    "recipeRunOutput": {
+      "status": 200,
+      "elapsedMs": 176953,
+      "pass": true
+    },
+    "output": {
+      "path": "~/montacut-publish/evidence/wedding-w4/run/main/out/renders/wedding_w4/wedding_w4_final.mp4",
+      "evidenceCopy": "evidence/wedding-w4/output/wedding_w4_final.mp4",
+      "exists": true,
+      "bytes": 322822665,
+      "sha256": "ea08e5ea33c21bf3864e8636852b45a7bf76a97f839c22054bbda6cffd04e257",
+      "uiRenderMs": 175172,
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 1920,
+        "height": 1080,
+        "fps": "24/1",
+        "nb_frames": "3384",
+        "duration": "141.014000",
+        "video_codec": "h264",
+        "profile": "High",
+        "level": 42,
+        "video_bitrate": 17990772,
+        "pix_fmt": "yuv420p",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_bitrate": 320041,
+        "audio_duration": "141.014000"
+      },
+      "faststart": true,
+      "moovPos": 36,
+      "mdatPos": 92271,
+      "ebur128": {
+        "integratedLufs": -14,
+        "lra": 0,
+        "truePeakDbtp": -13,
+        "pass": true
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "ffplayAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\nffplay version 8.0.1 Copyright (c) 2003-2025 the FFmpeg developers\n  built with Apple clang version 17.0.0 (clang-1700.6.3.2)\n  configuration: --prefix=/opt/homebrew/Cellar/ffmpeg/8.0.1_3 --enable-shared --enable-pthreads --enable-version3 --cc=clang --host-cflags= --host-ldflags= --enable-ffplay --enable-gpl --enable-libsvtav1 --enable-libopus --enable-libx264 --enable-libmp3lame --enable-libdav1d --enable-libvpx --enable-libx265 --enable-openssl --enable-videotoolbox --enable-audiotoolbox --enable-neon\n  libavutil      60.  8.100 / 60.  8.100\n  libavcodec     62. 11.100 / 62. 11.100\n  libavformat    62.  3.100 / 62.  3.100\n  libavdevice    62.  1.100 / 62.  1.100\n  libavfilter    11.  4.100 / 11.  4.100\n  libswscale      9.  1.100 /  9.  1.100\n  libswresample   6.  1.100 /  6.  1.100\n    nan    :  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \rInput #0, mov,mp4,m4a,3gp,3g2,mj2, from '/Users/gudossi/montacut-publish/evidence/wedding-w4/output/wedding_w4_final.mp4':\n  Metadata:\n    major_brand     : isom\n    minor_version   : 512\n    compatible_brands: isomiso2avc1mp41\n    encoder         : Lavf62.3.100\n  Duration: 00:02:21.01, start: 0.000000, bitrate: 18314 kb/s\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 17990 kb/s, 24 fps, 24 tbr, 12288 tbn (default)\n    Metadata:\n      handler_name    : VideoHandler\n      vendor_id       : [0][0][0][0]\n      encoder         : Lavc62.11.100 libx264\n  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 320 kb/s (default)\n    Metadata:\n      handler_name    : SoundHandler\n      vendor_id       : [0][0][0][0]\n    nan M-A:    nan fd=   0 aq=   31KB vq=    0KB sq=    0B \r    nan M-A:    nan fd=   0 aq=   31KB vq=    0KB sq=    0B \r  -0.03 M-A:  0.000 fd=   0 aq=   29KB vq=    0KB sq=    0B \r   0.00 M-A:  0.000 fd=   0 aq=   28KB vq=    0KB sq=    0B \r   0.03 M-A:  0.000 fd=   0 aq=   28KB vq=    0KB sq=    0B \r   0.06 M-A:  0.000 fd=   0 aq=   26KB vq=    0KB sq=    0B \r   0.09 M-A:  0.000 fd=   0 aq=   24KB vq=    0KB sq=    0B \r   0.12 M-A: -0.000 fd=   0 aq=   24KB vq=    0KB sq=    0B \r   0.16 M-A:  0.000 fd=   0 aq=   23KB vq=    0KB sq=    0B \r   0.20 M-A:  0.000 fd=   0 aq=   21KB vq=    0KB sq=    0B \r   0.24 M-A: -0.000 fd=   0 aq=   19KB vq=    0KB sq=    0B \r   0.28 M-A:  0.000 fd=   0 aq=   18KB vq=    0KB sq=    0B \r   0.32 M-A:  0.000 fd=   0 aq=   16KB vq=    0KB sq=    0B \r   0.37 M-A:  0.000 fd=   0 aq=   14KB vq=    0KB sq=    0B \r   0.41 M-A:  0.000 fd=   0 aq=   13KB vq=    0KB sq=    0B \r   0.44 M-A:  0.000 fd=   0 aq=   11KB vq=    0KB sq=    0B \r   0.48 M-A:  0.000 fd=   0 aq=    9KB vq=    0KB sq=    0B \r   0.52 M-A:  0.000 fd=   0 aq=    7KB vq=    0KB sq=    0B \r   0.56 M-A:  0.000 fd=   0 aq=    7KB vq=    0KB sq=    0B \r   0.59 M-A:  0.000 fd=   0 aq=    6KB vq=    0KB sq=    0B \r   0.63 M-A:  0.000 fd=   0 aq=    4KB vq=    0KB sq=    0B \r   0.67 M-A:  0.000 fd=   0 aq=    2KB vq=    0KB sq=    0B \r   0.71 M-A:  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.75 M-A:  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.79 M-A:  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.82 M-A:  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.86 M-A:  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.89 M-A:  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \r"
+      },
+      "ffplayVideoAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\nffplay version 8.0.1 Copyright (c) 2003-2025 the FFmpeg developers\n  built with Apple clang version 17.0.0 (clang-1700.6.3.2)\n  configuration: --prefix=/opt/homebrew/Cellar/ffmpeg/8.0.1_3 --enable-shared --enable-pthreads --enable-version3 --cc=clang --host-cflags= --host-ldflags= --enable-ffplay --enable-gpl --enable-libsvtav1 --enable-libopus --enable-libx264 --enable-libmp3lame --enable-libdav1d --enable-libvpx --enable-libx265 --enable-openssl --enable-videotoolbox --enable-audiotoolbox --enable-neon\n  libavutil      60.  8.100 / 60.  8.100\n  libavcodec     62. 11.100 / 62. 11.100\n  libavformat    62.  3.100 / 62.  3.100\n  libavdevice    62.  1.100 / 62.  1.100\n  libavfilter    11.  4.100 / 11.  4.100\n  libswscale      9.  1.100 /  9.  1.100\n  libswresample   6.  1.100 /  6.  1.100\nFailed to initialize a hardware accelerated renderer: Couldn't find matching render driver\n    nan    :  0.000 fd=   0 aq=    0KB vq=    0KB sq=    0B \rInput #0, mov,mp4,m4a,3gp,3g2,mj2, from '/Users/gudossi/montacut-publish/evidence/wedding-w4/output/wedding_w4_final.mp4':\n  Metadata:\n    major_brand     : isom\n    minor_version   : 512\n    compatible_brands: isomiso2avc1mp41\n    encoder         : Lavf62.3.100\n  Duration: 00:02:21.01, start: 0.000000, bitrate: 18314 kb/s\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 17990 kb/s, 24 fps, 24 tbr, 12288 tbn (default)\n    Metadata:\n      handler_name    : VideoHandler\n      vendor_id       : [0][0][0][0]\n      encoder         : Lavc62.11.100 libx264\n  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 320 kb/s (default)\n    Metadata:\n      handler_name    : SoundHandler\n      vendor_id       : [0][0][0][0]\n[swscaler @ 0xb36e80000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36ee0000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36e9c000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36eac000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36ebc000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36ecc000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36ef0000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36f38000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36f48000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36f00000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36f58000] No accelerated colorspace conversion found from yuv420p to rgba.\n[swscaler @ 0xb36e80000] [swscaler @ 0xb36f10000] No accelerated colorspace conversion found from yuv420p to rgba.\n    nan A-V:    nan fd=   0 aq=   31KB vq=    0KB sq=    0B \r  -0.01 A-V: -0.076 fd=   0 aq=   29KB vq=    0KB sq=    0B \r   0.02 A-V: -0.033 fd=   0 aq=   28KB vq=    0KB sq=    0B \r   0.06 A-V: -0.036 fd=   0 aq=   26KB vq=    0KB sq=    0B \r   0.10 A-V: -0.034 fd=   0 aq=   24KB vq=    0KB sq=    0B \r   0.13 A-V: -0.034 fd=   0 aq=   24KB vq=    0KB sq=    0B \r   0.16 A-V: -0.038 fd=   0 aq=   23KB vq=    0KB sq=    0B \r   0.19 A-V: -0.039 fd=   0 aq=   21KB vq=    0KB sq=    0B \r   0.23 A-V: -0.041 fd=   0 aq=   19KB vq=    0KB sq=    0B \r   0.27 A-V: -0.041 fd=   0 aq=   18KB vq=    0KB sq=    0B \r   0.31 A-V: -0.042 fd=   0 aq=   16KB vq=    0KB sq=    0B \r   0.35 A-V: -0.044 fd=   0 aq=   14KB vq=    0KB sq=    0B \r   0.39 A-V: -0.003 fd=   0 aq=   13KB vq=    0KB sq=    0B \r   0.43 A-V: -0.006 fd=   0 aq=   11KB vq=    0KB sq=    0B \r   0.46 A-V: -0.002 fd=   0 aq=   11KB vq=    0KB sq=    0B \r   0.50 A-V: -0.006 fd=   0 aq=    9KB vq=    0KB sq=    0B \r   0.54 A-V: -0.003 fd=   0 aq=    7KB vq=    0KB sq=    0B \r   0.57 A-V: -0.005 fd=   0 aq=    6KB vq=    0KB sq=    0B \r   0.61 A-V: -0.010 fd=   0 aq=    4KB vq=    0KB sq=    0B \r   0.64 A-V: -0.010 fd=   0 aq=    4KB vq=    0KB sq=    0B \r   0.67 A-V: -0.007 fd=   0 aq=    2KB vq=    0KB sq=    0B \r   0.72 A-V: -0.006 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.76 A-V: -0.012 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.79 A-V: -0.009 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.83 A-V: -0.015 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.85 A-V: -0.016 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.89 A-V: -0.015 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.93 A-V: -0.014 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   0.96 A-V: -0.016 fd=   0 aq=    0KB vq=    0KB sq=    0B \r   1.00 A-V: -0.013 fd=   0 aq=    0KB vq=    0KB sq=    0B \r"
+      },
+      "quicklook": {
+        "ok": true,
+        "status": 0,
+        "out": "Testing Quick Look thumbnails with files:\n\t/Users/gudossi/montacut-publish/evidence/wedding-w4/output/wedding_w4_final.mp4\n* /Users/gudossi/montacut-publish/evidence/wedding-w4/output/wedding_w4_final.mp4 produced one thumbnail\nDone producing thumbnails\n"
+      },
+      "quicklookThumbnail": true,
+      "frames": [
+        {
+          "t": 1,
+          "ok": true,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "t": 5,
+          "ok": true,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            109,
+            75,
+            24
+          ]
+        },
+        {
+          "t": 70,
+          "ok": true,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            41,
+            51,
+            116
+          ]
+        },
+        {
+          "t": 136,
+          "ok": true,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            29,
+            100,
+            52
+          ]
+        },
+        {
+          "t": 140,
+          "ok": true,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    "outputReport": {
+      "pass": true,
+      "outputPath": "~/montacut-publish/evidence/wedding-w4/run/main/out/renders/wedding_w4/wedding_w4_final.mp4",
+      "reportPath": "~/montacut-publish/evidence/wedding-w4/run/main/out/renders/wedding_w4/wedding_w4_output_report.json",
+      "sha256": "ea08e5ea33c21bf3864e8636852b45a7bf76a97f839c22054bbda6cffd04e257",
+      "encode": {
+        "audioBitrateKbps": 320,
+        "audioEncoder": "aac_at",
+        "faststart": true,
+        "passes": 2,
+        "preset": "veryfast",
+        "rateControl": "VBR",
+        "targetBitrateMbps": 18
+      },
+      "checks": [
+        {
+          "detail": "mov,mp4,m4a,3gp,3g2,mj2",
+          "id": "container",
+          "label": "MP4 컨테이너",
+          "pass": true
+        },
+        {
+          "detail": "h264 High@L4.2",
+          "id": "videoCodec",
+          "label": "H.264 High@L4.2",
+          "pass": true
+        },
+        {
+          "detail": "1920×1080 · 24/1 · 3384f · 141.014s",
+          "id": "geometry",
+          "label": "1920×1080 · 24fps · 3384f · 141s",
+          "pass": true
+        },
+        {
+          "detail": "2-pass · target 18Mbps · actual 17.99Mbps",
+          "id": "vbr2pass",
+          "label": "VBR 2-pass 18Mbps",
+          "pass": true
+        },
+        {
+          "detail": "aac 48000Hz 2ch 320kbps",
+          "id": "audio",
+          "label": "AAC 48kHz 320kbps",
+          "pass": true
+        },
+        {
+          "detail": "moov before mdat",
+          "id": "faststart",
+          "label": "faststart (moov < mdat)",
+          "pass": true
+        },
+        {
+          "detail": "before max 0.0 · after max 0.0",
+          "id": "blackLeader",
+          "label": "블랙리더 앞뒤 3초 실측",
+          "pass": true
+        },
+        {
+          "detail": "I -14.0 LUFS · TP -13.0 dBTP",
+          "id": "ebur128",
+          "label": "ebur128 -14 LUFS ±1.0 · TP ≤ -1.0 dBTP",
+          "pass": true
+        }
+      ]
+    },
+    "saveResume": {
+      "saveResp": {
+        "ok": true,
+        "snapshot_path": "~/montacut-publish/evidence/wedding-w4/run/main/store/generations/gen-000003/snapshot.json"
+      },
+      "resumedUi": {
+        "precheck": "true",
+        "loudness": "true",
+        "report": "true",
+        "preset": "High@4.2",
+        "timeline": "true"
+      },
+      "persisted": [
+        "wedding_state.json",
+        "workflow_state.json"
+      ]
+    }
+  },
+  "screenshots": [
+    {
+      "id": "C09",
+      "file": "C09-precheck-panel.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "W4 출력 프리셋 잠금 + 프리체크 5/5 통과 + 라우드니스 ebur128 리포트"
+    },
+    {
+      "id": "C10",
+      "files": [
+        {
+          "file": "C10-output-still-1.png",
+          "t": 5,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            109,
+            75,
+            24
+          ]
+        },
+        {
+          "file": "C10-output-still-2.png",
+          "t": 70,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            41,
+            51,
+            116
+          ]
+        },
+        {
+          "file": "C10-output-still-3.png",
+          "t": 136,
+          "dims": {
+            "width": 1920,
+            "height": 1080
+          },
+          "avgRgb": [
+            29,
+            100,
+            52
+          ]
+        }
+      ],
+      "purpose": "실제 출력 MP4에서 추출한 출력 스틸 3장 (5s/70s/136s)"
+    },
+    {
+      "id": "C11",
+      "file": "C11-resumed-output-report.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "저장·서버 재시작·재개 후 W4 프리셋/프리체크/출력 리포트 유지"
+    }
+  ],
+  "summary": {
+    "passed": 12,
+    "total": 12,
+    "allPass": true,
+    "failedChecks": [],
+    "finalMp4": "evidence/wedding-w4/output/wedding_w4_final.mp4",
+    "finalMp4Sha": "ea08e5ea33c21bf3864e8636852b45a7bf76a97f839c22054bbda6cffd04e257",
+    "finalMp4Bytes": 322822665,
+    "summary": {
+      "format": "mov,mp4,m4a,3gp,3g2,mj2",
+      "width": 1920,
+      "height": 1080,
+      "fps": "24/1",
+      "nb_frames": "3384",
+      "duration": "141.014000",
+      "video_codec": "h264",
+      "profile": "High",
+      "level": 42,
+      "video_bitrate": 17990772,
+      "pix_fmt": "yuv420p",
+      "audio_codec": "aac",
+      "audio_rate": "48000",
+      "audio_channels": 2,
+      "audio_bitrate": 320041,
+      "audio_duration": "141.014000"
+    },
+    "ebur128": {
+      "integratedLufs": -14,
+      "lra": 0,
+      "truePeakDbtp": -13,
+      "pass": true
+    },
+    "faststart": true,
+    "uiRenderMs": 175172,
+    "recipeRunMs": 176953,
+    "syntheticOnly": true,
+    "customerDataUsed": false
+  },
+  "pageErrors": []
+}

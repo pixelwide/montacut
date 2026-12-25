@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "passed": 12,
+  "total": 12,
+  "finalMp4Sha": "ea08e5ea33c21bf3864e8636852b45a7bf76a97f839c22054bbda6cffd04e257",
+  "bytes": 322822665,
+  "uiRenderMs": 175172,
+  "recipeRunMs": 176953,
+  "failedChecks": []
+}

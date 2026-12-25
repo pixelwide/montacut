@@ -1,0 +1,779 @@
+{
+  "version": 1,
+  "kind": "montacut.workflow",
+  "projectId": "wedding-synthetic-w2",
+  "stage": "brief",
+  "maxRegenerations": 3,
+  "settings": {
+    "fps": 30,
+    "safeZone": {
+      "unit": "normalized",
+      "x": 0.08,
+      "y": 0.08,
+      "w": 0.84,
+      "h": 0.84,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    },
+    "loudness": {
+      "targetLufs": -14.0,
+      "truePeakDbfs": -1.0,
+      "toleranceLufs": 1.0,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    },
+    "blackLeader": {
+      "frames": 12,
+      "fps": 30,
+      "seconds": 0.4,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    },
+    "moodLut": {
+      "id": "wedding-mood-pending",
+      "intensity": 0.5,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    }
+  },
+  "cuts": [
+    {
+      "slotId": "S01",
+      "cutId": "S01",
+      "title": "오프닝 타이틀 · 신랑 · 신부",
+      "state": "approved",
+      "beatIndex": 0,
+      "durationFrames": 120,
+      "file": "cards/S01_opening_title.jpg",
+      "thumbnail": null,
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "cards/S01_opening_title.jpg",
+          "thumbnail": null,
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S02",
+      "cutId": "S02",
+      "title": "오프닝 S02",
+      "state": "approved",
+      "beatIndex": 1,
+      "durationFrames": 132,
+      "file": "media/wedding_video_01.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_01.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S03",
+      "cutId": "S03",
+      "title": "오프닝 S03",
+      "state": "approved",
+      "beatIndex": 2,
+      "durationFrames": 126,
+      "file": "media/wedding_photo_02.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_02.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S04",
+      "cutId": "S04",
+      "title": "오프닝 S04",
+      "state": "approved",
+      "beatIndex": 3,
+      "durationFrames": 138,
+      "file": "media/wedding_photo_03.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_03.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S05",
+      "cutId": "S05",
+      "title": "서사 S05",
+      "state": "approved",
+      "beatIndex": 4,
+      "durationFrames": 132,
+      "file": "media/wedding_video_04.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28131%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_04.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28131%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S06",
+      "cutId": "S06",
+      "title": "서사 S06",
+      "state": "approved",
+      "beatIndex": 5,
+      "durationFrames": 126,
+      "file": "media/wedding_photo_05.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28168%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_05.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28168%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S07",
+      "cutId": "S07",
+      "title": "서사 S07",
+      "state": "approved",
+      "beatIndex": 6,
+      "durationFrames": 120,
+      "file": "media/wedding_photo_06.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28205%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES07%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_06.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28205%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES07%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S08",
+      "cutId": "S08",
+      "title": "서사 S08",
+      "state": "approved",
+      "beatIndex": 7,
+      "durationFrames": 132,
+      "file": "media/wedding_video_07.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28242%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES08%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_07.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28242%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES08%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S09",
+      "cutId": "S09",
+      "title": "서사 S09",
+      "state": "approved",
+      "beatIndex": 8,
+      "durationFrames": 126,
+      "file": "media/wedding_photo_08.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28279%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES09%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_08.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28279%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES09%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S10",
+      "cutId": "S10",
+      "title": "서사 S10",
+      "state": "approved",
+      "beatIndex": 9,
+      "durationFrames": 132,
+      "file": "media/wedding_photo_09.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28316%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES10%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_09.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28316%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES10%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S11",
+      "cutId": "S11",
+      "title": "서사 S11",
+      "state": "approved",
+      "beatIndex": 10,
+      "durationFrames": 120,
+      "file": "media/wedding_video_10.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28353%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES11%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_10.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28353%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES11%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S12",
+      "cutId": "S12",
+      "title": "서사 S12",
+      "state": "approved",
+      "beatIndex": 11,
+      "durationFrames": 126,
+      "file": "media/wedding_photo_11.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2830%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES12%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_11.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2830%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES12%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S13",
+      "cutId": "S13",
+      "title": "서사 S13",
+      "state": "approved",
+      "beatIndex": 12,
+      "durationFrames": 132,
+      "file": "media/wedding_photo_12.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2867%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES13%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_12.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2867%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES13%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S14",
+      "cutId": "S14",
+      "title": "서사 S14",
+      "state": "approved",
+      "beatIndex": 13,
+      "durationFrames": 126,
+      "file": "media/wedding_video_13.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28104%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES14%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_13.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28104%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES14%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S15",
+      "cutId": "S15",
+      "title": "클라이맥스 S15",
+      "state": "approved",
+      "beatIndex": 14,
+      "durationFrames": 114,
+      "file": "media/wedding_photo_14.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28141%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES15%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_14.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28141%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES15%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S16",
+      "cutId": "S16",
+      "title": "클라이맥스 S16",
+      "state": "approved",
+      "beatIndex": 15,
+      "durationFrames": 108,
+      "file": "media/wedding_photo_15.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28178%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES16%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_15.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28178%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES16%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S17",
+      "cutId": "S17",
+      "title": "클라이맥스 S17",
+      "state": "approved",
+      "beatIndex": 16,
+      "durationFrames": 120,
+      "file": "media/wedding_video_16.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28215%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES17%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_16.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28215%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES17%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S18",
+      "cutId": "S18",
+      "title": "클라이맥스 S18",
+      "state": "approved",
+      "beatIndex": 17,
+      "durationFrames": 114,
+      "file": "media/wedding_photo_17.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28252%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES18%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_17.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28252%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES18%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S19",
+      "cutId": "S19",
+      "title": "클라이맥스 S19",
+      "state": "approved",
+      "beatIndex": 18,
+      "durationFrames": 108,
+      "file": "media/wedding_photo_18.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28289%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES19%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_18.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28289%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES19%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S20",
+      "cutId": "S20",
+      "title": "클라이맥스 S20",
+      "state": "approved",
+      "beatIndex": 19,
+      "durationFrames": 120,
+      "file": "media/wedding_video_19.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28326%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES20%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_19.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28326%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES20%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S21",
+      "cutId": "S21",
+      "title": "클라이맥스 S21",
+      "state": "approved",
+      "beatIndex": 20,
+      "durationFrames": 114,
+      "file": "media/wedding_photo_20.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%283%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES21%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_20.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%283%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES21%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S22",
+      "cutId": "S22",
+      "title": "클라이맥스 S22",
+      "state": "approved",
+      "beatIndex": 21,
+      "durationFrames": 108,
+      "file": "media/wedding_photo_21.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2840%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES22%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_21.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2840%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES22%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S23",
+      "cutId": "S23",
+      "title": "엔딩 S23",
+      "state": "approved",
+      "beatIndex": 22,
+      "durationFrames": 126,
+      "file": "media/wedding_video_22.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2877%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES23%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_video_22.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2877%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES23%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S24",
+      "cutId": "S24",
+      "title": "엔딩 S24",
+      "state": "approved",
+      "beatIndex": 23,
+      "durationFrames": 132,
+      "file": "media/wedding_photo_23.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28114%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES24%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_23.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28114%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES24%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S25",
+      "cutId": "S25",
+      "title": "엔딩 S25",
+      "state": "approved",
+      "beatIndex": 24,
+      "durationFrames": 132,
+      "file": "media/wedding_photo_24.jpg",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28151%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES25%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "media/wedding_photo_24.jpg",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28151%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES25%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S26",
+      "cutId": "S26",
+      "title": "엔딩 감사 · 감사합니다",
+      "state": "approved",
+      "beatIndex": 25,
+      "durationFrames": 156,
+      "file": "cards/S26_ending_thanks.jpg",
+      "thumbnail": null,
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "cards/S26_ending_thanks.jpg",
+          "thumbnail": null,
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    }
+  ],
+  "queue": [],
+  "finalize": {
+    "done": false,
+    "by": null
+  },
+  "deliver": {
+    "done": false,
+    "by": null,
+    "manifest": null
+  }
+}

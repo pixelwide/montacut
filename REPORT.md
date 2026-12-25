@@ -1,3 +1,77 @@
+# 몬타컷 웨딩 W4: 예식장 상영 출력 프리셋·프리체크 (MV·드라마 공용 출력 규격) (맥2, 2026-12-25)
+
+- 작업 위치: `~/montacut-publish` (`main`)
+- 착수 기준 main SHA: **`ae09a141e12dfb9b78dab2dc393c361c6ea0b24f`** (`ae09a14`, W5 문서 커밋)
+- 코드 커밋: **`b97271ef12be7184ccb55b337394d081abe44861`** (`feat(wedding): lock W4 screening output preset, ebur128 loudness and precheck panel`)
+- 최종 main SHA: 이 보고·증거를 포함하는 HEAD 커밋.
+- 작성자: `pixelwide`. 비밀·인증·결제·고객 개인정보 0건, MV 제작 파일 수정 0건. 합성 웨딩 샘플만 사용(실제 고객 자료 0건).
+- hidden files(`~/workspace/goals/montacut-ai/hidden_files/wedding-workflow-20261225/{neon-verdict.txt,REQUIREMENTS.md}`, `~/poetry-memory/wedding-system-impl-20261225/unit6/SPEC-mood-lut.md`)는 맥2에 부재하여 지시서 본문과 W2/W3 문서로 대조했다.
+
+## 1. 출력 프리셋 잠금 (W4_OUTPUT_PRESET)
+
+- MP4 **H.264 High@L4.2** (`profile=High`, `level=42`), **1920×1080**, **24fps**, yuv420p/bt709.
+- **VBR 2-pass 18Mbps** (`-b:v 18M -maxrate 27M -bufsize 36M`, pass 1/2), **faststart** (`moov < mdat`).
+- **AAC 48kHz stereo 320kbps** (macOS `aac_at`), 블랙리더 앞 3초(72f)·뒤 3초(72f), 총 141초(3384f).
+- 사장님 시각 승인 대기 항목(블랙리더·라우드니스·세이프존)은 확정이 아닌 설정값으로 분리: `pendingApproval: true`, `source: "PENDING_OWNER_VISUAL_APPROVAL"`.
+- 순수 코어: `src/modules/montacut-wedding-w4.mjs` (W2 `montacut-wedding.mjs`에서 재수출), 호스트 실행: `desktop/src/wedding_output.rs`.
+
+## 2. 라우드니스 측정·정규화·ebur128 검증 리포트
+
+- `measure_loudness`/`POST /api/wedding/output/loudness`가 마스터 오디오를 `ebur128=peak=true`로 측정 → `loudnorm` 2-pass linear 정규화(48kHz stereo PCM WAV) → 재측정 `ebur128` 검증 리포트를 `w4.loudness`에 자동 저장한다.
+- 실앱 실측: 정규화 WAV **-14.0 LUFS / TP -13.1 dBTP**, 최종 출력 MP4 ebur128 **-14.0 LUFS / TP -13.0 dBTP** (목표 -14 ±1.0, TP ≤ -1.0 dBTP 통과).
+- 최종 MP4 생성 후 `ffprobe` + `ebur128` + faststart + 블랙리더 실측을 자동 수행해 `wedding_w4_output_report.json`, `wedding_w4_ebur128.txt`, `w4.report`에 저장한다.
+
+## 3. 출력 프리체크 패널 · 차단 사유 · 화면/타임라인/저장 연결
+
+- 체크리스트 5항목: **미통과 컷 0건 · 블랙리더 3s×2 · 세이프존 15%(1344×756) · 자막 카운터(10회 이상 경고) · 라우드니스(-14 LUFS ±1.0 / TP ≤ -1.0 dBTP)**.
+- 실앱 실측:
+  - 라우드니스 측정 전: 프리체크 **4/5**, `출력 차단 · 1건 실패`, 사유 `라우드니스 측정·정규화 미실행` 표시, 출력 버튼 disabled, API `POST /api/wedding/output` **409 `WEDDING_OUTPUT_PRECHECK_FAILED`** + 사유 반환.
+  - UI 라우드니스 버튼 실행 후: 프리체크 **5/5 통과**, 출력 버튼 활성화, UI 출력 실행 성공.
+- UI `WeddingBoard.svelte` `wedding-w4` 패널에 프리셋 배지·5개 체크리스트·실패 사유·라우드니스/출력 버튼·검증 리포트를 연결했고, 타임라인 `wedding-w4-timeline` 스트립에 게이트/블랙리더/프리셋/리포트 상태를 연결했다.
+- `wedding_state.json` 사이드카에 `w4`(프리셋·라우드니스·출력 리포트)를 원자 저장하고 서버 재시작 후 5/5 프리체크·리포트 PASS·`High@4.2`·타임라인 상태 유지 확인.
+
+## 4. API · MCP · 레시피
+
+- API: `GET /api/wedding/output/precheck`, `POST /api/wedding/output/loudness`, `POST /api/wedding/output`, `GET /api/wedding/output/report`.
+- API action: `POST /api/wedding/action` `{ "action": "measure_loudness" | "run_output" | "get_output_report" }`.
+- MCP: `POST /api/mcp/tools/call` `{ "name": "montacut.wedding", "arguments": { "action": "run_output" | "get_output_report" } }`.
+- 레시피: `buildWeddingCall('recipe', action)` / `runWeddingRecipe` / `applyWeddingRecipe` — 실앱에서 `recipe get_output_report` 조회 PASS, `recipe run_output` 실제 2차 출력 실행 PASS(176,953ms).
+
+## 5. 실앱 검증 (12/12 PASS, pageErrors 0)
+
+- 하네스/증거: `evidence/wedding-w4/verify.mjs`, `evidence/wedding-w4/verify.json` — **12/12 PASS**, `pageErrors=0`.
+- 합성 샘플: 26슬롯(24 미디어+2 카드), 141s/3384f, 1920×1080/24fps, 합성 오디오 141s, 실제 고객 자료 0건.
+- 실제 출력 MP4 실측:
+  - 파일: `evidence/wedding-w4/output/wedding_w4_final.mp4` (약 308MB, GitHub 100MB 제한으로 gitignore; 로컬 보존), SHA-256 `ea08e5ea33c21bf3864e8636852b45a7bf76a97f839c22054bbda6cffd04e257`, 322,822,665 bytes.
+  - ffprobe: `mov,mp4`, H.264 **High@L4.2**, 1920×1080, 24/1fps, 3384f, 141.014s, video **17.99Mbps**, AAC 48000Hz stereo **320.0kbps**.
+  - faststart: `moov@36 < mdat@92271` PASS.
+  - ebur128: **I -14.0 LUFS, TP -13.0 dBTP** PASS.
+  - 블랙리더 실측: 앞 72f/뒤 72f max luma 0.0, 1s/140s 프레임 RGB (0,0,0), 본편 5s/70s/136s 비흑색.
+  - 외부 재생: ffmpeg 전체 디코드, `afplay`, `ffplay`(audio), `ffplay`(video+audio dummy), `qlmanage` QuickLook 썸네일 모두 PASS.
+- 캡처(모두 실앱 1920×1080):
+  - `evidence/wedding-w4/C09-precheck-panel.png` — 프리체크 5/5 통과 + 프리셋 잠금 + ebur128 리포트 패널.
+  - `evidence/wedding-w4/C10-output-still-1.png` ~ `C10-output-still-3.png` — 실제 출력 MP4 5s/70s/136s 스틸 3장.
+  - `evidence/wedding-w4/C11-resumed-output-report.png` — 저장·재시작·재개 후 W4 상태 유지(추가 증거).
+- 산출 리포트: `evidence/wedding-w4/output/wedding_w4_output_report.json`, `output/wedding_w4_ebur128.txt`, `output/ebur128.log`, `persisted/{wedding_state.json,workflow_state.json}`.
+
+## 6. 게이트·변경 파일
+
+| 검사 | 결과 | 근거 |
+|---|---|---|
+| `npm run check` | **0 errors / 17 warnings (5 files)** | `evidence/wedding-w4/gate/check.log` |
+| `npm test` | vitest **27 files / 176 passed**, node **6,984 passed / 0 failed** | `evidence/wedding-w4/gate/npm-test.log` |
+| `npm run test:scripts` | **6,783 passed / 0 failed** | `evidence/wedding-w4/gate/scripts-test.log` |
+| desktop `cargo test --locked --offline` | **143 passed / 0 failed** | `evidence/wedding-w4/gate/desktop-tests.log` |
+| engine `cargo test --workspace --locked --offline` | **233 passed / 0 failed** | `evidence/wedding-w4/gate/engine-tests.log` |
+| `npm run build:web` | PASS | `evidence/wedding-w4/gate/build-web.log` |
+| 민감정보 스캔 | **0 hits** | `evidence/wedding-w4/sensitive-scan.txt` |
+| 작성자 | `pixelwide` | git author |
+
+- 변경 파일: `src/modules/montacut-wedding-w4.mjs`, `src/modules/montacut-wedding.mjs`, `src/components/editor/WeddingBoard.svelte`, `src/lib/editor/api.ts`, `desktop/src/{wedding_host.rs,wedding_output.rs,lib.rs,server.rs}`, `tests/montacut-wedding-w4.test.mjs`, `docs/modules/montacut-wedding-w4.md`, `.gitignore`, `evidence/wedding-w4/*`(verify.mjs/json, C09/C10/C11, output report/ebur128, persisted, gate, package.json, sensitive-scan.txt), `REPORT.md`.
+- dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존.
+
+---
+
 # 몬타컷 웨딩 W5: 합성 샘플 실앱 완주 검증 · GPT 검수 · Neon 재판정 패키지 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (`main`)

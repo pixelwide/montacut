@@ -1,0 +1,152 @@
+{
+  "generatedAt": "2026-12-25T06:30:00.000Z",
+  "unit": "wedding-w4",
+  "scope": "wedding screening output preset lock (H.264 High@L4.2 1920x1080 24fps VBR 2-pass 18Mbps, AAC 48kHz 320kbps, faststart, black leader 3s x 2) + ebur128 -14 LUFS ±1.0 / TP <= -1.0 dBTP + precheck panel + API/MCP/recipe output and report",
+  "codeCommit": "b97271ef12be7184ccb55b337394d081abe44861",
+  "finalCommit": "HEAD commit containing REPORT.md + this package",
+  "changedFiles": [
+    "src/modules/montacut-wedding-w4.mjs",
+    "src/modules/montacut-wedding.mjs",
+    "src/components/editor/WeddingBoard.svelte",
+    "src/lib/editor/api.ts",
+    "desktop/src/wedding_host.rs",
+    "desktop/src/wedding_output.rs",
+    "desktop/src/lib.rs",
+    "desktop/src/server.rs",
+    "tests/montacut-wedding-w4.test.mjs",
+    "docs/modules/montacut-wedding-w4.md",
+    ".gitignore",
+    "evidence/wedding-w4/verify.mjs",
+    "evidence/wedding-w4/verify.json",
+    "evidence/wedding-w4/verify.log",
+    "evidence/wedding-w4/C09-precheck-panel.png",
+    "evidence/wedding-w4/C10-output-still-1.png",
+    "evidence/wedding-w4/C10-output-still-2.png",
+    "evidence/wedding-w4/C10-output-still-3.png",
+    "evidence/wedding-w4/C11-resumed-output-report.png",
+    "evidence/wedding-w4/output/wedding_w4_output_report.json",
+    "evidence/wedding-w4/output/wedding_w4_ebur128.txt",
+    "evidence/wedding-w4/output/ebur128.log",
+    "evidence/wedding-w4/persisted/wedding_state.json",
+    "evidence/wedding-w4/persisted/workflow_state.json",
+    "evidence/wedding-w4/gate/*",
+    "evidence/wedding-w4/package.json",
+    "evidence/wedding-w4/sensitive-scan.txt",
+    "REPORT.md"
+  ],
+  "w4RealApp": {
+    "status": "PASS",
+    "checks": "12/12",
+    "pageErrors": 0,
+    "captures": {
+      "C09": "C09-precheck-panel.png (1920x1080)",
+      "C10": [
+        "C10-output-still-1.png",
+        "C10-output-still-2.png",
+        "C10-output-still-3.png"
+      ],
+      "C11": "C11-resumed-output-report.png (extra)"
+    },
+    "syntheticOnly": true,
+    "customerDataUsed": false,
+    "outputMp4": {
+      "path": "evidence/wedding-w4/output/wedding_w4_final.mp4",
+      "committed": false,
+      "note": "141s 18Mbps output is ~308MB (> GitHub 100MB file limit); kept locally, report + ebur128 + stills committed",
+      "sha256": "ea08e5ea33c21bf3864e8636852b45a7bf76a97f839c22054bbda6cffd04e257",
+      "bytes": 322822665,
+      "ffprobe": {
+        "container": "mov,mp4,m4a,3gp,3g2,mj2",
+        "video": "h264 High@L4.2 1920x1080 24/1fps 3384f 141.014s 17.99Mbps yuv420p",
+        "audio": "aac 48000Hz 2ch 320.0kbps",
+        "faststart": true,
+        "moovPos": 36,
+        "mdatPos": 92271
+      },
+      "ebur128": {
+        "integratedLufs": -14.0,
+        "truePeakDbtp": -13.0,
+        "lra": 0.0,
+        "pass": true
+      },
+      "externalPlayback": {
+        "ffmpegDecode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true,
+        "quicklook": true
+      }
+    },
+    "precheck": {
+      "beforeLoudness": {
+        "passed": 4,
+        "total": 5,
+        "blocked": true,
+        "apiStatus": 409,
+        "code": "WEDDING_OUTPUT_PRECHECK_FAILED",
+        "reason": "라우드니스 측정·정규화 미실행"
+      },
+      "afterLoudness": {
+        "passed": 5,
+        "total": 5,
+        "blocked": false
+      }
+    },
+    "loudness": {
+      "normalizedWav": {
+        "integratedLufs": -14.0,
+        "truePeakDbtp": -13.1,
+        "pass": true
+      },
+      "finalMp4": {
+        "integratedLufs": -14.0,
+        "truePeakDbtp": -13.0,
+        "pass": true
+      }
+    },
+    "transports": {
+      "api": {
+        "precheck": true,
+        "loudness": true,
+        "runOutput": true,
+        "report": true
+      },
+      "mcp": {
+        "getOutputReport": true,
+        "runOutput": true
+      },
+      "recipe": {
+        "getOutputReport": true,
+        "runOutput": true,
+        "runOutputMs": 176953
+      }
+    },
+    "timingsMs": {
+      "uiRenderMs": 175172,
+      "recipeRunMs": 176953
+    }
+  },
+  "gates": {
+    "check": "0 errors / 17 warnings (5 files)",
+    "npmTest": {
+      "vitestFiles": 27,
+      "vitestPassed": 176,
+      "nodePassed": 6984,
+      "nodeFailed": 0
+    },
+    "scriptsTest": {
+      "passed": 6783,
+      "failed": 0
+    },
+    "desktopCargo": {
+      "passed": 143,
+      "failed": 0
+    },
+    "engineCargo": {
+      "passed": 233,
+      "failed": 0
+    },
+    "buildWeb": "PASS",
+    "sensitiveScan": "0 hits"
+  }
+}
