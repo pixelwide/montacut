@@ -1,0 +1,60 @@
+{
+  "unit": "wedding-w68",
+  "reviewer": "neon-design-proxy-review",
+  "note": "이 환경에 Neon 에이전트 CLI가 없어 실제 출력 MP4에서 디코딩한 자막 프레임 10장(sub-01~sub-10)과 실측으로 Neon 기준을 대리 판정했다. 실 Neon 최종 승인은 별도 PENDING으로 분리한다.",
+  "verdict": "PASS (proxy)",
+  "dimensions": {
+    "legibility": {
+      "result": "PASS",
+      "checks": [
+        "실제 웨딩 문안 10개, 흰색 텍스트(#ffffff)+반투명 검정 둥근 배경으로 합성 그라디언트 배경 위 가독성 확보",
+        "각 자막 96프레임(4.0초) 표시 + 12프레임(0.5초) 간격으로 10개 자막이 192~1260f(8~52.5초)에 분산",
+        "10개 프레임 모두 흰색 픽셀 3,012~5,278개, 텍스트 바운딩 박스 확인"
+      ],
+      "evidence": [
+        "run-1/output/subtitle-frames/sub-01-f240.png",
+        "run-1/output/subtitle-frames/sub-05-f672.png",
+        "run-1/output/subtitle-frames/sub-10-f1212.png",
+        "run-1/verify.json:steps.subtitleBurnin"
+      ]
+    },
+    "placement": {
+      "result": "PASS",
+      "checks": [
+        "하단 중앙 정렬, 바운딩 박스 x 721~1199 / y 803~845(1920x1080)",
+        "15% 세이프 영역(x 288~1632, y 162~918) 내부, 잘림 없음"
+      ],
+      "evidence": [
+        "run-1/verify.json:steps.subtitleBurnin.segments"
+      ]
+    },
+    "styleConsistency": {
+      "result": "PASS",
+      "checks": [
+        "전 10개 자막 동일 스타일(preset=subtitle, AppleSDGothicNeo 48px, 하단 중앙, 검정 배경 alpha 176, outline 2px)",
+        "타이밍 경계 전후 흰색 픽셀 0, 구간 내 시작/중간/끝-1 표시 유지"
+      ],
+      "evidence": [
+        "run-1/verify.json:steps.w3.subtitleProjection",
+        "run-1/verify.json:steps.subtitleBurnin"
+      ]
+    },
+    "outputIntegration": {
+      "result": "PASS",
+      "checks": [
+        "최종 MP4 10/10 자막 번인, run-1/run-2 바이트 동일",
+        "출력 UI 자막 QA 행 subtitle:human 및 프로젝트 자막 10개 표시"
+      ],
+      "evidence": [
+        "run-1/output/wedding_w68_final.mp4",
+        "run-2/output/wedding_w68_final.mp4",
+        "compare-result.json"
+      ]
+    }
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING (proxy 판정을 실 Neon 최종 승인으로 승격하지 않음)",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING"
+  }
+}

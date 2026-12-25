@@ -5629,3 +5629,13 @@
 - 최소 M2 코퍼스: 합성 스틸 1 + 오디오 톤 1(72f, 스펙 전용 M2), 2회 반복 모두 규격 잠금/폰트/26슬롯/배치/폴백/카드/잠긴 필드 거부/미세조정/비트 마커/저장·재개 PASS, 결정 상태 동일.
 - 벤치 기준선: 141초 MP4 UI 출력 112,382ms/115,638ms, 렌더 elapsed 112,236ms/115,462ms, 인코딩 30.11/29.26fps, 서버 RSS 피크 1,486.0/1,420.6MB, 서버 트리 피크 2,581.0/2,578.2MB, 하네스 RSS 피크 217.4/217.6MB.
 - GPT: Luna·Sol 최종 **PASS(제한 패턴 스캔 범위 조건부), 미해결 중요 0건, P1 게이트 통과 가능**(GLM/Z.AI 미사용). 민감정보 패턴 스캔 0건(`evidence/wedding-w67/sensitive-scan.txt`). Neon은 화면 변경 없는 과정개선 단위라 신규 판정 대상 아님.
+
+# 몬타컷 웨딩 자막 번인 결함 수정·재출력 복구 W68 (아스트라68차)
+
+- 상세 보고: `evidence/wedding-w68/REPORT.md`
+- 원인: 웨딩 자막 10개가 `wedding_state`에만 있고 `project.timeline.subtitles`로 투영되지 않아 최종 MP4 필터 체인에 자막이 없었음. 재출력 900s 타임아웃은 `AppleSDGothicNeo` CoreText 이름 조회가 Helvetica로 해석돼 한글 글리프 누락 → Pre-Render Gate HTTP 409(224ms) 차단 후 완료 대기 정체였음(렌더 속도 문제 아님).
+- 수정: `desktop/src/server.rs`에서 웨딩 자막 action/state 로드 시 타임라인 자막 트랙으로 동기화(단일 자막은 슬롯 구간, 같은 슬롯 다중 자막은 슬롯 시작 앵커+4초 표시+0.5초 간격 순차 배치), `engine/crates/montacut-media/src/subtitle_png.rs`에서 해석된 폰트 파일 직접 로드, u12 stale package.json 기준선 갱신, 문서 정책 명시. 커밋 `f8fe07a`, `79f9b6f`, `eb17ddc`, `2086db4`.
+- 실앱 2회 반복: 커밋 후 재빌드 번들(`build.gitCommit=eb17ddc`, binary `69c9f79c…39ce5f`)로 run-1/run-2 각 **28/28 PASS**, pageErrors 0, 입력·결정·저장 상태 차이 0건, 최종 MP4 바이트 동일 SHA-256 `85409e05397c4b47a0fd2364ad0deeb2386a75da848d1d7e838b6a5b84781bc0`(6,323,562B, 1920×1080·24fps·3384f·141.000s).
+- 자막 번인: 실제 웨딩 문안 10개, 출력 MP4 디코딩 프레임에서 자막 10/10 구간 실측(각 4.0초·0.5초 간격, 시작·중간·끝-1 흰색 픽셀, 세이프 영역·잘림 없음, 10개 고유 마스크 해시, 전후 경계 0), 프레임 PNG 10장 보존.
+- 재출력: 1차 116,253ms/116,492ms, 연속 2차 116,301ms/116,790ms, 타임아웃 0. 싱크 최대오차 **0.0ms**·lagFrames 0, 사운드 정렬 0f, 저장 원자성·재개 유지.
+- 테스트: npm check 0 errors, npm test 178/6,997 pass, engine workspace 전체 PASS, desktop **109 pass/0 fail**. GPT Luna·Sol 본검수 **조건부 PASS, 미해결 중요 0건**(실 Neon 최종·책임자 시각 승인 PENDING 분리). 원문 `evidence/wedding-w68/gpt-review/`.
