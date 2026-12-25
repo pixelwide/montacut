@@ -5553,3 +5553,59 @@
 ## 4. push 결과
 
 - GPT 2/2 승인과 검사 통과 확보 후 추가 승인 없이 `git push origin main` 실행. 원격 `refs/heads/main` = 최종 HEAD SHA 일치 확인(원격 SHA 실측값은 작업 로그 `~/cb-work/logs/monta-astra65-gate-final.log`에 기록).
+
+---
+
+# 몬타컷 미디어 영역 탭 구조·텍스트 클립 보고서 (사장님 2026-12-24 07:48 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-media-tabs-text`
+- 브랜치: `feat/monta-media-tabs-text` (기준 main `39014db`, `b70b7d8` 이후 최신 main)
+- 구현 커밋: `ab2f1f5` (`feat: add media bin text tab, text clip presets and styled text rendering`)
+- main 병합: `562611f` (`merge: add media bin text tab and styled text clips`) + 최신 main 통합 `90db370`
+- push 결과: **완료** (`c78dc53..90db370 main -> main`, `origin/main` = `90db3702a9dc5610e6ee6561b3ab72d7b60e2878`)
+- MV 원본 수정 0건 · 합성 1280×720 3초 소재만 사용 · 비밀·인증정보 탐색 0건 · 작성자 pixelwide
+
+## 1. 구현 요약
+
+| 요구 | 구현 |
+|---|---|
+| 좌측 상단 미디어 영역 탭 구조 | `MediaBin.svelte`에 `미디어 / 텍스트` 탭(`role=tablist`, `data-testid=media-bin-tab-media|text`) 추가. 미디어 탭은 기존 검색·필터·자산 카드·소스 미리보기 유지, 텍스트 탭은 프리셋 전용 패널 표시 |
+| 다양한 텍스트 클립 프리셋 | `src/modules/monta-media-tabs-text.mjs`에 6종 프리셋: **큰 타이틀**(중앙 임팩트), **제목**(상단 제목 바), **자막**(하단 기본), **가사**(하단 가사 라인), **하단 이름표**(좌측 하단), **캡션**(상단 좌측 정보). 카드 클릭 시 현재 재생헤드에 3초 텍스트 클립 추가, 자막 트랙이 없으면 자동 생성 |
+| 인스펙터 편집 | 기존 자막 탭에 **내용·폰트(4종)·크기(px)·색상·위치(9방향)** 컨트롤 추가(`data-testid=text-clip-style-controls`). 배경색/투명도/외곽선은 프리셋 스타일 유지. 적용 시 `UpdateSubtitle.new_style` 커밋, 텍스트 클립 선택/추가 시 미리보기 자막 오버레이 자동 ON |
+| 미리보기·MP4 반영 | IR `Subtitle.style`(선택 필드, 무스타일 자막은 canonical 해시 보존) 추가. `montacut_media::subtitle_png`가 폰트·크기·색상·배경·외곽선·9방향 위치를 픽셀 렌더하며 데스크톱 프리뷰와 FFmpeg MP4 출력이 동일 래스터라이저를 공유. `font_resolve`에 AppleSDGothicNeo/AppleMyungjo/AppleGothic/HelveticaNeue 매핑 추가 |
+| AI 자율 편집 API·레시피 | ① `POST /api/session/edit`의 `AddSubtitle`(style 포함)·`UpdateSubtitle`(`new_style`) ② 텍스트 전용 `POST /api/text-clips/recipe`(추가/수정 원자적 배치) ③ 자동편집 레시피 `POST /api/autoedit/recipe`·MCP `montacut.auto_edit`에 선택 필드 `textClips` 추가 ④ JS 헬퍼 `buildAddTextClipCommand`·`buildUpdateTextClipCommand`·`buildTextClipRecipeCall`·`applyTextClipRecipe`. 스타일 입력은 snake_case/camelCase 모두 정규화 |
+
+- 변경 파일: `src/modules/monta-media-tabs-text.mjs`, `src/components/editor/{MediaBin,InspectorPanel,EditorShell}.svelte`, `src/lib/editor/{api,types}.ts`, `src/lib/ir/{schema,types}.ts`, `src/modules/p65-batch-command-contract.mjs`, Rust IR/core/media/desktop 렌더·API, 문서 `docs/modules/media-tabs-text.md`, 테스트·증거.
+
+## 2. 적용 전후 스크린샷 증거 (`evidence/media-tabs-text/`)
+
+합성 1280×720 30fps 3초 영상 프로젝트를 headless 서버 + Chromium CDP 1480×920으로 캡처했다. 재현 스크립트 `evidence/media-tabs-text/verify.mjs`, 원시 결과 `before.json`·`verify.json`.
+
+| 구분 | 전(before) | 후(after) | 확인 내용 |
+|---|---|---|---|
+| 미디어 영역 탭 | `before-01-editor-media-tab.png` | `after-01-editor-media-tab.png` | 탭 없음 → `미디어 / 텍스트` 탭 구조 |
+| 텍스트 프리셋 | — | `after-02-text-presets.png` | 큰 타이틀·제목·자막·가사·하단 이름표·캡션 6종 카드 |
+| 텍스트 추가·인스펙터 | — | `after-03-text-added-inspector.png` | 프리셋 클릭 → 타임라인 자막 트랙 추가 + 인스펙터 스타일 컨트롤 표시 |
+| 편집 반영 | — | `after-04-inspector-edited-preview.png` | 내용·폰트(명조)·크기 96px·색상 `#ffcc00`·상단 중앙 위치 적용, 뷰어 미리보기 즉시 반영 |
+| 미리보기 프레임 | — | `after-05-preview-frame.png` | `/api/preview/frame.png` 실측 노란 텍스트 픽셀 143,996개 · 상단 절반 위치 확인 |
+| MP4 출력 프레임 | — | `after-06-mp4-frame.png` | `/api/render/local` MP4(`mp4_sha256=93f45f66…e81a9`)에서 1초 프레임 추출, 노란 텍스트 픽셀 159,386개 · 상단 절반 위치 확인 |
+
+- 실측 체크(`evidence/media-tabs-text/verify.json`, **9/9 PASS**): `mediaBinTabsVisible` · `textPresets` · `presetAddsTextClip` · `inspectorEditsPersist` · `previewReflectsStyle` · `apiRecipeAddsAndUpdatesTextClip` · `mp4ReflectsStyle` · `exportMp4Created` · `noHorizontalOverflow`.
+- 디자인 판정: Neon CLI 부재 환경이므로 전후 캡처와 DOM 실측으로 대리 판정했다. 탭·프리셋 카드·인스펙터 2열 그리드가 기존 패널 폭(약 290px)에서 가로 넘침 없이 유지됨을 확인했다.
+
+## 3. 전수 테스트·게이트
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 17 warnings(기존 5파일) | `evidence/media-tabs-text/gate/check.log` |
+| `npm test` | vitest **28 files / 178 passed**, node **6,997 passed / 0 failed** (신규 5건 포함) | `evidence/media-tabs-text/gate/npm-test.log` |
+| `npm run test:scripts` | **6,783 passed / 0 failed** | `evidence/media-tabs-text/gate/scripts-test.log` |
+| `npm run build:web` | 성공 (`dist/web`) | `evidence/media-tabs-text/gate/build-web.log` |
+| engine `cargo test --workspace --locked --offline` | **234 passed / 0 failed** (PATH에 ffmpeg 포함) | `evidence/media-tabs-text/gate/engine-tests.log` |
+| desktop `cargo test --locked --offline` | **144 passed / 0 failed** | `evidence/media-tabs-text/gate/desktop-tests.log` |
+| 실앱 증거 `node evidence/media-tabs-text/verify.mjs after` | **9/9 PASS** | `evidence/media-tabs-text/verify.json` |
+| 민감정보(신규 변경분 44파일) | 이메일·전화/주민번호·토큰·비밀번호·사설 IP·홈 절대경로 **0건** | `evidence/media-tabs-text/gate/sensitive-scan.txt` |
+| 작성자 | pixelwide | `scripts/check-montacut-author.sh` 기준 |
+
+- 분리 검수: 신규 순수 모듈·UI 배선 테스트(`tests/monta-media-tabs-text.test.mjs`), IR 스타일 직렬화 테스트(`src/lib/ir/textClipStyle.test.ts`), Rust 스타일 렌더 단위 테스트(`subtitle_png::tests::styled_text_clip_applies_font_color_and_position`), 레시피 정규화 테스트(`autoedit_host`), 실앱 API/프리뷰/MP4 증거를 분리해 확인했고 기존 테스트 수정 0건이다.
+- 최신 main(`c78dc53`, gate-selfcheck) 통합 후 `npm test` 재실행 **178/6,997 PASS · 0 fail** 확인 후 push했다.
