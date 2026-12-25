@@ -5998,17 +5998,28 @@ fn sync_wedding_subtitles_to_timeline(
         }
     }
 
+    let total_frames = project.timeline.sequence.target_duration.num.max(1);
+    let main_end = total_frames.saturating_sub(72).max(1);
     let mut desired: Vec<(String, String, i64, i64)> = Vec::new();
     for (si, group) in slot_groups.iter().enumerate() {
         if group.is_empty() {
             continue;
         }
         let (_, start, end) = slot_ranges[si];
-        let dur = (end - start).max(1);
         let n = group.len() as i64;
+        if n == 1 {
+            let (id, text) = &group[0];
+            desired.push((id.clone(), text.clone(), start, end.max(start + 1)));
+            continue;
+        }
+        // Multiple captions on one slot would otherwise flash for <1s each. Keep a
+        // readable 4s window with a 0.5s gap, laid out sequentially from the slot start.
+        let available = (main_end - start).max(1);
+        let step = (available / n).clamp(1, 108);
+        let duration = if step <= 24 { step } else { (step - 12).min(96) };
         for (i, (id, text)) in group.iter().enumerate() {
-            let s = start + (dur * i as i64) / n;
-            let mut e = start + (dur * (i as i64 + 1)) / n;
+            let s = (start + i as i64 * step).min(main_end.saturating_sub(1));
+            let mut e = (s + duration).min(main_end);
             if e <= s {
                 e = s + 1;
             }
