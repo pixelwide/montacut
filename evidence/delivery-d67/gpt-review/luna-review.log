@@ -1,0 +1,5845 @@
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /Users/gudossi/montacut-publish
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2add7-59ce-70f1-b26c-2deef9fa1a4d
+--------
+user
+너는 Luna(gpt-6-luna)다. 몬타컷 D67 배포본 인수 GPT 본검수자다(배포본 실행·재개 담당). read-only로 ~/montacut-publish/evidence/delivery-d67/REPORT.md, REVIEW-BRIEF.md, summary.json, bundle-run/verification.json, finder-open.txt, finder-drop-attempt.txt, drop-bridge.json, atomicity-interrupt.json, mp4-decode-playback.txt, dist/mac/Montacut.app.manifest.json, git log -1, shasum -a 256 dist/mac/Montacut.app/Contents/MacOS/montacut_desktop dist/mac/Montacut.app/Contents/Resources/dist/web/index.html 를 대조하라. 특히 (1) 번들/커밋 SHA 일치와 배포본 단독 실행 18/18 PASS(bundleOnly, cwd 저장소 밖, --dist-dir 미사용), (2) Finder 열기/드롭 이벤트 경로 PASS vs 실제 마우스 드래그 PENDING(콘솔 잠금) 구분, (3) SIGKILL 16회 저장 원자성(JSON/op_log/snapshot 유효·재오픈 rev 단조·손상 0), (4) 재시작 2회 재개 편집 상태 대조(전 필드 동일·RGB diff 0·렌더 SHA 동일)가 타당한지 확인하라. REVIEW-BRIEF.md의 6개 검수 질문에 대해 판정(PASS/조건부/보완 필요), 지적, 미해결 중요 건수, 게이트 통과 가능 여부를 한국어로 간결히 작성하라.
+hook: SessionStart
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit Completed
+codex
+요청된 인수 증거를 저장소에서 읽고, 번들·커밋 해시와 실행/재개 검증 기록을 서로 대조하겠습니다. 파일은 읽기만 하며, 검수 질문 여섯 항목에 맞춰 판정하겠습니다.
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "pwd && rg --files evidence/delivery-d67 dist/mac | sort && git log -1 --format='%H%n%s' && shasum -a 256 dist/mac/Montacut.app/Contents/MacOS/montacut_desktop dist/mac/Montacut.app/Contents/Resources/dist/web/index.html" in /Users/gudossi/montacut-publish
+ succeeded in 2188ms:
+/Users/gudossi/montacut-publish
+dist/mac/Montacut.app.manifest.json
+dist/mac/Montacut.app/Contents/Info.plist
+dist/mac/Montacut.app/Contents/MacOS/montacut_desktop
+dist/mac/Montacut.app/Contents/PkgInfo
+dist/mac/Montacut.app/Contents/Resources/Montacut.icns
+evidence/delivery-d67/REPORT.md
+evidence/delivery-d67/REVIEW-BRIEF.md
+evidence/delivery-d67/atomicity-interrupt.json
+evidence/delivery-d67/bundle-run/01-initial.png
+evidence/delivery-d67/bundle-run/02-after-import.png
+evidence/delivery-d67/bundle-run/03-after-cut.png
+evidence/delivery-d67/bundle-run/04-detach-menu.png
+evidence/delivery-d67/bundle-run/05-detached.png
+evidence/delivery-d67/bundle-run/06-align-modal.png
+evidence/delivery-d67/bundle-run/07-after-align.png
+evidence/delivery-d67/bundle-run/08-beat-analyze.png
+evidence/delivery-d67/bundle-run/09-beat-markers.png
+evidence/delivery-d67/bundle-run/10-beat-marker-edited.png
+evidence/delivery-d67/bundle-run/11-beat-energy-plan.png
+evidence/delivery-d67/bundle-run/12-multi-mouse-settings.png
+evidence/delivery-d67/bundle-run/13-multi-mouse-overlay.png
+evidence/delivery-d67/bundle-run/14-aspect-popup.png
+evidence/delivery-d67/bundle-run/15-aspect-preview-180x320.png
+evidence/delivery-d67/bundle-run/16-aspect-editor-9-16.png
+evidence/delivery-d67/bundle-run/17-presave1-preview.png
+evidence/delivery-d67/bundle-run/18-saved1.png
+evidence/delivery-d67/bundle-run/19-resumed1.png
+evidence/delivery-d67/bundle-run/20-resumed1-preview.png
+evidence/delivery-d67/bundle-run/21-saved2.png
+evidence/delivery-d67/bundle-run/22-resumed2.png
+evidence/delivery-d67/bundle-run/23-resumed2-preview.png
+evidence/delivery-d67/bundle-run/24-export-modal.png
+evidence/delivery-d67/bundle-run/25-export-result.png
+evidence/delivery-d67/bundle-run/26-json-open-result.png
+evidence/delivery-d67/bundle-run/final-frame-0_5s.png
+evidence/delivery-d67/bundle-run/final-frame-2s.png
+evidence/delivery-d67/bundle-run/final-frame-4s.png
+evidence/delivery-d67/bundle-run/output/astra56_final.mp4
+evidence/delivery-d67/bundle-run/verification.json
+evidence/delivery-d67/drop-bridge.json
+evidence/delivery-d67/finder-drop-attempt.txt
+evidence/delivery-d67/finder-open.txt
+evidence/delivery-d67/gpt-review/luna-last.txt
+evidence/delivery-d67/gpt-review/sol-last.txt
+evidence/delivery-d67/mp4-decode-playback.txt
+evidence/delivery-d67/summary.json
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-uGkUWXTe' (errno=Operation not permitted)
+2026-12-26 00:35:07.794 xcodebuild[90867:104454991]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-26 00:35:08.040 xcodebuild[90867:104454990] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-JL9vpQrY' (errno=Operation not permitted)
+2026-12-26 00:35:08.603 xcodebuild[90875:104455029]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-26 00:35:08.775 xcodebuild[90875:104455028] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+51e607a67d2de54548b5694ad965ff1c7034deca
+docs(wedding): record W68 subtitle burn-in fix and verification evidence
+69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f  dist/mac/Montacut.app/Contents/MacOS/montacut_desktop
+fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37  dist/mac/Montacut.app/Contents/Resources/dist/web/index.html
+
+hook: PostToolUse
+hook: PostToolUse Completed
+codex
+파일 목록과 현재 체크섬을 확보했습니다. 이제 여섯 검수 질문, manifest, 자동화 실행 결과, Finder 경로 증거를 읽어 주장별로 맞춰보겠습니다.
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc 'cat evidence/delivery-d67/REVIEW-BRIEF.md evidence/delivery-d67/REPORT.md evidence/delivery-d67/summary.json evidence/delivery-d67/bundle-run/verification.json evidence/delivery-d67/finder-open.txt evidence/delivery-d67/finder-drop-attempt.txt evidence/delivery-d67/drop-bridge.json evidence/delivery-d67/atomicity-interrupt.json evidence/delivery-d67/mp4-decode-playback.txt dist/mac/Montacut.app.manifest.json' in /Users/gudossi/montacut-publish
+ succeeded in 0ms:
+# 몬타컷 D67 배포본 인수 GPT 독립 검수 브리프
+
+- 검수 모델: GPT `gpt-6-luna`(배포본 실행·재개 검증), `gpt-6-sol`(인수 정합성·상용 인수 판정). GLM 본검수 금지(Z.AI 미사용), read-only 검수.
+- 검사 대상: `~/montacut-publish` HEAD `51e607a67d2de54548b5694ad965ff1c7034deca`(= origin/main), 번들 `dist/mac/Montacut.app`, 증거 `evidence/delivery-d67/**` 및 재사용한 `evidence/wedding-w68/run-1/**`.
+- 작성자: pixelwide. 고객 개인정보·실제 웨딩 자료 0건(합성 샘플만). `Cargo.lock` clean, 미추적 이전 산출 3건은 커밋 제외.
+- 번들 SHA: binary `69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f`, dist index `fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37` — `dist/mac/Montacut.app.manifest.json`과 일치, W68 run-1/run-2의 binary/index SHA와도 일치(런타임 커밋 f8fe07a+79f9b6f+eb17ddc, 이후 51e607a는 문서·증거만).
+
+## 검수 대상 산출물
+
+- `evidence/delivery-d67/REPORT.md`, `summary.json`
+- `evidence/delivery-d67/bundle-run/verification.json`, `bundle-walkthrough.log`
+- `evidence/delivery-d67/finder-open.txt`, `finder-drop-attempt.txt`, `drop-bridge.json`
+- `evidence/delivery-d67/mp4-decode-playback.txt`
+- `evidence/delivery-d67/atomicity-interrupt.json`
+- `evidence/wedding-w68/run-1/output/wedding_w68_final.mp4` (SHA `85409e05…`, 6,323,562B), `evidence/wedding-w68/run-1/verify.json`
+
+## 요약
+
+- 패키징 배포본 단독 실행(`MONTACUT_SOAK_BUNDLE_ONLY=1`): 18/18 PASS, 44,010ms, cwd 저장소 밖, `--dist-dir` 미사용, `build.gitCommit=51e607a`.
+- Finder 열기: `osascript Finder open` 무인자 실행 성공(pid, Foreground, bootstrap HTTP 200, 기본 fixture 로드). Finder 드롭 이벤트 경로는 번들 런타임에서 자산 +1·rev 0→1 PASS. 실제 마우스 드래그는 콘솔 잠금으로 PENDING.
+- 출력 MP4: 1920×1080·24/1fps·3384f·141.000s·H.264/AAC 48k stereo·6,323,562B, ffmpeg decode/afplay/ffplay audio+video PASS, 싱크 최대오차 0.0ms·lagFrames 0.
+- 저장 원자성: 번들 binary로 저장 중 SIGKILL 16회 — store JSON/op_log/snapshot 전건 유효, 재오픈 rev 4→19 단조 증가, 손상 0. 잔여는 tmp/orphan뿐.
+- 저장 후 재실행·재개: 재시작 2회에서 rev/stateHash/playhead/tracks/clips/markers/sequence/assets 동일, 프리뷰 RGB diff 0, 렌더 MP4 SHA 동일. 웨딩 재개 상태(26슬롯·자막 10·마감/납품)도 동일.
+- 사장님 직접완주·사장님/Finder 직접 확인은 PENDING 분리.
+
+## 검수 질문
+
+1. 번들/커밋 SHA 일치(manifest·W68·HEAD)와 배포본 단독 실행 18/18 PASS가 D67 배포본 실행 판정으로 타당한가?
+2. Finder 열기 PASS, 드롭 이벤트 경로 PASS, 실제 마우스 드래그 PENDING(콘솔 잠금) 구분이 타당한가?
+3. MP4 규격·디코딩·외부 재생(afplay/ffplay) PASS와 싱크 0.0ms가 출력 인수 판정으로 충분한가?
+4. SIGKILL 16회 저장 원자성(JSON/op_log/snapshot 유효, 재오픈 rev 단조, 손상 0)이 중단 시 손상 없음 입증으로 타당한가? 잔여 tmp/orphan을 결함으로 봐야 하는가?
+5. 재시작·재개 편집 상태 대조(2회, 전 필드 동일·프리뷰 RGB diff 0·렌더 SHA 동일)와 웨딩 재개 유지가 타당한가?
+6. 미해결 중요/치명 지적 건수와 인수 게이트 통과 가능 여부(PASS/조건부/보완 필요)를 한국어로 간결히.
+# 몬타컷 D67 배포본·Finder·decoder·원자성 인수 (아스트라67차)
+
+- 작업 위치: `~/montacut-publish` / 증거 `evidence/delivery-d67/**`
+- 작성자: `pixelwide` / 고객 자료 0건(합성 샘플만), 신규 독립 모듈·검사기 프로토타입 0건(기존 `scripts/bundle-e2e-walkthrough.mjs`, W68 `verify.mjs`, W68 산출 MP4 재사용)
+- 기준 HEAD `51e607a67d2de54548b5694ad965ff1c7034deca` = 원격 main 동일, `Cargo.lock` clean(`git diff HEAD -- '*Cargo.lock'` 0건)
+- 미추적 파일 3건(`evidence/wedding-w5/run/`, `evidence/wedding-w66/run/`, `scripts/fix-waveform-import/waveform-evidence.json`)은 이전 차수 산출로 귀속 확인, 이번 커밋에서 제외(임의 커밋 안 함)
+
+## 1. 번들/커밋 SHA 일치
+
+| 항목 | 값 | 일치 |
+|---|---|---|
+| 번들 binary SHA-256 | `69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f` | manifest.json과 동일 |
+| dist index SHA-256 | `fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37` | manifest.json과 동일 |
+| 번들 런타임 커밋 | `f8fe07a` + `79f9b6f` + `eb17ddc` (server.rs 자막 투영, subtitle_png.rs 폰트 파일 로드, u12 기준선) | W68 run-1/run-2 `build.gitCommit=eb17ddc`, binary SHA 동일 |
+| 현재 HEAD / origin/main | `51e607a67d2de54548b5694ad965ff1c7034deca` | 동일, `eb17ddc..51e607a`는 문서·증거만 변경 |
+| W68 산출 MP4 SHA-256 | `85409e05397c4b47a0fd2364ad0deeb2386a75da848d1d7e838b6a5b84781bc0` (6,323,562B) | 동일 번들 binary로 생성 |
+
+- 즉 이번 인수 번들은 W68이 검증한 바로 그 binary/index이며, 이후 커밋은 문서·증거뿐이다.
+
+## 2. 항목별 판정 (개별 판정)
+
+| # | 항목 | 판정 | 실측·증거 |
+|---:|---|---|---|
+| 1 | 패키징 배포본 실행 | **PASS** | `MONTACUT_SOAK_BUNDLE_ONLY=1`로 `dist/mac/Montacut.app`만 실행(서버 cwd 저장소 밖, `--dist-dir` 미사용). 실앱 18/18 PASS, 44,010ms, `build.bundleOnly=true`, `build.gitCommit=51e607a`, binary SHA `69c9f79c…` (`bundle-run/verification.json`, `bundle-walkthrough.log`) |
+| 2 | Finder 열기 | **PASS** | `osascript Finder open` 무인자(LaunchServices cwd `/`): pid 87496 생성, `lsappinfo` Foreground, 서버 `127.0.0.1:53084`, `GET /api/bootstrap` HTTP 200, 기본 fixture 프로젝트 로드(rev0, clips 10, assets 16) (`finder-open.txt`) |
+| 2b | Finder 드롭(이벤트 경로) | **PASS** | 패키지 번들 런타임(bundle binary + 번들 dist/web)에서 Finder 드롭 핸들러가 방출하는 동일 `montacut:external-drop` 이벤트: 자산 카드 5→6, bootstrap rev 0→1, 신규 `ast_drop_d67-drop-sample`, 상태 배너 "외부 파일 1개를 미디어 풀에 등록" (`drop-bridge.json`) |
+| 2c | Finder 실제 마우스 드래그 | **PENDING** | 콘솔 잠금(`CGSSessionScreenIsLocked=Yes`), frontmost가 loginwindow/Chrome로 고정되어 CGEvent 클릭이 Finder에 전달되지 않음(선택 0건). Finder 창·대상 파일·Montacut 창은 존재 (`finder-drop-attempt.txt`) |
+| 3 | 출력 MP4 디코딩·외부 재생 | **PASS** | 웨딩 141s MP4: 1920×1080 · 24/1fps · 3384f · 141.000s · H.264/AAC 48k stereo · 6,323,562B · SHA `85409e05…`; `ffmpeg -f null` 디코딩 PASS, `afplay` PASS, `ffplay` audio/video PASS (`mp4-decode-playback.txt`). 번들 단독 실행 산출 7.5s MP4도 동일 4종 PASS (`bundle-run/verification.json` finalMp4ExportAndExternalPlayer) |
+| 4 | 저장 원자성(중단 시 손상 없음) | **PASS** | 번들 binary headless-server로 동일 store에 편집+`POST /api/project/save` 후 0~50ms 지연으로 **SIGKILL 16회**. 매 회 store JSON 전건 파싱, `op_log.jsonl` 전 라인 유효, CURRENT→snapshot 유효(clips 5), 재오픈 성공·rev 단조 증가(4→19, state_hash 유지). 잔여물은 `CURRENT.tmp`/격리 orphan/빈 gen 디렉터리뿐, 손상 0 (`atomicity-interrupt.json`). W68 저장 원자성도 `.tmp` 0·snapshot 28클립·전건 파싱 |
+| 5 | 저장 후 재실행·재개 편집 상태 | **PASS** | 번들 단독 실행에서 JSON 저장→프로세스 재시작 2회: rev/stateHash/playhead/tracks/clips/markers/sequence/assets 전부 동일, 프리뷰 RGB diff 0, 렌더 MP4 SHA 동일(`03793745…`), 마커 16/17·9:16·정렬 48f·detach·multi-mouse 효과 복원 (`bundle-run/verification.json` resume1Compare/resume2Compare). 웨딩 재개(W68 동일 번들): 26슬롯·자막 10·마감/납품·S03 v2·S04 fallback 유지, state_hash/rev 동일 |
+| 6 | 사장님 직접완주 | **PENDING** | 별도 상태(완료 처리 안 함) |
+| 7 | 사장님/Finder 직접 확인 | **PENDING** | 별도 상태(완료 처리 안 함) |
+
+## 3. 재현 명령
+
+```bash
+cd ~/montacut-publish
+MONTACUT_SOAK_BUNDLE_ONLY=1 MONTACUT_WALKTHROUGH_OUT=$PWD/evidence/delivery-d67/bundle-run \
+  node scripts/bundle-e2e-walkthrough.mjs
+# Finder open
+osascript -e 'tell application "Finder" to open POSIX file "'$PWD'/dist/mac/Montacut.app"'
+# 웨딩 MP4 디코딩·외부 재생
+ffmpeg -v error -i evidence/wedding-w68/run-1/output/wedding_w68_final.mp4 -f null -
+afplay -t 1 evidence/wedding-w68/run-1/output/wedding_w68_final.mp4
+```
+
+## 4. 검수
+
+- GPT 본검수(Luna·Sol, GLM/Z.AI 미사용, read-only): `gpt-review/luna-review.log`, `gpt-review/sol-review.log`, 브리프 `REVIEW-BRIEF.md`.
+- 실 Neon 최종·사장님 시각/직접 확인은 PENDING 분리.
+{
+  "generatedAt": "2026-12-26T00:34:10+09:00",
+  "author": "pixelwide",
+  "head": "51e607a67d2de54548b5694ad965ff1c7034deca",
+  "remoteMain": "51e607a67d2de54548b5694ad965ff1c7034deca",
+  "bundle": {
+    "app": "~/montacut-publish/dist/mac/Montacut.app",
+    "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+    "manifestBinarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+    "distIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "manifestIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "manifestGeneratedAt": "2026-12-25T14:47:08.011Z",
+    "match": true,
+    "runtimeCommits": "f8fe07a + 79f9b6f + eb17ddc (desktop/src/server.rs, engine/crates/montacut-media/src/subtitle_png.rs, desktop/src/u12_harness.rs)",
+    "headDelta": "eb17ddc..51e607a = docs/evidence only (REPORT.md, docs/modules/montacut-wedding-w3.md, evidence/wedding-w68/**)",
+    "w68BinarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+    "w68BinaryMatch": true,
+    "w68DistIndexMatch": true
+  },
+  "items": {
+    "packaged_bundle_run": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/bundle-run/verification.json",
+      "detail": {
+        "bundleOnly": true,
+        "checks": "18/18",
+        "allPass": true,
+        "totalDurationMs": 44010,
+        "buildGitCommit": "51e607a67d2de54548b5694ad965ff1c7034deca",
+        "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f"
+      }
+    },
+    "finder_open": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/finder-open.txt",
+      "detail": {
+        "method": "osascript Finder open (no args, LaunchServices cwd=/)",
+        "pid": 87496,
+        "lsappinfo": "Foreground",
+        "server": "127.0.0.1:53084",
+        "bootstrapHttp": 200,
+        "defaultProject": "proj_mv_fixture_30fps rev0 clips=10 assets=16"
+      }
+    },
+    "finder_drop_bridge": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/drop-bridge.json",
+      "detail": {
+        "assetCards": "5->6",
+        "bootstrapRev": "0->1",
+        "newAssetIds": [
+          "ast_drop_d67-drop-sample"
+        ],
+        "statusBanner": "외부 파일 1개를 미디어 풀에 등록"
+      }
+    },
+    "finder_drag_real_mouse": {
+      "status": "PENDING",
+      "evidence": "evidence/delivery-d67/finder-drop-attempt.txt",
+      "reason": "console locked (CGSSessionScreenIsLocked=Yes), frontmost stays loginwindow/Chrome; CGEvent clicks not delivered to Finder"
+    },
+    "mp4_decode_external_playback": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/mp4-decode-playback.txt",
+      "detail": {
+        "file": "evidence/wedding-w68/run-1/output/wedding_w68_final.mp4",
+        "sha256": "85409e05397c4b47a0fd2364ad0deeb2386a75da848d1d7e838b6a5b84781bc0",
+        "size": 6323562,
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.000000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "141.000000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "141.000000"
+        },
+        "decode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true,
+        "syncMaxAbsLagMs": 0,
+        "syncMaxLagFrames": 0,
+        "bundleOnlySmallMp4": {
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decode": true,
+          "afplay": true,
+          "ffplayAudio": true,
+          "ffplayVideoAudio": true
+        }
+      }
+    },
+    "save_atomicity_interrupt": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/atomicity-interrupt.json",
+      "detail": {
+        "iterations": 16,
+        "allConsistent": true,
+        "allNoRegression": true,
+        "finalReopen": {
+          "ok": true,
+          "rev": 19,
+          "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+          "clips": 5,
+          "assets": 5
+        },
+        "w68StoreAtomic": {
+          "storeFiles": [
+            "CURRENT",
+            "generations/gen-000001/snapshot.json",
+            "generations/gen-000002/snapshot.json",
+            "generations/gen-000003/snapshot.json",
+            "generations/gen-000004/snapshot.json",
+            "op_log.jsonl",
+            "wedding_state.json",
+            "workflow_state.json",
+            "writer.lock"
+          ],
+          "tmpLeft": 0,
+          "jsonChecks": {
+            "generations/gen-000001/snapshot.json": true,
+            "generations/gen-000002/snapshot.json": true,
+            "generations/gen-000003/snapshot.json": true,
+            "generations/gen-000004/snapshot.json": true,
+            "wedding_state.json": true,
+            "workflow_state.json": true
+          },
+          "snapshotClips": 28,
+          "ok": true
+        }
+      }
+    },
+    "save_restart_resume": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/bundle-run/verification.json",
+      "detail": {
+        "resume1": {
+          "revEqual": true,
+          "stateHashEqual": true,
+          "playheadEqual": true,
+          "tracksEqual": true,
+          "clipsEqual": true,
+          "markersEqual": true,
+          "sequenceEqual": true,
+          "assetsEqual": true,
+          "previewFrameRgb": {
+            "preSave": [
+              88,
+              23,
+              11
+            ],
+            "resumed": [
+              88,
+              23,
+              11
+            ],
+            "diff": 0
+          },
+          "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "restoredMarkers": 16,
+          "restoredManualMarker": true,
+          "restoredAspect": "9:16",
+          "restoredAlignStart": 48,
+          "restoredDetach": true,
+          "restoredMultiMouseEffects": [
+            "video:color"
+          ],
+          "renderShaEqual": true
+        },
+        "resume2": {
+          "revEqual": true,
+          "stateHashEqual": true,
+          "playheadEqual": true,
+          "tracksEqual": true,
+          "clipsEqual": true,
+          "markersEqual": true,
+          "sequenceEqual": true,
+          "assetsEqual": true,
+          "previewFrameRgb": {
+            "preSave": [
+              88,
+              23,
+              11
+            ],
+            "resumed": [
+              88,
+              23,
+              11
+            ],
+            "diff": 0
+          },
+          "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "restoredMarkers": 17,
+          "restoredManualMarkerAt42": true,
+          "restoredAspect": "9:16",
+          "restoredAlignStart": 48,
+          "restoredDetach": true,
+          "restoredMultiMouseEffects": [
+            "video:color"
+          ],
+          "renderShaEqual": true
+        },
+        "weddingResume": {
+          "before": {
+            "projectId": "wedding-synthetic-w2",
+            "subtitleCount": 10,
+            "approved": 26
+          },
+          "after": {
+            "projectId": "wedding-synthetic-w2",
+            "subtitleCount": 10,
+            "approved": 26,
+            "finalize": {
+              "by": "human",
+              "done": true
+            },
+            "deliver": true,
+            "s03Version": 2,
+            "s04State": "fallback"
+          },
+          "resumedWeddingOk": true,
+          "resumedWorkflowOk": true,
+          "projectEditResumeOk": true,
+          "subtitleResumeOk": true,
+          "persistedFiles": [
+            "project_snapshot.json",
+            "wedding_state.json",
+            "workflow_state.json"
+          ]
+        }
+      }
+    },
+    "boss_direct_completion": {
+      "status": "PENDING"
+    },
+    "boss_finder_direct_check": {
+      "status": "PENDING"
+    }
+  }
+}{
+  "generatedAt": "2026-12-25T15:23:27.058Z",
+  "scope": "astra59 p65 review real-app walkthrough: UI file import -> playback -> cut/edit -> detach -> sound align (<=1f) -> JSON save/resume x2 -> MP4 export -> external player",
+  "build": {
+    "gitCommit": "51e607a67d2de54548b5694ad965ff1c7034deca",
+    "repo": "/Users/gudossi/montacut-publish",
+    "binary": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+    "distDir": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/dist/web",
+    "distIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "bundleOnly": true,
+    "bundle": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app",
+    "bundleBinaryPath": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "bundleDistIndexPath": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/dist/web/index.html",
+    "remoteMain": "51e607a67d2de54548b5694ad965ff1c7034deca"
+  },
+  "steps": {
+    "initial": {
+      "rev": 0,
+      "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+      "can_undo": false,
+      "can_redo": false,
+      "playhead": 0,
+      "assets": 6,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": []
+    },
+    "importInput": {
+      "fileInputCount": 0,
+      "path": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/import-src/drop-single.mp4"
+    },
+    "import": {
+      "via": "ui-file-input",
+      "beforeAssets": 6,
+      "afterAssets": 7,
+      "addedAssetIds": [
+        "ast_drop_drop-single"
+      ],
+      "beforeRev": 0,
+      "afterRev": 1,
+      "domAssetCards": 7,
+      "newCard": {
+        "id": "ast_drop_drop-single",
+        "text": "0:06 ▶ drop-single.mp4 0%",
+        "thumbLoaded": true,
+        "naturalWidth": 320
+      }
+    },
+    "check_importAddsAssetAndRev": {
+      "via": "ui-file-input",
+      "beforeAssets": 6,
+      "afterAssets": 7,
+      "addedAssetIds": [
+        "ast_drop_drop-single"
+      ],
+      "beforeRev": 0,
+      "afterRev": 1,
+      "domAssetCards": 7,
+      "newCard": {
+        "id": "ast_drop_drop-single",
+        "text": "0:06 ▶ drop-single.mp4 0%",
+        "thumbLoaded": true,
+        "naturalWidth": 320
+      }
+    },
+    "playback": {
+      "running": true,
+      "backend": "coreaudio_hardware",
+      "using_hardware": true,
+      "pcm_rms": 0.211186,
+      "pcm_peak": 1.302506,
+      "output_rms": 0.187128
+    },
+    "check_playbackWorks": {
+      "running": true,
+      "backend": "coreaudio_hardware",
+      "using_hardware": true,
+      "pcm_rms": 0.211186,
+      "pcm_peak": 1.302506,
+      "output_rms": 0.187128
+    },
+    "cut": {
+      "leftClipId": "clp_red",
+      "rightClipId": "clp_spl_r_my354f0l",
+      "left": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 0,
+        "end": 30,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "right": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "rev": 2
+    },
+    "check_cutSplitsAtPlayhead": {
+      "leftClipId": "clp_red",
+      "rightClipId": "clp_spl_r_my354f0l",
+      "left": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 0,
+        "end": 30,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "right": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "rev": 2
+    },
+    "render_detach_before": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/detach_before/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/detach_before/sw_bitexact_a.wav",
+      "mp4_sha256": "f55e35057496557dda04e6284c7ea1013dd5f5462c1b480c64caf1a18cae8438",
+      "wav_sha256": "54adc27bbdb5202c0230a2e8beca26f4578e13f73be6c912b2faebc1d8025293",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          255,
+          23,
+          0
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      }
+    },
+    "detached": {
+      "rev": 4,
+      "stateHash": "sha256:d72009b3bff3094d13d006c75cce4e50f42fb7ad9cdf243dab26419699ce86a1",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_audio_clp_spl_r_my354f0l"
+      ]
+    },
+    "render_detach_after": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/detach_after/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/detach_after/sw_bitexact_a.wav",
+      "mp4_sha256": "f55e35057496557dda04e6284c7ea1013dd5f5462c1b480c64caf1a18cae8438",
+      "wav_sha256": "54adc27bbdb5202c0230a2e8beca26f4578e13f73be6c912b2faebc1d8025293",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          255,
+          23,
+          0
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      }
+    },
+    "detach": {
+      "menuItems": [
+        {
+          "testid": "timeline-toggle-enabled-menu-item",
+          "text": "선택 클립 비활성화/활성화 V",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-detach-audio-menu-item",
+          "text": "오디오 분리 Alt+A",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-reattach-audio-menu-item",
+          "text": "오디오 다시 연결 Alt+Shift+A",
+          "disabled": true
+        },
+        {
+          "testid": "timeline-sound-align-menu-item",
+          "text": "사운드 위치 정렬",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-replace-menu-item",
+          "text": "선택 클립 교체 (동일길이)",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-duplicate-menu-item",
+          "text": "선택 클립 복제 ⌘D",
+          "disabled": false
+        }
+      ],
+      "before": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "after": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "ratio440": 1,
+      "ratioRms": 1,
+      "detachedClipId": "clp_audio_clp_spl_r_my354f0l",
+      "detachedTrackId": "trk_audio_detach_1",
+      "duplicatePlaybackCount": 0
+    },
+    "check_detachCreatesLinkedAudioAndKeepsSinglePlayback": {
+      "menuItems": [
+        {
+          "testid": "timeline-toggle-enabled-menu-item",
+          "text": "선택 클립 비활성화/활성화 V",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-detach-audio-menu-item",
+          "text": "오디오 분리 Alt+A",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-reattach-audio-menu-item",
+          "text": "오디오 다시 연결 Alt+Shift+A",
+          "disabled": true
+        },
+        {
+          "testid": "timeline-sound-align-menu-item",
+          "text": "사운드 위치 정렬",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-replace-menu-item",
+          "text": "선택 클립 교체 (동일길이)",
+          "disabled": false
+        },
+        {
+          "testid": "timeline-duplicate-menu-item",
+          "text": "선택 클립 복제 ⌘D",
+          "disabled": false
+        }
+      ],
+      "before": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "after": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.08052529,
+        "peak": 0.1599884,
+        "amp440": 0.08818318,
+        "amp880": 0.08820083
+      },
+      "ratio440": 1,
+      "ratioRms": 1,
+      "detachedClipId": "clp_audio_clp_spl_r_my354f0l",
+      "detachedTrackId": "trk_audio_detach_1",
+      "duplicatePlaybackCount": 0
+    },
+    "undoDetach": {
+      "rev": 3,
+      "stateHash": "sha256:1449f6ea63bf3b303b5e08877fb59f6de01f9e8e3e6a5bc7139c030affe34514",
+      "can_undo": true,
+      "can_redo": true,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_audio_clp_spl_r_my354f0l"
+      ]
+    },
+    "redoDetach": {
+      "rev": 4,
+      "stateHash": "sha256:d72009b3bff3094d13d006c75cce4e50f42fb7ad9cdf243dab26419699ce86a1",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_audio_clp_spl_r_my354f0l"
+      ]
+    },
+    "check_detachUndoRedoAtomic": {
+      "undo": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "redo": {
+        "track_id": "trk_v1",
+        "asset_id": "ast_red",
+        "start": 30,
+        "end": 150,
+        "enabled": true,
+        "muted": true,
+        "linked": "clp_audio_clp_spl_r_my354f0l",
+        "gain_milli_db": 0,
+        "effects": []
+      }
+    },
+    "aligned": {
+      "rev": 5,
+      "stateHash": "sha256:558cdaf107d75d8fa83abc7b2796a6c7bbfbc7ea89f9a3cfdd7ad0eb97a9f2ac",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_align_probe"
+      ]
+    },
+    "soundAlign": {
+      "planAssignment": {
+        "clipId": "clp_align_probe",
+        "startSec": 2,
+        "endSec": 5,
+        "startFrame": 48,
+        "endFrame": 120,
+        "score": 0.946868,
+        "trackIndex": 0,
+        "isMainTrack": true
+      },
+      "unplaced": [],
+      "trackCount": null,
+      "probeBefore": {
+        "start": 60,
+        "end": 132
+      },
+      "probeAfter": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 48,
+        "end": 120,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "expectedStartFrame": 48,
+      "errorFrames": 0,
+      "status": "사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개",
+      "outputSync": {
+        "sampleRate": 8000,
+        "windows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "maxLagFrames": 0,
+        "outRms": 0.07707578
+      }
+    },
+    "check_soundAlignWithinOneFrame": {
+      "planAssignment": {
+        "clipId": "clp_align_probe",
+        "startSec": 2,
+        "endSec": 5,
+        "startFrame": 48,
+        "endFrame": 120,
+        "score": 0.946868,
+        "trackIndex": 0,
+        "isMainTrack": true
+      },
+      "unplaced": [],
+      "trackCount": null,
+      "probeBefore": {
+        "start": 60,
+        "end": 132
+      },
+      "probeAfter": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 48,
+        "end": 120,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "expectedStartFrame": 48,
+      "errorFrames": 0,
+      "status": "사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개",
+      "outputSync": {
+        "sampleRate": 8000,
+        "windows": [
+          {
+            "tSec": 2.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.2,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          },
+          {
+            "tSec": 3.9,
+            "lagSamples": 0,
+            "lagMs": 0,
+            "lagFrames": 0,
+            "corr": 1
+          }
+        ],
+        "maxLagFrames": 0,
+        "outRms": 0.07707578
+      }
+    },
+    "undoAlign": {
+      "rev": 4,
+      "stateHash": "sha256:d72009b3bff3094d13d006c75cce4e50f42fb7ad9cdf243dab26419699ce86a1",
+      "can_undo": true,
+      "can_redo": true,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 60,
+          "end": 132,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_align_probe"
+      ]
+    },
+    "redoAlign": {
+      "rev": 5,
+      "stateHash": "sha256:558cdaf107d75d8fa83abc7b2796a6c7bbfbc7ea89f9a3cfdd7ad0eb97a9f2ac",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 30,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": []
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": []
+        }
+      },
+      "markers": [],
+      "sequence": {
+        "width": 320,
+        "height": 180,
+        "aspect": "16:9",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_align_probe"
+      ]
+    },
+    "check_alignUndoRedo": {
+      "undo": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 60,
+        "end": 132,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      },
+      "redo": {
+        "track_id": "trk_a_align_probe",
+        "asset_id": "ast_align_probe",
+        "start": 48,
+        "end": 120,
+        "enabled": true,
+        "muted": false,
+        "linked": null,
+        "gain_milli_db": 0,
+        "effects": []
+      }
+    },
+    "render_align_only": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/align_only/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/align_only/sw_bitexact_a.wav",
+      "mp4_sha256": "45deb22f1babca285a9d04184b54744da17d3824d9789e694306b3b6a479629f",
+      "wav_sha256": "8d0e392bb5a2c84fb3544e731922dd44d451a528cb5f6e6fa09ffe1ff687bc3c",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          0,
+          0,
+          0
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.07707578,
+        "peak": 0.88267517,
+        "amp440": 0.0007114,
+        "amp880": 0.00040876
+      }
+    },
+    "check_soundAlignOutputSyncWithinOneFrame": {
+      "sampleRate": 8000,
+      "windows": [
+        {
+          "tSec": 2.2,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 1
+        },
+        {
+          "tSec": 3.2,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 1
+        },
+        {
+          "tSec": 3.9,
+          "lagSamples": 0,
+          "lagMs": 0,
+          "lagFrames": 0,
+          "corr": 1
+        }
+      ],
+      "maxLagFrames": 0,
+      "outRms": 0.07707578
+    },
+    "beatMarkers": {
+      "markerSummary": "16 beats · 강박 4 · 약박 12",
+      "legend": "◆ 강박 ◇ 약박",
+      "markerCount": 16,
+      "downbeatPins": 4,
+      "weakPins": 12,
+      "autoPins": 16,
+      "status": "비트 마커 16개 자동 배치 (교체 0개) · 120.19 BPM · 비트 16개 (강박 4 / 약박 12) · 신뢰도 100% · 51.1ms",
+      "editedBeatId": "beat_auto_000001",
+      "beforeDownbeat": true,
+      "editedBeat": {
+        "is_downbeat": false,
+        "source": "manual",
+        "human_verified": true,
+        "time": 1
+      },
+      "rev": 9
+    },
+    "beatEnergy": {
+      "planZero": {
+        "summary": "컷 2개 · 평균 2.50s (0.50~3.50s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 0%",
+        "status": "컷 계획 2개 · 평균 2.50s (0.50~3.50s) · 에너지 강도 0%"
+      },
+      "planStrong": {
+        "summary": "컷 3개 · 평균 1.88s (0.50~4.00s) 고에너지 짧은 컷 3 · 저에너지 긴 컷 0 · 강도 100%",
+        "status": "컷 계획 3개 · 평균 1.88s (0.50~4.00s) · 에너지 강도 100%"
+      },
+      "apiZero": {
+        "totalCuts": 2,
+        "avg": 2.5,
+        "min": 0.5,
+        "max": 3.5,
+        "reasons": [
+          "beat"
+        ]
+      },
+      "apiStrong": {
+        "totalCuts": 3,
+        "avg": 1.875,
+        "min": 0.5,
+        "max": 4,
+        "highCuts": 3,
+        "lowCuts": 0,
+        "cutFrames": [
+          96,
+          132,
+          168
+        ],
+        "reasons": [
+          "energy_high",
+          "energy_high",
+          "energy_high"
+        ]
+      }
+    },
+    "check_beatMarkersDisplayAndEdit": {
+      "beatAnalyzeUi": {
+        "summary": "120.19 BPM · 신뢰도 100% 비트 16개 · 강박 4 / 약박 12 처리 59.1ms (디코드 48.8ms + 분석 10.3ms)",
+        "status": "120.19 BPM · 비트 16개 (강박 4 / 약박 12) · 신뢰도 100% · 59.1ms",
+        "energyBars": 16,
+        "asset": "ast_beatclick"
+      },
+      "beatMarkersUi": {
+        "markerSummary": "16 beats · 강박 4 · 약박 12",
+        "legend": "◆ 강박 ◇ 약박",
+        "markerCount": 16,
+        "downbeatPins": 4,
+        "weakPins": 12,
+        "autoPins": 16,
+        "status": "비트 마커 16개 자동 배치 (교체 0개) · 120.19 BPM · 비트 16개 (강박 4 / 약박 12) · 신뢰도 100% · 51.1ms"
+      },
+      "edited": {
+        "is_downbeat": false,
+        "source": "manual",
+        "human_verified": true,
+        "time": 1
+      }
+    },
+    "check_energyPlanAdjustsCuts": {
+      "planZero": {
+        "summary": "컷 2개 · 평균 2.50s (0.50~3.50s) 고에너지 짧은 컷 0 · 저에너지 긴 컷 0 · 강도 0%",
+        "status": "컷 계획 2개 · 평균 2.50s (0.50~3.50s) · 에너지 강도 0%"
+      },
+      "planStrong": {
+        "summary": "컷 3개 · 평균 1.88s (0.50~4.00s) 고에너지 짧은 컷 3 · 저에너지 긴 컷 0 · 강도 100%",
+        "status": "컷 계획 3개 · 평균 1.88s (0.50~4.00s) · 에너지 강도 100%"
+      },
+      "apiZero": {
+        "totalCuts": 2,
+        "avg": 2.5,
+        "min": 0.5,
+        "max": 3.5,
+        "reasons": [
+          "beat"
+        ]
+      },
+      "apiStrong": {
+        "totalCuts": 3,
+        "avg": 1.875,
+        "min": 0.5,
+        "max": 4,
+        "highCuts": 3,
+        "lowCuts": 0,
+        "cutFrames": [
+          96,
+          132,
+          168
+        ],
+        "reasons": [
+          "energy_high",
+          "energy_high",
+          "energy_high"
+        ]
+      }
+    },
+    "multiMouse": {
+      "settings": {
+        "present": true,
+        "enabled": true,
+        "ai": true,
+        "batch": true,
+        "speed": "1",
+        "cursor_count": "4",
+        "stored": null
+      },
+      "overlay": {
+        "present": true,
+        "cursors": "4",
+        "actions": "4",
+        "category": "batch",
+        "cursor_nodes": 4,
+        "action_nodes": [
+          {
+            "kind": "effect",
+            "clip": "clp_red"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_spl_r_my354f0l"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_blue"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_master"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_guide"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_align_probe"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_audio_clp_spl_r_my354f0l"
+          }
+        ]
+      },
+      "cleared": true,
+      "revBefore": 10,
+      "revAfter": 11,
+      "effects": {
+        "clp_red": [
+          "video:color"
+        ],
+        "clp_spl_r_my354f0l": [
+          "video:color"
+        ],
+        "clp_blue": [
+          "video:color"
+        ],
+        "clp_master": [
+          "video:color"
+        ],
+        "clp_guide": [
+          "video:color"
+        ],
+        "clp_align_probe": [
+          "video:color"
+        ],
+        "clp_audio_clp_spl_r_my354f0l": [
+          "video:color"
+        ]
+      }
+    },
+    "check_multiMouseDisplayAndEdit": {
+      "settings": {
+        "present": true,
+        "enabled": true,
+        "ai": true,
+        "batch": true,
+        "speed": "1",
+        "cursor_count": "4",
+        "stored": null
+      },
+      "overlay": {
+        "present": true,
+        "cursors": "4",
+        "actions": "4",
+        "category": "batch",
+        "cursor_nodes": 4,
+        "action_nodes": [
+          {
+            "kind": "effect",
+            "clip": "clp_red"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_spl_r_my354f0l"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_blue"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_master"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_guide"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_align_probe"
+          },
+          {
+            "kind": "effect",
+            "clip": "clp_audio_clp_spl_r_my354f0l"
+          }
+        ]
+      },
+      "cleared": true,
+      "revBefore": 10,
+      "revAfter": 11,
+      "effects": {
+        "clp_red": [
+          "video:color"
+        ],
+        "clp_spl_r_my354f0l": [
+          "video:color"
+        ],
+        "clp_blue": [
+          "video:color"
+        ],
+        "clp_master": [
+          "video:color"
+        ],
+        "clp_guide": [
+          "video:color"
+        ],
+        "clp_align_probe": [
+          "video:color"
+        ],
+        "clp_audio_clp_spl_r_my354f0l": [
+          "video:color"
+        ]
+      }
+    },
+    "aspect": {
+      "popup": {
+        "items": [
+          {
+            "id": "16:9",
+            "checked": "true",
+            "text": "▭ 16:9 가로"
+          },
+          {
+            "id": "9:16",
+            "checked": "false",
+            "text": "▯ 9:16 쇼츠"
+          },
+          {
+            "id": "1:1",
+            "checked": "false",
+            "text": "□ 1:1 정사각"
+          },
+          {
+            "id": "4:5",
+            "checked": "false",
+            "text": "▯ 4:5 세로 피드"
+          },
+          {
+            "id": "21:9",
+            "checked": "false",
+            "text": "▬ 21:9 시네마틱"
+          },
+          {
+            "id": "2.39:1",
+            "checked": "false",
+            "text": "▬ 2.39:1 아나모픽"
+          }
+        ],
+        "subtitle": "미리보기 320×180",
+        "previewRatio": "320 / 180"
+      },
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "preview": {
+        "file": "15-aspect-preview-180x320.png",
+        "dims": {
+          "width": 180,
+          "height": 320
+        },
+        "rgb": [
+          115,
+          23,
+          6
+        ]
+      },
+      "ui": {
+        "activeSlot": "b",
+        "badge": "180×320 (9:16)",
+        "stageAspect": "9:16",
+        "stageWidth": "180",
+        "stageHeight": "320",
+        "imgNatural": {
+          "w": 180,
+          "h": 320,
+          "frameAspect": "9:16"
+        }
+      }
+    },
+    "check_aspectPopupDisplayAndEdit": {
+      "popup": {
+        "items": [
+          {
+            "id": "16:9",
+            "checked": "true",
+            "text": "▭ 16:9 가로"
+          },
+          {
+            "id": "9:16",
+            "checked": "false",
+            "text": "▯ 9:16 쇼츠"
+          },
+          {
+            "id": "1:1",
+            "checked": "false",
+            "text": "□ 1:1 정사각"
+          },
+          {
+            "id": "4:5",
+            "checked": "false",
+            "text": "▯ 4:5 세로 피드"
+          },
+          {
+            "id": "21:9",
+            "checked": "false",
+            "text": "▬ 21:9 시네마틱"
+          },
+          {
+            "id": "2.39:1",
+            "checked": "false",
+            "text": "▬ 2.39:1 아나모픽"
+          }
+        ],
+        "subtitle": "미리보기 320×180",
+        "previewRatio": "320 / 180"
+      },
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "preview": {
+        "file": "15-aspect-preview-180x320.png",
+        "dims": {
+          "width": 180,
+          "height": 320
+        },
+        "rgb": [
+          115,
+          23,
+          6
+        ]
+      },
+      "ui": {
+        "activeSlot": "b",
+        "badge": "180×320 (9:16)",
+        "stageAspect": "9:16",
+        "stageWidth": "180",
+        "stageHeight": "320",
+        "imgNatural": {
+          "w": 180,
+          "h": 320,
+          "frameAspect": "9:16"
+        }
+      }
+    },
+    "preSave1": {
+      "rev": 13,
+      "stateHash": "sha256:bab69ad4b1e3ddb73d071477cb8f62ff7778aca108bca67bbd98cd99d8ed3f6b",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_presave1": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/presave1/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/out/renders/presave1/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "saved1": {
+      "rev": 13,
+      "stateHash": "sha256:bab69ad4b1e3ddb73d071477cb8f62ff7778aca108bca67bbd98cd99d8ed3f6b",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "save1": {
+      "saveResp": {
+        "ok": true,
+        "generation": 3,
+        "snapshot_path": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/store/generations/gen-000003/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/store/generations/gen-000003/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 16,
+      "snapshotAspect": "9:16",
+      "savedRev": 13,
+      "savedStateHash": "sha256:bab69ad4b1e3ddb73d071477cb8f62ff7778aca108bca67bbd98cd99d8ed3f6b",
+      "savedPlayhead": 42
+    },
+    "check_savePersistsState": {
+      "saveResp": {
+        "ok": true,
+        "generation": 3,
+        "snapshot_path": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/store/generations/gen-000003/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/main/store/generations/gen-000003/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 16,
+      "snapshotAspect": "9:16",
+      "savedRev": 13,
+      "savedStateHash": "sha256:bab69ad4b1e3ddb73d071477cb8f62ff7778aca108bca67bbd98cd99d8ed3f6b",
+      "savedPlayhead": 42
+    },
+    "resumed1": {
+      "rev": 13,
+      "stateHash": "sha256:bab69ad4b1e3ddb73d071477cb8f62ff7778aca108bca67bbd98cd99d8ed3f6b",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_postresume1": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/out/renders/postresume1/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/out/renders/postresume1/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "resume1Compare": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 16,
+      "restoredManualMarker": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "check_jsonSaveResumeCycle1": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 16,
+      "restoredManualMarker": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "preSave2": {
+      "rev": 14,
+      "stateHash": "sha256:d9cc63fef6decf79af5ba7ef3d19a696c07c3f1c99e8f13d1a365747f0964756",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "bm_man_my354w9o",
+          "frame": 42,
+          "kind": "choreo_cue",
+          "is_downbeat": null,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_presave2": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/out/renders/presave2/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/out/renders/presave2/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "saved2": {
+      "rev": 14,
+      "stateHash": "sha256:d9cc63fef6decf79af5ba7ef3d19a696c07c3f1c99e8f13d1a365747f0964756",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "bm_man_my354w9o",
+          "frame": 42,
+          "kind": "choreo_cue",
+          "is_downbeat": null,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "save2": {
+      "saveResp": {
+        "ok": true,
+        "generation": 5,
+        "snapshot_path": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/store/generations/gen-000005/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/store/generations/gen-000005/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 17,
+      "snapshotAspect": "9:16",
+      "manualMarkerAdded": true,
+      "manualMarkerAt42": true
+    },
+    "check_jsonSaveCycle2Snapshot": {
+      "saveResp": {
+        "ok": true,
+        "generation": 5,
+        "snapshot_path": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/store/generations/gen-000005/snapshot.json",
+        "dirty": false
+      },
+      "snapshotPath": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume1/store/generations/gen-000005/snapshot.json",
+      "snapshotJsonHasProject": true,
+      "snapshotMarkerCount": 17,
+      "snapshotAspect": "9:16",
+      "manualMarkerAdded": true,
+      "manualMarkerAt42": true
+    },
+    "resumed2": {
+      "rev": 14,
+      "stateHash": "sha256:d9cc63fef6decf79af5ba7ef3d19a696c07c3f1c99e8f13d1a365747f0964756",
+      "can_undo": true,
+      "can_redo": false,
+      "playhead": 42,
+      "assets": 7,
+      "tracks": {
+        "trk_v1": {
+          "kind": "video_primary",
+          "order": 0,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_v2": {
+          "kind": "video_overlay",
+          "order": 1,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_master": {
+          "kind": "audio_master",
+          "order": 2,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_vocal_guide": {
+          "kind": "audio_vocal_guide",
+          "order": 3,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_a_align_probe": {
+          "kind": "audio_bgm",
+          "order": 4,
+          "muted": true,
+          "solo": false,
+          "export_enabled": true
+        },
+        "trk_audio_detach_1": {
+          "kind": "audio_bgm",
+          "order": 5,
+          "muted": false,
+          "solo": false,
+          "export_enabled": true
+        }
+      },
+      "clips": {
+        "clp_red": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 0,
+          "end": 30,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_spl_r_my354f0l": {
+          "track_id": "trk_v1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": true,
+          "linked": "clp_audio_clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_blue": {
+          "track_id": "trk_v2",
+          "asset_id": "ast_blue",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_master": {
+          "track_id": "trk_a_master",
+          "asset_id": "ast_master",
+          "start": 0,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_guide": {
+          "track_id": "trk_a_vocal_guide",
+          "asset_id": "ast_guide",
+          "start": 0,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_align_probe": {
+          "track_id": "trk_a_align_probe",
+          "asset_id": "ast_align_probe",
+          "start": 48,
+          "end": 120,
+          "enabled": true,
+          "muted": false,
+          "linked": null,
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        },
+        "clp_audio_clp_spl_r_my354f0l": {
+          "track_id": "trk_audio_detach_1",
+          "asset_id": "ast_red",
+          "start": 30,
+          "end": 150,
+          "enabled": true,
+          "muted": false,
+          "linked": "clp_spl_r_my354f0l",
+          "gain_milli_db": 0,
+          "effects": [
+            "video:color"
+          ]
+        }
+      },
+      "markers": [
+        {
+          "id": "beat_auto_000001",
+          "frame": 1,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000012",
+          "frame": 12,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000024",
+          "frame": 24,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000036",
+          "frame": 36,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "bm_man_my354w9o",
+          "frame": 42,
+          "kind": "choreo_cue",
+          "is_downbeat": null,
+          "source": "manual",
+          "human_verified": true
+        },
+        {
+          "id": "beat_auto_000048",
+          "frame": 48,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000060",
+          "frame": 60,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000072",
+          "frame": 72,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000084",
+          "frame": 84,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000096",
+          "frame": 96,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000108",
+          "frame": 108,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000120",
+          "frame": 120,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000132",
+          "frame": 132,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000144",
+          "frame": 144,
+          "kind": "downbeat_grid",
+          "is_downbeat": true,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000156",
+          "frame": 156,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000168",
+          "frame": 168,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        },
+        {
+          "id": "beat_auto_000180",
+          "frame": 180,
+          "kind": "downbeat_grid",
+          "is_downbeat": false,
+          "source": "auto",
+          "human_verified": false
+        }
+      ],
+      "sequence": {
+        "width": 180,
+        "height": 320,
+        "aspect": "9:16",
+        "fps": {
+          "num": 24,
+          "den": 1
+        }
+      },
+      "selected_clip_ids": [
+        "clp_blue"
+      ]
+    },
+    "render_postresume2": {
+      "ok": true,
+      "nb_frames": null,
+      "wav_sample_count": null,
+      "mp4": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume2/out/renders/postresume2/sw_bitexact_a.mp4",
+      "wav": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume2/out/renders/postresume2/sw_bitexact_a.wav",
+      "mp4_sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "wav_sha256": "315464be7715910b9374a587e4bec8fadf8f9b1a6d8c641b47f5ad4280db183b",
+      "video": {
+        "bytes": 172800,
+        "avg_rgb": [
+          88,
+          23,
+          11
+        ]
+      },
+      "audio": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 360000,
+        "rms": 0.16122175,
+        "peak": 0.99996948,
+        "amp440": 0.0868359,
+        "amp880": 0.08864561
+      }
+    },
+    "resume2Compare": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 17,
+      "restoredManualMarkerAt42": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "check_jsonSaveResumeCycle2": {
+      "revEqual": true,
+      "stateHashEqual": true,
+      "playheadEqual": true,
+      "tracksEqual": true,
+      "clipsEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "previewFrameRgb": {
+        "preSave": [
+          88,
+          23,
+          11
+        ],
+        "resumed": [
+          88,
+          23,
+          11
+        ],
+        "diff": 0
+      },
+      "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "restoredMarkers": 17,
+      "restoredManualMarkerAt42": true,
+      "restoredAspect": "9:16",
+      "restoredAlignStart": 48,
+      "restoredDetach": true,
+      "restoredMultiMouseEffects": [
+        "video:color"
+      ],
+      "renderShaEqual": true
+    },
+    "finalExport": {
+      "path": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+      "exists": true,
+      "exportWallMs": 1536,
+      "exportUi": {
+        "state": "success",
+        "outputPath": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+        "checkRows": [
+          "cut_boundary:pass",
+          "subtitle:pass",
+          "guide_leak:pass",
+          "audio_pcm:unknown",
+          "listening:human"
+        ],
+        "resultText": "출력 완료 LOCAL RENDER VERIFIED mode=sw-bitexact elapsed=1505ms 출력 파일 /Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume2/out/renders/final/sw_bitexact_a.mp4 MP4 · 180×320 · 24fps · 8Mbps · sw_bitexact_a.mp4 재생 폴더 열기 경로 복사 설정 변경 프레임 180 오디오 샘플 360000 PCM 최대차 - A/B 일치 true 리플레이 일치 true 컷 경계 true (max=0f, cuts=2) 출력 자동 검사 요약 PASS 컷 경계 (프리뷰↔출력) 경계 2개 · 최대 오프셋 0f PASS 자막 프로젝트 자막 없음 PASS 가이드 누출 Pre-Render Gate 통과 후 출력 (가이드 트랙 제외) · 금지 톤 검사는 쇼츠 출력에서만 실행 미실행 오디오 PCM (마스터 대조) 마스터 PC"
+      },
+      "defaults": {
+        "summary": "MP4 · 180×320 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "9:16",
+        "base": "320",
+        "fps": "24",
+        "aspectOptions": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:5",
+          "21:9",
+          "2.39:1"
+        ]
+      },
+      "size": 163859,
+      "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+      "ffprobe": {
+        "streams": [
+          {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+            "profile": "High",
+            "codec_type": "video",
+            "codec_tag_string": "avc1",
+            "codec_tag": "0x31637661",
+            "width": 180,
+            "height": 320,
+            "coded_width": 180,
+            "coded_height": 320,
+            "has_b_frames": 2,
+            "sample_aspect_ratio": "1:1",
+            "display_aspect_ratio": "9:16",
+            "pix_fmt": "yuv420p",
+            "level": 41,
+            "color_range": "tv",
+            "color_space": "bt709",
+            "color_transfer": "bt709",
+            "color_primaries": "bt709",
+            "chroma_location": "left",
+            "field_order": "progressive",
+            "refs": 1,
+            "is_avc": "true",
+            "nal_length_size": "4",
+            "id": "0x1",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 92160,
+            "duration": "7.500000",
+            "bit_rate": "3956",
+            "bits_per_raw_sample": "8",
+            "nb_frames": "180",
+            "extradata_size": 48,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "VideoHandler",
+              "vendor_id": "[0][0][0][0]",
+              "encoder": "Lavc libx264"
+            }
+          },
+          {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_long_name": "AAC (Advanced Audio Coding)",
+            "profile": "LC",
+            "codec_type": "audio",
+            "codec_tag_string": "mp4a",
+            "codec_tag": "0x6134706d",
+            "sample_fmt": "fltp",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "bits_per_sample": 0,
+            "initial_padding": 0,
+            "id": "0x2",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 360000,
+            "duration": "7.500000",
+            "bit_rate": "163275",
+            "nb_frames": "353",
+            "extradata_size": 5,
+            "disposition": {
+              "default": 1,
+              "dub": 0,
+              "original": 0,
+              "comment": 0,
+              "lyrics": 0,
+              "karaoke": 0,
+              "forced": 0,
+              "hearing_impaired": 0,
+              "visual_impaired": 0,
+              "clean_effects": 0,
+              "attached_pic": 0,
+              "timed_thumbnails": 0,
+              "non_diegetic": 0,
+              "captions": 0,
+              "descriptions": 0,
+              "metadata": 0,
+              "dependent": 0,
+              "still_image": 0,
+              "multilayer": 0
+            },
+            "tags": {
+              "language": "und",
+              "handler_name": "SoundHandler",
+              "vendor_id": "[0][0][0][0]"
+            }
+          }
+        ],
+        "format": {
+          "filename": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/run/resume2/out/renders/final/sw_bitexact_a.mp4",
+          "nb_streams": 2,
+          "nb_programs": 0,
+          "nb_stream_groups": 0,
+          "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+          "format_long_name": "QuickTime / MOV",
+          "start_time": "0.000000",
+          "duration": "7.500000",
+          "size": "163859",
+          "bit_rate": "174782",
+          "probe_score": 100,
+          "tags": {
+            "major_brand": "isom",
+            "minor_version": "512",
+            "compatible_brands": "isomiso2avc1mp41"
+          }
+        }
+      },
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 180,
+        "height": 320,
+        "fps": "24/1",
+        "nb_frames": "180",
+        "duration": "7.500000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "7.500000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "7.500000"
+      },
+      "decode": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "afplay": {
+        "ok": true,
+        "status": 0,
+        "out": ""
+      },
+      "ffplayAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "ffplayVideoAudio": {
+        "ok": true,
+        "status": 0,
+        "out": "\n"
+      },
+      "frames": [
+        {
+          "t": 0.5,
+          "ok": true,
+          "file": "final-frame-0_5s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 2,
+          "ok": true,
+          "file": "final-frame-2s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 4,
+          "ok": true,
+          "file": "final-frame-4s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        }
+      ],
+      "audioPcm": {
+        "samples": 50000,
+        "rms": 0.175142,
+        "peak": 0.858856,
+        "amp440": 0.086754,
+        "amp880": 0.088501
+      },
+      "evidenceCopy": "/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/output/astra56_final.mp4",
+      "evidenceCopySha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e"
+    },
+    "exportPlay": {
+      "clicked": true,
+      "feedback": "출력 파일을 재생했습니다."
+    },
+    "check_finalMp4ExportAndExternalPlayer": {
+      "summary": {
+        "format": "mov,mp4,m4a,3gp,3g2,mj2",
+        "width": 180,
+        "height": 320,
+        "fps": "24/1",
+        "nb_frames": "180",
+        "duration": "7.500000",
+        "video_codec": "h264",
+        "video_start": "0.000000",
+        "video_duration": "7.500000",
+        "audio_codec": "aac",
+        "audio_rate": "48000",
+        "audio_channels": 2,
+        "audio_start": "0.000000",
+        "audio_duration": "7.500000"
+      },
+      "defaults": {
+        "summary": "MP4 · 180×320 · 24fps · 16Mbps 예상 약 120.0MB/분",
+        "aspect": "9:16",
+        "base": "320",
+        "fps": "24",
+        "aspectOptions": [
+          "16:9",
+          "9:16",
+          "1:1",
+          "4:5",
+          "21:9",
+          "2.39:1"
+        ]
+      },
+      "frames": [
+        {
+          "t": 0.5,
+          "ok": true,
+          "file": "final-frame-0_5s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 2,
+          "ok": true,
+          "file": "final-frame-2s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        },
+        {
+          "t": 4,
+          "ok": true,
+          "file": "final-frame-4s.png",
+          "avgRgb": [
+            115,
+            23,
+            7
+          ]
+        }
+      ],
+      "audioPcm": {
+        "samples": 50000,
+        "rms": 0.175142,
+        "peak": 0.858856,
+        "amp440": 0.086754,
+        "amp880": 0.088501
+      },
+      "decode": true,
+      "afplay": true,
+      "ffplayAudio": true,
+      "ffplayVideoAudio": true
+    },
+    "jsonProjectOpen": {
+      "clipsEqual": true,
+      "tracksEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+    },
+    "check_jsonProjectFileOpenRestores": {
+      "clipsEqual": true,
+      "tracksEqual": true,
+      "markersEqual": true,
+      "sequenceEqual": true,
+      "assetsEqual": true,
+      "resultTitle": "프로젝트 JSON을 열었습니다 항목이전이후프로젝트Astra51 Integration RegressionAstra51 Integration Regression개정(rev)1414클립 수77잠금 수00 편집 계속하기"
+    },
+    "resume2Log": "[montacut_desktop] Serving editor at http://127.0.0.1:53014/\nMONTACUT_HEADLESS_SERVER_READY http://127.0.0.1:53014/\n"
+  },
+  "checks": {
+    "importAddsAssetAndRev": true,
+    "playbackWorks": true,
+    "cutSplitsAtPlayhead": true,
+    "detachCreatesLinkedAudioAndKeepsSinglePlayback": true,
+    "detachUndoRedoAtomic": true,
+    "soundAlignWithinOneFrame": true,
+    "alignUndoRedo": true,
+    "soundAlignOutputSyncWithinOneFrame": true,
+    "beatMarkersDisplayAndEdit": true,
+    "energyPlanAdjustsCuts": true,
+    "multiMouseDisplayAndEdit": true,
+    "aspectPopupDisplayAndEdit": true,
+    "savePersistsState": true,
+    "jsonSaveResumeCycle1": true,
+    "jsonSaveCycle2Snapshot": true,
+    "jsonSaveResumeCycle2": true,
+    "finalMp4ExportAndExternalPlayer": true,
+    "jsonProjectFileOpenRestores": true
+  },
+  "stepTimings": [
+    {
+      "step": "importAddsAssetAndRev",
+      "ok": true,
+      "durationMs": 4263,
+      "atMs": 4263
+    },
+    {
+      "step": "playbackWorks",
+      "ok": true,
+      "durationMs": 600,
+      "atMs": 4863
+    },
+    {
+      "step": "cutSplitsAtPlayhead",
+      "ok": true,
+      "durationMs": 780,
+      "atMs": 5643
+    },
+    {
+      "step": "detachCreatesLinkedAudioAndKeepsSinglePlayback",
+      "ok": true,
+      "durationMs": 2651,
+      "atMs": 8294
+    },
+    {
+      "step": "detachUndoRedoAtomic",
+      "ok": true,
+      "durationMs": 940,
+      "atMs": 9234
+    },
+    {
+      "step": "soundAlignWithinOneFrame",
+      "ok": true,
+      "durationMs": 2158,
+      "atMs": 11392
+    },
+    {
+      "step": "alignUndoRedo",
+      "ok": true,
+      "durationMs": 935,
+      "atMs": 12327
+    },
+    {
+      "step": "soundAlignOutputSyncWithinOneFrame",
+      "ok": true,
+      "durationMs": 929,
+      "atMs": 13256
+    },
+    {
+      "step": "beatMarkersDisplayAndEdit",
+      "ok": true,
+      "durationMs": 3918,
+      "atMs": 17174
+    },
+    {
+      "step": "energyPlanAdjustsCuts",
+      "ok": true,
+      "durationMs": 0,
+      "atMs": 17174
+    },
+    {
+      "step": "multiMouseDisplayAndEdit",
+      "ok": true,
+      "durationMs": 2585,
+      "atMs": 19759
+    },
+    {
+      "step": "aspectPopupDisplayAndEdit",
+      "ok": true,
+      "durationMs": 1067,
+      "atMs": 20826
+    },
+    {
+      "step": "savePersistsState",
+      "ok": true,
+      "durationMs": 1841,
+      "atMs": 22667
+    },
+    {
+      "step": "jsonSaveResumeCycle1",
+      "ok": true,
+      "durationMs": 4593,
+      "atMs": 27260
+    },
+    {
+      "step": "jsonSaveCycle2Snapshot",
+      "ok": true,
+      "durationMs": 1599,
+      "atMs": 28859
+    },
+    {
+      "step": "jsonSaveResumeCycle2",
+      "ok": true,
+      "durationMs": 4893,
+      "atMs": 33752
+    },
+    {
+      "step": "finalMp4ExportAndExternalPlayer",
+      "ok": true,
+      "durationMs": 8354,
+      "atMs": 42106
+    },
+    {
+      "step": "jsonProjectFileOpenRestores",
+      "ok": true,
+      "durationMs": 1403,
+      "atMs": 43509
+    }
+  ],
+  "summary": {
+    "passed": 18,
+    "total": 18,
+    "allPass": true
+  },
+  "totalDurationMs": 44010
+}# Finder open evidence 2026-12-26T00:24:44+09:00
+app=/Users/gudossi/montacut-publish/dist/mac/Montacut.app
+binary_sha256=69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f
+index_sha256=fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37
+before_count=0
+--- osascript Finder open (no args, cwd from LaunchServices)
+osascript_exit=0
+after_count=1
+pid=87496
+87496 00:06 /Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop
+--- lsappinfo
+119) "Montacut" ASN:0x0-0x4b39c351: 
+    bundleID="net.pixelwide.montacut"
+    bundle path="/Users/gudossi/montacut-publish/dist/mac/Montacut.app"
+    executable path="/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop"
+    pid = 87496 type="Foreground" flavor=3 Version="1" fileType="APPL" creator="????" Arch=ARM64 
+    coalition: 459363  { 87496 87497 87498 87499 87500 }
+    launch time =  5 seconds ago, 2026/12/26 00:24:44 ( 5.21325 seconds ago )
+    checkin time = 5 seconds ago, 2026/12/26 00:24:45 ( 5.12854 seconds ago )
+    launch to checkin time: 0.084713 seconds
+120) "Montacut Networking" ASN:0x0-0x4b39d352: 
+    bundleID="com.apple.WebKit.Networking"
+    bundle path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc"
+    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking"
+    pid = 87498 !cgsConnection !signalled type="UIElement" flavor=[ NULL ]  Version="21624.2.5.11.4" fileType="XPC!" creator="????" Arch=ARM64 sandboxed 
+    childASNs: ASN:0x0-0x4b39f354: 
+    checkin time = 5 seconds ago, 2026/12/26 00:24:45 ( 4.8436 seconds ago )
+121) "Montacut Graphics and Media" ASN:0x0-0x4b39e353: 
+    bundleID="com.apple.WebKit.GPU"
+    bundle path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc"
+    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU"
+--- listening port
+COMMAND     PID    USER   FD   TYPE            DEVICE SIZE/OFF NODE NAME
+montacut_ 87496 gudossi   10u  IPv4 0x62fefb182d80acc      0t0  TCP 127.0.0.1:53084 (LISTEN)
+# Finder drop attempt 2026-12-26T00:33:00+09:00
+console_lock=<true/>
+frontmost=Google Chrome
+finder_window_bounds=1560, 120, 2500, 760
+finder_items=d67-drop-sample.mp4
+montacut_pid=87496
+cgwindow=onscreen pid=87496 owner=Montacut name= X=40 Y=30 W=1480 H=952 layer=0 alpha=1
+--- CGEvent click+drag attempt (Finder icon -> Montacut window)
+click 1600 200 selection=[]
+click 1625 225 selection=[]
+click 1650 250 selection=[]
+result=clicks not delivered while console locked (frontmost remains loginwindow/Chrome); real mouse drag unavailable in this headless locked session
+--- native drop bridge in packaged bundle runtime (same CustomEvent emitted by Finder drop handler): evidence/delivery-d67/drop-bridge.json pass=true
+{
+  "generatedAt": "2026-12-25T15:32:49.858Z",
+  "binary": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+  "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+  "scope": "packaged bundle binary serving bundled dist/web; native external-drop bridge event (same CustomEvent emitted by Finder drag-drop handler)",
+  "dropFile": "/tmp/d67-drop/run/media/d67-drop-sample.mp4",
+  "dropPoint": {
+    "x": 140,
+    "y": 250
+  },
+  "assetCardsBefore": 5,
+  "assetCardsAfter": 6,
+  "statusBanner": "외부 파일 1개를 미디어 풀에 등록",
+  "newDropAssetIds": [
+    "ast_drop_d67-drop-sample"
+  ],
+  "bootstrapAssets": 6,
+  "bootstrapRev": 1,
+  "pass": true
+}{
+  "generatedAt": "2026-12-25T15:30:28.458Z",
+  "binary": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+  "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+  "method": "bundle headless-server on one store; per-iteration edit + POST /api/project/save + SIGKILL at sampled delay; inspect store JSON/op_log/snapshot then reopen with fresh bundle process",
+  "iterations": 16,
+  "allConsistent": true,
+  "allNoRegression": true,
+  "finalReopen": {
+    "ok": true,
+    "rev": 19,
+    "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+    "clips": 5,
+    "assets": 5
+  },
+  "results": [
+    {
+      "i": 0,
+      "delayMs": 0,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 4,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 4,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 4,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 1,
+      "delayMs": 1,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 5,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 4,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 5,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 2,
+      "delayMs": 2,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 6,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 5,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 6,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 3,
+      "delayMs": 3,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 7,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 6,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 7,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 4,
+      "delayMs": 5,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 8,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 7,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 8,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 5,
+      "delayMs": 8,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 9,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 8,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 9,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 6,
+      "delayMs": 12,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 10,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 9,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 10,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 7,
+      "delayMs": 18,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 11,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 10,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 11,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 8,
+      "delayMs": 25,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 10,
+        "jsonCount": 7,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 12,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 11,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 12,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 9,
+      "delayMs": 35,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 12,
+        "jsonCount": 8,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "CURRENT.tmp"
+        ],
+        "opLines": 13,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 12,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 13,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 10,
+      "delayMs": 50,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 14,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 13,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 14,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 11,
+      "delayMs": 0,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 15,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 13,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 15,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 12,
+      "delayMs": 2,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 16,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 14,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 16,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 13,
+      "delayMs": 6,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 17,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 15,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 17,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 14,
+      "delayMs": 10,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 18,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 16,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 18,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 15,
+      "delayMs": 20,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 19,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 17,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 19,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    }
+  ]
+}== sha256 ==
+85409e05397c4b47a0fd2364ad0deeb2386a75da848d1d7e838b6a5b84781bc0  evidence/wedding-w68/run-1/output/wedding_w68_final.mp4
+== ffprobe ==
+{
+    "streams": [
+        {
+            "index": 0,
+            "codec_name": "h264",
+            "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+            "profile": "High",
+            "codec_type": "video",
+            "codec_tag_string": "avc1",
+            "codec_tag": "0x31637661",
+            "width": 1920,
+            "height": 1080,
+            "coded_width": 1920,
+            "coded_height": 1080,
+            "has_b_frames": 2,
+            "sample_aspect_ratio": "1:1",
+            "display_aspect_ratio": "16:9",
+            "pix_fmt": "yuv420p",
+            "level": 41,
+            "color_range": "tv",
+            "color_space": "bt709",
+            "color_transfer": "bt709",
+            "color_primaries": "bt709",
+            "chroma_location": "left",
+            "field_order": "progressive",
+            "refs": 1,
+            "is_avc": "true",
+            "nal_length_size": "4",
+            "id": "0x1",
+            "r_frame_rate": "24/1",
+            "avg_frame_rate": "24/1",
+            "time_base": "1/12288",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 1732608,
+            "duration": "141.000000",
+            "bit_rate": "160586",
+            "bits_per_raw_sample": "8",
+            "nb_frames": "3384",
+            "extradata_size": 50,
+            "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+            },
+            "tags": {
+                "language": "und",
+                "handler_name": "VideoHandler",
+                "vendor_id": "[0][0][0][0]",
+                "encoder": "Lavc libx264"
+            }
+        },
+        {
+            "index": 1,
+            "codec_name": "aac",
+            "codec_long_name": "AAC (Advanced Audio Coding)",
+            "profile": "LC",
+            "codec_type": "audio",
+            "codec_tag_string": "mp4a",
+            "codec_tag": "0x6134706d",
+            "sample_fmt": "fltp",
+            "sample_rate": "48000",
+            "channels": 2,
+            "channel_layout": "stereo",
+            "bits_per_sample": 0,
+            "initial_padding": 0,
+            "id": "0x2",
+            "r_frame_rate": "0/0",
+            "avg_frame_rate": "0/0",
+            "time_base": "1/48000",
+            "start_pts": 0,
+            "start_time": "0.000000",
+            "duration_ts": 6768000,
+            "duration": "141.000000",
+            "bit_rate": "192541",
+            "nb_frames": "6611",
+            "extradata_size": 5,
+            "disposition": {
+                "default": 1,
+                "dub": 0,
+                "original": 0,
+                "comment": 0,
+                "lyrics": 0,
+                "karaoke": 0,
+                "forced": 0,
+                "hearing_impaired": 0,
+                "visual_impaired": 0,
+                "clean_effects": 0,
+                "attached_pic": 0,
+                "timed_thumbnails": 0,
+                "non_diegetic": 0,
+                "captions": 0,
+                "descriptions": 0,
+                "metadata": 0,
+                "dependent": 0,
+                "still_image": 0,
+                "multilayer": 0
+            },
+            "tags": {
+                "language": "und",
+                "handler_name": "SoundHandler",
+                "vendor_id": "[0][0][0][0]"
+            }
+        }
+    ],
+    "format": {
+        "filename": "evidence/wedding-w68/run-1/output/wedding_w68_final.mp4",
+        "nb_streams": 2,
+        "nb_programs": 0,
+        "nb_stream_groups": 0,
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "format_long_name": "QuickTime / MOV",
+        "start_time": "0.000000",
+        "duration": "141.000000",
+        "size": "6323562",
+        "bit_rate": "358783",
+        "probe_score": 100,
+        "tags": {
+            "major_brand": "isom",
+            "minor_version": "512",
+            "compatible_brands": "isomiso2avc1mp41"
+        }
+    }
+}
+== decode ==
+DECODE_OK
+== afplay ==
+AFPLAY_OK
+== ffplay audio ==
+FFPLAY_AUDIO_OK
+== ffplay video ==
+FFPLAY_VIDEO_OK
+{
+  "generatedAt": "2026-12-25T14:47:08.011Z",
+  "app": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app",
+  "bundleId": "net.pixelwide.montacut",
+  "binary": {
+    "source": "/Users/gudossi/montacut-publish/desktop/target/release/montacut_desktop",
+    "bundled": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "bytes": 22215680,
+    "sha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f"
+  },
+  "infoPlistSha256": "a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b",
+  "icon": {
+    "path": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/Montacut.icns",
+    "bytes": 896963,
+    "sha256": "098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a"
+  },
+  "web": {
+    "dir": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/dist/web",
+    "hasIndexHtml": true,
+    "indexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "files": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-Bj8WN6qn.js",
+        "bytes": 1040,
+        "sha256": "c4256c737e4bc28cef4e29c49d63a5494d36424bd56253ed1694804ba6ff48dd"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web-Dbq-blhR.js",
+        "bytes": 733312,
+        "sha256": "ec94d70524483e2d0cbd7c72d38699cecded9de5ea8fde2b27ffe0867487f453"
+      },
+      {
+        "path": "assets/web-u7f0H0Tn.css",
+        "bytes": 162051,
+        "sha256": "cf0fd106a01d5ee2a2cf8ce7db989f8efbf458ed2a4b673d97852701b1cbee1d"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37"
+      }
+    ]
+  }
+}
+hook: PostToolUse
+hook: PostToolUse Completed
+codex
+## D67 인수 본검수
+
+| # | 판정 | 검수 결과 |
+|---|---|---|
+| 1 | **PASS** | manifest와 실측 SHA가 일치합니다: 바이너리 `69c9f79c…ce5f`, 번들 `index.html` `fc1c529b…b37`. HEAD는 `51e607a…deca`이고 증거상 W68 검증 번들과도 같은 바이너리·웹 인덱스입니다. 번들 단독 실행 18/18 PASS, `bundleOnly=true`; 저장소 밖 cwd 및 `--dist-dir` 미사용 조건도 기록에 부합합니다. |
+| 2 | **조건부** | Finder 무인자 열기와 번들 런타임의 드롭 이벤트 경로는 각각 PASS입니다. 실제 마우스 드래그는 콘솔 잠금으로 이벤트 전달을 확인하지 못해 **PENDING**이며, 이 세 경로를 구분한 보고가 타당합니다. |
+| 3 | **PASS** | MP4 규격, 전체 디코딩, `afplay`·`ffplay` 재생 증거가 있고 보고된 싱크 최대 오차는 0.0ms입니다. 기술 출력 검수로는 충분합니다. |
+| 4 | **PASS** | SIGKILL 16회 모두 JSON·op log·snapshot 유효, 재오픈 성공 및 rev 4→19 단조 증가, 손상 0으로 기록돼 있습니다. 남은 `.tmp`/orphan은 격리·재오픈 성공이 확인돼 이번 증거 기준 결함으로 보지 않습니다. |
+| 5 | **PASS** | 재시작 2회에서 편집 상태 필드 일치, 프리뷰 RGB diff 0, 렌더 SHA 일치가 확인됩니다. 합성 웨딩 프로젝트의 재개 상태 유지도 증거에 기록돼 있습니다. |
+| 6 | **조건부** | 확인된 미해결 중요/치명 결함은 **0건**입니다. 다만 실제 Finder 마우스 드래그와 사장님 직접완주·직접 확인은 PENDING이므로, 이 항목까지 포함한 최종 인수 게이트는 아직 통과로 확정할 수 없습니다. |
+
+**게이트:** 배포본 실행·저장·재개 검증은 통과 가능합니다. 전체 인수는 Finder 실제 드래그 및 별도 직접 확인이 남아 **조건부**입니다.
+hook: Stop
+hook: Stop Completed
+tokens used
+17,144
+## D67 인수 본검수
+
+| # | 판정 | 검수 결과 |
+|---|---|---|
+| 1 | **PASS** | manifest와 실측 SHA가 일치합니다: 바이너리 `69c9f79c…ce5f`, 번들 `index.html` `fc1c529b…b37`. HEAD는 `51e607a…deca`이고 증거상 W68 검증 번들과도 같은 바이너리·웹 인덱스입니다. 번들 단독 실행 18/18 PASS, `bundleOnly=true`; 저장소 밖 cwd 및 `--dist-dir` 미사용 조건도 기록에 부합합니다. |
+| 2 | **조건부** | Finder 무인자 열기와 번들 런타임의 드롭 이벤트 경로는 각각 PASS입니다. 실제 마우스 드래그는 콘솔 잠금으로 이벤트 전달을 확인하지 못해 **PENDING**이며, 이 세 경로를 구분한 보고가 타당합니다. |
+| 3 | **PASS** | MP4 규격, 전체 디코딩, `afplay`·`ffplay` 재생 증거가 있고 보고된 싱크 최대 오차는 0.0ms입니다. 기술 출력 검수로는 충분합니다. |
+| 4 | **PASS** | SIGKILL 16회 모두 JSON·op log·snapshot 유효, 재오픈 성공 및 rev 4→19 단조 증가, 손상 0으로 기록돼 있습니다. 남은 `.tmp`/orphan은 격리·재오픈 성공이 확인돼 이번 증거 기준 결함으로 보지 않습니다. |
+| 5 | **PASS** | 재시작 2회에서 편집 상태 필드 일치, 프리뷰 RGB diff 0, 렌더 SHA 일치가 확인됩니다. 합성 웨딩 프로젝트의 재개 상태 유지도 증거에 기록돼 있습니다. |
+| 6 | **조건부** | 확인된 미해결 중요/치명 결함은 **0건**입니다. 다만 실제 Finder 마우스 드래그와 사장님 직접완주·직접 확인은 PENDING이므로, 이 항목까지 포함한 최종 인수 게이트는 아직 통과로 확정할 수 없습니다. |
+
+**게이트:** 배포본 실행·저장·재개 검증은 통과 가능합니다. 전체 인수는 Finder 실제 드래그 및 별도 직접 확인이 남아 **조건부**입니다.
+LUNA_EXIT=0
