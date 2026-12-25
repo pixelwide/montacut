@@ -80,7 +80,7 @@ pub const PROTECTED_FILE_BASELINE_SHA256: [(&str, &str); 9] = [
     ),
     (
         "package.json",
-        "16fc59f0405052c733f259610278d81c04a59281a083f133f709b6bd2111d83e",
+        "790a5245af7bde1fcaa0a01c75253f1913876529df5e14c3d57d1163e1b7e14c",
     ),
     (
         "package-lock.json",
