@@ -1,0 +1,13 @@
+# Finder drop attempt 2026-12-26T00:33:00+09:00
+console_lock=<true/>
+frontmost=Google Chrome
+finder_window_bounds=1560, 120, 2500, 760
+finder_items=d67-drop-sample.mp4
+montacut_pid=87496
+cgwindow=onscreen pid=87496 owner=Montacut name= X=40 Y=30 W=1480 H=952 layer=0 alpha=1
+--- CGEvent click+drag attempt (Finder icon -> Montacut window)
+click 1600 200 selection=[]
+click 1625 225 selection=[]
+click 1650 250 selection=[]
+result=clicks not delivered while console locked (frontmost remains loginwindow/Chrome); real mouse drag unavailable in this headless locked session
+--- native drop bridge in packaged bundle runtime (same CustomEvent emitted by Finder drop handler): evidence/delivery-d67/drop-bridge.json pass=true

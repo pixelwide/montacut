@@ -1,0 +1,20 @@
+{
+  "generatedAt": "2026-12-25T15:32:49.858Z",
+  "binary": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+  "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+  "scope": "packaged bundle binary serving bundled dist/web; native external-drop bridge event (same CustomEvent emitted by Finder drag-drop handler)",
+  "dropFile": "/tmp/d67-drop/run/media/d67-drop-sample.mp4",
+  "dropPoint": {
+    "x": 140,
+    "y": 250
+  },
+  "assetCardsBefore": 5,
+  "assetCardsAfter": 6,
+  "statusBanner": "외부 파일 1개를 미디어 풀에 등록",
+  "newDropAssetIds": [
+    "ast_drop_d67-drop-sample"
+  ],
+  "bootstrapAssets": 6,
+  "bootstrapRev": 1,
+  "pass": true
+}

@@ -1,0 +1,34 @@
+# Finder open evidence 2026-12-26T00:24:44+09:00
+app=/Users/gudossi/montacut-publish/dist/mac/Montacut.app
+binary_sha256=69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f
+index_sha256=fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37
+before_count=0
+--- osascript Finder open (no args, cwd from LaunchServices)
+osascript_exit=0
+after_count=1
+pid=87496
+87496 00:06 /Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop
+--- lsappinfo
+119) "Montacut" ASN:0x0-0x4b39c351: 
+    bundleID="net.pixelwide.montacut"
+    bundle path="/Users/gudossi/montacut-publish/dist/mac/Montacut.app"
+    executable path="/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop"
+    pid = 87496 type="Foreground" flavor=3 Version="1" fileType="APPL" creator="????" Arch=ARM64 
+    coalition: 459363  { 87496 87497 87498 87499 87500 }
+    launch time =  5 seconds ago, 2026/12/26 00:24:44 ( 5.21325 seconds ago )
+    checkin time = 5 seconds ago, 2026/12/26 00:24:45 ( 5.12854 seconds ago )
+    launch to checkin time: 0.084713 seconds
+120) "Montacut Networking" ASN:0x0-0x4b39d352: 
+    bundleID="com.apple.WebKit.Networking"
+    bundle path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc"
+    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking"
+    pid = 87498 !cgsConnection !signalled type="UIElement" flavor=[ NULL ]  Version="21624.2.5.11.4" fileType="XPC!" creator="????" Arch=ARM64 sandboxed 
+    childASNs: ASN:0x0-0x4b39f354: 
+    checkin time = 5 seconds ago, 2026/12/26 00:24:45 ( 4.8436 seconds ago )
+121) "Montacut Graphics and Media" ASN:0x0-0x4b39e353: 
+    bundleID="com.apple.WebKit.GPU"
+    bundle path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc"
+    executable path="/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/com.apple.WebKit.GPU"
+--- listening port
+COMMAND     PID    USER   FD   TYPE            DEVICE SIZE/OFF NODE NAME
+montacut_ 87496 gudossi   10u  IPv4 0x62fefb182d80acc      0t0  TCP 127.0.0.1:53084 (LISTEN)

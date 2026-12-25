@@ -1,0 +1,265 @@
+{
+  "generatedAt": "2026-12-26T00:34:10+09:00",
+  "author": "pixelwide",
+  "head": "51e607a67d2de54548b5694ad965ff1c7034deca",
+  "remoteMain": "51e607a67d2de54548b5694ad965ff1c7034deca",
+  "bundle": {
+    "app": "~/montacut-publish/dist/mac/Montacut.app",
+    "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+    "manifestBinarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+    "distIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "manifestIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+    "manifestGeneratedAt": "2026-12-25T14:47:08.011Z",
+    "match": true,
+    "runtimeCommits": "f8fe07a + 79f9b6f + eb17ddc (desktop/src/server.rs, engine/crates/montacut-media/src/subtitle_png.rs, desktop/src/u12_harness.rs)",
+    "headDelta": "eb17ddc..51e607a = docs/evidence only (REPORT.md, docs/modules/montacut-wedding-w3.md, evidence/wedding-w68/**)",
+    "w68BinarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+    "w68BinaryMatch": true,
+    "w68DistIndexMatch": true
+  },
+  "items": {
+    "packaged_bundle_run": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/bundle-run/verification.json",
+      "detail": {
+        "bundleOnly": true,
+        "checks": "18/18",
+        "allPass": true,
+        "totalDurationMs": 44010,
+        "buildGitCommit": "51e607a67d2de54548b5694ad965ff1c7034deca",
+        "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f"
+      }
+    },
+    "finder_open": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/finder-open.txt",
+      "detail": {
+        "method": "osascript Finder open (no args, LaunchServices cwd=/)",
+        "pid": 87496,
+        "lsappinfo": "Foreground",
+        "server": "127.0.0.1:53084",
+        "bootstrapHttp": 200,
+        "defaultProject": "proj_mv_fixture_30fps rev0 clips=10 assets=16"
+      }
+    },
+    "finder_drop_bridge": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/drop-bridge.json",
+      "detail": {
+        "assetCards": "5->6",
+        "bootstrapRev": "0->1",
+        "newAssetIds": [
+          "ast_drop_d67-drop-sample"
+        ],
+        "statusBanner": "외부 파일 1개를 미디어 풀에 등록"
+      }
+    },
+    "finder_drag_real_mouse": {
+      "status": "PENDING",
+      "evidence": "evidence/delivery-d67/finder-drop-attempt.txt",
+      "reason": "console locked (CGSSessionScreenIsLocked=Yes), frontmost stays loginwindow/Chrome; CGEvent clicks not delivered to Finder"
+    },
+    "mp4_decode_external_playback": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/mp4-decode-playback.txt",
+      "detail": {
+        "file": "evidence/wedding-w68/run-1/output/wedding_w68_final.mp4",
+        "sha256": "85409e05397c4b47a0fd2364ad0deeb2386a75da848d1d7e838b6a5b84781bc0",
+        "size": 6323562,
+        "summary": {
+          "format": "mov,mp4,m4a,3gp,3g2,mj2",
+          "width": 1920,
+          "height": 1080,
+          "fps": "24/1",
+          "nb_frames": "3384",
+          "duration": "141.000000",
+          "video_codec": "h264",
+          "video_start": "0.000000",
+          "video_duration": "141.000000",
+          "audio_codec": "aac",
+          "audio_rate": "48000",
+          "audio_channels": 2,
+          "audio_start": "0.000000",
+          "audio_duration": "141.000000"
+        },
+        "decode": true,
+        "afplay": true,
+        "ffplayAudio": true,
+        "ffplayVideoAudio": true,
+        "syncMaxAbsLagMs": 0,
+        "syncMaxLagFrames": 0,
+        "bundleOnlySmallMp4": {
+          "sha256": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "summary": {
+            "format": "mov,mp4,m4a,3gp,3g2,mj2",
+            "width": 180,
+            "height": 320,
+            "fps": "24/1",
+            "nb_frames": "180",
+            "duration": "7.500000",
+            "video_codec": "h264",
+            "video_start": "0.000000",
+            "video_duration": "7.500000",
+            "audio_codec": "aac",
+            "audio_rate": "48000",
+            "audio_channels": 2,
+            "audio_start": "0.000000",
+            "audio_duration": "7.500000"
+          },
+          "decode": true,
+          "afplay": true,
+          "ffplayAudio": true,
+          "ffplayVideoAudio": true
+        }
+      }
+    },
+    "save_atomicity_interrupt": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/atomicity-interrupt.json",
+      "detail": {
+        "iterations": 16,
+        "allConsistent": true,
+        "allNoRegression": true,
+        "finalReopen": {
+          "ok": true,
+          "rev": 19,
+          "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+          "clips": 5,
+          "assets": 5
+        },
+        "w68StoreAtomic": {
+          "storeFiles": [
+            "CURRENT",
+            "generations/gen-000001/snapshot.json",
+            "generations/gen-000002/snapshot.json",
+            "generations/gen-000003/snapshot.json",
+            "generations/gen-000004/snapshot.json",
+            "op_log.jsonl",
+            "wedding_state.json",
+            "workflow_state.json",
+            "writer.lock"
+          ],
+          "tmpLeft": 0,
+          "jsonChecks": {
+            "generations/gen-000001/snapshot.json": true,
+            "generations/gen-000002/snapshot.json": true,
+            "generations/gen-000003/snapshot.json": true,
+            "generations/gen-000004/snapshot.json": true,
+            "wedding_state.json": true,
+            "workflow_state.json": true
+          },
+          "snapshotClips": 28,
+          "ok": true
+        }
+      }
+    },
+    "save_restart_resume": {
+      "status": "PASS",
+      "evidence": "evidence/delivery-d67/bundle-run/verification.json",
+      "detail": {
+        "resume1": {
+          "revEqual": true,
+          "stateHashEqual": true,
+          "playheadEqual": true,
+          "tracksEqual": true,
+          "clipsEqual": true,
+          "markersEqual": true,
+          "sequenceEqual": true,
+          "assetsEqual": true,
+          "previewFrameRgb": {
+            "preSave": [
+              88,
+              23,
+              11
+            ],
+            "resumed": [
+              88,
+              23,
+              11
+            ],
+            "diff": 0
+          },
+          "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "restoredMarkers": 16,
+          "restoredManualMarker": true,
+          "restoredAspect": "9:16",
+          "restoredAlignStart": 48,
+          "restoredDetach": true,
+          "restoredMultiMouseEffects": [
+            "video:color"
+          ],
+          "renderShaEqual": true
+        },
+        "resume2": {
+          "revEqual": true,
+          "stateHashEqual": true,
+          "playheadEqual": true,
+          "tracksEqual": true,
+          "clipsEqual": true,
+          "markersEqual": true,
+          "sequenceEqual": true,
+          "assetsEqual": true,
+          "previewFrameRgb": {
+            "preSave": [
+              88,
+              23,
+              11
+            ],
+            "resumed": [
+              88,
+              23,
+              11
+            ],
+            "diff": 0
+          },
+          "postResumeMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "preSaveMp4Sha": "03793745e0f0935afac84c5f90ef488dec01f106f91cfbab09ffb4a39692721e",
+          "restoredMarkers": 17,
+          "restoredManualMarkerAt42": true,
+          "restoredAspect": "9:16",
+          "restoredAlignStart": 48,
+          "restoredDetach": true,
+          "restoredMultiMouseEffects": [
+            "video:color"
+          ],
+          "renderShaEqual": true
+        },
+        "weddingResume": {
+          "before": {
+            "projectId": "wedding-synthetic-w2",
+            "subtitleCount": 10,
+            "approved": 26
+          },
+          "after": {
+            "projectId": "wedding-synthetic-w2",
+            "subtitleCount": 10,
+            "approved": 26,
+            "finalize": {
+              "by": "human",
+              "done": true
+            },
+            "deliver": true,
+            "s03Version": 2,
+            "s04State": "fallback"
+          },
+          "resumedWeddingOk": true,
+          "resumedWorkflowOk": true,
+          "projectEditResumeOk": true,
+          "subtitleResumeOk": true,
+          "persistedFiles": [
+            "project_snapshot.json",
+            "wedding_state.json",
+            "workflow_state.json"
+          ]
+        }
+      }
+    },
+    "boss_direct_completion": {
+      "status": "PENDING"
+    },
+    "boss_finder_direct_check": {
+      "status": "PENDING"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+**종합 판정: 조건부 PASS.** D67 배포본의 기술 검수 게이트는 통과 가능하지만, 상용 최종 인수는 사장님 직접완주·Finder 직접 확인·실제 마우스 드래그 확인 전까지 보류가 타당합니다. 확인된 치명·중요 결함은 **0건**, 미완료 인수 항목은 **3건**입니다.
+
+| 검수 질문 | 판정 | 근거·지적 |
+|---|---|---|
+| 1. 번들·HEAD·단독 실행 | **PASS** | binary `69c9f79c…`, index `fc1c529b…` 실측 SHA가 [manifest](/Users/gudossi/montacut-publish/dist/mac/Montacut.app.manifest.json)·W68 기록과 일치합니다. HEAD는 `51e607a`, `eb17ddc..HEAD`에 제품 런타임 변경은 없습니다. [번들 검증](/Users/gudossi/montacut-publish/evidence/delivery-d67/bundle-run/verification.json)은 단독 실행 18/18 PASS입니다. |
+| 2. Finder | **조건부** | Finder 열기와 드롭 **이벤트 경로**는 PASS입니다. 이벤트 주입은 Finder의 **실제 마우스 드래그**를 입증하지 않으므로 해당 항목 PENDING 분리가 맞습니다. |
+| 3. MP4 출력 | **PASS** | 실측 SHA `85409e05…`, 6,323,562B와 1920×1080·24fps·3384프레임·141초·H.264/AAC 48kHz stereo가 일치합니다. [재생 기록](/Users/gudossi/montacut-publish/evidence/delivery-d67/mp4-decode-playback.txt)의 decode·afplay·ffplay은 PASS입니다. 싱크 0.0ms는 [W68 검증](/Users/gudossi/montacut-publish/evidence/wedding-w68/run-1/verify.json)의 **측정한 5개 구간**에 대한 값입니다. |
+| 4. 저장 원자성 | **PASS** | [16회 SIGKILL 기록](/Users/gudossi/montacut-publish/evidence/delivery-d67/atomicity-interrupt.json)에서 JSON·op_log·활성 snapshot 유효, 재오픈 성공, rev 4→19 단조 증가입니다. 남은 `CURRENT.tmp`가 재오픈 뒤 격리 orphan으로 이동했고 활성 데이터 손상은 없어 현재 증거상 결함으로 보지 않습니다. 이 검사는 중단된 저장 요청의 완료 보장까지 입증하지는 않습니다. |
+| 5. 저장·재개 | **PASS** | 재시작 2회의 상태 필드, 프리뷰 RGB, 렌더 SHA 대조가 일치합니다. W68의 26슬롯·자막 10개·마감/납품 상태 유지도 기록과 부합합니다. |
+| 6. 인수 게이트 | **조건부 PASS** | 기술 게이트 통과 가능. 상용 최종 승인에 필요한 위 3개 직접 확인은 PENDING으로 유지해야 합니다. |
+
+추가로 [D67 증빙 디렉터리](/Users/gudossi/montacut-publish/evidence/delivery-d67/REPORT.md)는 현재 Git에서 미추적 상태입니다. HEAD에 포함된 인수 기록이 필요하다면 증빙 보존·등록을 마쳐야 합니다.

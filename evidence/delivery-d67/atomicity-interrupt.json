@@ -1,0 +1,693 @@
+{
+  "generatedAt": "2026-12-25T15:30:28.458Z",
+  "binary": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+  "binarySha256": "69c9f79c7012ee53347ace2997e9597b1ef6f246a431671946cc44aae739ce5f",
+  "method": "bundle headless-server on one store; per-iteration edit + POST /api/project/save + SIGKILL at sampled delay; inspect store JSON/op_log/snapshot then reopen with fresh bundle process",
+  "iterations": 16,
+  "allConsistent": true,
+  "allNoRegression": true,
+  "finalReopen": {
+    "ok": true,
+    "rev": 19,
+    "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+    "clips": 5,
+    "assets": 5
+  },
+  "results": [
+    {
+      "i": 0,
+      "delayMs": 0,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 4,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 4,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 4,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 1,
+      "delayMs": 1,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 5,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 4,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 5,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 2,
+      "delayMs": 2,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 6,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 5,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 6,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 3,
+      "delayMs": 3,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 7,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 6,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 7,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 4,
+      "delayMs": 5,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 8,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 7,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 8,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 5,
+      "delayMs": 8,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 9,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 8,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 9,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 6,
+      "delayMs": 12,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 10,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 9,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 10,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 7,
+      "delayMs": 18,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 9,
+        "jsonCount": 6,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 11,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 10,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 11,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 8,
+      "delayMs": 25,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 10,
+        "jsonCount": 7,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [],
+        "opLines": 12,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 11,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 12,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 9,
+      "delayMs": 35,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 12,
+        "jsonCount": 8,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "CURRENT.tmp"
+        ],
+        "opLines": 13,
+        "opLogValid": true,
+        "activeGeneration": 4,
+        "snapshotRev": 3,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 12,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 13,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 10,
+      "delayMs": 50,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 14,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 13,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 14,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 11,
+      "delayMs": 0,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 15,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 13,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 15,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 12,
+      "delayMs": 2,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 16,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 14,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 16,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 13,
+      "delayMs": 6,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 17,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 15,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 17,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 14,
+      "delayMs": 10,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 18,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 16,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 18,
+        "stateHash": "sha256:c6419922129782d831058d58ec03ed6481e01ed8aa378304cc02570a17295914",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    },
+    {
+      "i": 15,
+      "delayMs": 20,
+      "editStatus": 200,
+      "saveResp": "http-undefined",
+      "store": {
+        "fileCount": 14,
+        "jsonCount": 9,
+        "allJsonValid": true,
+        "jsonChecks": {
+          "generations/gen-000001/snapshot.json": true,
+          "generations/gen-000002/snapshot.json": true,
+          "generations/gen-000003/snapshot.json": true,
+          "generations/gen-000004/snapshot.json": true,
+          "generations/gen-000011/snapshot.json": true,
+          "generations/gen-000012/snapshot.json": true,
+          "generations/gen-000013/snapshot.json": true,
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        },
+        "tmpLeft": [
+          "quarantine/q-0001-orphan_tmp-CURRENT.tmp"
+        ],
+        "opLines": 19,
+        "opLogValid": true,
+        "activeGeneration": 13,
+        "snapshotRev": 14,
+        "snapshotOk": true,
+        "snapshotClips": 5,
+        "genDirs": 17,
+        "sidecars": {
+          "wedding_state.json": true,
+          "workflow_state.json": true
+        }
+      },
+      "reopen": {
+        "ok": true,
+        "rev": 19,
+        "stateHash": "sha256:8206592629552cb8239cfe6b1fc581ff3be15d2f562183c1ceb0b060da7fa0dd",
+        "clips": 5,
+        "assets": 5
+      },
+      "consistent": true,
+      "noRegression": true
+    }
+  ]
+}
