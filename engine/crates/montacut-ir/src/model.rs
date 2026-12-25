@@ -444,6 +444,63 @@ pub struct Clip {
     pub effects: Vec<EffectLayer>,
 }
 
+string_enum!(TextClipPosition {
+    TopLeft = "top_left", TopCenter = "top_center", TopRight = "top_right",
+    MiddleLeft = "middle_left", MiddleCenter = "middle_center", MiddleRight = "middle_right",
+    BottomLeft = "bottom_left", BottomCenter = "bottom_center", BottomRight = "bottom_right",
+});
+
+fn default_text_preset() -> String { "subtitle".into() }
+fn default_text_font_family() -> String { "AppleSDGothicNeo".into() }
+fn default_text_font_size_px() -> u32 { 48 }
+fn default_text_color() -> String { "#ffffff".into() }
+fn default_text_position() -> TextClipPosition { TextClipPosition::BottomCenter }
+fn default_text_background_color() -> String { "#000000".into() }
+fn default_text_background_alpha() -> u32 { 176 }
+fn default_text_outline_color() -> String { "#000000".into() }
+fn default_text_outline_width_px() -> u32 { 2 }
+
+/// Style metadata for a timeline text clip (stored on the subtitle entry).
+/// All fields have defaults so partial AI/API payloads normalize predictably.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextClipStyle {
+    #[serde(default = "default_text_preset")]
+    pub preset: String,
+    #[serde(default = "default_text_font_family", alias = "fontFamily")]
+    pub font_family: String,
+    #[serde(default = "default_text_font_size_px", alias = "fontSizePx")]
+    pub font_size_px: u32,
+    #[serde(default = "default_text_color")]
+    pub color: String,
+    #[serde(default = "default_text_position")]
+    pub position: TextClipPosition,
+    #[serde(default = "default_text_background_color", alias = "backgroundColor")]
+    pub background_color: String,
+    #[serde(default = "default_text_background_alpha", alias = "backgroundAlpha")]
+    pub background_alpha: u32,
+    #[serde(default = "default_text_outline_color", alias = "outlineColor")]
+    pub outline_color: String,
+    #[serde(default = "default_text_outline_width_px", alias = "outlineWidthPx")]
+    pub outline_width_px: u32,
+}
+
+impl Default for TextClipStyle {
+    fn default() -> Self {
+        Self {
+            preset: default_text_preset(),
+            font_family: default_text_font_family(),
+            font_size_px: default_text_font_size_px(),
+            color: default_text_color(),
+            position: default_text_position(),
+            background_color: default_text_background_color(),
+            background_alpha: default_text_background_alpha(),
+            outline_color: default_text_outline_color(),
+            outline_width_px: default_text_outline_width_px(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Subtitle {
@@ -453,6 +510,10 @@ pub struct Subtitle {
     pub text: String,
     pub language: String,
     pub font_sha256: Option<String>,
+    /// Text clip style; omitted for legacy unstyled subtitles so existing
+    /// canonical hashes stay stable.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<TextClipStyle>,
 }
 
 // ---------------------------------------------------------------- markers & tags

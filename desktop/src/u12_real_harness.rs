@@ -1871,6 +1871,7 @@ pub fn run_u12_r02_nakwon_shorts(
                 text: s.text.clone(),
                 language: "ko".into(),
                 font_sha256: None,
+                style: None,
             })
         })
         .collect();
@@ -2054,6 +2055,7 @@ pub fn run_u12_r02_nakwon_shorts(
                 subtitle_id: last_sub.subtitle_id.clone(),
                 new_tl_range: fr25(new_sub_start, new_sub_end),
                 new_text: format!("{} (리타임 검수)", last_sub.text),
+                new_style: None,
             },
             false,
         )

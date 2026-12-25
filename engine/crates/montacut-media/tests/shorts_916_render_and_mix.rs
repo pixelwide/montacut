@@ -170,6 +170,7 @@ fn shorts_916_reframe_korean_subtitles_and_multitrack_audio_mix() {
                 text: "세 번째 줄까지\n한글 자막이\n선명하게 들어간다".into(),
                 language: "ko".into(),
                 font_sha256: None,
+                style: None,
             },
         },
         "Korean 3-line subtitle",
@@ -377,6 +378,7 @@ fn shorts_916_reframe_korean_subtitles_and_multitrack_audio_mix() {
         text: "첫째 줄\n둘째 줄\n셋째 줄\n넷째 줄 초과".into(),
         language: "ko".into(),
         font_sha256: None,
+        style: None,
     });
     let bad_recipe = build_render_recipe(&bad_sub_proj).unwrap();
     let gate_err = check_pre_render_gate(&bad_sub_proj, &bad_recipe, &media_root).unwrap_err();

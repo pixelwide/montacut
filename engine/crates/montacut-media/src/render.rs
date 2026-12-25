@@ -7,7 +7,7 @@ use crate::recipe::{
     CompareMode, RenderPlan, VideoSegmentPlan, build_render_plan, build_render_recipe,
     compute_transform_layout, is_identity_transform,
 };
-use crate::subtitle_png::rasterize_subtitle_png;
+use crate::subtitle_png::{rasterize_subtitle_png, rasterize_subtitle_png_with_style, subtitle_style_for_text_clip};
 use crate::{
     MediaError, atomic_write_bytes, commit_temp_file, resolve_safe_media_path, run_tool,
     unique_tmp_path,
@@ -597,8 +597,11 @@ fn compile_scripts(
         let total_overlays = plan.subtitle_segments.len() + effect_overlays.len();
         let mut overlay_idx = 0usize;
         for sub in plan.subtitle_segments.iter() {
-            let raster = rasterize_subtitle_png(&sub.text, plan.width, plan.height)
-                .map_err(MediaError::ProbeParse)?;
+            let sub_style =
+                subtitle_style_for_text_clip(plan.width, plan.height, sub.style.as_ref());
+            let raster =
+                rasterize_subtitle_png_with_style(&sub.text, plan.width, plan.height, &sub_style)
+                    .map_err(MediaError::ProbeParse)?;
             let sub_input_idx = input_paths.len() + 1 + overlay_idx;
             let end_inclusive = (sub.tl_end_frame - 1).max(sub.tl_start_frame);
             let next_label = if overlay_idx + 1 == total_overlays {

@@ -116,6 +116,29 @@ export interface JsonClip {
   };
 }
 
+export type JsonTextClipPosition =
+  | 'top_left'
+  | 'top_center'
+  | 'top_right'
+  | 'middle_left'
+  | 'middle_center'
+  | 'middle_right'
+  | 'bottom_left'
+  | 'bottom_center'
+  | 'bottom_right';
+
+export interface JsonTextClipStyle {
+  preset: string;
+  font_family: string;
+  font_size_px: number;
+  color: string;
+  position: JsonTextClipPosition;
+  background_color: string;
+  background_alpha: number;
+  outline_color: string;
+  outline_width_px: number;
+}
+
 export interface JsonSubtitle {
   subtitle_id: string;
   track_id: string;
@@ -123,6 +146,7 @@ export interface JsonSubtitle {
   text: string;
   language: string;
   font_sha256: string | null;
+  style?: JsonTextClipStyle | null;
 }
 
 export interface JsonBeat {

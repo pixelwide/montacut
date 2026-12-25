@@ -3356,6 +3356,7 @@
           }}
           onSourceRangeChange={(range) => (sourceRangeFrames = range)}
           onCommand={runCommand}
+          onSelectSubtitle={(subId) => { selectedSubtitleId = subId; showSubtitles = true; }}
           onSoundAlign={(ids) => void openSoundAlign(ids)}
           onImportPaths={(paths) => enqueueExternalDrop(paths, { x: 0, y: 0 }, null)}
           onImportDialog={() => void handleImportDialog()}
@@ -3464,7 +3465,7 @@
           onOutcome={applyEditOutcome}
           onOpenExport={() => openExportModal()}
           onReplaceSelected={() => executeAction('ACT-16')}
-          onSelectSubtitle={(subId) => (selectedSubtitleId = subId)}
+          onSelectSubtitle={(subId) => { selectedSubtitleId = subId; showSubtitles = true; }}
           onStatusError={(msg) => (statusBanner = msg)}
           onImeCompositionStart={() => onCompositionStart(imeState)}
           onImeCompositionEnd={() => onCompositionEnd(imeState, performance.now())}
@@ -3618,6 +3619,7 @@
         }}
         onSelectSubtitle={(subId) => {
           selectedSubtitleId = subId;
+          showSubtitles = true;
         }}
         onSelectBeat={(beatId) => {
           selectedBeatId = beatId;

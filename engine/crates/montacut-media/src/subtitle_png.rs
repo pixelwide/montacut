@@ -2,11 +2,12 @@
 //! Shared by `montacut-media` FFmpeg render (`overlay=0:0:enable='between(n,...)'`)
 //! and `desktop` preview compositor so preview and export subtitles stay pixel-identical.
 
+use montacut_ir::model::{TextClipPosition, TextClipStyle};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 pub use crate::font_resolve::{
     DEFAULT_MACOS_SUBTITLE_FONT_ID, DEFAULT_MACOS_SUBTITLE_FONT_PATH, FALLBACK_BITMAP_FONT_ID,
@@ -27,7 +28,13 @@ pub struct SubtitleStyle {
     pub padding_x_px: i32,
     pub padding_y_px: i32,
     pub radius_px: i32,
+    pub bg_color: [u8; 3],
     pub bg_alpha: u8,
+    pub text_color: [u8; 3],
+    pub outline_color: [u8; 3],
+    pub outline_width_px: f64,
+    pub position: TextClipPosition,
+    pub font_family: Option<String>,
     pub max_lines: usize,
 }
 
@@ -45,10 +52,59 @@ impl SubtitleStyle {
             padding_x_px: pad_x,
             padding_y_px: pad_y,
             radius_px: 14,
+            bg_color: [0, 0, 0],
             bg_alpha: 176,
+            text_color: [255, 255, 255],
+            outline_color: [0, 0, 0],
+            outline_width_px: (font_size_px * 0.08).clamp(2.5, 5.0),
+            position: TextClipPosition::BottomCenter,
+            font_family: None,
             max_lines: MAX_SUBTITLE_LINES,
         }
     }
+}
+
+fn parse_hex_rgb(raw: &str, fallback: [u8; 3]) -> [u8; 3] {
+    let s = raw.trim().trim_start_matches('#');
+    if s.len() != 6 && s.len() != 8 {
+        return fallback;
+    }
+    let parse = |i: usize| u8::from_str_radix(&s[i..i + 2], 16).ok();
+    match (parse(0), parse(2), parse(4)) {
+        (Some(r), Some(g), Some(b)) => [r, g, b],
+        _ => fallback,
+    }
+}
+
+/// Converts persisted text-clip style into concrete pixel layout for a canvas.
+/// `None` keeps the legacy subtitle look and layout exactly.
+pub fn subtitle_style_for_text_clip(
+    width: u32,
+    height: u32,
+    clip_style: Option<&TextClipStyle>,
+) -> SubtitleStyle {
+    let mut style = SubtitleStyle::shorts_default(width, height);
+    if let Some(cs) = clip_style {
+        let font_size = cs.font_size_px.clamp(8, 400) as f64;
+        style.font_size_px = font_size;
+        style.line_spacing_px = (font_size * 0.28).round().max(6.0);
+        style.padding_x_px = ((font_size * 0.55).round() as i32).max(8);
+        style.padding_y_px = ((font_size * 0.28).round() as i32).max(6);
+        style.radius_px = ((font_size * 0.28).round() as i32).max(0);
+        style.bg_color = parse_hex_rgb(&cs.background_color, [0, 0, 0]);
+        style.bg_alpha = cs.background_alpha.min(255) as u8;
+        style.text_color = parse_hex_rgb(&cs.color, [255, 255, 255]);
+        style.outline_color = parse_hex_rgb(&cs.outline_color, [0, 0, 0]);
+        style.outline_width_px = cs.outline_width_px.min(20) as f64;
+        style.position = cs.position;
+        let fam = cs.font_family.trim();
+        style.font_family = if fam.is_empty() {
+            None
+        } else {
+            Some(fam.to_string())
+        };
+    }
+    style
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +152,30 @@ pub fn resolve_subtitle_font_info() -> (String, String, String) {
     )
 }
 
+pub fn resolve_subtitle_font_info_for_family(family: Option<&str>) -> (String, String, String) {
+    let Some(family) = family.map(str::trim).filter(|f| !f.is_empty()) else {
+        return resolve_subtitle_font_info();
+    };
+    if family == DEFAULT_MACOS_SUBTITLE_FONT_ID {
+        return resolve_subtitle_font_info();
+    }
+    static FAMILY_CACHE: OnceLock<Mutex<HashMap<String, (String, String, String)>>> =
+        OnceLock::new();
+    let cache = FAMILY_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(hit) = guard.get(family)
+    {
+        return hit.clone();
+    }
+    let info = font_resolve::resolve_font_family(family, std::env::consts::OS)
+        .map(|f| (f.font_id, f.font_path, f.font_sha256))
+        .unwrap_or_else(resolve_subtitle_font_info);
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(family.to_string(), info.clone());
+    }
+    info
+}
+
 pub fn inspect_subtitle_layout(
     text: &str,
     width: u32,
@@ -112,7 +192,16 @@ pub fn rasterize_subtitle_png(
     height: u32,
 ) -> Result<SubtitleRasterResult, String> {
     let style = SubtitleStyle::shorts_default(width, height);
-    let (metrics, rgba) = rasterize_internal(text, width, height, &style, true)?;
+    rasterize_subtitle_png_with_style(text, width, height, &style)
+}
+
+pub fn rasterize_subtitle_png_with_style(
+    text: &str,
+    width: u32,
+    height: u32,
+    style: &SubtitleStyle,
+) -> Result<SubtitleRasterResult, String> {
+    let (metrics, rgba) = rasterize_internal(text, width, height, style, true)?;
     let png_bytes = encode_rgba_png(width, height, &rgba)?;
     let mut h = Sha256::new();
     h.update(&png_bytes);
@@ -123,6 +212,16 @@ pub fn rasterize_subtitle_png(
         png_bytes,
         png_sha256,
     })
+}
+
+pub fn inspect_subtitle_layout_with_style(
+    text: &str,
+    width: u32,
+    height: u32,
+    style: &SubtitleStyle,
+) -> Result<SubtitleCheckMetrics, String> {
+    let (metrics, _) = rasterize_internal(text, width, height, style, false)?;
+    Ok(metrics)
 }
 
 fn rasterize_internal(
@@ -253,6 +352,8 @@ fn draw_rounded_pill(
     h: i32,
     radius: i32,
     alpha: u8,
+    color: [u8; 3],
+    premultiplied: bool,
 ) {
     if w <= 0 || h <= 0 || alpha == 0 {
         return;
@@ -278,12 +379,76 @@ fn draw_rounded_pill(
                 }
             }
             let off = ((py as usize) * (canvas_w as usize) + (px as usize)) * 4;
-            // Pure black RGB=0 allows straight & premultiplied representations to match cleanly.
-            rgba[off] = 0;
-            rgba[off + 1] = 0;
-            rgba[off + 2] = 0;
-            rgba[off + 3] = rgba[off + 3].max(alpha);
+            let a = rgba[off + 3].max(alpha);
+            if premultiplied {
+                let scale = |c: u8| ((c as u16 * a as u16) / 255) as u8;
+                rgba[off] = scale(color[0]);
+                rgba[off + 1] = scale(color[1]);
+                rgba[off + 2] = scale(color[2]);
+            } else {
+                rgba[off] = color[0];
+                rgba[off + 1] = color[1];
+                rgba[off + 2] = color[2];
+            }
+            rgba[off + 3] = a;
         }
+    }
+}
+
+fn compute_box_origin(
+    width: u32,
+    height: u32,
+    box_w: i32,
+    box_h: i32,
+    style: &SubtitleStyle,
+    safe_left: i32,
+    safe_right: i32,
+    safe_top: i32,
+    safe_bottom: i32,
+) -> (i32, i32) {
+    let (hpos, vpos) = match style.position {
+        TextClipPosition::TopLeft => (0, 0),
+        TextClipPosition::TopCenter => (1, 0),
+        TextClipPosition::TopRight => (2, 0),
+        TextClipPosition::MiddleLeft => (0, 1),
+        TextClipPosition::MiddleCenter => (1, 1),
+        TextClipPosition::MiddleRight => (2, 1),
+        TextClipPosition::BottomLeft => (0, 2),
+        TextClipPosition::BottomCenter => (1, 2),
+        TextClipPosition::BottomRight => (2, 2),
+    };
+    let x = match hpos {
+        0 => safe_left,
+        2 => safe_right - box_w,
+        _ => (width as i32 - box_w) / 2,
+    };
+    let y = match vpos {
+        0 => safe_top + 16,
+        1 => (height as i32 - box_h) / 2,
+        _ => safe_bottom - 16 - box_h,
+    };
+    let max_x = (width as i32 - box_w).max(0);
+    let max_y = (height as i32 - box_h).max(0);
+    (x.clamp(0, max_x), y.clamp(0, max_y))
+}
+
+fn text_align_offset(hpos: i32, box_x: i32, box_w: i32, pad_x: i32, line_w: f64) -> f64 {
+    match hpos {
+        0 => (box_x + pad_x) as f64,
+        2 => (box_x + box_w - pad_x) as f64 - line_w,
+        _ => box_x as f64 + (box_w as f64 - line_w) * 0.5,
+    }
+}
+
+fn horizontal_position_index(pos: TextClipPosition) -> i32 {
+    match pos {
+        TextClipPosition::TopLeft
+        | TextClipPosition::MiddleLeft
+        | TextClipPosition::BottomLeft => 0,
+        TextClipPosition::TopRight
+        | TextClipPosition::MiddleRight
+        | TextClipPosition::BottomRight => 2,
+        _ => 1,
     }
 }
 
@@ -329,8 +494,17 @@ fn rasterize_fallback(
     } else {
         total_text_h + style.padding_y_px * 2
     };
-    let box_x = ((width as i32 - box_w) / 2).max(0);
-    let box_y = (safe_bottom - 16 - box_h).max(0);
+    let (box_x, box_y) = compute_box_origin(
+        width,
+        height,
+        box_w,
+        box_h,
+        style,
+        safe_left,
+        safe_right,
+        safe_top,
+        safe_bottom,
+    );
     let clipped = line_count > style.max_lines || (max_w as f64) > max_text_width;
     let out_of_safe_area = box_w > 0
         && (box_x < safe_left
@@ -350,6 +524,8 @@ fn rasterize_fallback(
             box_h,
             style.radius_px,
             style.bg_alpha,
+            style.bg_color,
+            false,
         );
     }
 
@@ -535,7 +711,18 @@ mod macos_ct {
         Ok(CfOwned(cf))
     }
 
-    unsafe fn load_subtitle_ct_font(font_path: &str, size_px: f64) -> Result<CfOwned, String> {
+    unsafe fn load_subtitle_ct_font(
+        font_path: &str,
+        font_family: Option<&str>,
+        size_px: f64,
+    ) -> Result<CfOwned, String> {
+        if let Some(family) = font_family.map(str::trim).filter(|f| !f.is_empty()) {
+            let cf_name = unsafe { make_cf_string(family)? };
+            let font = unsafe { CTFontCreateWithName(cf_name.0, size_px, ptr::null()) };
+            if !font.is_null() {
+                return Ok(CfOwned(font));
+            }
+        }
         if Path::new(font_path).is_file() {
             let url = unsafe {
                 CFURLCreateFromFileSystemRepresentation(
@@ -652,9 +839,14 @@ mod macos_ct {
         max_text_width: f64,
         render_pixels: bool,
     ) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
-        let (font_id, font_path, font_sha256) = resolve_subtitle_font_info();
+        let (font_id, font_path, font_sha256) =
+            resolve_subtitle_font_info_for_family(style.font_family.as_deref());
         unsafe {
-            let font = load_subtitle_ct_font(&font_path, style.font_size_px)?;
+            let font = load_subtitle_ct_font(
+                &font_path,
+                style.font_family.as_deref(),
+                style.font_size_px,
+            )?;
             let attrs = make_attrs(font.0)?;
             let missing_glyphs = check_missing_glyphs(font.0, text);
 
@@ -713,8 +905,17 @@ mod macos_ct {
             } else {
                 0
             };
-            let box_x = ((width as i32 - box_w) / 2).max(0);
-            let box_y = (safe_bottom - 16 - box_h).max(0);
+            let (box_x, box_y) = compute_box_origin(
+                width,
+                height,
+                box_w,
+                box_h,
+                style,
+                safe_left,
+                safe_right,
+                safe_top,
+                safe_bottom,
+            );
 
             let clipped = line_count > style.max_lines
                 || (max_line_w as f64) > max_text_width
@@ -742,6 +943,8 @@ mod macos_ct {
                     box_h,
                     style.radius_px,
                     style.bg_alpha,
+                    style.bg_color,
+                    true,
                 );
 
                 let cs = CGColorSpaceCreateDeviceRGB();
@@ -789,19 +992,42 @@ mod macos_ct {
                 );
 
                 let mut top_y = (box_y + style.padding_y_px) as f64;
-                let stroke_w = (style.font_size_px * 0.08).clamp(2.5, 5.0);
+                let stroke_w = style.outline_width_px;
+                let hpos = horizontal_position_index(style.position);
+                let [or_, og, ob] = style.outline_color;
+                let [tr, tg, tb] = style.text_color;
                 for m in &measured {
                     let baseline_topdown = top_y + m.ascent;
                     let cg_y = (height as f64) - baseline_topdown;
-                    let draw_x = ((width as f64) - m.width) * 0.5;
+                    let draw_x = text_align_offset(
+                        hpos,
+                        box_x,
+                        box_w,
+                        style.padding_x_px,
+                        m.width,
+                    );
 
-                    CGContextSetRGBStrokeColor(ctx, 0.0, 0.0, 0.0, 0.92);
-                    CGContextSetLineWidth(ctx, stroke_w);
-                    CGContextSetTextDrawingMode(ctx, K_CG_TEXT_STROKE);
-                    CGContextSetTextPosition(ctx, draw_x, cg_y);
-                    CTLineDraw(m.ct_line.0, ctx);
+                    if stroke_w > 0.0 {
+                        CGContextSetRGBStrokeColor(
+                            ctx,
+                            or_ as f64 / 255.0,
+                            og as f64 / 255.0,
+                            ob as f64 / 255.0,
+                            0.95,
+                        );
+                        CGContextSetLineWidth(ctx, stroke_w);
+                        CGContextSetTextDrawingMode(ctx, K_CG_TEXT_STROKE);
+                        CGContextSetTextPosition(ctx, draw_x, cg_y);
+                        CTLineDraw(m.ct_line.0, ctx);
+                    }
 
-                    CGContextSetRGBFillColor(ctx, 1.0, 1.0, 1.0, 1.0);
+                    CGContextSetRGBFillColor(
+                        ctx,
+                        tr as f64 / 255.0,
+                        tg as f64 / 255.0,
+                        tb as f64 / 255.0,
+                        1.0,
+                    );
                     CGContextSetTextDrawingMode(ctx, K_CG_TEXT_FILL);
                     CGContextSetTextPosition(ctx, draw_x, cg_y);
                     CTLineDraw(m.ct_line.0, ctx);
@@ -962,6 +1188,38 @@ mod tests {
         assert_eq!(&png[12..16], b"IHDR");
         assert!(png.windows(4).any(|w| w == b"IDAT"));
         assert_eq!(&png[png.len() - 8..png.len() - 4], b"IEND");
+    }
+
+    #[test]
+    fn styled_text_clip_applies_font_color_and_position() {
+        let clip = TextClipStyle {
+            preset: "lower_third".into(),
+            font_family: "AppleMyungjo".into(),
+            font_size_px: 72,
+            color: "#ff0000".into(),
+            position: TextClipPosition::TopLeft,
+            background_color: "#0000ff".into(),
+            background_alpha: 220,
+            outline_color: "#000000".into(),
+            outline_width_px: 0,
+        };
+        let style = subtitle_style_for_text_clip(1280, 720, Some(&clip));
+        let res = rasterize_subtitle_png_with_style("테스트 제목", 1280, 720, &style)
+            .expect("styled raster");
+        assert_eq!(res.metrics.line_count, 1);
+        assert!(res.metrics.box_x < 640, "top-left box should not be centered");
+        assert!(res.metrics.box_y < 360, "top-left box should be near top");
+        assert_eq!(res.metrics.font_id, "AppleMyungjo");
+        let has_blue_bg = res
+            .rgba
+            .chunks_exact(4)
+            .any(|px| px[3] > 100 && px[2] > 180 && px[0] < 80);
+        let has_red_text = res
+            .rgba
+            .chunks_exact(4)
+            .any(|px| px[3] > 100 && px[0] > 180 && px[1] < 100 && px[2] < 100);
+        assert!(has_blue_bg, "custom background color must render");
+        assert!(has_red_text, "custom text color must render");
     }
 
     #[test]

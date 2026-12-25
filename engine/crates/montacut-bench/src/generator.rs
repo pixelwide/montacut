@@ -509,6 +509,7 @@ pub fn generate_synthetic_project(cuts: usize, seed: u64) -> Result<Project, Str
                 text: format!("합성 테스트 컷 {idx:04} 자막"),
                 language: "ko".into(),
                 font_sha256: None,
+                style: None,
             });
         }
 

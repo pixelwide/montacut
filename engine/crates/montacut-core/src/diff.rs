@@ -940,8 +940,15 @@ fn collect_mismatches_outside_allowed(
     Ok((mismatches, frame_diffs))
 }
 
-fn subtitle_diff_key(s: &montacut_ir::model::Subtitle) -> (&str, &str, Option<&str>) {
-    (&s.text, &s.language, s.font_sha256.as_deref())
+fn subtitle_diff_key(
+    s: &montacut_ir::model::Subtitle,
+) -> (
+    &str,
+    &str,
+    Option<&str>,
+    Option<&montacut_ir::model::TextClipStyle>,
+) {
+    (&s.text, &s.language, s.font_sha256.as_deref(), s.style.as_ref())
 }
 
 fn check_subtitle_mismatch<'a>(

@@ -335,6 +335,7 @@ pub fn run_shorts_s0_s2_and_negatives(
                 text: "세 번째 줄까지\n한글 자막이\n선명하게 들어간다".into(),
                 language: "ko".into(),
                 font_sha256: None,
+                style: None,
             },
         },
         "S0.4 subtitle",
@@ -372,6 +373,7 @@ pub fn run_shorts_s0_s2_and_negatives(
                 subtitle_id: "sub_03_ko".into(),
                 new_tl_range: fr30(365, 445),
                 new_text: "세 번째 줄까지\n한글 자막 세이프존\n실시간 확인 완료".into(),
+                new_style: None,
             },
             false,
         )

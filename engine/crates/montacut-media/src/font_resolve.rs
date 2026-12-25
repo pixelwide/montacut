@@ -21,6 +21,37 @@ pub const FALLBACK_BITMAP_FONT_SHA_SEED: &[u8] = b"montacut-fallback-bitmap-font
 pub const WIN_LINUX_SUBTITLE_RASTER_UNVERIFIED: bool = true;
 
 pub const MACOS_FONT_CANDIDATES: &[&str] = &[DEFAULT_MACOS_SUBTITLE_FONT_PATH];
+
+/// Selectable text-clip font families (macOS system fonts with Korean coverage).
+pub const FONT_FAMILY_FILES: &[(&str, &str)] = &[
+    ("AppleSDGothicNeo", DEFAULT_MACOS_SUBTITLE_FONT_PATH),
+    (
+        "AppleMyungjo",
+        "/System/Library/Fonts/Supplemental/AppleMyungjo.ttf",
+    ),
+    (
+        "AppleGothic",
+        "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
+    ),
+    ("HelveticaNeue", "/System/Library/Fonts/HelveticaNeue.ttc"),
+    (
+        "ArialUnicodeMS",
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    ),
+];
+
+/// Resolves a selectable font family to a concrete font file and hash.
+pub fn resolve_font_family(family: &str, target_os: &str) -> Option<ResolvedFont> {
+    let (_, path) = FONT_FAMILY_FILES
+        .iter()
+        .find(|(name, _)| *name == family)?;
+    if !Path::new(path).is_file() {
+        return None;
+    }
+    let mut font = font_from_file(path, target_os)?;
+    font.font_id = family.to_string();
+    Some(font)
+}
 pub const WINDOWS_FONT_CANDIDATES: &[&str] = &[
     r"C:\Windows\Fonts\malgun.ttf",
     r"C:\Windows\Fonts\malgunbd.ttf",

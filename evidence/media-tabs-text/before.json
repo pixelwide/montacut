@@ -1,0 +1,18 @@
+{
+  "mode": "before",
+  "generatedAt": "2026-12-25T08:28:51.985Z",
+  "binary": "/Volumes/montacut-vol/cargo-target/debug/montacut_desktop",
+  "binarySha256": "8ff0b022380eebb44f03a8ecbe7ae35b9f98028d242ba7b7b81b122dd343bdbc",
+  "distIndexSha256": "27f1072dd2f3f0f72fa1bde741005550939cc9d54fd7d50a74f3ba45f6f1090b",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "checks": {},
+  "evidence": {
+    "shot01": "before-01-editor-media-tab.png",
+    "beforeTabsPresent": false,
+    "noTabsBefore": true,
+    "noHorizontalOverflow": true
+  }
+}

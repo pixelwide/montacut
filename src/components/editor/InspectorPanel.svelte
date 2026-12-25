@@ -29,6 +29,13 @@
     SubtitleCheckMetrics,
   } from '../../lib/editor/types';
   import { summarizeBeatAnalysis } from '../../modules/beat-edit.mjs';
+  import {
+    TEXT_CLIP_FONT_OPTIONS,
+    TEXT_CLIP_POSITION_OPTIONS,
+    buildUpdateTextClipCommand,
+    normalizeTextClipStyle,
+    resolveTextClipStyle,
+  } from '../../modules/monta-media-tabs-text.mjs';
 
   interface Props {
     project: JsonProject;
@@ -265,6 +272,11 @@
   let subTextDraft = $state('');
   let subStartDraft = $state(0);
   let subEndDraft = $state(30);
+  let subFontFamilyDraft = $state('AppleSDGothicNeo');
+  let subFontSizeDraft = $state(48);
+  let subColorDraft = $state('#ffffff');
+  let subPositionDraft = $state('bottom_center');
+  let subPresetDraft = $state('subtitle');
   let subCheck = $state<SubtitleCheckMetrics | null>(null);
   let beatFrameDraft = $state(0);
   let beatKindDraft = $state<'downbeat_grid' | 'choreo_cue' | 'part_boundary'>('choreo_cue');
@@ -302,6 +314,12 @@
       subTextDraft = selectedSubtitle.text;
       subStartDraft = selectedSubtitle.tl_range.start.num;
       subEndDraft = selectedSubtitle.tl_range.end.num;
+      const style = resolveTextClipStyle(selectedSubtitle);
+      subPresetDraft = style.preset;
+      subFontFamilyDraft = style.font_family;
+      subFontSizeDraft = style.font_size_px;
+      subColorDraft = style.color;
+      subPositionDraft = style.position;
     }
   });
 
@@ -517,15 +535,30 @@
     onCommand({ UnlockHard: { lock_id: lockId } });
   }
 
+  function currentSubtitleStyle() {
+    const base = selectedSubtitle ? resolveTextClipStyle(selectedSubtitle) : {};
+    return normalizeTextClipStyle({
+      ...base,
+      preset: subPresetDraft,
+      font_family: subFontFamilyDraft,
+      font_size_px: subFontSizeDraft,
+      color: subColorDraft,
+      position: subPositionDraft,
+    });
+  }
+
   function saveSubtitle() {
     if (!selectedSubtitle) return;
-    onCommand({
-      UpdateSubtitle: {
-        subtitle_id: selectedSubtitle.subtitle_id,
-        new_tl_range: makeTimeRange(subStartDraft, Math.max(subStartDraft + 1, subEndDraft), fps),
-        new_text: subTextDraft,
-      },
-    });
+    onCommand(
+      buildUpdateTextClipCommand({
+        subtitleId: selectedSubtitle.subtitle_id,
+        text: subTextDraft,
+        startFrame: subStartDraft,
+        endFrame: Math.max(subStartDraft + 1, subEndDraft),
+        fps,
+        style: currentSubtitleStyle(),
+      })
+    );
   }
 
   function handleSubtitleTextareaKeydown(ev: KeyboardEvent) {
@@ -542,7 +575,7 @@
     if (!subTrack) return;
     const maxEnd = Math.max(1, project.timeline.sequence.target_duration.num);
     const startF = Math.max(0, Math.min(maxEnd - 1, playheadFrame));
-    const endF = Math.min(maxEnd, startF + 45);
+    const endF = Math.min(maxEnd, startF + Math.max(1, Math.round((fps.num / Math.max(1, fps.den)) * 3)));
     onCommand({
       AddSubtitle: {
         subtitle: {
@@ -552,6 +585,7 @@
           text: subTextDraft.trim() || '새 한글 자막',
           language: 'ko',
           font_sha256: null,
+          style: currentSubtitleStyle(),
         },
       },
     });
@@ -913,13 +947,50 @@
               rows="3"
               class="sub-textarea"
               bind:value={subTextDraft}
+              data-testid="text-clip-textarea"
               oncompositionstart={onImeCompositionStart}
               oncompositionend={onImeCompositionEnd}
               onkeydown={handleSubtitleTextareaKeydown}
               placeholder="한글 자막 입력 (Cmd/Ctrl+Enter 확정 / Esc 블러)"
             ></textarea>
+            <div class="text-style-grid" data-testid="text-clip-style-controls">
+              <label>
+                폰트
+                <select bind:value={subFontFamilyDraft} data-testid="text-clip-font-select">
+                  {#each TEXT_CLIP_FONT_OPTIONS as font (font.id)}
+                    <option value={font.id}>{font.label}</option>
+                  {/each}
+                </select>
+              </label>
+              <label>
+                크기(px)
+                <input
+                  type="number"
+                  min="8"
+                  max="400"
+                  bind:value={subFontSizeDraft}
+                  data-testid="text-clip-size-input"
+                />
+              </label>
+              <label>
+                색상
+                <input
+                  type="color"
+                  bind:value={subColorDraft}
+                  data-testid="text-clip-color-input"
+                />
+              </label>
+              <label>
+                위치
+                <select bind:value={subPositionDraft} data-testid="text-clip-position-select">
+                  {#each TEXT_CLIP_POSITION_OPTIONS as pos (pos.id)}
+                    <option value={pos.id}>{pos.label}</option>
+                  {/each}
+                </select>
+              </label>
+            </div>
             <div class="btn-row">
-              <button type="button" class="btn primary" onclick={saveSubtitle}>자막 적용</button>
+              <button type="button" class="btn primary" data-testid="text-clip-apply-btn" onclick={saveSubtitle}>자막 적용</button>
               <button type="button" class="btn" onclick={inspectSubtitleLayout}>줄수/Safe Area 검사</button>
               <button type="button" class="btn danger" onclick={deleteSelectedSubtitle}>삭제</button>
             </div>
@@ -1461,6 +1532,32 @@
   }
   .empty {
     color: #64748b;
+  }
+  .text-style-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .text-style-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .text-style-grid input,
+  .text-style-grid select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .text-style-grid input[type='color'] {
+    height: 26px;
+    padding: 1px;
+    background: #0d1118;
+    border: 1px solid #2e3b52;
+    border-radius: 5px;
   }
   .subtitle-list {
     display: flex;

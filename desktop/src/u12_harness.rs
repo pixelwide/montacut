@@ -2265,6 +2265,7 @@ pub fn run_u12_a06_edit_and_shorts_integration(work_dir: &Path) -> Result<U12Gat
                     subtitle_id: sub.subtitle_id,
                     new_tl_range: sub.tl_range,
                     new_text: "낙원당구장 리액션\n한글 자막 검수 완료".into(),
+                    new_style: None,
                 },
                 true,
             )

@@ -3,6 +3,7 @@
 //! Mirrors `src/modules/p65-batch-command-contract.mjs::normalizeAutoEditRecipe`
 //! and reuses the same common layout shape as the p65 batch command contract.
 
+use montacut_ir::model::TextClipStyle;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -12,6 +13,7 @@ pub const AUTO_EDIT_RECIPE_VERSION: u32 = 1;
 
 pub const ERR_PAYLOAD: &str = "AUTO_EDIT_PAYLOAD_INVALID";
 pub const ERR_CLIP: &str = "AUTO_EDIT_CLIP_INVALID";
+pub const ERR_TEXT_CLIP: &str = "AUTO_EDIT_TEXT_CLIP_INVALID";
 pub const ERR_SOUND: &str = "AUTO_EDIT_SOUND_INVALID";
 pub const ERR_RULES: &str = "AUTO_EDIT_RULES_INVALID";
 pub const ERR_RENDER: &str = "AUTO_EDIT_RENDER_INVALID";
@@ -47,6 +49,8 @@ pub struct AutoEditRecipeReq {
     pub recipe_id: Option<String>,
     #[serde(default)]
     pub clips: Vec<AutoEditClipReq>,
+    #[serde(default, alias = "text_clips")]
+    pub text_clips: Vec<AutoEditTextClipReq>,
     #[serde(default)]
     pub sound: Option<AutoEditSoundReq>,
     #[serde(default)]
@@ -75,6 +79,23 @@ pub struct AutoEditSrcRangeReq {
     pub start: i64,
     #[serde(default)]
     pub end: i64,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoEditTextClipReq {
+    #[serde(default, alias = "subtitle_id")]
+    pub subtitle_id: Option<String>,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default, alias = "start_frame")]
+    pub start_frame: Option<Value>,
+    #[serde(default, alias = "end_frame")]
+    pub end_frame: Option<Value>,
+    #[serde(default)]
+    pub preset: Option<String>,
+    #[serde(default)]
+    pub style: Option<TextClipStyle>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -188,6 +209,16 @@ pub struct AutoEditRange {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AutoEditTextClip {
+    pub subtitle_id: Option<String>,
+    pub text: String,
+    pub start_frame: i64,
+    pub end_frame: i64,
+    pub style: TextClipStyle,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AutoEditSound {
     pub asset_id: Option<String>,
     pub clip_id: Option<String>,
@@ -258,6 +289,7 @@ pub struct NormalizedAutoEditRecipe {
     pub kind: String,
     pub recipe_id: String,
     pub clips: Vec<AutoEditClip>,
+    pub text_clips: Vec<AutoEditTextClip>,
     pub sound: AutoEditSound,
     pub rules: AutoEditRules,
     pub render: AutoEditRender,
@@ -481,6 +513,71 @@ fn validate_layout(layout: Option<AutoEditLayoutReq>) -> Result<AutoEditLayout, 
 }
 
 /// Validates and fills defaults for the auto-edit recipe contract.
+pub fn normalize_text_clip_reqs(
+    reqs: Vec<AutoEditTextClipReq>,
+) -> Result<Vec<AutoEditTextClip>, AutoEditError> {
+    let mut text_clips = Vec::with_capacity(reqs.len());
+    for (i, entry) in reqs.into_iter().enumerate() {
+        let path = format!("$.textClips[{i}]");
+        let text = entry.text.trim().to_string();
+        if text.is_empty() {
+            return Err(AutoEditError::new(
+                ERR_TEXT_CLIP,
+                "text must be non-empty",
+                format!("{path}.text"),
+            ));
+        }
+        let subtitle_id = match entry.subtitle_id {
+            Some(raw) => Some(non_empty(Some(&raw)).ok_or_else(|| {
+                AutoEditError::new(
+                    ERR_TEXT_CLIP,
+                    "subtitleId must be non-empty",
+                    format!("{path}.subtitleId"),
+                )
+            })?),
+            None => None,
+        };
+        let start_frame = integer_field(
+            entry.start_frame,
+            ERR_TEXT_CLIP,
+            &format!("{path}.startFrame"),
+            0,
+        )?;
+        let end_frame = integer_field(
+            entry.end_frame,
+            ERR_TEXT_CLIP,
+            &format!("{path}.endFrame"),
+            0,
+        )?;
+        if start_frame < 0 || end_frame <= start_frame {
+            return Err(AutoEditError::new(
+                ERR_TEXT_CLIP,
+                "invalid text clip frame range",
+                path,
+            ));
+        }
+        let mut style = entry.style.unwrap_or_default();
+        if let Some(raw_preset) = entry.preset.as_deref() {
+            let preset = non_empty(Some(raw_preset)).ok_or_else(|| {
+                AutoEditError::new(
+                    ERR_TEXT_CLIP,
+                    "preset must be non-empty",
+                    format!("{path}.preset"),
+                )
+            })?;
+            style.preset = preset;
+        }
+        text_clips.push(AutoEditTextClip {
+            subtitle_id,
+            text,
+            start_frame,
+            end_frame,
+            style,
+        });
+    }
+    Ok(text_clips)
+}
+
 pub fn normalize_auto_edit_recipe(
     req: AutoEditRecipeReq,
 ) -> Result<NormalizedAutoEditRecipe, AutoEditError> {
@@ -562,6 +659,7 @@ pub fn normalize_auto_edit_recipe(
             role,
         });
     }
+    let text_clips = normalize_text_clip_reqs(req.text_clips)?;
     let sound_req = req.sound.ok_or_else(|| {
         AutoEditError::new(ERR_SOUND, "sound object required", "$.sound")
     })?;
@@ -704,6 +802,7 @@ pub fn normalize_auto_edit_recipe(
         kind: AUTO_EDIT_RECIPE_KIND.into(),
         recipe_id,
         clips,
+        text_clips,
         sound,
         rules,
         render,
@@ -718,6 +817,37 @@ mod tests {
     fn recipe(value: Value) -> Result<NormalizedAutoEditRecipe, AutoEditError> {
         let req: AutoEditRecipeReq = serde_json::from_value(value).expect("recipe shape");
         normalize_auto_edit_recipe(req)
+    }
+
+    #[test]
+    fn normalizes_text_clips_with_defaults_and_rejects_bad_ranges() {
+        let out = recipe(json!({
+            "recipeId": "auto-text",
+            "clips": [{ "assetId": "ast1", "srcRange": { "start": 0, "end": 60 } }],
+            "sound": { "assetId": "ast_master" },
+            "textClips": [{
+                "text": "제목 텍스트",
+                "startFrame": 0,
+                "endFrame": 45,
+                "preset": "title",
+                "style": { "color": "#ffcc00" }
+            }]
+        }))
+        .expect("valid recipe with text clip");
+        assert_eq!(out.text_clips.len(), 1);
+        assert_eq!(out.text_clips[0].text, "제목 텍스트");
+        assert_eq!(out.text_clips[0].style.preset, "title");
+        assert_eq!(out.text_clips[0].style.color, "#ffcc00");
+        assert_eq!(out.text_clips[0].style.font_family, "AppleSDGothicNeo");
+
+        let err = recipe(json!({
+            "recipeId": "auto-text-bad",
+            "clips": [{ "assetId": "ast1", "srcRange": { "start": 0, "end": 60 } }],
+            "sound": { "assetId": "ast_master" },
+            "textClips": [{ "text": "x", "startFrame": 10, "endFrame": 10 }]
+        }))
+        .expect_err("bad range must fail");
+        assert_eq!(err.code, ERR_TEXT_CLIP);
     }
 
     #[test]

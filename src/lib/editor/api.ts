@@ -1186,3 +1186,38 @@ export function applyOverlapTransitions(clipIds: string[] = []): Promise<import(
 export function clearOverlapTransitions(clipIds: string[] = []): Promise<import('./types').EditOutcomeResp> {
   return postJson('/api/overlap/clear', { clip_ids: clipIds });
 }
+
+// --- Media Bin text clip presets / AI text clip recipe ---
+export interface TextClipRecipeEntryInput {
+  subtitleId?: string | null;
+  text: string;
+  startFrame: number;
+  endFrame: number;
+  preset?: string;
+  style?: Partial<import('./types').JsonTextClipStyle>;
+}
+
+export interface TextClipRecipeResp {
+  ok: boolean;
+  applied: string[];
+  textClips: Array<{
+    subtitleId: string;
+    trackId: string;
+    startFrame: number;
+    endFrame: number;
+    text: string;
+    style: import('./types').JsonTextClipStyle | null;
+  }>;
+  project: JsonProject;
+  view_state: SessionViewState;
+  hashes: FourStateHashes;
+  dirty: boolean;
+  can_undo: boolean;
+  can_redo: boolean;
+  pre_render_gate: PreRenderStatusDto;
+}
+
+/** AI/API recipe: add or update text clips in one atomic batch. */
+export function applyTextClipRecipe(textClips: TextClipRecipeEntryInput[]): Promise<TextClipRecipeResp> {
+  return postJson<TextClipRecipeResp>('/api/text-clips/recipe', { textClips });
+}

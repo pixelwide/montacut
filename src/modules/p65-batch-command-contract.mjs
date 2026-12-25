@@ -1,6 +1,8 @@
 // @ts-nocheck
 // p65 공통 배치 명령 최소 계약 — API/MCP 공통 호출 스키마와 저장/복원 규약.
 // 실패 원인 분리: transport(api|mcp) 오류와 payload 계약 오류를 서로 다른 코드로 반환한다.
+import { normalizeTextClipRecipe } from './monta-media-tabs-text.mjs';
+
 export const SCHEMA_VERSION = 1;
 export const P65_TRANSPORTS = Object.freeze(['api', 'mcp']);
 export const P65_ERROR_CODES = Object.freeze({
@@ -214,6 +216,7 @@ export const AUTO_EDIT_ERROR_CODES = Object.freeze({
   TRANSPORT_CALL_FAILED: 'AUTO_EDIT_TRANSPORT_CALL_FAILED',
   PAYLOAD_INVALID: 'AUTO_EDIT_PAYLOAD_INVALID',
   CLIP_INVALID: 'AUTO_EDIT_CLIP_INVALID',
+  TEXT_CLIP_INVALID: 'AUTO_EDIT_TEXT_CLIP_INVALID',
   SOUND_INVALID: 'AUTO_EDIT_SOUND_INVALID',
   RULES_INVALID: 'AUTO_EDIT_RULES_INVALID',
   RENDER_INVALID: 'AUTO_EDIT_RENDER_INVALID',
@@ -269,6 +272,18 @@ function normalizeAutoEditClips(clips) {
     const role = clip.role == null ? null : reqStr(clip.role, AUTO_EDIT_ERROR_CODES.CLIP_INVALID, `${path}.role`);
     return Object.freeze({ clipId, assetId, srcRange: Object.freeze({ start, end }), role });
   }));
+}
+
+function normalizeAutoEditTextClips(textClips) {
+  try {
+    return normalizeTextClipRecipe(textClips);
+  } catch (e) {
+    throw autoFail(
+      AUTO_EDIT_ERROR_CODES.TEXT_CLIP_INVALID,
+      e instanceof Error ? e.message : String(e),
+      '$.textClips',
+    );
+  }
 }
 
 function normalizeAutoEditSound(sound) {
@@ -341,6 +356,7 @@ export function normalizeAutoEditRecipe(input) {
     kind: AUTO_EDIT_RECIPE_KIND,
     recipeId,
     clips: normalizeAutoEditClips(input.clips),
+    textClips: normalizeAutoEditTextClips(input.textClips ?? input.text_clips),
     sound: normalizeAutoEditSound(input.sound),
     rules: normalizeAutoEditRules(input.rules),
     render: normalizeAutoEditRender(input.render),

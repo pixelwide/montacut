@@ -1,0 +1,180 @@
+{
+  "mode": "after",
+  "generatedAt": "2026-12-25T08:28:54.785Z",
+  "binary": "~/.build-cache/montacut-cargo-target/debug/montacut_desktop",
+  "binarySha256": "8ebafa37b4da4e1bfaa15e284af944a01f9993172a7fb4b7e5a0395c3725a5cb",
+  "distIndexSha256": "fc1c529b1ab07b4395acf4d8a517baaf54e39cad67f0a789a9f0c3e18f0ceb37",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "checks": {
+    "mediaBinTabsVisible": true,
+    "textPresets": true,
+    "presetAddsTextClip": true,
+    "inspectorEditsPersist": true,
+    "previewReflectsStyle": true,
+    "apiRecipeAddsAndUpdatesTextClip": true,
+    "mp4ReflectsStyle": true,
+    "exportMp4Created": true,
+    "noHorizontalOverflow": true
+  },
+  "evidence": {
+    "shot01": "after-01-editor-media-tab.png",
+    "beforeTabsPresent": true,
+    "presets": [
+      {
+        "id": "big_title",
+        "label": "큰 타이틀",
+        "sample": "BIG TITLE"
+      },
+      {
+        "id": "title",
+        "label": "제목",
+        "sample": "제목 텍스트"
+      },
+      {
+        "id": "subtitle",
+        "label": "자막",
+        "sample": "자막 텍스트"
+      },
+      {
+        "id": "lyric",
+        "label": "가사",
+        "sample": "♪ 가사 한 줄"
+      },
+      {
+        "id": "lower_third",
+        "label": "하단 이름표",
+        "sample": "이름 · 역할"
+      },
+      {
+        "id": "caption",
+        "label": "캡션",
+        "sample": "CAPTION / INFO"
+      }
+    ],
+    "shot02": "after-02-text-presets.png",
+    "addedSubtitle": {
+      "subtitle_id": "sub_txt_my2qb9i7_52",
+      "track_id": "trk_sub",
+      "tl_range": {
+        "start": {
+          "num": 0,
+          "timebase": 30,
+          "rate_den": 1
+        },
+        "end": {
+          "num": 90,
+          "timebase": 30,
+          "rate_den": 1
+        }
+      },
+      "text": "우리의 순간",
+      "language": "ko",
+      "font_sha256": null,
+      "style": {
+        "preset": "big_title",
+        "font_family": "AppleSDGothicNeo",
+        "font_size_px": 104,
+        "color": "#ffffff",
+        "position": "middle_center",
+        "background_color": "#000000",
+        "background_alpha": 0,
+        "outline_color": "#000000",
+        "outline_width_px": 5
+      }
+    },
+    "shot03": "after-03-text-added-inspector.png",
+    "editedSubtitle": {
+      "subtitle_id": "sub_txt_my2qb9i7_52",
+      "track_id": "trk_sub",
+      "tl_range": {
+        "start": {
+          "num": 0,
+          "timebase": 30,
+          "rate_den": 1
+        },
+        "end": {
+          "num": 90,
+          "timebase": 30,
+          "rate_den": 1
+        }
+      },
+      "text": "수정된 큰 타이틀",
+      "language": "ko",
+      "font_sha256": null,
+      "style": {
+        "preset": "big_title",
+        "font_family": "AppleMyungjo",
+        "font_size_px": 96,
+        "color": "#ffcc00",
+        "position": "top_center",
+        "background_color": "#000000",
+        "background_alpha": 0,
+        "outline_color": "#000000",
+        "outline_width_px": 5
+      }
+    },
+    "shot04": "after-04-inspector-edited-preview.png",
+    "shot05": "after-05-preview-frame.png",
+    "previewStats": {
+      "yellowPixels": 156806,
+      "meanY": 351,
+      "meanColor": [
+        254,
+        238,
+        1
+      ],
+      "upperHalf": true
+    },
+    "recipeUpdatedSubtitle": {
+      "font_sha256": null,
+      "language": "ko",
+      "style": {
+        "background_alpha": 0,
+        "background_color": "#000000",
+        "color": "#ffcc00",
+        "font_family": "AppleMyungjo",
+        "font_size_px": 96,
+        "outline_color": "#000000",
+        "outline_width_px": 5,
+        "position": "top_center",
+        "preset": "big_title"
+      },
+      "subtitle_id": "sub_txt_my2qb9i7_52",
+      "text": "레시피 수정 타이틀",
+      "tl_range": {
+        "end": {
+          "num": 90,
+          "rate_den": 1,
+          "timebase": 30
+        },
+        "start": {
+          "num": 0,
+          "rate_den": 1,
+          "timebase": 30
+        }
+      },
+      "track_id": "trk_sub"
+    },
+    "render": {
+      "ok": true,
+      "run_a_mp4": "~/cb-work/monta-media-tabs-text/evidence/media-tabs-text/run/out/renders/sw_bitexact_a.mp4",
+      "mp4_sha256": "93f45f66b8ce555c2b60dab86a04b7b2ac8bc667c99e800e880247304f2e81a9",
+      "nb_frames": null
+    },
+    "shot06": "after-06-mp4-frame.png",
+    "mp4Stats": {
+      "yellowPixels": 159386,
+      "meanY": 347.8,
+      "meanColor": [
+        253,
+        235,
+        2
+      ],
+      "upperHalf": true
+    },
+    "noHorizontalOverflow": true
+  }
+}
