@@ -56,7 +56,9 @@
       "assetCards": "5->6",
       "bootstrapAssets": "5->6",
       "bootstrapRev": "0->1",
-      "newAssetIds": ["ast_drop_d68-drop-sample"],
+      "newAssetIds": [
+        "ast_drop_d68-drop-sample"
+      ],
       "statusBanner": "외부 파일 1개를 미디어 풀에 등록",
       "evidence": "evidence/delivery-d68/finder-drop.json"
     },
@@ -77,12 +79,21 @@
       "readability": {
         "font": "Noto Serif KR",
         "nearBlackMaxPx": 0,
-        "bboxX": [693, 1225],
-        "bboxY": [835, 883],
+        "bboxX": [
+          693,
+          1225
+        ],
+        "bboxY": [
+          835,
+          883
+        ],
         "previewBottomGapRatio": 0.161,
         "background": "rgba(0, 0, 0, 0)"
       },
-      "reexport2WallMs": [58255, 52887],
+      "reexport2WallMs": [
+        58255,
+        52887
+      ],
       "reexportShaSame": true,
       "finalMp4Sha": "e2af391c8714b1f3c61e586404868aea6d3a71ef8b4bf65e78118ad45e1e949b",
       "finalMp4Size": 322546511,
@@ -101,7 +112,10 @@
       "baseChecks": "23/23",
       "subtitleBurnin": "10/10",
       "syncMaxErrorMs": 0,
-      "reexport2WallMs": [116253, 116301],
+      "reexport2WallMs": [
+        116253,
+        116301
+      ],
       "evidence": "evidence/wedding-w68/REPORT.md"
     },
     "d67": {
@@ -111,6 +125,23 @@
   },
   "pendingSeparated": {
     "bossDirectWalkthrough": "PENDING (자동화로 대체하지 않음)",
-    "bossVisualApproval": "PENDING"
+    "bossVisualApproval": "PENDING",
+    "finderRealMouseDrag": "PENDING (D68 event path PASS; actual mouse drag not executed in locked session)"
+  },
+  "gptReview": {
+    "luna": {
+      "model": "gpt-6-luna",
+      "verdict": "조건부 PASS",
+      "unresolvedCriticalMajor": 0,
+      "pushable": true,
+      "note": "D68 evidence tracked at 30a5b3ce; boss direct PENDING"
+    },
+    "sol": {
+      "model": "gpt-6-sol",
+      "verdict": "조건부 PASS",
+      "unresolvedCriticalMajor": 0,
+      "pushable": true,
+      "note": "D68 MP4 is 7.5s diagnostic output; 141s output reused from W71; real Finder mouse drag PENDING"
+    }
   }
 }

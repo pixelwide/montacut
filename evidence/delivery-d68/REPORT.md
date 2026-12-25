@@ -69,8 +69,10 @@
 ## 5. 검수
 
 - GPT `gpt-6-luna`(실앱·회귀), `gpt-6-sol`(출력·인수) read-only 본검수. GLM·Z.AI 미사용.
-- 결과 원문: `gpt-review/luna-last.txt`, `gpt-review/sol-last.txt` (아래 섹션은 검수 후 기록).
-- 사장님 직접 완주·시각 확인은 **별도 PENDING** 유지(자동화로 대체하지 않음).
+- **Luna: 조건부 PASS, 미해결 중요/치명 0건** — 커밋 `30a5b3ce…` 추적·빌드 SHA 일치·단독 18/18·단계별 완주·W71/W68 재사용 구분 확인, 증거 커밋 push 가능. 사장님 직접 완주 PENDING 유지.
+- **Sol: 조건부 PASS(기술 검증), 미해결 중요/치명 0건** — 빌드/패키징 exit 0·SHA 일치·18/18·외부 재생·재실행 복원 2회·W71 47/47·자막 10/10·near-black 0px·재출력 SHA 동일·싱크 0ms·17.97Mbps·-14.0 LUFS·W68 28/28·23/23 확인, push 가능. 지적: D68 MP4는 7.5초 진단 출력이며 141s 최신 출력은 W71 증거 재사용, Finder 실제 마우스 드래그는 이벤트 경로 검증과 구분해 PENDING 유지.
+- 원문: `gpt-review/luna-last.txt`, `gpt-review/sol-last.txt`, `gpt-review/*-review.log`.
+- 사장님 직접 완주·시각 확인(및 실제 Finder 마우스 드래그)은 **별도 PENDING** 유지(자동화로 대체하지 않음).
 
 ## 6. 재현 명령
 

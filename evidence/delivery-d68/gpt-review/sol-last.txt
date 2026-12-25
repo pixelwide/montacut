@@ -1,0 +1,10 @@
+**최종 판정: 조건부 PASS.** D68의 배포본 실행 증거와 기존 W71·W68 출력 증거는 정합적입니다. 확인된 미해결 중요·치명 결함은 **0건**입니다.
+
+| 검수 질문 | 판정 | 지적 |
+|---|---|---|
+| 1. 빌드·SHA·단독 실행 | **PASS** | 빌드·패키징 exit 0, 바이너리·인덱스 SHA 일치, 번들 단독 **18/18**을 확인했습니다. 현재 HEAD와 로컬 `origin/main`은 `30a5b3ce`로 같고 미게시 커밋은 0건입니다. 다만 네트워크 제한으로 `git ls-remote`의 실시간 재조회는 실패했습니다. |
+| 2. 단계별 완주 | **조건부** | 가져오기부터 외부 재생, 저장 후 **2회 재실행 복원**까지 증거가 충분합니다. Finder 드롭은 **동일 이벤트 경로 검증**이며 실제 Finder 마우스 드래그 완료 증거는 아닙니다. D68 MP4는 7.5초 진단 출력입니다. |
+| 3. W71·W68 수치 재사용 | **PASS** | W71 **47/47**, 자막 **10/10**, near-black **0px**·세리프, 2회 재출력 SHA 동일, 싱크 **0ms**, **17.97Mbps·-14.0 LUFS**와 W68 **28/28·기본 23/23**이 원자료와 맞습니다. D68 신규 검증과 기존 증거도 구분했습니다. |
+| 4. 인수·push | **조건부 PASS** | **push 가능** 판정입니다. 현재는 이미 `origin/main`과 일치해 추가 push 대상이 없습니다. 사장님 직접 완주·시각 승인과 실제 Finder 드래그는 **PENDING**으로 유지해야 하며, 이를 상용 최종 인수 완료로 표시해서는 안 됩니다. |
+
+근거: [D68 보고서](/Users/gudossi/montacut-publish/evidence/delivery-d68/REPORT.md), [D68 실행 검증](/Users/gudossi/montacut-publish/evidence/delivery-d68/bundle-run/verification.json), [Finder 드롭 기록](/Users/gudossi/montacut-publish/evidence/delivery-d68/finder-drop.json), [W71 보고서](/Users/gudossi/montacut-publish/evidence/wedding-w71/REPORT.md), [W68 보고서](/Users/gudossi/montacut-publish/evidence/wedding-w68/REPORT.md).
