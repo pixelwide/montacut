@@ -1017,6 +1017,57 @@ pub fn apply_action(state: &WorkflowState, action: &Value) -> Result<WorkflowSta
     }
 }
 
+/// W2 wedding integration: build a fresh workflow state from wedding slot cuts.
+pub fn workflow_from_cuts(cuts: &[Value], project_id: Option<&str>) -> WorkflowState {
+    let mut state = WorkflowState::default();
+    if let Some(pid) = project_id {
+        state.project_id = Some(pid.to_string());
+    }
+    let mut out = Vec::new();
+    for (i, c) in cuts.iter().enumerate() {
+        if let Ok(cut) = cut_from_value(c, i) {
+            out.push(cut);
+        }
+    }
+    state.cuts = out;
+    state.queue = Vec::new();
+    state
+}
+
+/// W2 wedding integration: update existing workflow cuts from wedding slots without
+/// resetting review state, versions or gates. Missing slots are appended as unborn.
+pub fn sync_workflow_cuts(state: &WorkflowState, cuts: &[Value]) -> WorkflowState {
+    let mut out = state.clone();
+    for (i, c) in cuts.iter().enumerate() {
+        let Some(slot_id) = c.get("slotId").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        if let Some(existing) = out.cuts.iter_mut().find(|x| x.slot_id == slot_id) {
+            if let Some(title) = c.get("title").and_then(|v| v.as_str()) {
+                existing.title = title.to_string();
+            }
+            if let Some(beat) = c.get("beatIndex").and_then(|v| v.as_i64()) {
+                existing.beat_index = beat;
+            }
+            if let Some(dur) = c.get("durationFrames").and_then(|v| v.as_i64()).filter(|v| *v > 0) {
+                existing.duration_frames = dur;
+            }
+            if let Some(file) = c.get("file").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
+                existing.file = Some(file.to_string());
+            }
+            if let Some(thumb) = c.get("thumbnail").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
+                existing.thumbnail = Some(thumb.to_string());
+            }
+            if let Some(fb) = c.get("fallbackStill").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
+                existing.fallback_still = fb.to_string();
+            }
+        } else if let Ok(cut) = cut_from_value(c, i) {
+            out.cuts.push(cut);
+        }
+    }
+    out
+}
+
 pub fn build_timeline_slots(state: &WorkflowState) -> Vec<Value> {
     let mut cursor = 0i64;
     let mut out = Vec::new();

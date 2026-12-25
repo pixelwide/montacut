@@ -4,12 +4,14 @@
     counts: any;
     busy: boolean;
     boardOpen: boolean;
+    weddingOpen: boolean;
     onStage: (stage: string) => void;
     onToggleBoard: () => void;
     onSeed: () => void;
+    onToggleWedding: () => void;
   }
 
-  let { workflow, counts, busy, boardOpen, onStage, onToggleBoard, onSeed }: Props = $props();
+  let { workflow, counts, busy, boardOpen, weddingOpen, onStage, onToggleBoard, onSeed, onToggleWedding }: Props = $props();
 
   const stages = [
     { id: 'brief', label: 'Brief', sub: '구성' },
@@ -74,6 +76,16 @@
       onclick={onSeed}
     >
       합성 컷
+    </button>
+    <button
+      type="button"
+      class="wf-btn"
+      class:primary={weddingOpen}
+      data-testid="wedding-board-toggle"
+      title="웨딩 M1 무드 룩북 · 141초 26슬롯 타임라인"
+      onclick={onToggleWedding}
+    >
+      웨딩 M1
     </button>
   </div>
 </nav>

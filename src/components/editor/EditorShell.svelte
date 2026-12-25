@@ -14,6 +14,7 @@
     fetchProxyStatus,
     fetchReviewState,
     fetchWorkflowState,
+    fetchWeddingState,
     importMediaDialog,
     importMediaFiles,
     editRange,
@@ -25,6 +26,7 @@
     openProjectPath,
     postAutorunDone,
     postWorkflowAction,
+    postWeddingAction,
     quitApplication,
     presentPreviewFrame,
     previewManualImpact,
@@ -169,6 +171,7 @@
   import EditorStatusBar from './EditorStatusBar.svelte';
   import WorkflowRibbon from './WorkflowRibbon.svelte';
   import WorkflowBoard from './WorkflowBoard.svelte';
+  import WeddingBoard from './WeddingBoard.svelte';
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
@@ -182,6 +185,10 @@
     resolveSlotAtFrame,
     buildHandoffManifest,
   } from '../../modules/montacut-workflow.mjs';
+  import {
+    createWeddingState,
+    normalizeWeddingState,
+  } from '../../modules/montacut-wedding.mjs';
 
   interface Props {
     onOpenReference: () => void;
@@ -198,8 +205,45 @@
   let workflowBusy = $state(false);
   let workflowBoardOpen = $state(false);
   let workflowHoverSlotId = $state<string | null>(null);
+  let weddingState = $state<any>(createWeddingState());
+  let weddingBusy = $state(false);
+  let weddingBoardOpen = $state(false);
   const workflowTimelineSlots = $derived(buildTimelineSlots(workflowState));
   const workflowCountsView = $derived(workflowCounts(workflowState));
+
+  async function refreshWeddingState() {
+    try {
+      const res = await fetchWeddingState();
+      weddingState = normalizeWeddingState(res.state);
+    } catch {
+      // Older hosts may not expose wedding endpoints; keep local default state.
+    }
+  }
+
+  async function handleWeddingAction(action: Record<string, unknown>) {
+    if (weddingBusy) return;
+    weddingBusy = true;
+    try {
+      const res = await postWeddingAction(action);
+      weddingState = normalizeWeddingState(res.state);
+      if (res.workflowCuts && res.workflowCuts.length > 0) {
+        await refreshWorkflowState();
+      }
+      statusBanner = `웨딩 · ${String(action.action)} 완료`;
+    } catch (err) {
+      statusBanner = `웨딩 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+    } finally {
+      weddingBusy = false;
+    }
+  }
+
+  async function toggleWeddingBoard() {
+    weddingBoardOpen = !weddingBoardOpen;
+    if (weddingBoardOpen) {
+      workflowBoardOpen = false;
+      await Promise.all([refreshWeddingState(), refreshWorkflowState()]);
+    }
+  }
 
   async function refreshWorkflowState() {
     try {
@@ -226,7 +270,10 @@
 
   async function toggleWorkflowBoard() {
     workflowBoardOpen = !workflowBoardOpen;
-    if (workflowBoardOpen) await refreshWorkflowState();
+    if (workflowBoardOpen) {
+      weddingBoardOpen = false;
+      await refreshWorkflowState();
+    }
   }
 
   async function handleWorkflowStage(stage: string) {
@@ -3180,10 +3227,21 @@
       counts={workflowCountsView}
       busy={workflowBusy}
       boardOpen={workflowBoardOpen}
+      weddingOpen={weddingBoardOpen}
       onStage={(stage) => void handleWorkflowStage(stage)}
       onToggleBoard={() => void toggleWorkflowBoard()}
       onSeed={() => void handleWorkflowSeed()}
+      onToggleWedding={() => void toggleWeddingBoard()}
     />
+    {#if weddingBoardOpen}
+      <WeddingBoard
+        wedding={weddingState}
+        workflow={workflowState}
+        busy={weddingBusy}
+        onAction={(action) => void handleWeddingAction(action)}
+        onClose={() => (weddingBoardOpen = false)}
+      />
+    {/if}
     {#if workflowBoardOpen}
       <WorkflowBoard
         workflow={workflowState}

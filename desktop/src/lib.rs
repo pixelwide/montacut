@@ -34,6 +34,7 @@ pub mod u12_harness;
 pub mod u12_real_harness;
 pub mod visualizer_host;
 pub mod workflow_host;
+pub mod wedding_host;
 
 pub const DEFAULT_FALLBACK_WIDTH: u32 = 1344;
 pub const DEFAULT_FALLBACK_HEIGHT: u32 = 768;

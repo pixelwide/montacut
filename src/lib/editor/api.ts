@@ -105,6 +105,44 @@ export async function fetchWorkflowHandoff(): Promise<Record<string, unknown>> {
   return (await res.json()) as Record<string, unknown>;
 }
 
+// --- Montacut W2 wedding M1 recipe (mood lookbook · 141s skeleton · beat markers) ---
+export interface WeddingStateDto {
+  version: number;
+  kind: string;
+  projectId?: string | null;
+  moodId: string;
+  mood: Record<string, unknown>;
+  specLock: Record<string, unknown>;
+  fineTune: Record<string, number>;
+  output: Record<string, unknown>;
+  skeleton: Record<string, unknown>;
+  slots: Array<Record<string, any>>;
+  manifest?: Record<string, unknown> | null;
+  audio?: Record<string, unknown> | null;
+  fallbackPool: Array<Record<string, unknown>>;
+  cards: Record<string, unknown>;
+  beatMarkers: Array<Record<string, any>>;
+  markerLegend: Array<Record<string, unknown>>;
+  lastSnap?: Record<string, unknown> | null;
+}
+
+export interface WeddingActionResp {
+  ok: boolean;
+  state: WeddingStateDto;
+  summary?: Record<string, unknown>;
+  workflowCuts?: Array<Record<string, unknown>>;
+}
+
+export async function fetchWeddingState(): Promise<WeddingActionResp> {
+  const res = await fetch('/api/wedding/state', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/wedding/state (${res.status}): ${await res.text()}`);
+  return (await res.json()) as WeddingActionResp;
+}
+
+export function postWeddingAction(action: Record<string, unknown>): Promise<WeddingActionResp> {
+  return postJson<WeddingActionResp>('/api/wedding/action', action);
+}
+
 export async function fetchBootstrap(): Promise<BootstrapResp> {
   const res = await fetch('/api/bootstrap', { cache: 'no-store' });
   if (!res.ok) {

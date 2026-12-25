@@ -1,4 +1,5 @@
 use crate::workflow_host::WorkflowState;
+use crate::wedding_host::WeddingState;
 use crate::review_host::{
     PreviewProjectCache, ResolvedPreviewProject, ReviewSidecarFile, resolve_preview_project,
     sorted_real_branches,
@@ -311,6 +312,7 @@ pub struct ProjectHost {
     pub last_saved_view: SessionViewState,
     pub review_sidecar: ReviewSidecarFile,
     pub workflow_sidecar: WorkflowState,
+    pub wedding_sidecar: WeddingState,
     pub preview_cache: PreviewProjectCache,
 }
 
@@ -397,6 +399,7 @@ impl ProjectHost {
                             last_saved_view: saved_view,
                             review_sidecar,
                             workflow_sidecar: WorkflowState::load_from_store_dir(Some(sdir)),
+                            wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir)),
                             preview_cache: PreviewProjectCache::default(),
                         });
                     }
@@ -430,6 +433,7 @@ impl ProjectHost {
                                     last_saved_view: saved_view,
                                     review_sidecar,
                                     workflow_sidecar: WorkflowState::load_from_store_dir(Some(&recovered_dir)),
+                                    wedding_sidecar: WeddingState::load_from_store_dir(Some(&recovered_dir)),
                                     preview_cache: PreviewProjectCache::default(),
                                 });
                             }
@@ -456,6 +460,7 @@ impl ProjectHost {
                     last_saved_view: saved_view,
                     review_sidecar,
                     workflow_sidecar: WorkflowState::load_from_store_dir(Some(sdir)),
+                            wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir)),
                     preview_cache: PreviewProjectCache::default(),
                 });
             }
@@ -493,6 +498,7 @@ impl ProjectHost {
                         last_saved_view: saved_view,
                         review_sidecar,
                         workflow_sidecar: WorkflowState::load_from_store_dir(Some(&store_target)),
+                        wedding_sidecar: WeddingState::load_from_store_dir(Some(&store_target)),
                         preview_cache: PreviewProjectCache::default(),
                     });
                 }
@@ -521,6 +527,7 @@ impl ProjectHost {
                 last_saved_view: saved_view,
                 review_sidecar: ReviewSidecarFile::default(),
                 workflow_sidecar: WorkflowState::load_from_store_dir(Some(&init_target)),
+                wedding_sidecar: WeddingState::load_from_store_dir(Some(&init_target)),
                 preview_cache: PreviewProjectCache::default(),
             });
         }
@@ -585,6 +592,7 @@ impl ProjectHost {
         self.open_report = Some(report);
         self.review_sidecar = ReviewSidecarFile::default();
         self.workflow_sidecar = WorkflowState::default();
+        self.wedding_sidecar = WeddingState::default();
         self.preview_cache.invalidate();
         Ok(())
     }
@@ -605,6 +613,7 @@ impl ProjectHost {
         self.open_report = None;
         self.review_sidecar = ReviewSidecarFile::default();
         self.workflow_sidecar = WorkflowState::default();
+        self.wedding_sidecar = WeddingState::default();
         self.preview_cache.invalidate();
         Ok(())
     }
@@ -652,6 +661,7 @@ impl ProjectHost {
         self.open_report = Some(report.clone());
         self.review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&sdir));
         self.workflow_sidecar = WorkflowState::load_from_store_dir(Some(&sdir));
+        self.wedding_sidecar = WeddingState::load_from_store_dir(Some(&sdir));
         self.preview_cache.invalidate();
         Ok(ReopenReportDto {
             ok: true,

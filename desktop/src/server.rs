@@ -1,7 +1,12 @@
 use crate::audio_out::AudioPlayer;
 use crate::workflow_host::{
     WorkflowError, apply_action as apply_workflow_action,
-    build_handoff_manifest, build_timeline_slots, workflow_counts,
+    build_handoff_manifest, build_timeline_slots, sync_workflow_cuts,
+    workflow_counts, workflow_from_cuts,
+};
+use crate::wedding_host::{
+    WeddingError, apply_action as apply_wedding_action, build_workflow_cuts as build_wedding_workflow_cuts,
+    wedding_summary,
 };
 use crate::autoedit_host::{
     AutoEditError, AutoEditRecipeReq, NormalizedAutoEditRecipe, normalize_auto_edit_recipe,
@@ -1732,6 +1737,8 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/workflow/state", get(api_workflow_state))
         .route("/api/workflow/action", post(api_workflow_action))
         .route("/api/workflow/handoff", get(api_workflow_handoff))
+        .route("/api/wedding/state", get(api_wedding_state))
+        .route("/api/wedding/action", post(api_wedding_action))
         .route("/api/mcp/tools/call", post(api_mcp_tools_call))
         .route("/api/visualizer/analyze", post(api_visualizer_analyze))
         .route("/api/visualizer/render", post(api_visualizer_render))
@@ -2281,6 +2288,9 @@ async fn api_project_save(
         .save_generation()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     host.workflow_sidecar
+        .save_atomic(host.store_dir.as_deref())
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    host.wedding_sidecar
         .save_atomic(host.store_dir.as_deref())
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(SaveResp {
@@ -5470,6 +5480,22 @@ async fn api_mcp_tools_call(
                 "$.arguments",
             )
         })?;
+    if tool == "montacut.wedding" {
+        state.touch_edit_activity();
+        let mut host = state.host.lock().map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "ok": false,
+                    "code": "WEDDING_HOST_LOCK",
+                    "message": "host lock",
+                    "path": "$",
+                })),
+            )
+        })?;
+        let resp = apply_wedding_action_to_host(&mut host, payload)?;
+        return Ok(Json(resp));
+    }
     if tool == "montacut.workflow" {
         state.touch_edit_activity();
         let mut host = state.host.lock().map_err(|_| {
@@ -5584,6 +5610,113 @@ async fn api_workflow_action(
         )
     })?;
     let resp = apply_workflow_action_to_host(&mut host, raw)?;
+    Ok(Json(resp))
+}
+
+fn wedding_error_response(e: WeddingError) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({
+            "ok": false,
+            "code": e.code,
+            "message": e.message,
+            "path": e.path,
+        })),
+    )
+}
+
+async fn api_wedding_state(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "state": host.wedding_sidecar,
+        "summary": wedding_summary(&host.wedding_sidecar.0),
+        "workflowCuts": build_wedding_workflow_cuts(&host.wedding_sidecar.0),
+        "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
+        "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
+    })))
+}
+
+fn apply_wedding_action_to_host(
+    host: &mut crate::project_host::ProjectHost,
+    raw: serde_json::Value,
+) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    let outcome = apply_wedding_action(&host.wedding_sidecar, &raw).map_err(wedding_error_response)?;
+    let next_workflow = if let Some(cuts) = outcome.workflow_cuts.as_ref() {
+        if outcome.reset_workflow {
+            let pid = outcome
+                .state
+                .0
+                .get("projectId")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            Some(workflow_from_cuts(cuts, pid.as_deref()))
+        } else {
+            Some(sync_workflow_cuts(&host.workflow_sidecar, cuts))
+        }
+    } else {
+        None
+    };
+    outcome.state.save_atomic(host.store_dir.as_deref()).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WEDDING_PERSIST_FAILED",
+                "message": e,
+                "path": "$.store",
+            })),
+        )
+    })?;
+    if let Some(wf) = next_workflow {
+        wf.save_atomic(host.store_dir.as_deref()).map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "ok": false,
+                    "code": "WORKFLOW_PERSIST_FAILED",
+                    "message": e,
+                    "path": "$.store",
+                })),
+            )
+        })?;
+        host.workflow_sidecar = wf;
+    }
+    host.wedding_sidecar = outcome.state;
+    Ok(serde_json::json!({
+        "ok": true,
+        "state": host.wedding_sidecar,
+        "summary": wedding_summary(&host.wedding_sidecar.0),
+        "workflowCuts": build_wedding_workflow_cuts(&host.wedding_sidecar.0),
+        "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
+        "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
+    }))
+}
+
+async fn api_wedding_action(
+    State(state): State<Arc<ServerState>>,
+    Json(raw): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let mut host = state.host.lock().map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WEDDING_HOST_LOCK",
+                "message": "host lock",
+                "path": "$",
+            })),
+        )
+    })?;
+    let resp = apply_wedding_action_to_host(&mut host, raw)?;
     Ok(Json(resp))
 }
 
