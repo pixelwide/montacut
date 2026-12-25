@@ -1,0 +1,255 @@
+{
+  "mode": "before",
+  "generatedAt": "2026-12-25T07:07:18.212Z",
+  "binary": "/Volumes/montacut-vol/cargo-target/debug/montacut_desktop",
+  "binarySha256": "8ff0b022380eebb44f03a8ecbe7ae35b9f98028d242ba7b7b81b122dd343bdbc",
+  "distIndexSha256": "27f1072dd2f3f0f72fa1bde741005550939cc9d54fd7d50a74f3ba45f6f1090b",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "checks": {},
+  "evidence": {
+    "proxyStatesAtCapture": [
+      {
+        "asset_id": "ast_short",
+        "status": "done",
+        "progress": 1
+      },
+      {
+        "asset_id": "ast_long",
+        "status": "generating",
+        "progress": 0
+      }
+    ],
+    "shot01": "before-01-editor-proxy-states.png",
+    "assetStatus": [
+      {
+        "text": "프록시",
+        "state": null,
+        "title": "자동 프록시 상태",
+        "svg": false
+      },
+      {
+        "text": "프록시 대기",
+        "state": null,
+        "title": "자동 프록시 상태",
+        "svg": false
+      }
+    ],
+    "shot02": "before-02-selected-statusbar.png",
+    "statusBarProxy": null,
+    "shot03": "before-03-file-menu.png",
+    "fileMenu": [
+      {
+        "text": "열기 · 재개… (Cmd+O)",
+        "title": null,
+        "svg": false
+      },
+      {
+        "text": "저장 (Cmd+S)",
+        "title": null,
+        "svg": false
+      },
+      {
+        "text": "저장소에서 재개…",
+        "title": null,
+        "svg": false
+      }
+    ],
+    "shot04": "before-04-more-menu.png",
+    "moreMenu": [
+      {
+        "text": "키맵: Final Cut Pro",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      },
+      {
+        "text": "단축키 도움말 (? / Cmd+/)",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      },
+      {
+        "text": "전후 비교 분할 켜기 (Shift+\\)",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      },
+      {
+        "text": "파일 관리",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      },
+      {
+        "text": "AI 녹화 내보내기 (0)",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      },
+      {
+        "text": "후보 검토",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      },
+      {
+        "text": "사람 확인 대기 · 시편",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      },
+      {
+        "text": "/reference (U01)",
+        "title": null,
+        "svg": false,
+        "shortcut": null
+      }
+    ],
+    "shot05": "before-05-range-toolbar.png",
+    "rangeToolbar": {
+      "active": "true",
+      "buttons": [
+        {
+          "testid": "range-split-btn",
+          "text": "분할",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-delete-btn",
+          "text": "삭제(갭)",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-ripple-delete-btn",
+          "text": "리플 삭제",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-copy-btn",
+          "text": "복사",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-paste-btn",
+          "text": "붙여넣기",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-speed-apply-btn",
+          "text": "속도 적용",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-volume-apply-btn",
+          "text": "볼륨 적용",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-style-apply-btn",
+          "text": "스타일 적용",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-export-btn",
+          "text": "구간 출력",
+          "title": null,
+          "svg": false
+        },
+        {
+          "testid": "range-clear-btn",
+          "text": "해제",
+          "title": null,
+          "svg": false
+        }
+      ]
+    },
+    "shot06": "before-06-viewer-controls.png",
+    "viewerControls": {
+      "split": {
+        "text": "전후비교",
+        "title": "전후 비교 분할 (Shift+\\) · 분할 없음",
+        "aria": null,
+        "svg": false,
+        "pressed": "false"
+      },
+      "safe": {
+        "text": "",
+        "title": null,
+        "aria": null,
+        "svg": false,
+        "pressed": null
+      },
+      "tc": {
+        "text": "",
+        "title": null,
+        "aria": null,
+        "svg": false,
+        "pressed": null
+      },
+      "sub": {
+        "text": "",
+        "title": null,
+        "aria": null,
+        "svg": false,
+        "pressed": null
+      },
+      "vis": {
+        "text": "",
+        "title": null,
+        "aria": null,
+        "svg": false,
+        "pressed": null
+      }
+    },
+    "shot07": "before-07-proxy-modal.png",
+    "proxyModal": {
+      "icons": 0,
+      "assetIcons": []
+    },
+    "shot08": "before-08-timeline-context-menu.png",
+    "timelineMenu": [
+      {
+        "text": "선택 클립 비활성화/활성화",
+        "title": null,
+        "svg": false
+      },
+      {
+        "text": "오디오 분리 (Alt+A)",
+        "title": null,
+        "svg": false
+      },
+      {
+        "text": "오디오 다시 연결 (Alt+Shift+A)",
+        "title": null,
+        "svg": false
+      },
+      {
+        "text": "사운드 위치 정렬",
+        "title": null,
+        "svg": false
+      },
+      {
+        "text": "선택 클립 교체 (동일길이)",
+        "title": null,
+        "svg": false
+      },
+      {
+        "text": "선택 클립 복제 (Cmd+D)",
+        "title": null,
+        "svg": false
+      }
+    ],
+    "noHorizontalOverflow": true
+  }
+}

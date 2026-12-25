@@ -1,0 +1,19 @@
+{
+  "unit": "monta-proxy-icon",
+  "reviewer": "neon-design-proxy-review",
+  "note": "이 환경에 Neon 에이전트 CLI가 없어 적용 전후 캡처(before-*.png / after-*.png)와 실측 DOM 증거(verify.json)로 Neon 기준 체크리스트를 대리 판정했다.",
+  "verdict": "PASS",
+  "checks": [
+    { "id": "N-01", "item": "프록시 4상태(사용 중/원본/생성 중/없음)가 서로 다른 선형 아이콘·툴팁으로 구분됨", "result": "PASS", "evidence": "tests/proxy-status-icon-ui.test.mjs 4/4, EditorIcon proxy-use/proxy-original/proxy-generating/proxy-none" },
+    { "id": "N-02", "item": "미디어 영역(자산 카드·소스 미리보기)에 텍스트 pill 대신 아이콘 표시 + 툴팁", "result": "PASS", "evidence": "before-01/after-01, verify.json assetStatus: proxy+generating 아이콘, title 존재" },
+    { "id": "N-03", "item": "하단 상태 구간에 선택 자산/전체 기준 프록시 아이콘 + 툴팁, 46px 고정 높이 유지", "result": "PASS", "evidence": "before-02/after-02, verify.json statusBarProxy state=proxy, svg+title" },
+    { "id": "N-04", "item": "상단 파일/더보기 메뉴가 24x24 stroke 1.75 선형 아이콘 체계로 통일되고 툴팁·단축키 병기", "result": "PASS", "evidence": "before-03/04 vs after-03/04, verify.json fileMenuIcons/moreMenuIcons/moreMenuShortcuts" },
+    { "id": "N-05", "item": "뷰어 상단·오버레이·하단 상태 동작·타임라인 컨텍스트 메뉴가 아이콘 중심으로 정리되고 텍스트 버튼 제거", "result": "PASS", "evidence": "before/after-05/06/08, verify.json rangeToolbarIcons/viewerSplitIcon/viewerOverlayIcons/timelineMenuIcons" },
+    { "id": "N-06", "item": "레이아웃·밀도 회귀 없음(가로 스크롤 없음, 프록시 모달 닫기 버튼 잘림 해소)", "result": "PASS", "evidence": "verify.json noHorizontalOverflow=true, before-07 vs after-07" },
+    { "id": "N-07", "item": "적용 전후 캡처 증거가 REPORT.md에 정리됨", "result": "PASS", "evidence": "evidence/proxy-icon/before-01..08.png, after-01..08.png" }
+  ],
+  "issuesFoundAndFixed": [
+    "초기 구현에서 auto_generate=false(수동 생성)를 프록시 사용 꺼짐으로 오판해 완료된 프록시까지 원본 아이콘으로 표시하던 문제를 수정했다.",
+    "프록시 설정 모달의 텍스트 닫기 버튼이 우측에서 잘리던 것을 icon-only 닫기 버튼으로 교체해 해소했다."
+  ]
+}

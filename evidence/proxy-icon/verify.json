@@ -1,0 +1,283 @@
+{
+  "mode": "after",
+  "generatedAt": "2026-12-25T07:05:28.898Z",
+  "binary": "/Volumes/montacut-vol/cargo-target/debug/montacut_desktop",
+  "binarySha256": "8ff0b022380eebb44f03a8ecbe7ae35b9f98028d242ba7b7b81b122dd343bdbc",
+  "distIndexSha256": "ad7dfe86cdf43c72c780aec14ecc454f85f4ca620037f79741f46d643e00fa59",
+  "viewport": {
+    "width": 1480,
+    "height": 920
+  },
+  "checks": {
+    "assetProxyIcons": true,
+    "statusBarProxyIcon": true,
+    "topProxyTriggerIcon": true,
+    "fileMenuIcons": true,
+    "moreMenuIcons": true,
+    "moreMenuShortcuts": true,
+    "rangeToolbarIcons": true,
+    "viewerSplitIcon": true,
+    "viewerOverlayIcons": true,
+    "proxyModalIcons": true,
+    "timelineMenuIcons": true
+  },
+  "evidence": {
+    "proxyStatesAtCapture": [
+      {
+        "asset_id": "ast_short",
+        "status": "done",
+        "progress": 1
+      },
+      {
+        "asset_id": "ast_long",
+        "status": "generating",
+        "progress": 0
+      }
+    ],
+    "shot01": "after-01-editor-proxy-states.png",
+    "assetStatus": [
+      {
+        "text": "",
+        "state": "proxy",
+        "title": "프록시 사용 중 · 편집·미리보기는 프록시로 재생하고 출력은 원본을 사용합니다.",
+        "svg": true
+      },
+      {
+        "text": "0%",
+        "state": "generating",
+        "title": "프록시 생성 대기 · 완료 전까지 원본으로 재생합니다.",
+        "svg": true
+      }
+    ],
+    "shot02": "after-02-selected-statusbar.png",
+    "statusBarProxy": {
+      "state": "proxy",
+      "title": "프록시 사용 중 · 편집·미리보기는 프록시로 재생하고 출력은 원본을 사용합니다.",
+      "aria": "프록시 사용 중",
+      "svg": true
+    },
+    "shot03": "after-03-file-menu.png",
+    "fileMenu": [
+      {
+        "text": "열기 · 재개… ⌘O",
+        "title": "열기 · 재개 (Cmd+O)",
+        "svg": true
+      },
+      {
+        "text": "저장 ⌘S",
+        "title": "저장 (Cmd+S)",
+        "svg": true
+      },
+      {
+        "text": "저장소에서 재개…",
+        "title": "저장소에서 최근 프로젝트 재개",
+        "svg": true
+      }
+    ],
+    "shot04": "after-04-more-menu.png",
+    "moreMenu": [
+      {
+        "text": "키맵: Final Cut Pro",
+        "title": "키맵 설정",
+        "svg": true,
+        "shortcut": null
+      },
+      {
+        "text": "단축키 도움말 ? / ⌘/",
+        "title": "단축키 도움말 (? / Cmd+/)",
+        "svg": true,
+        "shortcut": "? / ⌘/"
+      },
+      {
+        "text": "전후 비교 분할 켜기 ⇧\\",
+        "title": "전후 비교 분할 (Shift+\\)",
+        "svg": true,
+        "shortcut": "⇧\\"
+      },
+      {
+        "text": "파일 관리",
+        "title": "파일 관리 · 저장 폴더와 캐시 설정",
+        "svg": true,
+        "shortcut": null
+      },
+      {
+        "text": "AI 녹화 내보내기 (0)",
+        "title": "AI 녹화 내보내기",
+        "svg": true,
+        "shortcut": null
+      },
+      {
+        "text": "후보 검토",
+        "title": "후보 검토 패널",
+        "svg": true,
+        "shortcut": null
+      },
+      {
+        "text": "사람 확인 대기 · 시편",
+        "title": "사람 확인 대기 · 시편",
+        "svg": true,
+        "shortcut": null
+      },
+      {
+        "text": "/reference (U01)",
+        "title": "/reference (U01)",
+        "svg": true,
+        "shortcut": null
+      }
+    ],
+    "shot05": "after-05-range-toolbar.png",
+    "rangeToolbar": {
+      "active": "true",
+      "buttons": [
+        {
+          "testid": "range-split-btn",
+          "text": "",
+          "title": "구간 분할 (Cmd+B)",
+          "svg": true
+        },
+        {
+          "testid": "range-delete-btn",
+          "text": "",
+          "title": "선택 구간 삭제 · 갭 유지",
+          "svg": true
+        },
+        {
+          "testid": "range-ripple-delete-btn",
+          "text": "",
+          "title": "선택 구간 리플 삭제 (뒤 클립 당김)",
+          "svg": true
+        },
+        {
+          "testid": "range-copy-btn",
+          "text": "",
+          "title": "선택 구간 복사 (Cmd+C)",
+          "svg": true
+        },
+        {
+          "testid": "range-paste-btn",
+          "text": "",
+          "title": "선택 구간 붙여넣기 (Cmd+V)",
+          "svg": true
+        },
+        {
+          "testid": "range-speed-apply-btn",
+          "text": "",
+          "title": "구간 속도 적용",
+          "svg": true
+        },
+        {
+          "testid": "range-volume-apply-btn",
+          "text": "",
+          "title": "구간 볼륨 적용",
+          "svg": true
+        },
+        {
+          "testid": "range-style-apply-btn",
+          "text": "",
+          "title": "구간 스타일 적용",
+          "svg": true
+        },
+        {
+          "testid": "range-export-btn",
+          "text": "",
+          "title": "선택 구간 출력",
+          "svg": true
+        },
+        {
+          "testid": "range-clear-btn",
+          "text": "",
+          "title": "구간 선택 해제 (Esc)",
+          "svg": true
+        }
+      ]
+    },
+    "shot06": "after-06-viewer-controls.png",
+    "viewerControls": {
+      "split": {
+        "text": "",
+        "title": "전후 비교 분할 (Shift+\\) · 분할 없음",
+        "aria": "전후 비교 분할",
+        "svg": true,
+        "pressed": "false"
+      },
+      "safe": {
+        "text": "",
+        "title": "90% 안전영역 가이드",
+        "aria": "90% 안전영역 가이드",
+        "svg": true,
+        "pressed": "false"
+      },
+      "tc": {
+        "text": "",
+        "title": "타임코드 오버레이",
+        "aria": "타임코드 오버레이",
+        "svg": true,
+        "pressed": "false"
+      },
+      "sub": {
+        "text": "",
+        "title": "자막 오버레이",
+        "aria": "자막 오버레이",
+        "svg": true,
+        "pressed": "false"
+      },
+      "vis": {
+        "text": "",
+        "title": "사운드 비주얼라이저 오버레이",
+        "aria": "사운드 비주얼라이저 오버레이",
+        "svg": true,
+        "pressed": "true"
+      }
+    },
+    "shot07": "after-07-proxy-modal.png",
+    "proxyModal": {
+      "icons": 8,
+      "assetIcons": [
+        {
+          "state": "proxy",
+          "title": "프록시 사용 중 · 편집·미리보기는 프록시로 재생하고 출력은 원본을 사용합니다.",
+          "svg": true
+        },
+        {
+          "state": "generating",
+          "title": "프록시 생성 중 0% · 완료 전까지 원본으로 재생합니다.",
+          "svg": true
+        }
+      ]
+    },
+    "shot08": "after-08-timeline-context-menu.png",
+    "timelineMenu": [
+      {
+        "text": "선택 클립 비활성화/활성화 V",
+        "title": "선택 클립 비활성화/활성화 (V)",
+        "svg": true
+      },
+      {
+        "text": "오디오 분리 Alt+A",
+        "title": "오디오 분리 (Alt+A)",
+        "svg": true
+      },
+      {
+        "text": "오디오 다시 연결 Alt+Shift+A",
+        "title": "오디오 다시 연결 (Alt+Shift+A)",
+        "svg": true
+      },
+      {
+        "text": "사운드 위치 정렬",
+        "title": "사운드 위치 정렬",
+        "svg": true
+      },
+      {
+        "text": "선택 클립 교체 (동일길이)",
+        "title": "선택 클립 교체 (동일길이)",
+        "svg": true
+      },
+      {
+        "text": "선택 클립 복제 ⌘D",
+        "title": "선택 클립 복제 (Cmd+D)",
+        "svg": true
+      }
+    ],
+    "noHorizontalOverflow": true
+  }
+}
