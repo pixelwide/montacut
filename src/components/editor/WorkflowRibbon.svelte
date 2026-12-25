@@ -5,13 +5,16 @@
     busy: boolean;
     boardOpen: boolean;
     weddingOpen: boolean;
+    devTools?: boolean;
+    safeZone15On?: boolean;
+    onToggleSafeZone15?: () => void;
     onStage: (stage: string) => void;
     onToggleBoard: () => void;
-    onSeed: () => void;
+    onSeed?: () => void;
     onToggleWedding: () => void;
   }
 
-  let { workflow, counts, busy, boardOpen, weddingOpen, onStage, onToggleBoard, onSeed, onToggleWedding }: Props = $props();
+  let { workflow, counts, busy, boardOpen, weddingOpen, devTools = false, safeZone15On = false, onToggleSafeZone15, onStage, onToggleBoard, onSeed, onToggleWedding }: Props = $props();
 
   const stages = [
     { id: 'brief', label: 'Brief', sub: '구성' },
@@ -58,6 +61,7 @@
   </div>
 
   <div class="wf-actions">
+    {#if devTools}
     <button
       type="button"
       class="wf-btn"
@@ -73,10 +77,19 @@
       data-testid="workflow-seed-btn"
       disabled={busy}
       title="합성 6컷으로 6개 상태를 채웁니다"
-      onclick={onSeed}
+      onclick={() => onSeed?.()}
     >
       합성 컷
     </button>
+    {/if}
+    <button
+      type="button"
+      class="wf-btn"
+      class:primary={safeZone15On}
+      aria-pressed={safeZone15On}
+      data-testid="workflow-safezone15-toggle"
+      onclick={() => onToggleSafeZone15?.()}
+    >세이프존 15%</button>
     <button
       type="button"
       class="wf-btn"

@@ -72,6 +72,60 @@ export const W4_OUTPUT_PRESET = Object.freeze({
   }),
 });
 
+function timelineStartFrame(clip) {
+  const start = clip?.tl_range?.start ?? clip?.tl_range?.startFrame ?? clip?.startFrame ?? clip?.start;
+  const direct = numOrNull(start?.frame ?? start);
+  if (direct !== null) return direct;
+  const num = numOrNull(start?.num);
+  const timebase = numOrNull(start?.timebase);
+  const rateDen = numOrNull(start?.rate_den) ?? 1;
+  return num !== null && timebase ? (num / timebase) * rateDen : 0;
+}
+
+export function resolveWeddingGradeTarget(clips = [], tracks = [], selectedClipId = null) {
+  const trackById = new Map((Array.isArray(tracks) ? tracks : []).map((track) => [track.track_id ?? track.id, track]));
+  const rows = (Array.isArray(clips) ? clips : []).map((clip) => {
+    const trackKind = String(trackById.get(clip.track_id)?.kind ?? clip.track_kind ?? '').toLowerCase();
+    const clipKind = String(clip.kind ?? clip.media_kind ?? '').toLowerCase();
+    return { clip, video: trackKind.startsWith('video') || ['video', 'image', 'still'].includes(clipKind), frame: timelineStartFrame(clip) };
+  });
+  const videos = rows.filter((row) => row.video);
+  if (!videos.length) return { status: 'none', targetClipId: null, notice: '비디오 컷을 선택하세요' };
+  const selected = rows.find(({ clip }) => clip.clip_id === selectedClipId);
+  if (selected?.video) return { status: 'video', targetClipId: selected.clip.clip_id, notice: null };
+  if (!selectedClipId) return { status: 'auto', targetClipId: videos[0].clip.clip_id, notice: null };
+  if (selected) {
+    const target = videos.reduce((best, row) => Math.abs(row.frame - selected.frame) < Math.abs(best.frame - selected.frame) ? row : best);
+    return {
+      status: 'audio-redirect', targetClipId: target.clip.clip_id, selectedClipId,
+      notice: `오디오 클립에는 그레이딩을 적용할 수 없습니다. 비디오 컷을 선택하세요 — 가장 가까운 비디오 컷 ${target.clip.clip_id}를 대상으로 지정했습니다`,
+    };
+  }
+  return { status: 'auto', targetClipId: videos[0].clip.clip_id, notice: null };
+}
+
+export function weddingGateState(precheck) {
+  return precheck?.ok ? 'READY' : 'BLOCKED';
+}
+
+export function buildWeddingExportPlan(preset = W4_OUTPUT_PRESET) {
+  const { video, audio, loudness } = preset;
+  const summary = `${video.width}×${video.height} · ${video.fps}fps · ${video.rateControl} ${video.passes}-pass ${video.bitrateMbps}Mbps · AAC ${audio.sampleRate / 1000}kHz ${audio.bitrateKbps}kbps · ${preset.faststart ? 'faststart' : 'no faststart'} · ${loudness.targetLufs} LUFS ±${loudness.toleranceLufs.toFixed(1)} · TP ≤ ${loudness.truePeakMaxDbtp.toFixed(1)} dBTP`;
+  const loudnorm = `loudnorm=I=${loudness.targetLufs}:TP=${loudness.truePeakMaxDbtp}:LRA=11`;
+  return {
+    summary, width: video.width, height: video.height, fps: video.fps,
+    bitrateMbps: video.bitrateMbps, passes: video.passes,
+    audioSampleRate: audio.sampleRate, audioBitrateKbps: audio.bitrateKbps,
+    faststart: preset.faststart, targetLufs: loudness.targetLufs,
+    toleranceLufs: loudness.toleranceLufs, truePeakMaxDbtp: loudness.truePeakMaxDbtp,
+    encoderArgs: ['-b:v', `${video.bitrateMbps}M`, '-pass', String(video.passes), '-c:a', audio.codec, '-b:a', `${audio.bitrateKbps}k`, '-ar', String(audio.sampleRate), ...(preset.faststart ? ['-movflags', '+faststart'] : []), '-af', loudnorm],
+  };
+}
+
+export function resolveWeddingStageForAction(actionName) {
+  return ['set_look_lut', 'set_skin_guard', 'set_film_texture', 'add_subtitle', 'clear_subtitles', 'set_subtitle_editing', 'apply_grade'].includes(actionName) ? 'edit' : null;
+}
+
 export const W4_ACTIONS = Object.freeze([
   'lock_output_preset',
   'set_output_preset',

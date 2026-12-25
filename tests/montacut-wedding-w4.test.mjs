@@ -17,7 +17,41 @@ import {
   runWeddingRecipe,
   applyWeddingRecipe,
   WEDDING_TRANSPORTS,
+  resolveWeddingGradeTarget,
+  weddingGateState,
+  buildWeddingExportPlan,
+  resolveWeddingStageForAction,
 } from '../src/modules/montacut-wedding.mjs';
+
+test('wedding grade target redirects audio selection to nearest video clip', () => {
+  const clips = [
+    { clip_id: 'v1', track_id: 't1', tl_range: { start: { frame: 10 } } },
+    { clip_id: 'a1', track_id: 'ta', tl_range: { start: { frame: 25 } } },
+    { clip_id: 'v2', track_id: 't2', tl_range: { start: { frame: 31 } } },
+  ];
+  const result = resolveWeddingGradeTarget(clips, [{ track_id: 't1', kind: 'video' }, { track_id: 'ta', kind: 'audio' }, { track_id: 't2', kind: 'video' }], 'a1');
+  assert.equal(result.status, 'audio-redirect');
+  assert.equal(result.targetClipId, 'v2');
+  assert.equal(result.selectedClipId, 'a1');
+  assert.match(result.notice, /a1|v2/);
+  assert.deepEqual(resolveWeddingGradeTarget(clips, [{ track_id: 't1', kind: 'video' }, { track_id: 'ta', kind: 'audio' }, { track_id: 't2', kind: 'video' }], 'v1'), { status: 'video', targetClipId: 'v1', notice: null });
+  assert.equal(resolveWeddingGradeTarget([{ clip_id: 'a1', track_id: 'ta' }], [{ track_id: 'ta', kind: 'audio' }], 'a1').status, 'none');
+});
+
+test('wedding gate, export plan, and stage helpers expose locked W4 behavior', () => {
+  assert.equal(weddingGateState({ ok: true }), 'READY');
+  assert.equal(weddingGateState({ ok: false }), 'BLOCKED');
+  const plan = buildWeddingExportPlan();
+  assert.match(plan.summary, /18Mbps/);
+  assert.match(plan.summary, /-14 LUFS/);
+  assert.doesNotMatch(JSON.stringify(plan), /sw-bitexact/);
+  assert.ok(plan.encoderArgs.includes('18M'));
+  assert.ok(plan.encoderArgs.includes('320k'));
+  assert.ok(plan.encoderArgs.includes('+faststart'));
+  assert.equal(resolveWeddingStageForAction('apply_grade'), 'edit');
+  assert.equal(resolveWeddingStageForAction('set_subtitle_editing'), 'edit');
+  assert.equal(resolveWeddingStageForAction('run_output'), null);
+});
 
 function approvedWorkflow() {
   return {

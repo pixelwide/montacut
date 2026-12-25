@@ -39,6 +39,8 @@
     projectWidth?: number;
     projectHeight?: number;
     clips?: JsonClip[];
+    weddingGate?: { blocked: boolean; reasons: string[]; summary: string; loudness: { integratedLufs: number; truePeakDbtp: number } | null } | null;
+    onWeddingExport?: () => Promise<void>;
     subtitleCount?: number;
     range?: { startFrame: number; endFrame: number } | null;
     language?: Language;
@@ -58,6 +60,8 @@
     projectWidth = 1920,
     projectHeight = 1080,
     clips = [],
+    weddingGate = null,
+    onWeddingExport,
     subtitleCount = 0,
     range = null,
     language = 'ko',
@@ -117,7 +121,7 @@
       comparePreview: '프리뷰↔출력 컷 경계 대조',
       verifyReplay: '레시피 재실행 검증',
       resultKicker: '출력 완료',
-      resultTitle: 'LOCAL RENDER VERIFIED',
+      resultTitle: '출력 완료',
       outputFile: '출력 파일',
       playing: '재생 중…',
       play: '재생',
@@ -205,7 +209,7 @@
       comparePreview: 'Preview↔output cut boundary compare',
       verifyReplay: 'Recipe replay verification',
       resultKicker: 'Export complete',
-      resultTitle: 'LOCAL RENDER VERIFIED',
+      resultTitle: 'Export complete',
       outputFile: 'Output file',
       playing: 'Playing…',
       play: 'Play',
@@ -277,7 +281,8 @@
       .sort((a, b) => b - a),
   );
   const hasClips = $derived(clips.length > 0);
-  const exportReady = $derived(preRenderGate.ok && hasClips);
+  const weddingMode = $derived(weddingGate !== null);
+  const exportReady = $derived(weddingMode ? !weddingGate!.blocked && hasClips : preRenderGate.ok && hasClips);
   const gateStateLabel = $derived(preRenderGate.ok ? 'PASS' : 'BLOCKED');
   const gateState = $derived(hasClips ? gateStateLabel : 'EMPTY');
 
@@ -293,6 +298,7 @@
   let actionBusy = $state<string | null>(null);
   let actionFeedback = $state<string | null>(null);
   let folderBusy = $state(false);
+  let weddingExportComplete = $state(false);
 
   const projectFpsRounded = $derived(
     Number.isFinite(projectFps) && projectFps > 0 ? Math.max(1, Math.round(projectFps)) : 30,
@@ -348,6 +354,11 @@
       exportFps = projectFpsRounded;
       lastSyncedProjectFps = projectFpsRounded;
       actionFeedback = null;
+      weddingExportComplete = false;
+      if (weddingMode) {
+        renderState = 'idle';
+        result = null;
+      }
     } else if (open && projectFpsRounded !== lastSyncedProjectFps) {
       exportFps = projectFpsRounded;
       lastSyncedProjectFps = projectFpsRounded;
@@ -356,6 +367,7 @@
   });
 
   async function runLocalRender() {
+    if (weddingMode) return;
     if (running || !exportReady) return;
     running = true;
     cancelRequested = false;
@@ -432,6 +444,24 @@
       }
       running = false;
       cancelBusy = false;
+    }
+  }
+
+  async function runWeddingExport() {
+    if (!weddingMode || running || !exportReady || !onWeddingExport) return;
+    running = true;
+    renderState = 'running';
+    errText = null;
+    try {
+      await onWeddingExport();
+      weddingExportComplete = true;
+      lastSubmittedSummary = weddingGate?.summary ?? '';
+      renderState = 'success';
+    } catch (err) {
+      errText = err instanceof Error ? err.message : '웨딩 출력 실패';
+      renderState = 'failure';
+    } finally {
+      running = false;
     }
   }
 
@@ -586,13 +616,17 @@
         {/if}
 
         {#if renderState !== 'success'}
-        <section class="gate-box" class:blocked={!exportReady} data-gate-state={gateState}>
+        <section class="gate-box" class:blocked={!exportReady} data-gate-state={weddingMode ? (weddingGate?.blocked ? 'BLOCKED' : 'READY') : gateState}>
           <div class="gate-title">
             <span class="gate-dot"></span>
-            <strong>{#if language === 'en'}{hasClips ? (preRenderGate.ok ? T.gateReady : T.gateBlocked) : T.clipNone}{:else}{!hasClips ? '클립 없음' : preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}{/if}</strong>
-            <span class="gate-note">{!hasClips ? T.gateEmptyNote : preRenderGate.ok ? T.gateReadyNote : preRenderGate.note}</span>
+            <strong>{#if weddingMode}{weddingGate?.blocked ? 'W4 출력 차단' : '웨딩 출력 준비 완료'}{:else if language === 'en'}{hasClips ? (preRenderGate.ok ? T.gateReady : T.gateBlocked) : T.clipNone}{:else}{!hasClips ? '클립 없음' : preRenderGate.ok ? '출력 준비 완료' : '출력 차단'}{/if}</strong>
+            <span class="gate-note">{#if weddingMode}{hasClips ? (weddingGate?.blocked ? 'W4 출력 게이트를 통과하지 못했습니다.' : 'W4 프리체크를 통과했습니다.') : T.gateEmptyNote}{:else}{!hasClips ? T.gateEmptyNote : preRenderGate.ok ? T.gateReadyNote : preRenderGate.note}{/if}</span>
           </div>
-          {#if preRenderGate.diagnostics.length > 0}
+          {#if weddingMode && weddingGate?.blocked}
+            <ul class="diag-list" data-testid="wedding-export-gate-reasons">
+              {#each weddingGate.reasons as reason, idx (`w4-reason-${idx}`)}<li>{reason}</li>{/each}
+            </ul>
+          {:else if !weddingMode && preRenderGate.diagnostics.length > 0}
             <ul class="diag-list">
               {#each preRenderGate.diagnostics as d, idx (`diag-${idx}`)}
                 {@const target = resolveDiagnosticTarget(d, clips)}
@@ -681,6 +715,12 @@
           </section>
         {/if}
 
+        {#if weddingMode}
+          <section class="panel settings-panel" data-testid="wedding-export-preset">
+            <div class="section-head"><div><h4>잠금 웨딩 프리셋</h4></div></div>
+            <p class="section-sub">{weddingGate?.summary}</p>
+          </section>
+        {:else}
         <section class="panel settings-panel">
           <div class="section-head">
             <div>
@@ -739,8 +779,9 @@
           {/if}
         </section>
         {/if}
+        {/if}
 
-        {#if renderState !== 'success'}
+        {#if renderState !== 'success' && !weddingMode}
         <details class="advanced-qa panel" data-testid="export-advanced-qa">
           <summary>
             <span>{T.advancedTitle}</span>
@@ -773,24 +814,37 @@
         </details>
         {/if}
 
-        {#if result && renderState === 'success'}
+        {#if (weddingMode ? weddingExportComplete : result !== null) && renderState === 'success'}
           <section class="result-card ok" data-testid="export-result-card">
+            {#if weddingMode}
+              <div class="result-head">
+                <div><span class="result-kicker">W4</span><strong class="result-title">{language === 'en' ? 'Export complete' : '출력 완료'}</strong></div>
+              </div>
+              <div class="result-summary">
+                <div class="summary-main">
+                  <span class="summary-label">출력 프리셋</span>
+                  <span class="summary-sub">{weddingGate?.summary}</span>
+                  <span class="summary-sub" data-testid="wedding-export-loudness">{#if weddingGate?.loudness}I {weddingGate.loudness.integratedLufs.toFixed(1)} LUFS · TP {weddingGate.loudness.truePeakDbtp.toFixed(1)} dBTP{:else}라우드니스 측정 리포트 없음{/if}</span>
+                </div>
+              </div>
+            {:else if result}
             <div class="result-head">
               <div>
                 <span class="result-kicker">{T.resultKicker}</span>
-                <strong class="result-title">{T.resultTitle}</strong>
+                <strong class="result-title">{weddingMode ? (language === 'en' ? 'Export complete' : '출력 완료') : T.resultTitle}</strong>
               </div>
-              <div class="result-meta">
+              {#if !weddingMode}<div class="result-meta">
                 <span>mode={result.compare_mode}</span>
                 <span>elapsed={result.elapsed_ms}ms</span>
-              </div>
+              </div>{/if}
             </div>
 
             <div class="result-summary">
               <div class="summary-main">
                 <span class="summary-label">{T.outputFile}</span>
-                <code class="output-path" data-testid="export-output-path">{result.run_a_mp4 || result.out_dir}</code>
-                <span class="summary-sub">{lastSubmittedSummary}{outputFileName ? ` · ${outputFileName}` : ''}</span>
+                {#if !weddingMode}<code class="output-path" data-testid="export-output-path">{result?.run_a_mp4 || result?.out_dir}</code>{/if}
+                <span class="summary-sub">{#if weddingMode}{weddingGate?.summary}{:else}{lastSubmittedSummary}{outputFileName ? ` · ${outputFileName}` : ''}{/if}</span>
+                {#if weddingMode}<span class="summary-sub" data-testid="wedding-export-loudness">{#if weddingGate?.loudness}I {weddingGate.loudness.integratedLufs.toFixed(1)} LUFS · TP {weddingGate.loudness.truePeakDbtp.toFixed(1)} dBTP{:else}라우드니스 측정 리포트 없음{/if}</span>{/if}
               </div>
               <div class="result-actions" data-testid="export-result-actions">
                 <button
@@ -827,41 +881,34 @@
 
             <div class="result-metrics">
               <div><span>{T.frames}</span><code>{result.nb_frames ?? '-'}</code></div>
-              <div><span>{T.audioSamples}</span><code>{result.wav_sample_count ?? '-'}</code></div>
-              <div><span>{T.pcmMaxDiff}</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
-              <div><span>{T.abMatch}</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
-              <div><span>{T.replayMatch}</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
-              <div>
-                <span>{T.cutBoundary}</span>
-                <code>
-                  {result.preview_vs_output
-                    ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})`
-                    : '-'}
-                </code>
-              </div>
-            </div>
-
-            <div class="export-checks" data-testid="export-check-summary">
-              <strong>{T.checksTitle}</strong>
-              {#each summarizeExportChecks(result, { subtitleCount, language }) as row (row.key)}
-                <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
-                  <span class="check-status {row.status}">
-                    {row.status === 'pass'
-                      ? T.statusPass
-                      : row.status === 'fail'
-                        ? T.statusFail
-                        : row.status === 'human'
-                          ? T.statusHuman
-                          : T.statusUnknown}
-                  </span>
-                  <span class="check-label">{row.label}</span>
-                  <span class="check-detail">{row.detail}</span>
-                </div>
-              {/each}
             </div>
 
             <details class="qa-details" data-testid="export-result-qa-details">
               <summary>{T.qaLog}</summary>
+              <div class="export-checks" data-testid="export-check-summary">
+                <strong>{T.checksTitle}</strong>
+                {#each summarizeExportChecks(result, { subtitleCount, language }) as row (row.key)}
+                  <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
+                    <span class="check-status {row.status}">
+                      {row.status === 'pass'
+                        ? T.statusPass
+                        : row.status === 'fail'
+                          ? T.statusFail
+                          : row.status === 'human'
+                            ? T.statusHuman
+                            : T.statusUnknown}
+                    </span>
+                    <span class="check-label">{row.label}</span>
+                    <span class="check-detail">{row.detail}</span>
+                  </div>
+                {/each}
+              </div>
+              <div class="result-metrics">
+                <div><span>{T.pcmMaxDiff}</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
+                <div><span>{T.abMatch}</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
+                <div><span>{T.replayMatch}</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
+                <div><span>{T.cutBoundary}</span><code>{result.preview_vs_output ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})` : '-'}</code></div>
+              </div>
               <div class="paths-box">
                 <div><span>recipe_hash</span><code>{result.recipe_hash}</code></div>
                 <div><span>output_sha256</span><code>{result.mp4_sha256}</code></div>
@@ -873,11 +920,12 @@
                 <div><span>audio_pcm_equal</span><code>{String(result.decoded_audio_pcm_equal ?? '-')}</code></div>
               </div>
             </details>
+            {/if}
           </section>
         {/if}
 
         {#if !exportReady && renderState === 'idle'}
-          <div class="block-hint">{!hasClips ? T.blockHintEmpty : T.blockHintBlocked}</div>
+          <div class="block-hint">{#if !hasClips}{T.blockHintEmpty}{:else if weddingMode}{weddingGate?.reasons.join(' · ')}{:else}{T.blockHintBlocked}{/if}</div>
         {/if}
       </div>
 
@@ -892,14 +940,14 @@
               type="button"
               class="secondary-btn"
               onclick={cancelRender}
-              disabled={cancelBusy}
+              disabled={weddingMode || cancelBusy}
               data-testid="export-cancel-btn"
             >{cancelBusy ? T.cancelBusy : T.cancelRender}</button>
           {:else if renderState === 'failure' || renderState === 'cancelled'}
             <button
               type="button"
               class="primary-btn"
-              onclick={runLocalRender}
+              onclick={() => weddingMode ? runWeddingExport() : runLocalRender()}
               disabled={!exportReady}
               data-testid="export-retry-btn"
             >{T.retry}</button>
@@ -908,7 +956,7 @@
               type="button"
               class="primary-btn"
               disabled={!exportReady || running}
-              onclick={runLocalRender}
+              onclick={() => weddingMode ? runWeddingExport() : runLocalRender()}
               data-testid="run-local-render-btn"
             >{renderState === 'success' ? T.rerun : T.runExport}</button>
           {/if}

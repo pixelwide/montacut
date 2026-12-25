@@ -192,6 +192,12 @@
     createWeddingState,
     ensureGradeBlockAtTop,
     normalizeWeddingState,
+    normalizeW4State,
+    buildOutputPrecheck,
+    resolveWeddingGradeTarget,
+    weddingGateState,
+    buildWeddingExportPlan,
+    resolveWeddingStageForAction,
   } from '../../modules/montacut-wedding.mjs';
 
   interface Props {
@@ -224,8 +230,11 @@
     }
   }
 
-  async function handleWeddingAction(action: Record<string, unknown>) {
-    if (weddingBusy) return;
+  async function handleWeddingAction(action: Record<string, unknown>): Promise<boolean> {
+    if (resolveWeddingStageForAction(String(action.action)) === 'edit' && workflowState.stage !== 'edit' && !workflowBusy) {
+      await handleWorkflowAction({ action: 'set_stage', stage: 'edit' });
+    }
+    if (weddingBusy) return false;
     weddingBusy = true;
     try {
       const res = await postWeddingAction(action);
@@ -243,26 +252,49 @@
         }
       }
       statusBanner = `웨딩 · ${String(action.action)} 완료`;
+      return true;
     } catch (err) {
       statusBanner = `웨딩 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+      return false;
     } finally {
       weddingBusy = false;
     }
   }
 
-  const weddingSelectedClipId = $derived(
-    boot?.view_state?.selected_clip_ids?.[0] ?? boot?.project?.timeline?.clips?.[0]?.clip_id ?? null,
-  );
+  const weddingGradeTarget = $derived(boot ? resolveWeddingGradeTarget(
+    boot.project.timeline.clips, boot.project.timeline.tracks,
+    (boot.view_state.selected_clip_ids?.[0] ?? null) as any,
+  ) : { status: 'none', targetClipId: null, notice: '비디오 컷을 선택하세요' });
+  const weddingSelectedClipId = $derived(weddingGradeTarget.targetClipId);
+  const weddingActive = $derived(weddingBoardOpen || weddingState.projectId != null);
+  const weddingPrecheck = $derived(buildOutputPrecheck(
+    { ...weddingState, w4: normalizeW4State(weddingState.w4) }, workflowState,
+  ));
+  const weddingGate = $derived({
+    blocked: weddingGateState(weddingPrecheck) !== 'READY',
+    reasons: weddingPrecheck.reasons.filter((reason): reason is string => typeof reason === 'string'),
+    summary: buildWeddingExportPlan().summary,
+    loudness: weddingState.w4?.loudness ? {
+      integratedLufs: weddingState.w4.loudness.integratedLufs,
+      truePeakDbtp: weddingState.w4.loudness.truePeakDbtp,
+    } : null,
+  });
 
   async function handleApplyWeddingGrade(clipId: string, _layers: any[]) {
     if (!boot) return;
-    const clip = boot.project.timeline.clips.find((c) => c.clip_id === clipId) ?? boot.project.timeline.clips[0];
-    const targetId = clip?.clip_id ?? clipId;
+    const resolved = resolveWeddingGradeTarget(boot.project.timeline.clips, boot.project.timeline.tracks, clipId as any);
+    if (resolved.status === 'audio-redirect' || resolved.status === 'none') {
+      statusBanner = resolved.notice ?? '비디오 컷을 선택하세요';
+      return;
+    }
+    const clip = boot.project.timeline.clips.find((c) => c.clip_id === resolved.targetClipId);
+    const targetId = resolved.targetClipId;
     if (!targetId) {
       statusBanner = '그레이딩 적용 대상 클립이 없습니다';
       return;
     }
     try {
+      if (workflowState.stage !== 'edit' && !workflowBusy) await handleWorkflowAction({ action: 'set_stage', stage: 'edit' });
       const merged = ensureGradeBlockAtTop(clip?.effects ?? [], weddingState.grading);
       const resp = await setClipEffects(targetId, merged);
       applyEditOutcome(resp);
@@ -278,6 +310,9 @@
     if (weddingBoardOpen) {
       workflowBoardOpen = false;
       await Promise.all([refreshWeddingState(), refreshWorkflowState()]);
+      if (workflowCountsView.total > 0 && workflowCountsView.approved === workflowCountsView.total && workflowState.stage !== 'edit' && !workflowBusy) {
+        await handleWorkflowAction({ action: 'set_stage', stage: 'edit' });
+      }
     }
   }
 
@@ -314,7 +349,14 @@
 
   async function handleWorkflowStage(stage: string) {
     await handleWorkflowAction({ action: 'set_stage', stage });
-    if (stage !== 'edit') workflowBoardOpen = true;
+    if (stage === 'slate') {
+      workflowBoardOpen = true;
+      weddingBoardOpen = false;
+    } else {
+      weddingBoardOpen = true;
+      workflowBoardOpen = false;
+      if (stage === 'brief') await refreshWeddingState();
+    }
   }
 
   async function handleWorkflowSeed() {
@@ -1923,6 +1965,21 @@
     exportModalOpen = true;
   }
 
+  async function openWeddingExportModal() {
+    await handleWorkflowStage('deliver');
+    exportModalOpen = true;
+  }
+
+  async function runWeddingExport() {
+    if (!await handleWeddingAction({ action: 'run_output' })) throw new Error('웨딩 출력 실패');
+  }
+
+  function toggleSafeZone15() {
+    const visible = !Boolean(safeAreaGuide.visible?.titleSafe);
+    safeAreaGuide = setSafeAreaGuideRatio(safeAreaGuide, 'titleSafe', 0.7);
+    safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', visible);
+  }
+
   function openExportModalWithRange(range: { startFrame: number; endFrame: number }) {
     exportRange = range;
     openExportModal();
@@ -2971,7 +3028,17 @@
         <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? '미저장 변경 있음' : '저장 동기화됨'}>
           {boot.dirty ? '미저장' : '저장됨'}
         </span>
-        {#if !hasRenderableClips(boot.project)}
+        {#if weddingActive && weddingGate.blocked}
+          <button
+            type="button"
+            class="pill blocked-pill"
+            data-testid="wedding-header-gate-blocked"
+            title={weddingGate.reasons.join(' · ')}
+            onclick={() => void handleWorkflowStage('deliver')}
+          >출력 차단 · {weddingGate.reasons.length}건</button>
+        {:else if weddingActive}
+          <span class="pill ok" data-testid="wedding-header-gate-ready" title="W4 출력 준비 완료">출력 가능</span>
+        {:else if !hasRenderableClips(boot.project)}
           <span
             class="pill empty-pill"
             data-testid="export-empty-pill"
@@ -3049,8 +3116,9 @@
         <button
           type="button"
           class="tbtn primary icon-text"
-          onclick={() => openExportModal()}
-          title="로컬 출력"
+          onclick={() => weddingActive ? void openWeddingExportModal() : openExportModal()}
+          disabled={weddingActive && weddingGate.blocked}
+          title={weddingActive && weddingGate.blocked ? weddingGate.reasons.join(' · ') : '로컬 출력'}
           data-testid="open-export-modal-btn"
         >
           <EditorIcon name="export" size={15} /> 출력
@@ -3301,17 +3369,21 @@
       busy={workflowBusy}
       boardOpen={workflowBoardOpen}
       weddingOpen={weddingBoardOpen}
+      safeZone15On={Boolean(safeAreaGuide.visible?.titleSafe)}
+      onToggleSafeZone15={toggleSafeZone15}
       onStage={(stage) => void handleWorkflowStage(stage)}
       onToggleBoard={() => void toggleWorkflowBoard()}
       onSeed={() => void handleWorkflowSeed()}
       onToggleWedding={() => void toggleWeddingBoard()}
     />
     {#if weddingBoardOpen}
+      <div class="board-slot">
       <WeddingBoard
         wedding={weddingState}
         workflow={workflowState}
         busy={weddingBusy}
         selectedClipId={weddingSelectedClipId}
+        gradeTargetNotice={weddingGradeTarget.notice}
         onApplyGrade={handleApplyWeddingGrade}
         onSubtitleEditing={(editing) => {
           if (editing) {
@@ -3324,8 +3396,10 @@
         onAction={(action) => void handleWeddingAction(action)}
         onClose={() => (weddingBoardOpen = false)}
       />
+      </div>
     {/if}
     {#if workflowBoardOpen}
+      <div class="board-slot">
       <WorkflowBoard
         workflow={workflowState}
         timelineSlots={workflowTimelineSlots}
@@ -3340,8 +3414,9 @@
         onDownloadHandoff={downloadWorkflowHandoff}
         onClose={() => (workflowBoardOpen = false)}
       />
+      </div>
     {/if}
-    <main class="workspace-grid">
+    <main class="workspace-grid" class:board-open={weddingBoardOpen || workflowBoardOpen}>
       <div class="upper-row">
         <MediaBin
           project={boot.project}
@@ -3757,6 +3832,8 @@
       projectWidth={boot.project.timeline.sequence.width}
       projectHeight={boot.project.timeline.sequence.height}
       clips={boot.project.timeline.clips}
+      weddingGate={weddingActive ? weddingGate : null}
+      onWeddingExport={runWeddingExport}
       subtitleCount={boot.project.timeline.subtitles.length}
       range={exportRange}
       onClose={() => {
@@ -4156,6 +4233,27 @@
     min-height: 0;
     display: grid;
     grid-template-rows: minmax(290px, 46%) 1fr;
+  }
+  .workspace-grid.board-open {
+    grid-template-rows: minmax(150px, 1fr) minmax(220px, 40%);
+  }
+  .board-slot {
+    position: relative;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: min(44vh, 520px);
+    overflow: auto;
+  }
+  .board-slot > :global(.wedding-board),
+  .board-slot > :global(.workflow-board) {
+    position: relative;
+    top: auto;
+    left: auto;
+    right: auto;
+    z-index: auto;
+    max-height: min(44vh, 520px);
+    overflow: auto;
+    box-shadow: none;
   }
   .upper-row {
     display: grid;

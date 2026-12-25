@@ -12,7 +12,6 @@
     normalizeTypography,
     subtitleCounter,
     W4_OUTPUT_PRESET,
-    W4_PENDING_APPROVAL,
     normalizeW4State,
     buildOutputPrecheck,
     verifyOutputReport,
@@ -25,6 +24,7 @@
     onAction: (action: Record<string, unknown>) => void;
     onClose: () => void;
     selectedClipId?: string | null;
+    gradeTargetNotice?: string | null;
     onApplyGrade?: (clipId: string, layers: any[]) => void | Promise<void>;
     onSubtitleEditing?: (editing: boolean) => void;
   }
@@ -36,6 +36,7 @@
     onAction,
     onClose,
     selectedClipId = null,
+    gradeTargetNotice = null,
     onApplyGrade = undefined,
     onSubtitleEditing = undefined,
   }: Props = $props();
@@ -178,7 +179,7 @@
         data-testid="wedding-create-btn"
         disabled={busy}
         onclick={() => onAction({ action: 'create_project' })}
-      >합성 웨딩 생성</button>
+      >웨딩 프로젝트 생성</button>
       <button
         type="button"
         class="wd-btn"
@@ -369,10 +370,16 @@
             </div>
             <div class="compare-meta">
               <strong data-testid="wedding-grade-plan-match" data-match={gradePlan.match ? 'true' : 'false'}>{gradePlan.match ? '미리보기 = 출력 일치' : '미리보기/출력 불일치'}</strong>
-              <code data-testid="wedding-grade-preview-filter">{gradePlan.previewCssFilter}</code>
-              <code data-testid="wedding-grade-output-filters">{gradePlan.outputFilters.join(' → ')}</code>
+              <details data-testid="wedding-grade-advanced">
+                <summary>고급 정보</summary>
+                <code data-testid="wedding-grade-preview-filter">{gradePlan.previewCssFilter}</code>
+                <code data-testid="wedding-grade-output-filters">{gradePlan.outputFilters.join(' → ')}</code>
+              </details>
               <span class="apply-note" data-testid="wedding-grade-applied-clip">{wedding.gradeAppliedClipId ? `적용 클립: ${wedding.gradeAppliedClipId}` : `대상 클립: ${selectedClipId ?? '선택 없음'}`}</span>
-              <button type="button" class="wd-btn primary" data-testid="wedding-grade-apply-clip" disabled={busy || !selectedClipId || !onApplyGrade} onclick={applyGradeToClip}>선택 클립에 그레이딩 적용</button>
+              {#if gradeTargetNotice}
+                <p class="grade-target-notice" data-testid="wedding-grade-target-notice">{gradeTargetNotice}</p>
+              {/if}
+              <button type="button" class="wd-btn primary" data-testid="wedding-grade-apply-clip" disabled={busy || !selectedClipId || !onApplyGrade} onclick={applyGradeToClip}>{selectedClipId ? `${selectedClipId}에 그레이딩 적용` : '비디오 컷을 선택하세요'}</button>
             </div>
           </div>
         </section>
@@ -517,8 +524,8 @@
         <span>블랙리더 {W4_OUTPUT_PRESET.blackLeader.beforeSeconds}s×2 ({W4_OUTPUT_PRESET.blackLeader.beforeFrames}f+{W4_OUTPUT_PRESET.blackLeader.afterFrames}f)</span>
         <span>라우드니스 {W4_OUTPUT_PRESET.loudness.targetLufs} LUFS ±{W4_OUTPUT_PRESET.loudness.toleranceLufs.toFixed(1)} · TP ≤ {W4_OUTPUT_PRESET.loudness.truePeakMaxDbtp.toFixed(1)} dBTP</span>
       </div>
-      <div class="w4-pending" data-testid="wedding-w4-pending" data-source={W4_PENDING_APPROVAL}>
-        사장님 시각 승인 대기 항목은 확정이 아닌 설정값으로 분리: 블랙리더 · 라우드니스 · 세이프존 ({W4_PENDING_APPROVAL})
+      <div class="w4-pending" data-testid="wedding-w4-pending">
+        블랙리더 · 라우드니스 · 세이프존은 출력 규격에 고정되어 있습니다
       </div>
 
       <div class="w4-grid">
