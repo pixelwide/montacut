@@ -1,0 +1,157 @@
+{
+  "baseMp4": "/Users/gudossi/montacut-publish/evidence/wedding-w71/run-1/run/main/out/renders/wedding_w4/wedding_w4_base.mp4",
+  "baseWav": "/Users/gudossi/montacut-publish/evidence/wedding-w71/run-1/run/main/out/renders/wedding_w4/wedding_w4_base.wav",
+  "blackLeader": {
+    "afterFrames": 72,
+    "afterMaxLuma": 0,
+    "beforeFrames": 72,
+    "beforeMaxLuma": 0,
+    "pass": true,
+    "threshold": 8
+  },
+  "bytes": 322546511,
+  "checks": [
+    {
+      "detail": "mov,mp4,m4a,3gp,3g2,mj2",
+      "id": "container",
+      "label": "MP4 컨테이너",
+      "pass": true
+    },
+    {
+      "detail": "h264 High@L4.2",
+      "id": "videoCodec",
+      "label": "H.264 High@L4.2",
+      "pass": true
+    },
+    {
+      "detail": "1920×1080 · 24/1 · 3384f · 141.014s",
+      "id": "geometry",
+      "label": "1920×1080 · 24fps · 3384f · 141s",
+      "pass": true
+    },
+    {
+      "detail": "2-pass · target 18Mbps · actual 17.97Mbps",
+      "id": "vbr2pass",
+      "label": "VBR 2-pass 18Mbps",
+      "pass": true
+    },
+    {
+      "detail": "aac 48000Hz 2ch 320kbps",
+      "id": "audio",
+      "label": "AAC 48kHz 320kbps",
+      "pass": true
+    },
+    {
+      "detail": "moov before mdat",
+      "id": "faststart",
+      "label": "faststart (moov < mdat)",
+      "pass": true
+    },
+    {
+      "detail": "before max 0.0 · after max 0.0",
+      "id": "blackLeader",
+      "label": "블랙리더 앞뒤 3초 실측",
+      "pass": true
+    },
+    {
+      "detail": "I -14.0 LUFS · TP -1.3 dBTP",
+      "id": "ebur128",
+      "label": "ebur128 -14 LUFS ±1.0 · TP ≤ -1.0 dBTP",
+      "pass": true
+    }
+  ],
+  "ebur128": {
+    "integratedLufs": -14,
+    "lra": 4.9,
+    "pass": true,
+    "target": {
+      "integratedLufs": -14,
+      "toleranceLufs": 1,
+      "truePeakMaxDbtp": -1
+    },
+    "thresholdLufs": -35.4,
+    "truePeakDbtp": -1.3
+  },
+  "ebur128ReportPath": "/Users/gudossi/montacut-publish/evidence/wedding-w71/run-1/run/main/out/renders/wedding_w4/wedding_w4_ebur128.txt",
+  "elapsedMs": 58053,
+  "encode": {
+    "audioBitrateKbps": 320,
+    "audioEncoder": "aac_at",
+    "faststart": true,
+    "passes": 2,
+    "preset": "veryfast",
+    "rateControl": "VBR",
+    "targetBitrateMbps": 18
+  },
+  "faststart": true,
+  "ffprobe": {
+    "audio": {
+      "bitRate": 320041,
+      "channels": 2,
+      "codec": "aac",
+      "duration": 141.014,
+      "profile": "LC",
+      "sampleRate": 48000
+    },
+    "format": {
+      "bitRate": 18298694,
+      "duration": 141.014,
+      "formatName": "mov,mp4,m4a,3gp,3g2,mj2",
+      "size": "322546511"
+    },
+    "video": {
+      "bitRate": 17974704,
+      "codec": "h264",
+      "colorSpace": "bt709",
+      "fps": "24/1",
+      "height": 1080,
+      "level": 42,
+      "nbFrames": 3384,
+      "pixFmt": "yuv420p",
+      "profile": "High",
+      "width": 1920
+    }
+  },
+  "generatedAt": 1798238115207,
+  "normalizedWav": "/Users/gudossi/montacut-publish/evidence/wedding-w71/run-1/run/main/store/wedding_w4_master_norm.wav",
+  "ok": true,
+  "outputPath": "/Users/gudossi/montacut-publish/evidence/wedding-w71/run-1/run/main/out/renders/wedding_w4/wedding_w4_final.mp4",
+  "pass": true,
+  "preset": {
+    "audio": {
+      "bitrateKbps": 320,
+      "channels": 2,
+      "codec": "aac",
+      "sampleRate": 48000
+    },
+    "blackLeader": {
+      "afterFrames": 72,
+      "afterSeconds": 3,
+      "beforeFrames": 72,
+      "beforeSeconds": 3
+    },
+    "container": "mp4",
+    "faststart": true,
+    "loudness": {
+      "measure": "ebur128",
+      "targetLufs": -14,
+      "toleranceLufs": 1,
+      "truePeakMaxDbtp": -1
+    },
+    "video": {
+      "bitrateMbps": 18,
+      "codec": "h264",
+      "fps": 24,
+      "height": 1080,
+      "level": "4.2",
+      "levelNumber": 42,
+      "passes": 2,
+      "pixFmt": "yuv420p",
+      "profile": "High",
+      "rateControl": "VBR",
+      "width": 1920
+    }
+  },
+  "reportPath": "/Users/gudossi/montacut-publish/evidence/wedding-w71/run-1/run/main/out/renders/wedding_w4/wedding_w4_output_report.json",
+  "sha256": "e2af391c8714b1f3c61e586404868aea6d3a71ef8b4bf65e78118ad45e1e949b"
+}

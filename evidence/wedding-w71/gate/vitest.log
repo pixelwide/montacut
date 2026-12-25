@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/gudossi/montacut-publish
+
+
+ Test Files  28 passed (28)
+      Tests  178 passed (178)
+   Start at  07:24:17
+   Duration  6.02s (tests 74%, transform 15%, import 9%, worker 2%)
+

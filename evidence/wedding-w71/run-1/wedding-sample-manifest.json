@@ -1,0 +1,184 @@
+{
+  "generatedAt": "2026-12-25T22:32:48.192Z",
+  "syntheticOnly": true,
+  "customerDataUsed": false,
+  "projectId": "proj_wedding_w5_synthetic",
+  "mediaCount": 24,
+  "slotCount": 26,
+  "cardSlots": [
+    "S01",
+    "S26"
+  ],
+  "fallbackPoolSize": 6,
+  "mediaFiles": [
+    {
+      "slotId": "S02",
+      "kind": "video",
+      "file": "media/wedding_video_01.mp4"
+    },
+    {
+      "slotId": "S03",
+      "kind": "photo",
+      "file": "media/wedding_photo_02.jpg"
+    },
+    {
+      "slotId": "S04",
+      "kind": "photo",
+      "file": "media/wedding_photo_03.jpg"
+    },
+    {
+      "slotId": "S05",
+      "kind": "video",
+      "file": "media/wedding_video_04.mp4"
+    },
+    {
+      "slotId": "S06",
+      "kind": "photo",
+      "file": "media/wedding_photo_05.jpg"
+    },
+    {
+      "slotId": "S07",
+      "kind": "photo",
+      "file": "media/wedding_photo_06.jpg"
+    },
+    {
+      "slotId": "S08",
+      "kind": "video",
+      "file": "media/wedding_video_07.mp4"
+    },
+    {
+      "slotId": "S09",
+      "kind": "photo",
+      "file": "media/wedding_photo_08.jpg"
+    },
+    {
+      "slotId": "S10",
+      "kind": "photo",
+      "file": "media/wedding_photo_09.jpg"
+    },
+    {
+      "slotId": "S11",
+      "kind": "video",
+      "file": "media/wedding_video_10.mp4"
+    },
+    {
+      "slotId": "S12",
+      "kind": "photo",
+      "file": "media/wedding_photo_11.jpg"
+    },
+    {
+      "slotId": "S13",
+      "kind": "photo",
+      "file": "media/wedding_photo_12.jpg"
+    },
+    {
+      "slotId": "S14",
+      "kind": "video",
+      "file": "media/wedding_video_13.mp4"
+    },
+    {
+      "slotId": "S15",
+      "kind": "photo",
+      "file": "media/wedding_photo_14.jpg"
+    },
+    {
+      "slotId": "S16",
+      "kind": "photo",
+      "file": "media/wedding_photo_15.jpg"
+    },
+    {
+      "slotId": "S17",
+      "kind": "video",
+      "file": "media/wedding_video_16.mp4"
+    },
+    {
+      "slotId": "S18",
+      "kind": "photo",
+      "file": "media/wedding_photo_17.jpg"
+    },
+    {
+      "slotId": "S19",
+      "kind": "photo",
+      "file": "media/wedding_photo_18.jpg"
+    },
+    {
+      "slotId": "S20",
+      "kind": "video",
+      "file": "media/wedding_video_19.mp4"
+    },
+    {
+      "slotId": "S21",
+      "kind": "photo",
+      "file": "media/wedding_photo_20.jpg"
+    },
+    {
+      "slotId": "S22",
+      "kind": "photo",
+      "file": "media/wedding_photo_21.jpg"
+    },
+    {
+      "slotId": "S23",
+      "kind": "video",
+      "file": "media/wedding_video_22.mp4"
+    },
+    {
+      "slotId": "S24",
+      "kind": "photo",
+      "file": "media/wedding_photo_23.jpg"
+    },
+    {
+      "slotId": "S25",
+      "kind": "photo",
+      "file": "media/wedding_photo_24.jpg"
+    }
+  ],
+  "cardFiles": {
+    "S01": "cards/S01_opening_title.jpg",
+    "S26": "cards/S26_ending_thanks.jpg"
+  },
+  "audioFile": "audio/wedding_master.wav",
+  "generatedFiles": {
+    "S01": "generated/S01_v1.mp4",
+    "S02": "generated/S02_v1.mp4",
+    "S03": "generated/S03_v1.mp4",
+    "S04": "generated/S04_v1.mp4",
+    "S05": "generated/S05_v1.mp4",
+    "S06": "generated/S06_v1.mp4",
+    "S07": "generated/S07_v1.mp4",
+    "S08": "generated/S08_v1.mp4",
+    "S09": "generated/S09_v1.mp4",
+    "S10": "generated/S10_v1.mp4",
+    "S11": "generated/S11_v1.mp4",
+    "S12": "generated/S12_v1.mp4",
+    "S13": "generated/S13_v1.mp4",
+    "S14": "generated/S14_v1.mp4",
+    "S15": "generated/S15_v1.mp4",
+    "S16": "generated/S16_v1.mp4",
+    "S17": "generated/S17_v1.mp4",
+    "S18": "generated/S18_v1.mp4",
+    "S19": "generated/S19_v1.mp4",
+    "S20": "generated/S20_v1.mp4",
+    "S21": "generated/S21_v1.mp4",
+    "S22": "generated/S22_v1.mp4",
+    "S23": "generated/S23_v1.mp4",
+    "S24": "generated/S24_v1.mp4",
+    "S25": "generated/S25_v1.mp4",
+    "S26": "generated/S26_v1.mp4",
+    "S03_v2": "generated/S03_v2.mp4",
+    "S04_v2": "generated/S04_v2.mp4",
+    "S04_v3": "generated/S04_v3.mp4",
+    "S04_v4": "generated/S04_v4.mp4"
+  },
+  "fallbackFiles": [
+    "stills/fallback_01.jpg",
+    "stills/fallback_02.jpg",
+    "stills/fallback_03.jpg",
+    "stills/fallback_04.jpg",
+    "stills/fallback_05.jpg",
+    "stills/fallback_06.jpg"
+  ],
+  "totalFrames": 3384,
+  "fps": 24,
+  "width": 1920,
+  "height": 1080
+}

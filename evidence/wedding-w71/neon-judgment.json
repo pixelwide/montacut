@@ -1,0 +1,11 @@
+{
+  "unit": "wedding-w71",
+  "reviewer": "neon-blocker-evidence (no self PASS)",
+  "status": "PENDING_REAL_NEON",
+  "note": "W71 provides before/after real-app captures and decoded final-MP4 subtitle frames for all six Neon blockers. Final design judgment is reserved for real Neon re-review; this file does not declare PASS.",
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING (실 Neon 재판정 대상)",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING"
+  }
+}

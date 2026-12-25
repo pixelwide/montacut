@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "passed": 47,
+  "total": 47,
+  "finalMp4Sha": "e2af391c8714b1f3c61e586404868aea6d3a71ef8b4bf65e78118ad45e1e949b",
+  "finalMp4Size": 322546511,
+  "exportWallMs": 58255,
+  "reexport2WallMs": 52887,
+  "subtitleBurnin10of10": true,
+  "screenshots": [
+    "C01-collection-skeleton.png",
+    "C02-generation-handoff.png",
+    "C02b-review-preview-expanded.png",
+    "C04-revision-loop.png",
+    "C03-review-states.png",
+    "C03b-timeline-unpassed-hatch.png",
+    "C05-timeline-handoff.png",
+    "C06-color-mix70.png",
+    "C07-bw-mix100.png",
+    "C08-safe-zone-subtitles.png",
+    "C09-finalized-resumed.png",
+    "N04-header-gate-blocked.png",
+    "C10-export-result.png"
+  ],
+  "failedChecks": []
+}

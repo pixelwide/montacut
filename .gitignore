@@ -34,3 +34,6 @@ desktop/target
 # W4 large synthetic output artifacts (kept locally; report + stills are committed)
 evidence/wedding-w4/run/
 evidence/wedding-w4/output/wedding_w4_final.mp4
+
+# W71 18Mbps output is 322MB each; keep report/frames/verify in Git, MP4 local-only
+evidence/wedding-w71/run-1/output/*.mp4
