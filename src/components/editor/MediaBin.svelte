@@ -8,6 +8,8 @@
   import { reconcileAssetStatus } from '../../lib/editor/audioAlign';
   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
+  import EditorIcon from './EditorIcon.svelte';
+  import { deriveProxyAssetDisplay } from '../../modules/proxy-status-icon-ui.mjs';
 
   // Mirrors src/modules/empty-project-import-cta/formats.mjs for the empty dropzone UI.
   const SUPPORTED_FORMAT_HINT = 'MP4·MOV·MKV·WebM·AVI / WAV·MP3·M4A';
@@ -64,13 +66,8 @@
     proxyStatuses = {},
   }: Props = $props();
 
-  function proxyStatusText(entry: { status: string; progress: number } | undefined): string {
-    if (!entry) return '';
-    if (entry.status === 'done') return '프록시';
-    if (entry.status === 'generating') return `프록시 ${Math.round((entry.progress ?? 0) * 100)}%`;
-    if (entry.status === 'pending') return '프록시 대기';
-    if (entry.status === 'failed') return '프록시 실패';
-    return '';
+  function proxyDisplay(assetId: string) {
+    return deriveProxyAssetDisplay(proxyStatuses[assetId]);
   }
 
   let importInputEl = $state<HTMLInputElement | null>(null);
@@ -135,6 +132,9 @@
 
   const selectedAsset = $derived(
     project.assets.find((a) => a.asset_id === sourceAssetId) ?? project.assets[0] ?? null
+  );
+  const selectedProxyDisplay = $derived(
+    selectedAsset?.media_kind === 'video' ? proxyDisplay(selectedAsset.asset_id) : null
   );
 
   const assetFrames = $derived(
@@ -411,12 +411,13 @@
       <span class="count-pill">{filteredAssets.length} / {project.assets.length}</span>
       <button
         type="button"
-        class="btn import-btn"
+        class="btn import-btn icon-only"
         data-testid="media-import-btn"
-        title="영상·음원 가져오기 (파일을 여기로 끌어다 놓아도 됩니다)"
+        aria-label="미디어 가져오기"
+        title="미디어 가져오기 (Cmd+O · 파일을 여기로 끌어다 놓아도 됩니다)"
         onclick={triggerImportPicker}
       >
-        가져오기
+        <EditorIcon name="import" size={15} />
       </button>
       <input
         bind:this={importInputEl}
@@ -483,6 +484,7 @@
     {:else}
     {#each filteredAssets as asset (asset.asset_id)}
       {@const pkey = assetPreviewKey(asset)}
+      {@const proxy = asset.media_kind === 'video' ? proxyDisplay(asset.asset_id) : null}
       {@const summary = buildMediaCardSummary(
         asset,
         previewInfo[pkey],
@@ -542,12 +544,20 @@
                 class="asset-id"
                 title={[summary.detailTitle, asset.role].filter(Boolean).join(' · ') || asset.asset_id}
               >{summary.filename}</span>
-              {#if asset.media_kind === 'video' && proxyStatusText(proxyStatuses[asset.asset_id])}
+              {#if proxy}
                 <span
-                  class="proxy-pill {proxyStatuses[asset.asset_id]?.status ?? 'none'}"
+                  class="proxy-icon {proxy.state}"
                   data-testid="asset-proxy-status"
-                  title="자동 프록시 상태"
-                >{proxyStatusText(proxyStatuses[asset.asset_id])}</span>
+                  data-proxy-state={proxy.state}
+                  title={proxy.tooltip}
+                  aria-label={proxy.ariaLabel}
+                  role="img"
+                >
+                  <EditorIcon name={proxy.icon} size={14} />
+                  {#if proxy.showProgress && proxy.progressPercent !== null}
+                    <span class="proxy-icon-progress">{proxy.progressPercent}%</span>
+                  {/if}
+                </span>
               {/if}
             </div>
             {#if asset.status !== 'online' || asset.pool_status !== 'active_valid'}
@@ -583,13 +593,15 @@
         role="menuitem"
         data-testid="media-bin-sound-align-menu-item"
         disabled={assetContextMenu.clipIds.length === 0}
+        title="사운드 위치 정렬"
         onclick={() => {
           const ids = assetContextMenu?.clipIds ?? [];
           assetContextMenu = null;
           onSoundAlign?.(ids);
         }}
       >
-        사운드 위치 정렬
+        <EditorIcon name="sound-align" size={14} />
+        <span>사운드 위치 정렬</span>
       </button>
     </div>
   {/if}
@@ -667,6 +679,18 @@
       </div>
       <div class="source-title">
         <strong title={selectedAsset.asset_id}>{selectedAsset.asset_id}</strong>
+        {#if selectedProxyDisplay}
+          <span
+            class="proxy-icon source {selectedProxyDisplay.state}"
+            data-testid="source-proxy-status"
+            data-proxy-state={selectedProxyDisplay.state}
+            title={selectedProxyDisplay.tooltip}
+            aria-label={selectedProxyDisplay.ariaLabel}
+            role="img"
+          >
+            <EditorIcon name={selectedProxyDisplay.icon} size={14} />
+          </span>
+        {/if}
         <code class="sha" title="콘텐츠 해시">{selectedAsset.content_sha256.slice(0, 8)}</code>
       </div>
       <div class="io-row">
@@ -695,8 +719,14 @@
           />
         </label>
         {#if sourceRangeFrames}
-          <button type="button" class="btn" onclick={() => onSourceRangeChange(null)}>
-            범위 해제
+          <button
+            type="button"
+            class="btn icon-only"
+            aria-label="소스 범위 해제"
+            title="소스 범위 해제"
+            onclick={() => onSourceRangeChange(null)}
+          >
+            <EditorIcon name="clear" size={14} />
           </button>
         {/if}
       </div>
@@ -718,8 +748,24 @@
         {/if}
       </div>
       <div class="action-row">
-        <button type="button" class="btn" onclick={triggerInsert}>삽입</button>
-        <button type="button" class="btn" onclick={triggerOverwrite}>덮어쓰기</button>
+        <button
+          type="button"
+          class="btn icon-only"
+          aria-label="타임라인에 삽입"
+          title="타임라인에 삽입"
+          onclick={triggerInsert}
+        >
+          <EditorIcon name="insert" size={14} />
+        </button>
+        <button
+          type="button"
+          class="btn icon-only"
+          aria-label="타임라인에 덮어쓰기"
+          title="타임라인에 덮어쓰기"
+          onclick={triggerOverwrite}
+        >
+          <EditorIcon name="overwrite" size={14} />
+        </button>
       </div>
 
       {#if selectedAsset.pool_status !== 'active_valid'}
@@ -727,10 +773,12 @@
           <span>풀 상태: {selectedAsset.pool_status} ({selectedAsset.quarantine_reason ?? '제한'})</span>
           <button
             type="button"
-            class="btn warn"
+            class="btn warn icon-only"
+            aria-label="자산 승격"
+            title="자산 승격"
             onclick={() => triggerPromote(selectedAsset.asset_id)}
           >
-            승격
+            <EditorIcon name="promote" size={14} />
           </button>
         </div>
       {/if}
@@ -747,34 +795,38 @@
           <div class="action-row">
             <button
               type="button"
-              class="btn"
+              class="btn icon-text"
+              title="Dry-Run 재연결 검사"
               onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, true)}
             >
-              Dry-Run 검사
+              <EditorIcon name="review" size={14} /> Dry-Run 검사
             </button>
             <button
               type="button"
-              class="btn primary"
+              class="btn primary icon-text"
+              title="원본 재연결"
               onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, false)}
             >
-              원본 재연결
+              <EditorIcon name="reference" size={14} /> 원본 재연결
             </button>
           </div>
           {#if selectedAsset.status === 'hash_mismatch'}
             <div class="action-row">
               <button
                 type="button"
-                class="btn warn"
+                class="btn warn icon-text"
+                title="해시·타임베이스 갱신 검사"
                 onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, true, true)}
               >
-                해시·타임베이스 갱신 검사
+                <EditorIcon name="review" size={14} /> 해시·타임베이스 갱신 검사
               </button>
               <button
                 type="button"
-                class="btn warn"
+                class="btn warn icon-text"
+                title="해시·타임베이스 갱신 후 재연결"
                 onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, false, true)}
               >
-                해시·타임베이스 갱신 후 재연결
+                <EditorIcon name="reference" size={14} /> 해시·타임베이스 갱신 후 재연결
               </button>
             </div>
           {/if}
@@ -1172,10 +1224,26 @@
     opacity: 0.45;
     cursor: not-allowed;
   }
-  .proxy-pill { font-size: 10px; padding: 1px 5px; border-radius: 999px; background: #243044; color: #cbd5e1; }
-  .proxy-pill.done { background: #14532d; color: #86efac; }
-  .proxy-pill.generating, .proxy-pill.pending { background: #4a3410; color: #fcd34d; }
-  .proxy-pill.failed { background: #4c1d1d; color: #fca5a5; }
+  .proxy-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    flex: none;
+    padding: 2px;
+    border-radius: 5px;
+    border: 1px solid var(--mc-border, #2e3641);
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+  }
+  .proxy-icon.proxy { color: var(--mc-ok, #57c98a); border-color: rgba(87, 201, 138, 0.45); background: rgba(87, 201, 138, 0.12); }
+  .proxy-icon.generating { color: var(--mc-tungsten-amber, #f2a33c); border-color: rgba(242, 163, 60, 0.45); background: rgba(242, 163, 60, 0.14); }
+  .proxy-icon.original { color: #cbd5e1; }
+  .proxy-icon.none { color: var(--mc-text-dim, #6f7a87); }
+  .proxy-icon-progress { font-size: 9px; font-weight: 700; line-height: 1; }
+  .proxy-icon.source { margin-left: auto; }
+  .btn.icon-only { min-width: 26px; min-height: 26px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .btn.icon-text { display: inline-flex; align-items: center; gap: 5px; }
+  .asset-context-menu button { display: inline-flex; align-items: center; gap: 6px; }
   @media (max-width: 1100px) {
     .media-bin {
       gap: 5px;

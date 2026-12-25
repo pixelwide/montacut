@@ -1,0 +1,112 @@
+{
+  "unit": "monta-proxy-icon",
+  "baseMain": "4e0bfc680a0902cf834cfa9067801401bc403ee3",
+  "holdReference": {
+    "id": "b55a8c9c",
+    "label": "p14 전체 아이콘 단위(hold)",
+    "presentAsGitObject": false,
+    "note": "현재 저장소 이력에 b55a8c9c 객체가 없어(큐 ID) 선행 아이콘 구현과 중복되지 않음. 이번 단위에서 전체 메뉴 아이콘 대상을 전수 목록화해 흡수 처리."
+  },
+  "surfaces": [
+    {
+      "surface": "top-toolbar",
+      "file": "src/components/editor/EditorShell.svelte",
+      "items": [
+        { "item": "파일 메뉴", "testId": "file-menu-btn", "before": "텍스트 '파일 ▾'", "after": "icon-only folder-open", "tooltip": "파일 메뉴 + 열기/저장 단축키", "status": "converted" },
+        { "item": "저장", "testId": "toolbar-save-btn", "before": "아이콘+텍스트", "after": "아이콘+텍스트 유지(p14 CTA 계약)", "tooltip": "저장 (Cmd+S)", "status": "kept-icon-text" },
+        { "item": "출력", "testId": "open-export-modal-btn", "before": "아이콘+텍스트", "after": "아이콘+텍스트 유지(p14 CTA 계약)", "tooltip": "로컬 출력", "status": "kept-icon-text" },
+        { "item": "도움말", "testId": "shortcut-help-btn", "before": "icon-only", "after": "icon-only", "tooltip": "단축키 도움말 (Cmd+/)", "status": "kept-icon" },
+        { "item": "더보기", "testId": "more-menu-btn", "before": "icon-only", "after": "icon-only", "tooltip": "더보기", "status": "kept-icon" },
+        { "item": "프록시 상태/설정", "testId": "open-proxy-settings-btn", "before": "텍스트 '프록시 N/M' + 점", "after": "icon-only 4상태 프록시 아이콘 + 진행률", "tooltip": "프록시 상태 아이콘 설명 + 설정 열기", "status": "converted" },
+        { "item": "reference 대체 버튼", "testId": null, "before": "텍스트", "after": "아이콘+텍스트 reference", "tooltip": "/reference (U01)", "status": "converted" }
+      ]
+    },
+    {
+      "surface": "file-menu",
+      "file": "src/components/editor/EditorShell.svelte",
+      "items": [
+        { "item": "열기 · 재개…", "testId": "file-menu-open", "after": "folder-open 아이콘 + 라벨 + 단축키 배지", "tooltip": "Cmd+O", "status": "converted" },
+        { "item": "저장", "testId": "file-menu-save", "after": "save 아이콘 + 라벨 + 단축키 배지", "tooltip": "Cmd+S", "status": "converted" },
+        { "item": "저장소에서 재개…", "testId": "file-menu-resume", "after": "history 아이콘 + 라벨", "tooltip": "저장소에서 최근 프로젝트 재개", "status": "converted" }
+      ]
+    },
+    {
+      "surface": "more-menu",
+      "file": "src/components/editor/EditorShell.svelte",
+      "items": [
+        { "item": "키맵", "testId": null, "after": "keyboard 아이콘 + 라벨", "tooltip": "키맵 설정", "status": "converted" },
+        { "item": "단축키 도움말", "testId": "more-menu-shortcut-help", "after": "help 아이콘 + 라벨 + 단축키 배지", "tooltip": "? / Cmd+/", "status": "converted" },
+        { "item": "전후 비교 분할", "testId": "more-menu-preview-split", "after": "compare 아이콘 + 라벨 + 단축키 배지", "tooltip": "Shift+\\", "status": "converted" },
+        { "item": "파일 관리", "testId": "open-storage-settings-btn", "after": "storage 아이콘 + 라벨", "tooltip": "저장 폴더와 캐시 설정", "status": "converted" },
+        { "item": "AI 녹화 내보내기", "testId": "export-ai-recording-btn", "after": "record 아이콘 + 라벨", "tooltip": "AI 녹화 내보내기", "status": "converted" },
+        { "item": "후보 검토", "testId": "toggle-review-panel-btn", "after": "review 아이콘 + 라벨", "tooltip": "후보 검토 패널", "status": "converted" },
+        { "item": "사람 확인 대기 · 시편", "testId": null, "after": "user-check 아이콘 + 라벨", "tooltip": "사람 확인 대기 · 시편", "status": "converted" },
+        { "item": "/reference (U01)", "testId": null, "after": "reference 아이콘 + 라벨", "tooltip": "/reference (U01)", "status": "converted" }
+      ]
+    },
+    {
+      "surface": "media-bin",
+      "file": "src/components/editor/MediaBin.svelte",
+      "items": [
+        { "item": "미디어 가져오기", "testId": "media-import-btn", "after": "icon-only import", "tooltip": "미디어 가져오기 (Cmd+O)", "status": "converted" },
+        { "item": "자산 프록시 상태", "testId": "asset-proxy-status", "before": "텍스트 pill(프록시/프록시 대기)", "after": "4상태 선형 아이콘 + 진행률 + 툴팁", "tooltip": "상태별 원본/프록시/생성 안내", "status": "converted" },
+        { "item": "소스 프록시 상태", "testId": "source-proxy-status", "before": "없음", "after": "4상태 선형 아이콘 + 툴팁", "tooltip": "상태별 원본/프록시/생성 안내", "status": "added" },
+        { "item": "사운드 위치 정렬", "testId": "media-bin-sound-align-menu-item", "after": "sound-align 아이콘 + 라벨", "tooltip": "사운드 위치 정렬", "status": "converted" },
+        { "item": "소스 범위 해제", "testId": null, "after": "icon-only clear", "tooltip": "소스 범위 해제", "status": "converted" },
+        { "item": "삽입", "testId": null, "after": "icon-only insert", "tooltip": "타임라인에 삽입", "status": "converted" },
+        { "item": "덮어쓰기", "testId": null, "after": "icon-only overwrite", "tooltip": "타임라인에 덮어쓰기", "status": "converted" },
+        { "item": "자산 승격", "testId": null, "after": "icon-only promote", "tooltip": "자산 승격", "status": "converted" },
+        { "item": "재연결 검사/원본 재연결/해시 갱신", "testId": null, "after": "아이콘+텍스트(review/reference)", "tooltip": "각 동작 설명", "status": "converted" }
+      ]
+    },
+    {
+      "surface": "viewer-topbar-and-overlays",
+      "file": "src/components/editor/ViewerPanel.svelte",
+      "items": [
+        { "item": "전후 비교 분할", "testId": "preview-split-toggle", "before": "텍스트 '전후비교'", "after": "icon-only compare", "tooltip": "Shift+\\", "status": "converted" },
+        { "item": "좌우/상하 분할", "testId": "preview-split-mode-*", "before": "텍스트 '좌우'/'상하'", "after": "icon-only split-columns/split-rows", "tooltip": "좌우 분할/상하 분할", "status": "converted" },
+        { "item": "90% Safe", "testId": "preview-overlay-safe", "before": "체크박스+텍스트", "after": "icon-only safe-area 토글", "tooltip": "90% 안전영역 가이드", "status": "converted" },
+        { "item": "Timecode", "testId": "preview-overlay-tc", "before": "체크박스+텍스트", "after": "icon-only timecode 토글", "tooltip": "타임코드 오버레이", "status": "converted" },
+        { "item": "자막", "testId": "preview-overlay-sub", "before": "체크박스+텍스트", "after": "icon-only subtitle 토글", "tooltip": "자막 오버레이", "status": "converted" },
+        { "item": "비주얼", "testId": "preview-overlay-visualizer", "before": "체크박스+텍스트", "after": "icon-only visualizer 토글", "tooltip": "사운드 비주얼라이저 오버레이", "status": "converted" },
+        { "item": "화면비율/분리/포커스", "testId": "aspect-popup-trigger|preview-surface-toggle", "before": "기존 아이콘", "after": "기존 아이콘 유지", "tooltip": "각 상태 설명", "status": "kept-icon" }
+      ]
+    },
+    {
+      "surface": "status-bar",
+      "file": "src/components/editor/EditorStatusBar.svelte",
+      "items": [
+        { "item": "프록시 상태", "testId": "status-proxy-icon", "before": "없음", "after": "선택 자산/전체 기준 4상태 아이콘 + 진행률 + 툴팁", "tooltip": "상태별 원본/프록시/생성 안내", "status": "added" },
+        { "item": "구간 분할/삭제/리플 삭제/복사/붙여넣기", "testId": "range-split-btn|range-delete-btn|range-ripple-delete-btn|range-copy-btn|range-paste-btn", "before": "텍스트 버튼", "after": "icon-only + 툴팁/단축키", "tooltip": "Cmd+B/Cmd+C/Cmd+V 등", "status": "converted" },
+        { "item": "속도/볼륨/스타일 적용", "testId": "range-speed-apply-btn|range-volume-apply-btn|range-style-apply-btn", "before": "텍스트 버튼", "after": "icon-only speed/volume/style", "tooltip": "각 적용 동작", "status": "converted" },
+        { "item": "구간 출력/해제", "testId": "range-export-btn|range-clear-btn", "before": "텍스트 버튼", "after": "icon-only export/clear", "tooltip": "선택 구간 출력 / Esc", "status": "converted" },
+        { "item": "플레이헤드 분할/클립 리플 삭제", "testId": "status-split-btn|status-ripple-delete-btn", "before": "텍스트 버튼", "after": "icon-only split/ripple-delete", "tooltip": "Cmd+B / Delete·Shift+Backspace", "status": "converted" }
+      ]
+    },
+    {
+      "surface": "timeline-menus",
+      "file": "src/components/editor/TimelineDom.svelte",
+      "items": [
+        { "item": "타임라인 툴바 7동작", "testId": "timeline-*", "before": "기존 icon-only(p16)", "after": "기존 아이콘 유지", "tooltip": "기존 단축키 포함", "status": "kept-icon" },
+        { "item": "마그네틱 전환 확정/취소", "testId": "magnetic-confirm-bar", "before": "텍스트 버튼", "after": "icon-only check/clear", "tooltip": "확정 / 취소(Esc)", "status": "converted" },
+        { "item": "클립 컨텍스트 메뉴 6동작", "testId": "timeline-*-menu-item", "before": "텍스트 메뉴", "after": "선형 아이콘 + 라벨 + 단축키 배지 + 툴팁", "tooltip": "V/Alt+A/Alt+Shift+A/Cmd+D 등", "status": "converted" }
+      ]
+    },
+    {
+      "surface": "proxy-settings-modal",
+      "file": "src/components/editor/ProxySettingsModal.svelte",
+      "items": [
+        { "item": "닫기", "testId": null, "before": "텍스트 '닫기'(우측 잘림)", "after": "icon-only clear", "tooltip": "닫기 (Esc)", "status": "converted" },
+        { "item": "전체 프록시 상태", "testId": "proxy-modal-status-icon", "before": "없음", "after": "4상태 선형 아이콘 + 툴팁", "tooltip": "상태별 안내", "status": "added" },
+        { "item": "자산별 프록시 상태", "testId": null, "before": "텍스트 pill", "after": "4상태 아이콘 + 라벨 + 툴팁", "tooltip": "상태별 안내", "status": "converted" },
+        { "item": "저장/지금 생성/캐시 정리/전체 삭제", "testId": "proxy-*-btn", "before": "텍스트 버튼", "after": "아이콘+텍스트 + 툴팁", "tooltip": "각 동작 설명", "status": "converted" }
+      ]
+    }
+  ],
+  "intentionallyUntouched": [
+    { "area": "ExportModal", "reason": "p14 출력 모달 hold 계약(문자열/테스트) 보존, 이번 단위는 메뉴·툴바·상태 아이콘 중심" },
+    { "area": "InspectorPanel 탭", "reason": "p15 인스펙터 4탭 아이콘 계약 유지" },
+    { "area": "TimelineDom 트랙 헤더 토글", "reason": "p16 솔로·뮤트·출력·마그네틱 아이콘 계약 유지" },
+    { "area": "각 모달/패널의 폼·확인·파괴 동작 버튼", "reason": "텍스트 라벨이 입력 맥락·확인 책임을 전달하므로 유지" }
+  ]
+}

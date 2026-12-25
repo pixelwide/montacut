@@ -20,6 +20,8 @@
     statusLabel,
     summarizeProxyStatus,
   } from '../../modules/monta-auto-proxy-settings.mjs';
+  import { deriveProxyAssetDisplay, summarizeProxyIconStatus } from '../../modules/proxy-status-icon-ui.mjs';
+  import EditorIcon from './EditorIcon.svelte';
 
   interface Props { open: boolean; onClose: () => void; }
   let { open, onClose }: Props = $props();
@@ -32,6 +34,8 @@
   let pollTimer: ReturnType<typeof setInterval> | null = null;
 
   const summary = $derived(summarizeProxyStatus(status));
+  const proxyIcon = $derived(summarizeProxyIconStatus(status));
+  const assetProxyDisplay = (asset: any) => deriveProxyAssetDisplay(asset);
 
   function syncSettingsFromStatus(next: ProxyStatusResp | null) {
     if (!next?.settings) return;
@@ -131,11 +135,31 @@
       use:modalA11y={{ onEscape: onClose }} data-testid="proxy-settings-modal">
       <header>
         <h3 id="proxy-title">자동 프록시 설정</h3>
-        <button type="button" onclick={onClose}>닫기</button>
+        <button
+          type="button"
+          class="icon-only"
+          aria-label="프록시 설정 닫기"
+          title="닫기 (Esc)"
+          onclick={onClose}
+        >
+          <EditorIcon name="clear" size={15} />
+        </button>
       </header>
 
       <div class="status-card" data-testid="proxy-status-summary">
-        <strong>{summary.headline}</strong>
+        <strong class="status-headline">
+          <span
+            class="proxy-modal-icon {proxyIcon.state}"
+            data-testid="proxy-modal-status-icon"
+            data-proxy-state={proxyIcon.state}
+            title={proxyIcon.tooltip}
+            aria-label={proxyIcon.ariaLabel}
+            role="img"
+          >
+            <EditorIcon name={proxyIcon.icon} size={16} />
+          </span>
+          {summary.headline}
+        </strong>
         <div class="progress-track" aria-label="프록시 준비 진행률">
           <div class="progress-fill" style="width:{summary.percent}%"></div>
         </div>
@@ -181,9 +205,19 @@
       {#if status?.assets?.length}
         <div class="asset-status-list" data-testid="proxy-asset-list">
           {#each status.assets.slice(0, 30) as asset (asset.asset_id)}
+            {@const display = assetProxyDisplay(asset)}
             <div class="asset-status-row">
               <span class="asset-id">{asset.asset_id}</span>
-              <span class="pill {asset.status}">{statusLabel(asset.status)}</span>
+              <span
+                class="proxy-modal-icon {display.state}"
+                data-proxy-state={display.state}
+                title={display.tooltip}
+                aria-label={display.ariaLabel}
+                role="img"
+              >
+                <EditorIcon name={display.icon} size={15} />
+                <span class="asset-status-label">{statusLabel(asset.status)}</span>
+              </span>
               <span class="muted">
                 {#if asset.status === 'generating'}
                   {Math.round((asset.progress ?? 0) * 100)}%
@@ -204,10 +238,18 @@
       {#if note}<p class="saved">{note}</p>{/if}
 
       <div class="actions">
-        <button type="button" class="primary" onclick={save} disabled={busy} data-testid="proxy-save-btn">저장</button>
-        <button type="button" onclick={generateNow} disabled={busy} data-testid="proxy-generate-btn">지금 생성</button>
-        <button type="button" onclick={() => cleanup(false)} disabled={busy} data-testid="proxy-cleanup-btn">캐시 정리</button>
-        <button type="button" onclick={() => cleanup(true)} disabled={busy} data-testid="proxy-clear-btn">전체 삭제</button>
+        <button type="button" class="primary" onclick={save} disabled={busy} title="프록시 설정 저장" data-testid="proxy-save-btn">
+          <EditorIcon name="save" size={14} /> 저장
+        </button>
+        <button type="button" onclick={generateNow} disabled={busy} title="지금 프록시 생성" data-testid="proxy-generate-btn">
+          <EditorIcon name="proxy-generating" size={14} /> 지금 생성
+        </button>
+        <button type="button" onclick={() => cleanup(false)} disabled={busy} title="캐시 상한에 맞춰 오래된 프록시 정리" data-testid="proxy-cleanup-btn">
+          <EditorIcon name="storage" size={14} /> 캐시 정리
+        </button>
+        <button type="button" onclick={() => cleanup(true)} disabled={busy} title="프록시 캐시 전체 삭제" data-testid="proxy-clear-btn">
+          <EditorIcon name="trash" size={14} /> 전체 삭제
+        </button>
       </div>
     </div>
   </div>
@@ -232,12 +274,27 @@
   .asset-status-list { max-height: 170px; overflow: auto; border: 1px solid #263247; border-radius: 6px; padding: 6px; display: grid; gap: 4px; }
   .asset-status-row { display: grid; grid-template-columns: 1fr 68px 1.2fr; gap: 6px; align-items: center; }
   .asset-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
-  .pill { text-align: center; border-radius: 999px; padding: 1px 6px; background: #243044; }
-  .pill.done { background: #14532d; color: #86efac; }
-  .pill.generating, .pill.pending { background: #4a3410; color: #fcd34d; }
-  .pill.failed { background: #4c1d1d; color: #fca5a5; }
+  .status-headline { display: inline-flex; align-items: center; gap: 6px; }
+  .proxy-modal-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 6px;
+    padding: 2px 5px;
+    border: 1px solid #2b364a;
+    background: #111827;
+    color: #94a3b8;
+    justify-self: start;
+  }
+  .proxy-modal-icon.proxy { color: #86efac; border-color: rgba(87, 201, 138, 0.45); background: rgba(87, 201, 138, 0.12); }
+  .proxy-modal-icon.generating { color: #fcd34d; border-color: rgba(242, 163, 60, 0.45); background: rgba(242, 163, 60, 0.14); }
+  .proxy-modal-icon.original { color: #cbd5e1; }
+  .proxy-modal-icon.none { color: #6f7a87; }
+  .asset-status-label { font-size: 10px; }
+  .asset-status-row { grid-template-columns: 1fr auto 1.2fr; }
   .actions { display: flex; flex-wrap: wrap; gap: 6px; }
   .primary { background: var(--mc-tungsten-amber, #f2a33c); color: var(--mc-neutral-950, #0a0c0f); border: 1px solid var(--mc-tungsten-amber, #f2a33c); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
-  button { background: #232d40; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button { background: #232d40; color: #e2e8f0; border: 1px solid #475569; border-radius: 6px; padding: 5px 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  button.icon-only { width: 28px; height: 28px; padding: 0; }
   button:disabled { opacity: .55; cursor: default; }
 </style>

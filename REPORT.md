@@ -5330,3 +5330,79 @@
 
 - 실앱 캡처: `evidence/wedding-w1/01-ribbon.png`, `02-board-six-states-hatch.png`(6상태 공존+해치 슬롯), `03-hover-sync.png`, `04-revision-regenerating.png`, `05-deliver-handoff.png`, `06-persisted-after-restart.png`
 - 증거 요약: `evidence/wedding-w1/verify.json` (40px 리본·4단계·3열/타임라인 앵커, 6상태 공존, 슬롯 ID 1:1, 미통과 해치 무썸네일, 양방향 호버, 플레이헤드 동기화, API/MCP/handoff, 사람 게이트, 수정 루프 새 버전 같은 슬롯, 마감/납품, 서버 재시작 영속)
+
+---
+
+# 몬타컷 프록시 상태 아이콘·전체 아이콘 확대 보고서 (사장님 2026-12-24 07:47 KST 지시)
+
+- 작업 위치: `~/cb-work/monta-proxy-icon`
+- 브랜치: `feat/monta-proxy-icon` (기준 main `4e0bfc680a0902cf834cfa9067801401bc403ee3`, `b70b7d8` 이후 최신 main)
+- 구현·증거 커밋: `d8b71e84d282ef545b7453cf749fbcebac630930` (`feat: show proxy status icons and expand icon-centric menus`)
+- 웹 빌드: `dist/web/index.html` SHA-256 `ad7dfe86cdf43c72c780aec14ecc454f85f4ca620037f79741f46d643e00fa59`
+- 실행 바이너리(기존 main 빌드, Rust 변경 0): `/Volumes/montacut-vol/cargo-target/debug/montacut_desktop` SHA-256 `8ff0b022380eebb44f03a8ecbe7ae35b9f98028d242ba7b7b81b122dd343bdbc`
+- MV 원본 수정 없음(합성 640×360 3초·1920×1080 90초 소재만 사용), 비밀·인증정보 탐색 0건.
+
+## 1. 구현 요약
+
+### 1.1 프록시 사용 상태 4상태 아이콘
+
+- `src/modules/proxy-status-icon-ui.mjs` 신규 순수 모듈(DOM 의존 없음):
+  - `PROXY_ICON_STATES`: `proxy`(프록시 사용 중) · `original`(원본) · `generating`(생성 중) · `none`(없음).
+  - 상태별 서로 다른 선형 아이콘 `proxy-use` · `proxy-original` · `proxy-generating` · `proxy-none`과 라벨·aria-label·툴팁을 파생한다.
+  - `done` → 프록시 사용 중, `generating/pending` → 생성 중(대기·진행률 포함), `failed/disconnected` → 원본(폴백 사유 툴팁), 상태 없음/영상 없음 → 없음. `useProxy=false`면 원본.
+  - `summarizeProxyIconStatus()`는 선택 클립 자산을 우선 표시하고, 선택이 없으면 전체 요약(완료/생성/대기/실패)으로 하단 상태 아이콘을 파생한다.
+- `src/components/editor/MediaBin.svelte`: 자산 카드의 텍스트 프록시 pill을 상태 아이콘 + 진행률 + 툴팁으로 교체하고, 소스 미리보기 제목에도 `source-proxy-status` 아이콘을 추가했다.
+- `src/components/editor/EditorStatusBar.svelte`: 하단 상태 구간에 `status-proxy-icon`을 추가했다. 선택 클립이 있으면 해당 자산 상태(예: 프록시 사용 중 초록 아이콘), 없으면 전체 상태(예: 생성 중 앰버 아이콘 + %)를 표시하며 툴팁·aria-label을 병기한다. 46px 고정 높이 계약은 유지했다.
+- `src/components/editor/EditorShell.svelte`: 상단 프록시 설정 트리거도 텍스트 `프록시 N/M` 대신 상태 아이콘 + 진행률로 교체하고 툴팁에 상태 설명·설정 열기 안내를 병기했다.
+- `src/components/editor/ProxySettingsModal.svelte`: 모달 전체 상태와 자산별 상태 행을 4상태 아이콘 + 라벨 + 툴팁으로 표시한다.
+
+### 1.2 전체 메뉴 아이콘 확대·선형 체계 통일
+
+- `src/components/editor/EditorIcon.svelte`: `viewBox 0 0 24 24`, `stroke-width 1.75`, round cap/join 선형 규격으로 통일하고 프록시 4종·파일/메뉴/뷰어/상태/타임라인용 아이콘 30여 종을 추가했다.
+- `EditorShell.svelte`: 파일 메뉴 트리거를 `folder-open` icon-only로 교체, 파일 메뉴 3항목과 더보기 메뉴 8항목에 아이콘·툴팁·단축키 배지(`menu-shortcut`)를 병기했다. 기존 저장/출력 CTA는 p14 계약대로 아이콘+텍스트를 유지했다.
+- `MediaBin.svelte`: 가져오기 버튼 icon-only(`import`), 소스 범위 해제·삽입·덮어쓰기·승격 icon-only, 컨텍스트 메뉴 사운드 정렬 및 재연결 동작에 아이콘+툴팁을 적용했다.
+- `ViewerPanel.svelte`: `전후비교` 텍스트 버튼을 `compare` icon-only로, 좌우/상하 분할을 `split-columns`/`split-rows` icon-only로, 90% Safe/Timecode/자막/비주얼 체크박스를 각각 `safe-area`/`timecode`/`subtitle`/`visualizer` 아이콘 토글 버튼(`aria-pressed`·툴팁)으로 교체했다.
+- `EditorStatusBar.svelte`: 구간 편집 동작 10종과 플레이헤드 분할·클립 리플 삭제 버튼을 모두 아이콘 전용으로 교체하고 툴팁에 단축키를 병기했다.
+- `TimelineDom.svelte`: 마그네틱 전환 확인바를 아이콘 전용으로, 클립 컨텍스트 메뉴 6동작을 아이콘+라벨+단축키 배지+툴팁으로 교체했다. 기존 타임라인 툴바·트랙 헤더 토글(p16)은 유지했다.
+
+### 1.3 기존 hold 아이콘 단위(b55a8c9c p14) 중복 방지·전수 목록화
+
+- 전수 목록: `evidence/proxy-icon/icon-inventory.json` — 상단 툴바·파일 메뉴·더보기 메뉴·미디어 영역·뷰어/오버레이·하단 상태 구간·타임라인 메뉴·프록시 설정 모달의 모든 항목을 `converted` / `added` / `kept-icon` / `kept-icon-text` / `intentionallyUntouched`로 분류했다.
+- `b55a8c9c`는 현재 저장소 이력에 git 객체로 존재하지 않는 p14 전체 아이콘 큐 ID(hold)임을 확인했고, 이번 단위에서 전체 메뉴 아이콘 대상을 흡수해 처리했으며 선행 구현과 중복되는 항목은 0건이다. p14 출력 모달 문자열·p15 인스펙터 탭·p16 타임라인 토글 계약은 건드리지 않았다.
+
+## 2. 적용 전후 스크린샷 증거 (`evidence/proxy-icon/`)
+
+합성 2자산(짧은 클립=프록시 완료, 긴 클립=프록시 생성 중) 프로젝트를 headless 서버 + Chromium CDP 1480×920으로 캡처했다. 재현 스크립트는 `evidence/proxy-icon/verify.mjs`, 원시 결과는 `before.json`·`verify.json`이다.
+
+| 구분 | 전(before) | 후(after) | 확인 내용 |
+|---|---|---|---|
+| 편집기 전체·프록시 상태 | `before-01-editor-proxy-states.png` | `after-01-editor-proxy-states.png` | 미디어 카드의 텍스트 pill → 프록시/생성 중 아이콘 + 진행률 + 툴팁, 상단 트리거 아이콘화 |
+| 클립 선택·하단 상태 | `before-02-selected-statusbar.png` | `after-02-selected-statusbar.png` | 하단 상태 구간에 선택 자산 프록시 사용 중 아이콘(초록)·툴팁 표시 |
+| 파일 메뉴 | `before-03-file-menu.png` | `after-03-file-menu.png` | 텍스트 메뉴 → 폴더/저장/히스토리 아이콘 + `⌘O`/`⌘S` 단축키 배지 |
+| 더보기 메뉴 | `before-04-more-menu.png` | `after-04-more-menu.png` | 8항목 아이콘화 + 단축키 배지·툴팁 |
+| 하단 구간 툴바 | `before-05-range-toolbar.png` | `after-05-range-toolbar.png` | 구간 편집 텍스트 버튼 10종 → 아이콘 전용 + 툴팁/단축키 |
+| 뷰어 상단 제어 | `before-06-viewer-controls.png` | `after-06-viewer-controls.png` | 전후비교·분할 방향·오버레이 토글 아이콘화 |
+| 프록시 설정 모달 | `before-07-proxy-modal.png` | `after-07-proxy-modal.png` | 상태/자산 아이콘화, 잘리던 텍스트 닫기 버튼 → icon-only 해소 |
+| 타임라인 컨텍스트 메뉴 | `before-08-timeline-context-menu.png` | `after-08-timeline-context-menu.png` | 6동작 아이콘 + 단축키 배지 + 툴팁 |
+
+- 실측 체크(`evidence/proxy-icon/verify.json`, **11/11 PASS**): `assetProxyIcons` · `statusBarProxyIcon` · `topProxyTriggerIcon` · `fileMenuIcons` · `moreMenuIcons` · `moreMenuShortcuts` · `rangeToolbarIcons` · `viewerSplitIcon` · `viewerOverlayIcons` · `proxyModalIcons` · `timelineMenuIcons`, `noHorizontalOverflow=true`.
+- 네온 디자인 판정: `evidence/proxy-icon/neon-design-review.json` **7/7 PASS**(Neon CLI 부재로 전후 캡처+DOM 실측 기반 대리 판정, 발견 결함 2건 수정: 수동 생성 설정의 원본 오판, 모달 닫기 버튼 잘림).
+
+## 3. 전수 테스트·게이트
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| `npm run check` | **0 errors**, 17 warnings(5 files, 기준 main과 동일) | `evidence/proxy-icon/gate/check.log` |
+| `npm test` | vitest **27 files / 176 passed**, node **6992 passed / 0 failed** (신규 8건 포함) | `evidence/proxy-icon/gate/npm-test.log` |
+| `npm run test:scripts` | **6783 passed / 0 failed** | `evidence/proxy-icon/gate/scripts-test.log` |
+| `npm run build:web` | 성공 (`dist/web`, index SHA-256 `ad7dfe86…`) | — |
+| engine `cargo test --workspace --locked --offline` | **233 passed / 0 failed** (PATH에 ffmpeg 포함) | `evidence/proxy-icon/gate/engine-tests.log` |
+| desktop `cargo test --locked --offline` | **143 passed / 0 failed** | `evidence/proxy-icon/gate/desktop-tests.log` |
+| 민감정보 검사 | 이메일·전화/주민번호·토큰/비밀번호·사설 IP·제품/테스트/REPORT 홈 절대경로 **0건** | `evidence/proxy-icon/sensitive-scan.txt` |
+
+- 테스트 소재: `verify.mjs`가 합성 영상 2개를 생성해 사용하며 MV 원본은 읽기만 하는 사본도 수정하지 않았다.
+- 분리 검수: 신규 모듈·UI 계약 테스트(`tests/proxy-status-icon-ui.test.mjs`, `tests/proxy-icon-ui.test.mjs`)와 기존 상태바·범위·툴바·언어·비주얼라이저·프리뷰 테스트 전부 통과, 기존 테스트 수정 0건.
+
+## 4. 병합·push
+
+- main 병합·push 결과: 아래 후속 기록 참조.

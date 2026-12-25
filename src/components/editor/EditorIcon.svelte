@@ -37,7 +37,42 @@
     | 'shield'
     | 'volume'
     | 'mute'
-    | 'solo';
+    | 'solo'
+    | 'proxy-use'
+    | 'proxy-original'
+    | 'proxy-generating'
+    | 'proxy-none'
+    | 'folder'
+    | 'folder-open'
+    | 'history'
+    | 'keyboard'
+    | 'compare'
+    | 'split-columns'
+    | 'split-rows'
+    | 'storage'
+    | 'ai'
+    | 'record'
+    | 'review'
+    | 'user-check'
+    | 'reference'
+    | 'import'
+    | 'copy'
+    | 'paste'
+    | 'clear'
+    | 'insert'
+    | 'overwrite'
+    | 'speed'
+    | 'style'
+    | 'sound-align'
+    | 'replace'
+    | 'ripple-delete'
+    | 'check'
+    | 'safe-area'
+    | 'timecode'
+    | 'visualizer'
+    | 'branch'
+    | 'retry'
+    | 'promote';
 
   interface Props {
     name: EditorIconName;
@@ -53,7 +88,7 @@
   viewBox="0 0 24 24"
   fill="none"
   stroke="currentColor"
-  stroke-width="2"
+  stroke-width="1.75"
   stroke-linecap="round"
   stroke-linejoin="round"
   aria-hidden="true"
@@ -186,6 +221,119 @@
     <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
     <rect x="3" y="13" width="4" height="7" rx="1.4" fill="currentColor" stroke="none" />
     <rect x="17" y="13" width="4" height="7" rx="1.4" fill="currentColor" stroke="none" />
+  {:else if name === 'proxy-use'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M10 9.5l5 2.5-5 2.5z" />
+    <path d="M7 21h10" />
+  {:else if name === 'proxy-original'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4" stroke-width="1.4" />
+  {:else if name === 'proxy-generating'}
+    <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+    <path d="M20 4v4h-4" />
+    <circle cx="12" cy="12" r="2.5" />
+  {:else if name === 'proxy-none'}
+    <rect x="3" y="5" width="18" height="14" rx="2" stroke-dasharray="3 3" />
+    <path d="M5 19L19 5" />
+  {:else if name === 'folder'}
+    <path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />
+  {:else if name === 'folder-open'}
+    <path d="M3 7a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v2" />
+    <path d="M3 9h18l-2 9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" />
+  {:else if name === 'history'}
+    <path d="M3 12a9 9 0 1 0 3-6.7" />
+    <path d="M3 4v5h5" />
+    <path d="M12 8v4l3 2" />
+  {:else if name === 'keyboard'}
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" />
+  {:else if name === 'compare'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M12 5v14" />
+    <path d="M7 10l-2 2 2 2M17 10l2 2-2 2" />
+  {:else if name === 'split-columns'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M12 5v14" />
+  {:else if name === 'split-rows'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M3 12h18" />
+  {:else if name === 'storage'}
+    <path d="M4 6h16v5H4z" />
+    <path d="M4 13h16v5H4z" />
+    <circle cx="8" cy="8.5" r="0.8" fill="currentColor" stroke="none" />
+    <circle cx="8" cy="15.5" r="0.8" fill="currentColor" stroke="none" />
+  {:else if name === 'ai'}
+    <path d="M12 3l1.6 4.4L18 9l-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6z" />
+    <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+  {:else if name === 'record'}
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none" />
+  {:else if name === 'review'}
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <path d="M8 9h8M8 13h5" />
+    <path d="M14 16l2 2 4-4" />
+  {:else if name === 'user-check'}
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3 20a6 6 0 0 1 10-4.5" />
+    <path d="M15 18l2 2 4-4" />
+  {:else if name === 'reference'}
+    <path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2z" />
+    <path d="M8 7h7M8 11h7" />
+  {:else if name === 'import'}
+    <path d="M12 3v12" />
+    <path d="M7 10l5 5 5-5" />
+    <path d="M4 19h16" />
+  {:else if name === 'copy'}
+    <rect x="8" y="8" width="11" height="12" rx="2" />
+    <path d="M5 16V6a2 2 0 0 1 2-2h9" />
+  {:else if name === 'paste'}
+    <rect x="5" y="5" width="14" height="16" rx="2" />
+    <path d="M9 5V3h6v2" />
+    <path d="M9 12h6M9 16h4" />
+  {:else if name === 'clear'}
+    <path d="M6 6l12 12M18 6L6 18" />
+  {:else if name === 'insert'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M12 9v6M9 12h6" />
+  {:else if name === 'overwrite'}
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="M8 12h8" />
+    <path d="M13 9l3 3-3 3" />
+  {:else if name === 'speed'}
+    <path d="M4 14a8 8 0 1 1 16 0" />
+    <path d="M12 14l4-4" />
+    <circle cx="12" cy="14" r="1.5" fill="currentColor" stroke="none" />
+  {:else if name === 'style'}
+    <path d="M12 3l2 4 4 1-3 3 1 4-4-2-4 2 1-4-3-3 4-1z" />
+  {:else if name === 'sound-align'}
+    <path d="M3 12h2l2-5 3 10 3-8 3 6 2-3h3" />
+  {:else if name === 'replace'}
+    <path d="M4 8h13l-3-3M20 16H7l3 3" />
+  {:else if name === 'ripple-delete'}
+    <path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13" />
+    <path d="M4 14h5M7 11l-3 3 3 3" />
+  {:else if name === 'check'}
+    <path d="M5 12l4 4L19 6" />
+  {:else if name === 'safe-area'}
+    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+    <rect x="8" y="8" width="8" height="8" rx="1" stroke-dasharray="2 2" />
+  {:else if name === 'timecode'}
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 7v5l3 2" />
+  {:else if name === 'visualizer'}
+    <path d="M4 14v4M8 9v9M12 4v14M16 8v10M20 12v6" />
+  {:else if name === 'branch'}
+    <path d="M6 4v16" />
+    <circle cx="6" cy="7" r="2" />
+    <circle cx="6" cy="17" r="2" />
+    <path d="M6 12h6a4 4 0 0 0 4-4V7" />
+    <circle cx="16" cy="5" r="2" />
+  {:else if name === 'retry'}
+    <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+    <path d="M20 4v4h-4" />
+  {:else if name === 'promote'}
+    <path d="M12 19V5" />
+    <path d="M7 10l5-5 5 5" />
   {/if}
 </svg>
 

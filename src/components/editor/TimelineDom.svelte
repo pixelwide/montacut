@@ -1680,8 +1680,24 @@
         (잠금 영향 {magneticPreview.plan.lock_impacts.length}건 · 리플 이동 {magneticPreview.plan.ripple_shifts.length}건)
       </span>
       <div class="tool-group">
-        <button type="button" class="tbtn active" onclick={confirmMagneticToggle}>전환 확정</button>
-        <button type="button" class="tbtn" onclick={() => (magneticPreview = null)}>취소</button>
+        <button
+          type="button"
+          class="tbtn icon-only active"
+          aria-label="마그네틱 모드 전환 확정"
+          title="마그네틱 모드 전환 확정"
+          onclick={confirmMagneticToggle}
+        >
+          <EditorIcon name="check" size={15} />
+        </button>
+        <button
+          type="button"
+          class="tbtn icon-only"
+          aria-label="마그네틱 모드 전환 취소"
+          title="마그네틱 모드 전환 취소 (Esc)"
+          onclick={() => (magneticPreview = null)}
+        >
+          <EditorIcon name="clear" size={15} />
+        </button>
       </div>
     </div>
   {/if}
@@ -2433,6 +2449,7 @@
         type="button"
         role="menuitem"
         data-testid="timeline-toggle-enabled-menu-item"
+        title="선택 클립 비활성화/활성화 (V)"
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
@@ -2442,12 +2459,15 @@
           onCommand({ SetClipEnabled: { clip_ids: ids, enabled: nextEnabled } });
         }}
       >
-        선택 클립 비활성화/활성화
+        <EditorIcon name="clip" size={14} />
+        <span>선택 클립 비활성화/활성화</span>
+        <span class="tl-menu-shortcut">V</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-detach-audio-menu-item"
+        title="오디오 분리 (Alt+A)"
         disabled={detachAudioTargets(clipContextMenu.clipIds).length === 0}
         onclick={() => {
           const ids = detachAudioTargets(clipContextMenu?.clipIds ?? []);
@@ -2456,12 +2476,15 @@
           onDetachAudio?.(ids);
         }}
       >
-        오디오 분리 (Alt+A)
+        <EditorIcon name="detach" size={14} />
+        <span>오디오 분리</span>
+        <span class="tl-menu-shortcut">Alt+A</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-reattach-audio-menu-item"
+        title="오디오 다시 연결 (Alt+Shift+A)"
         disabled={reattachAudioTargets(clipContextMenu.clipIds).length === 0}
         onclick={() => {
           const ids = reattachAudioTargets(clipContextMenu?.clipIds ?? []);
@@ -2470,43 +2493,52 @@
           onReattachAudio?.(ids);
         }}
       >
-        오디오 다시 연결 (Alt+Shift+A)
+        <EditorIcon name="audio" size={14} />
+        <span>오디오 다시 연결</span>
+        <span class="tl-menu-shortcut">Alt+Shift+A</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-sound-align-menu-item"
+        title="사운드 위치 정렬"
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
           onSoundAlign?.(ids);
         }}
       >
-        사운드 위치 정렬
+        <EditorIcon name="sound-align" size={14} />
+        <span>사운드 위치 정렬</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-replace-menu-item"
+        title="선택 클립 교체 (동일길이)"
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
           onReplaceSelected?.(ids);
         }}
       >
-        선택 클립 교체 (동일길이)
+        <EditorIcon name="replace" size={14} />
+        <span>선택 클립 교체 (동일길이)</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-duplicate-menu-item"
+        title="선택 클립 복제 (Cmd+D)"
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
           onDuplicateSelected?.(ids);
         }}
       >
-        선택 클립 복제 (Cmd+D)
+        <EditorIcon name="copy" size={14} />
+        <span>선택 클립 복제</span>
+        <span class="tl-menu-shortcut">⌘D</span>
       </button>
     </div>
   {/if}
@@ -2541,6 +2573,8 @@
     border-radius: 5px;
     cursor: pointer;
   }
+  .tl-context-menu button { display: flex; align-items: center; gap: 6px; }
+  .tl-menu-shortcut { margin-left: auto; font-size: 10px; color: #8fa0b8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .tl-context-menu button:hover,
   .tl-context-menu button:focus-visible {
     background: #263145;

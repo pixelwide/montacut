@@ -127,7 +127,7 @@
   import ShortcutHelpOverlay from './ShortcutHelpOverlay.svelte';
   import StorageSettingsModal from './StorageSettingsModal.svelte';
   import ProxySettingsModal from './ProxySettingsModal.svelte';
-  import { summarizeProxyStatus } from '../../modules/monta-auto-proxy-settings.mjs';
+  import { summarizeProxyIconStatus } from '../../modules/proxy-status-icon-ui.mjs';
   import AiLiveOverlay from './AiLiveOverlay.svelte';
   import MultiMouseOverlay from './MultiMouseOverlay.svelte';
   import {
@@ -1053,7 +1053,7 @@
     return reviewState.draft_selections[brId] ?? [];
   });
   const activeSelQuery = $derived(buildPreviewSelQueryParam(activeReviewSelectionIds));
-  const proxySummary = $derived(summarizeProxyStatus(proxyStatus));
+  const proxyTriggerDisplay = $derived(summarizeProxyIconStatus(proxyStatus));
   const proxyStatusMap = $derived<Record<string, { status: string; progress: number }>>(
     Object.fromEntries((proxyStatus?.assets ?? []).map((a) => [a.asset_id, { status: a.status, progress: a.progress }]))
   );
@@ -2907,13 +2907,15 @@
         <div class="file-menu-wrap">
           <button
             type="button"
-            class="tbtn"
+            class="tbtn icon-only"
             aria-haspopup="menu"
             aria-expanded={fileMenuOpen}
+            aria-label="파일 메뉴"
+            title={`파일 메뉴 (열기 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · 저장 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`}
             data-testid="file-menu-btn"
             onclick={() => (fileMenuOpen = !fileMenuOpen)}
           >
-            파일 ▾
+            <EditorIcon name="folder-open" size={16} />
           </button>
           {#if fileMenuOpen}
             <div class="file-menu" role="menu" data-testid="file-menu">
@@ -2921,35 +2923,43 @@
                 type="button"
                 role="menuitem"
                 data-testid="file-menu-open"
+                title={`열기 · 재개 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`}
                 onclick={() => {
                   fileMenuOpen = false;
                   projectOpenDialogOpen = true;
                 }}
               >
-                열기 · 재개… ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)
+                <EditorIcon name="folder-open" size={14} />
+                <span>열기 · 재개…</span>
+                <span class="menu-shortcut">{hostOs === 'macos' ? '⌘O' : 'Ctrl+O'}</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="file-menu-save"
                 disabled={saveBusy}
+                title={`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`}
                 onclick={() => {
                   fileMenuOpen = false;
                   void handleSave();
                 }}
               >
-                저장 ({hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)
+                <EditorIcon name="save" size={14} />
+                <span>저장</span>
+                <span class="menu-shortcut">{hostOs === 'macos' ? '⌘S' : 'Ctrl+S'}</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="file-menu-resume"
+                title="저장소에서 최근 프로젝트 재개"
                 onclick={() => {
                   fileMenuOpen = false;
                   projectOpenDialogOpen = true;
                 }}
               >
-                저장소에서 재개…
+                <EditorIcon name="history" size={14} />
+                <span>저장소에서 재개…</span>
               </button>
             </div>
           {/if}
@@ -3073,45 +3083,55 @@
               <button
                 type="button"
                 role="menuitem"
+                title="키맵 설정"
                 onclick={() => {
                   moreMenuOpen = false;
                   keymapModalOpen = true;
                 }}
               >
-                키맵: {PRESET_LABELS[activePreset]}
+                <EditorIcon name="keyboard" size={14} />
+                <span>키맵: {PRESET_LABELS[activePreset]}</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="more-menu-shortcut-help"
+                title="단축키 도움말 (? / Cmd+/)"
                 onclick={() => {
                   moreMenuOpen = false;
                   helpOverlayOpen = true;
                 }}
               >
-                단축키 도움말 (? / Cmd+/)
+                <EditorIcon name="help" size={14} />
+                <span>단축키 도움말</span>
+                <span class="menu-shortcut">? / ⌘/</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="more-menu-preview-split"
+                title="전후 비교 분할 (Shift+\)"
                 onclick={() => {
                   moreMenuOpen = false;
                   togglePreviewSplit();
                 }}
               >
-                {previewSplit.mode === 'off' ? '전후 비교 분할 켜기' : '전후 비교 분할 끄기'} (Shift+\)
+                <EditorIcon name="compare" size={14} />
+                <span>{previewSplit.mode === 'off' ? '전후 비교 분할 켜기' : '전후 비교 분할 끄기'}</span>
+                <span class="menu-shortcut">⇧\</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="open-storage-settings-btn"
+                title="파일 관리 · 저장 폴더와 캐시 설정"
                 onclick={() => {
                   moreMenuOpen = false;
                   storageModalOpen = true;
                 }}
               >
-                파일 관리
+                <EditorIcon name="storage" size={14} />
+                <span>파일 관리</span>
               </button>
               <div class="more-row" role="group" aria-label="AI 보기 설정">
                 <span>AI 보기</span>
@@ -3192,62 +3212,79 @@
                 type="button"
                 role="menuitem"
                 data-testid="export-ai-recording-btn"
+                title="AI 녹화 내보내기"
                 onclick={() => {
                   moreMenuOpen = false;
                   exportAiRecording();
                 }}
                 disabled={aiEvents.length === 0}
               >
-                AI 녹화 내보내기 ({aiEvents.length})
+                <EditorIcon name="record" size={14} />
+                <span>AI 녹화 내보내기 ({aiEvents.length})</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 data-testid="toggle-review-panel-btn"
+                title="후보 검토 패널"
                 onclick={() => {
                   moreMenuOpen = false;
                   reviewPanelOpen = !reviewPanelOpen;
                 }}
               >
-                후보 검토{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''}
+                <EditorIcon name="review" size={14} />
+                <span>후보 검토{reviewState && reviewState.branches.length > 0 ? ` · ${reviewState.branches.length}` : ''}</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 class="warn-text"
+                title="사람 확인 대기 · 시편"
                 onclick={() => {
                   moreMenuOpen = false;
                   humanDrawerOpen = true;
                 }}
               >
-                사람 확인 대기 · 시편
+                <EditorIcon name="user-check" size={14} />
+                <span>사람 확인 대기 · 시편</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
+                title="/reference (U01)"
                 onclick={() => {
                   moreMenuOpen = false;
                   onOpenReference();
                 }}
               >
-                /reference (U01)
+                <EditorIcon name="reference" size={14} />
+                <span>/reference (U01)</span>
               </button>
             </div>
           {/if}
         </div>
       {:else}
-        <button type="button" class="tbtn" onclick={onOpenReference}>/reference (U01)</button>
+        <button
+          type="button"
+          class="tbtn icon-text"
+          title="/reference (U01)"
+          onclick={onOpenReference}
+        >
+          <EditorIcon name="reference" size={15} /> /reference (U01)
+        </button>
       {/if}
       <button
         type="button"
-        class="tbtn proxy-settings-trigger"
+        class="tbtn icon-only proxy-settings-trigger {proxyTriggerDisplay.state}"
         data-testid="open-proxy-settings-btn"
-        title="자동 프록시 설정 · 생성 상태"
+        data-proxy-state={proxyTriggerDisplay.state}
+        aria-label={`자동 프록시 설정 · ${proxyTriggerDisplay.ariaLabel}`}
+        title={`${proxyTriggerDisplay.tooltip} · 클릭해서 자동 프록시 설정 열기`}
         onclick={() => (proxyModalOpen = true)}
       >
-        {proxySummary.total > 0 ? `프록시 ${proxySummary.ready}/${proxySummary.total}` : '프록시 설정'}
-        {#if proxySummary.generating > 0}
-          <span class="proxy-generating-dot" aria-label="프록시 생성 중">●</span>
+        <EditorIcon name={proxyTriggerDisplay.icon} size={16} />
+        {#if proxyTriggerDisplay.showProgress && proxyTriggerDisplay.progressPercent !== null}
+          <span class="proxy-trigger-progress">{proxyTriggerDisplay.progressPercent}%</span>
         {/if}
       </button>
       <LanguageToggleButton
@@ -3638,6 +3675,7 @@
         void runRangeAction(action, (payload ?? {}) as Record<string, unknown>)}
       onSplitAtPlayhead={() => void executeAction('ACT-11')}
       onDeleteRipple={() => void executeAction('ACT-18')}
+      {proxyStatus}
     />
 
     {#if conflictState}
@@ -3935,6 +3973,21 @@
     padding: 7px 9px;
     border-radius: 5px;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .more-menu > button > span:first-of-type,
+  .file-menu button > span:first-of-type {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .menu-shortcut {
+    flex: none;
+    margin-left: auto;
+    font-size: 10px;
+    color: #8fa0b8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   .more-menu > button:hover:not(:disabled),
   .more-menu > button:focus-visible {
@@ -4017,6 +4070,9 @@
     padding: 7px 9px;
     border-radius: 5px;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
   }
   .file-menu button:hover:not(:disabled),
   .file-menu button:focus-visible {
@@ -4325,4 +4381,9 @@
     }
   }
   .proxy-generating-dot { color: var(--mc-tungsten-amber, #f2a33c); font-size: 9px; margin-left: 4px; }
+  .proxy-settings-trigger { position: relative; gap: 2px; }
+  .proxy-settings-trigger.proxy { color: var(--mc-ok, #57c98a); border-color: rgba(87, 201, 138, 0.45); }
+  .proxy-settings-trigger.generating { color: var(--mc-tungsten-amber, #f2a33c); border-color: rgba(242, 163, 60, 0.45); }
+  .proxy-settings-trigger.none { color: var(--mc-text-dim, #6f7a87); }
+  .proxy-trigger-progress { font-size: 8px; font-weight: 700; line-height: 1; }
 </style>

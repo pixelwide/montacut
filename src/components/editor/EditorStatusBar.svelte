@@ -1,7 +1,9 @@
 <script lang="ts">
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
   import { formatRangeLabel, type RangeFrames } from '../../lib/editor/rangeSelection';
-  import type { JsonProject } from '../../lib/editor/types';
+  import type { JsonProject, ProxyStatusResp } from '../../lib/editor/types';
+  import EditorIcon from './EditorIcon.svelte';
+  import { summarizeProxyIconStatus } from '../../modules/proxy-status-icon-ui.mjs';
 
   interface Props {
     project: JsonProject;
@@ -13,6 +15,7 @@
     onRangeAction: (action: string, payload?: unknown) => void;
     onSplitAtPlayhead?: () => void;
     onDeleteRipple?: () => void;
+    proxyStatus?: ProxyStatusResp | null;
   }
 
   let {
@@ -25,6 +28,7 @@
     onRangeAction,
     onSplitAtPlayhead,
     onDeleteRipple,
+    proxyStatus = null,
   }: Props = $props();
 
   let rangeSpeed = $state(1);
@@ -55,6 +59,12 @@
     )
   );
   const canDeleteSelectedClip = $derived(selectedClips.length > 0);
+  const selectedAssetIds = $derived([
+    ...new Set(selectedClips.map((clip) => clip.asset_id).filter(Boolean)),
+  ]);
+  const proxyDisplay = $derived(
+    summarizeProxyIconStatus(proxyStatus, { project, selectedAssetIds })
+  );
 </script>
 
 <footer
@@ -96,6 +106,20 @@
     {/if}
   </div>
 
+  <span
+    class="status-proxy {proxyDisplay.state}"
+    data-testid="status-proxy-icon"
+    data-proxy-state={proxyDisplay.state}
+    title={proxyDisplay.tooltip}
+    aria-label={proxyDisplay.ariaLabel}
+    role="img"
+  >
+    <EditorIcon name={proxyDisplay.icon} size={15} />
+    {#if proxyDisplay.showProgress && proxyDisplay.progressPercent !== null}
+      <span class="status-proxy-progress">{proxyDisplay.progressPercent}%</span>
+    {/if}
+  </span>
+
   <div
     class="status-actions range-bar"
     data-testid="range-toolbar"
@@ -107,35 +131,55 @@
       <div class="tool-group">
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-split-btn"
+          aria-label="구간 분할"
+          title="구간 분할 (Cmd+B)"
           onclick={() => onRangeAction('split')}
-        >분할</button>
+        >
+          <EditorIcon name="split" size={15} />
+        </button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-delete-btn"
+          aria-label="선택 구간 삭제 (갭 유지)"
+          title="선택 구간 삭제 · 갭 유지"
           onclick={() => onRangeAction('delete', { ripple: false })}
-        >삭제(갭)</button>
+        >
+          <EditorIcon name="trash" size={15} />
+        </button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-ripple-delete-btn"
+          aria-label="선택 구간 리플 삭제"
+          title="선택 구간 리플 삭제 (뒤 클립 당김)"
           onclick={() => onRangeAction('delete', { ripple: true })}
-        >리플 삭제</button>
+        >
+          <EditorIcon name="ripple-delete" size={15} />
+        </button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-copy-btn"
+          aria-label="선택 구간 복사"
+          title="선택 구간 복사 (Cmd+C)"
           onclick={() => onRangeAction('copy')}
-        >복사</button>
+        >
+          <EditorIcon name="copy" size={15} />
+        </button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-paste-btn"
           disabled={!rangeClipboardAvailable}
+          aria-label="선택 구간 붙여넣기"
+          title="선택 구간 붙여넣기 (Cmd+V)"
           onclick={() => onRangeAction('paste')}
-        >붙여넣기</button>
+        >
+          <EditorIcon name="paste" size={15} />
+        </button>
       </div>
       <span class="tool-divider" aria-hidden="true"></span>
       <div class="tool-group">
@@ -151,10 +195,14 @@
         </label>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-speed-apply-btn"
+          aria-label="구간 속도 적용"
+          title="구간 속도 적용"
           onclick={() => onRangeAction('batch', { speed: rangeSpeed, speed_ripple: true })}
-        >속도 적용</button>
+        >
+          <EditorIcon name="speed" size={15} />
+        </button>
         <label class="range-field">볼륨(dB)
           <input
             type="number"
@@ -167,11 +215,15 @@
         </label>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-volume-apply-btn"
+          aria-label="구간 볼륨 적용"
+          title="구간 볼륨 적용"
           onclick={() =>
             onRangeAction('batch', { volume_milli_db: Math.round(rangeVolumeDb * 1000) })}
-        >볼륨 적용</button>
+        >
+          <EditorIcon name="volume" size={15} />
+        </button>
         <label class="range-field">스타일
           <select bind:value={rangeStyle} data-testid="range-style-select">
             <option value="필름">필름</option>
@@ -184,43 +236,63 @@
         </label>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-style-apply-btn"
+          aria-label="구간 스타일 적용"
+          title="구간 스타일 적용"
           onclick={() =>
             onRangeAction('batch', { style: rangeStyle, style_strength: rangeStyleStrength })}
-        >스타일 적용</button>
+        >
+          <EditorIcon name="style" size={15} />
+        </button>
       </div>
       <span class="tool-divider" aria-hidden="true"></span>
       <div class="tool-group">
         <button
           type="button"
-          class="tbtn primary"
+          class="tbtn primary icon-only"
           data-testid="range-export-btn"
+          aria-label="선택 구간 출력"
+          title="선택 구간 출력"
           onclick={() => onRangeAction('export')}
-        >구간 출력</button>
+        >
+          <EditorIcon name="export" size={15} />
+        </button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="range-clear-btn"
+          aria-label="구간 선택 해제"
+          title="구간 선택 해제 (Esc)"
           onclick={() => onRangeChange(null)}
-        >해제</button>
+        >
+          <EditorIcon name="clear" size={15} />
+        </button>
       </div>
     {:else}
       <div class="tool-group">
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="status-split-btn"
           disabled={!canSplitAtPlayhead}
+          aria-label="플레이헤드에서 분할"
+          title="플레이헤드에서 분할 (Cmd+B)"
           onclick={() => onSplitAtPlayhead?.()}
-        >플레이헤드 분할</button>
+        >
+          <EditorIcon name="split" size={15} />
+        </button>
         <button
           type="button"
-          class="tbtn"
+          class="tbtn icon-only"
           data-testid="status-ripple-delete-btn"
           disabled={!canDeleteSelectedClip}
+          aria-label="선택 클립 리플 삭제"
+          title="선택 클립 리플 삭제 (Delete / Shift+Backspace)"
           onclick={() => onDeleteRipple?.()}
-        >클립 리플 삭제</button>
+        >
+          <EditorIcon name="ripple-delete" size={15} />
+        </button>
       </div>
       <span class="tool-divider" aria-hidden="true"></span>
       <span class="status-hint" data-testid="status-action-hint">
@@ -349,6 +421,23 @@
     color: var(--mc-text-dim, #6f7a87);
     white-space: nowrap;
   }
+  .status-proxy {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 26px;
+    padding: 0 5px;
+    border-radius: 6px;
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+  }
+  .status-proxy.proxy { color: var(--mc-ok, #57c98a); border-color: rgba(87, 201, 138, 0.45); background: rgba(87, 201, 138, 0.12); }
+  .status-proxy.generating { color: var(--mc-tungsten-amber, #f2a33c); border-color: rgba(242, 163, 60, 0.45); background: rgba(242, 163, 60, 0.14); }
+  .status-proxy.original { color: #cbd5e1; }
+  .status-proxy.none { color: var(--mc-text-dim, #6f7a87); }
+  .status-proxy-progress { font-size: 9px; font-weight: 700; line-height: 1; }
   .range-field {
     display: inline-flex;
     align-items: center;
@@ -378,6 +467,11 @@
     align-items: center;
     justify-content: center;
     white-space: nowrap;
+  }
+  .tbtn.icon-only {
+    width: 28px;
+    height: 28px;
+    padding: 0;
   }
   .tbtn:hover:not(:disabled) {
     background: var(--mc-neutral-700, #252c35);

@@ -674,33 +674,42 @@
       <div class="preview-split-controls" data-testid="preview-split-controls">
         <button
           type="button"
-          class="btn split-toggle"
+          class="btn icon-only split-toggle"
           class:active={splitActive}
           aria-pressed={splitActive}
+          aria-label="전후 비교 분할"
           data-testid="preview-split-toggle"
           title={`전후 비교 분할 (Shift+\\) · ${previewSplitSummary(previewSplit)}`}
           onclick={() => onTogglePreviewSplit?.(splitActive ? previewSplit.mode : 'left_right')}
         >
-          전후비교
+          <EditorIcon name="compare" size={15} />
         </button>
         {#if splitActive}
           <div class="split-mode-group" role="group" aria-label="전후 비교 분할 방향">
             <button
               type="button"
-              class="split-mode-btn"
+              class="split-mode-btn icon-only"
               class:active={previewSplit.mode === 'left_right'}
               aria-pressed={previewSplit.mode === 'left_right'}
+              aria-label="좌우 분할"
+              title="좌우 분할"
               data-testid="preview-split-mode-left_right"
               onclick={() => onPreviewSplitModeChange?.('left_right')}
-            >좌우</button>
+            >
+              <EditorIcon name="split-columns" size={14} />
+            </button>
             <button
               type="button"
-              class="split-mode-btn"
+              class="split-mode-btn icon-only"
               class:active={previewSplit.mode === 'top_bottom'}
               aria-pressed={previewSplit.mode === 'top_bottom'}
+              aria-label="상하 분할"
+              title="상하 분할"
               data-testid="preview-split-mode-top_bottom"
               onclick={() => onPreviewSplitModeChange?.('top_bottom')}
-            >상하</button>
+            >
+              <EditorIcon name="split-rows" size={14} />
+            </button>
           </div>
         {/if}
       </div>
@@ -1023,10 +1032,54 @@
     </div>
 
     <div class="overlay-toggles" data-testid="preview-overlay-toggles">
-      <label><input type="checkbox" data-testid="preview-overlay-safe" checked={showSafeArea} onchange={() => onToggleOverlay('safe')} /> 90% Safe</label>
-      <label><input type="checkbox" data-testid="preview-overlay-tc" checked={showTimecode} onchange={() => onToggleOverlay('tc')} /> Timecode</label>
-      <label><input type="checkbox" data-testid="preview-overlay-sub" checked={showSubtitles} onchange={() => onToggleOverlay('sub')} /> 자막</label>
-      <label><input type="checkbox" data-testid="preview-overlay-visualizer" checked={visualizerEnabled} onchange={() => onToggleVisualizer?.()} /> 비주얼</label>
+      <button
+        type="button"
+        class="overlay-toggle icon-only"
+        class:active={showSafeArea}
+        aria-pressed={showSafeArea}
+        aria-label="90% 안전영역 가이드"
+        title="90% 안전영역 가이드"
+        data-testid="preview-overlay-safe"
+        onclick={() => onToggleOverlay('safe')}
+      >
+        <EditorIcon name="safe-area" size={14} />
+      </button>
+      <button
+        type="button"
+        class="overlay-toggle icon-only"
+        class:active={showTimecode}
+        aria-pressed={showTimecode}
+        aria-label="타임코드 오버레이"
+        title="타임코드 오버레이"
+        data-testid="preview-overlay-tc"
+        onclick={() => onToggleOverlay('tc')}
+      >
+        <EditorIcon name="timecode" size={14} />
+      </button>
+      <button
+        type="button"
+        class="overlay-toggle icon-only"
+        class:active={showSubtitles}
+        aria-pressed={showSubtitles}
+        aria-label="자막 오버레이"
+        title="자막 오버레이"
+        data-testid="preview-overlay-sub"
+        onclick={() => onToggleOverlay('sub')}
+      >
+        <EditorIcon name="subtitle" size={14} />
+      </button>
+      <button
+        type="button"
+        class="overlay-toggle icon-only"
+        class:active={visualizerEnabled}
+        aria-pressed={visualizerEnabled}
+        aria-label="사운드 비주얼라이저 오버레이"
+        title="사운드 비주얼라이저 오버레이"
+        data-testid="preview-overlay-visualizer"
+        onclick={() => onToggleVisualizer?.()}
+      >
+        <EditorIcon name="visualizer" size={14} />
+      </button>
       {#each safeAreaGuideButtons as btn (btn.id)}
         <button
           type="button"
@@ -1426,6 +1479,27 @@
     padding: 2px 6px;
     font-size: 10px;
     cursor: pointer;
+  }
+  .split-mode-btn.icon-only,
+  .overlay-toggle.icon-only {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay-toggle {
+    background: var(--mc-neutral-800, #1b2027);
+    color: var(--mc-text-muted, #9aa5b1);
+    border: 1px solid var(--mc-border-strong, #3d4856);
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .overlay-toggle.active {
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    color: var(--mc-tungsten-amber, #f2a33c);
   }
   .split-mode-btn.active {
     background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
