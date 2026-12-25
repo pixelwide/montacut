@@ -1,3 +1,4 @@
+use crate::workflow_host::WorkflowState;
 use crate::review_host::{
     PreviewProjectCache, ResolvedPreviewProject, ReviewSidecarFile, resolve_preview_project,
     sorted_real_branches,
@@ -309,6 +310,7 @@ pub struct ProjectHost {
     /// baseline as well to keep autosave and shutdown flush working.
     pub last_saved_view: SessionViewState,
     pub review_sidecar: ReviewSidecarFile,
+    pub workflow_sidecar: WorkflowState,
     pub preview_cache: PreviewProjectCache,
 }
 
@@ -394,6 +396,7 @@ impl ProjectHost {
                             last_saved_rev: saved_rev,
                             last_saved_view: saved_view,
                             review_sidecar,
+                            workflow_sidecar: WorkflowState::load_from_store_dir(Some(sdir)),
                             preview_cache: PreviewProjectCache::default(),
                         });
                     }
@@ -419,13 +422,14 @@ impl ProjectHost {
                                 return Ok(Self {
                                     session,
                                     store: Some(store),
-                                    store_dir: Some(recovered_dir),
+                                    store_dir: Some(recovered_dir.clone()),
                                     media_root: resolved_media_root,
                                     project_root: project_root.clone(),
                                     open_report: Some(report),
                                     last_saved_rev: saved_rev,
                                     last_saved_view: saved_view,
                                     review_sidecar,
+                                    workflow_sidecar: WorkflowState::load_from_store_dir(Some(&recovered_dir)),
                                     preview_cache: PreviewProjectCache::default(),
                                 });
                             }
@@ -451,6 +455,7 @@ impl ProjectHost {
                     last_saved_rev: saved_rev,
                     last_saved_view: saved_view,
                     review_sidecar,
+                    workflow_sidecar: WorkflowState::load_from_store_dir(Some(sdir)),
                     preview_cache: PreviewProjectCache::default(),
                 });
             }
@@ -480,13 +485,14 @@ impl ProjectHost {
                     return Ok(Self {
                         session,
                         store: Some(store),
-                        store_dir: Some(store_target),
+                        store_dir: Some(store_target.clone()),
                         media_root: resolved_media_root,
                         project_root: project_root.clone(),
                         open_report: Some(report),
                         last_saved_rev: saved_rev,
                         last_saved_view: saved_view,
                         review_sidecar,
+                        workflow_sidecar: WorkflowState::load_from_store_dir(Some(&store_target)),
                         preview_cache: PreviewProjectCache::default(),
                     });
                 }
@@ -507,13 +513,14 @@ impl ProjectHost {
             return Ok(Self {
                 session,
                 store: Some(store),
-                store_dir: Some(init_target),
+                store_dir: Some(init_target.clone()),
                 media_root: resolved_media_root,
                 project_root: project_root.clone(),
                 open_report: None,
                 last_saved_rev: saved_rev,
                 last_saved_view: saved_view,
                 review_sidecar: ReviewSidecarFile::default(),
+                workflow_sidecar: WorkflowState::load_from_store_dir(Some(&init_target)),
                 preview_cache: PreviewProjectCache::default(),
             });
         }
@@ -577,6 +584,7 @@ impl ProjectHost {
         self.project_root = project_root;
         self.open_report = Some(report);
         self.review_sidecar = ReviewSidecarFile::default();
+        self.workflow_sidecar = WorkflowState::default();
         self.preview_cache.invalidate();
         Ok(())
     }
@@ -596,6 +604,7 @@ impl ProjectHost {
         self.project_root = None;
         self.open_report = None;
         self.review_sidecar = ReviewSidecarFile::default();
+        self.workflow_sidecar = WorkflowState::default();
         self.preview_cache.invalidate();
         Ok(())
     }
@@ -642,6 +651,7 @@ impl ProjectHost {
         self.store = Some(store);
         self.open_report = Some(report.clone());
         self.review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&sdir));
+        self.workflow_sidecar = WorkflowState::load_from_store_dir(Some(&sdir));
         self.preview_cache.invalidate();
         Ok(ReopenReportDto {
             ok: true,

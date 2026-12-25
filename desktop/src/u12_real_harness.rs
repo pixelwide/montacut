@@ -877,6 +877,7 @@ pub fn run_u12_r01_htp_full_song(
         last_saved_rev: v0_full.current_rev,
         last_saved_view: r01_saved_view,
         review_sidecar: ReviewSidecarFile::default(),
+        workflow_sidecar: crate::workflow_host::WorkflowState::default(),
         preview_cache: PreviewProjectCache::default(),
     };
     let pre_ab_hashes = host.session.four_state_hashes().map_err(|e| e.to_string())?;

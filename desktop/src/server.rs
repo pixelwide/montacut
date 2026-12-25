@@ -1,4 +1,8 @@
 use crate::audio_out::AudioPlayer;
+use crate::workflow_host::{
+    WorkflowError, apply_action as apply_workflow_action,
+    build_handoff_manifest, build_timeline_slots, workflow_counts,
+};
 use crate::autoedit_host::{
     AutoEditError, AutoEditRecipeReq, NormalizedAutoEditRecipe, normalize_auto_edit_recipe,
 };
@@ -1725,6 +1729,9 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/beat/plan", post(api_beat_plan))
         .route("/api/beat/edit", post(api_beat_edit))
         .route("/api/autoedit/recipe", post(api_autoedit_recipe))
+        .route("/api/workflow/state", get(api_workflow_state))
+        .route("/api/workflow/action", post(api_workflow_action))
+        .route("/api/workflow/handoff", get(api_workflow_handoff))
         .route("/api/mcp/tools/call", post(api_mcp_tools_call))
         .route("/api/visualizer/analyze", post(api_visualizer_analyze))
         .route("/api/visualizer/render", post(api_visualizer_render))
@@ -2272,6 +2279,9 @@ async fn api_project_save(
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
     let meta = host
         .save_generation()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    host.workflow_sidecar
+        .save_atomic(host.store_dir.as_deref())
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(SaveResp {
         ok: true,
@@ -5449,13 +5459,6 @@ async fn api_mcp_tools_call(
         .or_else(|| raw.get("tool"))
         .and_then(|v| v.as_str())
         .unwrap_or("");
-    if tool != "montacut.auto_edit" {
-        return Err(auto_edit_error(
-            "AUTO_EDIT_TRANSPORT_UNSUPPORTED",
-            format!("unsupported MCP tool: {tool}"),
-            "$.name",
-        ));
-    }
     let payload = raw
         .get("arguments")
         .or_else(|| raw.get("payload"))
@@ -5467,9 +5470,120 @@ async fn api_mcp_tools_call(
                 "$.arguments",
             )
         })?;
+    if tool == "montacut.workflow" {
+        state.touch_edit_activity();
+        let mut host = state.host.lock().map_err(|_| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({
+                    "ok": false,
+                    "code": "WORKFLOW_HOST_LOCK",
+                    "message": "host lock",
+                    "path": "$",
+                })),
+            )
+        })?;
+        let resp = apply_workflow_action_to_host(&mut host, payload)?;
+        return Ok(Json(resp));
+    }
+    if tool != "montacut.auto_edit" {
+        return Err(auto_edit_error(
+            "AUTO_EDIT_TRANSPORT_UNSUPPORTED",
+            format!("unsupported MCP tool: {tool}"),
+            "$.name",
+        ));
+    }
     state.touch_edit_activity();
     let resp = run_auto_edit_recipe(&state, payload).await?;
     schedule_audio_refresh(&state);
+    Ok(Json(resp))
+}
+
+fn workflow_error_response(e: WorkflowError) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(serde_json::json!({
+            "ok": false,
+            "code": e.code,
+            "message": e.message,
+            "path": e.path,
+        })),
+    )
+}
+
+async fn api_workflow_state(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "state": host.workflow_sidecar,
+        "counts": workflow_counts(&host.workflow_sidecar),
+        "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
+        "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
+    })))
+}
+
+async fn api_workflow_handoff(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    Ok(Json(build_handoff_manifest(&host.workflow_sidecar, None)))
+}
+
+fn apply_workflow_action_to_host(
+    host: &mut crate::project_host::ProjectHost,
+    raw: serde_json::Value,
+) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    let next = apply_workflow_action(&host.workflow_sidecar, &raw).map_err(workflow_error_response)?;
+    next.save_atomic(host.store_dir.as_deref()).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WORKFLOW_PERSIST_FAILED",
+                "message": e,
+                "path": "$.store",
+            })),
+        )
+    })?;
+    host.workflow_sidecar = next;
+    let manifest = build_handoff_manifest(&host.workflow_sidecar, None);
+    Ok(serde_json::json!({
+        "ok": true,
+        "state": host.workflow_sidecar,
+        "counts": workflow_counts(&host.workflow_sidecar),
+        "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
+        "handoff": manifest,
+    }))
+}
+
+async fn api_workflow_action(
+    State(state): State<Arc<ServerState>>,
+    Json(raw): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let mut host = state.host.lock().map_err(|_| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WORKFLOW_HOST_LOCK",
+                "message": "host lock",
+                "path": "$",
+            })),
+        )
+    })?;
+    let resp = apply_workflow_action_to_host(&mut host, raw)?;
     Ok(Json(resp))
 }
 

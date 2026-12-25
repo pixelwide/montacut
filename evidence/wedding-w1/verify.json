@@ -1,0 +1,864 @@
+{
+  "ok": true,
+  "unit": "wedding-w1",
+  "capturedAt": "2026-12-25T02:14:39.307Z",
+  "checks": [
+    {
+      "id": "ribbon-40px",
+      "ok": true,
+      "detail": 40
+    },
+    {
+      "id": "ribbon-4-stages",
+      "ok": true,
+      "detail": [
+        "workflow-stage-brief",
+        "workflow-stage-slate",
+        "workflow-stage-edit",
+        "workflow-stage-deliver"
+      ]
+    },
+    {
+      "id": "ribbon-labels",
+      "ok": true,
+      "detail": "1\nBrief\n구성\n→\n2\nSlate\n생성·검수\n→\n3\nEdit\n마감\n→\n4\nDeliver\n출력\n컷 0\n통과 0\n검수 0\n해치 0\n큐 0\n컷 보드 · 슬롯 도크\n합성 컷"
+    },
+    {
+      "id": "existing-3col-workspace",
+      "ok": true,
+      "detail": 3
+    },
+    {
+      "id": "timeline-bottom-anchor",
+      "ok": true,
+      "detail": {
+        "bottom": 874,
+        "vh": 920,
+        "upperBottom": 446,
+        "timelineTop": 446
+      }
+    },
+    {
+      "id": "six-states-coexist",
+      "ok": true,
+      "detail": [
+        {
+          "id": "W01",
+          "state": "unborn",
+          "cutId": "W01"
+        },
+        {
+          "id": "W02",
+          "state": "generating",
+          "cutId": "W02"
+        },
+        {
+          "id": "W03",
+          "state": "review_pending",
+          "cutId": "W03"
+        },
+        {
+          "id": "W04",
+          "state": "approved",
+          "cutId": "W04"
+        },
+        {
+          "id": "W05",
+          "state": "regenerating",
+          "cutId": "W05"
+        },
+        {
+          "id": "W06",
+          "state": "fallback",
+          "cutId": "W06"
+        }
+      ]
+    },
+    {
+      "id": "slot-id-1to1",
+      "ok": true,
+      "detail": [
+        "W01/W01",
+        "W02/W02",
+        "W03/W03",
+        "W04/W04",
+        "W05/W05",
+        "W06/W06"
+      ]
+    },
+    {
+      "id": "unapproved-hatch-no-thumb",
+      "ok": true,
+      "detail": [
+        {
+          "id": "W01",
+          "cutId": "W01",
+          "state": "unborn",
+          "hatch": "true",
+          "thumbnail": "none",
+          "hasHatchEl": true,
+          "hasImg": false
+        },
+        {
+          "id": "W02",
+          "cutId": "W02",
+          "state": "generating",
+          "hatch": "true",
+          "thumbnail": "none",
+          "hasHatchEl": true,
+          "hasImg": false
+        },
+        {
+          "id": "W03",
+          "cutId": "W03",
+          "state": "review_pending",
+          "hatch": "true",
+          "thumbnail": "none",
+          "hasHatchEl": true,
+          "hasImg": false
+        },
+        {
+          "id": "W05",
+          "cutId": "W05",
+          "state": "regenerating",
+          "hatch": "true",
+          "thumbnail": "none",
+          "hasHatchEl": true,
+          "hasImg": false
+        }
+      ]
+    },
+    {
+      "id": "approved-show-thumb",
+      "ok": true,
+      "detail": [
+        {
+          "id": "W04",
+          "cutId": "W04",
+          "state": "approved",
+          "hatch": "false",
+          "thumbnail": "shown",
+          "hasHatchEl": false,
+          "hasImg": true
+        },
+        {
+          "id": "W06",
+          "cutId": "W06",
+          "state": "fallback",
+          "hatch": "false",
+          "thumbnail": "still",
+          "hasHatchEl": false,
+          "hasImg": false
+        }
+      ]
+    },
+    {
+      "id": "timeline-hatch-slots",
+      "ok": true,
+      "detail": [
+        {
+          "id": "W01",
+          "state": "unborn",
+          "hatch": "true"
+        },
+        {
+          "id": "W02",
+          "state": "generating",
+          "hatch": "true"
+        },
+        {
+          "id": "W03",
+          "state": "review_pending",
+          "hatch": "true"
+        },
+        {
+          "id": "W04",
+          "state": "approved",
+          "hatch": "false"
+        },
+        {
+          "id": "W05",
+          "state": "regenerating",
+          "hatch": "true"
+        },
+        {
+          "id": "W06",
+          "state": "fallback",
+          "hatch": "false"
+        }
+      ]
+    },
+    {
+      "id": "hover-cut-to-slot",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "hover-slot-to-cut",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "playhead-sync-slot-seek",
+      "ok": true,
+      "detail": {
+        "playheadAfter": 180,
+        "w04Start": 180
+      }
+    },
+    {
+      "id": "active-slot-from-playhead",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "api-human-approval-gate",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "code": "WORKFLOW_HUMAN_APPROVAL_REQUIRED",
+          "message": "human approval required",
+          "ok": false,
+          "path": "$.actor"
+        }
+      }
+    },
+    {
+      "id": "api-unapproved-insert-block",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "code": "WORKFLOW_CUT_NOT_APPROVED",
+          "message": "unapproved cut cannot be inserted: W01",
+          "ok": false,
+          "path": "$.cuts[0].state"
+        }
+      }
+    },
+    {
+      "id": "api-human-finalize-gate",
+      "ok": true,
+      "detail": {
+        "status": 400,
+        "json": {
+          "code": "WORKFLOW_HUMAN_FINALIZE_REQUIRED",
+          "message": "human finalize required",
+          "ok": false,
+          "path": "$.actor"
+        }
+      }
+    },
+    {
+      "id": "mcp-workflow-tool",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "ok": true
+      }
+    },
+    {
+      "id": "handoff-fcp-fields",
+      "ok": true,
+      "detail": [
+        "approved",
+        "beatIndex",
+        "blackLeader",
+        "cutId",
+        "durationFrames",
+        "fallbackStill",
+        "file",
+        "length",
+        "loudness",
+        "moodLut",
+        "reviewStatus",
+        "revisionCount",
+        "safeZone",
+        "slotId",
+        "timeline",
+        "title",
+        "version"
+      ]
+    },
+    {
+      "id": "revision-reinjected-queue",
+      "ok": true,
+      "detail": {
+        "defectChips": [
+          "face_off"
+        ],
+        "id": "q_W03_v2_r1",
+        "kind": "revision",
+        "memo": "얼굴 중앙 유지",
+        "slotId": "W03",
+        "version": 2
+      }
+    },
+    {
+      "id": "revision-new-version-same-slot",
+      "ok": true,
+      "detail": {
+        "version": 2,
+        "versions": 2
+      }
+    },
+    {
+      "id": "auto-timeline-handoff-on-approve",
+      "ok": true,
+      "detail": [
+        "W03",
+        "W04",
+        "W06"
+      ]
+    },
+    {
+      "id": "human-finalize-deliver",
+      "ok": true,
+      "detail": {
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": {
+          "by": "human",
+          "done": true,
+          "manifest": {
+            "approvedSlotIds": [
+              "W01",
+              "W02",
+              "W03",
+              "W04",
+              "W05",
+              "W06"
+            ],
+            "cuts": [
+              {
+                "approved": true,
+                "beatIndex": 0,
+                "blackLeader": {
+                  "fps": 30,
+                  "frames": 12,
+                  "pendingApproval": true,
+                  "seconds": 0.4,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "cutId": "W01",
+                "durationFrames": 45,
+                "fallbackStill": "stills/W01_fallback.jpg",
+                "file": "generated/W01_v1.mp4",
+                "length": {
+                  "frames": 45,
+                  "seconds": 1.5
+                },
+                "loudness": {
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "targetLufs": -14,
+                  "toleranceLufs": 1,
+                  "truePeakDbfs": -1
+                },
+                "moodLut": {
+                  "id": "wedding-mood-pending",
+                  "intensity": 0.5,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "reviewStatus": "approved",
+                "revisionCount": 0,
+                "safeZone": {
+                  "h": 0.84,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "unit": "normalized",
+                  "w": 0.84,
+                  "x": 0.08,
+                  "y": 0.08
+                },
+                "slotId": "W01",
+                "timeline": {
+                  "endFrame": 45,
+                  "hatch": false,
+                  "placed": true,
+                  "startFrame": 0
+                },
+                "title": "합성 컷 1",
+                "version": 1
+              },
+              {
+                "approved": true,
+                "beatIndex": 4,
+                "blackLeader": {
+                  "fps": 30,
+                  "frames": 12,
+                  "pendingApproval": true,
+                  "seconds": 0.4,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "cutId": "W02",
+                "durationFrames": 60,
+                "fallbackStill": "stills/W02_fallback.jpg",
+                "file": "generated/W02_v1.mp4",
+                "length": {
+                  "frames": 60,
+                  "seconds": 2
+                },
+                "loudness": {
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "targetLufs": -14,
+                  "toleranceLufs": 1,
+                  "truePeakDbfs": -1
+                },
+                "moodLut": {
+                  "id": "wedding-mood-pending",
+                  "intensity": 0.5,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "reviewStatus": "approved",
+                "revisionCount": 0,
+                "safeZone": {
+                  "h": 0.84,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "unit": "normalized",
+                  "w": 0.84,
+                  "x": 0.08,
+                  "y": 0.08
+                },
+                "slotId": "W02",
+                "timeline": {
+                  "endFrame": 105,
+                  "hatch": false,
+                  "placed": true,
+                  "startFrame": 45
+                },
+                "title": "합성 컷 2",
+                "version": 1
+              },
+              {
+                "approved": true,
+                "beatIndex": 8,
+                "blackLeader": {
+                  "fps": 30,
+                  "frames": 12,
+                  "pendingApproval": true,
+                  "seconds": 0.4,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "cutId": "W03",
+                "durationFrames": 75,
+                "fallbackStill": "stills/W03_fallback.jpg",
+                "file": "generated/W03_v1.mp4",
+                "length": {
+                  "frames": 75,
+                  "seconds": 2.5
+                },
+                "loudness": {
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "targetLufs": -14,
+                  "toleranceLufs": 1,
+                  "truePeakDbfs": -1
+                },
+                "moodLut": {
+                  "id": "wedding-mood-pending",
+                  "intensity": 0.5,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "reviewStatus": "approved",
+                "revisionCount": 1,
+                "safeZone": {
+                  "h": 0.84,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "unit": "normalized",
+                  "w": 0.84,
+                  "x": 0.08,
+                  "y": 0.08
+                },
+                "slotId": "W03",
+                "timeline": {
+                  "endFrame": 180,
+                  "hatch": false,
+                  "placed": true,
+                  "startFrame": 105
+                },
+                "title": "합성 컷 3",
+                "version": 2
+              },
+              {
+                "approved": true,
+                "beatIndex": 12,
+                "blackLeader": {
+                  "fps": 30,
+                  "frames": 12,
+                  "pendingApproval": true,
+                  "seconds": 0.4,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "cutId": "W04",
+                "durationFrames": 90,
+                "fallbackStill": "stills/W04_fallback.jpg",
+                "file": "generated/W04_v2.mp4",
+                "length": {
+                  "frames": 90,
+                  "seconds": 3
+                },
+                "loudness": {
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "targetLufs": -14,
+                  "toleranceLufs": 1,
+                  "truePeakDbfs": -1
+                },
+                "moodLut": {
+                  "id": "wedding-mood-pending",
+                  "intensity": 0.5,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "reviewStatus": "approved",
+                "revisionCount": 1,
+                "safeZone": {
+                  "h": 0.84,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "unit": "normalized",
+                  "w": 0.84,
+                  "x": 0.08,
+                  "y": 0.08
+                },
+                "slotId": "W04",
+                "timeline": {
+                  "endFrame": 270,
+                  "hatch": false,
+                  "placed": true,
+                  "startFrame": 180
+                },
+                "title": "합성 컷 4",
+                "version": 2
+              },
+              {
+                "approved": true,
+                "beatIndex": 16,
+                "blackLeader": {
+                  "fps": 30,
+                  "frames": 12,
+                  "pendingApproval": true,
+                  "seconds": 0.4,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "cutId": "W05",
+                "durationFrames": 105,
+                "fallbackStill": "stills/W05_fallback.jpg",
+                "file": "generated/W05_v1.mp4",
+                "length": {
+                  "frames": 105,
+                  "seconds": 3.5
+                },
+                "loudness": {
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "targetLufs": -14,
+                  "toleranceLufs": 1,
+                  "truePeakDbfs": -1
+                },
+                "moodLut": {
+                  "id": "wedding-mood-pending",
+                  "intensity": 0.5,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "reviewStatus": "approved",
+                "revisionCount": 1,
+                "safeZone": {
+                  "h": 0.84,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "unit": "normalized",
+                  "w": 0.84,
+                  "x": 0.08,
+                  "y": 0.08
+                },
+                "slotId": "W05",
+                "timeline": {
+                  "endFrame": 375,
+                  "hatch": false,
+                  "placed": true,
+                  "startFrame": 270
+                },
+                "title": "합성 컷 5",
+                "version": 2
+              },
+              {
+                "approved": true,
+                "beatIndex": 20,
+                "blackLeader": {
+                  "fps": 30,
+                  "frames": 12,
+                  "pendingApproval": true,
+                  "seconds": 0.4,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "cutId": "W06",
+                "durationFrames": 120,
+                "fallbackStill": "stills/W06_fallback.jpg",
+                "file": "stills/W06_fallback.jpg",
+                "length": {
+                  "frames": 120,
+                  "seconds": 4
+                },
+                "loudness": {
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "targetLufs": -14,
+                  "toleranceLufs": 1,
+                  "truePeakDbfs": -1
+                },
+                "moodLut": {
+                  "id": "wedding-mood-pending",
+                  "intensity": 0.5,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL"
+                },
+                "reviewStatus": "fallback",
+                "revisionCount": 3,
+                "safeZone": {
+                  "h": 0.84,
+                  "pendingApproval": true,
+                  "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                  "unit": "normalized",
+                  "w": 0.84,
+                  "x": 0.08,
+                  "y": 0.08
+                },
+                "slotId": "W06",
+                "timeline": {
+                  "endFrame": 495,
+                  "hatch": false,
+                  "placed": true,
+                  "startFrame": 375
+                },
+                "title": "합성 컷 6",
+                "version": 3
+              }
+            ],
+            "deliver": {
+              "by": null,
+              "done": false
+            },
+            "fcpCompatible": true,
+            "finalize": {
+              "by": "human",
+              "done": true
+            },
+            "fps": 30,
+            "generatedAt": null,
+            "hatchSlotIds": [],
+            "kind": "montacut.workflow",
+            "projectId": null,
+            "schema": "fcp.handoff.json",
+            "settings": {
+              "blackLeader": {
+                "fps": 30,
+                "frames": 12,
+                "pendingApproval": true,
+                "seconds": 0.4,
+                "source": "PENDING_OWNER_VISUAL_APPROVAL"
+              },
+              "fps": 30,
+              "loudness": {
+                "pendingApproval": true,
+                "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                "targetLufs": -14,
+                "toleranceLufs": 1,
+                "truePeakDbfs": -1
+              },
+              "moodLut": {
+                "id": "wedding-mood-pending",
+                "intensity": 0.5,
+                "pendingApproval": true,
+                "source": "PENDING_OWNER_VISUAL_APPROVAL"
+              },
+              "safeZone": {
+                "h": 0.84,
+                "pendingApproval": true,
+                "source": "PENDING_OWNER_VISUAL_APPROVAL",
+                "unit": "normalized",
+                "w": 0.84,
+                "x": 0.08,
+                "y": 0.08
+              }
+            },
+            "stage": "deliver",
+            "timeline": [
+              {
+                "approved": true,
+                "beatIndex": 0,
+                "canRegenerate": false,
+                "cutId": "W01",
+                "durationFrames": 45,
+                "endFrame": 45,
+                "fallbackBar": false,
+                "fallbackStill": "stills/W01_fallback.jpg",
+                "file": "generated/W01_v1.mp4",
+                "hatch": false,
+                "placed": true,
+                "revisionCount": 0,
+                "slotId": "W01",
+                "startFrame": 0,
+                "state": "approved",
+                "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2848%2042%25%2028%25%29%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22144%22%20height%3D%2274%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.55%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%23fff%22%3EW01%3C%2Ftext%3E%3C%2Fsvg%3E",
+                "title": "합성 컷 1",
+                "version": 1
+              },
+              {
+                "approved": true,
+                "beatIndex": 4,
+                "canRegenerate": false,
+                "cutId": "W02",
+                "durationFrames": 60,
+                "endFrame": 105,
+                "fallbackBar": false,
+                "fallbackStill": "stills/W02_fallback.jpg",
+                "file": "generated/W02_v1.mp4",
+                "hatch": false,
+                "placed": true,
+                "revisionCount": 0,
+                "slotId": "W02",
+                "startFrame": 45,
+                "state": "approved",
+                "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2896%2042%25%2028%25%29%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22144%22%20height%3D%2274%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.55%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%23fff%22%3EW02%3C%2Ftext%3E%3C%2Fsvg%3E",
+                "title": "합성 컷 2",
+                "version": 1
+              },
+              {
+                "approved": true,
+                "beatIndex": 8,
+                "canRegenerate": false,
+                "cutId": "W03",
+                "durationFrames": 75,
+                "endFrame": 180,
+                "fallbackBar": false,
+                "fallbackStill": "stills/W03_fallback.jpg",
+                "file": "generated/W03_v1.mp4",
+                "hatch": false,
+                "placed": true,
+                "revisionCount": 1,
+                "slotId": "W03",
+                "startFrame": 105,
+                "state": "approved",
+                "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28144%2042%25%2028%25%29%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22144%22%20height%3D%2274%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.55%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%23fff%22%3EW03%3C%2Ftext%3E%3C%2Fsvg%3E",
+                "title": "합성 컷 3",
+                "version": 2
+              },
+              {
+                "approved": true,
+                "beatIndex": 12,
+                "canRegenerate": false,
+                "cutId": "W04",
+                "durationFrames": 90,
+                "endFrame": 270,
+                "fallbackBar": false,
+                "fallbackStill": "stills/W04_fallback.jpg",
+                "file": "generated/W04_v2.mp4",
+                "hatch": false,
+                "placed": true,
+                "revisionCount": 1,
+                "slotId": "W04",
+                "startFrame": 180,
+                "state": "approved",
+                "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28192%2042%25%2028%25%29%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22144%22%20height%3D%2274%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.55%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%23fff%22%3EW04%3C%2Ftext%3E%3C%2Fsvg%3E",
+                "title": "합성 컷 4",
+                "version": 2
+              },
+              {
+                "approved": true,
+                "beatIndex": 16,
+                "canRegenerate": false,
+                "cutId": "W05",
+                "durationFrames": 105,
+                "endFrame": 375,
+                "fallbackBar": false,
+                "fallbackStill": "stills/W05_fallback.jpg",
+                "file": "generated/W05_v1.mp4",
+                "hatch": false,
+                "placed": true,
+                "revisionCount": 1,
+                "slotId": "W05",
+                "startFrame": 270,
+                "state": "approved",
+                "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28240%2042%25%2028%25%29%22%2F%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%22144%22%20height%3D%2274%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.55%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2214%22%20fill%3D%22%23fff%22%3EW05%3C%2Ftext%3E%3C%2Fsvg%3E",
+                "title": "합성 컷 5",
+                "version": 2
+              },
+              {
+                "approved": true,
+                "beatIndex": 20,
+                "canRegenerate": false,
+                "cutId": "W06",
+                "durationFrames": 120,
+                "endFrame": 495,
+                "fallbackBar": false,
+                "fallbackStill": "stills/W06_fallback.jpg",
+                "file": "stills/W06_fallback.jpg",
+                "hatch": false,
+                "placed": true,
+                "revisionCount": 3,
+                "slotId": "W06",
+                "startFrame": 375,
+                "state": "fallback",
+                "thumbnail": "stills/W06_fallback.jpg",
+                "title": "합성 컷 6",
+                "version": 3
+              }
+            ],
+            "version": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "delivered-handoff-manifest",
+      "ok": true,
+      "detail": [
+        "W01",
+        "W02",
+        "W03",
+        "W04",
+        "W05",
+        "W06"
+      ]
+    },
+    {
+      "id": "persist-restart-reload",
+      "ok": true,
+      "detail": {
+        "stage": "deliver",
+        "states": [
+          "approved",
+          "approved",
+          "approved",
+          "approved",
+          "approved",
+          "fallback"
+        ],
+        "gate": "마감 확정 · 납품 완료",
+        "hatch": 0
+      }
+    }
+  ],
+  "screenshots": [
+    "01-ribbon.png",
+    "02-board-six-states-hatch.png",
+    "03-hover-sync.png",
+    "04-revision-regenerating.png",
+    "05-deliver-handoff.png",
+    "06-persisted-after-restart.png"
+  ],
+  "binary": "montacut_desktop",
+  "dist": "dist/web"
+}

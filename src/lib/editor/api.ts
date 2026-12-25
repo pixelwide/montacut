@@ -66,6 +66,45 @@ export function buildPreviewPngUrl(params: {
   return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? false}&show_timecode=${params.showTimecode ?? false}&show_subtitles=${params.showSubtitles ?? false}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}${split}`;
 }
 
+
+// --- Montacut W1 workflow (생성→검수→편집 통합) ---
+export interface WorkflowStateDto {
+  version: number;
+  kind: string;
+  projectId?: string | null;
+  stage: 'brief' | 'slate' | 'edit' | 'deliver';
+  maxRegenerations: number;
+  settings: Record<string, unknown>;
+  cuts: Array<Record<string, unknown>>;
+  queue: Array<Record<string, unknown>>;
+  finalize: { done: boolean; by: string | null };
+  deliver: { done: boolean; by: string | null; manifest?: unknown };
+}
+
+export interface WorkflowActionResp {
+  ok: boolean;
+  state: WorkflowStateDto;
+  counts?: Record<string, unknown>;
+  timelineSlots?: Array<Record<string, unknown>>;
+  handoff?: Record<string, unknown>;
+}
+
+export async function fetchWorkflowState(): Promise<WorkflowActionResp> {
+  const res = await fetch('/api/workflow/state', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/workflow/state (${res.status}): ${await res.text()}`);
+  return (await res.json()) as WorkflowActionResp;
+}
+
+export function postWorkflowAction(action: Record<string, unknown>): Promise<WorkflowActionResp> {
+  return postJson<WorkflowActionResp>('/api/workflow/action', action);
+}
+
+export async function fetchWorkflowHandoff(): Promise<Record<string, unknown>> {
+  const res = await fetch('/api/workflow/handoff', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/workflow/handoff (${res.status}): ${await res.text()}`);
+  return (await res.json()) as Record<string, unknown>;
+}
+
 export async function fetchBootstrap(): Promise<BootstrapResp> {
   const res = await fetch('/api/bootstrap', { cache: 'no-store' });
   if (!res.ok) {

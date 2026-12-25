@@ -26,6 +26,7 @@ fn fixture_host() -> ProjectHost {
         last_saved_rev: 0,
         last_saved_view,
         review_sidecar: Default::default(),
+        workflow_sidecar: montacut_desktop_lib::workflow_host::WorkflowState::default(),
         preview_cache: Default::default(),
     }
 }

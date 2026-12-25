@@ -13,6 +13,7 @@
     fetchBootstrap,
     fetchProxyStatus,
     fetchReviewState,
+    fetchWorkflowState,
     importMediaDialog,
     importMediaFiles,
     editRange,
@@ -23,6 +24,7 @@
     loadSpecimen,
     openProjectPath,
     postAutorunDone,
+    postWorkflowAction,
     quitApplication,
     presentPreviewFrame,
     previewManualImpact,
@@ -165,11 +167,21 @@
   import AudioAlignModal from './AudioAlignModal.svelte';
   import ProjectOpenDialog from './ProjectOpenDialog.svelte';
   import EditorStatusBar from './EditorStatusBar.svelte';
+  import WorkflowRibbon from './WorkflowRibbon.svelte';
+  import WorkflowBoard from './WorkflowBoard.svelte';
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
   import LanguageToggleButton from '../LanguageToggleButton.svelte';
   import type { Language } from '../../lib/i18n';
+  import {
+    createWorkflowState,
+    normalizeWorkflowState,
+    buildTimelineSlots,
+    workflowCounts,
+    resolveSlotAtFrame,
+    buildHandoffManifest,
+  } from '../../modules/montacut-workflow.mjs';
 
   interface Props {
     onOpenReference: () => void;
@@ -182,10 +194,67 @@
   let boot = $state<BootstrapResp | null>(null);
   let bootLoading = $state(true);
   let loadError = $state<string | null>(null);
+  let workflowState = $state<any>(createWorkflowState());
+  let workflowBusy = $state(false);
+  let workflowBoardOpen = $state(false);
+  let workflowHoverSlotId = $state<string | null>(null);
+  const workflowTimelineSlots = $derived(buildTimelineSlots(workflowState));
+  const workflowCountsView = $derived(workflowCounts(workflowState));
+
+  async function refreshWorkflowState() {
+    try {
+      const res = await fetchWorkflowState();
+      workflowState = normalizeWorkflowState(res.state);
+    } catch {
+      // Older hosts may not expose workflow endpoints; keep local default state.
+    }
+  }
+
+  async function handleWorkflowAction(action: Record<string, unknown>) {
+    if (workflowBusy) return;
+    workflowBusy = true;
+    try {
+      const res = await postWorkflowAction(action);
+      workflowState = normalizeWorkflowState(res.state);
+      statusBanner = `워크플로우 · ${String(action.action)} 완료`;
+    } catch (err) {
+      statusBanner = `워크플로우 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+    } finally {
+      workflowBusy = false;
+    }
+  }
+
+  async function toggleWorkflowBoard() {
+    workflowBoardOpen = !workflowBoardOpen;
+    if (workflowBoardOpen) await refreshWorkflowState();
+  }
+
+  async function handleWorkflowStage(stage: string) {
+    await handleWorkflowAction({ action: 'set_stage', stage });
+    if (stage !== 'edit') workflowBoardOpen = true;
+  }
+
+  async function handleWorkflowSeed() {
+    workflowBoardOpen = true;
+    await handleWorkflowAction({ action: 'seed_synthetic' });
+  }
+
+  function downloadWorkflowHandoff() {
+    const manifest = buildHandoffManifest(workflowState, { generatedAt: new Date().toISOString() });
+    const blob = new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'handoff.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    statusBanner = `handoff.json 내보내기 · 통과 ${manifest.approvedSlotIds.length} · 해치 ${manifest.hatchSlotIds.length}`;
+  }
   let statusBanner = $state<string>('데스크톱 호스트 연결 중...');
   let scrubEpoch = $state(0);
 
   let playheadFrame = $state(0);
+  const workflowActiveSlotId = $derived(resolveSlotAtFrame(workflowState, playheadFrame)?.slotId ?? null);
   let isPlaying = $state(false);
   let playbackRate = $state(1.0);
   let decodeMs = $state(0);
@@ -981,6 +1050,7 @@
       const sel = data.review_state.draft_selections[data.view_state.preview_branch_id] ?? [];
       void refreshPreviewDiffSilently(data.view_state.preview_branch_id, sel);
     }
+    void refreshWorkflowState();
   }
 
   function applyReviewStateSync(next: ReviewStateDto) {
@@ -3105,6 +3175,31 @@
   </header>
 
   {#if boot}
+    <WorkflowRibbon
+      workflow={workflowState}
+      counts={workflowCountsView}
+      busy={workflowBusy}
+      boardOpen={workflowBoardOpen}
+      onStage={(stage) => void handleWorkflowStage(stage)}
+      onToggleBoard={() => void toggleWorkflowBoard()}
+      onSeed={() => void handleWorkflowSeed()}
+    />
+    {#if workflowBoardOpen}
+      <WorkflowBoard
+        workflow={workflowState}
+        timelineSlots={workflowTimelineSlots}
+        counts={workflowCountsView}
+        hoveredSlotId={workflowHoverSlotId}
+        activeSlotId={workflowActiveSlotId}
+        {playheadFrame}
+        busy={workflowBusy}
+        onHover={(slotId) => (workflowHoverSlotId = slotId)}
+        onSeek={(frame) => void seekTo(frame)}
+        onAction={(action) => void handleWorkflowAction(action)}
+        onDownloadHandoff={downloadWorkflowHandoff}
+        onClose={() => (workflowBoardOpen = false)}
+      />
+    {/if}
     <main class="workspace-grid">
       <div class="upper-row">
         <MediaBin
@@ -3624,6 +3719,7 @@
 
 <style>
   .editor-root {
+    position: relative;
     height: 100vh;
     width: 100vw;
     display: flex;
