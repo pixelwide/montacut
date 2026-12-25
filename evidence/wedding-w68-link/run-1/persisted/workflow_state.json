@@ -1,0 +1,2787 @@
+{
+  "version": 1,
+  "kind": "montacut.workflow",
+  "projectId": "wedding-synthetic-w2",
+  "stage": "deliver",
+  "maxRegenerations": 3,
+  "settings": {
+    "fps": 30,
+    "safeZone": {
+      "unit": "normalized",
+      "x": 0.08,
+      "y": 0.08,
+      "w": 0.84,
+      "h": 0.84,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    },
+    "loudness": {
+      "targetLufs": -14.0,
+      "truePeakDbfs": -1.0,
+      "toleranceLufs": 1.0,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    },
+    "blackLeader": {
+      "frames": 12,
+      "fps": 30,
+      "seconds": 0.4,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    },
+    "moodLut": {
+      "id": "wedding-mood-pending",
+      "intensity": 0.5,
+      "source": "PENDING_OWNER_VISUAL_APPROVAL",
+      "pendingApproval": true
+    }
+  },
+  "cuts": [
+    {
+      "slotId": "S01",
+      "cutId": "S01",
+      "title": "오프닝 타이틀 · 신랑 · 신부",
+      "state": "approved",
+      "beatIndex": 0,
+      "durationFrames": 120,
+      "file": "generated/S01_v1.mp4",
+      "thumbnail": null,
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S01_v1.mp4",
+          "thumbnail": null,
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S02",
+      "cutId": "S02",
+      "title": "오프닝 S02",
+      "state": "approved",
+      "beatIndex": 1,
+      "durationFrames": 132,
+      "file": "generated/S02_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S02_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S03",
+      "cutId": "S03",
+      "title": "오프닝 S03",
+      "state": "approved",
+      "beatIndex": 2,
+      "durationFrames": 126,
+      "file": "generated/S03_v2.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 2,
+      "revisionCount": 1,
+      "defectChips": [
+        "face_off"
+      ],
+      "memo": "표정 완화 · 얼굴 중앙 유지",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S03_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        },
+        {
+          "version": 2,
+          "file": "generated/S03_v2.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "revision",
+          "defectChips": [
+            "face_off"
+          ],
+          "memo": "표정 완화 · 얼굴 중앙 유지"
+        }
+      ],
+      "lastRevision": {
+        "defectChips": [
+          "face_off"
+        ],
+        "memo": "표정 완화 · 얼굴 중앙 유지"
+      }
+    },
+    {
+      "slotId": "S04",
+      "cutId": "S04",
+      "title": "오프닝 S04",
+      "state": "fallback",
+      "beatIndex": 3,
+      "durationFrames": 138,
+      "file": "stills/fallback_04.jpg",
+      "thumbnail": "stills/fallback_04.jpg",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 4,
+      "revisionCount": 3,
+      "defectChips": [
+        "framing_margin"
+      ],
+      "memo": "구도 재생성 3",
+      "approvedBy": "human",
+      "fallbackSelected": true,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S04_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        },
+        {
+          "version": 2,
+          "file": "generated/S04_v2.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "revision",
+          "defectChips": [
+            "framing_margin"
+          ],
+          "memo": "구도 재생성 1"
+        },
+        {
+          "version": 3,
+          "file": "generated/S04_v3.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "revision",
+          "defectChips": [
+            "framing_margin"
+          ],
+          "memo": "구도 재생성 2"
+        },
+        {
+          "version": 4,
+          "file": "generated/S04_v4.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "revision",
+          "defectChips": [
+            "framing_margin"
+          ],
+          "memo": "구도 재생성 3"
+        }
+      ],
+      "lastRevision": {
+        "defectChips": [
+          "framing_margin"
+        ],
+        "memo": "구도 재생성 3"
+      }
+    },
+    {
+      "slotId": "S05",
+      "cutId": "S05",
+      "title": "서사 S05",
+      "state": "approved",
+      "beatIndex": 4,
+      "durationFrames": 132,
+      "file": "generated/S05_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28131%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S05_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28131%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S06",
+      "cutId": "S06",
+      "title": "서사 S06",
+      "state": "approved",
+      "beatIndex": 5,
+      "durationFrames": 126,
+      "file": "generated/S06_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28168%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S06_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28168%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S07",
+      "cutId": "S07",
+      "title": "서사 S07",
+      "state": "approved",
+      "beatIndex": 6,
+      "durationFrames": 120,
+      "file": "generated/S07_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28205%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES07%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S07_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28205%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES07%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S08",
+      "cutId": "S08",
+      "title": "서사 S08",
+      "state": "approved",
+      "beatIndex": 7,
+      "durationFrames": 132,
+      "file": "generated/S08_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28242%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES08%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S08_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28242%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES08%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S09",
+      "cutId": "S09",
+      "title": "서사 S09",
+      "state": "approved",
+      "beatIndex": 8,
+      "durationFrames": 126,
+      "file": "generated/S09_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28279%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES09%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S09_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28279%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES09%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S10",
+      "cutId": "S10",
+      "title": "서사 S10",
+      "state": "approved",
+      "beatIndex": 9,
+      "durationFrames": 132,
+      "file": "generated/S10_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28316%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES10%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S10_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28316%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES10%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S11",
+      "cutId": "S11",
+      "title": "서사 S11",
+      "state": "approved",
+      "beatIndex": 10,
+      "durationFrames": 120,
+      "file": "generated/S11_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28353%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES11%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S11_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28353%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES11%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S12",
+      "cutId": "S12",
+      "title": "서사 S12",
+      "state": "approved",
+      "beatIndex": 11,
+      "durationFrames": 126,
+      "file": "generated/S12_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2830%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES12%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S12_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2830%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES12%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S13",
+      "cutId": "S13",
+      "title": "서사 S13",
+      "state": "approved",
+      "beatIndex": 12,
+      "durationFrames": 132,
+      "file": "generated/S13_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2867%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES13%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S13_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2867%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES13%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S14",
+      "cutId": "S14",
+      "title": "서사 S14",
+      "state": "approved",
+      "beatIndex": 13,
+      "durationFrames": 126,
+      "file": "generated/S14_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28104%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES14%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S14_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28104%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES14%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S15",
+      "cutId": "S15",
+      "title": "클라이맥스 S15",
+      "state": "approved",
+      "beatIndex": 14,
+      "durationFrames": 114,
+      "file": "generated/S15_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28141%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES15%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S15_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28141%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES15%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S16",
+      "cutId": "S16",
+      "title": "클라이맥스 S16",
+      "state": "approved",
+      "beatIndex": 15,
+      "durationFrames": 108,
+      "file": "generated/S16_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28178%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES16%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S16_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28178%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES16%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S17",
+      "cutId": "S17",
+      "title": "클라이맥스 S17",
+      "state": "approved",
+      "beatIndex": 16,
+      "durationFrames": 120,
+      "file": "generated/S17_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28215%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES17%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S17_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28215%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES17%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S18",
+      "cutId": "S18",
+      "title": "클라이맥스 S18",
+      "state": "approved",
+      "beatIndex": 17,
+      "durationFrames": 114,
+      "file": "generated/S18_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28252%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES18%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S18_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28252%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES18%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S19",
+      "cutId": "S19",
+      "title": "클라이맥스 S19",
+      "state": "approved",
+      "beatIndex": 18,
+      "durationFrames": 108,
+      "file": "generated/S19_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28289%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES19%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S19_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28289%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES19%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S20",
+      "cutId": "S20",
+      "title": "클라이맥스 S20",
+      "state": "approved",
+      "beatIndex": 19,
+      "durationFrames": 120,
+      "file": "generated/S20_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28326%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES20%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S20_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28326%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES20%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S21",
+      "cutId": "S21",
+      "title": "클라이맥스 S21",
+      "state": "approved",
+      "beatIndex": 20,
+      "durationFrames": 114,
+      "file": "generated/S21_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%283%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES21%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_03.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S21_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%283%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES21%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S22",
+      "cutId": "S22",
+      "title": "클라이맥스 S22",
+      "state": "approved",
+      "beatIndex": 21,
+      "durationFrames": 108,
+      "file": "generated/S22_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2840%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES22%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_04.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S22_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2840%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES22%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S23",
+      "cutId": "S23",
+      "title": "엔딩 S23",
+      "state": "approved",
+      "beatIndex": 22,
+      "durationFrames": 126,
+      "file": "generated/S23_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2877%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES23%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_05.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S23_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2877%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES23%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S24",
+      "cutId": "S24",
+      "title": "엔딩 S24",
+      "state": "approved",
+      "beatIndex": 23,
+      "durationFrames": 132,
+      "file": "generated/S24_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28114%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES24%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_06.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S24_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28114%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES24%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S25",
+      "cutId": "S25",
+      "title": "엔딩 S25",
+      "state": "approved",
+      "beatIndex": 24,
+      "durationFrames": 132,
+      "file": "generated/S25_v1.mp4",
+      "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28151%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES25%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "fallbackStill": "stills/fallback_01.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S25_v1.mp4",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28151%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES25%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    },
+    {
+      "slotId": "S26",
+      "cutId": "S26",
+      "title": "엔딩 감사 · 감사합니다",
+      "state": "approved",
+      "beatIndex": 25,
+      "durationFrames": 156,
+      "file": "generated/S26_v1.mp4",
+      "thumbnail": null,
+      "fallbackStill": "stills/fallback_02.jpg",
+      "version": 1,
+      "revisionCount": 0,
+      "defectChips": [],
+      "memo": "",
+      "approvedBy": "human",
+      "fallbackSelected": false,
+      "versions": [
+        {
+          "version": 1,
+          "file": "generated/S26_v1.mp4",
+          "thumbnail": null,
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        }
+      ],
+      "lastRevision": null
+    }
+  ],
+  "queue": [],
+  "finalize": {
+    "done": true,
+    "by": "human"
+  },
+  "deliver": {
+    "done": true,
+    "by": "human",
+    "manifest": {
+      "approvedSlotIds": [
+        "S01",
+        "S02",
+        "S03",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S08",
+        "S09",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14",
+        "S15",
+        "S16",
+        "S17",
+        "S18",
+        "S19",
+        "S20",
+        "S21",
+        "S22",
+        "S23",
+        "S24",
+        "S25",
+        "S26"
+      ],
+      "cuts": [
+        {
+          "approved": true,
+          "beatIndex": 0,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S01",
+          "durationFrames": 120,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S01_v1.mp4",
+          "length": {
+            "frames": 120,
+            "seconds": 4.0
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S01",
+          "timeline": {
+            "endFrame": 120,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 0
+          },
+          "title": "오프닝 타이틀 · 신랑 · 신부",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 1,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S02",
+          "durationFrames": 132,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S02_v1.mp4",
+          "length": {
+            "frames": 132,
+            "seconds": 4.4
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S02",
+          "timeline": {
+            "endFrame": 252,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 120
+          },
+          "title": "오프닝 S02",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 2,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S03",
+          "durationFrames": 126,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S03_v2.mp4",
+          "length": {
+            "frames": 126,
+            "seconds": 4.2
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 1,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S03",
+          "timeline": {
+            "endFrame": 378,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 252
+          },
+          "title": "오프닝 S03",
+          "version": 2
+        },
+        {
+          "approved": true,
+          "beatIndex": 3,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S04",
+          "durationFrames": 138,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "stills/fallback_04.jpg",
+          "length": {
+            "frames": 138,
+            "seconds": 4.6
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "fallback",
+          "revisionCount": 3,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S04",
+          "timeline": {
+            "endFrame": 516,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 378
+          },
+          "title": "오프닝 S04",
+          "version": 4
+        },
+        {
+          "approved": true,
+          "beatIndex": 4,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S05",
+          "durationFrames": 132,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S05_v1.mp4",
+          "length": {
+            "frames": 132,
+            "seconds": 4.4
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S05",
+          "timeline": {
+            "endFrame": 648,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 516
+          },
+          "title": "서사 S05",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 5,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S06",
+          "durationFrames": 126,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S06_v1.mp4",
+          "length": {
+            "frames": 126,
+            "seconds": 4.2
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S06",
+          "timeline": {
+            "endFrame": 774,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 648
+          },
+          "title": "서사 S06",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 6,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S07",
+          "durationFrames": 120,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S07_v1.mp4",
+          "length": {
+            "frames": 120,
+            "seconds": 4.0
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S07",
+          "timeline": {
+            "endFrame": 894,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 774
+          },
+          "title": "서사 S07",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 7,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S08",
+          "durationFrames": 132,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S08_v1.mp4",
+          "length": {
+            "frames": 132,
+            "seconds": 4.4
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S08",
+          "timeline": {
+            "endFrame": 1026,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 894
+          },
+          "title": "서사 S08",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 8,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S09",
+          "durationFrames": 126,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S09_v1.mp4",
+          "length": {
+            "frames": 126,
+            "seconds": 4.2
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S09",
+          "timeline": {
+            "endFrame": 1152,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1026
+          },
+          "title": "서사 S09",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 9,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S10",
+          "durationFrames": 132,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "generated/S10_v1.mp4",
+          "length": {
+            "frames": 132,
+            "seconds": 4.4
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S10",
+          "timeline": {
+            "endFrame": 1284,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1152
+          },
+          "title": "서사 S10",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 10,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S11",
+          "durationFrames": 120,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S11_v1.mp4",
+          "length": {
+            "frames": 120,
+            "seconds": 4.0
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S11",
+          "timeline": {
+            "endFrame": 1404,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1284
+          },
+          "title": "서사 S11",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 11,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S12",
+          "durationFrames": 126,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S12_v1.mp4",
+          "length": {
+            "frames": 126,
+            "seconds": 4.2
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S12",
+          "timeline": {
+            "endFrame": 1530,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1404
+          },
+          "title": "서사 S12",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 12,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S13",
+          "durationFrames": 132,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S13_v1.mp4",
+          "length": {
+            "frames": 132,
+            "seconds": 4.4
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S13",
+          "timeline": {
+            "endFrame": 1662,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1530
+          },
+          "title": "서사 S13",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 13,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S14",
+          "durationFrames": 126,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S14_v1.mp4",
+          "length": {
+            "frames": 126,
+            "seconds": 4.2
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S14",
+          "timeline": {
+            "endFrame": 1788,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1662
+          },
+          "title": "서사 S14",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 14,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S15",
+          "durationFrames": 114,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S15_v1.mp4",
+          "length": {
+            "frames": 114,
+            "seconds": 3.8
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S15",
+          "timeline": {
+            "endFrame": 1902,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1788
+          },
+          "title": "클라이맥스 S15",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 15,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S16",
+          "durationFrames": 108,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "generated/S16_v1.mp4",
+          "length": {
+            "frames": 108,
+            "seconds": 3.6
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S16",
+          "timeline": {
+            "endFrame": 2010,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 1902
+          },
+          "title": "클라이맥스 S16",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 16,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S17",
+          "durationFrames": 120,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S17_v1.mp4",
+          "length": {
+            "frames": 120,
+            "seconds": 4.0
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S17",
+          "timeline": {
+            "endFrame": 2130,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2010
+          },
+          "title": "클라이맥스 S17",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 17,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S18",
+          "durationFrames": 114,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S18_v1.mp4",
+          "length": {
+            "frames": 114,
+            "seconds": 3.8
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S18",
+          "timeline": {
+            "endFrame": 2244,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2130
+          },
+          "title": "클라이맥스 S18",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 18,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S19",
+          "durationFrames": 108,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S19_v1.mp4",
+          "length": {
+            "frames": 108,
+            "seconds": 3.6
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S19",
+          "timeline": {
+            "endFrame": 2352,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2244
+          },
+          "title": "클라이맥스 S19",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 19,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S20",
+          "durationFrames": 120,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S20_v1.mp4",
+          "length": {
+            "frames": 120,
+            "seconds": 4.0
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S20",
+          "timeline": {
+            "endFrame": 2472,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2352
+          },
+          "title": "클라이맥스 S20",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 20,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S21",
+          "durationFrames": 114,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S21_v1.mp4",
+          "length": {
+            "frames": 114,
+            "seconds": 3.8
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S21",
+          "timeline": {
+            "endFrame": 2586,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2472
+          },
+          "title": "클라이맥스 S21",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 21,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S22",
+          "durationFrames": 108,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "generated/S22_v1.mp4",
+          "length": {
+            "frames": 108,
+            "seconds": 3.6
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S22",
+          "timeline": {
+            "endFrame": 2694,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2586
+          },
+          "title": "클라이맥스 S22",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 22,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S23",
+          "durationFrames": 126,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S23_v1.mp4",
+          "length": {
+            "frames": 126,
+            "seconds": 4.2
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S23",
+          "timeline": {
+            "endFrame": 2820,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2694
+          },
+          "title": "엔딩 S23",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 23,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S24",
+          "durationFrames": 132,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S24_v1.mp4",
+          "length": {
+            "frames": 132,
+            "seconds": 4.4
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S24",
+          "timeline": {
+            "endFrame": 2952,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2820
+          },
+          "title": "엔딩 S24",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 24,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S25",
+          "durationFrames": 132,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S25_v1.mp4",
+          "length": {
+            "frames": 132,
+            "seconds": 4.4
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S25",
+          "timeline": {
+            "endFrame": 3084,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 2952
+          },
+          "title": "엔딩 S25",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 25,
+          "blackLeader": {
+            "fps": 30,
+            "frames": 12,
+            "pendingApproval": true,
+            "seconds": 0.4,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "cutId": "S26",
+          "durationFrames": 156,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S26_v1.mp4",
+          "length": {
+            "frames": 156,
+            "seconds": 5.2
+          },
+          "loudness": {
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "targetLufs": -14.0,
+            "toleranceLufs": 1.0,
+            "truePeakDbfs": -1.0
+          },
+          "moodLut": {
+            "id": "wedding-mood-pending",
+            "intensity": 0.5,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL"
+          },
+          "reviewStatus": "approved",
+          "revisionCount": 0,
+          "safeZone": {
+            "h": 0.84,
+            "pendingApproval": true,
+            "source": "PENDING_OWNER_VISUAL_APPROVAL",
+            "unit": "normalized",
+            "w": 0.84,
+            "x": 0.08,
+            "y": 0.08
+          },
+          "slotId": "S26",
+          "timeline": {
+            "endFrame": 3240,
+            "hatch": false,
+            "placed": true,
+            "startFrame": 3084
+          },
+          "title": "엔딩 감사 · 감사합니다",
+          "version": 1
+        }
+      ],
+      "deliver": {
+        "by": null,
+        "done": false
+      },
+      "fcpCompatible": true,
+      "finalize": {
+        "by": "human",
+        "done": true
+      },
+      "fps": 30,
+      "generatedAt": null,
+      "hatchSlotIds": [],
+      "kind": "montacut.workflow",
+      "projectId": "wedding-synthetic-w2",
+      "schema": "fcp.handoff.json",
+      "settings": {
+        "blackLeader": {
+          "fps": 30,
+          "frames": 12,
+          "pendingApproval": true,
+          "seconds": 0.4,
+          "source": "PENDING_OWNER_VISUAL_APPROVAL"
+        },
+        "fps": 30,
+        "loudness": {
+          "pendingApproval": true,
+          "source": "PENDING_OWNER_VISUAL_APPROVAL",
+          "targetLufs": -14.0,
+          "toleranceLufs": 1.0,
+          "truePeakDbfs": -1.0
+        },
+        "moodLut": {
+          "id": "wedding-mood-pending",
+          "intensity": 0.5,
+          "pendingApproval": true,
+          "source": "PENDING_OWNER_VISUAL_APPROVAL"
+        },
+        "safeZone": {
+          "h": 0.84,
+          "pendingApproval": true,
+          "source": "PENDING_OWNER_VISUAL_APPROVAL",
+          "unit": "normalized",
+          "w": 0.84,
+          "x": 0.08,
+          "y": 0.08
+        }
+      },
+      "stage": "deliver",
+      "timeline": [
+        {
+          "approved": true,
+          "beatIndex": 0,
+          "canRegenerate": false,
+          "cutId": "S01",
+          "durationFrames": 120,
+          "endFrame": 120,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S01_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S01",
+          "startFrame": 0,
+          "state": "approved",
+          "thumbnail": null,
+          "title": "오프닝 타이틀 · 신랑 · 신부",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 1,
+          "canRegenerate": false,
+          "cutId": "S02",
+          "durationFrames": 132,
+          "endFrame": 252,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S02_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S02",
+          "startFrame": 120,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "오프닝 S02",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 2,
+          "canRegenerate": false,
+          "cutId": "S03",
+          "durationFrames": 126,
+          "endFrame": 378,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S03_v2.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 1,
+          "slotId": "S03",
+          "startFrame": 252,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "오프닝 S03",
+          "version": 2
+        },
+        {
+          "approved": true,
+          "beatIndex": 3,
+          "canRegenerate": false,
+          "cutId": "S04",
+          "durationFrames": 138,
+          "endFrame": 516,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "stills/fallback_04.jpg",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 3,
+          "slotId": "S04",
+          "startFrame": 378,
+          "state": "fallback",
+          "thumbnail": "stills/fallback_04.jpg",
+          "title": "오프닝 S04",
+          "version": 4
+        },
+        {
+          "approved": true,
+          "beatIndex": 4,
+          "canRegenerate": false,
+          "cutId": "S05",
+          "durationFrames": 132,
+          "endFrame": 648,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S05_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S05",
+          "startFrame": 516,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28131%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES05%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S05",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 5,
+          "canRegenerate": false,
+          "cutId": "S06",
+          "durationFrames": 126,
+          "endFrame": 774,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S06_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S06",
+          "startFrame": 648,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28168%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES06%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S06",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 6,
+          "canRegenerate": false,
+          "cutId": "S07",
+          "durationFrames": 120,
+          "endFrame": 894,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S07_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S07",
+          "startFrame": 774,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28205%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES07%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S07",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 7,
+          "canRegenerate": false,
+          "cutId": "S08",
+          "durationFrames": 132,
+          "endFrame": 1026,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S08_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S08",
+          "startFrame": 894,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28242%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES08%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S08",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 8,
+          "canRegenerate": false,
+          "cutId": "S09",
+          "durationFrames": 126,
+          "endFrame": 1152,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S09_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S09",
+          "startFrame": 1026,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28279%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES09%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S09",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 9,
+          "canRegenerate": false,
+          "cutId": "S10",
+          "durationFrames": 132,
+          "endFrame": 1284,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "generated/S10_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S10",
+          "startFrame": 1152,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28316%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES10%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S10",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 10,
+          "canRegenerate": false,
+          "cutId": "S11",
+          "durationFrames": 120,
+          "endFrame": 1404,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S11_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S11",
+          "startFrame": 1284,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28353%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES11%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S11",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 11,
+          "canRegenerate": false,
+          "cutId": "S12",
+          "durationFrames": 126,
+          "endFrame": 1530,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S12_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S12",
+          "startFrame": 1404,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2830%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES12%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S12",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 12,
+          "canRegenerate": false,
+          "cutId": "S13",
+          "durationFrames": 132,
+          "endFrame": 1662,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S13_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S13",
+          "startFrame": 1530,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2867%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES13%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S13",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 13,
+          "canRegenerate": false,
+          "cutId": "S14",
+          "durationFrames": 126,
+          "endFrame": 1788,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S14_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S14",
+          "startFrame": 1662,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28104%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES14%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "서사 S14",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 14,
+          "canRegenerate": false,
+          "cutId": "S15",
+          "durationFrames": 114,
+          "endFrame": 1902,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S15_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S15",
+          "startFrame": 1788,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28141%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES15%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S15",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 15,
+          "canRegenerate": false,
+          "cutId": "S16",
+          "durationFrames": 108,
+          "endFrame": 2010,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "generated/S16_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S16",
+          "startFrame": 1902,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28178%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES16%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S16",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 16,
+          "canRegenerate": false,
+          "cutId": "S17",
+          "durationFrames": 120,
+          "endFrame": 2130,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S17_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S17",
+          "startFrame": 2010,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28215%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES17%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S17",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 17,
+          "canRegenerate": false,
+          "cutId": "S18",
+          "durationFrames": 114,
+          "endFrame": 2244,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S18_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S18",
+          "startFrame": 2130,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28252%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES18%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S18",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 18,
+          "canRegenerate": false,
+          "cutId": "S19",
+          "durationFrames": 108,
+          "endFrame": 2352,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S19_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S19",
+          "startFrame": 2244,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28289%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES19%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S19",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 19,
+          "canRegenerate": false,
+          "cutId": "S20",
+          "durationFrames": 120,
+          "endFrame": 2472,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S20_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S20",
+          "startFrame": 2352,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28326%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES20%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S20",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 20,
+          "canRegenerate": false,
+          "cutId": "S21",
+          "durationFrames": 114,
+          "endFrame": 2586,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S21_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S21",
+          "startFrame": 2472,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%283%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES21%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S21",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 21,
+          "canRegenerate": false,
+          "cutId": "S22",
+          "durationFrames": 108,
+          "endFrame": 2694,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_04.jpg",
+          "file": "generated/S22_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S22",
+          "startFrame": 2586,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2840%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES22%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "클라이맥스 S22",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 22,
+          "canRegenerate": false,
+          "cutId": "S23",
+          "durationFrames": 126,
+          "endFrame": 2820,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_05.jpg",
+          "file": "generated/S23_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S23",
+          "startFrame": 2694,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2877%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES23%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "엔딩 S23",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 23,
+          "canRegenerate": false,
+          "cutId": "S24",
+          "durationFrames": 132,
+          "endFrame": 2952,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_06.jpg",
+          "file": "generated/S24_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S24",
+          "startFrame": 2820,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28114%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES24%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "엔딩 S24",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 24,
+          "canRegenerate": false,
+          "cutId": "S25",
+          "durationFrames": 132,
+          "endFrame": 3084,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_01.jpg",
+          "file": "generated/S25_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S25",
+          "startFrame": 2952,
+          "state": "approved",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%28151%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES25%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "엔딩 S25",
+          "version": 1
+        },
+        {
+          "approved": true,
+          "beatIndex": 25,
+          "canRegenerate": false,
+          "cutId": "S26",
+          "durationFrames": 156,
+          "endFrame": 3240,
+          "fallbackBar": false,
+          "fallbackStill": "stills/fallback_02.jpg",
+          "file": "generated/S26_v1.mp4",
+          "hatch": false,
+          "placed": true,
+          "revisionCount": 0,
+          "slotId": "S26",
+          "startFrame": 3084,
+          "state": "approved",
+          "thumbnail": null,
+          "title": "엔딩 감사 · 감사합니다",
+          "version": 1
+        }
+      ],
+      "version": 1
+    }
+  }
+}

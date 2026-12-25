@@ -1,0 +1,36 @@
+{
+  "unit": "wedding-w68-link",
+  "reviewer": "neon-design-proxy-review",
+  "note": "이 환경에 Neon 에이전트 CLI가 없어 최종 MP4 디코딩 프레임·자막 프레임 실측과 W68 디자인 대리 판정을 재사용해 대리 판정했다. 실 Neon 최종 승인은 별도 PENDING으로 분리한다.",
+  "verdict": "PASS (proxy)",
+  "dimensions": {
+    "linkageVisualConsistency": {
+      "result": "PASS",
+      "checks": [
+        "최종 MP4 S02/S03/S04 디코딩 프레임이 검수 선택 파일(생성 v1/v2/폴백 스틸)과 일치하고 원본 미디어와 구분됨",
+        "자막 10/10 번인·세이프존·가독성은 W68 실측 및 프레임 증거 유지"
+      ],
+      "evidence": [
+        "run-1/verify.json:steps.finalLink",
+        "run-1/verify.json:steps.subtitleBurnin",
+        "run-1/output/wedding_w68_link_final.mp4"
+      ]
+    },
+    "outputIntegration": {
+      "result": "PASS",
+      "checks": [
+        "141초 MP4 1920x1080 24fps H.264/AAC, 자막 10개 포함, 2차 재출력 바이트 동일",
+        "출력 UI 자막 QA 행 subtitle:human 표시"
+      ],
+      "evidence": [
+        "run-1/verify.json:steps.finalExport",
+        "run-1/verify.json:steps.reexport2"
+      ]
+    }
+  },
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING (proxy 판정을 실 Neon 최종 승인으로 승격하지 않음)",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING"
+  }
+}

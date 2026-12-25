@@ -1,0 +1,4 @@
+scan_root=evidence/wedding-w68-link (gpt-review logs excluded: public GitHub noreply author) + desktop/src/server.rs
+files_scanned_text_only=true
+patterns=token,email,rrn_with_hyphen,phone_with_hyphen
+hits=0
