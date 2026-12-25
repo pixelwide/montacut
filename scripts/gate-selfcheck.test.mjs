@@ -12,6 +12,7 @@ import {
   checkPlaceholder,
   checkRoundtripCacheIsolation,
   checkTestFloor,
+  collectedNodeCount,
   countBatchCommits,
   parseNodeTapCount,
   parsePorcelainStatusZ,
@@ -109,6 +110,61 @@ test('base resolution uses full refs so a tag named main cannot shadow refs/head
       fs.rmSync(tagOnly.repo, { recursive: true, force: true });
     }
   } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('existing base ref with merge-base error fails closed without falling back', () => {
+  const { repo, git } = makeRepo('gate-selfcheck-baseerr-');
+  try {
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'base\n');
+    git('add', 'a.txt');
+    git('commit', '-q', '-m', 'base');
+    const base = git('rev-parse', 'HEAD').trim();
+    git('update-ref', 'refs/heads/main', base);
+    git('checkout', '-q', '--orphan', 'orphan');
+    fs.writeFileSync(path.join(repo, 'b.txt'), 'orphan\n');
+    git('add', 'b.txt');
+    git('commit', '-q', '-m', 'orphan');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    assert.equal(baseRevision(repo), null);
+    assert.equal(countBatchCommits(repo), null);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('conflicting or stale local and origin main bases fail closed', () => {
+  const { repo, git } = makeRepo('gate-selfcheck-stale-');
+  try {
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'one\n');
+    git('add', 'a.txt');
+    git('commit', '-q', '-m', 'first');
+    const first = git('rev-parse', 'HEAD').trim();
+    git('update-ref', 'refs/heads/main', first);
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'two\n');
+    git('add', 'a.txt');
+    git('commit', '-q', '-m', 'second');
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    assert.equal(baseRevision(repo), null);
+    assert.equal(countBatchCommits(repo), null);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('node collection requires a successful runner exit', () => {
+  const { repo } = makeRepo('gate-selfcheck-nodefail-');
+  const nested = process.env.NODE_TEST_CONTEXT;
+  delete process.env.NODE_TEST_CONTEXT;
+  try {
+    fs.mkdirSync(path.join(repo, 'tests'));
+    fs.writeFileSync(path.join(repo, 'tests', 'ok.test.mjs'), "import test from 'node:test';\ntest('ok', () => {});\n");
+    assert.equal(collectedNodeCount(repo), 1);
+    fs.writeFileSync(path.join(repo, 'tests', 'fail.test.mjs'), "import test from 'node:test';\ntest('fail', () => { throw new Error('boom'); });\n");
+    assert.equal(collectedNodeCount(repo), null);
+  } finally {
+    if (nested !== undefined) process.env.NODE_TEST_CONTEXT = nested;
     fs.rmSync(repo, { recursive: true, force: true });
   }
 });

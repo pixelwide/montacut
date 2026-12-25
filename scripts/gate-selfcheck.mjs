@@ -138,9 +138,8 @@ export function parseNodeTapCount(output) {
 }
 
 export function collectedNodeCount(root = ROOT) {
-  let output = '';
   try {
-    output = execFileSync(process.execPath, [
+    const output = execFileSync(process.execPath, [
       '--test',
       '--test-reporter=tap',
       'tests/**/*.test.mjs',
@@ -151,14 +150,11 @@ export function collectedNodeCount(root = ROOT) {
       maxBuffer: 128 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-  } catch (error) {
-    // A failing test still emits the TAP summary with the collected count;
-    // spawn/collection failures without a summary fail closed below.
-    if (typeof error?.stdout === 'string') output = error.stdout;
-    else if (Buffer.isBuffer(error?.stdout)) output = error.stdout.toString('utf8');
-    else return null;
+    return parseNodeTapCount(output);
+  } catch {
+    // Abnormal runner exit is not a valid collection result; fail closed.
+    return null;
   }
-  return parseNodeTapCount(output);
 }
 
 export function collectCounts(root = ROOT) {
@@ -168,17 +164,52 @@ export function collectCounts(root = ROOT) {
   };
 }
 
-export function baseRevision(root = ROOT) {
+export function existingBaseRefs(root = ROOT) {
+  const refs = [];
   for (const ref of BASE_REFS) {
     try {
-      const base = execFileSync('git', ['-C', root, 'merge-base', 'HEAD', ref], {
+      execFileSync('git', ['-C', root, 'show-ref', '--verify', '--quiet', ref], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'ignore', 'pipe'],
+      });
+    } catch (error) {
+      if (error?.status === 1) continue;
+      return null;
+    }
+    try {
+      const commit = execFileSync('git', ['-C', root, 'rev-parse', '--verify', `${ref}^{commit}`], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
       }).trim();
-      if (FULL_SHA.test(base)) return base;
-    } catch { /* try next */ }
+      if (!FULL_SHA.test(commit)) return null;
+      refs.push({ ref, commit });
+    } catch {
+      return null;
+    }
   }
-  return null;
+  return refs;
+}
+
+export function baseRevision(root = ROOT) {
+  const refs = existingBaseRefs(root);
+  if (!refs || refs.length === 0) return null;
+  const bases = new Set();
+  for (const { ref } of refs) {
+    let base;
+    try {
+      base = execFileSync('git', ['-C', root, 'merge-base', 'HEAD', ref], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim();
+    } catch {
+      // An existing ref whose merge-base fails is an error, not a missing ref.
+      return null;
+    }
+    if (!FULL_SHA.test(base)) return null;
+    bases.add(base);
+  }
+  // Conflicting/stale base refs must not silently select the first valid one.
+  return bases.size === 1 ? [...bases][0] : null;
 }
 
 export function parseRevListCount(output) {
@@ -189,8 +220,7 @@ export function parseRevListCount(output) {
   return Number.isSafeInteger(count) ? count : null;
 }
 
-export function countBatchCommits(root = ROOT) {
-  const base = baseRevision(root);
+export function countBatchCommits(root = ROOT, base = baseRevision(root)) {
   if (!base) return null;
   try {
     return parseRevListCount(execFileSync('git', ['-C', root, 'rev-list', '--count', `${base}..HEAD`], {
@@ -217,21 +247,18 @@ export function parsePorcelainStatusZ(output) {
   return files;
 }
 
-export function changedText(root = ROOT) {
+export function changedText(root = ROOT, base = baseRevision(root)) {
+  if (!base) throw new Error('base revision unavailable for changed file scan');
   const status = parsePorcelainStatusZ(execFileSync('git', ['-C', root, 'status', '--porcelain=v1', '-z'], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }));
-  let committed = [];
-  const base = baseRevision(root);
-  if (base) {
-    committed = execFileSync('git', [
-      '-C', root, 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=ACMRT', `${base}..HEAD`,
-    ], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }).split('\0').filter(Boolean);
-  }
+  const committed = execFileSync('git', [
+    '-C', root, 'diff', '--name-only', '-z', '--no-renames', '--diff-filter=ACMRT', `${base}..HEAD`,
+  ], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).split('\0').filter(Boolean);
   return [...new Set([...committed, ...status])]
     .filter((file) => file && !file.startsWith('docs/') && !file.startsWith('evidence/') && !file.startsWith('scripts/gate-selfcheck') && file !== 'PROMPT.md')
     .map((file) => {
@@ -272,13 +299,14 @@ function main() {
     : inject === 'node-collection-fail'
       ? { ...collected, node: null }
       : collected;
+  const base = baseRevision();
   const commits = inject === 'missing-base'
     ? null
     : inject === 'batch-overflow'
       ? 2
       : inject === 'empty-rev-list'
         ? parseRevListCount('')
-        : countBatchCommits();
+        : countBatchCommits(ROOT, base);
   const { lines: wiringLines, roundtrip } = checkExistingWiring();
   let placeholderLine;
   if (inject === 'placeholder') {
@@ -287,7 +315,7 @@ function main() {
     placeholderLine = 'GATE FAIL: placeholder scan failed to read changed files (injected read failure)';
   } else {
     try {
-      placeholderLine = checkPlaceholder(changedText());
+      placeholderLine = checkPlaceholder(changedText(ROOT, base));
     } catch (error) {
       placeholderLine = `GATE FAIL: placeholder scan failed to read changed files (${error?.message || error})`;
     }
