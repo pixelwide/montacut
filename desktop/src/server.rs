@@ -10,6 +10,7 @@ use crate::wedding_host::{
     build_workflow_cuts as build_wedding_workflow_cuts, wedding_summary_with_workflow,
 };
 use crate::wedding_output::{measure_and_normalize_loudness, stage_w4_output};
+use crate::title_plate_host::TitlePlateError;
 use crate::autoedit_host::{
     AutoEditError, AutoEditRecipeReq, AutoEditTextClipReq, NormalizedAutoEditRecipe,
     normalize_auto_edit_recipe, normalize_text_clip_reqs,
@@ -255,6 +256,7 @@ struct PlaybackFrameKey {
     show_safe_area: bool,
     show_timecode: bool,
     show_subtitles: bool,
+    include_title_plate: bool,
     branch_badge: Option<String>,
 }
 
@@ -1663,6 +1665,10 @@ impl ServerState {
             render_job: Arc::new(Mutex::new(RenderJobState::default())),
             proxy_manager: Arc::new(ProxyManager::new(initial_proxy_settings)),
         });
+        if let Ok(mut host) = state.host.lock() {
+            sanitize_title_plate_for_project(&mut host);
+        }
+        sync_title_plate_layer(&state);
         start_proxy_worker(&state);
         start_autosave_worker(&state);
         Ok(state)
@@ -1752,6 +1758,9 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/wedding/output/loudness", post(api_wedding_output_loudness))
         .route("/api/wedding/output", post(api_wedding_output_run))
         .route("/api/wedding/output/report", get(api_wedding_output_report))
+        .route("/api/titleplate/state", get(api_titleplate_state))
+        .route("/api/titleplate/action", post(api_titleplate_action))
+        .route("/api/titleplate/recipe", post(api_titleplate_recipe))
         .route("/api/mcp/tools/call", post(api_mcp_tools_call))
         .route("/api/visualizer/analyze", post(api_visualizer_analyze))
         .route("/api/visualizer/render", post(api_visualizer_render))
@@ -2275,6 +2284,11 @@ async fn api_project_open(
             &state.config.cache_dir,
         );
         state.clear_transient_caches();
+        sanitize_title_plate_for_project(&mut host);
+        crate::title_plate_host::sync_title_plate_layer(
+            &host.title_plate,
+            &state.compositor.title_plate_layer,
+        );
         state.proxy_manager.on_settings_changed();
         state.proxy_manager.wake();
     }
@@ -2309,6 +2323,17 @@ async fn api_project_save(
         host.wedding_sidecar
             .save_atomic(host.store_dir.as_deref())
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        if !host.title_plate.plates.is_empty() {
+            host.title_plate
+                .save_atomic(host.store_dir.as_deref())
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+            crate::title_plate_host::mirror_title_plate_sidecar(
+                host.store_dir.as_deref(),
+                host.project_root.as_deref(),
+                &host.session.project().project_id,
+            )
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        }
         SaveResp {
             ok: true,
             generation: meta.generation,
@@ -2374,6 +2399,11 @@ async fn api_load_specimen(
             &state.config.cache_dir,
         );
         state.clear_transient_caches();
+        sanitize_title_plate_for_project(&mut host);
+        crate::title_plate_host::sync_title_plate_layer(
+            &host.title_plate,
+            &state.compositor.title_plate_layer,
+        );
         state.proxy_manager.on_settings_changed();
         state.proxy_manager.wake();
     }
@@ -5958,6 +5988,9 @@ async fn api_mcp_tools_call(
         let resp = apply_workflow_action_to_host(&mut host, payload)?;
         return Ok(Json(resp));
     }
+    if tool == "montacut.titleplate" {
+        return execute_titleplate_action(&state, payload).await;
+    }
     if tool != "montacut.auto_edit" {
         return Err(auto_edit_error(
             "AUTO_EDIT_TRANSPORT_UNSUPPORTED",
@@ -5968,6 +6001,305 @@ async fn api_mcp_tools_call(
     state.touch_edit_activity();
     let resp = run_auto_edit_recipe(&state, payload).await?;
     schedule_audio_refresh(&state);
+    Ok(Json(resp))
+}
+
+fn sanitize_title_plate_for_project(host: &mut ProjectHost) {
+    let seq = &host.session.project().timeline.sequence;
+    let (w, h) = (seq.width, seq.height);
+    host.title_plate.sanitize_active_for_canvas(w, h);
+}
+
+fn sync_title_plate_layer(state: &ServerState) {
+    if let Ok(host) = state.host.lock() {
+        crate::title_plate_host::sync_title_plate_layer(
+            &host.title_plate,
+            &state.compositor.title_plate_layer,
+        );
+    }
+}
+
+fn clear_titleplate_preview_cache(state: &ServerState) {
+    if let Ok(mut cache) = state.playback_frame_cache.lock() {
+        cache.clear();
+    }
+}
+
+fn titleplate_project_canvas(project: &Project) -> (serde_json::Value, serde_json::Value) {
+    let seq = &project.timeline.sequence;
+    (
+        serde_json::json!({"width": seq.width, "height": seq.height}),
+        serde_json::json!({"num": seq.fps.num, "den": seq.fps.den}),
+    )
+}
+
+fn inject_titleplate_canvas(
+    mut payload: serde_json::Value,
+    canvas: &serde_json::Value,
+    fps: &serde_json::Value,
+    force: bool,
+) -> serde_json::Value {
+    if let Some(obj) = payload.as_object_mut() {
+        if force || obj.get("canvas").is_none_or(|v| v.is_null()) {
+            obj.insert("canvas".into(), canvas.clone());
+        }
+        if force || obj.get("fps").is_none_or(|v| v.is_null()) {
+            obj.insert("fps".into(), fps.clone());
+        }
+    }
+    payload
+}
+
+fn title_plate_error_response(e: TitlePlateError) -> (StatusCode, Json<serde_json::Value>) {
+    let code = if e.code == "TITLEPLATE_NOT_FOUND" {
+        StatusCode::NOT_FOUND
+    } else {
+        StatusCode::BAD_REQUEST
+    };
+    (
+        code,
+        Json(serde_json::json!({
+            "ok": false,
+            "code": e.code,
+            "message": e.message,
+            "path": e.path,
+            "validation": e.validation,
+        })),
+    )
+}
+
+async fn execute_titleplate_action(
+    state: &Arc<ServerState>,
+    payload: serde_json::Value,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    let action = payload
+        .get("action")
+        .and_then(|v| v.as_str())
+        .unwrap_or("list")
+        .to_string();
+    if action == "render" || action == "export" {
+        state.touch_edit_activity();
+        sync_title_plate_layer(state);
+        let (project, media_root_opt) = {
+            let host = state
+                .host
+                .lock()
+                .map_err(|_| title_plate_error_response(TitlePlateError::new(
+                    "TITLEPLATE_HOST_LOCK", "host lock", "$",
+                )))?;
+            (host.session.project().clone(), host.media_root.clone())
+        };
+        let media_root = media_root_opt.unwrap_or_else(|| PathBuf::from("."));
+        let default_out_dir = server_out_dir(state).join("renders").join("titleplate");
+        let allowed_roots = vec![state.config.cache_dir.clone(), server_out_dir(state)];
+        let mut req = LocalRenderRequest {
+            compare_mode: payload
+                .get("compareMode")
+                .and_then(|v| v.as_str())
+                .map(str::to_string),
+            preset: payload
+                .get("preset")
+                .and_then(|v| v.as_str())
+                .map(str::to_string),
+            out_dir: payload
+                .get("outDir")
+                .and_then(|v| v.as_str())
+                .map(str::to_string),
+            dual_verify: payload.get("dualVerify").and_then(|v| v.as_bool()),
+            verify_replay: payload.get("verifyReplay").and_then(|v| v.as_bool()),
+            compare_preview: payload.get("comparePreview").and_then(|v| v.as_bool()),
+            export_settings: payload
+                .get("exportSettings")
+                .cloned()
+                .map(serde_json::from_value)
+                .transpose()
+                .map_err(|e| {
+                    title_plate_error_response(TitlePlateError::new(
+                        "TITLEPLATE_RENDER_SETTINGS_INVALID",
+                        format!("invalid exportSettings: {e}"),
+                        "$.exportSettings",
+                    ))
+                })?,
+            effect_recipes: None,
+            range_start_frame: payload.get("rangeStartFrame").and_then(|v| v.as_i64()),
+            range_end_frame: payload.get("rangeEndFrame").and_then(|v| v.as_i64()),
+        };
+        if req.export_settings.is_none() {
+            let seq = &project.timeline.sequence;
+            req.export_settings = Some(montacut_media::effect_render::ExportSettingsInput {
+                format: "mp4".into(),
+                aspect: None,
+                width: seq.width,
+                height: seq.height,
+                fps: seq.fps.num,
+                fps_num: Some(seq.fps.num),
+                fps_den: Some(seq.fps.den),
+                bitrate_mbps: 8.0,
+            });
+        }
+        montacut_media::clear_render_cancel();
+        let compositor = Arc::clone(&state.compositor);
+        let res = tokio::task::spawn_blocking(move || {
+            execute_local_render(
+                &project,
+                &media_root,
+                &compositor,
+                &default_out_dir,
+                &allowed_roots,
+                &req,
+            )
+        })
+        .await
+        .map_err(|e| {
+            title_plate_error_response(TitlePlateError::new(
+                "TITLEPLATE_RENDER_FAILED",
+                format!("render task join failed: {e}"),
+                "$.render",
+            ))
+        })?;
+        let (code, resp) = res;
+        let ok = resp.ok;
+        return Ok(Json(serde_json::json!({
+            "ok": ok,
+            "httpStatus": code,
+            "render": resp,
+        })));
+    }
+    let mutating = matches!(
+        action.as_str(),
+        "create" | "add" | "update" | "revise" | "remove" | "delete" | "activate" | "set_active" | "reopen" | "reload"
+    );
+    if mutating {
+        state.touch_edit_activity();
+    }
+    let resp = {
+        let mut host = state.host.lock().map_err(|_| {
+            title_plate_error_response(TitlePlateError::new(
+                "TITLEPLATE_HOST_LOCK",
+                "host lock",
+                "$",
+            ))
+        })?;
+        let store_dir = host.store_dir.clone();
+        let (canvas, fps) = titleplate_project_canvas(host.session.project());
+        let force_canvas = matches!(
+            action.as_str(),
+            "create" | "add" | "update" | "revise" | "activate" | "set_active"
+        );
+        let payload = inject_titleplate_canvas(payload.clone(), &canvas, &fps, force_canvas);
+        let result = crate::title_plate_host::execute_action(
+            &mut host.title_plate,
+            &payload,
+            store_dir.as_deref(),
+        )
+        .map_err(title_plate_error_response)?;
+        sanitize_title_plate_for_project(&mut host);
+        crate::title_plate_host::sync_title_plate_layer(
+            &host.title_plate,
+            &state.compositor.title_plate_layer,
+        );
+        if mutating || action == "save" {
+            crate::title_plate_host::mirror_title_plate_sidecar(
+                host.store_dir.as_deref(),
+                host.project_root.as_deref(),
+                &host.session.project().project_id,
+            )
+            .map_err(|e| {
+                title_plate_error_response(TitlePlateError::new(
+                    "TITLEPLATE_MIRROR_FAILED",
+                    e,
+                    "$.store",
+                ))
+            })?;
+        }
+        result
+    };
+    if mutating {
+        clear_titleplate_preview_cache(state);
+    }
+    Ok(Json(resp))
+}
+
+async fn api_titleplate_state(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    let host = state.host.lock().map_err(|_| {
+        title_plate_error_response(TitlePlateError::new(
+            "TITLEPLATE_HOST_LOCK",
+            "host lock",
+            "$",
+        ))
+    })?;
+    Ok(Json(host.title_plate.list_payload()))
+}
+
+async fn api_titleplate_action(
+    State(state): State<Arc<ServerState>>,
+    Json(payload): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    execute_titleplate_action(&state, payload).await
+}
+
+async fn api_titleplate_recipe(
+    State(state): State<Arc<ServerState>>,
+    Json(recipe): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let resp = {
+        let mut host = state.host.lock().map_err(|_| {
+            title_plate_error_response(TitlePlateError::new(
+                "TITLEPLATE_HOST_LOCK",
+                "host lock",
+                "$",
+            ))
+        })?;
+        let store_dir = host.store_dir.clone();
+        let (canvas, fps) = titleplate_project_canvas(host.session.project());
+        let mut recipe = recipe.clone();
+        if let Some(steps) = recipe.get_mut("steps").and_then(|v| v.as_array_mut()) {
+            for step in steps.iter_mut() {
+                let op = step
+                    .get("op")
+                    .or_else(|| step.get("action"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("list")
+                    .to_string();
+                let force = matches!(
+                    op.as_str(),
+                    "create" | "add" | "update" | "revise" | "activate" | "set_active"
+                );
+                *step = inject_titleplate_canvas(step.clone(), &canvas, &fps, force);
+            }
+        }
+        let result = crate::title_plate_host::run_recipe(
+            &mut host.title_plate,
+            &recipe,
+            store_dir.as_deref(),
+        );
+        sanitize_title_plate_for_project(&mut host);
+        crate::title_plate_host::sync_title_plate_layer(
+            &host.title_plate,
+            &state.compositor.title_plate_layer,
+        );
+        crate::title_plate_host::mirror_title_plate_sidecar(
+            host.store_dir.as_deref(),
+            host.project_root.as_deref(),
+            &host.session.project().project_id,
+        )
+        .map_err(|e| {
+            title_plate_error_response(TitlePlateError::new(
+                "TITLEPLATE_MIRROR_FAILED",
+                e,
+                "$.store",
+            ))
+        })?;
+        result
+    };
+    clear_titleplate_preview_cache(&state);
+    let resp = resp.map_err(title_plate_error_response)?;
     Ok(Json(resp))
 }
 
@@ -7545,6 +7877,7 @@ async fn api_detached_present_frame(
         show_subtitles: state.show_subtitles.load(Ordering::Acquire),
         active_branch_badge: branch_badge.as_deref(),
         effects_bypass: false,
+        include_title_plate: true,
     };
     let (img, decode_ms, cache_hit) = state
         .compositor
@@ -7598,6 +7931,7 @@ struct PreviewPngQuery {
     show_safe_area: Option<bool>,
     show_timecode: Option<bool>,
     show_subtitles: Option<bool>,
+    include_title_plate: Option<bool>,
     branch: Option<String>,
     sel: Option<String>,
     max_width: Option<u32>,
@@ -7751,6 +8085,7 @@ async fn api_preview_frame_png(
         show_subtitles: q.show_subtitles.unwrap_or_else(|| state.show_subtitles.load(Ordering::Acquire)),
         active_branch_badge: branch_badge.as_deref(),
         effects_bypass: false,
+        include_title_plate: q.include_title_plate.unwrap_or(true),
     };
     let cache_key = PlaybackFrameKey {
         timeline_frame: q.timeline_frame,
@@ -7758,6 +8093,7 @@ async fn api_preview_frame_png(
         show_safe_area: flags.show_safe_area,
         show_timecode: flags.show_timecode,
         show_subtitles: flags.show_subtitles,
+        include_title_plate: flags.include_title_plate,
         branch_badge: branch_badge.clone(),
     };
     let (cached_img, cached_png) = match state.lookup_playback_frame(&cache_key) {
@@ -8037,6 +8373,7 @@ async fn api_detached_playback(
             show_subtitles: st.show_subtitles.load(Ordering::Acquire),
             active_branch_badge: branch_badge.as_deref(),
             effects_bypass: false,
+            include_title_plate: true,
         };
         let initial_render_t0 = Instant::now();
         let mut prepared = match st
@@ -8112,6 +8449,7 @@ async fn api_detached_playback(
                         show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                         active_branch_badge: branch_badge.as_deref(),
                         effects_bypass: false,
+                        include_title_plate: true,
                     };
                     let render_t0 = Instant::now();
                     prepared = match st
@@ -8149,6 +8487,7 @@ async fn api_detached_playback(
                     show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                     active_branch_badge: branch_badge.as_deref(),
                     effects_bypass: false,
+                    include_title_plate: true,
                 };
                 let la_t0 = Instant::now();
                 match st
@@ -8178,6 +8517,7 @@ async fn api_detached_playback(
                         show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                         active_branch_badge: branch_badge.as_deref(),
                         effects_bypass: false,
+                        include_title_plate: true,
                     };
                     let fb_t0 = Instant::now();
                     let v = match st
@@ -8202,6 +8542,7 @@ async fn api_detached_playback(
                 show_safe_area: st.show_safe_area.load(Ordering::Acquire),
                 show_timecode: st.show_timecode.load(Ordering::Acquire),
                 show_subtitles: st.show_subtitles.load(Ordering::Acquire),
+                include_title_plate: true,
                 branch_badge: branch_badge.clone(),
             };
             // Detached Metal preview presents RGBA directly; skip PNG encode unless embedded.
@@ -8649,6 +8990,11 @@ async fn api_project_reopen_store(
         host.media_root.as_deref(),
         &state.config.cache_dir,
     );
+    sanitize_title_plate_for_project(&mut host);
+    crate::title_plate_host::sync_title_plate_layer(
+        &host.title_plate,
+        &state.compositor.title_plate_layer,
+    );
     state.clear_transient_caches();
     Ok(Json(rep))
 }
@@ -8804,6 +9150,7 @@ async fn api_u07_capture_detached_png(
                     show_subtitles: state.show_subtitles.load(Ordering::Acquire),
                     active_branch_badge: branch_badge.as_deref(),
                     effects_bypass: false,
+                    include_title_plate: true,
                 };
                 state
                     .compositor
@@ -8837,6 +9184,7 @@ async fn api_u07_capture_detached_png(
                 show_subtitles: state.show_subtitles.load(Ordering::Acquire),
                 active_branch_badge: branch_badge.as_deref(),
                 effects_bypass: false,
+                include_title_plate: true,
             };
             let (ref_img, _, _) = state
                 .compositor
@@ -10230,6 +10578,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn titleplate_canvas_injection_uses_project_sequence_when_missing() {
+        let canvas = serde_json::json!({"width": 1080, "height": 1920});
+        let fps = serde_json::json!({"num": 30000, "den": 1001});
+        let injected = inject_titleplate_canvas(serde_json::json!({"action": "validate"}), &canvas, &fps, false);
+        assert_eq!(injected["canvas"]["width"], 1080);
+        assert_eq!(injected["canvas"]["height"], 1920);
+        assert_eq!(injected["fps"]["num"], 30000);
+        let explicit = inject_titleplate_canvas(
+            serde_json::json!({"canvas": {"width": 1920, "height": 1080}}),
+            &canvas,
+            &fps,
+            false,
+        );
+        assert_eq!(explicit["canvas"]["width"], 1920);
+        let forced = inject_titleplate_canvas(
+            serde_json::json!({"action": "create", "canvas": {"width": 1920, "height": 1080}}),
+            &canvas,
+            &fps,
+            true,
+        );
+        assert_eq!(forced["canvas"]["width"], 1080);
+        assert_eq!(forced["canvas"]["height"], 1920);
+    }
+
+    #[test]
     fn preview_surface_mode_defaults_to_embedded_and_persists_choice() {
         assert_eq!(normalize_surface_mode(""), "embedded");
         assert_eq!(normalize_surface_mode("integrated"), "embedded");
@@ -10621,6 +10994,7 @@ mod workflow_cut_sync_tests {
                 ..WorkflowState::default()
             },
             wedding_sidecar: WeddingState::default(),
+            title_plate: crate::title_plate_host::TitlePlateState::default(),
             preview_cache: Default::default(),
         }
     }

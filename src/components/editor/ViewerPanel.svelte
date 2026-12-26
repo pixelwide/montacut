@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { buildPreviewPngUrl } from '../../lib/editor/api';
+  import { titlePlateStore } from '../../lib/editor/titlePlateStore.svelte';
   import {
     PREVIEW_SPLIT_DEFAULTS,
     previewSplitDividerPercent,
@@ -71,6 +72,7 @@
     hostOs?: HostOs;
     previewWarning?: string | null;
     selQuery?: string;
+    previewRevisionSuffix?: string | number;
     onPreviewStatus?: (state: 'loading' | 'ready' | 'error', detail?: string) => void;
     onTransport: (action: 'j_reverse' | 'k_stop' | 'l_forward' | 'toggle_play' | 'step_prev' | 'step_next' | 'prev_cut' | 'next_cut') => void;
     onSetIn: () => void;
@@ -117,6 +119,7 @@
     hostOs: hostOsProp,
     previewWarning = null,
     selQuery = '',
+    previewRevisionSuffix = '',
     onPreviewStatus,
     onTransport,
     onSetIn,
@@ -181,6 +184,8 @@
   const previewFrameHasVisual = $derived(
     projectHasPreviewVisualAtFrame(project, previewUrlFrame)
   );
+  const titlePlateEditing = $derived(titlePlateStore.editing);
+  const titlePlateOverlayUrl = $derived(titlePlateStore.editing ? titlePlateStore.previewDataUrl : '');
   const previewPngUrl = $derived.by(() => {
     const base = buildPreviewPngUrl({
       timelineFrame: previewUrlFrame,
@@ -191,8 +196,9 @@
       selQuery,
       maxWidth: 960,
       maxHeight: 540,
-      revision: `${project.project_id}:${project.current_rev}`,
+      revision: `${project.project_id}:${project.current_rev}${previewRevisionSuffix ? `:tp${previewRevisionSuffix}` : ''}`,
       split: previewSplit,
+      includeTitlePlate: !titlePlateEditing,
     });
     return previewRetryAttempt > 0 ? `${base}&attempt=${previewRetryAttempt}` : base;
   });
@@ -219,6 +225,18 @@
       top: Math.round((bh - height) / 2),
       width,
       height,
+    };
+  });
+  const titleSafeZoneRect = $derived.by(() => {
+    const c = splitContentRect;
+    if (c.width <= 0 || c.height <= 0) return { left: 0, top: 0, width: 0, height: 0 };
+    const x = c.width * 0.15;
+    const y = c.height * 0.15;
+    return {
+      left: c.left + x,
+      top: c.top + y,
+      width: c.width - x * 2,
+      height: c.height - y * 2,
     };
   });
 
@@ -805,9 +823,10 @@
       class:warn={Boolean(previewWarning)}
       data-testid="preview-readonly-notice"
       data-current-rev={project.current_rev}
+      data-readonly-notice={`읽기 전용 · rev ${project.current_rev} 유지`}
       title={previewNotice}
     >
-      {previewWarning ? previewWarning : `읽기 전용 · rev ${project.current_rev} 유지`}
+      {previewWarning ? previewWarning : '읽기 전용 미리보기'}
     </span>
   </div>
 
@@ -913,6 +932,26 @@
                   ></div>
                 {/if}
               {/each}
+            </div>
+          {/if}
+          {#if titlePlateOverlayUrl}
+            <img
+              src={titlePlateOverlayUrl}
+              alt="타이틀 실시간 미리보기"
+              class="titleplate-viewer-overlay"
+              data-testid="titleplate-viewer-overlay"
+              data-frame={titlePlateStore.previewFrame}
+              decoding="async"
+            />
+          {/if}
+          {#if titlePlateEditing}
+            <div
+              class="titleplate-safe-zone"
+              data-testid="titleplate-safe-zone-15"
+              aria-label="타이틀 세이프존 15%"
+              style={`left:${titleSafeZoneRect.left}px;top:${titleSafeZoneRect.top}px;width:${titleSafeZoneRect.width}px;height:${titleSafeZoneRect.height}px;`}
+            >
+              <span class="titleplate-safe-label">타이틀 세이프존 15%</span>
             </div>
           {/if}
           {#if splitActive}
@@ -1320,6 +1359,35 @@
     left: 0;
     right: 0;
     height: 1px;
+  }
+  .titleplate-viewer-overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .titleplate-safe-zone {
+    position: absolute;
+    z-index: 4;
+    pointer-events: none;
+    border: 1px dashed rgba(242, 163, 60, 0.9);
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.25);
+    border-radius: 2px;
+  }
+  .titleplate-safe-label {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffd08a;
+    font-size: 9px;
+    line-height: 1.3;
+    white-space: nowrap;
   }
   .guide-toggle {
     border: 1px solid var(--mc-border, #2e3641);

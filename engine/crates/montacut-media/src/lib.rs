@@ -18,6 +18,7 @@ pub mod recipe;
 pub mod relink_fs;
 pub mod render;
 pub mod subtitle_png;
+pub mod title_plate;
 pub mod synthetic;
 pub mod verify;
 pub mod vfr;

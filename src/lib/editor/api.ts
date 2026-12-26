@@ -49,6 +49,8 @@ export function buildPreviewPngUrl(params: {
   revision?: string | number | null;
   /** 미리보기 전/후 비교 분할(미리보기 전용, MP4 출력과 무관). */
   split?: PreviewSplitSettings;
+  /** PT01 타이틀 레이어 합성 포함 여부(기본 true). UI 실시간 편집 미리보기에서는 false. */
+  includeTitlePlate?: boolean;
 }): string {
   const sel = params.selQuery ? `&sel=${encodeURIComponent(params.selQuery)}` : '';
   const size =
@@ -63,7 +65,8 @@ export function buildPreviewPngUrl(params: {
       ? `&rev=${encodeURIComponent(String(params.revision))}`
       : '';
   const split = params.split ? previewSplitQuery(params.split) : '';
-  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? false}&show_timecode=${params.showTimecode ?? false}&show_subtitles=${params.showSubtitles ?? false}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}${split}`;
+  const includeTitlePlate = params.includeTitlePlate === undefined ? '' : `&include_title_plate=${params.includeTitlePlate}`;
+  return `/api/preview/frame.png?timeline_frame=${Math.round(params.timelineFrame)}&show_safe_area=${params.showSafeArea ?? false}&show_timecode=${params.showTimecode ?? false}&show_subtitles=${params.showSubtitles ?? false}&branch=${encodeURIComponent(params.branch ?? '')}${sel}${size}${rev}${split}${includeTitlePlate}`;
 }
 
 
@@ -151,6 +154,49 @@ export async function fetchWeddingState(): Promise<WeddingActionResp> {
 
 export function postWeddingAction(action: Record<string, unknown>): Promise<WeddingActionResp> {
   return postJson<WeddingActionResp>('/api/wedding/action', action);
+}
+
+// --- PT01 데이터 기반 타이틀 플레이트 (wedding.title.classic.v1) ---
+export interface TitlePlateStateResp {
+  ok: boolean;
+  state: {
+    version: number;
+    kind: string;
+    schema: string;
+    activeId: string | null;
+    plates: Array<Record<string, any>>;
+  };
+  templates: Array<Record<string, any>>;
+  activeId: string | null;
+  activePlate: Record<string, any> | null;
+  layerEnabled: boolean;
+  featureEnabled: boolean;
+}
+
+export async function fetchTitlePlateState(): Promise<TitlePlateStateResp> {
+  const res = await fetch('/api/titleplate/state', { cache: 'no-store' });
+  if (!res.ok) throw new Error(`/api/titleplate/state (${res.status}): ${await res.text()}`);
+  return (await res.json()) as TitlePlateStateResp;
+}
+
+export function postTitlePlateAction(action: Record<string, unknown>): Promise<Record<string, any>> {
+  return postJson<Record<string, any>>('/api/titleplate/action', action);
+}
+
+export function runTitlePlateRecipeApi(recipe: Record<string, unknown>): Promise<Record<string, any>> {
+  return postJson<Record<string, any>>('/api/titleplate/recipe', recipe);
+}
+
+export function titlePlatePreviewUrl(params: {
+  frame: number;
+  width?: number;
+  height?: number;
+  revision?: string | number | null;
+}): string {
+  const w = params.width ? `&width=${Math.round(params.width)}` : '';
+  const h = params.height ? `&height=${Math.round(params.height)}` : '';
+  const rev = params.revision ? `&rev=${encodeURIComponent(String(params.revision))}` : '';
+  return `/api/preview/frame.png?timeline_frame=${Math.round(params.frame)}&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=960&max_height=540${w}${h}${rev}`;
 }
 
 export async function fetchBootstrap(): Promise<BootstrapResp> {

@@ -1472,6 +1472,9 @@ pub struct CompositorContext {
     pub subtitle_tile: Option<RgbaImage>,
     pub subtitle_cache: Arc<SubtitleRasterCache>,
     pub decoders: Arc<ProxyDecoderPool>,
+    /// Active PT01 title plate layer (shared with the host sidecar). None keeps
+    /// legacy preview frames byte-identical.
+    pub title_plate_layer: Arc<Mutex<Option<montacut_media::title_plate::TitlePlatePlate>>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1485,6 +1488,9 @@ pub struct PreviewRenderFlags<'a> {
     /// 미리보기 전/후 비교 분할의 "적용 전" 렌더용. 켜지면 클립 효과 스택을
     /// 건너뛴다(원본 프레임). 미리보기 비교 전용이며 MP4 출력과 무관하다.
     pub effects_bypass: bool,
+    /// PT01 타이틀 레이어 합성 포함 여부. UI가 저장된 활성 레이어 대신 실시간
+    /// 편집 오버레이를 직접 합성할 때 false로 요청한다. 기본 true.
+    pub include_title_plate: bool,
 }
 
 impl Default for PreviewRenderFlags<'_> {
@@ -1497,6 +1503,7 @@ impl Default for PreviewRenderFlags<'_> {
             show_subtitles: true,
             active_branch_badge: None,
             effects_bypass: false,
+            include_title_plate: true,
         }
     }
 }
@@ -1507,6 +1514,7 @@ impl CompositorContext {
             subtitle_tile: None,
             subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders: Arc::new(ProxyDecoderPool::empty(enable_scrub_cache)),
+            title_plate_layer: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -1515,6 +1523,7 @@ impl CompositorContext {
             subtitle_tile: None,
             subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders,
+            title_plate_layer: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -1538,6 +1547,7 @@ impl CompositorContext {
             subtitle_tile,
             subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders,
+            title_plate_layer: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -1666,6 +1676,45 @@ impl CompositorContext {
         (total_ms, all_hit)
     }
 
+    /// PT01 title plate overlay: calls the same `render_title_plate_frame_rgba()`
+    /// used by the FFmpeg output path and alpha-blends the shared RGBA overlay.
+    fn apply_title_plate(
+        &self,
+        timeline_frame: i64,
+        fps: Fps,
+        canvas: crate::CanvasSpec,
+        img: &mut RgbaImage,
+    ) -> Result<(), String> {
+        let plate = self
+            .title_plate_layer
+            .lock()
+            .ok()
+            .and_then(|g| g.clone());
+        let Some(plate) = plate else {
+            return Ok(());
+        };
+        if !plate.enabled {
+            return Ok(());
+        }
+        let frame = montacut_media::title_plate::render_title_plate_frame_rgba(
+            &plate,
+            timeline_frame,
+            canvas.width,
+            canvas.height,
+            fps,
+        )?;
+        if !frame.active || frame.alpha == 0 {
+            return Ok(());
+        }
+        let tile = RgbaImage {
+            width: frame.width,
+            height: frame.height,
+            data: frame.rgba,
+        };
+        img.blit_rgba_over(&tile, 0, 0);
+        Ok(())
+    }
+
     /// Resolves the topmost active visual clip at `timeline_frame`, decodes it,
     /// and composites it full-screen. Lower overlapping tracks are skipped (no PIP)
     /// unless an active overlap-mode video crossfade blends the pair.
@@ -1748,6 +1797,9 @@ impl CompositorContext {
                 let mut img = blend_rgba_frames(&out_img, &in_img, progress);
                 let (ov_ms, ov_hit) = self.apply_alpha_overlays(project, timeline_frame, fps, &mut img);
                 draw_canvas_overlays(&mut img, &base_opts);
+                if flags.include_title_plate {
+                    self.apply_title_plate(timeline_frame, fps, canvas, &mut img)?;
+                }
                 return Ok((img, out_ms + in_ms + ov_ms, out_hit && in_hit && ov_hit));
             }
         }
@@ -1786,6 +1838,9 @@ impl CompositorContext {
             composite_canvas_frame(&empty_rgb, 1, 1, None, &opts)
         };
         let (ov_ms, ov_hit) = self.apply_alpha_overlays(project, timeline_frame, fps, &mut img);
+        if flags.include_title_plate {
+            self.apply_title_plate(timeline_frame, fps, canvas, &mut img)?;
+        }
 
         Ok((img, decode_ms + ov_ms, cache_hit && ov_hit))
     }
@@ -2539,6 +2594,7 @@ mod tests {
             show_subtitles: false,
             active_branch_badge: None,
             effects_bypass: false,
+            include_title_plate: true,
         };
         let (f0, _, _) = compositor
             .render_timeline_frame(&project, 0, seq_flags)
@@ -2642,6 +2698,7 @@ mod tests {
             show_subtitles: false,
             active_branch_badge: None,
             effects_bypass: false,
+            include_title_plate: true,
         };
         let (f0, _, _) = compositor
             .render_timeline_frame(&project, 0, seq_flags)
@@ -2816,6 +2873,7 @@ mod tests {
             show_subtitles: false,
             active_branch_badge: None,
             effects_bypass: false,
+            include_title_plate: true,
         };
         let (frame, _, _) = compositor
             .render_timeline_frame(&project, 10, flags)
@@ -2990,6 +3048,7 @@ mod tests {
             show_subtitles: false,
             active_branch_badge: None,
             effects_bypass: false,
+            include_title_plate: true,
         };
         let mean_rgb = |img: &RgbaImage| -> (u32, u32, u32) {
             let n = (img.data.len() / 4).max(1) as u32;

@@ -9,6 +9,9 @@
   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
   import EditorIcon from './EditorIcon.svelte';
+  import TitlePlateLibrary from './TitlePlateLibrary.svelte';
+  import type { Language } from '../../lib/i18n';
+  import { titlePlateStore } from '../../lib/editor/titlePlateStore.svelte';
   import { deriveProxyAssetDisplay } from '../../modules/proxy-status-icon-ui.mjs';
   import {
     TEXT_CLIP_PRESETS,
@@ -31,6 +34,9 @@
 
   interface Props {
     project: JsonProject;
+    language?: Language;
+    activeTab?: 'media' | 'text';
+    onTitlePlateActivate?: () => void;
     playheadFrame: number;
     selectedTrackId: string | null;
     selectedClipIds: string[];
@@ -56,6 +62,9 @@
 
   let {
     project,
+    language = 'ko',
+    activeTab = $bindable<'media' | 'text'>('media'),
+    onTitlePlateActivate,
     playheadFrame,
     selectedTrackId,
     selectedClipIds,
@@ -107,7 +116,6 @@
   let assetContextMenu = $state<{ x: number; y: number; clipIds: string[] } | null>(null);
   let mediaDragDepth = $state(0);
   let mediaDragOver = $state(false);
-  let activeTab = $state<'media' | 'text'>('media');
   let textAddBusy = $state(false);
 
   function dragCarriesFiles(ev: DragEvent): boolean {
@@ -945,6 +953,8 @@
   {/if}
   {:else}
     <div class="text-clip-panel" role="tabpanel" data-testid="media-bin-text-panel">
+      <TitlePlateLibrary {language} onActivate={onTitlePlateActivate} />
+      <div class="text-panel-divider" aria-hidden="true"></div>
       <div class="text-panel-hint">
         프리셋을 누르면 현재 재생헤드({playheadFrame}f)에 텍스트 클립이 추가됩니다. 추가 후 인스펙터에서 내용·폰트·크기·색상·위치를 수정하세요.
       </div>
@@ -1442,6 +1452,11 @@
     background: #1d2a40;
     border-color: var(--mc-tungsten-amber, #f2a33c);
     color: #f8fafc;
+  }
+  .text-panel-divider {
+    height: 1px;
+    background: #263042;
+    margin: 4px 0;
   }
   .text-clip-panel {
     flex: 1 1 auto;

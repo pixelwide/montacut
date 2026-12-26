@@ -72,7 +72,15 @@
     | 'visualizer'
     | 'branch'
     | 'retry'
-    | 'promote';
+    | 'promote'
+    | 'plus'
+    | 'template'
+    | 'align-top'
+    | 'align-middle'
+    | 'align-bottom'
+    | 'align-left'
+    | 'align-right'
+    | 'palette';
 
   interface Props {
     name: EditorIconName;
@@ -334,6 +342,31 @@
   {:else if name === 'promote'}
     <path d="M12 19V5" />
     <path d="M7 10l5-5 5 5" />
+  {:else if name === 'plus'}
+    <path d="M12 5v14M5 12h14" />
+  {:else if name === 'template'}
+    <rect x="4" y="4" width="16" height="16" rx="2" />
+    <path d="M8 9h8M8 13h8M8 17h5" />
+  {:else if name === 'align-top'}
+    <path d="M4 5h16" />
+    <rect x="7" y="8" width="10" height="4" rx="1" fill="currentColor" stroke="none" />
+  {:else if name === 'align-middle'}
+    <path d="M4 12h16" />
+    <rect x="7" y="8" width="10" height="8" rx="1" fill="currentColor" stroke="none" />
+  {:else if name === 'align-bottom'}
+    <path d="M4 19h16" />
+    <rect x="7" y="12" width="10" height="4" rx="1" fill="currentColor" stroke="none" />
+  {:else if name === 'align-left'}
+    <path d="M5 4v16" />
+    <rect x="8" y="7" width="4" height="10" rx="1" fill="currentColor" stroke="none" />
+  {:else if name === 'align-right'}
+    <path d="M19 4v16" />
+    <rect x="12" y="7" width="4" height="10" rx="1" fill="currentColor" stroke="none" />
+  {:else if name === 'palette'}
+    <path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 0-4H12a2 2 0 0 1 0-4h4a5 5 0 0 0 0-10z" />
+    <circle cx="7.5" cy="10" r="1" fill="currentColor" stroke="none" />
+    <circle cx="10" cy="6.5" r="1" fill="currentColor" stroke="none" />
+    <circle cx="14.5" cy="7" r="1" fill="currentColor" stroke="none" />
   {/if}
 </svg>
 

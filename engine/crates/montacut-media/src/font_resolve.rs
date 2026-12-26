@@ -142,16 +142,18 @@ fn push_app_font_roots(base: &Path, roots: &mut Vec<PathBuf>) {
 
 fn bundled_wedding_font_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
+    // Prefer the bundled application roots so an external env override cannot
+    // silently replace the bundled Noto Serif KR / Cormorant Garamond files.
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1) {
+            push_app_font_roots(ancestor, &mut roots);
+        }
+    }
     for env_name in [ENV_WEDDING_FONT_DIR, ENV_FONT_DIR] {
         if let Some(dir) = std::env::var_os(env_name) {
             let path = PathBuf::from(dir);
             let abs = path.canonicalize().unwrap_or(path);
             push_unique_root(&mut roots, abs);
-        }
-    }
-    if let Ok(exe) = std::env::current_exe() {
-        for ancestor in exe.ancestors().skip(1) {
-            push_app_font_roots(ancestor, &mut roots);
         }
     }
     roots

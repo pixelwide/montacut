@@ -1758,6 +1758,7 @@ pub fn compare_preview_vs_output_cuts(
         show_subtitles: project.timeline.sequence.kind == SequenceKind::Shorts,
         active_branch_badge: None,
         effects_bypass: false,
+        include_title_plate: true,
     };
 
     let seq_fps = project.timeline.sequence.fps;
@@ -1942,6 +1943,11 @@ pub fn execute_local_render(
 ) -> (u16, LocalRenderResponse) {
     let t0 = Instant::now();
     let trimmed_project;
+    let range_start_offset = if req.range_start_frame.is_some() && req.range_end_frame.is_some() {
+        req.range_start_frame.unwrap_or(0).max(0)
+    } else {
+        0
+    };
     let project = match (req.range_start_frame, req.range_end_frame) {
         (Some(s), Some(e)) => match crate::range_host::trim_project_to_range(project, s, e) {
             Ok(p) => {
@@ -2215,11 +2221,71 @@ pub fn execute_local_render(
         width: project.timeline.sequence.width,
         height: project.timeline.sequence.height,
         fps: project.timeline.sequence.fps.num,
+        fps_num: Some(project.timeline.sequence.fps.num),
+        fps_den: Some(project.timeline.sequence.fps.den),
         bitrate_mbps: 8.0,
     };
     let effective_settings = req.export_settings.as_ref().unwrap_or(&default_settings);
-    let has_effects =
-        req.export_settings.is_some() || !merged_recipes.is_empty() || project.timeline.overlap_mode;
+    let active_title_plate = compositor
+        .title_plate_layer
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .filter(|p| p.enabled);
+    if let Some(plate) = active_title_plate.as_ref() {
+        let report = montacut_media::title_plate::validate_title_plate(
+            plate,
+            effective_settings.width,
+            effective_settings.height,
+            None,
+        );
+        if !report.valid {
+            let err_text = report
+                .errors
+                .iter()
+                .map(|e| e.message.as_str())
+                .collect::<Vec<_>>()
+                .join(" · ");
+            return (
+                400,
+                LocalRenderResponse {
+                    ok: false,
+                    blocked: false,
+                    compare_mode: mode.as_str().into(),
+                    preset: preset.as_str().into(),
+                    out_dir: out_dir.to_string_lossy().into_owned(),
+                    run_a_mp4: String::new(),
+                    run_a_wav: String::new(),
+                    run_b_mp4: None,
+                    run_b_wav: None,
+                    recipe_path: recipe_path.to_string_lossy().into_owned(),
+                    recipe_hash: recipe.recipe_hash.clone(),
+                    mp4_sha256: String::new(),
+                    wav_sha256: String::new(),
+                    mp4_bytes_equal: None,
+                    wav_bytes_equal: None,
+                    decoded_video_framemd5_equal: None,
+                    decoded_audio_pcm_equal: None,
+                    master_pcm_max_abs_diff: None,
+                    nb_frames: None,
+                    wav_sample_count: None,
+                    replay_matches_run_a: None,
+                    preview_vs_output: None,
+                    verify_report: None,
+                    diagnostics: gate_diags,
+                    elapsed_ms: t0.elapsed().as_millis() as u64,
+                    error: Some(format!(
+                        "title plate validation failed for output canvas {}x{}: {err_text}",
+                        effective_settings.width, effective_settings.height
+                    )),
+                },
+            );
+        }
+    }
+    let has_effects = req.export_settings.is_some()
+        || !merged_recipes.is_empty()
+        || project.timeline.overlap_mode
+        || active_title_plate.is_some();
     let effect_plan = match has_effects {
         true => {
             match build_effect_render_plan(
@@ -2230,6 +2296,15 @@ pub fn execute_local_render(
                 Ok(mut plan) => {
                     if project.timeline.overlap_mode {
                         plan.overlap_video_graph = true;
+                    }
+                    if let Some(mut plate) = active_title_plate.clone() {
+                        // Range export trims the timeline to [start,end): subtracting
+                        // range_start from start_frame preserves progress because the
+                        // evaluator computes local = frame - start_frame (export frame 0
+                        // evaluates the original range_start frame's fade/offset state).
+                        plate.animation.start_frame =
+                            plate.animation.start_frame.saturating_sub(range_start_offset);
+                        plan = plan.with_title_plates(vec![plate]);
                     }
                     Some(plan)
                 }
@@ -2347,7 +2422,7 @@ pub fn execute_local_render(
                 if let Some(plan) = &effect_plan {
                     verify_project.timeline.sequence.width = plan.width;
                     verify_project.timeline.sequence.height = plan.height;
-                    verify_project.timeline.sequence.fps = Fps { num: plan.fps, den: 1 };
+                    verify_project.timeline.sequence.fps = Fps { num: plan.fps_num.max(1), den: plan.fps_den.max(1) };
                 }
                 match verify_render_pair(
                     &run_a_mp4,
@@ -2433,7 +2508,7 @@ pub fn execute_local_render(
     let preview_vs_output = if req.compare_preview.unwrap_or(true) && err_msg.is_none() {
         let output_fps = effect_plan
             .as_ref()
-            .map(|p| Fps { num: p.fps, den: 1 })
+            .map(|p| Fps { num: p.fps_num.max(1), den: p.fps_den.max(1) })
             .unwrap_or(project.timeline.sequence.fps);
         match compare_preview_vs_output_cuts(project, compositor, &run_a_mp4, output_fps) {
             Ok(pvo) => {

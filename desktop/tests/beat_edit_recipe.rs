@@ -98,6 +98,7 @@ fn beat_edit_recipe_analyzes_places_markers_and_applies_energy_cuts() {
         review_sidecar: Default::default(),
         workflow_sidecar: montacut_desktop_lib::workflow_host::WorkflowState::default(),
         wedding_sidecar: montacut_desktop_lib::wedding_host::WeddingState::default(),
+        title_plate: montacut_desktop_lib::title_plate_host::TitlePlateState::default(),
         preview_cache: Default::default(),
     };
     let before_clips = host.session.project().timeline.clips.len();
@@ -217,6 +218,7 @@ fn beat_edit_recipe_rejection_leaves_project_untouched() {
         review_sidecar: Default::default(),
         workflow_sidecar: montacut_desktop_lib::workflow_host::WorkflowState::default(),
         wedding_sidecar: montacut_desktop_lib::wedding_host::WeddingState::default(),
+        title_plate: montacut_desktop_lib::title_plate_host::TitlePlateState::default(),
         preview_cache: Default::default(),
     };
     let before_hash = host.session.state_hash().unwrap();

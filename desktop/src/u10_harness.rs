@@ -534,6 +534,7 @@ pub fn run_u10_review_e2e(
             review_sidecar: ReviewSidecarFile::default(),
             workflow_sidecar: crate::workflow_host::WorkflowState::default(),
             wedding_sidecar: crate::wedding_host::WeddingState::default(),
+            title_plate: crate::title_plate_host::TitlePlateState::default(),
             preview_cache: PreviewProjectCache::default(),
         };
         let initial_hashes = host.session.four_state_hashes().map_err(|e| e.to_string())?;
@@ -662,6 +663,7 @@ pub fn run_u10_review_e2e(
         review_sidecar: ReviewSidecarFile::default(),
         workflow_sidecar: crate::workflow_host::WorkflowState::default(),
         wedding_sidecar: crate::wedding_host::WeddingState::default(),
+        title_plate: crate::title_plate_host::TitlePlateState::default(),
         preview_cache: PreviewProjectCache::default(),
     };
     let v0_hashes = main_host.session.four_state_hashes().map_err(|e| e.to_string())?;
@@ -1730,6 +1732,7 @@ pub fn run_u10_a08_htp_chorus_2nd_edit(
         review_sidecar: ReviewSidecarFile::default(),
         workflow_sidecar: crate::workflow_host::WorkflowState::default(),
         wedding_sidecar: crate::wedding_host::WeddingState::default(),
+        title_plate: crate::title_plate_host::TitlePlateState::default(),
         preview_cache: PreviewProjectCache::default(),
     };
     let initial_hashes = host.session.four_state_hashes().map_err(|e| e.to_string())?;

@@ -77,9 +77,17 @@ struct CompiledSubtitleOverlay {
     png_bytes: Vec<u8>,
 }
 
+struct CompiledTitlePlateOverlay {
+    plate: crate::title_plate::TitlePlatePlate,
+    start_frame: i64,
+    end_frame_exclusive: i64,
+    input_index: usize,
+}
+
 struct CompiledScripts {
     input_paths: Vec<PathBuf>,
     subtitle_overlays: Vec<CompiledSubtitleOverlay>,
+    title_plate_overlays: Vec<CompiledTitlePlateOverlay>,
     audio_filter_script: String,
     video_filter_script: String,
 }
@@ -588,6 +596,33 @@ fn compile_scripts(
         alpha_base_label = alpha_final_label;
     }
 
+    // PT01 title plate overlays: one raw RGBA video input per active plate.
+    // The RGBA frames are produced by the exact shared preview/output function.
+    let title_plates: Vec<crate::title_plate::TitlePlatePlate> = effect_plan
+        .map(|ep| ep.title_plates.clone())
+        .unwrap_or_default();
+    let png_overlay_count = plan.subtitle_segments.len() + effect_overlays.len();
+    let mut title_plate_overlays: Vec<CompiledTitlePlateOverlay> = Vec::new();
+    for plate in title_plates.iter() {
+        if !plate.enabled || plate.animation.duration_frames <= 0 {
+            continue;
+        }
+        let start = plate.animation.start_frame.max(0);
+        let end = plate
+            .animation_end_frame_exclusive()
+            .min(plan.total_frames);
+        if end <= start {
+            continue;
+        }
+        let input_index = input_paths.len() + 1 + png_overlay_count + title_plate_overlays.len();
+        title_plate_overlays.push(CompiledTitlePlateOverlay {
+            plate: plate.clone(),
+            start_frame: start,
+            end_frame_exclusive: end,
+            input_index,
+        });
+    }
+
     // PNG overlays: subtitles first, then effect text/sticker overlays.
     // Input indices follow the media inputs + the WAV input (+1).
     let mut subtitle_overlays =
@@ -652,6 +687,37 @@ fn compile_scripts(
         ));
     }
 
+    // Title plate RGBA overlays: same RGBA bytes as preview, half-open frame interval.
+    if !title_plate_overlays.is_empty() {
+        if let Some(last) = vlines.iter_mut().rev().find(|l| l.ends_with("[vout]")) {
+            let trimmed = last.trim_end_matches("[vout]").to_string();
+            *last = format!("{trimmed}[vtpbase]");
+        }
+        let mut cur = "[vtpbase]".to_string();
+        for (i, ov) in title_plate_overlays.iter().enumerate() {
+            let end_inclusive = (ov.end_frame_exclusive - 1).max(ov.start_frame);
+            let ov_label = format!("[tpraw_{i}]");
+            let next_label = if i + 1 == title_plate_overlays.len() {
+                "[vtpovl]".to_string()
+            } else {
+                format!("[vtp_{i}]")
+            };
+            vlines.push(format!(
+                "[{}:v]setpts=PTS-STARTPTS+{}*{}/{}/TB,format=rgba{ov_label}",
+                ov.input_index, ov.start_frame, plan.fps.den, plan.fps.num,
+            ));
+            vlines.push(format!(
+                "{cur}{ov_label}overlay=0:0:enable='between(n,{},{})':eof_action=pass:format=auto{next_label}",
+                ov.start_frame, end_inclusive
+            ));
+            cur = next_label;
+        }
+        vlines.push(format!(
+            "{cur}format=yuv420p,setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,trim=start_frame=0:end_frame={},setpts=PTS-STARTPTS[vout]",
+            plan.total_frames
+        ));
+    }
+
     // Export-settings output stage (resolution/aspect/fps) after concat.
     if let Some(ep) = effect_plan {
         // Rename the current [vout] producer to [vfx], then scale/fps to [vout].
@@ -665,6 +731,7 @@ fn compile_scripts(
     Ok(CompiledScripts {
         input_paths,
         subtitle_overlays,
+        title_plate_overlays,
         audio_filter_script,
         video_filter_script: vlines.join(";\n"),
     })
@@ -840,11 +907,19 @@ fn execute_render(
     for (i, _) in scripts.subtitle_overlays.iter().enumerate() {
         sub_tmp_paths.push(unique_tmp_path(out_mp4, &format!(".sub{i}.png"))?);
     }
+    let mut title_tmp_paths: Vec<PathBuf> =
+        Vec::with_capacity(scripts.title_plate_overlays.len());
+    for (i, _) in scripts.title_plate_overlays.iter().enumerate() {
+        title_tmp_paths.push(unique_tmp_path(out_mp4, &format!(".tp{i}.rgba"))?);
+    }
 
     let cleanup = || {
         let _ = fs::remove_file(&tmp_wav);
         let _ = fs::remove_file(&tmp_mp4);
         for p in &sub_tmp_paths {
+            let _ = fs::remove_file(p);
+        }
+        for p in &title_tmp_paths {
             let _ = fs::remove_file(p);
         }
     };
@@ -901,7 +976,56 @@ fn execute_render(
         return Err(MediaError::Io("render cancelled".into()));
     }
 
-    // Step B: render MP4 combining video filter graph `[vout]` with finalized lossless WAV audio input.
+    // Step B: materialize the exact shared RGBA overlay frames for title plates.
+    // Preview and output both call `render_title_plate_frame_rgba()`.
+    let mut title_plate_render_report: Vec<serde_json::Value> = Vec::new();
+    if !scripts.title_plate_overlays.is_empty() {
+        for (i, ov) in scripts.title_plate_overlays.iter().enumerate() {
+            let file = match fs::File::create(&title_tmp_paths[i]) {
+                Ok(f) => f,
+                Err(e) => {
+                    cleanup();
+                    return Err(MediaError::Io(format!("create title plate raw rgba: {e}")));
+                }
+            };
+            let mut writer = std::io::BufWriter::new(file);
+            let mut hashes = Vec::new();
+            for frame_idx in ov.start_frame..ov.end_frame_exclusive {
+                let frame = crate::title_plate::render_title_plate_frame_rgba(
+                    &ov.plate,
+                    frame_idx,
+                    plan.width,
+                    plan.height,
+                    plan.fps,
+                )
+                .map_err(MediaError::ProbeParse)?;
+                use std::io::Write as _;
+                if let Err(e) = writer.write_all(&frame.rgba) {
+                    cleanup();
+                    return Err(MediaError::Io(format!("write title plate raw rgba: {e}")));
+                }
+                hashes.push(serde_json::to_value(
+                    crate::title_plate::frame_hash_only(&frame),
+                )
+                .unwrap_or(serde_json::Value::Null));
+            }
+            use std::io::Write as _;
+            if let Err(e) = writer.flush() {
+                cleanup();
+                return Err(MediaError::Io(format!("flush title plate raw rgba: {e}")));
+            }
+            title_plate_render_report.push(serde_json::json!({
+                "id": ov.plate.id,
+                "templateId": ov.plate.template_id,
+                "startFrame": ov.start_frame,
+                "endFrameExclusive": ov.end_frame_exclusive,
+                "inputIndex": ov.input_index,
+                "frames": hashes,
+            }));
+        }
+    }
+
+    // Step B2: render MP4 combining video filter graph `[vout]` with finalized lossless WAV audio input.
     let wav_input_idx = scripts.input_paths.len();
     let mut mp4_args: Vec<String> = vec![
         "-y".into(),
@@ -928,6 +1052,20 @@ fn execute_render(
         }
         mp4_args.push("-i".into());
         mp4_args.push(sub_path.to_string_lossy().into_owned());
+    }
+    for (idx, _ov) in scripts.title_plate_overlays.iter().enumerate() {
+        mp4_args.extend([
+            "-f".into(),
+            "rawvideo".into(),
+            "-pixel_format".into(),
+            "rgba".into(),
+            "-video_size".into(),
+            format!("{}x{}", plan.width, plan.height),
+            "-framerate".into(),
+            format!("{}/{}", plan.fps.num, plan.fps.den),
+            "-i".into(),
+            title_tmp_paths[idx].to_string_lossy().into_owned(),
+        ]);
     }
 
     mp4_args.extend([
@@ -1058,6 +1196,25 @@ fn execute_render(
     commit_temp_file(&tmp_mp4, out_mp4)?;
     for p in &sub_tmp_paths {
         let _ = fs::remove_file(p);
+    }
+    for p in &title_tmp_paths {
+        let _ = fs::remove_file(p);
+    }
+    if !title_plate_render_report.is_empty() {
+        let sidecar_path = out_mp4.with_extension("titleplate.json");
+        let output_fps = effect_plan
+            .map(|ep| (ep.fps_num.max(1), ep.fps_den.max(1)))
+            .unwrap_or((plan.fps.num, plan.fps.den));
+        let report = serde_json::json!({
+            "schema": crate::title_plate::TITLE_PLATE_RENDER_SCHEMA,
+            "canvas": {"width": plan.width, "height": plan.height},
+            "fps": {"num": plan.fps.num, "den": plan.fps.den},
+            "outputFps": {"num": output_fps.0, "den": output_fps.1},
+            "overlays": title_plate_render_report,
+        });
+        let bytes = serde_json::to_vec_pretty(&report)
+            .map_err(|e| MediaError::Io(format!("serialize titleplate sidecar: {e}")))?;
+        atomic_write_bytes(&sidecar_path, &bytes)?;
     }
 
     let wav_sha256 = hash_file_streaming(out_wav)?;

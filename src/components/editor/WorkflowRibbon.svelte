@@ -7,6 +7,7 @@
     busy: boolean;
     boardOpen: boolean;
     weddingOpen: boolean;
+    titlePlateOpen?: boolean;
     devTools?: boolean;
     safeZone15On?: boolean;
     onToggleSafeZone15?: () => void;
@@ -14,9 +15,10 @@
     onToggleBoard: () => void;
     onSeed?: () => void;
     onToggleWedding: () => void;
+    onToggleTitlePlate?: () => void;
   }
 
-  let { language = 'ko', workflow, counts, busy, boardOpen, weddingOpen, devTools = false, safeZone15On = false, onToggleSafeZone15, onStage, onToggleBoard, onSeed, onToggleWedding }: Props = $props();
+  let { language = 'ko', workflow, counts, busy, boardOpen, weddingOpen, titlePlateOpen = false, devTools = false, safeZone15On = false, onToggleSafeZone15, onStage, onToggleBoard, onSeed, onToggleWedding, onToggleTitlePlate }: Props = $props();
   const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
 
   const stages = $derived([
@@ -93,6 +95,16 @@
       data-testid="workflow-safezone15-toggle"
       onclick={() => onToggleSafeZone15?.()}
     >{tr('세이프존 15%', 'Safe zone 15%', 'セーフゾーン 15%')}</button>
+    <button
+      type="button"
+      class="wf-btn"
+      class:primary={titlePlateOpen}
+      data-testid="titleplate-panel-toggle"
+      title={tr('웨딩 타이틀 · 클래식 템플릿 편집', 'Wedding Title · Classic template editor', 'ウェディングタイトル · クラシック テンプレート編集')}
+      onclick={onToggleTitlePlate}
+    >
+      {tr('타이틀 템플릿', 'Title template', 'タイトルテンプレート')}
+    </button>
     <button
       type="button"
       class="wf-btn"

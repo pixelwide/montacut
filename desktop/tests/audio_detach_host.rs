@@ -34,6 +34,7 @@ fn fixture_host() -> ProjectHost {
         review_sidecar: Default::default(),
         workflow_sidecar: montacut_desktop_lib::workflow_host::WorkflowState::default(),
         wedding_sidecar: montacut_desktop_lib::wedding_host::WeddingState::default(),
+        title_plate: montacut_desktop_lib::title_plate_host::TitlePlateState::default(),
         preview_cache: Default::default(),
     }
 }

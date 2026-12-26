@@ -16,6 +16,9 @@
   import EffectsPanel from './EffectsPanel.svelte';
   import AudioEffectsPanel from './AudioEffectsPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
+  import TitlePlateInspector from './TitlePlateInspector.svelte';
+  import type { Language } from '../../lib/i18n';
+  import { titlePlateStore } from '../../lib/editor/titlePlateStore.svelte';
   import type {
     AssetPreviewInfo,
     BeatAnalysisResp,
@@ -39,6 +42,7 @@
 
   interface Props {
     project: JsonProject;
+    language?: Language;
     selectedClipIds: string[];
     selectedSubtitleId: string | null;
     selectedBeatId: string | null;
@@ -73,6 +77,7 @@
 
   let {
     project,
+    language = 'ko',
     selectedClipIds,
     selectedSubtitleId,
     selectedBeatId,
@@ -198,6 +203,12 @@
   $effect(() => {
     if (selectedBeatId && selectedBeatId !== prevBeatId) activeTab = 'marker';
     prevBeatId = selectedBeatId;
+  });
+  let prevTitlePlateEditing = false;
+  $effect(() => {
+    const editing = titlePlateStore.editing;
+    if (editing && !prevTitlePlateEditing) activeTab = 'clip';
+    prevTitlePlateEditing = editing;
   });
 
   const primaryClipGainDb = $derived(
@@ -672,7 +683,7 @@
         data-gate-source={gateOverride ? 'wedding-w4' : 'pre-render'}
         title={gateOverride && !gateOverride.ok ? (gateOverride.reasons ?? []).join(' · ') : undefined}
       >
-        {effectiveGateOk ? '출력 준비 PASS' : (gateOverride && !gateOverride.ok ? `출력 차단 · ${gateOverride.reasons?.length ?? 0}건` : '출력 차단')}
+        {effectiveGateOk ? '출력 준비됨' : (gateOverride && !gateOverride.ok ? `출력 차단 · ${gateOverride.reasons?.length ?? 0}건` : '출력 차단')}
       </span>
     {/if}
   </header>
@@ -721,6 +732,9 @@
         aria-labelledby="inspector-tab-clip"
         data-testid="inspector-panel-clip"
       >
+        {#if titlePlateStore.editing}
+          <TitlePlateInspector {language} />
+        {/if}
         <section class="card">
           <h4>선택 클립</h4>
           {#if primaryClip}

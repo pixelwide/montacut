@@ -260,6 +260,8 @@ fn verify_render_pair_passes_for_24fps_project_exported_to_30fps() {
         width: 320,
         height: 180,
         fps: 30,
+        fps_num: None,
+        fps_den: None,
         bitrate_mbps: 2.0,
     };
     let effect_plan = build_effect_render_plan(48_000, &settings, &[]).expect("effect plan");

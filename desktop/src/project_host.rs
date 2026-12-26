@@ -1,5 +1,6 @@
 use crate::workflow_host::WorkflowState;
 use crate::wedding_host::WeddingState;
+use crate::title_plate_host::TitlePlateState;
 use crate::review_host::{
     PreviewProjectCache, ResolvedPreviewProject, ReviewSidecarFile, resolve_preview_project,
     sorted_real_branches,
@@ -313,6 +314,7 @@ pub struct ProjectHost {
     pub review_sidecar: ReviewSidecarFile,
     pub workflow_sidecar: WorkflowState,
     pub wedding_sidecar: WeddingState,
+    pub title_plate: TitlePlateState,
     pub preview_cache: PreviewProjectCache,
 }
 
@@ -390,6 +392,7 @@ impl ProjectHost {
                         let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                         return Ok(Self {
                             wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir), session.project(), resolved_media_root.as_deref()),
+                            title_plate: TitlePlateState::load_for_project(Some(sdir), project_root.as_deref(), &session.project().project_id),
                             session,
                             store: Some(store),
                             store_dir: Some(sdir.clone()),
@@ -424,6 +427,7 @@ impl ProjectHost {
                                     ReviewSidecarFile::load_from_store_dir(Some(&recovered_dir));
                                 return Ok(Self {
                                     wedding_sidecar: WeddingState::load_from_store_dir(Some(&recovered_dir), session.project(), resolved_media_root.as_deref()),
+                                    title_plate: TitlePlateState::load_for_project(Some(&recovered_dir), project_root.as_deref(), &session.project().project_id),
                                     session,
                                     store: Some(store),
                                     store_dir: Some(recovered_dir.clone()),
@@ -451,6 +455,7 @@ impl ProjectHost {
                 let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                 return Ok(Self {
                     wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir), session.project(), resolved_media_root.as_deref()),
+                            title_plate: TitlePlateState::load_for_project(Some(sdir), project_root.as_deref(), &session.project().project_id),
                     session,
                     store: Some(store),
                     store_dir: Some(sdir.clone()),
@@ -489,6 +494,7 @@ impl ProjectHost {
                     let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&store_target));
                     return Ok(Self {
                         wedding_sidecar: WeddingState::load_from_store_dir(Some(&store_target), session.project(), resolved_media_root.as_deref()),
+                        title_plate: TitlePlateState::load_for_project(Some(&store_target), project_root.as_deref(), &session.project().project_id),
                         session,
                         store: Some(store),
                         store_dir: Some(store_target.clone()),
@@ -518,6 +524,7 @@ impl ProjectHost {
             let saved_view = session.view_state().clone();
             return Ok(Self {
                 wedding_sidecar: WeddingState::load_from_store_dir(Some(&init_target), session.project(), resolved_media_root.as_deref()),
+                title_plate: TitlePlateState::load_for_project(Some(&init_target), project_root.as_deref(), &session.project().project_id),
                 session,
                 store: Some(store),
                 store_dir: Some(init_target.clone()),
@@ -563,6 +570,10 @@ impl ProjectHost {
                 .and_then(|s| s.to_str())
                 .unwrap_or("project")
         );
+        let project_root = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(Path::to_path_buf);
         let store_target = Self::fresh_store_dir(cache_dir, &project_id);
         // init_from_project_file은 스키마 게이트·검증을 통과한 뒤에만 디렉터리를
         // 만든다. 실패하면 현재 session/store는 그대로다(이전 작업 보존).
@@ -581,13 +592,15 @@ impl ProjectHost {
         self.session = session;
         self.store = Some(store);
         self.store_dir = Some(store_target);
-        let project_root = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .map(Path::to_path_buf);
         if self.media_root.is_none() {
             self.media_root = project_root.clone();
         }
+        let title_pid = self.session.project().project_id.clone();
+        self.title_plate = TitlePlateState::load_for_project(
+            self.store_dir.as_deref(),
+            project_root.as_deref(),
+            &title_pid,
+        );
         self.project_root = project_root;
         self.open_report = Some(report);
         self.review_sidecar = ReviewSidecarFile::default();
@@ -614,6 +627,7 @@ impl ProjectHost {
         self.review_sidecar = ReviewSidecarFile::default();
         self.workflow_sidecar = WorkflowState::default();
         self.wedding_sidecar = WeddingState::default();
+        self.title_plate = TitlePlateState::default();
         self.preview_cache.invalidate();
         Ok(())
     }
@@ -662,6 +676,7 @@ impl ProjectHost {
         self.review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&sdir));
         self.workflow_sidecar = WorkflowState::load_from_store_dir(Some(&sdir));
         self.wedding_sidecar = WeddingState::load_from_store_dir(Some(&sdir), self.session.project(), self.media_root.as_deref());
+        self.title_plate = TitlePlateState::load_from_store_dir(Some(&sdir));
         self.preview_cache.invalidate();
         Ok(ReopenReportDto {
             ok: true,

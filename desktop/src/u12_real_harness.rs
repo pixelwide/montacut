@@ -879,6 +879,7 @@ pub fn run_u12_r01_htp_full_song(
         review_sidecar: ReviewSidecarFile::default(),
         workflow_sidecar: crate::workflow_host::WorkflowState::default(),
         wedding_sidecar: crate::wedding_host::WeddingState::default(),
+        title_plate: crate::title_plate_host::TitlePlateState::default(),
         preview_cache: PreviewProjectCache::default(),
     };
     let pre_ab_hashes = host.session.four_state_hashes().map_err(|e| e.to_string())?;

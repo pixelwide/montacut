@@ -164,6 +164,7 @@
 | 텍스트 커닝/행간 · 둥근 배경 패딩 | 텍스트 패널 | - | - | - | P2 |
 | 타이핑 애니메이션 | 텍스트 패널 | - | - | - | P2 |
 | 텍스트 편집 세션 | 텍스트 캔버스 | - | - | - | P2 |
+| 데이터 기반 타이틀 템플릿 (PT01, wedding.title.classic.v1) | 타이틀 템플릿(텍스트 탭·인스펙터·중앙 뷰어) | Y `/api/titleplate/state`, `/api/titleplate/action` | Y `montacut.titleplate` | Y `/api/titleplate/recipe`, `runTitlePlateRecipe` | P1 |
 | 스티커 계획 | 스티커 | - | - | - | P2 |
 | 마커·챕터 관리 | 타임라인 마커 | - | - | - | P1 |
 | 누락 폰트 대체 | 텍스트 패널 | - | - | Y `runFontSubstituteRecipe` | P1 |

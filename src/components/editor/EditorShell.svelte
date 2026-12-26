@@ -176,6 +176,7 @@
   import WorkflowRibbon from './WorkflowRibbon.svelte';
   import WorkflowBoard from './WorkflowBoard.svelte';
   import WeddingBoard from './WeddingBoard.svelte';
+  import { titlePlateStore } from '../../lib/editor/titlePlateStore.svelte';
   import TimelineDom from './TimelineDom.svelte';
   import ViewerPanel from './ViewerPanel.svelte';
   import EditorIcon from './EditorIcon.svelte';
@@ -243,6 +244,9 @@
   let weddingState = $state<any>(createWeddingState());
   let weddingBusy = $state(false);
   let weddingBoardOpen = $state(false);
+  let titlePlateOpen = $state(false);
+  let titlePlateRev = $state(0);
+  let mediaBinTab = $state<'media' | 'text'>('media');
   const workflowTimelineSlots = $derived(buildTimelineSlots(workflowState));
   const workflowCountsView = $derived(workflowCounts(workflowState));
 
@@ -389,6 +393,49 @@
       statusBanner = `그레이딩 적용 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
     }
   }
+
+  function toggleTitlePlatePanel() {
+    titlePlateOpen = !titlePlateOpen;
+    if (titlePlateOpen) {
+      mediaBinTab = 'text';
+      weddingBoardOpen = false;
+      workflowBoardOpen = false;
+      void titlePlateStore.refresh(false);
+    }
+  }
+
+  function handleTitlePlateChanged() {
+    titlePlateRev += 1;
+    if (boot) void presentAt(playheadFrame);
+  }
+
+  $effect(() => {
+    titlePlateStore.setEditing(titlePlateOpen);
+  });
+
+  $effect(() => {
+    if (mediaBinTab === 'media' && titlePlateOpen) titlePlateOpen = false;
+  });
+
+  $effect(() => {
+    if (!boot) return;
+    const seq = boot.project.timeline.sequence;
+    titlePlateStore.configure(
+      boot.project.project_id,
+      seq.width,
+      seq.height,
+      seq.fps.num,
+      seq.fps.den,
+    );
+  });
+
+  $effect(() => {
+    titlePlateStore.setPlayhead(playheadFrame);
+  });
+
+  $effect(() => {
+    titlePlateStore.onChanged = handleTitlePlateChanged;
+  });
 
   async function toggleWeddingBoard() {
     weddingBoardOpen = !weddingBoardOpen;
@@ -3118,7 +3165,7 @@
         <span class="project-name" data-testid="project-name" title={boot.project.project_id}>
           {summarizeProject(boot).name}
         </span>
-        <span class="pill" title={tr('프로젝트 개정', 'Project revision', 'プロジェクト改訂')}>rev {boot.project.current_rev}</span>
+        <span class="pill project-rev-pill" title={tr('프로젝트 개정', 'Project revision', 'プロジェクト改訂')}>rev {boot.project.current_rev}</span>
         <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? tr('미저장 변경 있음', 'Unsaved changes', '未保存の変更あり') : tr('저장 동기화됨', 'Saved and synced', '保存同期済み')}>
           {boot.dirty ? tr('미저장', 'Unsaved', '未保存') : tr('저장됨', 'Saved', '保存済み')}
         </span>
@@ -3464,12 +3511,14 @@
       busy={workflowBusy}
       boardOpen={workflowBoardOpen}
       weddingOpen={weddingBoardOpen}
+      titlePlateOpen={titlePlateOpen}
       safeZone15On={Boolean(safeAreaGuide.visible?.titleSafe)}
       onToggleSafeZone15={toggleSafeZone15}
       onStage={(stage) => void handleWorkflowStage(stage)}
       onToggleBoard={() => void toggleWorkflowBoard()}
       onSeed={() => void handleWorkflowSeed()}
       onToggleWedding={() => void toggleWeddingBoard()}
+      onToggleTitlePlate={() => toggleTitlePlatePanel()}
     />
     {#if weddingBoardOpen}
       <div class="board-slot">
@@ -3517,6 +3566,9 @@
       <div class="upper-row">
         <MediaBin
           project={boot.project}
+          {language}
+          bind:activeTab={mediaBinTab}
+          onTitlePlateActivate={() => (titlePlateOpen = true)}
           {playheadFrame}
           selectedTrackId={boot.view_state.selected_track_id}
           selectedClipIds={boot.view_state.selected_clip_ids}
@@ -3587,6 +3639,7 @@
           {hostOs}
           previewWarning={reviewState?.preview_warning ?? null}
           selQuery={activeSelQuery}
+          previewRevisionSuffix={`${titlePlateRev}:${titlePlateStore.mutationTick}`}
           onPreviewStatus={handlePreviewStatus}
           onTransport={handleTransport}
           onSetIn={() => executeAction('ACT-09')}
@@ -3626,6 +3679,7 @@
 
         <InspectorPanel
           project={boot.project}
+          {language}
           selectedClipIds={boot.view_state.selected_clip_ids}
           {sourceAssetId}
           {sourceRangeFrames}
@@ -4593,4 +4647,5 @@
   .proxy-settings-trigger.generating { color: var(--mc-tungsten-amber, #f2a33c); border-color: rgba(242, 163, 60, 0.45); }
   .proxy-settings-trigger.none { color: var(--mc-text-dim, #6f7a87); }
   .proxy-trigger-progress { font-size: 8px; font-weight: 700; line-height: 1; }
+  .project-rev-pill { display: none; }
 </style>

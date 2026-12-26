@@ -19,6 +19,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ExportSettingsInput {
     pub format: String, // "mp4" | "mov" | "gif"
     #[serde(default)]
@@ -26,7 +27,13 @@ pub struct ExportSettingsInput {
     pub width: u32,
     pub height: u32,
     pub fps: u32,
-    #[serde(alias = "bitrateMbps")]
+    /// Optional rational fps override (e.g. 30000/1001). `fps` remains the
+    /// integer fallback for legacy callers.
+    #[serde(default, alias = "fps_num")]
+    pub fps_num: Option<u32>,
+    #[serde(default, alias = "fps_den")]
+    pub fps_den: Option<u32>,
+    #[serde(alias = "bitrate_mbps")]
     pub bitrate_mbps: f64,
 }
 
@@ -258,12 +265,16 @@ pub struct OverlapTransitionPlan {
     pub duration_frames: i64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EffectRenderPlan {
     pub format: String,
     pub width: u32,
     pub height: u32,
     pub fps: u32,
+    #[serde(default)]
+    pub fps_num: u32,
+    #[serde(default)]
+    pub fps_den: u32,
     pub bitrate_kbps: u32,
     /// Final output filter stage (scale/fps), applied after concat.
     pub output_filter: String,
@@ -282,10 +293,31 @@ pub struct EffectRenderPlan {
     /// layout (cross dissolve) instead of the legacy topmost concat layout.
     #[serde(default)]
     pub overlap_video_graph: bool,
+    /// PT01 data-driven title plate layers. Empty keeps legacy output identical.
+    #[serde(default)]
+    pub title_plates: Vec<crate::title_plate::TitlePlatePlate>,
     pub plan_hash: String,
 }
 
 impl EffectRenderPlan {
+    /// Attaches PT01 title plates and folds their canonical JSON into `plan_hash`.
+    /// Empty input leaves the legacy plan hash byte-identical.
+    pub fn with_title_plates(
+        mut self,
+        plates: Vec<crate::title_plate::TitlePlatePlate>,
+    ) -> Self {
+        if !plates.is_empty() {
+            let mut canonical = self.plan_hash.clone();
+            canonical.push_str("|tp:");
+            if let Ok(json) = serde_json::to_string(&plates) {
+                canonical.push_str(&json);
+            }
+            self.plan_hash = fnv1a_hex(canonical.as_bytes());
+        }
+        self.title_plates = plates;
+        self
+    }
+
     pub fn filters_for_clip(&self, clip_id: &str) -> Option<&[String]> {
         self.clip_filters
             .iter()
@@ -1152,14 +1184,32 @@ pub fn build_effect_render_plan(
     }
     let width = settings.width.clamp(16, 16384) & !1;
     let height = settings.height.clamp(16, 16384) & !1;
-    let fps = settings.fps.clamp(1, 120);
+    let (fps_num_raw, fps_den_raw) = match (settings.fps_num, settings.fps_den) {
+        (Some(n), Some(d)) if n > 0 && d > 0 => (n, d),
+        _ => (settings.fps.max(1), 1),
+    };
+    let mut g = fps_num_raw.max(1);
+    let mut b = fps_den_raw.max(1);
+    while b != 0 {
+        let t = g % b;
+        g = b;
+        b = t;
+    }
+    let fps_num = (fps_num_raw / g.max(1)).clamp(1, 1_000_000);
+    let fps_den = (fps_den_raw / g.max(1)).clamp(1, 1_000_000);
+    let fps = if fps_den == 1 {
+        fps_num.clamp(1, 120)
+    } else {
+        ((fps_num as f64 / fps_den as f64).round() as u32).clamp(1, 120)
+    };
+    let fps_f64 = fps_num as f64 / fps_den as f64;
     let bitrate_mbps = clamp(settings.bitrate_mbps, 0.1, 200.0);
     let bitrate_kbps = (bitrate_mbps * 1000.0).round() as u32;
 
     let mut by_clip: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut audio_by_clip: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut text_overlays: Vec<ClipTextOverlay> = Vec::new();
-    let overlap_transitions = collect_recipe_overlap_transitions(recipes, fps as f64);
+    let overlap_transitions = collect_recipe_overlap_transitions(recipes, fps_f64);
     let overlap_video_graph = overlap_transitions.iter().any(|t| t.kind == "video");
     for r in recipes {
         by_clip.insert(r.clip_id.clone(), clip_effect_filters(r));
@@ -1218,12 +1268,22 @@ pub fn build_effect_render_plan(
         .map(|(clip_id, filters)| ClipAudioFilters { clip_id, filters })
         .collect();
 
+    let fps_filter = if fps_den == 1 {
+        format!("fps={fps}:round=near")
+    } else {
+        format!("fps={fps_num}/{fps_den}:round=near")
+    };
     let output_filter = format!(
-        "scale=w={width}:h={height}:flags=bicubic+accurate_rnd+bitexact,setsar=1,fps={fps}:round=near"
+        "scale=w={width}:h={height}:flags=bicubic+accurate_rnd+bitexact,setsar=1,{fps_filter}"
     );
+    let fps_arg = if fps_den == 1 {
+        fps.to_string()
+    } else {
+        format!("{fps_num}/{fps_den}")
+    };
     let mut encode_args = vec![
         "-r".to_string(),
-        fps.to_string(),
+        fps_arg,
         "-b:v".to_string(),
         format!("{bitrate_kbps}k"),
         "-maxrate".to_string(),
@@ -1237,7 +1297,7 @@ pub fn build_effect_render_plan(
         _ => encode_args.extend(["-movflags".into(), "+faststart".into(), "-f".into(), "mp4".into()]),
     }
 
-    let mut canonical = format!("{format}|{width}x{height}|{fps}|{bitrate_kbps}|{output_filter}");
+    let mut canonical = format!("{format}|{width}x{height}|{fps_num}/{fps_den}|{bitrate_kbps}|{output_filter}");
     for c in &clip_filters {
         canonical.push('|');
         canonical.push_str(&c.clip_id);
@@ -1264,6 +1324,8 @@ pub fn build_effect_render_plan(
             t.kind, t.outgoing_clip_id, t.incoming_clip_id, t.start_frame, t.end_frame, t.duration_frames
         ));
     }
+    // Title plates are appended after construction by the desktop host; the
+    // canonical hash of a plate-less plan stays byte-identical to the legacy plan.
     let plan_hash = fnv1a_hex(canonical.as_bytes());
 
     Ok(EffectRenderPlan {
@@ -1271,6 +1333,8 @@ pub fn build_effect_render_plan(
         width,
         height,
         fps,
+        fps_num,
+        fps_den,
         bitrate_kbps,
         output_filter,
         encode_args,
@@ -1279,6 +1343,7 @@ pub fn build_effect_render_plan(
         text_overlays,
         overlap_transitions,
         overlap_video_graph,
+        title_plates: Vec::new(),
         plan_hash,
     })
 }
@@ -1351,6 +1416,8 @@ pub fn build_project_effect_render_plan(project: &montacut_ir::model::Project) -
         width: seq.width,
         height: seq.height,
         fps: seq.fps.num,
+        fps_num: Some(seq.fps.num),
+        fps_den: Some(seq.fps.den),
         bitrate_mbps: 8.0,
     };
     let mut plan = build_effect_render_plan(seq.audio_sample_rate, &settings, &recipes).ok()?;
@@ -1371,6 +1438,8 @@ mod tests {
             width: 1080,
             height: 1920,
             fps: 30,
+            fps_num: None,
+            fps_den: None,
             bitrate_mbps: 16.0,
         }
     }
@@ -1392,6 +1461,46 @@ mod tests {
         .unwrap();
         r.clip_id = clip.into();
         r
+    }
+
+    #[test]
+    fn rational_export_fps_preserves_fraction_in_filter_and_encode_args() {
+        let mut s = settings();
+        s.fps = 30;
+        s.fps_num = Some(30000);
+        s.fps_den = Some(1001);
+        let plan = build_effect_render_plan(48_000, &s, &[]).unwrap();
+        assert_eq!(plan.fps_num, 30000);
+        assert_eq!(plan.fps_den, 1001);
+        assert!(plan.output_filter.contains("fps=30000/1001:round=near"), "{}", plan.output_filter);
+        assert!(plan.encode_args.windows(2).any(|w| w[0] == "-r" && w[1] == "30000/1001"));
+        let mut s2 = settings();
+        s2.fps = 30;
+        s2.fps_num = Some(60);
+        s2.fps_den = Some(2);
+        let reduced = build_effect_render_plan(48_000, &s2, &[]).unwrap();
+        assert_eq!((reduced.fps_num, reduced.fps_den), (30, 1));
+        assert_eq!(reduced.plan_hash, build_effect_render_plan(48_000, &settings(), &[]).unwrap().plan_hash);
+    }
+
+    #[test]
+    fn title_plates_change_plan_hash_deterministically() {
+        let base = build_effect_render_plan(48_000, &settings(), &[]).unwrap();
+        let plate = crate::title_plate::TitlePlatePlate {
+            id: "pt_plan".into(),
+            fields: crate::title_plate::TitlePlateFields {
+                groom_name: "김민준".into(),
+                bride_name: "이서연".into(),
+                date: "2027-05-22".into(),
+            },
+            ..Default::default()
+        };
+        let a = base.clone().with_title_plates(vec![plate.clone()]);
+        let b = base.clone().with_title_plates(vec![plate]);
+        let c = base.clone().with_title_plates(Vec::new());
+        assert_eq!(a.plan_hash, b.plan_hash);
+        assert_ne!(a.plan_hash, base.plan_hash);
+        assert_eq!(c.plan_hash, base.plan_hash);
     }
 
     #[test]
