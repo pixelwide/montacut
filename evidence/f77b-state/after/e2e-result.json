@@ -1,0 +1,568 @@
+{
+  "startedAt": "2026-12-26T05:55:35.720Z",
+  "binarySha": "54d99a8adc92adaa68810480cc3b630dafc8681c3100a6ea181ac3d0351417a7",
+  "distIndexSha": "6bc9f0b7147dcdc321223b1c972cde601061fcecd3879839e53805764515242d",
+  "steps": {
+    "pre": {
+      "label": "pre-output",
+      "project": {
+        "id": "proj_wedding_w5_synthetic",
+        "rev": 46,
+        "state_hash": "sha256:1f34af35ad031738c001799aa3d67f7e67bb6c1e04a4ab7b9f0a139a4a1b733d",
+        "clips": 28,
+        "assets": 60,
+        "subtitles": 8,
+        "subtitleTexts": [
+          "우리, 결혼합니다",
+          "오늘 이 순간을 기억해",
+          "두 사람의 첫 약속",
+          "함께 걷는 이 길",
+          "가족과 친구들께 감사",
+          "사랑으로 채운 하루",
+          "서로의 편이 되어",
+          "평생 곁에 있겠습니다"
+        ],
+        "alignStart": 48,
+        "alignTrack": "trk_a_align_probe",
+        "s01Effects": "[{\"id\":\"wedding-look-lut\",\"kind\":\"video\",\"type\":\"lut\",\"enabled\":true,\"bypass\":false,\"params\":{\"cubeSize\":33,\"file\":\"luts/montacut_m1_editorial_classic_33.cube\",\"magnetTicks\":[\"0.7\",1],\"mix\":1,\"mode\":\"bw\"}},{\"id\":\"wedding-skin-guard\",\"kind\":\"video\",\"type\":\"skinGuard\",\"enabled\":true,\"bypass\":false,\"params\":{\"level\":\"strong\",\"strength\":\"0.65\"}},{\"id\":\"wedding-film-grain\",\"kind\":\"video\",\"type\":\"grain\",\"enabled\":true,\"bypass\":false,\"params\":{\"baked\":false,\"preset\":\"subtle\",\"strength\":\"0.18\"}},{\"id\":\"wedding-film-vignette\",\"kind\":\"video\",\"type\":\"vignette\",\"enabled\":true,\"bypass\":false,\"params\":{\"angle\":\"0.336\",\"baked\":false,\"preset\":\"editorial\",\"strength\":\"0.28\"}}]"
+      },
+      "wedding": {
+        "projectId": "wedding-synthetic-w2",
+        "grading": {
+          "filmTexture": {
+            "baked": false,
+            "grain": "subtle",
+            "separateLayers": true,
+            "vignette": "editorial"
+          },
+          "fixedOrder": [
+            "lookLut",
+            "skinGuard",
+            "filmTexture"
+          ],
+          "lookLut": {
+            "applied": true,
+            "cubeSize": 33,
+            "file": "luts/montacut_m1_editorial_classic_33.cube",
+            "mix": 1,
+            "mode": "bw",
+            "ticks": [
+              0.7,
+              1
+            ]
+          },
+          "skinGuard": {
+            "enabled": true,
+            "level": "strong"
+          }
+        },
+        "subtitleCount": 8,
+        "beatMarkers": 109,
+        "loudness": {
+          "pass": true,
+          "integratedLufs": -13.9,
+          "truePeakDbtp": -3.1,
+          "masterSha256": "f98b368b88e72cb0a569df5e47820786455bdbde3de0afa26a948315fef9d008",
+          "normalizedWavSha256": "463b75dcc4bd9916409c367c9a24a4bb28da2b12f08aee5b842bed929b75f22a"
+        },
+        "report": {
+          "pass": true,
+          "sha256": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8",
+          "bytes": 322542427,
+          "outputPath": "wedding_w4_final.mp4"
+        },
+        "reportGeneration": 3
+      },
+      "workflow": {
+        "projectId": "wedding-synthetic-w2",
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": {
+          "done": true,
+          "by": "human",
+          "hasManifest": true
+        },
+        "approved": 26
+      },
+      "precheck": {
+        "ok": true,
+        "passed": 5,
+        "total": 5,
+        "reasons": [],
+        "checks": [
+          {
+            "id": "cuts",
+            "pass": true,
+            "detail": "통과/폴백 26/26"
+          },
+          {
+            "id": "blackLeader",
+            "pass": true,
+            "detail": "앞 3초(72f) · 뒤 3초(72f)"
+          },
+          {
+            "id": "safeZone",
+            "pass": true,
+            "detail": "15% · 1344×756"
+          },
+          {
+            "id": "subtitleCounter",
+            "pass": true,
+            "detail": "자막 8회 (권장 7~9)"
+          },
+          {
+            "id": "loudness",
+            "pass": true,
+            "detail": "I -13.9 LUFS · TP -3.1 dBTP"
+          }
+        ]
+      },
+      "reportEndpointPass": true,
+      "summaryW4": {
+        "outputBlocked": false,
+        "outputPassed": true
+      },
+      "contradiction": {
+        "deliver_done": true,
+        "finalize_done": true,
+        "precheck_ok": true,
+        "count": 0
+      }
+    },
+    "output1": {
+      "status": 200,
+      "wallMs": 271660,
+      "ok": true,
+      "reportSha": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8",
+      "precheckOk": true,
+      "fileExists": true,
+      "bytes": 322542427,
+      "sha256": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8"
+    },
+    "save": {
+      "status": 200,
+      "json": {
+        "ok": true,
+        "generation": 6,
+        "snapshot_path": "/Users/gudossi/cb-work/monta-astra76-f77b/after/run/main/store/generations/gen-000006/snapshot.json",
+        "dirty": false
+      }
+    },
+    "afterSave": {
+      "label": "after-output-save",
+      "project": {
+        "id": "proj_wedding_w5_synthetic",
+        "rev": 46,
+        "state_hash": "sha256:1f34af35ad031738c001799aa3d67f7e67bb6c1e04a4ab7b9f0a139a4a1b733d",
+        "clips": 28,
+        "assets": 60,
+        "subtitles": 8,
+        "subtitleTexts": [
+          "우리, 결혼합니다",
+          "오늘 이 순간을 기억해",
+          "두 사람의 첫 약속",
+          "함께 걷는 이 길",
+          "가족과 친구들께 감사",
+          "사랑으로 채운 하루",
+          "서로의 편이 되어",
+          "평생 곁에 있겠습니다"
+        ],
+        "alignStart": 48,
+        "alignTrack": "trk_a_align_probe",
+        "s01Effects": "[{\"id\":\"wedding-look-lut\",\"kind\":\"video\",\"type\":\"lut\",\"enabled\":true,\"bypass\":false,\"params\":{\"cubeSize\":33,\"file\":\"luts/montacut_m1_editorial_classic_33.cube\",\"magnetTicks\":[\"0.7\",1],\"mix\":1,\"mode\":\"bw\"}},{\"id\":\"wedding-skin-guard\",\"kind\":\"video\",\"type\":\"skinGuard\",\"enabled\":true,\"bypass\":false,\"params\":{\"level\":\"strong\",\"strength\":\"0.65\"}},{\"id\":\"wedding-film-grain\",\"kind\":\"video\",\"type\":\"grain\",\"enabled\":true,\"bypass\":false,\"params\":{\"baked\":false,\"preset\":\"subtle\",\"strength\":\"0.18\"}},{\"id\":\"wedding-film-vignette\",\"kind\":\"video\",\"type\":\"vignette\",\"enabled\":true,\"bypass\":false,\"params\":{\"angle\":\"0.336\",\"baked\":false,\"preset\":\"editorial\",\"strength\":\"0.28\"}}]"
+      },
+      "wedding": {
+        "projectId": "wedding-synthetic-w2",
+        "grading": {
+          "filmTexture": {
+            "baked": false,
+            "grain": "subtle",
+            "separateLayers": true,
+            "vignette": "editorial"
+          },
+          "fixedOrder": [
+            "lookLut",
+            "skinGuard",
+            "filmTexture"
+          ],
+          "lookLut": {
+            "applied": true,
+            "cubeSize": 33,
+            "file": "luts/montacut_m1_editorial_classic_33.cube",
+            "mix": 1,
+            "mode": "bw",
+            "ticks": [
+              0.7,
+              1
+            ]
+          },
+          "skinGuard": {
+            "enabled": true,
+            "level": "strong"
+          }
+        },
+        "subtitleCount": 8,
+        "beatMarkers": 109,
+        "loudness": {
+          "pass": true,
+          "integratedLufs": -13.9,
+          "truePeakDbtp": -3.1,
+          "masterSha256": "f98b368b88e72cb0a569df5e47820786455bdbde3de0afa26a948315fef9d008",
+          "normalizedWavSha256": "463b75dcc4bd9916409c367c9a24a4bb28da2b12f08aee5b842bed929b75f22a"
+        },
+        "report": {
+          "pass": true,
+          "sha256": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8",
+          "bytes": 322542427,
+          "outputPath": "wedding_w4_final.mp4"
+        },
+        "reportGeneration": 4
+      },
+      "workflow": {
+        "projectId": "wedding-synthetic-w2",
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": {
+          "done": true,
+          "by": "human",
+          "hasManifest": true
+        },
+        "approved": 26
+      },
+      "precheck": {
+        "ok": true,
+        "passed": 5,
+        "total": 5,
+        "reasons": [],
+        "checks": [
+          {
+            "id": "cuts",
+            "pass": true,
+            "detail": "통과/폴백 26/26"
+          },
+          {
+            "id": "blackLeader",
+            "pass": true,
+            "detail": "앞 3초(72f) · 뒤 3초(72f)"
+          },
+          {
+            "id": "safeZone",
+            "pass": true,
+            "detail": "15% · 1344×756"
+          },
+          {
+            "id": "subtitleCounter",
+            "pass": true,
+            "detail": "자막 8회 (권장 7~9)"
+          },
+          {
+            "id": "loudness",
+            "pass": true,
+            "detail": "I -13.9 LUFS · TP -3.1 dBTP"
+          }
+        ]
+      },
+      "reportEndpointPass": true,
+      "summaryW4": {
+        "outputBlocked": false,
+        "outputPassed": true
+      },
+      "contradiction": {
+        "deliver_done": true,
+        "finalize_done": true,
+        "precheck_ok": true,
+        "count": 0
+      }
+    },
+    "resumed": {
+      "label": "after-resume",
+      "project": {
+        "id": "proj_wedding_w5_synthetic",
+        "rev": 46,
+        "state_hash": "sha256:1f34af35ad031738c001799aa3d67f7e67bb6c1e04a4ab7b9f0a139a4a1b733d",
+        "clips": 28,
+        "assets": 60,
+        "subtitles": 8,
+        "subtitleTexts": [
+          "우리, 결혼합니다",
+          "오늘 이 순간을 기억해",
+          "두 사람의 첫 약속",
+          "함께 걷는 이 길",
+          "가족과 친구들께 감사",
+          "사랑으로 채운 하루",
+          "서로의 편이 되어",
+          "평생 곁에 있겠습니다"
+        ],
+        "alignStart": 48,
+        "alignTrack": "trk_a_align_probe",
+        "s01Effects": "[{\"id\":\"wedding-look-lut\",\"kind\":\"video\",\"type\":\"lut\",\"enabled\":true,\"bypass\":false,\"params\":{\"cubeSize\":33,\"file\":\"luts/montacut_m1_editorial_classic_33.cube\",\"magnetTicks\":[\"0.7\",1],\"mix\":1,\"mode\":\"bw\"}},{\"id\":\"wedding-skin-guard\",\"kind\":\"video\",\"type\":\"skinGuard\",\"enabled\":true,\"bypass\":false,\"params\":{\"level\":\"strong\",\"strength\":\"0.65\"}},{\"id\":\"wedding-film-grain\",\"kind\":\"video\",\"type\":\"grain\",\"enabled\":true,\"bypass\":false,\"params\":{\"baked\":false,\"preset\":\"subtle\",\"strength\":\"0.18\"}},{\"id\":\"wedding-film-vignette\",\"kind\":\"video\",\"type\":\"vignette\",\"enabled\":true,\"bypass\":false,\"params\":{\"angle\":\"0.336\",\"baked\":false,\"preset\":\"editorial\",\"strength\":\"0.28\"}}]"
+      },
+      "wedding": {
+        "projectId": "wedding-synthetic-w2",
+        "grading": {
+          "filmTexture": {
+            "baked": false,
+            "grain": "subtle",
+            "separateLayers": true,
+            "vignette": "editorial"
+          },
+          "fixedOrder": [
+            "lookLut",
+            "skinGuard",
+            "filmTexture"
+          ],
+          "lookLut": {
+            "applied": true,
+            "cubeSize": 33,
+            "file": "luts/montacut_m1_editorial_classic_33.cube",
+            "mix": 1,
+            "mode": "bw",
+            "ticks": [
+              0.7,
+              1
+            ]
+          },
+          "skinGuard": {
+            "enabled": true,
+            "level": "strong"
+          }
+        },
+        "subtitleCount": 8,
+        "beatMarkers": 109,
+        "loudness": {
+          "pass": true,
+          "integratedLufs": -13.9,
+          "truePeakDbtp": -3.1,
+          "masterSha256": "f98b368b88e72cb0a569df5e47820786455bdbde3de0afa26a948315fef9d008",
+          "normalizedWavSha256": "463b75dcc4bd9916409c367c9a24a4bb28da2b12f08aee5b842bed929b75f22a"
+        },
+        "report": {
+          "pass": true,
+          "sha256": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8",
+          "bytes": 322542427,
+          "outputPath": "wedding_w4_final.mp4"
+        },
+        "reportGeneration": 4
+      },
+      "workflow": {
+        "projectId": "wedding-synthetic-w2",
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": {
+          "done": true,
+          "by": "human",
+          "hasManifest": true
+        },
+        "approved": 26
+      },
+      "precheck": {
+        "ok": true,
+        "passed": 5,
+        "total": 5,
+        "reasons": [],
+        "checks": [
+          {
+            "id": "cuts",
+            "pass": true,
+            "detail": "통과/폴백 26/26"
+          },
+          {
+            "id": "blackLeader",
+            "pass": true,
+            "detail": "앞 3초(72f) · 뒤 3초(72f)"
+          },
+          {
+            "id": "safeZone",
+            "pass": true,
+            "detail": "15% · 1344×756"
+          },
+          {
+            "id": "subtitleCounter",
+            "pass": true,
+            "detail": "자막 8회 (권장 7~9)"
+          },
+          {
+            "id": "loudness",
+            "pass": true,
+            "detail": "I -13.9 LUFS · TP -3.1 dBTP"
+          }
+        ]
+      },
+      "reportEndpointPass": true,
+      "summaryW4": {
+        "outputBlocked": false,
+        "outputPassed": true
+      },
+      "contradiction": {
+        "deliver_done": true,
+        "finalize_done": true,
+        "precheck_ok": true,
+        "count": 0
+      }
+    },
+    "preservation": {
+      "projectRev": true,
+      "stateHash": true,
+      "clipsAssetsSubtitles": true,
+      "editEffects": true,
+      "soundAlign": true,
+      "grading": true,
+      "beatMarkers": true,
+      "loudness": true,
+      "outputReport": true,
+      "workflowFinalizeDeliver": true,
+      "precheckOk": true,
+      "summaryOutputBlockedFalse": true,
+      "contradictionZero": true,
+      "outputFileStillExists": true
+    },
+    "uiError": "Error: wait timeout: document.querySelector('[data-testid=\"montacut-editor-shell\"]')",
+    "output2": {
+      "status": 200,
+      "wallMs": 271813,
+      "ok": true,
+      "reportSha": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8",
+      "precheckOk": true,
+      "fileExists": true,
+      "bytes": 322542427,
+      "sha256": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8",
+      "identicalToFirst": true
+    },
+    "final": {
+      "label": "after-reoutput",
+      "project": {
+        "id": "proj_wedding_w5_synthetic",
+        "rev": 46,
+        "state_hash": "sha256:1f34af35ad031738c001799aa3d67f7e67bb6c1e04a4ab7b9f0a139a4a1b733d",
+        "clips": 28,
+        "assets": 60,
+        "subtitles": 8,
+        "subtitleTexts": [
+          "우리, 결혼합니다",
+          "오늘 이 순간을 기억해",
+          "두 사람의 첫 약속",
+          "함께 걷는 이 길",
+          "가족과 친구들께 감사",
+          "사랑으로 채운 하루",
+          "서로의 편이 되어",
+          "평생 곁에 있겠습니다"
+        ],
+        "alignStart": 48,
+        "alignTrack": "trk_a_align_probe",
+        "s01Effects": "[{\"id\":\"wedding-look-lut\",\"kind\":\"video\",\"type\":\"lut\",\"enabled\":true,\"bypass\":false,\"params\":{\"cubeSize\":33,\"file\":\"luts/montacut_m1_editorial_classic_33.cube\",\"magnetTicks\":[\"0.7\",1],\"mix\":1,\"mode\":\"bw\"}},{\"id\":\"wedding-skin-guard\",\"kind\":\"video\",\"type\":\"skinGuard\",\"enabled\":true,\"bypass\":false,\"params\":{\"level\":\"strong\",\"strength\":\"0.65\"}},{\"id\":\"wedding-film-grain\",\"kind\":\"video\",\"type\":\"grain\",\"enabled\":true,\"bypass\":false,\"params\":{\"baked\":false,\"preset\":\"subtle\",\"strength\":\"0.18\"}},{\"id\":\"wedding-film-vignette\",\"kind\":\"video\",\"type\":\"vignette\",\"enabled\":true,\"bypass\":false,\"params\":{\"angle\":\"0.336\",\"baked\":false,\"preset\":\"editorial\",\"strength\":\"0.28\"}}]"
+      },
+      "wedding": {
+        "projectId": "wedding-synthetic-w2",
+        "grading": {
+          "filmTexture": {
+            "baked": false,
+            "grain": "subtle",
+            "separateLayers": true,
+            "vignette": "editorial"
+          },
+          "fixedOrder": [
+            "lookLut",
+            "skinGuard",
+            "filmTexture"
+          ],
+          "lookLut": {
+            "applied": true,
+            "cubeSize": 33,
+            "file": "luts/montacut_m1_editorial_classic_33.cube",
+            "mix": 1,
+            "mode": "bw",
+            "ticks": [
+              0.7,
+              1
+            ]
+          },
+          "skinGuard": {
+            "enabled": true,
+            "level": "strong"
+          }
+        },
+        "subtitleCount": 8,
+        "beatMarkers": 109,
+        "loudness": {
+          "pass": true,
+          "integratedLufs": -13.9,
+          "truePeakDbtp": -3.1,
+          "masterSha256": "f98b368b88e72cb0a569df5e47820786455bdbde3de0afa26a948315fef9d008",
+          "normalizedWavSha256": "463b75dcc4bd9916409c367c9a24a4bb28da2b12f08aee5b842bed929b75f22a"
+        },
+        "report": {
+          "pass": true,
+          "sha256": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8",
+          "bytes": 322542427,
+          "outputPath": "wedding_w4_final.mp4"
+        },
+        "reportGeneration": 5
+      },
+      "workflow": {
+        "projectId": "wedding-synthetic-w2",
+        "finalize": {
+          "by": "human",
+          "done": true
+        },
+        "deliver": {
+          "done": true,
+          "by": "human",
+          "hasManifest": true
+        },
+        "approved": 26
+      },
+      "precheck": {
+        "ok": true,
+        "passed": 5,
+        "total": 5,
+        "reasons": [],
+        "checks": [
+          {
+            "id": "cuts",
+            "pass": true,
+            "detail": "통과/폴백 26/26"
+          },
+          {
+            "id": "blackLeader",
+            "pass": true,
+            "detail": "앞 3초(72f) · 뒤 3초(72f)"
+          },
+          {
+            "id": "safeZone",
+            "pass": true,
+            "detail": "15% · 1344×756"
+          },
+          {
+            "id": "subtitleCounter",
+            "pass": true,
+            "detail": "자막 8회 (권장 7~9)"
+          },
+          {
+            "id": "loudness",
+            "pass": true,
+            "detail": "I -13.9 LUFS · TP -3.1 dBTP"
+          }
+        ]
+      },
+      "reportEndpointPass": true,
+      "summaryW4": {
+        "outputBlocked": false,
+        "outputPassed": true
+      },
+      "contradiction": {
+        "deliver_done": true,
+        "finalize_done": true,
+        "precheck_ok": true,
+        "count": 0
+      }
+    }
+  },
+  "ok": true,
+  "finishedAt": "2026-12-26T06:06:30.328Z"
+}

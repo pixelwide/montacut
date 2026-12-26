@@ -1,0 +1,216 @@
+   Compiling montacut-ir v0.1.0 (/Users/gudossi/cb-work/f77c-font/engine/crates/montacut-ir)
+   Compiling montacut-desktop v0.1.0 (/Users/gudossi/cb-work/f77c-font/desktop)
+   Compiling montacut-core v0.1.0 (/Users/gudossi/cb-work/f77c-font/engine/crates/montacut-core)
+   Compiling montacut-media v0.1.0 (/Users/gudossi/cb-work/f77c-font/engine/crates/montacut-media)
+   Compiling montacut-solver v0.1.0 (/Users/gudossi/cb-work/f77c-font/engine/crates/montacut-solver)
+warning: unused import: `SyncPolicy`
+  --> /Users/gudossi/cb-work/f77c-font/engine/crates/montacut-solver/src/stage3.rs:17:28
+   |
+17 |     Project, ReviewBundle, SyncPolicy, TrackKind, VerifiedBy, VocalSyncAnchor,
+   |                            ^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `run_tool`
+ --> /Users/gudossi/cb-work/f77c-font/engine/crates/montacut-media/src/proxy.rs:5:63
+  |
+5 | use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
+  |                                                               ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `track_id` is never read
+   --> /Users/gudossi/cb-work/f77c-font/engine/crates/montacut-solver/src/stage3.rs:288:5
+    |
+287 | struct EditableClipSpan<'a> {
+    |        ---------------- field in this struct
+288 |     track_id: Id,
+    |     ^^^^^^^^
+    |
+    = note: `EditableClipSpan` has derived impls for the traits `Clone` and `Debug`, but these are intentionally ignored during dead code analysis
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `patched_plan` is never read
+   --> /Users/gudossi/cb-work/f77c-font/engine/crates/montacut-media/src/render.rs:734:28
+    |
+734 |     let mut patched_plan = None;
+    |                            ^^^^ this value is reassigned later and never used
+...
+739 |             patched_plan = Some(p);
+    |             ------------ `patched_plan` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-solver` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-solver` to apply 1 suggestion)
+warning: `montacut-media` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-media` to apply 1 suggestion)
+warning: unused import: `render_project_local`
+  --> src/render_host.rs:22:34
+   |
+22 |     EncodePreset, RenderOptions, render_project_local, render_project_local_with_effects, replay_recipe_local,
+   |                                  ^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `generate_proxy`
+   --> src/server.rs:104:89
+    |
+104 | use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options...
+    |                                                                                         ^^^^^^^^^^^^^^
+
+warning: unused import: `LocalRenderResponse`
+  --> src/u12_harness.rs:12:25
+   |
+12 |     LocalRenderRequest, LocalRenderResponse, execute_local_render, sha256_of_file,
+   |                         ^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `montacut_core::FourStateHashes`
+  --> src/u12_harness.rs:19:5
+   |
+19 | use montacut_core::FourStateHashes;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `state_hash`
+  --> src/u12_harness.rs:26:40
+   |
+26 | use montacut_ir::canon::{payload_hash, state_hash};
+   |                                        ^^^^^^^^^^
+
+warning: unused import: `HypothesisPreset`
+  --> src/u12_harness.rs:32:25
+   |
+32 |     EditIntent, EditOp, HypothesisPreset, LockCode, LockConstraints, LockEntry, LockScope,
+   |                         ^^^^^^^^^^^^^^^^
+
+warning: value assigned to `a01_ok` is never read
+   --> src/u10_harness.rs:512:22
+    |
+512 |       let mut a01_ok = false;
+    |                        ^^^^^ this value is reassigned later and never used
+...
+612 | /         a01_ok = matches!(summary.outcome, SolverOutcomeKind::Feasible | SolverOutcomeKind::SingleSolution)
+613 | |             && no_u07_shadow
+614 | |             && base_diffs_330 > 0
+615 | |             && outside_diffs == 0
+616 | |             && zero_mutation
+617 | |             && toggles_ok >= 16;
+    | |_______________________________- `a01_ok` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `a01_detail` is never read
+   --> src/u10_harness.rs:513:26
+    |
+513 |     let mut a01_detail = String::new();
+    |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+618 |         a01_detail = format!(
+    |         ---------- `a01_detail` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_ok` is never read
+    --> src/u10_harness.rs:954:22
+     |
+ 954 |     let mut a04_ok = false;
+     |                      ^^^^^ this value is reassigned later and never used
+...
+1059 |         a04_ok = advanced && stale_rejected && preview_flagged && old_marked_stale && new_parent_rev_ok;
+     |         ----------------------------------------------------------------------------------------------- `a04_ok` is overwritten here before the previous value is read
+
+warning: value assigned to `a04_detail` is never read
+    --> src/u10_harness.rs:955:26
+     |
+ 955 |     let mut a04_detail = String::new();
+     |                          ^^^^^^^^^^^^^ this value is reassigned later and never used
+...
+1060 |         a04_detail = format!(
+     |         ---------- `a04_detail` is overwritten here before the previous value is read
+
+warning: variable does not need to be mutable
+   --> src/u11_harness.rs:281:9
+    |
+281 |     let mut session = Session::new(s0_project.clone());
+    |         ----^^^^^^^
+    |         |
+    |         help: remove this `mut`
+    |
+    = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:1520:9
+     |
+1520 |     let mut clean_violations = lint_ruleset(&ruleset);
+     |         ----^^^^^^^^^^^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: variable does not need to be mutable
+    --> src/u12_harness.rs:2690:9
+     |
+2690 |     let mut sess_a = Session::new(extract_proj.clone());
+     |         ----^^^^^^
+     |         |
+     |         help: remove this `mut`
+
+warning: type `CachedPlaybackFrame` is more private than the item `ServerState::playback_frame_cache`
+    --> src/server.rs:1264:5
+     |
+1264 |     pub playback_frame_cache: Mutex<VecDeque<CachedPlaybackFrame>>,
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ field `ServerState::playback_frame_cache` is reachable at visibility `pub`
+     |
+note: but type `CachedPlaybackFrame` is only usable at visibility `pub(self)`
+    --> src/server.rs:260:1
+     |
+ 260 | struct CachedPlaybackFrame {
+     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+     = note: `#[warn(private_interfaces)]` on by default
+
+warning: type `wedding_output::PrivateDir` is more private than the item `measure_and_normalize_loudness`
+   --> src/wedding_output.rs:273:1
+    |
+273 | / pub fn measure_and_normalize_loudness(
+274 | |     project: &Project,
+275 | |     media_root: &Path,
+276 | |     work_dir: &Path,
+277 | | ) -> Result<(Value, PrivateDir), String> {
+    | |________________________________________^ function `measure_and_normalize_loudness` is reachable at visibility `pub`
+    |
+note: but type `wedding_output::PrivateDir` is only usable at visibility `pub(crate)`
+   --> src/wedding_output.rs:513:1
+    |
+513 | pub(super) struct PrivateDir(pub(super) PathBuf);
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: fields `width` and `height` are never read
+   --> src/decoder.rs:389:5
+    |
+385 | struct ClipSequentialPipe {
+    |        ------------------ fields in this struct
+...
+389 |     width: u32,
+    |     ^^^^^
+390 |     height: u32,
+    |     ^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `select_video_tracks` is never used
+    --> src/decoder.rs:1406:4
+     |
+1406 | fn select_video_tracks(project: &Project) -> (Option<String>, Option<String>) {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `active_clip_on_track` is never used
+    --> src/decoder.rs:1437:4
+     |
+1437 | fn active_clip_on_track<'a>(
+     |    ^^^^^^^^^^^^^^^^^^^^
+
+warning: `montacut-desktop` (lib test) generated 18 warnings (run `cargo fix --lib -p montacut-desktop --tests` to apply 9 suggestions)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.37s
+     Running unittests src/lib.rs (/tmp/f77c/target/debug/build/montacut-desktop/dd748b6cdf9743e9/out/montacut_desktop_lib-dd748b6cdf9743e9)
+
+running 2 tests
+test server::tests::wedding_subtitle_style_forces_serif_without_bar ... ok
+test server::workflow_cut_sync_tests::wedding_subtitle_sync_failure_restores_output_report ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 150 filtered out; finished in 0.07s
+

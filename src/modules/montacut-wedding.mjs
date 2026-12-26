@@ -803,7 +803,7 @@ export function buildWeddingWorkflowCuts(state) {
   });
 }
 
-export function weddingSummary(state) {
+export function weddingSummary(state, workflow = null) {
   const slots = state.slots ?? [];
   const media = slots.filter((s) => s.kind !== 'card');
   const cards = slots.filter((s) => s.kind === 'card');
@@ -830,7 +830,7 @@ export function weddingSummary(state) {
     fineTune: clone(state.fineTune),
     lastSnap: state.lastSnap ? clone(state.lastSnap) : null,
     w3: w3Summary(state),
-    w4: w4Summary(state),
+    w4: w4Summary(state, workflow),
     forbiddenAudit: w3ForbiddenAudit(state),
   };
 }
@@ -883,11 +883,17 @@ export function applyWeddingAction(state, rawAction) {
     case 'set_output_preset':
     case 'set_loudness_report':
     case 'clear_loudness_report':
-    case 'set_output_report':
     case 'clear_output_report':
       return applyW4Action(state, action);
-    case 'reset':
-      return createWeddingState({ moodId: action.moodId ?? state.moodId });
+    case 'reset': {
+      const next = createWeddingState({ moodId: action.moodId ?? state.moodId });
+      // Keep the report generation monotonic across reset (ABA guard).
+      next.w4.reportGeneration = Math.min(
+        Number.MAX_SAFE_INTEGER,
+        normalizeW4State(state.w4).reportGeneration + 1,
+      );
+      return next;
+    }
     default:
       throw fail(WEDDING_ERROR_CODES.ACTION_INVALID, `unknown action: ${action.action}`, '$.action');
   }

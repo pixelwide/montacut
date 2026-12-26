@@ -1,0 +1,168 @@
+
+> montacut@0.0.0 build:web
+> vite build --mode web
+
+vite v8.3.5 building client environment for web...
+transforming...
+3:36:04 PM [vite-plugin-svelte] src/components/editor/MediaBin.svelte:692:4 Elements with the 'menu' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+690: 
+691:   {#if assetContextMenu}
+692:     <div
+             ^
+693:       class="asset-context-menu"
+694:       role="menu"
+3:36:04 PM [vite-plugin-svelte] src/components/editor/WorkflowBoard.svelte:209:12 Visible, non-interactive element `<article>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+207:             {@const thumbSrc = previewImageSource(preview.thumbnail, preview.file)}
+208:             {@const videoSrc = previewVideoSource(preview)}
+209:             <article
+                         ^
+210:               class="cut-card"
+211:               class:hovered
+3:36:04 PM [vite-plugin-svelte] src/components/editor/WorkflowBoard.svelte:209:12 Non-interactive element `<article>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+207:             {@const thumbSrc = previewImageSource(preview.thumbnail, preview.file)}
+208:             {@const videoSrc = previewVideoSource(preview)}
+209:             <article
+                         ^
+210:               class="cut-card"
+211:               class:hovered
+3:36:04 PM [vite-plugin-svelte] src/components/editor/WorkflowBoard.svelte:619:40 Unused CSS selector ".cut-preview-expanded img"
+https://svelte.dev/e/css_unused_selector
+617:   }
+618:   .cut-preview { cursor: zoom-in; max-height: 102px; }
+619:   .cut-preview img, .cut-preview video, .cut-preview-expanded img, .cut-preview-expanded video { width: 100%; height: 100%; object-fit: contain; }
+                                                                      ^
+620:   .preview-video-thumb { display: block; background: #101827; }
+621:   .cut-preview-expanded { cursor: default; }
+3:36:04 PM [vite-plugin-svelte] src/components/editor/WorkflowBoard.svelte:619:67 Unused CSS selector ".cut-preview-expanded video"
+https://svelte.dev/e/css_unused_selector
+617:   }
+618:   .cut-preview { cursor: zoom-in; max-height: 102px; }
+619:   .cut-preview img, .cut-preview video, .cut-preview-expanded img, .cut-preview-expanded video { width: 100%; height: 100%; object-fit: contain; }
+                                                                                                   ^
+620:   .preview-video-thumb { display: block; background: #101827; }
+621:   .cut-preview-expanded { cursor: default; }
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1777:2 noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex
+1775:   {/if}
+1776: 
+1777:   <div
+            ^
+1778:     bind:this={focusRef}
+1779:     bind:clientWidth={viewportWidthPx}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:1777:2 Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions
+1775:   {/if}
+1776: 
+1777:   <div
+            ^
+1778:     bind:this={focusRef}
+1779:     bind:clientWidth={viewportWidthPx}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2102:8 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+2100:         </div>
+2101: 
+2102:         <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
+                    ^
+2103:           <div
+2104:             class="range-rail"
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2103:10 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+2101: 
+2102:         <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
+2103:           <div
+                    ^
+2104:             class="range-rail"
+2105:             data-testid={`range-rail-${track.track_id}`}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2200:16 Elements with the 'slider' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+2198:                   ></div>
+2199:                 {/if}
+2200:                 <div
+                          ^
+2201:                   class="fade-handle left"
+2202:                   class:active={fadeState.fadeInSeconds > 0}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2200:16 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+2198:                   ></div>
+2199:                 {/if}
+2200:                 <div
+                          ^
+2201:                   class="fade-handle left"
+2202:                   class:active={fadeState.fadeInSeconds > 0}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2214:16 Elements with the 'slider' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+2212:                   onclick={(e) => e.stopPropagation()}
+2213:                 ></div>
+2214:                 <div
+                          ^
+2215:                   class="fade-handle right"
+2216:                   class:active={fadeState.fadeOutSeconds > 0}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2214:16 Visible, non-interactive element `<div>` with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events
+2212:                   onclick={(e) => e.stopPropagation()}
+2213:                 ></div>
+2214:                 <div
+                          ^
+2215:                   class="fade-handle right"
+2216:                   class:active={fadeState.fadeOutSeconds > 0}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2230:16 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+2228: 
+2229:                 <!-- Left Trim Handle -->
+2230:                 <div
+                          ^
+2231:                   class="edge-handle left"
+2232:                   onpointerdown={(e) => startEdgeDrag(e, clip, 'Start')}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2300:16 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+2298: 
+2299:                 <!-- Right Trim Handle or Roll Seam -->
+2300:                 <div
+                          ^
+2301:                   class="edge-handle right"
+2302:                   onpointerdown={(e) => startEdgeDrag(e, clip, 'End')}
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2305:18 `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions
+2303:                 ></div>
+2304:                 {#if rightAdj}
+2305:                   <div
+                            ^
+2306:                     class="roll-handle"
+2307:                     title="롤 편집 드래그"
+3:36:04 PM [vite-plugin-svelte] src/components/editor/TimelineDom.svelte:2527:4 Elements with the 'menu' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus
+2525:   </div>
+2526:   {#if clipContextMenu}
+2527:     <div
+              ^
+2528:       class="tl-context-menu"
+2529:       role="menu"
+3:36:05 PM [vite-plugin-svelte] src/components/editor/ViewerPanel.svelte:145:17 This reference only captures the initial value of `hostOsProp`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally
+143:   );
+144: 
+145:   const hostOs = hostOsProp ?? detectHostOs();
+                                ^
+146: 
+147:   function actionLabel(actionId: ActionId, fallback: string): string {
+✓ 233 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/web/index.html                                   0.70 kB │ gzip:   0.42 kB
+dist/web/assets/NotoSerifKR-Medium-DyCRPD4I.ttf  14,068.10 kB
+dist/web/assets/web--QkxHqwc.css                    167.45 kB │ gzip:  28.03 kB
+dist/web/assets/aiLive-DGklNz68.js                    0.08 kB │ gzip:   0.09 kB
+dist/web/assets/index-BM_7IW2T.js                     1.04 kB │ gzip:   0.58 kB
+dist/web/assets/preload-helper-BLdHbfdN.js            1.51 kB │ gzip:   0.79 kB
+dist/web/assets/aiLive-BQDPM6c6.js                    1.83 kB │ gzip:   0.94 kB
+dist/web/assets/web-BrDiX-x4.js                     798.64 kB │ gzip: 254.44 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 1.07s

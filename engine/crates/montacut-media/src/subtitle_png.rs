@@ -185,12 +185,14 @@ pub fn resolve_subtitle_font_info() -> (String, String, String) {
     )
 }
 
-pub fn resolve_subtitle_font_info_for_family(family: Option<&str>) -> (String, String, String) {
+pub fn try_resolve_subtitle_font_info_for_family(
+    family: Option<&str>,
+) -> Result<(String, String, String), String> {
     let Some(family) = family.map(str::trim).filter(|f| !f.is_empty()) else {
-        return resolve_subtitle_font_info();
+        return Ok(resolve_subtitle_font_info());
     };
     if family == DEFAULT_MACOS_SUBTITLE_FONT_ID {
-        return resolve_subtitle_font_info();
+        return Ok(resolve_subtitle_font_info());
     }
     static FAMILY_CACHE: OnceLock<Mutex<HashMap<String, (String, String, String)>>> =
         OnceLock::new();
@@ -198,15 +200,19 @@ pub fn resolve_subtitle_font_info_for_family(family: Option<&str>) -> (String, S
     if let Ok(guard) = cache.lock()
         && let Some(hit) = guard.get(family)
     {
-        return hit.clone();
+        return Ok(hit.clone());
     }
-    let info = font_resolve::resolve_font_family(family, std::env::consts::OS)
-        .map(|f| (f.font_id, f.font_path, f.font_sha256))
-        .unwrap_or_else(resolve_subtitle_font_info);
+    let resolved = font_resolve::resolve_font_family_required(family, std::env::consts::OS)?;
+    let info = (resolved.font_id, resolved.font_path, resolved.font_sha256);
     if let Ok(mut guard) = cache.lock() {
         guard.insert(family.to_string(), info.clone());
     }
-    info
+    Ok(info)
+}
+
+pub fn resolve_subtitle_font_info_for_family(family: Option<&str>) -> (String, String, String) {
+    try_resolve_subtitle_font_info_for_family(family)
+        .unwrap_or_else(|_| resolve_subtitle_font_info())
 }
 
 pub fn inspect_subtitle_layout(
@@ -270,9 +276,10 @@ fn rasterize_internal(
     if let Some(family) = style
         .font_family
         .as_deref()
-        .filter(|f| font_resolve::is_wedding_serif(f))
+        .map(str::trim)
+        .filter(|f| !f.is_empty() && *f != DEFAULT_MACOS_SUBTITLE_FONT_ID)
     {
-        font_resolve::resolve_wedding_font_family(family, std::env::consts::OS)?;
+        font_resolve::resolve_font_family_required(family, std::env::consts::OS)?;
     }
     let safe_left = (width as i32 * SAFE_LEFT_PCT) / 100;
     let safe_right = (width as i32 * SAFE_RIGHT_PCT) / 100;
@@ -522,13 +529,14 @@ fn rasterize_fallback(
     safe_width: u32,
     max_text_width: f64,
 ) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
-    let wedding_resolved = style
+    let requested_resolved = style
         .font_family
         .as_deref()
-        .filter(|family| font_resolve::is_wedding_serif(family))
-        .map(|family| font_resolve::resolve_wedding_font_family(family, std::env::consts::OS))
+        .map(str::trim)
+        .filter(|family| !family.is_empty() && *family != DEFAULT_MACOS_SUBTITLE_FONT_ID)
+        .map(|family| font_resolve::resolve_font_family_required(family, std::env::consts::OS))
         .transpose()?;
-    let resolved = wedding_resolved.as_ref().unwrap_or_else(|| resolved_font());
+    let resolved = requested_resolved.as_ref().unwrap_or_else(|| resolved_font());
     let missing_glyphs = if resolved.is_fallback_bitmap {
         font_resolve::missing_glyphs_for_bitmap_fallback(text)
     } else {
@@ -925,7 +933,7 @@ mod macos_ct {
         render_pixels: bool,
     ) -> Result<(SubtitleCheckMetrics, Vec<u8>), String> {
         let (font_id, font_path, font_sha256) =
-            resolve_subtitle_font_info_for_family(style.font_family.as_deref());
+            try_resolve_subtitle_font_info_for_family(style.font_family.as_deref())?;
         unsafe {
             let font = load_subtitle_ct_font(
                 &font_path,
@@ -1409,9 +1417,32 @@ mod tests {
         }
         let font = font_resolve::resolve_wedding_font_family("Noto Serif KR", "macos").unwrap();
         assert_eq!(font.font_id, "Noto Serif KR");
+        assert!(
+            font.font_path.ends_with("NotoSerifKR-Medium.ttf"),
+            "resolved path must be the bundled Noto Serif KR file: {}",
+            font.font_path
+        );
         let style = SubtitleStyle::wedding_default(1920, 1080);
         let metrics =
             inspect_subtitle_layout_with_style("우리, 결혼합니다", 1920, 1080, &style).unwrap();
+        assert_eq!(metrics.font_id, "Noto Serif KR");
+        assert!(metrics.font_path.ends_with("NotoSerifKR-Medium.ttf"));
         assert!(metrics.box_y + metrics.box_h <= 918);
+        println!(
+            "F77C_FONT_EVIDENCE id={} path={} sha256={} box=({},{},{},{})",
+            metrics.font_id, metrics.font_path, metrics.font_sha256,
+            metrics.box_x, metrics.box_y, metrics.box_w, metrics.box_h
+        );
+    }
+
+    #[test]
+    fn explicit_missing_font_family_is_an_error_not_silent_fallback() {
+        let style = SubtitleStyle {
+            font_family: Some("Definitely Missing Font".into()),
+            ..SubtitleStyle::shorts_default(1920, 1080)
+        };
+        let err = rasterize_subtitle_png_with_style("우리, 결혼합니다", 1920, 1080, &style)
+            .unwrap_err();
+        assert!(err.contains("Definitely Missing Font"), "{err}");
     }
 }

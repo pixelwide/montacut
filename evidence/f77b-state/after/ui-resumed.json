@@ -1,0 +1,20 @@
+{
+  "wfUi": {
+    "header": "출력 가능",
+    "headerBlocked": null,
+    "workflowGate": "마감 확정 · 납품 완료",
+    "inspector": "출력 준비 PASS",
+    "inspectorSource": "wedding-w4",
+    "deliverDisabled": true
+  },
+  "w4Ui": {
+    "stage": "deliver",
+    "precheck": "프리체크 통과 5/5",
+    "precheckPass": "true",
+    "loudness": "라우드니스 PASS I -13.9 LUFS · TP -3.1 dBTP · ebur128 정규화 wedding_w4_master_norm.wav",
+    "reportStatus": "PASS",
+    "reportPass": "true",
+    "outputDisabled": false,
+    "header": "출력 가능"
+  }
+}

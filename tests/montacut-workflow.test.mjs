@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  createPreviewFailures,
   CUT_STATES,
   DEFECT_CHIPS,
   DEFECT_CHIP_IDS,
@@ -405,4 +406,24 @@ test('synthetic seed resets finalize/deliver and keeps 6-state coexistence', () 
   assert.equal(state.finalize.done, false);
   assert.equal(state.deliver.done, false);
   assert.equal(state.queue.length, 2);
+});
+
+test('image and video failures exclude a URL until each retry expires', () => {
+  const timers = [];
+  const schedule = (callback, delay) => timers.push({ callback, delay });
+  const caches = [new Set(), new Set()].map(set => createPreviewFailures(set, schedule));
+  for (const cache of caches) {
+    cache.add('/preview');
+    cache.add('/preview');
+    assert.ok(cache.has('/preview'));
+  }
+  assert.equal(timers.length, 2);
+  for (const [index, cache] of caches.entries()) {
+    assert.equal(timers[index].delay, 10000);
+    timers[index].callback();
+    assert.equal(cache.has('/preview'), false);
+    cache.add('/preview');
+    assert.ok(cache.has('/preview'));
+  }
+  assert.equal(timers.length, 4);
 });

@@ -1,7 +1,7 @@
 //! Deterministic `RenderRecipe` builder, external `RenderPlan`, and mandatory pre-render gates.
 
 use crate::probe::hash_file_streaming;
-use crate::subtitle_png::resolve_subtitle_font_info;
+use crate::subtitle_png::try_resolve_subtitle_font_info_for_family;
 use crate::{MediaError, detect_tool_versions, resolve_safe_media_path};
 use montacut_core::command::{empty_detail, make_diagnostic};
 use montacut_ir::canon::recipe_hash;
@@ -437,16 +437,29 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
     mix_graph.sort_by(|a, b| a.track_id.cmp(&b.track_id));
 
     let tool_versions = detect_tool_versions()?;
+    let mut recipe_fonts: Vec<RecipeFont> = Vec::new();
+    for sub in &project.timeline.subtitles {
+        if sub.text.trim().is_empty() {
+            continue;
+        }
+        let family = sub
+            .style
+            .as_ref()
+            .map(|style| style.font_family.as_str());
+        let (font_id, _, sha256) = try_resolve_subtitle_font_info_for_family(family)
+            .map_err(|e| MediaError::ProbeParse(format!("subtitle font resolution failed: {e}")))?;
+        if !recipe_fonts
+            .iter()
+            .any(|font| font.font_id == font_id && font.sha256 == sha256)
+        {
+            recipe_fonts.push(RecipeFont { font_id, sha256 });
+        }
+    }
     let mut recipe = RenderRecipe {
         project_id: project.project_id.clone(),
         confirmed_rev: project.current_rev,
         assets: recipe_assets,
-        fonts: if project.timeline.subtitles.is_empty() {
-            Vec::new()
-        } else {
-            let (font_id, _, sha256) = resolve_subtitle_font_info();
-            vec![RecipeFont { font_id, sha256 }]
-        },
+        fonts: recipe_fonts,
         boundaries,
         effect_order: DEFAULT_EFFECT_ORDER
             .iter()

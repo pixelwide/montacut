@@ -1,0 +1,40 @@
+{
+  "binary": "/Users/gudossi/cb-work/f77b-state/desktop/target/release/montacut_desktop",
+  "precheck": {
+    "ok": false,
+    "passed": 4,
+    "total": 5,
+    "reasons": [
+      "라우드니스 측정·정규화 미실행"
+    ]
+  },
+  "workflow": {
+    "projectId": "wedding-synthetic-w2",
+    "finalize": {
+      "by": "human",
+      "done": true
+    },
+    "deliver": {
+      "by": null,
+      "done": false,
+      "manifest": null
+    }
+  },
+  "wedding_summary_w4": {
+    "outputBlocked": true,
+    "outputPassed": false
+  },
+  "disk_workflow_deliver": {
+    "done": false,
+    "by": null,
+    "hasManifest": false
+  },
+  "contradiction": {
+    "deliver_done": false,
+    "finalize_done": true,
+    "precheck_ok": false,
+    "reasons": [
+      "라우드니스 측정·정규화 미실행"
+    ]
+  }
+}

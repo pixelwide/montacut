@@ -1,0 +1,156 @@
+{
+  "baseMp4": "wedding_w4_base.mp4",
+  "baseWav": "wedding_w4_base.wav",
+  "blackLeader": {
+    "afterFrames": 72,
+    "afterMaxLuma": 0.0,
+    "beforeFrames": 72,
+    "beforeMaxLuma": 0.0,
+    "pass": true,
+    "threshold": 8.0
+  },
+  "bytes": 322542427,
+  "checks": [
+    {
+      "detail": "mov,mp4,m4a,3gp,3g2,mj2",
+      "id": "container",
+      "label": "MP4 컨테이너",
+      "pass": true
+    },
+    {
+      "detail": "h264 High@L4.2",
+      "id": "videoCodec",
+      "label": "H.264 High@L4.2",
+      "pass": true
+    },
+    {
+      "detail": "1920×1080 · 24/1 · 3384f · 141.014s",
+      "id": "geometry",
+      "label": "1920×1080 · 24fps · 3384f · 141s",
+      "pass": true
+    },
+    {
+      "detail": "2-pass · target 18Mbps · actual 17.97Mbps",
+      "id": "vbr2pass",
+      "label": "VBR 2-pass 18Mbps",
+      "pass": true
+    },
+    {
+      "detail": "aac 48000Hz 2ch 320kbps",
+      "id": "audio",
+      "label": "AAC 48kHz 320kbps",
+      "pass": true
+    },
+    {
+      "detail": "moov before mdat",
+      "id": "faststart",
+      "label": "faststart (moov < mdat)",
+      "pass": true
+    },
+    {
+      "detail": "before max 0.0 · after max 0.0",
+      "id": "blackLeader",
+      "label": "블랙리더 앞뒤 3초 실측",
+      "pass": true
+    },
+    {
+      "detail": "I -13.9 LUFS · TP -3.1 dBTP",
+      "id": "ebur128",
+      "label": "ebur128 -14 LUFS ±1.0 · TP ≤ -1.0 dBTP",
+      "pass": true
+    }
+  ],
+  "ebur128": {
+    "integratedLufs": -13.9,
+    "lra": 9.7,
+    "pass": true,
+    "target": {
+      "integratedLufs": -14.0,
+      "toleranceLufs": 1.0,
+      "truePeakMaxDbtp": -1.0
+    },
+    "thresholdLufs": -24.2,
+    "truePeakDbtp": -3.1
+  },
+  "ebur128ReportPath": "wedding_w4_ebur128.txt",
+  "encode": {
+    "audioBitrateKbps": 320,
+    "audioEncoder": "aac_at",
+    "faststart": true,
+    "passes": 2,
+    "preset": "veryfast",
+    "rateControl": "VBR",
+    "targetBitrateMbps": 18.0
+  },
+  "faststart": true,
+  "ffprobe": {
+    "audio": {
+      "bitRate": 320041.0,
+      "channels": 2,
+      "codec": "aac",
+      "duration": 141.014,
+      "profile": "LC",
+      "sampleRate": 48000
+    },
+    "format": {
+      "bitRate": 18298462.0,
+      "duration": 141.014,
+      "formatName": "mov,mp4,m4a,3gp,3g2,mj2",
+      "size": "322542427"
+    },
+    "video": {
+      "bitRate": 17974525.0,
+      "codec": "h264",
+      "colorSpace": "bt709",
+      "fps": "24/1",
+      "height": 1080,
+      "level": 42,
+      "nbFrames": 3384,
+      "pixFmt": "yuv420p",
+      "profile": "High",
+      "width": 1920
+    }
+  },
+  "masterAssetId": "wed_audio_master",
+  "ok": true,
+  "outputPath": "wedding_w4_final.mp4",
+  "pass": true,
+  "preset": {
+    "audio": {
+      "bitrateKbps": 320,
+      "channels": 2,
+      "codec": "aac",
+      "sampleRate": 48000
+    },
+    "blackLeader": {
+      "afterFrames": 72,
+      "afterSeconds": 3,
+      "beforeFrames": 72,
+      "beforeSeconds": 3
+    },
+    "container": "mp4",
+    "faststart": true,
+    "loudness": {
+      "measure": "ebur128",
+      "targetLufs": -14.0,
+      "toleranceLufs": 1.0,
+      "truePeakMaxDbtp": -1.0
+    },
+    "video": {
+      "bitrateMbps": 18,
+      "codec": "h264",
+      "fps": 24,
+      "height": 1080,
+      "level": "4.2",
+      "levelNumber": 42,
+      "passes": 2,
+      "pixFmt": "yuv420p",
+      "profile": "High",
+      "rateControl": "VBR",
+      "width": 1920
+    }
+  },
+  "reportPath": "wedding_w4_output_report.json",
+  "reportWritten": true,
+  "sha256": "9b5b8f042fd834c6b7ce1c2ebcc5a5e16e1838d585b3153c615f074b67ec1ea8"
+}

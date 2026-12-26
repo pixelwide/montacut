@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { DEFECT_CHIPS, DEFECT_CHIP_IDS, CUT_STATE_LABELS, STAGE_LABELS } from '../../modules/montacut-workflow.mjs';
+  import { onDestroy } from 'svelte';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { createPreviewFailures, DEFECT_CHIPS, DEFECT_CHIP_IDS, CUT_STATE_LABELS, STAGE_LABELS } from '../../modules/montacut-workflow.mjs';
 
   interface Props {
     workflow: any;
@@ -9,6 +11,7 @@
     activeSlotId: string | null;
     playheadFrame: number;
     busy: boolean;
+    outputReady?: boolean;
     onHover: (slotId: string | null) => void;
     onSeek: (frame: number) => void;
     onAction: (action: Record<string, unknown>) => void;
@@ -24,6 +27,7 @@
     activeSlotId,
     playheadFrame,
     busy,
+    outputReady = true,
     onHover,
     onSeek,
     onAction,
@@ -68,19 +72,79 @@
     if (typeof value !== 'string' || !value.trim()) return null;
     const raw = value.trim();
     if (/^(data:|https?:\/\/|blob:|\/(?!\/))/i.test(raw)) return raw;
-    return '/media/' + raw.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+    const path = raw.split(/[?#]/, 1)[0];
+    return '/media/' + path.split('/').map((seg) => encodeURIComponent(seg)).join('/') + raw.slice(path.length);
   }
-  function isImagePath(value: unknown) {
-    return typeof value === 'string' && /\.(png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(value.trim());
+  const failedImages = createPreviewFailures(new SvelteSet<string>());
+  onDestroy(failedImages.destroy);
+  function mediaKind(value: unknown) {
+    if (typeof value !== 'string') return 'unknown';
+    const raw = value.trim();
+    const mime = /^(?:data:|blob:)(image|video|audio)\//i.exec(raw);
+    if (mime) return mime[1].toLowerCase();
+    if (/^data:/i.test(raw)) return 'unknown';
+    const path = raw.split(/[?#]/, 1)[0];
+    if (/\.(png|jpe?g|webp|gif|bmp|svg|avif|heic|tiff?)$/i.test(path)) return 'image';
+    if (/\.(mp4|mov|webm|m4v|mkv|avi|mpe?g|ts|ogv|m3u8)$/i.test(path)) return 'video';
+    if (/\.(wav|mp3|aac|m4a|ogg|flac|opus|aiff?|wma|weba)$/i.test(path)) return 'audio';
+    return 'unknown';
   }
-  function isVideoPath(value: unknown) {
-    return typeof value === 'string' && /\.(mp4|mov|webm|m4v|mkv|avi|mpe?g|ts)$/i.test(value.trim());
+  function isPlaceholderThumb(value: unknown) {
+    return typeof value === 'string' && /^data:image\/svg\+xml/i.test(value.trim());
   }
   function isImageThumb(value: unknown) {
-    return mediaUrl(value) !== null && (isImagePath(value) || /^(data:image|https?:\/\/.*\.(png|jpe?g|webp|gif)|\/(?!\/).*\.(png|jpe?g|webp|gif))/i.test(String(value).trim()));
+    return mediaKind(value) === 'image' && !failedImages.has(mediaUrl(value) ?? '');
   }
   function isPlayablePreview(value: unknown) {
-    return mediaUrl(value) !== null && isVideoPath(value);
+    const kind = mediaKind(value);
+    return kind === 'video' || (kind === 'unknown' && mediaUrl(value) !== null && !/^data:/i.test(String(value).trim()));
+  }
+  function previewImageSource(thumbnail: unknown, file: unknown) {
+    const url = mediaUrl(thumbnail);
+    const thumbKind = mediaKind(thumbnail);
+    const thumbFailed = Boolean(url && failedImages.has(url));
+    const realThumb = Boolean(url && !thumbFailed && ['image', 'unknown'].includes(thumbKind) && !isPlaceholderThumb(thumbnail));
+    if (realThumb) return url;
+    if (isImageThumb(file)) return mediaUrl(file);
+    const fileUrl = mediaUrl(file);
+    const fileImageFailed = mediaKind(file) === 'image' && Boolean(fileUrl && failedImages.has(fileUrl));
+    if (url && !thumbFailed && thumbKind === 'image' && isPlaceholderThumb(thumbnail) && !isPlayablePreview(file) && !fileImageFailed) return url;
+    return null;
+  }
+  function imageFailed(event: Event) {
+    const src = (event.currentTarget as HTMLImageElement).getAttribute('src');
+    if (src) failedImages.add(src);
+  }
+  const failedVideos = createPreviewFailures(new SvelteSet<string>());
+  onDestroy(failedVideos.destroy);
+  function videoFailed(event: Event) {
+    const src = (event.currentTarget as HTMLVideoElement).getAttribute('src');
+    if (src) failedVideos.add(src);
+  }
+  function previewVideoSource(preview: { file?: unknown; thumbnail?: unknown }) {
+    for (const candidate of [preview.file, preview.thumbnail]) {
+      const url = mediaUrl(candidate);
+      if (url && !failedVideos.has(url) && isPlayablePreview(candidate)) return url;
+    }
+    return null;
+  }
+  function hasPreviewMedia(value: unknown) {
+    const url = mediaUrl(value);
+    if (!url || isPlaceholderThumb(value)) return false;
+    const kind = mediaKind(value);
+    return kind === 'image' || kind === 'video' || kind === 'unknown';
+  }
+  function previewFailed(preview: { file?: unknown; thumbnail?: unknown }) {
+    const candidates = [preview.file, preview.thumbnail].filter(hasPreviewMedia);
+    if (candidates.length === 0) return false;
+    return candidates.every((candidate) => {
+      const url = mediaUrl(candidate);
+      if (!url) return true;
+      const kind = mediaKind(candidate);
+      if (kind === 'image') return failedImages.has(url);
+      if (kind === 'video') return failedVideos.has(url);
+      return failedImages.has(url) && failedVideos.has(url);
+    });
   }
   function previewAsset(cut: any) {
     const slot = slotOf(cut.slotId);
@@ -90,15 +154,17 @@
     return {
       thumbnail: selected ? (selected.thumbnail ?? null) : (slot?.previewThumbnail ?? null),
       file: selected ? (selected.file ?? null) : (slot?.previewFile ?? null),
+      version: selected ? (selected.version ?? cut.version) : cut.version,
     };
   }
   function previewThumbSource(preview: any) {
-    if (isImageThumb(preview.thumbnail)) return mediaUrl(preview.thumbnail);
-    if (isImageThumb(preview.file)) return mediaUrl(preview.file);
-    return null;
+    return previewImageSource(preview.thumbnail, preview.file);
   }
-  function previewVideoSource(preview: any) {
-    return isPlayablePreview(preview.file) ? mediaUrl(preview.file) : null;
+  function cutThumbnailPoster(slotId: unknown, version: unknown, file: unknown) {
+    if (typeof slotId !== 'string' || !slotId.trim()) return undefined;
+    if (typeof file !== 'string' || !file.trim()) return undefined;
+    const v = Number.isInteger(version) ? Number(version) : 0;
+    return `/api/workflow/cut-thumbnail?slotId=${encodeURIComponent(slotId)}&v=${v}&file=${encodeURIComponent(file)}`;
   }
   function togglePreview(cut: any) {
     expandedSlotId = expandedSlotId === cut.slotId ? null : cut.slotId;
@@ -123,7 +189,7 @@
     </div>
     <div class="wb-head-actions">
       <span class="wb-gate" data-testid="workflow-gate-summary">
-        마감 {workflow.finalize?.done ? '확정' : '대기'} · 납품 {workflow.deliver?.done ? '완료' : '대기'}
+        마감 {outputReady && workflow.finalize?.done ? '확정' : '대기'} · 납품 {outputReady && workflow.deliver?.done ? '완료' : '대기'}
       </span>
       <button
         type="button"
@@ -139,8 +205,8 @@
         type="button"
         class="wb-btn"
         data-testid="workflow-deliver-btn"
-        disabled={busy || !workflow.finalize?.done || workflow.deliver?.done}
-        title="사람이 납품을 확정합니다 (자동 납품 차단)"
+        disabled={busy || !outputReady || !workflow.finalize?.done || workflow.deliver?.done}
+        title="출력 프리체크 통과 후 사람이 납품을 확정할 수 있습니다 (자동 납품 차단)"
         onclick={() => onAction({ action: 'deliver', actor: 'human' })}
       >
         납품 확정(사람)
@@ -175,8 +241,9 @@
             {@const max = maxReg()}
             {@const preview = previewAsset(cut)}
             {@const previewShown = ['review_pending', 'approved', 'fallback'].includes(cut.state)}
-            {@const thumbSrc = previewThumbSource(preview)}
+            {@const thumbSrc = previewImageSource(preview.thumbnail, preview.file)}
             {@const videoSrc = previewVideoSource(preview)}
+            {@const previewState = previewShown ? (thumbSrc || videoSrc ? 'shown' : previewFailed(preview) ? 'failed' : 'still') : 'none'}
             <article
               class="cut-card"
               class:hovered
@@ -205,15 +272,20 @@
                 type="button"
                 class="cut-preview"
                 data-testid={`cut-preview-${cut.slotId}`}
-                data-thumbnail={previewShown ? (thumbSrc || videoSrc ? 'shown' : 'still') : 'none'}
+                data-thumbnail={previewState}
                 aria-label={`${cut.slotId} 프리뷰 ${expandedSlotId === cut.slotId ? '닫기' : '확대'}`}
                 onclick={(e) => { e.stopPropagation(); togglePreview(cut); }}
               >
                 {#if previewShown && thumbSrc}
-                  <img src={thumbSrc} alt={`${cut.slotId} 검수 프리뷰`} />
+                  <img src={thumbSrc} onerror={imageFailed} alt={`${cut.slotId} 검수 프리뷰`} />
                 {:else if previewShown && videoSrc}
                   <!-- svelte-ignore a11y_media_has_caption -->
-                  <video class="preview-video-thumb" src={videoSrc} muted playsinline preload="auto" aria-label={`${cut.slotId} 검수 프리뷰`} onclick={(e) => e.stopPropagation()}></video>
+                  <video onerror={videoFailed} class="preview-video-thumb" src={videoSrc} poster={cutThumbnailPoster(cut.slotId, preview.version, preview.file)} muted playsinline preload="metadata" aria-label={`${cut.slotId} 검수 프리뷰`}></video>
+                {:else if previewShown && previewState === 'failed'}
+                  <span class="preview-failed" data-testid={`cut-preview-failed-${cut.slotId}`} role="status">
+                    <strong>로드 실패</strong>
+                    <small>{String(preview.file ?? preview.thumbnail ?? '미디어').split('/').at(-1)}</small>
+                  </span>
                 {:else if previewShown}
                   <span class="preview-still">STILL · {preview.thumbnail ? String(preview.thumbnail).split('/').at(-1) : '프리뷰 자산'}</span>
                 {:else if cut.state === 'generating' || cut.state === 'regenerating'}
@@ -328,6 +400,10 @@
       <div class="slot-list">
         {#each timelineSlots as slot (slot.slotId)}
           {@const hovered = hoveredSlotId === slot.slotId}
+          {@const slotImg = previewImageSource(slot.previewThumbnail, slot.previewFile)}
+          {@const slotVideo = previewVideoSource({ file: slot.previewFile, thumbnail: slot.previewThumbnail })}
+          {@const slotPreviewable = slot.state !== 'unborn' && slot.state !== 'generating' && slot.state !== 'regenerating'}
+          {@const slotPreviewState = !slotPreviewable ? 'none' : (slotImg || slotVideo ? 'shown' : previewFailed({ file: slot.previewFile, thumbnail: slot.previewThumbnail }) ? 'failed' : 'still')}
           {@const active = activeSlotId === slot.slotId}
           <button
             type="button"
@@ -340,22 +416,26 @@
             data-cut-id={slot.cutId}
             data-state={slot.state}
             data-hatch={slot.hatch ? 'true' : 'false'}
-            data-thumbnail={slot.state === 'unborn' || slot.state === 'generating' || slot.state === 'regenerating' ? 'none' : (isImageThumb(slot.previewThumbnail) || isImageThumb(slot.previewFile) || isPlayablePreview(slot.previewFile) ? 'shown' : 'still')}
+            data-thumbnail={slotPreviewState}
             data-hovered={hovered ? 'true' : 'false'}
             data-active={active ? 'true' : 'false'}
             onmouseenter={() => onHover(slot.slotId)}
             onmouseleave={() => onHover(null)}
             onclick={() => onSeek(slot.startFrame)}
           >
-            {#if slot.state === 'unborn' || slot.state === 'generating' || slot.state === 'regenerating'}
+            {#if !slotPreviewable}
               <span class="slot-thumb hatch" data-testid={`slot-hatch-${slot.slotId}`} data-thumbnail="none" aria-label={`${slot.slotId} 검수 전 해치 플레이스홀더`}>
                 <span>{slot.state === 'unborn' ? 'HATCH' : stateLabel(slot.state)}</span>
               </span>
-            {:else if isImageThumb(slot.previewThumbnail) || isImageThumb(slot.previewFile)}
-              <img class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={mediaUrl(isImageThumb(slot.previewThumbnail) ? slot.previewThumbnail : slot.previewFile)} alt={`${slot.slotId} 프리뷰 썸네일`} />
-            {:else if isPlayablePreview(slot.previewFile)}
+            {:else if slotImg}
+              <img class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={slotImg} onerror={imageFailed} alt={`${slot.slotId} 프리뷰 썸네일`} />
+            {:else if slotVideo}
               <!-- svelte-ignore a11y_media_has_caption -->
-              <video class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={mediaUrl(slot.previewFile)} muted playsinline preload="auto" aria-label={`${slot.slotId} 프리뷰 썸네일`}></video>
+              <video onerror={videoFailed} class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={slotVideo} poster={cutThumbnailPoster(slot.slotId, slot.version, slot.previewFile)} muted playsinline preload="metadata" aria-label={`${slot.slotId} 프리뷰 썸네일`}></video>
+            {:else if slotPreviewState === 'failed'}
+              <span class="slot-thumb failed" data-testid={`slot-thumb-${slot.slotId}`} data-thumbnail="failed" aria-label={`${slot.slotId} 프리뷰 로드 실패`}>
+                <span>로드 실패</span>
+              </span>
             {:else}
               <span class="slot-thumb still" data-testid={`slot-thumb-${slot.slotId}`} data-thumbnail="still">
                 <span>STILL</span>
@@ -436,9 +516,9 @@
           <div class="preview-hatch"><strong>{stateLabel(expandedCut.state)}</strong><small>생성 완료 후 프리뷰</small></div>
         {:else if expVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
-          <video src={expVideo} controls autoplay muted playsinline aria-label={`${expandedCut.slotId} 후보 자산`}></video>
+          <video onerror={videoFailed} src={expVideo} controls autoplay muted playsinline aria-label={`${expandedCut.slotId} 후보 자산`}></video>
         {:else if expThumb}
-          <img src={expThumb} alt={`${expandedCut.slotId} 확대 프리뷰`} />
+          <img onerror={imageFailed} src={expThumb} alt={`${expandedCut.slotId} 확대 프리뷰`} />
         {:else}
           <div class="preview-still">STILL · {expPreview.file ?? expPreview.thumbnail ?? '프리뷰 자산 없음'}</div>
         {/if}
@@ -454,7 +534,7 @@
               onclick={(e) => { e.stopPropagation(); selectedPreviewVersions = { ...selectedPreviewVersions, [expandedCut.slotId]: versionIndex }; }}
             >
               {#if isImageThumb(version.thumbnail)}
-                <img src={mediaUrl(version.thumbnail)} alt={`버전 ${version.version} 썸네일`} />
+                <img src={mediaUrl(version.thumbnail)} onerror={imageFailed} alt={`버전 ${version.version} 썸네일`} />
               {:else}
                 <span>STILL</span>
               {/if}
@@ -474,7 +554,7 @@
     left: 0;
     right: 0;
     z-index: 60;
-    max-height: min(56vh, 520px);
+    max-height: min(72vh, 780px);
     display: flex;
     flex-direction: column;
     background: #0d131d;
@@ -520,7 +600,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 340px;
     gap: 8px;
-    padding: 8px 10px;
+    padding: 6px 8px;
     overflow: hidden;
   }
   .cut-board, .slot-dock {
@@ -530,11 +610,11 @@
     background: #101724;
     border: 1px solid #243047;
     border-radius: 8px;
-    padding: 7px;
+    padding: 5px;
     overflow: hidden;
   }
   .cut-board h4, .slot-dock h4 {
-    margin: 0 0 6px;
+    margin: 0 0 4px;
     font-size: 11px;
     color: #cbd5e1;
     display: flex;
@@ -551,15 +631,15 @@
   .cut-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-    gap: 7px;
+    gap: 5px;
     overflow: auto;
     padding: 1px;
   }
   .cut-card {
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    padding: 7px;
+    gap: 3px;
+    padding: 5px;
     border-radius: 7px;
     border: 1px solid #2a3950;
     background: #141e2e;
@@ -585,7 +665,7 @@
     background: #101827;
     color: #dbe5f1;
   }
-  .cut-preview { cursor: zoom-in; }
+  .cut-preview { cursor: zoom-in; max-height: 102px; }
   .cut-preview img, .cut-preview video, .cut-preview-expanded img, .cut-preview-expanded video { width: 100%; height: 100%; object-fit: contain; }
   .preview-video-thumb { display: block; background: #101827; }
   .cut-preview-expanded { cursor: default; }
@@ -623,6 +703,8 @@
   .preview-still { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; color: #c6b4e5; background: linear-gradient(135deg, #4c3b63, #2f3b58); font-size: 10px; text-align: center; overflow-wrap: anywhere; }
   .preview-hatch { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 4px; background-color: #1a2232; background-image: repeating-linear-gradient(135deg, #33415a 0 7px, #1c2638 7px 14px); }
   .preview-hatch small { font-size: 9px; color: #aab8ca; }
+  .preview-failed { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 2px; padding: 4px; box-sizing: border-box; background: #2a1717; color: #fca5a5; font-size: 10px; text-align: center; }
+  .preview-failed small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 8px; color: #fecaca; }
   .preview-versions { position: absolute; right: 4px; bottom: 4px; z-index: 1; display: flex; gap: 3px; }
   .preview-versions button { width: 54px; display: flex; flex-direction: column; gap: 1px; border: 1px solid #53657f; border-radius: 4px; padding: 2px; color: #dbe5f1; background: #111a28; cursor: pointer; font-size: 9px; }
   .preview-versions img { width: 48px; height: 27px; object-fit: cover; border-radius: 2px; }
@@ -648,12 +730,13 @@
   .cut-actions { display: flex; gap: 4px; flex-wrap: wrap; }
   .defect-chips { display: flex; flex-wrap: wrap; gap: 3px; }
   .defect-chip {
-    padding: 1px 4px;
+    padding: 0 3px;
     border-radius: 4px;
     border: 1px solid #35445c;
     background: #101826;
     color: #93a4bb;
-    font-size: 9px;
+    font-size: 8px;
+    line-height: 1.2;
     cursor: pointer;
   }
   .defect-chip.selected { border-color: #f2a33c; color: #ffd08a; background: rgba(242, 163, 60, 0.16); }
@@ -665,7 +748,7 @@
     border-radius: 4px;
     color: #e2e8f0;
     font-size: 10px;
-    padding: 3px 5px;
+    padding: 2px 4px;
   }
   .fallback-bar {
     display: flex;
@@ -722,6 +805,11 @@
   .slot-thumb.still {
     background: linear-gradient(135deg, #4c3b63, #2f3b58);
     border: 1px solid #6b5a8a;
+  }
+  .slot-thumb.failed {
+    background: #2a1717;
+    border: 1px solid #7f1d1d;
+    color: #fca5a5;
   }
   .slot-thumb-img {
     flex: 0 0 64px;

@@ -1,0 +1,41 @@
+{
+  "project_id": "proj_wedding_w5_synthetic",
+  "confirmed_rev": 46,
+  "assets": [],
+  "fonts": [
+    {
+      "font_id": "Noto Serif KR",
+      "sha256": "acc4e1e15e538578bc35391941970b741a2c29b8388e658fb99dcdca89e58085"
+    }
+  ],
+  "boundaries": [],
+  "effect_order": [
+    "vfr_cfr_sync",
+    "scale_pad_letterbox",
+    "setparams_bt709",
+    "concat",
+    "audio_mix"
+  ],
+  "color_transform": "bt709_tv_yuv420p",
+  "mix_graph": [],
+  "tool_versions": [
+    {
+      "tool": "montacut-ir",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "montacut-media",
+      "version": "0.1.0"
+    },
+    {
+      "tool": "ffmpeg",
+      "version": "ffmpeg version 8.0.1 Copyright (c) 2000-2025 the FFmpeg developers"
+    },
+    {
+      "tool": "ffprobe",
+      "version": "ffprobe version 8.0.1 Copyright (c) 2007-2025 the FFmpeg developers"
+    }
+  ],
+  "blind_normalization": null,
+  "recipe_hash": "sha256:e4dca11cca4c6bd884e0c7c7d4f1c43451b5d0ca1d44114680be0b774845c366"
+}

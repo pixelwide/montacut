@@ -389,6 +389,7 @@ impl ProjectHost {
                         let saved_view = session.view_state().clone();
                         let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                         return Ok(Self {
+                            wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir), session.project(), resolved_media_root.as_deref()),
                             session,
                             store: Some(store),
                             store_dir: Some(sdir.clone()),
@@ -399,7 +400,6 @@ impl ProjectHost {
                             last_saved_view: saved_view,
                             review_sidecar,
                             workflow_sidecar: WorkflowState::load_from_store_dir(Some(sdir)),
-                            wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir)),
                             preview_cache: PreviewProjectCache::default(),
                         });
                     }
@@ -423,6 +423,7 @@ impl ProjectHost {
                                 let review_sidecar =
                                     ReviewSidecarFile::load_from_store_dir(Some(&recovered_dir));
                                 return Ok(Self {
+                                    wedding_sidecar: WeddingState::load_from_store_dir(Some(&recovered_dir), session.project(), resolved_media_root.as_deref()),
                                     session,
                                     store: Some(store),
                                     store_dir: Some(recovered_dir.clone()),
@@ -433,7 +434,6 @@ impl ProjectHost {
                                     last_saved_view: saved_view,
                                     review_sidecar,
                                     workflow_sidecar: WorkflowState::load_from_store_dir(Some(&recovered_dir)),
-                                    wedding_sidecar: WeddingState::load_from_store_dir(Some(&recovered_dir)),
                                     preview_cache: PreviewProjectCache::default(),
                                 });
                             }
@@ -450,6 +450,7 @@ impl ProjectHost {
                 let saved_view = session.view_state().clone();
                 let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(sdir));
                 return Ok(Self {
+                    wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir), session.project(), resolved_media_root.as_deref()),
                     session,
                     store: Some(store),
                     store_dir: Some(sdir.clone()),
@@ -460,7 +461,6 @@ impl ProjectHost {
                     last_saved_view: saved_view,
                     review_sidecar,
                     workflow_sidecar: WorkflowState::load_from_store_dir(Some(sdir)),
-                            wedding_sidecar: WeddingState::load_from_store_dir(Some(sdir)),
                     preview_cache: PreviewProjectCache::default(),
                 });
             }
@@ -488,6 +488,7 @@ impl ProjectHost {
                     let saved_view = session.view_state().clone();
                     let review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&store_target));
                     return Ok(Self {
+                        wedding_sidecar: WeddingState::load_from_store_dir(Some(&store_target), session.project(), resolved_media_root.as_deref()),
                         session,
                         store: Some(store),
                         store_dir: Some(store_target.clone()),
@@ -498,7 +499,6 @@ impl ProjectHost {
                         last_saved_view: saved_view,
                         review_sidecar,
                         workflow_sidecar: WorkflowState::load_from_store_dir(Some(&store_target)),
-                        wedding_sidecar: WeddingState::load_from_store_dir(Some(&store_target)),
                         preview_cache: PreviewProjectCache::default(),
                     });
                 }
@@ -517,6 +517,7 @@ impl ProjectHost {
             let saved_rev = session.project().current_rev;
             let saved_view = session.view_state().clone();
             return Ok(Self {
+                wedding_sidecar: WeddingState::load_from_store_dir(Some(&init_target), session.project(), resolved_media_root.as_deref()),
                 session,
                 store: Some(store),
                 store_dir: Some(init_target.clone()),
@@ -527,7 +528,6 @@ impl ProjectHost {
                 last_saved_view: saved_view,
                 review_sidecar: ReviewSidecarFile::default(),
                 workflow_sidecar: WorkflowState::load_from_store_dir(Some(&init_target)),
-                wedding_sidecar: WeddingState::load_from_store_dir(Some(&init_target)),
                 preview_cache: PreviewProjectCache::default(),
             });
         }
@@ -661,7 +661,7 @@ impl ProjectHost {
         self.open_report = Some(report.clone());
         self.review_sidecar = ReviewSidecarFile::load_from_store_dir(Some(&sdir));
         self.workflow_sidecar = WorkflowState::load_from_store_dir(Some(&sdir));
-        self.wedding_sidecar = WeddingState::load_from_store_dir(Some(&sdir));
+        self.wedding_sidecar = WeddingState::load_from_store_dir(Some(&sdir), self.session.project(), self.media_root.as_deref());
         self.preview_cache.invalidate();
         Ok(ReopenReportDto {
             ok: true,

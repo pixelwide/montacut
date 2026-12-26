@@ -1683,18 +1683,15 @@ impl CompositorContext {
                     < s.tl_range.start.num + s.tl_range.duration().map(|d| d.num).unwrap_or(0)
         });
         let dynamic_tile = if flags.show_subtitles && self.subtitle_tile.is_none() {
-            active_sub
-                .filter(|s| !s.text.trim().is_empty())
-                .and_then(|s| {
-                    self.subtitle_cache
-                        .get_or_rasterize_styled(
-                            &s.text,
-                            canvas.width,
-                            canvas.height,
-                            s.style.as_ref(),
-                        )
-                        .ok()
-                })
+            match active_sub.filter(|s| !s.text.trim().is_empty()) {
+                Some(s) => Some(self.subtitle_cache.get_or_rasterize_styled(
+                    &s.text,
+                    canvas.width,
+                    canvas.height,
+                    s.style.as_ref(),
+                )?),
+                None => None,
+            }
         } else {
             None
         };

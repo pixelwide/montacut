@@ -1,0 +1,94 @@
+{
+  "generatedAt": "2026-12-26T06:41:07.664Z",
+  "app": "/tmp/f77c/after-app/Montacut.app",
+  "bundleId": "net.pixelwide.montacut",
+  "binary": {
+    "source": "/tmp/f77c/target/release/montacut_desktop",
+    "bundled": "/tmp/f77c/after-app/Montacut.app/Contents/MacOS/montacut_desktop",
+    "bytes": 36639536,
+    "sha256": "ed7d273212271ba2c5189b9dd5bd53ae20d155820cec4f5aeec5bc95c2b03c64"
+  },
+  "infoPlistSha256": "a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b",
+  "icon": {
+    "path": "/tmp/f77c/after-app/Montacut.app/Contents/Resources/Montacut.icns",
+    "bytes": 896963,
+    "sha256": "098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a"
+  },
+  "fonts": {
+    "dir": "/tmp/f77c/after-app/Montacut.app/Contents/Resources/assets/fonts",
+    "files": [
+      {
+        "path": "CormorantGaramond-Medium.ttf",
+        "bytes": 290496,
+        "sha256": "1724047c8988ca5155bff667bc48fa52e97d57aabc6b42eebbf986f21a4be20b"
+      },
+      {
+        "path": "NotoSerifKR-Medium.ttf",
+        "bytes": 14068100,
+        "sha256": "acc4e1e15e538578bc35391941970b741a2c29b8388e658fb99dcdca89e58085"
+      },
+      {
+        "path": "OFL-CormorantGaramond.txt",
+        "bytes": 4387,
+        "sha256": "60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956"
+      },
+      {
+        "path": "OFL-NotoSerifKR.txt",
+        "bytes": 4350,
+        "sha256": "5e0da210fb04058a8c0087985d2d456b931c2579811a49655721d3cf0c36b6d6"
+      },
+      {
+        "path": "README.md",
+        "bytes": 864,
+        "sha256": "d582a8e5a0e19e7323454d62036b19df99388047dbdf5c8f4a4845a774e85bc3"
+      }
+    ]
+  },
+  "web": {
+    "dir": "/tmp/f77c/after-app/Montacut.app/Contents/Resources/dist/web",
+    "hasIndexHtml": true,
+    "indexSha256": "075c1806c618c341b190fa2fbb63be0a652302efa0ef243dce320f58ece0a473",
+    "files": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-BM_7IW2T.js",
+        "bytes": 1040,
+        "sha256": "7966f35a01180e1fb98723307cc811f14c3028c391e68ddefd15a9a47fcd7664"
+      },
+      {
+        "path": "assets/NotoSerifKR-Medium-DyCRPD4I.ttf",
+        "bytes": 14068100,
+        "sha256": "acc4e1e15e538578bc35391941970b741a2c29b8388e658fb99dcdca89e58085"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web--QkxHqwc.css",
+        "bytes": 167450,
+        "sha256": "a568f4d4fd9cd45b201f87421c046f8bd7fae629524574497e5815582f6aa21a"
+      },
+      {
+        "path": "assets/web-BrDiX-x4.js",
+        "bytes": 798644,
+        "sha256": "88a9ddc6b5cd668d8ba0e4acc42bebc0ba046a218a099862907941a951ed989e"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "075c1806c618c341b190fa2fbb63be0a652302efa0ef243dce320f58ece0a473"
+      }
+    ]
+  }
+}

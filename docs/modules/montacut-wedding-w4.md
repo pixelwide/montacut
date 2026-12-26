@@ -55,7 +55,7 @@ UI `wedding-w4-pending`과 상태 `w4.pendingApproval`에 그대로 노출한다
 | 레시피 | `buildWeddingCall('recipe', action)` / `runWeddingRecipe(action, adapter)` / `applyWeddingRecipe(state, action)` |
 
 - `run_output`은 서버에서 프리체크를 다시 검증하고 실패 시 HTTP 409 `WEDDING_OUTPUT_PRECHECK_FAILED`와 사유를 반환한다.
-- 순수 액션: `lock_output_preset`, `set_loudness_report`, `clear_loudness_report`, `set_output_report`, `clear_output_report`.
+- 순수 액션: `lock_output_preset`, `set_loudness_report`, `clear_loudness_report`, `clear_output_report`. 출력 보고서는 서버가 게시 성공 후에만 저장하며 외부 액션으로 설정할 수 없다.
 - 리포트 조회는 `GET /api/wedding/output/report`, `action: get_output_report`, MCP `montacut.wedding` 모두 동일한 `w4.report`를 반환한다.
 
 ## 5. 검증

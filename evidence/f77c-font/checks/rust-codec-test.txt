@@ -1,0 +1,37 @@
+   Compiling montacut-media v0.1.0 (/Users/gudossi/cb-work/f77c-font/engine/crates/montacut-media)
+warning: unused import: `run_tool`
+ --> crates/montacut-media/src/proxy.rs:5:63
+  |
+5 | use crate::{MediaError, atomic_write_bytes, commit_temp_file, run_tool, unique_tmp_path};
+  |                                                               ^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `patched_plan` is never read
+   --> crates/montacut-media/src/render.rs:734:28
+    |
+734 |     let mut patched_plan = None;
+    |                            ^^^^ this value is reassigned later and never used
+...
+739 |             patched_plan = Some(p);
+    |             ------------ `patched_plan` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: `montacut-media` (lib) generated 2 warnings (run `cargo fix --lib -p montacut-media` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.77s
+     Running tests/codec_and_font_profile.rs (/tmp/f77c/target/debug/build/montacut-media/51046a67f76e5a58/out/codec_and_font_profile-51046a67f76e5a58)
+
+running 9 tests
+test codec_backend_ffmpeg_args_preserve_macos_videotoolbox_exactly ... ok
+test codec_profile_separates_os_priority_and_sw_fallback ... ok
+test bitmap_fallback_counts_korean_missing_glyphs_fail_closed ... ok
+test font_candidates_match_3_os_contract ... ok
+test ffmpeg_encoder_and_hwaccel_output_parsing ... ok
+test select_hw_encoder_follows_os_priority_and_fails_closed ... ok
+test font_resolution_priority_env_then_candidates_then_fallback ... ok
+test probe_available_encoders_detects_videotoolbox_on_macos ... ok
+test macos_default_font_identity_is_preserved_when_present ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.73s
+

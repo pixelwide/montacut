@@ -43,6 +43,7 @@ pub const FONT_FAMILY_FILES: &[(&str, &str)] = &[
 
 /// Resolves a selectable font family to a concrete font file and hash.
 pub fn resolve_font_family(family: &str, target_os: &str) -> Option<ResolvedFont> {
+    let family = family.trim();
     if is_wedding_serif(family) {
         return wedding_font_candidates(family)
             .into_iter()
@@ -63,6 +64,49 @@ pub fn resolve_font_family(family: &str, target_os: &str) -> Option<ResolvedFont
     let mut font = font_from_file(path, target_os)?;
     font.font_id = family.to_string();
     Some(font)
+}
+
+/// Resolves an explicitly requested font family without silently substituting
+/// a different family. The legacy default family keeps its U13 bitmap
+/// fallback contract; every other missing family fails with the family name
+/// and searched locations.
+pub fn resolve_font_family_required(
+    family: &str,
+    target_os: &str,
+) -> Result<ResolvedFont, String> {
+    let family = family.trim();
+    if family.is_empty() {
+        return Err("required subtitle font family is empty".into());
+    }
+    if is_wedding_serif(family) {
+        return resolve_wedding_font_family(family, target_os);
+    }
+    if let Some(font) = resolve_font_family(family, target_os) {
+        return Ok(font);
+    }
+    if family == DEFAULT_MACOS_SUBTITLE_FONT_ID {
+        return Ok(resolve_subtitle_font());
+    }
+    let searched = FONT_FAMILY_FILES
+        .iter()
+        .filter(|(name, _)| *name == family)
+        .map(|(_, path)| (*path).to_string())
+        .collect::<Vec<_>>();
+    if searched.is_empty() {
+        let known = FONT_FAMILY_FILES
+            .iter()
+            .map(|(name, _)| *name)
+            .collect::<Vec<_>>()
+            .join(", ");
+        Err(format!(
+            "required subtitle font '{family}' is not available; known families: {known}"
+        ))
+    } else {
+        Err(format!(
+            "required subtitle font '{family}' was not found; searched: {}. Install the font or set MONTACUT_FONT_DIR.",
+            searched.join(", ")
+        ))
+    }
 }
 
 pub fn is_wedding_serif(family: &str) -> bool {
@@ -92,24 +136,42 @@ fn wedding_font_candidates(family: &str) -> Vec<PathBuf> {
     wedding_font_candidates_in_dirs(family, &wedding_font_search_roots())
 }
 
+fn push_unique_root(roots: &mut Vec<PathBuf>, root: PathBuf) {
+    if !roots.iter().any(|existing| existing == &root) {
+        roots.push(root);
+    }
+}
+
+fn push_app_font_roots(base: &Path, roots: &mut Vec<PathBuf>) {
+    push_unique_root(roots, base.join("assets/fonts"));
+    push_unique_root(roots, base.join("Resources/assets/fonts"));
+    push_unique_root(roots, base.join("Resources/dist/web/assets"));
+    push_unique_root(roots, base.join("dist/web/assets"));
+}
+
 fn wedding_font_search_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Some(dir) = std::env::var_os(ENV_FONT_DIR) {
-        roots.push(PathBuf::from(dir));
+        push_unique_root(&mut roots, PathBuf::from(dir));
     }
     if let Ok(exe) = std::env::current_exe() {
-        roots.extend(exe.ancestors().map(|p| p.join("assets/fonts")));
+        for ancestor in exe.ancestors().skip(1) {
+            push_app_font_roots(ancestor, &mut roots);
+        }
     }
     if let Ok(cwd) = std::env::current_dir() {
-        roots.extend(cwd.ancestors().map(|p| p.join("assets/fonts")));
+        for ancestor in cwd.ancestors() {
+            push_app_font_roots(ancestor, &mut roots);
+        }
     }
     if let Some(home) = std::env::var_os("HOME") {
-        roots.push(PathBuf::from(home).join("Library/Fonts"));
+        push_unique_root(&mut roots, PathBuf::from(home).join("Library/Fonts"));
     }
-    roots.extend([
-        PathBuf::from("/Library/Fonts"),
+    push_unique_root(&mut roots, PathBuf::from("/Library/Fonts"));
+    push_unique_root(
+        &mut roots,
         PathBuf::from("/System/Library/Fonts/Supplemental"),
-    ]);
+    );
     roots
 }
 
@@ -145,8 +207,7 @@ fn wedding_font_candidates_in_dirs(family: &str, roots: &[PathBuf]) -> Vec<PathB
 
 pub fn resolve_wedding_font_family(family: &str, target_os: &str) -> Result<ResolvedFont, String> {
     if !is_wedding_serif(family) {
-        return resolve_font_family(family, target_os)
-            .ok_or_else(|| format!("subtitle font not found: {family}"));
+        return resolve_font_family_required(family, target_os);
     }
     let roots = wedding_font_search_roots();
     let candidates = wedding_font_candidates_in_dirs(family, &roots);
@@ -173,6 +234,35 @@ fn resolve_wedding_font_from_dirs(
 #[cfg(test)]
 mod wedding_font_tests {
     use super::*;
+
+    #[test]
+    fn bundled_hashed_serif_filename_is_matched() {
+        let family = "Noto Serif KR";
+        let temp = std::env::temp_dir().join(format!("montacut-bundled-font-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        let font = temp.join("NotoSerifKR-Medium-DyCRPD4I.ttf");
+        std::fs::write(&font, b"bundled-font-bytes").unwrap();
+        let candidates = wedding_font_candidates_in_dirs(family, std::slice::from_ref(&temp));
+        assert_eq!(candidates, vec![font]);
+        let resolved = resolve_wedding_font_from_dirs(
+            family,
+            "macos",
+            &candidates,
+            std::slice::from_ref(&temp),
+        )
+        .unwrap();
+        assert_eq!(resolved.font_id, "Noto Serif KR");
+        assert_eq!(resolved.font_path, candidates[0].to_string_lossy());
+        let _ = std::fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn explicit_missing_family_is_error_not_silent_sans_fallback() {
+        let err = resolve_font_family_required("Definitely Missing Font", "macos").unwrap_err();
+        assert!(err.contains("Definitely Missing Font"));
+        assert!(err.contains("known families"));
+    }
 
     #[test]
     fn missing_wedding_font_reports_family_and_install_locations() {

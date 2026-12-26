@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import { buildPreviewPngUrl, fetchWaveformLod } from '../../lib/editor/api';
   import {
     computeZoomAnchorScroll,
@@ -246,7 +247,14 @@
   function stripPlan(clipWidthPx: number) {
     return planClipStrip({ clipWidthPx, clipHeightPx, pxPerSec, aspectRatio: seqAspect });
   }
-  function thumbUrl(frame: number): string {
+  let filmstripThumbStates = $state<Record<string, 'loading' | 'loaded'>>({});
+  const filmstripRetryTimers = new Map<HTMLImageElement, ReturnType<typeof setTimeout>>();
+  function clipMediaRevision(clip: JsonClip): string {
+    const asset = project.assets.find((item) => item.asset_id === clip.asset_id);
+    return [project.project_id, project.current_rev, clip.clip_id, clip.asset_id, asset?.rel_path ?? '', asset?.content_sha256 ?? '']
+      .join(':');
+  }
+  function thumbUrl(frame: number, clip: JsonClip): string {
     return buildPreviewPngUrl({
       timelineFrame: frame,
       showSafeArea: false,
@@ -255,17 +263,49 @@
       branch: '',
       maxWidth: 320,
       maxHeight: 180,
-      revision: `${project.project_id}:${project.current_rev}`,
+      revision: clipMediaRevision(clip),
     });
   }
-  function retryFilmstripThumb(ev: Event, frame: number) {
-    const img = ev.currentTarget as HTMLImageElement | null;
-    if (!img || img.dataset.retry === '1') return;
-    img.dataset.retry = '1';
-    setTimeout(() => {
-      if (img.isConnected) img.src = `${thumbUrl(frame)}&retry=1`;
-    }, 180);
+  function filmstripThumbKey(clip: JsonClip, frame: number, idx: number): string {
+    return `${clipMediaRevision(clip)}:${frame}:${idx}`;
   }
+  function trackThumb(img: HTMLImageElement, key: string) {
+    return {
+      destroy() {
+        const timer = filmstripRetryTimers.get(img);
+        if (timer !== undefined) clearTimeout(timer);
+        filmstripRetryTimers.delete(img);
+        delete filmstripThumbStates[key];
+      },
+    };
+  }
+  function loadFilmstripThumb(ev: Event, key: string) {
+    const img = ev.currentTarget as HTMLImageElement | null;
+    if (!img) return;
+    filmstripThumbStates = { ...filmstripThumbStates, [key]: 'loaded' };
+    const timer = filmstripRetryTimers.get(img);
+    if (timer) clearTimeout(timer);
+    filmstripRetryTimers.delete(img);
+  }
+  function retryFilmstripThumb(ev: Event, frame: number, clip: JsonClip, idx: number, key: string) {
+    const img = ev.currentTarget as HTMLImageElement | null;
+    if (!img) return;
+    filmstripThumbStates = { ...filmstripThumbStates, [key]: 'loading' };
+    const attempt = Number(img.dataset.retry ?? '0');
+    if (attempt >= 3 || filmstripRetryTimers.has(img)) return;
+    const delays = [250, 750, 1500];
+    const nextAttempt = attempt + 1;
+    img.dataset.retry = String(nextAttempt);
+    const timer = setTimeout(() => {
+      filmstripRetryTimers.delete(img);
+      if (img.isConnected && filmstripThumbKey(clip, frame, idx) === key) img.src = `${thumbUrl(frame, clip)}&retry=${nextAttempt}`;
+    }, delays[attempt]);
+    filmstripRetryTimers.set(img, timer);
+  }
+  onDestroy(() => {
+    for (const timer of filmstripRetryTimers.values()) clearTimeout(timer);
+    filmstripRetryTimers.clear();
+  });
   function weddingSlotForClip(clip: JsonClip, track: JsonTrack) {
     if (track.kind !== 'video_primary' || weddingSlots.length === 0) return null;
     const tokenMatch = weddingSlots.find((slot) => {
@@ -2230,9 +2270,11 @@
                     style="height:{plan.thumbHeightPx}px"
                     aria-hidden="true"
                   >
-                    {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (idx)}
+                    {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (filmstripThumbKey(clip, frame, idx))}
+                      {@const thumbKey = filmstripThumbKey(clip, frame, idx)}
                       <span class="thumb-slot" style="width:{plan.thumbWidthPx}px">
-                        <img src={thumbUrl(frame)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" onerror={(e) => retryFilmstripThumb(e, frame)} />
+                        {#if filmstripThumbStates[thumbKey] !== 'loaded'}<span class="thumb-loading" aria-hidden="true"></span>{/if}
+                        <img use:trackThumb={thumbKey} class:loaded={filmstripThumbStates[thumbKey] === 'loaded'} src={thumbUrl(frame, clip)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" onload={(e) => loadFilmstripThumb(e, thumbKey)} onerror={(e) => retryFilmstripThumb(e, frame, clip, idx, thumbKey)} />
                       </span>
                     {/each}
                   </div>
@@ -3324,9 +3366,15 @@
     background: repeating-linear-gradient(45deg, #16233a, #16233a 8px, #1b2c47 8px, #1b2c47 16px);
   }
   .thumb-slot {
+    position: relative;
     flex: 0 0 auto;
     height: 100%;
     overflow: hidden;
+  }
+  .thumb-loading {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, #16233a 25%, #273b59 45%, #16233a 65%);
   }
   .thumb-slot img {
     width: 100%;
@@ -3334,7 +3382,9 @@
     object-fit: cover;
     display: block;
     pointer-events: none;
+    opacity: 0;
   }
+  .thumb-slot img.loaded { opacity: 1; }
   .wf-loading {
     background: repeating-linear-gradient(90deg, rgba(242,163,60,0.25) 0 2px, transparent 2px 6px);
   }

@@ -123,7 +123,7 @@
   const counts = $derived(markerCounts(wedding));
   const workflowSlots = $derived<any[]>(workflow?.cuts ?? []);
   const gateSummary = $derived(
-    `통과 ${workflow?.cuts?.filter((c: any) => c.state === 'approved' || c.state === 'fallback').length ?? 0}/${slots.length} · 마감 ${workflow?.finalize?.done ? '확정' : '대기'} · 납품 ${workflow?.deliver?.done ? '완료' : '대기'}`
+    `통과 ${workflow?.cuts?.filter((c: any) => c.state === 'approved' || c.state === 'fallback').length ?? 0}/${slots.length} · 마감 ${precheck.ok && workflow?.finalize?.done ? '확정' : '대기'} · 납품 ${precheck.ok && workflow?.deliver?.done ? '완료' : '대기'}`
   );
   const selectedSlot = $derived<any>(slots.find((s) => s.slotId === selectedSlotId) ?? slots[0] ?? null);
   const snapResult = $derived<any>(wedding.lastSnap ?? selectedSlot?.snap ?? null);
@@ -410,7 +410,7 @@
         <section class="w3-card w3-typo" data-testid="wedding-typography">
           <div class="wd-section-head">
             <h4>타이포 가드레일 <span>추천 페어 고정 핀 · 자막 절제</span></h4>
-            <span class="w3-badge">자막 {counter.count} / 7~9</span>
+            <span class="w3-badge" data-amber={counter.amber ? 'true' : 'false'}>자막 {counter.count} / 7~9</span>
           </div>
 
           <div class="pinned-pair" data-testid="wedding-typography-pinned" data-pinned="true" data-fonts={pinnedFonts.join('|')}>
@@ -1122,6 +1122,11 @@
     font-weight: 700;
     white-space: nowrap;
   }
+  .w3-badge[data-amber='true'] {
+    border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
+    background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.14));
+    color: var(--mc-tungsten-amber, #f2a33c);
+  }
   .grade-row {
     display: flex;
     align-items: center;
@@ -1188,7 +1193,7 @@
   .font-item[data-calligraphy='true'] { color: #9aa8bb; }
   .subtitle-bar-block { align-self: flex-start; padding: 2px 6px; border-radius: 4px; border: 1px solid #3a4a63; background: #141e2e; color: #9aa8bb; font-size: 9px; }
   .subtitle-stage { border-radius: 6px; border: 1px solid #2a3950; background: #0b111a; padding: 5px; }
-  .stage-canvas { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 4px; overflow: hidden; background: #1b2637; border: 1px solid #2f405a; container-type: inline-size; }
+  .stage-canvas { position: relative; aspect-ratio: 16 / 9; width: 100%; max-width: 337.77px; max-height: 190px; margin-inline: auto; border-radius: 4px; overflow: hidden; background: #1b2637; border: 1px solid #2f405a; container-type: inline-size; }
   .safe-zone {
     position: absolute;
     left: 15%;
@@ -1205,7 +1210,7 @@
   }
   .safe-zone.visible { border: 1px solid #7dd3fc; opacity: 1; background: rgba(125, 211, 252, 0.06); }
   .safe-zone span { padding: 1px 4px; background: rgba(11, 17, 26, 0.82); color: #7dd3fc; font-size: 8px; font-weight: 700; }
-  .sub-line { position: absolute; z-index: 2; display: block; left: 0; right: 0; width: 100%; padding: 0 15%; box-sizing: border-box; background: transparent; text-align: center; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif; font-weight: 500; font-size: 2.5cqw; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub-line { position: absolute; z-index: 2; display: block; left: 0; right: 0; width: 100%; padding: 0 15%; box-sizing: border-box; background: transparent; text-align: center; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif; font-weight: 500; font-size: 2.5cqw; line-height: 1.25; white-space: pre-wrap; overflow-wrap: anywhere; }
   .subtitle-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .subtitle-controls input { flex: 1 1 120px; min-width: 90px; background: #0f1724; border: 1px solid #2e3b52; border-radius: 4px; color: #e2e8f0; font-size: 10px; padding: 3px 5px; }
   .wd-btn.active { border-color: #7dd3fc; color: #7dd3fc; }
@@ -1214,8 +1219,8 @@
   .subtitle-counter span { color: #7f8ea3; font-size: 8px; }
   .subtitle-counter.target { border-color: rgba(87, 201, 138, 0.6); }
   .subtitle-counter.target strong { color: #7ddba6; }
-  .subtitle-counter.warn { border-color: #f2a33c; background: rgba(242, 163, 60, 0.12); }
-  .subtitle-counter.warn strong { color: #ffd08a; }
+  .subtitle-counter.warn { border-color: var(--mc-tungsten-amber, #f2a33c); background: var(--mc-tungsten-amber-soft, rgba(242, 163, 60, 0.12)); }
+  .subtitle-counter.warn strong { color: var(--mc-tungsten-amber-hover, #ffd08a); }
   .counter-bar { display: flex; gap: 2px; }
   .counter-bar i { width: 9px; height: 4px; border-radius: 2px; background: #1e293b; }
   .counter-bar i.on { background: #57c98a; }

@@ -3488,7 +3488,7 @@
       </div>
     {/if}
     {#if workflowBoardOpen}
-      <div class="board-slot">
+      <div class="board-slot workflow-slot">
       <WorkflowBoard
         workflow={workflowState}
         timelineSlots={workflowTimelineSlots}
@@ -3497,6 +3497,7 @@
         activeSlotId={workflowActiveSlotId}
         {playheadFrame}
         busy={workflowBusy}
+        outputReady={weddingState.projectId ? !weddingGate.blocked : true}
         onHover={(slotId) => (workflowHoverSlotId = slotId)}
         onSeek={(frame) => void seekTo(frame)}
         onAction={(action) => void handleWorkflowAction(action)}
@@ -4327,7 +4328,7 @@
     grid-template-rows: minmax(290px, 46%) 1fr;
   }
   .workspace-grid.board-open {
-    grid-template-rows: minmax(140px, 1fr) minmax(300px, 48%);
+    grid-template-rows: minmax(100px, 1fr) minmax(300px, 48%);
   }
   .board-slot {
     position: relative;
@@ -4346,6 +4347,12 @@
     max-height: min(34vh, 420px);
     overflow: auto;
     box-shadow: none;
+  }
+  .board-slot.workflow-slot {
+    max-height: min(45vh, 500px);
+  }
+  .board-slot.workflow-slot > :global(.workflow-board) {
+    max-height: min(45vh, 500px);
   }
   .upper-row {
     display: grid;

@@ -1,0 +1,31 @@
+== HEAD 1973405 fix(wedding): persist loudness across resume and make W4 output deterministic (W73 lane C)
+== logs /tmp/montacut-gate.3D3pkV
+PASS svelte-check 0
+GATE FAIL: npm test
+  "status": "FAIL",
+  "branch": "w73-integrate",
+  "counts": {
+    "vitest": 180,
+    "node": 7005
+  },
+  "batchCommitLimit": 1,
+  "commits": 3,
+  "cacheRoot": "/var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-ztTGWh",
+  "checks": [
+    "PASS tests/** routed to node --test",
+    "PASS vitest excludes node:test files",
+    "PASS gate:selfcheck wired into npm test",
+    "PASS roundtrip and Cargo target use isolated cache override (/var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-ztTGWh/runtime-cache/u02/ts-roundtrip, /var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-ztTGWh/runtime-cache/u02/cargo-target)",
+    "PASS test collection vitest=180 node=7005",
+    "PASS isolated cache /var/folders/kv/dbqbrnfs04x0rmx7tt29sfj00000gp/T/montacut-gate-selfcheck-ztTGWh/runtime-cache",
+    "GATE FAIL: merge batch exceeds 1 commit(s) (got 3)",
+    "PASS placeholder scan"
+  ]
+}
+PASS build:web
+PASS desktop release build
+PASS test:scripts
+PASS 민감 파일명 0
+PASS 작성자 pixelwide <16252344+pixelwide@users.noreply.github.com>
+GATE FAIL
+EXIT:1

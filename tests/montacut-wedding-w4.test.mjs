@@ -205,6 +205,22 @@ test('W4 precheck: all 5 checks pass and any failure blocks output with reasons'
   assert.match(r.reasons.join(' '), /라우드니스 기준 미달/);
 });
 
+test('wedding summary derives W4 outputBlocked from the supplied workflow precheck', () => {
+  const workflow = approvedWorkflow();
+  const blocked = weddingSummary(weddingWithSubtitles(8), workflow);
+  assert.equal(blocked.w4.precheck.ok, false);
+  assert.equal(blocked.w4.outputBlocked, true);
+
+  const readyState = applyWeddingAction(
+    weddingWithSubtitles(8),
+    { action: 'set_loudness_report', report: goodLoudness() },
+  );
+  const ready = weddingSummary(readyState, workflow);
+  assert.equal(ready.w4.precheck.ok, true);
+  assert.equal(ready.w4.outputBlocked, false);
+  assert.equal(w4Summary(readyState, workflow).outputBlocked, false);
+});
+
 test('W4 loudness report normalization enforces -14 LUFS ±1.0 and TP <= -1.0 dBTP', () => {
   const ok = normalizeLoudnessReport(goodLoudness());
   assert.equal(ok.pass, true);
@@ -237,12 +253,18 @@ test('W4 output verification report checks ffprobe, 2-pass 18Mbps, AAC 320k, fas
 
 test('W4 actions persist through normalizeWeddingState and API/MCP/recipe transports support output + report', async () => {
   let state = createWeddingState();
-  state = applyWeddingAction(state, { action: 'set_loudness_report', report: goodLoudness() });
-  state = applyWeddingAction(state, { action: 'set_output_report', report: goodReport() });
+  state = applyWeddingAction(state, { action: 'set_loudness_report', report: { ...goodLoudness(), ...goodReport().ebur128, masterSha256: 'a'.repeat(64), masterAssetId: 'selected-master', masterPath: 'audio/master.wav' } });
+  state = { ...state, w4: { ...state.w4, report: goodReport() } };
   assert.equal(state.w4.loudness.pass, true);
   assert.equal(state.w4.report.pass, true);
   const restored = JSON.parse(JSON.stringify(state));
   const norm = normalizeW4State(restored.w4);
+  assert.equal(norm.loudness.masterSha256, 'a'.repeat(64));
+  assert.equal(norm.loudness.masterPath, 'audio/master.wav');
+  assert.equal(norm.loudness.masterAssetId, 'selected-master');
+  const changed = applyWeddingAction(state, { action: 'set_loudness_report', report: goodLoudness() });
+  assert.equal(w4Summary(changed).outputPassed, false);
+  assert.equal(changed.w4.report, null);
   assert.equal(norm.loudness.integratedLufs, -14.05);
   assert.equal(norm.loudness.truePeakDbtp, -2.4);
   assert.equal(norm.report.ffprobe.video.level, 42);
@@ -258,8 +280,7 @@ test('W4 actions persist through normalizeWeddingState and API/MCP/recipe transp
     (e) => e.code === W4_ERROR_CODES.LOUDNESS_REPORT_INVALID,
   );
   assert.throws(
-    () => applyWeddingAction(state, { action: 'set_output_report', report: 'nope' }),
-    (e) => e.code === W4_ERROR_CODES.OUTPUT_REPORT_INVALID,
+    () => applyWeddingAction(state, { action: 'set_output_report', report: goodReport() }),
   );
 
   assert.deepEqual([...WEDDING_TRANSPORTS], ['api', 'mcp', 'recipe']);
@@ -275,14 +296,29 @@ test('W4 actions persist through normalizeWeddingState and API/MCP/recipe transp
   const adapter = async (call) => {
     seen.push(call);
     if (call.payload.action === 'run_output') {
-      return { ok: true, state: applyWeddingAction(state, { action: 'set_output_report', report: goodReport() }), report: goodReport() };
+      return { ok: true, state: { ...state, w4: { ...state.w4, report: goodReport() } }, report: goodReport() };
     }
     return { ok: true, state, report: goodReport() };
   };
   const runResp = await runWeddingRecipe({ action: 'run_output' }, adapter);
   assert.equal(runResp.response.report.pass, true);
   assert.equal(seen[0].transport, 'recipe');
-  const applied = applyWeddingRecipe(state, { action: 'set_output_report', report: goodReport() });
-  assert.equal(applied.state.w4.report.pass, true);
-  assert.equal(applied.summary.w4.outputPassed, true);
+  assert.throws(() => applyWeddingRecipe(state, { action: ' set_output_report ', report: goodReport() }));
+  assert.equal(w4Summary(runResp.response.state).outputPassed, true);
+  const clearedRecipe = applyWeddingRecipe(runResp.response.state, { action: 'clear_output_report' });
+  assert.equal(clearedRecipe.state.w4.report, null);
+  assert.equal(clearedRecipe.summary.w4.outputPassed, false);
+});
+
+test('W4 report generation survives normalization and advances on report actions', () => {
+  let state = createWeddingState();
+  assert.equal(normalizeW4State({}).reportGeneration, 0);
+  let generation = 0;
+  for (const action of ['set_loudness_report', 'clear_output_report', 'clear_loudness_report']) {
+    state = applyWeddingAction(state, { action, report: action === 'set_loudness_report' ? goodLoudness() : goodReport() });
+    assert.equal(normalizeW4State(state.w4).reportGeneration, ++generation);
+  }
+  const reset = applyWeddingAction(state, { action: 'reset' });
+  assert.equal(reset.w4.reportGeneration, generation + 1);
+  assert.equal(reset.w4.report, null);
 });

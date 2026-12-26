@@ -1,0 +1,9 @@
+
+ RUN  v5.0.5 /Users/gudossi/cb-work/f77c-font
+
+
+ Test Files  28 passed (28)
+      Tests  180 passed (180)
+   Start at  15:40:11
+   Duration  7.26s (tests 82%, transform 13%, import 3%, worker 1%)
+

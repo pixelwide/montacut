@@ -820,3 +820,24 @@ export function applyWorkflowRecipe(state, action) {
   const next = applyWorkflowAction(state, action);
   return { state: next, handoff: buildHandoffManifest(next) };
 }
+
+const PREVIEW_RETRY_MS = 10_000;
+
+export function createPreviewFailures(failed, schedule = setTimeout) {
+  const timers = new Map();
+  return {
+    has: url => failed.has(url),
+    add(url) {
+      if (failed.has(url)) return;
+      failed.add(url);
+      timers.set(url, schedule(() => {
+        timers.delete(url);
+        failed.delete(url);
+      }, PREVIEW_RETRY_MS));
+    },
+    destroy() {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    },
+  };
+}

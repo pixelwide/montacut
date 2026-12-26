@@ -2794,6 +2794,53 @@ mod tests {
         (proj, base)
     }
 
+    fn wedding_w73_inputs() -> (Project, PathBuf, serde_json::Value) {
+        let (project, base) = test_project_for_audio_and_cuts();
+        let master = base.join("media/audio/original_30s.wav");
+        let dir = base.canonicalize().unwrap().join("w4-1-2-0");
+        std::fs::create_dir(&dir).unwrap();
+        let wav = dir.join("wedding_w4_master_norm.wav");
+        std::fs::write(&wav, b"normalized").unwrap();
+        let report = serde_json::json!({
+            "masterAssetId": project.assets.iter().find(|a| a.rel_path == "audio/original_30s.wav").unwrap().asset_id,
+            "masterPath": "audio/original_30s.wav",
+            "masterSha256": montacut_media::probe::hash_file_streaming(&master).unwrap(),
+            "normalizedWav": wav,
+            "normalizedWavSha256": montacut_media::probe::hash_file_streaming(&wav).unwrap()
+        });
+        (project, base, report)
+    }
+
+    #[test]
+    fn wedding_w73_output_rejects_replaced_master_without_status() {
+        let (project, base, report) = wedding_w73_inputs();
+        std::fs::write(base.join("media/audio/original_30s.wav"), b"edited").unwrap();
+        let wedding = serde_json::json!({"w4": {"loudness": report}});
+        let result = crate::wedding_output::run_w4_output(&project, &base.join("media"), &wedding, &base.join("out"), &base);
+        std::fs::remove_dir_all(base).unwrap();
+        assert_eq!(result.unwrap_err(), "master audio changed");
+    }
+
+    #[test]
+    fn wedding_w73_output_rejects_overwritten_wav() {
+        let (project, base, report) = wedding_w73_inputs();
+        std::fs::write(base.join("w4-1-2-0/wedding_w4_master_norm.wav"), b"edited").unwrap();
+        let wedding = serde_json::json!({"w4": {"loudness": report}});
+        let result = crate::wedding_output::run_w4_output(&project, &base.join("media"), &wedding, &base.join("out"), &base);
+        std::fs::remove_dir_all(base).unwrap();
+        assert_eq!(result.unwrap_err(), "normalized WAV changed");
+    }
+
+    #[test]
+    fn wedding_w73_measurement_rejects_stale_report() {
+        let (project, base, report) = wedding_w73_inputs();
+        let media = base.join("media");
+        crate::wedding_output::validate_measured_report(&project, &media, &base, &report).unwrap();
+        std::fs::write(media.join("audio/original_30s.wav"), b"edited").unwrap();
+        assert!(crate::wedding_output::validate_measured_report(&project, &media, &base, &report).is_err());
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
     fn write_test_tone_wav(path: &Path, hz: f64, seconds: f64) {
         let sr = 48_000u32;
         let frames = (seconds * sr as f64).round() as usize;

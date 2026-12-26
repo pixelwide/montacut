@@ -477,13 +477,14 @@ export function getSafeAreaGuideToggleButtons(state) {
     OVERLAY_LAYERS.map((layer) => {
       const meta = LAYER_META[layer];
       const active = current.visible[layer];
+      const isTitleSafe15 = layer === 'titleSafe' && Math.abs(current.safeRatios.titleSafe - 0.7) < 0.0001;
       return {
         id: layer,
         layer,
         group: meta.kind,
         icon: meta.icon,
-        label: meta.label,
-        shortLabel: meta.shortLabel,
+        label: isTitleSafe15 ? '세이프존 15% · 각 변 15% 인셋' : meta.label,
+        shortLabel: isTitleSafe15 ? '세이프존 15%' : meta.shortLabel,
         active,
         ariaPressed: active,
       };

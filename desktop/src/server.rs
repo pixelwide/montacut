@@ -7,9 +7,9 @@ use crate::workflow_host::{
 use crate::wedding_host::{
     WeddingError, apply_action as apply_wedding_action,
     build_output_precheck as build_wedding_output_precheck,
-    build_workflow_cuts as build_wedding_workflow_cuts, wedding_summary,
+    build_workflow_cuts as build_wedding_workflow_cuts, wedding_summary_with_workflow,
 };
-use crate::wedding_output::{measure_and_normalize_loudness, run_w4_output};
+use crate::wedding_output::{measure_and_normalize_loudness, stage_w4_output};
 use crate::autoedit_host::{
     AutoEditError, AutoEditRecipeReq, AutoEditTextClipReq, NormalizedAutoEditRecipe,
     normalize_auto_edit_recipe, normalize_text_clip_reqs,
@@ -105,6 +105,7 @@ use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, Wavefor
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
+use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -1552,6 +1553,7 @@ impl ServerState {
             config.media_root.as_deref(),
             &config.cache_dir,
         )?;
+        reconcile_wedding_workflow_delivery(&mut host)?;
 
         let mut manifest: Option<PlaybackManifest> = None;
         let compositor = if let Some(ref mdir) = config.manifest_dir {
@@ -1739,6 +1741,7 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/autoedit/recipe", post(api_autoedit_recipe))
         .route("/api/text-clips/recipe", post(api_text_clips_recipe))
         .route("/api/workflow/state", get(api_workflow_state))
+        .route("/api/workflow/cut-thumbnail", get(api_workflow_cut_thumbnail))
         .route("/api/workflow/action", post(api_workflow_action))
         .route("/api/workflow/handoff", get(api_workflow_handoff))
         .route("/api/wedding/state", get(api_wedding_state))
@@ -2290,25 +2293,29 @@ async fn api_project_save(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<SaveResp>, (StatusCode, String)> {
     state.touch_activity();
-    let mut host = state
-        .host
-        .lock()
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-    let meta = host
-        .save_generation()
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    host.workflow_sidecar
-        .save_atomic(host.store_dir.as_deref())
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    host.wedding_sidecar
-        .save_atomic(host.store_dir.as_deref())
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    Ok(Json(SaveResp {
-        ok: true,
-        generation: meta.generation,
-        snapshot_path: meta.snapshot_path,
-        dirty: host.is_dirty(),
-    }))
+    let resp = {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        let meta = host
+            .save_generation()
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        host.workflow_sidecar
+            .save_atomic(host.store_dir.as_deref())
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        host.wedding_sidecar
+            .save_atomic(host.store_dir.as_deref())
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+        SaveResp {
+            ok: true,
+            generation: meta.generation,
+            snapshot_path: meta.snapshot_path,
+            dirty: host.is_dirty(),
+        }
+    };
+    prewarm_workflow_cut_thumbnails(&state).await;
+    Ok(Json(resp))
 }
 
 #[derive(Deserialize)]
@@ -4557,6 +4564,153 @@ fn generate_asset_thumbnail(
     Ok(bytes)
 }
 
+fn workflow_cut_thumb_cache_path(
+    state: &ServerState,
+    slot_id: &str,
+    version: u32,
+    file: &str,
+) -> PathBuf {
+    let safe_slot: String = slot_id
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .collect();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    file.hash(&mut hasher);
+    let digest = hasher.finish();
+    state
+        .config
+        .cache_dir
+        .join("workflow-thumbnails")
+        .join(format!("{safe_slot}_v{version}_{digest:016x}.png"))
+}
+
+fn resolve_workflow_cut_abs_path(
+    host: &ProjectHost,
+    file: &str,
+) -> Option<PathBuf> {
+    [host.media_root.as_ref(), host.project_root.as_ref()]
+        .into_iter()
+        .flatten()
+        .map(|root| root.join(file))
+        .find(|p| p.is_file())
+        .or_else(|| {
+            let p = PathBuf::from(file);
+            if p.is_absolute() && p.is_file() { Some(p) } else { None }
+        })
+}
+
+fn workflow_cut_thumbnail_jobs(
+    state: &ServerState,
+    host: &ProjectHost,
+) -> Vec<(PathBuf, MediaKind, PathBuf)> {
+    let mut jobs = Vec::new();
+    for cut in &host.workflow_sidecar.cuts {
+        if !matches!(cut.state.as_str(), "approved" | "fallback" | "review_pending") {
+            continue;
+        }
+        let Some(file) = cut.file.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
+        let Some(abs) = resolve_workflow_cut_abs_path(host, file) else { continue; };
+        let Some(kind) = workflow_media_kind(&abs) else { continue; };
+        let cache = workflow_cut_thumb_cache_path(state, &cut.slot_id, cut.version, file);
+        if cache.is_file() {
+            continue;
+        }
+        jobs.push((abs, kind, cache));
+    }
+    jobs
+}
+
+async fn prewarm_workflow_cut_thumbnails(state: &Arc<ServerState>) {
+    let jobs = match state.host.lock() {
+        Ok(host) => workflow_cut_thumbnail_jobs(state, &host),
+        Err(_) => return,
+    };
+    if jobs.is_empty() {
+        return;
+    }
+    let _ = tokio::task::spawn_blocking(move || {
+        for (source, kind, cache) in jobs {
+            let _ = generate_asset_thumbnail(&source, kind, &cache);
+        }
+    })
+    .await;
+}
+
+#[derive(Deserialize)]
+struct WorkflowCutThumbQuery {
+    #[serde(rename = "slotId")]
+    slot_id: String,
+    #[serde(default)]
+    v: Option<u32>,
+    #[serde(default)]
+    file: Option<String>,
+}
+
+async fn api_workflow_cut_thumbnail(
+    State(state): State<Arc<ServerState>>,
+    Query(q): Query<WorkflowCutThumbQuery>,
+) -> Response {
+    state.touch_activity();
+    let (abs, kind, cache_path) = match state.host.lock() {
+        Ok(host) => {
+            let Some(cut) = host
+                .workflow_sidecar
+                .cuts
+                .iter()
+                .find(|c| c.slot_id == q.slot_id)
+                .cloned()
+            else {
+                return (StatusCode::NOT_FOUND, "unknown workflow slot").into_response();
+            };
+            let requested = q
+                .file
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+            let allowed = requested.as_deref().is_none_or(|f| {
+                cut.file.as_deref() == Some(f)
+                    || cut.fallback_still == f
+                    || cut.versions.iter().any(|v| v.file.as_deref() == Some(f))
+            });
+            if !allowed {
+                return (StatusCode::NOT_FOUND, "workflow file not found for slot").into_response();
+            }
+            let Some(file) = requested.or_else(|| cut.file.clone()) else {
+                return (StatusCode::NOT_FOUND, "workflow cut has no file").into_response();
+            };
+            let Some(abs) = resolve_workflow_cut_abs_path(&host, &file) else {
+                return (StatusCode::NOT_FOUND, "workflow media file not found").into_response();
+            };
+            let Some(kind) = workflow_media_kind(&abs) else {
+                return (StatusCode::UNSUPPORTED_MEDIA_TYPE, "unsupported workflow media").into_response();
+            };
+            let version = q.v.unwrap_or(cut.version);
+            let cache_path = workflow_cut_thumb_cache_path(&state, &cut.slot_id, version, &file);
+            (abs, kind, cache_path)
+        }
+        Err(_) => return (StatusCode::INTERNAL_SERVER_ERROR, "host lock").into_response(),
+    };
+    if let Ok(bytes) = fs::read(&cache_path)
+        && !bytes.is_empty()
+    {
+        return png_response(bytes);
+    }
+    let source = abs;
+    let cache_bg = cache_path.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        generate_asset_thumbnail(&source, kind, &cache_bg)
+    })
+    .await;
+    match result {
+        Ok(Ok(bytes)) => png_response(bytes),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
 fn png_response(bytes: Vec<u8>) -> Response {
     let mut headers = HeaderMap::new();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static("image/png"));
@@ -5831,20 +5985,26 @@ async fn api_workflow_state(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     state.touch_activity();
-    let mut host = state
-        .host
-        .lock()
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-    sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow timeline reconcile failed: {e}"))
-    })?;
-    Ok(Json(serde_json::json!({
-        "ok": true,
-        "state": host.workflow_sidecar,
-        "counts": workflow_counts(&host.workflow_sidecar),
-        "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
-        "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
-    })))
+    let payload = {
+        let mut host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        reconcile_wedding_workflow_delivery(&mut host)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow reconcile: {e}")))?;
+        sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
+            (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow timeline reconcile failed: {e}"))
+        })?;
+        serde_json::json!({
+            "ok": true,
+            "state": host.workflow_sidecar,
+            "counts": workflow_counts(&host.workflow_sidecar),
+            "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
+            "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
+        })
+    };
+    prewarm_workflow_cut_thumbnails(&state).await;
+    Ok(Json(payload))
 }
 
 async fn api_workflow_handoff(
@@ -5855,6 +6015,8 @@ async fn api_workflow_handoff(
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    reconcile_wedding_workflow_delivery(&mut host)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow reconcile: {e}")))?;
     sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
         (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow timeline reconcile failed: {e}"))
     })?;
@@ -6094,6 +6256,41 @@ fn apply_workflow_action_to_host(
     host: &mut crate::project_host::ProjectHost,
     raw: serde_json::Value,
 ) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    reconcile_wedding_workflow_delivery(host).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WORKFLOW_PERSIST_FAILED",
+                "message": e,
+                "path": "$.store",
+            })),
+        )
+    })?;
+    if raw["action"].as_str().map(str::trim) == Some("deliver")
+        && wedding_project_matches_workflow(host)
+    {
+        refresh_wedding_measurement(host);
+        let precheck = build_wedding_output_precheck(
+            &host.wedding_sidecar.0,
+            &host.workflow_sidecar,
+            None,
+        );
+        if precheck.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+            let reasons = precheck.get("reasons").cloned().unwrap_or_else(|| serde_json::json!([]));
+            let message = reasons
+                .as_array()
+                .map(|items| items.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(" · "))
+                .filter(|message| !message.is_empty())
+                .unwrap_or_else(|| "output precheck failed".into());
+            return Err(wedding_output_error(
+                StatusCode::CONFLICT,
+                "WEDDING_OUTPUT_PRECHECK_FAILED",
+                message,
+                Some(precheck),
+            ));
+        }
+    }
     let previous = host.workflow_sidecar.clone();
     let next = apply_workflow_action(&host.workflow_sidecar, &raw).map_err(workflow_error_response)?;
     next.save_atomic(host.store_dir.as_deref()).map_err(|e| {
@@ -6127,6 +6324,17 @@ fn apply_workflow_action_to_host(
             })),
         ));
     }
+    reconcile_wedding_workflow_delivery(host).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({
+                "ok": false,
+                "code": "WORKFLOW_PERSIST_FAILED",
+                "message": e,
+                "path": "$.store",
+            })),
+        )
+    })?;
     let manifest = build_handoff_manifest(&host.workflow_sidecar, None);
     Ok(serde_json::json!({
         "ok": true,
@@ -6170,6 +6378,53 @@ fn wedding_error_response(e: WeddingError) -> (StatusCode, Json<serde_json::Valu
     )
 }
 
+// Keep the full path in the persisted sidecar for restore-time verification.
+#[test]
+fn wedding_nested_master_paths_are_response_only() {
+    let original = serde_json::json!({"output":[{"state":{"summary":{"w4":{"loudness":{
+        "masterPath":"/private/master.wav","input":{"path":"C:\\private\\master.wav"},
+        "normalizedWav":"/private/norm.wav"
+    }}}}}]});
+    let view = wedding_status_view(original.clone());
+    let key = "/output/0/state/summary/w4/loudness";
+    let masked = view.pointer(key).unwrap();
+    assert_eq!(masked["masterPath"], "master.wav");
+    assert_eq!(masked["input"]["path"], "master.wav");
+    assert_eq!(masked["normalizedWav"], "norm.wav");
+    assert_eq!(original.pointer(key).unwrap()["normalizedWav"], "/private/norm.wav");
+    assert_eq!(original.pointer(key).unwrap()["masterPath"], "/private/master.wav");
+    assert_eq!(original.pointer(key).unwrap()["input"]["path"], "C:\\private\\master.wav");
+}
+
+fn wedding_status_view(mut response: serde_json::Value) -> serde_json::Value {
+    fn mask(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Object(fields) => {
+                for key in ["masterPath", "normalizedWav"] {
+                    if let Some(path) = fields.get_mut(key) {
+                        filename(path);
+                    }
+                }
+                if let Some(path) = fields.get_mut("input").and_then(|input| input.get_mut("path")) {
+                    filename(path);
+                }
+                fields.values_mut().for_each(mask);
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(mask),
+            _ => {}
+        }
+    }
+
+    fn filename(value: &mut serde_json::Value) {
+        if let Some(name) = value.as_str().and_then(|path| path.rsplit(['/', '\\']).next()) {
+            *value = name.into();
+        }
+    }
+
+    mask(&mut response);
+    response
+}
+
 async fn api_wedding_state(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -6178,21 +6433,24 @@ async fn api_wedding_state(
         .host
         .lock()
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    reconcile_wedding_workflow_delivery(&mut host)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow reconcile: {e}")))?;
     // Reconcile legacy/resumed wedding sidecars whose captions were never projected to the timeline.
     sync_wedding_subtitles_to_timeline(&mut host)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("subtitle sync: {e}")))?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
+    refresh_wedding_measurement(&mut host);
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
-    Ok(Json(serde_json::json!({
+    Ok(Json(wedding_status_view(serde_json::json!({
         "ok": true,
         "state": host.wedding_sidecar,
-        "summary": wedding_summary(&host.wedding_sidecar.0),
+        "summary": wedding_summary_with_workflow(&host.wedding_sidecar.0, Some(&host.workflow_sidecar)),
         "workflowCuts": build_wedding_workflow_cuts(&host.wedding_sidecar.0),
         "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
         "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
         "precheck": precheck,
         "w4": w4,
-    })))
+    }))))
 }
 
 /// Wedding captions are always no-box Noto Serif KR; the shared rasterizer
@@ -6403,10 +6661,91 @@ fn sync_wedding_subtitles_to_timeline(
     }
 }
 
+fn refresh_wedding_measurement(host: &mut ProjectHost) {
+    if let (Some(root), Some(store)) = (host.media_root.as_deref(), host.store_dir.as_deref()) {
+        host.wedding_sidecar.refresh_measurement(host.session.project(), root, store);
+    } else {
+        host.wedding_sidecar.clear_measurement();
+    }
+}
+
+fn wedding_project_matches_workflow(host: &ProjectHost) -> bool {
+    host.wedding_sidecar
+        .0
+        .get("projectId")
+        .and_then(|v| v.as_str())
+        .map(str::trim)
+        .is_some_and(|id| !id.is_empty())
+}
+
+fn reconcile_wedding_workflow_delivery(host: &mut ProjectHost) -> Result<bool, String> {
+    if !wedding_project_matches_workflow(host) {
+        return Ok(false);
+    }
+    // Transiently unavailable media/store must not permanently erase delivery confirmation.
+    let roots_available = host.media_root.as_deref().is_some_and(|p| p.exists())
+        && host.store_dir.as_deref().is_some_and(|p| p.exists());
+    if !roots_available {
+        return Ok(false);
+    }
+    refresh_wedding_measurement(host);
+    let precheck = build_wedding_output_precheck(
+        &host.wedding_sidecar.0,
+        &host.workflow_sidecar,
+        None,
+    );
+    if !host.workflow_sidecar.deliver.done
+        || precheck.get("ok").and_then(|v| v.as_bool()) == Some(true)
+    {
+        return Ok(false);
+    }
+    let mut next = host.workflow_sidecar.clone();
+    next.deliver.done = false;
+    next.deliver.by = None;
+    next.deliver.manifest = None;
+    next.save_atomic(host.store_dir.as_deref())?;
+    host.workflow_sidecar = next;
+    Ok(true)
+}
+
+fn wedding_output_identity(host: &ProjectHost) -> serde_json::Value {
+    let project = host.session.project();
+    let measured = &host.wedding_sidecar.0["w4"]["loudness"];
+    serde_json::json!([project.project_id, project.current_rev, measured["masterAssetId"],
+        measured["masterSha256"], measured["normalizedWavSha256"],
+        host.wedding_sidecar.0["w4"]["reportGeneration"].as_u64().unwrap_or(0)])
+}
+
 fn apply_wedding_action_to_host(
     host: &mut crate::project_host::ProjectHost,
     raw: serde_json::Value,
 ) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    if raw["action"].as_str().map(str::trim) == Some("set_output_report") {
+        return Err((StatusCode::FORBIDDEN, Json(serde_json::json!({
+            "ok": false, "code": "WEDDING_OUTPUT_REPORT_FORBIDDEN",
+            "message": "Only published wedding output can set the output report",
+            "path": "$.action"
+        }))));
+    }
+    persist_wedding_action(host, raw)
+}
+
+fn persist_wedding_action(
+    host: &mut crate::project_host::ProjectHost,
+    raw: serde_json::Value,
+) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    reconcile_wedding_workflow_delivery(host).map_err(|e| {
+        wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_PERSIST_FAILED", e, None)
+    })?;
+    if raw["action"].as_str().map(str::trim) == Some("set_loudness_report") {
+        let report = raw.get("report").unwrap_or(&raw["loudness"]);
+        let root = host.media_root.as_deref().ok_or_else(|| wedding_output_error(
+            StatusCode::BAD_REQUEST, "WEDDING_MEASUREMENT_INVALID", "media root missing", None))?;
+        let store = host.store_dir.as_deref().ok_or_else(|| wedding_output_error(
+            StatusCode::BAD_REQUEST, "WEDDING_MEASUREMENT_INVALID", "measurement directory missing", None))?;
+        crate::wedding_output::validate_measured_report(host.session.project(), root, store, report)
+            .map_err(|e| wedding_output_error(StatusCode::BAD_REQUEST, "WEDDING_MEASUREMENT_INVALID", e, None))?;
+    }
     let prev_wedding = host.wedding_sidecar.clone();
     let prev_workflow = host.workflow_sidecar.clone();
     let outcome = apply_wedding_action(&host.wedding_sidecar, &raw).map_err(wedding_error_response)?;
@@ -6463,12 +6802,16 @@ fn apply_wedding_action_to_host(
     }
     host.wedding_sidecar = outcome.state;
     let prev_session = host.session.clone();
-    if let Err(e) = sync_workflow_cuts_to_timeline(host) {
+    let sync = sync_workflow_cuts_to_timeline(host)
+        .map_err(|e| ("WORKFLOW_TIMELINE_SYNC_FAILED", "$.timeline", e))
+        .and_then(|_| sync_wedding_subtitles_to_timeline(host)
+            .map_err(|e| ("WEDDING_SUBTITLE_SYNC_FAILED", "$.typography.subtitles", e)));
+    if let Err((code, path, e)) = sync {
         host.session = prev_session;
-        host.wedding_sidecar = prev_wedding.clone();
-        host.workflow_sidecar = prev_workflow.clone();
-        let wb = prev_wedding.save_atomic(host.store_dir.as_deref());
-        let kf = prev_workflow.save_atomic(host.store_dir.as_deref());
+        host.wedding_sidecar = prev_wedding;
+        host.workflow_sidecar = prev_workflow;
+        let wb = host.wedding_sidecar.save_atomic(host.store_dir.as_deref());
+        let kf = host.workflow_sidecar.save_atomic(host.store_dir.as_deref());
         let message = match (wb, kf) {
             (Ok(()), Ok(())) => e,
             (wb, kf) => format!(
@@ -6480,35 +6823,28 @@ fn apply_wedding_action_to_host(
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({
                 "ok": false,
-                "code": "WORKFLOW_TIMELINE_SYNC_FAILED",
+                "code": code,
                 "message": message,
-                "path": "$.timeline",
+                "path": path,
             })),
         ));
     }
-    sync_wedding_subtitles_to_timeline(host).map_err(|e| {
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(serde_json::json!({
-                "ok": false,
-                "code": "WEDDING_SUBTITLE_SYNC_FAILED",
-                "message": e,
-                "path": "$.typography.subtitles",
-            })),
-        )
+    refresh_wedding_measurement(host);
+    reconcile_wedding_workflow_delivery(host).map_err(|e| {
+        wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_PERSIST_FAILED", e, None)
     })?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
-    Ok(serde_json::json!({
+    Ok(wedding_status_view(serde_json::json!({
         "ok": true,
         "state": host.wedding_sidecar,
-        "summary": wedding_summary(&host.wedding_sidecar.0),
+        "summary": wedding_summary_with_workflow(&host.wedding_sidecar.0, Some(&host.workflow_sidecar)),
         "workflowCuts": build_wedding_workflow_cuts(&host.wedding_sidecar.0),
         "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
         "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
         "precheck": precheck,
         "w4": w4,
-    }))
+    })))
 }
 
 async fn api_wedding_action(
@@ -6569,21 +6905,29 @@ async fn api_wedding_output_precheck(
         .host
         .lock()
         .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    reconcile_wedding_workflow_delivery(&mut host).map_err(|e| {
+        wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_PERSIST_FAILED", e, None)
+    })?;
     sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
         wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
     })?;
     sync_wedding_subtitles_to_timeline(&mut host).map_err(|e| {
         wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_SUBTITLE_SYNC_FAILED", e, None)
     })?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
+    Ok(Json(wedding_precheck_view(&mut host)))
+}
+
+fn wedding_precheck_view(host: &mut ProjectHost) -> serde_json::Value {
+    refresh_wedding_measurement(host);
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
-    Ok(Json(serde_json::json!({
+    wedding_status_view(serde_json::json!({
         "ok": true,
         "precheck": precheck,
         "preset": w4.get("outputPreset"),
         "loudness": w4.get("loudness"),
         "report": w4.get("report"),
-    })))
+    }))
 }
 
 async fn api_wedding_output_loudness(
@@ -6605,31 +6949,41 @@ async fn run_wedding_measure_loudness(
         sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
             wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
         })?;
-        let media_root = host
-            .media_root
-            .clone()
-            .or_else(|| state.config.u08_htp_copy.clone())
-            .unwrap_or_else(|| PathBuf::from("."));
-        let work_dir = host
-            .store_dir
-            .clone()
-            .unwrap_or_else(|| server_out_dir(state).join("renders"));
+        let media_root = host.media_root.clone().ok_or_else(|| wedding_output_error(
+            StatusCode::CONFLICT, "WEDDING_MEASUREMENT_INVALID", "media root missing", None))?;
+        let work_dir = host.store_dir.clone().ok_or_else(|| wedding_output_error(
+            StatusCode::CONFLICT, "WEDDING_MEASUREMENT_INVALID", "measurement directory missing", None))?;
         (host.session.project().clone(), media_root, work_dir)
     };
-    let report = tokio::task::spawn_blocking(move || {
-        measure_and_normalize_loudness(&project, &media_root, &work_dir)
+    let state = Arc::clone(state);
+    tokio::task::spawn_blocking(move || {
+        let (report, measurement) = measure_and_normalize_loudness(&project, &media_root, &work_dir)
+            .map_err(|e| wedding_output_error(StatusCode::BAD_REQUEST, "WEDDING_LOUDNESS_FAILED", e, None))?;
+        apply_wedding_measurement(&state.host, &work_dir, report, measurement)
     })
     .await
     .map_err(|e| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_LOUDNESS_FAILED", format!("task join: {e}"), None))?
-    .map_err(|e| wedding_output_error(StatusCode::BAD_REQUEST, "WEDDING_LOUDNESS_FAILED", e, None))?;
-    let mut host = state
-        .host
-        .lock()
+}
+
+fn apply_wedding_measurement(
+    host: &Mutex<ProjectHost>,
+    store: &std::path::Path,
+    report: serde_json::Value,
+    measurement: crate::wedding_output::PrivateDir,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    // Match publication order. Keep the previous WAV live through any host rollback.
+    let _output = crate::wedding_output::output_lock();
+    let mut host = host.lock()
         .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    let previous = host.wedding_sidecar.0["w4"]["loudness"].clone();
     let resp = apply_wedding_action_to_host(
         &mut host,
         serde_json::json!({ "action": "set_loudness_report", "report": report }),
     )?;
+    measurement.keep();
+    if previous["normalizedWav"] != report["normalizedWav"] {
+        crate::wedding_output::remove_measurement(store, &previous);
+    }
     Ok(Json(resp))
 }
 
@@ -6640,13 +6994,57 @@ async fn api_wedding_output_run(
     run_wedding_output(&state, Some(raw)).await
 }
 
+fn resolve_wedding_out_dir(
+    raw: &serde_json::Value,
+    media_root: &Path,
+    store: &Path,
+    default_dir: impl FnOnce() -> PathBuf,
+) -> Result<PathBuf, (StatusCode, Json<serde_json::Value>)> {
+    let invalid = || wedding_output_error(
+        StatusCode::BAD_REQUEST, "WEDDING_OUTPUT_OUT_DIR_INVALID", "invalid wedding output directory", None,
+    );
+    let mut selected = None;
+    for value in [raw.get("out_dir"), raw.get("outDir")].into_iter().flatten() {
+        let name = value.as_str().ok_or_else(invalid)?;
+        if name.trim().is_empty() {
+            continue;
+        }
+        if name.starts_with(['/', '\\']) || name.contains('\0')
+            || name.split(['/', '\\']).any(|part| part == ".." || part.as_bytes().get(1) == Some(&b':'))
+        {
+            return Err(invalid());
+        }
+        let root = media_root.canonicalize().map_err(|_| invalid())?;
+        let candidate = root.join(name);
+        let mut ancestor = candidate.as_path();
+        loop {
+            match fs::symlink_metadata(ancestor) {
+                Ok(_) => break,
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    ancestor = ancestor.parent().ok_or_else(invalid)?;
+                }
+                Err(_) => return Err(invalid()),
+            }
+        }
+        // A dangling symlink exists but cannot be resolved safely.
+        let actual = ancestor.canonicalize().map_err(|_| invalid())?;
+        if !actual.is_dir() || !(actual.starts_with(&root)
+            || store.canonicalize().is_ok_and(|dir| actual.starts_with(dir)))
+        {
+            return Err(invalid());
+        }
+        selected.get_or_insert(actual.join(candidate.strip_prefix(ancestor).map_err(|_| invalid())?));
+    }
+    Ok(selected.unwrap_or_else(default_dir))
+}
+
 async fn run_wedding_output(
     state: &Arc<ServerState>,
     raw: Option<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
     state.touch_activity();
     state.touch_edit_activity();
-    let (project, media_root, out_dir, wedding_state) = {
+    let (project, media_root, out_dir, wedding_state, store, identity) = {
         let mut host = state
             .host
             .lock()
@@ -6657,7 +7055,11 @@ async fn run_wedding_output(
         sync_wedding_subtitles_to_timeline(&mut host).map_err(|e| {
             wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_SUBTITLE_SYNC_FAILED", e, None)
         })?;
-        let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
+        refresh_wedding_measurement(&mut host);
+        reconcile_wedding_workflow_delivery(&mut host).map_err(|e| {
+            wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_PERSIST_FAILED", e, None)
+        })?;
+        let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
         if precheck.get("ok").and_then(|v| v.as_bool()) != Some(true) {
             let reasons = precheck.get("reasons").cloned().unwrap_or(serde_json::json!([]));
             let message = reasons
@@ -6672,40 +7074,56 @@ async fn run_wedding_output(
                 Some(precheck),
             ));
         }
-        let media_root = host
-            .media_root
-            .clone()
-            .or_else(|| state.config.u08_htp_copy.clone())
-            .unwrap_or_else(|| PathBuf::from("."));
-        let out_dir = raw
-            .as_ref()
-            .and_then(|v| v.get("out_dir").or_else(|| v.get("outDir")))
-            .and_then(|v| v.as_str())
-            .filter(|s| !s.trim().is_empty())
-            .map(PathBuf::from)
-            .unwrap_or_else(|| server_out_dir(state).join("renders").join("wedding_w4"));
+        let media_root = host.media_root.clone().ok_or_else(|| wedding_output_error(
+            StatusCode::CONFLICT, "WEDDING_MEASUREMENT_INVALID", "media root missing", None))?;
+        let store = host.store_dir.clone().ok_or_else(|| wedding_output_error(StatusCode::CONFLICT,
+            "WEDDING_MEASUREMENT_INVALID", "measurement directory missing", None))?;
+        let request = raw.as_ref().unwrap_or(&serde_json::Value::Null);
+        let out_dir = resolve_wedding_out_dir(request, &media_root, &store, || {
+            server_out_dir(state).join("renders").join("wedding_w4")
+        })?;
         (
             host.session.project().clone(),
             media_root,
             out_dir,
             host.wedding_sidecar.0.clone(),
+            store,
+            wedding_output_identity(&host),
         )
     };
-    let report = tokio::task::spawn_blocking(move || {
-        run_w4_output(&project, &media_root, &wedding_state, &out_dir)
+    let state = Arc::clone(state);
+    tokio::task::spawn_blocking(move || {
+        let failed = |e| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_OUTPUT_FAILED", e, None);
+        let out_dir = resolve_wedding_out_dir(
+            raw.as_ref().unwrap_or(&serde_json::Value::Null), &media_root, &store, || out_dir,
+        )?;
+        let staged = stage_w4_output(&project, &media_root, &wedding_state, &out_dir, &store)
+            .map_err(failed)?;
+        let mut host = state.host.lock()
+            .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+        refresh_wedding_measurement(&mut host);
+        let published = staged.publish_if_current(identity == wedding_output_identity(&host))
+            .map_err(failed)?
+            .ok_or_else(|| wedding_output_error(StatusCode::CONFLICT, "WEDDING_OUTPUT_STALE",
+                "project ID, revision, measurement or report changed during output", None))?;
+        match persist_wedding_action(
+            &mut host,
+            serde_json::json!({ "action": "set_output_report", "report": published.report.clone() }),
+        ) {
+            Ok(resp) => {
+                published.commit();
+                Ok(Json(resp))
+            }
+            Err(error) => match published.rollback() {
+                Ok(()) => Err(error),
+                Err(rollback) => Err(failed(format!(
+                    "state update failed ({}): {}, output rollback failed: {rollback}", error.0, error.1.0
+                ))),
+            },
+        }
     })
     .await
     .map_err(|e| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_OUTPUT_FAILED", format!("task join: {e}"), None))?
-    .map_err(|e| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_OUTPUT_FAILED", e, None))?;
-    let mut host = state
-        .host
-        .lock()
-        .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
-    let resp = apply_wedding_action_to_host(
-        &mut host,
-        serde_json::json!({ "action": "set_output_report", "report": report }),
-    )?;
-    Ok(Json(resp))
 }
 
 async fn api_wedding_output_report(
@@ -6722,22 +7140,30 @@ async fn get_wedding_output_report(
         .host
         .lock()
         .map_err(|_| wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_HOST_LOCK", "host lock", None))?;
+    reconcile_wedding_workflow_delivery(&mut host).map_err(|e| {
+        wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_PERSIST_FAILED", e, None)
+    })?;
     sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
         wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
     })?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
+    Ok(Json(wedding_report_view(&mut host)))
+}
+
+fn wedding_report_view(host: &mut ProjectHost) -> serde_json::Value {
+    refresh_wedding_measurement(host);
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     let report = w4.get("report").cloned().unwrap_or(serde_json::Value::Null);
-    Ok(Json(serde_json::json!({
+    wedding_status_view(serde_json::json!({
         "ok": true,
         "state": host.wedding_sidecar,
-        "summary": wedding_summary(&host.wedding_sidecar.0),
+        "summary": wedding_summary_with_workflow(&host.wedding_sidecar.0, Some(&host.workflow_sidecar)),
         "precheck": precheck,
         "preset": w4.get("outputPreset"),
         "loudness": w4.get("loudness"),
         "report": report,
         "output": report,
-    })))
+    }))
 }
 
 async fn api_proxy_status(
@@ -9935,7 +10361,7 @@ mod workflow_cut_sync_tests {
     use super::*;
     use crate::project_host::ProjectHost;
     use crate::review_host::ReviewSidecarFile;
-    use crate::wedding_host::WeddingState;
+    use crate::wedding_host::{WeddingState, wedding_summary};
     use crate::workflow_host::{WorkflowCut, WorkflowState};
     use montacut_core::session::Session;
 
@@ -10014,6 +10440,334 @@ mod workflow_cut_sync_tests {
             wedding_sidecar: WeddingState::default(),
             preview_cache: Default::default(),
         }
+    }
+
+    #[test]
+    fn wedding_output_identity_rejects_report_clear_and_replacement() {
+        let (root, mut host, _, _) = measured_wedding_host();
+        let saved = host.wedding_sidecar.clone();
+        let start = wedding_output_identity(&host);
+        let err = apply_wedding_action_to_host(&mut host, serde_json::json!({
+            "action":" set_output_report ", "internal":true, "report":{"pass":true}
+        })).unwrap_err();
+        assert_eq!(err.0, StatusCode::FORBIDDEN);
+        assert_eq!(host.wedding_sidecar.0, saved.0);
+        for action in ["clear_output_report", "set_output_report"] {
+            host.wedding_sidecar = saved.clone();
+            let raw = serde_json::json!({"action":action, "report":{"pass":false}});
+            if action == "clear_output_report" {
+                apply_wedding_action_to_host(&mut host, raw).unwrap();
+                assert!(host.wedding_sidecar.0["w4"]["report"].is_null());
+            } else {
+                persist_wedding_action(&mut host, raw).unwrap();
+                assert_eq!(host.wedding_sidecar.0["w4"]["report"]["pass"], false);
+            }
+            let measured = &host.wedding_sidecar.0["w4"]["loudness"];
+            for key in ["masterAssetId", "masterSha256", "normalizedWavSha256"] {
+                assert_eq!(measured[key], saved.0["w4"]["loudness"][key]);
+            }
+            assert_eq!(host.wedding_sidecar.0["w4"]["reportGeneration"], 1);
+            assert_ne!(start, wedding_output_identity(&host));
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_output_identity_rejects_project_revision_and_hash_changes() {
+        let root = test_root();
+        let mut host = host(&root, cut("w4", "approved", "a.mov"));
+        host.wedding_sidecar.0["w4"]["loudness"] = serde_json::json!({
+            "masterSha256":"master", "normalizedWavSha256":"normalized"
+        });
+        let start = wedding_output_identity(&host);
+        for key in ["masterSha256", "normalizedWavSha256"] {
+            let old = host.wedding_sidecar.0["w4"]["loudness"][key].take();
+            assert_ne!(start, wedding_output_identity(&host));
+            host.wedding_sidecar.0["w4"]["loudness"][key] = old;
+        }
+        let mut project = host.session.project().clone();
+        project.current_rev += 1;
+        host.session = Session::new(project.clone());
+        assert_ne!(start, wedding_output_identity(&host));
+        project.current_rev -= 1;
+        project.project_id.push_str("-other");
+        host.session = Session::new(project);
+        assert_ne!(start, wedding_output_identity(&host));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_output_relative_and_default_dirs() {
+        let root = test_root().canonicalize().unwrap();
+        let resolve = |raw| resolve_wedding_out_dir(&raw, &root, &root, || root.join("renders/wedding_w4"));
+        for raw in [serde_json::json!({}), serde_json::json!({"outDir":""}), serde_json::json!({"out_dir":"  "})] {
+            assert_eq!(resolve(raw).unwrap(), root.join("renders/wedding_w4"));
+        }
+        fs::create_dir(root.join("real")).unwrap();
+        assert_eq!(resolve(serde_json::json!({"outDir":"real"})).unwrap(), root.join("real"));
+        assert_eq!(resolve(serde_json::json!({"out_dir":"real/new/deep"})).unwrap(), root.join("real/new/deep"));
+        assert!(!root.join("real/new").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_output_rejects_invalid_dirs() {
+        let root = test_root();
+        fs::write(root.join("file"), "x").unwrap();
+        for value in serde_json::json!([root, "a/../b", "../b", r"a\..\b", r"\root", r"C:\foo", "x\0", null, 1, "file/sub"]).as_array().unwrap() {
+            let (status, Json(body)) = resolve_wedding_out_dir(&serde_json::json!({"outDir":value}), &root, &root, PathBuf::new).unwrap_err();
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+            assert_eq!(body["code"], "WEDDING_OUTPUT_OUT_DIR_INVALID");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn wedding_output_checks_symlink_ancestors() {
+        use std::os::unix::fs::symlink;
+        let root = test_root().canonicalize().unwrap();
+        let media = root.join("media");
+        let store = root.join("store");
+        fs::create_dir_all(media.join("real")).unwrap();
+        fs::create_dir(&store).unwrap();
+        let link = media.join("link");
+        let resolve = || resolve_wedding_out_dir(&serde_json::json!({"out_dir":"link/new"}), &media, &store, PathBuf::new);
+        for target in [media.join("real"), store.clone(), root.clone(), root.join("missing")] {
+            symlink(&target, &link).unwrap();
+            if target.starts_with(&media) || target == store {
+                assert_eq!(resolve().unwrap(), target.join("new"));
+            } else {
+                assert!(resolve().is_err());
+            }
+            fs::remove_file(&link).unwrap();
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_subtitle_sync_failure_restores_output_report() {
+        let (root, mut host, _, _) = measured_wedding_host();
+        // Isolate subtitle commands from the measurement fixture’s missing media.
+        let mut project = host.session.project().clone();
+        project.timeline.clips.clear();
+        host.session = Session::new(project);
+        let sub = serde_json::json!({"id":"dup","text":"first"});
+        host.wedding_sidecar.0["typography"] = serde_json::json!({"subtitles":[{"id":"old","text":"old"}]});
+        sync_wedding_subtitles_to_timeline(&mut host).unwrap();
+        host.wedding_sidecar.0["typography"]["subtitles"] = serde_json::json!([sub, sub]);
+        host.wedding_sidecar.0["w4"]["reportGeneration"] = serde_json::json!(7);
+        host.wedding_sidecar.save_atomic(Some(&root)).unwrap();
+        let saved = host.wedding_sidecar.0.clone();
+        let workflow = serde_json::to_value(&host.workflow_sidecar).unwrap();
+        let rev = host.session.max_issued_rev();
+        let subtitles = serde_json::to_value(&host.session.project().timeline.subtitles).unwrap();
+        let (status, Json(body)) = persist_wedding_action(&mut host, serde_json::json!({
+            "action":"set_output_report", "report":{"pass":false}
+        })).unwrap_err();
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(body["code"], "WEDDING_SUBTITLE_SYNC_FAILED");
+        assert_eq!(host.wedding_sidecar.0, saved);
+        let disk: serde_json::Value = serde_json::from_slice(&fs::read(root.join("wedding_state.json")).unwrap()).unwrap();
+        assert_eq!(disk["w4"], saved["w4"]);
+        assert_eq!(serde_json::to_value(&host.workflow_sidecar).unwrap(), workflow);
+        assert_eq!(host.session.max_issued_rev(), rev);
+        assert_eq!(serde_json::to_value(&host.session.project().timeline.subtitles).unwrap(), subtitles);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    fn measured_wedding_host() -> (PathBuf, ProjectHost, PathBuf, PathBuf) {
+        let root = test_root().canonicalize().unwrap();
+        let mut host = host(&root, cut("w4", "approved", "a.mov"));
+        host.store_dir = Some(root.clone());
+        let mut project = host.session.project().clone();
+        project.timeline = crate::u08_harness::assemble_htp_chorus_v0_project(Vec::new(), "w4").timeline;
+        project.assets[0].asset_id = project.timeline.clips[0].asset_id.clone();
+        project.assets.truncate(1);
+        let asset = &mut project.assets[0];
+        asset.media_kind = montacut_ir::model::MediaKind::Audio;
+        asset.role = montacut_ir::model::AssetRole::MasterAudio;
+        asset.rel_path = "master.wav".into();
+        let master = root.join("master.wav");
+        let dir = root.join("w4-1-2-0");
+        fs::create_dir(&dir).unwrap();
+        let wav = dir.join("wedding_w4_master_norm.wav");
+        fs::write(&master, "master").unwrap();
+        fs::write(&wav, "normalized").unwrap();
+        let report = serde_json::json!({
+            "masterAssetId": asset.asset_id, "masterPath":"master.wav",
+            "masterSha256": montacut_media::probe::hash_file_streaming(&master).unwrap(),
+            "normalizedWav": wav,
+            "normalizedWavSha256": montacut_media::probe::hash_file_streaming(&wav).unwrap(),
+            "pass":true, "integratedLufs":-14, "truePeakDbtp":-2
+        });
+        host.session = Session::new(project);
+        host.wedding_sidecar.0["w4"]["loudness"] = report.clone();
+        host.wedding_sidecar.0["w4"]["report"] = serde_json::json!({"pass":true});
+        (root, host, master, wav)
+    }
+
+    #[test]
+    fn wedding_deliver_rejects_without_loudness_and_preserves_workflow() {
+        let (root, mut host, _, _) = measured_wedding_host();
+        host.wedding_sidecar.0["projectId"] = serde_json::json!("wedding-test");
+        host.wedding_sidecar.0["w4"]["loudness"] = serde_json::Value::Null;
+        host.wedding_sidecar.0["w4"]["report"] = serde_json::Value::Null;
+        host.workflow_sidecar.project_id = Some("wedding-test".into());
+        host.workflow_sidecar.finalize.done = true;
+        host.workflow_sidecar.finalize.by = Some("human".into());
+        let before = host.workflow_sidecar.clone();
+
+        let (status, Json(body)) = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "deliver", "actor": "human"}),
+        )
+        .unwrap_err();
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["code"], "WEDDING_OUTPUT_PRECHECK_FAILED");
+        assert_eq!(body["blocked"], true);
+        assert_eq!(body["precheck"]["ok"], false);
+        assert_eq!(host.workflow_sidecar.deliver.done, before.deliver.done);
+        assert_eq!(host.workflow_sidecar.deliver.by, before.deliver.by);
+        assert_eq!(host.workflow_sidecar.deliver.manifest, before.deliver.manifest);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_deliver_succeeds_after_precheck_passes() {
+        let (root, mut host, _, _) = measured_wedding_host();
+        host.workflow_sidecar.cuts = vec![cut("htp_master", "approved", "master.wav")];
+        host.wedding_sidecar.0["projectId"] = serde_json::json!("wedding-test");
+        host.workflow_sidecar.project_id = Some("wedding-test".into());
+        host.workflow_sidecar.finalize.done = true;
+        host.workflow_sidecar.finalize.by = Some("human".into());
+
+        let response = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "deliver", "actor": "human"}),
+        )
+        .unwrap();
+        assert_eq!(response["ok"], true);
+        assert_eq!(host.workflow_sidecar.deliver.done, true);
+        assert_eq!(host.workflow_sidecar.deliver.by.as_deref(), Some("human"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_workflow_contradiction_reconciles_delivery_only() {
+        let (root, mut host, _, _) = measured_wedding_host();
+        host.wedding_sidecar.0["projectId"] = serde_json::json!("wedding-test");
+        host.wedding_sidecar.0["w4"]["loudness"] = serde_json::Value::Null;
+        host.wedding_sidecar.0["w4"]["report"] = serde_json::Value::Null;
+        host.workflow_sidecar.project_id = Some("wedding-test".into());
+        host.workflow_sidecar.finalize.done = true;
+        host.workflow_sidecar.finalize.by = Some("human".into());
+        host.workflow_sidecar.deliver.done = true;
+        host.workflow_sidecar.deliver.by = Some("human".into());
+        host.workflow_sidecar.deliver.manifest = Some(serde_json::json!({"stale": true}));
+
+        assert!(reconcile_wedding_workflow_delivery(&mut host).unwrap());
+        assert_eq!(host.workflow_sidecar.deliver.done, false);
+        assert_eq!(host.workflow_sidecar.deliver.by, None);
+        assert_eq!(host.workflow_sidecar.deliver.manifest, None);
+        assert_eq!(host.workflow_sidecar.finalize.done, true);
+        let disk: serde_json::Value = serde_json::from_slice(
+            &fs::read(root.join("workflow_state.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(disk["deliver"]["done"], false);
+        assert_eq!(disk["finalize"]["done"], true);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_summary_reports_unblocked_when_workflow_precheck_passes() {
+        let (root, mut host, _, _) = measured_wedding_host();
+        host.wedding_sidecar.0["projectId"] = serde_json::json!("wedding-test");
+        host.workflow_sidecar.project_id = Some("wedding-test".into());
+        let summary = wedding_summary_with_workflow(
+            &host.wedding_sidecar.0,
+            Some(&host.workflow_sidecar),
+        );
+        assert_eq!(summary["w4"]["outputBlocked"], false);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_remeasurement_waits_for_output_and_reclaims_only_after_success() {
+        let (root, host, _, old) = measured_wedding_host();
+        let saved = host.wedding_sidecar.0.clone();
+        let host = Mutex::new(host);
+        for reject in [true, false] {
+            let dir = crate::wedding_output::PrivateDir::new(&root).unwrap();
+            let wav = dir.0.join("wedding_w4_master_norm.wav");
+            fs::copy(&old, &wav).unwrap();
+            let mut report = saved["w4"]["loudness"].clone();
+            report["normalizedWav"] = serde_json::json!(wav);
+            if reject {
+                report["masterSha256"] = serde_json::json!("invalid");
+                assert!(apply_wedding_measurement(&host, &root, report, dir).is_err());
+                assert!(!wav.parent().unwrap().exists());
+                assert_eq!(host.lock().unwrap().wedding_sidecar.0, saved);
+                assert!(old.exists());
+                continue;
+            }
+            std::thread::scope(|scope| {
+                let output = crate::wedding_output::output_lock();
+                let (tx, rx) = std::sync::mpsc::channel();
+                let (lock, store) = (&host, &root);
+                let worker = scope.spawn(move || {
+                    tx.send(()).unwrap();
+                    apply_wedding_measurement(lock, store, report, dir).unwrap().0
+                });
+                rx.recv().unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                assert!(!worker.is_finished());
+                assert!(old.exists());
+                assert_eq!(host.lock().unwrap().wedding_sidecar.0, saved);
+                drop(output);
+                worker.join().unwrap();
+            });
+            assert!(!old.parent().unwrap().exists());
+            assert!(wav.exists());
+            assert_eq!(host.lock().unwrap().wedding_sidecar.0["w4"]["loudness"]["normalizedWav"], serde_json::json!(wav));
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_direct_precheck_and_report_invalidate_changed_inputs() {
+        let (root, mut host, master, wav) = measured_wedding_host();
+        let report = host.wedding_sidecar.0["w4"]["loudness"].clone();
+        let saved = host.wedding_sidecar.clone();
+        for key in ["masterPath", "normalizedWav"] {
+            let mut invalid = report.clone();
+            invalid[key] = serde_json::json!(master);
+            let err = apply_wedding_action_to_host(&mut host, serde_json::json!({
+                "action":"set_loudness_report", "report":invalid
+            })).unwrap_err();
+            assert_eq!(err.0, StatusCode::BAD_REQUEST);
+            assert_eq!(host.wedding_sidecar.0, saved.0);
+        }
+        for path in [&master, &wav] {
+            host.wedding_sidecar = saved.clone();
+            refresh_wedding_measurement(&mut host);
+            assert_eq!(wedding_summary(&host.wedding_sidecar.0)["w4"]["outputPassed"], true);
+            let bytes = fs::read(path).unwrap();
+            fs::write(path, "changed").unwrap();
+            let response = wedding_report_view(&mut host);
+            assert!(response["report"].is_null() && response["output"].is_null());
+            assert_eq!(response["summary"]["w4"]["outputPassed"], false);
+            host.wedding_sidecar = saved.clone();
+            let precheck = wedding_precheck_view(&mut host);
+            assert_eq!(precheck["precheck"]["ok"], false);
+            assert!(precheck["report"].is_null() && precheck["loudness"].is_null());
+            assert!(host.wedding_sidecar.0["w4"]["report"].is_null());
+            assert_eq!(wedding_summary(&host.wedding_sidecar.0)["w4"]["outputPassed"], false);
+            assert_eq!(build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None)["ok"], false);
+            fs::write(path, bytes).unwrap();
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 
     fn copy_fixture(root: &Path, fixture: &str, target: &str) {

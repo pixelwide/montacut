@@ -131,7 +131,6 @@ export const W4_ACTIONS = Object.freeze([
   'set_output_preset',
   'set_loudness_report',
   'clear_loudness_report',
-  'set_output_report',
   'clear_output_report',
 ]);
 
@@ -158,6 +157,7 @@ export function createDefaultW4State() {
     version: WEDDING_W4_VERSION,
     presetLocked: true,
     outputPreset: clone(W4_OUTPUT_PRESET),
+    reportGeneration: 0,
     loudness: null,
     report: null,
   };
@@ -223,6 +223,7 @@ export function normalizeW4State(raw) {
     version: WEDDING_W4_VERSION,
     presetLocked: true,
     outputPreset: normalizeOutputPreset(src.outputPreset),
+    reportGeneration: Number.isSafeInteger(src.reportGeneration) && src.reportGeneration >= 0 ? src.reportGeneration : 0,
     loudness: normalizeLoudnessReport(src.loudness),
     report: isObj(src.report) ? clone(src.report) : null,
   };
@@ -463,6 +464,9 @@ export function applyW4Action(state, rawAction) {
   const out = clone(state);
   const w4 = normalizeW4State(out.w4);
   out.w4Version = WEDDING_W4_VERSION;
+  if (['set_loudness_report', 'clear_loudness_report', 'clear_output_report'].includes(name)) {
+    w4.reportGeneration = Math.min(Number.MAX_SAFE_INTEGER, w4.reportGeneration + 1);
+  }
   switch (name) {
     case 'lock_output_preset':
     case 'set_output_preset':
@@ -474,31 +478,15 @@ export function applyW4Action(state, rawAction) {
       const report = normalizeLoudnessReport(action.report ?? action.loudness);
       if (!report) throw fail(W4_ERROR_CODES.LOUDNESS_REPORT_INVALID, 'loudness report object required', '$.report');
       w4.loudness = report;
+      w4.report = null;
       out.w4 = w4;
       return out;
     }
     case 'clear_loudness_report':
       w4.loudness = null;
+      w4.report = null;
       out.w4 = w4;
       return out;
-    case 'set_output_report': {
-      const report = action.report ?? action.output;
-      if (!isObj(report)) throw fail(W4_ERROR_CODES.OUTPUT_REPORT_INVALID, 'output report object required', '$.report');
-      w4.report = clone(report);
-      if (isObj(report.ebur128)) {
-        const measured = normalizeLoudnessReport(report.ebur128);
-        if (measured) {
-          const prev = isObj(w4.loudness) ? w4.loudness : {};
-          w4.loudness = {
-            ...measured,
-            normalizedWav: prev.normalizedWav ?? measured.normalizedWav ?? null,
-            normalizedWavSha256: prev.normalizedWavSha256 ?? measured.normalizedWavSha256 ?? null,
-          };
-        }
-      }
-      out.w4 = w4;
-      return out;
-    }
     case 'clear_output_report':
       w4.report = null;
       out.w4 = w4;
@@ -526,7 +514,7 @@ export function w4Summary(state, workflow = null) {
     report: w4.report ? clone(w4.report) : null,
     reportVerification: reportCheck,
     precheck,
-    outputBlocked: precheck ? !precheck.ok : true,
+    outputBlocked: precheck ? !precheck.ok : w4.loudness?.pass !== true,
     outputPassed: Boolean(w4.report?.pass === true && reportCheck?.ok),
     roundedLoudness: w4.loudness
       ? {

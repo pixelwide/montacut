@@ -160,6 +160,7 @@ fn default_w4_state() -> Value {
         "version": WEDDING_W4_VERSION,
         "presetLocked": true,
         "outputPreset": w4_preset(),
+        "reportGeneration": 0,
         "loudness": Value::Null,
         "report": Value::Null,
     })
@@ -232,6 +233,7 @@ fn normalize_w4_state(raw: Option<&Value>) -> Value {
         "version": WEDDING_W4_VERSION,
         "presetLocked": true,
         "outputPreset": w4_preset(),
+        "reportGeneration": src.and_then(|o| o.get("reportGeneration")).and_then(Value::as_u64).unwrap_or(0),
         "loudness": loudness,
         "report": report,
     })
@@ -463,6 +465,11 @@ fn with_w3_normalized(mut v: Value) -> Value {
     v
 }
 
+fn advance_report_generation(w4: &mut Value) {
+    let generation = w4["reportGeneration"].as_u64().unwrap_or(0);
+    w4["reportGeneration"] = json!(generation.saturating_add(1));
+}
+
 fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, WeddingError> {
     let mut out = state.clone();
     let mut w4 = normalize_w4_state(out.get("w4"));
@@ -481,9 +488,11 @@ fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, W
                 ));
             }
             w4["loudness"] = normalize_loudness_report(raw);
+            w4["report"] = Value::Null;
         }
         "clear_loudness_report" => {
             w4["loudness"] = Value::Null;
+            w4["report"] = Value::Null;
         }
         "set_output_report" => {
             let raw = action.get("report").or_else(|| action.get("output"));
@@ -502,9 +511,8 @@ fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, W
                         if let (Some(dst), Some(src)) =
                             (normalized.as_object_mut(), prev.as_object())
                         {
-                            for key in ["normalizedWav", "normalizedWavSha256"] {
-                                if dst.get(key).is_none()
-                                    && let Some(value) = src.get(key)
+                            for key in ["masterAssetId", "masterPath", "masterSha256", "normalizedWav", "normalizedWavSha256"] {
+                                if let Some(value) = src.get(key)
                                 {
                                     dst.insert(key.to_string(), value.clone());
                                 }
@@ -528,6 +536,9 @@ fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, W
                 "$.action",
             ));
         }
+    }
+    if matches!(name, "set_loudness_report" | "clear_loudness_report" | "set_output_report" | "clear_output_report") {
+        advance_report_generation(&mut w4);
     }
     out["w4Version"] = json!(WEDDING_W4_VERSION);
     out["w4"] = w4;
@@ -1043,7 +1054,23 @@ impl Default for WeddingState {
 }
 
 impl WeddingState {
-    pub fn load_from_store_dir(store_dir: Option<&Path>) -> Self {
+    pub(crate) fn clear_measurement(&mut self) {
+        let w4 = &mut self.0["w4"];
+        if !w4["loudness"].is_null() || !w4["report"].is_null() {
+            advance_report_generation(w4);
+            w4["loudness"] = Value::Null;
+            w4["report"] = Value::Null;
+        }
+    }
+
+    pub fn refresh_measurement(&mut self, project: &montacut_ir::model::Project, root: &Path, store: &Path) {
+        let report = &self.0["w4"]["loudness"];
+        if crate::wedding_output::validate_measured_report(project, root, store, report).is_err() {
+            self.clear_measurement();
+        }
+    }
+
+    pub fn load_from_store_dir(store_dir: Option<&Path>, project: &montacut_ir::model::Project, root: Option<&Path>) -> Self {
         let Some(dir) = store_dir else {
             return Self::default();
         };
@@ -1055,7 +1082,15 @@ impl WeddingState {
             .map_err(|e| e.to_string())
             .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).map_err(|e| e.to_string()))
         {
-            Ok(v) if v.get("kind").and_then(|k| k.as_str()) == Some(WEDDING_KIND) => WeddingState(with_w3_normalized(v)),
+            Ok(v) if v.get("kind").and_then(|k| k.as_str()) == Some(WEDDING_KIND) => {
+                let mut state = WeddingState(with_w3_normalized(v));
+                if let Some(root) = root {
+                    state.refresh_measurement(project, root, dir);
+                } else {
+                    state.clear_measurement();
+                }
+                state
+            },
             Ok(_) => Self::default(),
             Err(e) => {
                 eprintln!(
@@ -1743,10 +1778,25 @@ pub fn build_workflow_cuts(state: &Value) -> Vec<Value> {
     out
 }
 
-fn w4_summary(state: &Value) -> Value {
+fn w4_summary(
+    state: &Value,
+    workflow: Option<&crate::workflow_host::WorkflowState>,
+) -> Value {
     let w4 = normalize_w4_state(state.get("w4"));
     let report = w4.get("report").cloned().unwrap_or(Value::Null);
     let report_passed = report.get("pass").and_then(|v| v.as_bool()).unwrap_or(false);
+    let loudness_passed = w4
+        .get("loudness")
+        .and_then(|v| v.get("pass"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    let precheck = workflow.map(|wf| build_output_precheck(state, wf, None));
+    let output_blocked = precheck
+        .as_ref()
+        .and_then(|check| check.get("ok"))
+        .and_then(|ok| ok.as_bool())
+        .map(|ok| !ok)
+        .unwrap_or(!loudness_passed);
     json!({
         "version": WEDDING_W4_VERSION,
         "presetLocked": true,
@@ -1760,7 +1810,8 @@ fn w4_summary(state: &Value) -> Value {
         "loudness": w4["loudness"],
         "report": report,
         "outputPassed": report_passed,
-        "outputBlocked": true,
+        "precheck": precheck,
+        "outputBlocked": output_blocked,
     })
 }
 
@@ -1893,6 +1944,13 @@ pub fn build_output_precheck(state: &Value, workflow: &crate::workflow_host::Wor
 }
 
 pub fn wedding_summary(state: &Value) -> Value {
+    wedding_summary_with_workflow(state, None)
+}
+
+pub fn wedding_summary_with_workflow(
+    state: &Value,
+    workflow: Option<&crate::workflow_host::WorkflowState>,
+) -> Value {
     let slots = state.get("slots").and_then(|v| v.as_array()).cloned().unwrap_or_default();
     let media_count = slots.iter().filter(|s| s.get("kind").and_then(|v| v.as_str()) != Some("card")).count();
     let card_count = slots.len() - media_count;
@@ -1934,7 +1992,7 @@ pub fn wedding_summary(state: &Value) -> Value {
         "fineTune": state.get("fineTune"),
         "lastSnap": state.get("lastSnap"),
         "w3": w3_summary(state),
-        "w4": w4_summary(state),
+        "w4": w4_summary(state, workflow),
         "forbiddenAudit": w3_forbidden_audit(state),
     })
 }
@@ -2004,8 +2062,14 @@ pub fn apply_action(state: &WeddingState, action: &Value) -> Result<WeddingOutco
         }
         "reset" => {
             let mood_id = opt_str(action, "moodId", "mood_id").unwrap_or_else(|| "M1".into());
+            let mut next = initial_state(&mood_id);
+            // Keep the report generation monotonic across reset so a render
+            // started before it can never match the fresh state (ABA).
+            next.0["w4"]["reportGeneration"] = json!(
+                state["w4"]["reportGeneration"].as_u64().unwrap_or(0).saturating_add(1)
+            );
             Ok(WeddingOutcome {
-                state: initial_state(&mood_id),
+                state: next,
                 workflow_cuts: None,
                 reset_workflow: false,
             })
@@ -2207,7 +2271,8 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let state = created();
         state.save_atomic(Some(&dir)).unwrap();
-        let loaded = WeddingState::load_from_store_dir(Some(&dir));
+        let project = crate::u08_harness::assemble_htp_chorus_v0_project(Vec::new(), "w4");
+        let loaded = WeddingState::load_from_store_dir(Some(&dir), &project, Some(&dir));
         assert_eq!(
             loaded.0.get("projectId").and_then(|v| v.as_str()),
             Some("wedding-synthetic-w2")
@@ -2222,6 +2287,25 @@ mod tests {
         );
         let _ = fs::remove_dir_all(&dir);
     }
+    #[test]
+    fn wedding_report_generation_survives_normalization() {
+        let mut state = json!({"w4":{}});
+        assert_eq!(normalize_w4_state(state.get("w4"))["reportGeneration"], 0);
+        for (index, name) in ["set_loudness_report", "set_output_report", "clear_output_report", "clear_loudness_report"].iter().enumerate() {
+            state = apply_w4_action(&state, name, &json!({"report":{"pass":true}})).unwrap();
+            assert_eq!(normalize_w4_state(state.get("w4"))["reportGeneration"], index + 1);
+        }
+        let mut sidecar = WeddingState(state);
+        sidecar.clear_measurement();
+        assert_eq!(sidecar.0["w4"]["reportGeneration"], 4);
+        sidecar.0["w4"]["report"] = json!({});
+        sidecar.clear_measurement();
+        assert_eq!(sidecar.0["w4"]["reportGeneration"], 5);
+        let reset = apply_action(&sidecar, &json!({"action":"reset"})).unwrap();
+        assert_eq!(reset.state.0["w4"]["reportGeneration"], 6);
+        assert!(reset.state.0["w4"]["report"].is_null());
+    }
+
     #[test]
     fn w4_output_preset_precheck_and_persistence() {
         let state = WeddingState::default();
@@ -2261,24 +2345,77 @@ mod tests {
         let after = build_output_precheck(&with_loud.0, &wf, None);
         assert_eq!(after.get("ok").and_then(|v| v.as_bool()), Some(true));
         assert_eq!(after.get("passed").and_then(|v| v.as_u64()), Some(5));
-        let with_report = apply_action(&with_loud, &json!({
-            "action": "set_output_report",
-            "report": {"ok": true, "pass": true, "outputPath": "/tmp/wedding_w4_final.mp4"}
-        })).unwrap().state;
-        let summary = wedding_summary(&with_report.0);
-        assert_eq!(summary.pointer("/w4/outputPassed").and_then(|v| v.as_bool()), Some(true));
-        let locked = apply_action(&with_report, &json!({"action":"lock_output_preset"})).unwrap().state;
-        assert_eq!(locked.0.pointer("/w4/outputPreset/locked").and_then(|v| v.as_bool()), Some(true));
-
         let dir = std::env::temp_dir().join(format!(
             "montacut-wedding-w4-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
         ));
         fs::create_dir_all(&dir).unwrap();
+        let master = dir.join("master.wav");
+        let mut project: montacut_ir::model::Project = serde_json::from_str(include_str!(
+            "../../fixtures/synthetic/exchange/mv_v0.project.json"
+        )).unwrap();
+        project.timeline = crate::u08_harness::assemble_htp_chorus_v0_project(Vec::new(), "w4").timeline;
+        project.assets[0].asset_id = project.timeline.clips[0].asset_id.clone();
+        project.assets.truncate(1);
+        project.assets[0].media_kind = montacut_ir::model::MediaKind::Audio;
+        project.assets[0].role = montacut_ir::model::AssetRole::MasterAudio;
+        project.assets[0].rel_path = "master.wav".into();
+        let measurement = dir.canonicalize().unwrap().join("w4-1-2-0");
+        fs::create_dir(&measurement).unwrap();
+        let wav = measurement.join("wedding_w4_master_norm.wav");
+        fs::write(&master, b"master").unwrap();
+        fs::write(&wav, b"normalized").unwrap();
+        let mut with_loud = with_loud;
+        let loud = &mut with_loud.0["w4"]["loudness"];
+        loud["masterPath"] = json!("master.wav");
+        loud["masterAssetId"] = json!(project.assets[0].asset_id);
+        loud["masterSha256"] = json!(montacut_media::probe::hash_file_streaming(&master).unwrap());
+        loud["normalizedWav"] = json!(wav);
+        loud["normalizedWavSha256"] = json!(montacut_media::probe::hash_file_streaming(&wav).unwrap());
+        let with_report = apply_action(&with_loud, &json!({
+            "action": "set_output_report",
+            "report": {"ok": true, "pass": true, "outputPath": "/tmp/wedding_w4_final.mp4", "ebur128": {"integratedLufs": -14.05, "truePeakDbtp": -2.4, "pass": true}}
+        })).unwrap().state;
+        let summary = wedding_summary(&with_report.0);
+        assert_eq!(summary.pointer("/w4/outputPassed").and_then(|v| v.as_bool()), Some(true));
+        let locked = apply_action(&with_report, &json!({"action":"lock_output_preset"})).unwrap().state;
+        assert_eq!(locked.0.pointer("/w4/outputPreset/locked").and_then(|v| v.as_bool()), Some(true));
+
         with_report.save_atomic(Some(&dir)).unwrap();
-        let loaded = WeddingState::load_from_store_dir(Some(&dir));
+        let loaded = WeddingState::load_from_store_dir(Some(&dir), &project, Some(&dir));
         assert_eq!(loaded.0.pointer("/w4/loudness/pass").and_then(|v| v.as_bool()), Some(true));
+        assert_eq!(build_output_precheck(&loaded.0, &wf, None)["ok"], true);
+        for (key, path) in [
+            ("masterPath", json!(master)), ("masterPath", json!("../master.wav")),
+            ("normalizedWav", json!(master)), ("normalizedWav", json!("wedding_w4_master_norm.wav")),
+            ("masterAssetId", json!("missing")),
+        ] {
+            let mut unsafe_state = with_report.clone();
+            unsafe_state.0["w4"]["loudness"][key] = path;
+            unsafe_state.save_atomic(Some(&dir)).unwrap();
+            let restored = WeddingState::load_from_store_dir(Some(&dir), &project, Some(&dir));
+            assert!(restored.0["w4"]["loudness"].is_null());
+            assert!(restored.0["w4"]["report"].is_null());
+            assert_eq!(w4_summary(&restored.0, None)["outputPassed"], false);
+        }
+        with_report.save_atomic(Some(&dir)).unwrap();
+        for file in [&master, &wav] {
+            let original = fs::read(file).unwrap();
+            fs::remove_file(file).unwrap();
+            let stale = WeddingState::load_from_store_dir(Some(&dir), &project, Some(&dir));
+            assert!(stale.0["w4"]["loudness"].is_null());
+            assert!(stale.0["w4"]["report"].is_null());
+            assert_eq!(w4_summary(&stale.0, None)["outputPassed"], false);
+            assert_eq!(build_output_precheck(&stale.0, &wf, None)["ok"], false);
+            fs::write(file, b"changed").unwrap();
+            assert!(WeddingState::load_from_store_dir(Some(&dir), &project, Some(&dir)).0["w4"]["loudness"].is_null());
+            fs::write(file, original).unwrap();
+        }
+        let mut with_report = with_report;
+        with_report.0["w4"].as_object_mut().unwrap().remove("loudness");
+        with_report.save_atomic(Some(&dir)).unwrap();
+        assert!(WeddingState::load_from_store_dir(Some(&dir), &project, Some(&dir)).0["w4"]["loudness"].is_null());
         assert_eq!(loaded.0.pointer("/w4/report/pass").and_then(|v| v.as_bool()), Some(true));
         assert_eq!(loaded.0.pointer("/w4/outputPreset/video/levelNumber").and_then(|v| v.as_i64()), Some(42));
         let _ = fs::remove_dir_all(&dir);

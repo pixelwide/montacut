@@ -6,6 +6,7 @@
  *   Contents/MacOS/montacut_desktop
  *   Contents/Info.plist
  *   Contents/Resources/Montacut.icns
+ *   Contents/Resources/assets/fonts/** (bundled OFL fonts for Rust burn-in)
  *   Contents/Resources/dist/web/** (index.html + assets, no dev server needed)
  *
  * Usage:
@@ -27,6 +28,8 @@ const DIST = path.resolve(arg('--dist', path.join(ROOT, 'dist/web')));
 const OUT_APP = path.resolve(arg('--out', path.join(ROOT, 'dist/mac/Montacut.app')));
 const INFO_PLIST = path.join(ROOT, 'desktop/assets/Info.plist');
 const ICON = path.join(ROOT, 'desktop/assets/Montacut.icns');
+const FONTS_SRC = path.join(ROOT, 'assets/fonts');
+const REQUIRED_FONT = path.join(FONTS_SRC, 'NotoSerifKR-Medium.ttf');
 
 const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const listFiles = (dir, rel = '') => {
@@ -44,6 +47,7 @@ for (const [label, file] of [
   ['dist index.html', path.join(DIST, 'index.html')],
   ['Info.plist', INFO_PLIST],
   ['icon', ICON],
+  ['Noto Serif KR font', REQUIRED_FONT],
 ]) {
   if (!fs.existsSync(file) || !fs.statSync(file).isFile()) {
     console.error(`package-mac-bundle: missing ${label}: ${file}`);
@@ -56,14 +60,17 @@ const contents = path.join(OUT_APP, 'Contents');
 const macos = path.join(contents, 'MacOS');
 const resources = path.join(contents, 'Resources');
 const bundledWeb = path.join(resources, 'dist/web');
+const bundledFonts = path.join(resources, 'assets/fonts');
 fs.mkdirSync(macos, { recursive: true });
 fs.mkdirSync(bundledWeb, { recursive: true });
+fs.mkdirSync(bundledFonts, { recursive: true });
 
 const bundledBinary = path.join(macos, 'montacut_desktop');
 fs.copyFileSync(BINARY, bundledBinary);
 fs.chmodSync(bundledBinary, 0o755);
 fs.copyFileSync(INFO_PLIST, path.join(contents, 'Info.plist'));
 fs.copyFileSync(ICON, path.join(resources, 'Montacut.icns'));
+fs.cpSync(FONTS_SRC, bundledFonts, { recursive: true });
 fs.cpSync(DIST, bundledWeb, { recursive: true });
 fs.writeFileSync(path.join(contents, 'PkgInfo'), 'APPL????');
 
@@ -71,6 +78,11 @@ const webFiles = listFiles(bundledWeb).map((rel) => ({
   path: rel,
   bytes: fs.statSync(path.join(bundledWeb, rel)).size,
   sha256: sha256(path.join(bundledWeb, rel)),
+}));
+const fontFiles = listFiles(bundledFonts).map((rel) => ({
+  path: rel,
+  bytes: fs.statSync(path.join(bundledFonts, rel)).size,
+  sha256: sha256(path.join(bundledFonts, rel)),
 }));
 const manifest = {
   generatedAt: new Date().toISOString(),
@@ -87,6 +99,10 @@ const manifest = {
     path: path.join(resources, 'Montacut.icns'),
     bytes: fs.statSync(path.join(resources, 'Montacut.icns')).size,
     sha256: sha256(path.join(resources, 'Montacut.icns')),
+  },
+  fonts: {
+    dir: bundledFonts,
+    files: fontFiles,
   },
   web: {
     dir: bundledWeb,
