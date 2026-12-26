@@ -1,0 +1,12 @@
+
+ RUN  v5.0.5 /Users/gudossi/montacut-publish
+
+
+ Test Files  28 passed (28)
+      Tests  180 passed (180)
+   Start at  09:29:12
+   Duration  3.63s (tests 75%, import 14%, transform 8%, worker 3%)
+
+    Isolate  28 workers spawned · ~142ms startup each (spawn + environment, per file)
+             at least ~300ms faster with isolate: false — reuses workers across files instead of one per file
+

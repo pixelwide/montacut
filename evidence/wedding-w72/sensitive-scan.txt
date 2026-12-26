@@ -1,6 +1,6 @@
-scan_root=evidence/wedding-w72 + changed source files (binary excluded)
+scan_root=evidence/wedding-w72 (text evidence; binary png/log excluded)
 text_only=true
 patterns=AWS/sk-/ghp_/Google API/private key/password/secret/token(quoted secret)/RRN
 allowlist=16252344+pixelwide@users.noreply.github.com(public commit author noreply)
-files_scanned=31
+files_scanned=15
 hits=0

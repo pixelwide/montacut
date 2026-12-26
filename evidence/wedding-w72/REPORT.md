@@ -57,8 +57,9 @@
 
 ## 5. GPT Luna·Sol 분리 검수
 
-- (아래 최종 로그 참조) GPT `gpt-6-luna`(실앱·회귀, read-only) / `gpt-6-sol`(출력·인수, read-only). GLM 본검수·신규 배정 미사용.
-- 원문: `gpt-review/luna-last.txt`, `gpt-review/sol-last.txt`, `gpt-review/*-review.log`.
+- GPT `gpt-6-luna`(실앱·회귀, read-only): **조건부 PASS** — B1~B5 수정 전후 동일 프로젝트/화면 캡처와 코드 일치, 실앱 51/51·자막 8/8·싱크 0ms·desktop 156·node 7002·vitest 180 확인, 미해결 중요/치명 0건, push 가능. MV 클립 대체 한계와 재출력 SHA 1바이트 차이 지적. 원문: `gpt-review/luna-last.txt`.
+- GPT `gpt-6-sol`(출력·인수, read-only): **조건부 PASS** — B1~B5·출력 리포트·자막 8/8·모니터/MP4 WYSIWYG·저장/재개 충분, 치명 0건, push 가능(최종 인수·상용 출시 불가). 중요 미해결 1건: W72 재출력 2회 성공했으나 1바이트 차이로 동일 SHA 미확인(W71 동일 SHA 성과로 주장 금지). 원문: `gpt-review/sol-last.txt`.
+- GLM 본검수·신규 배정 미사용. 게이트 로그 `gate/*.log` 포함.
 
 ## 6. 재실행
 

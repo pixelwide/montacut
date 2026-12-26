@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "passed": 51,
+  "total": 51,
+  "finalMp4Sha": "7d77ffc25b86dbc19205148bd3621f389132cd35116fd93b2a120b6c97dd8c7f",
+  "finalMp4Size": 322519810,
+  "exportWallMs": 117609,
+  "reexport2WallMs": 117505,
+  "subtitleBurnin8of8": true,
+  "screenshots": [
+    "R01-brief-mood.png",
+    "R02-slate-preview.png",
+    "C02b-review-preview-expanded.png",
+    "R04-revision-fallback.png",
+    "R03-slate-states.png",
+    "C05-timeline-handoff.png",
+    "R05-edit-grading-color.png",
+    "R06-edit-grading-bw.png",
+    "R07-edit-subtitle-safezone.png",
+    "R07b-subtitle-10-warning.png",
+    "C09-finalized-resumed.png",
+    "R10-save-resumed.png",
+    "R08-deliver-precheck.png",
+    "R09-deliver-result.png"
+  ],
+  "failedChecks": []
+}

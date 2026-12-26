@@ -1,0 +1,24 @@
+{
+  "beforeCapture": true,
+  "screenshots": [
+    "R01-brief-mood.png",
+    "R02-slate-preview.png",
+    "C02b-review-preview-expanded.png",
+    "R04-revision-fallback.png",
+    "R03-slate-states.png",
+    "C05-timeline-handoff.png",
+    "R05-edit-grading-color.png",
+    "R06-edit-grading-bw.png",
+    "R07-edit-subtitle-safezone.png",
+    "R07b-subtitle-10-warning.png"
+  ],
+  "beforeB4": {
+    "counter": {
+      "counter": "9",
+      "amber": "false",
+      "label": "절제 OK · 자막 9회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고"
+    },
+    "timelineSubtitleCount": 10,
+    "note": "before fix: 9 typography + 1 manual timeline subtitle = 10 burn-in, counter shows 9 (bypass)"
+  }
+}
