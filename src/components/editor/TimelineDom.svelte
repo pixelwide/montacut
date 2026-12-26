@@ -255,7 +255,16 @@
       branch: '',
       maxWidth: 320,
       maxHeight: 180,
+      revision: `${project.project_id}:${project.current_rev}`,
     });
+  }
+  function retryFilmstripThumb(ev: Event, frame: number) {
+    const img = ev.currentTarget as HTMLImageElement | null;
+    if (!img || img.dataset.retry === '1') return;
+    img.dataset.retry = '1';
+    setTimeout(() => {
+      if (img.isConnected) img.src = `${thumbUrl(frame)}&retry=1`;
+    }, 180);
   }
   function weddingSlotForClip(clip: JsonClip, track: JsonTrack) {
     if (track.kind !== 'video_primary' || weddingSlots.length === 0) return null;
@@ -2223,7 +2232,7 @@
                   >
                     {#each filmstripFrames(clip.tl_range.start.num, clip.tl_range.end.num, plan.thumbCount) as frame, idx (idx)}
                       <span class="thumb-slot" style="width:{plan.thumbWidthPx}px">
-                        <img src={thumbUrl(frame)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" />
+                        <img src={thumbUrl(frame)} alt="" loading="lazy" decoding="async" fetchpriority="low" draggable="false" onerror={(e) => retryFilmstripThumb(e, frame)} />
                       </span>
                     {/each}
                   </div>
@@ -2587,6 +2596,7 @@
     background: #0e131c;
     border-top: 1px solid #263042;
     min-height: 0;
+    overflow: hidden;
   }
   .tl-context-menu {
     position: fixed;
@@ -2824,7 +2834,7 @@
   .tl-viewport {
     position: relative;
     flex: 1;
-    min-height: 220px;
+    min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
     outline: none;

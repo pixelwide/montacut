@@ -23,6 +23,10 @@
     wedding: any;
     workflow: any;
     busy: boolean;
+    stage?: string;
+    timelineSubtitleCount?: number | null;
+    gradeMonitorMatches?: boolean;
+    safeZone15On?: boolean;
     onAction: (action: Record<string, unknown>) => void;
     onClose: () => void;
     selectedClipId?: string | null;
@@ -36,6 +40,10 @@
     wedding,
     workflow,
     busy,
+    stage = 'edit',
+    timelineSubtitleCount = null,
+    gradeMonitorMatches = true,
+    safeZone15On = false,
     onAction,
     onClose,
     selectedClipId = null,
@@ -53,16 +61,22 @@
   const grading = $derived<any>(normalizeGrading(wedding.grading));
   const typography = $derived<any>(normalizeTypography(wedding.typography, wedding.moodId));
   const gradePlan = $derived<any>(buildWeddingGradePlan(grading));
-  const counter = $derived<any>(subtitleCounter(typography.subtitles));
+  const burnInSubtitleCount = $derived<number>(
+    typeof timelineSubtitleCount === 'number' && Number.isFinite(timelineSubtitleCount)
+      ? Math.max(0, Math.round(timelineSubtitleCount))
+      : typography.subtitles.length,
+  );
+  const counter = $derived<any>(subtitleCounter(burnInSubtitleCount));
   const previewSub = $derived<any>(previewSubtitle(typography.subtitles, selectedSubtitleId));
   const w4 = $derived<any>(normalizeW4State(wedding.w4));
-  const precheck = $derived<any>(buildOutputPrecheck({ ...wedding, w4 }, workflow));
+  const precheck = $derived<any>(buildOutputPrecheck({ ...wedding, w4 }, workflow, { subtitleCount: burnInSubtitleCount }));
   const loudnessReport = $derived<any>(w4.loudness);
   const outputReport = $derived<any>(w4.report);
   const outputReportCheck = $derived<any>(outputReport ? verifyOutputReport(outputReport) : null);
   const pinnedFonts = $derived<string[]>(typography.pair);
   const foldedFonts = $derived<string[]>(accordionFonts(wedding.moodId));
-  const guideVisible = $derived<boolean>(subtitleEditingLocal || Boolean(typography.safeZone?.visible) || Boolean(typography.subtitleEditing));
+  const guideVisible = $derived<boolean>(safeZone15On || subtitleEditingLocal || Boolean(typography.safeZone?.visible) || Boolean(typography.subtitleEditing));
+  const gradeMatchShown = $derived<boolean>(Boolean(gradePlan.match) && gradeMonitorMatches !== false);
 
   function setLutMode(mode: 'color' | 'bw') {
     onAction({ action: 'set_look_lut', mode });
@@ -170,6 +184,7 @@
   data-testid="wedding-board"
   data-mood={wedding.moodId}
   data-project={wedding.projectId ?? ''}
+  data-stage={stage}
 >
   <header class="wd-head">
     <div class="wd-title">
@@ -197,6 +212,7 @@
   </header>
 
   <div class="wd-body">
+    {#if stage === 'brief'}
     <section class="wd-lookbook" aria-label="무드 룩북 2x2">
       <div class="wd-section-head">
         <h4>무드 룩북 <span>2×2 카드 선택 (드롭다운 없음)</span></h4>
@@ -261,7 +277,9 @@
       </div>
 
     </section>
+    {/if}
 
+    {#if stage === 'edit'}
     <section class="wd-w3" data-testid="wedding-w3" data-mood={wedding.moodId}>
       <div class="w3-grid">
         <section class="w3-card w3-grade" data-testid="wedding-grade-block" data-fixed-order={grading.fixedOrder.join(',')}>
@@ -374,7 +392,7 @@
               </div>
             </div>
             <div class="compare-meta">
-              <strong data-testid="wedding-grade-plan-match" data-match={gradePlan.match ? 'true' : 'false'}>{gradePlan.match ? '미리보기 = 출력 일치' : '미리보기/출력 불일치'}</strong>
+              <strong data-testid="wedding-grade-plan-match" data-match={gradeMatchShown ? 'true' : 'false'} data-plan-match={gradePlan.match ? 'true' : 'false'} data-monitor-match={gradeMonitorMatches ? 'true' : 'false'}>{gradeMatchShown ? '미리보기 = 출력 일치' : (gradeMonitorMatches === false ? '출력 반영 대기 · 그레이딩 적용 필요' : '미리보기/출력 불일치')}</strong>
               <details data-testid="wedding-grade-advanced">
                 <summary>고급 정보</summary>
                 <code data-testid="wedding-grade-preview-filter">{gradePlan.previewCssFilter}</code>
@@ -441,6 +459,8 @@
                   data-subtitle-id={previewSub.id}
                   data-single="true"
                   data-safe-bottom-ratio={WEDDING_SUBTITLE_STYLE.safeBottomRatio}
+                  data-align="center"
+                  data-font-family={WEDDING_SUBTITLE_STYLE.fontFamily}
                   style={`bottom:${(1 - WEDDING_SUBTITLE_STYLE.safeBottomRatio) * 100}%;color:${WEDDING_SUBTITLE_STYLE.textColor};text-shadow:${WEDDING_SUBTITLE_STYLE.shadow.offsetX}px ${WEDDING_SUBTITLE_STYLE.shadow.offsetY}px ${WEDDING_SUBTITLE_STYLE.shadow.blurPx}px ${WEDDING_SUBTITLE_STYLE.shadow.color};-webkit-text-stroke:${WEDDING_SUBTITLE_STYLE.stroke.widthPx}px ${WEDDING_SUBTITLE_STYLE.stroke.color}`}
                 >{previewSub.text}</span>
               {/if}
@@ -480,7 +500,7 @@
             data-amber={counter.amber ? 'true' : 'false'}
           >
             <strong>{counter.label}</strong>
-            <span>권장 7~9 · 10회 이상 앰버 경고</span>
+            <span>실제 번인 자막 {burnInSubtitleCount}회 기준 · 권장 7~9 · 10회 이상 앰버 경고</span>
             <div class="counter-bar" aria-hidden="true">
               {#each Array.from({ length: Math.max(counter.count, 10) }) as _, i}
                 <i class:on={i < counter.count} class:warn={counter.warn && i >= 9}></i>
@@ -499,7 +519,9 @@
         </section>
       </div>
     </section>
+    {/if}
 
+    {#if stage === 'deliver'}
     <section
       class="wd-w4"
       aria-label="W4 출력 프리셋·프리체크"
@@ -645,7 +667,9 @@
         </div>
       </div>
     </section>
+    {/if}
 
+    {#if stage === 'edit' || stage === 'deliver'}
     <section class="wd-skeleton" aria-label="M1 타임라인 스켈레톤" data-testid="wedding-skeleton">
       <div class="wd-section-head">
         <h4>M1 타임라인 스켈레톤 <span>본편 135s + 블랙리더 3s×2 = 141s · 3384f @ 24fps</span></h4>
@@ -732,7 +756,7 @@
         <span class="w3-strip-badge">LUT {grading.lookLut.mode === 'bw' ? '흑백' : '컬러'} {Math.round(grading.lookLut.mix * 100)}%</span>
         <span>피부톤 {grading.skinGuard.enabled ? 'ON' : 'OFF'} · {grading.skinGuard.level === 'strong' ? '강함' : '표준'}</span>
         <span>그레인 {grading.filmTexture.grain} · 비네트 {grading.filmTexture.vignette}</span>
-        <span class="strip-sub" class:warn={counter.warn}>자막 {counter.count} / 권장 7~9</span>
+        <span class="strip-sub" class:warn={counter.warn}>번인 자막 {counter.count} / 권장 7~9</span>
         <div class="strip-markers" aria-hidden="true">
           {#each typography.subtitles as sub (sub.id)}
             <i class="sub-marker" style={`left:${pct(slotFrame(sub.slotId))}%`} title={sub.text}></i>
@@ -807,10 +831,18 @@
         </div>
       </div>
     </section>
+    {/if}
   </div>
 </section>
 
 <style>
+  @font-face {
+    font-family: 'Noto Serif KR';
+    src: url('../../../assets/fonts/NotoSerifKR-Medium.ttf') format('truetype');
+    font-weight: 400 600;
+    font-style: normal;
+    font-display: swap;
+  }
   .wedding-board {
     position: absolute;
     top: 82px;
@@ -1156,7 +1188,7 @@
   .font-item[data-calligraphy='true'] { color: #9aa8bb; }
   .subtitle-bar-block { align-self: flex-start; padding: 2px 6px; border-radius: 4px; border: 1px solid #3a4a63; background: #141e2e; color: #9aa8bb; font-size: 9px; }
   .subtitle-stage { border-radius: 6px; border: 1px solid #2a3950; background: #0b111a; padding: 5px; }
-  .stage-canvas { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 4px; overflow: hidden; background: #1b2637; border: 1px solid #2f405a; }
+  .stage-canvas { position: relative; aspect-ratio: 16 / 9; width: 100%; border-radius: 4px; overflow: hidden; background: #1b2637; border: 1px solid #2f405a; container-type: inline-size; }
   .safe-zone {
     position: absolute;
     left: 15%;
@@ -1173,7 +1205,7 @@
   }
   .safe-zone.visible { border: 1px solid #7dd3fc; opacity: 1; background: rgba(125, 211, 252, 0.06); }
   .safe-zone span { padding: 1px 4px; background: rgba(11, 17, 26, 0.82); color: #7dd3fc; font-size: 8px; font-weight: 700; }
-  .sub-line { position: absolute; z-index: 2; display: block; left: 18%; max-width: 64%; padding: 0; background: transparent; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif; font-size: 12px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub-line { position: absolute; z-index: 2; display: block; left: 0; right: 0; width: 100%; padding: 0 15%; box-sizing: border-box; background: transparent; text-align: center; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif; font-weight: 500; font-size: 2.5cqw; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .subtitle-controls { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .subtitle-controls input { flex: 1 1 120px; min-width: 90px; background: #0f1724; border: 1px solid #2e3b52; border-radius: 4px; color: #e2e8f0; font-size: 10px; padding: 3px 5px; }
   .wd-btn.active { border-color: #7dd3fc; color: #7dd3fc; }

@@ -323,6 +323,30 @@ export function ensureGradeBlockAtTop(stack, grading) {
   return [...fixed, ...clone(rest)];
 }
 
+/** True when the clip's applied wedding grade block equals the current grading plan. */
+export function weddingGradeAppliedMatches(effects, grading) {
+  const expected = buildWeddingGradeLayers(grading);
+  const stack = Array.isArray(effects) ? effects : [];
+  const canon = (value) => {
+    if (Array.isArray(value)) return value.map(canon);
+    if (value && typeof value === 'object') {
+      const out = {};
+      for (const key of Object.keys(value).sort()) out[key] = canon(value[key]);
+      return out;
+    }
+    if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+    return value;
+  };
+  return expected.every((layer) => {
+    const applied = stack.find((item) => item && item.id === layer.id);
+    if (!applied) return false;
+    return applied.type === layer.type
+      && applied.enabled === layer.enabled
+      && applied.bypass === layer.bypass
+      && JSON.stringify(canon(applied.params ?? {})) === JSON.stringify(canon(layer.params ?? {}));
+  });
+}
+
 export function buildWeddingGradePlan(grading) {
   const g = normalizeGrading(grading);
   const grain = texturePreset(g.filmTexture.grain);
@@ -367,7 +391,7 @@ export function buildWeddingGradePlan(grading) {
   if (g.skinGuard.enabled && skinTemp > 0) {
     outputFilters.push(`colortemperature=temperature=${Math.round(6500 - skinTemp * 2500)}`);
   }
-  if (grainStrength > 0) outputFilters.push(`noise=alls=${Math.round(grainStrength * 60)}:allf=t`);
+  if (grainStrength > 0) outputFilters.push(`noise=alls=${Math.round(grainStrength * 60)}:allf=t:all_seed=0`);
   if (vignetteStrength > 0) outputFilters.push(`vignette=angle=${round3(vignetteStrength * 1.2).toFixed(3)}`);
 
   const previewPlan = {
@@ -430,8 +454,9 @@ export function createDefaultTypography(moodId = 'M1') {
 }
 
 export function subtitleCounter(subtitles) {
-  const list = Array.isArray(subtitles) ? subtitles : [];
-  const count = list.length;
+  const count = typeof subtitles === 'number' && Number.isFinite(subtitles)
+    ? Math.max(0, Math.round(subtitles))
+    : (Array.isArray(subtitles) ? subtitles.length : 0);
   let state = 'empty';
   if (count >= SUBTITLE_COUNT_TARGET.warnAt) state = 'warn';
   else if (count >= SUBTITLE_COUNT_TARGET.min && count <= SUBTITLE_COUNT_TARGET.max) state = 'target';

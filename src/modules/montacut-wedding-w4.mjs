@@ -262,7 +262,10 @@ export function buildOutputPrecheck(state, workflow, options = {}) {
     safeZone.height === W4_OUTPUT_PRESET.safeZone.height &&
     safeZone.autoOnSubtitleEdit === true;
 
-  const subtitleCount = subtitleCountFromState(state);
+  const subtitleCount =
+    typeof options.subtitleCount === 'number' && Number.isFinite(options.subtitleCount)
+      ? Math.max(0, Math.round(options.subtitleCount))
+      : subtitleCountFromState(state);
   const subtitleWarn = subtitleCount >= W4_OUTPUT_PRESET.subtitleCounter.warnAt;
   const subtitlePass = !subtitleWarn;
 

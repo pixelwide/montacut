@@ -33,7 +33,7 @@
 
   let defectDrafts: Record<string, string[]> = $state({});
   let memoDrafts: Record<string, string> = $state({});
-  let expandedPreviews: Record<string, boolean> = $state({});
+  let expandedSlotId: string | null = $state(null);
   let selectedPreviewVersions: Record<string, number> = $state({});
 
   function toggleDefect(slotId: string, chipId: string) {
@@ -64,11 +64,23 @@
   function isPassed(cut: any) {
     return cut.state === 'approved' || cut.state === 'fallback';
   }
+  function mediaUrl(value: unknown) {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const raw = value.trim();
+    if (/^(data:|https?:\/\/|blob:|\/(?!\/))/i.test(raw)) return raw;
+    return '/media/' + raw.split('/').map((seg) => encodeURIComponent(seg)).join('/');
+  }
+  function isImagePath(value: unknown) {
+    return typeof value === 'string' && /\.(png|jpe?g|webp|gif|bmp|svg|avif)$/i.test(value.trim());
+  }
+  function isVideoPath(value: unknown) {
+    return typeof value === 'string' && /\.(mp4|mov|webm|m4v|mkv|avi|mpe?g|ts)$/i.test(value.trim());
+  }
   function isImageThumb(value: unknown) {
-    return typeof value === 'string' && /^(data:|https?:\/\/|\/(?!\/))/i.test(value);
+    return mediaUrl(value) !== null && (isImagePath(value) || /^(data:image|https?:\/\/.*\.(png|jpe?g|webp|gif)|\/(?!\/).*\.(png|jpe?g|webp|gif))/i.test(String(value).trim()));
   }
   function isPlayablePreview(value: unknown) {
-    return typeof value === 'string' && (/^(https?:\/\/|data:|blob:)/i.test(value) || (/^\/(?!\/)/.test(value) && /\.(mp4|mov|webm)$/i.test(value)));
+    return mediaUrl(value) !== null && isVideoPath(value);
   }
   function previewAsset(cut: any) {
     const slot = slotOf(cut.slotId);
@@ -80,9 +92,19 @@
       file: selected ? (selected.file ?? null) : (slot?.previewFile ?? null),
     };
   }
-  function togglePreview(cut: any) {
-    expandedPreviews = { ...expandedPreviews, [cut.slotId]: !expandedPreviews[cut.slotId] };
+  function previewThumbSource(preview: any) {
+    if (isImageThumb(preview.thumbnail)) return mediaUrl(preview.thumbnail);
+    if (isImageThumb(preview.file)) return mediaUrl(preview.file);
+    return null;
   }
+  function previewVideoSource(preview: any) {
+    return isPlayablePreview(preview.file) ? mediaUrl(preview.file) : null;
+  }
+  function togglePreview(cut: any) {
+    expandedSlotId = expandedSlotId === cut.slotId ? null : cut.slotId;
+  }
+  const expandedCut = $derived(expandedSlotId ? workflow.cuts.find((c: any) => c.slotId === expandedSlotId) ?? null : null);
+  const expandedPreview = $derived(expandedCut ? previewAsset(expandedCut) : null);
   function slotOf(slotId: string) {
     return timelineSlots.find((s) => s.slotId === slotId);
   }
@@ -153,6 +175,8 @@
             {@const max = maxReg()}
             {@const preview = previewAsset(cut)}
             {@const previewShown = ['review_pending', 'approved', 'fallback'].includes(cut.state)}
+            {@const thumbSrc = previewThumbSource(preview)}
+            {@const videoSrc = previewVideoSource(preview)}
             <article
               class="cut-card"
               class:hovered
@@ -181,12 +205,15 @@
                 type="button"
                 class="cut-preview"
                 data-testid={`cut-preview-${cut.slotId}`}
-                data-thumbnail={previewShown ? (isImageThumb(preview.thumbnail) ? 'shown' : 'still') : 'none'}
-                aria-label={`${cut.slotId} 프리뷰 ${expandedPreviews[cut.slotId] ? '닫기' : '확대'}`}
+                data-thumbnail={previewShown ? (thumbSrc || videoSrc ? 'shown' : 'still') : 'none'}
+                aria-label={`${cut.slotId} 프리뷰 ${expandedSlotId === cut.slotId ? '닫기' : '확대'}`}
                 onclick={(e) => { e.stopPropagation(); togglePreview(cut); }}
               >
-                {#if previewShown && isImageThumb(preview.thumbnail)}
-                  <img src={preview.thumbnail} alt={`${cut.slotId} 검수 프리뷰`} />
+                {#if previewShown && thumbSrc}
+                  <img src={thumbSrc} alt={`${cut.slotId} 검수 프리뷰`} />
+                {:else if previewShown && videoSrc}
+                  <!-- svelte-ignore a11y_media_has_caption -->
+                  <video class="preview-video-thumb" src={videoSrc} muted playsinline preload="auto" aria-label={`${cut.slotId} 검수 프리뷰`} onclick={(e) => e.stopPropagation()}></video>
                 {:else if previewShown}
                   <span class="preview-still">STILL · {preview.thumbnail ? String(preview.thumbnail).split('/').at(-1) : '프리뷰 자산'}</span>
                 {:else if cut.state === 'generating' || cut.state === 'regenerating'}
@@ -195,40 +222,6 @@
                   <span class="preview-hatch"><strong>HATCH</strong><small>{stateLabel(cut.state)}</small></span>
                 {/if}
               </button>
-              {#if expandedPreviews[cut.slotId]}
-                <div class="cut-preview-expanded" data-testid={`cut-preview-expanded-${cut.slotId}`}>
-                  {#if !previewShown}
-                    <div class="preview-hatch"><strong>{stateLabel(cut.state)}</strong><small>생성 완료 후 프리뷰</small></div>
-                  {:else if isPlayablePreview(preview.file)}
-                    <!-- svelte-ignore a11y_media_has_caption -->
-                    <video src={preview.file} controls playsinline aria-label={`${cut.slotId} 후보 자산`} onclick={(e) => e.stopPropagation()}></video>
-                  {:else if isImageThumb(preview.thumbnail)}
-                    <img src={preview.thumbnail} alt={`${cut.slotId} 확대 프리뷰`} />
-                  {:else}
-                    <div class="preview-still">STILL · {preview.file ?? preview.thumbnail ?? '프리뷰 자산 없음'}</div>
-                  {/if}
-                  {#if (cut.versions?.length ?? 0) > 1}
-                    <div class="preview-versions" role="group" aria-label={`${cut.slotId} 버전 비교`}>
-                      {#each cut.versions as version, versionIndex (version.version)}
-                        <button
-                          type="button"
-                          class:selected={(selectedPreviewVersions[cut.slotId] ?? cut.versions.length - 1) === versionIndex}
-                          data-testid={`cut-preview-version-${cut.slotId}-${version.version}`}
-                          aria-pressed={(selectedPreviewVersions[cut.slotId] ?? cut.versions.length - 1) === versionIndex}
-                          onclick={(e) => { e.stopPropagation(); selectedPreviewVersions = { ...selectedPreviewVersions, [cut.slotId]: versionIndex }; }}
-                        >
-                          {#if isImageThumb(version.thumbnail)}
-                            <img src={version.thumbnail} alt={`버전 ${version.version} 썸네일`} />
-                          {:else}
-                            <span>STILL</span>
-                          {/if}
-                          <small>v{version.version}</small>
-                        </button>
-                      {/each}
-                    </div>
-                  {/if}
-                </div>
-              {/if}
               <div class="cut-title">{cut.title}</div>
               <div class="cut-meta">
                 <span>beat {cut.beatIndex}</span>
@@ -347,7 +340,7 @@
             data-cut-id={slot.cutId}
             data-state={slot.state}
             data-hatch={slot.hatch ? 'true' : 'false'}
-            data-thumbnail={slot.state === 'unborn' || slot.state === 'generating' || slot.state === 'regenerating' ? 'none' : (isImageThumb(slot.previewThumbnail) ? 'shown' : 'still')}
+            data-thumbnail={slot.state === 'unborn' || slot.state === 'generating' || slot.state === 'regenerating' ? 'none' : (isImageThumb(slot.previewThumbnail) || isImageThumb(slot.previewFile) || isPlayablePreview(slot.previewFile) ? 'shown' : 'still')}
             data-hovered={hovered ? 'true' : 'false'}
             data-active={active ? 'true' : 'false'}
             onmouseenter={() => onHover(slot.slotId)}
@@ -358,8 +351,11 @@
               <span class="slot-thumb hatch" data-testid={`slot-hatch-${slot.slotId}`} data-thumbnail="none" aria-label={`${slot.slotId} 검수 전 해치 플레이스홀더`}>
                 <span>{slot.state === 'unborn' ? 'HATCH' : stateLabel(slot.state)}</span>
               </span>
-            {:else if isImageThumb(slot.previewThumbnail)}
-              <img class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={slot.previewThumbnail} alt={`${slot.slotId} 프리뷰 썸네일`} />
+            {:else if isImageThumb(slot.previewThumbnail) || isImageThumb(slot.previewFile)}
+              <img class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={mediaUrl(isImageThumb(slot.previewThumbnail) ? slot.previewThumbnail : slot.previewFile)} alt={`${slot.slotId} 프리뷰 썸네일`} />
+            {:else if isPlayablePreview(slot.previewFile)}
+              <!-- svelte-ignore a11y_media_has_caption -->
+              <video class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={mediaUrl(slot.previewFile)} muted playsinline preload="auto" aria-label={`${slot.slotId} 프리뷰 썸네일`}></video>
             {:else}
               <span class="slot-thumb still" data-testid={`slot-thumb-${slot.slotId}`} data-thumbnail="still">
                 <span>STILL</span>
@@ -414,6 +410,61 @@
       {/if}
     </div>
   </section>
+
+  {#if expandedCut && expandedPreview}
+    {@const expPreview = expandedPreview}
+    {@const expThumb = previewThumbSource(expPreview)}
+    {@const expVideo = previewVideoSource(expPreview)}
+    <div
+      class="preview-lightbox"
+      data-testid={`cut-preview-expanded-${expandedCut.slotId}`}
+      role="dialog"
+      aria-label={`${expandedCut.slotId} 확대 프리뷰`}
+    >
+      <div class="preview-lightbox-head">
+        <strong>{expandedCut.slotId} · {stateLabel(expandedCut.state)}</strong>
+        <span>{expandedCut.title}</span>
+        <button
+          type="button"
+          class="wb-btn ghost"
+          data-testid={`cut-preview-expanded-close-${expandedCut.slotId}`}
+          onclick={(e) => { e.stopPropagation(); expandedSlotId = null; }}
+        >닫기</button>
+      </div>
+      <div class="preview-lightbox-media">
+        {#if !['review_pending', 'approved', 'fallback'].includes(expandedCut.state)}
+          <div class="preview-hatch"><strong>{stateLabel(expandedCut.state)}</strong><small>생성 완료 후 프리뷰</small></div>
+        {:else if expVideo}
+          <!-- svelte-ignore a11y_media_has_caption -->
+          <video src={expVideo} controls autoplay muted playsinline aria-label={`${expandedCut.slotId} 후보 자산`}></video>
+        {:else if expThumb}
+          <img src={expThumb} alt={`${expandedCut.slotId} 확대 프리뷰`} />
+        {:else}
+          <div class="preview-still">STILL · {expPreview.file ?? expPreview.thumbnail ?? '프리뷰 자산 없음'}</div>
+        {/if}
+      </div>
+      {#if (expandedCut.versions?.length ?? 0) > 1}
+        <div class="preview-versions" role="group" aria-label={`${expandedCut.slotId} 버전 비교`}>
+          {#each expandedCut.versions as version, versionIndex (version.version)}
+            <button
+              type="button"
+              class:selected={(selectedPreviewVersions[expandedCut.slotId] ?? expandedCut.versions.length - 1) === versionIndex}
+              data-testid={`cut-preview-version-${expandedCut.slotId}-${version.version}`}
+              aria-pressed={(selectedPreviewVersions[expandedCut.slotId] ?? expandedCut.versions.length - 1) === versionIndex}
+              onclick={(e) => { e.stopPropagation(); selectedPreviewVersions = { ...selectedPreviewVersions, [expandedCut.slotId]: versionIndex }; }}
+            >
+              {#if isImageThumb(version.thumbnail)}
+                <img src={mediaUrl(version.thumbnail)} alt={`버전 ${version.version} 썸네일`} />
+              {:else}
+                <span>STILL</span>
+              {/if}
+              <small>v{version.version}</small>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -535,8 +586,40 @@
     color: #dbe5f1;
   }
   .cut-preview { cursor: zoom-in; }
-  .cut-preview img, .cut-preview-expanded img, .cut-preview-expanded video { width: 100%; height: 100%; object-fit: contain; }
+  .cut-preview img, .cut-preview video, .cut-preview-expanded img, .cut-preview-expanded video { width: 100%; height: 100%; object-fit: contain; }
+  .preview-video-thumb { display: block; background: #101827; }
   .cut-preview-expanded { cursor: default; }
+  .preview-lightbox {
+    position: fixed;
+    top: 96px;
+    right: 24px;
+    width: min(720px, 48vw);
+    z-index: 120;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    border-radius: 10px;
+    border: 1px solid #7dd3fc;
+    background: #0d131d;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72);
+  }
+  .preview-lightbox-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #e2e8f0; }
+  .preview-lightbox-head span { color: #8fa3bd; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preview-lightbox-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border-radius: 6px;
+    border: 1px solid #35445c;
+    overflow: hidden;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .preview-lightbox-media img, .preview-lightbox-media video { width: 100%; height: 100%; object-fit: contain; }
+  .preview-lightbox .preview-versions { position: static; align-self: flex-end; }
   .preview-still { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; color: #c6b4e5; background: linear-gradient(135deg, #4c3b63, #2f3b58); font-size: 10px; text-align: center; overflow-wrap: anywhere; }
   .preview-hatch { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; flex-direction: column; gap: 4px; background-color: #1a2232; background-image: repeating-linear-gradient(135deg, #33415a 0 7px, #1c2638 7px 14px); }
   .preview-hatch small { font-size: 9px; color: #aab8ca; }
@@ -642,6 +725,7 @@
   }
   .slot-thumb-img {
     flex: 0 0 64px;
+    display: block;
     width: 64px;
     height: 36px;
     border-radius: 4px;

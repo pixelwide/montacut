@@ -1,0 +1,64 @@
+{
+  "generatedAt": "2026-12-26T00:21:55.247Z",
+  "app": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app",
+  "bundleId": "net.pixelwide.montacut",
+  "binary": {
+    "source": "/Users/gudossi/montacut-publish/desktop/target/release/montacut_desktop",
+    "bundled": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/MacOS/montacut_desktop",
+    "bytes": 36532560,
+    "sha256": "0e8e284d4d6d532f3e5aa0420b13de8a1b42a5b6ce8957e75027d25759bd6f8a"
+  },
+  "infoPlistSha256": "a1ae0b8e866917dd34b331a448c666e478ee7a6a07f78f3bdca5981598d0ee2b",
+  "icon": {
+    "path": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/Montacut.icns",
+    "bytes": 896963,
+    "sha256": "098bb30771ca320db6342c0118de87c10a4b9cecb94c2eda929a1a2a2d08695a"
+  },
+  "web": {
+    "dir": "/Users/gudossi/montacut-publish/dist/mac/Montacut.app/Contents/Resources/dist/web",
+    "hasIndexHtml": true,
+    "indexSha256": "2e5718b92881ce7e8b4b0c3c241e5c06fc60791265fe245bb3f415fa023779b3",
+    "files": [
+      {
+        "path": "assets/aiLive-BQDPM6c6.js",
+        "bytes": 1831,
+        "sha256": "e9b90991dcea18f97fc73149ba835d39b25555408c9335cbd346819b876e927e"
+      },
+      {
+        "path": "assets/aiLive-DGklNz68.js",
+        "bytes": 83,
+        "sha256": "10824864c677ee7df55b5b513c3b8e07a6e967749d0bf2b814f7e7d35b6bb53a"
+      },
+      {
+        "path": "assets/index-CNoE-dsB.js",
+        "bytes": 1040,
+        "sha256": "666d16cf895397eac64c4c03237a97b3a5ca16de7a97203b3247c032ab069af3"
+      },
+      {
+        "path": "assets/NotoSerifKR-Medium-DyCRPD4I.ttf",
+        "bytes": 14068100,
+        "sha256": "acc4e1e15e538578bc35391941970b741a2c29b8388e658fb99dcdca89e58085"
+      },
+      {
+        "path": "assets/preload-helper-BLdHbfdN.js",
+        "bytes": 1519,
+        "sha256": "8aec9ff75ffa86a03d51268b63126abadb3754aa5a6b6c5bb16e4e2446a63dee"
+      },
+      {
+        "path": "assets/web-By2HMdo5.js",
+        "bytes": 795112,
+        "sha256": "9ecff166f0a92ae6e99cbc850c901debd038d0ef5726a463fdb29e41356b6089"
+      },
+      {
+        "path": "assets/web-Iy-E7pV8.css",
+        "bytes": 166884,
+        "sha256": "c3594bdcf7ec98aedb1ec2b9c4e168299cdb779824cdbf2effc1d7c070a4c779"
+      },
+      {
+        "path": "index.html",
+        "bytes": 701,
+        "sha256": "2e5718b92881ce7e8b4b0c3c241e5c06fc60791265fe245bb3f415fa023779b3"
+      }
+    ]
+  }
+}

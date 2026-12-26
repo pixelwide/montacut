@@ -1,0 +1,14 @@
+{
+  "unit": "wedding-w72-b1b5",
+  "reviewer": "neon-blocker-evidence (no self PASS)",
+  "status": "PENDING_REAL_NEON",
+  "note": "W72 fixes B1~B5 with before/after real-app captures (same project, same timecode, 1920x1080) and real-MV-clip R01~R10 captures. Final design judgment is reserved for real Neon re-review; this file does not declare PASS.",
+  "pendingSeparated": {
+    "neonFinalVerdict": "PENDING (실 Neon 재판정 대상)",
+    "bossDirectWalkthrough": "PENDING",
+    "bossVisualApproval": "PENDING",
+    "weddingFinalAcceptance": "0/15 유지",
+    "commercialRelease": "HOLD 유지",
+    "realCoupleFootage": "PENDING (MV 클립 복사본으로 대체, 한계 명시)"
+  }
+}

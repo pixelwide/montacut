@@ -160,6 +160,7 @@
     serializeSafeAreaGuideState,
     setSafeAreaGuideCanvas,
     setSafeAreaGuideLayerVisible,
+    setSafeAreaGuideLayersVisible,
     setSafeAreaGuideRatio,
     toggleSafeAreaGuideLayer,
   } from '../../modules/preview-safe-area-guide.mjs';
@@ -198,6 +199,7 @@
     weddingGateState,
     buildWeddingExportPlan,
     resolveWeddingStageForAction,
+    weddingGradeAppliedMatches,
   } from '../../modules/montacut-wedding.mjs';
 
   interface Props {
@@ -250,6 +252,29 @@
     } catch {
       // Older hosts may not expose wedding endpoints; keep local default state.
     }
+    if (boot) {
+      try {
+        const fresh = await fetchBootstrap();
+        boot = {
+          ...boot,
+          project: fresh.project,
+          hashes: fresh.hashes,
+          pre_render_gate: fresh.pre_render_gate,
+          dirty: fresh.dirty,
+        };
+      } catch {
+        /* keep current project snapshot if bootstrap refresh fails */
+      }
+    }
+  }
+
+  function setSafeZone15Guide(visible: boolean) {
+    safeAreaGuide = setSafeAreaGuideRatio(safeAreaGuide, 'titleSafe', 0.7);
+    safeAreaGuide = setSafeAreaGuideLayersVisible(safeAreaGuide, {
+      actionSafe: !visible,
+      subtitleSafe: !visible,
+      titleSafe: visible,
+    });
   }
 
   async function handleWeddingAction(action: Record<string, unknown>): Promise<boolean> {
@@ -260,20 +285,43 @@
     weddingBusy = true;
     try {
       const res = await postWeddingAction(action);
-      weddingState = normalizeWeddingState(res.state);
+      const nextWedding = normalizeWeddingState(res.state);
+      weddingState = nextWedding;
+      const actionName = String(action.action);
       if (res.workflowCuts && res.workflowCuts.length > 0) {
         await refreshWorkflowState();
       }
-      if (action.action === 'set_subtitle_editing') {
-        const editing = action.editing === true;
-        if (editing) {
-          safeAreaGuide = setSafeAreaGuideRatio(safeAreaGuide, 'titleSafe', 0.7);
-          safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', true);
-        } else {
-          safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', false);
+      if (['set_look_lut', 'set_lut_mix', 'set_skin_guard', 'set_film_texture'].includes(actionName) && boot) {
+        const targetId = nextWedding.gradeAppliedClipId;
+        if (nextWedding.grading?.lookLut?.applied === true && targetId) {
+          const clip = boot.project.timeline.clips.find((c: any) => c.clip_id === targetId);
+          if (clip) {
+            const merged = ensureGradeBlockAtTop(clip.effects ?? [], nextWedding.grading);
+            const resp = await setClipEffects(targetId, merged);
+            applyEditOutcome(resp);
+          }
         }
       }
-      statusBanner = `웨딩 · ${String(action.action)} 완료`;
+      if (actionName === 'set_subtitle_editing') {
+        setSafeZone15Guide(action.editing === true);
+      }
+      if (['add_subtitle', 'remove_subtitle', 'clear_subtitles', 'set_subtitle_editing'].includes(actionName)) {
+        try {
+          const fresh = await fetchBootstrap();
+          if (boot) {
+            boot = {
+              ...boot,
+              project: fresh.project,
+              hashes: fresh.hashes,
+              pre_render_gate: fresh.pre_render_gate,
+              dirty: fresh.dirty,
+            };
+          }
+        } catch {
+          /* keep current project snapshot if bootstrap refresh fails */
+        }
+      }
+      statusBanner = `웨딩 · ${actionName} 완료`;
       return true;
     } catch (err) {
       statusBanner = `웨딩 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
@@ -291,6 +339,7 @@
   const weddingActive = $derived(weddingBoardOpen || weddingState.projectId != null);
   const weddingPrecheck = $derived(buildOutputPrecheck(
     { ...weddingState, w4: normalizeW4State(weddingState.w4) }, workflowState,
+    { subtitleCount: boot ? boot.project.timeline.subtitles.length : undefined },
   ));
   const weddingGate = $derived({
     blocked: weddingGateState(weddingPrecheck) !== 'READY',
@@ -300,6 +349,14 @@
       integratedLufs: weddingState.w4.loudness.integratedLufs,
       truePeakDbtp: weddingState.w4.loudness.truePeakDbtp,
     } : null,
+  });
+  const weddingGradeMonitorMatches = $derived.by(() => {
+    if (!boot) return false;
+    const clipId = weddingState.gradeAppliedClipId;
+    if (!clipId) return false;
+    const clip = boot.project.timeline.clips.find((c: any) => c.clip_id === clipId);
+    if (!clip) return false;
+    return weddingGradeAppliedMatches(clip.effects ?? [], weddingState.grading);
   });
 
   async function handleApplyWeddingGrade(clipId: string, _layers: any[]) {
@@ -332,8 +389,9 @@
     if (weddingBoardOpen) {
       workflowBoardOpen = false;
       await Promise.all([refreshWeddingState(), refreshWorkflowState()]);
-      if (workflowCountsView.total > 0 && workflowCountsView.approved === workflowCountsView.total && workflowState.stage !== 'edit' && !workflowBusy) {
-        await handleWorkflowAction({ action: 'set_stage', stage: 'edit' });
+      if (workflowState.stage === 'slate' && !workflowBusy) {
+        const allPassed = workflowCountsView.total > 0 && workflowCountsView.approved === workflowCountsView.total;
+        await handleWorkflowAction({ action: 'set_stage', stage: allPassed ? 'edit' : 'brief' });
       }
     }
   }
@@ -374,10 +432,11 @@
     if (stage === 'slate') {
       workflowBoardOpen = true;
       weddingBoardOpen = false;
+      await refreshWorkflowState();
     } else {
       weddingBoardOpen = true;
       workflowBoardOpen = false;
-      if (stage === 'brief') await refreshWeddingState();
+      await refreshWeddingState();
     }
   }
 
@@ -2005,8 +2064,7 @@
 
   function toggleSafeZone15() {
     const visible = !Boolean(safeAreaGuide.visible?.titleSafe);
-    safeAreaGuide = setSafeAreaGuideRatio(safeAreaGuide, 'titleSafe', 0.7);
-    safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', visible);
+    setSafeZone15Guide(visible);
   }
 
   function openExportModalWithRange(range: { startFrame: number; endFrame: number }) {
@@ -3413,17 +3471,16 @@
         wedding={weddingState}
         workflow={workflowState}
         busy={weddingBusy}
+        stage={workflowState.stage}
+        timelineSubtitleCount={boot.project.timeline.subtitles.length}
+        gradeMonitorMatches={weddingGradeMonitorMatches}
+        safeZone15On={Boolean(safeAreaGuide.visible?.titleSafe)}
         selectedClipId={weddingSelectedClipId}
         selectedSubtitleId={selectedSubtitleId}
         gradeTargetNotice={weddingGradeTarget.notice}
         onApplyGrade={handleApplyWeddingGrade}
         onSubtitleEditing={(editing) => {
-          if (editing) {
-            safeAreaGuide = setSafeAreaGuideRatio(safeAreaGuide, 'titleSafe', 0.7);
-            safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', true);
-          } else {
-            safeAreaGuide = setSafeAreaGuideLayerVisible(safeAreaGuide, 'titleSafe', false);
-          }
+          setSafeZone15Guide(editing);
         }}
         onAction={(action) => void handleWeddingAction(action)}
         onClose={() => (weddingBoardOpen = false)}
@@ -3568,6 +3625,7 @@
           {selectedBeatId}
           {playheadFrame}
           preRenderGate={boot.pre_render_gate}
+          gateOverride={weddingActive ? { ok: !weddingGate.blocked, reasons: weddingGate.reasons } : null}
           onCommand={runCommand}
           onOutcome={applyEditOutcome}
           onOpenExport={() => openExportModal()}
@@ -4269,13 +4327,13 @@
     grid-template-rows: minmax(290px, 46%) 1fr;
   }
   .workspace-grid.board-open {
-    grid-template-rows: minmax(150px, 1fr) minmax(220px, 40%);
+    grid-template-rows: minmax(140px, 1fr) minmax(300px, 48%);
   }
   .board-slot {
     position: relative;
     flex: 0 1 auto;
     min-height: 0;
-    max-height: min(44vh, 520px);
+    max-height: min(34vh, 420px);
     overflow: auto;
   }
   .board-slot > :global(.wedding-board),
@@ -4285,7 +4343,7 @@
     left: auto;
     right: auto;
     z-index: auto;
-    max-height: min(44vh, 520px);
+    max-height: min(34vh, 420px);
     overflow: auto;
     box-shadow: none;
   }

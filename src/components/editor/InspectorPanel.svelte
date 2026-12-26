@@ -46,6 +46,7 @@
     sourceAssetId?: string;
     sourceRangeFrames?: { start: number; end: number } | null;
     preRenderGate: PreRenderStatusDto;
+    gateOverride?: { ok: boolean; reasons?: string[] } | null;
     onCommand: (cmd: unknown) => void;
     onOutcome?: (resp: EditOutcomeResp) => void;
     onOpenExport?: () => void;
@@ -79,6 +80,7 @@
     sourceAssetId = '',
     sourceRangeFrames = null,
     preRenderGate,
+    gateOverride = null,
     onCommand,
     onOutcome,
     onOpenExport,
@@ -651,6 +653,7 @@
       },
     });
   }
+  const effectiveGateOk = $derived(gateOverride ? gateOverride.ok : preRenderGate.ok);
 </script>
 
 <aside class="panel inspector" data-testid="inspector-panel">
@@ -663,16 +666,25 @@
     {:else}
       <span
         class="gate-badge"
-        class:ok={preRenderGate.ok}
+        class:ok={effectiveGateOk}
         data-testid="pre-render-gate"
-        data-gate-state={preRenderGate.ok ? 'PASS' : 'BLOCKED'}
+        data-gate-state={effectiveGateOk ? 'PASS' : 'BLOCKED'}
+        data-gate-source={gateOverride ? 'wedding-w4' : 'pre-render'}
+        title={gateOverride && !gateOverride.ok ? (gateOverride.reasons ?? []).join(' · ') : undefined}
       >
-        {preRenderGate.ok ? '출력 준비 PASS' : '출력 차단'}
+        {effectiveGateOk ? '출력 준비 PASS' : (gateOverride && !gateOverride.ok ? `출력 차단 · ${gateOverride.reasons?.length ?? 0}건` : '출력 차단')}
       </span>
     {/if}
   </header>
 
-  {#if !preRenderGate.ok && preRenderGate.diagnostics.length > 0}
+  {#if gateOverride && !gateOverride.ok && (gateOverride.reasons?.length ?? 0) > 0}
+    <div class="gate-alert" data-testid="pre-render-gate-reasons">
+      <strong>웨딩 W4 출력 차단 사유:</strong>
+      {#each (gateOverride.reasons ?? []).slice(0, 3) as reason, i (i)}
+        <div>• {reason}</div>
+      {/each}
+    </div>
+  {:else if !preRenderGate.ok && preRenderGate.diagnostics.length > 0}
     <div class="gate-alert">
       <strong>사전 렌더 게이트 진단:</strong>
       {#each preRenderGate.diagnostics.slice(0, 3) as d, i (i)}

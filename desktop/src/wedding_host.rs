@@ -1768,7 +1768,7 @@ fn get_i64(v: &Value, ptr: &str) -> Option<i64> {
     v.pointer(ptr).and_then(|x| x.as_i64())
 }
 
-pub fn build_output_precheck(state: &Value, workflow: &crate::workflow_host::WorkflowState) -> Value {
+pub fn build_output_precheck(state: &Value, workflow: &crate::workflow_host::WorkflowState, timeline_subtitle_count: Option<usize>) -> Value {
     let cuts_len = workflow.cuts.len();
     let passed_cuts = workflow
         .cuts
@@ -1808,11 +1808,13 @@ pub fn build_output_precheck(state: &Value, workflow: &crate::workflow_host::Wor
         && safe_height == Some(SUBTITLE_SAFE_HEIGHT)
         && safe_auto == Some(true);
 
-    let subtitle_count = state
-        .pointer("/typography/subtitles")
-        .and_then(|v| v.as_array())
-        .map(|a| a.len())
-        .unwrap_or(0);
+    let subtitle_count = timeline_subtitle_count.unwrap_or_else(|| {
+        state
+            .pointer("/typography/subtitles")
+            .and_then(|v| v.as_array())
+            .map(|a| a.len())
+            .unwrap_or(0)
+    });
     let subtitle_warn = subtitle_count >= SUBTITLE_COUNT_WARN;
     let subtitle_pass = !subtitle_warn;
 
@@ -2241,7 +2243,7 @@ mod tests {
         for i in 1..=8 {
             s = apply_action(&s, &json!({"action":"add_subtitle","id":format!("s{i}"),"text":format!("자막 {i}"),"slotId":"S02"})).unwrap().state;
         }
-        let before = build_output_precheck(&s.0, &wf);
+        let before = build_output_precheck(&s.0, &wf, None);
         assert_eq!(before.get("ok").and_then(|v| v.as_bool()), Some(false));
         assert_eq!(before.pointer("/checks/0/pass").and_then(|v| v.as_bool()), Some(true));
         assert_eq!(before.pointer("/checks/4/pass").and_then(|v| v.as_bool()), Some(false));
@@ -2256,7 +2258,7 @@ mod tests {
                 "pass": true
             }
         })).unwrap().state;
-        let after = build_output_precheck(&with_loud.0, &wf);
+        let after = build_output_precheck(&with_loud.0, &wf, None);
         assert_eq!(after.get("ok").and_then(|v| v.as_bool()), Some(true));
         assert_eq!(after.get("passed").and_then(|v| v.as_u64()), Some(5));
         let with_report = apply_action(&with_loud, &json!({

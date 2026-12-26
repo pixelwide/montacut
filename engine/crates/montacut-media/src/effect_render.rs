@@ -568,7 +568,7 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
             };
             let strength = clamp(param_f64(p, &["strength"], default_strength), 0.0, 1.0);
             if strength > 0.0 {
-                vec![format!("noise=alls={}:allf=t", (strength * 60.0).round() as i64)]
+                vec![format!("noise=alls={}:allf=t:all_seed=0", (strength * 60.0).round() as i64)]
             } else {
                 Vec::new()
             }

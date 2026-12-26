@@ -1,0 +1,1419 @@
+{
+  "generatedAt": "2026-12-26T00:14:51.824Z",
+  "unit": "wedding-w72-neon-refix-before",
+  "scope": "W72 Neon B1~B5 re-fix verification: real-app full walkthrough (import -> playback -> edit -> sound align -> W4 MP4 export -> save/resume) with real MV clip copies (R01~R10), WYSIWYG subtitle/grading monitor vs MP4 comparison, and B1~B5 before/after checks",
+  "syntheticOnly": true,
+  "customerDataUsed": false,
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "inputIdentity": {
+    "runId": "before",
+    "projectSha256": "297fdc2434583cf32f18aeebea3a54d8801a465850845e4382afb33510a8f362",
+    "manifestCanonicalSha256": "6c7a2cade9e85dfcbe72011e795e0fd9a05da9b0b3964ea8c9208dc52e38fc18",
+    "corpusSha256": "759f67884e07c23ca61eb1fb9848fb22e85ea0807a01b16cfb322c10e4e5dcbb",
+    "corpusFileCount": 64,
+    "corpusBytes": 232687096,
+    "audioSha256": "8b913caf449019d4d29efe7a155ae700a205c5a6d13690db9db1d2b590e436bb",
+    "harnessSha256": "961506904ef91fa0b14f3882ef7eda53692dd687aa9507f76ef7984f9af15c56",
+    "bundleBinarySha256": "9fb0e9d43d698c3b314b61e71146e51d8a8c60cf72d95729a0389c4685443a05",
+    "bundleIndexSha256": "43908831940f67d424ceb5b6ef8408b9d183d920ba9615e913f9847392a6236c",
+    "syntheticOnly": true,
+    "customerDataUsed": false
+  },
+  "build": {
+    "gitCommit": "c59bf62431e2442b9d21476db6814a2ce6b7eae4",
+    "bundle": "~/montacut-publish/.build-cache/w72-before-Montacut.app",
+    "binary": "~/montacut-publish/.build-cache/w72-before-Montacut.app/Contents/MacOS/montacut_desktop",
+    "binarySha256": "9fb0e9d43d698c3b314b61e71146e51d8a8c60cf72d95729a0389c4685443a05",
+    "distIndexSha256": "43908831940f67d424ceb5b6ef8408b9d183d920ba9615e913f9847392a6236c",
+    "remoteMain": "c59bf62431e2442b9d21476db6814a2ce6b7eae4",
+    "sourceBinding": "headless debug binary + dist/web built from integration HEAD in neon-fix-integrate-20261226"
+  },
+  "checks": [
+    {
+      "id": "ui-file-import-adds-asset",
+      "ok": true,
+      "detail": {
+        "importFileCount": 0,
+        "beforeAssets": 34,
+        "afterAssets": 35,
+        "added": [
+          "ast_drop_wedding_drop"
+        ],
+        "importCard": {
+          "id": "ast_drop_wedding_drop",
+          "text": "0:07\n▶\nwedding_drop.mp4\n0%"
+        },
+        "revBefore": 0,
+        "revAfter": 1
+      }
+    },
+    {
+      "id": "playback-works",
+      "ok": true,
+      "detail": {
+        "running": true,
+        "backend": "coreaudio_hardware",
+        "pcm_rms": 0.035738602,
+        "pcm_peak": 0.98999995,
+        "output_rms": 0.13121396
+      }
+    },
+    {
+      "id": "collection-26slots-24media-2cards-fallback6",
+      "ok": true,
+      "detail": {
+        "slots": 26,
+        "assigned": 24,
+        "cards": 2,
+        "fallback": 6
+      }
+    },
+    {
+      "id": "beats-three-colors-types",
+      "ok": true,
+      "detail": {
+        "downbeat": 56,
+        "subtitle": 48,
+        "structural": 5
+      }
+    },
+    {
+      "id": "workflow-seeded-26-unborn",
+      "ok": true,
+      "detail": 26
+    },
+    {
+      "id": "b3-stage-brief-only-lookbook",
+      "ok": false,
+      "detail": {
+        "stage": null,
+        "lookbook": true,
+        "w3": true,
+        "w4": true,
+        "skeleton": true,
+        "workflowBoard": false
+      }
+    },
+    {
+      "id": "b1-still-card-thumbnail-shown",
+      "ok": false,
+      "detail": {
+        "cardThumb": "still",
+        "cardMediaTag": null,
+        "cardMediaSrc": null,
+        "slotThumbTag": "SPAN",
+        "slotThumbSrc": null,
+        "slotStillText": "STILL"
+      }
+    },
+    {
+      "id": "b1-expanded-preview-actual-cut-buttons-visible",
+      "ok": false,
+      "detail": {
+        "exists": true,
+        "videoSrc": null,
+        "videoReady": false,
+        "imgSrc": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "lightbox": {
+          "x": 245,
+          "y": 303,
+          "w": 195,
+          "h": 110
+        },
+        "media": null,
+        "cardPreviewStillVisible": true,
+        "approveRect": {
+          "top": 515,
+          "bottom": 540,
+          "w": 61,
+          "h": 25
+        },
+        "reviseRect": {
+          "top": 515,
+          "bottom": 540,
+          "w": 55,
+          "h": 25
+        },
+        "cardRect": {
+          "top": 159,
+          "bottom": 548
+        },
+        "viewportH": 1080
+      }
+    },
+    {
+      "id": "mock-generation-handoff-queue",
+      "ok": true,
+      "detail": {
+        "genCounts": {
+          "review_pending": 25,
+          "generating": 1
+        },
+        "queue": [
+          {
+            "defectChips": [],
+            "id": "q_S05_v1",
+            "kind": "initial",
+            "memo": "",
+            "slotId": "S05",
+            "version": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "revision-loop-request-reinjected",
+      "ok": true,
+      "detail": {
+        "s03rev": {
+          "approvedBy": null,
+          "beatIndex": 2,
+          "cutId": "S03",
+          "defectChips": [
+            "face_off"
+          ],
+          "durationFrames": 126,
+          "fallbackSelected": false,
+          "fallbackStill": "stills/fallback_03.jpg",
+          "file": "generated/S03_v1.mp4",
+          "lastRevision": {
+            "defectChips": [
+              "face_off"
+            ],
+            "memo": "표정 완화 · 얼굴 중앙 유지"
+          },
+          "memo": "표정 완화 · 얼굴 중앙 유지",
+          "revisionCount": 1,
+          "slotId": "S03",
+          "state": "regenerating",
+          "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+          "title": "오프닝 S03",
+          "version": 1,
+          "versions": [
+            {
+              "defectChips": [],
+              "file": "generated/S03_v1.mp4",
+              "kind": "initial",
+              "memo": "",
+              "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+              "version": 1
+            }
+          ]
+        },
+        "qRev": {
+          "defectChips": [
+            "face_off"
+          ],
+          "id": "q_S03_v2_r1",
+          "kind": "revision",
+          "memo": "표정 완화 · 얼굴 중앙 유지",
+          "slotId": "S03",
+          "version": 2
+        }
+      }
+    },
+    {
+      "id": "b1-fallback-thumbnail-shown",
+      "ok": false,
+      "detail": {
+        "cardThumb": "still",
+        "cardImgSrc": null,
+        "cardImgLoaded": false,
+        "slotThumbTag": "SPAN",
+        "slotThumbSrc": null
+      }
+    },
+    {
+      "id": "review-approved-regenerating-fallback-coexist",
+      "ok": true,
+      "detail": {
+        "S02": "approved",
+        "S03": "regenerating",
+        "S04": "fallback",
+        "S05": "generating"
+      }
+    },
+    {
+      "id": "revision-loop-new-version-same-slot",
+      "ok": true,
+      "detail": {
+        "version": 2,
+        "versions": [
+          {
+            "defectChips": [],
+            "file": "generated/S03_v1.mp4",
+            "kind": "initial",
+            "memo": "",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 1
+          },
+          {
+            "defectChips": [
+              "face_off"
+            ],
+            "file": "generated/S03_v2.mp4",
+            "kind": "revision",
+            "memo": "표정 완화 · 얼굴 중앙 유지",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2857%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES03%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "timeline-handoff-all-26-placed",
+      "ok": true,
+      "detail": {
+        "slots": 26,
+        "placed": 26,
+        "handoffApproved": 26,
+        "hatch": 0
+      }
+    },
+    {
+      "id": "link-generation-to-review-selection",
+      "ok": true,
+      "detail": {
+        "approvedOrFallback": 26,
+        "s03": {
+          "version": 2,
+          "file": "generated/S03_v2.mp4",
+          "versions": [
+            "generated/S03_v1.mp4",
+            "generated/S03_v2.mp4"
+          ]
+        },
+        "s04": {
+          "state": "fallback",
+          "file": "stills/fallback_04.jpg"
+        }
+      }
+    },
+    {
+      "id": "link-review-selection-to-edit-project-timeline",
+      "ok": true,
+      "detail": {
+        "matched": 26,
+        "total": 26,
+        "mismatches": [],
+        "assets": 60
+      }
+    },
+    {
+      "id": "wedding-gate-26-of-26-handoff-view",
+      "ok": true,
+      "detail": "통과 26/26 · 마감 대기 · 납품 대기"
+    },
+    {
+      "id": "b2-regenerated-cut-filmstrip-real-frames",
+      "ok": false,
+      "detail": {
+        "s03": {
+          "count": 11,
+          "loaded": 0,
+          "srcs": [
+            "/api/preview/frame.png?timeline_frame=329&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=341&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=352&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=364&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=375&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=387&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=398&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=409&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=421&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=432&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=444&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180"
+          ],
+          "natural": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        "s04": {
+          "count": 12,
+          "loaded": 12,
+          "srcs": [
+            "/api/preview/frame.png?timeline_frame=455&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=467&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=478&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=490&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=501&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=513&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=524&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=536&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=547&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=559&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=570&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=582&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180"
+          ],
+          "natural": [
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ],
+            [
+              320,
+              180
+            ]
+          ]
+        },
+        "s02": {
+          "count": 11,
+          "loaded": 0,
+          "srcs": [
+            "/api/preview/frame.png?timeline_frame=198&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=210&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=222&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=234&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=246&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=258&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=270&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=282&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=294&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=306&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+            "/api/preview/frame.png?timeline_frame=318&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180"
+          ],
+          "natural": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "b3-statusbar-no-track-overlap",
+      "ok": false,
+      "detail": {
+        "status": {
+          "top": 1034,
+          "bottom": 1080,
+          "height": 46
+        },
+        "timeline": {
+          "top": 814,
+          "bottom": 1034,
+          "height": 220
+        },
+        "viewport": {
+          "top": 855,
+          "bottom": 1075,
+          "height": 220
+        },
+        "rowCount": 4,
+        "lastRow": {
+          "cls": "tl-row svelte-3kprvl",
+          "top": 1040,
+          "bottom": 1104,
+          "height": 64
+        },
+        "overlapPx": 41,
+        "lastRowOverStatusPx": 70,
+        "timelineOverlapsStatus": false
+      }
+    },
+    {
+      "id": "b3-gate-single-truth-blocked",
+      "ok": false,
+      "detail": {
+        "headerBlocked": "출력 차단 · 1건",
+        "headerReady": null,
+        "inspectorState": "PASS",
+        "inspectorText": "출력 준비 PASS",
+        "inspectorSource": null
+      }
+    },
+    {
+      "id": "b3-stage-edit-panel-only",
+      "ok": false,
+      "detail": {
+        "stage": null,
+        "w3": true,
+        "w4": true,
+        "skeleton": true,
+        "workflowBoard": false
+      }
+    },
+    {
+      "id": "sound-align-within-one-frame",
+      "ok": true,
+      "detail": {
+        "assignment": {
+          "clipId": "clp_align_probe",
+          "startSec": 2,
+          "endSec": 5,
+          "startFrame": 48,
+          "endFrame": 120,
+          "score": 0.946868,
+          "trackIndex": 0,
+          "isMainTrack": true
+        },
+        "unplaced": [],
+        "probeBefore": {
+          "start": 60,
+          "end": 132
+        },
+        "probeAfter": {
+          "start": 48,
+          "end": 120
+        },
+        "alignErrorFrames": 0
+      }
+    },
+    {
+      "id": "b5-match-not-shown-before-grade-applied",
+      "ok": false,
+      "detail": {
+        "match": "true",
+        "label": "미리보기 = 출력 일치",
+        "monitorMatch": null,
+        "planMatch": null
+      }
+    },
+    {
+      "id": "grade-applied-fixed-order-top",
+      "ok": true,
+      "detail": [
+        {
+          "id": "wedding-look-lut",
+          "params": {
+            "cubeSize": 33,
+            "file": "luts/montacut_m1_editorial_classic_33.cube",
+            "magnetTicks": [
+              "0.7",
+              1
+            ],
+            "mix": "0.7",
+            "mode": "color"
+          }
+        },
+        {
+          "id": "wedding-skin-guard",
+          "params": {
+            "level": "standard",
+            "strength": "0.35"
+          }
+        },
+        {
+          "id": "wedding-film-grain",
+          "params": {
+            "baked": false,
+            "preset": "off",
+            "strength": 0
+          }
+        },
+        {
+          "id": "wedding-film-vignette",
+          "params": {
+            "angle": 0,
+            "baked": false,
+            "preset": "off",
+            "strength": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "c06-color-mix70-before-after",
+      "ok": true,
+      "detail": {
+        "mode": "color",
+        "mix": "0.7",
+        "match": "true",
+        "label": "미리보기 = 출력 일치",
+        "after": "brightness(1.007) contrast(1.056) saturate(0.958) sepia(0.049) sepia(0.018)",
+        "colorMonitorSat": {
+          "avg": 0.3686,
+          "max": 1,
+          "samples": 2304
+        },
+        "s01Mid": 102,
+        "monitorPng": "~/montacut-publish/evidence/wedding-w72/before/frames/monitor-color-mix70.png"
+      }
+    },
+    {
+      "id": "c07-bw-mix100-texture-separate",
+      "ok": false,
+      "detail": {
+        "mode": "bw",
+        "mix": "1",
+        "match": "true",
+        "label": "미리보기 = 출력 일치",
+        "after": "grayscale(1.000) brightness(1.010) contrast(1.060) saturate(0.000) sepia(0.013)",
+        "skin": "strong",
+        "baked": "false",
+        "separate": "true",
+        "output": "hue=s=0 → eq=brightness=0.010:contrast=1.060:saturation=0.000 → colortemperature=temperature=6435 → noise=alls=11:allf=t → vignette=angle=0.336",
+        "bwMonitorSat": {
+          "avg": 0.3686,
+          "max": 1,
+          "samples": 2304
+        },
+        "bwVsColorMonitorDiff": 0,
+        "bwLutParams": {
+          "cubeSize": 33,
+          "file": "luts/montacut_m1_editorial_classic_33.cube",
+          "magnetTicks": [
+            "0.7",
+            1
+          ],
+          "mix": "0.7",
+          "mode": "color"
+        },
+        "monitorPng": "~/montacut-publish/evidence/wedding-w72/before/frames/monitor-bw-mix100.png"
+      }
+    },
+    {
+      "id": "b4-subtitle-preview-wysiwyg-center-serif-safezone",
+      "ok": false,
+      "detail": {
+        "count": 1,
+        "single": "true",
+        "dataAlign": null,
+        "dataFont": null,
+        "safeBottomRatio": "0.85",
+        "text": "평생 곁에 있겠습니다",
+        "stageWidth": 783,
+        "stageCenterX": 1496,
+        "subCenterX": 1308,
+        "bottomGapRatio": 0.161,
+        "inside15pct": true,
+        "background": "rgba(0, 0, 0, 0)",
+        "textAlign": "start",
+        "fontFamily": "\"Noto Serif KR\", \"Cormorant Garamond\", serif",
+        "fontLoaded": true,
+        "monitorGuide": {
+          "visibleLayers": "actionSafe,subtitleSafe,titleSafe",
+          "titleSafeRect": {
+            "width": 913,
+            "height": 98,
+            "ratioW": 0.7,
+            "ratioH": 0.7
+          },
+          "previewBox": {
+            "width": 1304,
+            "height": 140
+          }
+        },
+        "safeZone15Toggle": {
+          "pressed": "true",
+          "cls": "wf-btn svelte-1czgjhv primary"
+        }
+      }
+    },
+    {
+      "id": "b4-monitor-safezone15-guide-linked",
+      "ok": true,
+      "detail": {
+        "visibleLayers": "actionSafe,subtitleSafe,titleSafe",
+        "titleSafeRect": {
+          "width": 913,
+          "height": 98,
+          "ratioW": 0.7,
+          "ratioH": 0.7
+        },
+        "previewBox": {
+          "width": 1304,
+          "height": 140
+        }
+      }
+    }
+  ],
+  "steps": {
+    "import": {
+      "via": "ui-file-input",
+      "path": "~/montacut-publish/evidence/wedding-w72/before/run/main/import-src/wedding_drop.mp4",
+      "addedAssetIds": [
+        "ast_drop_wedding_drop"
+      ],
+      "beforeRev": 0,
+      "afterRev": 1,
+      "card": {
+        "id": "ast_drop_wedding_drop",
+        "text": "0:07\n▶\nwedding_drop.mp4\n0%"
+      }
+    },
+    "playback": {
+      "running": true,
+      "backend": "coreaudio_hardware",
+      "pcm_rms": 0.035738602,
+      "pcm_peak": 0.98999995,
+      "output_rms": 0.13121396
+    },
+    "collection": {
+      "manifest": "evidence/wedding-w72/before/wedding-sample-manifest.json",
+      "projectAssets": 34,
+      "projectClips": 28,
+      "slotCount": 26,
+      "assigned": 24,
+      "cards": 2,
+      "fallbackPool": 6,
+      "markerCounts": {
+        "downbeat": 56,
+        "subtitle": 48,
+        "structural": 5
+      },
+      "markerTotal": 109
+    },
+    "b1": {
+      "stillUi": {
+        "cardThumb": "still",
+        "cardMediaTag": null,
+        "cardMediaSrc": null,
+        "slotThumbTag": "SPAN",
+        "slotThumbSrc": null,
+        "slotStillText": "STILL"
+      },
+      "expanded": {
+        "exists": true,
+        "videoSrc": null,
+        "videoReady": false,
+        "imgSrc": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2820%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES02%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EVIDEO%3C%2Ftext%3E%3C%2Fsvg%3E",
+        "lightbox": {
+          "x": 245,
+          "y": 303,
+          "w": 195,
+          "h": 110
+        },
+        "media": null,
+        "cardPreviewStillVisible": true,
+        "approveRect": {
+          "top": 515,
+          "bottom": 540,
+          "w": 61,
+          "h": 25
+        },
+        "reviseRect": {
+          "top": 515,
+          "bottom": 540,
+          "w": 55,
+          "h": 25
+        },
+        "cardRect": {
+          "top": 159,
+          "bottom": 548
+        },
+        "viewportH": 1080
+      },
+      "fallbackUi": {
+        "cardThumb": "still",
+        "cardImgSrc": null,
+        "cardImgLoaded": false,
+        "slotThumbTag": "SPAN",
+        "slotThumbSrc": null
+      }
+    },
+    "generationHandoff": {
+      "counts": {
+        "review_pending": 25,
+        "generating": 1
+      },
+      "queue": [
+        {
+          "defectChips": [],
+          "id": "q_S05_v1",
+          "kind": "initial",
+          "memo": "",
+          "slotId": "S05",
+          "version": 1
+        }
+      ]
+    },
+    "linkage": {
+      "beforeFixEvidence": {
+        "source": "evidence/wedding-w68/run-1/persisted/project_snapshot.json + workflow_state.json",
+        "s04WorkflowFile": "stills/fallback_04.jpg",
+        "s04ProjectRelPath": "media/wedding_photo_03.jpg",
+        "mismatchCount": 1,
+        "note": "W68 run-1 snapshot shows approved/fallback workflow file was not applied to edit project timeline before this fix"
+      },
+      "stages": {
+        "generation_to_review": {
+          "status": "PASS",
+          "detail": "complete_generation files (generated/<slot>_v1.mp4, S03 v2, S04 fallback) recorded in workflow cuts"
+        },
+        "review_to_edit_project": {
+          "status": "PASS",
+          "matched": 26,
+          "total": 26,
+          "mismatches": []
+        },
+        "edit_project_to_final": {
+          "status": "PENDING_EXPORT",
+          "detail": "checked after final MP4 export"
+        },
+        "save_resume_preserves_link": {
+          "status": "PENDING_RESUME",
+          "detail": "checked after restart"
+        }
+      },
+      "manualInterventions": [],
+      "manualInterventionCount": 0
+    },
+    "review": {
+      "approved": "approved",
+      "regenerating": "regenerating",
+      "fallback": "fallback",
+      "s03Version": 2,
+      "s03Versions": [
+        {
+          "version": 1,
+          "kind": "initial",
+          "defectChips": [],
+          "memo": ""
+        },
+        {
+          "version": 2,
+          "kind": "revision",
+          "defectChips": [
+            "face_off"
+          ],
+          "memo": "표정 완화 · 얼굴 중앙 유지"
+        }
+      ],
+      "s04Final": {
+        "approvedBy": "human",
+        "beatIndex": 3,
+        "cutId": "S04",
+        "defectChips": [
+          "framing_margin"
+        ],
+        "durationFrames": 138,
+        "fallbackSelected": true,
+        "fallbackStill": "stills/fallback_04.jpg",
+        "file": "stills/fallback_04.jpg",
+        "lastRevision": {
+          "defectChips": [
+            "framing_margin"
+          ],
+          "memo": "구도 재생성 3"
+        },
+        "memo": "구도 재생성 3",
+        "revisionCount": 3,
+        "slotId": "S04",
+        "state": "fallback",
+        "thumbnail": "stills/fallback_04.jpg",
+        "title": "오프닝 S04",
+        "version": 4,
+        "versions": [
+          {
+            "defectChips": [],
+            "file": "generated/S04_v1.mp4",
+            "kind": "initial",
+            "memo": "",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 1
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v2.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 1",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 2
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v3.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 2",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 3
+          },
+          {
+            "defectChips": [
+              "framing_margin"
+            ],
+            "file": "generated/S04_v4.mp4",
+            "kind": "revision",
+            "memo": "구도 재생성 3",
+            "thumbnail": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22160%22%20height%3D%2290%22%3E%3Crect%20width%3D%22160%22%20height%3D%2290%22%20fill%3D%22hsl%2894%2034%25%2026%25%29%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%22148%22%20height%3D%2278%22%20fill%3D%22none%22%20stroke%3D%22rgba%28255%2C255%2C255%2C.5%29%22%20stroke-width%3D%222%22%2F%3E%3Ctext%20x%3D%2212%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-size%3D%2213%22%20fill%3D%22%23fff%22%3ES04%3C%2Ftext%3E%3Ctext%20x%3D%2212%22%20y%3D%2278%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22rgba%28255%2C255%2C255%2C.8%29%22%3EPHOTO%3C%2Ftext%3E%3C%2Fsvg%3E",
+            "version": 4
+          }
+        ]
+      },
+      "counts": {
+        "total": 26,
+        "byState": {
+          "unborn": 0,
+          "generating": 0,
+          "review_pending": 0,
+          "approved": 25,
+          "regenerating": 0,
+          "fallback": 1
+        },
+        "approved": 26,
+        "pendingReview": 0,
+        "queued": 0,
+        "hatch": 0
+      },
+      "timelineSlotsPlaced": 26,
+      "handoffSchema": "fcp.handoff.json",
+      "handoffApprovedSlotIds": 26
+    },
+    "b2": {
+      "s03": {
+        "count": 11,
+        "loaded": 0,
+        "srcs": [
+          "/api/preview/frame.png?timeline_frame=329&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=341&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=352&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=364&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=375&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=387&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=398&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=409&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=421&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=432&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=444&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180"
+        ],
+        "natural": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "s04": {
+        "count": 12,
+        "loaded": 12,
+        "srcs": [
+          "/api/preview/frame.png?timeline_frame=455&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=467&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=478&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=490&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=501&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=513&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=524&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=536&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=547&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=559&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=570&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=582&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180"
+        ],
+        "natural": [
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ],
+          [
+            320,
+            180
+          ]
+        ]
+      },
+      "s02": {
+        "count": 11,
+        "loaded": 0,
+        "srcs": [
+          "/api/preview/frame.png?timeline_frame=198&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=210&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=222&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=234&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=246&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=258&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=270&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=282&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=294&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=306&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180",
+          "/api/preview/frame.png?timeline_frame=318&show_safe_area=false&show_timecode=false&show_subtitles=false&branch=&max_width=320&max_height=180"
+        ],
+        "natural": [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "b3": {
+      "layout": {
+        "status": {
+          "top": 1034,
+          "bottom": 1080,
+          "height": 46
+        },
+        "timeline": {
+          "top": 814,
+          "bottom": 1034,
+          "height": 220
+        },
+        "viewport": {
+          "top": 855,
+          "bottom": 1075,
+          "height": 220
+        },
+        "rowCount": 4,
+        "lastRow": {
+          "cls": "tl-row svelte-3kprvl",
+          "top": 1040,
+          "bottom": 1104,
+          "height": 64
+        },
+        "overlapPx": 41,
+        "lastRowOverStatusPx": 70,
+        "timelineOverlapsStatus": false
+      },
+      "gateBlocked": {
+        "headerBlocked": "출력 차단 · 1건",
+        "headerReady": null,
+        "inspectorState": "PASS",
+        "inspectorText": "출력 준비 PASS",
+        "inspectorSource": null
+      },
+      "editStage": {
+        "stage": null,
+        "w3": true,
+        "w4": true,
+        "skeleton": true,
+        "workflowBoard": false
+      }
+    },
+    "soundAlign": {
+      "planAssignment": {
+        "clipId": "clp_align_probe",
+        "startSec": 2,
+        "endSec": 5,
+        "startFrame": 48,
+        "endFrame": 120,
+        "score": 0.946868,
+        "trackIndex": 0,
+        "isMainTrack": true
+      },
+      "unplaced": [],
+      "probeBefore": {
+        "start": 60,
+        "end": 132
+      },
+      "probeAfter": {
+        "start": 48,
+        "end": 120
+      },
+      "expectedStartFrame": 48,
+      "alignErrorFrames": 0
+    },
+    "b5": {
+      "beforeApply": {
+        "match": "true",
+        "label": "미리보기 = 출력 일치",
+        "monitorMatch": null,
+        "planMatch": null
+      },
+      "colorMonitorSat": {
+        "avg": 0.3686,
+        "max": 1,
+        "samples": 2304
+      },
+      "bwMonitorSat": {
+        "avg": 0.3686,
+        "max": 1,
+        "samples": 2304
+      },
+      "bwVsColorMonitorDiff": 0,
+      "bwLutParams": {
+        "cubeSize": 33,
+        "file": "luts/montacut_m1_editorial_classic_33.cube",
+        "magnetTicks": [
+          "0.7",
+          1
+        ],
+        "mix": "0.7",
+        "mode": "color"
+      },
+      "colorMonitorPng": "~/montacut-publish/evidence/wedding-w72/before/frames/monitor-color-mix70.png",
+      "bwMonitorPng": "~/montacut-publish/evidence/wedding-w72/before/frames/monitor-bw-mix100.png"
+    },
+    "subtitlePreviewUi": {
+      "count": 1,
+      "single": "true",
+      "dataAlign": null,
+      "dataFont": null,
+      "safeBottomRatio": "0.85",
+      "text": "평생 곁에 있겠습니다",
+      "stageWidth": 783,
+      "stageCenterX": 1496,
+      "subCenterX": 1308,
+      "bottomGapRatio": 0.161,
+      "inside15pct": true,
+      "background": "rgba(0, 0, 0, 0)",
+      "textAlign": "start",
+      "fontFamily": "\"Noto Serif KR\", \"Cormorant Garamond\", serif",
+      "fontLoaded": true,
+      "monitorGuide": {
+        "visibleLayers": "actionSafe,subtitleSafe,titleSafe",
+        "titleSafeRect": {
+          "width": 913,
+          "height": 98,
+          "ratioW": 0.7,
+          "ratioH": 0.7
+        },
+        "previewBox": {
+          "width": 1304,
+          "height": 140
+        }
+      },
+      "safeZone15Toggle": {
+        "pressed": "true",
+        "cls": "wf-btn svelte-1czgjhv primary"
+      }
+    },
+    "beforeB4": {
+      "counter": {
+        "counter": "9",
+        "amber": "false",
+        "label": "절제 OK · 자막 9회 (권장 7~9) 권장 7~9 · 10회 이상 앰버 경고"
+      },
+      "timelineSubtitleCount": 10,
+      "note": "before fix: 9 typography + 1 manual timeline subtitle = 10 burn-in, counter shows 9 (bypass)"
+    }
+  },
+  "screenshots": [
+    {
+      "id": "R01",
+      "file": "R01-brief-mood.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B3 리본 Brief 단계: 무드 룩북·미세조정 패널만 표시"
+    },
+    {
+      "id": "R02",
+      "file": "R02-slate-preview.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B1 검수 프리뷰: 스틸(S01)·영상(S02) 카드/도크 썸네일 표시"
+    },
+    {
+      "id": "C02b",
+      "file": "C02b-review-preview-expanded.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B1 확대 프리뷰: 실제 컷 영상(/media/generated/S02_v1.mp4)을 큰 패널로 표시하고 카드 버튼 온전히 유지"
+    },
+    {
+      "id": "R04",
+      "file": "R04-revision-fallback.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "수정 루프: S03 결함 칩(얼굴 이탈)+메모 → regenerating, 같은 슬롯 새 버전 대기"
+    },
+    {
+      "id": "R03",
+      "file": "R03-slate-states.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B1/B3 검수 상태 공존(승인·재생성·폴백·생성중) + 폴백/스틸 썸네일"
+    },
+    {
+      "id": "C05",
+      "file": "C05-timeline-handoff.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B2/B3 타임라인 인계: S03 v2 필름스트립 실프레임, 상태바-트랙 비겹침, 게이트 단일 진실, Edit 단계 패널만 표시"
+    },
+    {
+      "id": "R05",
+      "file": "R05-edit-grading-color.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B5 그레이딩 컬러 컷 Mix 70% 적용 후 모니터 반영 + 미리보기=출력 일치"
+    },
+    {
+      "id": "R06",
+      "file": "R06-edit-grading-bw.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B5 그레이딩 흑백 Mix 100% 자동 반영: 프로그램 모니터 흑백 실측 + 피부톤 강함 + 분리형 질감"
+    },
+    {
+      "id": "R07",
+      "file": "R07-edit-subtitle-safezone.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B4 자막 미리보기 WYSIWYG: 중앙 정렬·Noto Serif KR 로드·15% 세이프존, 모니터 15% 가이드 연동"
+    },
+    {
+      "id": "R07b",
+      "file": "R07b-subtitle-10-warning.png",
+      "dims": {
+        "width": 1920,
+        "height": 1080
+      },
+      "purpose": "B4 자막 카운터 실제 번인 10회 일치: 타임라인 자막 10개·카운터 10 앰버·W4 프리체크 10회 차단"
+    }
+  ],
+  "summary": {
+    "passed": 17,
+    "total": 28,
+    "allPass": null,
+    "beforeCapture": true
+  }
+}

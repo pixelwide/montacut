@@ -6181,7 +6181,7 @@ async fn api_wedding_state(
     // Reconcile legacy/resumed wedding sidecars whose captions were never projected to the timeline.
     sync_wedding_subtitles_to_timeline(&mut host)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("subtitle sync: {e}")))?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(Json(serde_json::json!({
         "ok": true,
@@ -6497,7 +6497,7 @@ fn apply_wedding_action_to_host(
             })),
         )
     })?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(serde_json::json!({
         "ok": true,
@@ -6572,7 +6572,10 @@ async fn api_wedding_output_precheck(
     sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
         wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
     })?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    sync_wedding_subtitles_to_timeline(&mut host).map_err(|e| {
+        wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_SUBTITLE_SYNC_FAILED", e, None)
+    })?;
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     Ok(Json(serde_json::json!({
         "ok": true,
@@ -6651,7 +6654,10 @@ async fn run_wedding_output(
         sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
             wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
         })?;
-        let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+        sync_wedding_subtitles_to_timeline(&mut host).map_err(|e| {
+            wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WEDDING_SUBTITLE_SYNC_FAILED", e, None)
+        })?;
+        let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
         if precheck.get("ok").and_then(|v| v.as_bool()) != Some(true) {
             let reasons = precheck.get("reasons").cloned().unwrap_or(serde_json::json!([]));
             let message = reasons
@@ -6719,7 +6725,7 @@ async fn get_wedding_output_report(
     sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
         wedding_output_error(StatusCode::INTERNAL_SERVER_ERROR, "WORKFLOW_TIMELINE_SYNC_FAILED", e, None)
     })?;
-    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar);
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, Some(host.session.project().timeline.subtitles.len()));
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
     let report = w4.get("report").cloned().unwrap_or(serde_json::Value::Null);
     Ok(Json(serde_json::json!({
