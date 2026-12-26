@@ -446,13 +446,13 @@ pub fn build_render_recipe(project: &Project) -> Result<RenderRecipe, MediaError
             .style
             .as_ref()
             .map(|style| style.font_family.as_str());
-        let (font_id, _, sha256) = try_resolve_subtitle_font_info_for_family(family)
+        let (font_id, path, sha256) = try_resolve_subtitle_font_info_for_family(family)
             .map_err(|e| MediaError::ProbeParse(format!("subtitle font resolution failed: {e}")))?;
         if !recipe_fonts
             .iter()
-            .any(|font| font.font_id == font_id && font.sha256 == sha256)
+            .any(|font| font.font_id == font_id && font.sha256 == sha256 && font.path == path)
         {
-            recipe_fonts.push(RecipeFont { font_id, sha256 });
+            recipe_fonts.push(RecipeFont { font_id, path, sha256 });
         }
     }
     let mut recipe = RenderRecipe {

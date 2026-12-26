@@ -11,9 +11,13 @@
 use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 
 pub const ENV_SUBTITLE_FONT_PATH: &str = "MONTACUT_SUBTITLE_FONT_PATH";
 pub const ENV_FONT_DIR: &str = "MONTACUT_FONT_DIR";
+pub const ENV_WEDDING_FONT_DIR: &str = "MONTACUT_WEDDING_FONT_DIR";
+pub const BUNDLED_NOTO_SERIF_KR_FILE: &str = "NotoSerifKR-Medium.ttf";
+pub const BUNDLED_CORMORANT_GARAMOND_FILE: &str = "CormorantGaramond-Medium.ttf";
 pub const DEFAULT_MACOS_SUBTITLE_FONT_PATH: &str = "/System/Library/Fonts/AppleSDGothicNeo.ttc";
 pub const DEFAULT_MACOS_SUBTITLE_FONT_ID: &str = "AppleSDGothicNeo";
 pub const FALLBACK_BITMAP_FONT_ID: &str = "montacut_fallback_5x7";
@@ -45,17 +49,7 @@ pub const FONT_FAMILY_FILES: &[(&str, &str)] = &[
 pub fn resolve_font_family(family: &str, target_os: &str) -> Option<ResolvedFont> {
     let family = family.trim();
     if is_wedding_serif(family) {
-        return wedding_font_candidates(family)
-            .into_iter()
-            .find_map(|path| {
-                path.is_file()
-                    .then(|| font_from_file(path.to_string_lossy().as_ref(), target_os))
-                    .flatten()
-                    .map(|mut f| {
-                        f.font_id = canonical_wedding_family(family).to_string();
-                        f
-                    })
-            });
+        return resolve_wedding_font_family(family, target_os).ok();
     }
     let (_, path) = FONT_FAMILY_FILES.iter().find(|(name, _)| *name == family)?;
     if !Path::new(path).is_file() {
@@ -124,16 +118,15 @@ fn canonical_wedding_family(family: &str) -> &'static str {
     }
 }
 
-fn family_patterns(family: &str) -> &'static [&'static str] {
-    if family.trim().eq_ignore_ascii_case("noto serif kr") {
-        &["notoserifkr", "noto serif kr"]
+fn wedding_font_file_name(family: &str) -> Option<&'static str> {
+    let normalized = family.trim().to_ascii_lowercase();
+    if normalized == "noto serif kr" {
+        Some(BUNDLED_NOTO_SERIF_KR_FILE)
+    } else if matches!(normalized.as_str(), "cormorant garamond" | "cormorant") {
+        Some(BUNDLED_CORMORANT_GARAMOND_FILE)
     } else {
-        &["cormorantgaramond", "cormorant garamond", "cormorant"]
+        None
     }
-}
-
-fn wedding_font_candidates(family: &str) -> Vec<PathBuf> {
-    wedding_font_candidates_in_dirs(family, &wedding_font_search_roots())
 }
 
 fn push_unique_root(roots: &mut Vec<PathBuf>, root: PathBuf) {
@@ -145,73 +138,81 @@ fn push_unique_root(roots: &mut Vec<PathBuf>, root: PathBuf) {
 fn push_app_font_roots(base: &Path, roots: &mut Vec<PathBuf>) {
     push_unique_root(roots, base.join("assets/fonts"));
     push_unique_root(roots, base.join("Resources/assets/fonts"));
-    push_unique_root(roots, base.join("Resources/dist/web/assets"));
-    push_unique_root(roots, base.join("dist/web/assets"));
 }
 
-fn wedding_font_search_roots() -> Vec<PathBuf> {
+fn bundled_wedding_font_roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
-    if let Some(dir) = std::env::var_os(ENV_FONT_DIR) {
-        push_unique_root(&mut roots, PathBuf::from(dir));
+    for env_name in [ENV_WEDDING_FONT_DIR, ENV_FONT_DIR] {
+        if let Some(dir) = std::env::var_os(env_name) {
+            let path = PathBuf::from(dir);
+            let abs = path.canonicalize().unwrap_or(path);
+            push_unique_root(&mut roots, abs);
+        }
     }
     if let Ok(exe) = std::env::current_exe() {
         for ancestor in exe.ancestors().skip(1) {
             push_app_font_roots(ancestor, &mut roots);
         }
     }
-    if let Ok(cwd) = std::env::current_dir() {
-        for ancestor in cwd.ancestors() {
-            push_app_font_roots(ancestor, &mut roots);
-        }
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        push_unique_root(&mut roots, PathBuf::from(home).join("Library/Fonts"));
-    }
-    push_unique_root(&mut roots, PathBuf::from("/Library/Fonts"));
-    push_unique_root(
-        &mut roots,
-        PathBuf::from("/System/Library/Fonts/Supplemental"),
-    );
     roots
 }
 
 fn wedding_font_candidates_in_dirs(family: &str, roots: &[PathBuf]) -> Vec<PathBuf> {
-    let patterns = family_patterns(family);
+    let Some(file_name) = wedding_font_file_name(family) else {
+        return Vec::new();
+    };
     let mut found = Vec::new();
     for root in roots {
-        if !root.is_dir() {
-            continue;
-        }
-        let Ok(entries) = std::fs::read_dir(root) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let name = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
-            if path.is_file()
-                && [".ttf", ".otf", ".ttc"]
-                    .iter()
-                    .any(|ext| name.ends_with(ext))
-                && patterns.iter().any(|p| name.contains(p))
-            {
-                found.push(path);
-            }
+        let candidate = root.join(file_name);
+        if candidate.is_file() {
+            found.push(candidate);
         }
     }
     found
+}
+
+fn log_bound_font(font: &ResolvedFont) {
+    static LOGGED: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    let key = format!("{}|{}", font.font_id, font.font_path);
+    if let Ok(mut logged) = LOGGED.get_or_init(|| Mutex::new(HashSet::new())).lock()
+        && logged.insert(key)
+    {
+        eprintln!(
+            "[montacut-font] bound font_id={} path={} sha256={} absolute={}",
+            font.font_id,
+            font.font_path,
+            font.font_sha256,
+            Path::new(&font.font_path).is_absolute()
+        );
+    }
 }
 
 pub fn resolve_wedding_font_family(family: &str, target_os: &str) -> Result<ResolvedFont, String> {
     if !is_wedding_serif(family) {
         return resolve_font_family_required(family, target_os);
     }
-    let roots = wedding_font_search_roots();
+    let roots = bundled_wedding_font_roots();
     let candidates = wedding_font_candidates_in_dirs(family, &roots);
     resolve_wedding_font_from_dirs(family, target_os, &candidates, &roots)
+}
+
+/// Resolves both bundled wedding serif files by exact filename to absolute paths.
+/// Any missing bundle file is a hard error (never a system sans fallback).
+pub fn resolve_bundled_wedding_fonts() -> Result<Vec<ResolvedFont>, String> {
+    let target_os = std::env::consts::OS;
+    let mut fonts = Vec::with_capacity(2);
+    for family in ["Noto Serif KR", "Cormorant Garamond"] {
+        let font = resolve_wedding_font_family(family, target_os)?;
+        if !Path::new(&font.font_path).is_absolute() {
+            return Err(format!(
+                "bundled wedding font '{family}' did not resolve to an absolute path: {}",
+                font.font_path
+            ));
+        }
+        log_bound_font(&font);
+        fonts.push(font);
+    }
+    Ok(fonts)
 }
 
 fn resolve_wedding_font_from_dirs(
@@ -220,15 +221,37 @@ fn resolve_wedding_font_from_dirs(
     candidates: &[PathBuf],
     search_roots: &[PathBuf],
 ) -> Result<ResolvedFont, String> {
-    candidates.iter().find_map(|path| {
-        path.is_file().then(|| font_from_file(path.to_string_lossy().as_ref(), target_os)).flatten().map(|mut f| {
-            f.font_id = canonical_wedding_family(family).to_string();
-            f
-        })
-    }).ok_or_else(|| {
-        let searched = search_roots.iter().map(|path| path.display().to_string()).collect::<Vec<_>>().join(", ");
-        format!("required wedding serif font '{family}' was not found; searched: {searched}. Install the OFL font files NotoSerifKR-Medium.ttf or CormorantGaramond-Medium.ttf, or set MONTACUT_FONT_DIR.")
-    })
+    let file_name = wedding_font_file_name(family).unwrap_or("unknown");
+    for path in candidates {
+        if !path.is_file() {
+            continue;
+        }
+        let absolute = path.canonicalize().map_err(|e| {
+            format!(
+                "failed to canonicalize bundled wedding font '{family}' at {}: {e}",
+                path.display()
+            )
+        })?;
+        if !absolute.is_absolute() {
+            return Err(format!(
+                "bundled wedding font '{family}' path is not absolute: {}",
+                absolute.display()
+            ));
+        }
+        if let Some(mut font) = font_from_file(absolute.to_string_lossy().as_ref(), target_os) {
+            font.font_id = canonical_wedding_family(family).to_string();
+            log_bound_font(&font);
+            return Ok(font);
+        }
+    }
+    let searched = search_roots
+        .iter()
+        .map(|path| path.join(file_name).display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Err(format!(
+        "required bundled wedding serif font '{family}' file '{file_name}' was not found in absolute bundle paths: {searched}. Bundle assets/fonts/{BUNDLED_NOTO_SERIF_KR_FILE} and assets/fonts/{BUNDLED_CORMORANT_GARAMOND_FILE} (OFL-1.1) or set MONTACUT_WEDDING_FONT_DIR to their absolute directory."
+    ))
 }
 
 #[cfg(test)]
@@ -236,25 +259,18 @@ mod wedding_font_tests {
     use super::*;
 
     #[test]
-    fn bundled_hashed_serif_filename_is_matched() {
-        let family = "Noto Serif KR";
-        let temp = std::env::temp_dir().join(format!("montacut-bundled-font-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&temp);
-        std::fs::create_dir_all(&temp).unwrap();
-        let font = temp.join("NotoSerifKR-Medium-DyCRPD4I.ttf");
-        std::fs::write(&font, b"bundled-font-bytes").unwrap();
-        let candidates = wedding_font_candidates_in_dirs(family, std::slice::from_ref(&temp));
-        assert_eq!(candidates, vec![font]);
-        let resolved = resolve_wedding_font_from_dirs(
-            family,
-            "macos",
-            &candidates,
-            std::slice::from_ref(&temp),
-        )
-        .unwrap();
-        assert_eq!(resolved.font_id, "Noto Serif KR");
-        assert_eq!(resolved.font_path, candidates[0].to_string_lossy());
-        let _ = std::fs::remove_dir_all(temp);
+    fn bundled_exact_serif_filenames_resolve_to_absolute_paths() {
+        let noto = resolve_wedding_font_family("Noto Serif KR", "macos").unwrap();
+        let cormorant = resolve_wedding_font_family("Cormorant Garamond", "macos").unwrap();
+        assert_eq!(noto.font_id, "Noto Serif KR");
+        assert_eq!(cormorant.font_id, "Cormorant Garamond");
+        assert!(Path::new(&noto.font_path).is_absolute(), "{}", noto.font_path);
+        assert!(Path::new(&cormorant.font_path).is_absolute(), "{}", cormorant.font_path);
+        assert!(noto.font_path.ends_with(BUNDLED_NOTO_SERIF_KR_FILE), "{}", noto.font_path);
+        assert!(cormorant.font_path.ends_with(BUNDLED_CORMORANT_GARAMOND_FILE), "{}", cormorant.font_path);
+        let both = resolve_bundled_wedding_fonts().unwrap();
+        assert_eq!(both.len(), 2);
+        assert!(both.iter().all(|f| Path::new(&f.font_path).is_absolute()));
     }
 
     #[test]
@@ -271,6 +287,7 @@ mod wedding_font_tests {
         let _ = std::fs::remove_dir_all(&temp);
         std::fs::create_dir_all(&temp).unwrap();
         let candidates = wedding_font_candidates_in_dirs(family, std::slice::from_ref(&temp));
+        assert!(candidates.is_empty());
         let message = resolve_wedding_font_from_dirs(
             family,
             "macos",
@@ -279,6 +296,7 @@ mod wedding_font_tests {
         )
         .unwrap_err();
         assert!(message.contains(family));
+        assert!(message.contains(BUNDLED_CORMORANT_GARAMOND_FILE));
         assert!(message.contains(temp.to_str().unwrap()));
         let _ = std::fs::remove_dir_all(temp);
     }

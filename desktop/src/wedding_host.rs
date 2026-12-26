@@ -163,6 +163,7 @@ fn default_w4_state() -> Value {
         "reportGeneration": 0,
         "loudness": Value::Null,
         "report": Value::Null,
+        "w4Export": Value::Null,
     })
 }
 
@@ -229,6 +230,11 @@ fn normalize_w4_state(raw: Option<&Value>) -> Value {
         .filter(|v| v.is_object())
         .cloned()
         .unwrap_or(Value::Null);
+    let w4_export = src
+        .and_then(|o| o.get("w4Export"))
+        .filter(|v| v.is_object())
+        .cloned()
+        .unwrap_or(Value::Null);
     json!({
         "version": WEDDING_W4_VERSION,
         "presetLocked": true,
@@ -236,6 +242,7 @@ fn normalize_w4_state(raw: Option<&Value>) -> Value {
         "reportGeneration": src.and_then(|o| o.get("reportGeneration")).and_then(Value::as_u64).unwrap_or(0),
         "loudness": loudness,
         "report": report,
+        "w4Export": w4_export,
     })
 }
 
@@ -489,10 +496,12 @@ fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, W
             }
             w4["loudness"] = normalize_loudness_report(raw);
             w4["report"] = Value::Null;
+            w4["w4Export"] = Value::Null;
         }
         "clear_loudness_report" => {
             w4["loudness"] = Value::Null;
             w4["report"] = Value::Null;
+            w4["w4Export"] = Value::Null;
         }
         "set_output_report" => {
             let raw = action.get("report").or_else(|| action.get("output"));
@@ -522,12 +531,20 @@ fn apply_w4_action(state: &Value, name: &str, action: &Value) -> Result<Value, W
                     }
                 }
                 w4["report"] = report.clone();
+                w4["w4Export"] = action
+                    .get("w4Export")
+                    .or_else(|| action.get("export"))
+                    .filter(|v| v.is_object())
+                    .cloned()
+                    .unwrap_or(Value::Null);
             } else {
                 w4["report"] = Value::Null;
+                w4["w4Export"] = Value::Null;
             }
         }
         "clear_output_report" => {
             w4["report"] = Value::Null;
+            w4["w4Export"] = Value::Null;
         }
         _ => {
             return Err(err(
@@ -1056,10 +1073,11 @@ impl Default for WeddingState {
 impl WeddingState {
     pub(crate) fn clear_measurement(&mut self) {
         let w4 = &mut self.0["w4"];
-        if !w4["loudness"].is_null() || !w4["report"].is_null() {
+        if !w4["loudness"].is_null() || !w4["report"].is_null() || !w4["w4Export"].is_null() {
             advance_report_generation(w4);
             w4["loudness"] = Value::Null;
             w4["report"] = Value::Null;
+            w4["w4Export"] = Value::Null;
         }
     }
 
@@ -1809,6 +1827,7 @@ fn w4_summary(
         },
         "loudness": w4["loudness"],
         "report": report,
+        "w4Export": w4["w4Export"],
         "outputPassed": report_passed,
         "precheck": precheck,
         "outputBlocked": output_blocked,

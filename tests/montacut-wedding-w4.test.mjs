@@ -9,6 +9,7 @@ import {
   normalizeW4State,
   normalizeLoudnessReport,
   verifyOutputReport,
+  buildDeliverGate,
   w4Summary,
   applyWeddingAction,
   createWeddingState,
@@ -321,4 +322,26 @@ test('W4 report generation survives normalization and advances on report actions
   const reset = applyWeddingAction(state, { action: 'reset' });
   assert.equal(reset.w4.reportGeneration, generation + 1);
   assert.equal(reset.w4.report, null);
+});
+
+test('B3 deliver gate requires human finalize, w4Export passed, verified report PASS and matching revision', () => {
+  const workflow = { finalize: { done: true, by: 'human' } };
+  const report = goodReport({
+    checks: [{ id: 'container', pass: true }, { id: 'ebur128', pass: true }],
+  });
+  const exportInfo = { status: 'passed', projectRevision: 7, verifiedReport: report };
+  const state = { w4: { loudness: goodLoudness(), report, w4Export: exportInfo } };
+  assert.equal(buildDeliverGate(state, workflow, 7).ok, true);
+  const missingFinalize = buildDeliverGate(state, { finalize: { done: false, by: null } }, 7);
+  assert.equal(missingFinalize.ok, false);
+  assert.ok(missingFinalize.reasons.some((r) => r.includes('마감 확정')));
+  const missingExport = buildDeliverGate({ w4: { loudness: goodLoudness(), report, w4Export: null } }, workflow, 7);
+  assert.equal(missingExport.ok, false);
+  assert.ok(missingExport.reasons.some((r) => r.includes('w4Export.status')));
+  const badReport = buildDeliverGate({ w4: { ...state.w4, w4Export: { ...exportInfo, verifiedReport: { ...report, ebur128: { ...report.ebur128, pass: false } } } } }, workflow, 7);
+  assert.equal(badReport.ok, false);
+  assert.equal(badReport.verifiedReportPassed, false);
+  const revMismatch = buildDeliverGate(state, workflow, 8);
+  assert.equal(revMismatch.ok, false);
+  assert.equal(revMismatch.revisionMatch, false);
 });

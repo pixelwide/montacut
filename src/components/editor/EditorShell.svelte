@@ -198,6 +198,7 @@
     resolveWeddingGradeTarget,
     weddingGateState,
     buildWeddingExportPlan,
+    buildDeliverGate,
     resolveWeddingStageForAction,
     weddingGradeAppliedMatches,
   } from '../../modules/montacut-wedding.mjs';
@@ -350,6 +351,11 @@
       truePeakDbtp: weddingState.w4.loudness.truePeakDbtp,
     } : null,
   });
+  const weddingDeliverGate = $derived(buildDeliverGate(
+    weddingState,
+    workflowState,
+    boot?.project?.current_rev,
+  ));
   const weddingGradeMonitorMatches = $derived.by(() => {
     if (!boot) return false;
     const clipId = weddingState.gradeAppliedClipId;
@@ -3498,6 +3504,7 @@
         {playheadFrame}
         busy={workflowBusy}
         outputReady={weddingState.projectId ? !weddingGate.blocked : true}
+        deliverGate={weddingState.projectId ? weddingDeliverGate : { ok: true, reasons: [] }}
         onHover={(slotId) => (workflowHoverSlotId = slotId)}
         onSeek={(frame) => void seekTo(frame)}
         onAction={(action) => void handleWorkflowAction(action)}

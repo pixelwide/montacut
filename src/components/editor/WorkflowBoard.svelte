@@ -12,6 +12,7 @@
     playheadFrame: number;
     busy: boolean;
     outputReady?: boolean;
+    deliverGate?: { ok: boolean; reasons: string[] };
     onHover: (slotId: string | null) => void;
     onSeek: (frame: number) => void;
     onAction: (action: Record<string, unknown>) => void;
@@ -28,6 +29,7 @@
     playheadFrame,
     busy,
     outputReady = true,
+    deliverGate = { ok: true, reasons: [] },
     onHover,
     onSeek,
     onAction,
@@ -205,12 +207,22 @@
         type="button"
         class="wb-btn"
         data-testid="workflow-deliver-btn"
-        disabled={busy || !outputReady || !workflow.finalize?.done || workflow.deliver?.done}
-        title="출력 프리체크 통과 후 사람이 납품을 확정할 수 있습니다 (자동 납품 차단)"
+        data-deliver-gate-ok={deliverGate.ok ? 'true' : 'false'}
+        data-deliver-locked={!deliverGate.ok ? 'true' : 'false'}
+        data-deliver-reasons={deliverGate.reasons.join(' · ')}
+        disabled={busy || !outputReady || !workflow.finalize?.done || !deliverGate.ok || workflow.deliver?.done}
+        title={workflow.deliver?.done
+          ? '납품 완료'
+          : deliverGate.ok
+            ? '마감 확정 · W4 출력/검증 PASS · 리비전 일치 — 사람이 납품을 확정할 수 있습니다'
+            : `납품 잠금: ${deliverGate.reasons.join(' · ')}`}
         onclick={() => onAction({ action: 'deliver', actor: 'human' })}
       >
         납품 확정(사람)
       </button>
+      {#if workflow.finalize?.done && !workflow.deliver?.done && !deliverGate.ok}
+        <span class="wb-gate-lock" data-testid="workflow-deliver-lock" title={deliverGate.reasons.join(' · ')}>납품 잠금</span>
+      {/if}
       <button
         type="button"
         class="wb-btn"
@@ -577,6 +589,7 @@
   .wb-head strong { font-size: 12px; color: #f8fafc; }
   .wb-sub { margin-left: 8px; color: #8494aa; font-size: 10px; }
   .wb-head-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .wb-gate-lock { padding: 2px 6px; border-radius: 999px; background: rgba(242, 163, 60, 0.14); border: 1px solid rgba(242, 163, 60, 0.45); color: #ffd08a; font-size: 10px; white-space: nowrap; }
   .wb-gate { color: var(--mc-accent); margin-right: 4px; white-space: nowrap; }
   .wb-btn {
     height: 25px;

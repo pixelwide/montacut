@@ -212,7 +212,7 @@ pub fn try_resolve_subtitle_font_info_for_family(
 
 pub fn resolve_subtitle_font_info_for_family(family: Option<&str>) -> (String, String, String) {
     try_resolve_subtitle_font_info_for_family(family)
-        .unwrap_or_else(|_| resolve_subtitle_font_info())
+        .expect("explicit subtitle font family must resolve without silent sans fallback")
 }
 
 pub fn inspect_subtitle_layout(
@@ -1417,15 +1417,20 @@ mod tests {
         }
         let font = font_resolve::resolve_wedding_font_family("Noto Serif KR", "macos").unwrap();
         assert_eq!(font.font_id, "Noto Serif KR");
+        assert!(Path::new(&font.font_path).is_absolute(), "{}", font.font_path);
         assert!(
             font.font_path.ends_with("NotoSerifKR-Medium.ttf"),
             "resolved path must be the bundled Noto Serif KR file: {}",
             font.font_path
         );
+        let cormorant = font_resolve::resolve_wedding_font_family("Cormorant Garamond", "macos").unwrap();
+        assert!(Path::new(&cormorant.font_path).is_absolute(), "{}", cormorant.font_path);
+        assert!(cormorant.font_path.ends_with("CormorantGaramond-Medium.ttf"));
         let style = SubtitleStyle::wedding_default(1920, 1080);
         let metrics =
             inspect_subtitle_layout_with_style("우리, 결혼합니다", 1920, 1080, &style).unwrap();
         assert_eq!(metrics.font_id, "Noto Serif KR");
+        assert!(Path::new(&metrics.font_path).is_absolute(), "{}", metrics.font_path);
         assert!(metrics.font_path.ends_with("NotoSerifKR-Medium.ttf"));
         assert!(metrics.box_y + metrics.box_h <= 918);
         println!(

@@ -1553,6 +1553,8 @@ impl ServerState {
             config.media_root.as_deref(),
             &config.cache_dir,
         )?;
+        montacut_media::font_resolve::resolve_bundled_wedding_fonts()
+            .map_err(|e| format!("bundled wedding font binding failed: {e}"))?;
         reconcile_wedding_workflow_delivery(&mut host)?;
 
         let mut manifest: Option<PlaybackManifest> = None;
@@ -5995,12 +5997,18 @@ async fn api_workflow_state(
         sync_workflow_cuts_to_timeline(&mut host).map_err(|e| {
             (StatusCode::INTERNAL_SERVER_ERROR, format!("workflow timeline reconcile failed: {e}"))
         })?;
+        let deliver_gate = if wedding_project_matches_workflow(&host) {
+            wedding_deliver_gate(&host)
+        } else {
+            serde_json::Value::Null
+        };
         serde_json::json!({
             "ok": true,
             "state": host.workflow_sidecar,
             "counts": workflow_counts(&host.workflow_sidecar),
             "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
             "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
+            "deliverGate": deliver_gate,
         })
     };
     prewarm_workflow_cut_thumbnails(&state).await;
@@ -6290,6 +6298,26 @@ fn apply_workflow_action_to_host(
                 Some(precheck),
             ));
         }
+        let gate = wedding_deliver_gate(host);
+        if gate.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+            let message = gate
+                .get("reasons")
+                .and_then(|v| v.as_array())
+                .map(|items| items.iter().filter_map(|v| v.as_str()).collect::<Vec<_>>().join(" · "))
+                .filter(|message| !message.is_empty())
+                .unwrap_or_else(|| "deliver gate failed".into());
+            return Err((
+                StatusCode::CONFLICT,
+                Json(serde_json::json!({
+                    "ok": false,
+                    "blocked": true,
+                    "code": "WEDDING_DELIVER_GATE_FAILED",
+                    "message": message,
+                    "path": "$.deliver",
+                    "deliverGate": gate,
+                })),
+            ));
+        }
     }
     let previous = host.workflow_sidecar.clone();
     let next = apply_workflow_action(&host.workflow_sidecar, &raw).map_err(workflow_error_response)?;
@@ -6336,12 +6364,18 @@ fn apply_workflow_action_to_host(
         )
     })?;
     let manifest = build_handoff_manifest(&host.workflow_sidecar, None);
+    let deliver_gate = if wedding_project_matches_workflow(host) {
+        wedding_deliver_gate(host)
+    } else {
+        serde_json::Value::Null
+    };
     Ok(serde_json::json!({
         "ok": true,
         "state": host.workflow_sidecar,
         "counts": workflow_counts(&host.workflow_sidecar),
         "timelineSlots": build_timeline_slots(&host.workflow_sidecar),
         "handoff": manifest,
+        "deliverGate": deliver_gate,
     }))
 }
 
@@ -6441,6 +6475,13 @@ async fn api_wedding_state(
     refresh_wedding_measurement(&mut host);
     let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
+    let deliver_gate = if wedding_project_matches_workflow(&host) {
+        wedding_deliver_gate(&host)
+    } else {
+        serde_json::Value::Null
+    };
+    let font_binding = wedding_font_binding_view()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(wedding_status_view(serde_json::json!({
         "ok": true,
         "state": host.wedding_sidecar,
@@ -6450,6 +6491,8 @@ async fn api_wedding_state(
         "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
         "precheck": precheck,
         "w4": w4,
+        "deliverGate": deliver_gate,
+        "fontBinding": font_binding,
     }))))
 }
 
@@ -6678,6 +6721,123 @@ fn wedding_project_matches_workflow(host: &ProjectHost) -> bool {
         .is_some_and(|id| !id.is_empty())
 }
 
+fn wedding_font_binding_view() -> Result<serde_json::Value, String> {
+    let fonts = montacut_media::font_resolve::resolve_bundled_wedding_fonts()?;
+    let mut items = Vec::with_capacity(fonts.len());
+    for font in fonts {
+        let path = Path::new(&font.font_path);
+        if !path.is_absolute() || !path.is_file() {
+            return Err(format!(
+                "bound wedding font '{}' is not an absolute existing file: {}",
+                font.font_id, font.font_path
+            ));
+        }
+        items.push(serde_json::json!({
+            "fontId": font.font_id,
+            "path": font.font_path,
+            "absolute": true,
+            "sha256": font.font_sha256,
+        }));
+    }
+    Ok(serde_json::json!({
+        "strategy": "bundled-absolute-exact-file",
+        "fonts": items,
+    }))
+}
+
+fn wedding_verified_report_ok(report: &serde_json::Value) -> bool {
+    if !report.is_object() {
+        return false;
+    }
+    if report.get("pass").and_then(|v| v.as_bool()) != Some(true) {
+        return false;
+    }
+    let Some(ffprobe) = report.get("ffprobe") else { return false };
+    let Some(video) = ffprobe.get("video").filter(|v| v.is_object()) else { return false };
+    let Some(audio) = ffprobe.get("audio").filter(|v| v.is_object()) else { return false };
+    if video.get("codec").and_then(|v| v.as_str()) != Some("h264")
+        || video.get("profile").and_then(|v| v.as_str()) != Some("High")
+        || video.get("level").and_then(|v| v.as_i64()) != Some(42)
+        || video.get("width").and_then(|v| v.as_i64()) != Some(1920)
+        || video.get("height").and_then(|v| v.as_i64()) != Some(1080)
+        || video.get("fps").and_then(|v| v.as_str()) != Some("24/1")
+        || video.get("nbFrames").and_then(|v| v.as_i64()) != Some(3384)
+    {
+        return false;
+    }
+    if audio.get("codec").and_then(|v| v.as_str()) != Some("aac")
+        || audio.get("sampleRate").and_then(|v| v.as_i64()) != Some(48000)
+        || audio.get("channels").and_then(|v| v.as_i64()) != Some(2)
+    {
+        return false;
+    }
+    let Some(ebur) = report.get("ebur128") else { return false };
+    if ebur.get("pass").and_then(|v| v.as_bool()) != Some(true) {
+        return false;
+    }
+    let Some(i) = ebur.get("integratedLufs").and_then(|v| v.as_f64()) else { return false };
+    let Some(tp) = ebur.get("truePeakDbtp").and_then(|v| v.as_f64()) else { return false };
+    if (i + 14.0).abs() > 1.0 + 1e-9 || tp > -1.0 + 1e-9 {
+        return false;
+    }
+    match report.get("checks").and_then(|v| v.as_array()) {
+        Some(checks) if !checks.is_empty() && checks.iter().all(|c| c.get("pass").and_then(|v| v.as_bool()) == Some(true)) => true,
+        _ => false,
+    }
+}
+
+fn wedding_deliver_gate(host: &ProjectHost) -> serde_json::Value {
+    let finalized = host.workflow_sidecar.finalize.done
+        && host.workflow_sidecar.finalize.by.as_deref() == Some("human");
+    let w4 = &host.wedding_sidecar.0["w4"];
+    let export = &w4["w4Export"];
+    let status = export.get("status").and_then(|v| v.as_str()).unwrap_or("");
+    let export_passed = status == "passed";
+    let report = export.get("verifiedReport").cloned().unwrap_or(serde_json::Value::Null);
+    let report_passed = wedding_verified_report_ok(&report);
+    let current_rev = host.session.project().current_rev;
+    let export_rev = export.get("projectRevision").and_then(|v| v.as_i64());
+    let revision_ok = export_rev == Some(current_rev);
+    let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
+    let precheck_ok = precheck.get("ok").and_then(|v| v.as_bool()) == Some(true);
+    let mut reasons: Vec<String> = Vec::new();
+    if !finalized {
+        reasons.push("마감 확정(사람) 필요".into());
+    }
+    if !export_passed {
+        reasons.push("W4 출력 PASS(w4Export.status='passed') 필요".into());
+    }
+    if !report_passed {
+        reasons.push("ffprobe+ebur128 검증 리포트 PASS 필요".into());
+    }
+    if !revision_ok {
+        reasons.push(format!(
+            "w4Export.projectRevision({}) != currentProjectRevision({})",
+            export_rev.map(|v| v.to_string()).unwrap_or_else(|| "없음".into()),
+            current_rev
+        ));
+    }
+    if !precheck_ok {
+        if let Some(arr) = precheck.get("reasons").and_then(|v| v.as_array()) {
+            for r in arr.iter().filter_map(|v| v.as_str()) {
+                reasons.push(r.to_string());
+            }
+        }
+    }
+    serde_json::json!({
+        "ok": reasons.is_empty(),
+        "finalizedByHuman": finalized,
+        "w4ExportStatus": status,
+        "w4ExportPassed": export_passed,
+        "verifiedReportPassed": report_passed,
+        "revisionMatch": revision_ok,
+        "w4ExportProjectRevision": export_rev,
+        "currentProjectRevision": current_rev,
+        "precheckOk": precheck_ok,
+        "reasons": reasons,
+    })
+}
+
 fn reconcile_wedding_workflow_delivery(host: &mut ProjectHost) -> Result<bool, String> {
     if !wedding_project_matches_workflow(host) {
         return Ok(false);
@@ -6689,13 +6849,9 @@ fn reconcile_wedding_workflow_delivery(host: &mut ProjectHost) -> Result<bool, S
         return Ok(false);
     }
     refresh_wedding_measurement(host);
-    let precheck = build_wedding_output_precheck(
-        &host.wedding_sidecar.0,
-        &host.workflow_sidecar,
-        None,
-    );
+    let gate = wedding_deliver_gate(host);
     if !host.workflow_sidecar.deliver.done
-        || precheck.get("ok").and_then(|v| v.as_bool()) == Some(true)
+        || gate.get("ok").and_then(|v| v.as_bool()) == Some(true)
     {
         return Ok(false);
     }
@@ -6835,6 +6991,11 @@ fn persist_wedding_action(
     })?;
     let precheck = build_wedding_output_precheck(&host.wedding_sidecar.0, &host.workflow_sidecar, None);
     let w4 = host.wedding_sidecar.0.get("w4").cloned().unwrap_or(serde_json::Value::Null);
+    let deliver_gate = if wedding_project_matches_workflow(host) {
+        wedding_deliver_gate(host)
+    } else {
+        serde_json::Value::Null
+    };
     Ok(wedding_status_view(serde_json::json!({
         "ok": true,
         "state": host.wedding_sidecar,
@@ -6844,6 +7005,7 @@ fn persist_wedding_action(
         "handoff": build_handoff_manifest(&host.workflow_sidecar, None),
         "precheck": precheck,
         "w4": w4,
+        "deliverGate": deliver_gate,
     })))
 }
 
@@ -7097,6 +7259,7 @@ async fn run_wedding_output(
         let out_dir = resolve_wedding_out_dir(
             raw.as_ref().unwrap_or(&serde_json::Value::Null), &media_root, &store, || out_dir,
         )?;
+        let project_revision = project.current_rev;
         let staged = stage_w4_output(&project, &media_root, &wedding_state, &out_dir, &store)
             .map_err(failed)?;
         let mut host = state.host.lock()
@@ -7106,9 +7269,29 @@ async fn run_wedding_output(
             .map_err(failed)?
             .ok_or_else(|| wedding_output_error(StatusCode::CONFLICT, "WEDDING_OUTPUT_STALE",
                 "project ID, revision, measurement or report changed during output", None))?;
+        let export_path = out_dir.join("wedding_w4_final.mp4");
+        let report_path = out_dir.join("wedding_w4_output_report.json");
+        let export_path_abs = export_path.canonicalize().unwrap_or_else(|_| export_path.clone());
+        let report_path_abs = report_path.canonicalize().unwrap_or_else(|_| report_path.clone());
+        let verified = wedding_verified_report_ok(&published.report);
+        let w4_export = serde_json::json!({
+            "status": if verified { "passed" } else { "failed" },
+            "path": export_path_abs.to_string_lossy(),
+            "outputPath": export_path_abs.to_string_lossy(),
+            "sha256": published.report.get("sha256").cloned().unwrap_or(serde_json::Value::Null),
+            "bytes": published.report.get("bytes").cloned().unwrap_or(serde_json::Value::Null),
+            "reportPath": report_path_abs.to_string_lossy(),
+            "verifiedReport": published.report.clone(),
+            "projectRevision": project_revision,
+            "fonts": published.report.get("fonts").cloned().unwrap_or_else(|| serde_json::json!([])),
+        });
         match persist_wedding_action(
             &mut host,
-            serde_json::json!({ "action": "set_output_report", "report": published.report.clone() }),
+            serde_json::json!({
+                "action": "set_output_report",
+                "report": published.report.clone(),
+                "w4Export": w4_export,
+            }),
         ) {
             Ok(resp) => {
                 published.commit();
@@ -10641,6 +10824,23 @@ mod workflow_cut_sync_tests {
         host.workflow_sidecar.project_id = Some("wedding-test".into());
         host.workflow_sidecar.finalize.done = true;
         host.workflow_sidecar.finalize.by = Some("human".into());
+        let rev = host.session.project().current_rev;
+        host.wedding_sidecar.0["w4"]["w4Export"] = serde_json::json!({
+            "status": "passed",
+            "path": "/tmp/wedding_w4_final.mp4",
+            "sha256": "abc123",
+            "reportPath": "/tmp/wedding_w4_output_report.json",
+            "projectRevision": rev,
+            "verifiedReport": {
+                "pass": true,
+                "ffprobe": {
+                    "video": {"codec":"h264","profile":"High","level":42,"width":1920,"height":1080,"fps":"24/1","nbFrames":3384},
+                    "audio": {"codec":"aac","sampleRate":48000,"channels":2}
+                },
+                "ebur128": {"integratedLufs":-14.05,"truePeakDbtp":-2.4,"pass":true},
+                "checks": [{"id":"container","pass":true},{"id":"ebur128","pass":true}]
+            }
+        });
 
         let response = apply_workflow_action_to_host(
             &mut host,
@@ -10650,6 +10850,59 @@ mod workflow_cut_sync_tests {
         assert_eq!(response["ok"], true);
         assert_eq!(host.workflow_sidecar.deliver.done, true);
         assert_eq!(host.workflow_sidecar.deliver.by.as_deref(), Some("human"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn wedding_deliver_gate_requires_w4_export_report_and_revision() {
+        let (root, mut host, _, _) = measured_wedding_host();
+        host.workflow_sidecar.cuts = vec![cut("htp_master", "approved", "master.wav")];
+        host.wedding_sidecar.0["projectId"] = serde_json::json!("wedding-test");
+        host.workflow_sidecar.project_id = Some("wedding-test".into());
+        host.workflow_sidecar.finalize.done = true;
+        host.workflow_sidecar.finalize.by = Some("human".into());
+        let (status, Json(body)) = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "deliver", "actor": "human"}),
+        )
+        .unwrap_err();
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["code"], "WEDDING_DELIVER_GATE_FAILED");
+        assert_eq!(body["deliverGate"]["w4ExportPassed"], false);
+        assert_eq!(body["deliverGate"]["verifiedReportPassed"], false);
+        assert_eq!(body["deliverGate"]["revisionMatch"], false);
+        assert_eq!(host.workflow_sidecar.deliver.done, false);
+
+        let rev = host.session.project().current_rev;
+        let report = serde_json::json!({
+            "pass": true,
+            "ffprobe": {
+                "video": {"codec":"h264","profile":"High","level":42,"width":1920,"height":1080,"fps":"24/1","nbFrames":3384},
+                "audio": {"codec":"aac","sampleRate":48000,"channels":2}
+            },
+            "ebur128": {"integratedLufs":-14.05,"truePeakDbtp":-2.4,"pass":true},
+            "checks": [{"id":"container","pass":true},{"id":"ebur128","pass":true}]
+        });
+        host.wedding_sidecar.0["w4"]["w4Export"] = serde_json::json!({
+            "status": "passed", "projectRevision": rev - 1, "verifiedReport": report
+        });
+        let (status, Json(body)) = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "deliver", "actor": "human"}),
+        )
+        .unwrap_err();
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["deliverGate"]["revisionMatch"], false);
+        assert_eq!(body["deliverGate"]["verifiedReportPassed"], true);
+
+        host.wedding_sidecar.0["w4"]["w4Export"]["projectRevision"] = serde_json::json!(rev);
+        let response = apply_workflow_action_to_host(
+            &mut host,
+            serde_json::json!({"action": "deliver", "actor": "human"}),
+        )
+        .unwrap();
+        assert_eq!(response["deliverGate"]["ok"], true);
+        assert_eq!(host.workflow_sidecar.deliver.done, true);
         fs::remove_dir_all(root).unwrap();
     }
 

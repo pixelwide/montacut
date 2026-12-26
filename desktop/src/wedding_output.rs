@@ -892,6 +892,50 @@ fn stable_output_report(mut report: Value) -> Value {
     report
 }
 
+fn wedding_font_binding_report() -> Result<Vec<Value>, String> {
+    let fonts = montacut_media::font_resolve::resolve_bundled_wedding_fonts()
+        .map_err(|e| format!("bundled wedding font binding failed: {e}"))?;
+    let mut out = Vec::with_capacity(fonts.len());
+    for font in fonts {
+        let path = Path::new(&font.font_path);
+        if !path.is_absolute() || !path.is_file() {
+            return Err(format!(
+                "bound wedding font '{}' is not an absolute existing file: {}",
+                font.font_id, font.font_path
+            ));
+        }
+        let dir = path.parent().unwrap_or_else(|| Path::new(""));
+        let license_name = if font.font_id == "Noto Serif KR" {
+            "OFL-NotoSerifKR.txt"
+        } else {
+            "OFL-CormorantGaramond.txt"
+        };
+        let license_path = dir.join(license_name);
+        if !license_path.is_file() {
+            return Err(format!(
+                "missing OFL license file for bundled font '{}': {}",
+                font.font_id,
+                license_path.display()
+            ));
+        }
+        let license_abs = license_path
+            .canonicalize()
+            .unwrap_or_else(|_| license_path.clone());
+        let license_sha = hash_file_streaming(&license_abs)
+            .map_err(|e| format!("hash license {}: {e}", license_abs.display()))?;
+        out.push(json!({
+            "fontId": font.font_id,
+            "path": font.font_path,
+            "absolute": true,
+            "sha256": font.font_sha256,
+            "license": "OFL-1.1",
+            "licenseFile": license_abs.to_string_lossy(),
+            "licenseFileSha256": license_sha,
+        }));
+    }
+    Ok(out)
+}
+
 pub(crate) fn stage_w4_output(
     project: &Project,
     media_root: &Path,
@@ -900,6 +944,7 @@ pub(crate) fn stage_w4_output(
     store: &Path,
 ) -> Result<StagedOutput, String> {
     let _output_guard = output_lock();
+    let bound_fonts = wedding_font_binding_report()?;
     let report = &wedding["w4"]["loudness"];
     let (master, normalized_path) = measured_paths(project, media_root, store, report)?;
 
@@ -1112,6 +1157,7 @@ pub(crate) fn stage_w4_output(
         "ok": true,
         "pass": true,
         "outputPath": final_mp4.to_string_lossy(),
+        "fonts": bound_fonts,
         "baseMp4": out_dir.join("wedding_w4_base.mp4").to_string_lossy(),
         "baseWav": out_dir.join("wedding_w4_base.wav").to_string_lossy(),
         "bytes": bytes,

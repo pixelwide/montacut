@@ -832,6 +832,7 @@ export type RecipeAsset = Infer<typeof RecipeAsset>;
 
 export const RecipeFont = S.obj({
   font_id: S.str,
+  path: S.str,
   sha256: S.str,
 });
 export type RecipeFont = Infer<typeof RecipeFont>;

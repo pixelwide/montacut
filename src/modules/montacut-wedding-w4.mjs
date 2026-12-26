@@ -160,6 +160,7 @@ export function createDefaultW4State() {
     reportGeneration: 0,
     loudness: null,
     report: null,
+    w4Export: null,
   };
 }
 
@@ -226,6 +227,7 @@ export function normalizeW4State(raw) {
     reportGeneration: Number.isSafeInteger(src.reportGeneration) && src.reportGeneration >= 0 ? src.reportGeneration : 0,
     loudness: normalizeLoudnessReport(src.loudness),
     report: isObj(src.report) ? clone(src.report) : null,
+    w4Export: isObj(src.w4Export) ? clone(src.w4Export) : null,
   };
 }
 
@@ -479,21 +481,61 @@ export function applyW4Action(state, rawAction) {
       if (!report) throw fail(W4_ERROR_CODES.LOUDNESS_REPORT_INVALID, 'loudness report object required', '$.report');
       w4.loudness = report;
       w4.report = null;
+      w4.w4Export = null;
       out.w4 = w4;
       return out;
     }
     case 'clear_loudness_report':
       w4.loudness = null;
       w4.report = null;
+      w4.w4Export = null;
       out.w4 = w4;
       return out;
     case 'clear_output_report':
       w4.report = null;
+      w4.w4Export = null;
       out.w4 = w4;
       return out;
     default:
       throw fail(W4_ERROR_CODES.ACTION_INVALID, `unknown W4 action: ${name || '(empty)'}`, '$.action');
   }
+}
+
+
+export function verifiedW4ReportOk(report) {
+  if (!isObj(report) || report.pass !== true) return false;
+  if (Array.isArray(report.checks)) {
+    if (report.checks.length === 0 || report.checks.some((c) => c?.pass !== true)) return false;
+  }
+  return verifyOutputReport(report).ok;
+}
+
+export function buildDeliverGate(state, workflow, currentProjectRevision) {
+  const finalize = workflow?.finalize?.done === true && workflow?.finalize?.by === 'human';
+  const w4 = normalizeW4State(state?.w4);
+  const exp = isObj(w4.w4Export) ? w4.w4Export : null;
+  const statusOk = exp?.status === 'passed';
+  const reportOk = verifiedW4ReportOk(exp?.verifiedReport);
+  const expRev = numOrNull(exp?.projectRevision);
+  const curRev = numOrNull(currentProjectRevision);
+  const revisionOk = expRev !== null && curRev !== null && expRev === curRev;
+  const reasons = [];
+  if (!finalize) reasons.push('마감 확정(사람) 필요');
+  if (!statusOk) reasons.push("W4 출력 PASS(w4Export.status='passed') 필요");
+  if (!reportOk) reasons.push('ffprobe+ebur128 검증 리포트 PASS 필요');
+  if (!revisionOk) reasons.push(`w4Export.projectRevision(${expRev ?? '없음'}) != currentProjectRevision(${curRev ?? '없음'})`);
+  return {
+    ok: reasons.length === 0,
+    finalizedByHuman: finalize,
+    w4ExportStatus: exp?.status ?? null,
+    w4ExportPassed: statusOk,
+    verifiedReportPassed: reportOk,
+    revisionMatch: revisionOk,
+    w4ExportProjectRevision: expRev,
+    currentProjectRevision: curRev,
+    reasons,
+    w4Export: exp ? clone(exp) : null,
+  };
 }
 
 export function w4Summary(state, workflow = null) {
@@ -512,6 +554,7 @@ export function w4Summary(state, workflow = null) {
     },
     loudness: w4.loudness ? clone(w4.loudness) : null,
     report: w4.report ? clone(w4.report) : null,
+    w4Export: w4.w4Export ? clone(w4.w4Export) : null,
     reportVerification: reportCheck,
     precheck,
     outputBlocked: precheck ? !precheck.ok : w4.loudness?.pass !== true,

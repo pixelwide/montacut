@@ -1155,6 +1155,8 @@ pub struct RecipeAsset {
 #[serde(deny_unknown_fields)]
 pub struct RecipeFont {
     pub font_id: Id,
+    #[serde(default)]
+    pub path: String,
     pub sha256: String,
 }
 
