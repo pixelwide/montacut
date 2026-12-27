@@ -2640,6 +2640,53 @@
       </button>
       <button
         type="button"
+        role="menuitemcheckbox"
+        aria-checked={project.timeline.clips
+          .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
+          .every((c) => c.audio_link.muted)}
+        data-testid="timeline-toggle-muted-menu-item"
+        title="선택 클립 음소거/음소거 해제"
+        onclick={() => {
+          const ids = clipContextMenu?.clipIds ?? [];
+          clipContextMenu = null;
+          const targets = project.timeline.clips.filter((c) => ids.includes(c.clip_id));
+          if (targets.length === 0) return;
+          const nextMuted = !targets.every((c) => c.audio_link.muted);
+          for (const c of targets) {
+            onCommand({
+              SetClipAudioMix: {
+                clip_id: c.clip_id,
+                gain_milli_db: c.audio_link.gain_milli_db ?? 0,
+                muted: nextMuted,
+                fade_in_frames:
+                  c.transition_in?.kind === 'fade_in'
+                    ? c.transition_in.spans_adjacent_frames
+                    : 0,
+                fade_out_frames:
+                  c.transition_out?.kind === 'fade_out'
+                    ? c.transition_out.spans_adjacent_frames
+                    : 0,
+              },
+            });
+          }
+        }}
+      >
+        <EditorIcon name="mute" size={14} />
+        <span>
+          {project.timeline.clips
+            .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
+            .every((c) => c.audio_link.muted)
+            ? '음소거 해제'
+            : '음소거'}
+        </span>
+        {#if project.timeline.clips
+          .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
+          .every((c) => c.audio_link.muted)}
+          <span class="tl-menu-shortcut" aria-hidden="true">✓</span>
+        {/if}
+      </button>
+      <button
+        type="button"
         role="menuitem"
         data-testid="timeline-detach-audio-menu-item"
         title="오디오 분리 (Alt+A)"
