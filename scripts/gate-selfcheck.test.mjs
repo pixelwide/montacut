@@ -206,6 +206,21 @@ test('placeholder scan reads NUL-delimited Korean paths and fails closed on read
   }
 });
 
+test('placeholder scan reads files inside untracked directories', () => {
+  const { repo, git } = makeRepo('gate-selfcheck-untracked-dir-');
+  try {
+    fs.writeFileSync(path.join(repo, 'base.txt'), 'base\n');
+    git('add', 'base.txt');
+    git('commit', '-q', '-m', 'first');
+    git('update-ref', 'refs/heads/main', 'HEAD');
+    fs.mkdirSync(path.join(repo, 'src', 'effects'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'src', 'effects', 'sample.json'), '{"label":"safe"}\n');
+    assert.match(changedText(repo), /"label":"safe"/);
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true });
+  }
+});
+
 test('roundtrip runtime and Cargo target resolve inside the forced temp cache', () => {
   const tempRoot = '/tmp/gate-selfcheck-123';
   const tempCache = `${tempRoot}/runtime-cache`;

@@ -259,15 +259,26 @@ export function changedText(root = ROOT, base = baseRevision(root)) {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).split('\0').filter(Boolean);
-  return [...new Set([...committed, ...status])]
-    .filter((file) => file && !file.startsWith('docs/') && !file.startsWith('evidence/') && !file.startsWith('scripts/gate-selfcheck') && file !== 'PROMPT.md')
-    .map((file) => {
-      try {
-        return `${file}\n${fs.readFileSync(path.join(root, file), 'utf8')}`;
-      } catch (error) {
-        throw new Error(`unable to read changed file ${file}: ${error?.message || error}`);
-      }
-    }).join('\n');
+  const changed = [...new Set([...committed, ...status])]
+    .filter((file) => file && !file.startsWith('docs/') && !file.startsWith('evidence/') && !file.startsWith('scripts/gate-selfcheck') && file !== 'PROMPT.md');
+  const files = [];
+  for (const file of changed) {
+    const fullPath = path.join(root, file);
+    try {
+      if (fs.statSync(fullPath).isDirectory()) {
+        files.push(...walk(fullPath, () => true).map((nested) => path.relative(root, nested)));
+      } else files.push(file);
+    } catch (error) {
+      throw new Error(`unable to read changed file ${file}: ${error?.message || error}`);
+    }
+  }
+  return files.map((file) => {
+    try {
+      return `${file}\n${fs.readFileSync(path.join(root, file), 'utf8')}`;
+    } catch (error) {
+      throw new Error(`unable to read changed file ${file}: ${error?.message || error}`);
+    }
+  }).join('\n');
 }
 
 function checkExistingWiring(root = ROOT) {

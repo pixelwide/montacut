@@ -1,0 +1,207 @@
+// @ts-nocheck
+/** Data-only definitions compiled to existing effect-stack primitives. */
+export const EFFECT_DEFINITION_SCHEMA_VERSION = 1;
+const OPS = new Set(['color', 'grain', 'style', 'lut', 'vignette', 'blur', 'sharpen']);
+const TYPES = new Set(['number', 'integer', 'boolean', 'enum']);
+const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const copy = (v) => structuredClone(v);
+const canonical = (v) => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']'
+  : !object(v) ? JSON.stringify(v)
+    : '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+const err = (code, path, message) => ({ code, path, message });
+const labelsOk = (v) => object(v) && ['ko', 'en', 'ja'].every((k) => typeof v[k] === 'string' && v[k].trim());
+const labelFor = (labels, locale) => labels?.[locale] || labels?.ko || labels?.en || '';
+
+export class EffectRegistryError extends Error {
+  constructor(code, message, details = {}) { super(message); this.name = 'EffectRegistryError'; this.code = code; this.details = details; }
+}
+
+export function validateEffectDefinition(d) {
+  const e = [];
+  if (!object(d)) return [err('INVALID_DEFINITION', '$', 'Definition must be an object')];
+  if (d.schemaVersion !== 1) e.push(err('UNSUPPORTED_SCHEMA', 'schemaVersion', 'Only schema v1 is supported'));
+  if (typeof d.id !== 'string' || !/^[a-z0-9][a-z0-9._-]{1,127}$/.test(d.id)) e.push(err('INVALID_ID', 'id', 'Use a lowercase namespaced id'));
+  if (typeof d.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(d.version)) e.push(err('INVALID_VERSION', 'version', 'Use major.minor.patch'));
+  if (!['video', 'audio'].includes(d.kind)) e.push(err('INVALID_KIND', 'kind', 'Kind must be video or audio'));
+  if (d.kind === 'audio') e.push(err('UNSUPPORTED_KIND', 'kind', 'Audio declarative operations are not in the first slice'));
+  if (!labelsOk(d.name)) e.push(err('INVALID_LABELS', 'name', 'Name requires ko, en, and ja'));
+  if (!object(d.parameters)) e.push(err('INVALID_PARAMETERS', 'parameters', 'Parameters must be an object'));
+  for (const [id, p] of Object.entries(object(d.parameters) ? d.parameters : {})) {
+    const path = 'parameters.' + id;
+    if (!/^[a-z][a-zA-Z0-9_]*$/.test(id) || !object(p) || !TYPES.has(p.type)) { e.push(err('INVALID_PARAMETER', path, 'Parameter id or type is invalid')); continue; }
+    if (!labelsOk(p.label)) e.push(err('INVALID_LABELS', path + '.label', 'Label requires ko, en, and ja'));
+    if (p.type === 'number' || p.type === 'integer') {
+      if (!Number.isFinite(p.min) || !Number.isFinite(p.max) || p.min > p.max || (p.type === 'integer' && (!Number.isInteger(p.min) || !Number.isInteger(p.max)))) e.push(err('INVALID_RANGE', path, 'Range is invalid'));
+      if (p.step !== undefined && (!Number.isFinite(p.step) || p.step <= 0)) e.push(err('INVALID_STEP', path + '.step', 'Step must be positive'));
+    }
+    if (p.type === 'enum' && (!Array.isArray(p.values) || p.values.length === 0 || !Array.isArray(p.options) || p.options.length !== p.values.length || p.options.some((o) => !p.values.includes(o?.value) || !labelsOk(o?.label)))) e.push(err('INVALID_OPTIONS', path, 'Enum options need values and localized labels'));
+    const valid = p.type === 'number' ? Number.isFinite(p.default) && p.default >= p.min && p.default <= p.max
+      : p.type === 'integer' ? Number.isInteger(p.default) && p.default >= p.min && p.default <= p.max
+        : p.type === 'boolean' ? typeof p.default === 'boolean' : Array.isArray(p.values) && p.values.includes(p.default);
+    if (!valid) e.push(err('INVALID_DEFAULT', path + '.default', 'Default must match the parameter constraints'));
+  }
+  if (!Array.isArray(d.operations) || d.operations.length < 1 || d.operations.length > 32) e.push(err('INVALID_OPERATIONS', 'operations', 'Use 1 to 32 operations'));
+  for (const [i, op] of (Array.isArray(d.operations) ? d.operations : []).entries()) {
+    if (!object(op) || !OPS.has(op.op)) e.push(err('UNSUPPORTED_OPERATION', 'operations.' + i + '.op', 'Operation is not allowlisted'));
+    if (!object(op?.params)) e.push(err('INVALID_OPERATION', 'operations.' + i + '.params', 'Operation params must be an object'));
+    for (const [key, value] of Object.entries(object(op?.params) ? op.params : {})) {
+      if (op?.op === 'lut' && ['file', 'path', 'lut'].includes(key)) e.push(err('UNSAFE_ASSET_REFERENCE', 'operations.' + i + '.params.' + key, 'LUT files require a trusted asset-id contract'));
+      if (object(value) && Object.hasOwn(value, 'param')) {
+        if (!Object.hasOwn(d.parameters || {}, value.param)) e.push(err('UNKNOWN_PARAMETER', 'operations.' + i + '.' + key, 'Unknown parameter: ' + value.param));
+        if (Object.keys(value).some((k) => !['param', 'scale', 'offset'].includes(k)) || (value.scale !== undefined && !Number.isFinite(value.scale)) || (value.offset !== undefined && !Number.isFinite(value.offset))) e.push(err('INVALID_BINDING', 'operations.' + i + '.' + key, 'Only finite scale and offset bindings are allowed'));
+      } else if (object(value) || typeof value === 'function' || (typeof value === 'string' && (/[/\\]/.test(value) || value.includes('..')))) e.push(err('INVALID_VALUE', 'operations.' + i + '.' + key, 'Nested objects, paths, and executable values are forbidden'));
+    }
+  }
+  return e;
+}
+
+async function sha256(definition) {
+  if (!globalThis.crypto?.subtle) throw new EffectRegistryError('HASH_UNAVAILABLE', 'SHA-256 is required');
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonical(definition)));
+  return 'sha256:' + Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function normalizeParams(definition, values = {}) {
+  if (!object(values)) throw new EffectRegistryError('INVALID_PARAMETERS', 'Parameters must be an object');
+  const errors = [];
+  for (const key of Object.keys(values)) if (!Object.hasOwn(definition.parameters, key)) errors.push(err('UNKNOWN_PARAMETER', key, 'Unknown parameter: ' + key));
+  const result = {};
+  for (const [key, p] of Object.entries(definition.parameters)) {
+    const v = values[key] === undefined ? p.default : values[key]; result[key] = v;
+    if (p.type === 'number' && (!Number.isFinite(v) || v < p.min || v > p.max)) errors.push(err(Number.isFinite(v) ? 'OUT_OF_RANGE' : 'INVALID_TYPE', key, 'Expected number from ' + p.min + ' to ' + p.max));
+    else if (p.type === 'integer' && (!Number.isInteger(v) || v < p.min || v > p.max)) errors.push(err(Number.isFinite(v) ? 'OUT_OF_RANGE' : 'INVALID_TYPE', key, 'Expected integer from ' + p.min + ' to ' + p.max));
+    else if (p.type === 'boolean' && typeof v !== 'boolean') errors.push(err('INVALID_TYPE', key, 'Expected boolean'));
+    else if (p.type === 'enum' && !p.values.includes(v)) errors.push(err('INVALID_OPTION', key, 'Value is not allowed'));
+  }
+  if (errors.length) throw new EffectRegistryError('INVALID_PARAMETERS', 'Invalid effect parameters', { errors });
+  return result;
+}
+
+const resolve = (v, params) => object(v) && Object.hasOwn(v, 'param')
+  ? (typeof params[v.param] === 'number' ? params[v.param] * (v.scale ?? 1) + (v.offset ?? 0) : params[v.param]) : v;
+
+export function createEffectInstance(registered, parameters = {}, { instanceId, seed = 0 } = {}) {
+  if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new EffectRegistryError('INVALID_SEED', 'Seed must be unsigned 32-bit');
+  const id = instanceId ?? 'fx-' + registered.definition.id.replace(/[^a-z0-9_-]/g, '-') + '-' + seed;
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new EffectRegistryError('INVALID_INSTANCE_ID', 'Invalid instance id');
+  return { instanceId: id, effectId: registered.definition.id, version: registered.definition.version, definitionHash: registered.definitionHash, seed, parameters: normalizeParams(registered.definition, parameters) };
+}
+
+export function effectDefinitionToLayers(instance) {
+  if (!object(instance?.definition) || !Array.isArray(instance.definition.operations)) throw new EffectRegistryError('INVALID_INSTANCE', 'Instance must include its definition');
+  const params = normalizeParams(instance.definition, instance.parameters);
+  return instance.definition.operations.map((op, i) => {
+    const values = Object.fromEntries(Object.entries(op.params).map(([k, v]) => [k, resolve(v, params)]));
+    const enabled = values.enabled !== false;
+    delete values.enabled;
+    return {
+      id: instance.instanceId + '-' + (i + 1), kind: instance.definition.kind, type: op.op, enabled,
+      params: { ...values, __fx01: { effectId: instance.definition.id, version: instance.definition.version, definitionHash: instance.definitionHash, seed: instance.seed, instanceId: instance.instanceId, parameters: copy(params) } },
+    };
+  });
+}
+
+export class EffectRegistry {
+  #definitions = new Map();
+  async register(definition, { source = 'builtin' } = {}) {
+    const errors = validateEffectDefinition(definition);
+    if (errors.length) throw new EffectRegistryError('INVALID_DEFINITION', 'Definition failed validation', { errors });
+    if (this.#definitions.has(definition.id)) throw new EffectRegistryError('DUPLICATE_ID', 'Effect is already registered');
+    const registered = { definition: copy(definition), source, definitionHash: await sha256(definition) };
+    this.#definitions.set(definition.id, registered); return copy(registered);
+  }
+  #get(id) { const found = this.#definitions.get(id); if (!found) throw new EffectRegistryError('NOT_FOUND', 'Effect is not registered: ' + id); return found; }
+  /** @param {{ locale?: string, kind?: string }} options */
+  list({ locale = 'ko', kind } = {}) { return [...this.#definitions.values()].filter((x) => !kind || x.definition.kind === kind).map((x) => ({ id: x.definition.id, version: x.definition.version, kind: x.definition.kind, name: labelFor(x.definition.name, locale), source: x.source, definitionHash: x.definitionHash })); }
+  describe(id, locale = 'ko') {
+    const r = this.#get(id); const d = r.definition;
+    return { id: d.id, version: d.version, kind: d.kind, name: labelFor(d.name, locale), source: r.source, definitionHash: r.definitionHash,
+      parameters: Object.fromEntries(Object.entries(d.parameters).map(([k, p]) => [k, { ...copy(p), label: labelFor(p.label, locale), ...(p.options ? { options: p.options.map((o) => ({ value: o.value, label: labelFor(o.label, locale) })) } : {}) }])), operations: copy(d.operations) };
+  }
+  validate(id, parameters) { try { return { ok: true, parameters: normalizeParams(this.#get(id).definition, parameters), errors: [] }; } catch (e) { return { ok: false, errors: e.details.errors || [{ code: e.code, message: e.message }] }; } }
+  apply(id, parameters, options) { const r = this.#get(id); const instance = createEffectInstance(r, parameters, options); instance.definition = copy(r.definition); return instance; }
+  command(input, currentInstance) {
+    if (!object(input) || typeof input.type !== 'string') throw new EffectRegistryError('INVALID_COMMAND', 'Command type is required');
+    if (input.type === 'effects.list') return { result: this.list(input) };
+    if (input.type === 'effects.describe') return { result: this.describe(input.effectId, input.locale) };
+    if (input.type === 'effects.validate') return { result: this.validate(input.effectId, input.parameters) };
+    if (input.type === 'effects.apply') {
+      const instance = this.apply(input.effectId, input.parameters, { instanceId: input.instanceId, seed: input.seed ?? 0 });
+      const effects = [...(input.currentStack || []), ...effectDefinitionToLayers(instance)];
+      return { instance, command: { SetClipEffects: { clip_id: input.clipId, effects } } };
+    }
+    if (input.type === 'effects.update') {
+      const base = currentInstance || input.currentInstance;
+      if (!base || (input.effectId && input.effectId !== base.effectId)) throw new EffectRegistryError('NOT_FOUND', 'Matching effect instance required');
+      if (!Array.isArray(input.currentStack)) throw new EffectRegistryError('INVALID_STACK', 'Current stack is required for an atomic update');
+      const next = this.apply(base.effectId, { ...base.parameters, ...input.parameters }, { instanceId: base.instanceId, seed: base.seed });
+      const before = effectDefinitionToLayers(base), after = effectDefinitionToLayers(next);
+      if (before.length !== after.length) throw new EffectRegistryError('INCOMPATIBLE_UPDATE', 'Operation count changed');
+      const effects = [];
+      let replaced = 0;
+      for (const layer of input.currentStack) {
+        if (layer.params?.__fx01?.instanceId === base.instanceId) {
+          if (replaced >= after.length) throw new EffectRegistryError('INCOMPATIBLE_UPDATE', 'Effect instance has extra layers');
+          effects.push({ ...after[replaced], id: layer.id });
+          replaced += 1;
+        } else effects.push(layer);
+      }
+      if (replaced === 0) throw new EffectRegistryError('NOT_FOUND', 'Effect instance is missing from the current stack');
+      if (replaced !== after.length) throw new EffectRegistryError('INCOMPATIBLE_UPDATE', 'Effect instance has missing layers');
+      return { instance: next, command: { SetClipEffects: { clip_id: input.clipId, effects } } };
+    }
+    if (input.type === 'effects.remove') {
+      if (typeof input.instanceId !== 'string') throw new EffectRegistryError('INVALID_INSTANCE_ID', 'Instance id is required');
+      if (!Array.isArray(input.currentStack)) throw new EffectRegistryError('INVALID_STACK', 'Current stack is required for an atomic remove');
+      const effects = input.currentStack.filter((layer) => layer.params?.__fx01?.instanceId !== input.instanceId);
+      return { command: { SetClipEffects: { clip_id: input.clipId, effects } } };
+    }
+    throw new EffectRegistryError('UNKNOWN_COMMAND', 'Unknown effect command: ' + input.type);
+  }
+}
+
+export const BUILTIN_EFFECT_DEFINITIONS = Object.freeze([
+  {
+    schemaVersion: 1, id: 'montacut.primitive.grain', version: '1.0.0', kind: 'video',
+    name: { ko: '그레인', en: 'Grain', ja: '粒子' },
+    parameters: { strength: { type: 'number', min: 0, max: 1, step: 0.01, default: 0.2, label: { ko: '강도', en: 'Strength', ja: '強度' } } },
+    operations: [{ op: 'grain', params: { strength: { param: 'strength' } } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.film-style', version: '1.0.0', kind: 'video',
+    name: { ko: '필름 스타일', en: 'Film Style', ja: 'フィルムスタイル' },
+    parameters: { strength: { type: 'number', min: 0, max: 1, step: 0.01, default: 0.4, label: { ko: '강도', en: 'Strength', ja: '強度' } } },
+    operations: [{ op: 'style', params: { style: '필름', strength: { param: 'strength' } } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.color', version: '1.0.0', kind: 'video',
+    name: { ko: '색 보정', en: 'Color Grade', ja: 'カラー補正' },
+    parameters: { amount: { type: 'number', min: -1, max: 1, step: 0.01, default: 0.1, label: { ko: '밝기', en: 'Brightness', ja: '明るさ' } } },
+    operations: [{ op: 'color', params: { brightness: { param: 'amount' }, contrast: 0, saturation: 0, temperature: 0, tint: 0 } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.vignette', version: '1.0.0', kind: 'video',
+    name: { ko: '비네트', en: 'Vignette', ja: 'ビネット' },
+    parameters: { amount: { type: 'number', min: 0, max: 1.5, step: 0.01, default: 0.45, label: { ko: '강도', en: 'Amount', ja: '強度' } } },
+    operations: [{ op: 'vignette', params: { angle: { param: 'amount' } } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.blur', version: '1.0.0', kind: 'video',
+    name: { ko: '블러', en: 'Blur', ja: 'ぼかし' },
+    parameters: { radius: { type: 'number', min: 0, max: 100, step: 0.1, default: 5, label: { ko: '반경', en: 'Radius', ja: '半径' } } },
+    operations: [{ op: 'blur', params: { radius: { param: 'radius' } } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.sharpen', version: '1.0.0', kind: 'video',
+    name: { ko: '샤픈', en: 'Sharpen', ja: 'シャープ' },
+    parameters: { amount: { type: 'number', min: 0, max: 5, step: 0.01, default: 0.4, label: { ko: '강도', en: 'Amount', ja: '強度' } } },
+    operations: [{ op: 'sharpen', params: { amount: { param: 'amount' } } }],
+  },
+]);
+
+export async function createEffectRegistry(localDefinitions = []) {
+  const registry = new EffectRegistry();
+  for (const definition of BUILTIN_EFFECT_DEFINITIONS) await registry.register(definition, { source: 'builtin' });
+  for (const definition of localDefinitions) await registry.register(definition, { source: 'local' });
+  return registry;
+}

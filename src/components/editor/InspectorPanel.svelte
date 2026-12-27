@@ -52,6 +52,7 @@
     sourceRangeFrames?: { start: number; end: number } | null;
     preRenderGate: PreRenderStatusDto;
     gateOverride?: { ok: boolean; reasons?: string[] } | null;
+    registryEnabled?: boolean;
     onCommand: (cmd: unknown) => void;
     onOutcome?: (resp: EditOutcomeResp) => void;
     onOpenExport?: () => void;
@@ -87,6 +88,7 @@
     sourceRangeFrames = null,
     preRenderGate,
     gateOverride = null,
+    registryEnabled = true,
     onCommand,
     onOutcome,
     onOpenExport,
@@ -979,7 +981,7 @@
         aria-labelledby="inspector-tab-effects"
         data-testid="inspector-panel-effects"
       >
-        <EffectsPanel clip={primaryClip} {fps} {onCommand} {project} {selectedClipIds} />
+        <EffectsPanel clip={primaryClip} {fps} {onCommand} {project} {selectedClipIds} {registryEnabled} />
       </div>
     {:else if activeTab === 'subtitle'}
       <div

@@ -3750,6 +3750,7 @@
           {playheadFrame}
           preRenderGate={boot.pre_render_gate}
           gateOverride={weddingActive ? { ok: !weddingGate.blocked, reasons: weddingGate.reasons } : null}
+          registryEnabled={!weddingActive}
           onCommand={runCommand}
           onOutcome={applyEditOutcome}
           onOpenExport={() => openExportModal()}

@@ -16,8 +16,9 @@
     onCommand: (cmd: unknown) => void;
     project?: JsonProject | null;
     selectedClipIds?: string[];
+    registryEnabled?: boolean;
   }
-  let { clip, fps, onCommand, project = null, selectedClipIds = [] }: Props = $props();
+  let { clip, fps, onCommand, project = null, selectedClipIds = [], registryEnabled = true }: Props = $props();
   const KEY = 'montacut-effect-recipes';
   let recipe = $state<EffectRecipe>(defaultEffectRecipe(''));
   let transitionKind = $state<'dissolve' | 'wipe' | 'fade_in' | 'fade_out'>('dissolve');
@@ -88,6 +89,30 @@
   let stackNote = $state('');
   let effectClipboard = $state<EffectLayer[]>([]);
   let openParamId = $state<string | null>(null);
+  const localEffectDefinitionLoaders = Object.values(import.meta.glob('../../effects/local/*.effect.json', { import: 'default' }));
+  let effectRegistry = $state<any>(null);
+  let registeredEffects = $state<any[]>([]);
+  let registeredEffectId = $state('');
+  $effect(() => {
+    let cancelled = false;
+    if (!registryEnabled) {
+      effectRegistry = null;
+      registeredEffects = [];
+      registeredEffectId = '';
+      return;
+    }
+    void (async () => {
+      const localEffectDefinitions = await Promise.all(localEffectDefinitionLoaders.map((load) => load()));
+      const { createEffectRegistry } = await import('../../modules/effect-registry.mjs');
+      return createEffectRegistry(localEffectDefinitions);
+    })().then((registry) => {
+      if (cancelled) return;
+      effectRegistry = registry;
+      registeredEffects = registry.list({ locale: 'ko', kind: 'video' });
+      registeredEffectId = registeredEffects[0]?.id ?? '';
+    }).catch((error) => { if (!cancelled) stackNote = `효과 레지스트리 오류: ${error.message}`; });
+    return () => { cancelled = true; };
+  });
 
   const effectStack = $derived(normalizeEffectStack(clip?.effects ?? []));
   const effectSummary = $derived(stackSummary(effectStack));
@@ -106,12 +131,45 @@
     onCommand({ AddClipEffect: { clip_id: clip.clip_id, effect } });
     stackNote = `효과 추가: ${newKind}/${newType}`;
   }
+  function addRegisteredEffect() {
+    if (!clip || !effectRegistry || !registeredEffectId) return;
+    const registered = registeredEffects.find((item) => item.id === registeredEffectId);
+    const operationCount = effectRegistry.describe(registeredEffectId).operations.length;
+    let suffix = effectStack.length + 1;
+    let instanceId = `fx-${registeredEffectId.replace(/[^a-zA-Z0-9_-]/g, '-')}-${suffix}`;
+    const used = new Set(effectStack.map((layer) => layer.id));
+    while (Array.from({ length: operationCount }, (_, index) => used.has(`${instanceId}-${index + 1}`)).some(Boolean)) {
+      suffix += 1;
+      instanceId = `fx-${registeredEffectId.replace(/[^a-zA-Z0-9_-]/g, '-')}-${suffix}`;
+    }
+    const applied = effectRegistry.command({ type: 'effects.apply', clipId: clip.clip_id, effectId: registeredEffectId, seed: 0, instanceId, currentStack: effectStack });
+    onCommand(applied.command);
+    stackNote = `JSON 효과 추가: ${registered?.name ?? registeredEffectId} (${registered?.version ?? ''})`;
+  }
   function removeStackEffect(effectId: string) {
     if (!clip) return;
+    const layer = effectStack.find((item) => item.id === effectId);
+    const meta = layer?.params?.__fx01;
+    if (meta && effectRegistry) {
+      const result = effectRegistry.command({ type: 'effects.remove', clipId: clip.clip_id, effectId: meta.effectId, instanceId: meta.instanceId, currentStack: effectStack });
+      onCommand(result.command);
+      return;
+    }
     onCommand({ RemoveClipEffect: { clip_id: clip.clip_id, effect_id: effectId } });
   }
   function moveStackEffect(effectId: string, toIndex: number) {
     if (!clip) return;
+    const layer = effectStack.find((item) => item.id === effectId);
+    const instanceId = layer?.params?.__fx01?.instanceId;
+    if (instanceId) {
+      const group = effectStack.filter((item) => item.params?.__fx01?.instanceId === instanceId);
+      const rest = effectStack.filter((item) => item.params?.__fx01?.instanceId !== instanceId);
+      const start = effectStack.findIndex((item) => item.params?.__fx01?.instanceId === instanceId);
+      const target = Math.max(0, Math.min(rest.length, toIndex > start ? toIndex - group.length + 1 : toIndex));
+      rest.splice(target, 0, ...group);
+      onCommand({ SetClipEffects: { clip_id: clip.clip_id, effects: rest } });
+      return;
+    }
     onCommand({ MoveClipEffect: { clip_id: clip.clip_id, effect_id: effectId, to_index: toIndex } });
   }
   function toggleStackEffect(layer: EffectLayer) {
@@ -122,6 +180,29 @@
     if (!clip) return;
     const params = { ...(layer.params ?? {}), [key]: raw };
     onCommand({ SetClipEffectParams: { clip_id: clip.clip_id, effect_id: layer.id, params } });
+  }
+  function registeredParameterRows(layer: EffectLayer) {
+    const meta: any = layer.params?.__fx01;
+    if (!meta || !effectRegistry) return [];
+    try {
+      const parameters = effectRegistry.describe(meta.effectId).parameters;
+      return Object.entries(parameters).map(([id, schema]: [string, any]) => ({ id, schema, value: meta.parameters?.[id] ?? schema.default }));
+    } catch { return []; }
+  }
+  function updateRegisteredParam(layer: EffectLayer, key: string, value: string | number | boolean) {
+    if (!clip || !effectRegistry) return;
+    const meta: any = layer.params?.__fx01;
+    if (!meta) return;
+    const currentInstance = effectRegistry.apply(meta.effectId, meta.parameters, { instanceId: meta.instanceId, seed: meta.seed });
+    const result = effectRegistry.command({
+      type: 'effects.update', clipId: clip.clip_id, effectId: meta.effectId,
+      parameters: { [key]: value }, currentStack: effectStack,
+    }, currentInstance);
+    onCommand(result.command);
+  }
+  function isFirstRegisteredLayer(layer: EffectLayer, index: number) {
+    const instanceId = (layer.params?.__fx01 as any)?.instanceId;
+    return Boolean(instanceId) && effectStack.findIndex((item) => (item.params?.__fx01 as any)?.instanceId === instanceId) === index;
   }
   function copyStack() {
     if (!clip) return;
@@ -182,6 +263,14 @@
         </select>
         <button type="button" class="btn primary" data-testid="effect-stack-add" onclick={addStackEffect}>+ 효과 추가</button>
       </div>
+      {#if registryEnabled}
+        <div class="row" data-testid="effect-registry-add">
+          <select bind:value={registeredEffectId} aria-label="등록된 JSON 효과" disabled={registeredEffects.length === 0}>
+            {#each registeredEffects as item (item.id)}<option value={item.id}>{item.name} · {item.version}</option>{/each}
+          </select>
+          <button type="button" class="btn primary" data-testid="effect-registry-apply" disabled={!effectRegistry || !registeredEffectId} onclick={addRegisteredEffect}>JSON 효과 적용</button>
+        </div>
+      {/if}
       {#if effectStack.length === 0}
         <div class="empty" data-testid="effect-stack-empty">효과 레이어 없음 (원본 그대로)</div>
       {:else}
@@ -197,27 +286,46 @@
                 <button type="button" class="btn" disabled={index === 0} onclick={() => moveStackEffect(layer.id, index - 1)} aria-label="위로">↑</button>
                 <button type="button" class="btn" disabled={index === effectStack.length - 1} onclick={() => moveStackEffect(layer.id, index + 1)} aria-label="아래로">↓</button>
                 <label class="fx-toggle"><input type="checkbox" checked={layer.enabled !== false && layer.bypass !== true} onchange={() => toggleStackEffect(layer)} /> 켜기</label>
-                <button type="button" class="btn" onclick={() => (openParamId = openParamId === layer.id ? null : layer.id)}>파라미터</button>
+                {#if !layer.params?.__fx01 || isFirstRegisteredLayer(layer, index)}
+                  <button type="button" class="btn" onclick={() => (openParamId = openParamId === layer.id ? null : layer.id)}>{layer.params?.__fx01 ? '설정' : '파라미터'}</button>
+                {:else}<span class="hint">정의 작업 {index + 1}</span>{/if}
                 <button type="button" class="btn danger" onclick={() => removeStackEffect(layer.id)}>삭제</button>
                 <button type="button" class="btn" onclick={() => removeTypeFromAll(layer)}>전체에서 제거</button>
               </div>
               {#if openParamId === layer.id}
                 <div class="fx-params" data-testid={`effect-params-${layer.id}`}>
-                  {#each Object.entries(layer.params ?? {}) as [key, value] (key)}
-                    <label class="fx-param">
-                      <span>{key}</span>
-                      {#if typeof value === 'boolean'}
-                        <select value={String(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))}>
-                          <option value="true">켜짐</option>
-                          <option value="false">꺼짐</option>
-                        </select>
-                      {:else if typeof value === 'number'}
-                        <input type="number" step="0.01" value={value} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
-                      {:else}
-                        <input type="text" value={paramValueText(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
-                      {/if}
-                    </label>
-                  {/each}
+                  {#if layer.params?.__fx01 && isFirstRegisteredLayer(layer, index)}
+                    {#each registeredParameterRows(layer) as row (row.id)}
+                      <label class="fx-param">
+                        <span>{row.schema.label}</span>
+                        {#if row.schema.type === 'boolean'}
+                          <input type="checkbox" checked={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.checked)} />
+                        {:else if row.schema.type === 'enum'}
+                          <select value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.value)}>
+                            {#each row.schema.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
+                          </select>
+                        {:else}
+                          <input type="number" min={row.schema.min} max={row.schema.max} step={row.schema.step ?? 1} value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.valueAsNumber)} />
+                        {/if}
+                      </label>
+                    {/each}
+                  {:else}
+                    {#each Object.entries(layer.params ?? {}) as [key, value] (key)}
+                      <label class="fx-param">
+                        <span>{key}</span>
+                        {#if typeof value === 'boolean'}
+                          <select value={String(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))}>
+                            <option value="true">켜짐</option>
+                            <option value="false">꺼짐</option>
+                          </select>
+                        {:else if typeof value === 'number'}
+                          <input type="number" step="0.01" value={value} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
+                        {:else}
+                          <input type="text" value={paramValueText(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
+                        {/if}
+                      </label>
+                    {/each}
+                  {/if}
                 </div>
               {/if}
             </li>

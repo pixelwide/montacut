@@ -105,6 +105,11 @@ export function normalizeEffectLayer(layer) {
     enabled: layer.enabled !== false,
     bypass: layer.bypass === true,
     params: isPlainObject(layer.params) ? clone(layer.params) : {},
+    ...(typeof layer.effectId === 'string' ? { effectId: layer.effectId } : {}),
+    ...(typeof layer.effectVersion === 'string' ? { effectVersion: layer.effectVersion } : {}),
+    ...(typeof layer.definitionHash === 'string' ? { definitionHash: layer.definitionHash } : {}),
+    ...(Number.isSafeInteger(layer.seed) ? { seed: layer.seed } : {}),
+    ...(typeof layer.instanceId === 'string' ? { instanceId: layer.instanceId } : {}),
   };
 }
 
@@ -229,18 +234,62 @@ function cloneLayerForTarget(layer, usedIds) {
   return { ...clone(layer), id };
 }
 
+function cloneStackForTarget(source, existing) {
+  const usedIds = new Set(existing.map((layer) => layer.id));
+  const usedInstances = new Set(existing.map((layer) => layer.params?.__fx01?.instanceId).filter(Boolean));
+  const instanceMap = new Map();
+  const operationCounts = new Map();
+  const instanceSizes = new Map();
+  for (const layer of source) {
+    const sourceInstanceId = layer.params?.__fx01?.instanceId;
+    if (sourceInstanceId) instanceSizes.set(sourceInstanceId, (instanceSizes.get(sourceInstanceId) ?? 0) + 1);
+  }
+  return source.map((layer) => {
+    const meta = layer.params?.__fx01;
+    if (!meta?.instanceId) return cloneLayerForTarget(layer, usedIds);
+    if (!instanceMap.has(meta.instanceId)) {
+      const base = `${meta.instanceId}-copy`;
+      const size = instanceSizes.get(meta.instanceId) ?? 1;
+      let id = base;
+      let n = 2;
+      const collides = (candidate) => usedInstances.has(candidate)
+        || Array.from({ length: size }, (_, index) => usedIds.has(`${candidate}-${index + 1}`)).some(Boolean);
+      while (collides(id)) {
+        id = `${base}-${n}`;
+        n += 1;
+      }
+      usedInstances.add(id);
+      instanceMap.set(meta.instanceId, id);
+      operationCounts.set(meta.instanceId, 0);
+    }
+    const instanceId = instanceMap.get(meta.instanceId);
+    const index = operationCounts.get(meta.instanceId) + 1;
+    operationCounts.set(meta.instanceId, index);
+    let id = `${instanceId}-${index}`;
+    if (usedIds.has(id)) {
+      let suffix = 2;
+      while (usedIds.has(`${id}-${suffix}`)) suffix += 1;
+      id = `${id}-${suffix}`;
+    }
+    usedIds.add(id);
+    return {
+      ...clone(layer),
+      id,
+      params: { ...clone(layer.params), __fx01: { ...clone(meta), instanceId } },
+    };
+  });
+}
+
 export function mergeStacks(targetStack, sourceStack, mode = 'append') {
   const target = normalizeEffectStack(targetStack);
   const source = normalizeEffectStack(sourceStack);
   if (mode === 'replace') {
-    const used = new Set();
-    return source.map((l) => cloneLayerForTarget(l, used));
+    return cloneStackForTarget(source, []);
   }
   if (mode !== 'append') {
     throw new EffectStackError('INVALID_MODE', `Unknown apply mode "${mode}"`, { mode });
   }
-  const used = new Set(target.map((l) => l.id));
-  const appended = source.map((l) => cloneLayerForTarget(l, used));
+  const appended = cloneStackForTarget(source, target);
   return [...target, ...appended];
 }
 

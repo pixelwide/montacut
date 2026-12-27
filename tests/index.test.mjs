@@ -80,6 +80,7 @@ const namespaces = [
   'detachAudio',
   'dragSelectEdit',
   'effectFavoritesRecent',
+  'effectRegistry',
   'effectStack',
   'effectStackPanel',
   'emptyProjectImportCta',
