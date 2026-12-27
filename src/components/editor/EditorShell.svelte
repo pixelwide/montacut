@@ -86,7 +86,18 @@
     makeRationalTime,
     resolveSplitClipIdAtPlayhead,
   } from '../../lib/editor/timelineMath';
-  import { friendlyConflictMessage, type AlignPlan } from '../../lib/editor/audioAlign';
+  import {
+    appliedAlignClipIds,
+    buildAppliedAlignUndo,
+    classifyAlignMoveException,
+    classifyAlignMoveOutcome,
+    formatAlignApplySummary,
+    formatAlignUndoSummary,
+    friendlyConflictMessage,
+    type AlignMoveOutcome,
+    type AlignPlan,
+    type AlignUndoRecord,
+  } from '../../lib/editor/audioAlign';
   import { buildSourceEditIntent } from '../../lib/editor/sourceEditIntents';
   import {
     PREVIEW_SPLIT_DEFAULTS,
@@ -613,7 +624,7 @@
   let alignError = $state<string | null>(null);
   let alignPlan = $state<AlignPlan | null>(null);
   let alignUndoPlan = $state<AlignPlan | null>(null);
-  let alignUndoState: Array<{ clipId: string; fromFrame: number | null; fromTrackId: string | null }> = [];
+  let alignUndoState: AlignUndoRecord[] = [];
   let alignClipIds: string[] = [];
   async function openSoundAlign(clipIds: string[], mainTrackIndex = 0) {
     if (!boot || clipIds.length === 0) return;
@@ -666,18 +677,26 @@
     for (let i = 0; i < alignPlan.trackCount; i++) {
       if (trackForIndex.has(i)) continue;
       const trackId = `trk_align_${i + 1}_${suffix}`;
-      const resp = await commitManualCommand({
-        AddTrack: {
-          track: {
-            track_id: trackId,
-            kind: 'audio_master',
-            order: nextOrder++,
-            magnetic_mode: false,
-            muted: false,
-            export_enabled: true,
+      let resp;
+      try {
+        resp = await commitManualCommand({
+          AddTrack: {
+            track: {
+              track_id: trackId,
+              kind: 'audio_master',
+              order: nextOrder++,
+              magnetic_mode: false,
+              muted: false,
+              export_enabled: true,
+            },
           },
-        },
-      });
+        });
+      } catch (e) {
+        completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
+        statusBanner = `사운드 위치 정렬 트랙 추가 실패: ${e instanceof Error ? e.message : '알 수 없는 오류'}`;
+        alignOpen = false;
+        return;
+      }
       applyEditOutcome(resp);
       if (resp.outcome.Rejected) {
         completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
@@ -686,52 +705,88 @@
       }
       trackForIndex.set(i, trackId);
     }
-    const nextUndoState: Array<{ clipId: string; fromFrame: number | null; fromTrackId: string | null }> = [];
+    const nextUndoState: AlignUndoRecord[] = [];
+    const moveOutcomes: AlignMoveOutcome[] = [];
     for (const a of alignPlan.assignments) {
       const clip = boot.project.timeline.clips.find((c) => c.clip_id === a.clipId);
-      nextUndoState.push({
+      const fromState = {
         clipId: a.clipId,
         fromFrame: clip ? clip.tl_range.start.num : null,
         fromTrackId: clip ? clip.track_id : null,
-      });
+      };
       const targetTrackId = trackForIndex.get(a.trackIndex) ?? mainTrackId;
-      const resp = await commitPointerIntent({
-        DragMoveClip: {
-          clip_id: a.clipId,
-          target_time: makeRationalTime(a.startFrame, fps),
-          target_track_id: targetTrackId,
-          snap_targets: [],
-        },
-      });
-      applyEditOutcome(resp);
+      try {
+        const resp = await commitPointerIntent({
+          DragMoveClip: {
+            clip_id: a.clipId,
+            target_time: makeRationalTime(a.startFrame, fps),
+            target_track_id: targetTrackId,
+            snap_targets: [],
+          },
+        });
+        applyEditOutcome(resp);
+        const result = classifyAlignMoveOutcome(a.clipId, resp.outcome);
+        moveOutcomes.push(result);
+        if (result.status === 'applied') nextUndoState.push(fromState);
+      } catch (e) {
+        moveOutcomes.push(classifyAlignMoveException(a.clipId, e));
+      }
     }
+    const appliedIds = new Set(appliedAlignClipIds(moveOutcomes));
+    const appliedTrackCount = new Set(
+      alignPlan.assignments.filter((a) => appliedIds.has(a.clipId)).map((a) => a.trackIndex),
+    ).size;
     alignUndoState = nextUndoState;
-    alignUndoPlan = alignPlan;
+    alignUndoPlan = appliedIds.size > 0
+      ? { ...alignPlan, undo: buildAppliedAlignUndo(alignPlan, moveOutcomes, nextUndoState) }
+      : null;
     completeMultiMouseEffect(mmHandle, performance.now() - mmT0);
-    statusBanner = `사운드 위치 정렬 적용: ${alignPlan.assignments.length}개 배치, 트랙 ${alignPlan.trackCount}개, 미배치 ${alignPlan.unplaced.length}개`;
+    statusBanner = formatAlignApplySummary({
+      appliedCount: appliedIds.size,
+      trackCount: alignPlan.trackCount,
+      appliedTrackCount,
+      unplacedCount: alignPlan.unplaced.length,
+      outcomes: moveOutcomes,
+    });
     alignOpen = false;
   }
   async function undoSoundAlign() {
     if (!boot || !alignUndoPlan) return;
     const fps = boot.project.timeline.sequence.fps;
-    const trackById = new Map(alignUndoState.map((u) => [u.clipId, u.fromTrackId]));
-    for (const u of alignUndoPlan.undo) {
-      if (u.fromFrame !== null) {
+    const undoOutcomes: AlignMoveOutcome[] = [];
+    for (const u of alignUndoState) {
+      if (u.fromFrame === null) continue;
+      try {
         const resp = await commitPointerIntent({
           DragMoveClip: {
             clip_id: u.clipId,
             target_time: makeRationalTime(u.fromFrame, fps),
-            target_track_id: trackById.get(u.clipId) ?? null,
+            target_track_id: u.fromTrackId ?? null,
             snap_targets: [],
           },
         });
         applyEditOutcome(resp);
+        undoOutcomes.push(classifyAlignMoveOutcome(u.clipId, resp.outcome));
+      } catch (e) {
+        undoOutcomes.push(classifyAlignMoveException(u.clipId, e));
       }
     }
-    alignUndoPlan = null;
-    alignUndoState = [];
+    const undoneIds = new Set(appliedAlignClipIds(undoOutcomes));
+    const remainingRecords = alignUndoState.filter((u) => u.fromFrame !== null && !undoneIds.has(u.clipId));
+    alignUndoState = remainingRecords;
+    if (remainingRecords.length === 0) {
+      alignUndoPlan = null;
+      statusBanner = '사운드 위치 정렬을 되돌렸습니다.';
+    } else {
+      const remainingIds = new Set(remainingRecords.map((u) => u.clipId));
+      alignUndoPlan = { ...alignUndoPlan, undo: alignUndoPlan.undo.filter((u) => remainingIds.has(u.clipId)) };
+      statusBanner = formatAlignUndoSummary({
+        undoneCount: undoneIds.size,
+        remainingCount: remainingRecords.length,
+        outcomes: undoOutcomes,
+      });
+    }
     alignOpen = false;
-    statusBanner = '사운드 위치 정렬을 되돌렸습니다.';
   }
   function recordAiEvent(payload: unknown) {
     aiEventSeq += 1;
