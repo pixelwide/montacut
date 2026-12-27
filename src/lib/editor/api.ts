@@ -833,7 +833,7 @@ export async function fetchRenderStatus(): Promise<import('./types').RenderJobSt
   return res.json();
 }
 
-export async function cancelLocalRender(): Promise<{ ok: boolean }> {
+export async function cancelLocalRender(): Promise<{ ok: boolean; path?: string; message?: string | null }> {
   return postJson('/api/render/cancel', {});
 }
 

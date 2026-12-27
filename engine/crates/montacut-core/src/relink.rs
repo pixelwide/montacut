@@ -187,6 +187,9 @@ pub struct MediaScanEntry {
     pub previous_status: AssetStatus,
     pub new_status: AssetStatus,
     pub referenced_ranges: Vec<TimeRange>,
+    /// Root-level or per-file scan warning/error for this asset, when any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
 }
 
 /// Scans `ActiveValid` assets against `catalog`, updating `AssetStatus`
@@ -229,6 +232,7 @@ pub fn scan_virtual_media_status(
                 .get(asset.asset_id.as_str())
                 .cloned()
                 .unwrap_or_default(),
+            warning: None,
         });
     }
     Ok(report)

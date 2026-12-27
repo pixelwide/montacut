@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   canTriggerLocalExport,
+  classifyLocalRenderOutcome,
   formatLocalRenderSummary,
+  isServerConfirmedCancel,
   isSafeOutDirInput,
   resolveDiagnosticTarget,
   resolveRenderDiagnosticTarget,
@@ -226,5 +228,20 @@ describe('Astra 04 diagnostic jump target + export check summary', () => {
     expect(byKey.cut_boundary.status).toBe('fail');
     expect(byKey.guide_leak.status).toBe('fail');
     expect(byKey.subtitle.status).toBe('pass');
+  });
+});
+
+
+describe('G87 render cancel classification', () => {
+  it('only classifies server-confirmed cancellation as cancelled', () => {
+    expect(isServerConfirmedCancel({ error: 'render cancelled' })).toBe(true);
+    expect(isServerConfirmedCancel({ error: 'render canceled' })).toBe(true);
+    expect(isServerConfirmedCancel({ error: 'render run A: media I/O error: render cancelled' })).toBe(true);
+    expect(isServerConfirmedCancel({ error: 'disk full: no space left on device' })).toBe(false);
+    expect(isServerConfirmedCancel({ error: 'disk full writing /out/cancelled.mov' })).toBe(false);
+    expect(isServerConfirmedCancel({ error: 'render cancelled.mov not found' })).toBe(false);
+    expect(classifyLocalRenderOutcome({ ok: false, error: 'render cancelled' })).toBe('cancelled');
+    expect(classifyLocalRenderOutcome({ ok: false, error: 'disk full writing /out/cancelled.mov' })).toBe('failure');
+    expect(classifyLocalRenderOutcome({ ok: true, error: null })).toBe('success');
   });
 });

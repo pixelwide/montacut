@@ -2112,13 +2112,13 @@ fn media_scan_fingerprint(project: &Project, media_root: Option<&Path>) -> Strin
     key
 }
 
-fn cached_media_scan(
-    state: &ServerState,
+fn cached_media_scan_with_cache(
+    cache_slot: &Mutex<Option<(String, Vec<MediaScanEntry>)>>,
     project: &Project,
     media_root: Option<&Path>,
 ) -> Vec<MediaScanEntry> {
     let key = media_scan_fingerprint(project, media_root);
-    let Ok(mut cache) = state.media_scan_cache.lock() else {
+    let Ok(mut cache) = cache_slot.lock() else {
         return Vec::new();
     };
     if let Some((cached_key, entries)) = cache.as_ref()
@@ -2127,14 +2127,28 @@ fn cached_media_scan(
         return entries.clone();
     }
     let entries = match media_root {
-        Some(root) if root.exists() => {
+        Some(root) => {
             let mut scanned = project.clone();
-            scan_project_media_on_disk(&mut scanned, root).unwrap_or_default()
+            match scan_project_media_on_disk(&mut scanned, root) {
+                Ok(entries) => entries,
+                Err(_) => return Vec::new(),
+            }
         }
-        _ => Vec::new(),
+        None => Vec::new(),
     };
+    if entries.iter().any(|entry| entry.warning.is_some()) {
+        return entries;
+    }
     *cache = Some((key, entries.clone()));
     entries
+}
+
+fn cached_media_scan(
+    state: &ServerState,
+    project: &Project,
+    media_root: Option<&Path>,
+) -> Vec<MediaScanEntry> {
+    cached_media_scan_with_cache(&state.media_scan_cache, project, media_root)
 }
 
 fn build_bootstrap_payload(state: &ServerState) -> Result<BootstrapResp, String> {
@@ -9284,6 +9298,13 @@ async fn api_u07_export_human_check(
     }))
 }
 
+fn is_render_cancel_error(error: &str) -> bool {
+    let text = error.trim().to_ascii_lowercase();
+    ["render cancelled", "render canceled"].iter().any(|needle| {
+        text == *needle || text.ends_with(&format!(": {needle}"))
+    })
+}
+
 async fn api_render_status(
     State(state): State<Arc<ServerState>>,
 ) -> Result<Json<RenderJobStatusDto>, (StatusCode, String)> {
@@ -9304,6 +9325,20 @@ struct RenderActionResp {
 
 async fn api_render_cancel(State(state): State<Arc<ServerState>>) -> Json<RenderActionResp> {
     state.touch_activity();
+    let Ok(job) = state.render_job.lock() else {
+        return Json(RenderActionResp {
+            ok: false,
+            path: String::new(),
+            message: Some("render_job lock failed".into()),
+        });
+    };
+    if job.status.phase != RenderJobPhase::Running {
+        return Json(RenderActionResp {
+            ok: false,
+            path: String::new(),
+            message: Some("no active render job".into()),
+        });
+    }
     montacut_media::request_render_cancel();
     Json(RenderActionResp {
         ok: true,
@@ -9519,9 +9554,9 @@ async fn api_render_local(
     let default_out_dir = server_out_dir(&state).join("renders");
     let allowed_roots = vec![state.config.cache_dir.clone(), server_out_dir(&state)];
 
-    montacut_media::clear_render_cancel();
     {
         if let Ok(mut job) = state.render_job.lock() {
+            montacut_media::clear_render_cancel();
             job.status.phase = RenderJobPhase::Running;
             job.status.last_error = None;
             job.status.elapsed_ms = 0;
@@ -9593,7 +9628,7 @@ async fn api_render_local(
         } else if resp
             .error
             .as_deref()
-            .is_some_and(|e| e.contains("cancelled") || e.contains("canceled"))
+            .is_some_and(is_render_cancel_error)
         {
             RenderJobPhase::Cancelled
         } else {
@@ -11643,5 +11678,82 @@ mod workflow_cut_sync_tests {
         assert_eq!(host.session.state_hash().unwrap(), after_first_hash);
         assert_eq!(host.session.project().assets.len(), assets_after_first);
         let _ = fs::remove_dir_all(root);
+    }
+}
+
+#[cfg(test)]
+mod g87_media_scan_server_tests {
+    use super::*;
+    use montacut_ir::model::{AssetStatus, PoolStatus};
+
+    fn fixture_project() -> Project {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+        let raw = fs::read(fixture).expect("fixture");
+        let mut project: Project = serde_json::from_slice(&raw).expect("parse fixture");
+        project.assets.truncate(1);
+        project.assets[0].rel_path = "missing.wav".into();
+        project.assets[0].pool_status = PoolStatus::ActiveValid;
+        project.assets[0].status = AssetStatus::Online;
+        project
+    }
+
+    #[test]
+    fn cached_media_scan_returns_offline_warning_when_root_missing() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut-g87-server-root-missing-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&base).unwrap();
+        let missing_root = base.join("detached-media");
+        let project = fixture_project();
+        let cache = Mutex::new(None);
+        let entries = cached_media_scan_with_cache(&cache, &project, Some(&missing_root));
+        assert_eq!(entries.len(), 1, "entries={entries:?}");
+        assert_eq!(entries[0].new_status, AssetStatus::Offline);
+        let json = serde_json::to_value(&entries[0]).unwrap();
+        assert!(
+            json.get("warning")
+                .and_then(|w| w.as_str())
+                .is_some_and(|w| w.contains("media_root")),
+            "root warning missing: {json}"
+        );
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn render_cancel_error_classifier_ignores_filenames() {
+        assert!(is_render_cancel_error("render cancelled"));
+        assert!(is_render_cancel_error("render canceled"));
+        assert!(is_render_cancel_error("render run A: media I/O error: render cancelled"));
+        assert!(!is_render_cancel_error("disk full writing /out/cancelled.mov"));
+        assert!(!is_render_cancel_error("render cancelled.mov not found"));
+    }
+
+    #[test]
+    fn cached_media_scan_does_not_cache_scan_failure_as_empty() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut-g87-server-cache-failure-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&base).unwrap();
+        let mut project = fixture_project();
+        project.assets[0].rel_path = "../escape.wav".into();
+        let cache = Mutex::new(None);
+        let entries = cached_media_scan_with_cache(&cache, &project, Some(&base));
+        assert!(entries.is_empty(), "entries={entries:?}");
+        assert!(
+            cache.lock().unwrap().is_none(),
+            "failed scan must not be cached as a normal empty result"
+        );
+        let _ = fs::remove_dir_all(&base);
     }
 }

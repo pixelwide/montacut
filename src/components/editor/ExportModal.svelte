@@ -16,6 +16,7 @@
     resolveAspectPreset,
   } from '../../modules/monta-aspect-ratio-icon-popup-ui-prep.mjs';
   import {
+    classifyLocalRenderOutcome,
     resolveDiagnosticTarget,
     resolveRenderDiagnosticTarget,
     summarizeExportChecks,
@@ -376,8 +377,9 @@
   const gateState = $derived(hasClips ? gateStateLabel : 'EMPTY');
 
   let running = $state(false);
-  let cancelRequested = $state(false);
+  let renderRunId = 0;
   let cancelBusy = $state(false);
+  let cancelError = $state<string | null>(null);
   let jobStatus = $state<RenderJobStatusDto | null>(null);
   let result = $state<LocalRenderResponse | null>(null);
   let httpStatus = $state<number | null>(null);
@@ -458,9 +460,10 @@
   async function runLocalRender() {
     if (weddingMode) return;
     if (running || !exportReady) return;
+    const runId = ++renderRunId;
     running = true;
-    cancelRequested = false;
     cancelBusy = false;
+    cancelError = null;
     actionFeedback = null;
     errText = null;
     result = null;
@@ -505,11 +508,11 @@
       });
       httpStatus = status;
       result = data;
-      const cancelled = /cancelled|canceled/i.test(data.error ?? '') || (cancelRequested && !data.ok);
-      if (cancelled) {
+      const outcome = classifyLocalRenderOutcome(data);
+      if (outcome === 'cancelled') {
         renderState = 'cancelled';
         errText = tr('출력이 취소되었습니다.', 'Export cancelled.', '書き出しをキャンセルしました。');
-      } else if (!data.ok) {
+      } else if (outcome === 'failure') {
         renderState = 'failure';
         errText = data.error ?? (data.blocked ? tr('Pre-Render Gate 차단됨 (0 bytes)', 'Blocked by Pre-Render Gate (0 bytes)', 'Pre-Render Gate によりブロック (0 bytes)') : tr('출력 실패', 'Export failed', '書き出し失敗'));
       } else {
@@ -517,13 +520,8 @@
         onRendered?.(data);
       }
     } catch (err) {
-      if (cancelRequested) {
-        renderState = 'cancelled';
-        errText = tr('출력이 취소되었습니다.', 'Export cancelled.', '書き出しをキャンセルしました。');
-      } else {
-        renderState = 'failure';
-        errText = err instanceof Error ? err.message : tr('로컬 출력 요청 실패', 'Local export request failed', 'ローカル書き出し要求に失敗');
-      }
+      renderState = 'failure';
+      errText = err instanceof Error ? err.message : tr('로컬 출력 요청 실패', 'Local export request failed', 'ローカル書き出し要求に失敗');
     } finally {
       clearInterval(timer);
       try {
@@ -556,12 +554,45 @@
 
   async function cancelRender() {
     if (!running || cancelBusy) return;
-    cancelRequested = true;
+    const cancelRunId = renderRunId;
     cancelBusy = true;
+    cancelError = null;
     try {
-      await cancelLocalRender();
-    } catch {
-      // The render request will still resolve; UI treats cancelRequested as cancelled.
+      let resp = await cancelLocalRender();
+      // The render POST may not have registered on the server yet; wait for Running
+      // and retry the cancel so an early accepted request is never dropped.
+      for (let attempt = 0; !resp.ok && running && renderRunId === cancelRunId && attempt < 100; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (!running || renderRunId !== cancelRunId) return;
+        let status: RenderJobStatusDto | null = null;
+        try {
+          status = await fetchRenderStatus();
+        } catch {
+          continue;
+        }
+        if (!running || renderRunId !== cancelRunId) return;
+        if (status.phase === 'running') {
+          if (renderRunId !== cancelRunId) return;
+          resp = await cancelLocalRender();
+          break;
+        }
+        // A previous render can leave a terminal phase (done/failed/cancelled)
+        // until the new render POST registers; keep waiting while this run is active.
+      }
+      if (renderRunId !== cancelRunId) return;
+      if (!resp.ok) {
+        if (!running) {
+          cancelBusy = false;
+          return;
+        }
+        throw new Error(resp.message || tr('활성 렌더 작업이 없습니다.', 'No active render job.', '実行中の書き出しがありません。'));
+      }
+    } catch (err) {
+      if (renderRunId !== cancelRunId) return;
+      cancelBusy = false;
+      cancelError = err instanceof Error
+        ? err.message
+        : tr('취소 요청 실패', 'Cancel request failed', 'キャンセル要求に失敗');
     }
   }
 
@@ -759,6 +790,9 @@
               {#if range} · {TX.rangeShort} F:{range.startFrame}–F:{range.endFrame}{/if}
               · {cancelBusy ? TX.cancelRequesting : TX.cancelHint}
             </div>
+            {#if cancelError}
+              <div class="cancel-error" role="alert" data-testid="export-cancel-error">{cancelError}</div>
+            {/if}
           </section>
         {/if}
 
@@ -1031,7 +1065,7 @@
               onclick={cancelRender}
               disabled={weddingMode || cancelBusy}
               data-testid="export-cancel-btn"
-            >{cancelBusy ? TX.cancelBusy : TX.cancelRender}</button>
+            >{cancelBusy ? TX.cancelBusy : cancelError ? tr('취소 다시 시도', 'Retry cancel', 'キャンセル再試行') : TX.cancelRender}</button>
           {:else if renderState === 'failure' || renderState === 'cancelled'}
             <button
               type="button"
@@ -1244,6 +1278,12 @@
     0% { transform: translateX(-110%); }
     100% { transform: translateX(270%); }
   }
+  .cancel-error {
+    margin-top: 6px;
+    color: #ffb4a8;
+    font-size: 12px;
+  }
+
   .progress-meta { font-size: 11px; color: var(--mc-text-muted, #9aa5b1); }
   .state-card {
     border-radius: var(--mc-radius-md, 10px); padding: 12px 14px; font-size: 12px; display: grid; gap: 4px;

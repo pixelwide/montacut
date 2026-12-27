@@ -11,6 +11,7 @@ use montacut_core::session::Session;
 use montacut_core::store::{ProjectStore, StoreError};
 use montacut_ir::model::{MediaKind, Project};
 use montacut_ir::time::RationalTime;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 /// Scans `media_root` for every asset in `project`, updating `asset.status`
@@ -24,9 +25,16 @@ pub fn scan_project_media_on_disk(
     media_root: &Path,
 ) -> Result<Vec<MediaScanEntry>, MediaError> {
     if !media_root.exists() {
-        return Err(MediaError::FileNotFound(media_root.to_path_buf()));
+        let catalog = VirtualMediaCatalog::new();
+        let mut entries = scan_virtual_media_status(project, &catalog)?;
+        let warning = format!("media_root not found: {}", media_root.display());
+        for entry in &mut entries {
+            entry.warning = Some(warning.clone());
+        }
+        return Ok(entries);
     }
     let mut catalog = VirtualMediaCatalog::new();
+    let mut warnings: BTreeMap<String, String> = BTreeMap::new();
 
     for asset in &project.assets {
         let abs = match resolve_safe_media_path(media_root, &asset.rel_path) {
@@ -35,13 +43,38 @@ pub fn scan_project_media_on_disk(
                 // Absent file on disk -> omit from catalog so core classifies it `Offline`.
                 continue;
             }
-            Err(e) => return Err(e),
+            Err(MediaError::PathEscape(msg)) => return Err(MediaError::PathEscape(msg)),
+            Err(e) => {
+                warnings.insert(
+                    asset.asset_id.clone(),
+                    format!("path lookup failed for '{}': {e}", asset.rel_path),
+                );
+                continue;
+            }
         };
 
-        let meta = std::fs::metadata(&abs)?;
+        let meta = match std::fs::metadata(&abs) {
+            Ok(m) => m,
+            Err(e) => {
+                warnings.insert(
+                    asset.asset_id.clone(),
+                    format!("metadata failed for '{}': {e}", asset.rel_path),
+                );
+                continue;
+            }
+        };
         if meta.len() == 0 {
             // 0-byte replacement on disk differs from any valid asset SHA-256 -> HashMismatch.
-            let actual_sha256 = hash_file_streaming(&abs)?;
+            let actual_sha256 = match hash_file_streaming(&abs) {
+                Ok(hash) => hash,
+                Err(e) => {
+                    warnings.insert(
+                        asset.asset_id.clone(),
+                        format!("hash failed for '{}': {e}", asset.rel_path),
+                    );
+                    continue;
+                }
+            };
             catalog.insert(VirtualMediaFile {
                 rel_path: asset.rel_path.clone(),
                 actual_sha256,
@@ -117,7 +150,16 @@ pub fn scan_project_media_on_disk(
             }
             Err(MediaError::ProbeParse(_)) => {
                 // Header-corrupted file on disk: still report its actual SHA-256 as HashMismatch.
-                let actual_sha256 = hash_file_streaming(&abs)?;
+                let actual_sha256 = match hash_file_streaming(&abs) {
+                    Ok(hash) => hash,
+                    Err(e) => {
+                        warnings.insert(
+                            asset.asset_id.clone(),
+                            format!("hash failed for '{}': {e}", asset.rel_path),
+                        );
+                        continue;
+                    }
+                };
                 catalog.insert(VirtualMediaFile {
                     rel_path: asset.rel_path.clone(),
                     actual_sha256,
@@ -126,11 +168,22 @@ pub fn scan_project_media_on_disk(
                     duration: asset.duration,
                 });
             }
-            Err(e) => return Err(e),
+            Err(e) => {
+                warnings.insert(
+                    asset.asset_id.clone(),
+                    format!("probe failed for '{}': {e}", asset.rel_path),
+                );
+            }
         }
     }
 
-    Ok(scan_virtual_media_status(project, &catalog)?)
+    let mut entries = scan_virtual_media_status(project, &catalog)?;
+    for entry in &mut entries {
+        if let Some(warning) = warnings.get(&entry.asset_id) {
+            entry.warning = Some(warning.clone());
+        }
+    }
+    Ok(entries)
 }
 
 /// Probes a candidate file under `media_root` and builds a `RelinkCandidate`.

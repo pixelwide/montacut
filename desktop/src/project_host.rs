@@ -960,7 +960,11 @@ impl ProjectHost {
             .map(|a| a.asset_id.clone())
             .collect();
         let mut planned_ids = existing_ids.clone();
-        let mut reserved_targets: BTreeSet<PathBuf> = BTreeSet::new();
+        let mut reserved_targets: BTreeSet<PathBuf> = project_snapshot
+            .assets
+            .iter()
+            .map(|a| root.join(&a.rel_path))
+            .collect();
         let mut items: Vec<ImportItem> = Vec::with_capacity(paths.len());
         let mut pending: Vec<PendingImport> = Vec::new();
         let mut rejected: Vec<ImportedMediaReject> = Vec::new();
@@ -1352,6 +1356,102 @@ mod tests {
         assert!(report.fallback_used);
         assert!(!report.warnings.is_empty());
         assert!(!host.session.project().timeline.clips.is_empty());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    fn write_test_wav(path: &Path, freq: u32, ms: u32) {
+        let sample_rate = 8000u32;
+        let samples = sample_rate * ms / 1000;
+        let mut data = Vec::with_capacity(samples as usize * 2);
+        for i in 0..samples {
+            let t = i as f32 / sample_rate as f32;
+            let sample = ((t * freq as f32 * std::f32::consts::TAU).sin() * 12000.0) as i16;
+            data.extend_from_slice(&sample.to_le_bytes());
+        }
+        let data_len = data.len() as u32;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&sample_rate.to_le_bytes());
+        bytes.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&16u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&data_len.to_le_bytes());
+        bytes.extend_from_slice(&data);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn import_same_name_as_missing_registered_asset_copies_new_file() {
+        let base = std::env::temp_dir().join(format!(
+            "montacut-import-missing-name-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let media_root = base.join("media");
+        let cache = base.join("cache");
+        let first_src = base.join("in1/A.wav");
+        let second_src = base.join("in2/A.wav");
+        write_test_wav(&first_src, 440, 200);
+        write_test_wav(&second_src, 880, 300);
+        fs::create_dir_all(&media_root).unwrap();
+        fs::create_dir_all(&cache).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+        let mut host =
+            ProjectHost::open_initial(None, Some(&fixture), Some(&media_root), &cache).unwrap();
+
+        let first = host
+            .import_media_files(&[first_src.to_string_lossy().into_owned()], &cache)
+            .unwrap();
+        assert!(first.rejected.is_empty(), "first rejected={:?}", first.rejected);
+        assert_eq!(first.assets.len(), 1);
+        let old_asset = first.assets[0].clone();
+        assert_eq!(old_asset.rel_path, "imported/A.wav");
+        assert!(media_root.join("imported/A.wav").is_file());
+
+        // Simulate a detached/moved media file: registered path remains, file is absent.
+        fs::remove_file(media_root.join("imported/A.wav")).unwrap();
+
+        let second = host
+            .import_media_files(&[second_src.to_string_lossy().into_owned()], &cache)
+            .unwrap();
+        assert!(second.rejected.is_empty(), "second rejected={:?}", second.rejected);
+        assert_eq!(second.assets.len(), 1);
+        let new_asset = &second.assets[0];
+        assert_ne!(
+            new_asset.asset_id, old_asset.asset_id,
+            "same-name import must not return the existing asset when its registered path is missing"
+        );
+        assert_ne!(new_asset.rel_path, "imported/A.wav");
+        assert_eq!(new_asset.rel_path, "imported/A_2.wav");
+        assert_eq!(
+            fs::read(media_root.join("imported/A_2.wav")).unwrap(),
+            fs::read(&second_src).unwrap()
+        );
+        let project = host.session.project();
+        let old = project
+            .assets
+            .iter()
+            .find(|a| a.asset_id == old_asset.asset_id)
+            .expect("old asset retained");
+        assert_eq!(old.rel_path, "imported/A.wav");
+
+        // Existing asset recovery remains a hash-verified relink once the original returns.
+        fs::copy(&first_src, media_root.join("imported/A.wav")).unwrap();
+        let report = host
+            .relink_asset(&old_asset.asset_id, "imported/A.wav", false)
+            .expect("hash-verified relink of original asset");
+        assert_eq!(report.new_rel_path, "imported/A.wav");
         let _ = fs::remove_dir_all(&base);
     }
 }

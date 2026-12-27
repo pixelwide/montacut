@@ -32,6 +32,25 @@ export function validateU08HumanChecks(
   return { ok: hasAll && allPending, ids, allPending };
 }
 
+export function isServerConfirmedCancel(
+  resp: Pick<LocalRenderResponse, 'error'> | null | undefined,
+): boolean {
+  const text = (resp?.error ?? '').trim().toLowerCase();
+  return (
+    text === 'render cancelled' ||
+    text === 'render canceled' ||
+    text.endsWith(': render cancelled') ||
+    text.endsWith(': render canceled')
+  );
+}
+
+export function classifyLocalRenderOutcome(
+  resp: Pick<LocalRenderResponse, 'ok' | 'error'>,
+): 'success' | 'failure' | 'cancelled' {
+  if (isServerConfirmedCancel(resp)) return 'cancelled';
+  return resp.ok ? 'success' : 'failure';
+}
+
 export function formatLocalRenderSummary(resp: LocalRenderResponse): string {
   if (!resp.ok) {
     return resp.blocked

@@ -625,6 +625,7 @@ export interface BootstrapResp {
     rel_path: string;
     previous_status: string;
     new_status: string;
+    warning?: string | null;
   }>;
   surface_mode: string;
   detached_visible: boolean;
