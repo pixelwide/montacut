@@ -1,0 +1,5 @@
+scope: final FX02 integration diff (origin/main..HEAD)
+files_scanned: 32
+patterns: private-key headers, AWS keys, sk/pk live/test, GitHub tokens, Google API keys, generic api_key/secret/password assignments
+matches: 0
+note: values not printed

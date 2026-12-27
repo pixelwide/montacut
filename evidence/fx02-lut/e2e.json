@@ -1,0 +1,178 @@
+{
+  "schema": "montacut.fx02.lut-e2e.v1",
+  "generatedAt": "2026-12-27T08:44:54.563Z",
+  "binary": "/private/tmp/fx02-cargo-target/release/montacut_desktop",
+  "binarySha256": "18c19e784bd2d82d765dc4cc8a52624e51b2c5844e00d66edf3e776d73cd9d64",
+  "frame": {
+    "width": 320,
+    "height": 180,
+    "index": 15,
+    "fps": 30,
+    "frames": 60
+  },
+  "media": {
+    "rel": "src/lut_e2e.mp4",
+    "sha256Before": "511652bc54a0ce7e88ce5a9c79926f5b173c9c7d014e8e94258cd894cfbec6de",
+    "sha256After": "511652bc54a0ce7e88ce5a9c79926f5b173c9c7d014e8e94258cd894cfbec6de",
+    "unchanged": true
+  },
+  "lutSource": {
+    "file": "luts/fx02-warm-film-17.cube",
+    "sha256": "1aeca6372f821a8886a6303a9418c167b3ac6bc1a6b1824e1da9a237a59cf776",
+    "bytes": 132777
+  },
+  "baseline": {
+    "mp4Sha256": "5ecbbb449be95d71b2d75f3d8bd3400cd242aec9cb0e672e616df59cd15d7242",
+    "nbFrames": 60,
+    "frame15": {
+      "r": 126,
+      "g": 126,
+      "b": 126,
+      "rMinusB": 0
+    },
+    "previewFrame15": {
+      "r": 139,
+      "g": 139,
+      "b": 139,
+      "rMinusB": 0
+    },
+    "previewVsOutputFrame15": {
+      "meanAbsDiff": 13,
+      "maxAbsDiff": 13,
+      "differingChannels": 172800,
+      "totalChannels": 172800
+    }
+  },
+  "apply": {
+    "status": 200,
+    "effectId": "fx-lut-1",
+    "locked": true,
+    "hash": "1aeca6372f821a8886a6303a9418c167b3ac6bc1a6b1824e1da9a237a59cf776",
+    "strength": 0.75,
+    "dimension": 3,
+    "size": 17,
+    "sourceFileDeletedAfterLock": true,
+    "persistedCubeChars": 132777,
+    "persistedStrength": "0.75"
+  },
+  "lutRender": {
+    "status": 200,
+    "ok": true,
+    "mp4": "evidence/fx02-lut/actual-lut.mp4",
+    "mp4Sha256": "75a29009d35f75e13f90d7f7dc86b07e69cf08b1ade172611aeac09363d8547e",
+    "nbFrames": 60,
+    "replayMatchesRunA": true,
+    "previewVsOutputCuts": {
+      "checked_boundaries": 0,
+      "max_offset_frames": 0,
+      "all_zero_frame_aligned": true,
+      "boundaries": []
+    },
+    "fullDecodePlaybackOk": true,
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "index": 0,
+          "codec_name": "h264",
+          "codec_type": "video",
+          "width": 320,
+          "height": 180,
+          "r_frame_rate": "30/1",
+          "duration": "2.000000",
+          "nb_frames": "60",
+          "nb_read_frames": "60"
+        },
+        {
+          "index": 1,
+          "codec_name": "aac",
+          "codec_type": "audio",
+          "r_frame_rate": "0/0",
+          "duration": "2.000000",
+          "nb_frames": "95",
+          "nb_read_frames": "94"
+        }
+      ],
+      "format": {
+        "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+        "duration": "2.000000",
+        "size": "53807"
+      }
+    },
+    "previewFrame15": {
+      "r": 152,
+      "g": 144,
+      "b": 131,
+      "rMinusB": 21
+    },
+    "outputFrame15": {
+      "r": 134,
+      "g": 126,
+      "b": 115,
+      "rMinusB": 19
+    },
+    "previewVsOutputFrame15": {
+      "meanAbsDiff": 17.3333,
+      "maxAbsDiff": 18,
+      "differingChannels": 172800,
+      "totalChannels": 172800
+    }
+  },
+  "fx01Compatibility": {
+    "effectId": "fx-color-e2e-1",
+    "effectType": "color",
+    "instanceId": "fx-color-e2e",
+    "stackTypes": [
+      "lut",
+      "color"
+    ],
+    "lutLayerPreserved": true
+  },
+  "saveCloseReopen": {
+    "saveStatus": 200,
+    "generation": 2,
+    "dirtyAfterSave": false,
+    "snapshotExists": true,
+    "afterReopen": {
+      "lutLayerId": "fx-lut-1",
+      "hash": "1aeca6372f821a8886a6303a9418c167b3ac6bc1a6b1824e1da9a237a59cf776",
+      "strength": 0.75,
+      "locked": true,
+      "cubeChars": 132777,
+      "cubeMatchesSource": true,
+      "fx01LayerId": "fx-color-e2e-1",
+      "fx01InstanceId": "fx-color-e2e",
+      "clipEffectTypes": [
+        "lut",
+        "color"
+      ],
+      "previewFrame15": {
+        "r": 190,
+        "g": 182,
+        "b": 169,
+        "rMinusB": 21
+      },
+      "outputFrame15": {
+        "r": 178,
+        "g": 169,
+        "b": 158,
+        "rMinusB": 20
+      },
+      "previewVsOutputFrame15": {
+        "meanAbsDiff": 12,
+        "maxAbsDiff": 13,
+        "differingChannels": 172800,
+        "totalChannels": 172800
+      },
+      "outputMp4Sha256": "8e1ad3f3c821c95c98a8a2fac1fedc71aea961cbaae220691ed8552b9ec83c4a",
+      "fullDecodePlaybackOk": true
+    }
+  },
+  "previewOutputTolerance": {
+    "meanAbsDiff": 24,
+    "maxAbsDiff": 40,
+    "note": "existing verify-export pipeline tolerance (native preview decode vs yuv420p MP4 encode/decode)"
+  },
+  "allPassed": true
+}

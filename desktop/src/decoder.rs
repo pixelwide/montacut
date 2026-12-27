@@ -163,29 +163,6 @@ fn apply_style_layer(rgb: &mut [u8], style: &str, strength: f64) {
     }
 }
 
-fn apply_preview_lut_layer(rgb: &mut [u8], mode: &str, mix: f64) {
-    let m = mix.clamp(0.0, 1.0);
-    let bw = mode.eq_ignore_ascii_case("bw");
-    for px in rgb.chunks_exact_mut(3) {
-        let or = px[0] as f64 / 255.0;
-        let og = px[1] as f64 / 255.0;
-        let ob = px[2] as f64 / 255.0;
-        let (tr, tg, tb) = if bw {
-            let l = (0.299 * or + 0.587 * og + 0.114 * ob - 0.5) * 1.06 + 0.5;
-            (l, l, l)
-        } else {
-            (
-                ((or * 1.04 + 0.012 - 0.5) * 1.08 + 0.5).clamp(0.0, 1.0),
-                ((og * 1.005 + 0.004 - 0.5) * 1.08 + 0.5).clamp(0.0, 1.0),
-                ((ob * 0.96 + 0.006 - 0.5) * 1.08 + 0.5).clamp(0.0, 1.0),
-            )
-        };
-        px[0] = (((or * (1.0 - m) + tr * m).clamp(0.0, 1.0)) * 255.0).round() as u8;
-        px[1] = (((og * (1.0 - m) + tg * m).clamp(0.0, 1.0)) * 255.0).round() as u8;
-        px[2] = (((ob * (1.0 - m) + tb * m).clamp(0.0, 1.0)) * 255.0).round() as u8;
-    }
-}
-
 fn apply_preview_skin_guard_layer(rgb: &mut [u8], enabled: bool, level: &str, strength: f64) {
     if !enabled {
         return;
@@ -346,7 +323,8 @@ fn apply_preview_video_effect_stack(
     fps: f64,
     width: u32,
     height: u32,
-) {
+    lut_root: Option<&Path>,
+) -> Result<(), String> {
     for layer in effects {
         if !layer.enabled || layer.bypass {
             continue;
@@ -404,9 +382,8 @@ fn apply_preview_video_effect_stack(
                 }
             }
             "lut" => {
-                let mode = effect_param_str(p, &["mode"], "color");
-                let mix = effect_param_f64(p, &["mix"], 0.7);
-                apply_preview_lut_layer(rgb, &mode, mix);
+                montacut_media::lut::apply_lut_params_to_rgb(rgb, p, lut_root)
+                    .map_err(|e| e.to_string())?;
             }
             "skinGuard" => {
                 let enabled = effect_param_bool(p, &["enabled"], true);
@@ -452,6 +429,7 @@ fn apply_preview_video_effect_stack(
             _ => {}
         }
     }
+    Ok(())
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -1612,6 +1590,8 @@ pub struct CompositorContext {
     /// Active PT01 title plate layer (shared with the host sidecar). None keeps
     /// legacy preview frames byte-identical.
     pub title_plate_layer: Arc<Mutex<Option<montacut_media::title_plate::TitlePlatePlate>>>,
+    /// Media/project root used to resolve legacy unlocked relative LUT paths.
+    pub lut_root: Arc<Mutex<Option<PathBuf>>>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -1652,6 +1632,7 @@ impl CompositorContext {
             subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders: Arc::new(ProxyDecoderPool::empty(enable_scrub_cache)),
             title_plate_layer: Arc::new(Mutex::new(None)),
+            lut_root: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -1661,6 +1642,7 @@ impl CompositorContext {
             subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders,
             title_plate_layer: Arc::new(Mutex::new(None)),
+            lut_root: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -1685,6 +1667,7 @@ impl CompositorContext {
             subtitle_cache: Arc::new(SubtitleRasterCache::new()),
             decoders,
             title_plate_layer: Arc::new(Mutex::new(None)),
+            lut_root: Arc::new(Mutex::new(None)),
         })
     }
 
@@ -1747,6 +1730,7 @@ impl CompositorContext {
             let local_frame = timeline_frame - clip_start_frame;
             let fps_f = fps.num as f64 / fps.den.max(1) as f64;
             let mut data = (*f.data).clone();
+            let lut_root = self.lut_root.lock().ok().and_then(|g| g.clone());
             apply_preview_video_effect_stack(
                 &mut data,
                 &clip.effects,
@@ -1755,7 +1739,8 @@ impl CompositorContext {
                 fps_f,
                 f.width,
                 f.height,
-            );
+                lut_root.as_deref(),
+            )?;
             f.data = Arc::new(data);
         }
         Ok((f, decode_ms, cache_hit))

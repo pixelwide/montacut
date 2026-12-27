@@ -14,6 +14,7 @@ import {
   normalizeEffectStack,
 } from '../src/modules/effect-stack.mjs';
 import { createMvBeatPunchLayer, planMvBeatPunch } from '../src/modules/mv-beat-punch.mjs';
+import { lockLut } from '../src/modules/lut-cube.mjs';
 
 test('builtin registry definitions share the effect-stack layer contract used by UI, API, MCP, and recipes', async () => {
   const registry = await createEffectRegistry();
@@ -52,9 +53,11 @@ test('registry commands preserve MV01 beat punch and legacy/FX02 LUT layers when
   });
   const mvLayer = createMvBeatPunchLayer(plan, { id: 'mv-beat-punch-c1' });
   const legacyLut = { id: 'fx-lut-legacy', kind: 'video', type: 'lut', enabled: true, bypass: false, params: { file: 'look.cube' } };
+  const warmCube = await readFile(new URL('../luts/fx02-warm-film-17.cube', import.meta.url), 'utf8');
+  const lockedParams = lockLut({ content: warmCube, file: 'warm.cube', strength: 0.5, mode: 'color' });
   const lockedLut = {
     id: 'fx-lut-locked', kind: 'video', type: 'lut', enabled: true, bypass: false,
-    params: { file: 'warm.cube', cube: 'LUT_3D_SIZE 2\n', hash: 'sha256:' + 'a'.repeat(64), strength: 0.5, mode: 'color' },
+    params: lockedParams,
   };
   const existing = normalizeEffectStack([mvLayer, legacyLut, lockedLut]);
   const applied = registry.command({
@@ -69,8 +72,11 @@ test('registry commands preserve MV01 beat punch and legacy/FX02 LUT layers when
   const filters = effectStackVideoFilters(merged);
   assert.ok(filters.some((filter) => filter.startsWith("zoompan=z='")));
   assert.ok(filters.includes('lut3d=file=look.cube'));
-  assert.ok(filters.includes('lut3d=file=warm.cube'));
+  assert.ok(filters.some((filter) => new RegExp(`^lut3d=file=${lockedParams.hash}-s[0-9a-f]{16}\\.cube:interp=trilinear$`).test(filter)));
   assert.ok(filters.includes('noise=alls=30:allf=t'));
+  const projectRoundtrip = JSON.parse(JSON.stringify({ timeline: { clips: [{ clip_id: 'c1', effects: merged }] } }));
+  assert.deepEqual(projectRoundtrip.timeline.clips[0].effects[2].params, lockedParams);
+  assert.deepEqual(effectStackVideoFilters(projectRoundtrip.timeline.clips[0].effects), filters);
 
   const copiedExisting = mergeStacks([{ id: 'fx-other', kind: 'video', type: 'color', params: { brightness: 0 } }], existing, 'append');
   assert.deepEqual(copiedExisting.slice(1).map((layer) => layer.type), existing.map((layer) => layer.type));

@@ -8,6 +8,8 @@
  * The same layer JSON is consumed by the UI, AI/API commands, and render plan.
  */
 
+import { lutLayerFilters } from './lut-cube.mjs';
+
 export const EFFECT_STACK_VERSION = 1;
 
 export const EFFECT_KINDS = Object.freeze({ VIDEO: 'video', AUDIO: 'audio' });
@@ -47,7 +49,7 @@ export const EFFECT_TEMPLATES = Object.freeze({
   color: { label: '색감 조정', kind: 'video', params: { brightness: 0.1, contrast: 0.1, saturation: 0.1, temperature: 0, tint: 0, lut: '' } },
   style: { label: '스타일 룩', kind: 'video', params: { style: '필름', strength: 0.5 } },
   chromaKey: { label: '크로마키', kind: 'video', params: { enabled: true, keyColor: '#00ff00', tolerance: 0.35, edgeSoftness: 0.2, spill: 0.5 } },
-  lut: { label: 'LUT', kind: 'video', params: { file: 'look.cube' } },
+  lut: { label: 'LUT', kind: 'video', params: { file: 'look.cube', strength: 1 } },
   sharpen: { label: '샤픈', kind: 'video', params: { amount: 0.4 } },
   blur: { label: '블러', kind: 'video', params: { radius: 5 } },
   noiseReduce: { label: '노이즈 제거', kind: 'video', params: { strength: 0.3 } },
@@ -442,9 +444,7 @@ export function effectStackVideoFilters(stack, context = {}) {
       case 'saturation': out.push(...colorFilters({ saturation: num(p.value ?? p.saturation) })); break;
       case 'temperature': out.push(...colorFilters({ temperature: num(p.value ?? p.temperature) })); break;
       case 'lut': {
-        const file = String(p.file ?? p.lut ?? p.path ?? '').trim();
-        if (String(p.mode ?? '').toLowerCase() === 'bw') out.push('hue=s=0');
-        if (file) out.push(`lut3d=file=${esc(file)}`);
+        out.push(...lutLayerFilters(p));
         break;
       }
       case 'skinGuard': {
@@ -695,7 +695,8 @@ export function effectStackCssFilter(stack) {
     } else if (layer.type === 'blur') {
       parts.push(`blur(${clamp(num(p.radius ?? p.strength, 5), 0, 50)}px)`);
     } else if (layer.type === 'lut') {
-      const mix = clamp(num(p.mix, 0.7), 0, 1);
+      const mix = clamp(num(p.strength ?? p.mix, 1), 0, 1);
+      if (mix <= 0) continue;
       const bw = String(p.mode ?? '').toLowerCase() === 'bw';
       if (bw) parts.push(`grayscale(${f3(mix)})`);
       parts.push(`contrast(${f3(1 + (bw ? 0.06 : 0.08) * mix)})`, `saturate(${f3(Math.max(0, bw ? 1 - mix : 1 - 0.06 * mix))})`);

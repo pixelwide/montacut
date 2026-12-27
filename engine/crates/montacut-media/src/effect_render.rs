@@ -539,18 +539,18 @@ pub fn base_recipe_filters(r: &EffectRecipeInput) -> Vec<String> {
     plan
 }
 
-fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: f64) -> Vec<String> {
+fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: f64) -> Result<Vec<String>, String> {
     if layer_kind_is_audio(layer) || !layer_active(layer) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
     let ty = layer.effect_type.trim();
     let p = &layer.params;
     if ty == "fade" && is_overlap_params(p) {
         // Overlap cross dissolve is composited by the video graph / preview
         // blender, not as a black fade on each clip.
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    match ty {
+    let out = match ty {
         "color" | "colorCorrect" | "colorGrade" | "colorAdjust" => color_filters(
             param_f64(p, &["brightness"], 0.0),
             param_f64(p, &["contrast"], 0.0),
@@ -563,21 +563,10 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
         "contrast" => color_filters(0.0, param_f64(p, &["value", "contrast"], 0.0), 0.0, 0.0, 0.0, ""),
         "saturation" => color_filters(0.0, 0.0, param_f64(p, &["value", "saturation"], 0.0), 0.0, 0.0, ""),
         "temperature" => color_filters(0.0, 0.0, 0.0, param_f64(p, &["value", "temperature"], 0.0), 0.0, ""),
-        "lut" => {
-            let file = param_str(p, &["file", "lut", "path"], "");
-            let mode = param_str(p, &["mode"], "color");
-            let mut out = Vec::new();
-            if mode.eq_ignore_ascii_case("bw") {
-                out.push("hue=s=0".to_string());
-            }
-            if !file.trim().is_empty() {
-                out.push(format!("lut3d=file={}", escape_filter_value(file.trim())));
-            }
-            out
-        }
+        "lut" => crate::lut::lut_filters_for_params(p, None).map_err(|e| e.to_string())?,
         "skinGuard" => {
             if !param_bool(p, &["enabled"], true) {
-                return Vec::new();
+                return Ok(Vec::new());
             }
             let level = param_str(p, &["level"], "standard");
             let default_strength = if level == "strong" { 0.65 } else { 0.35 };
@@ -612,7 +601,7 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
         }
         "chromaKey" | "chroma" => {
             if !param_bool(p, &["enabled"], true) {
-                return Vec::new();
+                return Ok(Vec::new());
             }
             let key = param_str(p, &["keyColor", "key_color", "color"], "#00ff00");
             let key = key.trim().trim_start_matches('#');
@@ -658,7 +647,7 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
             // and export, so no beat analysis is repeated during rendering.
             let events = param_array(p, &["events"]).map(Vec::as_slice).unwrap_or(&[]);
             if events.is_empty() {
-                return Vec::new();
+                return Ok(Vec::new());
             }
             let width = param_f64(p, &["width"], 1920.0).clamp(16.0, 16384.0).round() as u32;
             let height = param_f64(p, &["height"], 1080.0).clamp(16.0, 16384.0).round() as u32;
@@ -686,13 +675,13 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
         }
         "fade" => {
             if clip_frames == 0 || fps <= 0.0 {
-                return Vec::new();
+                return Ok(Vec::new());
             }
             let (in_sec, out_sec, curve) = fade_layer_params(p);
             let in_frames = fade_frame_count(in_sec, fps, clip_frames);
             let out_frames = fade_frame_count(out_sec, fps, clip_frames);
             if in_frames == 0 && out_frames == 0 {
-                return Vec::new();
+                return Ok(Vec::new());
             }
             match curve {
                 FadeCurve::Linear => {
@@ -733,7 +722,8 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
         "overlay" => Vec::new(),
         // sticker/text render as PNG overlays in build_effect_render_plan
         _ => Vec::new(),
-    }
+    };
+    Ok(out)
 }
 
 fn param_array<'a>(
@@ -1170,7 +1160,7 @@ fn clip_audio_filters_with_transitions(
 }
 
 /// Deterministic ffmpeg filter list for one clip recipe + effect stack.
-pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
+pub fn try_clip_effect_filters(r: &EffectRecipeInput) -> Result<Vec<String>, String> {
     let mut plan = base_recipe_filters(r);
     let clip_frames = r.clip_frames.unwrap_or(0).max(0) as usize;
     let fps = match (r.fps_num, r.fps_den) {
@@ -1178,9 +1168,14 @@ pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
         _ => 0.0,
     };
     for layer in &r.effect_stack {
-        plan.extend(stack_video_layer_filters(layer, clip_frames, fps));
+        plan.extend(stack_video_layer_filters(layer, clip_frames, fps)?);
     }
-    plan
+    Ok(plan)
+}
+
+/// Infallible wrapper kept for existing callers/tests.
+pub fn clip_effect_filters(r: &EffectRecipeInput) -> Vec<String> {
+    try_clip_effect_filters(r).unwrap_or_default()
 }
 
 pub fn clip_audio_filters(r: &EffectRecipeInput, sample_rate: u32) -> Vec<String> {
@@ -1244,7 +1239,7 @@ pub fn build_effect_render_plan(
     let overlap_transitions = collect_recipe_overlap_transitions(recipes, fps_f64);
     let overlap_video_graph = overlap_transitions.iter().any(|t| t.kind == "video");
     for r in recipes {
-        by_clip.insert(r.clip_id.clone(), clip_effect_filters(r));
+        by_clip.insert(r.clip_id.clone(), try_clip_effect_filters(r)?);
         let audio_filters = clip_audio_filters_with_transitions(r, audio_sample_rate, &overlap_transitions);
         if !audio_filters.is_empty() {
             audio_by_clip.insert(r.clip_id.clone(), audio_filters);
@@ -1710,6 +1705,91 @@ mod tests {
         assert!(video.contains("geq=lum='16+(lum(X,Y)-16)*1*if(lt(N,15),sin(PI/2*N/15),1)*if(gte(N,52),sin(PI/2*(60-N)/8),1)'"), "{video}");
         assert!(video.contains(":cb='128+(cb(X,Y)-128)*1*if(lt(N,15)"), "{video}");
         assert!(video.contains(":cr='128+(cr(X,Y)-128)*1*if(lt(N,15)"), "{video}");
+    }
+
+    #[test]
+    fn locked_lut_layer_bakes_strength_and_materializes_content_addressed_file() {
+        let cube_text = "TITLE \"swap\"\nLUT_3D_SIZE 2\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n";
+        let hash = crate::lut::sha256_hex(cube_text.as_bytes());
+        let r: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "effectStack": [{
+                "id": "fx-lut-1", "kind": "video", "type": "lut", "enabled": true,
+                "params": {
+                    "file": "cool.cube",
+                    "hash": hash,
+                    "cube": cube_text,
+                    "strength": "0.5",
+                    "dimension": 3,
+                    "size": 2
+                }
+            }]
+        })).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[r.clone()]).unwrap();
+        let joined = plan.clip_filters[0].filters.join(",");
+        let strength_key = format!("{:016x}", 0.5f64.to_bits());
+        assert!(joined.contains(&format!("{hash}-s{strength_key}.cube")), "{joined}");
+        assert!(joined.contains("lut3d=file="), "{joined}");
+        assert!(joined.contains("interp=trilinear"), "{joined}");
+        let materialized = std::env::temp_dir().join("montacut-lut").join(format!("{hash}-s{strength_key}.cube"));
+        assert!(materialized.is_file(), "materialized LUT cache file exists");
+
+        let mut off = r.clone();
+        off.effect_stack[0].params.insert("strength".into(), serde_json::Value::String("0".into()));
+        let off_plan = build_effect_render_plan(48_000, &settings(), &[off]).unwrap();
+        assert!(!off_plan.clip_filters[0].filters.join(",").contains("lut3d"));
+
+        let mut bad = r;
+        bad.effect_stack[0].params.insert("hash".into(), serde_json::Value::String("0".repeat(64)));
+        let err = build_effect_render_plan(48_000, &settings(), &[bad]).unwrap_err();
+        assert!(err.contains("LUT_LOCK_HASH_MISMATCH"), "{err}");
+    }
+
+    #[test]
+    fn mv_beat_punch_locked_lut_and_fx01_layer_coexist() {
+        let cube_text = "TITLE \"swap\"\nLUT_3D_SIZE 2\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n";
+        let hash = crate::lut::sha256_hex(cube_text.as_bytes());
+        let recipe: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "effectStack": [
+                {
+                    "id": "mv-beat-punch-mv01", "kind": "video", "type": "mvBeatPunch",
+                    "enabled": true, "params": {"fps": 30, "events": [
+                        {"frame": 45, "peakScale": 1.055, "attackFrames": 2, "releaseFrames": 6}
+                    ]}
+                },
+                {
+                    "id": "fx-lut-locked", "kind": "video", "type": "lut", "enabled": true,
+                    "params": {
+                        "file": "warm.cube", "hash": hash, "cube": cube_text,
+                        "strength": "0.75", "dimension": 3, "size": 2
+                    }
+                },
+                {
+                    "id": "fx-color-e2e-1", "kind": "video", "type": "color", "enabled": true,
+                    "params": {
+                        "brightness": "0.15", "contrast": 0, "saturation": 0, "temperature": 0, "tint": 0,
+                        "__fx01": {"effectId": "montacut.primitive.color", "instanceId": "fx-color-e2e"}
+                    }
+                }
+            ]
+        })).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[recipe]).unwrap();
+        let filters = plan.clip_filters[0].filters.join(",");
+        assert!(filters.contains("zoompan="), "{filters}");
+        assert!(filters.contains(&format!("{hash}-s")), "{filters}");
+        assert!(filters.contains("lut3d=file="), "{filters}");
+        assert!(filters.contains("eq="), "{filters}");
+
+        let empty_beat: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c2",
+            "effectStack": [{
+                "id": "mv-empty", "kind": "video", "type": "mvBeatPunch",
+                "enabled": true, "params": {"fps": 30, "events": []}
+            }]
+        })).unwrap();
+        let empty_plan = build_effect_render_plan(48_000, &settings(), &[empty_beat]).unwrap();
+        assert!(!empty_plan.clip_filters[0].filters.join(",").contains("zoompan"));
     }
 
     #[test]

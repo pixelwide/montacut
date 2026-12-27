@@ -113,6 +113,7 @@ const namespaces = [
   'keyframeEdit',
   'lensCorrection',
   'loudnessNormalize',
+  'lutCube',
   'magneticSnap',
   'markerChapter',
   'maskEdit',

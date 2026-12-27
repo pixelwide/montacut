@@ -8,6 +8,10 @@
     copyEffectStack, createEffectLayer, effectStackAudioFilters, effectStackVideoFilters,
     normalizeEffectStack, stackSummary,
   } from '../../modules/effect-stack.mjs';
+  import {
+    getLutCubeText, getLutFileName, getLutHash, getLutStrength, lockLut, lutLabels,
+  } from '../../modules/lut-cube.mjs';
+  import type { Language } from '../../lib/i18n';
   import type { EffectLayer, JsonClip, JsonProject } from '../../lib/editor/types';
 
   interface Props {
@@ -17,8 +21,12 @@
     project?: JsonProject | null;
     selectedClipIds?: string[];
     registryEnabled?: boolean;
+    language?: Language;
   }
-  let { clip, fps, onCommand, project = null, selectedClipIds = [], registryEnabled = true }: Props = $props();
+  let { clip, fps, onCommand, project = null, selectedClipIds = [], registryEnabled = true, language = 'ko' }: Props = $props();
+  const lutText = $derived(lutLabels(language));
+  let lutError = $state('');
+  const LUT_INTERNAL_KEYS = new Set(['cube', 'hash', 'dimension', 'size', 'title', 'strength', 'file', 'mode', 'lutHash', 'lutCube', 'sha256']);
   const KEY = 'montacut-effect-recipes';
   let recipe = $state<EffectRecipe>(defaultEffectRecipe(''));
   let transitionKind = $state<'dissolve' | 'wipe' | 'fade_in' | 'fade_out'>('dissolve');
@@ -129,6 +137,7 @@
       effectStack,
     );
     onCommand({ AddClipEffect: { clip_id: clip.clip_id, effect } });
+    if (newType === 'lut') openParamId = effect.id;
     stackNote = `효과 추가: ${newKind}/${newType}`;
   }
   function addRegisteredEffect() {
@@ -203,6 +212,36 @@
   function isFirstRegisteredLayer(layer: EffectLayer, index: number) {
     const instanceId = (layer.params?.__fx01 as any)?.instanceId;
     return Boolean(instanceId) && effectStack.findIndex((item) => (item.params?.__fx01 as any)?.instanceId === instanceId) === index;
+  }
+  function updateLutStrength(layer: EffectLayer, raw: string | number) {
+    const value = Math.max(0, Math.min(1, Number(raw)));
+    if (!Number.isFinite(value)) return;
+    lutError = '';
+    updateStackParam(layer, 'strength', value);
+  }
+  async function onLutFileSelected(layer: EffectLayer, event: Event) {
+    if (!clip) return;
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    lutError = '';
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const locked = lockLut({
+        content: bytes,
+        file: file.name,
+        strength: getLutStrength(layer.params ?? {}),
+        mode: String(layer.params?.mode ?? 'color'),
+      });
+      const params = { ...(layer.params ?? {}), ...locked };
+      onCommand({ SetClipEffectParams: { clip_id: clip.clip_id, effect_id: layer.id, params } });
+      stackNote = `${lutText.locked}: ${file.name}`;
+    } catch (err) {
+      const e = err as { code?: string; message?: string };
+      lutError = `${lutText.parseError}: ${e?.code ?? 'LUT_ERROR'} ${e?.message ?? String(err)}`;
+    } finally {
+      input.value = '';
+    }
   }
   function copyStack() {
     if (!clip) return;
@@ -293,24 +332,37 @@
                 <button type="button" class="btn" onclick={() => removeTypeFromAll(layer)}>전체에서 제거</button>
               </div>
               {#if openParamId === layer.id}
-                <div class="fx-params" data-testid={`effect-params-${layer.id}`}>
-                  {#if layer.params?.__fx01 && isFirstRegisteredLayer(layer, index)}
-                    {#each registeredParameterRows(layer) as row (row.id)}
-                      <label class="fx-param">
-                        <span>{row.schema.label}</span>
-                        {#if row.schema.type === 'boolean'}
-                          <input type="checkbox" checked={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.checked)} />
-                        {:else if row.schema.type === 'enum'}
-                          <select value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.value)}>
-                            {#each row.schema.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
-                          </select>
-                        {:else}
-                          <input type="number" min={row.schema.min} max={row.schema.max} step={row.schema.step ?? 1} value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.valueAsNumber)} />
-                        {/if}
-                      </label>
-                    {/each}
-                  {:else}
-                    {#each Object.entries(layer.params ?? {}) as [key, value] (key)}
+                {#if layer.type === 'lut' && !layer.params?.__fx01}
+                  <div class="fx-params lut-params" data-testid={`effect-params-${layer.id}`}>
+                    <label class="fx-param lut-file-field">
+                      <span>{lutText.fileLabel}</span>
+                      <input type="file" accept=".cube,text/plain" data-testid={`lut-file-input-${layer.id}`} onchange={(e) => onLutFileSelected(layer, e)} />
+                      <span class="hint" data-testid={`lut-file-name-${layer.id}`}>{getLutFileName(layer.params ?? {}) || lutText.noFile}</span>
+                    </label>
+                    <label class="fx-param">
+                      <span>{lutText.strengthLabel} {Math.round(getLutStrength(layer.params ?? {}) * 100)}%</span>
+                      <input type="range" min="0" max="1" step="0.01" value={getLutStrength(layer.params ?? {})} data-testid={`lut-strength-${layer.id}`} oninput={(e) => updateLutStrength(layer, e.currentTarget.value)} />
+                    </label>
+                    <label class="fx-param">
+                      <span>{lutText.modeLabel}</span>
+                      <select value={String(layer.params?.mode ?? 'color')} onchange={(e) => updateStackParam(layer, 'mode', e.currentTarget.value)}>
+                        <option value="color">{lutText.modeColor}</option>
+                        <option value="bw">{lutText.modeBw}</option>
+                      </select>
+                    </label>
+                    <div class="lut-lock">
+                      {#if getLutCubeText(layer.params ?? {}) && getLutHash(layer.params ?? {})}
+                        <span class="note">✓ {lutText.locked}</span>
+                        <code data-testid={`lut-hash-${layer.id}`}>{lutText.hashLabel}: {getLutHash(layer.params ?? {}).slice(0, 16)}…</code>
+                      {:else}
+                        <span class="hint">{lutText.unlocked}</span>
+                      {/if}
+                      {#if layer.params?.dimension && layer.params?.size}
+                        <span class="hint">{layer.params.dimension}D · {layer.params.size}</span>
+                      {/if}
+                    </div>
+                    {#if lutError}<div class="error" data-testid="lut-error">{lutError}</div>{/if}
+                    {#each Object.entries(layer.params ?? {}).filter(([key]) => !LUT_INTERNAL_KEYS.has(key)) as [key, value] (key)}
                       <label class="fx-param">
                         <span>{key}</span>
                         {#if typeof value === 'boolean'}
@@ -325,8 +377,43 @@
                         {/if}
                       </label>
                     {/each}
-                  {/if}
-                </div>
+                  </div>
+                {:else}
+                  <div class="fx-params" data-testid={`effect-params-${layer.id}`}>
+                    {#if layer.params?.__fx01 && isFirstRegisteredLayer(layer, index)}
+                      {#each registeredParameterRows(layer) as row (row.id)}
+                        <label class="fx-param">
+                          <span>{row.schema.label}</span>
+                          {#if row.schema.type === 'boolean'}
+                            <input type="checkbox" checked={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.checked)} />
+                          {:else if row.schema.type === 'enum'}
+                            <select value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.value)}>
+                              {#each row.schema.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
+                            </select>
+                          {:else}
+                            <input type="number" min={row.schema.min} max={row.schema.max} step={row.schema.step ?? 1} value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.valueAsNumber)} />
+                          {/if}
+                        </label>
+                      {/each}
+                    {:else}
+                      {#each Object.entries(layer.params ?? {}) as [key, value] (key)}
+                        <label class="fx-param">
+                          <span>{key}</span>
+                          {#if typeof value === 'boolean'}
+                            <select value={String(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))}>
+                              <option value="true">켜짐</option>
+                              <option value="false">꺼짐</option>
+                            </select>
+                          {:else if typeof value === 'number'}
+                            <input type="number" step="0.01" value={value} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
+                          {:else}
+                            <input type="text" value={paramValueText(value)} onchange={(e) => updateStackParam(layer, key, parseParamInput(value, e.currentTarget.value))} />
+                          {/if}
+                        </label>
+                      {/each}
+                    {/if}
+                  </div>
+                {/if}
               {/if}
             </li>
           {/each}
@@ -475,6 +562,9 @@
   .fx-toggle { flex-direction:row; align-items:center; gap:3px; color:#e2e8f0; }
   .fx-params { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:4px; }
   .fx-param { display:flex; flex-direction:column; gap:2px; color:#94a3b8; }
+  .lut-file-field { grid-column:1 / -1; }
+  .lut-lock { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .error { color:#fca5a5; }
   .btn.danger { border-color:#7f1d1d; color:#fca5a5; }
   .btn:disabled { opacity:0.45; cursor:default; }
   code { word-break:break-all; color:var(--mc-tungsten-amber, #f2a33c); }

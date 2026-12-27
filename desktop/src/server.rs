@@ -104,7 +104,7 @@ use montacut_media::relink_fs::scan_project_media_on_disk;
 use montacut_media::resolve_safe_media_path;
 use montacut_media::proxy::{PROXY_PRESETS, ProxyMapSidecar, WaveformBin, WaveformIndex, generate_proxy, generate_proxy_with_options_and_progress, load_waveform_lod};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::fs::{self, File, OpenOptions};
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -1608,6 +1608,9 @@ impl ServerState {
         } else {
             Arc::new(CompositorContext::empty(config.enable_scrub_cache))
         };
+        if let Ok(mut g) = compositor.lut_root.lock() {
+            *g = host.media_root.clone().or_else(|| host.project_root.clone());
+        }
 
         let initial_proxy_settings = load_proxy_settings(&config.cache_dir);
         let initial_proxy_root =
@@ -1818,6 +1821,12 @@ pub fn router(state: Arc<ServerState>) -> Router {
         .route("/api/effects/paste", post(api_effects_paste))
         .route("/api/effects/remove_all", post(api_effects_remove_all))
         .route("/api/effects/clear", post(api_effects_clear))
+        .route("/api/lut/state", get(api_lut_state))
+        .route("/api/lut/apply", post(api_lut_apply))
+        .route("/api/lut/action", post(api_lut_apply))
+        .route("/api/lut/params", post(api_lut_params))
+        .route("/api/lut/strength", post(api_lut_params))
+        .route("/api/lut/recipe", post(api_lut_recipe))
         .route("/api/overlap/state", get(api_overlap_state))
         .route("/api/overlap/mode", post(api_overlap_mode))
         .route("/api/overlap-mode", post(api_overlap_mode))
@@ -3725,6 +3734,596 @@ async fn api_effects_clear(
         req.multi_mouse,
     )
     .await
+}
+
+// ---------------------------------------------------------------------------
+// LUT (.cube) API/MCP/recipe common executor
+// ---------------------------------------------------------------------------
+
+fn lut_error_response(
+    e: montacut_media::lut::LutCubeError,
+    status: StatusCode,
+) -> (StatusCode, Json<serde_json::Value>) {
+    (
+        status,
+        Json(serde_json::json!({
+            "ok": false,
+            "code": e.code,
+            "message": e.message,
+            "details": e.details,
+        })),
+    )
+}
+
+fn lut_str_arg<'a>(payload: &'a serde_json::Value, keys: &[&str]) -> Option<&'a str> {
+    for key in keys {
+        if let Some(v) = payload.get(*key).and_then(|v| v.as_str()) {
+            if !v.trim().is_empty() {
+                return Some(v);
+            }
+        }
+    }
+    None
+}
+
+fn resolve_lut_input_path(host: &ProjectHost, raw: &str) -> Option<PathBuf> {
+    let direct = PathBuf::from(raw);
+    if direct.is_absolute() && direct.is_file() {
+        return Some(direct);
+    }
+    for root in [
+        host.media_root.as_deref(),
+        host.project_root.as_deref(),
+        Some(Path::new(".")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let candidate = root.join(raw);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    if direct.is_file() {
+        Some(direct)
+    } else {
+        None
+    }
+}
+
+fn parse_lut_strength_arg(payload: &serde_json::Value, default: f64) -> Result<f64, montacut_media::lut::LutCubeError> {
+    let raw = payload.get("strength").or_else(|| payload.get("mix"));
+    let Some(raw) = raw else {
+        return Ok(default);
+    };
+    let value = if let Some(n) = raw.as_f64() {
+        n
+    } else if let Some(s) = raw.as_str() {
+        s.trim().parse::<f64>().map_err(|_| {
+            montacut_media::lut::LutCubeError::new(
+                montacut_media::lut::LUT_INVALID_STRENGTH,
+                format!("Invalid LUT strength \"{s}\""),
+            )
+        })?
+    } else {
+        return Err(montacut_media::lut::LutCubeError::new(
+            montacut_media::lut::LUT_INVALID_STRENGTH,
+            "LUT strength must be a number between 0 and 1",
+        ));
+    };
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+        return Err(montacut_media::lut::LutCubeError::with_details(
+            montacut_media::lut::LUT_INVALID_STRENGTH,
+            format!("LUT strength must be between 0 and 1 (got {value})"),
+            serde_json::json!({"strength": value}),
+        ));
+    }
+    Ok(value)
+}
+
+fn read_lut_source_from_payload(
+    host: &ProjectHost,
+    payload: &serde_json::Value,
+) -> Result<(String, String, String), montacut_media::lut::LutCubeError> {
+    // Returns (cube_text, hash, display_file_name).
+    if let Some(content) = lut_str_arg(payload, &["content", "cube"]) {
+        let text = content.to_string();
+        let hash = montacut_media::lut::sha256_hex(text.as_bytes());
+        let display = lut_str_arg(payload, &["file", "name"])
+            .unwrap_or("look.cube")
+            .to_string();
+        return Ok((text, hash, display));
+    }
+    let raw_path = lut_str_arg(payload, &["path", "file_path", "file"])
+        .ok_or_else(|| montacut_media::lut::LutCubeError::new(
+            "LUT_FILE_REQUIRED",
+            "LUT apply requires content/cube text or a .cube path",
+        ))?;
+    let resolved = resolve_lut_input_path(host, raw_path).ok_or_else(|| {
+        montacut_media::lut::LutCubeError::with_details(
+            "LUT_FILE_NOT_FOUND",
+            format!("LUT file not found: {raw_path}"),
+            serde_json::json!({"path": raw_path}),
+        )
+    })?;
+    let bytes = fs::read(&resolved).map_err(|e| {
+        montacut_media::lut::LutCubeError::new(
+            "LUT_FILE_READ_FAILED",
+            format!("Cannot read LUT file {}: {e}", resolved.display()),
+        )
+    })?;
+    let hash = montacut_media::lut::sha256_hex(&bytes);
+    let text = String::from_utf8(bytes).map_err(|_| {
+        montacut_media::lut::LutCubeError::new(
+            montacut_media::lut::LUT_INVALID_ENCODING,
+            format!("LUT file {} is not valid UTF-8", resolved.display()),
+        )
+    })?;
+    let display = lut_str_arg(payload, &["file", "name"])
+        .unwrap_or(raw_path)
+        .to_string();
+    Ok((text, hash, display))
+}
+
+fn lut_meta_json(
+    params: &BTreeMap<String, serde_json::Value>,
+    fallback_file: &str,
+) -> serde_json::Value {
+    let hash = montacut_media::lut::lut_hash_from_params(params);
+    let strength = montacut_media::lut::lut_strength_from_params(params);
+    let file = montacut_media::lut::lut_file_from_params(params);
+    let dimension = params.get("dimension").and_then(|v| v.as_u64()).unwrap_or(0);
+    let size = params.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+    let title = params.get("title").and_then(|v| v.as_str()).unwrap_or("");
+    serde_json::json!({
+        "file": if file.is_empty() { fallback_file.to_string() } else { file },
+        "hash": hash,
+        "strength": strength,
+        "mode": params.get("mode").and_then(|v| v.as_str()).unwrap_or("color"),
+        "dimension": dimension,
+        "size": size,
+        "title": title,
+        "locked": params.get("cube").and_then(|v| v.as_str()).map(|s| !s.is_empty()).unwrap_or(false),
+    })
+}
+
+fn lut_params_map(
+    file: &str,
+    strength: f64,
+    mode: &str,
+    hash: &str,
+    cube_text: &str,
+    cube: &montacut_media::lut::LutCube,
+) -> BTreeMap<String, serde_json::Value> {
+    let mut params = BTreeMap::new();
+    params.insert("file".into(), serde_json::Value::String(file.to_string()));
+    params.insert(
+        "strength".into(),
+        serde_json::Value::String(format!("{strength}")),
+    );
+    params.insert("mode".into(), serde_json::Value::String(mode.to_string()));
+    params.insert("hash".into(), serde_json::Value::String(hash.to_string()));
+    params.insert("cube".into(), serde_json::Value::String(cube_text.to_string()));
+    params.insert(
+        "dimension".into(),
+        serde_json::Value::Number((cube.dimension as u64).into()),
+    );
+    params.insert(
+        "size".into(),
+        serde_json::Value::Number((cube.size as u64).into()),
+    );
+    if !cube.title.is_empty() {
+        params.insert("title".into(), serde_json::Value::String(cube.title.clone()));
+    }
+    params
+}
+
+fn next_lut_effect_id(host: &ProjectHost, clip_id: &str) -> String {
+    let used: BTreeSet<String> = host
+        .session
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == clip_id)
+        .map(|c| c.effects.iter().map(|l| l.id.clone()).collect())
+        .unwrap_or_default();
+    let mut n = 1usize;
+    loop {
+        let id = format!("fx-lut-{n}");
+        if !used.contains(&id) {
+            return id;
+        }
+        n += 1;
+    }
+}
+
+fn validate_lut_effect_target(
+    existing: Option<&EffectLayer>,
+) -> Result<(), montacut_media::lut::LutCubeError> {
+    if let Some(layer) = existing {
+        if !layer.effect_type.eq_ignore_ascii_case("lut") {
+            return Err(montacut_media::lut::LutCubeError::with_details(
+                "LUT_EFFECT_TYPE_CONFLICT",
+                format!("Effect id \"{}\" belongs to a non-LUT effect", layer.id),
+                serde_json::json!({"effectId": layer.id, "effectType": layer.effect_type}),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn outcome_json_with_extras(
+    host: &ProjectHost,
+    outcome: CommandOutcome,
+    elapsed_ms: f64,
+    extras: serde_json::Value,
+) -> Result<serde_json::Value, (StatusCode, Json<serde_json::Value>)> {
+    let resp = build_state_snapshot_resp(host, outcome, elapsed_ms)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+            "ok": false, "code": "LUT_STATE_SNAPSHOT_FAILED", "message": e
+        }))))?;
+    let mut value = serde_json::to_value(resp).map_err(|e| {
+        (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+            "ok": false, "code": "LUT_SERIALIZE_FAILED", "message": e.to_string()
+        })))
+    })?;
+    if let (Some(obj), Some(extra_obj)) = (value.as_object_mut(), extras.as_object()) {
+        obj.insert("ok".into(), serde_json::Value::Bool(true));
+        for (k, v) in extra_obj {
+            obj.insert(k.clone(), v.clone());
+        }
+    }
+    Ok(value)
+}
+
+async fn execute_lut_action(
+    state: &Arc<ServerState>,
+    payload: serde_json::Value,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    state.touch_activity();
+    state.touch_edit_activity();
+    let t0 = Instant::now();
+    let action = payload
+        .get("action")
+        .and_then(|v| v.as_str())
+        .unwrap_or("apply")
+        .trim()
+        .to_ascii_lowercase();
+    match action.as_str() {
+        "validate" | "parse" | "inspect" => {
+            let host = state.host.lock().map_err(|_| {
+                (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+                    "ok": false, "code": "LUT_HOST_LOCK", "message": "host lock"
+                })))
+            })?;
+            let (text, hash, file) = read_lut_source_from_payload(&host, &payload)
+                .map_err(|e| lut_error_response(e, StatusCode::BAD_REQUEST))?;
+            let cube = montacut_media::lut::parse_cube(&text)
+                .map_err(|e| lut_error_response(e, StatusCode::BAD_REQUEST))?;
+            Ok(Json(serde_json::json!({
+                "ok": true,
+                "action": "validate",
+                "lut": {
+                    "file": file,
+                    "hash": hash,
+                    "dimension": cube.dimension,
+                    "size": cube.size,
+                    "title": cube.title,
+                    "domainMin": cube.domain_min,
+                    "domainMax": cube.domain_max,
+                    "entryCount": cube.data.len(),
+                }
+            })))
+        }
+        "apply" | "lock" => {
+            let clip_id = lut_str_arg(&payload, &["clip_id", "clipId"])
+                .ok_or_else(|| lut_error_response(
+                    montacut_media::lut::LutCubeError::new("LUT_CLIP_REQUIRED", "clip_id is required"),
+                    StatusCode::BAD_REQUEST,
+                ))?
+                .to_string();
+            let effect_id_arg = lut_str_arg(&payload, &["effect_id", "effectId"]).map(|s| s.to_string());
+            let strength = parse_lut_strength_arg(&payload, 1.0)
+                .map_err(|e| lut_error_response(e, StatusCode::BAD_REQUEST))?;
+            let mode = lut_str_arg(&payload, &["mode"]).unwrap_or("color").to_ascii_lowercase();
+            let mode = if mode == "bw" { "bw" } else { "color" };
+
+            let mut host = state.host.lock().map_err(|_| {
+                (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+                    "ok": false, "code": "LUT_HOST_LOCK", "message": "host lock"
+                })))
+            })?;
+            let (text, hash, file) = read_lut_source_from_payload(&host, &payload)
+                .map_err(|e| lut_error_response(e, StatusCode::BAD_REQUEST))?;
+            let cube = montacut_media::lut::parse_cube(&text)
+                .map_err(|e| lut_error_response(e, StatusCode::BAD_REQUEST))?;
+            let clip_exists = host
+                .session
+                .project()
+                .timeline
+                .clips
+                .iter()
+                .any(|c| c.clip_id == clip_id);
+            if !clip_exists {
+                return Err(lut_error_response(
+                    montacut_media::lut::LutCubeError::with_details(
+                        "LUT_CLIP_NOT_FOUND",
+                        format!("Clip \"{clip_id}\" not found"),
+                        serde_json::json!({"clipId": clip_id}),
+                    ),
+                    StatusCode::NOT_FOUND,
+                ));
+            }
+            let params = lut_params_map(&file, strength, mode, &hash, &text, &cube);
+            let existing_layer = effect_id_arg.as_ref().and_then(|id| {
+                host.session
+                    .project()
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == clip_id)
+                    .and_then(|c| c.effects.iter().find(|l| l.id == *id))
+                    .cloned()
+            });
+            validate_lut_effect_target(existing_layer.as_ref())
+                .map_err(|e| lut_error_response(e, StatusCode::CONFLICT))?;
+            let (effect_id, cmd) = if let Some(layer) = existing_layer {
+                (
+                    layer.id.clone(),
+                    ManualCommand::SetClipEffectParams {
+                        clip_id: clip_id.clone(),
+                        effect_id: layer.id,
+                        params: params.clone(),
+                    },
+                )
+            } else {
+                let id = effect_id_arg
+                    .unwrap_or_else(|| next_lut_effect_id(&host, &clip_id));
+                let layer = EffectLayer {
+                    id: id.clone(),
+                    kind: EffectKind::Video,
+                    effect_type: "lut".into(),
+                    enabled: true,
+                    bypass: false,
+                    params: params.clone(),
+                };
+                (
+                    id,
+                    ManualCommand::AddClipEffect {
+                        clip_id: clip_id.clone(),
+                        effect: layer,
+                        index: None,
+                    },
+                )
+            };
+            let outcome = host
+                .commit_manual(cmd)
+                .map_err(|e| lut_error_response(
+                    montacut_media::lut::LutCubeError::new("LUT_COMMIT_FAILED", e),
+                    StatusCode::BAD_REQUEST,
+                ))?;
+            let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            let extras = serde_json::json!({
+                "action": "apply",
+                "clip_id": clip_id,
+                "effect_id": effect_id,
+                "lut": lut_meta_json(&params, &file),
+            });
+            let value = outcome_json_with_extras(&host, outcome, elapsed_ms, extras)?;
+            drop(host);
+            schedule_audio_refresh(state);
+            Ok(Json(value))
+        }
+        "strength" | "set_strength" | "params" => {
+            let clip_id = lut_str_arg(&payload, &["clip_id", "clipId"])
+                .ok_or_else(|| lut_error_response(
+                    montacut_media::lut::LutCubeError::new("LUT_CLIP_REQUIRED", "clip_id is required"),
+                    StatusCode::BAD_REQUEST,
+                ))?
+                .to_string();
+            let effect_id_arg = lut_str_arg(&payload, &["effect_id", "effectId"]).map(|s| s.to_string());
+            let strength = parse_lut_strength_arg(&payload, -1.0)
+                .map_err(|e| lut_error_response(e, StatusCode::BAD_REQUEST))?;
+            if strength < 0.0 {
+                return Err(lut_error_response(
+                    montacut_media::lut::LutCubeError::new(
+                        montacut_media::lut::LUT_INVALID_STRENGTH,
+                        "LUT strength is required (0..1)",
+                    ),
+                    StatusCode::BAD_REQUEST,
+                ));
+            }
+            let mut host = state.host.lock().map_err(|_| {
+                (StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({
+                    "ok": false, "code": "LUT_HOST_LOCK", "message": "host lock"
+                })))
+            })?;
+            let layer = {
+                let clip = host
+                    .session
+                    .project()
+                    .timeline
+                    .clips
+                    .iter()
+                    .find(|c| c.clip_id == clip_id)
+                    .ok_or_else(|| lut_error_response(
+                        montacut_media::lut::LutCubeError::with_details(
+                            "LUT_CLIP_NOT_FOUND",
+                            format!("Clip \"{clip_id}\" not found"),
+                            serde_json::json!({"clipId": clip_id}),
+                        ),
+                        StatusCode::NOT_FOUND,
+                    ))?;
+                let luts: Vec<&EffectLayer> = clip
+                    .effects
+                    .iter()
+                    .filter(|l| l.effect_type == "lut")
+                    .collect();
+                let picked = if let Some(id) = effect_id_arg.as_ref() {
+                    luts.iter().find(|l| l.id == *id).copied()
+                } else {
+                    luts.last().copied()
+                };
+                picked.cloned().ok_or_else(|| lut_error_response(
+                    montacut_media::lut::LutCubeError::with_details(
+                        "LUT_LAYER_NOT_FOUND",
+                        format!("LUT layer not found on clip \"{clip_id}\""),
+                        serde_json::json!({"clipId": clip_id, "effectId": effect_id_arg}),
+                    ),
+                    StatusCode::NOT_FOUND,
+                ))?
+            };
+            let mut params = layer.params.clone();
+            params.insert(
+                "strength".into(),
+                serde_json::Value::String(format!("{strength}")),
+            );
+            let effect_id = layer.id.clone();
+            let outcome = host
+                .commit_manual(ManualCommand::SetClipEffectParams {
+                    clip_id: clip_id.clone(),
+                    effect_id: effect_id.clone(),
+                    params: params.clone(),
+                })
+                .map_err(|e| lut_error_response(
+                    montacut_media::lut::LutCubeError::new("LUT_COMMIT_FAILED", e),
+                    StatusCode::BAD_REQUEST,
+                ))?;
+            let elapsed_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            let extras = serde_json::json!({
+                "action": "strength",
+                "clip_id": clip_id,
+                "effect_id": effect_id,
+                "strength": strength,
+                "lut": lut_meta_json(&params, ""),
+            });
+            let value = outcome_json_with_extras(&host, outcome, elapsed_ms, extras)?;
+            drop(host);
+            schedule_audio_refresh(state);
+            Ok(Json(value))
+        }
+        other => Err(lut_error_response(
+            montacut_media::lut::LutCubeError::with_details(
+                "LUT_UNKNOWN_ACTION",
+                format!("Unknown LUT action \"{other}\""),
+                serde_json::json!({"action": other}),
+            ),
+            StatusCode::BAD_REQUEST,
+        )),
+    }
+}
+
+async fn execute_lut_recipe(
+    state: &Arc<ServerState>,
+    payload: serde_json::Value,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let steps: Vec<serde_json::Value> = if let Some(arr) = payload.as_array() {
+        arr.clone()
+    } else if let Some(arr) = payload.get("steps").and_then(|v| v.as_array()) {
+        arr.clone()
+    } else if let Some(arr) = payload.get("actions").and_then(|v| v.as_array()) {
+        arr.clone()
+    } else if payload.get("action").and_then(|v| v.as_str()) == Some("recipe") {
+        payload.get("recipe").and_then(|v| v.as_array()).cloned().unwrap_or_default()
+    } else {
+        vec![payload.clone()]
+    };
+    if steps.is_empty() {
+        return Err(lut_error_response(
+            montacut_media::lut::LutCubeError::new("LUT_INVALID_RECIPE", "LUT recipe steps are required"),
+            StatusCode::BAD_REQUEST,
+        ));
+    }
+    let mut results = Vec::with_capacity(steps.len());
+    let mut applied = Vec::with_capacity(steps.len());
+    let mut last_project: Option<serde_json::Value> = None;
+    for (i, step) in steps.iter().enumerate() {
+        let mut step_payload = step.clone();
+        if let Some(obj) = step_payload.as_object_mut() {
+            if obj.get("action").is_none() {
+                obj.insert("action".into(), serde_json::Value::String("apply".into()));
+            }
+        }
+        let Json(resp) = execute_lut_action(state, step_payload).await?;
+        let action = resp.get("action").and_then(|v| v.as_str()).unwrap_or("apply").to_string();
+        let clip_id = resp.get("clip_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let effect_id = resp.get("effect_id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        applied.push(format!("{action}:{clip_id}:{effect_id}:{i}"));
+        if let Some(project) = resp.get("project") {
+            last_project = Some(project.clone());
+        }
+        results.push(resp);
+    }
+    let mut out = serde_json::json!({
+        "ok": true,
+        "action": "recipe",
+        "applied": applied,
+        "results": results,
+    });
+    if let Some(project) = last_project {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert("project".into(), project);
+        }
+    }
+    Ok(Json(out))
+}
+
+#[derive(Serialize)]
+struct LutStateResp {
+    ok: bool,
+    luts: Vec<serde_json::Value>,
+    rev: i64,
+}
+
+async fn api_lut_state(
+    State(state): State<Arc<ServerState>>,
+) -> Result<Json<LutStateResp>, (StatusCode, String)> {
+    state.touch_activity();
+    let host = state
+        .host
+        .lock()
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+    let mut luts = Vec::new();
+    for clip in &host.session.project().timeline.clips {
+        for layer in clip.effects.iter().filter(|l| l.effect_type == "lut") {
+            luts.push(serde_json::json!({
+                "clip_id": clip.clip_id,
+                "effect_id": layer.id,
+                "enabled": layer.enabled && !layer.bypass,
+                "params": lut_meta_json(&layer.params, ""),
+            }));
+        }
+    }
+    Ok(Json(LutStateResp {
+        ok: true,
+        luts,
+        rev: host.session.project().current_rev,
+    }))
+}
+
+async fn api_lut_apply(
+    State(state): State<Arc<ServerState>>,
+    Json(payload): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    execute_lut_action(&state, payload).await
+}
+
+async fn api_lut_params(
+    State(state): State<Arc<ServerState>>,
+    Json(mut payload): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("action".into(), serde_json::Value::String("strength".into()));
+    }
+    execute_lut_action(&state, payload).await
+}
+
+async fn api_lut_recipe(
+    State(state): State<Arc<ServerState>>,
+    Json(payload): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    execute_lut_recipe(&state, payload).await
 }
 
 #[derive(Serialize)]
@@ -6035,6 +6634,14 @@ async fn api_mcp_tools_call(
     }
     if tool == "montacut.titleplate" {
         return execute_titleplate_action(&state, payload).await;
+    }
+    if tool == "montacut.lut" {
+        state.touch_edit_activity();
+        let action = payload.get("action").and_then(|v| v.as_str()).unwrap_or("apply");
+        if action == "recipe" {
+            return execute_lut_recipe(&state, payload).await;
+        }
+        return execute_lut_action(&state, payload).await;
     }
     if tool != "montacut.auto_edit" {
         return Err(auto_edit_error(
@@ -10724,6 +11331,21 @@ mod tests {
         );
         assert_eq!(forced["canvas"]["width"], 1080);
         assert_eq!(forced["canvas"]["height"], 1920);
+    }
+
+    #[test]
+    fn lut_apply_rejects_existing_effect_id_of_another_type() {
+        let layer = EffectLayer {
+            id: "shared-id".into(),
+            kind: EffectKind::Video,
+            effect_type: "blur".into(),
+            enabled: true,
+            bypass: false,
+            params: Default::default(),
+        };
+        let error = validate_lut_effect_target(Some(&layer)).unwrap_err();
+        assert_eq!(error.code, "LUT_EFFECT_TYPE_CONFLICT");
+        assert_eq!(layer.params, Default::default());
     }
 
     #[test]

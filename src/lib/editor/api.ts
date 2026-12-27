@@ -183,6 +183,22 @@ export function postTitlePlateAction(action: Record<string, unknown>): Promise<R
   return postJson<Record<string, any>>('/api/titleplate/action', action);
 }
 
+// --- FX02 standard .cube LUT API (same action/recipe shape as MCP tool `montacut.lut`) ---
+export function fetchLutState(): Promise<Record<string, any>> {
+  return fetch('/api/lut/state', { cache: 'no-store' }).then(async (res) => {
+    if (!res.ok) throw new Error(`/api/lut/state (${res.status}): ${await res.text()}`);
+    return (await res.json()) as Record<string, any>;
+  });
+}
+
+export function postLutAction(action: Record<string, unknown>): Promise<Record<string, any>> {
+  return postJson<Record<string, any>>('/api/lut/apply', action);
+}
+
+export function postLutRecipe(recipe: Record<string, unknown> | Array<Record<string, unknown>>): Promise<Record<string, any>> {
+  return postJson<Record<string, any>>('/api/lut/recipe', recipe);
+}
+
 export function runTitlePlateRecipeApi(recipe: Record<string, unknown>): Promise<Record<string, any>> {
   return postJson<Record<string, any>>('/api/titleplate/recipe', recipe);
 }

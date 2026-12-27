@@ -981,7 +981,7 @@
         aria-labelledby="inspector-tab-effects"
         data-testid="inspector-panel-effects"
       >
-        <EffectsPanel clip={primaryClip} {fps} {onCommand} {project} {selectedClipIds} {registryEnabled} />
+        <EffectsPanel clip={primaryClip} {fps} {onCommand} {project} {selectedClipIds} {registryEnabled} {language} />
       </div>
     {:else if activeTab === 'subtitle'}
       <div
