@@ -73,7 +73,7 @@
       data-testid="workflow-board-toggle"
       onclick={onToggleBoard}
     >
-      {boardOpen ? tr('보드 닫기', 'Close board', 'ボードを閉じる') : tr('컷 보드 · 슬롯 도크', 'Cut board · slot dock', 'カットボード · スロットドック')}
+      <span class="wf-btn-full">{boardOpen ? tr('보드 닫기', 'Close board', 'ボードを閉じる') : tr('컷 보드 · 슬롯 도크', 'Cut board · slot dock', 'カットボード · スロットドック')}</span><span class="wf-btn-short">{boardOpen ? tr('닫기', 'Close', '閉じる') : tr('보드', 'Board', 'ボード')}</span>
     </button>
     {#if devTools}
     <button
@@ -94,7 +94,7 @@
       aria-pressed={safeZone15On}
       data-testid="workflow-safezone15-toggle"
       onclick={() => onToggleSafeZone15?.()}
-    >{tr('세이프존 15%', 'Safe zone 15%', 'セーフゾーン 15%')}</button>
+    ><span class="wf-btn-full">{tr('세이프존 15%', 'Safe zone 15%', 'セーフゾーン 15%')}</span><span class="wf-btn-short">{tr('세이프 15%', 'Safe 15%', 'セーフ 15%')}</span></button>
     <button
       type="button"
       class="wf-btn"
@@ -103,7 +103,7 @@
       title={tr('웨딩 타이틀 · 클래식 템플릿 편집', 'Wedding Title · Classic template editor', 'ウェディングタイトル · クラシック テンプレート編集')}
       onclick={onToggleTitlePlate}
     >
-      {tr('타이틀 템플릿', 'Title template', 'タイトルテンプレート')}
+      <span class="wf-btn-full">{tr('타이틀 템플릿', 'Title template', 'タイトルテンプレート')}</span><span class="wf-btn-short">{tr('타이틀', 'Title', 'タイトル')}</span>
     </button>
     <button
       type="button"
@@ -113,7 +113,7 @@
       title={tr('웨딩 M1 무드 룩북 · 141초 26슬롯 타임라인', 'Wedding M1 mood lookbook · 141s 26-slot timeline', 'ウェディング M1 ムードルックブック · 141秒 26スロットタイムライン')}
       onclick={onToggleWedding}
     >
-      {tr('웨딩 M1', 'Wedding M1', 'ウェディング M1')}
+      <span class="wf-btn-full">{tr('웨딩 M1', 'Wedding M1', 'ウェディング M1')}</span><span class="wf-btn-short">{tr('웨딩 M1', 'Wedding', 'ウェディング')}</span>
     </button>
   </div>
 </nav>
@@ -198,9 +198,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
+    flex: 0 0 auto;
   }
   .wf-chip {
     padding: 2px 6px;
@@ -218,8 +216,11 @@
     display: flex;
     align-items: center;
     gap: 5px;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
   }
+  .wf-btn-short { display: none; }
   .wf-btn {
     height: 26px;
     padding: 0 9px;
@@ -242,7 +243,9 @@
     .wf-step-sub { display: none; }
     .workflow-ribbon { gap: 6px; padding: 0 6px; }
     .wf-stage { padding: 0 6px; gap: 4px; }
-    .wf-summary { gap: 3px; flex: 0 1 auto; }
+    .wf-summary { gap: 3px; }
+    .wf-btn-full { display: none; }
+    .wf-btn-short { display: inline; }
     .wf-chip { padding: 2px 5px; flex: 0 0 auto; }
     .wf-actions { gap: 4px; margin-left: auto; }
     .wf-btn { padding: 0 6px; }
