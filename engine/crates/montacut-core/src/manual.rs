@@ -86,11 +86,42 @@ fn shifted_clips_blocked_by_locks(before: &Project, clips: &[&Clip]) -> bool {
 
 fn range_hits_lock(before: &Project, track_id: &str, range: &TimeRange) -> bool {
     before.lock_table.iter().any(|l| {
-        l.lock_code != LockCode::L05
-            && l.strength == LockStrength::HardLock
-            && (l.scope.track_ids.is_empty() || l.scope.track_ids.contains(&track_id.to_string()))
-            && l.scope.tl_range.overlaps(range).unwrap_or(false)
+        if l.strength != LockStrength::HardLock {
+            return false;
+        }
+        let track_range_hit = (l.scope.track_ids.is_empty()
+            || l.scope.track_ids.contains(&track_id.to_string()))
+            && l.scope.tl_range.overlaps(range).unwrap_or(false);
+        // Clip-scoped locks may carry no track/range scope; a lock naming
+        // any clip the range would trim/split also blocks the overwrite.
+        let clip_hit = before.timeline.clips.iter().any(|c| {
+            c.track_id == track_id
+                && c.tl_range.overlaps(range).unwrap_or(false)
+                && l.scope.clip_ids.contains(&c.clip_id)
+        });
+        track_range_hit || clip_hit
     })
+}
+
+/// Grow the sequence duration so every clip fits. Used when a ripple
+/// insert/move pushes clips past the previous sequence end: the edit stays
+/// on its track instead of diverting to an automatic track.
+fn extend_sequence_to_clips(after: &mut Project) {
+    if let Some(max_end) = after
+        .timeline
+        .clips
+        .iter()
+        .map(|c| c.tl_range.end)
+        .max_by(|a, b| a.cmp_time(b).unwrap_or(Ordering::Equal))
+    {
+        if max_end
+            .cmp_time(&after.timeline.sequence.target_duration)
+            .unwrap_or(Ordering::Equal)
+            == Ordering::Greater
+        {
+            after.timeline.sequence.target_duration = max_end;
+        }
+    }
 }
 
 fn add_auto_track(after: &mut Project, asset_id: &str) -> Id {
@@ -814,24 +845,108 @@ pub fn execute_manual_on_clone(
                                 != Ordering::Less
                     })
                     .collect();
-                let blocked = shifted_clips_blocked_by_locks(before, &shifted);
-                let overflow = shifted.iter().any(|c| {
-                    c.tl_range
-                        .end
-                        .add(&dur)
-                        .and_then(|e| e.cmp_time(&after.timeline.sequence.target_duration))
-                        .map(|o| o == Ordering::Greater)
-                        .unwrap_or(true)
-                });
-                if containing || blocked || overflow {
+                // Any ripple lock (including L05) that would reject the
+                // shift diverts to an automatic track instead of rejecting.
+                let blocked = shifted
+                    .iter()
+                    .any(|c| clip_has_locked_ripple_constraint(before, c))
+                    || (containing
+                        && shifted_clips_blocked_by_locks(
+                            before,
+                            &before
+                                .timeline
+                                .clips
+                                .iter()
+                                .filter(|c| {
+                                    c.track_id == *track_id
+                                        && c.tl_range.start.cmp_time(&at).unwrap_or(Ordering::Greater)
+                                            == Ordering::Less
+                                        && at.cmp_time(&c.tl_range.end).unwrap_or(Ordering::Less)
+                                            == Ordering::Less
+                                })
+                                .collect::<Vec<_>>(),
+                        )
+                        || before.timeline.clips.iter().any(|c| {
+                            c.track_id == *track_id
+                                && c.tl_range.start.cmp_time(&at).unwrap_or(Ordering::Greater)
+                                    == Ordering::Less
+                                && at.cmp_time(&c.tl_range.end).unwrap_or(Ordering::Less)
+                                    == Ordering::Less
+                                && clip_has_locked_ripple_constraint(before, c)
+                        }));
+                if blocked {
+                    // Only a hard lock may divert an insert to an automatic
+                    // track; a plain insert into an existing track must stay
+                    // on that track (split the containing clip and ripple).
                     dest_track_id = add_auto_track(&mut after, asset_id);
                 } else {
+                    // Split a clip that contains the insert point: the left
+                    // part stays, the right part ripples right by `dur`.
+                    if containing {
+                        let pos = after.timeline.clips.iter().position(|c| {
+                            c.track_id == *track_id
+                                && c.tl_range.start.cmp_time(&at).unwrap_or(Ordering::Greater)
+                                    == Ordering::Less
+                                && at.cmp_time(&c.tl_range.end).unwrap_or(Ordering::Less)
+                                    == Ordering::Less
+                        });
+                        if let Some(pos) = pos {
+                            let orig = after.timeline.clips[pos].clone();
+                            let left_dur = at.sub(&orig.tl_range.start)?;
+                            let mut left = orig.clone();
+                            left.tl_range.end = at;
+                            left.src_range.end =
+                                left.src_range.start.add(&left_dur.scale(left.speed)?)?;
+                            left.transition_out = None;
+                            let mut right = orig.clone();
+                            let offset = at.sub(&orig.tl_range.start)?;
+                            right.tl_range.start = at.add(&dur)?;
+                            right.tl_range.end = orig.tl_range.end.add(&dur)?;
+                            right.src_range.start =
+                                right.src_range.start.add(&offset.scale(right.speed)?)?;
+                            right.transition_in = None;
+                            let base = format!("{}_R", orig.clip_id);
+                            let mut rid = base.clone();
+                            let mut n = 2;
+                            while after.timeline.clips.iter().any(|c| c.clip_id == rid) {
+                                rid = format!("{base}_{n}");
+                                n += 1;
+                            }
+                            right.clip_id = rid;
+                            right.origin = ClipOrigin {
+                                created_by: CreatedBy::SplitPreserve,
+                                created_at_rev: new_rev,
+                                split_from_clip_id: Some(orig.clip_id.clone()),
+                            };
+                            after.timeline.clips[pos] = left;
+                            after.timeline.clips.push(right);
+                        }
+                    }
                     for c in &mut after.timeline.clips {
                         if c.track_id == *track_id
                             && c.tl_range.start.cmp_time(&at)? != Ordering::Less
+                            && !(containing
+                                && c.origin.split_from_clip_id.is_some()
+                                && c.tl_range.start == at.add(&dur)?)
                         {
                             c.tl_range.start = c.tl_range.start.add(&dur)?;
                             c.tl_range.end = c.tl_range.end.add(&dur)?;
+                        }
+                    }
+                    // The sequence grows with a ripple insert instead of
+                    // diverting the clip to a new track.
+                    let max_end = after
+                        .timeline
+                        .clips
+                        .iter()
+                        .map(|c| c.tl_range.end)
+                        .max_by(|a, b| a.cmp_time(b).unwrap_or(Ordering::Equal));
+                    if let Some(max_end) = max_end {
+                        if max_end
+                            .cmp_time(&after.timeline.sequence.target_duration)?
+                            == Ordering::Greater
+                        {
+                            after.timeline.sequence.target_duration = max_end;
                         }
                     }
                 }
@@ -845,8 +960,56 @@ pub fn execute_manual_on_clone(
                     c.track_id == *track_id
                         && c.tl_range.overlaps(&probe).unwrap_or(false)
                 });
-                if overlaps {
+                if overlaps && range_hits_lock(before, track_id, &probe) {
                     dest_track_id = add_auto_track(&mut after, asset_id);
+                } else if overlaps {
+                    // Non-ripple insert over existing clips trims/splits them
+                    // on the same track (overwrite semantics) instead of
+                    // creating a new track.
+                    let mut kept = Vec::new();
+                    for c in after.timeline.clips.drain(..) {
+                        if c.track_id != *track_id || !c.tl_range.overlaps(&probe)? {
+                            kept.push(c);
+                            continue;
+                        }
+                        let starts_before =
+                            c.tl_range.start.cmp_time(&probe.start)? == Ordering::Less;
+                        let ends_after =
+                            c.tl_range.end.cmp_time(&probe.end)? == Ordering::Greater;
+                        if starts_before {
+                            let mut left = c.clone();
+                            let left_dur = probe.start.sub(&c.tl_range.start)?;
+                            left.tl_range.end = probe.start;
+                            left.src_range.end =
+                                left.src_range.start.add(&left_dur.scale(left.speed)?)?;
+                            if ends_after {
+                                left.clip_id = format!("{}_L", c.clip_id);
+                                left.origin = ClipOrigin {
+                                    created_by: CreatedBy::SplitPreserve,
+                                    created_at_rev: new_rev,
+                                    split_from_clip_id: Some(c.clip_id.clone()),
+                                };
+                            }
+                            kept.push(left);
+                        }
+                        if ends_after {
+                            let mut right = c.clone();
+                            let offset = probe.end.sub(&c.tl_range.start)?;
+                            right.tl_range.start = probe.end;
+                            right.src_range.start =
+                                right.src_range.start.add(&offset.scale(right.speed)?)?;
+                            if starts_before {
+                                right.clip_id = format!("{}_R", c.clip_id);
+                                right.origin = ClipOrigin {
+                                    created_by: CreatedBy::SplitPreserve,
+                                    created_at_rev: new_rev,
+                                    split_from_clip_id: Some(c.clip_id.clone()),
+                                };
+                            }
+                            kept.push(right);
+                        }
+                    }
+                    after.timeline.clips = kept;
                 }
             }
             let end = at.add(&dur)?;
@@ -1663,9 +1826,10 @@ pub fn execute_manual_on_clone(
                             .map(|o| o == Ordering::Greater)
                             .unwrap_or(true)
                     });
-                    if blocked || overflow {
+                    if blocked {
                         dest_track_id = add_auto_track(&mut after, &moved.asset_id);
                     } else {
+                        let _ = overflow;
                         let ids: Vec<Id> = candidates.iter().map(|c| c.clip_id.clone()).collect();
                         for c in &mut after.timeline.clips {
                             if ids.contains(&c.clip_id) {
@@ -1681,6 +1845,7 @@ pub fn execute_manual_on_clone(
                     start: ns,
                     end: new_end,
                 };
+                extend_sequence_to_clips(&mut after);
             } else {
                 // Same-track clips sorted by start.
                 let mut track_clips: Vec<_> = after
@@ -1834,7 +1999,8 @@ pub fn execute_manual_on_clone(
                                 .map(|o| o == Ordering::Greater)
                                 .unwrap_or(true)
                         });
-                        if !blocked && !overflow {
+                        if !blocked {
+                            let _ = overflow;
                             let ids: Vec<Id> = candidates.iter().map(|c| c.clip_id.clone()).collect();
                             for c in &mut after.timeline.clips {
                                 if ids.contains(&c.clip_id) {
@@ -1851,6 +2017,7 @@ pub fn execute_manual_on_clone(
                             start: ns,
                             end: new_end,
                         };
+                        extend_sequence_to_clips(&mut after);
                     } else {
                         dest_track_id = add_auto_track(&mut after, &moved.asset_id);
                         let c = &mut after.timeline.clips[idx];
@@ -2024,15 +2191,11 @@ pub fn execute_manual_on_clone(
                         && to_frame(&r.end, fps).is_ok_and(|e| e > target_f)
                     {
                         overflow = true;
-                        break;
                     }
                     if r != initial {
                         stationary_updates.push((idx, r));
                     }
                     occupied_ends.push(r);
-                }
-                if overflow {
-                    break;
                 }
             }
             if after.timeline.overlap_mode {
@@ -2043,25 +2206,17 @@ pub fn execute_manual_on_clone(
                     after.timeline.clips[*idx].tl_range = *range;
                 }
             } else if overflow {
-                // A full/continuous timeline has no room to push later clips
-                // without exceeding the sequence duration: place the moved
-                // selection on fresh auto tracks, preserving relative layout.
-                let mut auto_map: BTreeMap<Id, Id> = BTreeMap::new();
-                for (idx, _, origin_track, dest, _) in planned.iter_mut() {
-                    let new_track = if let Some(t) = auto_map.get(origin_track) {
-                        t.clone()
-                    } else {
-                        let asset_id = after.timeline.clips[*idx].asset_id.clone();
-                        let t = add_auto_track(&mut after, &asset_id);
-                        auto_map.insert(origin_track.clone(), t.clone());
-                        t
-                    };
-                    *dest = new_track;
-                }
+                // Pushing later clips past the sequence end grows the
+                // sequence; the moved selection stays on its target track
+                // instead of spawning automatic tracks.
                 for (idx, _, _, dest, range) in &planned {
                     after.timeline.clips[*idx].track_id = dest.clone();
                     after.timeline.clips[*idx].tl_range = *range;
                 }
+                for (idx, range) in stationary_updates {
+                    after.timeline.clips[idx].tl_range = range;
+                }
+                extend_sequence_to_clips(&mut after);
             } else {
                 for (idx, _, _, dest, range) in &planned {
                     after.timeline.clips[*idx].track_id = dest.clone();

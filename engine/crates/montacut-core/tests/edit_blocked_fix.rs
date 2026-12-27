@@ -851,3 +851,100 @@ fn direct_move_of_pinned_sync_clip_clears_stale_anchor_lock() {
         .unwrap();
     assert_committed(&mut s, "unrelated_edit_after_pinned_move", out2);
 }
+
+fn fresh_unlocked() -> Session {
+    let mut p = load_project("fixtures/synthetic/exchange/mv_v0.project.json");
+    p.lock_table.clear();
+    p.cumulative_protected_set.protected_lock_id_set.clear();
+    p.cumulative_protected_set.entries.clear();
+    Session::new(p)
+}
+
+/// Regression (2026-12-27 boss report): inserting a clip into an existing
+/// video track must not spawn a new automatic track. Ripple insert inside
+/// a clip splits it and shifts later clips; the sequence grows.
+#[test]
+fn insert_into_existing_video_track_stays_on_track() {
+    let mut s = fresh_unlocked();
+    let tracks_before = s.project().timeline.tracks.len();
+    let out = s
+        .execute_manual(ManualCommand::InsertClip {
+            track_id: "trk_v1".into(),
+            at_time: frames_t(60),
+            asset_id: "ast_dance_A".into(),
+            src_range: frames(0, 30),
+            new_clip_id: "clp_ins_track".into(),
+            role_hint: None,
+            ripple_override: None,
+        })
+        .unwrap();
+    assert_committed(&mut s, "insert_inside_clip_no_new_track", out);
+    assert_eq!(s.project().timeline.tracks.len(), tracks_before);
+    assert!(
+        !s.project()
+            .timeline
+            .tracks
+            .iter()
+            .any(|t| t.track_id.starts_with("trk_auto"))
+    );
+    let inserted = s
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_ins_track")
+        .unwrap();
+    assert_eq!(inserted.track_id, "trk_v1");
+    assert_eq!(inserted.tl_range, frames(60, 90));
+    // Containing clip split: left 0-60, right resumes at 90.
+    let left = s
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_intro_I")
+        .unwrap();
+    assert_eq!(left.tl_range, frames(0, 60));
+    let right = s
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_intro_I_R")
+        .unwrap();
+    assert_eq!(right.track_id, "trk_v1");
+    assert_eq!(right.tl_range, frames(90, 270));
+    // Sequence grew by the inserted duration instead of diverting tracks.
+    assert_eq!(
+        s.project().timeline.sequence.target_duration,
+        frames_t(930)
+    );
+}
+
+#[test]
+fn insert_no_ripple_over_existing_clip_stays_on_track() {
+    let mut s = fresh_unlocked();
+    let tracks_before = s.project().timeline.tracks.len();
+    let out = s
+        .execute_manual(ManualCommand::InsertClip {
+            track_id: "trk_v1".into(),
+            at_time: frames_t(60),
+            asset_id: "ast_dance_A".into(),
+            src_range: frames(0, 30),
+            new_clip_id: "clp_ins_nr".into(),
+            role_hint: None,
+            ripple_override: Some(false),
+        })
+        .unwrap();
+    assert_committed(&mut s, "insert_no_ripple_no_new_track", out);
+    assert_eq!(s.project().timeline.tracks.len(), tracks_before);
+    let inserted = s
+        .project()
+        .timeline
+        .clips
+        .iter()
+        .find(|c| c.clip_id == "clp_ins_nr")
+        .unwrap();
+    assert_eq!(inserted.track_id, "trk_v1");
+    assert_eq!(inserted.tl_range, frames(60, 90));
+}
