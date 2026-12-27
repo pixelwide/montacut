@@ -17,6 +17,7 @@
     JsonProject,
     JsonTransform,
   } from '../../lib/editor/types';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
     project: JsonProject;
@@ -24,6 +25,7 @@
     onOutcome: (resp: EditOutcomeResp) => void;
     onError: (message: string) => void;
     onOpenExport?: () => void;
+    language?: Language;
   }
 
   interface AudioMixDraft {
@@ -33,13 +35,15 @@
     fadeOutFrames: number;
   }
 
-  let { project, selectedClipIds, onOutcome, onError, onOpenExport }: Props = $props();
+  let { project, selectedClipIds, onOutcome, onError, onOpenExport, language = 'ko' }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
   let summary = $derived(summarizeShortsWorkspace(project));
   const clipDisplayNames = $derived(
     buildClipDisplayNames(project.timeline.clips, project.assets)
   );
   const clipDisplayLabel = (clip: JsonClip) =>
-    clipDisplayNames.get(clip.clip_id) ?? '클립';
+    clipDisplayNames.get(clip.clip_id) ?? tr('클립', 'Clip', 'クリップ');
 
   let videoClips = $derived.by(() => {
     const videoTrackIds = new Set(
@@ -142,10 +146,10 @@
       });
       onOutcome(resp);
       if (resp.outcome.Committed) {
-        mixMessage = `9:16 리프레임 커밋 완료 (${clipDisplayLabel(activeVideoClip)})`;
+        mixMessage = `${tr('9:16 리프레임 커밋 완료', '9:16 reframe committed', '9:16リフレームをコミットしました')} (${clipDisplayLabel(activeVideoClip)})`;
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '리프레임 적용 실패';
+      const msg = err instanceof Error ? err.message : tr('리프레임 적용 실패', 'Failed to apply reframe', 'リフレームの適用に失敗しました');
       mixMessage = msg;
       onError(msg);
     } finally {
@@ -206,10 +210,40 @@
   }
 
   function trackKindLabel(kind: string): string {
-    if (kind === 'audio_dialogue') return '대화';
-    if (kind === 'audio_sfx') return '효과음';
-    if (kind === 'audio_bgm') return '배경음';
+    if (kind === 'audio_dialogue') return tr('대화', 'Dialogue', '会話');
+    if (kind === 'audio_sfx') return tr('효과음', 'SFX', '効果音');
+    if (kind === 'audio_bgm') return tr('배경음', 'BGM', 'BGM');
     return kind;
+  }
+
+  function translateWarning(warning: string): string {
+    const dims = warning.match(/^세로 9:16이 아닙니다 \((\d+)×(\d+)\)\.$/);
+    if (dims) return `${tr('세로 9:16이 아닙니다', 'Not vertical 9:16', '縦型9:16ではありません')} (${dims[1]}×${dims[2]}).`;
+    switch (warning) {
+      case '쇼츠 시퀀스가 아닙니다.':
+        return tr('쇼츠 시퀀스가 아닙니다.', 'Not a Shorts sequence.', 'ショートのシーケンスではありません。');
+      case '대사 클립이 없습니다.':
+        return tr('대사 클립이 없습니다.', 'No dialogue clips.', 'セリフクリップがありません。');
+      case '배경음 클립이 없습니다.':
+        return tr('배경음 클립이 없습니다.', 'No BGM clips.', 'BGMクリップがありません。');
+      case '자막이 없습니다.':
+        return tr('자막이 없습니다.', 'No subtitles.', '字幕がありません。');
+      default:
+        return warning;
+    }
+  }
+
+  function translateMixReason(reason: string): string {
+    switch (reason) {
+      case '게인은 -60.0dB ~ +24.0dB 범위여야 합니다.':
+        return tr('게인은 -60.0dB ~ +24.0dB 범위여야 합니다.', 'Gain must be between -60.0dB and +24.0dB.', 'ゲインは-60.0dB〜+24.0dBの範囲でなければなりません。');
+      case '페이드 프레임은 0 이상이어야 합니다.':
+        return tr('페이드 프레임은 0 이상이어야 합니다.', 'Fade frames must be 0 or more.', 'フェードフレームは0以上でなければなりません。');
+      case '페이드 인+아웃 길이가 클립 길이를 초과합니다.':
+        return tr('페이드 인+아웃 길이가 클립 길이를 초과합니다.', 'Fade in + out exceeds the clip length.', 'フェードイン+アウトの長さがクリップの長さを超えています。');
+      default:
+        return reason;
+    }
   }
 
   async function applyAudioMix(clip: JsonClip) {
@@ -223,8 +257,8 @@
       clipLengthFrames: clipDurationFrames(clip),
     });
     if (!check.ok) {
-      mixMessage = check.reason;
-      onError(check.reason);
+      mixMessage = translateMixReason(check.reason);
+      onError(translateMixReason(check.reason));
       return;
     }
 
@@ -240,10 +274,10 @@
       });
       onOutcome(resp);
       if (resp.outcome.Committed) {
-        mixMessage = `오디오 믹스 커밋 완료 (${clipDisplayLabel(clip)})`;
+        mixMessage = `${tr('오디오 믹스 커밋 완료', 'Audio mix committed', 'オーディオミックスをコミットしました')} (${clipDisplayLabel(clip)})`;
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : '오디오 믹스 적용 실패';
+      const msg = err instanceof Error ? err.message : tr('오디오 믹스 적용 실패', 'Failed to apply audio mix', 'オーディオミックスの適用に失敗しました');
       mixMessage = msg;
       onError(msg);
     } finally {
@@ -254,18 +288,18 @@
 
 <section class="shorts-card" data-testid="shorts-workspace-card">
   <div class="head-row">
-    <h4>세로 쇼츠 작업</h4>
+    <h4>{tr('세로 쇼츠 작업', 'Vertical Shorts', '縦型ショート')}</h4>
     <span class="role-pill">{summary.width}×{summary.height} · {summary.durationFrames}f</span>
   </div>
   <div class="summary-chips" data-testid="shorts-summary-chips">
-    <span>대사 {summary.dialogueCount}</span>
-    <span>효과음 {summary.sfxCount}</span>
-    <span>배경음 {summary.bgmCount}</span>
-    <span>자막 {summary.subtitleCount}</span>
-    <span>가이드 차단 {summary.guideTrackCount}트랙</span>
+    <span>{tr('대사', 'Dialogue', 'セリフ')} {summary.dialogueCount}</span>
+    <span>{tr('효과음', 'SFX', '効果音')} {summary.sfxCount}</span>
+    <span>{tr('배경음', 'BGM', 'BGM')} {summary.bgmCount}</span>
+    <span>{tr('자막', 'Subtitles', '字幕')} {summary.subtitleCount}</span>
+    <span>{tr('가이드 차단', 'Guide blocked', 'ガイド除外')} {summary.guideTrackCount}{tr('트랙', ' tracks', 'トラック')}</span>
   </div>
   {#each summary.warnings as warning (warning)}
-    <div class="guide-lock-banner">{warning}</div>
+    <div class="guide-lock-banner">{translateWarning(warning)}</div>
   {/each}
   <button
     type="button"
@@ -273,14 +307,14 @@
     data-testid="shorts-open-export-btn"
     onclick={() => onOpenExport?.()}
   >
-    세로 쇼츠 출력 (1080×1920)
+    {tr('세로 쇼츠 출력', 'Export vertical Shorts', '縦型ショートを書き出し')} (1080×1920)
   </button>
-  <div class="muted-note">출력 전 대사·배경음·자막을 조정하고, 전편 시청·청취는 사람 확인 S-01~S-05에 기록합니다.</div>
+  <div class="muted-note">{tr('출력 전 대사·배경음·자막을 조정하고, 전편 시청·청취는 사람 확인 S-01~S-05에 기록합니다.', 'Adjust dialogue, BGM, and subtitles before export; record the full watch/listen check in human checks S-01 to S-05.', '書き出し前にセリフ・BGM・字幕を調整し、全編の視聴・試聴は人の確認S-01〜S-05に記録します。')}</div>
 </section>
 
 <section class="shorts-card" data-testid="shorts-reframe-card">
   <div class="head-row">
-    <h4>9:16 리프레임</h4>
+    <h4>{tr('9:16 리프레임', '9:16 Reframe', '9:16リフレーム')}</h4>
     {#if activeVideoClip}
       <code>{clipDisplayLabel(activeVideoClip)}</code>
     {/if}
@@ -289,44 +323,44 @@
   {#if activeVideoClip}
     <div class="preset-row">
       <button type="button" class="sbtn" disabled={busy} onclick={applyFitPreset}>
-        맞춤 (1.0x 레터박스)
+        {tr('맞춤 (1.0x 레터박스)', 'Fit (1.0x letterbox)', 'フィット (1.0x レターボックス)')}
       </button>
       <button type="button" class="sbtn accent" disabled={busy} onclick={applyFill916Preset}>
-        9:16 채우기 (~3.16x)
+        {tr('9:16 채우기 (~3.16x)', 'Fill 9:16 (~3.16x)', '9:16を埋める (~3.16x)')}
       </button>
     </div>
 
     <div class="grid-2">
       <label>
-        크기
+        {tr('크기', 'Size', 'サイズ')}
         <input type="number" bind:value={scaleMicro} step="50000" min="10000" />
       </label>
       <label>
-        불투명도
+        {tr('불투명도', 'Opacity', '不透明度')}
         <input type="number" bind:value={opacityMicro} step="50000" min="0" max="1000000" />
       </label>
       <label>
-        가로 이동
+        {tr('가로 이동', 'Horizontal shift', '横方向の移動')}
         <input type="number" bind:value={xMicro} step="50000" />
       </label>
       <label>
-        세로 이동
+        {tr('세로 이동', 'Vertical shift', '縦方向の移動')}
         <input type="number" bind:value={yMicro} step="50000" />
       </label>
       <label>
-        좌측 자르기
+        {tr('좌측 자르기', 'Crop left', '左クロップ')}
         <input type="number" bind:value={cropLeftMicro} step="25000" min="0" max="999999" />
       </label>
       <label>
-        우측 자르기
+        {tr('우측 자르기', 'Crop right', '右クロップ')}
         <input type="number" bind:value={cropRightMicro} step="25000" min="0" max="999999" />
       </label>
       <label>
-        상단 자르기
+        {tr('상단 자르기', 'Crop top', '上クロップ')}
         <input type="number" bind:value={cropTopMicro} step="25000" min="0" max="999999" />
       </label>
       <label>
-        하단 자르기
+        {tr('하단 자르기', 'Crop bottom', '下クロップ')}
         <input type="number" bind:value={cropBottomMicro} step="25000" min="0" max="999999" />
       </label>
     </div>
@@ -337,27 +371,27 @@
       disabled={busy}
       onclick={applyCustomTransform}
     >
-      리프레임 적용
+      {tr('리프레임 적용', 'Apply reframe', 'リフレームを適用')}
     </button>
   {:else}
-    <div class="muted-note">V1 비디오 클립이 없습니다.</div>
+    <div class="muted-note">{tr('V1 비디오 클립이 없습니다.', 'No V1 video clip.', 'V1ビデオクリップがありません。')}</div>
   {/if}
 </section>
 
 <section class="shorts-card" data-testid="shorts-audio-mix-card">
   <div class="head-row">
-    <h4>쇼츠 오디오 믹스</h4>
-    <span class="role-pill">3트랙</span>
+    <h4>{tr('쇼츠 오디오 믹스', 'Shorts Audio Mix', 'ショートのオーディオミックス')}</h4>
+    <span class="role-pill">{tr('3트랙', '3 tracks', '3トラック')}</span>
   </div>
 
   {#if hasGuideTracks}
     <div class="guide-lock-banner">
-      가이드 트랙과 가이드 역할 오디오는 믹스·렌더 출력에서 자동 제외됩니다.
+      {tr('가이드 트랙과 가이드 역할 오디오는 믹스·렌더 출력에서 자동 제외됩니다.', 'Guide tracks and guide-role audio are automatically excluded from the mix and render output.', 'ガイドトラックとガイド役割のオーディオは、ミックスとレンダー出力から自動的に除外されます。')}
     </div>
   {/if}
 
   {#if editableAudioItems.length === 0}
-    <div class="muted-note">편집 가능한 대화·효과음·배경음 클립이 없습니다.</div>
+    <div class="muted-note">{tr('편집 가능한 대화·효과음·배경음 클립이 없습니다.', 'No editable dialogue, SFX, or BGM clips.', '編集可能な会話・効果音・BGMクリップがありません。')}</div>
   {:else}
     <div class="audio-list">
       {#each editableAudioItems as item (item.clip.clip_id)}
@@ -369,7 +403,7 @@
               <code>{clipDisplayLabel(item.clip)} ({clipDurationFrames(item.clip)}f)</code>
             </div>
             <label class="gain-slider">
-              <span>볼륨 {(draft.gainMilliDb / 1000).toFixed(1)} dB</span>
+              <span>{tr('볼륨', 'Volume', '音量')} {(draft.gainMilliDb / 1000).toFixed(1)} dB</span>
               <input
                 type="range"
                 min="-60"
@@ -383,7 +417,7 @@
             </label>
             <div class="grid-3">
               <label>
-                게인 (milli-dB)
+                {tr('게인', 'Gain', 'ゲイン')} (milli-dB)
                 <input
                   type="number"
                   step="500"
@@ -393,7 +427,7 @@
                 />
               </label>
               <label>
-                페이드 인 (프레임)
+                {tr('페이드 인', 'Fade in', 'フェードイン')} ({tr('프레임', 'frames', 'フレーム')})
                 <input
                   type="number"
                   min="0"
@@ -402,7 +436,7 @@
                 />
               </label>
               <label>
-                페이드 아웃 (프레임)
+                {tr('페이드 아웃', 'Fade out', 'フェードアウト')} ({tr('프레임', 'frames', 'フレーム')})
                 <input
                   type="number"
                   min="0"
@@ -414,7 +448,7 @@
             <div class="audio-actions">
               <label class="chk-inline">
                 <input type="checkbox" bind:checked={draft.muted} />
-                음소거 ({(draft.gainMilliDb / 1000).toFixed(1)} dB)
+                {tr('음소거', 'Mute', 'ミュート')} ({(draft.gainMilliDb / 1000).toFixed(1)} dB)
               </label>
               <button
                 type="button"
@@ -422,7 +456,7 @@
                 disabled={busy}
                 onclick={() => applyAudioMix(item.clip)}
               >
-                믹스 적용
+                {tr('믹스 적용', 'Apply mix', 'ミックスを適用')}
               </button>
             </div>
           </div>

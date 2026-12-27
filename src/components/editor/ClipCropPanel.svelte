@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as ClipCrop from '../../modules/monta-clip-crop-aspect-lock-ui-prep.mjs';
+  import type { Language } from '../../lib/i18n';
   const ASPECT_PRESETS = ClipCrop.ASPECT_PRESETS as unknown as Record<string, number | null>;
   const adjustMargin = ClipCrop.adjustMargin as any;
   const createState = ClipCrop.createState as any;
@@ -11,6 +12,7 @@
     sequenceWidth?: number;
     sequenceHeight?: number;
     onCommand?: (cmd: unknown) => void;
+    language?: Language;
   }
 
   let {
@@ -18,20 +20,19 @@
     sequenceWidth = 1920,
     sequenceHeight = 1080,
     onCommand = () => {},
+    language = 'ko',
   }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
 
   const source = $derived({
     width: Math.max(2, Math.round(sequenceWidth || 1920)),
     height: Math.max(2, Math.round(sequenceHeight || 1080)),
   });
   const aspectIds = ['free', '16:9', '9:16', '1:1', '4:5'];
-  const aspectLabels: Record<string, string> = {
-    free: '자유',
-    '16:9': '16:9',
-    '9:16': '9:16',
-    '1:1': '1:1',
-    '4:5': '4:5',
-  };
+  function aspectLabel(id: string): string {
+    return id === 'free' ? tr('자유', 'Free', 'フリー') : id;
+  }
 
   function cropFromTransform(transform: any) {
     const c = transform?.crop ?? {};
@@ -136,11 +137,11 @@
 
 <section class="card clip-crop-panel" data-testid="clip-crop-panel">
   <div class="row-head">
-    <h4>클립 크롭 · 종횡비 잠금</h4>
-    <button type="button" class="btn" onclick={resetCrop} data-testid="clip-crop-reset">초기화</button>
+    <h4>{tr('클립 크롭 · 종횡비 잠금', 'Clip Crop · Aspect Lock', 'クリップクロップ · アスペクト比ロック')}</h4>
+    <button type="button" class="btn" onclick={resetCrop} data-testid="clip-crop-reset">{tr('초기화', 'Reset', 'リセット')}</button>
   </div>
 
-  <div class="aspect-row" role="group" aria-label="크롭 종횡비">
+  <div class="aspect-row" role="group" aria-label={tr('크롭 종횡비', 'Crop aspect ratio', 'クロップのアスペクト比')}>
     {#each aspectIds as id (id)}
       <button
         type="button"
@@ -150,7 +151,7 @@
         data-testid={`clip-crop-aspect-${id.replace(':', 'x')}`}
         onclick={() => chooseAspect(id)}
       >
-        {aspectLabels[id]}
+        {aspectLabel(id)}
       </button>
     {/each}
   </div>
@@ -158,7 +159,7 @@
   <div class="crop-grid">
     {#each ['left', 'right', 'top', 'bottom'] as edge (edge)}
       <label class="beat-field">
-        {edge === 'left' ? '좌측' : edge === 'right' ? '우측' : edge === 'top' ? '상단' : '하단'}
+        {edge === 'left' ? tr('좌측', 'Left', '左') : edge === 'right' ? tr('우측', 'Right', '右') : edge === 'top' ? tr('상단', 'Top', '上') : tr('하단', 'Bottom', '下')}
         <strong>{Math.round(draft[edge as 'left' | 'right' | 'top' | 'bottom'] * 100)}%</strong>
         <input
           type="range"
@@ -175,9 +176,9 @@
 
   <div class="crop-summary" data-testid="clip-crop-pixels">
     {#if pixelRect}
-      출력 크롭 {pixelRect.width}×{pixelRect.height}px ({pixelRect.x},{pixelRect.y}) · 잠금 {aspectLabels[aspect] ?? aspect}
+      {tr('출력 크롭', 'Output crop', '出力クロップ')} {pixelRect.width}×{pixelRect.height}px ({pixelRect.x},{pixelRect.y}) · {tr('잠금', 'Lock', 'ロック')} {aspectLabel(aspect)}
     {:else}
-      크롭 계산 불가
+      {tr('크롭 계산 불가', 'Crop unavailable', 'クロップを計算できません')}
     {/if}
   </div>
 </section>

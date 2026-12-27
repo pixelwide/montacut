@@ -4,6 +4,7 @@
     normalizeVisualizerOptions,
     summarizeVisualizerSequence,
   } from '../../modules/sound-visualizer.mjs';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
     settings: { enabled: boolean; options: Record<string, any> };
@@ -14,6 +15,7 @@
     renderStatus?: string;
     onSettingsChange?: (next: { enabled: boolean; options: Record<string, any> }) => void;
     onRender?: () => void;
+    language?: Language;
   }
 
   let {
@@ -25,7 +27,10 @@
     renderStatus = '',
     onSettingsChange = () => {},
     onRender = () => {},
+    language = 'ko',
   }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
 
   const opts = $derived(normalizeVisualizerOptions(settings.options));
   const summary = $derived(sequence ? summarizeVisualizerSequence(sequence) : null);
@@ -52,11 +57,50 @@
     const v = Number((e.currentTarget as HTMLInputElement).value);
     return Number.isFinite(v) ? v : fallback;
   }
+  function styleLabel(style: { id: string; labelKo: string }): string {
+    switch (style.id) {
+      case 'bars':
+        return tr('이퀄라이저', 'Equalizer', 'イコライザー');
+      case 'mirror':
+        return tr('미러 바', 'Mirror bars', 'ミラーバー');
+      case 'waveform':
+        return tr('파형', 'Waveform', '波形');
+      case 'radial':
+        return tr('원형', 'Radial', '円形');
+      case 'dots':
+        return tr('도트', 'Dots', 'ドット');
+      default:
+        return style.labelKo;
+    }
+  }
+  function styleDescription(style: { id: string; description: string }): string {
+    switch (style.id) {
+      case 'bars':
+        return tr('아래에서 위로 솟는 주파수 바', 'Frequency bars rising from the bottom', '下から伸びる周波数バー');
+      case 'mirror':
+        return tr('중앙 기준 위아래 대칭 바', 'Bars mirrored above and below the center', '中央を基準に上下対称のバー');
+      case 'waveform':
+        return tr('오디오 파형 오실로스코프', 'Audio waveform oscilloscope', 'オーディオ波形オシロスコープ');
+      case 'radial':
+        return tr('원형 스펙트럼 링', 'Circular spectrum ring', '円形スペクトラムリング');
+      case 'dots':
+        return tr('도트 매트릭스 이퀄라이저', 'Dot-matrix equalizer', 'ドットマトリクスイコライザー');
+      default:
+        return style.description;
+    }
+  }
+  function summaryText(s: any): string {
+    return tr(
+      `${s.style} · 바 ${s.barCount}개 · ${s.frameCount}프레임 · ${s.bpm || 0} BPM`,
+      `${s.style} · ${s.barCount} bars · ${s.frameCount} frames · ${s.bpm || 0} BPM`,
+      `${s.style} · バー${s.barCount}個 · ${s.frameCount}フレーム · ${s.bpm || 0} BPM`,
+    );
+  }
 </script>
 
 <section class="card visualizer-panel" data-testid="visualizer-panel">
   <div class="row-head">
-    <h4>사운드 비주얼라이저</h4>
+    <h4>{tr('사운드 비주얼라이저', 'Sound Visualizer', 'サウンドビジュアライザー')}</h4>
     <label class="chk-row vis-toggle">
       <input
         type="checkbox"
@@ -64,11 +108,11 @@
         onchange={(e) => setEnabled((e.currentTarget as HTMLInputElement).checked)}
         data-testid="visualizer-enabled"
       />
-      미리보기 표시
+      {tr('미리보기 표시', 'Show preview', 'プレビュー表示')}
     </label>
   </div>
 
-  <div class="vis-style-grid" role="group" aria-label="비주얼라이저 스타일">
+  <div class="vis-style-grid" role="group" aria-label={tr('비주얼라이저 스타일', 'Visualizer style', 'ビジュアライザースタイル')}>
     {#each VISUALIZER_STYLES as style (style.id)}
       <button
         type="button"
@@ -76,17 +120,17 @@
         class:active={opts.style === style.id}
         aria-pressed={opts.style === style.id}
         data-testid={`visualizer-style-${style.id}`}
-        title={style.description}
+        title={styleDescription(style)}
         onclick={() => patch({ style: style.id })}
       >
-        <span class="vis-style-name">{style.labelKo}</span>
+        <span class="vis-style-name">{styleLabel(style)}</span>
       </button>
     {/each}
   </div>
 
   <div class="vis-grid">
     <label class="beat-field">
-      바 개수 <strong>{opts.barCount}</strong>
+      {tr('바 개수', 'Bar count', 'バーの数')} <strong>{opts.barCount}</strong>
       <input
         type="range"
         min="8"
@@ -98,7 +142,7 @@
       />
     </label>
     <label class="beat-field">
-      반응 속도 <strong>{opts.reactionSpeed.toFixed(2)}×</strong>
+      {tr('반응 속도', 'Reaction speed', '反応速度')} <strong>{opts.reactionSpeed.toFixed(2)}×</strong>
       <input
         type="range"
         min="0.25"
@@ -110,7 +154,7 @@
       />
     </label>
     <label class="beat-field">
-      감도 <strong>{opts.sensitivity.toFixed(2)}×</strong>
+      {tr('감도', 'Sensitivity', '感度')} <strong>{opts.sensitivity.toFixed(2)}×</strong>
       <input
         type="range"
         min="0.25"
@@ -122,7 +166,7 @@
       />
     </label>
     <label class="beat-field">
-      발광 <strong>{Math.round(opts.glow * 100)}%</strong>
+      {tr('발광', 'Glow', 'グロー')} <strong>{Math.round(opts.glow * 100)}%</strong>
       <input
         type="range"
         min="0"
@@ -137,7 +181,7 @@
 
   <div class="vis-colors">
     <label>
-      주 색상
+      {tr('주 색상', 'Primary color', 'メインカラー')}
       <input
         type="color"
         value={opts.primaryColor.length === 4 ? `#${opts.primaryColor[1]}${opts.primaryColor[1]}${opts.primaryColor[2]}${opts.primaryColor[2]}${opts.primaryColor[3]}${opts.primaryColor[3]}` : opts.primaryColor.slice(0, 7)}
@@ -146,7 +190,7 @@
       />
     </label>
     <label>
-      보조 색상
+      {tr('보조 색상', 'Secondary color', 'サブカラー')}
       <input
         type="color"
         value={opts.secondaryColor.slice(0, 7)}
@@ -155,7 +199,7 @@
       />
     </label>
     <label>
-      피크 색상
+      {tr('피크 색상', 'Peak color', 'ピークカラー')}
       <input
         type="color"
         value={opts.peakColor.slice(0, 7)}
@@ -172,7 +216,7 @@
       onchange={(e) => patch({ peakHold: (e.currentTarget as HTMLInputElement).checked })}
       data-testid="visualizer-peak-hold"
     />
-    피크 홀드 <strong>{opts.peakHoldMs}ms</strong>
+    {tr('피크 홀드', 'Peak hold', 'ピークホールド')} <strong>{opts.peakHoldMs}ms</strong>
   </label>
   <input
     type="range"
@@ -195,29 +239,29 @@
       <input type="range" min="0" max="100" step="1" value={rectPct.y} oninput={(e) => patchRect({ y: num(e, 62) / 100 })} data-testid="visualizer-rect-y" />
     </label>
     <label class="beat-field">
-      너비 <strong>{rectPct.w}%</strong>
+      {tr('너비', 'Width', '幅')} <strong>{rectPct.w}%</strong>
       <input type="range" min="4" max="100" step="1" value={rectPct.w} oninput={(e) => patchRect({ w: num(e, 72) / 100 })} data-testid="visualizer-rect-w" />
     </label>
     <label class="beat-field">
-      높이 <strong>{rectPct.h}%</strong>
+      {tr('높이', 'Height', '高さ')} <strong>{rectPct.h}%</strong>
       <input type="range" min="4" max="100" step="1" value={rectPct.h} oninput={(e) => patchRect({ h: num(e, 26) / 100 })} data-testid="visualizer-rect-h" />
     </label>
   </div>
 
   <div class="beat-hint">
-    미리보기 화면에서 비주얼라이저를 마우스로 끌어 이동하고, 모서리 핸들로 크기를 조절할 수 있습니다.
+    {tr('미리보기 화면에서 비주얼라이저를 마우스로 끌어 이동하고, 모서리 핸들로 크기를 조절할 수 있습니다.', 'Drag the visualizer in the preview to move it, and use the corner handles to resize it.', 'プレビュー画面でビジュアライザーをドラッグして移動し、角のハンドルでサイズを調整できます。')}
   </div>
 
   <div class="beat-summary" data-testid="visualizer-analysis-summary">
     {#if analysisStatus === 'loading'}
-      <div>오디오 분석 중…</div>
+      <div>{tr('오디오 분석 중…', 'Analyzing audio…', 'オーディオを分析中…')}</div>
     {:else if analysisStatus === 'error'}
-      <div class="vis-error">{analysisText || '분석 실패'}</div>
+      <div class="vis-error">{analysisText || tr('분석 실패', 'Analysis failed', '分析に失敗しました')}</div>
     {:else if summary && summary.ok}
-      <div><strong>{summary.text}</strong></div>
-      <div>에너지 피크 {Math.round((summary.peakEnergy ?? 0) * 100)}% · 최대 바 {Math.round((summary.maxBar ?? 0) * 100)}%</div>
+      <div><strong>{summaryText(summary)}</strong></div>
+      <div>{tr('에너지 피크', 'Energy peak', 'エネルギーピーク')} {Math.round((summary.peakEnergy ?? 0) * 100)}% · {tr('최대 바', 'Max bar', '最大バー')} {Math.round((summary.maxBar ?? 0) * 100)}%</div>
     {:else}
-      <div>{analysisText || '미리보기를 켜면 p62 FFT 분석을 공유합니다.'}</div>
+      <div>{analysisText || tr('미리보기를 켜면 p62 FFT 분석을 공유합니다.', 'Turn on the preview to share the p62 FFT analysis.', 'プレビューをオンにするとp62 FFT分析を共有します。')}</div>
     {/if}
   </div>
 
@@ -229,7 +273,7 @@
       onclick={onRender}
       data-testid="visualizer-render-btn"
     >
-      {renderBusy ? '투명 클립 생성 중…' : '투명 클립 생성 · 타임라인에 얹기'}
+      {renderBusy ? tr('투명 클립 생성 중…', 'Creating transparent clip…', '透明クリップを作成中…') : tr('투명 클립 생성 · 타임라인에 얹기', 'Create transparent clip · Add to timeline', '透明クリップを作成 · タイムラインに追加')}
     </button>
   </div>
   {#if renderStatus}

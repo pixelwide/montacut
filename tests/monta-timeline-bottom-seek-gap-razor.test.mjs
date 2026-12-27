@@ -66,7 +66,7 @@ test('razor hover scrubs preview without moving playhead and restores on mode ex
 
   const viewer = read('src/components/editor/ViewerPanel.svelte');
   assert.match(viewer, /previewFrameKind\?: 'drag' \| 'hover' \| null;/);
-  assert.match(viewer, /previewFrameKind === 'hover' \? '호버 스크럽' : '드래그 미리보기'/);
+  assert.match(viewer, /previewFrameKind === 'hover' \? tr\('호버 스크럽'[^)]*\) : tr\('드래그 미리보기'/);
 });
 
 test('same-track clip move keeps exact gap positions unless track magnetic mode is on', () => {

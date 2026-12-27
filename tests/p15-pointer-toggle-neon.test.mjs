@@ -28,10 +28,10 @@ test('§2-3 / M-04: timeline toolbar is icon-only, global snap and track magnet 
   assert.match(tl, /data-testid="timeline-split-btn"[\s\S]*?<EditorIcon name="split"/);
   assert.match(tl, /data-testid="timeline-ripple-delete-btn"[\s\S]*?<EditorIcon name="trash"/);
   assert.ok(!tl.includes('class="tbtn icon-text"'), 'timeline toolbar buttons must be icon-only');
-  assert.match(tl, /data-testid="timeline-snap-toggle"[\s\S]*?data-snap-scope="global"[\s\S]*?aria-label=\{`전역 스냅/);
-  assert.match(tl, /aria-label=\{`전역 스냅 \$\{snapEnabled \? '켜짐' : '꺼짐'\}`\}/);
-  assert.match(tl, /<div class="zoom-cluster" role="group" aria-label="타임라인 줌"/);
-  assert.match(tl, /class="zoom-cluster"[\s\S]*?aria-label="타임라인 축소"[\s\S]*?<EditorIcon name="zoom-out"[\s\S]*?class="zoom-readout"[\s\S]*?aria-label="타임라인 확대"[\s\S]*?<EditorIcon name="zoom-in"/);
+  assert.match(tl, /data-testid="timeline-snap-toggle"[\s\S]*?data-snap-scope="global"[\s\S]*?aria-label=\{tr\(`전역 스냅/);
+  assert.match(tl, /aria-label=\{tr\(`전역 스냅 \$\{snapEnabled \? '켜짐' : '꺼짐'\}`/);
+  assert.match(tl, /<div class="zoom-cluster" role="group" aria-label=\{tr\('타임라인 줌'/);
+  assert.match(tl, /class="zoom-cluster"[\s\S]*?aria-label=\{tr\('타임라인 축소'[\s\S]*?<EditorIcon name="zoom-out"[\s\S]*?class="zoom-readout"[\s\S]*?aria-label=\{tr\('타임라인 확대'[\s\S]*?<EditorIcon name="zoom-in"/);
   assert.ok(!tl.includes('class="lod-pill"'));
 });
 
@@ -43,10 +43,10 @@ test('M-03 / M-05: track headers drop raw ids/contradictory labels, use icon tog
   assert.ok(!tl.includes('<strong>{track.track_id}</strong>'));
   assert.ok(!tl.includes("' · 영상+음성'"));
   assert.ok(!tl.includes('magnetic_mode →'));
-  assert.match(tl, /aria-label=\{`트랙 출력 \$\{track\.export_enabled \? '켜짐' : '꺼짐'\}`\}/);
-  assert.match(tl, /title=\{`트랙 출력 \$\{track\.export_enabled \? '켜짐' : '꺼짐'\}`\}/);
-  assert.match(tl, /aria-label=\{`트랙 마그네틱 모드 \$\{track\.magnetic_mode \? '켜짐' : '꺼짐'\}`\}/);
-  assert.match(tl, /title=\{`트랙 마그네틱 모드 \$\{track\.magnetic_mode \? '켜짐' : '꺼짐'\}/);
+  assert.match(tl, /aria-label=\{tr\(`트랙 출력 \$\{track\.export_enabled \? '켜짐' : '꺼짐'\}`/);
+  assert.match(tl, /title=\{tr\(`트랙 출력 \$\{track\.export_enabled \? '켜짐' : '꺼짐'\}`/);
+  assert.match(tl, /aria-label=\{tr\(`트랙 마그네틱 모드 \$\{track\.magnetic_mode \? '켜짐' : '꺼짐'\}`/);
+  assert.match(tl, /title=\{tr\(`트랙 마그네틱 모드 \$\{track\.magnetic_mode \? '켜짐' : '꺼짐'\}/);
   assert.match(tl, /class:track-tone-video=/);
   assert.match(tl, /class:track-tone-master=/);
   assert.match(tl, /class:track-tone-guide=/);

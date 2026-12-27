@@ -7,16 +7,16 @@
     PREVIEW_SPLIT_DEFAULTS,
     previewSplitDividerPercent,
     previewSplitRatioFromPointer,
-    previewSplitSummary,
     type PreviewSplitMode,
     type PreviewSplitSettings,
   } from '../../lib/editor/previewSplit';
-  import { detectHostOs, previewBackendLabel, type HostOs } from '../../lib/editor/hostPlatform';
+  import { detectHostOs, type HostOs } from '../../lib/editor/hostPlatform';
+  import type { Language } from '../../lib/i18n';
   import { formatBindingBadge } from '../../lib/editor/keymap';
   import { ACTION_CATALOG, type ActionId, type KeyBinding } from '../../lib/editor/keymapPresets';
   import EditorIcon, { type EditorIconName } from './EditorIcon.svelte';
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
-  import { describePreviewSwitch, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
+  import { isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import {
     aspectStateFromProject,
     buildAspectPopupModel,
@@ -48,6 +48,7 @@
 
   interface Props {
     project: JsonProject;
+    language?: Language;
     viewState: SessionViewState;
     playheadFrame: number;
     previewFrame?: number | null;
@@ -95,6 +96,7 @@
 
   let {
     project,
+    language = 'ko',
     viewState,
     playheadFrame,
     previewFrame = null,
@@ -139,6 +141,58 @@
     safeAreaGuide = null,
     onToggleSafeAreaGuideLayer = undefined,
   }: Props = $props();
+
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
+  function splitSummary(): string {
+    if (previewSplit.mode === 'off') return tr('분할 없음', 'No split', '分割なし');
+    const pct = Math.round(previewSplitDividerPercent(previewSplit));
+    const axisKo = previewSplit.mode === 'left_right' ? '좌우' : '상하';
+    return tr(
+      `${axisKo} 분할 · 적용 전 ${pct}% / 적용 후 ${100 - pct}%`,
+      `${previewSplit.mode === 'left_right' ? 'Left/Right' : 'Top/Bottom'} split · Before ${pct}% / After ${100 - pct}%`,
+      `${previewSplit.mode === 'left_right' ? '左右' : '上下'}分割 · 適用前 ${pct}% / 適用後 ${100 - pct}%`
+    );
+  }
+
+  function safeGuideLabel(btn: { layer: string; label: string }): string {
+    if (btn.label === '세이프존 15% · 각 변 15% 인셋')
+      return tr('세이프존 15% · 각 변 15% 인셋', 'Safe zone 15% · 15% inset on each side', 'セーフゾーン 15% · 各辺 15% インセット');
+    switch (btn.layer) {
+      case 'actionSafe':
+        return tr('액션 안전영역', 'Action safe area', 'アクションセーフエリア');
+      case 'subtitleSafe':
+        return tr('자막 안전영역', 'Subtitle safe area', '字幕セーフエリア');
+      case 'titleSafe':
+        return tr('타이틀 안전영역', 'Title safe area', 'タイトルセーフエリア');
+      case 'center':
+        return tr('중앙 가이드', 'Center guide', '中央ガイド');
+      case 'thirds':
+        return tr('삼분할 가이드', 'Rule-of-thirds guide', '三分割ガイド');
+      default:
+        return btn.label;
+    }
+  }
+
+  function safeGuideShortLabel(btn: { layer: string; shortLabel: string }): string {
+    if (btn.shortLabel === '세이프존 15%')
+      return tr('세이프존 15%', 'Safe zone 15%', 'セーフゾーン 15%');
+    switch (btn.layer) {
+      case 'actionSafe':
+        return tr('액션 93%', 'Action 93%', 'アクション 93%');
+      case 'subtitleSafe':
+        return tr('자막 90%', 'Subtitle 90%', '字幕 90%');
+      case 'titleSafe':
+        return tr('타이틀 90%', 'Title 90%', 'タイトル 90%');
+      case 'center':
+        return tr('중앙', 'Center', '中央');
+      case 'thirds':
+        return tr('삼분할', 'Thirds', '三分割');
+      default:
+        return btn.shortLabel;
+    }
+  }
+
   const safeAreaGuideGeometry = $derived(
     safeAreaGuide ? computeCanvasGuideGeometry(safeAreaGuide) : null,
   );
@@ -149,7 +203,9 @@
   const hostOs = hostOsProp ?? detectHostOs();
 
   function actionLabel(actionId: ActionId, fallback: string): string {
-    return ACTION_CATALOG.find((a) => a.id === actionId)?.labelKo ?? fallback;
+    const action = ACTION_CATALOG.find((a) => a.id === actionId);
+    if (!action) return fallback;
+    return language === 'ja' ? action.labelJa : language === 'en' ? action.labelEn : action.labelKo;
   }
   function keyHint(actionId: ActionId): string {
     const binding = keymap[actionId];
@@ -162,14 +218,22 @@
     const hint = keyHint(actionId);
     return hint ? `${label} · ${hint}` : label;
   }
-  const previewBackend = previewBackendLabel(hostOs);
+  const previewBackend = hostOs === 'macos' ? 'CAMetalLayer' : tr('분리 미리보기 표면', 'Detached preview surface', '分離プレビュー画面');
   const fps = $derived(project.timeline.sequence.fps);
   const seq = $derived(project.timeline.sequence);
-  const previewNotice = $derived(
-    previewWarning
-      ? previewWarning
-      : describePreviewSwitch(viewState.preview_branch_id ?? null, project.current_rev).notice
-  );
+  const previewNotice = $derived.by(() => {
+    if (previewWarning) return previewWarning;
+    const branchId = viewState.preview_branch_id ?? null;
+    const which =
+      branchId === null
+        ? tr('원안', 'Original', '原案')
+        : tr(`후보 ${branchId}`, `Candidate ${branchId}`, `候補 ${branchId}`);
+    return tr(
+      `읽기 전용 미리보기 (${which}) · 전환만으로 개정 rev=${project.current_rev} 불변 · 명시 적용 버튼 후에만 변경`,
+      `Read-only preview (${which}) · switching alone keeps revision rev=${project.current_rev} unchanged · changes only after the explicit apply button`,
+      `読み取り専用プレビュー（${which}）· 切り替えだけでは改訂 rev=${project.current_rev} は不変 · 明示的な適用ボタンの後にのみ変更`
+    );
+  });
   const previewFrameValue = $derived(previewFrame ?? playheadFrame);
   // During a drag, the draft target frame can be an empty gap in the current
   // (pre-commit) timeline, which would render a black gap frame. Keep showing
@@ -445,7 +509,7 @@
       } else {
         previewHasFrame = false;
         previewStatus = 'error';
-        previewError = '미리보기 프레임을 불러오지 못했습니다';
+        previewError = tr('미리보기 프레임을 불러오지 못했습니다', "Couldn't load the preview frame", 'プレビューフレームを読み込めませんでした');
       }
     }
     loadNextPendingPreview();
@@ -561,7 +625,7 @@
   const aspectTriggerGlyph = $derived(resolveAspectPreset(aspectState.aspect).glyph);
   const aspectPopup = $derived(
     aspectPopupOpen
-      ? buildAspectPopupModel(aspectState, { language: 'ko' })
+      ? buildAspectPopupModel(aspectState, { language })
       : null
   );
   async function chooseAspect(aspectId: string) {
@@ -760,7 +824,7 @@
     <div class="spec-badges">
       <span class="badge strong">{seq.width}×{seq.height} ({seq.aspect_ratio})</span>
       {#if seq.kind === 'shorts'}
-        <span class="badge shorts">9:16 세로 쇼츠</span>
+        <span class="badge shorts">{tr('9:16 세로 쇼츠', '9:16 Vertical Shorts', '9:16 縦型ショート')}</span>
       {/if}
       <span class="badge">{fpsToFloat(fps).toFixed(fps.den === 1 ? 0 : 2)} fps</span>
       <span class="badge tc">F:{String(playheadFrame).padStart(5, '0')} · {formatTimecode(playheadFrame, fps)}</span>
@@ -771,7 +835,7 @@
       {/if}
       {#if viewState.range_selection}
         <span class="badge io" data-testid="viewer-range-badge">
-          구간 F:{viewState.range_selection.start.num}–{viewState.range_selection.end.num}
+          {tr(`구간 F:${viewState.range_selection.start.num}–${viewState.range_selection.end.num}`, `Range F:${viewState.range_selection.start.num}–${viewState.range_selection.end.num}`, `区間 F:${viewState.range_selection.start.num}–${viewState.range_selection.end.num}`)}
         </span>
       {/if}
     </div>
@@ -783,22 +847,22 @@
           class="btn icon-only split-toggle"
           class:active={splitActive}
           aria-pressed={splitActive}
-          aria-label="전후 비교 분할"
+          aria-label={tr('전후 비교 분할', 'Before/After Split', 'ビフォー/アフター比較分割')}
           data-testid="preview-split-toggle"
-          title={`전후 비교 분할 (Shift+\\) · ${previewSplitSummary(previewSplit)}`}
+          title={tr(`전후 비교 분할 (Shift+\\) · ${splitSummary()}`, `Before/After Split (Shift+\\) · ${splitSummary()}`, `ビフォー/アフター比較分割 (Shift+\\) · ${splitSummary()}`)}
           onclick={() => onTogglePreviewSplit?.(splitActive ? previewSplit.mode : 'left_right')}
         >
           <EditorIcon name="compare" size={15} />
         </button>
         {#if splitActive}
-          <div class="split-mode-group" role="group" aria-label="전후 비교 분할 방향">
+          <div class="split-mode-group" role="group" aria-label={tr('전후 비교 분할 방향', 'Before/After split direction', 'ビフォー/アフター比較分割の方向')}>
             <button
               type="button"
               class="split-mode-btn icon-only"
               class:active={previewSplit.mode === 'left_right'}
               aria-pressed={previewSplit.mode === 'left_right'}
-              aria-label="좌우 분할"
-              title="좌우 분할"
+              aria-label={tr('좌우 분할', 'Left/Right split', '左右分割')}
+              title={tr('좌우 분할', 'Left/Right split', '左右分割')}
               data-testid="preview-split-mode-left_right"
               onclick={() => onPreviewSplitModeChange?.('left_right')}
             >
@@ -809,8 +873,8 @@
               class="split-mode-btn icon-only"
               class:active={previewSplit.mode === 'top_bottom'}
               aria-pressed={previewSplit.mode === 'top_bottom'}
-              aria-label="상하 분할"
-              title="상하 분할"
+              aria-label={tr('상하 분할', 'Top/Bottom split', '上下分割')}
+              title={tr('상하 분할', 'Top/Bottom split', '上下分割')}
               data-testid="preview-split-mode-top_bottom"
               onclick={() => onPreviewSplitModeChange?.('top_bottom')}
             >
@@ -826,8 +890,8 @@
           data-testid="aspect-popup-trigger"
           aria-haspopup="menu"
           aria-expanded={aspectPopupOpen}
-          aria-label={`화면 비율 ${seq.aspect_ratio} (${seq.width}×${seq.height})`}
-          title={`화면 비율 · ${seq.aspect_ratio} (${seq.width}×${seq.height})`}
+          aria-label={tr(`화면 비율 ${seq.aspect_ratio} (${seq.width}×${seq.height})`, `Aspect ratio ${seq.aspect_ratio} (${seq.width}×${seq.height})`, `画面比率 ${seq.aspect_ratio} (${seq.width}×${seq.height})`)}
+          title={tr(`화면 비율 · ${seq.aspect_ratio} (${seq.width}×${seq.height})`, `Aspect ratio · ${seq.aspect_ratio} (${seq.width}×${seq.height})`, `画面比率 · ${seq.aspect_ratio} (${seq.width}×${seq.height})`)}
           disabled={aspectBusy}
           onclick={() => (aspectPopupOpen = !aspectPopupOpen)}
         >
@@ -868,8 +932,8 @@
         type="button"
         class="btn icon-only"
         data-testid="preview-surface-toggle"
-        aria-label={detachedVisible ? '앱 일체형 미리보기로 전환' : '분리 미리보기 창으로 보기'}
-        title={detachedVisible ? '앱 일체형 미리보기로 전환' : '분리 미리보기 창으로 보기'}
+        aria-label={detachedVisible ? tr('앱 일체형 미리보기로 전환', 'Switch to embedded preview', 'アプリ内蔵プレビューに切り替え') : tr('분리 미리보기 창으로 보기', 'Open in detached preview window', '分離プレビューウィンドウで表示')}
+        title={detachedVisible ? tr('앱 일체형 미리보기로 전환', 'Switch to embedded preview', 'アプリ内蔵プレビューに切り替え') : tr('분리 미리보기 창으로 보기', 'Open in detached preview window', '分離プレビューウィンドウで表示')}
         onclick={onToggleDetached}
       >
         <EditorIcon name="detach" size={15} />
@@ -877,8 +941,8 @@
       <button
         type="button"
         class="btn icon-only"
-        aria-label="주 창 포커스"
-        title="주 창 포커스"
+        aria-label={tr('주 창 포커스', 'Focus main window', 'メインウィンドウにフォーカス')}
+        title={tr('주 창 포커스', 'Focus main window', 'メインウィンドウにフォーカス')}
         onclick={onFocusMain}
       >
         <EditorIcon name="focus" size={15} />
@@ -896,13 +960,13 @@
           class="ab-btn"
           class:active={!slotDisabled && (viewState.preview_branch_id ?? null) === slot.branch_id}
           disabled={slotDisabled}
-          title={slotDisabled ? 'SingleSolution: 대체 후보 B가 없습니다' : `Ctrl+${slot.slot} · ${slot.label}`}
+          title={slotDisabled ? tr('SingleSolution: 대체 후보 B가 없습니다', 'SingleSolution: no alternative candidate B', 'SingleSolution: 代替候補 B がありません') : `Ctrl+${slot.slot} · ${slot.label}`}
           aria-label={`Ctrl+${slot.slot} · ${slot.label}`}
           onclick={() => {
             if (!slotDisabled) onSelectBranch(slot.branch_id);
           }}
         >
-          {slot.slot === 1 ? '원안' : `후보 ${slot.slot === 2 ? 'A' : 'B'}`}
+          {slot.slot === 1 ? tr('원안', 'Original', '原案') : tr(`후보 ${slot.slot === 2 ? 'A' : 'B'}`, `Candidate ${slot.slot === 2 ? 'A' : 'B'}`, `候補 ${slot.slot === 2 ? 'A' : 'B'}`)}
         </button>
       {/each}
     </div>
@@ -911,10 +975,10 @@
       class:warn={Boolean(previewWarning)}
       data-testid="preview-readonly-notice"
       data-current-rev={project.current_rev}
-      data-readonly-notice={`읽기 전용 · rev ${project.current_rev} 유지`}
+      data-readonly-notice={tr(`읽기 전용 · rev ${project.current_rev} 유지`, `Read-only · keeping rev ${project.current_rev}`, `読み取り専用 · rev ${project.current_rev} を維持`)}
       title={previewNotice}
     >
-      {previewWarning ? previewWarning : '읽기 전용 미리보기'}
+      {previewWarning ? previewWarning : tr('읽기 전용 미리보기', 'Read-only preview', '読み取り専用プレビュー')}
     </span>
   </div>
 
@@ -931,10 +995,10 @@
     {#if surfaceMode === 'detached' && detachedVisible}
       <div class="detached-active-card">
         <div class="detached-title">
-          {hostOs === 'macos' ? '분리 Metal 미리보기 창 활성' : '분리 미리보기 창 활성'}
+          {hostOs === 'macos' ? tr('분리 Metal 미리보기 창 활성', 'Detached Metal preview window active', '分離 Metal プレビューウィンドウが有効') : tr('분리 미리보기 창 활성', 'Detached preview window active', '分離プレビューウィンドウが有効')}
         </div>
         <div class="detached-sub">
-          {previewBackend} 실창에서 {seq.width}×{seq.height} 캔버스를 출력 중입니다. (Esc: 주 창 포커스 복귀)
+          {tr(`${previewBackend} 실창에서 ${seq.width}×${seq.height} 캔버스를 출력 중입니다. (Esc: 주 창 포커스 복귀)`, `${previewBackend} is rendering the ${seq.width}×${seq.height} canvas. (Esc: return focus to main window)`, `${previewBackend} で ${seq.width}×${seq.height} キャンバスを出力中です。(Esc: メインウィンドウにフォーカスを戻す)`)}
         </div>
         <div class="hud-metrics">
           <span>decode: <strong>{decodeMs.toFixed(2)}ms</strong></span>
@@ -960,7 +1024,7 @@
           {#each previewLayers as layer (layer.slot)}
             <img
               src={layer.url}
-              alt="미리보기 프레임"
+              alt={tr('미리보기 프레임', 'Preview frame', 'プレビューフレーム')}
               class="embedded-img"
               class:vertical-916={seq.height > seq.width}
               class:layer-active={layer.slot === activeSlot}
@@ -986,7 +1050,7 @@
               data-rect-h={visOptions.rect.h}
               data-style={visOptions.style}
               data-frame={playheadFrame}
-              aria-label="사운드 비주얼라이저 미리보기 (드래그로 이동, 모서리로 크기 조절)"
+              aria-label={tr('사운드 비주얼라이저 미리보기 (드래그로 이동, 모서리로 크기 조절)', 'Sound visualizer preview (drag to move, corners to resize)', 'サウンドビジュアライザープレビュー（ドラッグで移動、角でサイズ調整）')}
               onpointerdown={handleVisPointerDown}
               onpointermove={handleVisPointerMove}
               onpointerup={handleVisPointerUp}
@@ -1000,7 +1064,7 @@
               class:included={Boolean(activeVisualizerClip)}
               data-testid="visualizer-output-badge"
               data-included={activeVisualizerClip ? 'true' : 'false'}
-            >{activeVisualizerClip ? '출력 포함' : '미리보기 전용'}</span>
+            >{activeVisualizerClip ? tr('출력 포함', 'Included in output', '出力に含む') : tr('미리보기 전용', 'Preview only', 'プレビュー専用')}</span>
           {/if}
           {#if safeAreaGuideGeometry}
             <div
@@ -1010,7 +1074,7 @@
               data-preview-only="true"
               aria-hidden="true"
             >
-              <span class="preview-only-badge" data-testid="safe-area-guide-preview-only">가이드 · 프리뷰 전용</span>
+              <span class="preview-only-badge" data-testid="safe-area-guide-preview-only">{tr('가이드 · 프리뷰 전용', 'Guides · Preview only', 'ガイド · プレビュー専用')}</span>
               {#each safeAreaGuideGeometry.visibleRects as rect (rect.id)}
                 <div
                   class="safe-guide-rect"
@@ -1038,7 +1102,7 @@
           {#if titlePlateOverlayUrl}
             <img
               src={titlePlateOverlayUrl}
-              alt="타이틀 실시간 미리보기"
+              alt={tr('타이틀 실시간 미리보기', 'Live title preview', 'タイトルのリアルタイムプレビュー')}
               class="titleplate-viewer-overlay"
               data-testid="titleplate-viewer-overlay"
               data-frame={titlePlateStore.previewFrame}
@@ -1051,10 +1115,10 @@
             <div
               class="titleplate-safe-zone"
               data-testid="titleplate-safe-zone-15"
-              aria-label="타이틀 세이프존 15%"
+              aria-label={tr('타이틀 세이프존 15%', 'Title safe zone 15%', 'タイトルセーフゾーン 15%')}
               style={`left:${titleSafeZoneRect.left}px;top:${titleSafeZoneRect.top}px;width:${titleSafeZoneRect.width}px;height:${titleSafeZoneRect.height}px;`}
             >
-              <span class="titleplate-safe-label">타이틀 세이프존 15%</span>
+              <span class="titleplate-safe-label">{tr('타이틀 세이프존 15%', 'Title safe zone 15%', 'タイトルセーフゾーン 15%')}</span>
             </div>
           {/if}
           {#if splitActive}
@@ -1068,8 +1132,8 @@
               data-mode={previewSplit.mode}
               data-ratio={previewSplit.ratio}
             >
-              <span class="split-label before" data-testid="preview-split-label-before">적용 전</span>
-              <span class="split-label after" data-testid="preview-split-label-after">적용 후</span>
+              <span class="split-label before" data-testid="preview-split-label-before">{tr('적용 전', 'Before', '適用前')}</span>
+              <span class="split-label after" data-testid="preview-split-label-after">{tr('적용 후', 'After', '適用後')}</span>
               <div
                 class="split-divider"
                 class:vertical={previewSplit.mode === 'left_right'}
@@ -1081,11 +1145,11 @@
                 data-testid="preview-split-divider"
                 role="slider"
                 tabindex="0"
-                aria-label={`전후 비교 분할선 (${previewSplit.mode === 'left_right' ? '좌우' : '상하'})`}
+                aria-label={tr(`전후 비교 분할선 (${previewSplit.mode === 'left_right' ? '좌우' : '상하'})`, `Before/After split divider (${previewSplit.mode === 'left_right' ? 'left/right' : 'top/bottom'})`, `ビフォー/アフター比較分割線（${previewSplit.mode === 'left_right' ? '左右' : '上下'}）`)}
                 aria-valuemin={5}
                 aria-valuemax={95}
                 aria-valuenow={Math.round(previewSplit.ratio * 100)}
-                aria-valuetext={previewSplitSummary(previewSplit)}
+                aria-valuetext={splitSummary()}
                 onpointerdown={handleSplitPointerDown}
                 onpointermove={handleSplitPointerMove}
                 onpointerup={handleSplitPointerUp}
@@ -1105,21 +1169,21 @@
         </div>
         {#if previewStatus === 'loading' && !previewHasFrame}
           <div class="preview-state" data-testid="preview-loading" role="status">
-            미리보기 불러오는 중…
+            {tr('미리보기 불러오는 중…', 'Loading preview…', 'プレビューを読み込み中…')}
           </div>
         {:else if previewStatus === 'error'}
           <div class="preview-state error" data-testid="preview-error" role="alert">
-            <span>미리보기를 불러오지 못했습니다</span>
+            <span>{tr('미리보기를 불러오지 못했습니다', "Couldn't load the preview", 'プレビューを読み込めませんでした')}</span>
             <button
               type="button"
               class="btn retry-btn"
               data-testid="preview-retry-btn"
               onclick={retryPreview}
-            >다시 시도</button>
+            >{tr('다시 시도', 'Retry', '再試行')}</button>
           </div>
         {:else if previewStatus === 'ready' && previewHasFrame && !previewFrameHasVisual}
           <div class="preview-state gap" data-testid="preview-gap" role="status">
-            빈 프레임 · F:{previewUrlFrame} (클립 없음)
+            {tr(`빈 프레임 · F:${previewUrlFrame} (클립 없음)`, `Empty frame · F:${previewUrlFrame} (no clip)`, `空のフレーム · F:${previewUrlFrame}（クリップなし）`)}
           </div>
         {/if}
         {#if previewFrame !== null}
@@ -1128,14 +1192,14 @@
             class:hover={previewFrameKind === 'hover'}
             data-testid="drag-preview-badge"
             data-preview-kind={previewFrameKind ?? 'drag'}
-          >{previewFrameKind === 'hover' ? '호버 스크럽' : '드래그 미리보기'} · {previewFrameValue}f</span>
+          >{previewFrameKind === 'hover' ? tr('호버 스크럽', 'Hover scrub', 'ホバースクラブ') : tr('드래그 미리보기', 'Drag preview', 'ドラッグプレビュー')} · {previewFrameValue}f</span>
         {/if}
       </div>
     {/if}
   </div>
 
   <div class="transport-bar">
-    <div class="transport-btns" role="group" aria-label="재생 및 구간 설정">
+    <div class="transport-btns" role="group" aria-label={tr('재생 및 구간 설정', 'Playback and range settings', '再生と区間設定')}>
       {#snippet transportBtn(icon: EditorIconName, actionId: ActionId, fallback: string, handler: () => void, opts: { primary?: boolean; playing?: boolean; text?: string } = {})}
         <button
           type="button"
@@ -1154,22 +1218,22 @@
         </button>
       {/snippet}
       <span class="transport-group">
-        {@render transportBtn('prev-cut', 'ACT-07', '이전 편집점', () => onTransport('prev_cut'))}
-        {@render transportBtn('step-prev', 'ACT-05', '이전 한 프레임', () => onTransport('step_prev'))}
+        {@render transportBtn('prev-cut', 'ACT-07', tr('이전 편집점', 'Previous edit point', '前の編集点'), () => onTransport('prev_cut'))}
+        {@render transportBtn('step-prev', 'ACT-05', tr('이전 한 프레임', 'Previous frame', '前の1フレーム'), () => onTransport('step_prev'))}
       </span>
       <span class="transport-group">
-        {@render transportBtn('reverse', 'ACT-02', '역재생', () => onTransport('j_reverse'), { playing: isPlaying && playbackRate < 0 })}
-        {@render transportBtn('stop', 'ACT-03', '정지', () => onTransport('k_stop'))}
-        {@render transportBtn(isPlaying ? 'pause' : 'play', 'ACT-01', isPlaying ? '일시정지' : '재생', () => onTransport('toggle_play'), { primary: true })}
-        {@render transportBtn('forward', 'ACT-04', '정방향 재생', () => onTransport('l_forward'), { playing: isPlaying && playbackRate > 0 })}
+        {@render transportBtn('reverse', 'ACT-02', tr('역재생', 'Play backward', '逆再生'), () => onTransport('j_reverse'), { playing: isPlaying && playbackRate < 0 })}
+        {@render transportBtn('stop', 'ACT-03', tr('정지', 'Stop', '停止'), () => onTransport('k_stop'))}
+        {@render transportBtn(isPlaying ? 'pause' : 'play', 'ACT-01', isPlaying ? tr('일시정지', 'Pause', '一時停止') : tr('재생', 'Play', '再生'), () => onTransport('toggle_play'), { primary: true })}
+        {@render transportBtn('forward', 'ACT-04', tr('정방향 재생', 'Play forward', '順再生'), () => onTransport('l_forward'), { playing: isPlaying && playbackRate > 0 })}
       </span>
       <span class="transport-group">
-        {@render transportBtn('step-next', 'ACT-06', '다음 한 프레임', () => onTransport('step_next'))}
-        {@render transportBtn('next-cut', 'ACT-08', '다음 편집점', () => onTransport('next_cut'))}
+        {@render transportBtn('step-next', 'ACT-06', tr('다음 한 프레임', 'Next frame', '次の1フレーム'), () => onTransport('step_next'))}
+        {@render transportBtn('next-cut', 'ACT-08', tr('다음 편집점', 'Next edit point', '次の編集点'), () => onTransport('next_cut'))}
       </span>
       <span class="transport-group">
-        {@render transportBtn('set-in', 'ACT-09', '시작점 지정', onSetIn, { text: 'In' })}
-        {@render transportBtn('set-out', 'ACT-10', '끝점 지정', onSetOut, { text: 'Out' })}
+        {@render transportBtn('set-in', 'ACT-09', tr('시작점 지정', 'Set in point', 'イン点を設定'), onSetIn, { text: 'In' })}
+        {@render transportBtn('set-out', 'ACT-10', tr('끝점 지정', 'Set out point', 'アウト点を設定'), onSetOut, { text: 'Out' })}
       </span>
     </div>
 
@@ -1179,8 +1243,8 @@
         class="overlay-toggle icon-only"
         class:active={showSafeArea}
         aria-pressed={showSafeArea}
-        aria-label="90% 안전영역 가이드 (프리뷰 전용)"
-        title="90% 안전영역 가이드 (프리뷰 전용)"
+        aria-label={tr('90% 안전영역 가이드 (프리뷰 전용)', '90% safe area guide (preview only)', '90% セーフエリアガイド（プレビュー専用）')}
+        title={tr('90% 안전영역 가이드 (프리뷰 전용)', '90% safe area guide (preview only)', '90% セーフエリアガイド（プレビュー専用）')}
         data-testid="preview-overlay-safe"
         onclick={() => onToggleOverlay('safe')}
       >
@@ -1191,8 +1255,8 @@
         class="overlay-toggle icon-only"
         class:active={showTimecode}
         aria-pressed={showTimecode}
-        aria-label="타임코드 오버레이"
-        title="타임코드 오버레이"
+        aria-label={tr('타임코드 오버레이', 'Timecode overlay', 'タイムコードオーバーレイ')}
+        title={tr('타임코드 오버레이', 'Timecode overlay', 'タイムコードオーバーレイ')}
         data-testid="preview-overlay-tc"
         onclick={() => onToggleOverlay('tc')}
       >
@@ -1203,8 +1267,8 @@
         class="overlay-toggle icon-only"
         class:active={showSubtitles}
         aria-pressed={showSubtitles}
-        aria-label="자막 오버레이"
-        title="자막 오버레이"
+        aria-label={tr('자막 오버레이', 'Subtitle overlay', '字幕オーバーレイ')}
+        title={tr('자막 오버레이', 'Subtitle overlay', '字幕オーバーレイ')}
         data-testid="preview-overlay-sub"
         onclick={() => onToggleOverlay('sub')}
       >
@@ -1215,8 +1279,8 @@
         class="overlay-toggle icon-only"
         class:active={visualizerEnabled}
         aria-pressed={visualizerEnabled}
-        aria-label={`사운드 비주얼라이저 오버레이 (${activeVisualizerClip ? '출력 포함' : '미리보기 전용'})`}
-        title={`사운드 비주얼라이저 오버레이 (${activeVisualizerClip ? '출력 포함' : '미리보기 전용'})`}
+        aria-label={tr(`사운드 비주얼라이저 오버레이 (${activeVisualizerClip ? '출력 포함' : '미리보기 전용'})`, `Sound visualizer overlay (${activeVisualizerClip ? 'Included in output' : 'Preview only'})`, `サウンドビジュアライザーオーバーレイ（${activeVisualizerClip ? '出力に含む' : 'プレビュー専用'}）`)}
+        title={tr(`사운드 비주얼라이저 오버레이 (${activeVisualizerClip ? '출력 포함' : '미리보기 전용'})`, `Sound visualizer overlay (${activeVisualizerClip ? 'Included in output' : 'Preview only'})`, `サウンドビジュアライザーオーバーレイ（${activeVisualizerClip ? '出力に含む' : 'プレビュー専用'}）`)}
         data-testid="preview-overlay-visualizer"
         onclick={() => onToggleVisualizer?.()}
       >
@@ -1229,10 +1293,10 @@
           class:active={btn.active}
           aria-pressed={btn.ariaPressed}
           data-testid={`safe-area-layer-${btn.layer}`}
-          title={`${btn.label} (프리뷰 전용)`}
+          title={tr(`${safeGuideLabel(btn)} (프리뷰 전용)`, `${safeGuideLabel(btn)} (preview only)`, `${safeGuideLabel(btn)}（プレビュー専用）`)}
           onclick={() => onToggleSafeAreaGuideLayer?.(btn.layer)}
         >
-          {btn.shortLabel}
+          {safeGuideShortLabel(btn)}
         </button>
       {/each}
     </div>

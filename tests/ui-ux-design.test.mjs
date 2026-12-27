@@ -44,18 +44,18 @@ test('top toolbar is icon-centric with a single overflow menu instead of 12 text
 
 test('timeline toolbar uses icon buttons with aria-labels for tools, snap, and zoom', () => {
   const tl = read('src/components/editor/TimelineDom.svelte');
-  assert.match(tl, /aria-label="선택 도구"[\s\S]*?<EditorIcon name="cursor"/);
-  assert.match(tl, /aria-label="면도날 도구"[\s\S]*?<EditorIcon name="razor"/);
+  assert.match(tl, /aria-label=\{tr\('선택 도구'[\s\S]*?<EditorIcon name="cursor"/);
+  assert.match(tl, /aria-label=\{tr\('면도날 도구'[\s\S]*?<EditorIcon name="razor"/);
   assert.match(tl, /aria-pressed=\{snapEnabled\}[\s\S]*?<EditorIcon name="snap"/);
-  assert.match(tl, /aria-label="타임라인 축소"[\s\S]*?<EditorIcon name="zoom-out"/);
-  assert.match(tl, /aria-label="타임라인 확대"[\s\S]*?<EditorIcon name="zoom-in"/);
-  assert.match(tl, /aria-label="클립 높이"/);
+  assert.match(tl, /aria-label=\{tr\('타임라인 축소'[\s\S]*?<EditorIcon name="zoom-out"/);
+  assert.match(tl, /aria-label=\{tr\('타임라인 확대'[\s\S]*?<EditorIcon name="zoom-in"/);
+  assert.match(tl, /aria-label=\{tr\('클립 높이'/);
   assert.match(tl, /function trackKindLabel/);
-  assert.ok(tl.includes("audio_master: '오디오'"));
+  assert.ok(tl.includes("tr('오디오'"));
   // Neon §2-3 / M-03: track header toggles are icon buttons with tooltip + aria state.
   assert.match(tl, /data-testid=\{`track-export-toggle-\$\{track\.track_id\}`\}[\s\S]*?<EditorIcon name="export"/);
   assert.match(tl, /data-testid=\{`track-magnetic-toggle-\$\{track\.track_id\}`\}[\s\S]*?<EditorIcon name="magnet"/);
-  assert.ok(tl.includes('aria-label={`트랙 마그네틱 모드 ${track.magnetic_mode ? \'켜짐\' : \'꺼짐\'}`}'));
+  assert.ok(tl.includes('aria-label={tr(`트랙 마그네틱 모드 ${track.magnetic_mode ? \'켜짐\' : \'꺼짐\'}`'));
   assert.ok(!tl.includes('Export ON'));
   assert.ok(!tl.includes('Mag OFF'));
 });
@@ -66,9 +66,9 @@ test('media bin clamps insert/overwrite to the remaining sequence length and use
   assert.match(bin, /target_duration\.num/);
   assert.match(bin, /const range = clampRangeToSequence\(rawRange\);/);
   assert.ok(bin.includes('시퀀스 끝에 맞춰 잘림'));
-  assert.ok(bin.includes('>사용 가능<'));
+  assert.ok(bin.includes("tr('사용 가능'"));
   assert.ok(!bin.includes('>active_valid<'));
-  assert.ok(bin.includes('<h3>미디어</h3>'));
+  assert.ok(bin.includes("<h3>{tr('미디어'"));
 });
 
 test('viewer shows a short read-only pill with the full notice in title and fills the stage', () => {
@@ -92,8 +92,8 @@ test('modals speak user-facing Korean instead of raw API/engine jargon', () => {
   assert.ok(exportModal.includes('표준 품질 (medium)'));
   assert.ok(!exportModal.includes('U05/U08 정본 기준'));
   const inspector = read('src/components/editor/InspectorPanel.svelte');
-  assert.ok(inspector.includes('<h3>인스펙터</h3>'));
-  assert.ok(inspector.includes('<h4>자막</h4>'));
+  assert.ok(inspector.includes("<h3>{tr('인스펙터'"));
+  assert.ok(inspector.includes("<h4>{tr('자막'"));
   const effects = read('src/components/editor/EffectsPanel.svelte');
   assert.ok(effects.includes('<h4>효과 · 색감</h4>'));
 });

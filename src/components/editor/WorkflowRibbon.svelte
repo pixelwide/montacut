@@ -238,7 +238,13 @@
     background: rgba(242, 163, 60, 0.14);
   }
   .wf-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  @media (max-width: 1100px) {
-    .wf-step-sub, .wf-chip.queue { display: none; }
+  @media (max-width: 1240px) {
+    .wf-step-sub { display: none; }
+    .workflow-ribbon { gap: 6px; padding: 0 6px; }
+    .wf-stage { padding: 0 6px; gap: 4px; }
+    .wf-summary { gap: 3px; flex: 0 1 auto; }
+    .wf-chip { padding: 2px 5px; flex: 0 0 auto; }
+    .wf-actions { gap: 4px; margin-left: auto; }
+    .wf-btn { padding: 0 6px; }
   }
 </style>

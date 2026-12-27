@@ -118,6 +118,9 @@
     onSeek = () => {},
   }: Props = $props();
 
+  const tr = (ko: string, en: string, ja: string) =>
+    language === 'ja' ? ja : language === 'en' ? en : ko;
+
   const fps = $derived(project.timeline.sequence.fps);
 
   const primaryClip = $derived(
@@ -132,30 +135,30 @@
   );
   const trackDisplayNames = $derived(buildTrackDisplayNames(project.timeline.tracks));
   const primaryClipDisplayName = $derived(
-    primaryClip ? (clipDisplayNames.get(primaryClip.clip_id) ?? '클립') : ''
+    primaryClip ? (clipDisplayNames.get(primaryClip.clip_id) ?? tr('클립', 'Clip', 'クリップ')) : ''
   );
   const primaryClipTrackDisplayName = $derived(
-    primaryClip ? (trackDisplayNames.get(primaryClip.track_id) ?? '트랙') : ''
+    primaryClip ? (trackDisplayNames.get(primaryClip.track_id) ?? tr('트랙', 'Track', 'トラック')) : ''
   );
   const primaryClipAssetDisplayName = $derived(
     primaryClip
-      ? (assetDisplayNames.get(primaryClip.asset_id) ?? '연결된 자산')
+      ? (assetDisplayNames.get(primaryClip.asset_id) ?? tr('연결된 자산', 'Linked asset', 'リンク済みアセット'))
       : ''
   );
   const sourceAssetDisplayName = $derived(
-    sourceAssetId ? (assetDisplayNames.get(sourceAssetId) ?? '선택한 소스') : ''
+    sourceAssetId ? (assetDisplayNames.get(sourceAssetId) ?? tr('선택한 소스', 'Selected source', '選択したソース')) : ''
   );
   const selectedSubtitleDisplayName = $derived.by(() => {
     if (!selectedSubtitle) return '';
     const idx = project.timeline.subtitles.findIndex(
       (s) => s.subtitle_id === selectedSubtitle.subtitle_id
     );
-    return `자막 ${idx >= 0 ? idx + 1 : ''}`.trim();
+    return tr(`자막 ${idx >= 0 ? idx + 1 : ''}`, `Subtitle ${idx >= 0 ? idx + 1 : ''}`, `字幕 ${idx >= 0 ? idx + 1 : ''}`).trim();
   });
   const selectedBeatDisplayName = $derived.by(() => {
     if (!selectedBeat) return '';
     const idx = project.timeline.markers.beats.findIndex((b) => b.beat_id === selectedBeat.beat_id);
-    return `비트 ${idx >= 0 ? idx + 1 : ''}`.trim();
+    return tr(`비트 ${idx >= 0 ? idx + 1 : ''}`, `Beat ${idx >= 0 ? idx + 1 : ''}`, `ビート ${idx >= 0 ? idx + 1 : ''}`).trim();
   });
 
   const activeLocks = $derived(
@@ -196,7 +199,7 @@
       })
       .catch((err) => {
         if (!cancelled) {
-          sourcePreviewError = err instanceof Error ? err.message : '미리보기 정보 오류';
+          sourcePreviewError = err instanceof Error ? err.message : tr('미리보기 정보 오류', 'Preview info error', 'プレビュー情報エラー');
         }
       });
     return () => {
@@ -309,26 +312,26 @@
   }
 
   function lockStrengthLabel(strength: string): string {
-    if (strength === 'HARD_LOCK') return '하드 잠금';
-    if (strength === 'AI_GUARD') return 'AI 보호';
+    if (strength === 'HARD_LOCK') return tr('하드 잠금', 'Hard lock', 'ハードロック');
+    if (strength === 'AI_GUARD') return tr('AI 보호', 'AI guard', 'AIガード');
     return strength;
   }
 
   function syncPolicyLabel(policy: string | null): string {
-    if (!policy) return '없음';
-    if (policy === 'sync_audio') return '오디오 동기화';
-    if (policy === 'sync_visual') return '화면 동기화';
+    if (!policy) return tr('없음', 'None', 'なし');
+    if (policy === 'sync_audio') return tr('오디오 동기화', 'Audio sync', 'オーディオ同期');
+    if (policy === 'sync_visual') return tr('화면 동기화', 'Visual sync', '画面同期');
     return policy;
   }
 
   function lockSummary(lock: (typeof activeLocks)[number]): string {
-    return `동기화 ${syncPolicyLabel(lock.constraints.sync_policy)} · 허용 오차 ${lock.constraints.tolerance_frames}프레임`;
+    return tr(`동기화 ${syncPolicyLabel(lock.constraints.sync_policy)} · 허용 오차 ${lock.constraints.tolerance_frames}프레임`, `Sync ${syncPolicyLabel(lock.constraints.sync_policy)} · tolerance ${lock.constraints.tolerance_frames} frames`, `同期 ${syncPolicyLabel(lock.constraints.sync_policy)} · 許容誤差 ${lock.constraints.tolerance_frames}フレーム`);
   }
 
   function markerKindLabel(kind: string): string {
-    if (kind === 'downbeat_grid') return '박자 그리드';
-    if (kind === 'choreo_cue') return '안무 큐';
-    if (kind === 'part_boundary') return '파트 경계';
+    if (kind === 'downbeat_grid') return tr('박자 그리드', 'Beat grid', '拍グリッド');
+    if (kind === 'choreo_cue') return tr('안무 큐', 'Choreo cue', '振付キュー');
+    if (kind === 'part_boundary') return tr('파트 경계', 'Part boundary', 'パート境界');
     return kind;
   }
 
@@ -400,9 +403,9 @@
   });
 
   function beatStrengthLabel(beat: JsonBeat): string {
-    if (beat.is_downbeat === true) return '강박';
-    if (beat.is_downbeat === false) return '약박';
-    return '미지정';
+    if (beat.is_downbeat === true) return tr('강박', 'Downbeat', '強拍');
+    if (beat.is_downbeat === false) return tr('약박', 'Weak beat', '弱拍');
+    return tr('미지정', 'Unspecified', '未指定');
   }
 
   function beatPlanOptions() {
@@ -423,7 +426,7 @@
   async function runBeatAnalyze() {
     beatBusy = true;
     beatError = null;
-    beatStatus = '비트 분석 중...';
+    beatStatus = tr('비트 분석 중...', 'Analyzing beats...', 'ビート解析中...');
     try {
       const resp = await analyzeBeats({ ...beatAssetPayload() });
       beatAnalysis = resp.analysis;
@@ -431,7 +434,7 @@
       const sum = summarizeBeatAnalysis(resp.analysis);
       beatStatus = sum.text;
     } catch (err) {
-      beatError = err instanceof Error ? err.message : '비트 분석 실패';
+      beatError = err instanceof Error ? err.message : tr('비트 분석 실패', 'Beat analysis failed', 'ビート解析に失敗');
       beatStatus = beatError;
     } finally {
       beatBusy = false;
@@ -445,7 +448,7 @@
   async function runBeatApplyMarkers() {
     beatBusy = true;
     beatError = null;
-    beatStatus = '비트 마커 자동 배치 중...';
+    beatStatus = tr('비트 마커 자동 배치 중...', 'Placing beat markers...', 'ビートマーカーを自動配置中...');
     try {
       const resp = await editBeatRecipe({
         ...beatAssetPayload(),
@@ -460,9 +463,9 @@
       beatPlan = resp.plan;
       onBeatEditApplied(resp);
       const sum = summarizeBeatAnalysis(resp.analysis);
-      beatStatus = `비트 마커 ${resp.markers_added}개 자동 배치 (교체 ${resp.markers_removed}개) · ${sum.text}`;
+      beatStatus = tr(`비트 마커 ${resp.markers_added}개 자동 배치 (교체 ${resp.markers_removed}개) · ${sum.text}`, `${resp.markers_added} beat markers placed (${resp.markers_removed} replaced) · ${sum.text}`, `ビートマーカー${resp.markers_added}個を自動配置（${resp.markers_removed}個を置換）· ${sum.text}`);
     } catch (err) {
-      beatError = err instanceof Error ? err.message : '비트 마커 배치 실패';
+      beatError = err instanceof Error ? err.message : tr('비트 마커 배치 실패', 'Failed to place beat markers', 'ビートマーカー配置に失敗');
       beatStatus = beatError;
     } finally {
       beatBusy = false;
@@ -472,7 +475,7 @@
   async function runBeatPlanPreview() {
     beatBusy = true;
     beatError = null;
-    beatStatus = '비트 동기화 컷 계획 계산 중...';
+    beatStatus = tr('비트 동기화 컷 계획 계산 중...', 'Calculating beat-sync cut plan...', 'ビート同期カット計画を計算中...');
     try {
       const resp = await planBeatCuts({
         ...beatAssetPayload(),
@@ -480,9 +483,9 @@
       });
       beatAnalysis = resp.analysis;
       beatPlan = resp.plan;
-      beatStatus = `컷 계획 ${resp.plan.total_cuts}개 · 평균 ${resp.plan.avg_cut_sec.toFixed(2)}s (${resp.plan.min_cut_sec.toFixed(2)}~${resp.plan.max_cut_sec.toFixed(2)}s) · 에너지 강도 ${Math.round(resp.plan.energy_strength * 100)}%`;
+      beatStatus = tr(`컷 계획 ${resp.plan.total_cuts}개 · 평균 ${resp.plan.avg_cut_sec.toFixed(2)}s (${resp.plan.min_cut_sec.toFixed(2)}~${resp.plan.max_cut_sec.toFixed(2)}s) · 에너지 강도 ${Math.round(resp.plan.energy_strength * 100)}%`, `Cut plan: ${resp.plan.total_cuts} cuts · avg ${resp.plan.avg_cut_sec.toFixed(2)}s (${resp.plan.min_cut_sec.toFixed(2)}~${resp.plan.max_cut_sec.toFixed(2)}s) · energy strength ${Math.round(resp.plan.energy_strength * 100)}%`, `カット計画${resp.plan.total_cuts}個 · 平均${resp.plan.avg_cut_sec.toFixed(2)}s (${resp.plan.min_cut_sec.toFixed(2)}~${resp.plan.max_cut_sec.toFixed(2)}s) · エネルギー強度${Math.round(resp.plan.energy_strength * 100)}%`);
     } catch (err) {
-      beatError = err instanceof Error ? err.message : '컷 계획 실패';
+      beatError = err instanceof Error ? err.message : tr('컷 계획 실패', 'Cut plan failed', 'カット計画に失敗');
       beatStatus = beatError;
     } finally {
       beatBusy = false;
@@ -492,7 +495,7 @@
   async function runBeatApplyCuts() {
     beatBusy = true;
     beatError = null;
-    beatStatus = '비트 동기화 컷 적용 중...';
+    beatStatus = tr('비트 동기화 컷 적용 중...', 'Applying beat-sync cuts...', 'ビート同期カットを適用中...');
     try {
       const operations = [
         { op: 'analyze' },
@@ -510,9 +513,9 @@
       beatPlan = resp.plan;
       onBeatEditApplied(resp);
       const cuts = resp.plan?.total_cuts ?? 0;
-      beatStatus = `비트 동기화 컷 ${cuts}개 적용 · 마커 ${resp.markers_added}개 · 클립 분할 ${resp.new_clip_ids.length}개`;
+      beatStatus = tr(`비트 동기화 컷 ${cuts}개 적용 · 마커 ${resp.markers_added}개 · 클립 분할 ${resp.new_clip_ids.length}개`, `Applied ${cuts} beat-sync cuts · ${resp.markers_added} markers · ${resp.new_clip_ids.length} clip splits`, `ビート同期カット${cuts}個を適用 · マーカー${resp.markers_added}個 · クリップ分割${resp.new_clip_ids.length}個`);
     } catch (err) {
-      beatError = err instanceof Error ? err.message : '비트 동기화 컷 적용 실패';
+      beatError = err instanceof Error ? err.message : tr('비트 동기화 컷 적용 실패', 'Failed to apply beat-sync cuts', 'ビート同期カットの適用に失敗');
       beatStatus = beatError;
     } finally {
       beatBusy = false;
@@ -521,7 +524,7 @@
 
   function resolveMvPunchPlan() {
     const clips = project.timeline.clips.filter((clip) => selectedClipIds.includes(clip.clip_id));
-    if (!clips.length) throw new Error('비트 펀치 적용 클립을 먼저 선택하세요.');
+    if (!clips.length) throw new Error(tr('비트 펀치 적용 클립을 먼저 선택하세요.', 'Select clips for Beat Punch first.', 'ビートパンチを適用するクリップを先に選択してください。'));
     const frameOf = (time: { num: number; timebase: number; rate_den: number }) =>
       Math.round((time.num * time.rate_den * fps.num) / (time.timebase * fps.den));
     const beats: any[] = project.timeline.markers.beats.map((beat) => ({
@@ -540,9 +543,9 @@
     try {
       mvPunchPlan = resolveMvPunchPlan();
       beatError = null;
-      beatStatus = `비트 펀치 계획 ${mvPunchPlan.reduce((n: number, x: any) => n + x.plan.events.length, 0)}회 · 선택 클립 ${mvPunchPlan.length}개`;
+      beatStatus = tr(`비트 펀치 계획 ${mvPunchPlan.reduce((n: number, x: any) => n + x.plan.events.length, 0)}회 · 선택 클립 ${mvPunchPlan.length}개`, `Beat Punch plan: ${mvPunchPlan.reduce((n: number, x: any) => n + x.plan.events.length, 0)} hits · ${mvPunchPlan.length} clips selected`, `ビートパンチ計画${mvPunchPlan.reduce((n: number, x: any) => n + x.plan.events.length, 0)}回 · 選択クリップ${mvPunchPlan.length}個`);
     } catch (err) {
-      beatError = err instanceof Error ? err.message : '비트 펀치 계획 실패';
+      beatError = err instanceof Error ? err.message : tr('비트 펀치 계획 실패', 'Beat Punch plan failed', 'ビートパンチ計画に失敗');
       beatStatus = beatError;
     }
   }
@@ -552,9 +555,9 @@
       const resolved = applyCurrentMvBeatPunchPlan(resolveMvPunchPlan, onCommand);
       mvPunchPlan = resolved;
       beatError = null;
-      beatStatus = `비파괴 비트 펀치 적용 완료 · ${resolved.reduce((n: number, x: any) => n + x.plan.events.length, 0)}회`;
+      beatStatus = tr(`비파괴 비트 펀치 적용 완료 · ${resolved.reduce((n: number, x: any) => n + x.plan.events.length, 0)}회`, `Non-destructive Beat Punch applied · ${resolved.reduce((n: number, x: any) => n + x.plan.events.length, 0)} hits`, `非破壊ビートパンチ適用完了 · ${resolved.reduce((n: number, x: any) => n + x.plan.events.length, 0)}回`);
     } catch (err) {
-      beatError = err instanceof Error ? err.message : '비트 펀치 적용 실패';
+      beatError = err instanceof Error ? err.message : tr('비트 펀치 적용 실패', 'Failed to apply Beat Punch', 'ビートパンチの適用に失敗');
       beatStatus = beatError;
     }
   }
@@ -715,7 +718,7 @@
         height: project.timeline.sequence.height,
       });
     } catch (err) {
-      onStatusError?.(err instanceof Error ? err.message : '자막 검사 실패');
+      onStatusError?.(err instanceof Error ? err.message : tr('자막 검사 실패', 'Subtitle check failed', '字幕チェックに失敗'));
     }
   }
 
@@ -763,10 +766,10 @@
 
 <aside class="panel inspector" data-testid="inspector-panel">
   <header class="panel-header">
-    <h3>인스펙터</h3>
+    <h3>{tr('인스펙터', 'Inspector', 'インスペクター')}</h3>
     {#if !hasRenderableClips(project)}
       <span class="gate-badge empty" data-testid="pre-render-gate" data-gate-state="EMPTY">
-        클립 없음
+        {tr('클립 없음', 'No clips', 'クリップなし')}
       </span>
     {:else}
       <span
@@ -777,28 +780,28 @@
         data-gate-source={gateOverride ? 'wedding-w4' : 'pre-render'}
         title={gateOverride && !gateOverride.ok ? (gateOverride.reasons ?? []).join(' · ') : undefined}
       >
-        {effectiveGateOk ? '출력 준비됨' : (gateOverride && !gateOverride.ok ? `출력 차단 · ${gateOverride.reasons?.length ?? 0}건` : '출력 차단')}
+        {effectiveGateOk ? tr('출력 준비됨', 'Ready to export', '出力準備完了') : (gateOverride && !gateOverride.ok ? tr(`출력 차단 · ${gateOverride.reasons?.length ?? 0}건`, `Export blocked · ${gateOverride.reasons?.length ?? 0} issue(s)`, `出力ブロック · ${gateOverride.reasons?.length ?? 0}件`) : tr('출력 차단', 'Export blocked', '出力ブロック'))}
       </span>
     {/if}
   </header>
 
   {#if gateOverride && !gateOverride.ok && (gateOverride.reasons?.length ?? 0) > 0}
     <div class="gate-alert" data-testid="pre-render-gate-reasons">
-      <strong>웨딩 W4 출력 차단 사유:</strong>
+      <strong>{tr('웨딩 W4 출력 차단 사유:', 'Wedding W4 export blockers:', 'ウェディングW4出力ブロック理由：')}</strong>
       {#each (gateOverride.reasons ?? []).slice(0, 3) as reason, i (i)}
         <div>• {reason}</div>
       {/each}
     </div>
   {:else if !preRenderGate.ok && preRenderGate.diagnostics.length > 0}
     <div class="gate-alert">
-      <strong>사전 렌더 게이트 진단:</strong>
+      <strong>{tr('사전 렌더 게이트 진단:', 'Pre-render gate diagnostics:', '事前レンダーゲート診断：')}</strong>
       {#each preRenderGate.diagnostics.slice(0, 3) as d, i (i)}
         <div>• {d.diagnostic.primary_code}</div>
       {/each}
     </div>
   {/if}
 
-  <div class="inspector-tabs" role="tablist" aria-label="인스펙터 탭" data-testid="inspector-tabs">
+  <div class="inspector-tabs" role="tablist" aria-label={tr('인스펙터 탭', 'Inspector tabs', 'インスペクタータブ')} data-testid="inspector-tabs">
     {#each INSPECTOR_TABS as tab (tab.id)}
       <button
         type="button"
@@ -830,24 +833,24 @@
           <TitlePlateInspector {language} />
         {/if}
         <section class="card">
-          <h4>선택 클립</h4>
+          <h4>{tr('선택 클립', 'Selected clip', '選択クリップ')}</h4>
           {#if primaryClip}
-            <div class="kv"><span>클립</span><code>{primaryClipDisplayName}</code></div>
-            <div class="kv"><span>트랙 / 자산</span><code>{primaryClipTrackDisplayName} / {primaryClipAssetDisplayName}</code></div>
-            <div class="kv"><span>타임라인 범위</span><code>{primaryClip.tl_range.start.num}–{primaryClip.tl_range.end.num}프레임</code></div>
+            <div class="kv"><span>{tr('클립', 'Clip', 'クリップ')}</span><code>{primaryClipDisplayName}</code></div>
+            <div class="kv"><span>{tr('트랙 / 자산', 'Track / Asset', 'トラック / アセット')}</span><code>{primaryClipTrackDisplayName} / {primaryClipAssetDisplayName}</code></div>
+            <div class="kv"><span>{tr('타임라인 범위', 'Timeline range', 'タイムライン範囲')}</span><code>{primaryClip.tl_range.start.num}–{primaryClip.tl_range.end.num}{tr('프레임', ' frames', 'フレーム')}</code></div>
             <div class="kv">
-              <span>내장 오디오</span>
+              <span>{tr('내장 오디오', 'Embedded audio', '内蔵オーディオ')}</span>
               <span
                 class="audio-state"
                 data-testid="inspector-audio-state"
                 data-muted={primaryClip.audio_link.muted}
               >
                 <EditorIcon name={primaryClip.audio_link.muted ? 'mute' : 'volume'} size={13} />
-                {primaryClip.audio_link.muted ? '음소거' : '소리 켜짐'}
+                {primaryClip.audio_link.muted ? tr('음소거', 'Muted', 'ミュート中') : tr('소리 켜짐', 'Audio on', '音声オン')}
               </span>
             </div>
             <div class="audio-mix-row" data-testid="inspector-audio-volume">
-              <label for="inspector-audio-volume-input">볼륨</label>
+              <label for="inspector-audio-volume-input">{tr('볼륨', 'Volume', '音量')}</label>
               <input
                 type="range"
                 min="-60"
@@ -855,7 +858,7 @@
                 step="0.5"
                 value={primaryClipGainDb}
                 data-testid="inspector-audio-volume-slider"
-                aria-label="클립 볼륨 슬라이더"
+                aria-label={tr('클립 볼륨 슬라이더', 'Clip volume slider', 'クリップ音量スライダー')}
                 onchange={(e) => applyPrimaryClipGain(Number((e.currentTarget as HTMLInputElement).value))}
               />
               <input
@@ -866,7 +869,7 @@
                 step="0.5"
                 value={primaryClipGainDb}
                 data-testid="inspector-audio-volume-input"
-                aria-label="클립 볼륨 dB"
+                aria-label={tr('클립 볼륨 dB', 'Clip volume (dB)', 'クリップ音量（dB）')}
                 onchange={(e) => applyPrimaryClipGain(Number((e.currentTarget as HTMLInputElement).value))}
               />
               <span class="audio-db-unit">dB</span>
@@ -878,15 +881,14 @@
                 onclick={togglePrimaryClipMuted}
               >
                 <EditorIcon name={primaryClip.audio_link.muted ? 'volume' : 'mute'} size={13} />
-                {primaryClip.audio_link.muted ? '소리 켜기' : '음소거'}
+                {primaryClip.audio_link.muted ? tr('소리 켜기', 'Unmute', 'ミュート解除') : tr('음소거', 'Mute', 'ミュート')}
               </button>
             </div>
             {#if activeLocks.some((l) => l.strength === 'HARD_LOCK')}
               <div class="lock-warning" data-testid="inspector-lock-warning" role="status">
                 <EditorIcon name="lock" size={13} />
                 <span>
-                  이 클립은 하드 잠금으로 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을
-                  표시하고 상태는 바뀌지 않습니다. 해제는 아래 해제 버튼으로만 합니다.
+                  {tr('이 클립은 하드 잠금으로 보호 중입니다. 교체·트림을 시도하면 엔진이 거절 진단을 표시하고 상태는 바뀌지 않습니다. 해제는 아래 해제 버튼으로만 합니다.', 'This clip is protected by a hard lock. Replace/trim attempts are rejected by the engine with a diagnostic and nothing changes. Use the Unlock button below to release it.', 'このクリップはハードロックで保護されています。置換・トリムを試みるとエンジンが拒否診断を表示し、状態は変わりません。解除は下の解除ボタンでのみ行えます。')}
                 </span>
               </div>
             {/if}
@@ -899,7 +901,7 @@
                 onclick={applyHardLock}
               >
                 <EditorIcon name="lock" size={13} />
-                하드 잠금 설정
+                {tr('하드 잠금 설정', 'Set hard lock', 'ハードロックを設定')}
               </button>
               <button
                 type="button"
@@ -908,7 +910,7 @@
                 onclick={applyAiGuard}
               >
                 <EditorIcon name="shield" size={13} />
-                AI 보호 설정
+                {tr('AI 보호 설정', 'Set AI guard', 'AIガードを設定')}
               </button>
             </div>
 
@@ -929,14 +931,14 @@
                       <span class="lock-sub">{lockSummary(lk)}</span>
                     </div>
                     {#if lk.strength === 'HARD_LOCK'}
-                      <button type="button" class="btn" onclick={() => unlockHard(lk.lock_id)}>해제</button>
+                      <button type="button" class="btn" onclick={() => unlockHard(lk.lock_id)}>{tr('해제', 'Unlock', '解除')}</button>
                     {/if}
                   </div>
                 {/each}
               </div>
             {/if}
           {:else}
-            <div class="empty">타임라인에서 클립을 선택하세요.</div>
+            <div class="empty">{tr('타임라인에서 클립을 선택하세요.', 'Select a clip on the timeline.', 'タイムラインでクリップを選択してください。')}</div>
           {/if}
           {#if primaryClip && sourceAssetId}
             <div class="source-card" data-testid="inspector-source-summary">
@@ -951,12 +953,12 @@
                 />
                 <div class="source-card-body">
                   <div class="source-line">
-                    <span>교체 소스</span>
+                    <span>{tr('교체 소스', 'Replacement source', '置換ソース')}</span>
                     <code>{sourceAssetDisplayName}</code>
                     <span class="source-range">
                       {sourceRangeFrames
                         ? `${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
-                        : '전체'}
+                        : tr('전체', 'Full', '全体')}
                     </span>
                   </div>
                   {#if sourcePreviewInfo}
@@ -966,9 +968,9 @@
                       {buildAssetPreviewMeta(sourcePreviewInfo).audio}
                     </div>
                   {:else if sourcePreviewError}
-                    <div class="source-meta error">소스 정보 없음</div>
+                    <div class="source-meta error">{tr('소스 정보 없음', 'No source info', 'ソース情報なし')}</div>
                   {:else}
-                    <div class="source-meta">소스 정보 불러오는 중…</div>
+                    <div class="source-meta">{tr('소스 정보 불러오는 중…', 'Loading source info…', 'ソース情報を読み込み中…')}</div>
                   {/if}
                   {#if sourceAsset}
                     <div class="source-kind">{sourceAsset.media_kind} · {sourceAsset.role}</div>
@@ -978,10 +980,10 @@
                   type="button"
                   class="btn primary source-replace-btn"
                   data-testid="inspector-replace-btn"
-                  title="선택 클립 교체 (동일길이)"
+                  title={tr('선택 클립 교체 (동일길이)', 'Replace selected clip (same length)', '選択クリップを置換（同じ長さ）')}
                   onclick={() => onReplaceSelected?.()}
                 >
-                  교체
+                  {tr('교체', 'Replace', '置換')}
                 </button>
               </div>
             </div>
@@ -990,6 +992,7 @@
 
         {#if primaryClip && primaryClipAsset && primaryClipAsset.media_kind === 'video'}
           <ClipCropPanel
+            {language}
             clip={primaryClip}
             sequenceWidth={project.timeline.sequence.width}
             sequenceHeight={project.timeline.sequence.height}
@@ -999,6 +1002,7 @@
 
         {#if project.timeline.sequence.kind === 'shorts'}
           <ShortsMixPanel
+            {language}
             {project}
             {selectedClipIds}
             onOutcome={(resp) => onOutcome?.(resp)}
@@ -1015,7 +1019,7 @@
         aria-labelledby="inspector-tab-audio"
         data-testid="inspector-panel-audio"
       >
-        <AudioEffectsPanel clip={primaryClip} {fps} {playheadFrame} {onCommand} />
+        <AudioEffectsPanel {language} clip={primaryClip} {fps} {playheadFrame} {onCommand} />
       </div>
     {:else if activeTab === 'effects'}
       <div
@@ -1037,8 +1041,8 @@
       >
         <section class="card">
           <div class="row-head">
-            <h4>자막</h4>
-            <button type="button" class="btn" onclick={addSubtitleAtPlayhead}>+ 새 자막</button>
+            <h4>{tr('자막', 'Subtitles', '字幕')}</h4>
+            <button type="button" class="btn" onclick={addSubtitleAtPlayhead}>{tr('+ 새 자막', '+ New subtitle', '+ 新規字幕')}</button>
           </div>
           {#if project.timeline.subtitles.length > 0}
             <div class="subtitle-list" data-testid="subtitle-list">
@@ -1055,13 +1059,13 @@
             </div>
           {/if}
           {#if project.timeline.sequence.kind === 'shorts'}
-            <div class="empty">세로 화면 자막은 최대 3줄, 좌우 6%·상단 12%·하단 82% Safe Area 안에 둡니다. 적용 전 아래 검사로 확인하세요.</div>
+            <div class="empty">{tr('세로 화면 자막은 최대 3줄, 좌우 6%·상단 12%·하단 82% Safe Area 안에 둡니다. 적용 전 아래 검사로 확인하세요.', 'Keep vertical-video subtitles within 3 lines and the Safe Area (6% sides, 12% top, 82% bottom). Run the check below before applying.', '縦画面の字幕は最大3行、左右6%・上12%・下82%のSafe Area内に収めてください。適用前に下のチェックで確認してください。')}</div>
           {/if}
           {#if selectedSubtitle}
-            <div class="kv"><span>자막</span><code>{selectedSubtitleDisplayName}</code></div>
+            <div class="kv"><span>{tr('자막', 'Subtitle', '字幕')}</span><code>{selectedSubtitleDisplayName}</code></div>
             <div class="io-grid">
-              <label>시작(프레임) <input type="number" bind:value={subStartDraft} min="0" /></label>
-              <label>끝(프레임) <input type="number" bind:value={subEndDraft} min="1" /></label>
+              <label>{tr('시작(프레임)', 'Start (frame)', '開始（フレーム）')} <input type="number" bind:value={subStartDraft} min="0" /></label>
+              <label>{tr('끝(프레임)', 'End (frame)', '終了（フレーム）')} <input type="number" bind:value={subEndDraft} min="1" /></label>
             </div>
             <textarea
               rows="3"
@@ -1071,19 +1075,19 @@
               oncompositionstart={onImeCompositionStart}
               oncompositionend={onImeCompositionEnd}
               onkeydown={handleSubtitleTextareaKeydown}
-              placeholder="한글 자막 입력 (Cmd/Ctrl+Enter 확정 / Esc 블러)"
+              placeholder={tr('한글 자막 입력 (Cmd/Ctrl+Enter 확정 / Esc 블러)', 'Enter subtitle text (Cmd/Ctrl+Enter to apply / Esc to blur)', '字幕テキストを入力（Cmd/Ctrl+Enterで確定 / Escでフォーカス解除）')}
             ></textarea>
             <div class="text-style-grid" data-testid="text-clip-style-controls">
               <label>
-                폰트
+                {tr('폰트', 'Font', 'フォント')}
                 <select bind:value={subFontFamilyDraft} data-testid="text-clip-font-select">
                   {#each TEXT_CLIP_FONT_OPTIONS as font (font.id)}
-                    <option value={font.id}>{font.label}</option>
+                    <option value={font.id}>{tr(font.label, font.labelEn, font.labelJa)}</option>
                   {/each}
                 </select>
               </label>
               <label>
-                크기(px)
+                {tr('크기(px)', 'Size (px)', 'サイズ(px)')}
                 <input
                   type="number"
                   min="8"
@@ -1093,7 +1097,7 @@
                 />
               </label>
               <label>
-                색상
+                {tr('색상', 'Color', '色')}
                 <input
                   type="color"
                   bind:value={subColorDraft}
@@ -1101,27 +1105,27 @@
                 />
               </label>
               <label>
-                위치
+                {tr('위치', 'Position', '位置')}
                 <select bind:value={subPositionDraft} data-testid="text-clip-position-select">
                   {#each TEXT_CLIP_POSITION_OPTIONS as pos (pos.id)}
-                    <option value={pos.id}>{pos.label}</option>
+                    <option value={pos.id}>{tr(pos.label, pos.labelEn, pos.labelJa)}</option>
                   {/each}
                 </select>
               </label>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn primary" data-testid="text-clip-apply-btn" onclick={saveSubtitle}>자막 적용</button>
-              <button type="button" class="btn" onclick={inspectSubtitleLayout}>줄수/Safe Area 검사</button>
-              <button type="button" class="btn danger" onclick={deleteSelectedSubtitle}>삭제</button>
+              <button type="button" class="btn primary" data-testid="text-clip-apply-btn" onclick={saveSubtitle}>{tr('자막 적용', 'Apply subtitle', '字幕を適用')}</button>
+              <button type="button" class="btn" onclick={inspectSubtitleLayout}>{tr('줄수/Safe Area 검사', 'Check lines / Safe Area', '行数/Safe Areaチェック')}</button>
+              <button type="button" class="btn danger" onclick={deleteSelectedSubtitle}>{tr('삭제', 'Delete', '削除')}</button>
             </div>
             {#if subCheck}
               {@const subBlocked = subCheck.clipped || subCheck.out_of_safe_area || subCheck.line_count > 3 || subCheck.missing_glyph_count > 0}
               <div class="lock-item" class:hard={subBlocked}>
                 <div>
-                  <strong>{subCheck.line_count}줄</strong> · {subCheck.box_w}×{subCheck.box_h}px
+                  <strong>{subCheck.line_count}{tr('줄', ' lines', '行')}</strong> · {subCheck.box_w}×{subCheck.box_h}px
                   {#if subBlocked}
                     <div class="lock-sub">
-                      차단 사유: 줄 수 {subCheck.line_count} · 잘림 {subCheck.clipped ? '예' : '아니오'} · 안전 영역 이탈 {subCheck.out_of_safe_area ? '예' : '아니오'} · 누락 글자 {subCheck.missing_glyph_count}
+                      {tr(`차단 사유: 줄 수 ${subCheck.line_count} · 잘림 ${subCheck.clipped ? '예' : '아니오'} · 안전 영역 이탈 ${subCheck.out_of_safe_area ? '예' : '아니오'} · 누락 글자 ${subCheck.missing_glyph_count}`, `Blocked: ${subCheck.line_count} lines · clipped ${subCheck.clipped ? 'yes' : 'no'} · out of safe area ${subCheck.out_of_safe_area ? 'yes' : 'no'} · missing glyphs ${subCheck.missing_glyph_count}`, `ブロック理由：行数${subCheck.line_count} · クリップ${subCheck.clipped ? 'はい' : 'いいえ'} · セーフエリア外${subCheck.out_of_safe_area ? 'はい' : 'いいえ'} · 欠落グリフ${subCheck.missing_glyph_count}`)}
                     </div>
                   {:else}
                     <div class="lock-sub">Safe Area PASS ({subCheck.font_id})</div>
@@ -1130,7 +1134,7 @@
               </div>
             {/if}
           {:else}
-            <div class="empty">프로젝트에 자막 항목이 없습니다. 상단 [+ 새 자막]으로 추가하세요.</div>
+            <div class="empty">{tr('프로젝트에 자막 항목이 없습니다. 상단 [+ 새 자막]으로 추가하세요.', 'No subtitles in this project. Add one with [+ New subtitle] above.', 'プロジェクトに字幕がありません。上の［+ 新規字幕］で追加してください。')}</div>
           {/if}
         </section>
       </div>
@@ -1144,36 +1148,36 @@
       >
         <section class="card">
           <div class="row-head">
-            <h4>마커</h4>
-            <button type="button" class="btn" onclick={addBeatAtPlayhead}>+ 현재 헤드 마커</button>
+            <h4>{tr('마커', 'Markers', 'マーカー')}</h4>
+            <button type="button" class="btn" onclick={addBeatAtPlayhead}>{tr('+ 현재 헤드 마커', '+ Marker at playhead', '+ 再生ヘッドにマーカー')}</button>
           </div>
           <div class="beat-edit-panel" data-testid="beat-edit-panel">
             <div class="row-head">
-              <h4>비트 자동 편집</h4>
-              <span class="beat-pill" data-testid="beat-marker-count">{project.timeline.markers.beats.length} 마커</span>
+              <h4>{tr('비트 자동 편집', 'Beat auto-edit', 'ビート自動編集')}</h4>
+              <span class="beat-pill" data-testid="beat-marker-count">{project.timeline.markers.beats.length} {tr('마커', 'markers', 'マーカー')}</span>
             </div>
             <label class="beat-field">
-              분석 오디오
+              {tr('분석 오디오', 'Audio to analyze', '解析オーディオ')}
               <select bind:value={beatAssetId} data-testid="beat-asset-select" disabled={beatBusy}>
                 {#each audioAssets as asset (asset.asset_id)}
-                  <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
+                  <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? tr('미디어', 'Media', 'メディア')} · {asset.role}</option>
                 {/each}
               </select>
             </label>
             <div class="btn-row beat-actions">
               <button type="button" class="btn" disabled={beatBusy || !beatAssetId} onclick={runBeatAnalyze} data-testid="beat-analyze-btn">
-                비트 분석
+                {tr('비트 분석', 'Analyze beats', 'ビート解析')}
               </button>
               <button type="button" class="btn primary" disabled={beatBusy || !beatAssetId} onclick={runBeatApplyMarkers} data-testid="beat-apply-markers-btn">
-                비트 마커 자동 배치
+                {tr('비트 마커 자동 배치', 'Place beat markers', 'ビートマーカーを自動配置')}
               </button>
             </div>
             <label class="chk-row">
               <input type="checkbox" bind:checked={beatSyncEnabled} data-testid="beat-sync-toggle" />
-              컷 전환을 비트에 맞춤 (비트 동기화 AI 편집)
+              {tr('컷 전환을 비트에 맞춤 (비트 동기화 AI 편집)', 'Snap cuts to beats (beat-sync AI edit)', 'カット切替をビートに合わせる（ビート同期AI編集）')}
             </label>
             <label class="beat-field">
-              에너지 강도 <strong>{beatEnergyStrength}%</strong>
+              {tr('에너지 강도', 'Energy strength', 'エネルギー強度')} <strong>{beatEnergyStrength}%</strong>
               <input
                 type="range"
                 min="0"
@@ -1183,51 +1187,51 @@
                 data-testid="beat-energy-strength"
                 disabled={beatBusy}
               />
-              <span class="beat-hint">높은 구간은 짧게, 낮은 구간은 길게 컷 조절</span>
+              <span class="beat-hint">{tr('높은 구간은 짧게, 낮은 구간은 길게 컷 조절', 'Shorter cuts in high-energy sections, longer in low-energy ones', '高い区間は短く、低い区間は長くカット調整')}</span>
             </label>
             <div class="btn-row beat-actions">
               <button type="button" class="btn" disabled={beatBusy || !beatAssetId} onclick={runBeatPlanPreview} data-testid="beat-plan-btn">
-                컷 계획 미리보기
+                {tr('컷 계획 미리보기', 'Preview cut plan', 'カット計画プレビュー')}
               </button>
               <button type="button" class="btn primary" disabled={beatBusy || !beatAssetId} onclick={runBeatApplyCuts} data-testid="beat-apply-cuts-btn">
-                비트 동기화 컷 적용
+                {tr('비트 동기화 컷 적용', 'Apply beat-sync cuts', 'ビート同期カットを適用')}
               </button>
             </div>
             <section class="mv-punch" data-testid="mv-beat-punch">
-              <div class="row-head"><h4>MV 연출 스킬 · 비트 펀치</h4><span class="beat-pill">비파괴</span></div>
-              <p class="beat-hint">선택한 클립에 강한 비트 순간 확대 후 복귀를 넣습니다. 원본 컷과 오디오 위치는 유지됩니다.</p>
-              <label class="beat-field">강도 <strong>{mvPunchIntensity}%</strong>
+              <div class="row-head"><h4>{tr('MV 연출 스킬 · 비트 펀치', 'MV effect · Beat Punch', 'MV演出スキル · ビートパンチ')}</h4><span class="beat-pill">{tr('비파괴', 'Non-destructive', '非破壊')}</span></div>
+              <p class="beat-hint">{tr('선택한 클립에 강한 비트 순간 확대 후 복귀를 넣습니다. 원본 컷과 오디오 위치는 유지됩니다.', 'Adds a quick zoom-in and return on strong beats in the selected clips. Original cuts and audio positions are preserved.', '選択クリップの強いビートで拡大して戻る動きを入れます。元のカットとオーディオ位置は維持されます。')}</p>
+              <label class="beat-field">{tr('강도', 'Intensity', '強度')} <strong>{mvPunchIntensity}%</strong>
                 <input type="range" min="0" max="100" step="5" bind:value={mvPunchIntensity} data-testid="mv-punch-intensity" />
               </label>
-              <label class="beat-field">빈도 <strong>{mvPunchFrequency}%</strong>
+              <label class="beat-field">{tr('빈도', 'Frequency', '頻度')} <strong>{mvPunchFrequency}%</strong>
                 <input type="range" min="0" max="100" step="5" bind:value={mvPunchFrequency} data-testid="mv-punch-frequency" />
               </label>
-              <label class="chk-row"><input type="checkbox" bind:checked={mvPunchAdaptive} data-testid="mv-punch-adaptive" /> 곡 에너지에 따라 강도 조절</label>
+              <label class="chk-row"><input type="checkbox" bind:checked={mvPunchAdaptive} data-testid="mv-punch-adaptive" /> {tr('곡 에너지에 따라 강도 조절', 'Adjust intensity by song energy', '曲のエネルギーに応じて強度を調整')}</label>
               <div class="btn-row beat-actions">
-                <button type="button" class="btn" onclick={previewMvPunchPlan} data-testid="mv-punch-plan">적용 계획 계산</button>
-                <button type="button" class="btn primary" disabled={!selectedClipIds.length} onclick={applyMvPunchPlan} data-testid="mv-punch-apply">선택 클립에 적용</button>
+                <button type="button" class="btn" onclick={previewMvPunchPlan} data-testid="mv-punch-plan">{tr('적용 계획 계산', 'Calculate plan', '適用計画を計算')}</button>
+                <button type="button" class="btn primary" disabled={!selectedClipIds.length} onclick={applyMvPunchPlan} data-testid="mv-punch-apply">{tr('선택 클립에 적용', 'Apply to selected clips', '選択クリップに適用')}</button>
               </div>
               {#if mvPunchPlan}
                 <div class="beat-summary" data-testid="mv-punch-plan-summary">
                   {#each mvPunchPlan as item (item.clip.clip_id)}
-                  <div><code>{clipDisplayNames.get(item.clip.clip_id) ?? '클립'}</code> · {item.plan.events.length}회 · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || '적용 대상 비트 없음'}</div>
+                  <div><code>{clipDisplayNames.get(item.clip.clip_id) ?? tr('클립', 'Clip', 'クリップ')}</code> · {item.plan.events.length}{tr('회', ' hits', '回')} · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || tr('적용 대상 비트 없음', 'No beats to apply', '適用対象のビートなし')}</div>
                   {/each}
                 </div>
               {/if}
             </section>
             {#if beatAnalysis}
               <div class="beat-summary" data-testid="beat-analysis-summary">
-                <div><strong>{beatAnalysis.bpm.toFixed(2)} BPM</strong> · 신뢰도 {(beatAnalysis.bpm_confidence * 100).toFixed(0)}%</div>
-                <div>비트 {beatAnalysis.beat_count}개 · <span class="strong-beat">강박 {beatAnalysis.downbeat_count}</span> / <span class="weak-beat">약박 {beatAnalysis.weak_count}</span></div>
-                <div>처리 {beatAnalysis.total_ms.toFixed(1)}ms (디코드 {beatAnalysis.decode_ms.toFixed(1)}ms + 분석 {beatAnalysis.analysis_ms.toFixed(1)}ms)</div>
-                <div class="energy-curve" data-testid="beat-energy-curve" aria-label="구간 에너지 곡선">
+                <div><strong>{beatAnalysis.bpm.toFixed(2)} BPM</strong> · {tr('신뢰도', 'Confidence', '信頼度')} {(beatAnalysis.bpm_confidence * 100).toFixed(0)}%</div>
+                <div>{tr('비트', 'Beats', 'ビート')} {beatAnalysis.beat_count}{tr('개', '', '個')} · <span class="strong-beat">{tr('강박', 'Downbeat', '強拍')} {beatAnalysis.downbeat_count}</span> / <span class="weak-beat">{tr('약박', 'Weak beat', '弱拍')} {beatAnalysis.weak_count}</span></div>
+                <div>{tr('처리', 'Processed in', '処理')} {beatAnalysis.total_ms.toFixed(1)}ms ({tr('디코드', 'decode', 'デコード')} {beatAnalysis.decode_ms.toFixed(1)}ms + {tr('분석', 'analysis', '解析')} {beatAnalysis.analysis_ms.toFixed(1)}ms)</div>
+                <div class="energy-curve" data-testid="beat-energy-curve" aria-label={tr('구간 에너지 곡선', 'Section energy curve', '区間エネルギーカーブ')}>
                   {#each beatAnalysis.energy_curve as point (`ec:${point.frame}`)}
                     <span
                       class="energy-bar"
                       class:high={point.energy > 0.66}
                       class:low={point.energy < 0.33}
                       style={`height:${Math.max(2, Math.round(point.energy * 26))}px`}
-                      title={`${point.time_sec.toFixed(1)}s · 에너지 ${(point.energy * 100).toFixed(0)}%`}
+                      title={tr(`${point.time_sec.toFixed(1)}s · 에너지 ${(point.energy * 100).toFixed(0)}%`, `${point.time_sec.toFixed(1)}s · energy ${(point.energy * 100).toFixed(0)}%`, `${point.time_sec.toFixed(1)}s · エネルギー${(point.energy * 100).toFixed(0)}%`)}
                     ></span>
                   {/each}
                 </div>
@@ -1235,8 +1239,8 @@
             {/if}
             {#if beatPlan}
               <div class="beat-summary" data-testid="beat-plan-summary">
-                <div><strong>컷 {beatPlan.total_cuts}개</strong> · 평균 {beatPlan.avg_cut_sec.toFixed(2)}s ({beatPlan.min_cut_sec.toFixed(2)}~{beatPlan.max_cut_sec.toFixed(2)}s)</div>
-                <div>고에너지 짧은 컷 {beatPlanHighCount} · 저에너지 긴 컷 {beatPlanLowCount} · 강도 {Math.round(beatPlan.energy_strength * 100)}%</div>
+                <div><strong>{tr('컷', 'Cuts', 'カット')} {beatPlan.total_cuts}{tr('개', '', '個')}</strong> · {tr('평균', 'avg', '平均')} {beatPlan.avg_cut_sec.toFixed(2)}s ({beatPlan.min_cut_sec.toFixed(2)}~{beatPlan.max_cut_sec.toFixed(2)}s)</div>
+                <div>{tr('고에너지 짧은 컷', 'High-energy short cuts', '高エネルギー短カット')} {beatPlanHighCount} · {tr('저에너지 긴 컷', 'Low-energy long cuts', '低エネルギー長カット')} {beatPlanLowCount} · {tr('강도', 'Intensity', '強度')} {Math.round(beatPlan.energy_strength * 100)}%</div>
               </div>
             {/if}
             {#if beatStatus}
@@ -1245,6 +1249,7 @@
           </div>
 
           <VisualizerPanel
+            {language}
             settings={visualizerSettings}
             sequence={visualizerSequence}
             analysisStatus={visualizerAnalysisStatus}
@@ -1256,6 +1261,7 @@
           />
 
           <UserMarkersPanel
+            {language}
             markers={userMarkers}
             {playheadFrame}
             {totalFrames}
@@ -1265,12 +1271,12 @@
           />
 
           {#if selectedBeat}
-            <div class="kv"><span>마커</span><code>{selectedBeatDisplayName}</code></div>
-            <div class="kv"><span>강약</span><strong data-testid="beat-strength-label">{beatStrengthLabel(selectedBeat)}</strong></div>
+            <div class="kv"><span>{tr('마커', 'Marker', 'マーカー')}</span><code>{selectedBeatDisplayName}</code></div>
+            <div class="kv"><span>{tr('강약', 'Strength', '強弱')}</span><strong data-testid="beat-strength-label">{beatStrengthLabel(selectedBeat)}</strong></div>
             <div class="io-grid">
-              <label>프레임 <input type="number" bind:value={beatFrameDraft} min="0" /></label>
+              <label>{tr('프레임', 'Frame', 'フレーム')} <input type="number" bind:value={beatFrameDraft} min="0" /></label>
               <label>
-                유형
+                {tr('유형', 'Type', '種類')}
                 <select bind:value={beatKindDraft}>
                   <option value="downbeat_grid">{markerKindLabel('downbeat_grid')}</option>
                   <option value="choreo_cue">{markerKindLabel('choreo_cue')}</option>
@@ -1279,7 +1285,7 @@
               </label>
             </div>
             <label class="chk-row">
-              <input type="checkbox" bind:checked={beatCutIntentDraft} /> 컷 기준으로 사용
+              <input type="checkbox" bind:checked={beatCutIntentDraft} /> {tr('컷 기준으로 사용', 'Use as cut point', 'カット基準として使用')}
             </label>
             <label class="chk-row">
               <input
@@ -1289,11 +1295,11 @@
                   beatDownbeatDraft = (e.currentTarget as HTMLInputElement).checked;
                 }}
                 data-testid="beat-downbeat-checkbox"
-              /> 강박으로 표시
+              /> {tr('강박으로 표시', 'Mark as downbeat', '強拍として表示')}
             </label>
             <div class="btn-row">
-              <button type="button" class="btn" onclick={saveBeatMove}>마커 저장/이동</button>
-              <button type="button" class="btn danger" onclick={deleteBeat}>마커 삭제</button>
+              <button type="button" class="btn" onclick={saveBeatMove}>{tr('마커 저장/이동', 'Save/move marker', 'マーカーを保存/移動')}</button>
+              <button type="button" class="btn danger" onclick={deleteBeat}>{tr('마커 삭제', 'Delete marker', 'マーカーを削除')}</button>
             </div>
           {/if}
 
@@ -1301,14 +1307,14 @@
             <div class="anchors-list">
               {#each project.timeline.markers.vocal_sync_anchors as anchor, anchorIndex (anchor.anchor_id)}
                 <div class="anchor-item">
-                  <span>보컬 앵커 {anchorIndex + 1} @ {anchor.song_time.num}프레임 ({anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})</span>
+                  <span>{tr('보컬 앵커', 'Vocal anchor', 'ボーカルアンカー')} {anchorIndex + 1} @ {anchor.song_time.num}{tr('프레임', ' frames', 'フレーム')} ({anchor.verified_by === 'human' ? tr('사람 검증됨', 'Human-verified', '人による検証済み') : tr('검증 필요', 'Needs verification', '検証が必要')})</span>
                   {#if anchor.verified_by !== 'human'}
                     <button
                       type="button"
                       class="btn"
                       onclick={() => onCommand({ VerifyVocalAnchor: { anchor_id: anchor.anchor_id } })}
                     >
-                      사람 검증
+                      {tr('사람 검증', 'Verify (human)', '人による検証')}
                     </button>
                   {/if}
                 </div>

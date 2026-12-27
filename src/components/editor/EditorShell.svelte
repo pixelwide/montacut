@@ -3694,6 +3694,7 @@
         />
 
         <ViewerPanel
+          {language}
           project={boot.project}
           viewState={boot.view_state}
           {playheadFrame}
@@ -3860,6 +3861,7 @@
         onApply={() => void applySoundAlign()} onUndo={() => void undoSoundAlign()}
         onClose={() => (alignOpen = false)} />
       <TimelineDom
+        {language}
         bind:this={timelineComponent}
         bind:focusRef={timelineFocusEl}
         project={boot.project}
@@ -4168,21 +4170,21 @@
         <span class="skel skel-track"></span>
         <span class="skel skel-track short"></span>
       </div>
-      <span class="boot-skel-label">마지막 작업을 불러오는 중…</span>
+      <span class="boot-skel-label">{tr('마지막 작업을 불러오는 중…', 'Loading your last session…', '前回の作業を読み込み中…')}</span>
     </div>
   {:else}
     <div class="offline-host-card">
-      <h2>Montacut 수동 편집기 호스트 대기 중</h2>
+      <h2>{tr('Montacut 수동 편집기 호스트 대기 중', 'Waiting for the Montacut editor host', 'Montacut エディターホスト待機中')}</h2>
       <p>
-        이 화면은 Rust <code>montacut_desktop</code> 실창 호스트(`desktop/`)와 HTTP/WS로 연결되어 동작합니다.
+        {tr('이 화면은 Rust', 'This screen connects over HTTP/WS to the Rust', 'この画面は Rust')} <code>montacut_desktop</code> {tr('실창 호스트(`desktop/`)와 HTTP/WS로 연결되어 동작합니다.', 'desktop host (`desktop/`).', 'デスクトップホスト（`desktop/`）に HTTP/WS で接続して動作します。')}
       </p>
       {#if loadError}
         <pre>{loadError}</pre>
       {/if}
       <div class="footer-note">
-        <span>현재 {formatTimecode(0, { num: 30, den: 1 })}</span>
+        <span>{tr('현재', 'Now', '現在')} {formatTimecode(0, { num: 30, den: 1 })}</span>
         <button type="button" class="tbtn primary" onclick={onOpenReference}>
-          U01 /reference 화면 보기
+          {tr('U01 /reference 화면 보기', 'View U01 /reference screen', 'U01 /reference 画面を見る')}
         </button>
       </div>
     </div>

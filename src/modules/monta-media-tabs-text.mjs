@@ -3,22 +3,22 @@
 // text tab, the Inspector, AI API callers and the auto-edit recipe contract.
 
 export const TEXT_CLIP_FONT_OPTIONS = Object.freeze([
-  Object.freeze({ id: 'AppleSDGothicNeo', label: '고딕 (AppleSDGothicNeo)' }),
-  Object.freeze({ id: 'AppleMyungjo', label: '명조 (AppleMyungjo)' }),
-  Object.freeze({ id: 'AppleGothic', label: '둥근 고딕 (AppleGothic)' }),
-  Object.freeze({ id: 'HelveticaNeue', label: '산세리프 (HelveticaNeue)' }),
+  Object.freeze({ id: 'AppleSDGothicNeo', label: '고딕 (AppleSDGothicNeo)', labelEn: 'Gothic (AppleSDGothicNeo)', labelJa: 'ゴシック (AppleSDGothicNeo)' }),
+  Object.freeze({ id: 'AppleMyungjo', label: '명조 (AppleMyungjo)', labelEn: 'Serif (AppleMyungjo)', labelJa: '明朝 (AppleMyungjo)' }),
+  Object.freeze({ id: 'AppleGothic', label: '둥근 고딕 (AppleGothic)', labelEn: 'Rounded Gothic (AppleGothic)', labelJa: '丸ゴシック (AppleGothic)' }),
+  Object.freeze({ id: 'HelveticaNeue', label: '산세리프 (HelveticaNeue)', labelEn: 'Sans-serif (HelveticaNeue)', labelJa: 'サンセリフ (HelveticaNeue)' }),
 ]);
 
 export const TEXT_CLIP_POSITION_OPTIONS = Object.freeze([
-  Object.freeze({ id: 'top_left', label: '좌측 상단' }),
-  Object.freeze({ id: 'top_center', label: '상단 중앙' }),
-  Object.freeze({ id: 'top_right', label: '우측 상단' }),
-  Object.freeze({ id: 'middle_left', label: '좌측 중앙' }),
-  Object.freeze({ id: 'middle_center', label: '화면 중앙' }),
-  Object.freeze({ id: 'middle_right', label: '우측 중앙' }),
-  Object.freeze({ id: 'bottom_left', label: '좌측 하단' }),
-  Object.freeze({ id: 'bottom_center', label: '하단 중앙' }),
-  Object.freeze({ id: 'bottom_right', label: '우측 하단' }),
+  Object.freeze({ id: 'top_left', label: '좌측 상단', labelEn: 'Top left', labelJa: '左上' }),
+  Object.freeze({ id: 'top_center', label: '상단 중앙', labelEn: 'Top center', labelJa: '上中央' }),
+  Object.freeze({ id: 'top_right', label: '우측 상단', labelEn: 'Top right', labelJa: '右上' }),
+  Object.freeze({ id: 'middle_left', label: '좌측 중앙', labelEn: 'Middle left', labelJa: '左中央' }),
+  Object.freeze({ id: 'middle_center', label: '화면 중앙', labelEn: 'Center', labelJa: '画面中央' }),
+  Object.freeze({ id: 'middle_right', label: '우측 중앙', labelEn: 'Middle right', labelJa: '右中央' }),
+  Object.freeze({ id: 'bottom_left', label: '좌측 하단', labelEn: 'Bottom left', labelJa: '左下' }),
+  Object.freeze({ id: 'bottom_center', label: '하단 중앙', labelEn: 'Bottom center', labelJa: '下中央' }),
+  Object.freeze({ id: 'bottom_right', label: '우측 하단', labelEn: 'Bottom right', labelJa: '右下' }),
 ]);
 
 const POSITIONS = new Set(TEXT_CLIP_POSITION_OPTIONS.map((p) => p.id));

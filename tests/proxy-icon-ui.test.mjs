@@ -76,7 +76,7 @@ test('뷰어·타임라인 메뉴와 프록시 설정 모달도 선형 아이콘
   for (const id of ['timeline-toggle-enabled-menu-item', 'timeline-detach-audio-menu-item', 'timeline-reattach-audio-menu-item', 'timeline-sound-align-menu-item', 'timeline-replace-menu-item', 'timeline-duplicate-menu-item']) {
     const idx = tl.indexOf(`data-testid="${id}"`);
     assert.ok(idx >= 0, `missing ${id}`);
-    const chunk = tl.slice(idx, idx + 520);
+    const chunk = tl.slice(idx, idx + 900);
     assert.ok(chunk.includes('<EditorIcon'), `${id} should render an icon`);
     assert.ok(chunk.includes('title='), `${id} should have a tooltip`);
   }

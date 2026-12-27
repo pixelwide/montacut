@@ -20,7 +20,7 @@ test('inspector source block is compact and keeps replace action visible', () =>
   const inspector = read('src/components/editor/InspectorPanel.svelte');
   const source = inspector.slice(inspector.indexOf('data-testid="inspector-source-summary"'), inspector.indexOf('</section>', inspector.indexOf('data-testid="inspector-source-summary"')));
   assert.match(source, /class="source-card-head"[\s\S]*?class="source-thumb"[\s\S]*?class="source-card-body"[\s\S]*?data-testid="inspector-replace-btn"/);
-  assert.match(source, /title="선택 클립 교체 \(동일길이\)"/);
+  assert.match(source, /title=\{tr\('선택 클립 교체 \(동일길이\)'/);
   assert.ok(!source.includes('선택 클립 교체 (동일길이)\n                </button>'));
   assert.match(inspector, /@media \(max-width: 1100px\)[\s\S]*?\.inspector-tab :global\(svg\)\s*\{[\s\S]*?display:\s*none/);
 });
@@ -39,7 +39,7 @@ test('narrow status bar separates selection summary and edit tools with stable h
 test('preview explains loading, gap frames, and load failure instead of staying silently black', () => {
   const viewer = read('src/components/editor/ViewerPanel.svelte');
   assert.match(viewer, /data-testid="preview-loading"[\s\S]*?미리보기 불러오는 중…/);
-  assert.match(viewer, /data-testid="preview-gap"[\s\S]*?빈 프레임 · F:\{previewUrlFrame\} \(클립 없음\)/);
+  assert.match(viewer, /data-testid="preview-gap"[\s\S]*?tr\(`빈 프레임 · F:\$\{previewUrlFrame\} \(클립 없음\)`/);
   assert.match(viewer, /data-testid="preview-error"[\s\S]*?미리보기를 불러오지 못했습니다/);
   assert.match(viewer, /data-testid="preview-retry-btn"[\s\S]*?다시 시도/);
   assert.match(viewer, /function retryPreview\(\)/);

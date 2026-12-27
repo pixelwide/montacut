@@ -33,41 +33,8 @@
   import EditorIcon from './EditorIcon.svelte';
   import { colorHex } from '../../lib/editor/timelineMarkers.js';
   import { buildClipDisplayNames, buildTrackDisplayNames } from '../../lib/editor/mediaPreview';
+  import type { Language } from '../../lib/i18n';
 
-  function trackKindLabel(kind: string): string {
-    const map: Record<string, string> = {
-      audio_master: '오디오',
-      video_primary: '비디오',
-      audio_vocal_guide: '보컬 가이드',
-      audio_mr_guide: 'MR 가이드',
-      subtitle: '자막',
-    };
-    return map[kind] ?? kind;
-  }
-  function trackDisplayLabel(track: JsonTrack): string {
-    switch (track.kind) {
-      case 'video_primary':
-        return '비디오';
-      case 'video_overlay':
-        return '오버레이';
-      case 'audio_master':
-        return '마스터 오디오';
-      case 'audio_vocal_guide':
-        return '보컬 가이드';
-      case 'audio_mr_guide':
-        return 'MR 가이드';
-      case 'audio_sfx':
-        return '효과음';
-      case 'audio_dialogue':
-        return '대사';
-      case 'audio_bgm':
-        return '배경음';
-      case 'subtitle':
-        return '자막';
-      default:
-        return trackKindLabel(track.kind);
-    }
-  }
   function trackTone(kind: string): 'video' | 'master' | 'guide' | 'subtitle' | 'other' {
     if (kind === 'video_primary' || kind === 'video_overlay') return 'video';
     if (kind === 'audio_master') return 'master';
@@ -86,7 +53,6 @@
     upsertClipFadeLayers,
   } from '../../modules/clip-fade-handles.mjs';
   import {
-    formatClipAccessibleLabel,
     moveTimelineClipSelection,
     resolveTimelineClipId,
     type TimelineNavMove,
@@ -104,6 +70,7 @@
   } from '../../lib/editor/types';
 
   interface Props {
+    language?: Language;
     project: JsonProject;
     weddingSlots?: Array<{
       slotId: string;
@@ -174,6 +141,7 @@
   }
 
   let {
+    language = 'ko',
     project,
     weddingSlots = [],
     playheadFrame,
@@ -228,6 +196,43 @@
     onDeleteRipple,
   }: Props = $props();
 
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
+  function trackKindLabel(kind: string): string {
+    const map: Record<string, string> = {
+      audio_master: tr('오디오', 'Audio', 'オーディオ'),
+      video_primary: tr('비디오', 'Video', 'ビデオ'),
+      audio_vocal_guide: tr('보컬 가이드', 'Vocal guide', 'ボーカルガイド'),
+      audio_mr_guide: tr('MR 가이드', 'MR guide', 'MRガイド'),
+      subtitle: tr('자막', 'Subtitles', '字幕'),
+    };
+    return map[kind] ?? kind;
+  }
+  function trackDisplayLabel(track: JsonTrack): string {
+    switch (track.kind) {
+      case 'video_primary':
+        return tr('비디오', 'Video', 'ビデオ');
+      case 'video_overlay':
+        return tr('오버레이', 'Overlay', 'オーバーレイ');
+      case 'audio_master':
+        return tr('마스터 오디오', 'Master audio', 'マスターオーディオ');
+      case 'audio_vocal_guide':
+        return tr('보컬 가이드', 'Vocal guide', 'ボーカルガイド');
+      case 'audio_mr_guide':
+        return tr('MR 가이드', 'MR guide', 'MRガイド');
+      case 'audio_sfx':
+        return tr('효과음', 'Sound effects', '効果音');
+      case 'audio_dialogue':
+        return tr('대사', 'Dialogue', 'セリフ');
+      case 'audio_bgm':
+        return tr('배경음', 'Background music', 'BGM');
+      case 'subtitle':
+        return tr('자막', 'Subtitles', '字幕');
+      default:
+        return trackKindLabel(track.kind);
+    }
+  }
+
   const hostOs = $derived(hostOsProp ?? detectHostOs());
 
   function keyHint(actionId: ActionId, fallback = ''): string {
@@ -237,12 +242,12 @@
 
   function snapTargetLabel(targetId: string | null): string {
     if (!targetId) return '';
-    if (targetId === 'playhead') return '재생헤드';
-    if (targetId.startsWith('beat:')) return '비트';
-    if (targetId.startsWith('anchor:')) return '보컬 앵커';
-    if (targetId.startsWith('rev:')) return '반전점';
-    if (targetId.endsWith(':start') || targetId.endsWith(':end')) return '편집점';
-    return '요소';
+    if (targetId === 'playhead') return tr('재생헤드', 'Playhead', 'プレイヘッド');
+    if (targetId.startsWith('beat:')) return tr('비트', 'Beat', 'ビート');
+    if (targetId.startsWith('anchor:')) return tr('보컬 앵커', 'Vocal anchor', 'ボーカルアンカー');
+    if (targetId.startsWith('rev:')) return tr('반전점', 'Reversal point', '反転点');
+    if (targetId.endsWith(':start') || targetId.endsWith(':end')) return tr('편집점', 'Edit point', '編集点');
+    return tr('요소', 'Element', '要素');
   }
 
   let viewportWidthPx = $state(960);
@@ -440,17 +445,103 @@
   );
   const trackDisplayNames = $derived(buildTrackDisplayNames(project.timeline.tracks));
   function clipDisplayLabel(clip: JsonClip): string {
-    return clipDisplayNames.get(clip.clip_id) ?? '클립';
+    const raw = clipDisplayNames.get(clip.clip_id) ?? tr('클립', 'Clip', 'クリップ');
+    // Translate only generated fallback labels (클립 N / 미디어 N, optional
+    // uniqueness suffix); asset filenames are user data and pass through.
+    const match = /^(클립|미디어) (\d+)(\s\(\d+\))?$/.exec(raw);
+    if (!match) return raw;
+    const suffix = match[3] ?? '';
+    return match[1] === '클립'
+      ? tr(raw, `Clip ${match[2]}${suffix}`, `クリップ ${match[2]}${suffix}`)
+      : tr(raw, `Media ${match[2]}${suffix}`, `メディア ${match[2]}${suffix}`);
   }
   function trackLabelFor(track: JsonTrack): string {
-    return trackDisplayNames.get(track.track_id) ?? trackDisplayLabel(track);
+    const raw = trackDisplayNames.get(track.track_id);
+    if (!raw) return trackDisplayLabel(track);
+    // buildTrackDisplayNames emits Korean kind labels with an optional
+    // uniqueness suffix; translate that generated label at display time only.
+    const match = /^(.*?)(\s\(\d+\))?$/.exec(raw);
+    const base = match?.[1] ?? raw;
+    const suffix = match?.[2] ?? '';
+    const translated: Record<string, string> = {
+      '오디오': tr('오디오', 'Audio', 'オーディオ'),
+      '비디오': tr('비디오', 'Video', 'ビデオ'),
+      '오버레이': tr('오버레이', 'Overlay', 'オーバーレイ'),
+      '마스터 오디오': tr('마스터 오디오', 'Master audio', 'マスターオーディオ'),
+      '보컬 가이드': tr('보컬 가이드', 'Vocal guide', 'ボーカルガイド'),
+      'MR 가이드': tr('MR 가이드', 'MR guide', 'MRガイド'),
+      '효과음': tr('효과음', 'Sound effects', '効果音'),
+      '대사': tr('대사', 'Dialogue', 'セリフ'),
+      '배경음': tr('배경음', 'Background music', 'BGM'),
+      '자막': tr('자막', 'Subtitles', '字幕'),
+      '트랙': tr('트랙', 'Track', 'トラック'),
+    };
+    const label = translated[base];
+    return label ? `${label}${suffix}` : raw;
+  }
+  // Song-section labels are stored project data; translate only known
+  // generated defaults at display time and never rewrite the stored value.
+  const SECTION_LABEL_TRANSLATIONS: Record<string, [string, string]> = {
+    '인트로': ['Intro', 'イントロ'],
+    '전주': ['Intro', '前奏'],
+    '도입': ['Intro', '導入'],
+    '벌스': ['Verse', 'ヴァース'],
+    '절': ['Verse', 'ヴァース'],
+    '프리코러스': ['Pre-chorus', 'プリコーラス'],
+    '프리 코러스': ['Pre-chorus', 'プリコーラス'],
+    '코러스': ['Chorus', 'コーラス'],
+    '후렴': ['Chorus', 'サビ'],
+    '하이라이트': ['Highlight', 'ハイライト'],
+    '브리지': ['Bridge', 'ブリッジ'],
+    '간주': ['Interlude', '間奏'],
+    '드롭': ['Drop', 'ドロップ'],
+    '빌드업': ['Build-up', 'ビルドアップ'],
+    '훅': ['Hook', 'フック'],
+    '랩': ['Rap', 'ラップ'],
+    '댄스 브레이크': ['Dance break', 'ダンスブレイク'],
+    '브레이크': ['Break', 'ブレイク'],
+    '아웃트로': ['Outro', 'アウトロ'],
+    '후주': ['Outro', '後奏'],
+    '엔딩': ['Ending', 'エンディング'],
+    '파트': ['Part', 'パート'],
+  };
+  function sectionLabelDisplay(label: string): string {
+    const trimmed = label.trim();
+    const verse = /^(\d+)절$/.exec(trimmed);
+    if (verse) return tr(label, `Verse ${verse[1]}`, `${verse[1]}番`);
+    const part = /^([A-Za-z])파트$/.exec(trimmed);
+    if (part) return tr(label, `Part ${part[1]}`, `${part[1]}パート`);
+    const exact = SECTION_LABEL_TRANSLATIONS[trimmed];
+    if (exact) return tr(label, exact[0], exact[1]);
+    const numbered = /^(.*?)\s*(\d+)$/.exec(trimmed);
+    const base = numbered ? SECTION_LABEL_TRANSLATIONS[numbered[1]] : undefined;
+    if (numbered && base) return tr(label, `${base[0]} ${numbered[2]}`, `${base[1]} ${numbered[2]}`);
+    return label;
+  }
+  function weddingStateDisplay(slot: { state: string; stateLabel?: string }): string {
+    switch (slot.state) {
+      case 'unborn':
+        return tr(slot.stateLabel ?? '미생성', 'Not generated', '未生成');
+      case 'generating':
+        return tr(slot.stateLabel ?? '생성중', 'Generating', '生成中');
+      case 'review_pending':
+        return tr(slot.stateLabel ?? '검수대기', 'Awaiting review', 'レビュー待ち');
+      case 'approved':
+        return tr(slot.stateLabel ?? '통과', 'Passed', '通過');
+      case 'regenerating':
+        return tr(slot.stateLabel ?? '재생성', 'Regenerating', '再生成');
+      case 'fallback':
+        return tr(slot.stateLabel ?? '폴백', 'Fallback', 'フォールバック');
+      default:
+        return slot.stateLabel ?? slot.state;
+    }
   }
   const anySoloTrack = $derived(project.timeline.tracks.some((t) => t.solo));
   const magneticPreviewTrackLabel = $derived.by(() => {
     const preview = magneticPreview;
     if (!preview) return '';
     const track = sortedTracks.find((t) => t.track_id === preview.trackId);
-    return track ? trackDisplayLabel(track) : '선택 트랙';
+    return track ? trackDisplayLabel(track) : tr('선택 트랙', 'Selected track', '選択トラック');
   });
   const overlayModel = $derived(
     buildTimelineCandidateOverlayModel({
@@ -920,7 +1011,7 @@
     }
     if (toolMode === 'razor') return; // razor click handles splitting
     if (clipLockStrength(clip) === 'HARD_LOCK') {
-      moveRejectNote = `잠긴 클립은 이동할 수 없습니다: ${clipDisplayLabel(clip)}`;
+      moveRejectNote = tr(`잠긴 클립은 이동할 수 없습니다: ${clipDisplayLabel(clip)}`, `Locked clips cannot be moved: ${clipDisplayLabel(clip)}`, `ロックされたクリップは移動できません: ${clipDisplayLabel(clip)}`);
       return;
     }
     moveRejectNote = '';
@@ -1427,18 +1518,20 @@
 
   function clipAriaLabel(clip: JsonClip): string {
     const track = sortedTracks.find((t) => t.track_id === clip.track_id);
-    const base = formatClipAccessibleLabel(
-      clip,
-      (frame) => formatTimecode(frame, fps),
-      {
-        clip: clipDisplayLabel(clip),
-        track: track ? trackLabelFor(track) : '트랙',
-      },
+    const clipLabel = clipDisplayLabel(clip);
+    const trackLabel = track ? trackLabelFor(track) : tr('트랙', 'Track', 'トラック');
+    const startFrame = clip.tl_range.start.num;
+    const durationFrames = Math.max(0, clip.tl_range.end.num - startFrame);
+    // Korean wording matches formatClipAccessibleLabel exactly.
+    const base = tr(
+      `클립 ${clipLabel}, 트랙 ${trackLabel}, 시작 ${formatTimecode(startFrame, fps)}, 길이 ${formatTimecode(durationFrames, fps)} (${durationFrames}프레임)`,
+      `Clip ${clipLabel}, track ${trackLabel}, start ${formatTimecode(startFrame, fps)}, length ${formatTimecode(durationFrames, fps)} (${durationFrames} frames)`,
+      `クリップ ${clipLabel}、トラック ${trackLabel}、開始 ${formatTimecode(startFrame, fps)}、長さ ${formatTimecode(durationFrames, fps)}（${durationFrames}フレーム）`,
     );
     const lock = clipLockStrength(clip);
-    const disabled = clip.enabled === false ? ', 비활성화됨' : '';
-    if (lock === 'HARD_LOCK') return `${base}${disabled}, 하드 잠금 보호 중`;
-    if (lock === 'AI_GUARD') return `${base}${disabled}, AI 보호 중`;
+    const disabled = clip.enabled === false ? tr(', 비활성화됨', ', disabled', '、無効') : '';
+    if (lock === 'HARD_LOCK') return `${base}${disabled}${tr(', 하드 잠금 보호 중', ', hard-lock protected', '、ハードロックで保護中')}`;
+    if (lock === 'AI_GUARD') return `${base}${disabled}${tr(', AI 보호 중', ', AI protected', '、AIで保護中')}`;
     return `${base}${disabled}`;
   }
 
@@ -1629,8 +1722,8 @@
         class="tbtn icon-only"
         class:active={toolMode === 'select'}
         aria-pressed={toolMode === 'select'}
-        aria-label="선택 도구"
-        title={`선택 도구 (${keyHint('ACT-12', 'A')})`}
+        aria-label={tr('선택 도구', 'Selection tool', '選択ツール')}
+        title={tr(`선택 도구 (${keyHint('ACT-12', 'A')})`, `Selection tool (${keyHint('ACT-12', 'A')})`, `選択ツール (${keyHint('ACT-12', 'A')})`)}
         onclick={() => onToolModeChange('select')}
       >
         <EditorIcon name="cursor" size={15} />
@@ -1640,8 +1733,8 @@
         class="tbtn icon-only"
         class:active={toolMode === 'razor'}
         aria-pressed={toolMode === 'razor'}
-        aria-label="면도날 도구"
-        title={`면도날 도구 (${keyHint('ACT-13', 'B')})`}
+        aria-label={tr('면도날 도구', 'Razor tool', 'ブレードツール')}
+        title={tr(`면도날 도구 (${keyHint('ACT-13', 'B')})`, `Razor tool (${keyHint('ACT-13', 'B')})`, `ブレードツール (${keyHint('ACT-13', 'B')})`)}
         onclick={() => onToolModeChange('razor')}
       >
         <EditorIcon name="razor" size={15} />
@@ -1652,8 +1745,8 @@
         class="tbtn icon-only"
         data-testid="timeline-split-btn"
         disabled={!canSplitAtPlayhead}
-        aria-label={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
-        title={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+        aria-label={tr(`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`, `Split at playhead (${keyHint('ACT-11', 'Cmd+B')})`, `プレイヘッドで分割 (${keyHint('ACT-11', 'Cmd+B')})`)}
+        title={tr(`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`, `Split at playhead (${keyHint('ACT-11', 'Cmd+B')})`, `プレイヘッドで分割 (${keyHint('ACT-11', 'Cmd+B')})`)}
         onclick={() => onSplitAtPlayhead?.()}
       >
         <EditorIcon name="split" size={15} />
@@ -1663,8 +1756,8 @@
         class="tbtn icon-only"
         data-testid="timeline-ripple-delete-btn"
         disabled={!canDeleteClip}
-        aria-label={`선택 클립 리플 삭제 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
-        title={`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+        aria-label={tr(`선택 클립 리플 삭제 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`, `Ripple-delete selected clip (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`, `選択クリップをリップル削除 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`)}
+        title={tr(`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`, `Ripple-delete selected clip — pulls following clips (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`, `選択クリップをリップル削除 — 後続クリップを引き寄せる (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`)}
         onclick={() => onDeleteRipple?.()}
       >
         <EditorIcon name="trash" size={15} />
@@ -1677,8 +1770,8 @@
         data-snap-scope="global"
         class:active={snapEnabled}
         aria-pressed={snapEnabled}
-        aria-label={`전역 스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
-        title={`전역 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`}
+        aria-label={tr(`전역 스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`, `Global snap ${snapEnabled ? 'on' : 'off'}`, `全体スナップ ${snapEnabled ? 'オン' : 'オフ'}`)}
+        title={tr(`전역 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`, `Global snap ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`, `全体スナップ ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`)}
         onclick={onToggleSnap}
       >
         <EditorIcon name="snap" size={15} />
@@ -1689,21 +1782,21 @@
         data-testid="timeline-overlap-mode-toggle"
         class:active={overlapMode}
         aria-pressed={overlapMode}
-        aria-label={`중첩 페이드 전환 ${overlapMode ? '켜짐' : '꺼짐'}`}
-        title={`중첩 모드: 클립을 겹치면 겹침 길이만큼 크로스페이드 (${overlapMode ? 'ON' : 'OFF'})`}
+        aria-label={tr(`중첩 페이드 전환 ${overlapMode ? '켜짐' : '꺼짐'}`, `Overlap fade transition ${overlapMode ? 'on' : 'off'}`, `重なりフェード切替 ${overlapMode ? 'オン' : 'オフ'}`)}
+        title={tr(`중첩 모드: 클립을 겹치면 겹침 길이만큼 크로스페이드 (${overlapMode ? 'ON' : 'OFF'})`, `Overlap mode: overlapping clips crossfade over the overlap length (${overlapMode ? 'ON' : 'OFF'})`, `重なりモード: クリップを重ねると重なった長さだけクロスフェード (${overlapMode ? 'ON' : 'OFF'})`)}
         onclick={() => onToggleOverlapMode?.()}
       >
         <EditorIcon name="overlap" size={15} />
       </button>
       {#if moveRejectNote}<span class="move-reject" data-testid="move-reject-note" role="alert">{moveRejectNote}</span>{/if}
-      <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
+      <label class="height-ctl" title={tr('클립 높이 (썸네일/파형 비율)', 'Clip height (thumbnail/waveform ratio)', 'クリップの高さ（サムネイル/波形の比率）')}>
         <input
           type="range"
           min="36"
           max="96"
           step="4"
           bind:value={clipHeightPx}
-          aria-label="클립 높이"
+          aria-label={tr('클립 높이', 'Clip height', 'クリップの高さ')}
           data-testid="clip-height-slider"
         />
         <span>{clipHeightPx}px</span>
@@ -1711,12 +1804,12 @@
     </div>
 
     <div class="tool-group">
-      <div class="zoom-cluster" role="group" aria-label="타임라인 줌" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
+      <div class="zoom-cluster" role="group" aria-label={tr('타임라인 줌', 'Timeline zoom', 'タイムラインのズーム')} title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
         <button
           type="button"
           class="tbtn icon-only zoom-btn"
-          aria-label="타임라인 축소"
-          title="축소"
+          aria-label={tr('타임라인 축소', 'Zoom out timeline', 'タイムラインを縮小')}
+          title={tr('축소', 'Zoom out', '縮小')}
           onclick={() => {
             const next = computeZoomAnchorScroll({
               oldPxPerSec: pxPerSec,
@@ -1738,8 +1831,8 @@
         <button
           type="button"
           class="tbtn icon-only zoom-btn"
-          aria-label="타임라인 확대"
-          title="확대"
+          aria-label={tr('타임라인 확대', 'Zoom in timeline', 'タイムラインを拡大')}
+          title={tr('확대', 'Zoom in', '拡大')}
           onclick={() => {
             const next = computeZoomAnchorScroll({
               oldPxPerSec: pxPerSec,
@@ -1763,32 +1856,32 @@
     <div class="tl-overlay-legend" data-testid="timeline-overlay-legend" aria-hidden="true">
       {#if overlayModel.active}
         <span class="ov-pill candidate">
-          후보 오버레이 (읽기 전용 · {overlayModel.hypothesisLabel}{overlayModel.stale ? ' · STALE' : ''})
+          {tr(`후보 오버레이 (읽기 전용 · ${overlayModel.hypothesisLabel}${overlayModel.stale ? ' · STALE' : ''})`, `Candidate overlay (read-only · ${overlayModel.hypothesisLabel}${overlayModel.stale ? ' · STALE' : ''})`, `候補オーバーレイ（読み取り専用 · ${overlayModel.hypothesisLabel}${overlayModel.stale ? ' · STALE' : ''})`)}
         </span>
-        <span class="ov-pill bundle">번들 {overlayModel.summary.bundleCount}</span>
-        <span class="ov-pill diff">Diff 구간 {overlayModel.summary.diffOpCount}</span>
+        <span class="ov-pill bundle">{tr(`번들 ${overlayModel.summary.bundleCount}`, `Bundles ${overlayModel.summary.bundleCount}`, `バンドル ${overlayModel.summary.bundleCount}`)}</span>
+        <span class="ov-pill diff">{tr(`Diff 구간 ${overlayModel.summary.diffOpCount}`, `Diff ranges ${overlayModel.summary.diffOpCount}`, `Diff区間 ${overlayModel.summary.diffOpCount}`)}</span>
         {#if overlayModel.summary.splitMarkerCount > 0}
-          <span class="ov-pill split">분할 +{overlayModel.summary.splitMarkerCount}</span>
+          <span class="ov-pill split">{tr(`분할 +${overlayModel.summary.splitMarkerCount}`, `Split +${overlayModel.summary.splitMarkerCount}`, `分割 +${overlayModel.summary.splitMarkerCount}`)}</span>
         {/if}
         {#if overlayModel.summary.removedBoundaryCount > 0}
-          <span class="ov-pill removed">경계 제거 {overlayModel.summary.removedBoundaryCount}</span>
+          <span class="ov-pill removed">{tr(`경계 제거 ${overlayModel.summary.removedBoundaryCount}`, `Boundary removals ${overlayModel.summary.removedBoundaryCount}`, `境界削除 ${overlayModel.summary.removedBoundaryCount}`)}</span>
         {/if}
         {#if overlayModel.summary.predictedAiGuardCount > 0}
-          <span class="ov-pill pred-ai">예고 AI 보호 {overlayModel.summary.predictedAiGuardCount}</span>
+          <span class="ov-pill pred-ai">{tr(`예고 AI 보호 ${overlayModel.summary.predictedAiGuardCount}`, `Predicted AI protection ${overlayModel.summary.predictedAiGuardCount}`, `予測AI保護 ${overlayModel.summary.predictedAiGuardCount}`)}</span>
         {/if}
         {#if overlayModel.outsideAllowedDiffs !== null}
           <span class="ov-pill" class:ok={overlayModel.outsideAllowedDiffs === 0}>
-            허용 외 diff={overlayModel.outsideAllowedDiffs}
+            {tr(`허용 외 diff=${overlayModel.outsideAllowedDiffs}`, `Outside-allowed diff=${overlayModel.outsideAllowedDiffs}`, `許可外diff=${overlayModel.outsideAllowedDiffs}`)}
           </span>
         {/if}
       {:else}
-        <span class="ov-pill base">원안 (Orig · 읽기 전용 잠금 표시)</span>
+        <span class="ov-pill base">{tr('원안 (Orig · 읽기 전용 잠금 표시)', 'Original (Orig · read-only lock display)', '原案（Orig · 読み取り専用ロック表示）')}</span>
       {/if}
       {#if overlayModel.summary.hardLockCount > 0}
-        <span class="ov-pill hard">하드 잠금 {overlayModel.summary.hardLockCount}</span>
+        <span class="ov-pill hard">{tr(`하드 잠금 ${overlayModel.summary.hardLockCount}`, `Hard locks ${overlayModel.summary.hardLockCount}`, `ハードロック ${overlayModel.summary.hardLockCount}`)}</span>
       {/if}
       {#if overlayModel.summary.aiGuardCount > 0}
-        <span class="ov-pill ai">AI 보호 {overlayModel.summary.aiGuardCount}</span>
+        <span class="ov-pill ai">{tr(`AI 보호 ${overlayModel.summary.aiGuardCount}`, `AI protection ${overlayModel.summary.aiGuardCount}`, `AI保護 ${overlayModel.summary.aiGuardCount}`)}</span>
       {/if}
     </div>
   {/if}
@@ -1796,16 +1889,16 @@
   {#if magneticPreview}
     <div class="mag-confirm" data-testid="magnetic-confirm-bar">
       <span>
-        트랙 <strong>{magneticPreviewTrackLabel}</strong>
-        마그네틱 모드 → <strong>{magneticPreview.nextEnabled ? '켜짐' : '꺼짐'}</strong> 확인
-        (잠금 영향 {magneticPreview.plan.lock_impacts.length}건 · 리플 이동 {magneticPreview.plan.ripple_shifts.length}건)
+        {tr('트랙 ', 'Track ', 'トラック ')}<strong>{magneticPreviewTrackLabel}</strong>
+        {tr('마그네틱 모드 → ', 'Magnetic mode → ', 'マグネティックモード → ')}<strong>{magneticPreview.nextEnabled ? tr('켜짐', 'On', 'オン') : tr('꺼짐', 'Off', 'オフ')}</strong>{tr(' 확인', ' — confirm', ' を確認')}
+        {tr(`(잠금 영향 ${magneticPreview.plan.lock_impacts.length}건 · 리플 이동 ${magneticPreview.plan.ripple_shifts.length}건)`, `(lock impacts ${magneticPreview.plan.lock_impacts.length} · ripple shifts ${magneticPreview.plan.ripple_shifts.length})`, `（ロック影響 ${magneticPreview.plan.lock_impacts.length}件 · リップル移動 ${magneticPreview.plan.ripple_shifts.length}件）`)}
       </span>
       <div class="tool-group">
         <button
           type="button"
           class="tbtn icon-only active"
-          aria-label="마그네틱 모드 전환 확정"
-          title="마그네틱 모드 전환 확정"
+          aria-label={tr('마그네틱 모드 전환 확정', 'Confirm magnetic mode change', 'マグネティックモード切替を確定')}
+          title={tr('마그네틱 모드 전환 확정', 'Confirm magnetic mode change', 'マグネティックモード切替を確定')}
           onclick={confirmMagneticToggle}
         >
           <EditorIcon name="check" size={15} />
@@ -1813,8 +1906,8 @@
         <button
           type="button"
           class="tbtn icon-only"
-          aria-label="마그네틱 모드 전환 취소"
-          title="마그네틱 모드 전환 취소 (Esc)"
+          aria-label={tr('마그네틱 모드 전환 취소', 'Cancel magnetic mode change', 'マグネティックモード切替をキャンセル')}
+          title={tr('마그네틱 모드 전환 취소 (Esc)', 'Cancel magnetic mode change (Esc)', 'マグネティックモード切替をキャンセル (Esc)')}
           onclick={() => (magneticPreview = null)}
         >
           <EditorIcon name="clear" size={15} />
@@ -1828,7 +1921,7 @@
     bind:clientWidth={viewportWidthPx}
     tabindex="0"
     role="application"
-    aria-label="타임라인 편집 영역. 방향키로 클립 선택 이동, Home/End로 처음/끝 클립, Shift+방향키는 프레임 이동."
+    aria-label={tr('타임라인 편집 영역. 방향키로 클립 선택 이동, Home/End로 처음/끝 클립, Shift+방향키는 프레임 이동.', 'Timeline editing area. Arrow keys move clip selection, Home/End go to the first/last clip, Shift+arrow keys move by frame.', 'タイムライン編集エリア。方向キーでクリップ選択を移動、Home/Endで最初/最後のクリップ、Shift+方向キーでフレーム移動。')}
     aria-activedescendant={keyboardClipId ? `tl-clip-${keyboardClipId}` : undefined}
     class="tl-viewport"
     data-testid="timeline-focus-target"
@@ -1843,13 +1936,13 @@
     <!-- Marker & Time Ruler -->
     <div class="tl-row ruler-row">
       <div class="track-header ruler-head">
-        <strong>마커 · 눈금자</strong>
+        <strong>{tr('마커 · 눈금자', 'Markers · Ruler', 'マーカー · ルーラー')}</strong>
         <span class="sub-info" data-testid="beat-marker-summary">
-          {project.timeline.markers.beats.length} beats · 강박 {beatStrongCount} · 약박 {beatWeakCount}
+          {tr(`${project.timeline.markers.beats.length} beats · 강박 ${beatStrongCount} · 약박 ${beatWeakCount}`, `${project.timeline.markers.beats.length} beats · strong beats ${beatStrongCount} · weak beats ${beatWeakCount}`, `${project.timeline.markers.beats.length} beats · 強拍 ${beatStrongCount} · 弱拍 ${beatWeakCount}`)}
         </span>
-        <span class="beat-legend" data-testid="beat-legend" aria-label="강박 약박 표시">
-          <em class="strong">◆ 강박</em>
-          <em class="weak">◇ 약박</em>
+        <span class="beat-legend" data-testid="beat-legend" aria-label={tr('강박 약박 표시', 'Strong and weak beat indicators', '強拍・弱拍の表示')}>
+          <em class="strong">◆ {tr('강박', 'Strong beat', '強拍')}</em>
+          <em class="weak">◇ {tr('약박', 'Weak beat', '弱拍')}</em>
         </span>
       </div>
       <div
@@ -1857,7 +1950,7 @@
         style={`--ruler-x0:${frameToX(0, pxPerSec, fps, scrollPx)}px;--ruler-major:${Math.max(4, frameToX(rulerMajorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;--ruler-minor:${Math.max(2, frameToX(rulerMinorStepFrames(), pxPerSec, fps, scrollPx) - frameToX(0, pxPerSec, fps, scrollPx))}px;`}
         role="slider"
         tabindex="0"
-        aria-label="플레이헤드 위치"
+        aria-label={tr('플레이헤드 위치', 'Playhead position', 'プレイヘッド位置')}
         aria-valuenow={playheadFrame}
         aria-valuemin={0}
         aria-valuemax={totalFrames}
@@ -1871,13 +1964,13 @@
           </div>
         {/each}
         {#if visualizerEnergy.length > 0}
-          <div class="vis-energy-ribbon" data-testid="timeline-energy-ribbon" aria-label="비트·에너지 비주얼">
+          <div class="vis-energy-ribbon" data-testid="timeline-energy-ribbon" aria-label={tr('비트·에너지 비주얼', 'Beat and energy visual', 'ビート・エネルギー表示')}>
             {#each visualizerEnergy as e, i (i)}
               {@const fr = Math.round((i / Math.max(1, visualizerFramesPerSec)) * fpsVal)}
               <span
                 class="vis-energy-bar"
                 style={`left:${frameToX(fr, pxPerSec, fps, scrollPx)}px;height:${Math.max(3, Math.round((e ?? 0) * 30))}px`}
-                title={`에너지 ${Math.round((e ?? 0) * 100)}%`}
+                title={tr(`에너지 ${Math.round((e ?? 0) * 100)}%`, `Energy ${Math.round((e ?? 0) * 100)}%`, `エネルギー ${Math.round((e ?? 0) * 100)}%`)}
               ></span>
             {/each}
             {#each visualizerBeatTimes as bt, i (i)}
@@ -1885,7 +1978,7 @@
               <span
                 class="vis-beat-tick"
                 style={`left:${frameToX(fr, pxPerSec, fps, scrollPx)}px`}
-                title={`비트 ${bt.toFixed(2)}s`}
+                title={tr(`비트 ${bt.toFixed(2)}s`, `Beat ${bt.toFixed(2)}s`, `ビート ${bt.toFixed(2)}s`)}
               ></span>
             {/each}
           </div>
@@ -1910,8 +2003,8 @@
         {#each project.timeline.markers.song_sections as sec (sec.section_id)}
           {@const x = frameToX(sec.tl_range.start.num, pxPerSec, fps, scrollPx)}
           {@const w = Math.max(24, ((sec.tl_range.end.num - sec.tl_range.start.num) / fpsVal) * pxPerSec)}
-          <div class="section-band" style="left:{x}px;width:{w}px" title={sec.label}>
-            {sec.label}
+          <div class="section-band" style="left:{x}px;width:{w}px" title={sectionLabelDisplay(sec.label)}>
+            {sectionLabelDisplay(sec.label)}
           </div>
         {/each}
 
@@ -1936,7 +2029,7 @@
             data-beat-strength={isDownbeat ? 'downbeat' : isWeak ? 'weak' : 'unset'}
             data-testid={`beat-marker-${beat.beat_id}`}
             style="left: {frameToX(beat.time.num, pxPerSec, fps, scrollPx)}px"
-            title={`비트 ${beatIndex + 1} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`}
+            title={tr(`비트 ${beatIndex + 1} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`, `Beat ${beatIndex + 1} (${beat.kind === 'downbeat_grid' ? 'Beat grid' : beat.kind === 'choreo_cue' ? 'Choreography cue' : beat.kind === 'part_boundary' ? 'Part boundary' : beat.kind})${isDownbeat ? ' · strong beat' : isWeak ? ' · weak beat' : ''} @ ${beat.time.num}f`, `ビート ${beatIndex + 1} (${beat.kind === 'downbeat_grid' ? '拍グリッド' : beat.kind === 'choreo_cue' ? '振付キュー' : beat.kind === 'part_boundary' ? 'パート境界' : beat.kind})${isDownbeat ? ' · 強拍' : isWeak ? ' · 弱拍' : ''} @ ${beat.time.num}f`)}
             onclick={(e) => {
               e.stopPropagation();
               onSelectBeat(beat.beat_id);
@@ -1954,7 +2047,7 @@
             class="marker-pin anchor"
             class:human={anchor.verified_by === 'human'}
             style="left: {frameToX(anchor.song_time.num, pxPerSec, fps, scrollPx)}px"
-            title={`보컬 앵커 ${anchorIndex + 1} (${anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})`}
+            title={tr(`보컬 앵커 ${anchorIndex + 1} (${anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})`, `Vocal anchor ${anchorIndex + 1} (${anchor.verified_by === 'human' ? 'human-verified' : 'needs verification'})`, `ボーカルアンカー ${anchorIndex + 1}（${anchor.verified_by === 'human' ? '人が検証済み' : '検証が必要'}）`)}
             onclick={(e) => {
               e.stopPropagation();
               onSeek(anchor.song_time.num);
@@ -1970,7 +2063,7 @@
             type="button"
             class="marker-pin reversal"
             style="left: {frameToX(rev.first_frame_time.num, pxPerSec, fps, scrollPx)}px"
-            title={`반전점 ${revIndex + 1} @ ${rev.first_frame_time.num}f`}
+            title={tr(`반전점 ${revIndex + 1} @ ${rev.first_frame_time.num}f`, `Reversal point ${revIndex + 1} @ ${rev.first_frame_time.num}f`, `反転点 ${revIndex + 1} @ ${rev.first_frame_time.num}f`)}
             onclick={(e) => {
               e.stopPropagation();
               onSeek(rev.first_frame_time.num);
@@ -1991,13 +2084,13 @@
               data-testid={`user-marker-${marker.id}`}
               data-marker-kind="range"
               style={`left:${ux}px;width:${uw}px;border-color:${colorHex(marker.color)}`}
-              title={`${marker.name || `마커 ${markerIndex + 1}`} (${marker.startFrame}–${marker.endFrame}f)`}
+              title={tr(`${marker.name || `마커 ${markerIndex + 1}`} (${marker.startFrame}–${marker.endFrame}f)`, `${marker.name || `Marker ${markerIndex + 1}`} (${marker.startFrame}–${marker.endFrame}f)`, `${marker.name || `マーカー ${markerIndex + 1}`} (${marker.startFrame}–${marker.endFrame}f)`)}
               onclick={(e) => {
                 e.stopPropagation();
                 onSeek(marker.startFrame);
               }}
             >
-              <span>{marker.name || '범위'}</span>
+              <span>{marker.name || tr('범위', 'Range', '範囲')}</span>
             </button>
           {:else}
             <button
@@ -2006,7 +2099,7 @@
               data-testid={`user-marker-${marker.id}`}
               data-marker-kind="point"
               style={`left:${frameToX(marker.startFrame, pxPerSec, fps, scrollPx)}px;border-color:${colorHex(marker.color)}`}
-              title={`${marker.name || `마커 ${markerIndex + 1}`} @ ${marker.startFrame}f`}
+              title={tr(`${marker.name || `마커 ${markerIndex + 1}`} @ ${marker.startFrame}f`, `${marker.name || `Marker ${markerIndex + 1}`} @ ${marker.startFrame}f`, `${marker.name || `マーカー ${markerIndex + 1}`} @ ${marker.startFrame}f`)}
               onclick={(e) => {
                 e.stopPropagation();
                 onSeek(marker.startFrame);
@@ -2045,7 +2138,7 @@
           class="track-header"
           role="button"
           tabindex="0"
-          aria-label={`${trackDisplayLabel(track)} 트랙 선택`}
+          aria-label={tr(`${trackDisplayLabel(track)} 트랙 선택`, `Select ${trackDisplayLabel(track)} track`, `${trackDisplayLabel(track)}トラックを選択`)}
           aria-pressed={selectedTrackId === track.track_id}
           onclick={() => onSelectTrack(track.track_id)}
           onkeydown={(e) => handleTrackHeaderKeydown(e, track)}
@@ -2060,8 +2153,8 @@
               class:on={track.solo}
               aria-pressed={track.solo}
               aria-keyshortcuts="S"
-              aria-label={`트랙 솔로 ${track.solo ? '켜짐' : '꺼짐'}`}
-              title={`트랙 솔로 (S) — ${track.solo ? '켜짐' : '꺼짐'}`}
+              aria-label={tr(`트랙 솔로 ${track.solo ? '켜짐' : '꺼짐'}`, `Track solo ${track.solo ? 'on' : 'off'}`, `トラックソロ ${track.solo ? 'オン' : 'オフ'}`)}
+              title={tr(`트랙 솔로 (S) — ${track.solo ? '켜짐' : '꺼짐'}`, `Track solo (S) — ${track.solo ? 'on' : 'off'}`, `トラックソロ (S) — ${track.solo ? 'オン' : 'オフ'}`)}
               data-testid={`track-solo-toggle-${track.track_id}`}
               onclick={(e) => {
                 e.stopPropagation();
@@ -2081,8 +2174,8 @@
               class:on={track.muted}
               aria-pressed={track.muted}
               aria-keyshortcuts="M"
-              aria-label={`트랙 뮤트 ${track.muted ? '켜짐' : '꺼짐'}`}
-              title={`트랙 뮤트 (M) — ${track.muted ? '켜짐' : '꺼짐'}`}
+              aria-label={tr(`트랙 뮤트 ${track.muted ? '켜짐' : '꺼짐'}`, `Track mute ${track.muted ? 'on' : 'off'}`, `トラックミュート ${track.muted ? 'オン' : 'オフ'}`)}
+              title={tr(`트랙 뮤트 (M) — ${track.muted ? '켜짐' : '꺼짐'}`, `Track mute (M) — ${track.muted ? 'on' : 'off'}`, `トラックミュート (M) — ${track.muted ? 'オン' : 'オフ'}`)}
               data-testid={`track-mute-toggle-${track.track_id}`}
               onclick={(e) => {
                 e.stopPropagation();
@@ -2101,8 +2194,8 @@
                 type="button"
                 class="th-icon-btn guide"
                 disabled
-                aria-label="가이드 트랙은 출력에서 자동 제외"
-                title="가이드 트랙은 출력에서 자동 제외"
+                aria-label={tr('가이드 트랙은 출력에서 자동 제외', 'Guide tracks are automatically excluded from export', 'ガイドトラックは出力から自動的に除外されます')}
+                title={tr('가이드 트랙은 출력에서 자동 제외', 'Guide tracks are automatically excluded from export', 'ガイドトラックは出力から自動的に除外されます')}
                 data-testid={`track-guide-badge-${track.track_id}`}
               >
                 <EditorIcon name="export" size={13} />
@@ -2114,8 +2207,8 @@
                 class:on={track.export_enabled}
                 class:warn={!track.export_enabled}
                 aria-pressed={track.export_enabled}
-                aria-label={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
-                title={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+                aria-label={tr(`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`, `Track export ${track.export_enabled ? 'on' : 'off'}`, `トラック出力 ${track.export_enabled ? 'オン' : 'オフ'}`)}
+                title={tr(`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`, `Track export ${track.export_enabled ? 'on' : 'off'}`, `トラック出力 ${track.export_enabled ? 'オン' : 'オフ'}`)}
                 data-testid={`track-export-toggle-${track.track_id}`}
                 onclick={(e) => {
                   e.stopPropagation();
@@ -2135,8 +2228,8 @@
               class="th-icon-btn magnetic-toggle"
               class:on={track.magnetic_mode}
               aria-pressed={track.magnetic_mode}
-              aria-label={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`}
-              title={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'} — 리플 이동 기본`}
+              aria-label={tr(`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`, `Track magnetic mode ${track.magnetic_mode ? 'on' : 'off'}`, `トラックのマグネティックモード ${track.magnetic_mode ? 'オン' : 'オフ'}`)}
+              title={tr(`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'} — 리플 이동 기본`, `Track magnetic mode ${track.magnetic_mode ? 'on' : 'off'} — ripple move by default`, `トラックのマグネティックモード ${track.magnetic_mode ? 'オン' : 'オフ'} — 既定でリップル移動`)}
               data-testid={`track-magnetic-toggle-${track.track_id}`}
               onclick={(e) => {
                 e.stopPropagation();
@@ -2152,7 +2245,7 @@
           <div
             class="range-rail"
             data-testid={`range-rail-${track.track_id}`}
-            title="드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)"
+            title={tr('드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)', 'Drag to select a time range (Shift+drag on a clip also works)', 'ドラッグして時間範囲を選択（Shift+クリップのドラッグも可能）')}
             onpointerdown={(e) => startRangeDrag(e, track.track_id)}
           ></div>
           {#if effectiveRange}
@@ -2250,11 +2343,11 @@
                   class="fade-handle left"
                   class:active={fadeState.fadeInSeconds > 0}
                   role="slider"
-                  aria-label={`${clipDisplayLabel(clip)} 페이드 인 길이`}
+                  aria-label={tr(`${clipDisplayLabel(clip)} 페이드 인 길이`, `${clipDisplayLabel(clip)} fade-in length`, `${clipDisplayLabel(clip)} フェードインの長さ`)}
                   aria-valuemin="0"
                   aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
                   aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
-                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  title={tr(`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`, `Fade in ${fadeState.fadeInSeconds.toFixed(2)}s — click and drag inward`, `フェードイン ${fadeState.fadeInSeconds.toFixed(2)}秒 — クリックして内側へドラッグ`)}
                   data-testid={`fade-handle-in-${clip.clip_id}`}
                   data-fade-seconds={fadeState.fadeInSeconds}
                   onpointerdown={(e) => startFadeDrag(e, clip, 'in')}
@@ -2264,11 +2357,11 @@
                   class="fade-handle right"
                   class:active={fadeState.fadeOutSeconds > 0}
                   role="slider"
-                  aria-label={`${clipDisplayLabel(clip)} 페이드 아웃 길이`}
+                  aria-label={tr(`${clipDisplayLabel(clip)} 페이드 아웃 길이`, `${clipDisplayLabel(clip)} fade-out length`, `${clipDisplayLabel(clip)} フェードアウトの長さ`)}
                   aria-valuemin="0"
                   aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
                   aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
-                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+                  title={tr(`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`, `Fade out ${fadeState.fadeOutSeconds.toFixed(2)}s — click and drag inward`, `フェードアウト ${fadeState.fadeOutSeconds.toFixed(2)}秒 — クリックして内側へドラッグ`)}
                   data-testid={`fade-handle-out-${clip.clip_id}`}
                   data-fade-seconds={fadeState.fadeOutSeconds}
                   onpointerdown={(e) => startFadeDrag(e, clip, 'out')}
@@ -2292,23 +2385,23 @@
                     </span>
                   {/if}
                   {#if isDetachedAudioClip(clip)}
-                    <span class="fx-tag audio-tag" data-testid={`clip-detached-audio-badge-${clip.clip_id}`}>분리 오디오</span>
+                    <span class="fx-tag audio-tag" data-testid={`clip-detached-audio-badge-${clip.clip_id}`}>{tr('분리 오디오', 'Detached audio', '分離オーディオ')}</span>
                   {:else if clip.audio_link.linked_audio_clip_id}
-                    <span class="fx-tag audio-tag" data-testid={`clip-audio-detached-badge-${clip.clip_id}`}>오디오 분리됨</span>
+                    <span class="fx-tag audio-tag" data-testid={`clip-audio-detached-badge-${clip.clip_id}`}>{tr('오디오 분리됨', 'Audio detached', 'オーディオ分離済み')}</span>
                   {/if}
                   {#if lock === 'HARD_LOCK'}
-                    <span class="lock-tag hard">🔒 하드</span>
+                    <span class="lock-tag hard">🔒 {tr('하드', 'Hard', 'ハード')}</span>
                   {:else if lock === 'AI_GUARD'}
-                    <span class="lock-tag ai">🛡 AI 보호</span>
+                    <span class="lock-tag ai">🛡 {tr('AI 보호', 'AI protection', 'AI保護')}</span>
                   {/if}
                 </div>
 
                 {#if weddingHatch && weddingSlot}
                   {@const weddingSlotIndex = weddingSlots.findIndex((s) => s.slotId === weddingSlot.slotId)}
-                  {@const weddingSlotLabel = `슬롯 ${weddingSlotIndex >= 0 ? weddingSlotIndex + 1 : ''}`.trim()}
-                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={`${weddingSlotLabel} 미통과 · 해치 · ${weddingSlot.stateLabel ?? weddingSlot.state}`}>
-                    <strong>{weddingSlotLabel} · 미통과 · 해치</strong>
-                    <span>{weddingSlot.stateLabel ?? weddingSlot.state}</span>
+                  {@const weddingSlotLabel = tr(`슬롯 ${weddingSlotIndex >= 0 ? weddingSlotIndex + 1 : ''}`, `Slot ${weddingSlotIndex >= 0 ? weddingSlotIndex + 1 : ''}`, `スロット ${weddingSlotIndex >= 0 ? weddingSlotIndex + 1 : ''}`).trim()}
+                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={tr(`${weddingSlotLabel} 미통과 · 해치 · ${weddingStateDisplay(weddingSlot)}`, `${weddingSlotLabel} not passed · hatch · ${weddingStateDisplay(weddingSlot)}`, `${weddingSlotLabel} 未通過 · ハッチ · ${weddingStateDisplay(weddingSlot)}`)}>
+                    <strong>{weddingSlotLabel} · {tr('미통과 · 해치', 'Not passed · Hatch', '未通過 · ハッチ')}</strong>
+                    <span>{weddingStateDisplay(weddingSlot)}</span>
                   </div>
                 {/if}
 
@@ -2355,7 +2448,7 @@
                 {#if rightAdj}
                   <div
                     class="roll-handle"
-                    title="롤 편집 드래그"
+                    title={tr('롤 편집 드래그', 'Drag for roll edit', 'ロール編集ドラッグ')}
                     onpointerdown={(e) => startRollDrag(e, clip, rightAdj)}
                   ></div>
                 {/if}
@@ -2374,7 +2467,7 @@
                 aria-hidden="true"
                 data-testid={`tl-lock-overlay-${lz.lockId}`}
               >
-                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? '🔒 하드 잠금' : '🛡 AI 보호'}</span>
+                <span class="ov-tag">{lz.strength === 'HARD_LOCK' ? tr('🔒 하드 잠금', '🔒 Hard lock', '🔒 ハードロック') : tr('🛡 AI 보호', '🛡 AI protection', '🛡 AI保護')}</span>
               </div>
             {/each}
 
@@ -2389,7 +2482,7 @@
                   aria-hidden="true"
                   data-testid="tl-allowed-overlay"
                 >
-                  <span class="ov-tag">허용 [{ar.startFrame},{ar.endFrame})</span>
+                  <span class="ov-tag">{tr(`허용 [${ar.startFrame},${ar.endFrame})`, `Allowed [${ar.startFrame},${ar.endFrame})`, `許可 [${ar.startFrame},${ar.endFrame})`)}</span>
                 </div>
               {/each}
 
@@ -2404,7 +2497,7 @@
                   aria-hidden="true"
                   data-testid={`tl-bundle-overlay-${bnd.bundleId}`}
                 >
-                  <span class="ov-tag">후보 {bndIndex + 1}</span>
+                  <span class="ov-tag">{tr(`후보 ${bndIndex + 1}`, `Candidate ${bndIndex + 1}`, `候補 ${bndIndex + 1}`)}</span>
                 </div>
 
                 {#each bnd.flashRanges as fr, fi (`fl:${bnd.bundleId}:${fi}`)}
@@ -2483,7 +2576,7 @@
                   aria-hidden="true"
                   data-testid={`tl-pred-lock-${pal.lockId}`}
                 >
-                  <span class="ov-tag">🛡 예고 {pal.strength}</span>
+                  <span class="ov-tag">🛡 {tr(`예고 ${pal.strength}`, `Predicted ${pal.strength}`, `予測 ${pal.strength}`)}</span>
                 </div>
               {/each}
             {/if}
@@ -2502,11 +2595,11 @@
         data-title-count={titlePlates.length}
         style="min-height:{clipHeightPx + 8}px"
         role="region"
-        aria-label="타이틀"
+        aria-label={tr('타이틀', 'Title', 'タイトル')}
       >
         <div class="track-header" data-testid="timeline-title-track-header">
           <div class="th-top">
-            <strong>타이틀</strong>
+            <strong>{tr('타이틀', 'Title', 'タイトル')}</strong>
           </div>
           <div class="th-badges">
             <span class="title-track-badge" data-testid="timeline-title-track-count">{titlePlates.length}</span>
@@ -2531,7 +2624,7 @@
               data-start-frame={tpStart}
               data-end-frame={tpEnd}
               data-active={tpActive ? 'true' : 'false'}
-              aria-label={`타이틀 구간 ${tpStart}–${tpEnd}프레임 ${plate.fields?.groomName ?? ''} · ${plate.fields?.brideName ?? ''}`}
+              aria-label={tr(`타이틀 구간 ${tpStart}–${tpEnd}프레임 ${plate.fields?.groomName ?? ''} · ${plate.fields?.brideName ?? ''}`, `Title range ${tpStart}–${tpEnd} frames ${plate.fields?.groomName ?? ''} · ${plate.fields?.brideName ?? ''}`, `タイトル区間 ${tpStart}–${tpEnd}フレーム ${plate.fields?.groomName ?? ''} · ${plate.fields?.brideName ?? ''}`)}
               onclick={(e) => {
                 e.stopPropagation();
                 onSeek(tpStart);
@@ -2541,7 +2634,7 @@
             >
               <span class="clip-label">
                 <span class="clip-name">
-                  타이틀 · {plate.fields?.groomName ?? ''} · {plate.fields?.brideName ?? ''}
+                  {tr('타이틀', 'Title', 'タイトル')} · {plate.fields?.groomName ?? ''} · {plate.fields?.brideName ?? ''}
                 </span>
               </span>
             </button>
@@ -2555,13 +2648,13 @@
       class="timeline-bottom-space"
       role="slider"
       tabindex="-1"
-      aria-label="트랙 아래 여백에서 플레이헤드 위치 선택"
+      aria-label={tr('트랙 아래 여백에서 플레이헤드 위치 선택', 'Select playhead position in the empty area below tracks', 'トラック下の余白でプレイヘッド位置を選択')}
       aria-valuenow={playheadFrame}
       aria-valuemin={0}
       aria-valuemax={totalFrames}
       aria-valuetext={formatTimecode(playheadFrame, fps)}
       data-testid="timeline-bottom-space"
-      title="클릭해서 편집 라인 이동 · 드래그해서 구간 선택"
+      title={tr('클릭해서 편집 라인 이동 · 드래그해서 구간 선택', 'Click to move the edit line · Drag to select a range', 'クリックで編集ラインを移動 · ドラッグで範囲を選択')}
       onpointerdown={(e) => startRangeDrag(e, null)}
     ></div>
 
@@ -2582,7 +2675,7 @@
         data-height={Math.round(mrect.height)}
         style={`left:${mrect.left}px;top:${mrect.top + (focusRef?.scrollTop ?? 0)}px;width:${mrect.width}px;height:${mrect.height}px`}
       >
-        <span class="marquee-tag">드래그 선택</span>
+        <span class="marquee-tag">{tr('드래그 선택', 'Drag selection', 'ドラッグ選択')}</span>
       </div>
     {/if}
 
@@ -2594,10 +2687,10 @@
         style="left: {190 + frameToX(dragState.snappedFrame, pxPerSec, fps, scrollPx)}px"
       >
         <span class="ghost-tag" data-testid="timeline-drag-hud">
-          {dragState.mode === 'edge' ? '트림' : dragState.mode === 'roll' ? '롤' : dragState.mode === 'move' && dragState.clipIds.length > 1 ? `다중 ${dragState.clipIds.length}개 이동` : '이동'}
+          {dragState.mode === 'edge' ? tr('트림', 'Trim', 'トリム') : dragState.mode === 'roll' ? tr('롤', 'Roll', 'ロール') : dragState.mode === 'move' && dragState.clipIds.length > 1 ? tr(`다중 ${dragState.clipIds.length}개 이동`, `Move ${dragState.clipIds.length} clips`, `${dragState.clipIds.length}個を移動`) : tr('이동', 'Move', '移動')}
           → {dragState.snappedFrame}f
-          {#if dragState.snapTargetId} · {snapTargetLabel(dragState.snapTargetId)} 스냅{/if}
-          · Esc 취소 · Alt 스냅 해제
+          {#if dragState.snapTargetId} · {snapTargetLabel(dragState.snapTargetId)}{tr(' 스냅', ' snap', ' スナップ')}{/if}
+          {tr('· Esc 취소 · Alt 스냅 해제', '· Esc to cancel · Alt to disable snap', '· Escでキャンセル · Altでスナップ解除')}
         </span>
       </div>
     {/if}
@@ -2645,7 +2738,7 @@
         type="button"
         role="menuitem"
         data-testid="timeline-toggle-enabled-menu-item"
-        title="선택 클립 비활성화/활성화 (V)"
+        title={tr('선택 클립 비활성화/활성화 (V)', 'Disable/enable selected clips (V)', '選択クリップを無効化/有効化 (V)')}
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
@@ -2656,7 +2749,7 @@
         }}
       >
         <EditorIcon name="clip" size={14} />
-        <span>선택 클립 비활성화/활성화</span>
+        <span>{tr('선택 클립 비활성화/활성화', 'Disable/enable selected clips', '選択クリップを無効化/有効化')}</span>
         <span class="tl-menu-shortcut">V</span>
       </button>
       <button
@@ -2666,7 +2759,7 @@
           .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
           .every((c) => c.audio_link.muted)}
         data-testid="timeline-toggle-muted-menu-item"
-        title="선택 클립 음소거/음소거 해제"
+        title={tr('선택 클립 음소거/음소거 해제', 'Mute/unmute selected clips', '選択クリップをミュート/ミュート解除')}
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
@@ -2697,8 +2790,8 @@
           {project.timeline.clips
             .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
             .every((c) => c.audio_link.muted)
-            ? '음소거 해제'
-            : '음소거'}
+            ? tr('음소거 해제', 'Unmute', 'ミュート解除')
+            : tr('음소거', 'Mute', 'ミュート')}
         </span>
         {#if project.timeline.clips
           .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
@@ -2710,7 +2803,7 @@
         type="button"
         role="menuitem"
         data-testid="timeline-detach-audio-menu-item"
-        title="오디오 분리 (Alt+A)"
+        title={tr('오디오 분리 (Alt+A)', 'Detach audio (Alt+A)', 'オーディオを分離 (Alt+A)')}
         disabled={detachAudioTargets(clipContextMenu.clipIds).length === 0}
         onclick={() => {
           const ids = detachAudioTargets(clipContextMenu?.clipIds ?? []);
@@ -2720,14 +2813,14 @@
         }}
       >
         <EditorIcon name="detach" size={14} />
-        <span>오디오 분리</span>
+        <span>{tr('오디오 분리', 'Detach audio', 'オーディオを分離')}</span>
         <span class="tl-menu-shortcut">Alt+A</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-reattach-audio-menu-item"
-        title="오디오 다시 연결 (Alt+Shift+A)"
+        title={tr('오디오 다시 연결 (Alt+Shift+A)', 'Reattach audio (Alt+Shift+A)', 'オーディオを再接続 (Alt+Shift+A)')}
         disabled={reattachAudioTargets(clipContextMenu.clipIds).length === 0}
         onclick={() => {
           const ids = reattachAudioTargets(clipContextMenu?.clipIds ?? []);
@@ -2737,14 +2830,14 @@
         }}
       >
         <EditorIcon name="audio" size={14} />
-        <span>오디오 다시 연결</span>
+        <span>{tr('오디오 다시 연결', 'Reattach audio', 'オーディオを再接続')}</span>
         <span class="tl-menu-shortcut">Alt+Shift+A</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-sound-align-menu-item"
-        title="사운드 위치 정렬"
+        title={tr('사운드 위치 정렬', 'Align to sound position', 'サウンド位置に整列')}
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
@@ -2752,13 +2845,13 @@
         }}
       >
         <EditorIcon name="sound-align" size={14} />
-        <span>사운드 위치 정렬</span>
+        <span>{tr('사운드 위치 정렬', 'Align to sound position', 'サウンド位置に整列')}</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-replace-menu-item"
-        title="선택 클립 교체 (동일길이)"
+        title={tr('선택 클립 교체 (동일길이)', 'Replace selected clip (same length)', '選択クリップを置換（同じ長さ）')}
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
@@ -2766,13 +2859,13 @@
         }}
       >
         <EditorIcon name="replace" size={14} />
-        <span>선택 클립 교체 (동일길이)</span>
+        <span>{tr('선택 클립 교체 (동일길이)', 'Replace selected clip (same length)', '選択クリップを置換（同じ長さ）')}</span>
       </button>
       <button
         type="button"
         role="menuitem"
         data-testid="timeline-duplicate-menu-item"
-        title="선택 클립 복제 (Cmd+D)"
+        title={tr('선택 클립 복제 (Cmd+D)', 'Duplicate selected clip (Cmd+D)', '選択クリップを複製 (Cmd+D)')}
         onclick={() => {
           const ids = clipContextMenu?.clipIds ?? [];
           clipContextMenu = null;
@@ -2780,7 +2873,7 @@
         }}
       >
         <EditorIcon name="copy" size={14} />
-        <span>선택 클립 복제</span>
+        <span>{tr('선택 클립 복제', 'Duplicate selected clip', '選択クリップを複製')}</span>
         <span class="tl-menu-shortcut">⌘D</span>
       </button>
     </div>

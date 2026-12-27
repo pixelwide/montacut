@@ -502,7 +502,7 @@
   @media (max-width: 1100px) {
     .editor-status-bar {
       display: grid;
-      grid-template-columns: minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) auto;
       grid-template-rows: 20px minmax(0, 1fr);
       height: 86px;
       min-height: 86px;
@@ -514,6 +514,13 @@
     .status-selection {
       max-width: 100%;
       min-height: 20px;
+    }
+    .status-proxy {
+      justify-self: end;
+      width: auto;
+    }
+    .status-actions {
+      grid-column: 1 / -1;
     }
     .status-actions {
       height: auto;

@@ -15,6 +15,7 @@
     buildChapters,
     formatYouTubeChapters,
   } from '../../modules/marker-chapter-ui.mjs';
+  import type { Language } from '../../lib/i18n';
 
   interface UserMarkerItem {
     id: string;
@@ -33,6 +34,7 @@
     fps?: number;
     onMarkersChange?: (markers: UserMarkerItem[]) => void;
     onSeek?: (frame: number) => void;
+    language?: Language;
   }
 
   let {
@@ -42,7 +44,29 @@
     fps = 30,
     onMarkersChange = () => {},
     onSeek = () => {},
+    language = 'ko',
   }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
+  function colorLabel(c: { id: string; label: string }): string {
+    switch (c.id) {
+      case 'yellow':
+        return tr('노랑', 'Yellow', '黄色');
+      case 'blue':
+        return tr('파랑', 'Blue', '青');
+      case 'green':
+        return tr('초록', 'Green', '緑');
+      case 'red':
+        return tr('빨강', 'Red', '赤');
+      case 'purple':
+        return tr('보라', 'Purple', '紫');
+      case 'pink':
+        return tr('분홍', 'Pink', 'ピンク');
+      default:
+        return c.label;
+    }
+  }
+
 
   let newName = $state('');
   let newColor = $state('yellow');
@@ -146,26 +170,26 @@
 
 <section class="card user-markers-panel" data-testid="user-markers-panel">
   <div class="row-head">
-    <h4>사용자 마커 · 챕터</h4>
-    <span class="marker-count" data-testid="user-marker-count">{sorted.length}개</span>
+    <h4>{tr('사용자 마커 · 챕터', 'User Markers · Chapters', 'ユーザーマーカー · チャプター')}</h4>
+    <span class="marker-count" data-testid="user-marker-count">{sorted.length}{tr('개', ' markers', '個')}</span>
   </div>
 
   <div class="marker-add-grid">
     <label class="beat-field">
-      이름
+      {tr('이름', 'Name', '名前')}
       <input
         type="text"
         bind:value={newName}
         maxlength="60"
-        placeholder="마커 이름"
+        placeholder={tr('마커 이름', 'Marker name', 'マーカー名')}
         data-testid="user-marker-name-input"
       />
     </label>
     <label class="beat-field">
-      색상
+      {tr('색상', 'Color', '色')}
       <select bind:value={newColor} data-testid="user-marker-color-select">
         {#each MARKER_COLORS as c (c.id)}
-          <option value={c.id}>{c.label}</option>
+          <option value={c.id}>{colorLabel(c)}</option>
         {/each}
       </select>
     </label>
@@ -173,15 +197,15 @@
 
   <div class="btn-row beat-actions">
     <button type="button" class="btn primary" onclick={addPoint} data-testid="user-marker-add-point">
-      현재 헤드({playheadFrame}f)에 점 마커
+      {tr(`현재 헤드(${playheadFrame}f)에 점 마커`, `Point marker at playhead (${playheadFrame}f)`, `現在のヘッド(${playheadFrame}f)にポイントマーカー`)}
     </button>
-    <button type="button" class="btn" onclick={() => jump('prev')} data-testid="user-marker-prev">◀ 이전</button>
-    <button type="button" class="btn" onclick={() => jump('next')} data-testid="user-marker-next">다음 ▶</button>
+    <button type="button" class="btn" onclick={() => jump('prev')} data-testid="user-marker-prev">◀ {tr('이전', 'Previous', '前へ')}</button>
+    <button type="button" class="btn" onclick={() => jump('next')} data-testid="user-marker-next">{tr('다음', 'Next', '次へ')} ▶</button>
   </div>
 
   <div class="marker-range-grid">
     <label class="beat-field">
-      범위 시작
+      {tr('범위 시작', 'Range start', '範囲の開始')}
       <input
         type="number"
         min="0"
@@ -191,7 +215,7 @@
       />
     </label>
     <label class="beat-field">
-      범위 끝
+      {tr('범위 끝', 'Range end', '範囲の終了')}
       <input
         type="number"
         min="1"
@@ -201,12 +225,12 @@
       />
     </label>
     <button type="button" class="btn" onclick={addRange} data-testid="user-marker-add-range">
-      범위 마커 추가
+      {tr('범위 마커 추가', 'Add range marker', '範囲マーカーを追加')}
     </button>
   </div>
 
   {#if sorted.length === 0}
-    <div class="empty">사용자 마커가 없습니다. 현재 재생헤드에 점/범위 마커를 추가하세요.</div>
+    <div class="empty">{tr('사용자 마커가 없습니다. 현재 재생헤드에 점/범위 마커를 추가하세요.', 'No user markers. Add a point or range marker at the current playhead.', 'ユーザーマーカーがありません。現在の再生ヘッドにポイント/範囲マーカーを追加してください。')}</div>
   {:else}
     <div class="user-marker-list" data-testid="user-marker-list">
       {#each sorted as marker (marker.id)}
@@ -216,7 +240,7 @@
             class="marker-jump"
             style={`border-left-color:${colorHex(marker.color)}`}
             onclick={() => onSeek(marker.startFrame)}
-            title="재생헤드 이동"
+            title={tr('재생헤드 이동', 'Move playhead', '再生ヘッドへ移動')}
           >
             {marker.kind === 'range' ? '▭' : '◆'} {marker.startFrame}{marker.kind === 'range' ? `–${marker.endFrame}` : ''}f
           </button>
@@ -224,19 +248,19 @@
             type="text"
             value={marker.name}
             maxlength="60"
-            aria-label="마커 이름"
+            aria-label={tr('마커 이름', 'Marker name', 'マーカー名')}
             onchange={(e) => rename(marker.id, (e.currentTarget as HTMLInputElement).value)}
           />
           <select
             value={marker.color}
-            aria-label="마커 색상"
+            aria-label={tr('마커 색상', 'Marker color', 'マーカーの色')}
             onchange={(e) => recolor(marker.id, (e.currentTarget as HTMLSelectElement).value)}
           >
             {#each MARKER_COLORS as c (c.id)}
-              <option value={c.id}>{c.label}</option>
+              <option value={c.id}>{colorLabel(c)}</option>
             {/each}
           </select>
-          <button type="button" class="btn danger" onclick={() => remove(marker.id)} aria-label="마커 삭제">삭제</button>
+          <button type="button" class="btn danger" onclick={() => remove(marker.id)} aria-label={tr('마커 삭제', 'Delete marker', 'マーカーを削除')}>{tr('삭제', 'Delete', '削除')}</button>
         </div>
       {/each}
     </div>
@@ -244,10 +268,10 @@
 
   <div class="chapter-preview">
     <div class="row-head">
-      <h5>챕터 텍스트</h5>
-      <button type="button" class="btn" onclick={copyChapterText} data-testid="user-chapters-copy">복사</button>
+      <h5>{tr('챕터 텍스트', 'Chapter text', 'チャプターテキスト')}</h5>
+      <button type="button" class="btn" onclick={copyChapterText} data-testid="user-chapters-copy">{tr('복사', 'Copy', 'コピー')}</button>
     </div>
-    <pre data-testid="user-chapters-text">{chapterText || '챕터 텍스트 없음'}</pre>
+    <pre data-testid="user-chapters-text">{chapterText || tr('챕터 텍스트 없음', 'No chapter text', 'チャプターテキストなし')}</pre>
   </div>
 </section>
 

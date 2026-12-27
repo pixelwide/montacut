@@ -12,8 +12,8 @@ test('track headers expose icon-only solo and mute toggles with tooltips', () =>
   const icon = read('src/components/editor/EditorIcon.svelte');
   assert.match(tl, /data-testid=\{`track-solo-toggle-\$\{track\.track_id\}`\}[\s\S]*?<EditorIcon name="solo"/);
   assert.match(tl, /data-testid=\{`track-mute-toggle-\$\{track\.track_id\}`\}[\s\S]*?<EditorIcon name="mute"/);
-  assert.ok(tl.includes('title={`트랙 솔로 (S) — ${track.solo ? \'켜짐\' : \'꺼짐\'}`}'));
-  assert.ok(tl.includes('title={`트랙 뮤트 (M) — ${track.muted ? \'켜짐\' : \'꺼짐\'}`}'));
+  assert.ok(tl.includes('title={tr(`트랙 솔로 (S) — ${track.solo ? \'켜짐\' : \'꺼짐\'}`'));
+  assert.ok(tl.includes('title={tr(`트랙 뮤트 (M) — ${track.muted ? \'켜짐\' : \'꺼짐\'}`'));
   assert.match(tl, /SetTrackSolo:\s*\{[\s\S]*?track_id: track\.track_id/);
   assert.match(tl, /SetTrackMuted:\s*\{[\s\S]*?track_id: track\.track_id/);
   assert.ok(icon.includes("'solo'"));

@@ -11,14 +11,18 @@
   import { getClipFadeState } from '../../modules/clip-fade-handles.mjs';
   import { fpsToFloat } from '../../lib/editor/timelineMath';
   import type { EffectLayer, JsonClip } from '../../lib/editor/types';
+  import type { Language } from '../../lib/i18n';
 
   interface Props {
     clip: JsonClip | null;
     fps: { num: number; den: number };
     playheadFrame?: number;
     onCommand: (cmd: unknown) => void;
+    language?: Language;
   }
-  let { clip, fps, playheadFrame = 0, onCommand }: Props = $props();
+  let { clip, fps, playheadFrame = 0, onCommand, language = 'ko' }: Props = $props();
+  const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
+
 
   let selectedType = $state('fade');
   let note = $state('');
@@ -39,7 +43,38 @@
   const videoFadeLayer = $derived(clipFadeState.videoLayer);
 
   function labelOf(type: string): string {
-    return templates[type]?.label ?? type;
+    switch (type) {
+      case 'gain':
+        return tr('게인', 'Gain', 'ゲイン');
+      case 'fade':
+        return tr('페이드 인/아웃', 'Fade in/out', 'フェードイン/アウト');
+      case 'volumeKeyframes':
+        return tr('볼륨 키프레임', 'Volume keyframes', '音量キーフレーム');
+      case 'eq':
+        return tr('EQ (저음·고음)', 'EQ (Bass · Treble)', 'EQ（低音・高音）');
+      case 'noiseReduction':
+        return tr('노이즈 감소', 'Noise reduction', 'ノイズ低減');
+      case 'highpass':
+        return tr('하이패스', 'High-pass', 'ハイパス');
+      case 'lowpass':
+        return tr('로우패스', 'Low-pass', 'ローパス');
+      case 'compressor':
+        return tr('컴프레서', 'Compressor', 'コンプレッサー');
+      case 'limiter':
+        return tr('리미터', 'Limiter', 'リミッター');
+      case 'noiseGate':
+        return tr('노이즈 게이트', 'Noise gate', 'ノイズゲート');
+      case 'echo':
+        return tr('에코', 'Echo', 'エコー');
+      case 'reverb':
+        return tr('리버브', 'Reverb', 'リバーブ');
+      case 'pitchSpeed':
+        return tr('피치·속도', 'Pitch · Speed', 'ピッチ・速度');
+      case 'pan':
+        return tr('팬', 'Pan', 'パン');
+      default:
+        return templates[type]?.label ?? type;
+    }
   }
   function clamp(v: number, lo: number, hi: number): number {
     return Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : lo));
@@ -72,12 +107,12 @@
       existing: EffectLayer[],
     ) => EffectLayer)({ kind: 'audio', type: selectedType, params: {} }, allStack);
     onCommand({ AddClipEffect: { clip_id: clip.clip_id, effect } });
-    note = `사운드 효과 추가: ${labelOf(selectedType)}`;
+    note = `${tr('사운드 효과 추가', 'Sound effect added', 'サウンドエフェクトを追加')}: ${labelOf(selectedType)}`;
   }
   function removeAudioEffect(layer: EffectLayer) {
     if (!clip) return;
     onCommand({ RemoveClipEffect: { clip_id: clip.clip_id, effect_id: layer.id } });
-    note = `사운드 효과 삭제: ${labelOf(layer.type)}`;
+    note = `${tr('사운드 효과 삭제', 'Sound effect removed', 'サウンドエフェクトを削除')}: ${labelOf(layer.type)}`;
   }
   function toggleAudioEffect(layer: EffectLayer) {
     if (!clip) return;
@@ -107,7 +142,7 @@
       allStack,
     );
     onCommand({ AddClipEffect: { clip_id: clip.clip_id, effect } });
-    note = '영상 페이드(검은 화면) 레이어 추가';
+    note = tr('영상 페이드(검은 화면) 레이어 추가', 'Video fade (black) layer added', '映像フェード（黒画面）レイヤーを追加');
   }
   function moveAudioEffect(layer: EffectLayer, dir: -1 | 1) {
     if (!clip) return;
@@ -121,7 +156,7 @@
         to_index: neighbor.fullIndex,
       },
     });
-    note = `순서 변경: ${labelOf(layer.type)} ${dir < 0 ? '위로' : '아래로'}`;
+    note = `${tr('순서 변경', 'Reordered', '順序を変更')}: ${labelOf(layer.type)} ${dir < 0 ? tr('위로', 'up', '上へ') : tr('아래로', 'down', '下へ')}`;
   }
 
   function keyframesOf(layer: EffectLayer) {
@@ -144,7 +179,7 @@
     const kfs = keyframesOf(layer);
     const db = Math.round(sampleVolumeKeyframesDb(kfs, timeMs) * 10) / 10;
     setKeyframes(layer, [...kfs, { timeMs, db, easing: 'linear' }]);
-    note = `볼륨 키프레임 추가: ${timeMs}ms ${db}dB`;
+    note = `${tr('볼륨 키프레임 추가', 'Volume keyframe added', '音量キーフレームを追加')}: ${timeMs}ms ${db}dB`;
   }
   function updateKeyframe(layer: EffectLayer, index: number, patch: Record<string, unknown>) {
     const next = keyframesOf(layer).map((kf, i) => (i === index ? { ...kf, ...patch } : kf));
@@ -167,30 +202,30 @@
     return pts.join(' ');
   }
   function keyframeCountText(layer: EffectLayer): string {
-    return `${keyframesOf(layer).length}개 키프레임`;
+    return `${keyframesOf(layer).length}${tr('개 키프레임', ' keyframes', '個のキーフレーム')}`;
   }
 </script>
 
 <section class="card audio-fx" data-testid="audio-effects-panel">
   <div class="row-head">
-    <h4>오디오 편집 효과</h4>
-    <span class="hint">{audioEntries.length}개 사운드 레이어</span>
+    <h4>{tr('오디오 편집 효과', 'Audio Editing Effects', 'オーディオ編集エフェクト')}</h4>
+    <span class="hint">{audioEntries.length}{tr('개 사운드 레이어', ' sound layers', '個のサウンドレイヤー')}</span>
   </div>
   {#if !clip}
-    <div class="empty">클립을 선택하세요.</div>
+    <div class="empty">{tr('클립을 선택하세요.', 'Select a clip.', 'クリップを選択してください。')}</div>
   {:else}
     <div class="row wrap add-row">
-      <select bind:value={selectedType} data-testid="audio-fx-type-select" aria-label="사운드 효과 종류">
+      <select bind:value={selectedType} data-testid="audio-fx-type-select" aria-label={tr('사운드 효과 종류', 'Sound effect type', 'サウンドエフェクトの種類')}>
         {#each AUDIO_EFFECT_TYPES as type (type)}
           <option value={type}>{labelOf(type)}</option>
         {/each}
       </select>
       <button type="button" class="btn primary" data-testid="audio-fx-add" onclick={addAudioEffect}>
-        + 사운드 효과 추가
+        + {tr('사운드 효과 추가', 'Add sound effect', 'サウンドエフェクトを追加')}
       </button>
     </div>
     {#if audioEntries.length === 0}
-      <div class="empty" data-testid="audio-fx-empty">사운드 효과 없음 (원본 오디오 그대로)</div>
+      <div class="empty" data-testid="audio-fx-empty">{tr('사운드 효과 없음 (원본 오디오 그대로)', 'No sound effects (original audio unchanged)', 'サウンドエフェクトなし（元のオーディオのまま）')}</div>
     {:else}
       <ol class="fx-list" data-testid="audio-fx-list">
         {#each audioEntries as entry, idx (entry.layer.id)}
@@ -202,7 +237,7 @@
             data-effect-type={layer.type}
           >
             <div class="row">
-              <span class="badge">사운드</span>
+              <span class="badge">{tr('사운드', 'Sound', 'サウンド')}</span>
               <strong>{labelOf(layer.type)}</strong>
               <code>{layer.type}</code>
               <span class="hint">#{idx + 1}</span>
@@ -212,7 +247,7 @@
                 class="btn"
                 disabled={idx === 0}
                 data-testid={`audio-fx-up-${layer.id}`}
-                aria-label="사운드 효과 위로"
+                aria-label={tr('사운드 효과 위로', 'Move sound effect up', 'サウンドエフェクトを上へ')}
                 onclick={() => moveAudioEffect(layer, -1)}>↑</button
               >
               <button
@@ -220,7 +255,7 @@
                 class="btn"
                 disabled={idx === audioEntries.length - 1}
                 data-testid={`audio-fx-down-${layer.id}`}
-                aria-label="사운드 효과 아래로"
+                aria-label={tr('사운드 효과 아래로', 'Move sound effect down', 'サウンドエフェクトを下へ')}
                 onclick={() => moveAudioEffect(layer, 1)}>↓</button
               >
               <label class="fx-toggle">
@@ -228,35 +263,35 @@
                   type="checkbox"
                   checked={layer.enabled !== false && layer.bypass !== true}
                   onchange={() => toggleAudioEffect(layer)}
-                /> 켜기
+                /> {tr('켜기', 'Enable', '有効化')}
               </label>
               <button
                 type="button"
                 class="btn danger"
                 data-testid={`audio-fx-remove-${layer.id}`}
-                onclick={() => removeAudioEffect(layer)}>삭제</button
+                onclick={() => removeAudioEffect(layer)}>{tr('삭제', 'Delete', '削除')}</button
               >
             </div>
 
             <div class="fx-params" data-testid={`audio-fx-params-${layer.id}`}>
               {#if layer.type === 'fade'}
-                {@render numberRow(layer, 'fadeInSeconds', '페이드 인', 0, 10, 0.05, 0.3, '초')}
-                {@render numberRow(layer, 'fadeOutSeconds', '페이드 아웃', 0, 10, 0.05, 0.3, '초')}
+                {@render numberRow(layer, 'fadeInSeconds', tr('페이드 인', 'Fade in', 'フェードイン'), 0, 10, 0.05, 0.3, tr('초', 's', '秒'))}
+                {@render numberRow(layer, 'fadeOutSeconds', tr('페이드 아웃', 'Fade out', 'フェードアウト'), 0, 10, 0.05, 0.3, tr('초', 's', '秒'))}
                 <label class="fx-param">
-                  <span>페이드 곡선</span>
+                  <span>{tr('페이드 곡선', 'Fade curve', 'フェードカーブ')}</span>
                   <select
                     value={String(layer.params?.curve ?? 'linear')}
                     data-testid={`audio-param-${layer.id}-curve`}
                     onchange={(e) =>
                       updateParams(layer, { curve: (e.currentTarget as HTMLSelectElement).value })}
                   >
-                    <option value="linear">선형</option>
-                    <option value="smooth">부드럽게 (곡선)</option>
+                    <option value="linear">{tr('선형', 'Linear', 'リニア')}</option>
+                    <option value="smooth">{tr('부드럽게 (곡선)', 'Smooth (curved)', 'なめらか（カーブ）')}</option>
                   </select>
                 </label>
                 <div class="fade-video-box" data-testid="audio-fx-video-fade-section">
                   <div class="row">
-                    <strong>영상 페이드(검은 화면)</strong>
+                    <strong>{tr('영상 페이드(검은 화면)', 'Video fade (black)', '映像フェード（黒画面）')}</strong>
                     {#if videoFadeLayer}
                       <label class="fx-toggle">
                         <input
@@ -264,21 +299,21 @@
                           checked={videoFadeLayer.enabled !== false && videoFadeLayer.bypass !== true}
                           data-testid={`audio-video-fade-enabled-${videoFadeLayer.id}`}
                           onchange={() => toggleAudioEffect(videoFadeLayer)}
-                        /> 켜기
+                        /> {tr('켜기', 'Enable', '有効化')}
                       </label>
                     {:else}
                       <button
                         type="button"
                         class="btn"
                         data-testid="audio-fx-video-fade-add"
-                        onclick={addVideoFadeLayer}>+ 영상 페이드 추가</button
+                        onclick={addVideoFadeLayer}>+ {tr('영상 페이드 추가', 'Add video fade', '映像フェードを追加')}</button
                       >
                     {/if}
                   </div>
-                  <span class="hint">타임라인 모서리 핸들은 영상·오디오 페이드를 함께 조절합니다. 아래 값으로 따로 조절할 수 있습니다.</span>
+                  <span class="hint">{tr('타임라인 모서리 핸들은 영상·오디오 페이드를 함께 조절합니다. 아래 값으로 따로 조절할 수 있습니다.', 'Timeline corner handles adjust video and audio fades together. Use the values below to adjust them separately.', 'タイムラインの角ハンドルは映像・オーディオのフェードを一緒に調整します。下の値で個別に調整できます。')}</span>
                   {#if videoFadeLayer}
-                    {@render numberRow(videoFadeLayer, 'fadeInSeconds', '영상 페이드 인', 0, 10, 0.05, 0.3, '초')}
-                    {@render numberRow(videoFadeLayer, 'fadeOutSeconds', '영상 페이드 아웃', 0, 10, 0.05, 0.3, '초')}
+                    {@render numberRow(videoFadeLayer, 'fadeInSeconds', tr('영상 페이드 인', 'Video fade in', '映像フェードイン'), 0, 10, 0.05, 0.3, tr('초', 's', '秒'))}
+                    {@render numberRow(videoFadeLayer, 'fadeOutSeconds', tr('영상 페이드 아웃', 'Video fade out', '映像フェードアウト'), 0, 10, 0.05, 0.3, tr('초', 's', '秒'))}
                   {/if}
                 </div>
               {:else if layer.type === 'volumeKeyframes' || layer.type === 'volumeEnvelope'}
@@ -288,14 +323,14 @@
                     type="button"
                     class="btn"
                     data-testid={`audio-keyframe-add-${layer.id}`}
-                    onclick={() => addKeyframe(layer)}>+ 현재 재생 위치에 키프레임</button
+                    onclick={() => addKeyframe(layer)}>+ {tr('현재 재생 위치에 키프레임', 'Keyframe at playhead', '現在の再生位置にキーフレーム')}</button
                   >
                 </div>
                 <svg
                   class="kf-curve"
                   viewBox="0 0 240 60"
                   role="img"
-                  aria-label="볼륨 키프레임 곡선"
+                  aria-label={tr('볼륨 키프레임 곡선', 'Volume keyframe curve', '音量キーフレームカーブ')}
                   data-testid={`audio-keyframe-curve-${layer.id}`}
                 >
                   <line x1="0" y1="54" x2="240" y2="54" class="axis" />
@@ -312,7 +347,7 @@
                         max={clipDurationMs}
                         step="10"
                         value={kf.timeMs}
-                        aria-label="키프레임 시각(ms)"
+                        aria-label={tr('키프레임 시각(ms)', 'Keyframe time (ms)', 'キーフレーム時刻 (ms)')}
                         onchange={(e) =>
                           updateKeyframe(layer, ki, {
                             timeMs: clamp(Number((e.currentTarget as HTMLInputElement).value), 0, clipDurationMs),
@@ -325,7 +360,7 @@
                         max="12"
                         step="0.5"
                         value={kf.db}
-                        aria-label="키프레임 볼륨(dB)"
+                        aria-label={tr('키프레임 볼륨(dB)', 'Keyframe volume (dB)', 'キーフレーム音量 (dB)')}
                         data-testid={`audio-keyframe-db-${layer.id}-${ki}`}
                         onchange={(e) =>
                           updateKeyframe(layer, ki, {
@@ -335,46 +370,46 @@
                       <span class="unit">dB</span>
                       <select
                         value={kf.easing}
-                        aria-label="보간 방식"
+                        aria-label={tr('보간 방식', 'Interpolation', '補間方式')}
                         onchange={(e) =>
                           updateKeyframe(layer, ki, {
                             easing: (e.currentTarget as HTMLSelectElement).value,
                           })}
                       >
-                        <option value="linear">선형</option>
-                        <option value="smooth">부드럽게</option>
+                        <option value="linear">{tr('선형', 'Linear', 'リニア')}</option>
+                        <option value="smooth">{tr('부드럽게', 'Smooth', 'なめらか')}</option>
                       </select>
                       <button
                         type="button"
                         class="btn danger"
                         data-testid={`audio-keyframe-remove-${layer.id}-${ki}`}
-                        onclick={() => removeKeyframe(layer, ki)}>삭제</button
+                        onclick={() => removeKeyframe(layer, ki)}>{tr('삭제', 'Delete', '削除')}</button
                       >
                     </div>
                   {/each}
                 </div>
               {:else if layer.type === 'eq' || layer.type === 'equalizer'}
-                {@render numberRow(layer, 'lowDb', '저음 (Bass)', -20, 20, 0.5, 0, 'dB')}
-                {@render numberRow(layer, 'highDb', '고음 (Treble)', -20, 20, 0.5, 0, 'dB')}
-                {@render numberRow(layer, 'lowFreqHz', '저음 주파수', 40, 500, 10, 120, 'Hz')}
-                {@render numberRow(layer, 'highFreqHz', '고음 주파수', 2000, 16000, 100, 8000, 'Hz')}
+                {@render numberRow(layer, 'lowDb', tr('저음 (Bass)', 'Bass', '低音 (Bass)'), -20, 20, 0.5, 0, 'dB')}
+                {@render numberRow(layer, 'highDb', tr('고음 (Treble)', 'Treble', '高音 (Treble)'), -20, 20, 0.5, 0, 'dB')}
+                {@render numberRow(layer, 'lowFreqHz', tr('저음 주파수', 'Low frequency', '低音周波数'), 40, 500, 10, 120, 'Hz')}
+                {@render numberRow(layer, 'highFreqHz', tr('고음 주파수', 'High frequency', '高音周波数'), 2000, 16000, 100, 8000, 'Hz')}
               {:else if layer.type === 'noiseReduction' || layer.type === 'denoise'}
-                {@render numberRow(layer, 'strength', '노이즈 감소 강도', 0, 1, 0.05, 0.5, '')}
+                {@render numberRow(layer, 'strength', tr('노이즈 감소 강도', 'Noise reduction strength', 'ノイズ低減の強さ'), 0, 1, 0.05, 0.5, '')}
               {:else if layer.type === 'reverb' || layer.type === 'echo'}
-                {@render numberRow(layer, 'delayMs', '딜레이', 10, 900, 10, 160, 'ms')}
-                {@render numberRow(layer, 'decay', '잔향/감쇠', 0, 0.95, 0.05, 0.4, '')}
+                {@render numberRow(layer, 'delayMs', tr('딜레이', 'Delay', 'ディレイ'), 10, 900, 10, 160, 'ms')}
+                {@render numberRow(layer, 'decay', tr('잔향/감쇠', 'Reverb/decay', '残響/減衰'), 0, 0.95, 0.05, 0.4, '')}
               {:else if layer.type === 'compressor'}
-                {@render numberRow(layer, 'thresholdDb', '임계값', -60, 0, 1, -18, 'dB')}
-                {@render numberRow(layer, 'ratio', '비율', 1, 20, 0.5, 4, ':1')}
-                {@render numberRow(layer, 'attackMs', '어택', 0.1, 200, 1, 20, 'ms')}
-                {@render numberRow(layer, 'releaseMs', '릴리스', 10, 1000, 10, 250, 'ms')}
+                {@render numberRow(layer, 'thresholdDb', tr('임계값', 'Threshold', 'しきい値'), -60, 0, 1, -18, 'dB')}
+                {@render numberRow(layer, 'ratio', tr('비율', 'Ratio', 'レシオ'), 1, 20, 0.5, 4, ':1')}
+                {@render numberRow(layer, 'attackMs', tr('어택', 'Attack', 'アタック'), 0.1, 200, 1, 20, 'ms')}
+                {@render numberRow(layer, 'releaseMs', tr('릴리스', 'Release', 'リリース'), 10, 1000, 10, 250, 'ms')}
               {:else if layer.type === 'limiter'}
-                {@render numberRow(layer, 'limitDb', '리미터 상한', -24, 0, 0.5, -1, 'dB')}
+                {@render numberRow(layer, 'limitDb', tr('리미터 상한', 'Limiter ceiling', 'リミッター上限'), -24, 0, 0.5, -1, 'dB')}
               {:else if layer.type === 'pitchSpeed' || layer.type === 'pitch'}
-                {@render numberRow(layer, 'speed', '속도 배율', 0.5, 2, 0.01, 1, 'x')}
-                {@render numberRow(layer, 'pitchSemitones', '피치 이동', -12, 12, 0.1, 0, '반음')}
+                {@render numberRow(layer, 'speed', tr('속도 배율', 'Speed multiplier', '速度倍率'), 0.5, 2, 0.01, 1, 'x')}
+                {@render numberRow(layer, 'pitchSemitones', tr('피치 이동', 'Pitch shift', 'ピッチシフト'), -12, 12, 0.1, 0, tr('반음', 'semitones', '半音'))}
                 <label class="fx-param chk-param">
-                  <span>피치 유지</span>
+                  <span>{tr('피치 유지', 'Preserve pitch', 'ピッチを保持')}</span>
                   <input
                     type="checkbox"
                     checked={layer.params?.preservePitch !== false}
@@ -384,19 +419,19 @@
                         preservePitch: (e.currentTarget as HTMLInputElement).checked,
                       })}
                   />
-                  <span class="hint">속도 변경 시 음높이 유지</span>
+                  <span class="hint">{tr('속도 변경 시 음높이 유지', 'Keep pitch when changing speed', '速度変更時に音程を保持')}</span>
                 </label>
               {:else if layer.type === 'gain' || layer.type === 'volume'}
-                {@render numberRow(layer, 'gainDb', '게인', -60, 24, 0.5, -6, 'dB')}
+                {@render numberRow(layer, 'gainDb', tr('게인', 'Gain', 'ゲイン'), -60, 24, 0.5, -6, 'dB')}
               {:else if layer.type === 'highpass' || layer.type === 'lowpass'}
-                {@render numberRow(layer, 'frequency', '주파수', 20, 20000, 10, 80, 'Hz')}
+                {@render numberRow(layer, 'frequency', tr('주파수', 'Frequency', '周波数'), 20, 20000, 10, 80, 'Hz')}
               {:else if layer.type === 'noiseGate' || layer.type === 'gate'}
-                {@render numberRow(layer, 'thresholdDb', '임계값', -80, 0, 1, -40, 'dB')}
-                {@render numberRow(layer, 'ratio', '비율', 1, 20, 0.5, 2, ':1')}
-                {@render numberRow(layer, 'attackMs', '어택', 0.1, 200, 1, 10, 'ms')}
-                {@render numberRow(layer, 'releaseMs', '릴리스', 10, 1000, 10, 100, 'ms')}
+                {@render numberRow(layer, 'thresholdDb', tr('임계값', 'Threshold', 'しきい値'), -80, 0, 1, -40, 'dB')}
+                {@render numberRow(layer, 'ratio', tr('비율', 'Ratio', 'レシオ'), 1, 20, 0.5, 2, ':1')}
+                {@render numberRow(layer, 'attackMs', tr('어택', 'Attack', 'アタック'), 0.1, 200, 1, 10, 'ms')}
+                {@render numberRow(layer, 'releaseMs', tr('릴리스', 'Release', 'リリース'), 10, 1000, 10, 100, 'ms')}
               {:else if layer.type === 'pan'}
-                {@render numberRow(layer, 'pan', '팬', -1, 1, 0.05, 0, '')}
+                {@render numberRow(layer, 'pan', tr('팬', 'Pan', 'パン'), -1, 1, 0.05, 0, '')}
               {/if}
             </div>
           </li>
@@ -405,9 +440,9 @@
     {/if}
     {#if note}<div class="note" data-testid="audio-fx-note">{note}</div>{/if}
     <details>
-      <summary>렌더 필터 계획 (사운드)</summary>
+      <summary>{tr('렌더 필터 계획 (사운드)', 'Render filter plan (sound)', 'レンダーフィルター計画（サウンド）')}</summary>
       <code data-testid="audio-fx-filter-plan"
-        >{effectStackAudioFilters(allStack).join(' → ') || '(사운드 필터 없음)'}</code
+        >{effectStackAudioFilters(allStack).join(' → ') || tr('(사운드 필터 없음)', '(no sound filters)', '（サウンドフィルターなし）')}</code
       >
     </details>
   {/if}
