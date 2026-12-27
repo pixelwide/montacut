@@ -1933,6 +1933,16 @@ fn recipes_with_project_effects(
     recipes
 }
 
+fn shift_title_plate_for_range(
+    mut plate: montacut_media::title_plate::TitlePlatePlate,
+    range_start_offset: i64,
+) -> montacut_media::title_plate::TitlePlatePlate {
+    // Keep the shifted start frame signed: a range that starts mid-animation
+    // needs a negative start so the evaluator's local progress is elapsed frames.
+    plate.animation.start_frame = plate.animation.start_frame.saturating_sub(range_start_offset);
+    plate
+}
+
 pub fn execute_local_render(
     project: &Project,
     media_root: &Path,
@@ -2297,13 +2307,11 @@ pub fn execute_local_render(
                     if project.timeline.overlap_mode {
                         plan.overlap_video_graph = true;
                     }
-                    if let Some(mut plate) = active_title_plate.clone() {
-                        // Range export trims the timeline to [start,end): subtracting
-                        // range_start from start_frame preserves progress because the
-                        // evaluator computes local = frame - start_frame (export frame 0
-                        // evaluates the original range_start frame's fade/offset state).
-                        plate.animation.start_frame =
-                            plate.animation.start_frame.saturating_sub(range_start_offset);
+                    if let Some(plate) = active_title_plate.clone() {
+                        // Range export trims the timeline to [start,end): shift the
+                        // animation start so evaluator local progress and end frame match
+                        // the original timeline position.
+                        let plate = shift_title_plate_for_range(plate, range_start_offset);
                         plan = plan.with_title_plates(vec![plate]);
                     }
                     Some(plan)
@@ -2884,6 +2892,77 @@ mod tests {
             "normalizedWavSha256": montacut_media::probe::hash_file_streaming(&wav).unwrap()
         });
         (project, base, report)
+    }
+
+    #[test]
+    fn range_shifted_title_plate_matches_fade_boundaries_and_no_ghost_past_end() {
+        use montacut_media::title_plate::{render_title_plate_frame, TitlePlateFields, TitlePlatePlate};
+        let mut plate = TitlePlatePlate {
+            id: "pt_range_edges".into(),
+            name: "구간 경계 타이틀".into(),
+            fields: TitlePlateFields {
+                groom_name: "김민준".into(),
+                bride_name: "이서연".into(),
+                date: "2027-05-22".into(),
+            },
+            ..TitlePlatePlate::default()
+        };
+        plate.animation.start_frame = 30;
+        plate.animation.duration_frames = 150;
+        plate.animation.fade_in_frames = 15;
+        plate.animation.fade_out_frames = 15;
+        let fps = Fps { num: 30, den: 1 };
+        for (range_start, out_frame) in [(35_i64, 0_i64), (170_i64, 0_i64)] {
+            let shifted = shift_title_plate_for_range(plate.clone(), range_start);
+            let full = render_title_plate_frame(&plate, range_start + out_frame, 640, 360, fps).unwrap();
+            let range = render_title_plate_frame(&shifted, out_frame, 640, 360, fps).unwrap();
+            assert!(full.active && range.active, "range_start={range_start}");
+            assert_eq!(range.alpha, full.alpha, "alpha at range_start={range_start}");
+            assert_eq!(range.offset_y_micro, full.offset_y_micro, "offset at range_start={range_start}");
+            assert_eq!(range.rgba_sha256, full.rgba_sha256, "rgba at range_start={range_start}");
+        }
+        let shifted_180 = shift_title_plate_for_range(plate.clone(), 180);
+        assert_eq!(shifted_180.animation_end_frame_exclusive(), 0);
+        let after_end = render_title_plate_frame(&shifted_180, 0, 640, 360, fps).unwrap();
+        assert!(!after_end.active, "range starting at 180 must not leave a ghost frame");
+        assert_eq!(after_end.alpha, 0);
+    }
+
+    #[test]
+    fn range_shifted_title_plate_preserves_elapsed_progress_and_end_frame() {
+        use montacut_media::title_plate::{render_title_plate_frame, TitlePlateFields, TitlePlatePlate};
+        let mut plate = TitlePlatePlate {
+            id: "pt_range".into(),
+            name: "구간 타이틀".into(),
+            fields: TitlePlateFields {
+                groom_name: "김민준".into(),
+                bride_name: "이서연".into(),
+                date: "2027-05-22".into(),
+            },
+            ..TitlePlatePlate::default()
+        };
+        plate.animation.start_frame = 30;
+        plate.animation.duration_frames = 150;
+        plate.animation.fade_in_frames = 15;
+        plate.animation.fade_out_frames = 15;
+        let range_start = 60;
+        let shifted = shift_title_plate_for_range(plate.clone(), range_start);
+        let fps = Fps { num: 30, den: 1 };
+        let original_start =
+            render_title_plate_frame(&plate, range_start, 640, 360, fps).unwrap();
+        let shifted_start = render_title_plate_frame(&shifted, 0, 640, 360, fps).unwrap();
+        assert_eq!(shifted_start.active, original_start.active);
+        assert_eq!(shifted_start.alpha, original_start.alpha);
+        assert_eq!(shifted_start.offset_y_micro, original_start.offset_y_micro);
+        let original_mid =
+            render_title_plate_frame(&plate, range_start + 20, 640, 360, fps).unwrap();
+        let shifted_mid = render_title_plate_frame(&shifted, 20, 640, 360, fps).unwrap();
+        assert_eq!(shifted_mid.alpha, original_mid.alpha);
+        assert_eq!(shifted_mid.offset_y_micro, original_mid.offset_y_micro);
+        // Original animation ends at 30 + 150 = 180; range starts at 60 -> output ends at 120.
+        assert_eq!(shifted.animation_end_frame_exclusive(), 120);
+        assert!(render_title_plate_frame(&shifted, 119, 640, 360, fps).unwrap().active);
+        assert!(!render_title_plate_frame(&shifted, 120, 640, 360, fps).unwrap().active);
     }
 
     #[test]

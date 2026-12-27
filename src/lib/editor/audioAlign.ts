@@ -1,4 +1,4 @@
-import type { DiagnosticEnvelope } from './types';
+import type { CommandOutcome, DiagnosticEnvelope } from './types';
 
 // 사운드 위치 정렬 UI 계획 모듈 (순수·결정적).
 // scripts/audio-match 와 같은 규칙: 반복 구간 모호성 가드, 프레임 경계 스냅,
@@ -89,7 +89,7 @@ export function planSoundAlign(
       continue;
     }
     if (second && best.score - second.score < 0.05) {
-      unplaced.push({ clipId: clip.clipId, reason: '반복 구간이라 후보가 둘 이상 비슷함 — 직접 골라주세요', candidates });
+      unplaced.push({ clipId: clip.clipId, reason: '반복 구간이라 자동 배치하지 않았습니다. 후보 시간을 참고해 타임라인에서 직접 이동하세요', candidates });
       continue;
     }
     const startFrame = Math.round(best.startSec * fps);
@@ -116,6 +116,115 @@ export function planSoundAlign(
     trackCount: trackEnds.length, mainTrackIndex,
     undo: assignments.map((a) => ({ clipId: a.clipId, fromFrame: byId.get(a.clipId)?.currentStartFrame ?? null, toFrame: a.startFrame })),
   };
+}
+
+export interface AlignMoveOutcome {
+  clipId: string;
+  status: 'applied' | 'rejected' | 'pending' | 'unknown';
+  reason: string;
+}
+
+export interface AlignUndoRecord {
+  clipId: string;
+  fromFrame: number | null;
+  fromTrackId: string | null;
+}
+
+// 사운드 정렬 적용 시 이동별 결과를 구분해 성공 건수·되돌리기 대상에서 실패를 제외한다.
+export function classifyAlignMoveOutcome(clipId: string, outcome: CommandOutcome): AlignMoveOutcome {
+  if (outcome.Committed) return { clipId, status: 'applied', reason: '' };
+  if (outcome.Rejected) {
+    const diag = outcome.Rejected.diagnostics[0];
+    const reason = diag
+      ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail)
+      : '적용할 수 없습니다 (사유 없음)';
+    return { clipId, status: 'rejected', reason };
+  }
+  if (outcome.ReviewPending) {
+    return { clipId, status: 'pending', reason: `검토 대기: ${outcome.ReviewPending.reason}` };
+  }
+  return { clipId, status: 'unknown', reason: '적용 결과를 확인하지 못했습니다' };
+}
+
+export function classifyAlignMoveException(clipId: string, error: unknown): AlignMoveOutcome {
+  const message = error instanceof Error ? error.message : String(error ?? '알 수 없는 오류');
+  return { clipId, status: 'unknown', reason: `요청 오류: ${message}` };
+}
+
+export function appliedAlignClipIds(outcomes: AlignMoveOutcome[]): string[] {
+  return outcomes.filter((o) => o.status === 'applied').map((o) => o.clipId);
+}
+
+export function filterAlignUndoForApplied(plan: AlignPlan, outcomes: AlignMoveOutcome[]): AlignPlan['undo'] {
+  const applied = new Set(appliedAlignClipIds(outcomes));
+  return plan.undo.filter((u) => applied.has(u.clipId));
+}
+
+// 계획 시점 값이 아니라 실제 적용 직전에 기록한 시작 프레임/트랙을 복원 기준으로 고정한다.
+export function buildAppliedAlignUndo(
+  plan: AlignPlan,
+  outcomes: AlignMoveOutcome[],
+  records: AlignUndoRecord[],
+): AlignPlan['undo'] {
+  const applied = new Set(appliedAlignClipIds(outcomes));
+  const byId = new Map(records.map((r) => [r.clipId, r]));
+  return plan.undo
+    .filter((u) => applied.has(u.clipId))
+    .map((u) => {
+      const record = byId.get(u.clipId);
+      return record ? { ...u, fromFrame: record.fromFrame } : u;
+    });
+}
+
+export function formatAlignApplySummary(params: {
+  appliedCount: number;
+  trackCount: number;
+  appliedTrackCount?: number;
+  unplacedCount: number;
+  outcomes: AlignMoveOutcome[];
+}): string {
+  const trackText = params.appliedTrackCount === undefined
+    ? `트랙 ${params.trackCount}개`
+    : `트랙 ${params.appliedTrackCount}개(계획 ${params.trackCount}개)`;
+  const parts = [
+    `사운드 위치 정렬 적용: ${params.appliedCount}개 배치, ${trackText}, 미배치 ${params.unplacedCount}개`,
+  ];
+  const groups: Array<{ label: string; status: AlignMoveOutcome['status'] }> = [
+    { label: '거절', status: 'rejected' },
+    { label: '검토 대기', status: 'pending' },
+    { label: '결과 미확인', status: 'unknown' },
+  ];
+  for (const group of groups) {
+    const items = params.outcomes.filter((o) => o.status === group.status);
+    if (items.length > 0) {
+      parts.push(`${group.label} ${items.length}개: ${items.map((o) => `${o.clipId} — ${o.reason}`).join(', ')}`);
+    }
+  }
+  return parts.join(' · ');
+}
+
+export function formatAlignUndoSummary(params: {
+  undoneCount: number;
+  remainingCount: number;
+  outcomes: AlignMoveOutcome[];
+}): string {
+  const failed = params.outcomes.filter((o) => o.status !== 'applied');
+  const parts = [
+    `사운드 위치 정렬 되돌리기 일부 실패: ${params.undoneCount}개 복원, 남은 ${params.remainingCount}개`,
+  ];
+  const groups: Array<{ label: string; status: AlignMoveOutcome['status'] }> = [
+    { label: '거절', status: 'rejected' },
+    { label: '검토 대기', status: 'pending' },
+    { label: '결과 미확인', status: 'unknown' },
+  ];
+  for (const group of groups) {
+    const items = failed.filter((o) => o.status === group.status);
+    if (items.length > 0) {
+      parts.push(`${group.label} ${items.length}개: ${items.map((o) => `${o.clipId} — ${o.reason}`).join(', ')}`);
+    }
+  }
+  if (failed.length > 0) parts.push(`재시도 대상: ${failed.map((o) => o.clipId).join(', ')}`);
+  return parts.join(' · ');
 }
 
 export function verifyAlignRecipe(plan: AlignPlan, clips: AlignClipInput[], trackEnvelope: number[]): boolean {
