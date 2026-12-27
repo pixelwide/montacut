@@ -32,7 +32,7 @@
     SubtitleCheckMetrics,
   } from '../../lib/editor/types';
   import { summarizeBeatAnalysis } from '../../modules/beat-edit.mjs';
-  import { createMvBeatPunchLayer, planMvBeatPunch } from '../../modules/mv-beat-punch.mjs';
+  import { applyCurrentMvBeatPunchPlan, planMvBeatPunchSelection } from '../../modules/mv-beat-punch.mjs';
   import {
     TEXT_CLIP_FONT_OPTIONS,
     TEXT_CLIP_POSITION_OPTIONS,
@@ -480,12 +480,13 @@
     const beats: any[] = project.timeline.markers.beats.map((beat) => ({
       beat_id: beat.beat_id, frame: frameOf(beat.time), is_downbeat: beat.is_downbeat, energy: 0.5,
     }));
-    return clips.map((clip) => ({ clip, plan: planMvBeatPunch({
+    return planMvBeatPunchSelection({
+      clips: clips.map((clip) => ({ clip, clipStartFrame: frameOf(clip.tl_range.start), clipEndFrame: frameOf(clip.tl_range.end) })),
       beats,
       energyCurve: (beatAnalysis?.energy_curve?.map((point) => ({ frame: point.frame, energy: point.energy })) ?? []) as any[],
-      fps: fps.num / fps.den, clipStartFrame: frameOf(clip.tl_range.start), clipEndFrame: frameOf(clip.tl_range.end),
+      fps: fps.num / fps.den,
       intensity: mvPunchIntensity / 100, frequency: mvPunchFrequency / 100, energyAdaptive: mvPunchAdaptive,
-    }) }));
+    });
   }
 
   function previewMvPunchPlan() {
@@ -501,12 +502,8 @@
 
   function applyMvPunchPlan() {
     try {
-      const resolved = mvPunchPlan ?? resolveMvPunchPlan();
-      for (const { clip, plan } of resolved) {
-        const effects = (clip.effects ?? []).filter((layer: any) => layer.type !== 'mvBeatPunch');
-        if (plan.events.length) effects.push(createMvBeatPunchLayer(plan, { id: `mv-beat-punch-${clip.clip_id}` }));
-        onCommand({ SetClipEffects: { clip_id: clip.clip_id, effects } });
-      }
+      const resolved = applyCurrentMvBeatPunchPlan(resolveMvPunchPlan, onCommand);
+      mvPunchPlan = resolved;
       beatError = null;
       beatStatus = `비파괴 비트 펀치 적용 완료 · ${resolved.reduce((n: number, x: any) => n + x.plan.events.length, 0)}회`;
     } catch (err) {

@@ -6,6 +6,30 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const finite = (n, fallback) => Number.isFinite(Number(n)) ? Number(n) : fallback;
 const round6 = (n) => Math.round(n * 1e6) / 1e6;
 
+/** Resolve plans from the clips and controls currently selected by the caller. */
+/** @param {{ clips?: Array<{clip: any, clipStartFrame: number, clipEndFrame: number}>, beats?: Array<any>,
+ * energyCurve?: Array<any>, fps?: number, intensity?: number, frequency?: number,
+ * energyAdaptive?: boolean }} [options] */
+export function planMvBeatPunchSelection({ clips = [], beats = [], energyCurve = [], fps = 30,
+  intensity = 0.55, frequency = 0.5, energyAdaptive = false } = {}) {
+  return clips.map(({ clip, clipStartFrame, clipEndFrame }) => ({
+    clip,
+    plan: planMvBeatPunch({ beats, energyCurve, fps, clipStartFrame, clipEndFrame,
+      intensity, frequency, energyAdaptive }),
+  }));
+}
+
+/** Resolve at apply time so an earlier preview cannot target stale clips or controls. */
+export function applyCurrentMvBeatPunchPlan(resolveCurrent, onCommand) {
+  const resolved = resolveCurrent();
+  for (const { clip, plan } of resolved) {
+    const effects = (clip.effects ?? []).filter((layer) => layer.type !== 'mvBeatPunch');
+    if (plan.events.length) effects.push(createMvBeatPunchLayer(plan, { id: `mv-beat-punch-${clip.clip_id}` }));
+    onCommand({ SetClipEffects: { clip_id: clip.clip_id, effects } });
+  }
+  return resolved;
+}
+
 /**
  * Build a stable scale envelope from analyzed beat markers. Frames and ranges
  * are timeline frames; emitted event frames are clip local.
