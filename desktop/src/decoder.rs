@@ -374,10 +374,15 @@ fn apply_preview_video_effect_stack(
                     out_frames,
                 );
                 if (gain - 1.0).abs() > 1e-9 {
-                    for px in rgb.chunks_exact_mut(3) {
-                        px[0] = ((px[0] as f64) * gain).round().clamp(0.0, 255.0) as u8;
-                        px[1] = ((px[1] as f64) * gain).round().clamp(0.0, 255.0) as u8;
-                        px[2] = ((px[2] as f64) * gain).round().clamp(0.0, 255.0) as u8;
+                    // LUT lookup instead of per-channel f64 math: the fade
+                    // region must keep playing at full frame rate, only the
+                    // brightness changes.
+                    let mut lut = [0u8; 256];
+                    for (i, v) in lut.iter_mut().enumerate() {
+                        *v = ((i as f64) * gain).round().clamp(0.0, 255.0) as u8;
+                    }
+                    for px in rgb.iter_mut() {
+                        *px = lut[*px as usize];
                     }
                 }
             }
