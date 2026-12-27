@@ -32,6 +32,7 @@
   } from '../../lib/editor/rangeSelection';
   import EditorIcon from './EditorIcon.svelte';
   import { colorHex } from '../../lib/editor/timelineMarkers.js';
+  import { buildClipDisplayNames, buildTrackDisplayNames } from '../../lib/editor/mediaPreview';
 
   function trackKindLabel(kind: string): string {
     const map: Record<string, string> = {
@@ -241,7 +242,7 @@
     if (targetId.startsWith('anchor:')) return '보컬 앵커';
     if (targetId.startsWith('rev:')) return '반전점';
     if (targetId.endsWith(':start') || targetId.endsWith(':end')) return '편집점';
-    return targetId;
+    return '요소';
   }
 
   let viewportWidthPx = $state(960);
@@ -434,6 +435,16 @@
   const sortedTracks = $derived(
     [...project.timeline.tracks].sort((a, b) => a.order - b.order)
   );
+  const clipDisplayNames = $derived(
+    buildClipDisplayNames(project.timeline.clips, project.assets)
+  );
+  const trackDisplayNames = $derived(buildTrackDisplayNames(project.timeline.tracks));
+  function clipDisplayLabel(clip: JsonClip): string {
+    return clipDisplayNames.get(clip.clip_id) ?? '클립';
+  }
+  function trackLabelFor(track: JsonTrack): string {
+    return trackDisplayNames.get(track.track_id) ?? trackDisplayLabel(track);
+  }
   const anySoloTrack = $derived(project.timeline.tracks.some((t) => t.solo));
   const magneticPreviewTrackLabel = $derived.by(() => {
     const preview = magneticPreview;
@@ -909,7 +920,7 @@
     }
     if (toolMode === 'razor') return; // razor click handles splitting
     if (clipLockStrength(clip) === 'HARD_LOCK') {
-      moveRejectNote = `잠긴 클립은 이동할 수 없습니다: ${clip.clip_id}`;
+      moveRejectNote = `잠긴 클립은 이동할 수 없습니다: ${clipDisplayLabel(clip)}`;
       return;
     }
     moveRejectNote = '';
@@ -1415,7 +1426,15 @@
   const canDeleteClip = $derived(Boolean(keyboardClipId || selectedClipForStatus));
 
   function clipAriaLabel(clip: JsonClip): string {
-    const base = formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
+    const track = sortedTracks.find((t) => t.track_id === clip.track_id);
+    const base = formatClipAccessibleLabel(
+      clip,
+      (frame) => formatTimecode(frame, fps),
+      {
+        clip: clipDisplayLabel(clip),
+        track: track ? trackLabelFor(track) : '트랙',
+      },
+    );
     const lock = clipLockStrength(clip);
     const disabled = clip.enabled === false ? ', 비활성화됨' : '';
     if (lock === 'HARD_LOCK') return `${base}${disabled}, 하드 잠금 보호 중`;
@@ -1904,7 +1923,7 @@
         {/each}
 
         <!-- Beats (strong/downbeat vs weak accents) -->
-        {#each project.timeline.markers.beats as beat (beat.beat_id)}
+        {#each project.timeline.markers.beats as beat, beatIndex (beat.beat_id)}
           {@const isDownbeat = beat.is_downbeat === true}
           {@const isWeak = beat.is_downbeat === false}
           <button
@@ -1917,7 +1936,7 @@
             data-beat-strength={isDownbeat ? 'downbeat' : isWeak ? 'weak' : 'unset'}
             data-testid={`beat-marker-${beat.beat_id}`}
             style="left: {frameToX(beat.time.num, pxPerSec, fps, scrollPx)}px"
-            title={`${beat.beat_id} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`}
+            title={`비트 ${beatIndex + 1} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`}
             onclick={(e) => {
               e.stopPropagation();
               onSelectBeat(beat.beat_id);
@@ -1929,13 +1948,13 @@
         {/each}
 
         <!-- Vocal sync anchors -->
-        {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
+        {#each project.timeline.markers.vocal_sync_anchors as anchor, anchorIndex (anchor.anchor_id)}
           <button
             type="button"
             class="marker-pin anchor"
             class:human={anchor.verified_by === 'human'}
             style="left: {frameToX(anchor.song_time.num, pxPerSec, fps, scrollPx)}px"
-            title={`Vocal Anchor ${anchor.anchor_id} (${anchor.verified_by})`}
+            title={`보컬 앵커 ${anchorIndex + 1} (${anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})`}
             onclick={(e) => {
               e.stopPropagation();
               onSeek(anchor.song_time.num);
@@ -1946,12 +1965,12 @@
         {/each}
 
         <!-- Reversal points (Shorts) -->
-        {#each project.timeline.markers.reversal_points as rev (rev.point_id)}
+        {#each project.timeline.markers.reversal_points as rev, revIndex (rev.point_id)}
           <button
             type="button"
             class="marker-pin reversal"
             style="left: {frameToX(rev.first_frame_time.num, pxPerSec, fps, scrollPx)}px"
-            title={`반전점 ${rev.point_id} @ ${rev.first_frame_time.num}f`}
+            title={`반전점 ${revIndex + 1} @ ${rev.first_frame_time.num}f`}
             onclick={(e) => {
               e.stopPropagation();
               onSeek(rev.first_frame_time.num);
@@ -1962,7 +1981,7 @@
         {/each}
 
         <!-- User timeline markers (point/range, editor-only, never rendered) -->
-        {#each userMarkers as marker (marker.id)}
+        {#each userMarkers as marker, markerIndex (marker.id)}
           {#if marker.kind === 'range'}
             {@const ux = frameToX(marker.startFrame, pxPerSec, fps, scrollPx)}
             {@const uw = Math.max(4, frameToX(marker.endFrame, pxPerSec, fps, scrollPx) - ux)}
@@ -1972,7 +1991,7 @@
               data-testid={`user-marker-${marker.id}`}
               data-marker-kind="range"
               style={`left:${ux}px;width:${uw}px;border-color:${colorHex(marker.color)}`}
-              title={`${marker.name || marker.id} (${marker.startFrame}–${marker.endFrame}f)`}
+              title={`${marker.name || `마커 ${markerIndex + 1}`} (${marker.startFrame}–${marker.endFrame}f)`}
               onclick={(e) => {
                 e.stopPropagation();
                 onSeek(marker.startFrame);
@@ -1987,7 +2006,7 @@
               data-testid={`user-marker-${marker.id}`}
               data-marker-kind="point"
               style={`left:${frameToX(marker.startFrame, pxPerSec, fps, scrollPx)}px;border-color:${colorHex(marker.color)}`}
-              title={`${marker.name || marker.id} @ ${marker.startFrame}f`}
+              title={`${marker.name || `마커 ${markerIndex + 1}`} @ ${marker.startFrame}f`}
               onclick={(e) => {
                 e.stopPropagation();
                 onSeek(marker.startFrame);
@@ -2231,7 +2250,7 @@
                   class="fade-handle left"
                   class:active={fadeState.fadeInSeconds > 0}
                   role="slider"
-                  aria-label={`${clip.clip_id} 페이드 인 길이`}
+                  aria-label={`${clipDisplayLabel(clip)} 페이드 인 길이`}
                   aria-valuemin="0"
                   aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
                   aria-valuenow={Math.round(fadeState.fadeInSeconds * 100) / 100}
@@ -2245,7 +2264,7 @@
                   class="fade-handle right"
                   class:active={fadeState.fadeOutSeconds > 0}
                   role="slider"
-                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
+                  aria-label={`${clipDisplayLabel(clip)} 페이드 아웃 길이`}
                   aria-valuemin="0"
                   aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
                   aria-valuenow={Math.round(fadeState.fadeOutSeconds * 100) / 100}
@@ -2263,7 +2282,7 @@
                 ></div>
 
                 <div class="clip-label">
-                  <span class="clip-name">{clip.clip_id}</span>
+                  <span class="clip-name">{clipDisplayLabel(clip)}</span>
                   {#if clip.enabled === false}
                     <span class="disabled-tag">OFF</span>
                   {/if}
@@ -2285,8 +2304,10 @@
                 </div>
 
                 {#if weddingHatch && weddingSlot}
-                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={`${weddingSlot.slotId} 미통과 · 해치 · ${weddingSlot.stateLabel ?? weddingSlot.state}`}>
-                    <strong>{weddingSlot.slotId} · 미통과 · 해치</strong>
+                  {@const weddingSlotIndex = weddingSlots.findIndex((s) => s.slotId === weddingSlot.slotId)}
+                  {@const weddingSlotLabel = `슬롯 ${weddingSlotIndex >= 0 ? weddingSlotIndex + 1 : ''}`.trim()}
+                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={`${weddingSlotLabel} 미통과 · 해치 · ${weddingSlot.stateLabel ?? weddingSlot.state}`}>
+                    <strong>{weddingSlotLabel} · 미통과 · 해치</strong>
                     <span>{weddingSlot.stateLabel ?? weddingSlot.state}</span>
                   </div>
                 {/if}
@@ -2372,7 +2393,7 @@
                 </div>
               {/each}
 
-              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd (bnd.bundleId)}
+              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd, bndIndex (bnd.bundleId)}
                 {@const bx = frameToX(bnd.startFrame, pxPerSec, fps, scrollPx)}
                 {@const bw = Math.max(6, ((bnd.endFrame - bnd.startFrame) / fpsVal) * pxPerSec)}
                 <div
@@ -2383,7 +2404,7 @@
                   aria-hidden="true"
                   data-testid={`tl-bundle-overlay-${bnd.bundleId}`}
                 >
-                  <span class="ov-tag">{bnd.bundleId}</span>
+                  <span class="ov-tag">후보 {bndIndex + 1}</span>
                 </div>
 
                 {#each bnd.flashRanges as fr, fi (`fl:${bnd.bundleId}:${fi}`)}
@@ -3211,7 +3232,7 @@
     background: linear-gradient(180deg, var(--track-accent-soft, transparent), transparent 80%);
   }
   .ruler-row {
-    min-height: 46px;
+    min-height: 62px;
     background: #111723;
   }
   .ruler-lane {
@@ -3229,6 +3250,7 @@
     top: 2px;
     padding-left: 4px;
     font-size: 9px;
+    line-height: 11px;
     color: #94a3b8;
     font-family: ui-monospace, Menlo, monospace;
     pointer-events: none;
@@ -3249,10 +3271,11 @@
   }
   .vis-beat-tick {
     position: absolute;
-    top: 0;
+    top: 17px;
     width: 1px;
-    height: 10px;
-    background: rgba(242, 163, 60, 0.9);
+    height: 9px;
+    background: rgba(242, 163, 60, 0.95);
+    box-shadow: 0 0 0 1px rgba(17, 23, 35, 0.35);
   }
   .section-band {
     position: absolute;
@@ -3267,18 +3290,19 @@
   }
   .pause-band {
     position: absolute;
-    top: 16px;
+    top: 30px;
     height: 12px;
     background: rgba(148, 163, 184, 0.28);
   }
   .marker-pin {
     position: absolute;
-    top: 16px;
+    top: 30px;
     transform: translateX(-50%);
     background: transparent;
     border: none;
     cursor: pointer;
     font-size: 12px;
+    line-height: 1;
     padding: 0;
   }
   .marker-pin.beat {

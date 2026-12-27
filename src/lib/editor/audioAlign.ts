@@ -131,12 +131,16 @@ export interface AlignUndoRecord {
 }
 
 // 사운드 정렬 적용 시 이동별 결과를 구분해 성공 건수·되돌리기 대상에서 실패를 제외한다.
-export function classifyAlignMoveOutcome(clipId: string, outcome: CommandOutcome): AlignMoveOutcome {
+export function classifyAlignMoveOutcome(
+  clipId: string,
+  outcome: CommandOutcome,
+  labels?: ConflictMessageLabels
+): AlignMoveOutcome {
   if (outcome.Committed) return { clipId, status: 'applied', reason: '' };
   if (outcome.Rejected) {
     const diag = outcome.Rejected.diagnostics[0];
     const reason = diag
-      ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail)
+      ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail, labels)
       : '적용할 수 없습니다 (사유 없음)';
     return { clipId, status: 'rejected', reason };
   }
@@ -182,6 +186,7 @@ export function formatAlignApplySummary(params: {
   appliedTrackCount?: number;
   unplacedCount: number;
   outcomes: AlignMoveOutcome[];
+  clipLabel?: (clipId: string) => string;
 }): string {
   const trackText = params.appliedTrackCount === undefined
     ? `트랙 ${params.trackCount}개`
@@ -197,7 +202,7 @@ export function formatAlignApplySummary(params: {
   for (const group of groups) {
     const items = params.outcomes.filter((o) => o.status === group.status);
     if (items.length > 0) {
-      parts.push(`${group.label} ${items.length}개: ${items.map((o) => `${o.clipId} — ${o.reason}`).join(', ')}`);
+      parts.push(`${group.label} ${items.length}개: ${items.map((o) => `${params.clipLabel?.(o.clipId) ?? o.clipId} — ${o.reason}`).join(', ')}`);
     }
   }
   return parts.join(' · ');
@@ -207,6 +212,7 @@ export function formatAlignUndoSummary(params: {
   undoneCount: number;
   remainingCount: number;
   outcomes: AlignMoveOutcome[];
+  clipLabel?: (clipId: string) => string;
 }): string {
   const failed = params.outcomes.filter((o) => o.status !== 'applied');
   const parts = [
@@ -220,10 +226,10 @@ export function formatAlignUndoSummary(params: {
   for (const group of groups) {
     const items = failed.filter((o) => o.status === group.status);
     if (items.length > 0) {
-      parts.push(`${group.label} ${items.length}개: ${items.map((o) => `${o.clipId} — ${o.reason}`).join(', ')}`);
+      parts.push(`${group.label} ${items.length}개: ${items.map((o) => `${params.clipLabel?.(o.clipId) ?? o.clipId} — ${o.reason}`).join(', ')}`);
     }
   }
-  if (failed.length > 0) parts.push(`재시도 대상: ${failed.map((o) => o.clipId).join(', ')}`);
+  if (failed.length > 0) parts.push(`재시도 대상: ${failed.map((o) => params.clipLabel?.(o.clipId) ?? o.clipId).join(', ')}`);
   return parts.join(' · ');
 }
 
@@ -243,9 +249,15 @@ export function reconcileAssetStatus(status: string, diagnosticCodes: string[]):
 }
 
 // Astra 개선: 오류 코드 가독성 — 코드만 보여주지 않고 무엇이 왜 막혔는지 구체적으로 붙인다.
+export interface ConflictMessageLabels {
+  assetLabel?: (assetId: string) => string;
+  lockLabel?: (lockId: string, index: number) => string;
+}
+
 export function friendlyConflictMessage(
   code: string,
-  detail?: DiagnosticEnvelope['detail']
+  detail?: DiagnosticEnvelope['detail'],
+  labels?: ConflictMessageLabels
 ): string {
   const map: Record<string, string> = {
     CONFLICT_ASSET_OFFLINE: '원본 파일을 찾을 수 없습니다. 미디어 풀에서 재연결한 뒤 다시 시도하세요.',
@@ -265,13 +277,17 @@ export function friendlyConflictMessage(
   const base = map[code] ?? `적용할 수 없습니다 (${code}). 위치와 잠금을 확인하세요.`;
   if (!detail) return base;
   const extras: string[] = [];
-  if (detail.asset_id) extras.push(`소재 ${detail.asset_id}`);
+  if (detail.asset_id) extras.push(`소재 ${labels?.assetLabel?.(detail.asset_id) ?? detail.asset_id}`);
   if (detail.shortage_frames !== null && detail.shortage_frames > 0) {
     extras.push(`${detail.shortage_frames}프레임 부족`);
   }
   if (detail.at_time) extras.push(`위치 ${detail.at_time.num}f`);
   if (detail.violated_lock_ids.length > 0) {
-    extras.push(`걸린 잠금 ${detail.violated_lock_ids.join(', ')}`);
+    extras.push(
+      `걸린 잠금 ${detail.violated_lock_ids
+        .map((id, idx) => labels?.lockLabel?.(id, idx) ?? id)
+        .join(', ')}`
+    );
   }
   if (detail.suggested_resolutions.length > 0) {
     extras.push(`해결 ${detail.suggested_resolutions.join(' | ')}`);

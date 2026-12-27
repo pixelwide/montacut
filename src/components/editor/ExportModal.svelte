@@ -21,8 +21,10 @@
     resolveRenderDiagnosticTarget,
     summarizeExportChecks,
   } from '../../lib/editor/u08Export';
+  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import type {
     JsonClip,
+    JsonMediaAsset,
     LocalRenderResponse,
     PreRenderStatusDto,
     RenderJobStatusDto,
@@ -34,6 +36,8 @@
     preRenderGate: PreRenderStatusDto;
     defaultOutDir?: string;
     projectId: string;
+    projectName?: string;
+    assets?: JsonMediaAsset[];
     projectFps?: number;
     sequenceKind?: 'mv' | 'shorts';
     projectAspect?: string;
@@ -54,7 +58,9 @@
     open,
     preRenderGate,
     defaultOutDir = '',
-    projectId,
+    projectId: _projectId = '',
+    projectName = '',
+    assets = [],
     projectFps = 30,
     sequenceKind = 'mv',
     projectAspect = '16:9',
@@ -342,6 +348,14 @@
   function tr(ko: string, en: string, jaText: string) {
     return language === 'ja' ? jaText : language === 'en' ? en : ko;
   }
+
+  const assetDisplayNames = $derived(buildAssetDisplayNames(assets));
+  const clipDisplayNames = $derived(buildClipDisplayNames(clips, assets));
+  const diagnosticDisplay = {
+    clipLabel: (clip: JsonClip, index: number) =>
+      clipDisplayNames.get(clip.clip_id) ?? (index >= 0 ? `클립 ${index + 1}` : '클립'),
+    assetLabel: (assetId: string) => assetDisplayNames.get(assetId) ?? tr('자산', 'Asset', 'アセット'),
+  };
 
   let compareMode = $state<'sw-bitexact' | 'hw-decode-exact'>('sw-bitexact');
   let preset = $state<UiEncodePreset>('medium');
@@ -716,7 +730,7 @@
         <div class="head-title">
           <span class="eyebrow">LOCAL EXPORT</span>
           <h3 id="export-modal-title">
-            {TX.title} <span class="modal-sub">{projectId}</span>
+            {TX.title} <span class="modal-sub">{projectName || tr('프로젝트', 'Project', 'プロジェクト')}</span>
           </h3>
         </div>
         <div class="head-right">
@@ -749,10 +763,10 @@
           {:else if !weddingMode && preRenderGate.diagnostics.length > 0}
             <ul class="diag-list">
               {#each preRenderGate.diagnostics as d, idx (`diag-${idx}`)}
-                {@const target = resolveDiagnosticTarget(d, clips)}
+                {@const target = resolveDiagnosticTarget(d, clips, diagnosticDisplay)}
                 <li>
                   <code>{d.diagnostic.primary_code}</code>
-                  {#if d.detail.asset_id}<span>(asset: {d.detail.asset_id})</span>{/if}
+                  {#if d.detail.asset_id}<span>({tr('자산', 'Asset', 'アセット')}: {assetDisplayNames.get(d.detail.asset_id) ?? tr('자산', 'Asset', 'アセット')})</span>{/if}
                   {#if d.detail.suggested_resolutions.length > 0}
                     — {d.detail.suggested_resolutions.join('; ')}
                   {/if}
@@ -812,7 +826,7 @@
             {#if result?.diagnostics && result.diagnostics.length > 0}
               <ul>
                 {#each result.diagnostics as diag, i (`rdiag-${i}`)}
-                  {@const target = resolveRenderDiagnosticTarget(diag, clips)}
+                  {@const target = resolveRenderDiagnosticTarget(diag, clips, diagnosticDisplay)}
                   <li>
                     <code>{diag.code}</code> {diag.message}
                     {#if target.hasLocation && target.frame !== null}

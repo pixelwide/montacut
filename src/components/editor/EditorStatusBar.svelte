@@ -1,6 +1,7 @@
 <script lang="ts">
   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
   import { formatRangeLabel, type RangeFrames } from '../../lib/editor/rangeSelection';
+  import { buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import type { JsonProject, ProxyStatusResp } from '../../lib/editor/types';
   import EditorIcon from './EditorIcon.svelte';
   import { summarizeProxyIconStatus } from '../../modules/proxy-status-icon-ui.mjs';
@@ -51,11 +52,15 @@
       0
     )
   );
+  const clipDisplayNames = $derived(
+    buildClipDisplayNames(project.timeline.clips, project.assets)
+  );
   const clipSummary = $derived.by(() => {
     if (selectedClips.length === 0) return '';
     const duration = `${selectedDurationFrames}f · ${(selectedDurationFrames / fpsVal).toFixed(2)}s`;
-    if (selectedClips.length === 1) return `${selectedClips[0].clip_id} · ${duration}`;
-    return tr(`${selectedClips[0].clip_id} 외 ${selectedClips.length - 1}개 · ${duration}`, `${selectedClips[0].clip_id} +${selectedClips.length - 1} · ${duration}`, `${selectedClips[0].clip_id} 他${selectedClips.length - 1}件 · ${duration}`);
+    const firstLabel = clipDisplayNames.get(selectedClips[0].clip_id) ?? '클립';
+    if (selectedClips.length === 1) return `${firstLabel} · ${duration}`;
+    return tr(`${firstLabel} 외 ${selectedClips.length - 1}개 · ${duration}`, `${firstLabel} +${selectedClips.length - 1} · ${duration}`, `${firstLabel} 他${selectedClips.length - 1}件 · ${duration}`);
   });
   const canSplitAtPlayhead = $derived(
     project.timeline.clips.some(

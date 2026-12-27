@@ -32,7 +32,8 @@ test('M-02: inspector uses five fixed horizontal tabs in the required order', ()
 
 test('§3 layout stability: fixed tab bar/body geometry and internal scrolling prevent CLS', () => {
   const inspector = read('src/components/editor/InspectorPanel.svelte');
-  assert.match(inspector, /\.inspector-tabs\s*\{[\s\S]*?grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(inspector, /\.inspector-tabs\s*\{[\s\S]*?display:\s*flex/);
+  assert.match(inspector, /\.inspector-tab\s*\{[\s\S]*?min-width:\s*max-content/);
   assert.match(inspector, /\.inspector-tabs\s*\{[\s\S]*?height:\s*32px/);
   assert.match(inspector, /\.inspector-tab\s*\{[\s\S]*?height:\s*26px/);
   assert.match(inspector, /\.inspector-tab-body\s*\{[\s\S]*?flex:\s*1 1 auto;[\s\S]*?min-height:\s*0;[\s\S]*?overflow-y:\s*auto;[\s\S]*?scrollbar-gutter:\s*stable;/);

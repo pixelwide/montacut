@@ -8,6 +8,7 @@
   import { reconcileAssetStatus } from '../../lib/editor/audioAlign';
   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
+  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import EditorIcon from './EditorIcon.svelte';
   import TitlePlateLibrary from './TitlePlateLibrary.svelte';
   import type { Language } from '../../lib/i18n';
@@ -151,6 +152,12 @@
   const selectedAsset = $derived(
     project.assets.find((a) => a.asset_id === sourceAssetId) ?? project.assets[0] ?? null
   );
+  const assetDisplayNames = $derived(buildAssetDisplayNames(project.assets));
+  const clipDisplayNames = $derived(
+    buildClipDisplayNames(project.timeline.clips, project.assets)
+  );
+  const assetDisplayLabel = (asset: { asset_id: string }) =>
+    assetDisplayNames.get(asset.asset_id) ?? '미디어';
   const selectedProxyDisplay = $derived(
     selectedAsset?.media_kind === 'video' ? proxyDisplay(selectedAsset.asset_id) : null
   );
@@ -552,7 +559,7 @@
     <input
       type="search"
       bind:value={search}
-      placeholder="자산 ID / 경로 검색..."
+      placeholder="파일명 / 경로 검색..."
       class="input"
     />
     <div class="filter-row">
@@ -659,8 +666,8 @@
             <div class="asset-top">
               <span
                 class="asset-id"
-                title={[summary.detailTitle, asset.role].filter(Boolean).join(' · ') || asset.asset_id}
-              >{summary.filename}</span>
+                title={[summary.detailTitle, asset.role].filter(Boolean).join(' · ') || assetDisplayLabel(asset)}
+              >{assetDisplayLabel(asset)}</span>
               {#if proxy}
                 <span
                   class="proxy-icon {proxy.state}"
@@ -769,7 +776,7 @@
               <img
                 class="source-media source-image"
                 src={selectedPreviewInfo.preview_url}
-                alt={selectedAsset.asset_id}
+                alt={assetDisplayLabel(selectedAsset)}
               />
             {:else}
               <div class="preview-loading">자막 미리보기 없음</div>
@@ -783,9 +790,9 @@
           <div
             class="preview-meta"
             data-testid="source-preview-meta"
-            title={selectedSummary.detailTitle || selectedAsset.asset_id}
+            title={selectedSummary.detailTitle || assetDisplayLabel(selectedAsset)}
           >
-            <span class="preview-name">{selectedSummary.filename}</span>
+            <span class="preview-name">{assetDisplayLabel(selectedAsset)}</span>
             <span class="preview-dims">{selectedSummary.duration}</span>
           </div>
         {:else if previewErrors[assetPreviewKey(selectedAsset)]}
@@ -795,7 +802,7 @@
         {/if}
       </div>
       <div class="source-title">
-        <strong title={selectedAsset.asset_id}>{selectedAsset.asset_id}</strong>
+        <strong title={assetDisplayLabel(selectedAsset)}>{assetDisplayLabel(selectedAsset)}</strong>
         {#if selectedProxyDisplay}
           <span
             class="proxy-icon source {selectedProxyDisplay.state}"
@@ -808,7 +815,6 @@
             <EditorIcon name={selectedProxyDisplay.icon} size={14} />
           </span>
         {/if}
-        <code class="sha" title="콘텐츠 해시">{selectedAsset.content_sha256.slice(0, 8)}</code>
       </div>
       <div class="io-row">
         <label>
@@ -853,7 +859,7 @@
           · <strong>시퀀스 끝에 맞춰 잘림</strong>
         {/if}
         {#if targetClip}
-          · 대상 {targetClip.clip_id} {targetFrames}f
+          · 대상 {clipDisplayNames.get(targetClip.clip_id) ?? '클립'} {targetFrames}f
           {#if sourceOutFrame - sourceInFrame < targetFrames}
             · <strong>대상보다 짧아 교체 불가</strong>
           {/if}

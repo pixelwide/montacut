@@ -9,6 +9,11 @@
   import { buildAssetPreviewMeta, buildAssetThumbnailUrl } from '../../lib/editor/mediaPreview';
   import { makeTimeRange } from '../../lib/editor/timelineMath';
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
+  import {
+    buildAssetDisplayNames,
+    buildClipDisplayNames,
+    buildTrackDisplayNames,
+  } from '../../lib/editor/mediaPreview';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
   import VisualizerPanel from './VisualizerPanel.svelte';
   import UserMarkersPanel from './UserMarkersPanel.svelte';
@@ -121,6 +126,37 @@
   const primaryClipAsset = $derived(
     primaryClip ? (project.assets.find((a) => a.asset_id === primaryClip.asset_id) ?? null) : null
   );
+  const assetDisplayNames = $derived(buildAssetDisplayNames(project.assets));
+  const clipDisplayNames = $derived(
+    buildClipDisplayNames(project.timeline.clips, project.assets)
+  );
+  const trackDisplayNames = $derived(buildTrackDisplayNames(project.timeline.tracks));
+  const primaryClipDisplayName = $derived(
+    primaryClip ? (clipDisplayNames.get(primaryClip.clip_id) ?? '클립') : ''
+  );
+  const primaryClipTrackDisplayName = $derived(
+    primaryClip ? (trackDisplayNames.get(primaryClip.track_id) ?? '트랙') : ''
+  );
+  const primaryClipAssetDisplayName = $derived(
+    primaryClip
+      ? (assetDisplayNames.get(primaryClip.asset_id) ?? '연결된 자산')
+      : ''
+  );
+  const sourceAssetDisplayName = $derived(
+    sourceAssetId ? (assetDisplayNames.get(sourceAssetId) ?? '선택한 소스') : ''
+  );
+  const selectedSubtitleDisplayName = $derived.by(() => {
+    if (!selectedSubtitle) return '';
+    const idx = project.timeline.subtitles.findIndex(
+      (s) => s.subtitle_id === selectedSubtitle.subtitle_id
+    );
+    return `자막 ${idx >= 0 ? idx + 1 : ''}`.trim();
+  });
+  const selectedBeatDisplayName = $derived.by(() => {
+    if (!selectedBeat) return '';
+    const idx = project.timeline.markers.beats.findIndex((b) => b.beat_id === selectedBeat.beat_id);
+    return `비트 ${idx >= 0 ? idx + 1 : ''}`.trim();
+  });
 
   const activeLocks = $derived(
     primaryClip
@@ -181,13 +217,24 @@
   );
 
   type InspectorTab = 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker';
-  const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string; icon: 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker' }> = [
-    { id: 'clip', label: '클립', icon: 'clip' },
-    { id: 'audio', label: '오디오', icon: 'audio' },
-    { id: 'effects', label: '색감·효과', icon: 'effects' },
-    { id: 'subtitle', label: '자막', icon: 'subtitle' },
-    { id: 'marker', label: '마커', icon: 'marker' },
+  const INSPECTOR_TABS: Array<{
+    id: InspectorTab;
+    label: string;
+    labelEn: string;
+    labelJa: string;
+    icon: 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker';
+  }> = [
+    { id: 'clip', label: '클립', labelEn: 'Clip', labelJa: 'クリップ', icon: 'clip' },
+    { id: 'audio', label: '오디오', labelEn: 'Audio', labelJa: 'オーディオ', icon: 'audio' },
+    { id: 'effects', label: '색감·효과', labelEn: 'Color·FX', labelJa: '色・エフェクト', icon: 'effects' },
+    { id: 'subtitle', label: '자막', labelEn: 'Subtitles', labelJa: '字幕', icon: 'subtitle' },
+    { id: 'marker', label: '마커', labelEn: 'Markers', labelJa: 'マーカー', icon: 'marker' },
   ];
+  function inspectorTabLabel(tab: (typeof INSPECTOR_TABS)[number]): string {
+    if (language === 'en') return tab.labelEn;
+    if (language === 'ja') return tab.labelJa;
+    return tab.label;
+  }
   let activeTab = $state<InspectorTab>('clip');
   let prevClipId: string | null = null;
   let prevSubtitleId: string | null = null;
@@ -765,7 +812,7 @@
         onclick={() => (activeTab = tab.id)}
       >
         <EditorIcon name={tab.icon} size={14} />
-        <span>{tab.label}</span>
+        <span>{inspectorTabLabel(tab)}</span>
       </button>
     {/each}
   </div>
@@ -785,8 +832,8 @@
         <section class="card">
           <h4>선택 클립</h4>
           {#if primaryClip}
-            <div class="kv"><span>클립</span><code>{primaryClip.clip_id}</code></div>
-            <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
+            <div class="kv"><span>클립</span><code>{primaryClipDisplayName}</code></div>
+            <div class="kv"><span>트랙 / 자산</span><code>{primaryClipTrackDisplayName} / {primaryClipAssetDisplayName}</code></div>
             <div class="kv"><span>타임라인 범위</span><code>{primaryClip.tl_range.start.num}–{primaryClip.tl_range.end.num}프레임</code></div>
             <div class="kv">
               <span>내장 오디오</span>
@@ -905,7 +952,7 @@
                 <div class="source-card-body">
                   <div class="source-line">
                     <span>교체 소스</span>
-                    <code>{sourceAssetId}</code>
+                    <code>{sourceAssetDisplayName}</code>
                     <span class="source-range">
                       {sourceRangeFrames
                         ? `${sourceRangeFrames.start}–${sourceRangeFrames.end}f`
@@ -1011,7 +1058,7 @@
             <div class="empty">세로 화면 자막은 최대 3줄, 좌우 6%·상단 12%·하단 82% Safe Area 안에 둡니다. 적용 전 아래 검사로 확인하세요.</div>
           {/if}
           {#if selectedSubtitle}
-            <div class="kv"><span>자막</span><code>{selectedSubtitle.subtitle_id}</code></div>
+            <div class="kv"><span>자막</span><code>{selectedSubtitleDisplayName}</code></div>
             <div class="io-grid">
               <label>시작(프레임) <input type="number" bind:value={subStartDraft} min="0" /></label>
               <label>끝(프레임) <input type="number" bind:value={subEndDraft} min="1" /></label>
@@ -1109,7 +1156,7 @@
               분석 오디오
               <select bind:value={beatAssetId} data-testid="beat-asset-select" disabled={beatBusy}>
                 {#each audioAssets as asset (asset.asset_id)}
-                  <option value={asset.asset_id}>{asset.asset_id} · {asset.role}</option>
+                  <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
                 {/each}
               </select>
             </label>
@@ -1163,7 +1210,7 @@
               {#if mvPunchPlan}
                 <div class="beat-summary" data-testid="mv-punch-plan-summary">
                   {#each mvPunchPlan as item (item.clip.clip_id)}
-                  <div><code>{item.clip.clip_id}</code> · {item.plan.events.length}회 · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || '적용 대상 비트 없음'}</div>
+                  <div><code>{clipDisplayNames.get(item.clip.clip_id) ?? '클립'}</code> · {item.plan.events.length}회 · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || '적용 대상 비트 없음'}</div>
                   {/each}
                 </div>
               {/if}
@@ -1218,7 +1265,7 @@
           />
 
           {#if selectedBeat}
-            <div class="kv"><span>마커</span><code>{selectedBeat.beat_id}</code></div>
+            <div class="kv"><span>마커</span><code>{selectedBeatDisplayName}</code></div>
             <div class="kv"><span>강약</span><strong data-testid="beat-strength-label">{beatStrengthLabel(selectedBeat)}</strong></div>
             <div class="io-grid">
               <label>프레임 <input type="number" bind:value={beatFrameDraft} min="0" /></label>
@@ -1252,9 +1299,9 @@
 
           {#if project.timeline.markers.vocal_sync_anchors.length > 0}
             <div class="anchors-list">
-              {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
+              {#each project.timeline.markers.vocal_sync_anchors as anchor, anchorIndex (anchor.anchor_id)}
                 <div class="anchor-item">
-                  <span>{anchor.anchor_id} @ {anchor.song_time.num}프레임 ({anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})</span>
+                  <span>보컬 앵커 {anchorIndex + 1} @ {anchor.song_time.num}프레임 ({anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})</span>
                   {#if anchor.verified_by !== 'human'}
                     <button
                       type="button"
@@ -1290,9 +1337,9 @@
     flex: none;
   }
   .inspector-tabs {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
+    display: flex;
+    align-items: stretch;
+    gap: 1px;
     height: 32px;
     padding: 2px;
     background: #0d121c;
@@ -1304,24 +1351,27 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    min-width: 0;
+    flex: 1 1 auto;
+    gap: 3px;
+    min-width: max-content;
     height: 26px;
     padding: 0 3px;
     border: 1px solid transparent;
     border-radius: 5px;
     background: transparent;
     color: #94a3b8;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
-    overflow: hidden;
     cursor: pointer;
   }
+  .inspector-tab :global(svg) {
+    display: none;
+  }
   .inspector-tab span {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow: visible;
+    text-overflow: clip;
   }
   .inspector-tab:hover {
     color: #e2e8f0;
@@ -1683,10 +1733,13 @@
     }
     .inspector-tabs {
       height: 30px;
+      gap: 1px;
+      padding: 1px;
     }
     .inspector-tab {
       height: 24px;
-      font-size: 10px;
+      padding: 0 1px;
+      font-size: 9px;
     }
     .inspector-tab :global(svg) {
       display: none;

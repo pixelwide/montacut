@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const shell = fs.readFileSync(new URL('../src/components/editor/EditorShell.svelte', import.meta.url), 'utf8');
 
 test('sound align UI counts and undoes only successful clip moves', () => {
-  assert.match(shell, /classifyAlignMoveOutcome\(a\.clipId, resp\.outcome\)/);
+  assert.match(shell, /classifyAlignMoveOutcome\(a\.clipId, resp\.outcome(?:, [^)]+)?\)/);
   assert.match(shell, /if \(result\.status === 'applied'\) nextUndoState\.push\(fromState\)/);
   assert.match(shell, /buildAppliedAlignUndo\(alignPlan, moveOutcomes, nextUndoState\)/);
   assert.match(shell, /formatAlignApplySummary\(\{/);
@@ -23,6 +23,6 @@ test('sound align UI preserves earlier success on thrown move and keeps failed u
 
 test('sound align modal still renders unplaced clip reasons and candidates', () => {
   const modal = fs.readFileSync(new URL('../src/components/editor/AudioAlignModal.svelte', import.meta.url), 'utf8');
-  assert.match(modal, /\{u\.clipId\} 미배치 — \{u\.reason\}/);
+  assert.match(modal, /\{clipLabel\(u\.clipId\)\} 미배치 — \{u\.reason\}/);
   assert.match(modal, /u\.candidates\.map/);
 });

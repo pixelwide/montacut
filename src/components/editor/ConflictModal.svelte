@@ -2,12 +2,14 @@
   import { modalA11y } from '../../lib/editor/modalA11y';
   import { describeConflictAction } from '../../lib/editor/u10Review';
   import { friendlyConflictMessage } from '../../lib/editor/audioAlign';
-  import type { DiagnosticEnvelope, FourStateHashes, JsonTimeRange } from '../../lib/editor/types';
+  import { buildAssetDisplayNames } from '../../lib/editor/mediaPreview';
+  import type { DiagnosticEnvelope, FourStateHashes, JsonMediaAsset, JsonTimeRange } from '../../lib/editor/types';
 
   interface Props {
     open: boolean;
     kind: 'Rejected' | 'ReviewPending';
     diagnostics: DiagnosticEnvelope[];
+    assets?: JsonMediaAsset[];
     hashes: FourStateHashes;
     pendingFlashRanges?: JsonTimeRange[];
     canRecompare?: boolean;
@@ -21,6 +23,7 @@
     open,
     kind,
     diagnostics,
+    assets = [],
     hashes,
     pendingFlashRanges = [],
     canRecompare = false,
@@ -31,6 +34,11 @@
   }: Props = $props();
 
   const summary = $derived(describeConflictAction(diagnostics));
+  const assetDisplayNames = $derived(buildAssetDisplayNames(assets));
+  const conflictLabels = {
+    assetLabel: (assetId: string) => assetDisplayNames.get(assetId) ?? '자산',
+    lockLabel: (_lockId: string, index: number) => `잠금 ${index + 1}`,
+  };
 </script>
 
 {#if open}
@@ -51,7 +59,7 @@
       </header>
 
       <div class="conflict-summary">
-        {friendlyConflictMessage(summary.primaryCode, diagnostics[0]?.detail)}
+        {friendlyConflictMessage(summary.primaryCode, diagnostics[0]?.detail, conflictLabels)}
       </div>
 
       <div class="diag-list">
@@ -70,7 +78,7 @@
             {#if env.detail.asset_id}
               <div class="diag-row">
                 <span>대상 소재</span>
-                <code>{env.detail.asset_id}</code>
+                <code>{assetDisplayNames.get(env.detail.asset_id) ?? '자산'}</code>
               </div>
             {/if}
             {#if env.detail.at_time}
@@ -106,7 +114,7 @@
             {#if env.detail.violated_lock_ids.length > 0}
               <div class="diag-row">
                 <span>충돌한 잠금</span>
-                <code>{env.detail.violated_lock_ids.join(', ')}</code>
+                <code>{env.detail.violated_lock_ids.map((_, lockIdx) => `잠금 ${lockIdx + 1}`).join(', ')}</code>
               </div>
             {/if}
             {#if env.detail.suggested_resolutions.length > 0}

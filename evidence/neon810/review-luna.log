@@ -1,0 +1,3044 @@
+Reading additional input from stdin...
+OpenAI Codex v0.172.0
+--------
+workdir: /Users/<user>/cb-work/monta-neon810-fixes
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: read-only
+reasoning effort: medium
+reasoning summaries: none
+session id: 01a2b846-539f-7211-a525-7b1ce4e2111b
+--------
+user
+몬타컷 실 Neon 8·9·10번째 공통 BLOCKED 중요 3건 수정 단위(기준 main facb791, 작업 트리 ~/cb-work/monta-neon810-fixes)에 대한 독립 검수. read-only만 수행하고 코드 수정·커밋·push·빌드·측정 실행 금지. git diff origin/main(=facb791)와 evidence/neon810/*, 실제 변경 파일을 직접 읽고 판정만 출력하라.
+차단 3건 완료 조건:
+1. 편집 화면 전역 원시 내부 ID 미노출: 상단 소스 드롭다운, 타임라인 클립, 인스펙터(클립/트랙/자산 ID, 교체 소스), 하단 상태바, 미디어 패널 메타행, 로컬 출력 모달이 사용자 표시명을 쓰고 내부 ID를 화면(표시 텍스트·툴팁·접근성 라벨 포함)에 노출하지 않는다. 표시명 중복·누락으로 클립 구별이 어려워지지 않는다.
+2. 타임라인 눈금자 시간코드와 비트선이 시각적으로 분리되고, 마커 클릭·범위 선택이 막히지 않는다.
+3. 1920x1080 표준 배치에서 인스펙터 5개 핵심 탭 라벨 전체가 읽히며 작은 창·다국어(ko/en/ja)에서도 잘리지 않는다.
+범위: 신규 모듈·PT02·화면분할 구현 없음, MV 제작 파일·desktop/src/decoder.rs 미수정, 프리뷰/MP4 구도·색·잘림·얼굴 비가림/오버레이 경계 회귀 없음. 완료 증거: evidence/neon810/ 캡처·verification.json·테스트 로그·민감정보 0건.
+할 것: 세 항목 각각 PASS/BLOCKED 판정, 근거 파일·줄·증거 경로, 남은 위험·경미 이슈. 내부 ID 값 자체는 출력하지 말고 민감정보도 출력 금지. 한국어 간결하게.
+hook: SessionStart
+hook: SessionStart Completed
+hook: UserPromptSubmit
+hook: UserPromptSubmit Completed
+codex
+요청하신 대로 파일과 diff, `evidence/neon810/`만 읽어 독립 판정하겠습니다. 빌드·측정·수정 명령은 실행하지 않겠습니다.
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc 'pwd && git status --short && git diff --stat origin/main && git diff --name-only origin/main && rg --files evidence/neon810' in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 5985ms:
+/Users/<user>/cb-work/monta-neon810-fixes
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-ZFzacIgv' (errno=Operation not permitted)
+2026-12-28 01:12:31.797 xcodebuild[98718:118061944]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:31.968 xcodebuild[98718:118061943] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-OVQTJFmb' (errno=Operation not permitted)
+2026-12-28 01:12:32.465 xcodebuild[98721:118061958]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:32.635 xcodebuild[98721:118061957] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+A  NEON810-REPORT.md
+A  evidence/neon810/.gitignore
+A  evidence/neon810/01-initial-1920x1080.png
+A  evidence/neon810/02-ruler-crop.png
+A  evidence/neon810/03-clip-selected-1920x1080.png
+A  evidence/neon810/04-inspector-tabs-clip-crop.png
+A  evidence/neon810/05-beat-selected-1920x1080.png
+A  evidence/neon810/06-range-selected-1920x1080.png
+A  evidence/neon810/07-export-modal-1920x1080.png
+A  evidence/neon810/08-small-1024x768-ko.png
+A  evidence/neon810/09-en-1920x1080.png
+A  evidence/neon810/09-ja-1920x1080.png
+A  evidence/neon810/10-en-1024x768.png
+A  evidence/neon810/10-ja-1024x768.png
+A  evidence/neon810/build-web.log
+A  evidence/neon810/check.log
+A  evidence/neon810/fixture/project.json
+A  evidence/neon810/gate-selfcheck.log
+A  evidence/neon810/gui-window.txt
+A  "evidence/neon810/media/audio/\354\233\250\353\224\251_\353\260\230\354\243\274.wav"
+A  "evidence/neon810/media/clips/\352\262\260\355\230\274\354\213\235_\354\213\240\353\266\200\354\236\205\354\236\245.mp4"
+A  "evidence/neon810/media/clips/\352\262\260\355\230\274\354\213\235_\354\236\205\354\236\245.mp4"
+A  evidence/neon810/node-tests.log
+A  evidence/neon810/review-luna-prompt.txt
+AM evidence/neon810/review-luna.log
+A  evidence/neon810/review-sol-prompt.txt
+A  evidence/neon810/review-sol.log
+A  evidence/neon810/script-tests.log
+A  evidence/neon810/sensitive-scan.txt
+A  evidence/neon810/verification.json
+A  evidence/neon810/verify.log
+A  evidence/neon810/verify.mjs
+A  evidence/neon810/vitest.log
+M  src/components/editor/AiLiveOverlay.svelte
+M  src/components/editor/AudioAlignModal.svelte
+M  src/components/editor/CandidateReviewPanel.svelte
+M  src/components/editor/ConflictModal.svelte
+M  src/components/editor/EditorShell.svelte
+M  src/components/editor/EditorStatusBar.svelte
+M  src/components/editor/ExportModal.svelte
+M  src/components/editor/InspectorPanel.svelte
+M  src/components/editor/MediaBin.svelte
+M  src/components/editor/MultiMouseOverlay.svelte
+M  src/components/editor/ProxySettingsModal.svelte
+M  src/components/editor/ShortsMixPanel.svelte
+M  src/components/editor/TimelineDom.svelte
+M  src/components/editor/WeddingBoard.svelte
+M  src/components/editor/WorkflowBoard.svelte
+M  src/lib/editor/audioAlign.ts
+M  src/lib/editor/mediaPreview.test.ts
+M  src/lib/editor/mediaPreview.ts
+M  src/lib/editor/sourceEditIntents.ts
+M  src/lib/editor/timelineKeyboardNav.ts
+M  src/lib/editor/u08Export.ts
+M  tests/f86-sound-align-partial-apply-ui.test.mjs
+M  tests/p12-inspector-neon.test.mjs
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-QzZ1c3l3' (errno=Operation not permitted)
+2026-12-28 01:12:33.833 xcodebuild[98726:118061995]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:34.017 xcodebuild[98726:118061994] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-g4WRIpmw' (errno=Operation not permitted)
+2026-12-28 01:12:34.526 xcodebuild[98735:118062056]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:34.699 xcodebuild[98735:118062055] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+ NEON810-REPORT.md                                  |   70 +
+ evidence/neon810/.gitignore                        |    1 +
+ evidence/neon810/01-initial-1920x1080.png          |  Bin 0 -> 180947 bytes
+ evidence/neon810/02-ruler-crop.png                 |  Bin 0 -> 12946 bytes
+ evidence/neon810/03-clip-selected-1920x1080.png    |  Bin 0 -> 202179 bytes
+ evidence/neon810/04-inspector-tabs-clip-crop.png   |  Bin 0 -> 29212 bytes
+ evidence/neon810/05-beat-selected-1920x1080.png    |  Bin 0 -> 203301 bytes
+ evidence/neon810/06-range-selected-1920x1080.png   |  Bin 0 -> 214911 bytes
+ evidence/neon810/07-export-modal-1920x1080.png     |  Bin 0 -> 248660 bytes
+ evidence/neon810/08-small-1024x768-ko.png          |  Bin 0 -> 144685 bytes
+ evidence/neon810/09-en-1920x1080.png               |  Bin 0 -> 203897 bytes
+ evidence/neon810/09-ja-1920x1080.png               |  Bin 0 -> 210136 bytes
+ evidence/neon810/10-en-1024x768.png                |  Bin 0 -> 146343 bytes
+ evidence/neon810/10-ja-1024x768.png                |  Bin 0 -> 150531 bytes
+ evidence/neon810/build-web.log                     |  186 +
+ evidence/neon810/check.log                         | 2664 +++++++
+ evidence/neon810/fixture/project.json              |  707 ++
+ evidence/neon810/gate-selfcheck.log                |   25 +
+ evidence/neon810/gui-window.txt                    |   12 +
+ ...3\250\353\224\251_\353\260\230\354\243\274.wav" |  Bin 0 -> 768044 bytes
+ ...13\240\353\266\200\354\236\205\354\236\245.mp4" |  Bin 0 -> 81206 bytes
+ ...0\274\354\213\235_\354\236\205\354\236\245.mp4" |  Bin 0 -> 81222 bytes
+ evidence/neon810/node-tests.log                    | 7623 +++++++++++++++++++
+ evidence/neon810/review-luna-prompt.txt            |    7 +
+ evidence/neon810/review-luna.log                   |   30 +
+ evidence/neon810/review-sol-prompt.txt             |    4 +
+ evidence/neon810/review-sol.log                    | 4615 ++++++++++++
+ evidence/neon810/script-tests.log                  | 7785 ++++++++++++++++++++
+ evidence/neon810/sensitive-scan.txt                |    5 +
+ evidence/neon810/verification.json                 |  451 ++
+ evidence/neon810/verify.log                        |   36 +
+ evidence/neon810/verify.mjs                        |  388 +
+ evidence/neon810/vitest.log                        |   12 +
+ src/components/editor/AiLiveOverlay.svelte         |   12 +-
+ src/components/editor/AudioAlignModal.svelte       |   18 +-
+ src/components/editor/CandidateReviewPanel.svelte  |   25 +-
+ src/components/editor/ConflictModal.svelte         |   16 +-
+ src/components/editor/EditorShell.svelte           |   52 +-
+ src/components/editor/EditorStatusBar.svelte       |    9 +-
+ src/components/editor/ExportModal.svelte           |   24 +-
+ src/components/editor/InspectorPanel.svelte        |  105 +-
+ src/components/editor/MediaBin.svelte              |   24 +-
+ src/components/editor/MultiMouseOverlay.svelte     |    5 +-
+ src/components/editor/ProxySettingsModal.svelte    |   12 +-
+ src/components/editor/ShortsMixPanel.svelte        |   14 +-
+ src/components/editor/TimelineDom.svelte           |   74 +-
+ src/components/editor/WeddingBoard.svelte          |   22 +-
+ src/components/editor/WorkflowBoard.svelte         |   40 +-
+ src/lib/editor/audioAlign.ts                       |   32 +-
+ src/lib/editor/mediaPreview.test.ts                |   59 +
+ src/lib/editor/mediaPreview.ts                     |   85 +-
+ src/lib/editor/sourceEditIntents.ts                |    3 +-
+ src/lib/editor/timelineKeyboardNav.ts              |    7 +-
+ src/lib/editor/u08Export.ts                        |   39 +-
+ tests/f86-sound-align-partial-apply-ui.test.mjs    |    4 +-
+ tests/p12-inspector-neon.test.mjs                  |    3 +-
+ 56 files changed, 25146 insertions(+), 159 deletions(-)
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-KfRiGHaU' (errno=Operation not permitted)
+2026-12-28 01:12:35.876 xcodebuild[98740:118062091]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:36.051 xcodebuild[98740:118062090] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-qi1O6P2Z' (errno=Operation not permitted)
+2026-12-28 01:12:36.553 xcodebuild[98742:118062101]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:36.726 xcodebuild[98742:118062100] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+NEON810-REPORT.md
+evidence/neon810/.gitignore
+evidence/neon810/01-initial-1920x1080.png
+evidence/neon810/02-ruler-crop.png
+evidence/neon810/03-clip-selected-1920x1080.png
+evidence/neon810/04-inspector-tabs-clip-crop.png
+evidence/neon810/05-beat-selected-1920x1080.png
+evidence/neon810/06-range-selected-1920x1080.png
+evidence/neon810/07-export-modal-1920x1080.png
+evidence/neon810/08-small-1024x768-ko.png
+evidence/neon810/09-en-1920x1080.png
+evidence/neon810/09-ja-1920x1080.png
+evidence/neon810/10-en-1024x768.png
+evidence/neon810/10-ja-1024x768.png
+evidence/neon810/build-web.log
+evidence/neon810/check.log
+evidence/neon810/fixture/project.json
+evidence/neon810/gate-selfcheck.log
+evidence/neon810/gui-window.txt
+"evidence/neon810/media/audio/\354\233\250\353\224\251_\353\260\230\354\243\274.wav"
+"evidence/neon810/media/clips/\352\262\260\355\230\274\354\213\235_\354\213\240\353\266\200\354\236\205\354\236\245.mp4"
+"evidence/neon810/media/clips/\352\262\260\355\230\274\354\213\235_\354\236\205\354\236\245.mp4"
+evidence/neon810/node-tests.log
+evidence/neon810/review-luna-prompt.txt
+evidence/neon810/review-luna.log
+evidence/neon810/review-sol-prompt.txt
+evidence/neon810/review-sol.log
+evidence/neon810/script-tests.log
+evidence/neon810/sensitive-scan.txt
+evidence/neon810/verification.json
+evidence/neon810/verify.log
+evidence/neon810/verify.mjs
+evidence/neon810/vitest.log
+src/components/editor/AiLiveOverlay.svelte
+src/components/editor/AudioAlignModal.svelte
+src/components/editor/CandidateReviewPanel.svelte
+src/components/editor/ConflictModal.svelte
+src/components/editor/EditorShell.svelte
+src/components/editor/EditorStatusBar.svelte
+src/components/editor/ExportModal.svelte
+src/components/editor/InspectorPanel.svelte
+src/components/editor/MediaBin.svelte
+src/components/editor/MultiMouseOverlay.svelte
+src/components/editor/ProxySettingsModal.svelte
+src/components/editor/ShortsMixPanel.svelte
+src/components/editor/TimelineDom.svelte
+src/components/editor/WeddingBoard.svelte
+src/components/editor/WorkflowBoard.svelte
+src/lib/editor/audioAlign.ts
+src/lib/editor/mediaPreview.test.ts
+src/lib/editor/mediaPreview.ts
+src/lib/editor/sourceEditIntents.ts
+src/lib/editor/timelineKeyboardNav.ts
+src/lib/editor/u08Export.ts
+tests/f86-sound-align-partial-apply-ui.test.mjs
+tests/p12-inspector-neon.test.mjs
+evidence/neon810/media/audio/웨딩_반주.wav
+evidence/neon810/media/clips/결혼식_신부입장.mp4
+evidence/neon810/media/clips/결혼식_입장.mp4
+evidence/neon810/script-tests.log
+evidence/neon810/04-inspector-tabs-clip-crop.png
+evidence/neon810/08-small-1024x768-ko.png
+evidence/neon810/review-luna.log
+evidence/neon810/09-en-1920x1080.png
+evidence/neon810/gui-window.txt
+evidence/neon810/check.log
+evidence/neon810/02-ruler-crop.png
+evidence/neon810/sensitive-scan.txt
+evidence/neon810/verification.json
+evidence/neon810/01-initial-1920x1080.png
+evidence/neon810/review-luna-prompt.txt
+evidence/neon810/node-tests.log
+evidence/neon810/vitest.log
+evidence/neon810/review-sol-prompt.txt
+evidence/neon810/verify.mjs
+evidence/neon810/gate-selfcheck.log
+evidence/neon810/06-range-selected-1920x1080.png
+evidence/neon810/09-ja-1920x1080.png
+evidence/neon810/07-export-modal-1920x1080.png
+evidence/neon810/05-beat-selected-1920x1080.png
+evidence/neon810/fixture/project.json
+evidence/neon810/03-clip-selected-1920x1080.png
+evidence/neon810/build-web.log
+evidence/neon810/10-ja-1024x768.png
+evidence/neon810/10-en-1024x768.png
+evidence/neon810/verify.log
+evidence/neon810/review-sol.log
+
+hook: PostToolUse
+hook: PostToolUse Completed
+codex
+증거 폴더에는 캡처와 로그가 갖춰져 있습니다. 이제 보고서의 주장과 실제 템플릿·검증 산출물을 대조하고, 캡처도 직접 확인해 표시/레이아웃과 상호작용 근거가 충분한지 보겠습니다.
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc 'cat NEON810-REPORT.md && cat evidence/neon810/verification.json && cat evidence/neon810/sensitive-scan.txt && cat evidence/neon810/gui-window.txt' in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 0ms:
+# NEON810 공통 BLOCKED 중요 3건 수정 REPORT
+
+- 기준: 원격 `origin/main` `facb791` (착수 시점 확인, FX03 통합 커밋은 main에 미반영 상태)
+- 작업 위치: 격리 worktree `~/cb-work/monta-neon810-fixes` (main 병합·push 없음)
+- 범위: 편집 화면 공통 BLOCKED 중요 3건만 최소 수정. 신규 모듈 파일 추가 없음(기존 `mediaPreview.ts`·`timelineKeyboardNav.ts`·`u08Export.ts` 확장). PT02·화면분할·MV 제작 파일·`desktop/src/decoder.rs` 미수정.
+- 작성자: pixelwide
+
+## 차단 1 — 편집 화면 전역 원시 내부 ID 노출 해소
+
+- 변경 파일:
+  - `src/lib/editor/mediaPreview.ts` (표시명 파생: 파일명 기준, 누락 시 순번 폴백, 중복 시 `(2)` 등 고유화)
+  - `src/components/editor/InspectorPanel.svelte` (클립/트랙/자산/교체 소스/자막/비트/보컬 앵커/비트 펀치 계획/분석 오디오 선택 표시명화)
+  - `src/components/editor/TimelineDom.svelte` (클립 라벨·페이드 핸들 접근성 라벨·잠금 이동 안내·클립 접근성 라벨·비트/앵커/반전점/사용자 마커 툴팁 표시명화)
+  - `src/components/editor/EditorStatusBar.svelte` (선택 클립 요약 표시명화)
+  - `src/components/editor/MediaBin.svelte` (소스 메타행·미리보기 메타·대상 클립 안내·검색 안내 표시명화, 메타행의 원시 해시 표기 제거)
+  - `src/components/editor/EditorShell.svelte` (상단 소스 드롭다운·프로젝트 표시명·재연결/진단/드롭 상태 안내·출력 모달 전달값 표시명화)
+  - `src/components/editor/ExportModal.svelte` (헤더 프로젝트 표시명, 진단 대상·자산 표시명)
+  - `src/components/editor/ShortsMixPanel.svelte` (쇼츠 클립 표시명)
+  - `src/components/editor/ConflictModal.svelte` (진단 대상 소재·충돌 잠금 표시명)
+  - `src/components/editor/ProxySettingsModal.svelte` (프록시 자산 목록 표시명)
+  - `src/components/editor/AudioAlignModal.svelte` (사운드 정렬 배치/미배치 클립 표시명)
+  - `src/components/editor/MultiMouseOverlay.svelte` (다중 마우스 동작 라벨의 클립 표시명)
+  - `src/components/editor/CandidateReviewPanel.svelte` (후보 브런치·묶음·잠금 표시명)
+  - `src/components/editor/AiLiveOverlay.svelte` (실시간 AI 작업 클립 표시명)
+  - `src/components/editor/WeddingBoard.svelte` (웨딩 자막·폴백 후보·슬롯 표시명)
+  - `src/components/editor/WorkflowBoard.svelte` (워크플로우 슬롯 표시명)
+  - `src/lib/editor/u08Export.ts` (진단 대상 라벨에 표시명 콜백 지원)
+  - `src/lib/editor/timelineKeyboardNav.ts` (클립 접근성 라벨에 표시명 라벨 지원)
+  - `src/lib/editor/audioAlign.ts` (충돌 안내·정렬 요약 상태 문구에 표시명 콜백 지원)
+  - `src/lib/editor/sourceEditIntents.ts` (소스 길이 미상 오류 문구의 자산 표시명화)
+- 해소 증거:
+  - 캡처: `evidence/neon810/01-initial-1920x1080.png`, `03-clip-selected-1920x1080.png`, `04-inspector-tabs-clip-crop.png`, `05-beat-selected-1920x1080.png`, `07-export-modal-1920x1080.png`, `08-small-1024x768-ko.png`, `09-en-1920x1080.png`, `09-ja-1920x1080.png`, `10-en-1024x768.png`, `10-ja-1024x768.png`
+  - 실앱 1920×1080 검증 `evidence/neon810/verification.json`: 초기·클립 선택·비트 선택·출력 모달·영어·일본어 상태 모두 내부 ID 노출 0건(`noIdLeaks: true`), 타임라인 클립 라벨 중복 없음(`clipLabelsUnique: true`), 상단 소스 옵션 ID 미노출(`sourceOptionsNoId: true`)
+  - 검증 스크립트: `evidence/neon810/verify.mjs`
+
+## 차단 2 — 타임라인 눈금자 시간코드·비트선 직접 겹침 해소
+
+- 변경 파일: `src/components/editor/TimelineDom.svelte`
+  - 눈금자 행 높이 46px→62px, 시간코드(`.tick`) 상단 2px·행간 11px, 비트선(`.vis-beat-tick`)을 별도 하단 레인(상단 17px, 높이 9px)으로 분리, 마커 핀·일시정지 밴드 30px 하향.
+  - 마커 핀/구간 선택 레이어는 유지하고 비트·에너지 레이어는 `pointer-events: none` 유지.
+- 해소 증거:
+  - 캡처: `evidence/neon810/02-ruler-crop.png` (시간코드 행과 비트선 행 분리 판독), `01-initial-1920x1080.png`, `06-range-selected-1920x1080.png`
+  - `evidence/neon810/verification.json`: 시간코드·비트선 교차 0건(`tickBeatOverlaps: 0`), 세로 간격 4px(`verticalGapPx: 4`), `rulerSeparated: true`, 범위 선택/해제 성공(`rangeSelected: true`, `rangeCleared: true`), 범위 선택 후 비트 마커 클릭 성공(`markerClickAfterRange: true`)
+
+## 차단 3 — 1920×1080 인스펙터 핵심 탭 라벨 말줄임 해소
+
+- 변경 파일: `src/components/editor/InspectorPanel.svelte`
+  - 5개 탭을 고정 균등 5열 + 말줄임 대신 내용 폭 기반 flex(`min-width: max-content`)로 변경, 탭 아이콘 숨김으로 라벨 폭 확보, `overflow: hidden`/`ellipsis` 제거.
+  - 탭 라벨 한국어/영어/일본어 유지, 1100px 이하 소형 창에서 폰트·패딩 축소.
+- 해소 증거:
+  - 캡처: `evidence/neon810/04-inspector-tabs-clip-crop.png`, `08-small-1024x768-ko.png`, `09-en-1920x1080.png`, `09-ja-1920x1080.png`, `10-en-1024x768.png`, `10-ja-1024x768.png`
+  - `evidence/neon810/verification.json`: 1920×1080 및 1024×768 × ko/en/ja 총 30개 탭 측정에서 잘림 0건(`tabsAllVisible: true`, `tabsClippedCount: 0`), 탭 클릭 전환 전부 성공(`tabClickAllOk: true`), 키보드 Tab 이동·Space 활성화 성공(`tabKeyboardMove: true`, `tabKeyboardActivate: true`)
+
+## 검증 결과
+
+- `npm run check`: 오류 0건(기존 경고 20건) — `evidence/neon810/check.log`
+- `npm run build:web`: 성공 — `evidence/neon810/build-web.log`
+- Vitest: 29 files / 191 tests 통과 — `evidence/neon810/vitest.log`
+- Node 전수 테스트: 7,051/7,051 통과 — `evidence/neon810/node-tests.log`
+- 스크립트 테스트: 6,796/6,796 통과 — `evidence/neon810/script-tests.log`
+- `npm run gate:selfcheck`: PASS — `evidence/neon810/gate-selfcheck.log`
+- 실앱 1920×1080 검증: `evidence/neon810/verification.json` `allPassed: true` (dist/web 인덱스 해시·실행 바이너리 해시 기록)
+- 실제 데스크톱 GUI 창 기동·1920×1080 리사이즈 확인: `evidence/neon810/gui-window.txt` (맥2 콘솔 잠금 상태라 OS 창 픽셀 캡처는 불가하여, 동일 데스크톱 바이너리의 실앱 서버 UI를 1920×1080으로 캡처)
+- 민감정보 스캔: 변경 31파일 0건 — `evidence/neon810/sensitive-scan.txt`
+- 내부 ID 값 자체는 본 REPORT와 검증 로그에 기재하지 않음.
+
+## GPT Luna·Sol 분리 검수 (맥2 직접 실행)
+
+- 1차 검수에서 지적된 사항 반영: 미디어 패널 메타행 해시 표기 제거, 신규 모듈 파일 제거(기존 `mediaPreview.ts`로 통합), 탭 클릭·키보드 상호작용 및 빌드 해시 실앱 검증 추가, 본 REPORT 작성.
+- 재검수 로그: `evidence/neon810/review-luna.log`, `evidence/neon810/review-sol.log`
+{
+  "generatedAt": "2026-12-27T16:07:04.925Z",
+  "baseCommit": "facb791",
+  "build": {
+    "binaryPath": "/Users/<user>/montacut-publish/desktop/target/release/montacut_desktop",
+    "binarySha256": "5235d4d9de19edbb1950a2d21bb7662656aa49ad4f332a4cf2009c8d4f40c0c7",
+    "distIndexSha256": "225b7b5d5a43ba27481492b19df3b828eb74e6b8d096eb2e47146c143fc80591"
+  },
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "checks": {
+    "initialLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "clipLabels": [
+      "결혼식_입장.mp4",
+      "결혼식_입장.mp4 (2)",
+      "결혼식_신부입장.mp4",
+      "웨딩_반주.wav"
+    ],
+    "sourceOptions": [
+      "소스 에셋 선택…",
+      "결혼식_입장.mp4 · drama",
+      "결혼식_신부입장.mp4 · drama",
+      "웨딩_반주.wav · master_audio"
+    ],
+    "mediaMetaRow": "결혼식_입장.mp4",
+    "clipSelectedLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "clipInspectorText": "선택 클립\n클립\n결혼식_입장.mp4\n트랙 / 자산\n비디오 / 결혼식_입장.mp4\n타임라인 범위\n0–90프레임\n내장 오디오\n소리 켜짐\n볼륨\ndB\n음소거\n하드 잠금 설정\nAI 보호 설정\n교체 소스\n결혼식_입장.mp4\n전체\n0:08 · 320×180 · 오디오 있음\nvideo · drama\n교체\n클립 크롭 · 종횡비 잠금\n초기화\n자유\n16:9\n9:16\n1:1\n4:5\n좌측 0% \n우측 0% \n상단 0% \n하단 0% \n출력 크롭 1920×1080px (0,0) · 잠금 16:9",
+    "statusBarText": "클립\n1개 선택\n결혼식_입장.mp4 · 90f · 3.00s\n구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다",
+    "inspectorTabsSelected": [
+      {
+        "id": "clip",
+        "text": "클립",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "오디오",
+        "clipped": false,
+        "tabWidth": 57.8,
+        "spanWidth": 25.95,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "색감·효과",
+        "clipped": false,
+        "tabWidth": 69.77,
+        "spanWidth": 37.94,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "자막",
+        "clipped": false,
+        "tabWidth": 49.16,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "마커",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      }
+    ],
+    "tabClickAllOk": true,
+    "tabKeyboardMove": true,
+    "tabKeyboardActivate": true,
+    "beatSelectedLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "beatInspectorText": "마커\n+ 현재 헤드 마커\n비트 자동 편집\n7 마커\n분석 오디오\n결혼식_입장.mp4 · drama\n결혼식_신부입장.mp4 · drama\n웨딩_반주.wav · master_audio\n비트 분석\n비트 마커 자동 배치\n컷 전환을 비트에 맞춤 (비트 동기화 AI 편집)\n에너지 강도\n60%\n높은 구간은 짧게, 낮은 구간은 길게 컷 조절\n컷 계획 미리보기\n비트 동기화 컷 적용\nMV 연출 스킬 · 비트 펀치\n비파괴\n\n선택한 클립에 강한 비트 순간 확대 후 복귀를 넣습니다. 원본 컷과 오디오 위치는 유지됩니다.\n\n강도\n55%\n빈도\n50%\n곡 에너지에 따라 강도 조절\n적용 계획 계산\n선택 클립에 적용\n사운드 비주얼라이저\n 미리보기 표시\n이퀄라이저\n미러 바\n파형\n원형\n도트\n바 개수 48 \n반응 속도 1.00× \n감도 1.00× \n발광 50% \n주 색상\n보조 색상\n피크 색상\n 피크 홀드 700ms\nX 14% \nY 62% \n너비 72% \n높이 26% \n미리보기 화면에서 비주얼라이저를 마우스로 끌어 이동하고, 모서리 핸들로 크기를 조절할 수 있습니다.\nbars · 바 48개 · 240프레임 · 120 BPM\n에너지 피크 100% · 최대 바 78%\n투명 클립 생성 · 타임라인에 얹기\n사용자 마커 · 챕터\n0개\n이름 \n색상 \n노랑\n파랑\n초록\n빨강\n보라\n분홍\n현재 헤드(30f)에 점 마커 ◀ 이전 다음 ▶\n범위 시작 \n범위 끝 \n범위 마커 추가\n사용자 마커가 없습니다. 현재 재생헤드에 점/범위 마커를 추가하세요.\n챕터 텍스트\n복사\n0:00 인트로\n마커\n비트 1\n강약\n강박\n프레임\n유형\n박자 그리드\n안무 큐\n파트 경계\n컷 기준으로 사용\n강박으로 표시\n마커 저장/이동\n마커 삭제\n보컬 앵커 1 @ 45프레임 (사람 검증됨)",
+    "beatSelected": "downbeat",
+    "rangeSelected": true,
+    "rangeCleared": true,
+    "markerClickAfterRange": true,
+    "exportModalLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "exportModalText": "LOCAL EXPORT\n로컬 출력 웨딩 하이라이트\n출력 준비 완료\n닫기\n출력 준비 완료\n모든 사전 검사를 통과했습니다.\n출력 설정\n\n형식 · 비율 · 해상도 · 프레임레이트가 렌더 결과에 그대로 적용됩니다.\n\nMP4 · 1920×1080 · 30fps · 16Mbps\n예상 약 120.0MB/분\n파일 형식\nMP4\nMOV\nGIF (짧은 구간)\n화면 비율\n16:9 가로\n9:16 쇼츠\n1:1 정사각\n4:5 세로 피드\n21:9 시네마틱\n2.39:1 아나모픽\n해상도 (긴 변)\n3840 (4K)\n2560 (QHD)\n1920 (FHD)\n1280 (HD)\n854\n프레임레이트 프로젝트 30fps 연동\n24fps\n30fps (프로젝트)\n60fps\n비트레이트 (Mbps)\n출력 폴더\n폴더 선택\n고급 QA 옵션\n비교 모드 · 프리셋 · 검증 항목\n닫기\n출력 실행",
+    "enLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "jaLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "tabsAllVisible": true,
+    "tabsCount": 30,
+    "tabsClippedCount": 0,
+    "rulerSeparated": true,
+    "noIdLeaks": true,
+    "clipLabelsUnique": true,
+    "sourceOptionsNoId": true,
+    "allPassed": true
+  },
+  "tabs": {
+    "ko1920": [
+      {
+        "id": "clip",
+        "text": "클립",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "오디오",
+        "clipped": false,
+        "tabWidth": 57.8,
+        "spanWidth": 25.95,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "색감·효과",
+        "clipped": false,
+        "tabWidth": 69.77,
+        "spanWidth": 37.94,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "자막",
+        "clipped": false,
+        "tabWidth": 49.16,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "마커",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      }
+    ],
+    "ko1024": [
+      {
+        "id": "clip",
+        "text": "클립",
+        "clipped": false,
+        "tabWidth": 37.72,
+        "spanWidth": 15.58,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "오디오",
+        "clipped": false,
+        "tabWidth": 45.52,
+        "spanWidth": 23.36,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "색감·효과",
+        "clipped": false,
+        "tabWidth": 56.3,
+        "spanWidth": 34.14,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "자막",
+        "clipped": false,
+        "tabWidth": 37.73,
+        "spanWidth": 15.58,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "마커",
+        "clipped": false,
+        "tabWidth": 37.73,
+        "spanWidth": 15.58,
+        "insideContainer": true
+      }
+    ],
+    "en1920": [
+      {
+        "id": "clip",
+        "text": "Clip",
+        "clipped": false,
+        "tabWidth": 39.88,
+        "spanWidth": 18.89,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "Audio",
+        "clipped": false,
+        "tabWidth": 49.33,
+        "spanWidth": 28.33,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "Color·FX",
+        "clipped": false,
+        "tabWidth": 63.2,
+        "spanWidth": 42.22,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "Subtitles",
+        "clipped": false,
+        "tabWidth": 63.23,
+        "spanWidth": 42.23,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "Markers",
+        "clipped": false,
+        "tabWidth": 59.36,
+        "spanWidth": 38.36,
+        "insideContainer": true
+      }
+    ],
+    "en1024": [
+      {
+        "id": "clip",
+        "text": "Clip",
+        "clipped": false,
+        "tabWidth": 29.39,
+        "spanWidth": 17,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "Audio",
+        "clipped": false,
+        "tabWidth": 37.89,
+        "spanWidth": 25.5,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "Color·FX",
+        "clipped": false,
+        "tabWidth": 50.39,
+        "spanWidth": 38,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "Subtitles",
+        "clipped": false,
+        "tabWidth": 50.41,
+        "spanWidth": 38.02,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "Markers",
+        "clipped": false,
+        "tabWidth": 46.92,
+        "spanWidth": 34.53,
+        "insideContainer": true
+      }
+    ],
+    "ja1920": [
+      {
+        "id": "clip",
+        "text": "クリップ",
+        "clipped": false,
+        "tabWidth": 51.13,
+        "spanWidth": 40,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "オーディオ",
+        "clipped": false,
+        "tabWidth": 60.75,
+        "spanWidth": 49.61,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "色・エフェクト",
+        "clipped": false,
+        "tabWidth": 81.14,
+        "spanWidth": 70,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "字幕",
+        "clipped": false,
+        "tabWidth": 31.14,
+        "spanWidth": 20,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "マーカー",
+        "clipped": false,
+        "tabWidth": 50.84,
+        "spanWidth": 39.7,
+        "insideContainer": true
+      }
+    ],
+    "ja1024": [
+      {
+        "id": "clip",
+        "text": "クリップ",
+        "clipped": false,
+        "tabWidth": 40,
+        "spanWidth": 36,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "オーディオ",
+        "clipped": false,
+        "tabWidth": 48.64,
+        "spanWidth": 44.64,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "色・エフェクト",
+        "clipped": false,
+        "tabWidth": 67,
+        "spanWidth": 63,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "字幕",
+        "clipped": false,
+        "tabWidth": 22,
+        "spanWidth": 18,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "マーカー",
+        "clipped": false,
+        "tabWidth": 39.73,
+        "spanWidth": 35.73,
+        "insideContainer": true
+      }
+    ]
+  },
+  "ruler": {
+    "initial": {
+      "tickCount": 5,
+      "beatTickCount": 29,
+      "beatPinCount": 7,
+      "tickBottom": 573.91,
+      "beatTop": 577.91,
+      "verticalGapPx": 4,
+      "tickBeatOverlaps": 0,
+      "rulerHeight": 61,
+      "rulerRect": {
+        "x": 190,
+        "y": 560.91,
+        "w": 1730,
+        "h": 61
+      },
+      "pinRect": {
+        "top": 590.91,
+        "bottom": 604.91,
+        "left": 231.94,
+        "right": 244.06
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "file": "01-initial-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "02-ruler-crop.png",
+      "clip": {
+        "x": 188,
+        "y": 556.91,
+        "width": 1732,
+        "height": 69
+      }
+    },
+    {
+      "file": "03-clip-selected-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "04-inspector-tabs-clip-crop.png",
+      "clip": {
+        "x": 1610,
+        "y": 82,
+        "width": 310,
+        "height": 420
+      }
+    },
+    {
+      "file": "05-beat-selected-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "06-range-selected-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "07-export-modal-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "08-small-1024x768-ko.png",
+      "clip": null
+    },
+    {
+      "file": "09-en-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "10-en-1024x768.png",
+      "clip": null
+    },
+    {
+      "file": "09-ja-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "10-ja-1024x768.png",
+      "clip": null
+    }
+  ]
+}scope: NEON810 fix unit working tree vs origin/main (facb791)
+files_scanned: 47
+patterns: private-key headers, AWS keys, sk/pk live/test, GitHub tokens, Google API keys, generic api_key/secret/password assignments
+matches: 0
+note: values not printed
+GUI desktop binary launch check
+binary: montacut_desktop
+launch: windowed (non-headless) --surface embedded
+resize_response: {"ok":true,"width":1920,"height":1080,"scale_factor":1.0,"fullscreen":false,"surface_mode":"embedded","detached_visible":false,"focus_ok":true,"reopen_ms":null,"detail":"resized 1920x1080"}
+window_bounds:
+19938 | montacut_desktop |  | {
+    Height = 1112;
+    Width = 1920;
+    X = 0;
+    Y = 30;
+} | layer 0
+note: display session is locked on this Mac2 host, so window pixels could not be captured by OS screencapture; UI pixels captured from the same desktop binary real-app server at 1920x1080 via verify.mjs
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "git diff --unified=2 origin/main -- src/components/editor/TimelineDom.svelte src/components/editor/InspectorPanel.svelte src/components/editor/EditorShell.svelte src/components/editor/MediaBin.svelte src/components/editor/EditorStatusBar.svelte src/components/editor/ExportModal.svelte src/lib/editor/mediaPreview.ts && nl -ba evidence/neon810/verify.mjs | sed -n '1,220p'" in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 1903ms:
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-vJ0GHhLg' (errno=Operation not permitted)
+2026-12-28 01:12:44.206 xcodebuild[98772:118062422]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:44.377 xcodebuild[98772:118062419] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+git: warning: confstr() failed with code 5: couldn't get path of DARWIN_USER_TEMP_DIR; using /tmp instead
+git: error: couldn't create cache file '/tmp/xcrun_db-sQnEprfm' (errno=Operation not permitted)
+2026-12-28 01:12:44.888 xcodebuild[98774:118062432]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-12-28 01:12:45.059 xcodebuild[98774:118062431] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+diff --git a/src/components/editor/EditorShell.svelte b/src/components/editor/EditorShell.svelte
+index a8a9af7..be04f8c 100644
+--- a/src/components/editor/EditorShell.svelte
++++ b/src/components/editor/EditorShell.svelte
+@@ -60,4 +60,5 @@
+   import { buildPreviewSelQueryParam, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
+   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
++  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
+   import { runUiLoad400_500, runUiParityAndUx20 } from '../../lib/editor/u07Runner';
+   import {
+@@ -247,4 +248,19 @@
+ 
+   let boot = $state<BootstrapResp | null>(null);
++  const assetDisplayNames = $derived(
++    boot ? buildAssetDisplayNames(boot.project.assets) : new Map<string, string>()
++  );
++  const clipDisplayNames = $derived(
++    boot ? buildClipDisplayNames(boot.project.timeline.clips, boot.project.assets) : new Map<string, string>()
++  );
++  const projectDisplayName = $derived(
++    boot?.project.timeline.sequence.name?.trim() ||
++      (language === 'ja' ? 'プロジェクト' : language === 'en' ? 'Project' : '프로젝트')
++  );
++  const conflictMessageLabels = {
++    assetLabel: (assetId: string) => assetDisplayNames.get(assetId) ?? '자산',
++    lockLabel: (_lockId: string, index: number) => `잠금 ${index + 1}`,
++  };
++  const clipLabelForStatus = (clipId: string) => clipDisplayNames.get(clipId) ?? '클립';
+   let bootLoading = $state(true);
+   let loadError = $state<string | null>(null);
+@@ -400,5 +416,5 @@
+       applyEditOutcome(resp);
+       await handleWeddingAction({ action: 'apply_grade', clipId: targetId });
+-      statusBanner = `웨딩 그레이딩 3단 고정 블록 적용 · ${targetId}`;
++      statusBanner = `웨딩 그레이딩 3단 고정 블록 적용 · ${clipDisplayNames.get(targetId) ?? '클립'}`;
+     } catch (err) {
+       statusBanner = `그레이딩 적용 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
+@@ -726,5 +742,5 @@
+         });
+         applyEditOutcome(resp);
+-        const result = classifyAlignMoveOutcome(a.clipId, resp.outcome);
++        const result = classifyAlignMoveOutcome(a.clipId, resp.outcome, conflictMessageLabels);
+         moveOutcomes.push(result);
+         if (result.status === 'applied') nextUndoState.push(fromState);
+@@ -748,4 +764,5 @@
+       unplacedCount: alignPlan.unplaced.length,
+       outcomes: moveOutcomes,
++      clipLabel: clipLabelForStatus,
+     });
+     alignOpen = false;
+@@ -767,5 +784,5 @@
+         });
+         applyEditOutcome(resp);
+-        undoOutcomes.push(classifyAlignMoveOutcome(u.clipId, resp.outcome));
++        undoOutcomes.push(classifyAlignMoveOutcome(u.clipId, resp.outcome, conflictMessageLabels));
+       } catch (e) {
+         undoOutcomes.push(classifyAlignMoveException(u.clipId, e));
+@@ -785,4 +802,5 @@
+         remainingCount: remainingRecords.length,
+         outcomes: undoOutcomes,
++        clipLabel: clipLabelForStatus,
+       });
+     }
+@@ -1575,5 +1593,5 @@
+             const code = resp.outcome.Rejected?.diagnostics[0]?.diagnostic.primary_code;
+             rejected.push({
+-              name: intent.DropAssetOverwrite.asset_id,
++              name: assetDisplayNames.get(intent.DropAssetOverwrite.asset_id) ?? '파일',
+               reason: code ? `타임라인 배치 거부(${code})` : '타임라인 배치 거부',
+             });
+@@ -1581,5 +1599,5 @@
+         } catch (err) {
+           rejected.push({
+-            name: intent.DropAssetOverwrite.asset_id,
++            name: assetDisplayNames.get(intent.DropAssetOverwrite.asset_id) ?? '파일',
+             reason: `배치 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`,
+           });
+@@ -1855,5 +1873,5 @@
+       openConflictModal('Rejected', resp.outcome.Rejected.diagnostics);
+       const diag = resp.outcome.Rejected.diagnostics[0];
+-      statusBanner = `거부: ${diag ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail) : 'CONFLICT'} (6종 상태 불변)`;
++      statusBanner = `거부: ${diag ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail, conflictMessageLabels) : 'CONFLICT'} (6종 상태 불변)`;
+       return;
+     }
+@@ -2624,5 +2642,5 @@
+         statusBanner = `${resp.outcome_kind}: ${
+           diag
+-            ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail)
++            ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail, conflictMessageLabels)
+             : resp.conflict_code ?? 'CONFLICT'
+         } (6종 상태 불변)`;
+@@ -3225,6 +3243,6 @@
+           {/if}
+         </div>
+-        <span class="project-name" data-testid="project-name" title={boot.project.project_id}>
+-          {summarizeProject(boot).name}
++        <span class="project-name" data-testid="project-name" title={projectDisplayName}>
++          {projectDisplayName}
+         </span>
+         <span class="pill project-rev-pill" title={tr('프로젝트 개정', 'Project revision', 'プロジェクト改訂')}>rev {boot.project.current_rev}</span>
+@@ -3281,5 +3299,5 @@
+             <option value="">{tr('소스 에셋 선택…', 'Select source asset…', 'ソースアセットを選択…')}</option>
+             {#each boot.project.assets as asset (asset.asset_id)}
+-              <option value={asset.asset_id}>{asset.asset_id} · {asset.role}</option>
++              <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
+             {/each}
+           </select>
+@@ -3668,5 +3686,6 @@
+                 };
+               }
+-              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetId})` : acceptHashMismatch ? `해시·타임베이스 갱신 재연결 커밋 완료 (${assetId})` : `원본 재연결 커밋 완료 (${assetId})`;
++              const assetLabel = assetDisplayNames.get(assetId) ?? '파일';
++              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetLabel})` : acceptHashMismatch ? `해시·타임베이스 갱신 재연결 커밋 완료 (${assetLabel})` : `원본 재연결 커밋 완료 (${assetLabel})`;
+             } catch (err) {
+               statusBanner = err instanceof Error ? err.message : '재연결 거부';
+@@ -3836,4 +3855,5 @@
+ 
+       <AudioAlignModal open={alignOpen} plan={alignPlan} busy={alignBusy} error={alignError}
++        clipLabel={clipLabelForStatus}
+         canUndo={alignUndoPlan !== null}
+         onMainTrackChange={(i) => void openSoundAlign(alignClipIds, i)}
+@@ -3987,4 +4007,5 @@
+         kind={conflictState.kind}
+         diagnostics={conflictState.diagnostics}
++        assets={boot.project.assets}
+         hashes={boot.hashes}
+         pendingFlashRanges={pendingApplyContext?.flashRanges ?? []}
+@@ -4009,9 +4030,10 @@
+       session={multiMouseSession}
+       showTrail={multiMouseSettings.showTrail}
++      clipLabel={clipLabelForStatus}
+       onSkip={skipMultiMouse}
+     />
+-    <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} />
++    <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} clipLabel={clipLabelForStatus} />
+     <StorageSettingsModal {language} open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
+-    <ProxySettingsModal {language} open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
++    <ProxySettingsModal {language} assets={boot.project.assets} open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
+     <KeymapSettingsModal
+       {language}
+@@ -4052,4 +4074,6 @@
+       defaultOutDir={boot.out_dir ?? ''}
+       projectId={boot.project.project_id}
++      projectName={projectDisplayName}
++      assets={boot.project.assets}
+       projectFps={Math.round(boot.fps_float || 30)}
+       {language}
+@@ -4074,5 +4098,5 @@
+         }
+         await seekTo(frame);
+-        statusBanner = `출력 차단 문제 위치로 이동: ${frame}f${clipId ? ` · ${clipId}` : ''}`;
++        statusBanner = `출력 차단 문제 위치로 이동: ${frame}f${clipId ? ` · ${clipDisplayNames.get(clipId) ?? '클립'}` : ''}`;
+       }}
+       onRendered={(res) => {
+diff --git a/src/components/editor/EditorStatusBar.svelte b/src/components/editor/EditorStatusBar.svelte
+index 100fa2b..114f970 100644
+--- a/src/components/editor/EditorStatusBar.svelte
++++ b/src/components/editor/EditorStatusBar.svelte
+@@ -2,4 +2,5 @@
+   import { formatTimecode, fpsToFloat } from '../../lib/editor/timelineMath';
+   import { formatRangeLabel, type RangeFrames } from '../../lib/editor/rangeSelection';
++  import { buildClipDisplayNames } from '../../lib/editor/mediaPreview';
+   import type { JsonProject, ProxyStatusResp } from '../../lib/editor/types';
+   import EditorIcon from './EditorIcon.svelte';
+@@ -52,9 +53,13 @@
+     )
+   );
++  const clipDisplayNames = $derived(
++    buildClipDisplayNames(project.timeline.clips, project.assets)
++  );
+   const clipSummary = $derived.by(() => {
+     if (selectedClips.length === 0) return '';
+     const duration = `${selectedDurationFrames}f · ${(selectedDurationFrames / fpsVal).toFixed(2)}s`;
+-    if (selectedClips.length === 1) return `${selectedClips[0].clip_id} · ${duration}`;
+-    return tr(`${selectedClips[0].clip_id} 외 ${selectedClips.length - 1}개 · ${duration}`, `${selectedClips[0].clip_id} +${selectedClips.length - 1} · ${duration}`, `${selectedClips[0].clip_id} 他${selectedClips.length - 1}件 · ${duration}`);
++    const firstLabel = clipDisplayNames.get(selectedClips[0].clip_id) ?? '클립';
++    if (selectedClips.length === 1) return `${firstLabel} · ${duration}`;
++    return tr(`${firstLabel} 외 ${selectedClips.length - 1}개 · ${duration}`, `${firstLabel} +${selectedClips.length - 1} · ${duration}`, `${firstLabel} 他${selectedClips.length - 1}件 · ${duration}`);
+   });
+   const canSplitAtPlayhead = $derived(
+diff --git a/src/components/editor/ExportModal.svelte b/src/components/editor/ExportModal.svelte
+index 5834c8f..348b2ac 100644
+--- a/src/components/editor/ExportModal.svelte
++++ b/src/components/editor/ExportModal.svelte
+@@ -22,6 +22,8 @@
+     summarizeExportChecks,
+   } from '../../lib/editor/u08Export';
++  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
+   import type {
+     JsonClip,
++    JsonMediaAsset,
+     LocalRenderResponse,
+     PreRenderStatusDto,
+@@ -35,4 +37,6 @@
+     defaultOutDir?: string;
+     projectId: string;
++    projectName?: string;
++    assets?: JsonMediaAsset[];
+     projectFps?: number;
+     sequenceKind?: 'mv' | 'shorts';
+@@ -55,5 +59,7 @@
+     preRenderGate,
+     defaultOutDir = '',
+-    projectId,
++    projectId: _projectId = '',
++    projectName = '',
++    assets = [],
+     projectFps = 30,
+     sequenceKind = 'mv',
+@@ -344,4 +350,12 @@
+   }
+ 
++  const assetDisplayNames = $derived(buildAssetDisplayNames(assets));
++  const clipDisplayNames = $derived(buildClipDisplayNames(clips, assets));
++  const diagnosticDisplay = {
++    clipLabel: (clip: JsonClip, index: number) =>
++      clipDisplayNames.get(clip.clip_id) ?? (index >= 0 ? `클립 ${index + 1}` : '클립'),
++    assetLabel: (assetId: string) => assetDisplayNames.get(assetId) ?? tr('자산', 'Asset', 'アセット'),
++  };
++
+   let compareMode = $state<'sw-bitexact' | 'hw-decode-exact'>('sw-bitexact');
+   let preset = $state<UiEncodePreset>('medium');
+@@ -717,5 +731,5 @@
+           <span class="eyebrow">LOCAL EXPORT</span>
+           <h3 id="export-modal-title">
+-            {TX.title} <span class="modal-sub">{projectId}</span>
++            {TX.title} <span class="modal-sub">{projectName || tr('프로젝트', 'Project', 'プロジェクト')}</span>
+           </h3>
+         </div>
+@@ -750,8 +764,8 @@
+             <ul class="diag-list">
+               {#each preRenderGate.diagnostics as d, idx (`diag-${idx}`)}
+-                {@const target = resolveDiagnosticTarget(d, clips)}
++                {@const target = resolveDiagnosticTarget(d, clips, diagnosticDisplay)}
+                 <li>
+                   <code>{d.diagnostic.primary_code}</code>
+-                  {#if d.detail.asset_id}<span>(asset: {d.detail.asset_id})</span>{/if}
++                  {#if d.detail.asset_id}<span>({tr('자산', 'Asset', 'アセット')}: {assetDisplayNames.get(d.detail.asset_id) ?? tr('자산', 'Asset', 'アセット')})</span>{/if}
+                   {#if d.detail.suggested_resolutions.length > 0}
+                     — {d.detail.suggested_resolutions.join('; ')}
+@@ -813,5 +827,5 @@
+               <ul>
+                 {#each result.diagnostics as diag, i (`rdiag-${i}`)}
+-                  {@const target = resolveRenderDiagnosticTarget(diag, clips)}
++                  {@const target = resolveRenderDiagnosticTarget(diag, clips, diagnosticDisplay)}
+                   <li>
+                     <code>{diag.code}</code> {diag.message}
+diff --git a/src/components/editor/InspectorPanel.svelte b/src/components/editor/InspectorPanel.svelte
+index be8cbaf..082595c 100644
+--- a/src/components/editor/InspectorPanel.svelte
++++ b/src/components/editor/InspectorPanel.svelte
+@@ -10,4 +10,9 @@
+   import { makeTimeRange } from '../../lib/editor/timelineMath';
+   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
++  import {
++    buildAssetDisplayNames,
++    buildClipDisplayNames,
++    buildTrackDisplayNames,
++  } from '../../lib/editor/mediaPreview';
+   import ShortsMixPanel from './ShortsMixPanel.svelte';
+   import VisualizerPanel from './VisualizerPanel.svelte';
+@@ -122,4 +127,35 @@
+     primaryClip ? (project.assets.find((a) => a.asset_id === primaryClip.asset_id) ?? null) : null
+   );
++  const assetDisplayNames = $derived(buildAssetDisplayNames(project.assets));
++  const clipDisplayNames = $derived(
++    buildClipDisplayNames(project.timeline.clips, project.assets)
++  );
++  const trackDisplayNames = $derived(buildTrackDisplayNames(project.timeline.tracks));
++  const primaryClipDisplayName = $derived(
++    primaryClip ? (clipDisplayNames.get(primaryClip.clip_id) ?? '클립') : ''
++  );
++  const primaryClipTrackDisplayName = $derived(
++    primaryClip ? (trackDisplayNames.get(primaryClip.track_id) ?? '트랙') : ''
++  );
++  const primaryClipAssetDisplayName = $derived(
++    primaryClip
++      ? (assetDisplayNames.get(primaryClip.asset_id) ?? '연결된 자산')
++      : ''
++  );
++  const sourceAssetDisplayName = $derived(
++    sourceAssetId ? (assetDisplayNames.get(sourceAssetId) ?? '선택한 소스') : ''
++  );
++  const selectedSubtitleDisplayName = $derived.by(() => {
++    if (!selectedSubtitle) return '';
++    const idx = project.timeline.subtitles.findIndex(
++      (s) => s.subtitle_id === selectedSubtitle.subtitle_id
++    );
++    return `자막 ${idx >= 0 ? idx + 1 : ''}`.trim();
++  });
++  const selectedBeatDisplayName = $derived.by(() => {
++    if (!selectedBeat) return '';
++    const idx = project.timeline.markers.beats.findIndex((b) => b.beat_id === selectedBeat.beat_id);
++    return `비트 ${idx >= 0 ? idx + 1 : ''}`.trim();
++  });
+ 
+   const activeLocks = $derived(
+@@ -182,11 +218,22 @@
+ 
+   type InspectorTab = 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker';
+-  const INSPECTOR_TABS: Array<{ id: InspectorTab; label: string; icon: 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker' }> = [
+-    { id: 'clip', label: '클립', icon: 'clip' },
+-    { id: 'audio', label: '오디오', icon: 'audio' },
+-    { id: 'effects', label: '색감·효과', icon: 'effects' },
+-    { id: 'subtitle', label: '자막', icon: 'subtitle' },
+-    { id: 'marker', label: '마커', icon: 'marker' },
++  const INSPECTOR_TABS: Array<{
++    id: InspectorTab;
++    label: string;
++    labelEn: string;
++    labelJa: string;
++    icon: 'clip' | 'audio' | 'effects' | 'subtitle' | 'marker';
++  }> = [
++    { id: 'clip', label: '클립', labelEn: 'Clip', labelJa: 'クリップ', icon: 'clip' },
++    { id: 'audio', label: '오디오', labelEn: 'Audio', labelJa: 'オーディオ', icon: 'audio' },
++    { id: 'effects', label: '색감·효과', labelEn: 'Color·FX', labelJa: '色・エフェクト', icon: 'effects' },
++    { id: 'subtitle', label: '자막', labelEn: 'Subtitles', labelJa: '字幕', icon: 'subtitle' },
++    { id: 'marker', label: '마커', labelEn: 'Markers', labelJa: 'マーカー', icon: 'marker' },
+   ];
++  function inspectorTabLabel(tab: (typeof INSPECTOR_TABS)[number]): string {
++    if (language === 'en') return tab.labelEn;
++    if (language === 'ja') return tab.labelJa;
++    return tab.label;
++  }
+   let activeTab = $state<InspectorTab>('clip');
+   let prevClipId: string | null = null;
+@@ -766,5 +813,5 @@
+       >
+         <EditorIcon name={tab.icon} size={14} />
+-        <span>{tab.label}</span>
++        <span>{inspectorTabLabel(tab)}</span>
+       </button>
+     {/each}
+@@ -786,6 +833,6 @@
+           <h4>선택 클립</h4>
+           {#if primaryClip}
+-            <div class="kv"><span>클립</span><code>{primaryClip.clip_id}</code></div>
+-            <div class="kv"><span>트랙 / 자산</span><code>{primaryClip.track_id} / {primaryClip.asset_id}</code></div>
++            <div class="kv"><span>클립</span><code>{primaryClipDisplayName}</code></div>
++            <div class="kv"><span>트랙 / 자산</span><code>{primaryClipTrackDisplayName} / {primaryClipAssetDisplayName}</code></div>
+             <div class="kv"><span>타임라인 범위</span><code>{primaryClip.tl_range.start.num}–{primaryClip.tl_range.end.num}프레임</code></div>
+             <div class="kv">
+@@ -906,5 +953,5 @@
+                   <div class="source-line">
+                     <span>교체 소스</span>
+-                    <code>{sourceAssetId}</code>
++                    <code>{sourceAssetDisplayName}</code>
+                     <span class="source-range">
+                       {sourceRangeFrames
+@@ -1012,5 +1059,5 @@
+           {/if}
+           {#if selectedSubtitle}
+-            <div class="kv"><span>자막</span><code>{selectedSubtitle.subtitle_id}</code></div>
++            <div class="kv"><span>자막</span><code>{selectedSubtitleDisplayName}</code></div>
+             <div class="io-grid">
+               <label>시작(프레임) <input type="number" bind:value={subStartDraft} min="0" /></label>
+@@ -1110,5 +1157,5 @@
+               <select bind:value={beatAssetId} data-testid="beat-asset-select" disabled={beatBusy}>
+                 {#each audioAssets as asset (asset.asset_id)}
+-                  <option value={asset.asset_id}>{asset.asset_id} · {asset.role}</option>
++                  <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
+                 {/each}
+               </select>
+@@ -1164,5 +1211,5 @@
+                 <div class="beat-summary" data-testid="mv-punch-plan-summary">
+                   {#each mvPunchPlan as item (item.clip.clip_id)}
+-                  <div><code>{item.clip.clip_id}</code> · {item.plan.events.length}회 · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || '적용 대상 비트 없음'}</div>
++                  <div><code>{clipDisplayNames.get(item.clip.clip_id) ?? '클립'}</code> · {item.plan.events.length}회 · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || '적용 대상 비트 없음'}</div>
+                   {/each}
+                 </div>
+@@ -1219,5 +1266,5 @@
+ 
+           {#if selectedBeat}
+-            <div class="kv"><span>마커</span><code>{selectedBeat.beat_id}</code></div>
++            <div class="kv"><span>마커</span><code>{selectedBeatDisplayName}</code></div>
+             <div class="kv"><span>강약</span><strong data-testid="beat-strength-label">{beatStrengthLabel(selectedBeat)}</strong></div>
+             <div class="io-grid">
+@@ -1253,7 +1300,7 @@
+           {#if project.timeline.markers.vocal_sync_anchors.length > 0}
+             <div class="anchors-list">
+-              {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
++              {#each project.timeline.markers.vocal_sync_anchors as anchor, anchorIndex (anchor.anchor_id)}
+                 <div class="anchor-item">
+-                  <span>{anchor.anchor_id} @ {anchor.song_time.num}프레임 ({anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})</span>
++                  <span>보컬 앵커 {anchorIndex + 1} @ {anchor.song_time.num}프레임 ({anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})</span>
+                   {#if anchor.verified_by !== 'human'}
+                     <button
+@@ -1291,7 +1338,7 @@
+   }
+   .inspector-tabs {
+-    display: grid;
+-    grid-template-columns: repeat(5, minmax(0, 1fr));
+-    gap: 4px;
++    display: flex;
++    align-items: stretch;
++    gap: 1px;
+     height: 32px;
+     padding: 2px;
+@@ -1305,6 +1352,7 @@
+     align-items: center;
+     justify-content: center;
+-    gap: 4px;
+-    min-width: 0;
++    flex: 1 1 auto;
++    gap: 3px;
++    min-width: max-content;
+     height: 26px;
+     padding: 0 3px;
+@@ -1313,14 +1361,16 @@
+     background: transparent;
+     color: #94a3b8;
+-    font-size: 10.5px;
++    font-size: 10px;
+     font-weight: 600;
+     line-height: 1;
+     white-space: nowrap;
+-    overflow: hidden;
+     cursor: pointer;
+   }
++  .inspector-tab :global(svg) {
++    display: none;
++  }
+   .inspector-tab span {
+-    overflow: hidden;
+-    text-overflow: ellipsis;
++    overflow: visible;
++    text-overflow: clip;
+   }
+   .inspector-tab:hover {
+@@ -1684,8 +1734,11 @@
+     .inspector-tabs {
+       height: 30px;
++      gap: 1px;
++      padding: 1px;
+     }
+     .inspector-tab {
+       height: 24px;
+-      font-size: 10px;
++      padding: 0 1px;
++      font-size: 9px;
+     }
+     .inspector-tab :global(svg) {
+diff --git a/src/components/editor/MediaBin.svelte b/src/components/editor/MediaBin.svelte
+index dc093f2..1518fed 100644
+--- a/src/components/editor/MediaBin.svelte
++++ b/src/components/editor/MediaBin.svelte
+@@ -9,4 +9,5 @@
+   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
+   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
++  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
+   import EditorIcon from './EditorIcon.svelte';
+   import TitlePlateLibrary from './TitlePlateLibrary.svelte';
+@@ -152,4 +153,10 @@
+     project.assets.find((a) => a.asset_id === sourceAssetId) ?? project.assets[0] ?? null
+   );
++  const assetDisplayNames = $derived(buildAssetDisplayNames(project.assets));
++  const clipDisplayNames = $derived(
++    buildClipDisplayNames(project.timeline.clips, project.assets)
++  );
++  const assetDisplayLabel = (asset: { asset_id: string }) =>
++    assetDisplayNames.get(asset.asset_id) ?? '미디어';
+   const selectedProxyDisplay = $derived(
+     selectedAsset?.media_kind === 'video' ? proxyDisplay(selectedAsset.asset_id) : null
+@@ -553,5 +560,5 @@
+       type="search"
+       bind:value={search}
+-      placeholder="자산 ID / 경로 검색..."
++      placeholder="파일명 / 경로 검색..."
+       class="input"
+     />
+@@ -660,6 +667,6 @@
+               <span
+                 class="asset-id"
+-                title={[summary.detailTitle, asset.role].filter(Boolean).join(' · ') || asset.asset_id}
+-              >{summary.filename}</span>
++                title={[summary.detailTitle, asset.role].filter(Boolean).join(' · ') || assetDisplayLabel(asset)}
++              >{assetDisplayLabel(asset)}</span>
+               {#if proxy}
+                 <span
+@@ -770,5 +777,5 @@
+                 class="source-media source-image"
+                 src={selectedPreviewInfo.preview_url}
+-                alt={selectedAsset.asset_id}
++                alt={assetDisplayLabel(selectedAsset)}
+               />
+             {:else}
+@@ -784,7 +791,7 @@
+             class="preview-meta"
+             data-testid="source-preview-meta"
+-            title={selectedSummary.detailTitle || selectedAsset.asset_id}
++            title={selectedSummary.detailTitle || assetDisplayLabel(selectedAsset)}
+           >
+-            <span class="preview-name">{selectedSummary.filename}</span>
++            <span class="preview-name">{assetDisplayLabel(selectedAsset)}</span>
+             <span class="preview-dims">{selectedSummary.duration}</span>
+           </div>
+@@ -796,5 +803,5 @@
+       </div>
+       <div class="source-title">
+-        <strong title={selectedAsset.asset_id}>{selectedAsset.asset_id}</strong>
++        <strong title={assetDisplayLabel(selectedAsset)}>{assetDisplayLabel(selectedAsset)}</strong>
+         {#if selectedProxyDisplay}
+           <span
+@@ -809,5 +816,4 @@
+           </span>
+         {/if}
+-        <code class="sha" title="콘텐츠 해시">{selectedAsset.content_sha256.slice(0, 8)}</code>
+       </div>
+       <div class="io-row">
+@@ -854,5 +860,5 @@
+         {/if}
+         {#if targetClip}
+-          · 대상 {targetClip.clip_id} {targetFrames}f
++          · 대상 {clipDisplayNames.get(targetClip.clip_id) ?? '클립'} {targetFrames}f
+           {#if sourceOutFrame - sourceInFrame < targetFrames}
+             · <strong>대상보다 짧아 교체 불가</strong>
+diff --git a/src/components/editor/TimelineDom.svelte b/src/components/editor/TimelineDom.svelte
+index 59e0816..219a9e5 100644
+--- a/src/components/editor/TimelineDom.svelte
++++ b/src/components/editor/TimelineDom.svelte
+@@ -33,4 +33,5 @@
+   import EditorIcon from './EditorIcon.svelte';
+   import { colorHex } from '../../lib/editor/timelineMarkers.js';
++  import { buildClipDisplayNames, buildTrackDisplayNames } from '../../lib/editor/mediaPreview';
+ 
+   function trackKindLabel(kind: string): string {
+@@ -242,5 +243,5 @@
+     if (targetId.startsWith('rev:')) return '반전점';
+     if (targetId.endsWith(':start') || targetId.endsWith(':end')) return '편집점';
+-    return targetId;
++    return '요소';
+   }
+ 
+@@ -435,4 +436,14 @@
+     [...project.timeline.tracks].sort((a, b) => a.order - b.order)
+   );
++  const clipDisplayNames = $derived(
++    buildClipDisplayNames(project.timeline.clips, project.assets)
++  );
++  const trackDisplayNames = $derived(buildTrackDisplayNames(project.timeline.tracks));
++  function clipDisplayLabel(clip: JsonClip): string {
++    return clipDisplayNames.get(clip.clip_id) ?? '클립';
++  }
++  function trackLabelFor(track: JsonTrack): string {
++    return trackDisplayNames.get(track.track_id) ?? trackDisplayLabel(track);
++  }
+   const anySoloTrack = $derived(project.timeline.tracks.some((t) => t.solo));
+   const magneticPreviewTrackLabel = $derived.by(() => {
+@@ -910,5 +921,5 @@
+     if (toolMode === 'razor') return; // razor click handles splitting
+     if (clipLockStrength(clip) === 'HARD_LOCK') {
+-      moveRejectNote = `잠긴 클립은 이동할 수 없습니다: ${clip.clip_id}`;
++      moveRejectNote = `잠긴 클립은 이동할 수 없습니다: ${clipDisplayLabel(clip)}`;
+       return;
+     }
+@@ -1416,5 +1427,13 @@
+ 
+   function clipAriaLabel(clip: JsonClip): string {
+-    const base = formatClipAccessibleLabel(clip, (frame) => formatTimecode(frame, fps));
++    const track = sortedTracks.find((t) => t.track_id === clip.track_id);
++    const base = formatClipAccessibleLabel(
++      clip,
++      (frame) => formatTimecode(frame, fps),
++      {
++        clip: clipDisplayLabel(clip),
++        track: track ? trackLabelFor(track) : '트랙',
++      },
++    );
+     const lock = clipLockStrength(clip);
+     const disabled = clip.enabled === false ? ', 비활성화됨' : '';
+@@ -1905,5 +1924,5 @@
+ 
+         <!-- Beats (strong/downbeat vs weak accents) -->
+-        {#each project.timeline.markers.beats as beat (beat.beat_id)}
++        {#each project.timeline.markers.beats as beat, beatIndex (beat.beat_id)}
+           {@const isDownbeat = beat.is_downbeat === true}
+           {@const isWeak = beat.is_downbeat === false}
+@@ -1918,5 +1937,5 @@
+             data-testid={`beat-marker-${beat.beat_id}`}
+             style="left: {frameToX(beat.time.num, pxPerSec, fps, scrollPx)}px"
+-            title={`${beat.beat_id} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`}
++            title={`비트 ${beatIndex + 1} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`}
+             onclick={(e) => {
+               e.stopPropagation();
+@@ -1930,5 +1949,5 @@
+ 
+         <!-- Vocal sync anchors -->
+-        {#each project.timeline.markers.vocal_sync_anchors as anchor (anchor.anchor_id)}
++        {#each project.timeline.markers.vocal_sync_anchors as anchor, anchorIndex (anchor.anchor_id)}
+           <button
+             type="button"
+@@ -1936,5 +1955,5 @@
+             class:human={anchor.verified_by === 'human'}
+             style="left: {frameToX(anchor.song_time.num, pxPerSec, fps, scrollPx)}px"
+-            title={`Vocal Anchor ${anchor.anchor_id} (${anchor.verified_by})`}
++            title={`보컬 앵커 ${anchorIndex + 1} (${anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})`}
+             onclick={(e) => {
+               e.stopPropagation();
+@@ -1947,10 +1966,10 @@
+ 
+         <!-- Reversal points (Shorts) -->
+-        {#each project.timeline.markers.reversal_points as rev (rev.point_id)}
++        {#each project.timeline.markers.reversal_points as rev, revIndex (rev.point_id)}
+           <button
+             type="button"
+             class="marker-pin reversal"
+             style="left: {frameToX(rev.first_frame_time.num, pxPerSec, fps, scrollPx)}px"
+-            title={`반전점 ${rev.point_id} @ ${rev.first_frame_time.num}f`}
++            title={`반전점 ${revIndex + 1} @ ${rev.first_frame_time.num}f`}
+             onclick={(e) => {
+               e.stopPropagation();
+@@ -1963,5 +1982,5 @@
+ 
+         <!-- User timeline markers (point/range, editor-only, never rendered) -->
+-        {#each userMarkers as marker (marker.id)}
++        {#each userMarkers as marker, markerIndex (marker.id)}
+           {#if marker.kind === 'range'}
+             {@const ux = frameToX(marker.startFrame, pxPerSec, fps, scrollPx)}
+@@ -1973,5 +1992,5 @@
+               data-marker-kind="range"
+               style={`left:${ux}px;width:${uw}px;border-color:${colorHex(marker.color)}`}
+-              title={`${marker.name || marker.id} (${marker.startFrame}–${marker.endFrame}f)`}
++              title={`${marker.name || `마커 ${markerIndex + 1}`} (${marker.startFrame}–${marker.endFrame}f)`}
+               onclick={(e) => {
+                 e.stopPropagation();
+@@ -1988,5 +2007,5 @@
+               data-marker-kind="point"
+               style={`left:${frameToX(marker.startFrame, pxPerSec, fps, scrollPx)}px;border-color:${colorHex(marker.color)}`}
+-              title={`${marker.name || marker.id} @ ${marker.startFrame}f`}
++              title={`${marker.name || `마커 ${markerIndex + 1}`} @ ${marker.startFrame}f`}
+               onclick={(e) => {
+                 e.stopPropagation();
+@@ -2232,5 +2251,5 @@
+                   class:active={fadeState.fadeInSeconds > 0}
+                   role="slider"
+-                  aria-label={`${clip.clip_id} 페이드 인 길이`}
++                  aria-label={`${clipDisplayLabel(clip)} 페이드 인 길이`}
+                   aria-valuemin="0"
+                   aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+@@ -2246,5 +2265,5 @@
+                   class:active={fadeState.fadeOutSeconds > 0}
+                   role="slider"
+-                  aria-label={`${clip.clip_id} 페이드 아웃 길이`}
++                  aria-label={`${clipDisplayLabel(clip)} 페이드 아웃 길이`}
+                   aria-valuemin="0"
+                   aria-valuemax={Math.round(((clip.tl_range.end.num - clip.tl_range.start.num) / fpsVal) * 100) / 100}
+@@ -2264,5 +2283,5 @@
+ 
+                 <div class="clip-label">
+-                  <span class="clip-name">{clip.clip_id}</span>
++                  <span class="clip-name">{clipDisplayLabel(clip)}</span>
+                   {#if clip.enabled === false}
+                     <span class="disabled-tag">OFF</span>
+@@ -2286,6 +2305,8 @@
+ 
+                 {#if weddingHatch && weddingSlot}
+-                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={`${weddingSlot.slotId} 미통과 · 해치 · ${weddingSlot.stateLabel ?? weddingSlot.state}`}>
+-                    <strong>{weddingSlot.slotId} · 미통과 · 해치</strong>
++                  {@const weddingSlotIndex = weddingSlots.findIndex((s) => s.slotId === weddingSlot.slotId)}
++                  {@const weddingSlotLabel = `슬롯 ${weddingSlotIndex >= 0 ? weddingSlotIndex + 1 : ''}`.trim()}
++                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={`${weddingSlotLabel} 미통과 · 해치 · ${weddingSlot.stateLabel ?? weddingSlot.state}`}>
++                    <strong>{weddingSlotLabel} · 미통과 · 해치</strong>
+                     <span>{weddingSlot.stateLabel ?? weddingSlot.state}</span>
+                   </div>
+@@ -2373,5 +2394,5 @@
+               {/each}
+ 
+-              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd (bnd.bundleId)}
++              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd, bndIndex (bnd.bundleId)}
+                 {@const bx = frameToX(bnd.startFrame, pxPerSec, fps, scrollPx)}
+                 {@const bw = Math.max(6, ((bnd.endFrame - bnd.startFrame) / fpsVal) * pxPerSec)}
+@@ -2384,5 +2405,5 @@
+                   data-testid={`tl-bundle-overlay-${bnd.bundleId}`}
+                 >
+-                  <span class="ov-tag">{bnd.bundleId}</span>
++                  <span class="ov-tag">후보 {bndIndex + 1}</span>
+                 </div>
+ 
+@@ -3212,5 +3233,5 @@
+   }
+   .ruler-row {
+-    min-height: 46px;
++    min-height: 62px;
+     background: #111723;
+   }
+@@ -3230,4 +3251,5 @@
+     padding-left: 4px;
+     font-size: 9px;
++    line-height: 11px;
+     color: #94a3b8;
+     font-family: ui-monospace, Menlo, monospace;
+@@ -3250,8 +3272,9 @@
+   .vis-beat-tick {
+     position: absolute;
+-    top: 0;
++    top: 17px;
+     width: 1px;
+-    height: 10px;
+-    background: rgba(242, 163, 60, 0.9);
++    height: 9px;
++    background: rgba(242, 163, 60, 0.95);
++    box-shadow: 0 0 0 1px rgba(17, 23, 35, 0.35);
+   }
+   .section-band {
+@@ -3268,5 +3291,5 @@
+   .pause-band {
+     position: absolute;
+-    top: 16px;
++    top: 30px;
+     height: 12px;
+     background: rgba(148, 163, 184, 0.28);
+@@ -3274,5 +3297,5 @@
+   .marker-pin {
+     position: absolute;
+-    top: 16px;
++    top: 30px;
+     transform: translateX(-50%);
+     background: transparent;
+@@ -3280,4 +3303,5 @@
+     cursor: pointer;
+     font-size: 12px;
++    line-height: 1;
+     padding: 0;
+   }
+diff --git a/src/lib/editor/mediaPreview.ts b/src/lib/editor/mediaPreview.ts
+index 7d53b87..8d39c8e 100644
+--- a/src/lib/editor/mediaPreview.ts
++++ b/src/lib/editor/mediaPreview.ts
+@@ -1,3 +1,3 @@
+-import type { AssetPreviewInfo, JsonFps, JsonMediaAsset } from './types';
++import type { AssetPreviewInfo, JsonClip, JsonFps, JsonMediaAsset, JsonTrack } from './types';
+ 
+ /** Builds the browser-playable URL for a media-pool asset relative path. */
+@@ -143,2 +143,85 @@ export function buildMediaCardSummary(
+   return { filename, duration, detailTitle };
+ }
++
++
++type AssetNameLike = Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>;
++type ClipNameLike = Pick<JsonClip, 'clip_id' | 'asset_id'>;
++type TrackNameLike = Pick<JsonTrack, 'track_id' | 'kind'>;
++
++export function pathBasename(relPath: string | null | undefined): string {
++  const clean = (relPath ?? '').replace(/\\/g, '/');
++  return clean.split('/').filter(Boolean).pop()?.trim() ?? '';
++}
++
++function uniqueDisplayLabels(entries: Array<{ key: string; base: string }>): Map<string, string> {
++  const used = new Set<string>();
++  const result = new Map<string, string>();
++  for (const { key, base } of entries) {
++    let candidate = base;
++    let n = 2;
++    while (used.has(candidate)) candidate = `${base} (${n++})`;
++    used.add(candidate);
++    result.set(key, candidate);
++  }
++  return result;
++}
++
++export function buildAssetDisplayNames(assets: readonly AssetNameLike[]): Map<string, string> {
++  return uniqueDisplayLabels(
++    assets.map((asset, index) => ({
++      key: asset.asset_id,
++      base: pathBasename(asset.rel_path) || `미디어 ${index + 1}`,
++    })),
++  );
++}
++
++export function buildClipDisplayNames(
++  clips: readonly ClipNameLike[],
++  assets: readonly AssetNameLike[],
++): Map<string, string> {
++  const assetNames = buildAssetDisplayNames(assets);
++  return uniqueDisplayLabels(
++    clips.map((clip, index) => ({
++      key: clip.clip_id,
++      base: assetNames.get(clip.asset_id) ?? `클립 ${index + 1}`,
++    })),
++  );
++}
++
++export function trackKindDisplayName(kind: string): string {
++  switch (kind) {
++    case 'video_primary':
++      return '비디오';
++    case 'video_overlay':
++      return '오버레이';
++    case 'video':
++      return '비디오';
++    case 'audio_master':
++      return '마스터 오디오';
++    case 'audio_vocal_guide':
++      return '보컬 가이드';
++    case 'audio_mr_guide':
++      return 'MR 가이드';
++    case 'audio_sfx':
++      return '효과음';
++    case 'audio_dialogue':
++      return '대사';
++    case 'audio_bgm':
++      return '배경음';
++    case 'audio':
++      return '오디오';
++    case 'subtitle':
++      return '자막';
++    default:
++      return '트랙';
++  }
++}
++
++export function buildTrackDisplayNames(tracks: readonly TrackNameLike[]): Map<string, string> {
++  return uniqueDisplayLabels(
++    tracks.map((track, index) => ({
++      key: track.track_id,
++      base: trackKindDisplayName(track.kind) || `트랙 ${index + 1}`,
++    })),
++  );
++}
+     1	import fs from 'node:fs';
+     2	import os from 'node:os';
+     3	import path from 'node:path';
+     4	import crypto from 'node:crypto';
+     5	import { spawn } from 'node:child_process';
+     6	import { fileURLToPath } from 'node:url';
+     7	
+     8	const OUT = path.dirname(fileURLToPath(import.meta.url));
+     9	const ROOT = path.resolve(OUT, '..', '..');
+    10	const BIN = process.env.MONTACUT_DESKTOP_BIN || path.join(os.homedir(), 'montacut-publish', 'desktop', 'target', 'release', 'montacut_desktop');
+    11	const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+    12	const RUN = path.join(OUT, 'run');
+    13	const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    14	const shaFile = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    15	fs.rmSync(RUN, { recursive: true, force: true });
+    16	for (const d of ['store', 'cache', 'out', 'chrome']) fs.mkdirSync(path.join(RUN, d), { recursive: true });
+    17	const projectPath = path.join(RUN, 'project.json');
+    18	fs.copyFileSync(path.join(OUT, 'fixture', 'project.json'), projectPath);
+    19	const fixture = JSON.parse(fs.readFileSync(projectPath, 'utf8'));
+    20	const forbiddenIds = [
+    21	  fixture.project_id,
+    22	  fixture.timeline.sequence.sequence_id,
+    23	  ...fixture.assets.map((a) => a.asset_id),
+    24	  ...fixture.timeline.tracks.map((t) => t.track_id),
+    25	  ...fixture.timeline.clips.map((c) => c.clip_id),
+    26	  ...fixture.timeline.subtitles.map((s) => s.subtitle_id),
+    27	  ...fixture.timeline.markers.beats.map((b) => b.beat_id),
+    28	  ...fixture.timeline.markers.song_sections.map((s) => s.section_id),
+    29	  ...fixture.timeline.markers.vocal_sync_anchors.map((a) => a.anchor_id),
+    30	  ...fixture.timeline.markers.dialogue_pauses.map((p) => p.pause_id),
+    31	  ...fixture.timeline.markers.reversal_points.map((r) => r.point_id),
+    32	].filter(Boolean);
+    33	
+    34	function startServer() {
+    35	  return new Promise((resolve, reject) => {
+    36	    const child = spawn(BIN, [
+    37	      '--headless-server',
+    38	      '--project', projectPath,
+    39	      '--media-root', path.join(OUT, 'media'),
+    40	      '--store-dir', path.join(RUN, 'store'),
+    41	      '--out-dir', path.join(RUN, 'out'),
+    42	      '--cache-dir', path.join(RUN, 'cache'),
+    43	      '--dist-dir', path.join(ROOT, 'dist/web'),
+    44	      '--surface', 'embedded',
+    45	    ], {
+    46	      cwd: ROOT,
+    47	      env: { ...process.env, PATH: `/opt/homebrew/bin:${process.env.PATH || ''}` },
+    48	      stdio: ['ignore', 'pipe', 'pipe'],
+    49	    });
+    50	    let out = '';
+    51	    const timer = setTimeout(() => reject(new Error('server timeout\n' + out)), 30000);
+    52	    const check = () => {
+    53	      const m = out.match(/MONTACUT_HEADLESS_SERVER_READY (http:\/\/[^\s]+)/);
+    54	      if (m) { clearTimeout(timer); resolve({ child, base: m[1].replace(/\/$/, ''), logs: () => out }); }
+    55	    };
+    56	    child.stdout.on('data', (d) => { out += d.toString(); check(); });
+    57	    child.stderr.on('data', (d) => { out += d.toString(); check(); });
+    58	    child.on('exit', (code) => reject(new Error(`server exit ${code}\n${out}`)));
+    59	  });
+    60	}
+    61	
+    62	class CDP {
+    63	  constructor(wsUrl) {
+    64	    this.ws = new WebSocket(wsUrl); this.id = 0; this.pending = new Map();
+    65	    this.ready = new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej; });
+    66	    this.ws.onmessage = (m) => {
+    67	      const msg = JSON.parse(m.data);
+    68	      if (msg.id) {
+    69	        const p = this.pending.get(msg.id);
+    70	        if (p) { this.pending.delete(msg.id); msg.error ? p.reject(new Error(JSON.stringify(msg.error))) : p.resolve(msg.result); }
+    71	      }
+    72	    };
+    73	  }
+    74	  async send(method, params = {}) {
+    75	    await this.ready;
+    76	    const id = ++this.id;
+    77	    return await new Promise((resolve, reject) => {
+    78	      this.pending.set(id, { resolve, reject });
+    79	      this.ws.send(JSON.stringify({ id, method, params }));
+    80	    });
+    81	  }
+    82	}
+    83	
+    84	const server = await startServer();
+    85	const port = 9700 + Math.floor(Math.random() * 200);
+    86	const chrome = spawn(CHROME, [
+    87	  '--headless=new', '--disable-gpu', '--no-sandbox', '--no-first-run', '--no-default-browser-check',
+    88	  '--autoplay-policy=no-user-gesture-required',
+    89	  `--remote-debugging-port=${port}`, `--user-data-dir=${path.join(RUN, 'chrome')}`,
+    90	  '--window-size=1920,1080', server.base + '/',
+    91	], { stdio: ['ignore', 'ignore', 'ignore'] });
+    92	
+    93	const evidence = {
+    94	  generatedAt: new Date().toISOString(),
+    95	  baseCommit: 'facb791',
+    96	  build: {
+    97	    binaryPath: BIN,
+    98	    binarySha256: shaFile(BIN),
+    99	    distIndexSha256: shaFile(path.join(ROOT, 'dist/web/index.html')),
+   100	  },
+   101	  viewport: { width: 1920, height: 1080 },
+   102	  checks: {},
+   103	  tabs: {},
+   104	  ruler: {},
+   105	  screenshots: [],
+   106	};
+   107	
+   108	let cdp;
+   109	try {
+   110	  let page = null;
+   111	  for (let i = 0; i < 160 && !page; i++) {
+   112	    try {
+   113	      const targets = await (await fetch(`http://localhost:${port}/json/list`)).json();
+   114	      page = targets.find((t) => t.type === 'page' && t.url.startsWith('http://localhost')) || targets.find((t) => t.type === 'page');
+   115	    } catch {}
+   116	    if (!page) await sleep(150);
+   117	  }
+   118	  if (!page) throw new Error('no chrome page target');
+   119	  cdp = new CDP(page.webSocketDebuggerUrl);
+   120	  await cdp.send('Runtime.enable');
+   121	  await cdp.send('Page.enable');
+   122	  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+   123	  await cdp.send('Page.navigate', { url: server.base + '/' });
+   124	
+   125	  const evalJs = async (expression) => {
+   126	    const r = await cdp.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+   127	    if (r.exceptionDetails) throw new Error(JSON.stringify(r.exceptionDetails));
+   128	    return r.result.value;
+   129	  };
+   130	  const wait = async (expr, ms = 25000) => {
+   131	    const t0 = Date.now();
+   132	    while (Date.now() - t0 < ms) {
+   133	      if (await evalJs(expr)) return true;
+   134	      await sleep(150);
+   135	    }
+   136	    const dbg = await evalJs(`({ href: location.href, title: document.title, text: document.body?.innerText?.slice(0, 500) })`);
+   137	    throw new Error('wait timeout ' + expr + ' ' + JSON.stringify(dbg));
+   138	  };
+   139	  const screenshot = async (name, clip = null) => {
+   140	    const params = { format: 'png' };
+   141	    if (clip) params.clip = { ...clip, scale: 1 };
+   142	    const r = await cdp.send('Page.captureScreenshot', params);
+   143	    fs.writeFileSync(path.join(OUT, name), Buffer.from(r.data, 'base64'));
+   144	    evidence.screenshots.push({ file: name, clip: clip ?? null });
+   145	  };
+   146	  const setViewport = async (w, h) => {
+   147	    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+   148	    await sleep(350);
+   149	  };
+   150	  const click = async (x, y) => {
+   151	    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+   152	    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+   153	    await sleep(450);
+   154	  };
+   155	  const drag = async (x1, y1, x2, y2) => {
+   156	    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x1, y: y1, button: 'left', buttons: 1, clickCount: 1 });
+   157	    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (x1 + x2) / 2, y: (y1 + y2) / 2, button: 'left', buttons: 1 });
+   158	    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x2, y: y2, button: 'left', buttons: 1 });
+   159	    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x2, y: y2, button: 'left', buttons: 0, clickCount: 1 });
+   160	    await sleep(550);
+   161	  };
+   162	  const key = async (keyName, code, vk) => {
+   163	    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: keyName, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+   164	    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: keyName, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+   165	    await sleep(300);
+   166	  };
+   167	
+   168	  const waitEditor = async () => {
+   169	    await wait(`Boolean(document.querySelector('[data-testid="language-option-ko"]') || document.querySelector('[data-testid="montacut-editor-shell"]'))`);
+   170	    if (await evalJs(`!!document.querySelector('[data-testid="language-option-ko"]')`)) {
+   171	      await evalJs(`document.querySelector('[data-testid="language-option-ko"]').click()`);
+   172	      await sleep(300);
+   173	    }
+   174	    await wait(`!!document.querySelector('[data-testid="montacut-editor-shell"]')`);
+   175	    await wait(`document.querySelector('[data-testid="status-banner"]')?.textContent?.includes('로드 완료') || document.querySelector('[data-testid="status-banner"]')?.textContent?.includes('Loaded') || document.querySelector('[data-testid="status-banner"]')?.textContent?.includes('読み込み完了')`);
+   176	    await sleep(700);
+   177	  };
+   178	
+   179	  const collectLeaks = async () => await evalJs(`(() => {
+   180	    const ids = ${JSON.stringify(forbiddenIds)};
+   181	    const surfaces = [];
+   182	    const text = document.body?.innerText ?? '';
+   183	    surfaces.push(['body', text]);
+   184	    for (const el of document.querySelectorAll('[title]')) surfaces.push(['title', el.getAttribute('title') || '']);
+   185	    for (const el of document.querySelectorAll('[aria-label]')) surfaces.push(['aria', el.getAttribute('aria-label') || '']);
+   186	    for (const el of document.querySelectorAll('[alt]')) surfaces.push(['alt', el.getAttribute('alt') || '']);
+   187	    for (const el of document.querySelectorAll('option')) surfaces.push(['option', el.textContent || '']);
+   188	    const leaks = [];
+   189	    for (const id of ids) {
+   190	      for (const [kind, value] of surfaces) {
+   191	        if (value.includes(id)) leaks.push({ kind });
+   192	      }
+   193	    }
+   194	    return { count: leaks.length, kinds: [...new Set(leaks.map((l) => l.kind))] };
+   195	  })()`);
+   196	
+   197	  const measureTabs = async () => await evalJs(`(() => {
+   198	    const tabs = [...document.querySelectorAll('[data-testid="inspector-tabs"] [role="tab"]')];
+   199	    const container = document.querySelector('[data-testid="inspector-tabs"]');
+   200	    const cr = container?.getBoundingClientRect();
+   201	    return tabs.map((tab) => {
+   202	      const span = tab.querySelector('span');
+   203	      const tr = tab.getBoundingClientRect();
+   204	      const sr = span?.getBoundingClientRect();
+   205	      return {
+   206	        id: tab.getAttribute('data-testid')?.replace('inspector-tab-', ''),
+   207	        text: (span?.textContent ?? '').trim(),
+   208	        clipped: Boolean(span && (span.scrollWidth > span.clientWidth + 1 || sr.right > tr.right + 1 || sr.left < tr.left - 1)),
+   209	        tabWidth: +tr.width.toFixed(2),
+   210	        spanWidth: sr ? +sr.width.toFixed(2) : 0,
+   211	        insideContainer: Boolean(cr && tr.left >= cr.left - 1 && tr.right <= cr.right + 1),
+   212	      };
+   213	    });
+   214	  })()`);
+   215	
+   216	  const measureRuler = async () => await evalJs(`(() => {
+   217	    const ticks = [...document.querySelectorAll('.ruler-lane .tick')].map((el) => {
+   218	      const r = el.getBoundingClientRect(); return { top: +r.top.toFixed(2), bottom: +r.bottom.toFixed(2), left: +r.left.toFixed(2), right: +r.right.toFixed(2) };
+   219	    });
+   220	    const beatTicks = [...document.querySelectorAll('.ruler-lane .vis-beat-tick')].map((el) => {
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "rg -n \"innerHTML|clip_id|asset_id|track_id|\\.id\\}|\\.id\\)|title=|aria-label=|tooltip|hash|ruler-row|\\.tick|vis-beat-tick|marker-pin|overflow|inspector-tabs|@media\" src/components/editor/{TimelineDom,InspectorPanel,EditorShell,MediaBin,EditorStatusBar,ExportModal}.svelte src/lib/editor/mediaPreview.ts" in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 0ms:
+src/lib/editor/mediaPreview.ts:11:  const base = `/api/media/thumbnail?asset_id=${encodeURIComponent(assetId)}`;
+src/lib/editor/mediaPreview.ts:16:export function assetPreviewKey(asset: Pick<JsonMediaAsset, 'asset_id' | 'content_sha256' | 'rel_path'>): string {
+src/lib/editor/mediaPreview.ts:17:  return `${asset.asset_id}:${asset.content_sha256}:${asset.rel_path}`;
+src/lib/editor/mediaPreview.ts:110:  /** Full detail string (resolution, codec-ish meta, fps, audio, path) shown only on hover tooltip. */
+src/lib/editor/mediaPreview.ts:115:export function mediaFilenameLabel(asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>): string {
+src/lib/editor/mediaPreview.ts:118:  return base || asset.asset_id;
+src/lib/editor/mediaPreview.ts:123: * (resolution/fps/audio/path) is demoted to a single hover tooltip string so the
+src/lib/editor/mediaPreview.ts:127:  asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>,
+src/lib/editor/mediaPreview.ts:147:type AssetNameLike = Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>;
+src/lib/editor/mediaPreview.ts:148:type ClipNameLike = Pick<JsonClip, 'clip_id' | 'asset_id'>;
+src/lib/editor/mediaPreview.ts:149:type TrackNameLike = Pick<JsonTrack, 'track_id' | 'kind'>;
+src/lib/editor/mediaPreview.ts:172:      key: asset.asset_id,
+src/lib/editor/mediaPreview.ts:185:      key: clip.clip_id,
+src/lib/editor/mediaPreview.ts:186:      base: assetNames.get(clip.asset_id) ?? `클립 ${index + 1}`,
+src/lib/editor/mediaPreview.ts:223:      key: track.track_id,
+src/components/editor/ExportModal.svelte:356:      clipDisplayNames.get(clip.clip_id) ?? (index >= 0 ? `클립 ${index + 1}` : '클립'),
+src/components/editor/ExportModal.svelte:769:                  {#if d.detail.asset_id}<span>({tr('자산', 'Asset', 'アセット')}: {assetDisplayNames.get(d.detail.asset_id) ?? tr('자산', 'Asset', 'アセット')})</span>{/if}
+src/components/editor/ExportModal.svelte:880:                {#each ASPECT_PRESETS as p (p.id)}
+src/components/editor/ExportModal.svelte:881:                  <option value={p.id}>{language === 'ja' ? p.labelJa : language === 'en' ? p.labelEn : p.labelKo}</option>
+src/components/editor/ExportModal.svelte:1050:                <div><span>recipe_hash</span><code>{result.recipe_hash}</code></div>
+src/components/editor/ExportModal.svelte:1122:    overflow: hidden;
+src/components/editor/ExportModal.svelte:1162:    overflow-y: auto;
+src/components/editor/ExportModal.svelte:1178:  .footer-status { font-size: 12px; color: var(--mc-text-muted, #9aa5b1); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+src/components/editor/ExportModal.svelte:1289:  .progress-track { height: 6px; border-radius: 999px; background: var(--mc-neutral-700, #252c35); overflow: hidden; }
+src/components/editor/ExportModal.svelte:1373:  @media (max-height: 760px) {
+src/components/editor/ExportModal.svelte:1384:  @media (max-width: 720px) {
+src/components/editor/EditorStatusBar.svelte:47:    project.timeline.clips.filter((clip) => selectedClipIds.includes(clip.clip_id))
+src/components/editor/EditorStatusBar.svelte:61:    const firstLabel = clipDisplayNames.get(selectedClips[0].clip_id) ?? '클립';
+src/components/editor/EditorStatusBar.svelte:72:    ...new Set(selectedClips.map((clip) => clip.asset_id).filter(Boolean)),
+src/components/editor/EditorStatusBar.svelte:104:        title={tr(`선택 클립 ${selectedClips.length}개`, `${selectedClips.length} selected clips`, `選択クリップ ${selectedClips.length}件`)}
+src/components/editor/EditorStatusBar.svelte:106:      <span class="status-value clip" data-testid="status-clip-summary" title={clipSummary}>
+src/components/editor/EditorStatusBar.svelte:122:    title={proxyDisplay.tooltip}
+src/components/editor/EditorStatusBar.svelte:123:    aria-label={proxyDisplay.ariaLabel}
+src/components/editor/EditorStatusBar.svelte:137:    aria-label={tr('선택 편집 동작', 'Range edit actions', '範囲編集操作')}
+src/components/editor/EditorStatusBar.svelte:145:          aria-label={tr('구간 분할', 'Split range', '範囲を分割')}
+src/components/editor/EditorStatusBar.svelte:146:          title={tr('구간 분할 (Cmd+B)', 'Split range (Cmd+B)', '範囲を分割 (Cmd+B)')}
+src/components/editor/EditorStatusBar.svelte:155:          aria-label={tr('선택 구간 삭제 (갭 유지)', 'Delete range (keep gap)', '選択範囲を削除（隙間維持）')}
+src/components/editor/EditorStatusBar.svelte:156:          title={tr('선택 구간 삭제 · 갭 유지', 'Delete range · keep gap', '選択範囲を削除 · 隙間維持')}
+src/components/editor/EditorStatusBar.svelte:165:          aria-label={tr('선택 구간 리플 삭제', 'Ripple delete range', '選択範囲をリップル削除')}
+src/components/editor/EditorStatusBar.svelte:166:          title={tr('선택 구간 리플 삭제 (뒤 클립 당김)', 'Ripple delete range (pull following clips)', '選択範囲をリップル削除（後続クリップを詰める）')}
+src/components/editor/EditorStatusBar.svelte:175:          aria-label={tr('선택 구간 복사', 'Copy range', '選択範囲をコピー')}
+src/components/editor/EditorStatusBar.svelte:176:          title={tr('선택 구간 복사 (Cmd+C)', 'Copy range (Cmd+C)', '選択範囲をコピー (Cmd+C)')}
+src/components/editor/EditorStatusBar.svelte:186:          aria-label={tr('선택 구간 붙여넣기', 'Paste range', '選択範囲を貼り付け')}
+src/components/editor/EditorStatusBar.svelte:187:          title={tr('선택 구간 붙여넣기 (Cmd+V)', 'Paste range (Cmd+V)', '選択範囲を貼り付け (Cmd+V)')}
+src/components/editor/EditorStatusBar.svelte:209:          aria-label={tr('구간 속도 적용', 'Apply range speed', '範囲速度を適用')}
+src/components/editor/EditorStatusBar.svelte:210:          title={tr('구간 속도 적용', 'Apply range speed', '範囲速度を適用')}
+src/components/editor/EditorStatusBar.svelte:229:          aria-label={tr('구간 볼륨 적용', 'Apply range volume', '範囲音量を適用')}
+src/components/editor/EditorStatusBar.svelte:230:          title={tr('구간 볼륨 적용', 'Apply range volume', '範囲音量を適用')}
+src/components/editor/EditorStatusBar.svelte:250:          aria-label={tr('구간 스타일 적용', 'Apply range style', '範囲スタイルを適用')}
+src/components/editor/EditorStatusBar.svelte:251:          title={tr('구간 스타일 적용', 'Apply range style', '範囲スタイルを適用')}
+src/components/editor/EditorStatusBar.svelte:264:          aria-label={tr('선택 구간 출력', 'Export range', '選択範囲を書き出し')}
+src/components/editor/EditorStatusBar.svelte:265:          title={tr('선택 구간 출력', 'Export range', '選択範囲を書き出し')}
+src/components/editor/EditorStatusBar.svelte:274:          aria-label={tr('구간 선택 해제', 'Clear range selection', '範囲選択を解除')}
+src/components/editor/EditorStatusBar.svelte:275:          title={tr('구간 선택 해제 (Esc)', 'Clear range selection (Esc)', '範囲選択を解除 (Esc)')}
+src/components/editor/EditorStatusBar.svelte:288:          aria-label={tr('플레이헤드에서 분할', 'Split at playhead', '再生ヘッドで分割')}
+src/components/editor/EditorStatusBar.svelte:289:          title={tr('플레이헤드에서 분할 (Cmd+B)', 'Split at playhead (Cmd+B)', '再生ヘッドで分割 (Cmd+B)')}
+src/components/editor/EditorStatusBar.svelte:299:          aria-label={tr('선택 클립 리플 삭제', 'Ripple delete selected clip', '選択クリップをリップル削除')}
+src/components/editor/EditorStatusBar.svelte:300:          title={tr('선택 클립 리플 삭제 (Delete / Shift+Backspace)', 'Ripple delete selected clip (Delete / Shift+Backspace)', '選択クリップをリップル削除 (Delete / Shift+Backspace)')}
+src/components/editor/EditorStatusBar.svelte:328:    overflow: hidden;
+src/components/editor/EditorStatusBar.svelte:341:    overflow: hidden;
+src/components/editor/EditorStatusBar.svelte:377:    overflow: hidden;
+src/components/editor/EditorStatusBar.svelte:378:    text-overflow: ellipsis;
+src/components/editor/EditorStatusBar.svelte:405:    overflow-x: auto;
+src/components/editor/EditorStatusBar.svelte:406:    overflow-y: hidden;
+src/components/editor/EditorStatusBar.svelte:502:  @media (max-width: 1100px) {
+src/components/editor/EditorStatusBar.svelte:525:      overflow-x: hidden;
+src/components/editor/EditorStatusBar.svelte:526:      overflow-y: hidden;
+src/components/editor/EditorStatusBar.svelte:549:  @media (max-width: 760px) {
+src/components/editor/EditorStatusBar.svelte:558:      overflow-x: visible;
+src/components/editor/EditorStatusBar.svelte:559:      overflow-y: visible;
+src/components/editor/MediaBin.svelte:153:    project.assets.find((a) => a.asset_id === sourceAssetId) ?? project.assets[0] ?? null
+src/components/editor/MediaBin.svelte:159:  const assetDisplayLabel = (asset: { asset_id: string }) =>
+src/components/editor/MediaBin.svelte:160:    assetDisplayNames.get(asset.asset_id) ?? '미디어';
+src/components/editor/MediaBin.svelte:162:    selectedAsset?.media_kind === 'video' ? proxyDisplay(selectedAsset.asset_id) : null
+src/components/editor/MediaBin.svelte:173:    project.timeline.clips.find((c) => c.clip_id === selectedClipIds[0]) ?? null
+src/components/editor/MediaBin.svelte:181:          (l) => l.strength === 'HARD_LOCK' && l.scope.clip_ids.includes(targetClip.clip_id)
+src/components/editor/MediaBin.svelte:208:          const info = await fetchAssetPreviewInfo(asset.asset_id);
+src/components/editor/MediaBin.svelte:248:    hoveredAssetId = asset.asset_id;
+src/components/editor/MediaBin.svelte:252:    if (hoveredAssetId === asset.asset_id) hoveredAssetId = null;
+src/components/editor/MediaBin.svelte:266:          a.asset_id.toLowerCase().includes(q) ||
+src/components/editor/MediaBin.svelte:313:      let trackId = project.timeline.tracks.find((t) => t.kind === 'subtitle')?.track_id;
+src/components/editor/MediaBin.svelte:320:              track_id: trackId,
+src/components/editor/MediaBin.svelte:354:    onSourceSelect(asset.asset_id);
+src/components/editor/MediaBin.svelte:369:      const tr = project.timeline.tracks.find((t) => t.track_id === selectedTrackId);
+src/components/editor/MediaBin.svelte:375:        return tr.track_id;
+src/components/editor/MediaBin.svelte:387:        if (guideTr) return guideTr.track_id;
+src/components/editor/MediaBin.svelte:393:      return audioTr?.track_id ?? 'trk_a1';
+src/components/editor/MediaBin.svelte:396:    return videoTr?.track_id ?? 'trk_v1';
+src/components/editor/MediaBin.svelte:423:        track_id: targetTrack(),
+src/components/editor/MediaBin.svelte:425:        asset_id: selectedAsset.asset_id,
+src/components/editor/MediaBin.svelte:427:        new_clip_id: nextClipId('clp_ins'),
+src/components/editor/MediaBin.svelte:447:        track_id: targetTrack(),
+src/components/editor/MediaBin.svelte:449:        asset_id: selectedAsset.asset_id,
+src/components/editor/MediaBin.svelte:451:        new_clip_id: nextClipId('clp_ovw'),
+src/components/editor/MediaBin.svelte:458:    onCommand({ PromoteAsset: { asset_id: assetId } });
+src/components/editor/MediaBin.svelte:465:      .filter((c) => c.asset_id === asset.asset_id)
+src/components/editor/MediaBin.svelte:466:      .map((c) => c.clip_id);
+src/components/editor/MediaBin.svelte:476:    const sameAsset = selectedAsset?.asset_id === asset.asset_id;
+src/components/editor/MediaBin.svelte:484:        asset_id: asset.asset_id,
+src/components/editor/MediaBin.svelte:518:        aria-label="미디어 가져오기"
+src/components/editor/MediaBin.svelte:519:        title="미디어 가져오기 (Cmd+O · 파일을 여기로 끌어다 놓아도 됩니다)"
+src/components/editor/MediaBin.svelte:536:  <div class="bin-tabs" role="tablist" aria-label="미디어 영역 탭" data-testid="media-bin-tabs">
+src/components/editor/MediaBin.svelte:588:        aria-label="빈 프로젝트 미디어 드롭존"
+src/components/editor/MediaBin.svelte:609:    {#each filteredAssets as asset (asset.asset_id)}
+src/components/editor/MediaBin.svelte:611:      {@const proxy = asset.media_kind === 'video' ? proxyDisplay(asset.asset_id) : null}
+src/components/editor/MediaBin.svelte:620:        class:selected={selectedAsset?.asset_id === asset.asset_id}
+src/components/editor/MediaBin.svelte:625:        data-asset-id={asset.asset_id}
+src/components/editor/MediaBin.svelte:634:            {#if hoveredAssetId === asset.asset_id && canHoverPreview(asset, previewInfo[pkey], isPlaying)}
+src/components/editor/MediaBin.svelte:653:                  buildAssetThumbnailUrl(asset.asset_id, asset.content_sha256.slice(0, 12))}
+src/components/editor/MediaBin.svelte:669:                title={[summary.detailTitle, asset.role].filter(Boolean).join(' · ') || assetDisplayLabel(asset)}
+src/components/editor/MediaBin.svelte:676:                  title={proxy.tooltip}
+src/components/editor/MediaBin.svelte:677:                  aria-label={proxy.ariaLabel}
+src/components/editor/MediaBin.svelte:720:        title="사운드 위치 정렬"
+src/components/editor/MediaBin.svelte:793:            title={selectedSummary.detailTitle || assetDisplayLabel(selectedAsset)}
+src/components/editor/MediaBin.svelte:805:        <strong title={assetDisplayLabel(selectedAsset)}>{assetDisplayLabel(selectedAsset)}</strong>
+src/components/editor/MediaBin.svelte:811:            title={selectedProxyDisplay.tooltip}
+src/components/editor/MediaBin.svelte:812:            aria-label={selectedProxyDisplay.ariaLabel}
+src/components/editor/MediaBin.svelte:827:            aria-label="소스 시작 프레임"
+src/components/editor/MediaBin.svelte:839:            aria-label="소스 끝 프레임"
+src/components/editor/MediaBin.svelte:848:            aria-label="소스 범위 해제"
+src/components/editor/MediaBin.svelte:849:            title="소스 범위 해제"
+src/components/editor/MediaBin.svelte:862:          · 대상 {clipDisplayNames.get(targetClip.clip_id) ?? '클립'} {targetFrames}f
+src/components/editor/MediaBin.svelte:877:          aria-label="타임라인에 삽입"
+src/components/editor/MediaBin.svelte:878:          title="타임라인에 삽입"
+src/components/editor/MediaBin.svelte:886:          aria-label="타임라인에 덮어쓰기"
+src/components/editor/MediaBin.svelte:887:          title="타임라인에 덮어쓰기"
+src/components/editor/MediaBin.svelte:900:            aria-label="자산 승격"
+src/components/editor/MediaBin.svelte:901:            title="자산 승격"
+src/components/editor/MediaBin.svelte:902:            onclick={() => triggerPromote(selectedAsset.asset_id)}
+src/components/editor/MediaBin.svelte:922:              title="Dry-Run 재연결 검사"
+src/components/editor/MediaBin.svelte:923:              onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, true)}
+src/components/editor/MediaBin.svelte:930:              title="원본 재연결"
+src/components/editor/MediaBin.svelte:931:              onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, false)}
+src/components/editor/MediaBin.svelte:936:          {#if selectedAsset.status === 'hash_mismatch'}
+src/components/editor/MediaBin.svelte:941:                title="해시·타임베이스 갱신 검사"
+src/components/editor/MediaBin.svelte:942:                onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, true, true)}
+src/components/editor/MediaBin.svelte:949:                title="해시·타임베이스 갱신 후 재연결"
+src/components/editor/MediaBin.svelte:950:                onclick={() => onRelink(selectedAsset.asset_id, relinkCandidatePath, false, true)}
+src/components/editor/MediaBin.svelte:968:        {#each TEXT_CLIP_PRESETS as preset (preset.id)}
+src/components/editor/MediaBin.svelte:972:            data-testid={`text-clip-preset-${preset.id}`}
+src/components/editor/MediaBin.svelte:973:            data-preset-id={preset.id}
+src/components/editor/MediaBin.svelte:974:            title={`${preset.label} · ${preset.description}`}
+src/components/editor/MediaBin.svelte:1007:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1060:    overflow-y: auto;
+src/components/editor/MediaBin.svelte:1128:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1180:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1181:    text-overflow: ellipsis;
+src/components/editor/MediaBin.svelte:1211:    overflow-y: auto;
+src/components/editor/MediaBin.svelte:1242:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1243:    text-overflow: ellipsis;
+src/components/editor/MediaBin.svelte:1253:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1405:  @media (max-width: 1100px) {
+src/components/editor/MediaBin.svelte:1470:    overflow-y: auto;
+src/components/editor/MediaBin.svelte:1516:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1526:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1527:    text-overflow: ellipsis;
+src/components/editor/MediaBin.svelte:1542:    overflow: hidden;
+src/components/editor/MediaBin.svelte:1543:    text-overflow: ellipsis;
+src/components/editor/InspectorPanel.svelte:124:    project.timeline.clips.find((c) => c.clip_id === selectedClipIds[0]) ?? null
+src/components/editor/InspectorPanel.svelte:127:    primaryClip ? (project.assets.find((a) => a.asset_id === primaryClip.asset_id) ?? null) : null
+src/components/editor/InspectorPanel.svelte:135:    primaryClip ? (clipDisplayNames.get(primaryClip.clip_id) ?? '클립') : ''
+src/components/editor/InspectorPanel.svelte:138:    primaryClip ? (trackDisplayNames.get(primaryClip.track_id) ?? '트랙') : ''
+src/components/editor/InspectorPanel.svelte:142:      ? (assetDisplayNames.get(primaryClip.asset_id) ?? '연결된 자산')
+src/components/editor/InspectorPanel.svelte:165:            l.scope.clip_ids.includes(primaryClip.clip_id) ||
+src/components/editor/InspectorPanel.svelte:166:            (l.scope.track_ids.includes(primaryClip.track_id) &&
+src/components/editor/InspectorPanel.svelte:174:    sourceAssetId ? (project.assets.find((a) => a.asset_id === sourceAssetId) ?? null) : null
+src/components/editor/InspectorPanel.svelte:179:    sourceAsset ? `${sourceAsset.asset_id}:${sourceAsset.content_sha256}:${sourceAsset.rel_path}` : ''
+src/components/editor/InspectorPanel.svelte:281:        clip_id: primaryClip.clip_id,
+src/components/editor/InspectorPanel.svelte:302:        clip_id: primaryClip.clip_id,
+src/components/editor/InspectorPanel.svelte:354:    audioAssets.find((a) => a.role === 'master_audio')?.asset_id ??
+src/components/editor/InspectorPanel.svelte:355:      audioAssets.find((a) => a.media_kind === 'audio')?.asset_id ??
+src/components/editor/InspectorPanel.svelte:356:      audioAssets[0]?.asset_id ??
+src/components/editor/InspectorPanel.svelte:374:    if (!beatAssetId || !audioAssets.some((a) => a.asset_id === beatAssetId)) {
+src/components/editor/InspectorPanel.svelte:420:    return beatAssetId ? { asset_id: beatAssetId } : {};
+src/components/editor/InspectorPanel.svelte:513:      beatStatus = `비트 동기화 컷 ${cuts}개 적용 · 마커 ${resp.markers_added}개 · 클립 분할 ${resp.new_clip_ids.length}개`;
+src/components/editor/InspectorPanel.svelte:523:    const clips = project.timeline.clips.filter((clip) => selectedClipIds.includes(clip.clip_id));
+src/components/editor/InspectorPanel.svelte:571:    const lockId = `lck_manual_${primaryClip.clip_id}_${Date.now().toString(36)}`;
+src/components/editor/InspectorPanel.svelte:581:            track_ids: [primaryClip.track_id],
+src/components/editor/InspectorPanel.svelte:582:            clip_ids: [primaryClip.clip_id],
+src/components/editor/InspectorPanel.svelte:595:            preserve_clip_id: true,
+src/components/editor/InspectorPanel.svelte:607:    const lockId = `lck_aig_${primaryClip.clip_id}_${Date.now().toString(36)}`;
+src/components/editor/InspectorPanel.svelte:617:            track_ids: [primaryClip.track_id],
+src/components/editor/InspectorPanel.svelte:618:            clip_ids: [primaryClip.clip_id],
+src/components/editor/InspectorPanel.svelte:631:            preserve_clip_id: false,
+src/components/editor/InspectorPanel.svelte:690:          track_id: subTrack.track_id,
+src/components/editor/InspectorPanel.svelte:778:        title={gateOverride && !gateOverride.ok ? (gateOverride.reasons ?? []).join(' · ') : undefined}
+src/components/editor/InspectorPanel.svelte:801:  <div class="inspector-tabs" role="tablist" aria-label="인스펙터 탭" data-testid="inspector-tabs">
+src/components/editor/InspectorPanel.svelte:802:    {#each INSPECTOR_TABS as tab (tab.id)}
+src/components/editor/InspectorPanel.svelte:806:        id={`inspector-tab-${tab.id}`}
+src/components/editor/InspectorPanel.svelte:807:        aria-controls={`inspector-panel-${tab.id}`}
+src/components/editor/InspectorPanel.svelte:808:        aria-selected={activeTab === tab.id}
+src/components/editor/InspectorPanel.svelte:810:        class:active={activeTab === tab.id}
+src/components/editor/InspectorPanel.svelte:811:        data-testid={`inspector-tab-${tab.id}`}
+src/components/editor/InspectorPanel.svelte:812:        onclick={() => (activeTab = tab.id)}
+src/components/editor/InspectorPanel.svelte:858:                aria-label="클립 볼륨 슬라이더"
+src/components/editor/InspectorPanel.svelte:869:                aria-label="클립 볼륨 dB"
+src/components/editor/InspectorPanel.svelte:981:                  title="선택 클립 교체 (동일길이)"
+src/components/editor/InspectorPanel.svelte:1080:                  {#each TEXT_CLIP_FONT_OPTIONS as font (font.id)}
+src/components/editor/InspectorPanel.svelte:1081:                    <option value={font.id}>{font.label}</option>
+src/components/editor/InspectorPanel.svelte:1106:                  {#each TEXT_CLIP_POSITION_OPTIONS as pos (pos.id)}
+src/components/editor/InspectorPanel.svelte:1107:                    <option value={pos.id}>{pos.label}</option>
+src/components/editor/InspectorPanel.svelte:1158:                {#each audioAssets as asset (asset.asset_id)}
+src/components/editor/InspectorPanel.svelte:1159:                  <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
+src/components/editor/InspectorPanel.svelte:1212:                  {#each mvPunchPlan as item (item.clip.clip_id)}
+src/components/editor/InspectorPanel.svelte:1213:                  <div><code>{clipDisplayNames.get(item.clip.clip_id) ?? '클립'}</code> · {item.plan.events.length}회 · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || '적용 대상 비트 없음'}</div>
+src/components/editor/InspectorPanel.svelte:1223:                <div class="energy-curve" data-testid="beat-energy-curve" aria-label="구간 에너지 곡선">
+src/components/editor/InspectorPanel.svelte:1230:                      title={`${point.time_sec.toFixed(1)}s · 에너지 ${(point.energy * 100).toFixed(0)}%`}
+src/components/editor/InspectorPanel.svelte:1332:    overflow: hidden;
+src/components/editor/InspectorPanel.svelte:1336:  .inspector-tabs {
+src/components/editor/InspectorPanel.svelte:1339:  .inspector-tabs {
+src/components/editor/InspectorPanel.svelte:1373:    overflow: visible;
+src/components/editor/InspectorPanel.svelte:1374:    text-overflow: clip;
+src/components/editor/InspectorPanel.svelte:1388:    overflow-y: auto;
+src/components/editor/InspectorPanel.svelte:1389:    overflow-x: hidden;
+src/components/editor/InspectorPanel.svelte:1460:    overflow-wrap: anywhere;
+src/components/editor/InspectorPanel.svelte:1504:    overflow: hidden;
+src/components/editor/InspectorPanel.svelte:1505:    text-overflow: ellipsis;
+src/components/editor/InspectorPanel.svelte:1518:    overflow: hidden;
+src/components/editor/InspectorPanel.svelte:1519:    text-overflow: ellipsis;
+src/components/editor/InspectorPanel.svelte:1712:    overflow-y: auto;
+src/components/editor/InspectorPanel.svelte:1716:    overflow: hidden;
+src/components/editor/InspectorPanel.svelte:1717:    text-overflow: ellipsis;
+src/components/editor/InspectorPanel.svelte:1724:  @media (max-width: 1600px) {
+src/components/editor/InspectorPanel.svelte:1729:  @media (max-width: 1100px) {
+src/components/editor/InspectorPanel.svelte:1734:    .inspector-tabs {
+src/components/editor/EditorShell.svelte:293:          hashes: fresh.hashes,
+src/components/editor/EditorShell.svelte:329:          const clip = boot.project.timeline.clips.find((c: any) => c.clip_id === targetId);
+src/components/editor/EditorShell.svelte:347:              hashes: fresh.hashes,
+src/components/editor/EditorShell.svelte:368:    (boot.view_state.selected_clip_ids?.[0] ?? null) as any,
+src/components/editor/EditorShell.svelte:394:    const clip = boot.project.timeline.clips.find((c: any) => c.clip_id === clipId);
+src/components/editor/EditorShell.svelte:406:    const clip = boot.project.timeline.clips.find((c) => c.clip_id === resolved.targetClipId);
+src/components/editor/EditorShell.svelte:649:      const resp = await analyzeSoundAlign({ clip_ids: clipIds, main_track_index: mainTrackIndex });
+src/components/editor/EditorShell.svelte:664:      ? boot.project.timeline.clips.find((c) => c.clip_id === mainAssignment.clipId)
+src/components/editor/EditorShell.svelte:667:      mainClip?.track_id ??
+src/components/editor/EditorShell.svelte:668:      nonSubtitle.find((t) => !t.kind.includes('guide'))?.track_id ??
+src/components/editor/EditorShell.svelte:669:      nonSubtitle[0]?.track_id ??
+src/components/editor/EditorShell.svelte:701:              track_id: trackId,
+src/components/editor/EditorShell.svelte:727:      const clip = boot.project.timeline.clips.find((c) => c.clip_id === a.clipId);
+src/components/editor/EditorShell.svelte:731:        fromTrackId: clip ? clip.track_id : null,
+src/components/editor/EditorShell.svelte:737:            clip_id: a.clipId,
+src/components/editor/EditorShell.svelte:739:            target_track_id: targetTrackId,
+src/components/editor/EditorShell.svelte:779:            clip_id: u.clipId,
+src/components/editor/EditorShell.svelte:781:            target_track_id: u.fromTrackId ?? null,
+src/components/editor/EditorShell.svelte:869:      .map((a) => `${a.asset_id}:${a.content_sha256}`)
+src/components/editor/EditorShell.svelte:879:      list.find((a) => a.role === 'master_audio')?.asset_id ??
+src/components/editor/EditorShell.svelte:880:      list.find((a) => a.media_kind === 'audio')?.asset_id ??
+src/components/editor/EditorShell.svelte:881:      list[0]?.asset_id ??
+src/components/editor/EditorShell.svelte:980:          (a) => a.asset_id === visualizerAudioAssetId,
+src/components/editor/EditorShell.svelte:984:              assetId: providerAsset.asset_id,
+src/components/editor/EditorShell.svelte:1049:        asset_id: visualizerAudioAssetId || undefined,
+src/components/editor/EditorShell.svelte:1067:        hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:1307:    Object.fromEntries((proxyStatus?.assets ?? []).map((a) => [a.asset_id, { status: a.status, progress: a.progress }]))
+src/components/editor/EditorShell.svelte:1352:    if (!data.project.assets.some((a) => a.asset_id === sourceAssetId)) {
+src/components/editor/EditorShell.svelte:1358:      sourceAssetId = usable?.asset_id ?? '';
+src/components/editor/EditorShell.svelte:1548:          hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:1555:          sourceAssetId = imported[0].asset_id;
+src/components/editor/EditorShell.svelte:1595:              name: assetDisplayNames.get(intent.DropAssetOverwrite.asset_id) ?? '파일',
+src/components/editor/EditorShell.svelte:1601:            name: assetDisplayNames.get(intent.DropAssetOverwrite.asset_id) ?? '파일',
+src/components/editor/EditorShell.svelte:1624:        hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:1631:        sourceAssetId = resp.assets[0].asset_id;
+src/components/editor/EditorShell.svelte:1865:      hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:1897:      hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:1911:              newClipIds: resp.new_clip_ids,
+src/components/editor/EditorShell.svelte:1929:      restoreSelectionIds: [...boot.view_state.selected_clip_ids],
+src/components/editor/EditorShell.svelte:1950:        selected_clip_ids: restoreSelectionIds,
+src/components/editor/EditorShell.svelte:2083:        operations: [{ op, clip_ids: ids }],
+src/components/editor/EditorShell.svelte:2084:        selected_clip_ids: ids,
+src/components/editor/EditorShell.svelte:2094:        hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:2102:          ? `오디오 분리 완료 (${resp.new_clip_ids.length}개)`
+src/components/editor/EditorShell.svelte:2103:          : `오디오 다시 연결 완료 (${resp.removed_clip_ids.length}개)`;
+src/components/editor/EditorShell.svelte:2121:      hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:2142:      hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:2234:        ...defaultEffectRecipe(a.clip_id),
+src/components/editor/EditorShell.svelte:2235:        ...(all[a.clip_id] ?? {}),
+src/components/editor/EditorShell.svelte:2239:        clipId: a.clip_id,
+src/components/editor/EditorShell.svelte:2253:      all[a.clip_id] = next;
+src/components/editor/EditorShell.svelte:2275:          ...(typeof payload.track_id === 'string' ? { track_id: payload.track_id } : {}),
+src/components/editor/EditorShell.svelte:2286:      .map((c) => c.clip_id);
+src/components/editor/EditorShell.svelte:2307:        hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:2595:        hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:2618:              clipId: boot.view_state.selected_clip_ids[0] ?? null,
+src/components/editor/EditorShell.svelte:2619:              clipIds: boot.view_state.selected_clip_ids,
+src/components/editor/EditorShell.svelte:2620:              scope: boot.view_state.selected_clip_ids.length > 1 ? 'multi' : 'clip',
+src/components/editor/EditorShell.svelte:2673:    const cid = boot.view_state.selected_clip_ids[0];
+src/components/editor/EditorShell.svelte:2675:      boot.project.timeline.clips.find((c) => c.clip_id === cid) ??
+src/components/editor/EditorShell.svelte:2678:          (c.track_id === (boot?.view_state.selected_track_id ?? 'trk_v1')) &&
+src/components/editor/EditorShell.svelte:2688:    const existing = new Set(boot.project.timeline.clips.map((c) => c.clip_id));
+src/components/editor/EditorShell.svelte:2689:    const selected = boot.view_state.selected_clip_ids.filter((id) => existing.has(id));
+src/components/editor/EditorShell.svelte:2692:    return fallback ? [fallback.clip_id] : [];
+src/components/editor/EditorShell.svelte:2746:          boot.view_state.selected_clip_ids,
+src/components/editor/EditorShell.svelte:2747:          boot.view_state.selected_track_id,
+src/components/editor/EditorShell.svelte:2751:          ? boot.project.timeline.clips.find((c) => c.clip_id === resolvedClipId) ?? null
+src/components/editor/EditorShell.svelte:2753:        const trackId = targetClip?.track_id ?? boot.view_state.selected_track_id ?? 'trk_v1';
+src/components/editor/EditorShell.svelte:2757:            track_id: trackId,
+src/components/editor/EditorShell.svelte:2758:            clip_id: resolvedClipId,
+src/components/editor/EditorShell.svelte:2759:            left_clip_id: resolvedClipId ?? `clp_spl_l_${suffix}`,
+src/components/editor/EditorShell.svelte:2760:            right_clip_id: `clp_spl_r_${suffix}`,
+src/components/editor/EditorShell.svelte:2777:          selectedTrackId: boot.view_state.selected_track_id,
+src/components/editor/EditorShell.svelte:2778:          selectedClipIds: boot.view_state.selected_clip_ids,
+src/components/editor/EditorShell.svelte:2798:        await runCommand({ RangeDelete: { clip_ids: ids, ripple: false } });
+src/components/editor/EditorShell.svelte:2805:        await runCommand({ RangeDelete: { clip_ids: ids, ripple: true } });
+src/components/editor/EditorShell.svelte:2815:            clip_id: clp.clip_id,
+src/components/editor/EditorShell.svelte:2828:          (c) => c.track_id === clp.track_id && c.tl_range.start.num === clp.tl_range.end.num
+src/components/editor/EditorShell.svelte:2833:            left_clip_id: clp.clip_id,
+src/components/editor/EditorShell.svelte:2834:            right_clip_id: right.clip_id,
+src/components/editor/EditorShell.svelte:2874:          (l) => l.strength === 'HARD_LOCK' && l.scope.clip_ids.includes(clp.clip_id)
+src/components/editor/EditorShell.svelte:2883:                lock_id: `lck_key_${clp.clip_id}_${Date.now().toString(36)}`,
+src/components/editor/EditorShell.svelte:2888:                  track_ids: [clp.track_id],
+src/components/editor/EditorShell.svelte:2889:                  clip_ids: [clp.clip_id],
+src/components/editor/EditorShell.svelte:2902:                  preserve_clip_id: true,
+src/components/editor/EditorShell.svelte:2917:        const selectedIds = boot.view_state.selected_clip_ids;
+src/components/editor/EditorShell.svelte:2919:          selectedIds.includes(c.clip_id)
+src/components/editor/EditorShell.svelte:2924:        const ids = targets.map((c) => c.clip_id);
+src/components/editor/EditorShell.svelte:2927:        await runCommand({ SetClipEnabled: { clip_ids: ids, enabled: nextEnabled } });
+src/components/editor/EditorShell.svelte:2957:            operations: [{ op: 'duplicate', clip_ids: ids }],
+src/components/editor/EditorShell.svelte:2958:            selected_clip_ids: ids,
+src/components/editor/EditorShell.svelte:2968:            hashes: resp.hashes,
+src/components/editor/EditorShell.svelte:2974:          statusBanner = `클립 ${resp.new_clip_ids.length}개 복제`;
+src/components/editor/EditorShell.svelte:3191:            aria-label={tr('파일 메뉴', 'File menu', 'ファイルメニュー')}
+src/components/editor/EditorShell.svelte:3192:            title={tr(`파일 메뉴 (열기 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · 저장 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `File menu (Open ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · Save ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `ファイルメニュー (開く ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O · 保存 ${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`)}
+src/components/editor/EditorShell.svelte:3204:                title={tr(`열기 · 재개 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`, `Open · Resume (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`, `開く · 再開 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+O)`)}
+src/components/editor/EditorShell.svelte:3219:                title={tr(`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `Save (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `保存 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`)}
+src/components/editor/EditorShell.svelte:3233:                title={tr('저장소에서 최근 프로젝트 재개', 'Resume the latest project from storage', 'ストレージから最新プロジェクトを再開')}
+src/components/editor/EditorShell.svelte:3245:        <span class="project-name" data-testid="project-name" title={projectDisplayName}>
+src/components/editor/EditorShell.svelte:3248:        <span class="pill project-rev-pill" title={tr('프로젝트 개정', 'Project revision', 'プロジェクト改訂')}>rev {boot.project.current_rev}</span>
+src/components/editor/EditorShell.svelte:3249:        <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? tr('미저장 변경 있음', 'Unsaved changes', '未保存の変更あり') : tr('저장 동기화됨', 'Saved and synced', '保存同期済み')}>
+src/components/editor/EditorShell.svelte:3257:            title={weddingGate.reasons.join(' · ')}
+src/components/editor/EditorShell.svelte:3261:          <span class="pill ok" data-testid="wedding-header-gate-ready" title={tr('W4 출력 준비 완료', 'W4 export ready', 'W4 書き出し準備完了')}>{tr('출력 가능', 'Ready', '書き出し可')}</span>
+src/components/editor/EditorShell.svelte:3266:            title={tr('타임라인에 클립이 없어 출력할 수 없습니다', 'No clips on the timeline, so export is unavailable', 'タイムラインにクリップがないため書き出せません')}
+src/components/editor/EditorShell.svelte:3271:          <span class="pill ok" title={tr('출력 준비 완료', 'Ready to export', '書き出し準備完了')}>{tr('출력 가능', 'Ready', '書き出し可')}</span>
+src/components/editor/EditorShell.svelte:3277:            title={tr('출력 차단 이유와 해결 방법 보기', 'View export block reasons and fixes', '書き出しブロック理由と対処を見る')}
+src/components/editor/EditorShell.svelte:3286:    <div class="status-text" role="status" aria-live="polite" data-testid="status-banner" title={statusBanner}>{statusBanner}</div>
+src/components/editor/EditorShell.svelte:3296:            aria-label={tr('소스 에셋 선택', 'Select source asset', 'ソースアセットを選択')}
+src/components/editor/EditorShell.svelte:3300:            {#each boot.project.assets as asset (asset.asset_id)}
+src/components/editor/EditorShell.svelte:3301:              <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
+src/components/editor/EditorShell.svelte:3310:          aria-label={tr('실행 취소', 'Undo', '元に戻す')}
+src/components/editor/EditorShell.svelte:3311:          title={tr(`실행 취소 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`, `Undo (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`, `元に戻す (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Z)`)}
+src/components/editor/EditorShell.svelte:3321:          aria-label={tr('다시 실행', 'Redo', 'やり直す')}
+src/components/editor/EditorShell.svelte:3322:          title={tr(`다시 실행 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`, `Redo (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`, `やり直す (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+Shift+Z)`)}
+src/components/editor/EditorShell.svelte:3332:          title={tr(`저장 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `Save (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`, `保存 (${hostOs === 'macos' ? 'Cmd' : 'Ctrl'}+S)`)}
+src/components/editor/EditorShell.svelte:3342:          title={weddingActive && weddingGate.blocked ? weddingGate.reasons.join(' · ') : tr('로컬 출력', 'Local export', 'ローカル書き出し')}
+src/components/editor/EditorShell.svelte:3350:          aria-label={tr('단축키 도움말', 'Shortcut help', 'ショートカットヘルプ')}
+src/components/editor/EditorShell.svelte:3351:          title={tr(`단축키 도움말 (? / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`, `Shortcut help (? / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`, `ショートカットヘルプ (? / ${hostOs === 'macos' ? 'Cmd+/' : 'Ctrl+/'})`)}
+src/components/editor/EditorShell.svelte:3363:            aria-label={tr('더보기', 'More', 'その他')}
+src/components/editor/EditorShell.svelte:3364:            title={tr('더보기 (키맵 · 파일 관리 · AI · 후보 검토 · 사람 확인)', 'More (keymap · storage · AI · review · human check)', 'その他 (キーマップ · ファイル管理 · AI · 候補検討 · 人による確認)')}
+src/components/editor/EditorShell.svelte:3375:                title={tr('키맵 설정', 'Keymap settings', 'キーマップ設定')}
+src/components/editor/EditorShell.svelte:3388:                title={tr('단축키 도움말 (? / Cmd+/)', 'Shortcut help (? / Cmd+/)', 'ショートカットヘルプ (? / Cmd+/)')}
+src/components/editor/EditorShell.svelte:3402:                title={tr('전후 비교 분할 (Shift+\)', 'Before/after split (Shift+\)', '前後比較分割 (Shift+\)')}
+src/components/editor/EditorShell.svelte:3416:                title={tr('파일 관리 · 저장 폴더와 캐시 설정', 'Storage · folders and cache settings', 'ファイル管理 · 保存フォルダとキャッシュ設定')}
+src/components/editor/EditorShell.svelte:3425:              <div class="more-row" role="group" aria-label={tr('AI 보기 설정', 'AI view settings', 'AI 表示設定')}>
+src/components/editor/EditorShell.svelte:3427:                <select bind:value={aiViewMode} data-testid="ai-view-mode" aria-label={tr('AI 보기 방식', 'AI view mode', 'AI 表示方式')}>
+src/components/editor/EditorShell.svelte:3438:                aria-label={tr('다중 마우스 편집 효과 설정', 'Multi-mouse edit effect settings', 'マルチマウス編集エフェクト設定')}
+src/components/editor/EditorShell.svelte:3476:                    aria-label={tr('다중 마우스 효과 속도', 'Multi-mouse effect speed', 'マルチマウス効果速度')}
+src/components/editor/EditorShell.svelte:3489:                    aria-label={tr('다중 마우스 커서 수', 'Multi-mouse cursor count', 'マルチマウスカーソル数')}
+src/components/editor/EditorShell.svelte:3504:                title={tr('AI 녹화 내보내기', 'Export AI recording', 'AI 録画を書き出す')}
+src/components/editor/EditorShell.svelte:3518:                title={tr('후보 검토 패널', 'Candidate review panel', '候補検討パネル')}
+src/components/editor/EditorShell.svelte:3531:                title={tr('사람 확인 대기 · 시편', 'Human check pending · specimen', '人による確認待ち · 試片')}
+src/components/editor/EditorShell.svelte:3543:                title="/reference (U01)"
+src/components/editor/EditorShell.svelte:3559:          title="/reference (U01)"
+src/components/editor/EditorShell.svelte:3570:        aria-label={tr(`자동 프록시 설정 · ${proxyTriggerDisplay.ariaLabel}`, `Auto proxy settings · ${proxyTriggerDisplay.ariaLabel}`, `自動プロキシ設定 · ${proxyTriggerDisplay.ariaLabel}`)}
+src/components/editor/EditorShell.svelte:3571:        title={`${proxyTriggerDisplay.tooltip}${tr(' · 클릭해서 자동 프록시 설정 열기', ' · Click to open auto proxy settings', ' · クリックで自動プロキシ設定を開く')}`}
+src/components/editor/EditorShell.svelte:3653:          selectedTrackId={boot.view_state.selected_track_id}
+src/components/editor/EditorShell.svelte:3654:          selectedClipIds={boot.view_state.selected_clip_ids}
+src/components/editor/EditorShell.svelte:3663:          onSelectSubtitle={(subId) => { selectedSubtitleId = subId; showSubtitles = true; }}
+src/components/editor/EditorShell.svelte:3675:                asset_id: assetId,
+src/components/editor/EditorShell.svelte:3678:                accept_hash_mismatch: acceptHashMismatch,
+src/components/editor/EditorShell.svelte:3764:          selectedClipIds={boot.view_state.selected_clip_ids}
+src/components/editor/EditorShell.svelte:3777:          onSelectSubtitle={(subId) => { selectedSubtitleId = subId; showSubtitles = true; }}
+src/components/editor/EditorShell.svelte:3848:            statusBanner = `후보 거부 기록 완료 (${branchId} · state_hash 불변)`;
+src/components/editor/EditorShell.svelte:3870:        selectedClipIds={boot.view_state.selected_clip_ids}
+src/components/editor/EditorShell.svelte:3871:        selectedTrackId={boot.view_state.selected_track_id}
+src/components/editor/EditorShell.svelte:3909:              view_state: { ...boot.view_state, selected_clip_ids: ids },
+src/components/editor/EditorShell.svelte:3917:              view_state: { ...res.view_state, selected_clip_ids: ids },
+src/components/editor/EditorShell.svelte:3925:              view_state: { ...boot.view_state, selected_track_id: trackId },
+src/components/editor/EditorShell.svelte:3934:                selected_track_id: trackId,
+src/components/editor/EditorShell.svelte:3935:                selected_clip_ids: boot.view_state.selected_clip_ids,
+src/components/editor/EditorShell.svelte:3940:        onSelectSubtitle={(subId) => {
+src/components/editor/EditorShell.svelte:3965:                  clip_id: clipId,
+src/components/editor/EditorShell.svelte:3993:      selectedClipIds={boot.view_state.selected_clip_ids}
+src/components/editor/EditorShell.svelte:4010:        hashes={boot.hashes}
+src/components/editor/EditorShell.svelte:4114:      hashes={boot.hashes}
+src/components/editor/EditorShell.svelte:4201:    overflow: hidden;
+src/components/editor/EditorShell.svelte:4265:    overflow: hidden;
+src/components/editor/EditorShell.svelte:4266:    text-overflow: ellipsis;
+src/components/editor/EditorShell.svelte:4422:    overflow: hidden;
+src/components/editor/EditorShell.svelte:4423:    text-overflow: ellipsis;
+src/components/editor/EditorShell.svelte:4495:    overflow: auto;
+src/components/editor/EditorShell.svelte:4505:    overflow: auto;
+src/components/editor/EditorShell.svelte:4611:  @media (prefers-reduced-motion: reduce) {
+src/components/editor/EditorShell.svelte:4640:  @media (max-width: 1100px) {
+src/components/editor/EditorShell.svelte:4659:      overflow: visible;
+src/components/editor/EditorShell.svelte:4660:      text-overflow: clip;
+src/components/editor/EditorShell.svelte:4679:  @media (max-width: 720px) {
+src/components/editor/EditorShell.svelte:4691:      overflow-x: hidden;
+src/components/editor/EditorShell.svelte:4692:      overflow-y: visible;
+src/components/editor/EditorShell.svelte:4707:      overflow: visible;
+src/components/editor/EditorShell.svelte:4708:      text-overflow: clip;
+src/components/editor/TimelineDom.svelte:264:    const asset = project.assets.find((item) => item.asset_id === clip.asset_id);
+src/components/editor/TimelineDom.svelte:265:    return [project.project_id, project.current_rev, clip.clip_id, clip.asset_id, asset?.rel_path ?? '', asset?.content_sha256 ?? '']
+src/components/editor/TimelineDom.svelte:324:      return new RegExp('(^|[_-])' + escaped + '($|[_-])').test(clip.clip_id);
+src/components/editor/TimelineDom.svelte:443:    return clipDisplayNames.get(clip.clip_id) ?? '클립';
+src/components/editor/TimelineDom.svelte:446:    return trackDisplayNames.get(track.track_id) ?? trackDisplayLabel(track);
+src/components/editor/TimelineDom.svelte:452:    const track = sortedTracks.find((t) => t.track_id === preview.trackId);
+src/components/editor/TimelineDom.svelte:485:        targets.push({ target_id: `${c.clip_id}:start`, time: c.tl_range.start });
+src/components/editor/TimelineDom.svelte:486:        targets.push({ target_id: `${c.clip_id}:end`, time: c.tl_range.end });
+src/components/editor/TimelineDom.svelte:504:      const hitClip = l.scope.clip_ids.includes(clip.clip_id);
+src/components/editor/TimelineDom.svelte:506:        l.scope.track_ids.includes(clip.track_id) &&
+src/components/editor/TimelineDom.svelte:521:  const assetsById = $derived(new Map(project.assets.map((a) => [a.asset_id, a])));
+src/components/editor/TimelineDom.svelte:523:    return assetsById.get(clip.asset_id) ?? null;
+src/components/editor/TimelineDom.svelte:529:    if (!clip.audio_link.linked_audio_clip_id) return false;
+src/components/editor/TimelineDom.svelte:530:    const track = sortedTracks.find((t) => t.track_id === clip.track_id);
+src/components/editor/TimelineDom.svelte:534:    const track = sortedTracks.find((t) => t.track_id === clip.track_id);
+src/components/editor/TimelineDom.svelte:541:        !clip.audio_link.linked_audio_clip_id
+src/components/editor/TimelineDom.svelte:545:    const link = clip.audio_link.linked_audio_clip_id;
+src/components/editor/TimelineDom.svelte:547:    return project.timeline.clips.some((c) => c.clip_id === link);
+src/components/editor/TimelineDom.svelte:551:      const clip = project.timeline.clips.find((c) => c.clip_id === id);
+src/components/editor/TimelineDom.svelte:557:      const clip = project.timeline.clips.find((c) => c.clip_id === id);
+src/components/editor/TimelineDom.svelte:575:        c.track_id === trackId &&
+src/components/editor/TimelineDom.svelte:585:          c.track_id === clip.track_id &&
+src/components/editor/TimelineDom.svelte:586:          c.clip_id !== clip.clip_id &&
+src/components/editor/TimelineDom.svelte:598:      for (const clip of visibleClipsForTrack(track.track_id)) {
+src/components/editor/TimelineDom.svelte:600:        const key = `${clip.clip_id}:${lod}`;
+src/components/editor/TimelineDom.svelte:611:          asset_id: clip.asset_id,
+src/components/editor/TimelineDom.svelte:636:    if (fadeDrag && fadeDrag.clipId === clip.clip_id) {
+src/components/editor/TimelineDom.svelte:647:    onSelectTrack(clip.track_id);
+src/components/editor/TimelineDom.svelte:648:    onSelectClips([clip.clip_id]);
+src/components/editor/TimelineDom.svelte:653:      clipId: clip.clip_id,
+src/components/editor/TimelineDom.svelte:666:    const clip = project.timeline.clips.find((c) => c.clip_id === drag.clipId);
+src/components/editor/TimelineDom.svelte:699:    const clip = project.timeline.clips.find((c) => c.clip_id === finished.clipId);
+src/components/editor/TimelineDom.svelte:707:      onCommand({ SetClipEffects: { clip_id: clip.clip_id, effects } });
+src/components/editor/TimelineDom.svelte:772:      const row = rows.get(clip.track_id);
+src/components/editor/TimelineDom.svelte:780:        id: clip.clip_id,
+src/components/editor/TimelineDom.svelte:781:        trackId: clip.track_id,
+src/components/editor/TimelineDom.svelte:879:    onSelectTrack(clip.track_id);
+src/components/editor/TimelineDom.svelte:880:    onSelectClips([clip.clip_id]);
+src/components/editor/TimelineDom.svelte:884:      clipId: clip.clip_id,
+src/components/editor/TimelineDom.svelte:892:    onDragDraftUpdate(clip.clip_id, origFrame);
+src/components/editor/TimelineDom.svelte:898:    onSelectTrack(leftClip.track_id);
+src/components/editor/TimelineDom.svelte:899:    onSelectClips([leftClip.clip_id, rightClip.clip_id]);
+src/components/editor/TimelineDom.svelte:903:      leftClipId: leftClip.clip_id,
+src/components/editor/TimelineDom.svelte:904:      rightClipId: rightClip.clip_id,
+src/components/editor/TimelineDom.svelte:911:    onDragDraftUpdate(leftClip.clip_id, origFrame);
+src/components/editor/TimelineDom.svelte:918:      startRangeDrag(ev, clip.track_id);
+src/components/editor/TimelineDom.svelte:927:    const existingIds = new Set(project.timeline.clips.map((c) => c.clip_id));
+src/components/editor/TimelineDom.svelte:928:    const keepMulti = selectedClipIds.includes(clip.clip_id);
+src/components/editor/TimelineDom.svelte:931:      : [clip.clip_id];
+src/components/editor/TimelineDom.svelte:932:    if (clipIds.length === 0) clipIds.push(clip.clip_id);
+src/components/editor/TimelineDom.svelte:949:      clipId: clip.clip_id,
+src/components/editor/TimelineDom.svelte:957:      originTrackId: clip.track_id,
+src/components/editor/TimelineDom.svelte:958:      targetTrackId: clip.track_id,
+src/components/editor/TimelineDom.svelte:962:    onSelectTrack(clip.track_id);
+src/components/editor/TimelineDom.svelte:963:    if (!keepMulti) onSelectClips([clip.clip_id]);
+src/components/editor/TimelineDom.svelte:964:    onDragDraftUpdate(clip.clip_id, clip.tl_range.start.num);
+src/components/editor/TimelineDom.svelte:1134:            const clip = project.timeline.clips.find((c) => c.clip_id === id);
+src/components/editor/TimelineDom.svelte:1136:            let nextTrackId = clip.track_id;
+src/components/editor/TimelineDom.svelte:1138:              const ci = finished.trackBounds.findIndex((b) => b.id === clip.track_id);
+src/components/editor/TimelineDom.svelte:1146:              clip_id: id,
+src/components/editor/TimelineDom.svelte:1148:              target_track_id: nextTrackId !== clip.track_id ? nextTrackId : null,
+src/components/editor/TimelineDom.svelte:1158:            clip_id: finished.clipId,
+src/components/editor/TimelineDom.svelte:1160:            target_track_id: targetTrackChanged ? finished.targetTrackId : null,
+src/components/editor/TimelineDom.svelte:1170:          clip_id: finished.clipId,
+src/components/editor/TimelineDom.svelte:1184:          left_clip_id: finished.leftClipId,
+src/components/editor/TimelineDom.svelte:1185:          right_clip_id: finished.rightClipId,
+src/components/editor/TimelineDom.svelte:1200:    if (drag.mode === 'move' && drag.clipIds.includes(clip.clip_id)) {
+src/components/editor/TimelineDom.svelte:1207:    if (drag.mode === 'edge' && drag.clipId === clip.clip_id) {
+src/components/editor/TimelineDom.svelte:1221:      if (clip.clip_id === drag.leftClipId) {
+src/components/editor/TimelineDom.svelte:1222:        const right = project.timeline.clips.find((c) => c.clip_id === drag.rightClipId);
+src/components/editor/TimelineDom.svelte:1235:      if (clip.clip_id === drag.rightClipId) {
+src/components/editor/TimelineDom.svelte:1236:        const left = project.timeline.clips.find((c) => c.clip_id === drag.leftClipId);
+src/components/editor/TimelineDom.svelte:1259:    onSelectTrack(clip.track_id);
+src/components/editor/TimelineDom.svelte:1288:          track_id: clip.track_id,
+src/components/editor/TimelineDom.svelte:1289:          clip_id: clip.clip_id,
+src/components/editor/TimelineDom.svelte:1291:          left_clip_id: clip.clip_id,
+src/components/editor/TimelineDom.svelte:1292:          right_clip_id: `${clip.clip_id}_r_${suffix}`,
+src/components/editor/TimelineDom.svelte:1293:          snap_targets: filterRazorSnapTargets(clip.clip_id, snapTargets),
+src/components/editor/TimelineDom.svelte:1301:      const next = selectedClipIds.includes(clip.clip_id)
+src/components/editor/TimelineDom.svelte:1302:        ? selectedClipIds.filter((id) => id !== clip.clip_id)
+src/components/editor/TimelineDom.svelte:1303:        : [...selectedClipIds, clip.clip_id];
+src/components/editor/TimelineDom.svelte:1306:      onSelectClips([clip.clip_id]);
+src/components/editor/TimelineDom.svelte:1314:    const clipIds = selectedClipIds.includes(clip.clip_id) ? [...selectedClipIds] : [clip.clip_id];
+src/components/editor/TimelineDom.svelte:1324:        asset_id: string;
+src/components/editor/TimelineDom.svelte:1336:          track_id: track.track_id,
+src/components/editor/TimelineDom.svelte:1339:          asset_id: parsed.asset_id,
+src/components/editor/TimelineDom.svelte:1341:          new_clip_id: `clp_drop_${Date.now().toString(36)}`,
+src/components/editor/TimelineDom.svelte:1374:    const cmd = { SetTrackMagneticMode: { track_id: track.track_id, enabled: nextEnabled } };
+src/components/editor/TimelineDom.svelte:1376:    magneticPreview = { trackId: track.track_id, nextEnabled, plan };
+src/components/editor/TimelineDom.svelte:1383:        track_id: magneticPreview.trackId,
+src/components/editor/TimelineDom.svelte:1419:    project.timeline.clips.find((clip) => selectedClipIds.includes(clip.clip_id)) ?? null
+src/components/editor/TimelineDom.svelte:1429:    const track = sortedTracks.find((t) => t.track_id === clip.track_id);
+src/components/editor/TimelineDom.svelte:1485:    onSelectTrack(clip.track_id);
+src/components/editor/TimelineDom.svelte:1486:    onSelectClips([clip.clip_id]);
+src/components/editor/TimelineDom.svelte:1494:      selectedClipIds.find((id) => clips.some((clip) => clip.clip_id === id)) ?? null;
+src/components/editor/TimelineDom.svelte:1504:      const initialClip = clips.find((clip) => clip.clip_id === initialId);
+src/components/editor/TimelineDom.svelte:1510:    const nextClip = clips.find((clip) => clip.clip_id === nextId);
+src/components/editor/TimelineDom.svelte:1557:    navigateClip(move, clip.clip_id);
+src/components/editor/TimelineDom.svelte:1564:      onSelectTrack(track.track_id);
+src/components/editor/TimelineDom.svelte:1565:      onCommand({ SetTrackSolo: { track_id: track.track_id, enabled: !track.solo } });
+src/components/editor/TimelineDom.svelte:1571:      onSelectTrack(track.track_id);
+src/components/editor/TimelineDom.svelte:1572:      onCommand({ SetTrackMuted: { track_id: track.track_id, enabled: !track.muted } });
+src/components/editor/TimelineDom.svelte:1578:    onSelectTrack(track.track_id);
+src/components/editor/TimelineDom.svelte:1632:        aria-label="선택 도구"
+src/components/editor/TimelineDom.svelte:1633:        title={`선택 도구 (${keyHint('ACT-12', 'A')})`}
+src/components/editor/TimelineDom.svelte:1643:        aria-label="면도날 도구"
+src/components/editor/TimelineDom.svelte:1644:        title={`면도날 도구 (${keyHint('ACT-13', 'B')})`}
+src/components/editor/TimelineDom.svelte:1655:        aria-label={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+src/components/editor/TimelineDom.svelte:1656:        title={`플레이헤드에서 분할 (${keyHint('ACT-11', 'Cmd+B')})`}
+src/components/editor/TimelineDom.svelte:1666:        aria-label={`선택 클립 리플 삭제 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+src/components/editor/TimelineDom.svelte:1667:        title={`선택 클립 리플 삭제 — 뒤 클립을 당김 (Delete / ${keyHint('ACT-18', 'Shift+⌫')})`}
+src/components/editor/TimelineDom.svelte:1680:        aria-label={`전역 스냅 ${snapEnabled ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:1681:        title={`전역 스냅 ${snapEnabled ? 'ON' : 'OFF'} (${keyHint('ACT-23', 'N')})`}
+src/components/editor/TimelineDom.svelte:1692:        aria-label={`중첩 페이드 전환 ${overlapMode ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:1693:        title={`중첩 모드: 클립을 겹치면 겹침 길이만큼 크로스페이드 (${overlapMode ? 'ON' : 'OFF'})`}
+src/components/editor/TimelineDom.svelte:1699:      <label class="height-ctl" title="클립 높이 (썸네일/파형 비율)">
+src/components/editor/TimelineDom.svelte:1706:          aria-label="클립 높이"
+src/components/editor/TimelineDom.svelte:1714:      <div class="zoom-cluster" role="group" aria-label="타임라인 줌" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
+src/components/editor/TimelineDom.svelte:1718:          aria-label="타임라인 축소"
+src/components/editor/TimelineDom.svelte:1719:          title="축소"
+src/components/editor/TimelineDom.svelte:1735:        <span class="zoom-readout" data-testid="timeline-zoom-readout" title={`Zoom ${pxPerSec.toFixed(0)}px/s · LOD ${currentLod}`}>
+src/components/editor/TimelineDom.svelte:1741:          aria-label="타임라인 확대"
+src/components/editor/TimelineDom.svelte:1742:          title="확대"
+src/components/editor/TimelineDom.svelte:1807:          aria-label="마그네틱 모드 전환 확정"
+src/components/editor/TimelineDom.svelte:1808:          title="마그네틱 모드 전환 확정"
+src/components/editor/TimelineDom.svelte:1816:          aria-label="마그네틱 모드 전환 취소"
+src/components/editor/TimelineDom.svelte:1817:          title="마그네틱 모드 전환 취소 (Esc)"
+src/components/editor/TimelineDom.svelte:1831:    aria-label="타임라인 편집 영역. 방향키로 클립 선택 이동, Home/End로 처음/끝 클립, Shift+방향키는 프레임 이동."
+src/components/editor/TimelineDom.svelte:1844:    <div class="tl-row ruler-row">
+src/components/editor/TimelineDom.svelte:1850:        <span class="beat-legend" data-testid="beat-legend" aria-label="강박 약박 표시">
+src/components/editor/TimelineDom.svelte:1860:        aria-label="플레이헤드 위치"
+src/components/editor/TimelineDom.svelte:1874:          <div class="vis-energy-ribbon" data-testid="timeline-energy-ribbon" aria-label="비트·에너지 비주얼">
+src/components/editor/TimelineDom.svelte:1880:                title={`에너지 ${Math.round((e ?? 0) * 100)}%`}
+src/components/editor/TimelineDom.svelte:1886:                class="vis-beat-tick"
+src/components/editor/TimelineDom.svelte:1888:                title={`비트 ${bt.toFixed(2)}s`}
+src/components/editor/TimelineDom.svelte:1913:          <div class="section-band" style="left:{x}px;width:{w}px" title={sec.label}>
+src/components/editor/TimelineDom.svelte:1922:          <div class="pause-band" style="left:{x}px;width:{w}px" title="Dialogue Pause"></div>
+src/components/editor/TimelineDom.svelte:1931:            class="marker-pin beat"
+src/components/editor/TimelineDom.svelte:1939:            title={`비트 ${beatIndex + 1} (${beat.kind === 'downbeat_grid' ? '박자 그리드' : beat.kind === 'choreo_cue' ? '안무 큐' : beat.kind === 'part_boundary' ? '파트 경계' : beat.kind})${isDownbeat ? ' · 강박' : isWeak ? ' · 약박' : ''} @ ${beat.time.num}f`}
+src/components/editor/TimelineDom.svelte:1954:            class="marker-pin anchor"
+src/components/editor/TimelineDom.svelte:1957:            title={`보컬 앵커 ${anchorIndex + 1} (${anchor.verified_by === 'human' ? '사람 검증됨' : '검증 필요'})`}
+src/components/editor/TimelineDom.svelte:1971:            class="marker-pin reversal"
+src/components/editor/TimelineDom.svelte:1973:            title={`반전점 ${revIndex + 1} @ ${rev.first_frame_time.num}f`}
+src/components/editor/TimelineDom.svelte:1984:        {#each userMarkers as marker, markerIndex (marker.id)}
+src/components/editor/TimelineDom.svelte:1991:              data-testid={`user-marker-${marker.id}`}
+src/components/editor/TimelineDom.svelte:1994:              title={`${marker.name || `마커 ${markerIndex + 1}`} (${marker.startFrame}–${marker.endFrame}f)`}
+src/components/editor/TimelineDom.svelte:2005:              class="marker-pin user"
+src/components/editor/TimelineDom.svelte:2006:              data-testid={`user-marker-${marker.id}`}
+src/components/editor/TimelineDom.svelte:2009:              title={`${marker.name || `마커 ${markerIndex + 1}`} @ ${marker.startFrame}f`}
+src/components/editor/TimelineDom.svelte:2023:    {#each sortedTracks as track (track.track_id)}
+src/components/editor/TimelineDom.svelte:2029:        class:track-tone-subtitle={trackTone(track.kind) === 'subtitle'}
+src/components/editor/TimelineDom.svelte:2031:        class:active-track={selectedTrackId === track.track_id}
+src/components/editor/TimelineDom.svelte:2035:        class:drop-target={dragState?.mode === 'move' && dragState.targetTrackId === track.track_id && dragState.targetTrackId !== dragState.originTrackId}
+src/components/editor/TimelineDom.svelte:2036:        data-track-id={track.track_id}
+src/components/editor/TimelineDom.svelte:2042:        aria-label={trackDisplayLabel(track)}
+src/components/editor/TimelineDom.svelte:2048:          aria-label={`${trackDisplayLabel(track)} 트랙 선택`}
+src/components/editor/TimelineDom.svelte:2049:          aria-pressed={selectedTrackId === track.track_id}
+src/components/editor/TimelineDom.svelte:2050:          onclick={() => onSelectTrack(track.track_id)}
+src/components/editor/TimelineDom.svelte:2063:              aria-label={`트랙 솔로 ${track.solo ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:2064:              title={`트랙 솔로 (S) — ${track.solo ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:2065:              data-testid={`track-solo-toggle-${track.track_id}`}
+src/components/editor/TimelineDom.svelte:2070:                    track_id: track.track_id,
+src/components/editor/TimelineDom.svelte:2084:              aria-label={`트랙 뮤트 ${track.muted ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:2085:              title={`트랙 뮤트 (M) — ${track.muted ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:2086:              data-testid={`track-mute-toggle-${track.track_id}`}
+src/components/editor/TimelineDom.svelte:2091:                    track_id: track.track_id,
+src/components/editor/TimelineDom.svelte:2104:                aria-label="가이드 트랙은 출력에서 자동 제외"
+src/components/editor/TimelineDom.svelte:2105:                title="가이드 트랙은 출력에서 자동 제외"
+src/components/editor/TimelineDom.svelte:2106:                data-testid={`track-guide-badge-${track.track_id}`}
+src/components/editor/TimelineDom.svelte:2117:                aria-label={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:2118:                title={`트랙 출력 ${track.export_enabled ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:2119:                data-testid={`track-export-toggle-${track.track_id}`}
+src/components/editor/TimelineDom.svelte:2124:                      track_id: track.track_id,
+src/components/editor/TimelineDom.svelte:2138:              aria-label={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'}`}
+src/components/editor/TimelineDom.svelte:2139:              title={`트랙 마그네틱 모드 ${track.magnetic_mode ? '켜짐' : '꺼짐'} — 리플 이동 기본`}
+src/components/editor/TimelineDom.svelte:2140:              data-testid={`track-magnetic-toggle-${track.track_id}`}
+src/components/editor/TimelineDom.svelte:2151:        <div class="track-lane" onpointerdown={(e) => startMarqueeDrag(e, track.track_id)}>
+src/components/editor/TimelineDom.svelte:2154:            data-testid={`range-rail-${track.track_id}`}
+src/components/editor/TimelineDom.svelte:2155:            title="드래그해서 시간 구간 선택 (Shift+클립 드래그도 가능)"
+src/components/editor/TimelineDom.svelte:2156:            onpointerdown={(e) => startRangeDrag(e, track.track_id)}
+src/components/editor/TimelineDom.svelte:2164:              data-testid={`range-track-band-${track.track_id}`}
+src/components/editor/TimelineDom.svelte:2186:            {#each visibleClipsForTrack(track.track_id) as clip (clip.clip_id)}
+src/components/editor/TimelineDom.svelte:2191:              {@const peaks = waveformPeaks[`${clip.clip_id}:${currentLod}`]}
+src/components/editor/TimelineDom.svelte:2203:                class:selected={selectedClipIds.includes(clip.clip_id)}
+src/components/editor/TimelineDom.svelte:2208:                  (dragState.mode === 'move' && dragState.clipIds.includes(clip.clip_id)) ||
+src/components/editor/TimelineDom.svelte:2209:                  (dragState.mode === 'edge' && dragState.clipId === clip.clip_id) ||
+src/components/editor/TimelineDom.svelte:2210:                  (dragState.mode === 'roll' && (dragState.leftClipId === clip.clip_id || dragState.rightClipId === clip.clip_id))
+src/components/editor/TimelineDom.svelte:2213:                id={`tl-clip-${clip.clip_id}`}
+src/components/editor/TimelineDom.svelte:2215:                tabindex={keyboardClipId === clip.clip_id ? 0 : -1}
+src/components/editor/TimelineDom.svelte:2216:                aria-label={clipAriaLabel(clip)}
+src/components/editor/TimelineDom.svelte:2217:                aria-pressed={selectedClipIds.includes(clip.clip_id)}
+src/components/editor/TimelineDom.svelte:2218:                data-clip-id={clip.clip_id}
+src/components/editor/TimelineDom.svelte:2223:                data-testid={`clip-body-${clip.clip_id}`}
+src/components/editor/TimelineDom.svelte:2235:                    data-testid={`clip-fade-in-region-${clip.clip_id}`}
+src/components/editor/TimelineDom.svelte:2244:                    data-testid={`clip-fade-out-region-${clip.clip_id}`}
+src/components/editor/TimelineDom.svelte:2253:                  aria-label={`${clipDisplayLabel(clip)} 페이드 인 길이`}
+src/components/editor/TimelineDom.svelte:2257:                  title={`페이드 인 ${fadeState.fadeInSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+src/components/editor/TimelineDom.svelte:2258:                  data-testid={`fade-handle-in-${clip.clip_id}`}
+src/components/editor/TimelineDom.svelte:2267:                  aria-label={`${clipDisplayLabel(clip)} 페이드 아웃 길이`}
+src/components/editor/TimelineDom.svelte:2271:                  title={`페이드 아웃 ${fadeState.fadeOutSeconds.toFixed(2)}초 — 클릭 후 안쪽으로 드래그`}
+src/components/editor/TimelineDom.svelte:2272:                  data-testid={`fade-handle-out-${clip.clip_id}`}
+src/components/editor/TimelineDom.svelte:2290:                    <span class="fx-tag" data-testid={`clip-fx-badge-${clip.clip_id}`}>
+src/components/editor/TimelineDom.svelte:2295:                    <span class="fx-tag audio-tag" data-testid={`clip-detached-audio-badge-${clip.clip_id}`}>분리 오디오</span>
+src/components/editor/TimelineDom.svelte:2296:                  {:else if clip.audio_link.linked_audio_clip_id}
+src/components/editor/TimelineDom.svelte:2297:                    <span class="fx-tag audio-tag" data-testid={`clip-audio-detached-badge-${clip.clip_id}`}>오디오 분리됨</span>
+src/components/editor/TimelineDom.svelte:2309:                  <div class="wedding-hatch-overlay" data-testid={`clip-hatch-${clip.clip_id}`} aria-label={`${weddingSlotLabel} 미통과 · 해치 · ${weddingSlot.stateLabel ?? weddingSlot.state}`}>
+src/components/editor/TimelineDom.svelte:2358:                    title="롤 편집 드래그"
+src/components/editor/TimelineDom.svelte:2366:            {#each overlayModel.lockZones.filter((z) => z.trackIds.includes(track.track_id)) as lz (`${lz.lockId}:${lz.startFrame}`)}
+src/components/editor/TimelineDom.svelte:2383:              {#each overlayModel.allowedRanges.filter((ar) => ar.trackIds.includes(track.track_id)) as ar, idx (`ar:${idx}:${ar.startFrame}`)}
+src/components/editor/TimelineDom.svelte:2396:              {#each overlayModel.bundleOverlays.filter((b) => b.targetTrackIds.includes(track.track_id)) as bnd, bndIndex (bnd.bundleId)}
+src/components/editor/TimelineDom.svelte:2443:              {#each overlayModel.diffOverlays.filter((d) => d.trackId === track.track_id) as dop, di (`diff:${di}:${dop.startFrame}`)}
+src/components/editor/TimelineDom.svelte:2477:              {#each overlayModel.predictedAutoLocks.filter((al) => al.trackIds.includes(track.track_id)) as pal (`pal:${pal.lockId}`)}
+src/components/editor/TimelineDom.svelte:2505:        aria-label="타이틀"
+src/components/editor/TimelineDom.svelte:2516:          {#each titlePlates as plate (plate.id)}
+src/components/editor/TimelineDom.svelte:2529:              data-testid={`timeline-title-segment-${plate.id}`}
+src/components/editor/TimelineDom.svelte:2530:              data-title-id={plate.id}
+src/components/editor/TimelineDom.svelte:2534:              aria-label={`타이틀 구간 ${tpStart}–${tpEnd}프레임 ${plate.fields?.groomName ?? ''} · ${plate.fields?.brideName ?? ''}`}
+src/components/editor/TimelineDom.svelte:2538:                onSelectTitlePlate?.(plate.id);
+src/components/editor/TimelineDom.svelte:2558:      aria-label="트랙 아래 여백에서 플레이헤드 위치 선택"
+src/components/editor/TimelineDom.svelte:2564:      title="클릭해서 편집 라인 이동 · 드래그해서 구간 선택"
+src/components/editor/TimelineDom.svelte:2648:        title="선택 클립 비활성화/활성화 (V)"
+src/components/editor/TimelineDom.svelte:2653:          const targets = project.timeline.clips.filter((c) => ids.includes(c.clip_id));
+src/components/editor/TimelineDom.svelte:2655:          onCommand({ SetClipEnabled: { clip_ids: ids, enabled: nextEnabled } });
+src/components/editor/TimelineDom.svelte:2666:          .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
+src/components/editor/TimelineDom.svelte:2669:        title="선택 클립 음소거/음소거 해제"
+src/components/editor/TimelineDom.svelte:2673:          const targets = project.timeline.clips.filter((c) => ids.includes(c.clip_id));
+src/components/editor/TimelineDom.svelte:2679:                clip_id: c.clip_id,
+src/components/editor/TimelineDom.svelte:2698:            .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
+src/components/editor/TimelineDom.svelte:2704:          .filter((c) => (clipContextMenu?.clipIds ?? []).includes(c.clip_id))
+src/components/editor/TimelineDom.svelte:2713:        title="오디오 분리 (Alt+A)"
+src/components/editor/TimelineDom.svelte:2730:        title="오디오 다시 연결 (Alt+Shift+A)"
+src/components/editor/TimelineDom.svelte:2747:        title="사운드 위치 정렬"
+src/components/editor/TimelineDom.svelte:2761:        title="선택 클립 교체 (동일길이)"
+src/components/editor/TimelineDom.svelte:2775:        title="선택 클립 복제 (Cmd+D)"
+src/components/editor/TimelineDom.svelte:2797:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:2917:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3036:    overflow-y: auto;
+src/components/editor/TimelineDom.svelte:3037:    overflow-x: hidden;
+src/components/editor/TimelineDom.svelte:3157:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3158:    text-overflow: ellipsis;
+src/components/editor/TimelineDom.svelte:3231:    overflow: visible;
+src/components/editor/TimelineDom.svelte:3234:  .ruler-row {
+src/components/editor/TimelineDom.svelte:3248:  .tick {
+src/components/editor/TimelineDom.svelte:3263:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3272:  .vis-beat-tick {
+src/components/editor/TimelineDom.svelte:3289:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3297:  .marker-pin {
+src/components/editor/TimelineDom.svelte:3308:  .marker-pin.beat {
+src/components/editor/TimelineDom.svelte:3311:  .marker-pin.beat.downbeat {
+src/components/editor/TimelineDom.svelte:3316:  .marker-pin.beat.weak {
+src/components/editor/TimelineDom.svelte:3321:  .marker-pin.beat.auto {
+src/components/editor/TimelineDom.svelte:3324:  .marker-pin.beat.verified {
+src/components/editor/TimelineDom.svelte:3343:  .marker-pin.anchor {
+src/components/editor/TimelineDom.svelte:3346:  .marker-pin.anchor.human {
+src/components/editor/TimelineDom.svelte:3349:  .marker-pin.user {
+src/components/editor/TimelineDom.svelte:3366:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3367:    text-overflow: ellipsis;
+src/components/editor/TimelineDom.svelte:3372:  .marker-pin.reversal {
+src/components/editor/TimelineDom.svelte:3389:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3463:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3533:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3534:    text-overflow: ellipsis;
+src/components/editor/TimelineDom.svelte:3561:    overflow: hidden;
+src/components/editor/TimelineDom.svelte:3569:    overflow: hidden;
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PreToolUse Completed
+hook: PostToolUse
+hook: PostToolUse
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "nl -ba src/components/editor/ExportModal.svelte | sed -n '1038,1060p'; nl -ba src/components/editor/MediaBin.svelte | sed -n '480,560p'; nl -ba src/components/editor/TimelineDom.svelte | sed -n '3230,3310p'; nl -ba src/components/editor/InspectorPanel.svelte | sed -n '798,825p'; nl -ba src/components/editor/InspectorPanel.svelte | sed -n '3650,3725p'" in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 0ms:
+  1038	                    <span class="check-label">{row.label}</span>
+  1039	                    <span class="check-detail">{row.detail}</span>
+  1040	                  </div>
+  1041	                {/each}
+  1042	              </div>
+  1043	              <div class="result-metrics">
+  1044	                <div><span>{TX.pcmMaxDiff}</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
+  1045	                <div><span>{TX.abMatch}</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
+  1046	                <div><span>{TX.replayMatch}</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
+  1047	                <div><span>{TX.cutBoundary}</span><code>{result.preview_vs_output ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})` : '-'}</code></div>
+  1048	              </div>
+  1049	              <div class="paths-box">
+  1050	                <div><span>recipe_hash</span><code>{result.recipe_hash}</code></div>
+  1051	                <div><span>output_sha256</span><code>{result.mp4_sha256}</code></div>
+  1052	                <div><span>wav_sha256</span><code>{result.wav_sha256}</code></div>
+  1053	                <div><span>run_a_wav</span><code>{result.run_a_wav}</code></div>
+  1054	                <div><span>recipe_path</span><code>{result.recipe_path}</code></div>
+  1055	                <div><span>wav_bytes_equal</span><code>{String(result.wav_bytes_equal ?? '-')}</code></div>
+  1056	                <div><span>framemd5_equal</span><code>{String(result.decoded_video_framemd5_equal ?? '-')}</code></div>
+  1057	                <div><span>audio_pcm_equal</span><code>{String(result.decoded_audio_pcm_equal ?? '-')}</code></div>
+  1058	              </div>
+  1059	            </details>
+  1060	            {/if}
+   480	      : Math.max(1, assetDurationFrames(asset, fps) ?? asset.duration.num);
+   481	    ev.dataTransfer?.setData(
+   482	      'application/montacut-asset',
+   483	      JSON.stringify({
+   484	        asset_id: asset.asset_id,
+   485	        role: asset.role,
+   486	        media_kind: asset.media_kind,
+   487	        src_start: start,
+   488	        src_end: end,
+   489	      })
+   490	    );
+   491	  }
+   492	</script>
+   493	
+   494	<svelte:window
+   495	  onclick={() => (assetContextMenu = null)}
+   496	  ondrop={resetMediaDrag}
+   497	  onkeydown={(e) => {
+   498	    if (e.key === 'Escape') assetContextMenu = null;
+   499	  }}
+   500	/>
+   501	<aside
+   502	  class="panel media-bin"
+   503	  data-testid="media-bin"
+   504	  class:media-drag-over={mediaDragOver}
+   505	  ondragenter={handleMediaDragEnter}
+   506	  ondragover={handleMediaDragOver}
+   507	  ondragleave={handleMediaDragLeave}
+   508	  ondrop={resetMediaDrag}
+   509	>
+   510	  <header class="panel-header">
+   511	    <h3>미디어</h3>
+   512	    <div class="panel-head-actions">
+   513	      <span class="count-pill">{filteredAssets.length} / {project.assets.length}</span>
+   514	      <button
+   515	        type="button"
+   516	        class="btn import-btn icon-only"
+   517	        data-testid="media-import-btn"
+   518	        aria-label="미디어 가져오기"
+   519	        title="미디어 가져오기 (Cmd+O · 파일을 여기로 끌어다 놓아도 됩니다)"
+   520	        onclick={triggerImportPicker}
+   521	      >
+   522	        <EditorIcon name="import" size={15} />
+   523	      </button>
+   524	      <input
+   525	        bind:this={importInputEl}
+   526	        type="file"
+   527	        multiple
+   528	        accept="video/*,audio/*,.mp4,.mov,.mkv,.webm,.wav,.mp3,.m4a"
+   529	        class="import-input"
+   530	        data-testid="media-import-input"
+   531	        onchange={handleImportPicked}
+   532	      />
+   533	    </div>
+   534	  </header>
+   535	
+   536	  <div class="bin-tabs" role="tablist" aria-label="미디어 영역 탭" data-testid="media-bin-tabs">
+   537	    <button
+   538	      type="button"
+   539	      role="tab"
+   540	      class="bin-tab"
+   541	      class:active={activeTab === 'media'}
+   542	      aria-selected={activeTab === 'media'}
+   543	      data-testid="media-bin-tab-media"
+   544	      onclick={() => (activeTab = 'media')}
+   545	    >미디어</button>
+   546	    <button
+   547	      type="button"
+   548	      role="tab"
+   549	      class="bin-tab"
+   550	      class:active={activeTab === 'text'}
+   551	      aria-selected={activeTab === 'text'}
+   552	      data-testid="media-bin-tab-text"
+   553	      onclick={() => (activeTab = 'text')}
+   554	    >텍스트</button>
+   555	  </div>
+   556	
+   557	  {#if activeTab === 'media'}
+   558	  <div class="filters">
+   559	    <input
+   560	      type="search"
+  3230	    flex: 1;
+  3231	    overflow: visible;
+  3232	    background: linear-gradient(180deg, var(--track-accent-soft, transparent), transparent 80%);
+  3233	  }
+  3234	  .ruler-row {
+  3235	    min-height: 62px;
+  3236	    background: #111723;
+  3237	  }
+  3238	  .ruler-lane {
+  3239	    cursor: ew-resize;
+  3240	    border-bottom: 1px solid #2b3648;
+  3241	    background-image:
+  3242	      linear-gradient(to right, rgba(148, 163, 184, 0.32) 1px, transparent 1px),
+  3243	      linear-gradient(to right, rgba(148, 163, 184, 0.55) 1px, transparent 1px);
+  3244	    background-repeat: repeat-x;
+  3245	    background-size: var(--ruler-minor, 12px) 9px, var(--ruler-major, 60px) 100%;
+  3246	    background-position: var(--ruler-x0, 0px) 100%, var(--ruler-x0, 0px) 0;
+  3247	  }
+  3248	  .tick {
+  3249	    position: absolute;
+  3250	    top: 2px;
+  3251	    padding-left: 4px;
+  3252	    font-size: 9px;
+  3253	    line-height: 11px;
+  3254	    color: #94a3b8;
+  3255	    font-family: ui-monospace, Menlo, monospace;
+  3256	    pointer-events: none;
+  3257	  }
+  3258	  .vis-energy-ribbon {
+  3259	    position: absolute;
+  3260	    inset: 0;
+  3261	    pointer-events: none;
+  3262	    z-index: 0;
+  3263	    overflow: hidden;
+  3264	  }
+  3265	  .vis-energy-bar {
+  3266	    position: absolute;
+  3267	    bottom: 0;
+  3268	    width: 2px;
+  3269	    background: linear-gradient(to top, rgba(34, 211, 238, 0.95), rgba(168, 85, 247, 0.7));
+  3270	    opacity: 0.68;
+  3271	  }
+  3272	  .vis-beat-tick {
+  3273	    position: absolute;
+  3274	    top: 17px;
+  3275	    width: 1px;
+  3276	    height: 9px;
+  3277	    background: rgba(242, 163, 60, 0.95);
+  3278	    box-shadow: 0 0 0 1px rgba(17, 23, 35, 0.35);
+  3279	  }
+  3280	  .section-band {
+  3281	    position: absolute;
+  3282	    bottom: 2px;
+  3283	    height: 14px;
+  3284	    background: rgba(242, 163, 60, 0.16);
+  3285	    border: 1px solid rgba(242, 163, 60, 0.45);
+  3286	    font-size: 9px;
+  3287	    color: var(--mc-tungsten-amber, #f2a33c);
+  3288	    padding: 0 4px;
+  3289	    overflow: hidden;
+  3290	  }
+  3291	  .pause-band {
+  3292	    position: absolute;
+  3293	    top: 30px;
+  3294	    height: 12px;
+  3295	    background: rgba(148, 163, 184, 0.28);
+  3296	  }
+  3297	  .marker-pin {
+  3298	    position: absolute;
+  3299	    top: 30px;
+  3300	    transform: translateX(-50%);
+  3301	    background: transparent;
+  3302	    border: none;
+  3303	    cursor: pointer;
+  3304	    font-size: 12px;
+  3305	    line-height: 1;
+  3306	    padding: 0;
+  3307	  }
+  3308	  .marker-pin.beat {
+  3309	    color: var(--mc-tungsten-amber, #f2a33c);
+  3310	  }
+   798	    </div>
+   799	  {/if}
+   800	
+   801	  <div class="inspector-tabs" role="tablist" aria-label="인스펙터 탭" data-testid="inspector-tabs">
+   802	    {#each INSPECTOR_TABS as tab (tab.id)}
+   803	      <button
+   804	        type="button"
+   805	        role="tab"
+   806	        id={`inspector-tab-${tab.id}`}
+   807	        aria-controls={`inspector-panel-${tab.id}`}
+   808	        aria-selected={activeTab === tab.id}
+   809	        class="inspector-tab"
+   810	        class:active={activeTab === tab.id}
+   811	        data-testid={`inspector-tab-${tab.id}`}
+   812	        onclick={() => (activeTab = tab.id)}
+   813	      >
+   814	        <EditorIcon name={tab.icon} size={14} />
+   815	        <span>{inspectorTabLabel(tab)}</span>
+   816	      </button>
+   817	    {/each}
+   818	  </div>
+   819	
+   820	  <div class="inspector-tab-body" data-testid="inspector-tab-body" data-active-tab={activeTab}>
+   821	    {#if activeTab === 'clip'}
+   822	      <div
+   823	        class="tab-panel"
+   824	        role="tabpanel"
+   825	        id="inspector-panel-clip"
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "rg -n \"mediaFilenameLabel|buildMediaCardSummary|asset\\.asset_id|clip\\.clip_id|track\\.track_id|\\.clip_id\\}"'`|'"\\.asset_id\\}"'`" src/components/editor/MediaBin.svelte src/components/editor/InspectorPanel.svelte src/components/editor/TimelineDom.svelte | head -80; nl -ba src/lib/editor/mediaPreview.ts | sed -n '"'105,135p';" in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 0ms:
+zsh:1: parse error near `|'
+zsh:1: parse error in command substitution
+   105	export interface MediaCardSummary {
+   106	  /** File name (basename of rel_path) — the only persistent label on a media card. */
+   107	  filename: string;
+   108	  /** Duration label, already formatted (mm:ss / h:mm:ss). */
+   109	  duration: string;
+   110	  /** Full detail string (resolution, codec-ish meta, fps, audio, path) shown only on hover tooltip. */
+   111	  detailTitle: string;
+   112	}
+   113	
+   114	/** Basename of an asset relative path; falls back to the asset id when no path is known. */
+   115	export function mediaFilenameLabel(asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>): string {
+   116	  const clean = (asset.rel_path ?? '').replace(/\\/g, '/');
+   117	  const base = clean.split('/').filter(Boolean).pop()?.trim() ?? '';
+   118	  return base || asset.asset_id;
+   119	}
+   120	
+   121	/**
+   122	 * Compact media-card labels: filename + duration stay visible, everything else
+   123	 * (resolution/fps/audio/path) is demoted to a single hover tooltip string so the
+   124	 * left-top media area shows thumbnails and video only.
+   125	 */
+   126	export function buildMediaCardSummary(
+   127	  asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>,
+   128	  info: AssetPreviewInfo | undefined,
+   129	  durationLabel: string
+   130	): MediaCardSummary {
+   131	  const filename = mediaFilenameLabel(asset);
+   132	  const duration = info ? formatPreviewDuration(info.duration_seconds) : durationLabel;
+   133	  const detail = info
+   134	    ? [
+   135	        formatPreviewDuration(info.duration_seconds),
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "rg -n 'mediaFilenameLabel|buildMediaCardSummary' src/components/editor src/lib/editor" in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 0ms:
+src/lib/editor/mediaPreview.ts:115:export function mediaFilenameLabel(asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>): string {
+src/lib/editor/mediaPreview.ts:126:export function buildMediaCardSummary(
+src/lib/editor/mediaPreview.ts:131:  const filename = mediaFilenameLabel(asset);
+src/components/editor/MediaBin.svelte:30:    buildMediaCardSummary,
+src/components/editor/MediaBin.svelte:612:      {@const summary = buildMediaCardSummary(
+src/components/editor/MediaBin.svelte:785:          {@const selectedSummary = buildMediaCardSummary(
+src/lib/editor/mediaPreview.test.ts:9:  buildMediaCardSummary,
+src/lib/editor/mediaPreview.test.ts:17:  mediaFilenameLabel,
+src/lib/editor/mediaPreview.test.ts:76:    const summary = buildMediaCardSummary(
+src/lib/editor/mediaPreview.test.ts:87:    const pending = buildMediaCardSummary({ asset_id: 'ast_x', rel_path: '' }, undefined, '1:30');
+src/lib/editor/mediaPreview.test.ts:94:    const summary = buildMediaCardSummary(
+src/lib/editor/mediaPreview.test.ts:108:    const audio = buildMediaCardSummary(
+src/lib/editor/mediaPreview.test.ts:118:      buildMediaCardSummary({ asset_id: 'ast_video', rel_path: 'a.mp4' }, baseInfo({ duration_seconds: 0 }), '0:30')
+src/lib/editor/mediaPreview.test.ts:122:      buildMediaCardSummary(
+src/lib/editor/mediaPreview.test.ts:131:    expect(mediaFilenameLabel({ asset_id: 'ast_a', rel_path: 'clips\\part-167\\가창3.mp4' })).toBe('가창3.mp4');
+src/lib/editor/mediaPreview.test.ts:132:    expect(mediaFilenameLabel({ asset_id: 'ast_b', rel_path: '/clips//take 2.wav' })).toBe('take 2.wav');
+src/lib/editor/mediaPreview.test.ts:133:    expect(mediaFilenameLabel({ asset_id: 'ast_c', rel_path: '' })).toBe('ast_c');
+src/lib/editor/mediaPreview.test.ts:134:    expect(mediaFilenameLabel({ asset_id: 'ast_d', rel_path: '  ' })).toBe('ast_d');
+
+hook: PostToolUse
+hook: PostToolUse Completed
+hook: PreToolUse
+hook: PreToolUse Completed
+exec
+/bin/zsh -lc "nl -ba src/components/editor/MediaBin.svelte | sed -n '600,628p'; nl -ba src/components/editor/MediaBin.svelte | sed -n '778,802p'; nl -ba src/lib/editor/mediaPreview.test.ts | sed -n '126,136p'; nl -ba evidence/neon810/verification.json | sed -n '28,60p'; nl -ba evidence/neon810/verification.json | sed -n '220,290p'" in /Users/<user>/cb-work/monta-neon810-fixes
+ succeeded in 0ms:
+   600	        <button
+   601	          type="button"
+   602	          class="btn primary empty-drop-btn"
+   603	          onclick={triggerImportPicker}
+   604	        >
+   605	          파일 선택
+   606	        </button>
+   607	      </div>
+   608	    {:else}
+   609	    {#each filteredAssets as asset (asset.asset_id)}
+   610	      {@const pkey = assetPreviewKey(asset)}
+   611	      {@const proxy = asset.media_kind === 'video' ? proxyDisplay(asset.asset_id) : null}
+   612	      {@const summary = buildMediaCardSummary(
+   613	        asset,
+   614	        previewInfo[pkey],
+   615	        fallbackAssetDurationLabel(asset, fps)
+   616	      )}
+   617	      <button
+   618	        type="button"
+   619	        class="asset-card"
+   620	        class:selected={selectedAsset?.asset_id === asset.asset_id}
+   621	        class:quarantined={asset.pool_status !== 'active_valid'}
+   622	        class:offline={asset.status !== 'online'}
+   623	        draggable="true"
+   624	        data-testid="asset-card"
+   625	        data-asset-id={asset.asset_id}
+   626	        ondragstart={(e) => handleDragStart(e, asset)}
+   627	        onclick={() => selectAsset(asset)}
+   628	        oncontextmenu={(e) => openAssetContextMenu(e, asset)}
+   778	                src={selectedPreviewInfo.preview_url}
+   779	                alt={assetDisplayLabel(selectedAsset)}
+   780	              />
+   781	            {:else}
+   782	              <div class="preview-loading">자막 미리보기 없음</div>
+   783	            {/if}
+   784	          </div>
+   785	          {@const selectedSummary = buildMediaCardSummary(
+   786	            selectedAsset,
+   787	            selectedPreviewInfo,
+   788	            fallbackAssetDurationLabel(selectedAsset, fps)
+   789	          )}
+   790	          <div
+   791	            class="preview-meta"
+   792	            data-testid="source-preview-meta"
+   793	            title={selectedSummary.detailTitle || assetDisplayLabel(selectedAsset)}
+   794	          >
+   795	            <span class="preview-name">{assetDisplayLabel(selectedAsset)}</span>
+   796	            <span class="preview-dims">{selectedSummary.duration}</span>
+   797	          </div>
+   798	        {:else if previewErrors[assetPreviewKey(selectedAsset)]}
+   799	          <div class="preview-error" role="status">미리보기 정보를 불러오지 못했습니다</div>
+   800	        {:else}
+   801	          <div class="preview-loading">미리보기 정보 불러오는 중…</div>
+   802	        {/if}
+   126	      ).duration
+   127	    ).toBe('0:00');
+   128	  });
+   129	
+   130	  it('derives the media card filename from the basename and falls back to the asset id', () => {
+   131	    expect(mediaFilenameLabel({ asset_id: 'ast_a', rel_path: 'clips\\part-167\\가창3.mp4' })).toBe('가창3.mp4');
+   132	    expect(mediaFilenameLabel({ asset_id: 'ast_b', rel_path: '/clips//take 2.wav' })).toBe('take 2.wav');
+   133	    expect(mediaFilenameLabel({ asset_id: 'ast_c', rel_path: '' })).toBe('ast_c');
+   134	    expect(mediaFilenameLabel({ asset_id: 'ast_d', rel_path: '  ' })).toBe('ast_d');
+   135	  });
+   136	
+    28	      "웨딩_반주.wav · master_audio"
+    29	    ],
+    30	    "mediaMetaRow": "결혼식_입장.mp4",
+    31	    "clipSelectedLeaks": {
+    32	      "count": 0,
+    33	      "kinds": []
+    34	    },
+    35	    "clipInspectorText": "선택 클립\n클립\n결혼식_입장.mp4\n트랙 / 자산\n비디오 / 결혼식_입장.mp4\n타임라인 범위\n0–90프레임\n내장 오디오\n소리 켜짐\n볼륨\ndB\n음소거\n하드 잠금 설정\nAI 보호 설정\n교체 소스\n결혼식_입장.mp4\n전체\n0:08 · 320×180 · 오디오 있음\nvideo · drama\n교체\n클립 크롭 · 종횡비 잠금\n초기화\n자유\n16:9\n9:16\n1:1\n4:5\n좌측 0% \n우측 0% \n상단 0% \n하단 0% \n출력 크롭 1920×1080px (0,0) · 잠금 16:9",
+    36	    "statusBarText": "클립\n1개 선택\n결혼식_입장.mp4 · 90f · 3.00s\n구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다",
+    37	    "inspectorTabsSelected": [
+    38	      {
+    39	        "id": "clip",
+    40	        "text": "클립",
+    41	        "clipped": false,
+    42	        "tabWidth": 49.14,
+    43	        "spanWidth": 17.31,
+    44	        "insideContainer": true
+    45	      },
+    46	      {
+    47	        "id": "audio",
+    48	        "text": "오디오",
+    49	        "clipped": false,
+    50	        "tabWidth": 57.8,
+    51	        "spanWidth": 25.95,
+    52	        "insideContainer": true
+    53	      },
+    54	      {
+    55	        "id": "effects",
+    56	        "text": "색감·효과",
+    57	        "clipped": false,
+    58	        "tabWidth": 69.77,
+    59	        "spanWidth": 37.94,
+    60	        "insideContainer": true
+   220	        "spanWidth": 42.22,
+   221	        "insideContainer": true
+   222	      },
+   223	      {
+   224	        "id": "subtitle",
+   225	        "text": "Subtitles",
+   226	        "clipped": false,
+   227	        "tabWidth": 63.23,
+   228	        "spanWidth": 42.23,
+   229	        "insideContainer": true
+   230	      },
+   231	      {
+   232	        "id": "marker",
+   233	        "text": "Markers",
+   234	        "clipped": false,
+   235	        "tabWidth": 59.36,
+   236	        "spanWidth": 38.36,
+   237	        "insideContainer": true
+   238	      }
+   239	    ],
+   240	    "en1024": [
+   241	      {
+   242	        "id": "clip",
+   243	        "text": "Clip",
+   244	        "clipped": false,
+   245	        "tabWidth": 29.39,
+   246	        "spanWidth": 17,
+   247	        "insideContainer": true
+   248	      },
+   249	      {
+   250	        "id": "audio",
+   251	        "text": "Audio",
+   252	        "clipped": false,
+   253	        "tabWidth": 37.89,
+   254	        "spanWidth": 25.5,
+   255	        "insideContainer": true
+   256	      },
+   257	      {
+   258	        "id": "effects",
+   259	        "text": "Color·FX",
+   260	        "clipped": false,
+   261	        "tabWidth": 50.39,
+   262	        "spanWidth": 38,
+   263	        "insideContainer": true
+   264	      },
+   265	      {
+   266	        "id": "subtitle",
+   267	        "text": "Subtitles",
+   268	        "clipped": false,
+   269	        "tabWidth": 50.41,
+   270	        "spanWidth": 38.02,
+   271	        "insideContainer": true
+   272	      },
+   273	      {
+   274	        "id": "marker",
+   275	        "text": "Markers",
+   276	        "clipped": false,
+   277	        "tabWidth": 46.92,
+   278	        "spanWidth": 34.53,
+   279	        "insideContainer": true
+   280	      }
+   281	    ],
+   282	    "ja1920": [
+   283	      {
+   284	        "id": "clip",
+   285	        "text": "クリップ",
+   286	        "clipped": false,
+   287	        "tabWidth": 51.13,
+   288	        "spanWidth": 40,
+   289	        "insideContainer": true
+   290	      },
+
+hook: PostToolUse
+hook: PostToolUse Completed
+codex
+## 독립 판정
+
+1. **전역 내부 ID 미노출 — BLOCKED**
+   표시명 매핑은 추가됐지만, 미디어 카드 라벨은 `buildMediaCardSummary`를 거쳐 별도 경로를 사용합니다. 경로가 비어 있거나 공백이면 자산 ID를 그대로 반환합니다. 카드에서 이 함수가 호출되는 위치는 [MediaBin.svelte](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/MediaBin.svelte:612), ID 폴백은 [mediaPreview.ts](/Users/<user>/cb-work/monta-neon810-fixes/src/lib/editor/mediaPreview.ts:114)입니다. 테스트도 이 폴백을 확인합니다([mediaPreview.test.ts](/Users/<user>/cb-work/monta-neon810-fixes/src/lib/editor/mediaPreview.test.ts:130)). 따라서 누락 경로 자산에서 전역 미노출 조건을 보장하지 못합니다. 캡처와 검증 JSON은 누락 경로 자산을 포함하지 않아 이 경우를 입증하지 않습니다.
+
+2. **눈금자 시간코드·비트선 분리 및 상호작용 — PASS**
+   눈금자 스타일에서 시간코드는 상단, 비트선은 별도 아래 레인에 배치되어 있습니다([TimelineDom.svelte](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/TimelineDom.svelte:3234), [같은 파일](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/TimelineDom.svelte:3248)). 캡처 `evidence/neon810/02-ruler-crop.png`에서도 두 행이 분리되어 보입니다. `verification.json`은 간격 4px, 교차 0건, 범위 선택·해제 및 선택 후 마커 클릭 성공을 기록합니다.
+
+3. **인스펙터 5개 탭 라벨 — PASS**
+   검증 JSON에 1920×1080 및 1024×768, 한국어·영어·일본어 조합별 측정이 있고, 30개 항목 모두 잘림 없음으로 기록돼 있습니다. 캡처 `04-inspector-tabs-clip-crop.png`, `08-small-1024x768-ko.png`, `09-en-1920x1080.png`, `09-ja-1920x1080.png`, `10-en-1024x768.png`, `10-ja-1024x768.png`도 라벨 표시를 뒷받침합니다. 탭 스타일 변경은 [InspectorPanel.svelte](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/InspectorPanel.svelte:801) 부근입니다.
+
+### 남은 위험·경미 이슈
+
+- 첫 항목은 누락 경로 자산이 표시될 때 원시 내부 ID가 노출될 수 있어 완료 조건을 충족하지 않습니다.
+- `verification.json`의 UI 스캔은 시험 fixture에 포함된 ID를 검사합니다. 해당 fixture에서 확인되지 않은 누락 경로 폴백은 검사 범위 밖입니다.
+- 빌드·테스트 로그와 민감정보 스캔 결과는 읽었으며, 이번 검수에서는 실행하지 않았습니다.
+hook: Stop
+hook: Stop Completed
+tokens used
+39,651
+## 독립 판정
+
+1. **전역 내부 ID 미노출 — BLOCKED**
+   표시명 매핑은 추가됐지만, 미디어 카드 라벨은 `buildMediaCardSummary`를 거쳐 별도 경로를 사용합니다. 경로가 비어 있거나 공백이면 자산 ID를 그대로 반환합니다. 카드에서 이 함수가 호출되는 위치는 [MediaBin.svelte](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/MediaBin.svelte:612), ID 폴백은 [mediaPreview.ts](/Users/<user>/cb-work/monta-neon810-fixes/src/lib/editor/mediaPreview.ts:114)입니다. 테스트도 이 폴백을 확인합니다([mediaPreview.test.ts](/Users/<user>/cb-work/monta-neon810-fixes/src/lib/editor/mediaPreview.test.ts:130)). 따라서 누락 경로 자산에서 전역 미노출 조건을 보장하지 못합니다. 캡처와 검증 JSON은 누락 경로 자산을 포함하지 않아 이 경우를 입증하지 않습니다.
+
+2. **눈금자 시간코드·비트선 분리 및 상호작용 — PASS**
+   눈금자 스타일에서 시간코드는 상단, 비트선은 별도 아래 레인에 배치되어 있습니다([TimelineDom.svelte](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/TimelineDom.svelte:3234), [같은 파일](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/TimelineDom.svelte:3248)). 캡처 `evidence/neon810/02-ruler-crop.png`에서도 두 행이 분리되어 보입니다. `verification.json`은 간격 4px, 교차 0건, 범위 선택·해제 및 선택 후 마커 클릭 성공을 기록합니다.
+
+3. **인스펙터 5개 탭 라벨 — PASS**
+   검증 JSON에 1920×1080 및 1024×768, 한국어·영어·일본어 조합별 측정이 있고, 30개 항목 모두 잘림 없음으로 기록돼 있습니다. 캡처 `04-inspector-tabs-clip-crop.png`, `08-small-1024x768-ko.png`, `09-en-1920x1080.png`, `09-ja-1920x1080.png`, `10-en-1024x768.png`, `10-ja-1024x768.png`도 라벨 표시를 뒷받침합니다. 탭 스타일 변경은 [InspectorPanel.svelte](/Users/<user>/cb-work/monta-neon810-fixes/src/components/editor/InspectorPanel.svelte:801) 부근입니다.
+
+### 남은 위험·경미 이슈
+
+- 첫 항목은 누락 경로 자산이 표시될 때 원시 내부 ID가 노출될 수 있어 완료 조건을 충족하지 않습니다.
+- `verification.json`의 UI 스캔은 시험 fixture에 포함된 ID를 검사합니다. 해당 fixture에서 확인되지 않은 누락 경로 폴백은 검사 범위 밖입니다.
+- 빌드·테스트 로그와 민감정보 스캔 결과는 읽었으며, 이번 검수에서는 실행하지 않았습니다.

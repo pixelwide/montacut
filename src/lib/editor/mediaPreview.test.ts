@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   assetPreviewKey,
+  buildAssetDisplayNames,
   buildAssetPreviewMeta,
   buildAssetPreviewUrl,
   buildAssetThumbnailUrl,
+  buildClipDisplayNames,
   buildMediaCardSummary,
+  buildTrackDisplayNames,
   canHoverPreview,
   fallbackAssetDurationLabel,
   formatPreviewAudioLabel,
@@ -12,6 +15,7 @@ import {
   formatPreviewFps,
   formatPreviewResolution,
   mediaFilenameLabel,
+  pathBasename,
   pauseOtherMediaPreviews,
 } from './mediaPreview';
 import type { AssetPreviewInfo, JsonMediaAsset } from './types';
@@ -81,7 +85,7 @@ describe('mediaPreview helpers', () => {
     expect(summary.detailTitle).toContain('clips/part-167/모라 가창3.mp4');
     // Without preview info the fallback duration label is used and no detail leaks.
     const pending = buildMediaCardSummary({ asset_id: 'ast_x', rel_path: '' }, undefined, '1:30');
-    expect(pending.filename).toBe('ast_x');
+    expect(pending.filename).toBe('이름 없는 미디어');
     expect(pending.duration).toBe('1:30');
     expect(pending.detailTitle).toBe('');
   });
@@ -126,8 +130,8 @@ describe('mediaPreview helpers', () => {
   it('derives the media card filename from the basename and falls back to the asset id', () => {
     expect(mediaFilenameLabel({ asset_id: 'ast_a', rel_path: 'clips\\part-167\\가창3.mp4' })).toBe('가창3.mp4');
     expect(mediaFilenameLabel({ asset_id: 'ast_b', rel_path: '/clips//take 2.wav' })).toBe('take 2.wav');
-    expect(mediaFilenameLabel({ asset_id: 'ast_c', rel_path: '' })).toBe('ast_c');
-    expect(mediaFilenameLabel({ asset_id: 'ast_d', rel_path: '  ' })).toBe('ast_d');
+    expect(mediaFilenameLabel({ asset_id: 'ast_c', rel_path: '' })).toBe('이름 없는 미디어');
+    expect(mediaFilenameLabel({ asset_id: 'ast_d', rel_path: '  ' })).toBe('이름 없는 미디어');
   });
 
   it('keys preview caches by asset id, content hash and rel path', () => {
@@ -197,5 +201,60 @@ describe('mediaPreview helpers', () => {
     expect(paused).toEqual(['other']);
     expect(otherPlaying.paused).toBe(true);
     expect(current.paused).toBe(false);
+  });
+});
+
+
+describe('editor display names', () => {
+  it('derives file basenames and never falls back to internal asset ids', () => {
+    const names = buildAssetDisplayNames([
+      { asset_id: 'ast_hidden_a', rel_path: 'clips/part-1/신부 입장.mp4' },
+      { asset_id: 'ast_hidden_b', rel_path: 'audio\\bgm\\웨딩송.wav' },
+      { asset_id: 'ast_hidden_c', rel_path: '' },
+    ]);
+    expect(names.get('ast_hidden_a')).toBe('신부 입장.mp4');
+    expect(names.get('ast_hidden_b')).toBe('웨딩송.wav');
+    expect(names.get('ast_hidden_c')).toBe('미디어 3');
+    expect([...names.values()].join(' ')).not.toContain('ast_hidden');
+  });
+
+  it('disambiguates duplicate asset names and duplicate clips from the same asset', () => {
+    const assets = [
+      { asset_id: 'ast_1', rel_path: 'a/같은이름.mp4' },
+      { asset_id: 'ast_2', rel_path: 'b/같은이름.mp4' },
+    ];
+    const assetNames = buildAssetDisplayNames(assets);
+    expect(assetNames.get('ast_1')).toBe('같은이름.mp4');
+    expect(assetNames.get('ast_2')).toBe('같은이름.mp4 (2)');
+
+    const clipNames = buildClipDisplayNames(
+      [
+        { clip_id: 'clp_1', asset_id: 'ast_1' },
+        { clip_id: 'clp_2', asset_id: 'ast_1' },
+        { clip_id: 'clp_3', asset_id: 'ast_missing' },
+      ],
+      assets,
+    );
+    expect(clipNames.get('clp_1')).toBe('같은이름.mp4');
+    expect(clipNames.get('clp_2')).toBe('같은이름.mp4 (2)');
+    expect(clipNames.get('clp_3')).toBe('클립 3');
+    expect([...clipNames.values()].join(' ')).not.toMatch(/clp_|ast_/);
+  });
+
+  it('labels tracks by human kind and disambiguates duplicates', () => {
+    const labels = buildTrackDisplayNames([
+      { track_id: 'trk_v1', kind: 'video_primary' },
+      { track_id: 'trk_v2', kind: 'video_primary' },
+      { track_id: 'trk_a1', kind: 'audio_master' },
+    ]);
+    expect(labels.get('trk_v1')).toBe('비디오');
+    expect(labels.get('trk_v2')).toBe('비디오 (2)');
+    expect(labels.get('trk_a1')).toBe('마스터 오디오');
+  });
+
+  it('handles basename edge cases', () => {
+    expect(pathBasename('clips//take 2.wav')).toBe('take 2.wav');
+    expect(pathBasename('/clips/a.mp4')).toBe('a.mp4');
+    expect(pathBasename('')).toBe('');
   });
 });

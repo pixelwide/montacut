@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { setShortsAudioMix, setShortsTransform } from '../../lib/editor/api';
+  import { buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import {
     fill916TransformPreset,
     identityTransform,
@@ -34,6 +35,11 @@
 
   let { project, selectedClipIds, onOutcome, onError, onOpenExport }: Props = $props();
   let summary = $derived(summarizeShortsWorkspace(project));
+  const clipDisplayNames = $derived(
+    buildClipDisplayNames(project.timeline.clips, project.assets)
+  );
+  const clipDisplayLabel = (clip: JsonClip) =>
+    clipDisplayNames.get(clip.clip_id) ?? '클립';
 
   let videoClips = $derived.by(() => {
     const videoTrackIds = new Set(
@@ -136,7 +142,7 @@
       });
       onOutcome(resp);
       if (resp.outcome.Committed) {
-        mixMessage = `9:16 리프레임 커밋 완료 (${activeVideoClip.clip_id})`;
+        mixMessage = `9:16 리프레임 커밋 완료 (${clipDisplayLabel(activeVideoClip)})`;
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '리프레임 적용 실패';
@@ -234,7 +240,7 @@
       });
       onOutcome(resp);
       if (resp.outcome.Committed) {
-        mixMessage = `오디오 믹스 커밋 완료 (${clip.clip_id})`;
+        mixMessage = `오디오 믹스 커밋 완료 (${clipDisplayLabel(clip)})`;
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '오디오 믹스 적용 실패';
@@ -276,7 +282,7 @@
   <div class="head-row">
     <h4>9:16 리프레임</h4>
     {#if activeVideoClip}
-      <code>{activeVideoClip.clip_id}</code>
+      <code>{clipDisplayLabel(activeVideoClip)}</code>
     {/if}
   </div>
 
@@ -360,7 +366,7 @@
           <div class="audio-row">
             <div class="audio-row-head">
               <strong>{trackKindLabel(item.trackKind)}</strong>
-              <code>{item.clip.clip_id} ({clipDurationFrames(item.clip)}f)</code>
+              <code>{clipDisplayLabel(item.clip)} ({clipDurationFrames(item.clip)}f)</code>
             </div>
             <label class="gain-slider">
               <span>볼륨 {(draft.gainMilliDb / 1000).toFixed(1)} dB</span>

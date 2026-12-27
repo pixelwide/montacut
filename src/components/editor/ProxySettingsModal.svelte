@@ -7,7 +7,8 @@
     generateProxies,
     saveProxySettings,
   } from '../../lib/editor/api';
-  import type { ProxySettingsDto, ProxyStatusResp } from '../../lib/editor/types';
+  import { buildAssetDisplayNames } from '../../lib/editor/mediaPreview';
+  import type { JsonMediaAsset, ProxySettingsDto, ProxyStatusResp } from '../../lib/editor/types';
   import {
     DEFAULT_PROXY_SETTINGS,
     PROXY_RESOLUTIONS,
@@ -25,8 +26,9 @@
   import EditorIcon from './EditorIcon.svelte';
   import type { Language } from '../../lib/i18n';
 
-  interface Props { open: boolean; language?: Language; onClose: () => void; }
-  let { open, language = 'ko', onClose }: Props = $props();
+  interface Props { open: boolean; language?: Language; assets?: JsonMediaAsset[]; onClose: () => void; }
+  let { open, language = 'ko', assets = [], onClose }: Props = $props();
+  const assetDisplayNames = $derived(buildAssetDisplayNames(assets));
   const tr = (ko: string, en: string, ja: string) => (language === 'ja' ? ja : language === 'en' ? en : ko);
 
   let status = $state<ProxyStatusResp | null>(null);
@@ -226,10 +228,10 @@
 
       {#if status?.assets?.length}
         <div class="asset-status-list" data-testid="proxy-asset-list">
-          {#each status.assets.slice(0, 30) as asset (asset.asset_id)}
+          {#each status.assets.slice(0, 30) as asset, assetIndex (asset.asset_id)}
             {@const display = assetProxyDisplay(asset)}
             <div class="asset-status-row">
-              <span class="asset-id">{asset.asset_id}</span>
+              <span class="asset-id">{assetDisplayNames.get(asset.asset_id) ?? `미디어 ${assetIndex + 1}`}</span>
               <span
                 class="proxy-modal-icon {display.state}"
                 data-proxy-state={display.state}

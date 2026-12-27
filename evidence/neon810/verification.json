@@ -1,0 +1,451 @@
+{
+  "generatedAt": "2026-12-27T16:07:04.925Z",
+  "baseCommit": "facb791",
+  "build": {
+    "binaryPath": "/Users/<user>/montacut-publish/desktop/target/release/montacut_desktop",
+    "binarySha256": "5235d4d9de19edbb1950a2d21bb7662656aa49ad4f332a4cf2009c8d4f40c0c7",
+    "distIndexSha256": "225b7b5d5a43ba27481492b19df3b828eb74e6b8d096eb2e47146c143fc80591"
+  },
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "checks": {
+    "initialLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "clipLabels": [
+      "결혼식_입장.mp4",
+      "결혼식_입장.mp4 (2)",
+      "결혼식_신부입장.mp4",
+      "웨딩_반주.wav"
+    ],
+    "sourceOptions": [
+      "소스 에셋 선택…",
+      "결혼식_입장.mp4 · drama",
+      "결혼식_신부입장.mp4 · drama",
+      "웨딩_반주.wav · master_audio"
+    ],
+    "mediaMetaRow": "결혼식_입장.mp4",
+    "clipSelectedLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "clipInspectorText": "선택 클립\n클립\n결혼식_입장.mp4\n트랙 / 자산\n비디오 / 결혼식_입장.mp4\n타임라인 범위\n0–90프레임\n내장 오디오\n소리 켜짐\n볼륨\ndB\n음소거\n하드 잠금 설정\nAI 보호 설정\n교체 소스\n결혼식_입장.mp4\n전체\n0:08 · 320×180 · 오디오 있음\nvideo · drama\n교체\n클립 크롭 · 종횡비 잠금\n초기화\n자유\n16:9\n9:16\n1:1\n4:5\n좌측 0% \n우측 0% \n상단 0% \n하단 0% \n출력 크롭 1920×1080px (0,0) · 잠금 16:9",
+    "statusBarText": "클립\n1개 선택\n결혼식_입장.mp4 · 90f · 3.00s\n구간을 드래그하면 구간 편집 동작이 여기에 표시됩니다",
+    "inspectorTabsSelected": [
+      {
+        "id": "clip",
+        "text": "클립",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "오디오",
+        "clipped": false,
+        "tabWidth": 57.8,
+        "spanWidth": 25.95,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "색감·효과",
+        "clipped": false,
+        "tabWidth": 69.77,
+        "spanWidth": 37.94,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "자막",
+        "clipped": false,
+        "tabWidth": 49.16,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "마커",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      }
+    ],
+    "tabClickAllOk": true,
+    "tabKeyboardMove": true,
+    "tabKeyboardActivate": true,
+    "beatSelectedLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "beatInspectorText": "마커\n+ 현재 헤드 마커\n비트 자동 편집\n7 마커\n분석 오디오\n결혼식_입장.mp4 · drama\n결혼식_신부입장.mp4 · drama\n웨딩_반주.wav · master_audio\n비트 분석\n비트 마커 자동 배치\n컷 전환을 비트에 맞춤 (비트 동기화 AI 편집)\n에너지 강도\n60%\n높은 구간은 짧게, 낮은 구간은 길게 컷 조절\n컷 계획 미리보기\n비트 동기화 컷 적용\nMV 연출 스킬 · 비트 펀치\n비파괴\n\n선택한 클립에 강한 비트 순간 확대 후 복귀를 넣습니다. 원본 컷과 오디오 위치는 유지됩니다.\n\n강도\n55%\n빈도\n50%\n곡 에너지에 따라 강도 조절\n적용 계획 계산\n선택 클립에 적용\n사운드 비주얼라이저\n 미리보기 표시\n이퀄라이저\n미러 바\n파형\n원형\n도트\n바 개수 48 \n반응 속도 1.00× \n감도 1.00× \n발광 50% \n주 색상\n보조 색상\n피크 색상\n 피크 홀드 700ms\nX 14% \nY 62% \n너비 72% \n높이 26% \n미리보기 화면에서 비주얼라이저를 마우스로 끌어 이동하고, 모서리 핸들로 크기를 조절할 수 있습니다.\nbars · 바 48개 · 240프레임 · 120 BPM\n에너지 피크 100% · 최대 바 78%\n투명 클립 생성 · 타임라인에 얹기\n사용자 마커 · 챕터\n0개\n이름 \n색상 \n노랑\n파랑\n초록\n빨강\n보라\n분홍\n현재 헤드(30f)에 점 마커 ◀ 이전 다음 ▶\n범위 시작 \n범위 끝 \n범위 마커 추가\n사용자 마커가 없습니다. 현재 재생헤드에 점/범위 마커를 추가하세요.\n챕터 텍스트\n복사\n0:00 인트로\n마커\n비트 1\n강약\n강박\n프레임\n유형\n박자 그리드\n안무 큐\n파트 경계\n컷 기준으로 사용\n강박으로 표시\n마커 저장/이동\n마커 삭제\n보컬 앵커 1 @ 45프레임 (사람 검증됨)",
+    "beatSelected": "downbeat",
+    "rangeSelected": true,
+    "rangeCleared": true,
+    "markerClickAfterRange": true,
+    "exportModalLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "exportModalText": "LOCAL EXPORT\n로컬 출력 웨딩 하이라이트\n출력 준비 완료\n닫기\n출력 준비 완료\n모든 사전 검사를 통과했습니다.\n출력 설정\n\n형식 · 비율 · 해상도 · 프레임레이트가 렌더 결과에 그대로 적용됩니다.\n\nMP4 · 1920×1080 · 30fps · 16Mbps\n예상 약 120.0MB/분\n파일 형식\nMP4\nMOV\nGIF (짧은 구간)\n화면 비율\n16:9 가로\n9:16 쇼츠\n1:1 정사각\n4:5 세로 피드\n21:9 시네마틱\n2.39:1 아나모픽\n해상도 (긴 변)\n3840 (4K)\n2560 (QHD)\n1920 (FHD)\n1280 (HD)\n854\n프레임레이트 프로젝트 30fps 연동\n24fps\n30fps (프로젝트)\n60fps\n비트레이트 (Mbps)\n출력 폴더\n폴더 선택\n고급 QA 옵션\n비교 모드 · 프리셋 · 검증 항목\n닫기\n출력 실행",
+    "enLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "jaLeaks": {
+      "count": 0,
+      "kinds": []
+    },
+    "tabsAllVisible": true,
+    "tabsCount": 30,
+    "tabsClippedCount": 0,
+    "rulerSeparated": true,
+    "noIdLeaks": true,
+    "clipLabelsUnique": true,
+    "sourceOptionsNoId": true,
+    "allPassed": true
+  },
+  "tabs": {
+    "ko1920": [
+      {
+        "id": "clip",
+        "text": "클립",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "오디오",
+        "clipped": false,
+        "tabWidth": 57.8,
+        "spanWidth": 25.95,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "색감·효과",
+        "clipped": false,
+        "tabWidth": 69.77,
+        "spanWidth": 37.94,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "자막",
+        "clipped": false,
+        "tabWidth": 49.16,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "마커",
+        "clipped": false,
+        "tabWidth": 49.14,
+        "spanWidth": 17.31,
+        "insideContainer": true
+      }
+    ],
+    "ko1024": [
+      {
+        "id": "clip",
+        "text": "클립",
+        "clipped": false,
+        "tabWidth": 37.72,
+        "spanWidth": 15.58,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "오디오",
+        "clipped": false,
+        "tabWidth": 45.52,
+        "spanWidth": 23.36,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "색감·효과",
+        "clipped": false,
+        "tabWidth": 56.3,
+        "spanWidth": 34.14,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "자막",
+        "clipped": false,
+        "tabWidth": 37.73,
+        "spanWidth": 15.58,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "마커",
+        "clipped": false,
+        "tabWidth": 37.73,
+        "spanWidth": 15.58,
+        "insideContainer": true
+      }
+    ],
+    "en1920": [
+      {
+        "id": "clip",
+        "text": "Clip",
+        "clipped": false,
+        "tabWidth": 39.88,
+        "spanWidth": 18.89,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "Audio",
+        "clipped": false,
+        "tabWidth": 49.33,
+        "spanWidth": 28.33,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "Color·FX",
+        "clipped": false,
+        "tabWidth": 63.2,
+        "spanWidth": 42.22,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "Subtitles",
+        "clipped": false,
+        "tabWidth": 63.23,
+        "spanWidth": 42.23,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "Markers",
+        "clipped": false,
+        "tabWidth": 59.36,
+        "spanWidth": 38.36,
+        "insideContainer": true
+      }
+    ],
+    "en1024": [
+      {
+        "id": "clip",
+        "text": "Clip",
+        "clipped": false,
+        "tabWidth": 29.39,
+        "spanWidth": 17,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "Audio",
+        "clipped": false,
+        "tabWidth": 37.89,
+        "spanWidth": 25.5,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "Color·FX",
+        "clipped": false,
+        "tabWidth": 50.39,
+        "spanWidth": 38,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "Subtitles",
+        "clipped": false,
+        "tabWidth": 50.41,
+        "spanWidth": 38.02,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "Markers",
+        "clipped": false,
+        "tabWidth": 46.92,
+        "spanWidth": 34.53,
+        "insideContainer": true
+      }
+    ],
+    "ja1920": [
+      {
+        "id": "clip",
+        "text": "クリップ",
+        "clipped": false,
+        "tabWidth": 51.13,
+        "spanWidth": 40,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "オーディオ",
+        "clipped": false,
+        "tabWidth": 60.75,
+        "spanWidth": 49.61,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "色・エフェクト",
+        "clipped": false,
+        "tabWidth": 81.14,
+        "spanWidth": 70,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "字幕",
+        "clipped": false,
+        "tabWidth": 31.14,
+        "spanWidth": 20,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "マーカー",
+        "clipped": false,
+        "tabWidth": 50.84,
+        "spanWidth": 39.7,
+        "insideContainer": true
+      }
+    ],
+    "ja1024": [
+      {
+        "id": "clip",
+        "text": "クリップ",
+        "clipped": false,
+        "tabWidth": 40,
+        "spanWidth": 36,
+        "insideContainer": true
+      },
+      {
+        "id": "audio",
+        "text": "オーディオ",
+        "clipped": false,
+        "tabWidth": 48.64,
+        "spanWidth": 44.64,
+        "insideContainer": true
+      },
+      {
+        "id": "effects",
+        "text": "色・エフェクト",
+        "clipped": false,
+        "tabWidth": 67,
+        "spanWidth": 63,
+        "insideContainer": true
+      },
+      {
+        "id": "subtitle",
+        "text": "字幕",
+        "clipped": false,
+        "tabWidth": 22,
+        "spanWidth": 18,
+        "insideContainer": true
+      },
+      {
+        "id": "marker",
+        "text": "マーカー",
+        "clipped": false,
+        "tabWidth": 39.73,
+        "spanWidth": 35.73,
+        "insideContainer": true
+      }
+    ]
+  },
+  "ruler": {
+    "initial": {
+      "tickCount": 5,
+      "beatTickCount": 29,
+      "beatPinCount": 7,
+      "tickBottom": 573.91,
+      "beatTop": 577.91,
+      "verticalGapPx": 4,
+      "tickBeatOverlaps": 0,
+      "rulerHeight": 61,
+      "rulerRect": {
+        "x": 190,
+        "y": 560.91,
+        "w": 1730,
+        "h": 61
+      },
+      "pinRect": {
+        "top": 590.91,
+        "bottom": 604.91,
+        "left": 231.94,
+        "right": 244.06
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "file": "01-initial-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "02-ruler-crop.png",
+      "clip": {
+        "x": 188,
+        "y": 556.91,
+        "width": 1732,
+        "height": 69
+      }
+    },
+    {
+      "file": "03-clip-selected-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "04-inspector-tabs-clip-crop.png",
+      "clip": {
+        "x": 1610,
+        "y": 82,
+        "width": 310,
+        "height": 420
+      }
+    },
+    {
+      "file": "05-beat-selected-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "06-range-selected-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "07-export-modal-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "08-small-1024x768-ko.png",
+      "clip": null
+    },
+    {
+      "file": "09-en-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "10-en-1024x768.png",
+      "clip": null
+    },
+    {
+      "file": "09-ja-1920x1080.png",
+      "clip": null
+    },
+    {
+      "file": "10-ja-1024x768.png",
+      "clip": null
+    }
+  ]
+}

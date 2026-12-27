@@ -1,4 +1,4 @@
-import type { AssetPreviewInfo, JsonFps, JsonMediaAsset } from './types';
+import type { AssetPreviewInfo, JsonClip, JsonFps, JsonMediaAsset, JsonTrack } from './types';
 
 /** Builds the browser-playable URL for a media-pool asset relative path. */
 export function buildAssetPreviewUrl(relPath: string): string {
@@ -115,7 +115,7 @@ export interface MediaCardSummary {
 export function mediaFilenameLabel(asset: Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>): string {
   const clean = (asset.rel_path ?? '').replace(/\\/g, '/');
   const base = clean.split('/').filter(Boolean).pop()?.trim() ?? '';
-  return base || asset.asset_id;
+  return base || '이름 없는 미디어';
 }
 
 /**
@@ -141,4 +141,87 @@ export function buildMediaCardSummary(
     : [];
   const detailTitle = detail.filter(Boolean).join(' · ');
   return { filename, duration, detailTitle };
+}
+
+
+type AssetNameLike = Pick<JsonMediaAsset, 'asset_id' | 'rel_path'>;
+type ClipNameLike = Pick<JsonClip, 'clip_id' | 'asset_id'>;
+type TrackNameLike = Pick<JsonTrack, 'track_id' | 'kind'>;
+
+export function pathBasename(relPath: string | null | undefined): string {
+  const clean = (relPath ?? '').replace(/\\/g, '/');
+  return clean.split('/').filter(Boolean).pop()?.trim() ?? '';
+}
+
+function uniqueDisplayLabels(entries: Array<{ key: string; base: string }>): Map<string, string> {
+  const used = new Set<string>();
+  const result = new Map<string, string>();
+  for (const { key, base } of entries) {
+    let candidate = base;
+    let n = 2;
+    while (used.has(candidate)) candidate = `${base} (${n++})`;
+    used.add(candidate);
+    result.set(key, candidate);
+  }
+  return result;
+}
+
+export function buildAssetDisplayNames(assets: readonly AssetNameLike[]): Map<string, string> {
+  return uniqueDisplayLabels(
+    assets.map((asset, index) => ({
+      key: asset.asset_id,
+      base: pathBasename(asset.rel_path) || `미디어 ${index + 1}`,
+    })),
+  );
+}
+
+export function buildClipDisplayNames(
+  clips: readonly ClipNameLike[],
+  assets: readonly AssetNameLike[],
+): Map<string, string> {
+  const assetNames = buildAssetDisplayNames(assets);
+  return uniqueDisplayLabels(
+    clips.map((clip, index) => ({
+      key: clip.clip_id,
+      base: assetNames.get(clip.asset_id) ?? `클립 ${index + 1}`,
+    })),
+  );
+}
+
+export function trackKindDisplayName(kind: string): string {
+  switch (kind) {
+    case 'video_primary':
+      return '비디오';
+    case 'video_overlay':
+      return '오버레이';
+    case 'video':
+      return '비디오';
+    case 'audio_master':
+      return '마스터 오디오';
+    case 'audio_vocal_guide':
+      return '보컬 가이드';
+    case 'audio_mr_guide':
+      return 'MR 가이드';
+    case 'audio_sfx':
+      return '효과음';
+    case 'audio_dialogue':
+      return '대사';
+    case 'audio_bgm':
+      return '배경음';
+    case 'audio':
+      return '오디오';
+    case 'subtitle':
+      return '자막';
+    default:
+      return '트랙';
+  }
+}
+
+export function buildTrackDisplayNames(tracks: readonly TrackNameLike[]): Map<string, string> {
+  return uniqueDisplayLabels(
+    tracks.map((track, index) => ({
+      key: track.track_id,
+      base: trackKindDisplayName(track.kind) || `트랙 ${index + 1}`,
+    })),
+  );
 }

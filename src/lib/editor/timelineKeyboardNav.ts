@@ -207,9 +207,12 @@ export function moveTimelineClipSelection(
 /** Format the accessible label for a timeline clip. */
 export function formatClipAccessibleLabel(
   clip: TimelineNavClip,
-  formatTimecode: (frame: number) => string
+  formatTimecode: (frame: number) => string,
+  labels?: { clip?: string; track?: string }
 ): string {
   const start = clip.tl_range.start.num;
   const duration = Math.max(0, clip.tl_range.end.num - start);
-  return `클립 ${clip.clip_id}, 트랙 ${clip.track_id}, 시작 ${formatTimecode(start)}, 길이 ${formatTimecode(duration)} (${duration}프레임)`;
+  const clipLabel = labels?.clip ?? clip.clip_id;
+  const trackLabel = labels?.track ?? clip.track_id;
+  return `클립 ${clipLabel}, 트랙 ${trackLabel}, 시작 ${formatTimecode(start)}, 길이 ${formatTimecode(duration)} (${duration}프레임)`;
 }

@@ -1,0 +1,5 @@
+scope: NEON810 fix unit working tree vs origin/main (facb791)
+files_scanned: 47
+patterns: private-key headers, AWS keys, sk/pk live/test, GitHub tokens, Google API keys, generic api_key/secret/password assignments
+matches: 0
+note: values not printed

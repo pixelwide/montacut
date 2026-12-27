@@ -1,4 +1,5 @@
 import { makeRationalTime, makeTimeRange } from './timelineMath';
+import { pathBasename } from './mediaPreview';
 import type {
   JsonClip,
   JsonFps,
@@ -315,7 +316,7 @@ export function buildSourceEditIntent(ctx: SourceEditContext): SourceEditBuildRe
     return {
       ok: false,
       reason: 'unknown_source_length',
-      message: `소스 에셋 ${asset.asset_id}의 길이를 알 수 없습니다 (In/Out 구간을 지정하거나 클립을 선택하세요)`,
+      message: `소스 에셋 ${pathBasename(asset.rel_path) || '선택한 소스'}의 길이를 알 수 없습니다 (In/Out 구간을 지정하거나 클립을 선택하세요)`,
     };
   }
 

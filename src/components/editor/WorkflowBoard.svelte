@@ -176,6 +176,12 @@
   function slotOf(slotId: string) {
     return timelineSlots.find((s) => s.slotId === slotId);
   }
+  function slotDisplayLabel(slotId: string): string {
+    const idx = timelineSlots.findIndex((s) => s.slotId === slotId);
+    if (idx >= 0) return `슬롯 ${idx + 1}`;
+    const cutIdx = workflow.cuts.findIndex((c: any) => c.slotId === slotId);
+    return cutIdx >= 0 ? `컷 ${cutIdx + 1}` : '슬롯';
+  }
 </script>
 
 <section
@@ -275,7 +281,7 @@
               }}
             >
               <div class="cut-card-head">
-                <span class="slot-id" data-testid={`cut-slot-id-${cut.slotId}`}>{cut.slotId}</span>
+                <span class="slot-id" data-testid={`cut-slot-id-${cut.slotId}`}>{slotDisplayLabel(cut.slotId)}</span>
                 <span class="state-badge state-{cut.state}" data-testid={`cut-state-${cut.slotId}`}>
                   {stateLabel(cut.state)}
                 </span>
@@ -285,14 +291,14 @@
                 class="cut-preview"
                 data-testid={`cut-preview-${cut.slotId}`}
                 data-thumbnail={previewState}
-                aria-label={`${cut.slotId} 프리뷰 ${expandedSlotId === cut.slotId ? '닫기' : '확대'}`}
+                aria-label={`${slotDisplayLabel(cut.slotId)} 프리뷰 ${expandedSlotId === cut.slotId ? '닫기' : '확대'}`}
                 onclick={(e) => { e.stopPropagation(); togglePreview(cut); }}
               >
                 {#if previewShown && thumbSrc}
-                  <img src={thumbSrc} onerror={imageFailed} alt={`${cut.slotId} 검수 프리뷰`} />
+                  <img src={thumbSrc} onerror={imageFailed} alt={`${slotDisplayLabel(cut.slotId)} 검수 프리뷰`} />
                 {:else if previewShown && videoSrc}
                   <!-- svelte-ignore a11y_media_has_caption -->
-                  <video onerror={videoFailed} class="preview-video-thumb" src={videoSrc} poster={cutThumbnailPoster(cut.slotId, preview.version, preview.file)} muted playsinline preload="metadata" aria-label={`${cut.slotId} 검수 프리뷰`}></video>
+                  <video onerror={videoFailed} class="preview-video-thumb" src={videoSrc} poster={cutThumbnailPoster(cut.slotId, preview.version, preview.file)} muted playsinline preload="metadata" aria-label={`${slotDisplayLabel(cut.slotId)} 검수 프리뷰`}></video>
                 {:else if previewShown && previewState === 'failed'}
                   <span class="preview-failed" data-testid={`cut-preview-failed-${cut.slotId}`} role="status">
                     <strong>로드 실패</strong>
@@ -334,7 +340,7 @@
                   onclick={(e) => { e.stopPropagation(); onAction({ action: 'complete_generation', slotId: cut.slotId }); }}
                 >생성 완료(합성)</button>
               {:else if cut.state === 'review_pending'}
-                <div class="defect-chips" role="group" aria-label={`${cut.slotId} 결함 칩`}>
+                <div class="defect-chips" role="group" aria-label={`${slotDisplayLabel(cut.slotId)} 결함 칩`}>
                   {#each DEFECT_CHIPS as chip (chip.id)}
                     <button
                       type="button"
@@ -350,7 +356,7 @@
                   class="revision-memo"
                   type="text"
                   placeholder="수정 메모"
-                  aria-label={`${cut.slotId} 수정 메모`}
+                  aria-label={`${slotDisplayLabel(cut.slotId)} 수정 메모`}
                   data-testid={`revision-memo-${cut.slotId}`}
                   value={draftMemo(cut.slotId)}
                   onclick={(e) => e.stopPropagation()}
@@ -436,16 +442,16 @@
             onclick={() => onSeek(slot.startFrame)}
           >
             {#if !slotPreviewable}
-              <span class="slot-thumb hatch" data-testid={`slot-hatch-${slot.slotId}`} data-thumbnail="none" aria-label={`${slot.slotId} 검수 전 해치 플레이스홀더`}>
+              <span class="slot-thumb hatch" data-testid={`slot-hatch-${slot.slotId}`} data-thumbnail="none" aria-label={`${slotDisplayLabel(slot.slotId)} 검수 전 해치 플레이스홀더`}>
                 <span>{slot.state === 'unborn' ? 'HATCH' : stateLabel(slot.state)}</span>
               </span>
             {:else if slotImg}
-              <img class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={slotImg} onerror={imageFailed} alt={`${slot.slotId} 프리뷰 썸네일`} />
+              <img class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={slotImg} onerror={imageFailed} alt={`${slotDisplayLabel(slot.slotId)} 프리뷰 썸네일`} />
             {:else if slotVideo}
               <!-- svelte-ignore a11y_media_has_caption -->
-              <video onerror={videoFailed} class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={slotVideo} poster={cutThumbnailPoster(slot.slotId, slot.version, slot.previewFile)} muted playsinline preload="metadata" aria-label={`${slot.slotId} 프리뷰 썸네일`}></video>
+              <video onerror={videoFailed} class="slot-thumb-img" data-testid={`slot-thumb-${slot.slotId}`} src={slotVideo} poster={cutThumbnailPoster(slot.slotId, slot.version, slot.previewFile)} muted playsinline preload="metadata" aria-label={`${slotDisplayLabel(slot.slotId)} 프리뷰 썸네일`}></video>
             {:else if slotPreviewState === 'failed'}
-              <span class="slot-thumb failed" data-testid={`slot-thumb-${slot.slotId}`} data-thumbnail="failed" aria-label={`${slot.slotId} 프리뷰 로드 실패`}>
+              <span class="slot-thumb failed" data-testid={`slot-thumb-${slot.slotId}`} data-thumbnail="failed" aria-label={`${slotDisplayLabel(slot.slotId)} 프리뷰 로드 실패`}>
                 <span>로드 실패</span>
               </span>
             {:else}
@@ -455,7 +461,7 @@
             {/if}
             <span class="slot-row-main">
               <span class="slot-row-top">
-                <strong class="slot-id">{slot.slotId}</strong>
+                <strong class="slot-id">{slotDisplayLabel(slot.slotId)}</strong>
                 <span class="state-badge state-{slot.state}">{stateLabel(slot.state)}</span>
               </span>
               <span class="slot-row-sub">
@@ -493,7 +499,7 @@
           onmouseleave={() => onHover(null)}
           onclick={() => onSeek(slot.startFrame)}
         >
-          <span>{slot.slotId}</span>
+          <span>{slotDisplayLabel(slot.slotId)}</span>
           <em>{slot.hatch ? '해치' : stateLabel(slot.state)}</em>
         </button>
       {/each}
@@ -511,10 +517,10 @@
       class="preview-lightbox"
       data-testid={`cut-preview-expanded-${expandedCut.slotId}`}
       role="dialog"
-      aria-label={`${expandedCut.slotId} 확대 프리뷰`}
+      aria-label={`${slotDisplayLabel(expandedCut.slotId)} 확대 프리뷰`}
     >
       <div class="preview-lightbox-head">
-        <strong>{expandedCut.slotId} · {stateLabel(expandedCut.state)}</strong>
+        <strong>{slotDisplayLabel(expandedCut.slotId)} · {stateLabel(expandedCut.state)}</strong>
         <span>{expandedCut.title}</span>
         <button
           type="button"
@@ -528,15 +534,15 @@
           <div class="preview-hatch"><strong>{stateLabel(expandedCut.state)}</strong><small>생성 완료 후 프리뷰</small></div>
         {:else if expVideo}
           <!-- svelte-ignore a11y_media_has_caption -->
-          <video onerror={videoFailed} src={expVideo} controls autoplay muted playsinline aria-label={`${expandedCut.slotId} 후보 자산`}></video>
+          <video onerror={videoFailed} src={expVideo} controls autoplay muted playsinline aria-label={`${slotDisplayLabel(expandedCut.slotId)} 후보 자산`}></video>
         {:else if expThumb}
-          <img onerror={imageFailed} src={expThumb} alt={`${expandedCut.slotId} 확대 프리뷰`} />
+          <img onerror={imageFailed} src={expThumb} alt={`${slotDisplayLabel(expandedCut.slotId)} 확대 프리뷰`} />
         {:else}
           <div class="preview-still">STILL · {expPreview.file ?? expPreview.thumbnail ?? '프리뷰 자산 없음'}</div>
         {/if}
       </div>
       {#if (expandedCut.versions?.length ?? 0) > 1}
-        <div class="preview-versions" role="group" aria-label={`${expandedCut.slotId} 버전 비교`}>
+        <div class="preview-versions" role="group" aria-label={`${slotDisplayLabel(expandedCut.slotId)} 버전 비교`}>
           {#each expandedCut.versions as version, versionIndex (version.version)}
             <button
               type="button"

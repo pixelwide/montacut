@@ -509,10 +509,10 @@
           </div>
 
           <div class="subtitle-list-w3" data-testid="wedding-subtitle-list">
-            {#each typography.subtitles as sub (sub.id)}
+            {#each typography.subtitles as sub, subIndex (sub.id)}
               <span class="sub-chip" data-subtitle-id={sub.id}>
-                {sub.id} · {sub.text}
-                <button type="button" aria-label={`${sub.id} 삭제`} onclick={() => onAction({ action: 'remove_subtitle', id: sub.id })}>×</button>
+                자막 {subIndex + 1} · {sub.text}
+                <button type="button" aria-label={`자막 ${subIndex + 1} 삭제`} onclick={() => onAction({ action: 'remove_subtitle', id: sub.id })}>×</button>
               </span>
             {/each}
           </div>
@@ -710,9 +710,10 @@
             <span>{act.label} {act.slotCount}</span>
           </div>
         {/each}
-        {#each slots as slot (slot.slotId)}
+        {#each slots as slot, slotIndex (slot.slotId)}
           {@const selected = selectedSlotId === slot.slotId}
           {@const approved = wfApproved(slot.slotId)}
+          {@const slotLabel = `슬롯 ${slotIndex + 1}`}
           <button
             type="button"
             class="slot-block"
@@ -731,10 +732,10 @@
             data-assigned={slot.assigned ? 'true' : 'false'}
             data-grade-mode={grading.lookLut.mode}
             data-grade-mix={grading.lookLut.mix}
-            title={`${slot.slotId} ${slot.actLabel} ${slot.kind} ${slot.startFrame}–${slot.endFrame}f`}
+            title={`${slotLabel} ${slot.actLabel} ${slot.kind} ${slot.startFrame}–${slot.endFrame}f`}
             onclick={() => selectSlot(slot)}
           >
-            <strong>{slot.slotId}</strong>
+            <strong>{slotLabel}</strong>
             <em>{slot.kind === 'card' ? 'CARD' : slot.kind === 'video' ? 'VID' : 'PHO'}</em>
           </button>
         {/each}
@@ -780,7 +781,7 @@
       </div>
 
       <div class="snap-bar" data-testid="wedding-snap-bar">
-        <span class="snap-slot">선택 슬롯 <strong>{selectedSlot?.slotId ?? '-'}</strong> · {selectedSlot?.actLabel ?? '-'} · {selectedSlot?.kind ?? '-'} · {selectedSlot?.startFrame ?? 0}–{selectedSlot?.endFrame ?? 0}f</span>
+        <span class="snap-slot">선택 슬롯 <strong>{selectedSlot ? `슬롯 ${Math.max(0, slots.findIndex((s) => s.slotId === selectedSlot.slotId)) + 1}` : '-'}</strong> · {selectedSlot?.actLabel ?? '-'} · {selectedSlot?.kind ?? '-'} · {selectedSlot?.startFrame ?? 0}–{selectedSlot?.endFrame ?? 0}f</span>
         <label class="snap-input">
           컷점 프레임
           <input
@@ -809,8 +810,9 @@
       <div class="wd-details">
         <div class="card-slots" data-testid="wedding-card-slots">
           {#each slots.filter((s) => s.kind === 'card') as slot (slot.slotId)}
+            {@const cardSlotIndex = slots.findIndex((s) => s.slotId === slot.slotId)}
             <div class="card-chip" data-testid={`wedding-card-${slot.slotId}`}>
-              <strong>{slot.slotId} {slot.card?.label}</strong>
+              <strong>슬롯 {cardSlotIndex >= 0 ? cardSlotIndex + 1 : ''} {slot.card?.label}</strong>
               <span>타이포 자리 · {slot.card?.title} / {slot.card?.subtitle}</span>
               <em>{slot.card?.typography?.font} {slot.card?.typography?.sizePx}px</em>
             </div>
@@ -819,12 +821,12 @@
         <div class="fallback-pool" data-testid="wedding-fallback-pool">
           <strong>예비 폴백 풀 {wedding.fallbackPool?.length ?? 0}장</strong>
           <div class="pool-list">
-            {#each wedding.fallbackPool ?? [] as item (item.id)}
+            {#each wedding.fallbackPool ?? [] as item, itemIndex (item.id)}
               <span class="pool-item" data-testid={`wedding-fallback-${item.id}`} title={item.file}>
                 {#if item.thumbnail}
                   <img src={item.thumbnail} alt={item.label} />
                 {/if}
-                <em>{item.id}</em>
+                <em>후보 {itemIndex + 1}</em>
               </span>
             {/each}
           </div>

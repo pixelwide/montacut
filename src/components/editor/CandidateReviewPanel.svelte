@@ -191,7 +191,7 @@
         {#if noSolutionView.violatedLockIds.length > 0}
           <div class="nosol-row">
             <span>충돌 잠금:</span>
-            <code>{noSolutionView.violatedLockIds.join(', ')}</code>
+            <code>{noSolutionView.violatedLockIds.map((_, lockIdx) => `잠금 ${lockIdx + 1}`).join(', ')}</code>
           </div>
         {/if}
 
@@ -205,9 +205,9 @@
 
         {#if noSolutionView.excludedCandidates.length > 0}
           <ul class="nosol-list">
-            {#each noSolutionView.excludedCandidates.slice(0, 4) as ec (`ec:${ec.candidateId}`)}
+            {#each noSolutionView.excludedCandidates.slice(0, 4) as ec, ecIdx (`ec:${ec.candidateId}`)}
               <li>
-                <code>{ec.candidateId}</code> [{ec.startFrame}, {ec.endFrame}) ·
+                <code>후보 {ecIdx + 1}</code> [{ec.startFrame}, {ec.endFrame}) ·
                 <strong>{ec.conflictCode}</strong>
                 {#if ec.shortageFrames !== null} (부족 {ec.shortageFrames}f){/if}
                 — {ec.reason}
@@ -225,7 +225,7 @@
             {#each noSolutionView.manualAlternatives as alt, idx (`alt:${idx}`)}
               <li>
                 <code>{alt.action_code}</code> — {alt.description}
-                {#if alt.target_ids.length > 0} ({alt.target_ids.join(', ')}){/if}
+                {#if alt.target_ids.length > 0} (대상 {alt.target_ids.length}개){/if}
               </li>
             {/each}
           </ul>
@@ -297,7 +297,7 @@
         >
           Orig (Base)
         </button>
-        {#each reviewState.branches as br (br.branch_id)}
+        {#each reviewState.branches as br, brIndex (br.branch_id)}
           {@const brStale = isStaleBranch(br, reviewState.current_rev)}
           <button
             type="button"
@@ -305,7 +305,7 @@
             class:active={activeBranch?.branch_id === br.branch_id && selectedBranchId !== null}
             onclick={() => onSelectBranch(br.branch_id)}
           >
-            <span>{br.hypothesis_label || br.branch_id}</span>
+            <span>{br.hypothesis_label || `후보 ${brIndex + 1}`}</span>
             <code class="status-tag">{br.status}{brStale ? '/STALE' : ''}</code>
           </button>
         {/each}
@@ -314,7 +314,7 @@
       {#if activeBranch}
         <div class="review-body">
           <div class="bundle-list">
-            {#each activeBranch.bundles as bnd (bnd.bundle_id)}
+            {#each activeBranch.bundles as bnd, bndIndex (bnd.bundle_id)}
               {@const checked = selectedBundleIds.includes(bnd.bundle_id)}
               {@const missingPartners = missingDependencyPartners(activeBranch, bnd, selectedBundleIds)}
               <div class="bundle-card" class:rejected={bnd.decision === 'reject'}>
@@ -329,7 +329,7 @@
                         onSelectionChange(activeBranch.branch_id, next);
                       }}
                     />
-                    <strong>{bnd.bundle_id}</strong>
+                    <strong>묶음 {bndIndex + 1}</strong>
                     <span class="range-tag">[{bnd.tl_range.start.num}, {bnd.tl_range.end.num})</span>
                   </label>
 
@@ -372,7 +372,7 @@
                   {/if}
                   {#if bnd.auto_locks_on_accept.length > 0}
                     <span class="meta-chip lock">
-                      적용 시 자동 잠금: {bnd.auto_locks_on_accept.map((l) => `${l.lock_id}(${l.strength})`).join(', ')}
+                      적용 시 자동 잠금: {bnd.auto_locks_on_accept.map((l, lockIdx) => `잠금 ${lockIdx + 1}(${l.strength})`).join(', ')}
                     </span>
                   {/if}
                   {#if bnd.new_short_fragments_le_3f.length > 0}
@@ -382,7 +382,12 @@
                   {/if}
                   {#if missingPartners.length > 0}
                     <span class="meta-chip dep">
-                      의존 번들 미선택: {missingPartners.join(', ')}
+                      의존 번들 미선택: {missingPartners
+                        .map((id) => {
+                          const idx = activeBranch.bundles.findIndex((b) => b.bundle_id === id);
+                          return idx >= 0 ? `묶음 ${idx + 1}` : '묶음';
+                        })
+                        .join(', ')}
                       <button
                         type="button"
                         class="inline-btn"

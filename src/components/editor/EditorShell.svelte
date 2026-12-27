@@ -59,6 +59,7 @@
   } from '../../lib/editor/externalDrop';
   import { buildPreviewSelQueryParam, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
+  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import { runUiLoad400_500, runUiParityAndUx20 } from '../../lib/editor/u07Runner';
   import {
     createImeGuardState,
@@ -246,6 +247,21 @@
   });
 
   let boot = $state<BootstrapResp | null>(null);
+  const assetDisplayNames = $derived(
+    boot ? buildAssetDisplayNames(boot.project.assets) : new Map<string, string>()
+  );
+  const clipDisplayNames = $derived(
+    boot ? buildClipDisplayNames(boot.project.timeline.clips, boot.project.assets) : new Map<string, string>()
+  );
+  const projectDisplayName = $derived(
+    boot?.project.timeline.sequence.name?.trim() ||
+      (language === 'ja' ? 'プロジェクト' : language === 'en' ? 'Project' : '프로젝트')
+  );
+  const conflictMessageLabels = {
+    assetLabel: (assetId: string) => assetDisplayNames.get(assetId) ?? '자산',
+    lockLabel: (_lockId: string, index: number) => `잠금 ${index + 1}`,
+  };
+  const clipLabelForStatus = (clipId: string) => clipDisplayNames.get(clipId) ?? '클립';
   let bootLoading = $state(true);
   let loadError = $state<string | null>(null);
   let workflowState = $state<any>(createWorkflowState());
@@ -399,7 +415,7 @@
       const resp = await setClipEffects(targetId, merged);
       applyEditOutcome(resp);
       await handleWeddingAction({ action: 'apply_grade', clipId: targetId });
-      statusBanner = `웨딩 그레이딩 3단 고정 블록 적용 · ${targetId}`;
+      statusBanner = `웨딩 그레이딩 3단 고정 블록 적용 · ${clipDisplayNames.get(targetId) ?? '클립'}`;
     } catch (err) {
       statusBanner = `그레이딩 적용 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
     }
@@ -725,7 +741,7 @@
           },
         });
         applyEditOutcome(resp);
-        const result = classifyAlignMoveOutcome(a.clipId, resp.outcome);
+        const result = classifyAlignMoveOutcome(a.clipId, resp.outcome, conflictMessageLabels);
         moveOutcomes.push(result);
         if (result.status === 'applied') nextUndoState.push(fromState);
       } catch (e) {
@@ -747,6 +763,7 @@
       appliedTrackCount,
       unplacedCount: alignPlan.unplaced.length,
       outcomes: moveOutcomes,
+      clipLabel: clipLabelForStatus,
     });
     alignOpen = false;
   }
@@ -766,7 +783,7 @@
           },
         });
         applyEditOutcome(resp);
-        undoOutcomes.push(classifyAlignMoveOutcome(u.clipId, resp.outcome));
+        undoOutcomes.push(classifyAlignMoveOutcome(u.clipId, resp.outcome, conflictMessageLabels));
       } catch (e) {
         undoOutcomes.push(classifyAlignMoveException(u.clipId, e));
       }
@@ -784,6 +801,7 @@
         undoneCount: undoneIds.size,
         remainingCount: remainingRecords.length,
         outcomes: undoOutcomes,
+        clipLabel: clipLabelForStatus,
       });
     }
     alignOpen = false;
@@ -1574,13 +1592,13 @@
           } else {
             const code = resp.outcome.Rejected?.diagnostics[0]?.diagnostic.primary_code;
             rejected.push({
-              name: intent.DropAssetOverwrite.asset_id,
+              name: assetDisplayNames.get(intent.DropAssetOverwrite.asset_id) ?? '파일',
               reason: code ? `타임라인 배치 거부(${code})` : '타임라인 배치 거부',
             });
           }
         } catch (err) {
           rejected.push({
-            name: intent.DropAssetOverwrite.asset_id,
+            name: assetDisplayNames.get(intent.DropAssetOverwrite.asset_id) ?? '파일',
             reason: `배치 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`,
           });
         }
@@ -1854,7 +1872,7 @@
     if (resp.outcome.Rejected) {
       openConflictModal('Rejected', resp.outcome.Rejected.diagnostics);
       const diag = resp.outcome.Rejected.diagnostics[0];
-      statusBanner = `거부: ${diag ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail) : 'CONFLICT'} (6종 상태 불변)`;
+      statusBanner = `거부: ${diag ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail, conflictMessageLabels) : 'CONFLICT'} (6종 상태 불변)`;
       return;
     }
     if (resp.outcome.ReviewPending) {
@@ -2623,7 +2641,7 @@
         const diag = resp.diagnostics[0];
         statusBanner = `${resp.outcome_kind}: ${
           diag
-            ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail)
+            ? friendlyConflictMessage(diag.diagnostic.primary_code, diag.detail, conflictMessageLabels)
             : resp.conflict_code ?? 'CONFLICT'
         } (6종 상태 불변)`;
       }
@@ -3224,8 +3242,8 @@
             </div>
           {/if}
         </div>
-        <span class="project-name" data-testid="project-name" title={boot.project.project_id}>
-          {summarizeProject(boot).name}
+        <span class="project-name" data-testid="project-name" title={projectDisplayName}>
+          {projectDisplayName}
         </span>
         <span class="pill project-rev-pill" title={tr('프로젝트 개정', 'Project revision', 'プロジェクト改訂')}>rev {boot.project.current_rev}</span>
         <span class="pill" class:dirty={boot.dirty} data-testid="save-state-pill" title={boot.dirty ? tr('미저장 변경 있음', 'Unsaved changes', '未保存の変更あり') : tr('저장 동기화됨', 'Saved and synced', '保存同期済み')}>
@@ -3280,7 +3298,7 @@
           >
             <option value="">{tr('소스 에셋 선택…', 'Select source asset…', 'ソースアセットを選択…')}</option>
             {#each boot.project.assets as asset (asset.asset_id)}
-              <option value={asset.asset_id}>{asset.asset_id} · {asset.role}</option>
+              <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
             {/each}
           </select>
         </label>
@@ -3667,7 +3685,8 @@
                   pre_render_gate: res.pre_render_gate,
                 };
               }
-              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetId})` : acceptHashMismatch ? `해시·타임베이스 갱신 재연결 커밋 완료 (${assetId})` : `원본 재연결 커밋 완료 (${assetId})`;
+              const assetLabel = assetDisplayNames.get(assetId) ?? '파일';
+              statusBanner = dryRun ? `Dry-Run 재연결 검사 완료 (${assetLabel})` : acceptHashMismatch ? `해시·타임베이스 갱신 재연결 커밋 완료 (${assetLabel})` : `원본 재연결 커밋 완료 (${assetLabel})`;
             } catch (err) {
               statusBanner = err instanceof Error ? err.message : '재연결 거부';
             }
@@ -3835,6 +3854,7 @@
       />
 
       <AudioAlignModal open={alignOpen} plan={alignPlan} busy={alignBusy} error={alignError}
+        clipLabel={clipLabelForStatus}
         canUndo={alignUndoPlan !== null}
         onMainTrackChange={(i) => void openSoundAlign(alignClipIds, i)}
         onApply={() => void applySoundAlign()} onUndo={() => void undoSoundAlign()}
@@ -3986,6 +4006,7 @@
         open={conflictState.open}
         kind={conflictState.kind}
         diagnostics={conflictState.diagnostics}
+        assets={boot.project.assets}
         hashes={boot.hashes}
         pendingFlashRanges={pendingApplyContext?.flashRanges ?? []}
         canRecompare={Boolean(pendingApplyContext || reviewState?.branches.some((b) => b.stale))}
@@ -4008,11 +4029,12 @@
     <MultiMouseOverlay
       session={multiMouseSession}
       showTrail={multiMouseSettings.showTrail}
+      clipLabel={clipLabelForStatus}
       onSkip={skipMultiMouse}
     />
-    <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} />
+    <AiLiveOverlay mode={aiViewMode} cursorCount={aiCursorCount} speed={aiSpeed} events={aiEvents} clipLabel={clipLabelForStatus} />
     <StorageSettingsModal {language} open={storageModalOpen} onClose={() => (storageModalOpen = false)} />
-    <ProxySettingsModal {language} open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
+    <ProxySettingsModal {language} assets={boot.project.assets} open={proxyModalOpen} onClose={() => (proxyModalOpen = false)} />
     <KeymapSettingsModal
       {language}
       open={keymapModalOpen}
@@ -4051,6 +4073,8 @@
       preRenderGate={boot.pre_render_gate}
       defaultOutDir={boot.out_dir ?? ''}
       projectId={boot.project.project_id}
+      projectName={projectDisplayName}
+      assets={boot.project.assets}
       projectFps={Math.round(boot.fps_float || 30)}
       {language}
       sequenceKind={boot.project.timeline.sequence.kind}
@@ -4073,7 +4097,7 @@
           if (res.view_state && boot) boot = { ...boot, view_state: res.view_state };
         }
         await seekTo(frame);
-        statusBanner = `출력 차단 문제 위치로 이동: ${frame}f${clipId ? ` · ${clipId}` : ''}`;
+        statusBanner = `출력 차단 문제 위치로 이동: ${frame}f${clipId ? ` · ${clipDisplayNames.get(clipId) ?? '클립'}` : ''}`;
       }}
       onRendered={(res) => {
         statusBanner = res.ok ? '로컬 출력 완료' : '로컬 출력 차단/실패';

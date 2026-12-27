@@ -88,9 +88,28 @@ function clipAtFrame(clips: JsonClip[], frame: number): JsonClip | null {
  * boundary -> first clip using the named asset. When none is available the
  * target has no location and the UI shows guidance instead of a jump.
  */
+export interface DiagnosticDisplayLabels {
+  clipLabel?: (clip: JsonClip, index: number) => string;
+  assetLabel?: (assetId: string) => string;
+}
+
+function diagnosticClipLabel(
+  clip: JsonClip,
+  clips: JsonClip[],
+  display?: DiagnosticDisplayLabels,
+): string {
+  const index = clips.indexOf(clip);
+  return display?.clipLabel?.(clip, index) ?? clip.clip_id;
+}
+
+function diagnosticAssetLabel(assetId: string, display?: DiagnosticDisplayLabels): string {
+  return display?.assetLabel?.(assetId) ?? assetId;
+}
+
 export function resolveDiagnosticTarget(
   diag: DiagnosticEnvelope,
   clips: JsonClip[],
+  display?: DiagnosticDisplayLabels,
 ): DiagnosticTarget {
   const d = diag.detail;
   const frame =
@@ -100,24 +119,29 @@ export function resolveDiagnosticTarget(
     return {
       frame,
       clipId: clip?.clip_id ?? null,
-      label: clip ? `${frame}f · ${clip.clip_id}` : `${frame}f`,
+      label: clip ? `${frame}f · ${diagnosticClipLabel(clip, clips, display)}` : `${frame}f`,
       hasLocation: true,
     };
   }
   if (d.asset_id) {
     const clip = clips.find((c) => c.asset_id === d.asset_id) ?? null;
     if (clip) {
+      const clipLabel = diagnosticClipLabel(clip, clips, display);
+      const label = display
+        ? `${clip.tl_range.start.num}f · ${clipLabel}`
+        : `${clip.tl_range.start.num}f · ${clipLabel} (asset ${diagnosticAssetLabel(d.asset_id, display)})`;
       return {
         frame: clip.tl_range.start.num,
         clipId: clip.clip_id,
-        label: `${clip.tl_range.start.num}f · ${clip.clip_id} (asset ${d.asset_id})`,
+        label,
         hasLocation: true,
       };
     }
+    const assetLabel = diagnosticAssetLabel(d.asset_id, display);
     return {
       frame: null,
       clipId: null,
-      label: `asset ${d.asset_id} (타임라인 클립 없음)`,
+      label: display ? `${assetLabel} (타임라인 클립 없음)` : `asset ${assetLabel} (타임라인 클립 없음)`,
       hasLocation: false,
     };
   }
@@ -128,6 +152,7 @@ export function resolveDiagnosticTarget(
 export function resolveRenderDiagnosticTarget(
   diag: PreRenderDiagnosticDto,
   clips: JsonClip[],
+  display?: DiagnosticDisplayLabels,
 ): DiagnosticTarget {
   const clip =
     (diag.clip_id ? clips.find((c) => c.clip_id === diag.clip_id) : undefined) ??
@@ -137,14 +162,18 @@ export function resolveRenderDiagnosticTarget(
     return {
       frame: clip.tl_range.start.num,
       clipId: clip.clip_id,
-      label: `${clip.tl_range.start.num}f · ${clip.clip_id}`,
+      label: `${clip.tl_range.start.num}f · ${diagnosticClipLabel(clip, clips, display)}`,
       hasLocation: true,
     };
   }
   return {
     frame: null,
     clipId: diag.clip_id,
-    label: diag.clip_id ?? diag.asset_id ?? '위치 정보 없음',
+    label: diag.clip_id
+      ? diagnosticClipLabel({ clip_id: diag.clip_id } as JsonClip, clips, display)
+      : diag.asset_id
+        ? diagnosticAssetLabel(diag.asset_id, display)
+        : '위치 정보 없음',
     hasLocation: false,
   };
 }

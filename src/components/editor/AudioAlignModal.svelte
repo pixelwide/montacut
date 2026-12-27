@@ -9,9 +9,21 @@
     onApply: () => void;
     onUndo: () => void;
     canUndo: boolean;
+    clipLabel?: (clipId: string) => string;
     onClose: () => void;
   }
-  let { open, plan, busy, error, onMainTrackChange, onApply, onUndo, canUndo, onClose }: Props = $props();
+  let {
+    open,
+    plan,
+    busy,
+    error,
+    onMainTrackChange,
+    onApply,
+    onUndo,
+    canUndo,
+    clipLabel = (clipId: string) => clipId,
+    onClose,
+  }: Props = $props();
 
   function friendlyAlignError(message: string | null): string {
     if (!message) return '';
@@ -48,10 +60,10 @@
         {/if}
         <ul class="rows">
           {#each plan.assignments as a (a.clipId)}
-            <li>{a.clipId} → {a.startSec.toFixed(2)}초 ({a.startFrame}f) · 트랙 {a.trackIndex + 1}{a.isMainTrack ? ' (메인)' : ''} · 점수 {a.score.toFixed(3)}</li>
+            <li>{clipLabel(a.clipId)} → {a.startSec.toFixed(2)}초 ({a.startFrame}f) · 트랙 {a.trackIndex + 1}{a.isMainTrack ? ' (메인)' : ''} · 점수 {a.score.toFixed(3)}</li>
           {/each}
           {#each plan.unplaced as u (u.clipId)}
-            <li class="unplaced">{u.clipId} 미배치 — {u.reason}
+            <li class="unplaced">{clipLabel(u.clipId)} 미배치 — {u.reason}
               {#if u.candidates.length}후보 {u.candidates.map((c) => `${c.startSec.toFixed(2)}초(${c.score.toFixed(3)})`).join(', ')}{/if}
             </li>
           {/each}

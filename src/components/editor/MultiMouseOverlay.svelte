@@ -15,10 +15,11 @@
   interface Props {
     session: MultiMouseSession | null;
     showTrail?: boolean;
+    clipLabel?: (clipId: string) => string;
     onSkip: () => void;
   }
 
-  let { session, showTrail = true, onSkip }: Props = $props();
+  let { session, showTrail = true, clipLabel = (clipId: string) => clipId, onSkip }: Props = $props();
   let now = $state<number>(0);
   let raf = 0;
   type CursorState = ReturnType<typeof cursorStateAt>;
@@ -104,7 +105,7 @@
         data-clip-id={action.clipId ?? ''}
       >
         <span class="mm-ring" class:pulse={action.active}></span>
-        <span class="mm-action-label">{action.label}{action.clipId ? ` · ${action.clipId}` : ''}</span>
+        <span class="mm-action-label">{action.label}{action.clipId ? ` · ${clipLabel(action.clipId)}` : ''}</span>
       </div>
     {/each}
 
