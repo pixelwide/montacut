@@ -71,7 +71,7 @@ test('재생 중 클릭 seek는 위치 이동 후 재생 상태를 유지한다'
   assert.match(seek, /if \(isPlaying\)/);
   assert.match(seek, /controlPlayback\(\{ action: 'stop' \}\)/);
   assert.match(seek, /controlPlayback\(\{ action: 'play', start_frame: clamped, rate: playbackRate \}\)/);
-  assert.match(seek, /await presentAt\(clamped\)/);
+  assert.match(seek, /await presentAt\(clamped, ep\)/);
 
   const server = read('desktop/src/server.rs');
   const playback = functionBody(server, 'api_detached_playback');

@@ -657,6 +657,10 @@ impl LruFrameStore {
     }
 }
 
+fn decoder_frame_cache_key(asset_key: &str, frame: i64, generation: u64) -> (String, i64) {
+    (format!("{asset_key}@{generation}"), frame)
+}
+
 pub struct ProxyDecoderPool {
     specs: Mutex<HashMap<String, ProxyFileSpec>>,
     source_to_proxy: Mutex<HashMap<String, String>>,
@@ -664,6 +668,7 @@ pub struct ProxyDecoderPool {
     lru: Mutex<LruFrameStore>,
     rgba_lru: Mutex<LruFrameStore>,
     default_use_cache: AtomicBool,
+    media_generation: AtomicU64,
     active_pipes: Mutex<HashMap<String, Arc<Mutex<ClipSequentialPipe>>>>,
     active_pipe_order: Mutex<VecDeque<String>>,
     prewarmed_pipes: Mutex<HashMap<(String, i64), Arc<Mutex<ClipSequentialPipe>>>>,
@@ -678,6 +683,7 @@ impl ProxyDecoderPool {
             lru: Mutex::new(LruFrameStore::new(DEFAULT_SCRUB_CACHE_CAPACITY)),
             rgba_lru: Mutex::new(LruFrameStore::new(DEFAULT_SCRUB_CACHE_CAPACITY)),
             default_use_cache: AtomicBool::new(enable_scrub_cache),
+            media_generation: AtomicU64::new(0),
             active_pipes: Mutex::new(HashMap::new()),
             active_pipe_order: Mutex::new(VecDeque::new()),
             prewarmed_pipes: Mutex::new(HashMap::new()),
@@ -855,6 +861,8 @@ impl ProxyDecoderPool {
         drop(specs);
         drop(s2p);
         drop(errors);
+        self.close_pipes();
+        self.clear_frame_cache();
         warm_paths.sort();
         warm_paths.dedup();
         #[cfg(target_os = "macos")]
@@ -962,8 +970,38 @@ impl ProxyDecoderPool {
     }
 
     pub fn clear_frame_cache(&self) {
+        self.media_generation.fetch_add(1, Ordering::AcqRel);
         if let Ok(mut lru) = self.lru.lock() {
             lru.clear();
+        }
+        if let Ok(mut rgba_lru) = self.rgba_lru.lock() {
+            rgba_lru.clear();
+        }
+    }
+
+    pub fn current_media_generation(&self) -> u64 {
+        self.media_generation.load(Ordering::Acquire)
+    }
+
+    fn store_cached_frame_if_current(
+        &self,
+        lru: &Mutex<LruFrameStore>,
+        key: (String, i64),
+        generation: u64,
+        frame: DecodedRgbFrame,
+        gop_hit: bool,
+    ) -> bool {
+        if self.current_media_generation() != generation {
+            return false;
+        }
+        if let Ok(mut store) = lru.lock() {
+            if gop_hit {
+                store.gop_pipe_hits += 1;
+            }
+            store.insert(key, frame);
+            true
+        } else {
+            false
         }
     }
 
@@ -1105,11 +1143,12 @@ impl ProxyDecoderPool {
         cache_override: Option<bool>,
     ) -> Result<(DecodedRgbFrame, f64, bool), String> {
         let t0 = Instant::now();
+        let generation = self.current_media_generation();
         let spec = self
             .get_spec(proxy_asset_id)
             .ok_or_else(|| format!("unknown proxy asset {proxy_asset_id}"))?;
         let clamped = frame_idx.clamp(0, (spec.nb_frames - 1).max(0));
-        let key = (proxy_asset_id.to_string(), clamped);
+        let key = decoder_frame_cache_key(proxy_asset_id, clamped, generation);
         let use_cache = cache_override.unwrap_or_else(|| self.scrub_cache_enabled());
 
         if use_cache
@@ -1133,10 +1172,13 @@ impl ProxyDecoderPool {
                 && (clamped - pipe.next_source_frame) <= ADJACENT_GOP_WINDOW_FRAMES
                 && let Ok(f) = pipe.read_frame_at(clamped)
             {
-                if let Ok(mut lru) = self.lru.lock() {
-                    lru.gop_pipe_hits += 1;
-                    lru.insert(key, f.clone());
-                }
+                self.store_cached_frame_if_current(
+                    &self.lru,
+                    key,
+                    generation,
+                    f.clone(),
+                    true,
+                );
                 return Ok((f, t0.elapsed().as_secs_f64() * 1000.0, false));
             }
         }
@@ -1164,8 +1206,14 @@ impl ProxyDecoderPool {
                     height: h,
                     data: Arc::new(buf),
                 };
-                if use_cache && let Ok(mut lru) = self.lru.lock() {
-                    lru.insert(key, frame.clone());
+                if use_cache {
+                    self.store_cached_frame_if_current(
+                        &self.lru,
+                        key,
+                        generation,
+                        frame.clone(),
+                        false,
+                    );
                 }
                 return Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false));
             }
@@ -1212,8 +1260,8 @@ impl ProxyDecoderPool {
             height: spec.height,
             data: Arc::new(out.stdout),
         };
-        if use_cache && let Ok(mut lru) = self.lru.lock() {
-            lru.insert(key, frame.clone());
+        if use_cache {
+            self.store_cached_frame_if_current(&self.lru, key, generation, frame.clone(), false);
         }
         Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false))
     }
@@ -1226,11 +1274,12 @@ impl ProxyDecoderPool {
         frame_idx: i64,
     ) -> Result<(DecodedRgbFrame, f64, bool), String> {
         let t0 = Instant::now();
+        let generation = self.current_media_generation();
         let spec = self
             .get_spec(proxy_asset_id)
             .ok_or_else(|| format!("unknown proxy asset {proxy_asset_id}"))?;
         let clamped = frame_idx.clamp(0, (spec.nb_frames - 1).max(0));
-        let key = (format!("rgba:{proxy_asset_id}"), clamped);
+        let key = decoder_frame_cache_key(&format!("rgba:{proxy_asset_id}"), clamped, generation);
         if let Ok(mut lru) = self.rgba_lru.lock()
             && let Some(hit) = lru.get_and_promote(&key)
         {
@@ -1282,9 +1331,7 @@ impl ProxyDecoderPool {
             height: h,
             data: Arc::new(out.stdout),
         };
-        if let Ok(mut lru) = self.rgba_lru.lock() {
-            lru.insert(key, frame.clone());
-        }
+        self.store_cached_frame_if_current(&self.rgba_lru, key, generation, frame.clone(), false);
         Ok((frame, t0.elapsed().as_secs_f64() * 1000.0, false))
     }
 }
@@ -2347,6 +2394,58 @@ mod tests {
         assert!(lru.map.contains_key(&("asset_a".into(), 0)));
         assert!(!lru.map.contains_key(&("asset_a".into(), 1)));
         assert!(lru.map.contains_key(&("asset_a".into(), 256)));
+    }
+
+    #[test]
+    fn h88_decode_snapshots_generation_before_spec() {
+        let src = include_str!("decoder.rs");
+        for marker in ["pub fn decode_scrub(", "pub fn decode_rgba_scrub("] {
+            let start = src.find(marker).expect(marker);
+            let window = &src[start..(start + 900).min(src.len())];
+            let generation = window
+                .find("let generation = self.current_media_generation();")
+                .expect("generation snapshot");
+            let spec = window.find(".get_spec(proxy_asset_id)").expect("spec snapshot");
+            assert!(
+                generation < spec,
+                "{marker} must read media generation before copying spec"
+            );
+        }
+    }
+
+    #[test]
+    fn h88_decoder_cache_generation_blocks_stale_frame_reinsert() {
+        let pool = ProxyDecoderPool::empty(false);
+        let old_generation = pool.current_media_generation();
+        let old_key = decoder_frame_cache_key("ast_video", 7, old_generation);
+        let dummy = || DecodedRgbFrame {
+            width: 2,
+            height: 2,
+            data: Arc::new(vec![0u8; 12]),
+        };
+        pool.clear_frame_cache();
+        let new_generation = pool.current_media_generation();
+        assert!(new_generation > old_generation);
+        assert_ne!(old_key, decoder_frame_cache_key("ast_video", 7, new_generation));
+
+        assert!(!pool.store_cached_frame_if_current(
+            &pool.lru,
+            old_key,
+            old_generation,
+            dummy(),
+            false,
+        ));
+        assert!(pool.lru.lock().unwrap().map.is_empty());
+
+        let new_key = decoder_frame_cache_key("ast_video", 7, new_generation);
+        assert!(pool.store_cached_frame_if_current(
+            &pool.lru,
+            new_key,
+            new_generation,
+            dummy(),
+            false,
+        ));
+        assert_eq!(pool.lru.lock().unwrap().map.len(), 1);
     }
 
     #[test]

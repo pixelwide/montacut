@@ -772,28 +772,54 @@ impl ProjectHost {
 
     pub fn commit_undo(&mut self) -> Result<Option<UndoRedoOutcome>, String> {
         self.preview_cache.invalidate();
-        if let Some(ref mut store) = self.store {
+        let out = if let Some(ref mut store) = self.store {
             store
                 .commit_undo(&mut self.session, false)
-                .map_err(|e| format!("commit_undo: {e}"))
+                .map_err(|e| format!("commit_undo: {e}"))?
         } else {
             self.session
                 .undo()
-                .map_err(|e| format!("undo: {e}"))
-        }
+                .map_err(|e| format!("undo: {e}"))?
+        };
+        self.prune_selection_to_existing_clips()?;
+        Ok(out)
     }
 
     pub fn commit_redo(&mut self) -> Result<Option<UndoRedoOutcome>, String> {
         self.preview_cache.invalidate();
-        if let Some(ref mut store) = self.store {
+        let out = if let Some(ref mut store) = self.store {
             store
                 .commit_redo(&mut self.session, false)
-                .map_err(|e| format!("commit_redo: {e}"))
+                .map_err(|e| format!("commit_redo: {e}"))?
         } else {
             self.session
                 .redo()
-                .map_err(|e| format!("redo: {e}"))
+                .map_err(|e| format!("redo: {e}"))?
+        };
+        self.prune_selection_to_existing_clips()?;
+        Ok(out)
+    }
+
+    fn prune_selection_to_existing_clips(&mut self) -> Result<(), String> {
+        let existing: BTreeSet<String> = self
+            .session
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .map(|clip| clip.clip_id.clone())
+            .collect();
+        let current = self.session.view_state().selected_clip_ids.clone();
+        let cleaned: Vec<String> = current
+            .into_iter()
+            .filter(|id| existing.contains(id))
+            .collect();
+        if cleaned != self.session.view_state().selected_clip_ids {
+            self.session
+                .apply_view_intent(SessionViewIntent::SelectClips(cleaned))
+                .map_err(|e| format!("prune selection: {e}"))?;
         }
+        Ok(())
     }
 
     pub fn preview_impact(&self, cmd: &ManualCommand) -> Result<ImpactPlan, String> {
@@ -1385,6 +1411,130 @@ mod tests {
         bytes.extend_from_slice(&data);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn h88_undo_redo_prunes_dangling_selected_clip_ids() {
+        use crate::selection_host::{
+            SelectionEditReq, SelectionOperation, execute_selection_edit,
+        };
+
+        let base = std::env::temp_dir().join(format!(
+            "montacut-h88-undo-selection-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let cache = base.join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+        let mut host = ProjectHost::open_initial(None, Some(&fixture), None, &cache).unwrap();
+        let clip_id = host
+            .session
+            .project()
+            .timeline
+            .clips
+            .first()
+            .expect("fixture clip")
+            .clip_id
+            .clone();
+        host.apply_view_intent(SessionViewIntent::SelectClips(vec![clip_id.clone()]))
+            .unwrap();
+
+        let dup = execute_selection_edit(
+            &mut host,
+            &SelectionEditReq {
+                operations: vec![SelectionOperation::Duplicate {
+                    clip_ids: vec![clip_id.clone()],
+                    offset_frames: Some(10),
+                }],
+                selected_clip_ids: vec![clip_id.clone()],
+            },
+        )
+        .expect("duplicate recipe");
+        assert!(!dup.new_clip_ids.is_empty());
+        let dup_id = dup.new_clip_ids[0].clone();
+        assert_eq!(
+            host.session.view_state().selected_clip_ids,
+            vec![dup_id.clone()]
+        );
+
+        host.commit_undo().expect("undo duplicate");
+        let clips_after_undo: BTreeSet<String> = host
+            .session
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .map(|c| c.clip_id.clone())
+            .collect();
+        assert!(!clips_after_undo.contains(&dup_id));
+        assert!(
+            host.session
+                .view_state()
+                .selected_clip_ids
+                .iter()
+                .all(|id| clips_after_undo.contains(id)),
+            "undo left dangling selection: {:?}",
+            host.session.view_state().selected_clip_ids
+        );
+
+        // Delete + undo/redo cycle must also never leave dangling IDs.
+        host.apply_view_intent(SessionViewIntent::SelectClips(vec![clip_id.clone()]))
+            .unwrap();
+        execute_selection_edit(
+            &mut host,
+            &SelectionEditReq {
+                operations: vec![SelectionOperation::Delete {
+                    clip_ids: vec![clip_id.clone()],
+                    ripple: false,
+                }],
+                selected_clip_ids: vec![clip_id.clone()],
+            },
+        )
+        .expect("delete recipe");
+        host.commit_undo().expect("undo delete");
+        let restored: BTreeSet<String> = host
+            .session
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .map(|c| c.clip_id.clone())
+            .collect();
+        assert!(restored.contains(&clip_id));
+        assert!(
+            host.session
+                .view_state()
+                .selected_clip_ids
+                .iter()
+                .all(|id| restored.contains(id)),
+            "undo delete left dangling selection: {:?}",
+            host.session.view_state().selected_clip_ids
+        );
+        host.commit_redo().expect("redo delete");
+        let redone: BTreeSet<String> = host
+            .session
+            .project()
+            .timeline
+            .clips
+            .iter()
+            .map(|c| c.clip_id.clone())
+            .collect();
+        assert!(!redone.contains(&clip_id));
+        assert!(
+            host.session
+                .view_state()
+                .selected_clip_ids
+                .iter()
+                .all(|id| redone.contains(id)),
+            "redo delete left dangling selection: {:?}",
+            host.session.view_state().selected_clip_ids
+        );
+        let _ = fs::remove_dir_all(&base);
     }
 
     #[test]

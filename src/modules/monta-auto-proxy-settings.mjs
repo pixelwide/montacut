@@ -66,6 +66,13 @@ export function deserializeProxySettings(text) {
   }
 }
 
+/** @param {any} current @param {any} baseline */
+export function proxySettingsDirty(current, baseline) {
+  const currentSerialized = typeof current === 'string' ? current : serializeProxySettings(current);
+  const baselineSerialized = typeof baseline === 'string' ? baseline : serializeProxySettings(baseline);
+  return currentSerialized !== baselineSerialized;
+}
+
 /** Mirrors the server's proxy dimension math for UI previews. */
 /** @param {any} srcWidth @param {any} srcHeight @param {any} [resolution] */
 export function computeProxyTargetSize(srcWidth, srcHeight, resolution = '540p') {
@@ -216,6 +223,7 @@ export default {
   DEFAULT_PROXY_SETTINGS,
   normalizeProxySettings,
   serializeProxySettings,
+  proxySettingsDirty,
   deserializeProxySettings,
   computeProxyTargetSize,
   planProxyPriority,

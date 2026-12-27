@@ -10,6 +10,8 @@
     makeRationalTime,
     filterRazorSnapTargets,
     makeTimeRange,
+    clampGroupMoveDelta,
+    reconcileClipSelection,
     resolveEdgeDragRange,
     resolveRazorSplitFrame,
     resolveRollDragRange,
@@ -149,7 +151,7 @@
     onSelectSubtitle: (subId: string) => void;
     onSelectBeat: (beatId: string) => void;
     onZoomScrollChange: (pxPerSec: number, scrollPx: number) => void;
-    onPointerIntent: (intent: unknown) => void;
+    onPointerIntent: (intent: unknown) => unknown | Promise<unknown>;
     onCommand: (cmd: unknown) => void;
     onPreviewImpact: (cmd: unknown) => Promise<ImpactPlan>;
     onDragDraftUpdate: (clipId: string | null, targetFrame: number | null) => void;
@@ -863,6 +865,8 @@
   function startEdgeDrag(ev: PointerEvent, clip: JsonClip, edge: 'Start' | 'End') {
     ev.stopPropagation();
     suppressClipClick = false;
+    onSelectTrack(clip.track_id);
+    onSelectClips([clip.clip_id]);
     const origFrame = edge === 'Start' ? clip.tl_range.start.num : clip.tl_range.end.num;
     dragState = {
       mode: 'edge',
@@ -880,6 +884,8 @@
   function startRollDrag(ev: PointerEvent, leftClip: JsonClip, rightClip: JsonClip) {
     ev.stopPropagation();
     suppressClipClick = false;
+    onSelectTrack(leftClip.track_id);
+    onSelectClips([leftClip.clip_id, rightClip.clip_id]);
     const origFrame = leftClip.tl_range.end.num;
     dragState = {
       mode: 'roll',
@@ -989,7 +995,11 @@
     const dx = ev.clientX - dragState.startX;
     if (!isTimelineClick(dragState.startX, ev.clientX)) suppressClipClick = true;
     const dFrames = Math.round((dx / Math.max(1, pxPerSec)) * fpsVal);
-    const raw = Math.max(0, Math.min(totalFrames, dragState.origFrame + dFrames));
+    const moveDelta =
+      dragState.mode === 'move' && dragState.clipIds.length > 1
+        ? clampGroupMoveDelta(project.timeline.clips, dragState.clipIds, dFrames)
+        : dFrames;
+    const raw = Math.max(0, Math.min(totalFrames, dragState.origFrame + moveDelta));
     const moveClipId = dragState.mode === 'move' ? dragState.clipId : null;
     let targetTrackId = dragState.mode === 'move' ? dragState.targetTrackId : '';
     let trackShiftPx = dragState.mode === 'move' ? dragState.trackShiftPx : 0;
@@ -1051,7 +1061,7 @@
     }
   }
 
-  function handleWindowPointerUp(ev?: PointerEvent) {
+  async function handleWindowPointerUp(ev?: PointerEvent) {
     scrubbing = false;
     if (fadeDrag) {
       finishFadeDrag(ev);
@@ -1099,7 +1109,11 @@
       if (!finished.moved) return;
       const targetTrackChanged = finished.targetTrackId !== finished.originTrackId;
       if (finished.clipIds.length > 1) {
-        const deltaFrames = finished.snappedFrame - finished.origFrame;
+        const deltaFrames = clampGroupMoveDelta(
+          project.timeline.clips,
+          finished.clipIds,
+          finished.snappedFrame - finished.origFrame
+        );
         const originIndex = finished.trackBounds.findIndex((b) => b.id === finished.originTrackId);
         const targetIndex = finished.trackBounds.findIndex((b) => b.id === finished.targetTrackId);
         const trackDelta =
@@ -1140,7 +1154,7 @@
         });
       }
     } else if (finished.mode === 'edge') {
-      onPointerIntent({
+      const resp = await onPointerIntent({
         DragEdge: {
           clip_id: finished.clipId,
           edge: finished.edge,
@@ -1149,8 +1163,12 @@
           snap_targets: snapTargets,
         },
       });
+      const clips =
+        (resp as { project?: { timeline?: { clips?: JsonClip[] } } } | null)?.project?.timeline
+          ?.clips ?? project.timeline.clips;
+      onSelectClips(reconcileClipSelection([finished.clipId], clips));
     } else {
-      onPointerIntent({
+      const resp = await onPointerIntent({
         DragRoll: {
           left_clip_id: finished.leftClipId,
           right_clip_id: finished.rightClipId,
@@ -1158,6 +1176,10 @@
           snap_targets: snapTargets,
         },
       });
+      const clips =
+        (resp as { project?: { timeline?: { clips?: JsonClip[] } } } | null)?.project?.timeline
+          ?.clips ?? project.timeline.clips;
+      onSelectClips(reconcileClipSelection([finished.leftClipId, finished.rightClipId], clips));
     }
   }
 

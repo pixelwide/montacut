@@ -258,12 +258,24 @@ struct PlaybackFrameKey {
     show_subtitles: bool,
     include_title_plate: bool,
     branch_badge: Option<String>,
+    media_generation: u64,
 }
 
 struct CachedPlaybackFrame {
     key: PlaybackFrameKey,
     image: Arc<RgbaImage>,
     preview_png: Option<(u32, u32, Arc<Vec<u8>>)>,
+}
+
+fn invalidate_playback_media_cache(
+    cache: &Mutex<VecDeque<CachedPlaybackFrame>>,
+    media_generation: &AtomicU64,
+) -> u64 {
+    let next = media_generation.fetch_add(1, Ordering::AcqRel) + 1;
+    if let Ok(mut cache) = cache.lock() {
+        cache.clear();
+    }
+    next
 }
 
 const PLAYBACK_FRAME_CACHE_CAPACITY: usize = 2;
@@ -608,6 +620,27 @@ pub struct ProxyManager {
     needs_decoder_refresh: AtomicBool,
 }
 
+fn proxy_eligible_asset(asset: &MediaAsset) -> bool {
+    asset.media_kind == MediaKind::Video
+        && !asset.rel_path.to_ascii_lowercase().ends_with(".webm")
+}
+
+fn proxy_generate_asset_ids(project: &Project, requested: Option<&[String]>) -> Vec<String> {
+    let wanted: Option<HashSet<&str>> = requested
+        .map(|ids| ids.iter().map(String::as_str).collect());
+    project
+        .assets
+        .iter()
+        .filter(|asset| proxy_eligible_asset(asset))
+        .filter(|asset| {
+            wanted
+                .as_ref()
+                .is_none_or(|set| set.contains(asset.asset_id.as_str()))
+        })
+        .map(|asset| asset.asset_id.clone())
+        .collect()
+}
+
 impl ProxyManager {
     pub fn new(initial: ProxySettings) -> Self {
         Self {
@@ -630,9 +663,7 @@ impl ProxyManager {
     pub fn notify_imported(&self, assets: &[MediaAsset]) {
         if let Ok(mut urgent) = self.imported_urgent.lock() {
             for asset in assets {
-                if asset.media_kind == MediaKind::Video
-                    && !asset.rel_path.to_ascii_lowercase().ends_with(".webm")
-                {
+                if proxy_eligible_asset(asset) {
                     urgent.retain(|id| id != &asset.asset_id);
                     urgent.push_back(asset.asset_id.clone());
                 }
@@ -643,8 +674,8 @@ impl ProxyManager {
 
     pub fn request_generation(&self, asset_ids: Option<Vec<String>>) {
         let ids: Vec<String> = match asset_ids {
-            Some(v) if !v.is_empty() => v,
-            _ => {
+            Some(v) => v,
+            None => {
                 let mut out = Vec::new();
                 if let Ok(map) = self.statuses.lock() {
                     out.extend(map.keys().cloned());
@@ -729,14 +760,7 @@ impl ProxyManager {
         let mut generating = 0usize;
         let mut failed = 0usize;
         let mut pending_items: Vec<(u8, i64, i64, String)> = Vec::new();
-        for asset in project
-            .assets
-            .iter()
-            .filter(|a| {
-                a.media_kind == MediaKind::Video
-                    && !a.rel_path.to_ascii_lowercase().ends_with(".webm")
-            })
-        {
+        for asset in project.assets.iter().filter(|a| proxy_eligible_asset(a)) {
             let entry = statuses.get(&asset.asset_id).cloned().unwrap_or_else(|| {
                 if proxy_is_ready(&cache_root, asset, &settings.resolution) {
                     ProxyAssetState {
@@ -869,10 +893,7 @@ fn refresh_decoders_for_proxy(state: &Arc<ServerState>) {
             state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref()),
         )
     };
-    state
-        .compositor
-        .decoders
-        .register_project_assets_with_roots(&project, media_root.as_deref(), &extra);
+    state.register_project_decoders(&project, media_root.as_deref(), &extra);
 }
 
 fn run_proxy_job(
@@ -1004,10 +1025,7 @@ fn start_proxy_worker(state: &Arc<ServerState>) {
         let video_assets: Vec<MediaAsset> = project
             .assets
             .iter()
-            .filter(|a| {
-                a.media_kind == MediaKind::Video
-                    && !a.rel_path.to_ascii_lowercase().ends_with(".webm")
-            })
+            .filter(|a| proxy_eligible_asset(a))
             .cloned()
             .collect();
         {
@@ -1265,6 +1283,7 @@ pub struct ServerState {
     pub playback_generation: Arc<AtomicU64>,
     pub playback_error: Mutex<Option<String>>,
     pub playback_frame_cache: Mutex<VecDeque<CachedPlaybackFrame>>,
+    pub media_generation: AtomicU64,
     pub detached_tx: broadcast::Sender<String>,
     pub start_instant: Instant,
     pub last_activity_ms: Arc<AtomicU64>,
@@ -1425,9 +1444,7 @@ impl ServerState {
     }
 
     pub fn clear_transient_caches(&self) {
-        if let Ok(mut cache) = self.playback_frame_cache.lock() {
-            cache.clear();
-        }
+        self.invalidate_playback_media_cache();
         if let Ok(mut cache) = self.preview_info_cache.lock() {
             cache.clear();
         }
@@ -1436,6 +1453,22 @@ impl ServerState {
         }
         self.compositor.decoders.clear_frame_cache();
         self.compositor.decoders.close_pipes();
+    }
+
+    fn invalidate_playback_media_cache(&self) -> u64 {
+        invalidate_playback_media_cache(&self.playback_frame_cache, &self.media_generation)
+    }
+
+    fn register_project_decoders(
+        &self,
+        project: &Project,
+        media_root: Option<&Path>,
+        extra_roots: &[PathBuf],
+    ) {
+        self.compositor
+            .decoders
+            .register_project_assets_with_roots(project, media_root, extra_roots);
+        self.invalidate_playback_media_cache();
     }
 
     pub fn extra_proxy_roots(
@@ -1657,6 +1690,7 @@ impl ServerState {
             playback_frame_cache: Mutex::new(VecDeque::with_capacity(
                 PLAYBACK_FRAME_CACHE_CAPACITY,
             )),
+            media_generation: AtomicU64::new(0),
             detached_tx,
             start_instant: Instant::now(),
             last_activity_ms: Arc::new(AtomicU64::new(0)),
@@ -2285,7 +2319,7 @@ async fn api_project_open(
         host.open_project_json_in_session(Path::new(&req.path), &state.config.cache_dir)
             .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
         let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
-        state.compositor.decoders.register_project_assets_with_roots(
+        state.register_project_decoders(
             host.session.project(),
             host.media_root.as_deref(),
             &extra,
@@ -2400,7 +2434,7 @@ async fn api_load_specimen(
         host.load_project_value(project, &state.config.cache_dir)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
         let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
-        state.compositor.decoders.register_project_assets_with_roots(
+        state.register_project_decoders(
             host.session.project(),
             host.media_root.as_deref(),
             &extra,
@@ -2813,7 +2847,7 @@ async fn api_visualizer_render(
         can_redo = !host.session.redo_stack().is_empty();
         pre_render_gate = Some(host.pre_render_status());
         let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
-        state.compositor.decoders.register_project_assets_with_roots(
+        state.register_project_decoders(
             host.session.project(),
             host.media_root.as_deref(),
             &extra,
@@ -4099,7 +4133,7 @@ async fn import_media_paths_response_with_hints(
         .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
     let t_import = t0.elapsed();
     let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
-    state.compositor.decoders.register_project_assets_with_roots(
+    state.register_project_decoders(
         host.session.project(),
         host.media_root.as_deref(),
         &extra,
@@ -4180,10 +4214,7 @@ async fn import_media_paths_response_with_hints(
                     extra,
                 )
             };
-            state_bg
-                .compositor
-                .decoders
-                .register_project_assets_with_roots(&project, media_root.as_deref(), &extra);
+            state_bg.register_project_decoders(&project, media_root.as_deref(), &extra);
         });
     }
     Ok(Json(resp))
@@ -7737,19 +7768,14 @@ async fn api_proxy_generate(
     Json(req): Json<ProxyGenerateReq>,
 ) -> Result<Json<ProxyStatusResp>, (StatusCode, String)> {
     state.touch_activity();
-    let ids = req.asset_ids.or_else(|| {
-        let host = state.host.lock().ok()?;
-        Some(
-            host.session
-                .project()
-                .assets
-                .iter()
-                .filter(|a| a.media_kind == MediaKind::Video)
-                .map(|a| a.asset_id.clone())
-                .collect(),
-        )
-    });
-    state.proxy_manager.request_generation(ids);
+    let ids = {
+        let host = state
+            .host
+            .lock()
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
+        proxy_generate_asset_ids(host.session.project(), req.asset_ids.as_deref())
+    };
+    state.proxy_manager.request_generation(Some(ids));
     Ok(Json(state.proxy_manager.status_snapshot(&state)))
 }
 
@@ -8080,6 +8106,7 @@ async fn api_preview_frame_png(
             )
         }
     });
+    let media_generation = state.media_generation.load(Ordering::Acquire);
     let (proj, branch_badge) = match state.host.lock() {
         Ok(mut host) => {
             let branch_ovr = q.branch.as_deref().map(|s| {
@@ -8109,6 +8136,7 @@ async fn api_preview_frame_png(
         show_subtitles: flags.show_subtitles,
         include_title_plate: flags.include_title_plate,
         branch_badge: branch_badge.clone(),
+        media_generation,
     };
     let (cached_img, cached_png) = match state.lookup_playback_frame(&cache_key) {
         Some((img, png)) => (Some(img), png),
@@ -8216,6 +8244,56 @@ fn playback_catch_up_target(
     }
 }
 
+#[derive(Debug, Clone, Copy)]
+struct PlaybackTimingState {
+    catch_up_base_frame: i64,
+    accum_frames: f64,
+    tick_origin: Instant,
+}
+
+impl PlaybackTimingState {
+    fn start(start_f: i64, tick_origin: Instant) -> Self {
+        Self {
+            catch_up_base_frame: start_f,
+            accum_frames: -1.0,
+            tick_origin,
+        }
+    }
+
+    fn reset_at_frame(&mut self, current_f: i64, now: Instant) {
+        self.catch_up_base_frame = current_f;
+        self.accum_frames = -1.0;
+        self.tick_origin = now;
+    }
+
+    fn restart_schedule(&mut self, now: Instant) {
+        self.tick_origin = now;
+        self.accum_frames = -1.0;
+    }
+
+    fn scheduled_deadline(&self, fps_val: f64, abs_rate: f64) -> Instant {
+        let frame_dur_ms = (1000.0 / fps_val) / abs_rate;
+        self.tick_origin
+            + Duration::from_secs_f64((self.accum_frames * frame_dur_ms) / 1000.0)
+    }
+
+    fn catch_up_target(
+        &self,
+        current_f: i64,
+        audio_clock_ms: f64,
+        fps_val: f64,
+        end_limit: i64,
+    ) -> Option<(i64, i64)> {
+        playback_catch_up_target(
+            self.catch_up_base_frame,
+            current_f,
+            audio_clock_ms,
+            fps_val,
+            end_limit,
+        )
+    }
+}
+
 #[derive(Deserialize)]
 struct PlaybackReq {
     action: String, // play | pause | stop | toggle
@@ -8278,25 +8356,10 @@ async fn api_detached_playback(
         .store(rate.to_bits(), Ordering::Release);
 
     if state.playback_running.load(Ordering::Acquire) {
-        // Live speed adjustment on already-running playback
+        // Live speed adjustment is applied atomically by the playback thread at
+        // its current frame so audio/video baselines reset together.
         if let Ok(mut err) = state.playback_error.lock() {
             *err = None;
-        }
-        let start_f = req.start_frame.unwrap_or(0);
-        let proj = {
-            let host = state
-                .host
-                .lock()
-                .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "host lock".into()))?;
-            host.session.project().clone()
-        };
-        let fps = proj.timeline.sequence.fps;
-        if rate < 0.0 {
-            state.audio_player.stop();
-        } else {
-            state
-                .audio_player
-                .seek_start_and_play(start_f, fps, rate.abs(), false);
         }
         return Ok(Json(SimpleOk { ok: true }));
     }
@@ -8370,7 +8433,6 @@ async fn api_detached_playback(
         let mut seq_num = 1u64;
         let mut prev_underruns = 0u64;
         // The first prepared frame is presented immediately at audio clock t=0.
-        let mut accum_frames = -1.0_f64;
         let mut playback_error: Option<String> = None;
         let mut prewarmed_cut: Option<i64> = None;
 
@@ -8390,6 +8452,7 @@ async fn api_detached_playback(
             include_title_plate: true,
         };
         let initial_render_t0 = Instant::now();
+        let initial_media_generation = st.media_generation.load(Ordering::Acquire);
         let mut prepared = match st
             .compositor
             .render_timeline_frame(&proj, current_f, initial_flags)
@@ -8400,6 +8463,7 @@ async fn api_detached_playback(
                 None
             }
         };
+        let mut prepared_generation = initial_media_generation;
         let mut prepared_render_ms = initial_render_t0.elapsed().as_secs_f64() * 1000.0;
         let mut tick_origin = Instant::now();
         if playback_error.is_none() {
@@ -8411,6 +8475,8 @@ async fn api_detached_playback(
             }
             tick_origin = Instant::now();
         }
+        let mut timing = PlaybackTimingState::start(start_f, tick_origin);
+        let mut applied_rate = initial_rate;
 
         while playback_error.is_none()
             && st.playback_running.load(Ordering::Acquire)
@@ -8419,6 +8485,16 @@ async fn api_detached_playback(
             st.touch_activity();
             let cur_rate = f64::from_bits(st.playback_rate_bits.load(Ordering::Acquire));
             let abs_rate = cur_rate.abs().clamp(0.25, 8.0);
+            if cur_rate != applied_rate {
+                applied_rate = cur_rate;
+                if cur_rate >= 0.0 {
+                    st.audio_player
+                        .seek_start_and_play(current_f, fps, abs_rate, false);
+                } else {
+                    st.audio_player.stop();
+                }
+                timing.reset_at_frame(current_f, Instant::now());
+            }
             let frame_dur_ms = (1000.0 / fps_val) / abs_rate;
 
             // Prewarm the next cut's decoder pipe in the background well before the
@@ -8451,7 +8527,7 @@ async fn api_detached_playback(
             if cur_rate > 0.0 {
                 let audio_ms = st.audio_player.audio_clock_ms();
                 if let Some((desired_f, skip)) =
-                    playback_catch_up_target(start_f, current_f, audio_ms, fps_val, end_limit)
+                    timing.catch_up_target(current_f, audio_ms, fps_val, end_limit)
                 {
                     skipped = skip;
                     current_f = desired_f;
@@ -8466,11 +8542,15 @@ async fn api_detached_playback(
                         include_title_plate: true,
                     };
                     let render_t0 = Instant::now();
+                    let render_generation = st.media_generation.load(Ordering::Acquire);
                     prepared = match st
                         .compositor
                         .render_timeline_frame(&proj, current_f, flags)
                     {
-                        Ok(v) => Some(v),
+                        Ok(v) => {
+                            prepared_generation = render_generation;
+                            Some(v)
+                        }
                         Err(e) => {
                             playback_error = Some(format!("frame {current_f}: {e}"));
                             break;
@@ -8480,9 +8560,8 @@ async fn api_detached_playback(
                 }
             }
 
-            accum_frames += 1.0 + skipped as f64;
-            let scheduled =
-                tick_origin + Duration::from_secs_f64((accum_frames * frame_dur_ms) / 1000.0);
+            timing.accum_frames += 1.0 + skipped as f64;
+            let scheduled = timing.scheduled_deadline(fps_val, abs_rate);
             let step = if cur_rate < 0.0 { -1 } else { 1 };
             let next_f = current_f + step;
             let next_in_range = next_f >= 0 && next_f <= end_limit;
@@ -8490,6 +8569,7 @@ async fn api_detached_playback(
             // Lookahead: decode/composite the next frame while waiting for this frame's
             // scheduled presentation slot, so decode time stays off the present path.
             let mut next_prepared: Option<(crate::overlay::RgbaImage, f64, bool)> = None;
+            let mut next_prepared_generation = prepared_generation;
             let mut next_prepared_render_ms = 0.0_f64;
             let mut next_render_error: Option<String> = None;
             if next_in_range {
@@ -8504,11 +8584,15 @@ async fn api_detached_playback(
                     include_title_plate: true,
                 };
                 let la_t0 = Instant::now();
+                let next_generation = st.media_generation.load(Ordering::Acquire);
                 match st
                     .compositor
                     .render_timeline_frame(&proj, next_f, flags)
                 {
-                    Ok(v) => next_prepared = Some(v),
+                    Ok(v) => {
+                        next_prepared = Some(v);
+                        next_prepared_generation = next_generation;
+                    }
                     Err(e) => next_render_error = Some(format!("frame {next_f}: {e}")),
                 }
                 next_prepared_render_ms = la_t0.elapsed().as_secs_f64() * 1000.0;
@@ -8534,11 +8618,15 @@ async fn api_detached_playback(
                         include_title_plate: true,
                     };
                     let fb_t0 = Instant::now();
+                    let fallback_generation = st.media_generation.load(Ordering::Acquire);
                     let v = match st
                         .compositor
                         .render_timeline_frame(&proj, current_f, flags)
                     {
-                        Ok(v) => v,
+                        Ok(v) => {
+                            prepared_generation = fallback_generation;
+                            v
+                        }
                         Err(e) => {
                             playback_error = Some(format!("frame {current_f}: {e}"));
                             break;
@@ -8558,6 +8646,7 @@ async fn api_detached_playback(
                 show_subtitles: st.show_subtitles.load(Ordering::Acquire),
                 include_title_plate: true,
                 branch_badge: branch_badge.clone(),
+                media_generation: prepared_generation,
             };
             // Detached Metal preview presents RGBA directly; skip PNG encode unless embedded.
             let preview_png = if st.current_surface_mode() == "detached" {
@@ -8594,7 +8683,7 @@ async fn api_detached_playback(
             let dropped = seq_num > 10 && (skipped > 0 || late_frame);
             let warmup_drop = seq_num <= 10 && (skipped > 0 || late_frame);
             let audio_clock_ms = st.audio_player.audio_clock_ms();
-            let video_elapsed_ms = accum_frames * (1000.0 / fps_val);
+            let video_elapsed_ms = timing.accum_frames * (1000.0 / fps_val);
             let av_drift_ms = if cur_rate > 0.0 {
                 (video_elapsed_ms - audio_clock_ms).abs()
             } else {
@@ -8641,10 +8730,10 @@ async fn api_detached_playback(
             }
             current_f = next_f;
             prepared = next_prepared;
+            prepared_generation = next_prepared_generation;
             prepared_render_ms = next_prepared_render_ms;
-            if tick_origin.elapsed() > Duration::from_secs(600) {
-                tick_origin = Instant::now();
-                accum_frames = -1.0;
+            if timing.tick_origin.elapsed() > Duration::from_secs(600) {
+                timing.restart_schedule(Instant::now());
             }
         }
 
@@ -8992,7 +9081,7 @@ async fn api_project_reopen_store(
         .reopen_store_from_disk()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let extra = state.extra_proxy_roots(host.media_root.as_deref(), host.project_root.as_deref());
-    state.compositor.decoders.register_project_assets_with_roots(
+    state.register_project_decoders(
         host.session.project(),
         host.media_root.as_deref(),
         &extra,
@@ -10785,6 +10874,34 @@ mod tests {
     }
 
     #[test]
+    fn h88_live_speed_change_resets_playback_timing_at_current_frame() {
+        let t0 = Instant::now();
+        let mut timing = PlaybackTimingState::start(0, t0);
+        // Simulate 10s at 2x: accum_frames has advanced ~600 timeline frames.
+        timing.accum_frames = 599.0;
+        let change_at = t0 + Duration::from_secs(10);
+        timing.reset_at_frame(600, change_at);
+        assert_eq!(timing.catch_up_base_frame, 600);
+        timing.accum_frames += 1.0;
+        let scheduled = timing.scheduled_deadline(30.0, 1.0);
+        assert!(
+            scheduled.saturating_duration_since(change_at) < Duration::from_millis(1),
+            "speed change must rebase video schedule at current frame, got {:?}",
+            scheduled.saturating_duration_since(change_at)
+        );
+        assert_eq!(
+            timing.catch_up_target(600, 0.0, 30.0, 2400),
+            None,
+            "audio catch-up basis must also rebase at current frame"
+        );
+        assert_eq!(
+            timing.catch_up_target(600, 200.0, 30.0, 2400),
+            Some((606, 6))
+        );
+        assert_eq!(timing.catch_up_base_frame, 600);
+    }
+
+    #[test]
     fn preview_png_dims_fit_optional_display_caps_without_upscaling() {
         assert_eq!(fit_preview_png_dims(1920, 1080, None, None), (1920, 1080));
         assert_eq!(
@@ -10838,6 +10955,35 @@ mod tests {
     }
 
     #[test]
+    fn h88_media_generation_invalidates_playback_cache_and_keys() {
+        let key = PlaybackFrameKey {
+            timeline_frame: 12,
+            project_rev: 3,
+            show_safe_area: true,
+            show_timecode: true,
+            show_subtitles: true,
+            include_title_plate: true,
+            branch_badge: None,
+            media_generation: 1,
+        };
+        let newer = PlaybackFrameKey {
+            media_generation: 2,
+            ..key.clone()
+        };
+        assert_ne!(key, newer);
+        let cache = Mutex::new(VecDeque::from([CachedPlaybackFrame {
+            key: key.clone(),
+            image: Arc::new(RgbaImage::new(1, 1, [0, 0, 0, 255])),
+            preview_png: None,
+        }]));
+        let generation = AtomicU64::new(0);
+        let next = invalidate_playback_media_cache(&cache, &generation);
+        assert_eq!(next, 1);
+        assert_eq!(generation.load(Ordering::Acquire), 1);
+        assert!(cache.lock().unwrap().is_empty());
+    }
+
+    #[test]
     fn proxy_settings_normalize_persist_and_resolve_cache_root() {
         let raw = ProxySettings {
             auto_generate: false,
@@ -10883,6 +11029,56 @@ mod tests {
             PathBuf::from("/tmp/custom")
         );
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn h88_proxy_generate_targets_use_worker_filter_and_empty_stays_empty() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/synthetic/exchange/mv_v0.project.json");
+        let raw = fs::read(fixture).expect("fixture");
+        let mut project: Project = serde_json::from_slice(&raw).expect("parse fixture");
+        let template = project.assets[0].clone();
+        let mut mp4 = template.clone();
+        mp4.asset_id = "ast_mp4".into();
+        mp4.media_kind = MediaKind::Video;
+        mp4.rel_path = "clip.mp4".into();
+        let mut webm = template.clone();
+        webm.asset_id = "ast_webm".into();
+        webm.media_kind = MediaKind::Video;
+        webm.rel_path = "clip.WEBM".into();
+        let mut audio = template.clone();
+        audio.asset_id = "ast_wav".into();
+        audio.media_kind = MediaKind::Audio;
+        audio.rel_path = "song.wav".into();
+        project.assets = vec![mp4, webm, audio];
+
+        assert_eq!(
+            proxy_generate_asset_ids(&project, None),
+            vec!["ast_mp4".to_string()]
+        );
+        assert_eq!(
+            proxy_generate_asset_ids(&project, Some(&["ast_webm".to_string()])),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            proxy_generate_asset_ids(
+                &project,
+                Some(&["ast_mp4".to_string(), "ast_webm".to_string()])
+            ),
+            vec!["ast_mp4".to_string()]
+        );
+
+        let mgr = ProxyManager::new(ProxySettings::default());
+        mgr.statuses
+            .lock()
+            .unwrap()
+            .insert("stale".to_string(), ProxyAssetState::default());
+        mgr.request_generation(Some(Vec::new()));
+        let requested = mgr.requested.lock().unwrap().clone();
+        assert!(
+            requested.is_empty(),
+            "empty eligible target list must not fall back to stale statuses: {requested:?}"
+        );
     }
 
     #[test]

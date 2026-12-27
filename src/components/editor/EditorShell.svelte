@@ -1784,13 +1784,12 @@
     }
   }
 
-  async function presentAt(frame: number) {
+  async function presentAt(frame: number, epoch?: number) {
     if (!boot) return;
     // In the default app-integrated preview the <img> URL reacts to playheadFrame
     // directly, so a second server render here would duplicate decode work.
     if (boot.surface_mode !== 'detached' && !boot.detached_visible) return;
-    scrubEpoch += 1;
-    const ep = scrubEpoch;
+    const ep = epoch ?? ++scrubEpoch;
     try {
       const res = await presentPreviewFrame({
         timeline_frame: frame,
@@ -1799,12 +1798,14 @@
         show_timecode: showTimecode,
         show_subtitles: showSubtitles,
       });
+      if (ep !== scrubEpoch) return;
       if (!res.stale_rejected) {
         decodeMs = res.decode_ms;
         presentMs = res.surface_present_ms;
         cacheHit = res.cache_hit;
       }
     } catch (err) {
+      if (ep !== scrubEpoch) return;
       statusBanner = `미리보기 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
     }
   }
@@ -1817,20 +1818,24 @@
     const clamped = Math.max(0, Math.min(maxF, Math.round(frame)));
     playheadFrame = clamped;
     scrubEpoch += 1;
+    const ep = scrubEpoch;
+    const restartSeq = ++playbackRestartSeq;
     void sendViewIntent({ seek_frame: clamped, epoch: scrubEpoch });
     if (isPlaying) {
-      const restartSeq = ++playbackRestartSeq;
       pauseOtherMediaPreviews(null);
       try {
         await controlPlayback({ action: 'stop' });
         if (restartSeq !== playbackRestartSeq || !isPlaying) return;
         await controlPlayback({ action: 'play', start_frame: clamped, rate: playbackRate });
+        if (restartSeq !== playbackRestartSeq || !isPlaying) return;
       } catch (err) {
+        if (restartSeq !== playbackRestartSeq) return;
         isPlaying = false;
         statusBanner = `재생 위치 이동 실패: ${err instanceof Error ? err.message : '알 수 없는 오류'}`;
       }
     }
-    await presentAt(clamped);
+    if (restartSeq !== playbackRestartSeq) return;
+    await presentAt(clamped, ep);
   }
 
   function applyEditOutcome(resp: EditOutcomeResp) {
@@ -2004,9 +2009,11 @@
       const resp = await commitPointerIntent(intent);
       applyEditOutcome(resp);
       completeMultiMouseEffect(handle, performance.now() - t0);
+      return resp;
     } catch (err) {
       completeMultiMouseEffect(handle, performance.now() - t0);
       statusBanner = err instanceof Error ? err.message : tr('포인터 명령 실패', 'Pointer command failed', 'ポインターコマンド失敗');
+      return null;
     }
   }
 

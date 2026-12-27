@@ -233,6 +233,48 @@ export function sliceAudioWaveformBins(params: {
 }
 
 /**
+ * Filters a selection list to clip IDs that still exist after an edit commit,
+ * preserving order and removing duplicates.
+ */
+export function reconcileClipSelection(
+  selectedIds: string[],
+  clips: Pick<JsonClip, 'clip_id'>[],
+): string[] {
+  const existing = new Set(clips.map((clip) => clip.clip_id));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const id of selectedIds) {
+    if (!existing.has(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+/**
+ * Clamps a shared multi-clip move delta by the earliest selected clip start so
+ * the group never changes relative spacing when it hits frame 0.
+ */
+export function clampGroupMoveDelta(
+  clips: Pick<JsonClip, 'clip_id' | 'tl_range'>[],
+  clipIds: string[],
+  requestedDelta: number,
+): number {
+  const delta = Number.isFinite(requestedDelta) ? Math.round(requestedDelta) : 0;
+  const byId = new Map(clips.map((clip) => [clip.clip_id, clip]));
+  let minStart: number | null = null;
+  for (const id of clipIds) {
+    const clip = byId.get(id);
+    if (!clip) continue;
+    const start = clip.tl_range.start.num;
+    if (!Number.isFinite(start)) continue;
+    minStart = minStart === null ? start : Math.min(minStart, start);
+  }
+  if (minStart === null) return delta;
+  return Math.max(-minStart, delta);
+}
+
+/**
  * Live preview geometry for an edge trim drag. Keeps at least one frame in the
  * clip while the pointer moves so the timeline can render the new width before
  * the pointer-up commit reaches the engine.

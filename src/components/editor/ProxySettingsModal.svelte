@@ -16,6 +16,7 @@
     deserializeProxySettings,
     formatBytes,
     normalizeProxySettings,
+    proxySettingsDirty,
     serializeProxySettings,
     statusLabel,
     summarizeProxyStatus,
@@ -30,6 +31,7 @@
 
   let status = $state<ProxyStatusResp | null>(null);
   let settings = $state<ProxySettingsDto>({ ...DEFAULT_PROXY_SETTINGS });
+  let settingsBaseline = $state<ProxySettingsDto>({ ...DEFAULT_PROXY_SETTINGS });
   let busy = $state(false);
   let note = $state('');
   let error = $state('');
@@ -39,9 +41,16 @@
   const proxyIcon = $derived(summarizeProxyIconStatus(status, { language }));
   const assetProxyDisplay = (asset: any) => deriveProxyAssetDisplay(asset, { language });
 
-  function syncSettingsFromStatus(next: ProxyStatusResp | null) {
+  function applySettings(next: ProxySettingsDto) {
+    const normalized = normalizeProxySettings(next) as ProxySettingsDto;
+    settings = normalized;
+    settingsBaseline = { ...normalized };
+  }
+
+  function syncSettingsFromStatus(next: ProxyStatusResp | null, force = false) {
     if (!next?.settings) return;
-    settings = normalizeProxySettings(next.settings) as ProxySettingsDto;
+    if (!force && proxySettingsDirty(settings, settingsBaseline)) return;
+    applySettings(next.settings);
   }
 
   async function refresh() {
@@ -70,9 +79,9 @@
     note = '';
     try {
       const saved = deserializeProxySettings(localStorage.getItem(STORAGE_KEY) ?? '');
-      settings = normalizeProxySettings(saved) as ProxySettingsDto;
+      applySettings(saved as ProxySettingsDto);
     } catch {
-      settings = { ...DEFAULT_PROXY_SETTINGS };
+      applySettings({ ...DEFAULT_PROXY_SETTINGS });
     }
     void refresh().then(() => {
       if (!status) settings = normalizeProxySettings(settings) as ProxySettingsDto;
@@ -90,9 +99,9 @@
     note = '';
     try {
       const normalized = normalizeProxySettings(settings) as ProxySettingsDto;
-      settings = normalized;
       const next = await saveProxySettings(normalized);
       status = next;
+      applySettings(normalized);
       localStorage.setItem(STORAGE_KEY, serializeProxySettings(normalized));
       note = tr('저장됨 · 설정은 이 기기와 캐시에 유지됩니다.', 'Saved · settings are kept on this device and cache.', '保存済み · 設定はこの端末とキャッシュに保持されます。');
     } catch (err) {
@@ -107,8 +116,19 @@
     error = '';
     note = '';
     try {
-      status = await generateProxies();
-      note = tr('프록시 생성을 시작했습니다. 편집은 계속 가능합니다.', 'Proxy generation started. You can keep editing.', 'プロキシ生成を開始しました。編集は続けられます。');
+      if (proxySettingsDirty(settings, settingsBaseline)) {
+        const normalized = normalizeProxySettings(settings) as ProxySettingsDto;
+        const saved = await saveProxySettings(normalized);
+        status = saved;
+        applySettings(normalized);
+        localStorage.setItem(STORAGE_KEY, serializeProxySettings(normalized));
+      }
+      const next = await generateProxies();
+      status = next;
+      note =
+        next.summary.total === 0
+          ? tr('프록시 생성 대상이 없습니다 (지원되는 동영상 없음).', 'No proxy targets (no supported videos).', 'プロキシ生成対象がありません（対応動画なし）。')
+          : tr('프록시 생성을 시작했습니다. 편집은 계속 가능합니다.', 'Proxy generation started. You can keep editing.', 'プロキシ生成を開始しました。編集は続けられます。');
     } catch (err) {
       error = err instanceof Error ? err.message : tr('프록시 생성 시작 실패', 'Failed to start proxy generation', 'プロキシ生成の開始に失敗');
     } finally {
