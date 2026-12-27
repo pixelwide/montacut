@@ -241,6 +241,93 @@ fn apply_preview_vignette_layer(rgb: &mut [u8], angle: f64, width: u32, height: 
     }
 }
 
+fn apply_preview_beat_punch_layer(
+    rgb: &mut [u8],
+    params: &std::collections::BTreeMap<String, serde_json::Value>,
+    local_frame: i64,
+    width: u32,
+    height: u32,
+) {
+    if width < 2 || height < 2 || rgb.len() < (width as usize) * (height as usize) * 3 {
+        return;
+    }
+    let Some(events) = params.get("events").and_then(|v| v.as_array()) else {
+        return;
+    };
+    if events.is_empty() {
+        return;
+    }
+    let on = local_frame as f64;
+    let mut zoom = 1.0f64;
+    for event in events {
+        let number = |key: &str, default: f64| {
+            event
+                .get(key)
+                .and_then(|v| {
+                    v.as_f64().or_else(|| {
+                        v.as_str().and_then(|s| s.trim().parse::<f64>().ok())
+                    })
+                })
+                .unwrap_or(default)
+        };
+        let frame = number("frame", 0.0).max(0.0).round();
+        let attack = number("attackFrames", 1.0).max(1.0).round();
+        let release = number("releaseFrames", attack + 1.0)
+            .max(attack + 1.0)
+            .round();
+        let peak = number("peakScale", 1.0).clamp(1.0, 1.1);
+        let start = frame - attack;
+        let end = frame + release;
+        let term = if on >= start && on <= frame {
+            1.0 + (peak - 1.0) * (on - start) / attack
+        } else if on >= frame && on <= end {
+            1.0 + (peak - 1.0) * (end - on) / release
+        } else {
+            1.0
+        };
+        zoom *= term;
+    }
+    if zoom <= 1.000001 {
+        return;
+    }
+    // Matches the export zoompan center crop: x='iw/2-(iw/zoom/2)',
+    // y='ih/2-(ih/zoom/2)' with bilinear sampling back to the project canvas.
+    let src = rgb.to_vec();
+    let sw = width as f64;
+    let sh = height as f64;
+    let crop_w = sw / zoom;
+    let crop_h = sh / zoom;
+    let x0 = (sw - crop_w) / 2.0;
+    let y0 = (sh - crop_h) / 2.0;
+    let sample = |fx: f64, fy: f64, c: usize| -> f64 {
+        let cx = fx.clamp(0.0, sw - 1.0);
+        let cy = fy.clamp(0.0, sh - 1.0);
+        let ix = cx.floor() as usize;
+        let iy = cy.floor() as usize;
+        let ix1 = (ix + 1).min(width as usize - 1);
+        let iy1 = (iy + 1).min(height as usize - 1);
+        let tx = cx - ix as f64;
+        let ty = cy - iy as f64;
+        let p00 = src[(iy * width as usize + ix) * 3 + c] as f64;
+        let p10 = src[(iy * width as usize + ix1) * 3 + c] as f64;
+        let p01 = src[(iy1 * width as usize + ix) * 3 + c] as f64;
+        let p11 = src[(iy1 * width as usize + ix1) * 3 + c] as f64;
+        let top = p00 + (p10 - p00) * tx;
+        let bottom = p01 + (p11 - p01) * tx;
+        top + (bottom - top) * ty
+    };
+    for y in 0..height as usize {
+        let fy = y0 + ((y as f64 + 0.5) / zoom) - 0.5;
+        for x in 0..width as usize {
+            let fx = x0 + ((x as f64 + 0.5) / zoom) - 0.5;
+            let o = (y * width as usize + x) * 3;
+            for c in 0..3 {
+                rgb[o + c] = sample(fx, fy, c).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+}
+
 fn parse_key_color(raw: &str) -> (u8, u8, u8) {
     let key = raw.trim();
     let key = key.strip_prefix('#').unwrap_or(key);
@@ -340,6 +427,9 @@ fn apply_preview_video_effect_stack(
             "vignette" => {
                 let angle = effect_param_f64(p, &["angle", "strength"], 0.5);
                 apply_preview_vignette_layer(rgb, angle, width, height);
+            }
+            "mvBeatPunch" => {
+                apply_preview_beat_punch_layer(rgb, p, local_frame, width, height);
             }
             "chromaKey" | "chroma" => {
                 if !effect_param_bool(p, &["enabled"], true) {
@@ -3183,6 +3273,35 @@ mod tests {
         assert_eq!(compositor.timeline_frame_decode_targets(&project, 52).len(), 1);
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn preview_mv_beat_punch_matches_clip_local_peak_and_release() {
+        let mut params = std::collections::BTreeMap::new();
+        params.insert(
+            "events".to_string(),
+            serde_json::json!([{
+                "frame": 10, "peakScale": 1.055, "attackFrames": 2, "releaseFrames": 6
+            }]),
+        );
+        let (w, h) = (16u32, 12u32);
+        let original: Vec<u8> = (0..(w * h) as usize)
+            .flat_map(|i| [(i % 251) as u8, ((i * 3) % 251) as u8, ((i * 7) % 251) as u8])
+            .collect();
+        let mut off = original.clone();
+        apply_preview_beat_punch_layer(&mut off, &params, 30, w, h);
+        assert_eq!(off, original, "outside envelope preview must be unchanged");
+        let mut attack = original.clone();
+        apply_preview_beat_punch_layer(&mut attack, &params, 9, w, h);
+        let mut peak = original.clone();
+        apply_preview_beat_punch_layer(&mut peak, &params, 10, w, h);
+        assert_ne!(peak, original, "peak frame must apply center zoom");
+        assert_ne!(attack, original, "attack ramp must start before the beat");
+        let peak_diff: u64 = peak.iter().zip(original.iter())
+            .map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs() as u64).sum();
+        let attack_diff: u64 = attack.iter().zip(original.iter())
+            .map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs() as u64).sum();
+        assert!(peak_diff > attack_diff, "peak zoom must exceed attack ramp: {peak_diff} vs {attack_diff}");
     }
 
 }

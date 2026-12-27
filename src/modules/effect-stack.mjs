@@ -412,6 +412,28 @@ export function effectStackVideoFilters(stack, context = {}) {
       }
       case 'style':
       case 'look': out.push(...styleFilters(String(p.style ?? p.name ?? p.look ?? ''), p.strength ?? p.styleStrength ?? 1)); break;
+      case 'mvBeatPunch': {
+        // Preview/export use the same clip-local zoom envelope. zoompan emits
+        // one output frame per input frame and preserves the project canvas.
+        const fps = Math.max(1, num(p.fps, num(context.fps, 30)));
+        const width = Math.max(16, Math.round(num(context.width, num(p.width, 1920))));
+        const height = Math.max(16, Math.round(num(context.height, num(p.height, 1080))));
+        const events = Array.isArray(p.events) ? p.events : [];
+        if (events.length) {
+          const terms = events.map((e) => {
+            const frame = Math.max(0, Math.round(num(e.frame, 0)));
+            const attack = Math.max(1, Math.round(num(e.attackFrames, 1)));
+            const release = Math.max(attack + 1, Math.round(num(e.releaseFrames, attack + 1)));
+            const peak = Math.max(1, num(e.peakScale, 1));
+            const start = frame - attack;
+            const end = frame + release;
+            return `if(between(on,${start},${frame}),1+(${peak - 1})*(on-${start})/${attack},if(between(on,${frame},${end}),1+(${peak - 1})*(${end}-on)/${release},1))`;
+          });
+          const zoom = terms.join('*');
+          out.push(`zoompan=z='${zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${width}x${height}:fps=${f3(fps)}`);
+        }
+        break;
+      }
       case 'chromaKey':
       case 'chroma': {
         if (p.enabled === false) break;

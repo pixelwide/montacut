@@ -32,6 +32,7 @@
     SubtitleCheckMetrics,
   } from '../../lib/editor/types';
   import { summarizeBeatAnalysis } from '../../modules/beat-edit.mjs';
+  import { createMvBeatPunchLayer, planMvBeatPunch } from '../../modules/mv-beat-punch.mjs';
   import {
     TEXT_CLIP_FONT_OPTIONS,
     TEXT_CLIP_POSITION_OPTIONS,
@@ -314,6 +315,10 @@
   let beatStatus = $state('');
   let beatEnergyStrength = $state(60);
   let beatSyncEnabled = $state(true);
+  let mvPunchIntensity = $state(55);
+  let mvPunchFrequency = $state(50);
+  let mvPunchAdaptive = $state(true);
+  let mvPunchPlan = $state<any | null>(null);
 
   $effect(() => {
     const fallback = defaultAudioAssetId;
@@ -462,6 +467,49 @@
       beatStatus = beatError;
     } finally {
       beatBusy = false;
+    }
+  }
+
+  function resolveMvPunchPlan() {
+    const clips = project.timeline.clips.filter((clip) => selectedClipIds.includes(clip.clip_id));
+    if (!clips.length) throw new Error('비트 펀치 적용 클립을 먼저 선택하세요.');
+    const frameOf = (time: { num: number; timebase: number; rate_den: number }) =>
+      Math.round((time.num * time.rate_den * fps.num) / (time.timebase * fps.den));
+    const beats: any[] = project.timeline.markers.beats.map((beat) => ({
+      beat_id: beat.beat_id, frame: frameOf(beat.time), is_downbeat: beat.is_downbeat, energy: 0.5,
+    }));
+    return clips.map((clip) => ({ clip, plan: planMvBeatPunch({
+      beats,
+      energyCurve: (beatAnalysis?.energy_curve?.map((point) => ({ frame: point.frame, energy: point.energy })) ?? []) as any[],
+      fps: fps.num / fps.den, clipStartFrame: frameOf(clip.tl_range.start), clipEndFrame: frameOf(clip.tl_range.end),
+      intensity: mvPunchIntensity / 100, frequency: mvPunchFrequency / 100, energyAdaptive: mvPunchAdaptive,
+    }) }));
+  }
+
+  function previewMvPunchPlan() {
+    try {
+      mvPunchPlan = resolveMvPunchPlan();
+      beatError = null;
+      beatStatus = `비트 펀치 계획 ${mvPunchPlan.reduce((n: number, x: any) => n + x.plan.events.length, 0)}회 · 선택 클립 ${mvPunchPlan.length}개`;
+    } catch (err) {
+      beatError = err instanceof Error ? err.message : '비트 펀치 계획 실패';
+      beatStatus = beatError;
+    }
+  }
+
+  function applyMvPunchPlan() {
+    try {
+      const resolved = mvPunchPlan ?? resolveMvPunchPlan();
+      for (const { clip, plan } of resolved) {
+        const effects = (clip.effects ?? []).filter((layer: any) => layer.type !== 'mvBeatPunch');
+        if (plan.events.length) effects.push(createMvBeatPunchLayer(plan, { id: `mv-beat-punch-${clip.clip_id}` }));
+        onCommand({ SetClipEffects: { clip_id: clip.clip_id, effects } });
+      }
+      beatError = null;
+      beatStatus = `비파괴 비트 펀치 적용 완료 · ${resolved.reduce((n: number, x: any) => n + x.plan.events.length, 0)}회`;
+    } catch (err) {
+      beatError = err instanceof Error ? err.message : '비트 펀치 적용 실패';
+      beatStatus = beatError;
     }
   }
 
@@ -1099,6 +1147,28 @@
                 비트 동기화 컷 적용
               </button>
             </div>
+            <section class="mv-punch" data-testid="mv-beat-punch">
+              <div class="row-head"><h4>MV 연출 스킬 · 비트 펀치</h4><span class="beat-pill">비파괴</span></div>
+              <p class="beat-hint">선택한 클립에 강한 비트 순간 확대 후 복귀를 넣습니다. 원본 컷과 오디오 위치는 유지됩니다.</p>
+              <label class="beat-field">강도 <strong>{mvPunchIntensity}%</strong>
+                <input type="range" min="0" max="100" step="5" bind:value={mvPunchIntensity} data-testid="mv-punch-intensity" />
+              </label>
+              <label class="beat-field">빈도 <strong>{mvPunchFrequency}%</strong>
+                <input type="range" min="0" max="100" step="5" bind:value={mvPunchFrequency} data-testid="mv-punch-frequency" />
+              </label>
+              <label class="chk-row"><input type="checkbox" bind:checked={mvPunchAdaptive} data-testid="mv-punch-adaptive" /> 곡 에너지에 따라 강도 조절</label>
+              <div class="btn-row beat-actions">
+                <button type="button" class="btn" onclick={previewMvPunchPlan} data-testid="mv-punch-plan">적용 계획 계산</button>
+                <button type="button" class="btn primary" disabled={!selectedClipIds.length} onclick={applyMvPunchPlan} data-testid="mv-punch-apply">선택 클립에 적용</button>
+              </div>
+              {#if mvPunchPlan}
+                <div class="beat-summary" data-testid="mv-punch-plan-summary">
+                  {#each mvPunchPlan as item (item.clip.clip_id)}
+                  <div><code>{item.clip.clip_id}</code> · {item.plan.events.length}회 · {item.plan.events.map((event: any) => `${event.timelineFrame}f (${event.peakScale.toFixed(3)}×)`).join(', ') || '적용 대상 비트 없음'}</div>
+                  {/each}
+                </div>
+              {/if}
+            </section>
             {#if beatAnalysis}
               <div class="beat-summary" data-testid="beat-analysis-summary">
                 <div><strong>{beatAnalysis.bpm.toFixed(2)} BPM</strong> · 신뢰도 {(beatAnalysis.bpm_confidence * 100).toFixed(0)}%</div>

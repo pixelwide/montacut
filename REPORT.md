@@ -784,7 +784,7 @@
 
 - 작업 위치: `~/cb-work/monta-overlap-fade/repo` (브랜치 `feat/monta-overlap-fade` → `main` 병합)
 - 기준 main: `9848870` (`b70b7d8` 이후 최신 main, MV 원본 수정 없음·합성 소재만 사용)
-- 실행 바이너리: `~/monta-target-overlap-fade/release/montacut_desktop` SHA-256 `e82f13362910d416a3b6f9d0ec74c75cd568259bb5f5836281557284c18892e8`
+- 실행 바이너리: `~/monta-target-overlap-fade/release/montacut_desktop` SHA-256 `<sha256-masked-1>`
 - 웹 빌드: `dist/web/index.html` SHA-256 `05d5c3f147f28b011e7a3b2cfe50dc6fc97973575231c0c5a71991ead9febb58`
 - 증거: `evidence/overlap-fade/**` (전후 스크린샷·전환 구간 프리뷰/MP4 프레임·오디오 실측 JSON·재현 스크립트·테스트/빌드 로그)
 
@@ -2266,7 +2266,7 @@
 | 통합 후보본 실앱 검증(언어·편집·재생·출력·저장·재개) | **통과**, `verification.json` 전체 단계 PASS | `evidence/p26/verification.json`, `p26-integrated-verify.log` |
 | 민감정보(추가 소스·테스트·보고서 라인) | 이메일·전화/주민번호·IPv4·토큰/비밀번호·`/Users/` **0건** | 아래 비고 |
 
-- 민감정보 비고: `evidence/p13-language-integrate/verification.json`, `evidence/astra41-neon-evidence/verification.json`, `evidence/p22/*.log` 등 증거 파일에는 로컬 런타임 경로(`/Users/...`, `/Volumes/...`)와 루프백 주소(`127.0.0.1`)가 기록되어 있다(제품 소스·테스트·보고서 추가 라인은 0건).
+- 민감정보 비고: `evidence/p13-language-integrate/verification.json`, `evidence/astra41-neon-evidence/verification.json`, `evidence/p22/*.log` 등 증거 파일에는 로컬 런타임 경로(`<home-path-masked>`, `/Volumes/...`)와 루프백 주소(`127.0.0.1`)가 기록되어 있다(제품 소스·테스트·보고서 추가 라인은 0건).
 - 통합 후보본 실앱 검증 주요 실측(`evidence/p26/verification.json`, 1480×920):
   - 첫 실행 언어 선택 표시·저장값 없음·`document.lang=ko`; English 선택 즉시 `stored=en`, 토글 28×24 우측 여백 10px; 재시작 유지 및 잘못된 저장값(`fr`) 안전 복귀.
   - 단축키 도움말 한/영 각 38행, 선택 언어만 표시(영어 행 한글 0, 코어 식별자 0); ExportModal 영문 한글 0자, 뷰포트 내(900×629).
@@ -2451,7 +2451,7 @@
 | 사운드 정렬 | **PASS** | 우클릭→사운드 위치 정렬 모달→`이대로 적용`, 상태 `사운드 위치 정렬 적용: 1개 배치, 트랙 1개, 미배치 0개` (`07-align-modal.png`, `08-after-align.png`, `after-align.json`) |
 | MP4 출력 | **PASS(재시도 후)** | 1차 실패 후 프로젝트 정리(아래 첫 실패 지점) 후 재출력 성공. `verify_render_pair passed=true`, `master_pcm_max_abs_diff=0`, `nb_frames=600`, MP4 720×1280 24fps H.264 + AAC 48kHz stereo, 25.0s, 3,235,602 bytes, SHA-256 `a514dd93a69edfbc29833dfc125ef7f0c27b712e22fe0dd8f6aa5e7754bd5782`. 결과 카드 뷰포트 내, QA 상세 기본 닫힘 (`10-export-result.png`, `export-success-status.json`, `output/sw_bitexact_a.mp4`, `output-ffprobe.json`) |
 | 결과 MP4 재생 | **PASS** | 결과 카드 `재생` 클릭 → 피드백 `출력 파일을 재생했습니다.`; `ffmpeg -f null -` exit 0 (`output-ffprobe.json`, `10-export-result.png`) |
-| 저장 | **PASS** | 저장 클릭 → 상태 `저장 완료 · Verification proj_integrated_complete rev=11 (gen-2)`, rev 11, `dirty=false`, `state_hash=sha256:e06e4d8f89c088e6739079ffa294ec1fb33d1857808331254de06e6a94417121`, `run/store/CURRENT` gen-2 (`11-saved.png`, `after-save.json`) |
+| 저장 | **PASS** | 저장 클릭 → 상태 `저장 완료 · Verification proj_integrated_complete rev=11 (gen-2)`, rev 11, `dirty=false`, `state_hash=sha256:<sha256-masked-2>`, `run/store/CURRENT` gen-2 (`11-saved.png`, `after-save.json`) |
 | 종료·재개 | **PASS** | 프로세스 종료 후 동일 store로 재기동 → `로드 완료 · proj_integrated_complete · rev=11`, 자산 36·클립 5·미리보기 로드 복원, `dirty=false`, state_hash 동일, 백지 없음. 재개 후 재생 `output_rms=0.2814`, `underruns=0` (`12-before-exit.png`, `12-resumed.png`, `12-resumed-playing.png`, `resumed-bootstrap.json`, `resumed-playback*.json`) |
 
 ### 첫 실패 지점
@@ -3083,7 +3083,7 @@
 - 병합 전 원격 main: `7095c1bc23492b497cb9828939f0e17e605713f6` (가이드 누출 수정 반영본)
 - 병합: `feat/monta-media-preview`를 `--no-ff`로 main에 병합. 병합 커밋 `a19dd3cbc3df798e2684997c39f8af7473b75b08` (`Merge branch 'feat/monta-media-preview' into main`)
 - push: `git push origin main` → `7095c1b..a19dd3c  main -> main` 성공. push 직후 원격 `refs/heads/main` = `a19dd3cbc3df798e2684997c39f8af7473b75b08`
-- 작성자: pixelwide <16252344+pixelwide@users.noreply.github.com>
+- 작성자: pixelwide <<email-masked>>
 
 ---
 
@@ -3292,7 +3292,7 @@
 
 # 몬타컷 Cmd+Z·Cmd+Q 무반응 재현·최소 수정 보고서 (아스트라31 p15, 2026-12-22)
 
-- 작업: 맥2 전용 / 브랜치 `fix/monta-cmdz-cmdq` / 기준 원격 main `6986b67ccdcedea2094d4adcde051505231af01d` (main 직접 수정·push 없음)
+- 작업: 맥2 전용 / 브랜치 `fix/monta-cmdz-cmdq` / 기준 원격 main `<commit-masked-3>` (main 직접 수정·push 없음)
 - 작업 위치: `~/cb-work/monta-cmdz-cmdq-fix` / 테스트 소재: `~/cb-work/mv-test-media/`만 사용
 - 산출물: `desktop/src/platform_window.rs`, `tests/gui-hand-fix.test.mjs`, `REPORT.md`
 
@@ -3811,7 +3811,7 @@
 
 # 몬타컷 Cmd+Z·Cmd+Q 무반응 재현·최소 수정 보고서 (아스트라31 p15, 2026-12-22)
 
-- 작업: 맥2 전용 / 브랜치 `fix/monta-cmdz-cmdq` / 기준 원격 main `6986b67ccdcedea2094d4adcde051505231af01d` (main 직접 수정·push 없음)
+- 작업: 맥2 전용 / 브랜치 `fix/monta-cmdz-cmdq` / 기준 원격 main `<commit-masked-3>` (main 직접 수정·push 없음)
 - 작업 위치: `~/cb-work/monta-cmdz-cmdq-fix` / 테스트 소재: `~/cb-work/mv-test-media/`만 사용
 - 산출물: `desktop/src/platform_window.rs`, `tests/gui-hand-fix.test.mjs`, `REPORT.md`
 
@@ -4853,7 +4853,7 @@
 - 브랜치 커밋: `f374b03` (`fix/monta-svelte-check-fix`)
 - 병합 전 원격 main: `0b4a12577a27c67ddbb105405e839cf1d15c8cf3`
 - main 병합: `--no-ff` merge commit `a877d33`
-- 작성자/커미터: 모든 커밋 `pixelwide <16252344+pixelwide@users.noreply.github.com>` 확인 PASS
+- 작성자/커미터: 모든 커밋 `pixelwide <<email-masked>>` 확인 PASS
 - push: 아래 후속 보고서 커밋 포함 `origin/main` 반영 완료
 
 
@@ -4965,7 +4965,7 @@
 - 신규/보강 회귀 테스트: `sync_beat_markers.rs`, `manual_batch.rs`, `beat_edit_recipe.rs`, `beat_host.rs`, `beat_override_verification.rs`, `stage3` 단위 테스트, `tests/beat-review-fix.test.mjs`
 - 민감정보 검사: 변경 diff 신규 이메일·전화/주민번호·토큰/비밀번호·IPv4·홈 절대경로 0건
 - 분리 검수: 독립 GPT 리뷰 지적 2건(에너지 단독 solve 컷 후보, 분석 중 개정 변경) 반영 후 중요/치명 0건
-- 작성자: 모든 커밋 `pixelwide <16252344+pixelwide@users.noreply.github.com>`
+- 작성자: 모든 커밋 `pixelwide <<email-masked>>`
 
 ---
 
@@ -5032,7 +5032,7 @@
 # 몬타컷 p63 비주얼라이저 분리검수 · Luna 연결감사 3항목 실연결 마감 (맥2, 2026-12-25)
 
 - 작업 위치: `~/montacut-publish` (기준/착수 HEAD `24087ae`, p63 병합본 `b43e6aa` 포함)
-- 제품 수정 커밋: **`b72d5d7ae1016179642d6129169231ac1eab0fc3`** (`fix(visualizer): sync alpha overlay trims; connect user markers, safe-area guide, crop aspect lock`)
+- 제품 수정 커밋: **`<commit-masked-4>`** (`fix(visualizer): sync alpha overlay trims; connect user markers, safe-area guide, crop aspect lock`)
 - dirty `scripts/fix-waveform-import/waveform-evidence.json` 보존(스테이징/삭제 없음), MV 제작 파일 무수정.
 
 ## 1. p63 사운드 비주얼라이저 분리검수
@@ -5069,7 +5069,7 @@
 | `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | **PASS** |
 | `cargo build --manifest-path desktop/Cargo.toml --locked --offline` | 성공 |
 | 민감정보(변경 diff·신규 파일) | 이메일·전화/주민번호·토큰/비밀번호·사설 IP·홈 절대경로 **0건** |
-| 작성자 | pixelwide `<16252344+pixelwide@users.noreply.github.com>` |
+| 작성자 | pixelwide `<<email-masked>>` |
 
 - 변경 파일: `engine/crates/montacut-core/src/{command,history,impact,manual}.rs`, `engine/crates/montacut-core/tests/user_markers.rs`, `engine/crates/montacut-media/src/render.rs`, `src/components/editor/{EditorShell,InspectorPanel,TimelineDom,ViewerPanel,UserMarkersPanel,ClipCropPanel}.svelte`, `src/lib/editor/types.ts`, `src/modules/{marker-chapter-ui,monta-clip-crop-aspect-lock-ui-prep,preview-safe-area-guide}.mjs`, `tests/visualizer-review-connect.test.mjs`, `evidence/visualizer-review-connect/{verify.mjs,verify.json}`, `REPORT.md`.
 
@@ -5407,7 +5407,7 @@
 
 - main 병합 커밋: `96facef58f8d3b74193ca5cdd94cc5ecf843ee9b` (`merge: show proxy status icons and expand icon-centric menus`)
 - push 결과: **완료**. `git push origin main` → `4e0bfc6..96facef main -> main` 성공, `origin/main` = `96facef58f8d3b74193ca5cdd94cc5ecf843ee9b` 확인.
-- 작성자 확인: `4e0bfc6..96facef` 3커밋(구현·보고·병합) 모두 `pixelwide <16252344+pixelwide@users.noreply.github.com>` 0 bad.
+- 작성자 확인: `4e0bfc6..96facef` 3커밋(구현·보고·병합) 모두 `pixelwide <<email-masked>>` 0 bad.
 - 게시본 `~/montacut-publish` main도 동일 SHA로 동기화됨(기존 untracked `scripts/fix-waveform-import/waveform-evidence.json` 보존).
 # 몬타컷 게이트 자가검증 2차 수정 (맥2, 2026-12-25)
 
@@ -5648,8 +5648,8 @@
 - 작업 위치: `$HOME/cb-work/monta-neon-n85-d84-ui` (독립 worktree, main 병합 없음)
 - 브랜치: `fix/monta-neon-n85-d84-ui`
 - 기준 main: `7f045f71fd4f2fbd46925fa221ca9ce1fc4b8feb`
-- 최종 커밋: **HEAD (단일 커밋, base `7f045f71`, 작성자 `pixelwide <16252344+pixelwide@users.noreply.github.com>`)**
-  - 제품 코드 커밋: `cf045430fcd9fd3ee021203660adf48d965b32b7` (증거·보고서 번들 갱신은 동일 제품 코드로 amend; `evidence/d84-ui-fixes/report.json`의 `sourceCommit`은 제품 코드 커밋 `cf045430…`, `sourceCommitNote`에 amend 경위 명시)
+- 최종 커밋: **HEAD (단일 커밋, base `7f045f71`, 작성자 `pixelwide <<email-masked>>`)**
+  - 제품 코드 커밋: `<commit-masked-5>` (증거·보고서 번들 갱신은 동일 제품 코드로 amend; `evidence/d84-ui-fixes/report.json`의 `sourceCommit`은 제품 코드 커밋 `cf045430…`, `sourceCommitNote`에 amend 경위 명시)
 - 빌드 산출물: `desktop/target/release/montacut_desktop` SHA-256 `844c1f75dc376de2b91d489cf7fd0fcb5d5a976a4927f69261e6c0ff3ad4f54e`, `dist/web/index.html` 재빌드 포함.
 - **결과: 실 Neon 반려 중요 4건 전부 해소 · 실제 앱 캡처/프레임 대조 17/17 PASS · 전수 테스트 통과 · Sol PASS(치명0/중요0/경미1=증거 커밋 표기) · Luna 치명0/중요0/경미1 + 실 Neon 재판정 대기.**
 
@@ -5675,7 +5675,7 @@
 | npm run check | **0 errors** (경고 20) | `npm-check.log` |
 | Rust montacut-media 전체 | **PASS** | `cargo-test-media.log` (`MONTACUT_U05_CACHE=/tmp/u05cache`, ffmpeg PATH 포함) |
 | Rust desktop 전체 | **PASS** (unit 165 + integration) | `cargo-test-desktop.log` (`--locked`, `desktop/Cargo.lock` 보호 해시 유지) |
-| 민감정보 | 변경 코드·증거·보고서에서 이메일/전화/토큰/`/Users/gudossi` 경로 0건 | grep 스캔 |
+| 민감정보 | 변경 코드·증거·보고서에서 이메일/전화/토큰/`<home-path-masked>` 경로 0건 | grep 스캔 |
 
 참고: `desktop/Cargo.lock`은 변경하지 않았고(`--locked`), `scripts/fix-waveform-import/waveform-evidence.json` 같은 테스트 부산물은 제거했다.
 
@@ -5702,3 +5702,74 @@
 
 1. 맥1 실 Neon 재판정: HEAD(제품 코드 `cf045430…`)와 캡처 세트로 D84/PT01 실 Neon PASS 확보.
 2. 실 Neon PASS + Sol 최종 확정 후 main 병합 별도 판단(현재 main 병합 없음).
+
+---
+
+# MV01 비트 펀치 앱 하네스 검증 (실제 MV 클립 복사본, 2026-12-27)
+
+- 작업 위치: `~/cb-work/monta-mv01-beat-punch` (브랜치 `feat/monta-mv01-beat-punch`)
+- 기준/커밋: main `a888690` 기준 단일 통합 후보 커밋(제품 코드·하네스 `c2a66fe`, 문서·증거·미추적 2파일 포함). 자기 해시는 git log HEAD가 정본, main 병합·push는 게이트 후
+- 작성자: pixelwide
+- 실행 빌드: `~/cb-work/monta-mv01-acceptance/bin/montacut_desktop` SHA-256 `741fd164ea22e8a36a098b331bf60602b221e1695d7e0d8caa56229e80e3ea34`, `dist/web/index.html` SHA-256 `5a76b9d51cb971254be65f2ec2a3cda559bc99bee3ad1a3db200125da454b8f4`
+- **결과: MV01 앱 하네스 32/32 PASS · 비교 MP4 4종 존재.** `report.json`·`verify.log`의 자동 검증 결과이며, 별도 수동 시각 승인이나 기기·스토어 인수 판정은 아니다. 아래 테스트 결과는 통합 후보(현재 main `a888690` + MV01 변경) 기준 재실행 로그다. 민감정보 재검사 결과와 범위는 `evidence/mv01/sensitive-scan.json`을 따른다.
+
+## 1. 소재·출처 (출처 미확인 클립 사용 안 함)
+
+- `~/cb-work/mv-real-walkthrough-20261226/media/`의 기존 완주 MV 소재 `scene01.mp4`·`scene02.mp4`·`master.wav`를 `evidence/mv01/media/`에 읽기 전용 복사본으로 확보했다(원본 수정 0, 테스트 후 복사본 해시 동일).
+- `scene01.mp4` SHA-256 `fd7c9b30…b5e03` (1920×1080·24fps·6.625s), `scene02.mp4` SHA-256 `8d5ca65c…85e0a` (1920×1080·24fps·6.000s), `master.wav` SHA-256 `4a879d46…126a3` (48k stereo PCM, 180.76s). 원본=복사본 해시 일치.
+- `mora-clip-*.mp4` 등 출처 미확인 클립은 사용하지 않았다.
+
+## 2. 하네스의 앱 적용 전후·비트 강조 프레임 일치
+
+- 앱 하네스(headless 서버 + Chrome UI 자동 클릭/입력)에서 `master.wav` 비트 분석·마커 자동 배치: **206.72 BPM, 비트 43개, 강박 11개**, 에너지 곡선 362점.
+- `clp_scene01` 선택 후 UI에서 강도 90%·빈도 80%·에너지 적응 끔으로 계획 계산·적용: 이벤트 8개(`5f, 31f, 60f, 86f, 111f, 138f, 163f, 191f`, 피크 1.0495×)가 UI 계획과 결정적으로 일치하고 `mv-beat-punch-clp_scene01` 비파괴 레이어로 저장됐다.
+- 같은 프레임(비트 피크 **F:00005**) 적용 전후 프리뷰 비교: 평균절대차 **21.5922**(최대 217, 채널 변화율 0.7953), SHA-256 `9bac9980…6b11f7` → `c0c0f930…7bd065`.
+- 비트-강조 프레임 일치: F3–F11 전후 차이가 **F5에서 최대(21.5922)**, F4=0, F6=20.8513 → F11=0으로 피크가 정확히 비트 프레임 F5에 형성되고 릴리스 후 복귀. 비트 밖 오프비트 F0는 적용 전후 SHA-256 완전 동일.
+- 부분 적용: `clp_scene01`에만 적용, `clp_scene02`는 효과 0개이며 F250 프리뷰 SHA-256 완전 동일.
+- 증거: `evidence/mv01/frames/baseline-beat-5.png`, `applied-beat-5.png`, `baseline-neighbor-*.png`, `applied-neighbor-*.png`, `02-applied-effects.png`, `report.json` `steps.plan`.
+
+## 3. 원본 클립·오디오·립싱크 불변 / 개별 해제·되돌리기 / 3회 재현 / 저장·재실행
+
+| 항목 | 실측 결과 | 증거 |
+|---|---|---|
+| 원본 클립 불변 | 적용 전후 3개 클립의 `src_range`·`tl_range`·`track_id`·`asset_id`·`audio_link`·트랙/자산 목록 완전 동일, 변경은 `effects`뿐 | `report.json` `original-clips-timing-order-audio-invariant` |
+| 오디오 불변 | 원본/약/강/에너지 적응 4종 렌더 WAV SHA-256 모두 `75f621d388f2d971efd9011be3f49be4293cb090ae2d1a07a1b381a15b61df0b` 동일 | `report.json` `audio-unchanged-across-all-variants` |
+| 개별 해제 | Effects UI에서 레이어 끄기 → F5 프리뷰가 원본과 SHA-256 완전 동일, 다시 켜기 → 적용본과 완전 동일 | `frames/disabled-beat.png`, `reenabled-beat.png` |
+| 되돌리기 | UI 실행 취소 → 효과 제거·F5 원본 SHA-256 완전 동일, 다시 실행 → 동일 레이어 복원·F5 적용본 SHA-256 완전 동일 | `frames/undone-beat.png`, `redone-beat.png` |
+| 동일 입력 3회 재현 | 독립 서버·Chrome 3회 모두 계획 요약·이벤트 8개·레이어 JSON·F5 프리뷰 SHA-256 `c0c0f930…7bd065`·stateHash `sha256:9de7f5b0…77d8d` 완전 동일 | `report.json` `steps.reproducibility` |
+| 저장·재실행 | `Cmd+S` → 상태 `저장 완료`, rev 4·stateHash `9de7f5b0…77d8d`, 저장소 JSON 파싱 PASS·`.tmp` 0. 서버·Chrome 종료 후 재시작 → 동일 rev/stateHash/레이어 8이벤트 복원, F5 프리뷰 SHA-256 `c0c0f930…7bd065` 완전 동일 | `03-resumed-effects.png`, `frames/resumed-beat-5.png`, `report.json` `steps.save`, `steps.resume` |
+
+## 4. 비교 영상 4종 (하네스의 앱 UI 적용 + 앱 렌더)
+
+| 파일 | 설정 | 이벤트(클립1+2) | 크기 | SHA-256 | 피크 F5 원본 대비 MP4 차이 |
+|---|---|---:|---:|---|---:|
+| `evidence/mv01/mv01-original.mp4` | 효과 없음 | 0+0 | 3,426,468B | `5f431b11…8b28a8` | 기준 |
+| `evidence/mv01/mv01-weak.mp4` | 강도 30·빈도 80·적응 끔 | 8+7 | 3,400,627B | `65c2b588…3610c` | 12.8459 |
+| `evidence/mv01/mv01-strong.mp4` | 강도 90·빈도 80·적응 끔 | 8+7 | 3,457,818B | `09a86314…c183b7` | 21.8910 |
+| `evidence/mv01/mv01-adaptive.mp4` | 강도 90·빈도 80·적응 켬 | 8+7 | 3,427,340B | `ec109b62…35f8b` | 20.7844 |
+
+- 4종 모두 1280×720·30fps·378프레임·12.6s·H.264/AAC 48k stereo, ffmpeg 전체 디코드 PASS. 강한 펀치 차이가 약한 펀치보다 크고, 에너지 적응은 곡 에너지에 따라 피크 배율이 달라져 강한 펀치와 다른 결과를 낸다.
+- 4-up 비교 스틸: `evidence/mv01/frames/compare-4up-beat.png` (원본/약/강/에너지 적응 순).
+
+## 5. 미리보기·출력 프레임 일치 (발견 결함 1건 수정 포함)
+
+- 발견 결함: MV01 초기 구현은 내보내기(`effect_render.rs`)에만 `mvBeatPunch` zoompan 필터가 있고 실앱 프리뷰 경로(`desktop/src/decoder.rs`의 `apply_preview_video_effect_stack`)에는 처리가 없어, 프리뷰 프레임이 원본 그대로이고 출력만 확대되는 불일치가 있었다.
+- 수정: `desktop/src/decoder.rs`에 클립 로컬 이벤트 기반 중앙 크롭·빌리니어 확대(`apply_preview_beat_punch_layer`, 문자열로 직렬화된 수치 파라미터도 해석)를 추가하고 단위 테스트 `preview_mv_beat_punch_matches_clip_local_peak_and_release`를 추가했다. 수정 커밋 `c2a66fe`.
+- 실앱 검증(강한 펀치): F5 프리뷰 ↔ MP4 F5 프레임 **SSIM 0.951368**, 평균절대차 3.0596(H.264 압축 손실 포함). 오프비트 F0 **SSIM 0.983478**, 평균절대차 2.0309. 나란히 비교: `evidence/mv01/frames/preview-vs-output-beat.png`, 개별 프레임 `frames/variant-strong-preview.png`·`frames/mp4-strong-beat-5.png`.
+
+## 6. 전수 테스트·민감정보·범위
+
+| 검사 | 결과 | 로그 |
+|---|---|---|
+| 앱 인수 하네스 자체 결과 | **32/32 PASS** | `evidence/mv01/report.json`, `verify.log` |
+| `npm run check` | **0 errors** (기존 경고 20) | `evidence/mv01/npm-check.log` |
+| `npm test` | Vitest **187 passed** + Node **7,031 passed / 0 failed** (gate:selfcheck PASS, `commits=1/1`) | `evidence/mv01/npm-test.log` |
+| `npm run test:scripts` | **6,795 passed / 0 failed** | `evidence/mv01/npm-test-scripts.log` |
+| engine `cargo test --workspace --locked --offline` | **전체 PASS** (실패 0) | `evidence/mv01/cargo-test-engine.log` |
+| desktop `cargo test --locked --offline` | lib **178** + integration **35** = **213 passed / 0 failed** | `evidence/mv01/cargo-test-desktop.log` |
+| `npm run build:web` | 성공 | `evidence/mv01/build-web.log` |
+| 민감정보 재검사 | 변경·반영 대상 71개(추적 변경 69개 + 미추적 2개 포함) **0건** (비밀키 0건). 검사 대상과 커밋 반영 대상 차이 0건, `PROMPT-mv01.md`의 공개 GitHub noreply 작성자 이메일은 커밋 전 마스킹(값 미기록) | `evidence/mv01/sensitive-scan.json` |
+
+- 위 32/32는 `acceptance/verify-mv01.mjs`가 기록한 하네스 자체 판정이다. 비교 MP4의 파일별 크기·축약 해시는 위 표와 실제 파일이 일치하고, `report.json` `steps.variants`의 `file`·`bytes`·`sha256`도 4종 모두 실제 파일과 일치한다. 별도 사람의 수동 시각 승인 결과를 포함하지 않는다. main 병합·push는 검수·게이트 후 수행한다. 웨딩 파일 수정 0건. 원본 MV 소재는 읽기만 하고 복사본만 사용했다.
+- 참고: 엔진/데스크톱 Rust 테스트는 번들 폰트 환경변수(`MONTACUT_WEDDING_FONT_DIR`, `MONTACUT_FONT_DIR`)와 ffmpeg PATH를 지정해 실행했다. `npm run test:scripts`는 공유 cargo target의 debug 바이너리 경로를 맞추기 위해 임시 `desktop/target` 심볼릭 링크를 사용한 뒤 제거했다.
+- 작업 폴더 `~/cb-work/monta-mv01-acceptance/`에는 빌드 바이너리·실행용 복사본만 두었고, 최종 증거 번들은 저장소 `evidence/mv01/`에 있다.

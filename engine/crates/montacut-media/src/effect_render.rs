@@ -652,6 +652,38 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
             let angle = clamp(param_f64(p, &["angle", "strength"], 0.5), 0.0, 1.5);
             vec![format!("vignette=angle={}", f3(angle))]
         }
+        "mvBeatPunch" => {
+            // Stable zoom envelope: one zoompan output frame for each input
+            // frame. The persisted clip-local event plan is shared by preview
+            // and export, so no beat analysis is repeated during rendering.
+            let events = param_array(p, &["events"]).map(Vec::as_slice).unwrap_or(&[]);
+            if events.is_empty() {
+                return Vec::new();
+            }
+            let width = param_f64(p, &["width"], 1920.0).clamp(16.0, 16384.0).round() as u32;
+            let height = param_f64(p, &["height"], 1080.0).clamp(16.0, 16384.0).round() as u32;
+            let render_fps = param_f64(p, &["fps"], fps).clamp(1.0, 240.0);
+            let mut terms = Vec::with_capacity(events.len());
+            for event in events {
+                let number = |key: &str, default: f64| event.get(key).and_then(value_f64).unwrap_or(default);
+                let frame = number("frame", 0.0).max(0.0).round() as i64;
+                let attack = number("attackFrames", 1.0).max(1.0).round() as i64;
+                let release = number("releaseFrames", (attack + 1) as f64)
+                    .max((attack + 1) as f64).round() as i64;
+                let peak = number("peakScale", 1.0).clamp(1.0, 1.1);
+                let start = frame - attack;
+                let end = frame + release;
+                terms.push(format!(
+                    "if(between(on,{start},{frame}),1+({})*(on-{start})/{attack},if(between(on,{frame},{end}),1+({})*({end}-on)/{release},1))",
+                    f3(peak - 1.0), f3(peak - 1.0)
+                ));
+            }
+            let zoom = terms.join("*");
+            vec![format!(
+                "zoompan=z='{zoom}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}:fps={}",
+                f3(render_fps)
+            )]
+        }
         "fade" => {
             if clip_frames == 0 || fps <= 0.0 {
                 return Vec::new();
@@ -1573,6 +1605,24 @@ mod tests {
         assert!(audio.contains("volume=-6.000dB"), "{audio}");
         assert!(audio.contains("agate="), "{audio}");
         assert!(!audio.contains("volume=6.000dB"), "disabled layer excluded: {audio}");
+    }
+
+    #[test]
+    fn mv_beat_punch_layer_builds_stable_clip_local_zoom_filter() {
+        let recipe: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "mv01",
+            "effectStack": [{
+                "id": "mv-beat-punch-mv01", "kind": "video", "type": "mvBeatPunch",
+                "enabled": true, "params": {"fps": 30, "events": [
+                    {"frame": 45, "peakScale": 1.055, "attackFrames": 2, "releaseFrames": 6}
+                ]}
+            }]
+        })).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[recipe]).unwrap();
+        let filters = plan.clip_filters[0].filters.join(",");
+        assert!(filters.contains("zoompan="), "{filters}");
+        assert!(filters.contains("between(on,43,45)"), "{filters}");
+        assert!(filters.contains(":d=1:s=1920x1080:fps=30.000"), "{filters}");
     }
 
     #[test]
