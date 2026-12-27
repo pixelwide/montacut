@@ -246,21 +246,27 @@ function shellQuote(s) {
 function writeWrapper(dir, name, { rejectFlag, logPath }) {
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, name);
-  fs.writeFileSync(
-    script,
-    `#!/bin/sh
-if [ -n "$MONTACUT_TEST_FFMPEG_LOG" ]; then
-  printf '%s\\n' "$*" >> "$MONTACUT_TEST_FFMPEG_LOG"
-fi
-for a in "$@"; do
-  if [ "$a" = ${shellQuote(rejectFlag)} ]; then
-    echo "Unrecognized option '${rejectFlag.replace(/^-/, '')}'." >&2
-    exit 1
-  fi
-done
-exec ${shellQuote(REAL_FFMPEG)} "$@"
-`
-  );
+  // Node wrapper: log original args, reject the simulated-missing flag, and
+  // when simulating legacy ffmpeg (no -fps_mode) translate the fallback
+  // `-vsync 0` to `-fps_mode passthrough` before exec, because the real
+  // ffmpeg on this machine may be v9+ where -vsync itself was removed.
+  // Without translation the legacy simulation fails on ffmpeg 9 hosts even
+  // though a real legacy ffmpeg would accept -vsync 0.
+  const body = [
+    `#!${process.execPath}`,
+    "const { spawnSync } = require('node:child_process');",
+    "const fs = require('node:fs');",
+    `const rejectFlag = ${JSON.stringify(rejectFlag)};`,
+    `const real = ${JSON.stringify(REAL_FFMPEG)};`,
+    'let args = process.argv.slice(2);',
+    "if (process.env.MONTACUT_TEST_FFMPEG_LOG) fs.appendFileSync(process.env.MONTACUT_TEST_FFMPEG_LOG, args.join(' ') + '\\n');",
+    "if (args.includes(rejectFlag)) { console.error(`Unrecognized option '${rejectFlag.replace(/^-/, '')}'.`); process.exit(1); }",
+    "if (rejectFlag === '-fps_mode') { const out = []; for (let i = 0; i < args.length; i++) { if (args[i] === '-vsync') { out.push('-fps_mode', 'passthrough'); i++; } else out.push(args[i]); } args = out; }",
+    "const r = spawnSync(real, args, { stdio: 'inherit' });",
+    'process.exit(r.status ?? 1);',
+    '',
+  ].join('\n');
+  fs.writeFileSync(script, body);
   fs.chmodSync(script, 0o755);
   return { script, logPath };
 }
