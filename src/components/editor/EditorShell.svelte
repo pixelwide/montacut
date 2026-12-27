@@ -3799,6 +3799,15 @@
         visualizerEnergy={visualizerEnergy}
         visualizerFramesPerSec={visualizerFps}
         visualizerBeatTimes={visualizerBeats}
+        titlePlates={titlePlateStore.plates}
+        titleLayerEnabled={titlePlateStore.layerEnabled}
+        titleActiveId={titlePlateStore.activeId}
+        onSelectTitlePlate={(id) => {
+          titlePlateOpen = true;
+          mediaBinTab = 'text';
+          const p = titlePlateStore.plates.find((x) => x.id === id);
+          if (p) titlePlateStore.selectPlate(p);
+        }}
         {userMarkers}
         onSeek={seekTo}
         onHoverScrub={(frame) => {

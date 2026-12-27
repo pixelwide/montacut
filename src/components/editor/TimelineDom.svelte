@@ -130,6 +130,10 @@
     visualizerEnergy?: number[];
     visualizerFramesPerSec?: number;
     visualizerBeatTimes?: number[];
+    titlePlates?: Array<Record<string, any>>;
+    titleLayerEnabled?: boolean;
+    titleActiveId?: string | null;
+    onSelectTitlePlate?: (id: string) => void;
     userMarkers?: Array<{
       id: string;
       kind: 'point' | 'range';
@@ -188,6 +192,10 @@
     visualizerEnergy = [],
     visualizerFramesPerSec = 30,
     visualizerBeatTimes = [],
+    titlePlates = [],
+    titleLayerEnabled = false,
+    titleActiveId = null,
+    onSelectTitlePlate = undefined,
     userMarkers = [],
     onSeek,
     onHoverScrub = () => {},
@@ -917,7 +925,7 @@
                 bottom: rect.bottom,
               };
             })
-            .filter((b) => b.id && b.kind !== 'subtitle')
+            .filter((b) => b.id && b.kind !== 'subtitle' && b.kind !== 'title')
         : [];
     dragState = {
       mode: 'move',
@@ -2441,6 +2449,64 @@
       </div>
     {/each}
 
+    <!-- Title plate track (PT01): shows persisted title range on the timeline -->
+    {#if titlePlates.length > 0}
+      <div
+        class="tl-row track-tone-title"
+        data-testid="timeline-title-track"
+        data-track-id="trk_title"
+        data-track-kind="title"
+        data-title-count={titlePlates.length}
+        style="min-height:{clipHeightPx + 8}px"
+        role="region"
+        aria-label="타이틀"
+      >
+        <div class="track-header" data-testid="timeline-title-track-header">
+          <div class="th-top">
+            <strong>타이틀</strong>
+          </div>
+          <div class="th-badges">
+            <span class="title-track-badge" data-testid="timeline-title-track-count">{titlePlates.length}</span>
+          </div>
+        </div>
+        <div class="track-lane" data-testid="timeline-title-lane" onpointerdown={(e) => e.stopPropagation()}>
+          {#each titlePlates as plate (plate.id)}
+            {@const tpStart = Math.max(0, Number(plate.animation?.startFrame ?? 0))}
+            {@const tpDur = Math.max(1, Number(plate.animation?.durationFrames ?? 0))}
+            {@const tpEnd = tpStart + tpDur}
+            {@const tpX = frameToX(tpStart, pxPerSec, fps, scrollPx)}
+            {@const tpW = Math.max(18, ((tpEnd - tpStart) / fpsVal) * pxPerSec)}
+            {@const tpActive = plate.id === titleActiveId && titleLayerEnabled && plate.enabled !== false}
+            <button
+              type="button"
+              class="clip-box titleplate-box"
+              class:titleplate-active={tpActive}
+              class:titleplate-disabled={plate.enabled === false || !titleLayerEnabled}
+              style="left:{tpX}px;width:{tpW}px"
+              data-testid={`timeline-title-segment-${plate.id}`}
+              data-title-id={plate.id}
+              data-start-frame={tpStart}
+              data-end-frame={tpEnd}
+              data-active={tpActive ? 'true' : 'false'}
+              aria-label={`타이틀 구간 ${tpStart}–${tpEnd}프레임 ${plate.fields?.groomName ?? ''} · ${plate.fields?.brideName ?? ''}`}
+              onclick={(e) => {
+                e.stopPropagation();
+                onSeek(tpStart);
+                onSelectTitlePlate?.(plate.id);
+              }}
+              onpointerdown={(e) => e.stopPropagation()}
+            >
+              <span class="clip-label">
+                <span class="clip-name">
+                  타이틀 · {plate.fields?.groomName ?? ''} · {plate.fields?.brideName ?? ''}
+                </span>
+              </span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
+
     <!-- Bottom empty area: click to seek, drag to select a range -->
     <div
       class="timeline-bottom-space"
@@ -3325,6 +3391,44 @@
     border-color: var(--track-accent-border, #a78bfa);
     justify-content: center;
     cursor: pointer;
+  }
+  .tl-row.track-tone-title {
+    background: #161a22;
+    border-top: 1px solid rgba(242, 163, 60, 0.22);
+  }
+  .tl-row.track-tone-title .track-header {
+    background: #1b1f29;
+    border-right: 1px solid #2e3641;
+  }
+  .title-track-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: rgba(242, 163, 60, 0.16);
+    border: 1px solid rgba(242, 163, 60, 0.45);
+    color: #f2a33c;
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .titleplate-box {
+    background: rgba(242, 163, 60, 0.16);
+    border: 1px solid rgba(242, 163, 60, 0.65);
+    color: #ffe2b8;
+    justify-content: flex-start;
+    cursor: pointer;
+    padding: 0 6px;
+  }
+  .titleplate-box.titleplate-active {
+    background: rgba(242, 163, 60, 0.28);
+    border-color: #f2a33c;
+    color: #fff3df;
+  }
+  .titleplate-box.titleplate-disabled {
+    opacity: 0.55;
   }
   .clip-label {
     display: flex;

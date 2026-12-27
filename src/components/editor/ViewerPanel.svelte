@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { buildPreviewPngUrl } from '../../lib/editor/api';
   import { titlePlateStore } from '../../lib/editor/titlePlateStore.svelte';
+  import { contrastRatio, parseHexColor } from '../../modules/montacut-titleplate.mjs';
   import {
     PREVIEW_SPLIT_DEFAULTS,
     previewSplitDividerPercent,
@@ -207,48 +208,54 @@
   // 적용 전/후 라벨만 오버레이한다 (출력 파이프라인과 무관한 미리보기 전용).
   let splitLayersEl: HTMLDivElement | undefined = $state();
   let splitOverlayEl: HTMLDivElement | undefined = $state();
+  let stageEl: HTMLDivElement | undefined = $state();
   let splitDragging = $state(false);
-  let splitBox = $state({ width: 0, height: 0 });
+  let stageBox = $state({ width: 0, height: 0 });
   const splitActive = $derived(previewSplit.mode !== 'off');
   const splitDividerPct = $derived(previewSplitDividerPercent(previewSplit));
-  const splitContentRect = $derived.by(() => {
-    const bw = splitBox.width;
-    const bh = splitBox.height;
+  // The preview stage box can be wider/taller than the 16:9 video content.
+  // Compute the exact contain-fit content rectangle and size `.preview-layers`
+  // to it so guides/visualizer/title overlays can never spill outside the
+  // actual video boundary (WYSIWYG).
+  const previewContentRect = $derived.by(() => {
+    const bw = stageBox.width;
+    const bh = stageBox.height;
     const sw = Math.max(1, Number(seq.width) || 1);
     const sh = Math.max(1, Number(seq.height) || 1);
-    if (bw <= 0 || bh <= 0) return { left: 0, top: 0, width: 0, height: 0 };
+    if (bw <= 0 || bh <= 0) return { width: 0, height: 0 };
     const scale = Math.min(bw / sw, bh / sh);
-    const width = Math.round(sw * scale);
-    const height = Math.round(sh * scale);
     return {
-      left: Math.round((bw - width) / 2),
-      top: Math.round((bh - height) / 2),
-      width,
-      height,
+      width: Math.max(1, Math.round(sw * scale)),
+      height: Math.max(1, Math.round(sh * scale)),
     };
   });
+  const splitContentRect = $derived.by(() => {
+    const width = previewContentRect.width;
+    const height = previewContentRect.height;
+    return { left: 0, top: 0, width, height };
+  });
   const titleSafeZoneRect = $derived.by(() => {
-    const c = splitContentRect;
+    const c = previewContentRect;
     if (c.width <= 0 || c.height <= 0) return { left: 0, top: 0, width: 0, height: 0 };
     const x = c.width * 0.15;
     const y = c.height * 0.15;
     return {
-      left: c.left + x,
-      top: c.top + y,
+      left: x,
+      top: y,
       width: c.width - x * 2,
       height: c.height - y * 2,
     };
   });
 
   $effect(() => {
-    const el = splitLayersEl;
+    const el = stageEl;
     if (!el) return;
     const sync = () => {
       const r = el.getBoundingClientRect();
       const width = Math.round(r.width);
       const height = Math.round(r.height);
-      if (splitBox.width !== width || splitBox.height !== height) {
-        splitBox = { width, height };
+      if (stageBox.width !== width || stageBox.height !== height) {
+        stageBox = { width, height };
       }
     };
     sync();
@@ -466,6 +473,87 @@
       if (layerAUrl) layers.push({ slot: 'a', url: layerAUrl });
     }
     return layers;
+  });
+
+  // Actual composite contrast measurement: sample the base preview frame under
+  // the title box, blend the dark scrim over each pixel, and report the worst
+  // (brightest background) contrast ratio against the chosen text color.
+  let contrastCanvas: HTMLCanvasElement | null = null;
+  function measureTitleContrast() {
+    if (!titlePlateStore.editing) return;
+    const box = titlePlateStore.validation?.box;
+    const img = splitLayersEl?.querySelector<HTMLImageElement>(`[data-testid="preview-frame-img-${activeSlot}"]`);
+    if (!img || !img.complete || img.naturalWidth < 2 || img.naturalHeight < 2) return;
+    if (!box || Number(box.w) <= 0 || Number(box.h) <= 0) return;
+    const textRgb = parseHexColor(titlePlateStore.form.color);
+    if (!textRgb) return;
+    const scrim = Math.max(0, Math.min(255, Number(titlePlateStore.form.scrimAlpha) || 0));
+    const keep = 1 - scrim / 255;
+    const canvas = contrastCanvas ?? (contrastCanvas = document.createElement('canvas'));
+    if (canvas.width !== img.naturalWidth) canvas.width = img.naturalWidth;
+    if (canvas.height !== img.naturalHeight) canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const sx = canvas.width / Math.max(1, Number(seq.width) || 1);
+    const sy = canvas.height / Math.max(1, Number(seq.height) || 1);
+    const x0 = Math.max(0, Math.floor(Number(box.x) * sx));
+    const y0 = Math.max(0, Math.floor(Number(box.y) * sy));
+    const x1 = Math.min(canvas.width, Math.ceil((Number(box.x) + Number(box.w)) * sx));
+    const y1 = Math.min(canvas.height, Math.ceil((Number(box.y) + Number(box.h)) * sy));
+    const w = x1 - x0;
+    const h = y1 - y0;
+    if (w < 2 || h < 2) return;
+    let data: Uint8ClampedArray;
+    try {
+      data = ctx.getImageData(x0, y0, w, h).data;
+    } catch {
+      return;
+    }
+    const step = Math.max(2, Math.floor(Math.min(w, h) / 48));
+    let worst = Infinity;
+    let worstRgb: [number, number, number] = [0, 0, 0];
+    let samples = 0;
+    for (let y = 0; y < h; y += step) {
+      for (let x = 0; x < w; x += step) {
+        const i = (y * w + x) * 4;
+        const er = Math.round(data[i] * keep);
+        const eg = Math.round(data[i + 1] * keep);
+        const eb = Math.round(data[i + 2] * keep);
+        const ratio = contrastRatio(textRgb, [er, eg, eb]);
+        samples += 1;
+        if (ratio < worst) {
+          worst = ratio;
+          worstRgb = [er, eg, eb];
+        }
+      }
+    }
+    if (!samples || !Number.isFinite(worst)) return;
+    const backgroundHex =
+      '#' +
+      worstRgb
+        .map((v) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, '0'))
+        .join('');
+    titlePlateStore.setMeasuredContrast({
+      ratio: Math.round(worst * 100) / 100,
+      ok: worst >= 4.5,
+      backgroundHex,
+      scrimAlpha: scrim,
+      samples,
+    });
+  }
+
+  $effect(() => {
+    void titlePlateStore.editing;
+    void titlePlateStore.previewTick;
+    void titlePlateStore.validation;
+    void titlePlateStore.form.color;
+    void titlePlateStore.form.scrimAlpha;
+    void activeSlot;
+    void previewHasFrame;
+    if (typeof window === 'undefined') return;
+    const timer = window.setTimeout(() => untrack(() => measureTitleContrast()), 30);
+    return () => window.clearTimeout(timer);
   });
 
   let aspectPopupOpen = $state(false);
@@ -856,13 +944,18 @@
         </div>
       </div>
     {:else}
-      <div class="embedded-stage">
+      <div class="embedded-stage" bind:this={stageEl}>
         <div
           class="preview-layers"
           bind:this={splitLayersEl}
           data-active-slot={activeSlot}
           data-preview-aspect={seq.aspect_ratio}
+          data-testid="preview-content-rect"
+          data-content-width={previewContentRect.width}
+          data-content-height={previewContentRect.height}
           style:--frame-aspect={`${seq.width} / ${seq.height}`}
+          style:width={previewContentRect.width ? `${previewContentRect.width}px` : '100%'}
+          style:height={previewContentRect.height ? `${previewContentRect.height}px` : '100%'}
         >
           {#each previewLayers as layer (layer.slot)}
             <img
@@ -902,14 +995,22 @@
                 if (!visDrag) visHover = null;
               }}
             ></canvas>
+            <span
+              class="visualizer-output-badge"
+              class:included={Boolean(activeVisualizerClip)}
+              data-testid="visualizer-output-badge"
+              data-included={activeVisualizerClip ? 'true' : 'false'}
+            >{activeVisualizerClip ? '출력 포함' : '미리보기 전용'}</span>
           {/if}
           {#if safeAreaGuideGeometry}
             <div
               class="safe-area-guide-overlay"
               data-testid="safe-area-guide-overlay"
               data-visible-layers={safeAreaGuideGeometry.visibleLayers.join(',')}
+              data-preview-only="true"
               aria-hidden="true"
             >
+              <span class="preview-only-badge" data-testid="safe-area-guide-preview-only">가이드 · 프리뷰 전용</span>
               {#each safeAreaGuideGeometry.visibleRects as rect (rect.id)}
                 <div
                   class="safe-guide-rect"
@@ -941,6 +1042,8 @@
               class="titleplate-viewer-overlay"
               data-testid="titleplate-viewer-overlay"
               data-frame={titlePlateStore.previewFrame}
+              data-preview-font={titlePlateStore.previewFont?.id ?? ''}
+              data-preview-font-sha={titlePlateStore.previewFont?.sha256 ?? ''}
               decoding="async"
             />
           {/if}
@@ -1076,8 +1179,8 @@
         class="overlay-toggle icon-only"
         class:active={showSafeArea}
         aria-pressed={showSafeArea}
-        aria-label="90% 안전영역 가이드"
-        title="90% 안전영역 가이드"
+        aria-label="90% 안전영역 가이드 (프리뷰 전용)"
+        title="90% 안전영역 가이드 (프리뷰 전용)"
         data-testid="preview-overlay-safe"
         onclick={() => onToggleOverlay('safe')}
       >
@@ -1112,8 +1215,8 @@
         class="overlay-toggle icon-only"
         class:active={visualizerEnabled}
         aria-pressed={visualizerEnabled}
-        aria-label="사운드 비주얼라이저 오버레이"
-        title="사운드 비주얼라이저 오버레이"
+        aria-label={`사운드 비주얼라이저 오버레이 (${activeVisualizerClip ? '출력 포함' : '미리보기 전용'})`}
+        title={`사운드 비주얼라이저 오버레이 (${activeVisualizerClip ? '출력 포함' : '미리보기 전용'})`}
         data-testid="preview-overlay-visualizer"
         onclick={() => onToggleVisualizer?.()}
       >
@@ -1126,7 +1229,7 @@
           class:active={btn.active}
           aria-pressed={btn.ariaPressed}
           data-testid={`safe-area-layer-${btn.layer}`}
-          title={btn.label}
+          title={`${btn.label} (프리뷰 전용)`}
           onclick={() => onToggleSafeAreaGuideLayer?.(btn.layer)}
         >
           {btn.shortLabel}
@@ -1311,15 +1414,13 @@
   }
   .preview-layers {
     position: relative;
-    width: 100%;
-    height: 100%;
+    flex: none;
     min-width: 0;
     min-height: 0;
     display: grid;
     place-items: center;
-    aspect-ratio: var(--frame-aspect, 16 / 9);
-    max-width: 100%;
-    max-height: 100%;
+    overflow: hidden;
+    border-radius: 4px;
   }
   .preview-layers .embedded-img {
     width: 100%;
@@ -1340,6 +1441,40 @@
     inset: 0;
     z-index: 2;
     pointer-events: none;
+    overflow: hidden;
+  }
+  .preview-only-badge {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    z-index: 5;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(242, 163, 60, 0.55);
+    color: #ffd08a;
+    font-size: 9px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  .visualizer-output-badge {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    z-index: 5;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.55);
+    color: #cbd5e1;
+    font-size: 9px;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .visualizer-output-badge.included {
+    border-color: rgba(34, 211, 238, 0.7);
+    color: #a5f3fc;
   }
   .safe-guide-rect {
     position: absolute;

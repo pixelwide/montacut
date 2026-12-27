@@ -11,7 +11,7 @@ import {
 export const POSITION_PRESETS: Record<string, { x: number; y: number; ko: string; en: string; ja: string }> = {
   center: { x: 0.5, y: 0.44, ko: '중앙', en: 'Center', ja: '中央' },
   upper: { x: 0.5, y: 0.28, ko: '상단', en: 'Upper', ja: '上段' },
-  lower: { x: 0.5, y: 0.68, ko: '하단', en: 'Lower', ja: '下段' },
+  lower: { x: 0.5, y: 0.66, ko: '하단', en: 'Lower', ja: '下段' },
   left: { x: 0.32, y: 0.44, ko: '좌측', en: 'Left', ja: '左' },
   right: { x: 0.68, y: 0.44, ko: '우측', en: 'Right', ja: '右' },
 };
@@ -37,9 +37,12 @@ function defaultForm() {
     date: '2027-05-22',
     fontSizePx: 72,
     color: '#ffffff',
-    positionPreset: 'center',
+    positionPreset: 'lower',
     posX: 0.5,
-    posY: 0.44,
+    posY: 0.66,
+    scrimAlpha: 160,
+    scrimPaddingPx: 18,
+    scrimRadiusPx: 16,
     startFrame: 0,
     durationFrames: 150,
     fadeInFrames: 15,
@@ -74,9 +77,11 @@ class TitlePlateStore {
   searchQuery = $state('');
   previewFrame = $state(0);
   previewDataUrl = $state('');
+  previewFont = $state<Record<string, any> | null>(null);
   previewTick = $state(0);
   mutationTick = $state(0);
   validation = $state<Record<string, any> | null>(null);
+  measuredContrast = $state<{ ratio: number; ok: boolean; backgroundHex: string; scrimAlpha: number; samples: number } | null>(null);
   previewMeta = $state<Record<string, any> | null>(null);
   form = $state(defaultForm());
   selectedSync = $state<Record<string, any> | null>(null);
@@ -100,6 +105,7 @@ class TitlePlateStore {
       this.selectedProduction = null;
       this.selectedContrastBg = '#000000';
       this.validation = null;
+      this.measuredContrast = null;
       this.previewMeta = null;
       this.previewDataUrl = '';
       this.searchQuery = '';
@@ -129,7 +135,7 @@ class TitlePlateStore {
     const f = this.form;
     return [
       f.id, f.templateId, f.name, f.enabled, f.language, f.groomName, f.brideName, f.date,
-      f.fontSizePx, f.color, f.positionPreset, f.posX, f.posY, f.startFrame, f.durationFrames,
+      f.fontSizePx, f.color, f.positionPreset, f.posX, f.posY, f.scrimAlpha, f.scrimPaddingPx, f.scrimRadiusPx, f.startFrame, f.durationFrames,
       f.fadeInFrames, f.fadeOutFrames, f.moveFromYPx, f.moveOutYPx, f.easing,
       f.copyStatus, f.cutState, f.approval, f.subtitleCopy, this.selectedContrastBg,
     ].join('|');
@@ -146,7 +152,7 @@ class TitlePlateStore {
   applyPlateToForm(raw: Record<string, any>) {
     const p = normalizeTitlePlate(raw);
     const posX = Number(p.style.position?.x ?? 0.5);
-    const posY = Number(p.style.position?.y ?? 0.44);
+    const posY = Number(p.style.position?.y ?? 0.66);
     this.form = {
       id: p.id ?? '',
       templateId: p.templateId,
@@ -161,6 +167,9 @@ class TitlePlateStore {
       positionPreset: matchPreset(posX, posY),
       posX,
       posY,
+      scrimAlpha: Number(p.style.backdropScrimAlpha ?? 160),
+      scrimPaddingPx: Number(p.style.backdropScrimPaddingPx ?? 18),
+      scrimRadiusPx: Number(p.style.backdropScrimRadiusPx ?? 16),
       startFrame: Number(p.animation.startFrame) || 0,
       durationFrames: Number(p.animation.durationFrames) || 150,
       fadeInFrames: Number(p.animation.fadeInFrames) || 0,
@@ -197,6 +206,9 @@ class TitlePlateStore {
         color: f.color,
         contrastBackgroundHex: this.selectedContrastBg,
         position: { x: Number(f.posX), y: Number(f.posY) },
+        backdropScrimAlpha: Number(f.scrimAlpha ?? 160),
+        backdropScrimPaddingPx: Number(f.scrimPaddingPx ?? 18),
+        backdropScrimRadiusPx: Number(f.scrimRadiusPx ?? 16),
       },
       animation: {
         startFrame: Number(f.startFrame),
@@ -299,6 +311,10 @@ class TitlePlateStore {
     this.schedulePreview(60);
   }
 
+  setMeasuredContrast(next: { ratio: number; ok: boolean; backgroundHex: string; scrimAlpha: number; samples: number } | null) {
+    this.measuredContrast = next;
+  }
+
   schedulePreview(delay = 100) {
     if (this.previewTimer !== null) clearTimeout(this.previewTimer);
     this.previewTimer = setTimeout(() => {
@@ -309,6 +325,7 @@ class TitlePlateStore {
 
   async runPreview() {
     const seq = ++this.previewSeq;
+    this.measuredContrast = null;
     try {
       const resp = await postTitlePlateAction({
         action: 'preview',
@@ -316,6 +333,12 @@ class TitlePlateStore {
         frame: Number(this.playheadFrame),
         canvas: this.canvasSpec(),
         fps: this.fpsSpec(),
+        // Base preview frame is 960x540 max; render the transparent title
+        // overlay at the same preview resolution so the shared Rust rasterizer
+        // output is not heavily downscaled again by the browser (serif strokes
+        // stay visible → preview and MP4 look the same).
+        maxWidth: 960,
+        maxHeight: 540,
       });
       if (seq !== this.previewSeq) return;
       this.validation = resp.validation ?? null;
@@ -326,6 +349,7 @@ class TitlePlateStore {
         offsetYPx: resp.offsetYPx,
         lines: resp.lines,
       };
+      this.previewFont = resp.font ?? null;
       this.previewDataUrl = `data:image/png;base64,${resp.pngBase64 ?? ''}`;
       this.previewFrame = Number(resp.frame ?? this.playheadFrame);
       this.previewTick += 1;
