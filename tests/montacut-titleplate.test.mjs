@@ -49,7 +49,8 @@ test('timing is deterministic and half-open [start, start+duration)', () => {
 test('Korean eojeol wrap keeps particles and long names intact', () => {
   const measure = (s) => [...s].length * 10;
   const lines = wrapTitleText('김민준 · 이서연', 80, measure, 'ko');
-  assert.deepEqual(lines, ['김민준 ·', '이서연']);
+  assert.deepEqual(lines, ['김민준', '이서연']);
+  assert.ok(lines.every((l) => !l.startsWith('·') && !l.endsWith('·')));
   const lines2 = wrapTitleText('김민준이 이서연에게', 60, measure, 'ko');
   assert.ok(lines2.every((l) => l === '김민준이' || l === '이서연에게'));
   assert.equal(titleTextFor(basePlate()), '김민준 · 이서연');
@@ -69,7 +70,8 @@ test('couple names split at separator before breaking individual names', () => {
   assert.equal(lines.length, 2);
   assert.ok(lines[0].includes('알렉산더') && lines[0].includes('김민준'));
   assert.ok(!lines[0].includes('세라'));
-  assert.ok(lines[0].endsWith('·'));
+  assert.ok(!lines[0].endsWith('·') && !lines[0].startsWith('·'));
+  assert.ok(!lines[1].endsWith('·') && !lines[1].startsWith('·'));
   assert.ok(lines[1].includes('세라') && lines[1].includes('박이서연'));
   assert.ok(!lines[1].includes('알렉산더'));
 
@@ -85,6 +87,9 @@ test('validation enforces safe zone, contrast, portrait min size and language pa
   assert.equal(ok.valid, true, JSON.stringify(ok.errors));
   assert.equal(ok.safeZonePercent, 15);
   assert.ok(ok.contrastRatio > 20);
+  assert.equal(basePlate().style.position.y, 0.66);
+  assert.ok(basePlate().style.backdropScrimAlpha >= 140);
+  assert.ok(!ok.warnings.some((w) => w.code === 'TITLEPLATE_CONTRAST_BACKGROUND_ASSUMED'));
   assert.ok(ok.lines.some((l) => l.includes('김민준')));
 
   const lowContrast = basePlate();

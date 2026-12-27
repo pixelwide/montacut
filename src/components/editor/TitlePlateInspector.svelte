@@ -29,7 +29,8 @@
     const errors = Array.isArray(v.errors) ? v.errors : [];
     const warnings = Array.isArray(v.warnings) ? v.warnings : [];
     const safeOk = !errors.some((e: any) => e.code === 'TITLEPLATE_SAFE_ZONE');
-    const contrastOk = !errors.some((e: any) => e.code === 'TITLEPLATE_CONTRAST_LOW') && !warnings.some((w: any) => w.code === 'TITLEPLATE_CONTRAST_BACKGROUND_ASSUMED');
+    const measured = titlePlateStore.measuredContrast;
+    const contrastOk = measured ? measured.ok : false;
     const badges: Array<{ id: string; ok: boolean; icon: 'check' | 'review'; label: string; tip: string }> = [];
     badges.push({
       id: 'safe',
@@ -46,12 +47,12 @@
       id: 'contrast',
       ok: contrastOk,
       icon: contrastOk ? 'check' : 'review',
-      label: contrastOk
-        ? tr('배경 대비 통과', 'Contrast OK', 'コントラスト合格')
-        : tr('배경 대비 확인 필요', 'Check background contrast', '背景コントラスト要確認'),
-      tip: contrastOk
-        ? tr('글자색과 배경의 대비가 충분합니다.', 'Text and background contrast is sufficient.', '文字色と背景のコントラストは十分です。')
-        : tr('밝은 배경에서는 글자가 묻힐 수 있습니다. 밝은 배경에는 어두운 색을 선택하세요.', 'Text can fade on bright footage. Pick a darker color for bright backgrounds.', '明るい背景では文字が埋もれることがあります。明るい背景には濃い色を選んでください。'),
+      label: measured
+        ? `${tr('배경 대비', 'Contrast', '背景コントラスト')} ${measured.ratio.toFixed(1)}:1 ${measured.ok ? tr('통과', 'OK', '合格') : tr('보완 필요', 'Needs work', '要改善')}`
+        : tr('배경 대비 미측정', 'Contrast not measured', '背景コントラスト未測定'),
+      tip: measured
+        ? `${tr('실제 미리보기 배경에 스크림을 합성한 최악 대비', 'Worst-case contrast over the composited preview background with scrim', '実際のプレビュー背景にスクリムを合成した最悪コントラスト')} ${measured.ratio.toFixed(2)}:1 (${measured.backgroundHex}, scrim ${measured.scrimAlpha})`
+        : tr('미리보기 프레임에서 배경을 측정하면 실제 대비가 표시됩니다.', 'Actual contrast appears once the preview frame background is measured.', 'プレビューフレームの背景を測定すると実際のコントラストが表示されます。'),
     });
     return badges;
   });
@@ -105,6 +106,8 @@
         class:ok={badge.ok}
         class:warn={!badge.ok}
         data-testid={`titleplate-badge-${badge.id}`}
+        data-contrast-measured={badge.id === 'contrast' ? String(Boolean(titlePlateStore.measuredContrast)) : undefined}
+        data-contrast-ratio={badge.id === 'contrast' && titlePlateStore.measuredContrast ? titlePlateStore.measuredContrast.ratio.toFixed(2) : undefined}
         title={badge.tip}
       >
         <EditorIcon name={badge.icon} size={12} />

@@ -486,6 +486,59 @@ pub fn validate_payload(state: &TitlePlateState, payload: &Value) -> Result<Valu
     }))
 }
 
+fn downscale_rgba(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Vec<u8> {
+    if dw == sw && dh == sh {
+        return src.to_vec();
+    }
+    let sw = sw.max(1);
+    let sh = sh.max(1);
+    let mut out = vec![0u8; (dw as usize).saturating_mul(dh as usize).saturating_mul(4)];
+    for dy in 0..dh {
+        let y0 = (dy as u64 * sh as u64 / dh as u64) as u32;
+        let y1 = ((((dy as u64 + 1) * sh as u64 + dh as u64 - 1) / dh as u64) as u32)
+            .max(y0 + 1)
+            .min(sh);
+        for dx in 0..dw {
+            let x0 = (dx as u64 * sw as u64 / dw as u64) as u32;
+            let x1 = ((((dx as u64 + 1) * sw as u64 + dw as u64 - 1) / dw as u64) as u32)
+                .max(x0 + 1)
+                .min(sw);
+            let mut sum = [0u64; 4];
+            let mut count = 0u64;
+            for y in y0..y1 {
+                let row = (y as usize) * (sw as usize) * 4;
+                for x in x0..x1 {
+                    let i = row + (x as usize) * 4;
+                    for c in 0..4 {
+                        sum[c] += src[i + c] as u64;
+                    }
+                    count += 1;
+                }
+            }
+            let o = ((dy as usize) * (dw as usize) + dx as usize) * 4;
+            let c = count.max(1);
+            for k in 0..4 {
+                out[o + k] = (sum[k] / c) as u8;
+            }
+        }
+    }
+    out
+}
+
+fn preview_fit_dims(sw: u32, sh: u32, max_w: Option<u32>, max_h: Option<u32>) -> (u32, u32) {
+    let sw = sw.max(1);
+    let sh = sh.max(1);
+    let cap_w = max_w.filter(|v| *v > 0).map(|v| v.min(sw)).unwrap_or(sw);
+    let cap_h = max_h.filter(|v| *v > 0).map(|v| v.min(sh)).unwrap_or(sh);
+    if cap_w >= sw && cap_h >= sh {
+        return (sw, sh);
+    }
+    let scale = (cap_w as f64 / sw as f64).min(cap_h as f64 / sh as f64);
+    let w = ((sw as f64 * scale).round() as u32).clamp(1, sw);
+    let h = ((sh as f64 * scale).round() as u32).clamp(1, sh);
+    (w, h)
+}
+
 pub fn preview_payload(state: &TitlePlateState, payload: &Value) -> Result<Value, TitlePlateError> {
     let plate = resolve_plate_for_read(state, payload)?;
     let (w, h) = canvas_from_payload(payload);
@@ -513,9 +566,38 @@ pub fn preview_payload(state: &TitlePlateState, payload: &Value) -> Result<Value
     }
     let frame = title_plate::render_title_plate_frame(&plate, frame_idx, w, h, fps)
         .map_err(|e| err("TITLEPLATE_RENDER_FAILED", e, "$.frame"))?;
+    // Optional preview-sized PNG (same shared full-res render, deterministic
+    // box downscale) so the editor overlay is displayed at the same preview
+    // resolution as the base preview frame instead of a heavily downscaled
+    // 1920 PNG. Full-res rgba/draw-list hashes stay untouched for parity.
+    let max_w = payload
+        .get("maxWidth")
+        .or_else(|| payload.get("max_width"))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32);
+    let max_h = payload
+        .get("maxHeight")
+        .or_else(|| payload.get("max_height"))
+        .and_then(|v| v.as_u64())
+        .map(|v| v as u32);
+    let (png_w, png_h) = preview_fit_dims(w, h, max_w, max_h);
+    let png_bytes = if png_w != w || png_h != h {
+        let scaled = downscale_rgba(&frame.rgba, w, h, png_w, png_h);
+        montacut_media::subtitle_png::encode_rgba_png(png_w, png_h, &scaled)
+            .map_err(|e| err("TITLEPLATE_RENDER_FAILED", e, "$.frame"))?
+    } else {
+        frame.png_bytes.clone()
+    };
+    let png_sha256 = if png_w == w && png_h == h {
+        frame.png_sha256.clone()
+    } else {
+        let mut hsh = Sha256::new();
+        hsh.update(&png_bytes);
+        format!("{:x}", hsh.finalize())
+    };
     let png_base64 = {
         use base64::Engine;
-        base64::engine::general_purpose::STANDARD.encode(&frame.png_bytes)
+        base64::engine::general_purpose::STANDARD.encode(&png_bytes)
     };
     Ok(json!({
         "ok": true,
@@ -525,7 +607,9 @@ pub fn preview_payload(state: &TitlePlateState, payload: &Value) -> Result<Value
         "offsetYPx": frame.offset_y_px,
         "rgbaSha256": frame.rgba_sha256,
         "drawListHash": frame.draw_list_hash,
-        "pngSha256": frame.png_sha256,
+        "pngSha256": png_sha256,
+        "pngWidth": png_w,
+        "pngHeight": png_h,
         "pngBase64": png_base64,
         "box": frame.bbox,
         "lines": frame.lines,

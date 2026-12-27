@@ -70,7 +70,7 @@ export const DEFAULT_PLATE = Object.freeze({
     fontSizePx: 72,
     color: '#ffffff',
     contrastBackgroundHex: '#000000',
-    position: { x: 0.5, y: 0.44 },
+    position: { x: 0.5, y: 0.66 },
     lineSpacingRatio: 0.22,
     shadowAlpha: 115,
     shadowBlurPx: 8,
@@ -78,6 +78,9 @@ export const DEFAULT_PLATE = Object.freeze({
     outlineWidthPx: 0.8,
     outlineAlpha: 56,
     outlineColor: '#000000',
+    backdropScrimAlpha: 160,
+    backdropScrimPaddingPx: 18,
+    backdropScrimRadiusPx: 16,
   },
   animation: {
     startFrame: 0,
@@ -202,14 +205,9 @@ function wrapTitleTextInner(text, maxWidth, measure, rules, allowCoupleSplit) {
     if (sepIndex >= 0) {
       const groom = normalized.slice(0, sepIndex).trim();
       const bride = normalized.slice(sepIndex + sepRaw.length).trim();
-      const sep = sepRaw.trim();
       if (groom && bride && measure(normalized.trim()) > maxWidth) {
+        // 신랑/신부가 서로 다른 행으로 나뉠 때는 구분자를 행 끝에 남기지 않는다.
         const lines = wrapTitleTextInner(groom, maxWidth, measure, rules, false);
-        if (lines.length) {
-          const withSep = `${lines[lines.length - 1]} ${sep}`;
-          if (measure(withSep) <= maxWidth) lines[lines.length - 1] = withSep;
-          else if (sep) lines.push(sep);
-        }
         lines.push(...wrapTitleTextInner(bride, maxWidth, measure, rules, false));
         return lines;
       }
@@ -293,7 +291,16 @@ function wrapTitleTextInner(text, maxWidth, measure, rules, allowCoupleSplit) {
     }
     if (current.trim()) lines.push(current.trimEnd());
   }
-  return lines;
+  const sep = rules.separator.trim();
+  if (!sep) return lines;
+  return lines
+    .map((line) => {
+      let l = line.trim();
+      while (l.endsWith(sep)) l = l.slice(0, -sep.length).trimEnd();
+      while (l.startsWith(sep)) l = l.slice(sep.length).trimStart();
+      return l;
+    })
+    .filter(Boolean);
 }
 
 export function titleTextFor(plate) {
@@ -460,7 +467,8 @@ export function validateTitlePlate(rawPlate, opts = {}) {
   if (color && ratio + 1e-9 < activeRules.minContrastRatio) {
     pushErr('TITLEPLATE_CONTRAST_LOW', `contrast ratio ${ratio.toFixed(2)} is below ${activeRules.minContrastRatio}`, '$.style.color');
   }
-  if (!opts.backgroundHex && String(bgHex).toLowerCase() === '#000000') {
+  const scrimAlpha = Math.max(0, Math.min(255, Number(plate.style.backdropScrimAlpha) || 0));
+  if (!opts.backgroundHex && String(bgHex).toLowerCase() === '#000000' && scrimAlpha < 64) {
     pushWarn('TITLEPLATE_CONTRAST_BACKGROUND_ASSUMED', 'contrast was checked against assumed #000000; pass backgroundHex with the actual frame background for a strict check', '$.style.color');
   }
   const copyText = `${plate.fields.groomName} ${plate.fields.brideName} ${plate.fields.date}`;
@@ -479,6 +487,7 @@ export function validateTitlePlate(rawPlate, opts = {}) {
     safeZone: { x: safeX, y: safeY, w: safeW, h: safeH },
     safeZonePercent: safePct,
     contrastRatio: ratio,
+    scrimAlpha,
     minFontPx: minFont,
     fontFamily: activeRules.fontFamily,
     fontBinding: 'absolute-bundled-file',

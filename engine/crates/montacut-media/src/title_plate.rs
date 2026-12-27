@@ -183,7 +183,7 @@ fn default_pos_x() -> f64 {
     0.5
 }
 fn default_pos_y() -> f64 {
-    0.44
+    0.66
 }
 fn default_start_frame() -> i64 {
     DEFAULT_START_FRAME
@@ -220,6 +220,15 @@ fn default_outline_alpha() -> u8 {
 }
 fn default_outline_color() -> String {
     "#000000".into()
+}
+fn default_scrim_alpha() -> u8 {
+    160
+}
+fn default_scrim_padding() -> f64 {
+    18.0
+}
+fn default_scrim_radius() -> f64 {
+    16.0
 }
 fn default_line_spacing_ratio() -> f64 {
     0.22
@@ -294,6 +303,12 @@ pub struct TitlePlateStyle {
     pub outline_alpha: u8,
     #[serde(default = "default_outline_color")]
     pub outline_color: String,
+    #[serde(default = "default_scrim_alpha", alias = "backdrop_scrim_alpha")]
+    pub backdrop_scrim_alpha: u8,
+    #[serde(default = "default_scrim_padding", alias = "backdrop_scrim_padding_px")]
+    pub backdrop_scrim_padding_px: f64,
+    #[serde(default = "default_scrim_radius", alias = "backdrop_scrim_radius_px")]
+    pub backdrop_scrim_radius_px: f64,
 }
 
 impl Default for TitlePlateStyle {
@@ -310,6 +325,9 @@ impl Default for TitlePlateStyle {
             outline_width_px: default_outline_width(),
             outline_alpha: default_outline_alpha(),
             outline_color: default_outline_color(),
+            backdrop_scrim_alpha: default_scrim_alpha(),
+            backdrop_scrim_padding_px: default_scrim_padding(),
+            backdrop_scrim_radius_px: default_scrim_radius(),
         }
     }
 }
@@ -561,6 +579,9 @@ pub struct TitlePlateRasterStyle {
     pub outline_width_px: f64,
     pub outline_alpha: u8,
     pub outline_color: [u8; 3],
+    pub scrim_alpha: u8,
+    pub scrim_padding_px: f64,
+    pub scrim_radius_px: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -791,11 +812,24 @@ mod ct {
     type CGColorSpaceRef = *const c_void;
     type CGContextRef = *const c_void;
     type CGColorRef = *const c_void;
+    type CGPathRef = *const c_void;
 
     #[repr(C)]
     struct CGSize {
         width: f64,
         height: f64,
+    }
+
+    #[repr(C)]
+    struct CGPoint {
+        x: f64,
+        y: f64,
+    }
+
+    #[repr(C)]
+    struct CGRect {
+        origin: CGPoint,
+        size: CGSize,
     }
 
     #[repr(C)]
@@ -881,6 +915,14 @@ mod ct {
             color: CGColorRef,
         );
         fn CGColorCreateGenericRGB(r: f64, g: f64, b: f64, a: f64) -> CGColorRef;
+        fn CGPathCreateWithRoundedRect(
+            rect: CGRect,
+            corner_width: f64,
+            corner_height: f64,
+            transform: *const CGAffineTransform,
+        ) -> CGPathRef;
+        fn CGContextAddPath(c: CGContextRef, path: CGPathRef);
+        fn CGContextFillPath(c: CGContextRef);
     }
 
     #[link(name = "CoreText", kind = "framework")]
@@ -1115,6 +1157,10 @@ mod ct {
         pub alpha: u8,
     }
 
+    fn draw_global_alpha(ops: &[RasterOp<'_>]) -> u8 {
+        ops.first().map(|op| op.alpha).unwrap_or(0)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn rasterize_ops(
         width: u32,
@@ -1127,6 +1173,8 @@ mod ct {
         outline_width_px: f64,
         outline_alpha: u8,
         outline_color: [u8; 3],
+        scrim_rect: Option<([f64; 4], f64)>,
+        scrim_alpha: u8,
     ) -> Result<Vec<u8>, String> {
         let mut rgba = vec![0u8; (width as usize) * (height as usize) * 4];
         if ops.is_empty() {
@@ -1174,6 +1222,38 @@ mod ct {
                     ty: 0.0,
                 },
             );
+
+            // Contrast protection scrim: soft dark rounded plate behind the
+            // title block so bright backgrounds never wash out the lettering.
+            if scrim_alpha > 0
+                && let Some(([sx, sy, sw, sh], radius)) = scrim_rect
+                && sw > 1.0
+                && sh > 1.0
+            {
+                let r = radius.clamp(0.0, sw.min(sh) / 2.0);
+                let path = CGPathCreateWithRoundedRect(
+                    CGRect {
+                        origin: CGPoint {
+                            x: sx,
+                            y: height as f64 - (sy + sh),
+                        },
+                        size: CGSize {
+                            width: sw,
+                            height: sh,
+                        },
+                    },
+                    r,
+                    r,
+                    ptr::null(),
+                );
+                if !path.is_null() {
+                    let a = (scrim_alpha as f64 / 255.0) * (draw_global_alpha(ops) as f64 / 255.0);
+                    CGContextSetRGBFillColor(ctx, 0.0, 0.0, 0.0, a);
+                    CGContextAddPath(ctx, path);
+                    CGContextFillPath(ctx);
+                    CFRelease(path);
+                }
+            }
 
             for op in ops {
                 if op.alpha == 0 || op.text.is_empty() {
@@ -1365,19 +1445,10 @@ fn wrap_title_text_inner(
     {
         let groom = groom.trim();
         let bride = bride.trim();
-        let sep = rules.separator.trim();
         if !groom.is_empty() && !bride.is_empty() && measure(normalized.trim()) > max_width {
+            // 신랑/신부가 서로 다른 행으로 나뉠 때는 구분자(`·`)를 행 끝에 남기지
+            // 않는다(행말 고아 방지). 한 줄에 함께 들어갈 때만 구분자를 유지한다.
             let mut lines = wrap_title_text_inner(groom, max_width, rules, measure, false);
-            if !lines.is_empty() {
-                let with_sep = format!("{} {}", lines[lines.len() - 1], sep);
-                if measure(&with_sep) <= max_width {
-                    if let Some(last) = lines.last_mut() {
-                        *last = with_sep;
-                    }
-                } else if !sep.is_empty() {
-                    lines.push(sep.to_string());
-                }
-            }
             let bride_lines = wrap_title_text_inner(bride, max_width, rules, measure, false);
             lines.extend(bride_lines);
             return lines;
@@ -1500,6 +1571,23 @@ fn wrap_title_text_inner(
         if !current.trim().is_empty() {
             lines.push(current.trim_end().to_string());
         }
+    }
+    let sep = rules.separator.trim();
+    if !sep.is_empty() {
+        lines = lines
+            .into_iter()
+            .filter_map(|line| {
+                let mut l = line.trim().to_string();
+                while l.ends_with(sep) {
+                    l.truncate(l.len() - sep.len());
+                    l = l.trim_end().to_string();
+                }
+                while l.starts_with(sep) {
+                    l = l[sep.len()..].trim_start().to_string();
+                }
+                if l.is_empty() { None } else { Some(l) }
+            })
+            .collect();
     }
     lines
 }
@@ -1711,6 +1799,9 @@ pub fn evaluate_title_plate_frame(
             outline_width_px: plate.style.outline_width_px,
             outline_alpha: plate.style.outline_alpha,
             outline_color,
+            scrim_alpha: plate.style.backdrop_scrim_alpha,
+            scrim_padding_px: plate.style.backdrop_scrim_padding_px,
+            scrim_radius_px: plate.style.backdrop_scrim_radius_px,
         },
         safe_zone_percent: rules.safe_zone_percent,
     })
@@ -1741,6 +1832,16 @@ pub fn rasterize_title_plate_draw_list(draw: &TitlePlateDrawList) -> Result<Vec<
                 alpha: op.alpha,
             })
             .collect();
+        let scrim_rect = if draw.style.scrim_alpha > 0 && draw.bbox.w > 0 && draw.bbox.h > 0 {
+            let pad = draw.style.scrim_padding_px.max(0.0);
+            let sx = (draw.bbox.x as f64 - pad).max(0.0);
+            let sy = (draw.bbox.y as f64 - pad).max(0.0);
+            let sw = (draw.bbox.w as f64 + pad * 2.0).min(width as f64 - sx);
+            let sh = (draw.bbox.h as f64 + pad * 2.0).min(height as f64 - sy);
+            Some(([sx, sy, sw, sh], draw.style.scrim_radius_px))
+        } else {
+            None
+        };
         ct::rasterize_ops(
             width,
             height,
@@ -1752,6 +1853,8 @@ pub fn rasterize_title_plate_draw_list(draw: &TitlePlateDrawList) -> Result<Vec<
             draw.style.outline_width_px,
             draw.style.outline_alpha,
             draw.style.outline_color,
+            scrim_rect,
+            draw.style.scrim_alpha,
         )
     }
     #[cfg(not(target_os = "macos"))]
@@ -2304,7 +2407,10 @@ pub fn validate_title_plate(
             "$.style.color",
         );
     }
-    if background_hex.is_none() && bg_hex.eq_ignore_ascii_case("#000000") {
+    if background_hex.is_none()
+        && bg_hex.eq_ignore_ascii_case("#000000")
+        && plate.style.backdrop_scrim_alpha < 64
+    {
         warn(
             "TITLEPLATE_CONTRAST_BACKGROUND_ASSUMED",
             "contrast was checked against assumed #000000; pass backgroundHex with the actual frame background for a strict check".into(),
@@ -2485,9 +2591,12 @@ pub fn describe_template(template_id: &str) -> Option<Value> {
         "style": {
             "fontSizePx": {"default": DEFAULT_FONT_SIZE_PX, "min": 8, "max": 240},
             "color": {"default": DEFAULT_COLOR, "format": "#rrggbb"},
-            "position": {"x": {"default": 0.5, "min": 0, "max": 1}, "y": {"default": 0.44, "min": 0, "max": 1}},
+            "position": {"x": {"default": 0.5, "min": 0, "max": 1}, "y": {"default": 0.66, "min": 0, "max": 1}},
             "shadowAlpha": {"default": 115},
-            "outlineWidthPx": {"default": 0.8}
+            "outlineWidthPx": {"default": 0.8},
+            "backdropScrimAlpha": {"default": 160},
+            "backdropScrimPaddingPx": {"default": 18},
+            "backdropScrimRadiusPx": {"default": 16}
         },
         "animation": {
             "startFrame": {"default": DEFAULT_START_FRAME, "min": 0},
@@ -2582,8 +2691,9 @@ mod tests {
             &mut measure,
         );
         assert_eq!(lines.len(), 2);
-        assert_eq!(lines[0], "김민준 ·");
+        assert_eq!(lines[0], "김민준");
         assert_eq!(lines[1], "이서연");
+        assert!(lines.iter().all(|l| !l.starts_with('·') && !l.ends_with('·')), "{lines:?}");
         let lines2 = wrap_title_text("김민준이 이서연에게", 60.0, &rules, &mut measure);
         assert!(lines2.iter().any(|l| l.contains("김민준이") || l == "김민준이"));
         for l in &lines2 {
@@ -2602,7 +2712,7 @@ mod tests {
         assert!(!lines[0].contains("세라"), "{lines:?}");
         assert!(lines[1].contains("세라") && lines[1].contains("박이서연"), "{lines:?}");
         assert!(!lines[1].contains("알렉산더"), "{lines:?}");
-        assert!(lines[0].ends_with('·'), "{lines:?}");
+        assert!(lines.iter().all(|l| !l.ends_with('·') && !l.starts_with('·')), "{lines:?}");
         // A single name wider than a line may split; the other name stays intact.
         let long_name = "가나다라마바사아자차카타파하에게";
         let text = format!("{long_name} · 이서연");
@@ -2621,6 +2731,9 @@ mod tests {
         assert!(rep.contrast_ratio > 20.0);
         assert!(rep.font_path.ends_with("NotoSerifKR-Medium.ttf"));
         assert!(std::path::Path::new(&rep.font_path).is_absolute());
+        assert!((plate.style.position.y - 0.66).abs() < 1e-9);
+        assert!(plate.style.backdrop_scrim_alpha >= 64);
+        assert!(!rep.warnings.iter().any(|w| w.code == "TITLEPLATE_CONTRAST_BACKGROUND_ASSUMED"));
 
         let mut bad = plate.clone();
         bad.style.color = "#101010".into();
