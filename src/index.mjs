@@ -350,3 +350,6 @@ export * as soundVisualizer from './modules/sound-visualizer.mjs';
 
 // FX03 P0-A color/texture primitive schemas and deterministic parameter helpers.
 export * as fx03Primitives from './modules/fx03-primitives.mjs';
+
+// FX04 P0-B old-TV/temporal primitive schemas and seeded temporal helpers.
+export * as fx04Primitives from './modules/fx04-primitives.mjs';

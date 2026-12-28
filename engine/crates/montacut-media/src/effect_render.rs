@@ -815,6 +815,149 @@ fn vignette_filters(params: &BTreeMap<String, Value>) -> Vec<String> {
     vec![format!("geq=r='{}':g='{}':b='{}'", expr("r"), expr("g"), expr("b"))]
 }
 
+fn scanlines_filters(params: &BTreeMap<String, Value>) -> Vec<String> {
+    let spacing = param_f64(params, &["spacing"], 4.0).round().clamp(2.0, 16.0) as i64;
+    let darkness = clamp(param_f64(params, &["darkness"], 0.35), 0.0, 1.0);
+    let softness = clamp(param_f64(params, &["softness"], 0.25), 0.0, 1.0);
+    if darkness <= 0.0 { return Vec::new(); }
+    let half_span = 0.5 + softness * 1.5;
+    let mod_y = format!("mod(Y,{spacing})");
+    let mask = format!("clip(1-min({mod_y},{spacing}-{mod_y})/{},0,1)", fmt_fixed(half_span, 6));
+    let factor = format!("(1-{}*{})", fmt_fixed(darkness, 6), mask);
+    let expr = |c: &str| format!("clip({c}(X,Y)*{factor},0,255)");
+    vec![format!("geq=r='{}':g='{}':b='{}'", expr("r"), expr("g"), expr("b"))]
+}
+
+fn rgb_shift_filters(params: &BTreeMap<String, Value>) -> Vec<String> {
+    let read = |key: &str, default: f64| -> i64 {
+        clamp(param_f64(params, &[key], default), -50.0, 50.0).round() as i64
+    };
+    let rx = read("redX", 2.0);
+    let ry = read("redY", 0.0);
+    let gx = read("greenX", 0.0);
+    let gy = read("greenY", 0.0);
+    let bx = read("blueX", -2.0);
+    let by = read("blueY", 0.0);
+    if rx == 0 && ry == 0 && gx == 0 && gy == 0 && bx == 0 && by == 0 {
+        return Vec::new();
+    }
+    vec![format!("rgbashift=rh={rx}:rv={ry}:gh={gx}:gv={gy}:bh={bx}:bv={by}:edge=smear")]
+}
+
+fn color_bleed_filters(params: &BTreeMap<String, Value>) -> Vec<String> {
+    let blur = clamp(param_f64(params, &["blur"], 4.0), 0.0, 12.0);
+    let delay = clamp(param_f64(params, &["delay"], 2.0), -24.0, 24.0).round() as i64;
+    let radius = blur.round() as i64;
+    if radius <= 0 && delay == 0 { return Vec::new(); }
+    let mut terms: Vec<(i64, String)> = Vec::new();
+    let mut total = 0i64;
+    for k in -radius..=radius {
+        let weight = radius + 1 - k.abs();
+        total += weight;
+        let offset = k - delay;
+        let x = if offset == 0 {
+            "X".to_string()
+        } else if offset > 0 {
+            format!("X+{offset}")
+        } else {
+            format!("X-{}", -offset)
+        };
+        terms.push((weight, format!("clip({x},0,W-1)")));
+    }
+    let sum = |ch: &str| -> String {
+        terms.iter().map(|(w, q)| format!("{w}*{ch}({q},Y)")).collect::<Vec<_>>().join("+")
+    };
+    let sr = sum("r");
+    let sg = sum("g");
+    let sb = sum("b");
+    let y0 = "(0.2126*r(X,Y)+0.7152*g(X,Y)+0.0722*b(X,Y))";
+    let ysum = format!("(0.2126*({sr})+0.7152*({sg})+0.0722*({sb}))");
+    let expr = |s: &str| format!("clip({y0}+(({s})-{ysum})/{total},0,255)");
+    vec![format!("geq=r='{}':g='{}':b='{}'", expr(&sr), expr(&sg), expr(&sb))]
+}
+
+fn pixelate_filters(params: &BTreeMap<String, Value>) -> Vec<String> {
+    let block_size = clamp(param_f64(params, &["blockSize"], 8.0), 1.0, 64.0).round() as i64;
+    if block_size <= 1 { return Vec::new(); }
+    vec![format!("pixelize=w={block_size}:h={block_size}:mode=avg")]
+}
+
+fn fx04_temporal_value_expr(
+    seed: u32,
+    phase_id: i32,
+    frequency: f64,
+    fps: f64,
+    waveform: &str,
+    frame_expr: &str,
+) -> String {
+    let freq = clamp(frequency, 0.1, 30.0);
+    let rate = if fps.is_finite() && fps > 0.0 { fps } else { 30.0 };
+    let s = (seed % 65537) as f64;
+    let raw_phase = crate::fx04::seeded_phase(seed, phase_id);
+    let w = format!("(2*PI*{}*{}/{})", fmt_fixed(freq, 6), frame_expr, fmt_fixed(rate, 6));
+    match waveform {
+        "square" => format!("if(gte(sin({w}+{}),0),1,-1)", fmt_fixed(raw_phase, 6)),
+        "random" => {
+            let bucket = format!("floor({frame_expr}*{}/{})", fmt_fixed(freq, 6), fmt_fixed(rate, 6));
+            let seed_term = fmt_fixed(s * 0.017 + phase_id as f64 * 7.13, 6);
+            format!("mod(abs(sin(({bucket}+{seed_term})*12.9898)*43758.5453),1)*2-1")
+        }
+        _ => format!(
+            "0.6*sin({w}+{})+0.3*sin(2*{w}+{})+0.1*sin(3*{w}+{})",
+            fmt_fixed(raw_phase, 6),
+            fmt_fixed(raw_phase * 0.7, 6),
+            fmt_fixed(raw_phase * 1.3, 6)
+        ),
+    }
+}
+
+fn brightness_flicker_filters(params: &BTreeMap<String, Value>, fps: f64) -> Vec<String> {
+    let amount = clamp(param_f64(params, &["amount"], 0.15), 0.0, 1.0);
+    let frequency = clamp(param_f64(params, &["frequency"], 4.0), 0.1, 30.0);
+    let raw_waveform = param_str(params, &["waveform"], "sine");
+    let waveform = if matches!(raw_waveform.as_str(), "sine" | "square" | "random") {
+        raw_waveform
+    } else {
+        "sine".to_string()
+    };
+    if amount <= 0.0 { return Vec::new(); }
+    let seed = layer_seed(params);
+    let temp = fx04_temporal_value_expr(seed, 1, frequency, fps, &waveform, "N");
+    let factor = format!("(1+{}*({temp}))", fmt_fixed(amount, 6));
+    let expr = |c: &str| format!("clip({c}(X,Y)*{factor},0,255)");
+    vec![format!("geq=r='{}':g='{}':b='{}'", expr("r"), expr("g"), expr("b"))]
+}
+
+fn jitter_filters(params: &BTreeMap<String, Value>, fps: f64) -> Vec<String> {
+    let amp_x = clamp(param_f64(params, &["amplitudeX"], 4.0), 0.0, 50.0);
+    let amp_y = clamp(param_f64(params, &["amplitudeY"], 3.0), 0.0, 50.0);
+    let frequency = clamp(param_f64(params, &["frequency"], 4.0), 0.1, 30.0);
+    if amp_x <= 0.0 && amp_y <= 0.0 { return Vec::new(); }
+    let seed = layer_seed(params);
+    let dx = if amp_x > 0.0 {
+        format!(
+            "floor({}*({})+0.5)",
+            fmt_fixed(amp_x, 6),
+            fx04_temporal_value_expr(seed, 2, frequency, fps, "sine", "N")
+        )
+    } else {
+        "0".to_string()
+    };
+    let dy = if amp_y > 0.0 {
+        format!(
+            "floor({}*({})+0.5)",
+            fmt_fixed(amp_y, 6),
+            fx04_temporal_value_expr(seed, 3, frequency, fps, "sine", "N")
+        )
+    } else {
+        "0".to_string()
+    };
+    let x_expr = if dx == "0" { "X".to_string() } else { format!("clip(X-({dx}),0,W-1)") };
+    let y_expr = if dy == "0" { "Y".to_string() } else { format!("clip(Y-({dy}),0,H-1)") };
+    let expr = |c: &str| format!("{c}({x_expr},{y_expr})");
+    vec![format!("geq=r='{}':g='{}':b='{}'", expr("r"), expr("g"), expr("b"))]
+}
+
 fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: f64) -> Result<Vec<String>, String> {
     if layer_kind_is_audio(layer) || !layer_active(layer) {
         return Ok(Vec::new());
@@ -860,6 +1003,12 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
         "liftGammaGain" | "liftGammaGainCurves" => vec![lift_gamma_gain_filter(p)],
         "curves" => vec![curves_filter(p)],
         "halation" | "glow" => glow_like_filter(ty, p).into_iter().collect(),
+        "scanlines" => scanlines_filters(p),
+        "rgbShift" => rgb_shift_filters(p),
+        "colorBleed" => color_bleed_filters(p),
+        "brightnessFlicker" => brightness_flicker_filters(p, fps),
+        "jitter" => jitter_filters(p, fps),
+        "pixelate" => pixelate_filters(p),
         "style" | "look" => {
             let style = param_str(p, &["style", "name", "look"], "");
             let strength = param_f64(p, &["strength", "styleStrength", "style_strength"], 1.0);
@@ -2158,6 +2307,108 @@ mod tests {
         let joined = plan.clip_filters[0].filters.join(",");
         assert!(joined.contains("curves=master='0/0 0.333333333333/0.123456789012 1/1'"), "{joined}");
         assert!(!joined.contains("0.3333/0.1235"), "{joined}");
+    }
+
+    #[test]
+    fn fx04_p0b_layers_generate_expected_filters_and_seeded_plan_hash() {
+        let recipe = |seed: u32, waveform: &str| -> EffectRecipeInput {
+            serde_json::from_value(serde_json::json!({
+                "clipId": "c1",
+                "fpsNum": 30,
+                "fpsDen": 1,
+                "effectStack": [
+                    {"id": "fx-scan", "kind": "video", "type": "scanlines", "enabled": true,
+                     "params": {"spacing": 5, "darkness": 0.4, "softness": 0.3}},
+                    {"id": "fx-shift", "kind": "video", "type": "rgbShift", "enabled": true,
+                     "params": {"redX": 3, "redY": 1, "greenX": 0, "greenY": 0, "blueX": -3, "blueY": -1}},
+                    {"id": "fx-bleed", "kind": "video", "type": "colorBleed", "enabled": true,
+                     "params": {"blur": 2, "delay": 1}},
+                    {"id": "fx-flicker", "kind": "video", "type": "brightnessFlicker", "enabled": true,
+                     "params": {"amount": 0.25, "frequency": 5, "waveform": waveform, "seed": seed}},
+                    {"id": "fx-jitter", "kind": "video", "type": "jitter", "enabled": true,
+                     "params": {"amplitudeX": 5, "amplitudeY": 3, "frequency": 4, "seed": seed}},
+                    {"id": "fx-pixel", "kind": "video", "type": "pixelate", "enabled": true,
+                     "params": {"blockSize": 8}}
+                ]
+            })).unwrap()
+        };
+        let plan = build_effect_render_plan(48_000, &settings(), &[recipe(9, "sine")]).unwrap();
+        let joined = plan.clip_filters[0].filters.join(",");
+        assert!(joined.contains("mod(Y,5)"), "{joined}");
+        assert!(joined.contains("rgbashift=rh=3:rv=1:gh=0:gv=0:bh=-3:bv=-1:edge=smear"), "{joined}");
+        assert!(joined.contains("0.2126*r(X,Y)+0.7152*g(X,Y)+0.0722*b(X,Y)"), "{joined}");
+        assert!(joined.contains("/9,0,255)"), "{joined}");
+        assert!(joined.contains("1+0.250000*(0.6*sin((2*PI*5.000000*N/30.000000)"), "{joined}");
+        assert!(joined.contains("floor(5.000000*(") && joined.contains("clip(X-("), "{joined}");
+        assert!(joined.contains("pixelize=w=8:h=8:mode=avg"), "{joined}");
+        let plan_other_seed = build_effect_render_plan(48_000, &settings(), &[recipe(10, "sine")]).unwrap();
+        assert_ne!(plan.plan_hash, plan_other_seed.plan_hash, "temporal seed must affect plan hash");
+        let plan_square = build_effect_render_plan(48_000, &settings(), &[recipe(9, "square")]).unwrap();
+        assert_ne!(plan.plan_hash, plan_square.plan_hash, "waveform must affect plan hash");
+        let square_joined = plan_square.clip_filters[0].filters.join(",");
+        assert!(square_joined.contains("if(gte(sin("), "{square_joined}");
+        let plan_random = build_effect_render_plan(48_000, &settings(), &[recipe(9, "random")]).unwrap();
+        let random_joined = plan_random.clip_filters[0].filters.join(",");
+        assert!(random_joined.contains("floor(N*5.000000/30.000000)"), "{random_joined}");
+    }
+
+    #[test]
+    fn fx04_defaults_match_shared_schema_and_seed_priority() {
+        let filters_for = |layer: serde_json::Value| -> Vec<String> {
+            let recipe: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+                "clipId": "c1",
+                "effectStack": [layer]
+            })).unwrap();
+            let plan = build_effect_render_plan(48_000, &settings(), &[recipe]).unwrap();
+            plan.clip_filters[0]
+                .filters
+                .iter()
+                .filter(|f| f.as_str() != "eq=brightness=0.000:contrast=1.000:saturation=1.000")
+                .cloned()
+                .collect()
+        };
+        let scan = filters_for(serde_json::json!({
+            "id": "fx-scan", "kind": "video", "type": "scanlines", "enabled": true, "params": {}
+        }));
+        assert!(scan.iter().any(|f| f.contains("mod(Y,4)") && f.contains("1-0.350000*")), "{:?}", scan);
+        let shift = filters_for(serde_json::json!({
+            "id": "fx-shift", "kind": "video", "type": "rgbShift", "enabled": true, "params": {}
+        }));
+        assert_eq!(shift, vec!["rgbashift=rh=2:rv=0:gh=0:gv=0:bh=-2:bv=0:edge=smear".to_string()]);
+        let bleed = filters_for(serde_json::json!({
+            "id": "fx-bleed", "kind": "video", "type": "colorBleed", "enabled": true, "params": {}
+        }));
+        assert!(bleed.iter().any(|f| f.contains("/25,0,255)")), "{:?}", bleed);
+        let pixel = filters_for(serde_json::json!({
+            "id": "fx-pixel", "kind": "video", "type": "pixelate", "enabled": true, "params": {}
+        }));
+        assert_eq!(pixel, vec!["pixelize=w=8:h=8:mode=avg".to_string()]);
+
+        let flicker = |params: serde_json::Value| -> Vec<String> {
+            filters_for(serde_json::json!({
+                "id": "fx-flicker", "kind": "video", "type": "brightnessFlicker", "enabled": true, "params": params
+            }))
+        };
+        let default_flicker = flicker(serde_json::json!({"amount": 0.2}));
+        assert!(default_flicker.iter().any(|f| f.contains("1+0.200000*(0.6*sin(")), "{:?}", default_flicker);
+        let seed_zero = flicker(serde_json::json!({"amount": 0.2, "seed": 0}));
+        let meta_seed = flicker(serde_json::json!({"amount": 0.2, "__fx01": {"seed": 33}}));
+        let explicit_zero_meta = flicker(serde_json::json!({"amount": 0.2, "seed": 0, "__fx01": {"seed": 33}}));
+        assert_ne!(default_flicker, seed_zero);
+        assert_eq!(explicit_zero_meta, seed_zero, "explicit seed 0 wins over FX01 seed");
+        assert_ne!(meta_seed, default_flicker, "FX01 instance seed applies when omitted");
+
+        let jitter = |params: serde_json::Value| -> Vec<String> {
+            filters_for(serde_json::json!({
+                "id": "fx-jitter", "kind": "video", "type": "jitter", "enabled": true, "params": params
+            }))
+        };
+        let default_jitter = jitter(serde_json::json!({}));
+        assert!(default_jitter.iter().any(|f| f.contains("floor(4.000000*(")), "{:?}", default_jitter);
+        let jitter_meta = jitter(serde_json::json!({"__fx01": {"seed": 44}}));
+        let jitter_zero = jitter(serde_json::json!({"seed": 0, "__fx01": {"seed": 44}}));
+        assert_ne!(jitter_meta, default_jitter);
+        assert_eq!(jitter_zero, jitter(serde_json::json!({"seed": 0})));
     }
 
     #[test]

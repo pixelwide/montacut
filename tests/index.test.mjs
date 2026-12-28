@@ -102,6 +102,7 @@ const namespaces = [
   'frameStepTimecodeJump',
   'freezeReverse',
   'fx03Primitives',
+  'fx04Primitives',
   'gifExport',
   'historyPanel',
   'iconToolbar',

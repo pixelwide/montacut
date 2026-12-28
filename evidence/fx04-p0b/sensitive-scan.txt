@@ -1,0 +1,4 @@
+FX04 P0-B sensitive information scan
+scanned_files=13
+patterns=absolute_local_path,email,github_token,openai_key,private_key,credential_assignment
+matches=0
