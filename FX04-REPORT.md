@@ -89,8 +89,8 @@
 
 ## 제한 / 참고
 
-- scanlines·colorBleed·brightnessFlicker·jitter는 `geq` 픽셀 식을 사용해 미리보기/출력 일치를
-  정확히 보장하지만, 고해상도·긴 클립에서는 필터 연산 비용이 커질 수 있다.
+- scanlines·colorBleed·brightnessFlicker·jitter는 `geq` 픽셀 식을 사용해 미리보기와 출력이 같은 식으로 계산되며
+  프레임 비교 기준 max diff ≤ 2 수준으로 일치하지만, 고해상도·긴 클립에서는 필터 연산 비용이 커질 수 있다.
 - jitter는 프레임 경계를 검은 여백 대신 경계 픽셀 클램프(smear)로 채운다.
 - 웹 CSS 미리보기(`effectStackCssFilter`)는 기존 grain/vignette처럼 새 연산을 근사/생략하며,
   데스크톱 디코더 미리보기와 출력의 일치는 Rust 프레임 비교로 검증했다.
