@@ -10,6 +10,7 @@
 
 import { lutLayerFilters } from './lut-cube.mjs';
 import { FX03_PRIMITIVE_SCHEMAS, FX03_DEFAULT_CURVE, FX03_IDENTITY_CURVE, normalizeCurvePoints, normalizeHexColor, parseHexColor, normalizeFx03Param, fx03DefaultParams, formatCurveCoord } from './fx03-primitives.mjs';
+import { FX04_PRIMITIVE_SCHEMAS, FX04_TEMPORAL_PHASE_IDS, fx04DefaultParams, fx04TemporalValueExpr } from './fx04-primitives.mjs';
 
 export const EFFECT_STACK_VERSION = 1;
 
@@ -30,6 +31,12 @@ export const VIDEO_EFFECT_TYPES = Object.freeze([
   'curves',
   'halation',
   'glow',
+  'scanlines',
+  'rgbShift',
+  'colorBleed',
+  'brightnessFlicker',
+  'jitter',
+  'pixelate',
   'text',
   'sticker',
 ]);
@@ -65,6 +72,12 @@ export const EFFECT_TEMPLATES = Object.freeze({
   curves: { label: '커브', kind: 'video', params: fx03DefaultParams('curves') },
   halation: { label: '할레이션', kind: 'video', params: fx03DefaultParams('halation') },
   glow: { label: '글로우', kind: 'video', params: fx03DefaultParams('glow') },
+  scanlines: { label: '스캔라인', kind: 'video', params: fx04DefaultParams('scanlines') },
+  rgbShift: { label: 'RGB 시프트', kind: 'video', params: fx04DefaultParams('rgbShift') },
+  colorBleed: { label: '색번짐', kind: 'video', params: fx04DefaultParams('colorBleed') },
+  brightnessFlicker: { label: '밝기 흔들림', kind: 'video', params: fx04DefaultParams('brightnessFlicker') },
+  jitter: { label: '지터', kind: 'video', params: fx04DefaultParams('jitter') },
+  pixelate: { label: '픽셀화', kind: 'video', params: fx04DefaultParams('pixelate') },
   text: { label: '텍스트', kind: 'video', params: { text: '텍스트', xPct: 50, yPct: 82, sizePx: 42, color: '#ffffff', font: 'sans-serif' } },
   sticker: { label: '스티커', kind: 'video', params: { label: '⭐', xPct: 82, yPct: 16, scale: 1, rotation: 0, opacity: 1 } },
   gain: { label: '게인', kind: 'audio', params: { gainDb: -6 } },
@@ -569,6 +582,101 @@ function vignetteFilter(p) {
   return [`geq=r='${ch('r')}':g='${ch('g')}':b='${ch('b')}'`];
 }
 
+function scanlinesFilter(p) {
+  const spacing = Math.round(clamp(num(p?.spacing, FX04_PRIMITIVE_SCHEMAS.scanlines.params.spacing.default), 2, 16));
+  const darkness = clamp(num(p?.darkness, FX04_PRIMITIVE_SCHEMAS.scanlines.params.darkness.default), 0, 1);
+  const softness = clamp(num(p?.softness, FX04_PRIMITIVE_SCHEMAS.scanlines.params.softness.default), 0, 1);
+  if (darkness <= 0) return [];
+  const halfSpan = 0.5 + softness * 1.5;
+  const modY = `mod(Y,${spacing})`;
+  const mask = `clip(1-min(${modY},${spacing}-${modY})/${fx6(halfSpan)},0,1)`;
+  const factor = `(1-${fx6(darkness)}*${mask})`;
+  const expr = (c) => `clip(${c}(X,Y)*${factor},0,255)`;
+  return [`geq=r='${expr('r')}':g='${expr('g')}':b='${expr('b')}'`];
+}
+
+function rgbShiftFilter(p) {
+  const read = (key) => Math.round(clamp(num(p?.[key], FX04_PRIMITIVE_SCHEMAS.rgbShift.params[key].default), -50, 50));
+  const rx = read('redX');
+  const ry = read('redY');
+  const gx = read('greenX');
+  const gy = read('greenY');
+  const bx = read('blueX');
+  const by = read('blueY');
+  if (rx === 0 && ry === 0 && gx === 0 && gy === 0 && bx === 0 && by === 0) return [];
+  return [`rgbashift=rh=${rx}:rv=${ry}:gh=${gx}:gv=${gy}:bh=${bx}:bv=${by}:edge=smear`];
+}
+
+function colorBleedFilter(p) {
+  const blur = clamp(num(p?.blur, FX04_PRIMITIVE_SCHEMAS.colorBleed.params.blur.default), 0, 12);
+  const delay = Math.round(clamp(num(p?.delay, FX04_PRIMITIVE_SCHEMAS.colorBleed.params.delay.default), -24, 24));
+  const radius = Math.round(blur);
+  if (radius <= 0 && delay === 0) return [];
+  const terms = [];
+  let total = 0;
+  for (let k = -radius; k <= radius; k += 1) {
+    const weight = radius + 1 - Math.abs(k);
+    total += weight;
+    const offset = k - delay;
+    const x = offset === 0 ? 'X' : offset > 0 ? `X+${offset}` : `X-${-offset}`;
+    terms.push({ weight, q: `clip(${x},0,W-1)` });
+  }
+  const sum = (ch) => terms.map(({ weight, q }) => `${weight}*${ch}(${q},Y)`).join('+');
+  const sr = sum('r');
+  const sg = sum('g');
+  const sb = sum('b');
+  const y0 = '(0.2126*r(X,Y)+0.7152*g(X,Y)+0.0722*b(X,Y))';
+  const ysum = `(0.2126*(${sr})+0.7152*(${sg})+0.0722*(${sb}))`;
+  const expr = (s) => `clip(${y0}+((${s})-${ysum})/${total},0,255)`;
+  return [`geq=r='${expr(sr)}':g='${expr(sg)}':b='${expr(sb)}'`];
+}
+
+function pixelateFilter(p) {
+  const blockSize = Math.round(clamp(num(p?.blockSize, FX04_PRIMITIVE_SCHEMAS.pixelate.params.blockSize.default), 1, 64));
+  if (blockSize <= 1) return [];
+  return [`pixelize=w=${blockSize}:h=${blockSize}:mode=avg`];
+}
+
+function temporalFps(context) {
+  const fps = num(context?.fps, 0);
+  return Number.isFinite(fps) && fps > 0 ? fps : 30;
+}
+
+function brightnessFlickerFilter(layer, context) {
+  const p = layer.params ?? {};
+  const amount = clamp(num(p.amount, FX04_PRIMITIVE_SCHEMAS.brightnessFlicker.params.amount.default), 0, 1);
+  const frequency = clamp(num(p.frequency, FX04_PRIMITIVE_SCHEMAS.brightnessFlicker.params.frequency.default), 0.1, 30);
+  const waveform = ['sine', 'square', 'random'].includes(String(p.waveform))
+    ? String(p.waveform)
+    : FX04_PRIMITIVE_SCHEMAS.brightnessFlicker.params.waveform.default;
+  if (amount <= 0) return [];
+  const seed = layerSeed(layer, p);
+  const temp = fx04TemporalValueExpr(seed, FX04_TEMPORAL_PHASE_IDS.brightnessFlicker, frequency, temporalFps(context), waveform, 'N');
+  const factor = `(1+${fx6(amount)}*(${temp}))`;
+  const expr = (c) => `clip(${c}(X,Y)*${factor},0,255)`;
+  return [`geq=r='${expr('r')}':g='${expr('g')}':b='${expr('b')}'`];
+}
+
+function jitterFilter(layer, context) {
+  const p = layer.params ?? {};
+  const ampX = clamp(num(p.amplitudeX, FX04_PRIMITIVE_SCHEMAS.jitter.params.amplitudeX.default), 0, 50);
+  const ampY = clamp(num(p.amplitudeY, FX04_PRIMITIVE_SCHEMAS.jitter.params.amplitudeY.default), 0, 50);
+  const frequency = clamp(num(p.frequency, FX04_PRIMITIVE_SCHEMAS.jitter.params.frequency.default), 0.1, 30);
+  if (ampX <= 0 && ampY <= 0) return [];
+  const seed = layerSeed(layer, p);
+  const fps = temporalFps(context);
+  const dx = ampX > 0
+    ? `floor(${fx6(ampX)}*(${fx04TemporalValueExpr(seed, FX04_TEMPORAL_PHASE_IDS.jitterX, frequency, fps, 'sine', 'N')})+0.5)`
+    : '0';
+  const dy = ampY > 0
+    ? `floor(${fx6(ampY)}*(${fx04TemporalValueExpr(seed, FX04_TEMPORAL_PHASE_IDS.jitterY, frequency, fps, 'sine', 'N')})+0.5)`
+    : '0';
+  const xExpr = dx === '0' ? 'X' : `clip(X-(${dx}),0,W-1)`;
+  const yExpr = dy === '0' ? 'Y' : `clip(Y-(${dy}),0,H-1)`;
+  const expr = (c) => `${c}(${xExpr},${yExpr})`;
+  return [`geq=r='${expr('r')}':g='${expr('g')}':b='${expr('b')}'`];
+}
+
 export function effectStackVideoFilters(stack, context = {}) {
   const out = [];
   for (const layer of effectiveEffectLayers(stack)) {
@@ -635,6 +743,12 @@ export function effectStackVideoFilters(stack, context = {}) {
         if (filter) out.push(filter);
         break;
       }
+      case 'scanlines': out.push(...scanlinesFilter(p)); break;
+      case 'rgbShift': out.push(...rgbShiftFilter(p)); break;
+      case 'colorBleed': out.push(...colorBleedFilter(p)); break;
+      case 'brightnessFlicker': out.push(...brightnessFlickerFilter(layer, context)); break;
+      case 'jitter': out.push(...jitterFilter(layer, context)); break;
+      case 'pixelate': out.push(...pixelateFilter(p)); break;
       case 'style':
       case 'look': out.push(...styleFilters(String(p.style ?? p.name ?? p.look ?? ''), p.strength ?? p.styleStrength ?? 1)); break;
       case 'mvBeatPunch': {

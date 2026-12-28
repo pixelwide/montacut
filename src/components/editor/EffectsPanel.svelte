@@ -14,6 +14,7 @@
   import {
     fx03Schema, normalizeCurvePoints, normalizeHexColor, normalizeFx03Param, formatCurveCoord,
   } from '../../modules/fx03-primitives.mjs';
+  import { fx04Schema, normalizeFx04Param } from '../../modules/fx04-primitives.mjs';
   import type { Language } from '../../lib/i18n';
   import type { EffectLayer, JsonClip, JsonProject } from '../../lib/editor/types';
 
@@ -129,14 +130,18 @@
   const effectSummary = $derived(stackSummary(effectStack));
   const typeChoices = $derived(newKind === 'audio' ? AUDIO_EFFECT_TYPES : VIDEO_EFFECT_TYPES);
 
+  const primitiveSchema = (type: string) => fx03Schema(type) ?? fx04Schema(type);
+  function normalizePrimitiveParam(type: string, key: string, value: unknown) {
+    return fx03Schema(type) ? normalizeFx03Param(type, key, value) : normalizeFx04Param(type, key, value);
+  }
   function templateLabel(type: string): string {
-    const schema = fx03Schema(type);
+    const schema = primitiveSchema(type);
     if (schema?.label) return (schema.label as Record<string, string>)[language] || schema.label.ko;
     const templates = EFFECT_TEMPLATES as unknown as Record<string, { label?: string }>;
     return templates[type]?.label ?? type;
   }
   function schemaRows(layer: EffectLayer) {
-    const schema: any = fx03Schema(layer.type);
+    const schema: any = primitiveSchema(layer.type);
     if (!schema) return [];
     return Object.entries(schema.params as Record<string, any>).map(([id, spec]) => {
       let value: any = (layer.params as any)?.[id];
@@ -160,7 +165,8 @@
     let value: any = raw;
     if (spec.type === 'points') value = normalizeCurvePoints(parsePointsText(String(raw)), spec.default);
     else if (spec.type === 'color') value = normalizeHexColor(String(raw), spec.default);
-    else if (spec.type === 'integer' || spec.type === 'number') value = normalizeFx03Param(layer.type, key, Number(raw));
+    else if (spec.type === 'enum') value = normalizePrimitiveParam(layer.type, key, String(raw));
+    else if (spec.type === 'integer' || spec.type === 'number') value = normalizePrimitiveParam(layer.type, key, Number(raw));
     updateStackParam(layer, key, value);
   }
   function addStackEffect() {

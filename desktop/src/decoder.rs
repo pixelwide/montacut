@@ -118,14 +118,13 @@ fn effect_param_seed(params: &std::collections::BTreeMap<String, serde_json::Val
         }
         v.as_str().and_then(|s| s.trim().parse::<f64>().ok()).and_then(|n| if n.is_finite() && n >= 0.0 { Some(n.round() as u32) } else { None })
     };
-    let meta = params.get("__fx01").and_then(|m| m.get("seed")).and_then(read);
-    let direct = params.get("seed").and_then(read);
-    match (direct, meta) {
-        (Some(0), Some(m)) if m != 0 => m,
-        (Some(d), _) => d,
-        (None, Some(m)) => m,
-        _ => 0,
+    if let Some(direct) = params.get("seed").and_then(read) {
+        return direct;
     }
+    if let Some(meta) = params.get("__fx01").and_then(|m| m.get("seed")).and_then(read) {
+        if meta != 0 { return meta; }
+    }
+    1
 }
 
 fn parse_curve_value(v: &serde_json::Value, fallback: &[(f64, f64)]) -> Vec<(f64, f64)> {
@@ -578,6 +577,61 @@ fn apply_preview_video_effect_stack(
                 let strength = effect_param_f64(p, &["strength"], 0.4);
                 montacut_media::fx03::apply_halation_glow_rgb(
                     rgb, width as usize, height as usize, threshold, radius, strength, None,
+                );
+            }
+            "scanlines" => {
+                let spacing = effect_param_f64(p, &["spacing"], 4.0);
+                let darkness = effect_param_f64(p, &["darkness"], 0.35);
+                let softness = effect_param_f64(p, &["softness"], 0.25);
+                montacut_media::fx04::apply_scanlines_rgb(
+                    rgb, width as usize, height as usize, spacing, darkness, softness,
+                );
+            }
+            "rgbShift" => {
+                let offsets = [
+                    effect_param_f64(p, &["redX"], 2.0),
+                    effect_param_f64(p, &["redY"], 0.0),
+                    effect_param_f64(p, &["greenX"], 0.0),
+                    effect_param_f64(p, &["greenY"], 0.0),
+                    effect_param_f64(p, &["blueX"], -2.0),
+                    effect_param_f64(p, &["blueY"], 0.0),
+                ];
+                montacut_media::fx04::apply_rgb_shift_rgb(rgb, width as usize, height as usize, offsets);
+            }
+            "colorBleed" => {
+                let blur = effect_param_f64(p, &["blur"], 4.0);
+                let delay = effect_param_f64(p, &["delay"], 2.0);
+                montacut_media::fx04::apply_color_bleed_rgb(
+                    rgb, width as usize, height as usize, blur, delay,
+                );
+            }
+            "brightnessFlicker" => {
+                let amount = effect_param_f64(p, &["amount"], 0.15);
+                let frequency = effect_param_f64(p, &["frequency"], 4.0);
+                let raw_waveform = effect_param_str(p, &["waveform"], "sine");
+                let waveform = if matches!(raw_waveform.as_str(), "sine" | "square" | "random") {
+                    raw_waveform
+                } else {
+                    "sine".to_string()
+                };
+                let seed = effect_param_seed(p);
+                montacut_media::fx04::apply_brightness_flicker_rgb(
+                    rgb, width as usize, height as usize, amount, frequency, &waveform, seed, local_frame, fps,
+                );
+            }
+            "jitter" => {
+                let amp_x = effect_param_f64(p, &["amplitudeX"], 4.0);
+                let amp_y = effect_param_f64(p, &["amplitudeY"], 3.0);
+                let frequency = effect_param_f64(p, &["frequency"], 4.0);
+                let seed = effect_param_seed(p);
+                montacut_media::fx04::apply_jitter_rgb(
+                    rgb, width as usize, height as usize, amp_x, amp_y, frequency, seed, local_frame, fps,
+                );
+            }
+            "pixelate" => {
+                let block_size = effect_param_f64(p, &["blockSize"], 8.0);
+                montacut_media::fx04::apply_pixelate_rgb(
+                    rgb, width as usize, height as usize, block_size,
                 );
             }
             "mvBeatPunch" => {
@@ -3524,6 +3578,78 @@ mod tests {
             "strength": 0.5, "size": 0.35, "roughness": 0.5, "luma": 1.0, "chroma": 0.25, "seed": 8
         }));
         assert_ne!(out_a, apply(&grain_b, 3, &base), "seed changes grain");
+    }
+
+    #[test]
+    fn preview_fx04_primitives_are_deterministic_and_seeded() {
+        use montacut_ir::model::{EffectKind, EffectLayer};
+        let (w, h) = (32u32, 24u32);
+        let base: Vec<u8> = (0..(w * h) as usize)
+            .flat_map(|i| {
+                let x = (i as u32 % w) as f64 / (w - 1) as f64;
+                let y = (i as u32 / w) as f64 / (h - 1) as f64;
+                [
+                    (20.0 + x * 220.0) as u8,
+                    (30.0 + y * 200.0) as u8,
+                    (220.0 - x * 180.0) as u8,
+                ]
+            })
+            .collect();
+        let layer = |ty: &str, params: serde_json::Value| EffectLayer {
+            id: format!("fx-{ty}"),
+            kind: EffectKind::Video,
+            effect_type: ty.to_string(),
+            enabled: true,
+            bypass: false,
+            params: serde_json::from_value(params).unwrap(),
+        };
+        let apply = |layer: &EffectLayer, frame: i64, base: &[u8]| -> Vec<u8> {
+            let mut rgb = base.to_vec();
+            apply_preview_video_effect_stack(&mut rgb, &[layer.clone()], frame, 1, 30.0, w, h, None).unwrap();
+            rgb
+        };
+        let spatial = vec![
+            layer("scanlines", serde_json::json!({ "spacing": 4, "darkness": 0.35, "softness": 0.25 })),
+            layer("rgbShift", serde_json::json!({ "redX": 3, "redY": 1, "greenX": 0, "greenY": 0, "blueX": -3, "blueY": -1 })),
+            layer("colorBleed", serde_json::json!({ "blur": 4, "delay": 2 })),
+            layer("pixelate", serde_json::json!({ "blockSize": 8 })),
+        ];
+        for case in &spatial {
+            let out = apply(case, 0, &base);
+            assert_ne!(out, base, "preview must change pixels for {}", case.effect_type);
+            assert_eq!(out, apply(case, 0, &base), "preview must be deterministic for {}", case.effect_type);
+        }
+        let flicker_a = layer("brightnessFlicker", serde_json::json!({
+            "amount": 0.4, "frequency": 6, "waveform": "sine", "seed": 7
+        }));
+        let flicker_out = apply(&flicker_a, 3, &base);
+        assert_ne!(flicker_out, base, "flicker must change pixels");
+        assert_eq!(flicker_out, apply(&flicker_a, 3, &base), "same seed+frame reproduces flicker");
+        assert_ne!(flicker_out, apply(&flicker_a, 4, &base), "frame changes flicker");
+        let flicker_b = layer("brightnessFlicker", serde_json::json!({
+            "amount": 0.4, "frequency": 6, "waveform": "sine", "seed": 8
+        }));
+        assert_ne!(flicker_out, apply(&flicker_b, 3, &base), "seed changes flicker");
+        for waveform in ["square", "random"] {
+            let wf = layer("brightnessFlicker", serde_json::json!({
+                "amount": 0.4, "frequency": 30, "waveform": waveform, "seed": 7
+            }));
+            let out = apply(&wf, 3, &base);
+            assert_ne!(out, base, "{waveform} flicker must change pixels");
+            assert_eq!(out, apply(&wf, 3, &base), "{waveform} flicker deterministic");
+        }
+        let jitter_a = layer("jitter", serde_json::json!({
+            "amplitudeX": 6, "amplitudeY": 4, "frequency": 8, "seed": 11
+        }));
+        let jitter_b = layer("jitter", serde_json::json!({
+            "amplitudeX": 6, "amplitudeY": 4, "frequency": 8, "seed": 12
+        }));
+        let frames: Vec<Vec<u8>> = (0..8).map(|f| apply(&jitter_a, f, &base)).collect();
+        assert!(frames.iter().any(|out| out != &base), "jitter must change pixels over frames");
+        assert_eq!(frames[2], apply(&jitter_a, 2, &base), "same seed+frame reproduces jitter");
+        assert_ne!(frames[0], frames[3], "frame changes jitter");
+        let other_seed: Vec<Vec<u8>> = (0..8).map(|f| apply(&jitter_b, f, &base)).collect();
+        assert!(frames.iter().zip(other_seed.iter()).any(|(a, b)| a != b), "seed changes jitter");
     }
 
     #[test]

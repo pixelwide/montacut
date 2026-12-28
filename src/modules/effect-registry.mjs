@@ -1,8 +1,9 @@
 // @ts-nocheck
 /** Data-only definitions compiled to existing effect-stack primitives. */
 import { normalizeCurvePoints, normalizeHexColor, FX03_PRIMITIVE_SCHEMAS } from './fx03-primitives.mjs';
+import { FX04_PRIMITIVE_SCHEMAS } from './fx04-primitives.mjs';
 export const EFFECT_DEFINITION_SCHEMA_VERSION = 1;
-const OPS = new Set(['color', 'grain', 'style', 'lut', 'vignette', 'blur', 'sharpen', 'liftGammaGain', 'curves', 'halation', 'glow']);
+const OPS = new Set(['color', 'grain', 'style', 'lut', 'vignette', 'blur', 'sharpen', 'liftGammaGain', 'curves', 'halation', 'glow', 'scanlines', 'rgbShift', 'colorBleed', 'brightnessFlicker', 'jitter', 'pixelate']);
 const TYPES = new Set(['number', 'integer', 'boolean', 'enum', 'points', 'color']);
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const copy = (v) => structuredClone(v);
@@ -133,16 +134,20 @@ export function effectDefinitionToLayers(instance) {
   const provided = new Set(providedList);
   return instance.definition.operations.map((op, i) => {
     const values = Object.fromEntries(Object.entries(op.params).map(([k, v]) => [k, resolve(v, params)]));
-    if (op.op === 'grain' && Object.hasOwn(values, 'seed')) {
+    const seededOp = op.op === 'grain' || op.op === 'brightnessFlicker' || op.op === 'jitter';
+    if (seededOp && Object.hasOwn(values, 'seed')) {
       const binding = op.params?.seed;
       const paramId = object(binding) && Object.hasOwn(binding, 'param') ? binding.param : null;
       let explicit = paramId ? provided.has(paramId) : true;
       if (legacyInstance && paramId === 'seed' && Number(params.seed) === 0 && Number(instance.seed) !== 0) explicit = false;
       if (!explicit) {
         const metaSeed = Math.round(Number(instance.seed));
+        const fallbackSeed = op.op === 'grain'
+          ? FX03_PRIMITIVE_SCHEMAS.grain.params.seed.default
+          : FX04_PRIMITIVE_SCHEMAS[op.op].params.seed.default;
         values.seed = Number.isFinite(metaSeed) && metaSeed !== 0
           ? (metaSeed >>> 0)
-          : FX03_PRIMITIVE_SCHEMAS.grain.params.seed.default;
+          : fallbackSeed;
       }
       if (paramId) params[paramId] = values.seed;
     }
@@ -215,7 +220,7 @@ export class EffectRegistry {
       const inputParams = object(input.parameters) ? input.parameters : {};
       const merged = { ...base.parameters, ...inputParams };
       const legacySeedSentinel = !Array.isArray(base.providedParameters)
-        && base.effectId === 'montacut.primitive.grain'
+        && ['montacut.primitive.grain', 'montacut.primitive.brightness-flicker', 'montacut.primitive.jitter'].includes(base.effectId)
         && Number(base.parameters?.seed) === 0 && Number(base.seed) !== 0;
       const baseProvided = Array.isArray(base.providedParameters) ? base.providedParameters : Object.keys(base.parameters ?? {});
       const rawParams = {};
@@ -252,16 +257,20 @@ export class EffectRegistry {
   }
 }
 
-const fx03RegistryParameters = (type) => Object.fromEntries(
-  Object.entries(FX03_PRIMITIVE_SCHEMAS[type].params).map(([key, spec]) => [key, {
+const registryParametersFromSchema = (schema) => Object.fromEntries(
+  Object.entries(schema.params).map(([key, spec]) => [key, {
     type: spec.type,
     ...(spec.min !== undefined ? { min: spec.min } : {}),
     ...(spec.max !== undefined ? { max: spec.max } : {}),
     ...(spec.step !== undefined ? { step: spec.step } : {}),
+    ...(spec.values !== undefined ? { values: [...spec.values] } : {}),
+    ...(spec.options !== undefined ? { options: spec.options.map((o) => ({ value: o.value, label: { ...o.label } })) } : {}),
     default: spec.type === 'points' ? spec.default.map((p) => [...p]) : spec.default,
     label: { ...spec.label },
   }]),
 );
+const fx03RegistryParameters = (type) => registryParametersFromSchema(FX03_PRIMITIVE_SCHEMAS[type]);
+const fx04RegistryParameters = (type) => registryParametersFromSchema(FX04_PRIMITIVE_SCHEMAS[type]);
 
 export const BUILTIN_EFFECT_DEFINITIONS = Object.freeze([
   {
@@ -306,6 +315,55 @@ export const BUILTIN_EFFECT_DEFINITIONS = Object.freeze([
     operations: [{ op: 'glow', params: {
       threshold: { param: 'threshold' }, radius: { param: 'radius' }, strength: { param: 'strength' },
     } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.scanlines', version: '1.0.0', kind: 'video',
+    name: { ko: '스캔라인', en: 'Scanlines', ja: '走査線' },
+    parameters: fx04RegistryParameters('scanlines'),
+    operations: [{ op: 'scanlines', params: {
+      spacing: { param: 'spacing' }, darkness: { param: 'darkness' }, softness: { param: 'softness' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.rgb-shift', version: '1.0.0', kind: 'video',
+    name: { ko: 'RGB 시프트', en: 'RGB Shift', ja: 'RGB シフト' },
+    parameters: fx04RegistryParameters('rgbShift'),
+    operations: [{ op: 'rgbShift', params: {
+      redX: { param: 'redX' }, redY: { param: 'redY' }, greenX: { param: 'greenX' },
+      greenY: { param: 'greenY' }, blueX: { param: 'blueX' }, blueY: { param: 'blueY' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.color-bleed', version: '1.0.0', kind: 'video',
+    name: { ko: '색번짐', en: 'Color Bleed', ja: '色にじみ' },
+    parameters: fx04RegistryParameters('colorBleed'),
+    operations: [{ op: 'colorBleed', params: {
+      blur: { param: 'blur' }, delay: { param: 'delay' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.brightness-flicker', version: '1.0.0', kind: 'video',
+    name: { ko: '밝기 흔들림', en: 'Brightness Flicker', ja: '明るさの揺れ' },
+    parameters: fx04RegistryParameters('brightnessFlicker'),
+    operations: [{ op: 'brightnessFlicker', params: {
+      amount: { param: 'amount' }, frequency: { param: 'frequency' },
+      waveform: { param: 'waveform' }, seed: { param: 'seed' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.jitter', version: '1.0.0', kind: 'video',
+    name: { ko: '지터', en: 'Jitter', ja: 'ジッター' },
+    parameters: fx04RegistryParameters('jitter'),
+    operations: [{ op: 'jitter', params: {
+      amplitudeX: { param: 'amplitudeX' }, amplitudeY: { param: 'amplitudeY' },
+      frequency: { param: 'frequency' }, seed: { param: 'seed' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.pixelate', version: '1.0.0', kind: 'video',
+    name: { ko: '픽셀화', en: 'Pixelate', ja: 'ピクセル化' },
+    parameters: fx04RegistryParameters('pixelate'),
+    operations: [{ op: 'pixelate', params: { blockSize: { param: 'blockSize' } } }],
   },
   {
     schemaVersion: 1, id: 'montacut.primitive.film-style', version: '1.0.0', kind: 'video',
