@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assetPoolStatusLabel,
   assetPreviewKey,
+  assetRoleLabel,
   buildAssetDisplayNames,
   buildAssetPreviewMeta,
   buildAssetPreviewUrl,
@@ -15,6 +17,7 @@ import {
   formatPreviewFps,
   formatPreviewResolution,
   mediaFilenameLabel,
+  mediaKindLabel,
   pathBasename,
   pauseOtherMediaPreviews,
 } from './mediaPreview';
@@ -250,6 +253,22 @@ describe('editor display names', () => {
     expect(labels.get('trk_v1')).toBe('비디오');
     expect(labels.get('trk_v2')).toBe('비디오 (2)');
     expect(labels.get('trk_a1')).toBe('마스터 오디오');
+  });
+
+  it('labels asset roles, media kinds and pool status without raw enum values', () => {
+    expect(assetRoleLabel('drama')).toBe('드라마');
+    expect(assetRoleLabel('other')).toBe('기타');
+    expect(assetRoleLabel('master_audio')).toBe('마스터 음원');
+    expect(assetRoleLabel('bgm')).toBe('배경음악');
+    expect(assetRoleLabel('bgm', 'en')).toBe('Background music');
+    expect(assetRoleLabel('drama', 'ja')).toBe('ドラマ');
+    expect(assetRoleLabel('unknown_role')).toBe('미디어');
+    expect(mediaKindLabel('video')).toBe('영상');
+    expect(mediaKindLabel('audio')).toBe('음원');
+    expect(mediaKindLabel('image', 'en')).toBe('Image');
+    expect(mediaKindLabel('subtitle', 'ja')).toBe('字幕');
+    expect(assetPoolStatusLabel('unusable_quarantined')).toBe('사용 불가');
+    expect(assetPoolStatusLabel('whatever')).toBe('미디어');
   });
 
   it('handles basename edge cases', () => {

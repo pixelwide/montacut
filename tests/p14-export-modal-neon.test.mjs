@@ -55,10 +55,12 @@ test('ExportModal implements Neon §1 frame, hierarchy, states and post actions'
   assert.ok(modal.includes('data-testid="export-result-play-btn"'));
   assert.ok(modal.includes('data-testid="export-result-reveal-btn"'));
   assert.ok(modal.includes('data-testid="export-result-copy-btn"'));
-  assert.ok(modal.includes('data-testid="export-result-qa-details"'));
-  // B-04: QA raw logs collapsed in details, not dumped in the main result view.
-  assert.match(modal, /<details class="qa-details" data-testid="export-result-qa-details">/);
-  assert.match(modal, /QA 상세 로그/);
+  // Delivery11 Neon blockers: no debug strings in the user result view.
+  assert.ok(!modal.includes('data-testid="export-result-qa-details"'));
+  assert.ok(!modal.includes('QA 상세 로그'));
+  assert.ok(!modal.includes('mode={result.compare_mode}'));
+  assert.ok(!modal.includes('elapsed={result.elapsed_ms}'));
+  assert.ok(!modal.includes('LOCAL EXPORT'));
   // Existing contracts kept.
   assert.match(modal, /range_start_frame/);
   assert.match(modal, /range_end_frame/);

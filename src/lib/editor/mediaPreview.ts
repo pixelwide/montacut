@@ -188,6 +188,59 @@ export function buildClipDisplayNames(
   );
 }
 
+export type LabelLanguage = 'ko' | 'en' | 'ja';
+
+const ASSET_ROLE_LABELS: Record<string, Record<LabelLanguage, string>> = {
+  master_audio: { ko: '마스터 음원', en: 'Master audio', ja: 'マスター音源' },
+  vocal_guide: { ko: '보컬 가이드', en: 'Vocal guide', ja: 'ボーカルガイド' },
+  mr_guide: { ko: '반주 가이드', en: 'Instrumental guide', ja: '伴奏ガイド' },
+  singer1: { ko: '가수 1', en: 'Singer 1', ja: '歌手1' },
+  singer2: { ko: '가수 2', en: 'Singer 2', ja: '歌手2' },
+  dance: { ko: '댄스', en: 'Dance', ja: 'ダンス' },
+  drama: { ko: '드라마', en: 'Drama', ja: 'ドラマ' },
+  dialogue: { ko: '대사', en: 'Dialogue', ja: 'セリフ' },
+  sfx: { ko: '효과음', en: 'Sound effect', ja: '効果音' },
+  bgm: { ko: '배경음악', en: 'Background music', ja: '背景音楽' },
+  reaction: { ko: '리액션', en: 'Reaction', ja: 'リアクション' },
+  speaker: { ko: '화자', en: 'Speaker', ja: '話者' },
+  other: { ko: '기타', en: 'Other', ja: 'その他' },
+};
+
+/** User-facing label for an asset role; never leaks the raw enum value. */
+export function assetRoleLabel(role: string | null | undefined, language: LabelLanguage = 'ko'): string {
+  const entry = role ? ASSET_ROLE_LABELS[role] : undefined;
+  if (entry) return entry[language] ?? entry.ko;
+  return language === 'en' ? 'Media' : language === 'ja' ? 'メディア' : '미디어';
+}
+
+const MEDIA_KIND_LABELS: Record<string, Record<LabelLanguage, string>> = {
+  video: { ko: '영상', en: 'Video', ja: '映像' },
+  audio: { ko: '음원', en: 'Audio', ja: '音源' },
+  image: { ko: '사진', en: 'Image', ja: '画像' },
+  subtitle: { ko: '자막', en: 'Subtitle', ja: '字幕' },
+};
+
+/** User-facing label for a media kind; never leaks the raw enum value. */
+export function mediaKindLabel(kind: string | null | undefined, language: LabelLanguage = 'ko'): string {
+  const entry = kind ? MEDIA_KIND_LABELS[kind] : undefined;
+  if (entry) return entry[language] ?? entry.ko;
+  return language === 'en' ? 'Media' : language === 'ja' ? 'メディア' : '미디어';
+}
+
+const POOL_STATUS_LABELS: Record<string, Record<LabelLanguage, string>> = {
+  active_valid: { ko: '사용 가능', en: 'Ready', ja: '使用可能' },
+  unusable_quarantined: { ko: '사용 불가', en: 'Unavailable', ja: '使用不可' },
+  reserve_unselected: { ko: '예비', en: 'Reserve', ja: '予備' },
+  reference_isolated: { ko: '참고용', en: 'Reference only', ja: '参考用' },
+};
+
+/** User-facing label for a media-pool status; never leaks the raw enum value. */
+export function assetPoolStatusLabel(status: string | null | undefined, language: LabelLanguage = 'ko'): string {
+  const entry = status ? POOL_STATUS_LABELS[status] : undefined;
+  if (entry) return entry[language] ?? entry.ko;
+  return language === 'en' ? 'Media' : language === 'ja' ? 'メディア' : '미디어';
+}
+
 export function trackKindDisplayName(kind: string): string {
   switch (kind) {
     case 'video_primary':

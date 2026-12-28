@@ -7,7 +7,7 @@
   import type { AssetPreviewInfo, JsonFps, JsonMediaAsset, JsonProject } from '../../lib/editor/types';
   import { isGuideAudioRole } from '../../lib/editor/externalDrop';
   import { fetchAssetPreviewInfo } from '../../lib/editor/api';
-  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
+  import { assetPoolStatusLabel, assetRoleLabel, buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import EditorIcon from './EditorIcon.svelte';
   import TitlePlateLibrary from './TitlePlateLibrary.svelte';
   import type { Language } from '../../lib/i18n';
@@ -766,7 +766,7 @@
             <div class="asset-top">
               <span
                 class="asset-id"
-                title={[localizeDetailTitle(summary.detailTitle), asset.role].filter(Boolean).join(' · ') || assetDisplayLabel(asset)}
+                title={[localizeDetailTitle(summary.detailTitle), assetRoleLabel(asset.role, language)].filter(Boolean).join(' · ') || assetDisplayLabel(asset)}
               >{assetDisplayLabel(asset)}</span>
               {#if proxy}
                 <span
@@ -792,7 +792,7 @@
                   </span>
                 {/if}
                 {#if asset.pool_status !== 'active_valid'}
-                  <span class="pool-pill isolated">{asset.pool_status}</span>
+                  <span class="pool-pill isolated">{assetPoolStatusLabel(asset.pool_status, language)}</span>
                 {/if}
               </div>
             {/if}
@@ -993,7 +993,7 @@
 
       {#if selectedAsset.pool_status !== 'active_valid'}
         <div class="guard-box">
-          <span>{tr('풀 상태:', 'Pool status:', 'プールの状態:')} {selectedAsset.pool_status} ({selectedAsset.quarantine_reason ?? tr('제한', 'restricted', '制限')})</span>
+          <span>{tr('미디어 상태:', 'Media status:', 'メディア状態:')} {assetPoolStatusLabel(selectedAsset.pool_status, language)}</span>
           <button
             type="button"
             class="btn warn icon-only"
@@ -1156,7 +1156,7 @@
   }
   .asset-list {
     flex: 1 1 130px;
-    min-height: 96px;
+    min-height: 72px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -1305,16 +1305,29 @@
     color: var(--mc-tungsten-amber, #f2a33c);
   }
   .source-inspector {
-    flex: 0 1 165px;
+    flex: 0 1 200px;
     min-height: 120px;
-    max-height: 58%;
+    max-height: 62%;
     overflow-y: auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    padding-bottom: 8px;
     border-top: 1px solid #263042;
     padding-top: 8px;
     display: flex;
     flex-direction: column;
     gap: 6px;
     font-size: 11px;
+  }
+  .source-inspector > * {
+    flex-shrink: 0;
+  }
+  .source-inspector::-webkit-scrollbar {
+    width: 8px;
+  }
+  .source-inspector::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 4px;
   }
   .source-preview {
     display: flex;

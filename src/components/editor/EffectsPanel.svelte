@@ -121,7 +121,7 @@
       effectRegistry = registry;
       registeredEffects = registry.list({ locale: language, kind: 'video' });
       registeredEffectId = registeredEffects[0]?.id ?? '';
-    }).catch((error) => { if (!cancelled) stackNote = `효과 레지스트리 오류: ${error.message}`; });
+    }).catch((error) => { if (!cancelled) stackNote = '효과 목록을 불러오지 못했습니다.'; });
     return () => { cancelled = true; };
   });
 
@@ -171,7 +171,7 @@
     );
     onCommand({ AddClipEffect: { clip_id: clip.clip_id, effect } });
     if (newType === 'lut') openParamId = effect.id;
-    stackNote = `효과 추가: ${newKind}/${newType}`;
+    stackNote = `효과 추가: ${templateLabel(newType)}`;
   }
   function addRegisteredEffect() {
     if (!clip || !effectRegistry || !registeredEffectId) return;
@@ -186,7 +186,7 @@
     }
     const applied = effectRegistry.command({ type: 'effects.apply', clipId: clip.clip_id, effectId: registeredEffectId, instanceId, currentStack: effectStack });
     onCommand(applied.command);
-    stackNote = `JSON 효과 추가: ${registered?.name ?? registeredEffectId} (${registered?.version ?? ''})`;
+    stackNote = `효과 추가: ${registered?.name ?? '효과'}`;
   }
   function removeStackEffect(effectId: string) {
     if (!clip) return;
@@ -302,7 +302,7 @@
   }
   function removeTypeFromAll(layer: EffectLayer) {
     onCommand({ RemoveEffectFromClips: { effect_type: layer.type, kind: layer.kind, clip_ids: [] } });
-    stackNote = `전체 클립에서 ${layer.type} 제거`;
+    stackNote = `전체 클립에서 ${templateLabel(layer.type)} 제거`;
   }
   function clearAllStacks() {
     onCommand({ ClearClipEffects: { clip_ids: [] } });
@@ -331,7 +331,7 @@
     <div class="empty">클립을 선택하세요.</div>
   {:else}
     <div class="group" data-testid="effect-stack-section">
-      <strong>효과 스택 (비파괴 · {effectSummary.count}개 / 활성 {effectSummary.active})</strong>
+      <strong>적용된 효과 {effectSummary.count}개 (켜짐 {effectSummary.active}개)</strong>
       <div class="row">
         <select bind:value={newKind} data-testid="effect-stack-kind" aria-label="효과 종류">
           <option value="video">영상</option>
@@ -344,10 +344,10 @@
       </div>
       {#if registryEnabled}
         <div class="row" data-testid="effect-registry-add">
-          <select bind:value={registeredEffectId} aria-label="등록된 JSON 효과" disabled={registeredEffects.length === 0}>
-            {#each registeredEffects as item (item.id)}<option value={item.id}>{item.name} · {item.version}</option>{/each}
+          <select bind:value={registeredEffectId} aria-label="등록된 효과" disabled={registeredEffects.length === 0}>
+            {#each registeredEffects as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
           </select>
-          <button type="button" class="btn primary" data-testid="effect-registry-apply" disabled={!effectRegistry || !registeredEffectId} onclick={addRegisteredEffect}>JSON 효과 적용</button>
+          <button type="button" class="btn primary" data-testid="effect-registry-apply" disabled={!effectRegistry || !registeredEffectId} onclick={addRegisteredEffect}>{language === 'en' ? 'Apply effect' : language === 'ja' ? '効果を適用' : '효과 적용'}</button>
         </div>
         {#if registeredEffects.find((item) => item.id === registeredEffectId)?.description}
           <p class="hint" data-testid="effect-registry-description">{registeredEffects.find((item) => item.id === registeredEffectId)?.description}</p>
@@ -362,7 +362,6 @@
               <div class="row">
                 <span class="fx-kind">{layer.kind === 'audio' ? '사운드' : '영상'}</span>
                 <strong>{templateLabel(layer.type)}</strong>
-                <code>{layer.type}</code>
                 <span class="hint">#{index + 1}</span>
                 <span class="fx-spacer"></span>
                 <button type="button" class="btn" disabled={index === 0} onclick={() => moveStackEffect(layer.id, index - 1)} aria-label="위로">↑</button>

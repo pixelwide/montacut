@@ -59,7 +59,7 @@
   } from '../../lib/editor/externalDrop';
   import { buildPreviewSelQueryParam, isDisabledPreviewSlot } from '../../lib/editor/u10Review';
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
-  import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
+  import { assetRoleLabel, buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import { runUiLoad400_500, runUiParityAndUx20 } from '../../lib/editor/u07Runner';
   import {
     createImeGuardState,
@@ -234,7 +234,7 @@
     ['로드 완료 · 미리보기 준비됨', 'Loaded · preview ready', '読み込み完了 · プレビュー準備完了'],
     ['로드 완료 · 빈 프레임 (클립 없음)', 'Loaded · empty frame (no clips)', '読み込み完了 · 空フレーム（クリップなし）'],
     ['저장 완료', 'Saved', '保存完了'],
-    ['커밋 완료', 'Committed', 'コミット完了'],
+    ['편집 완료', 'Edit applied', '編集完了'],
     ['실행 취소', 'Undo', '元に戻す'],
     ['다시 실행', 'Redo', 'やり直す'],
   ];
@@ -1881,8 +1881,7 @@
       return;
     }
     if (resp.outcome.Committed) {
-      if (language === 'ko') statusBanner = '커밋 완료';
-      else statusBanner = tr('커밋 완료', 'Committed', 'コミット完了');
+      statusBanner = tr('편집 완료', 'Edit applied', '編集完了');
       void presentAt(playheadFrame);
       void refreshReviewStateSilently();
     }
@@ -3298,7 +3297,7 @@
           >
             <option value="">{tr('소스 에셋 선택…', 'Select source asset…', 'ソースアセットを選択…')}</option>
             {#each boot.project.assets as asset (asset.asset_id)}
-              <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? '미디어'} · {asset.role}</option>
+              <option value={asset.asset_id}>{assetRoleLabel(asset.role, language)} · {assetDisplayNames.get(asset.asset_id) ?? tr('미디어', 'Media', 'メディア')}</option>
             {/each}
           </select>
         </label>
@@ -4478,13 +4477,13 @@
     border-radius: 5px;
     padding: 3px 6px;
     font-size: 11px;
-    max-width: 190px;
+    max-width: 250px;
   }
   .workspace-grid {
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-rows: minmax(290px, 46%) 1fr;
+    grid-template-rows: minmax(290px, 52%) 1fr;
   }
   .workspace-grid.board-open {
     grid-template-rows: minmax(100px, 1fr) minmax(300px, 48%);

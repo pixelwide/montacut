@@ -10,9 +10,11 @@
   import { makeTimeRange } from '../../lib/editor/timelineMath';
   import { hasRenderableClips } from '../../lib/editor/renderReadiness';
   import {
+    assetRoleLabel,
     buildAssetDisplayNames,
     buildClipDisplayNames,
     buildTrackDisplayNames,
+    mediaKindLabel,
   } from '../../lib/editor/mediaPreview';
   import ShortsMixPanel from './ShortsMixPanel.svelte';
   import VisualizerPanel from './VisualizerPanel.svelte';
@@ -973,7 +975,7 @@
                     <div class="source-meta">{tr('소스 정보 불러오는 중…', 'Loading source info…', 'ソース情報を読み込み中…')}</div>
                   {/if}
                   {#if sourceAsset}
-                    <div class="source-kind">{sourceAsset.media_kind} · {sourceAsset.role}</div>
+                    <div class="source-kind">{mediaKindLabel(sourceAsset.media_kind, language)} · {assetRoleLabel(sourceAsset.role, language)}</div>
                   {/if}
                 </div>
                 <button
@@ -1160,7 +1162,7 @@
               {tr('분석 오디오', 'Audio to analyze', '解析オーディオ')}
               <select bind:value={beatAssetId} data-testid="beat-asset-select" disabled={beatBusy}>
                 {#each audioAssets as asset (asset.asset_id)}
-                  <option value={asset.asset_id}>{assetDisplayNames.get(asset.asset_id) ?? tr('미디어', 'Media', 'メディア')} · {asset.role}</option>
+                  <option value={asset.asset_id}>{assetRoleLabel(asset.role, language)} · {assetDisplayNames.get(asset.asset_id) ?? tr('미디어', 'Media', 'メディア')}</option>
                 {/each}
               </select>
             </label>
@@ -1394,13 +1396,25 @@
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-gutter: stable;
+    scrollbar-width: thin;
     padding-right: 2px;
+    padding-bottom: 10px;
+  }
+  .inspector-tab-body::-webkit-scrollbar {
+    width: 8px;
+  }
+  .inspector-tab-body::-webkit-scrollbar-thumb {
+    background: #334155;
+    border-radius: 4px;
   }
   .tab-panel {
     display: flex;
     flex-direction: column;
     gap: 8px;
     min-height: 100%;
+  }
+  .tab-panel > :global(*) {
+    flex-shrink: 0;
   }
   .panel-header,
   .row-head {

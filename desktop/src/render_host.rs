@@ -2216,8 +2216,10 @@ pub fn execute_local_render(
         Some("gif") => "gif",
         _ => "mp4",
     };
-    let run_a_mp4 = out_dir.join(format!("{mode_tag}_a.{out_ext}"));
-    let run_a_wav = out_dir.join(format!("{mode_tag}_a.wav"));
+    // The primary output is the file the user keeps, so it carries a
+    // user-facing name; compare/replay verification runs keep internal names.
+    let run_a_mp4 = out_dir.join(format!("montacut-export.{out_ext}"));
+    let run_a_wav = out_dir.join("montacut-export.wav");
     let opts = RenderOptions {
         compare_mode: mode,
         preset,

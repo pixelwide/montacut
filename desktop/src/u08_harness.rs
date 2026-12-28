@@ -856,8 +856,8 @@ pub fn run_chorus_edit_and_negatives(
         range_end_frame: None,
 },
     );
-    let zero_files = !neg_out_dir.join("sw_bitexact_a.mp4").exists()
-        && !neg_out_dir.join("sw_bitexact_a.wav").exists();
+    let zero_files = !neg_out_dir.join("montacut-export.mp4").exists()
+        && !neg_out_dir.join("montacut-export.wav").exists();
     let observed_codes: Vec<String> = resp.diagnostics.iter().map(|d| d.code.clone()).collect();
     let guide_blocked = status_code == 409
         && resp.blocked

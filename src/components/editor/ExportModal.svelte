@@ -19,7 +19,6 @@
     classifyLocalRenderOutcome,
     resolveDiagnosticTarget,
     resolveRenderDiagnosticTarget,
-    summarizeExportChecks,
   } from '../../lib/editor/u08Export';
   import { buildAssetDisplayNames, buildClipDisplayNames } from '../../lib/editor/mediaPreview';
   import type {
@@ -69,7 +68,7 @@
     clips = [],
     weddingGate = null,
     onWeddingExport,
-    subtitleCount = 0,
+    subtitleCount: _subtitleCount = 0,
     range = null,
     language = 'ko',
     onClose,
@@ -115,11 +114,11 @@
       selecting: '選択中…',
       selectFolder: 'フォルダ選択',
       gifNote: 'GIF 計画: 最大30秒 · 960×960 · 50fps · 25MB、2パスパレット (scripts/gif-export)',
-      advancedTitle: '詳細 QA オプション',
+      advancedTitle: '詳細オプション',
       advancedHint: '比較モード · プリセット · 検証項目',
       compareModeLabel: '比較モード',
-      compareSw: '精密比較 (SwBitExact · ビット一致)',
-      compareHw: 'ハードウェア加速比較 (HwDecodeExact)',
+      compareSw: '精密比較',
+      compareHw: 'ハードウェア加速比較',
       presetLabel: 'エンコードプリセット',
       presetMedium: '標準品質 (medium)',
       presetVeryfast: '高速 (veryfast)',
@@ -127,7 +126,6 @@
       dualVerify: 'A/B 二重検証',
       comparePreview: 'プレビュー↔出力 カット境界対照',
       verifyReplay: 'レシピ再実行検証',
-      resultKicker: '書き出し完了',
       resultTitle: '書き出し完了',
       outputFile: '出力ファイル',
       playing: '再生中…',
@@ -137,17 +135,6 @@
       copyPath: 'パスをコピー',
       changeSettings: '設定を変更',
       frames: 'フレーム',
-      audioSamples: 'オーディオサンプル',
-      pcmMaxDiff: 'PCM 最大差',
-      abMatch: 'A/B 一致',
-      replayMatch: 'リプレイ一致',
-      cutBoundary: 'カット境界',
-      checksTitle: '書き出し自動検査サマリー',
-      statusPass: 'PASS',
-      statusFail: 'FAIL',
-      statusHuman: '人による確認',
-      statusUnknown: '未実行',
-      qaLog: 'QA 詳細ログ',
       blockHintEmpty: 'タイムラインにクリップがないため書き出せません。',
       blockHintBlocked: 'Pre-Render Gate がブロック中のため書き出しは無効です。',
       cancel: '閉じる',
@@ -203,11 +190,11 @@
       selecting: '선택 중…',
       selectFolder: '폴더 선택',
       gifNote: 'GIF 계획: 최대 30초 · 960×960 · 50fps · 25MB, 2패스 팔레트 (scripts/gif-export)',
-      advancedTitle: '고급 QA 옵션',
+      advancedTitle: '고급 옵션',
       advancedHint: '비교 모드 · 프리셋 · 검증 항목',
       compareModeLabel: '비교 모드',
-      compareSw: '정밀 비교 (SwBitExact · 비트 동일)',
-      compareHw: '하드웨어 가속 비교 (HwDecodeExact)',
+      compareSw: '정밀 비교',
+      compareHw: '하드웨어 가속 비교',
       presetLabel: '인코드 프리셋',
       presetMedium: '표준 품질 (medium)',
       presetVeryfast: '빠르게 (veryfast)',
@@ -215,7 +202,6 @@
       dualVerify: 'A/B 이중 검증',
       comparePreview: '프리뷰↔출력 컷 경계 대조',
       verifyReplay: '레시피 재실행 검증',
-      resultKicker: '출력 완료',
       resultTitle: '출력 완료',
       outputFile: '출력 파일',
       playing: '재생 중…',
@@ -225,17 +211,6 @@
       copyPath: '경로 복사',
       changeSettings: '설정 변경',
       frames: '프레임',
-      audioSamples: '오디오 샘플',
-      pcmMaxDiff: 'PCM 최대차',
-      abMatch: 'A/B 일치',
-      replayMatch: '리플레이 일치',
-      cutBoundary: '컷 경계',
-      checksTitle: '출력 자동 검사 요약',
-      statusPass: 'PASS',
-      statusFail: 'FAIL',
-      statusHuman: '사람 확인',
-      statusUnknown: '미실행',
-      qaLog: 'QA 상세 로그',
       blockHintEmpty: '타임라인에 클립이 없어 출력할 수 없습니다.',
       blockHintBlocked: 'Pre-Render Gate 차단 상태에서는 출력이 비활성화됩니다.',
       cancel: '닫기',
@@ -291,11 +266,11 @@
       selecting: 'Selecting…',
       selectFolder: 'Choose folder',
       gifNote: 'GIF plan: max 30s · 960×960 · 50fps · 25MB, 2-pass palette (scripts/gif-export)',
-      advancedTitle: 'Advanced QA options',
-      advancedHint: 'Compare mode · preset · verification',
+      advancedTitle: 'Advanced options',
+      advancedHint: 'Compare · preset · verification',
       compareModeLabel: 'Compare mode',
-      compareSw: 'Precise compare (SwBitExact · bit exact)',
-      compareHw: 'Hardware accelerated compare (HwDecodeExact)',
+      compareSw: 'Precise compare',
+      compareHw: 'Hardware accelerated compare',
       presetLabel: 'Encode preset',
       presetMedium: 'Standard quality (medium)',
       presetVeryfast: 'Fast (veryfast)',
@@ -303,7 +278,6 @@
       dualVerify: 'A/B dual verification',
       comparePreview: 'Preview↔output cut boundary compare',
       verifyReplay: 'Recipe replay verification',
-      resultKicker: 'Export complete',
       resultTitle: 'Export complete',
       outputFile: 'Output file',
       playing: 'Playing…',
@@ -313,17 +287,6 @@
       copyPath: 'Copy path',
       changeSettings: 'Change settings',
       frames: 'Frames',
-      audioSamples: 'Audio samples',
-      pcmMaxDiff: 'PCM max diff',
-      abMatch: 'A/B match',
-      replayMatch: 'Replay match',
-      cutBoundary: 'Cut boundary',
-      checksTitle: 'Automatic export checks',
-      statusPass: 'PASS',
-      statusFail: 'FAIL',
-      statusHuman: 'Human check',
-      statusUnknown: 'Not run',
-      qaLog: 'QA detailed log',
       blockHintEmpty: 'No clips on the timeline, so export is unavailable.',
       blockHintBlocked: 'Export is disabled while the Pre-Render Gate is blocked.',
       cancel: 'Close',
@@ -728,7 +691,6 @@
     >
       <header class="modal-head">
         <div class="head-title">
-          <span class="eyebrow">LOCAL EXPORT</span>
           <h3 id="export-modal-title">
             {TX.title} <span class="modal-sub">{projectName || tr('프로젝트', 'Project', 'プロジェクト')}</span>
           </h3>
@@ -967,20 +929,15 @@
             {:else if result}
             <div class="result-head">
               <div>
-                <span class="result-kicker">{TX.resultKicker}</span>
                 <strong class="result-title">{weddingMode ? tr('출력 완료', 'Export complete', '書き出し完了') : TX.resultTitle}</strong>
               </div>
-              {#if !weddingMode}<div class="result-meta">
-                <span>mode={result.compare_mode}</span>
-                <span>elapsed={result.elapsed_ms}ms</span>
-              </div>{/if}
             </div>
 
             <div class="result-summary">
               <div class="summary-main">
                 <span class="summary-label">{TX.outputFile}</span>
-                {#if !weddingMode}<code class="output-path" data-testid="export-output-path">{result?.run_a_mp4 || result?.out_dir}</code>{/if}
-                <span class="summary-sub">{#if weddingMode}{weddingGate?.summary}{:else}{lastSubmittedSummary}{outputFileName ? ` · ${outputFileName}` : ''}{/if}</span>
+                {#if !weddingMode}<code class="output-path" data-testid="export-output-path">{outputFileName}</code>{/if}
+                <span class="summary-sub">{#if weddingMode}{weddingGate?.summary}{:else}{lastSubmittedSummary}{/if}</span>
                 {#if weddingMode}<span class="summary-sub" data-testid="wedding-export-loudness">{#if weddingGate?.loudness}I {weddingGate.loudness.integratedLufs.toFixed(1)} LUFS · TP {weddingGate.loudness.truePeakDbtp.toFixed(1)} dBTP{:else}{tr('라우드니스 측정 리포트 없음', 'No loudness report', 'ラウドネス測定レポートなし')}{/if}</span>{/if}
               </div>
               <div class="result-actions" data-testid="export-result-actions">
@@ -1020,43 +977,6 @@
               <div><span>{TX.frames}</span><code>{result.nb_frames ?? '-'}</code></div>
             </div>
 
-            <details class="qa-details" data-testid="export-result-qa-details">
-              <summary>{TX.qaLog}</summary>
-              <div class="export-checks" data-testid="export-check-summary">
-                <strong>{TX.checksTitle}</strong>
-                {#each summarizeExportChecks(result, { subtitleCount, language }) as row (row.key)}
-                  <div class="check-row" data-check-key={row.key} data-check-status={row.status}>
-                    <span class="check-status {row.status}">
-                      {row.status === 'pass'
-                        ? TX.statusPass
-                        : row.status === 'fail'
-                          ? TX.statusFail
-                          : row.status === 'human'
-                            ? TX.statusHuman
-                            : TX.statusUnknown}
-                    </span>
-                    <span class="check-label">{row.label}</span>
-                    <span class="check-detail">{row.detail}</span>
-                  </div>
-                {/each}
-              </div>
-              <div class="result-metrics">
-                <div><span>{TX.pcmMaxDiff}</span><code>{result.master_pcm_max_abs_diff ?? '-'}</code></div>
-                <div><span>{TX.abMatch}</span><code>{String(result.mp4_bytes_equal ?? '-')}</code></div>
-                <div><span>{TX.replayMatch}</span><code>{String(result.replay_matches_run_a ?? '-')}</code></div>
-                <div><span>{TX.cutBoundary}</span><code>{result.preview_vs_output ? `${result.preview_vs_output.all_zero_frame_aligned} (max=${result.preview_vs_output.max_offset_frames}f, cuts=${result.preview_vs_output.checked_boundaries})` : '-'}</code></div>
-              </div>
-              <div class="paths-box">
-                <div><span>recipe_hash</span><code>{result.recipe_hash}</code></div>
-                <div><span>output_sha256</span><code>{result.mp4_sha256}</code></div>
-                <div><span>wav_sha256</span><code>{result.wav_sha256}</code></div>
-                <div><span>run_a_wav</span><code>{result.run_a_wav}</code></div>
-                <div><span>recipe_path</span><code>{result.recipe_path}</code></div>
-                <div><span>wav_bytes_equal</span><code>{String(result.wav_bytes_equal ?? '-')}</code></div>
-                <div><span>framemd5_equal</span><code>{String(result.decoded_video_framemd5_equal ?? '-')}</code></div>
-                <div><span>audio_pcm_equal</span><code>{String(result.decoded_audio_pcm_equal ?? '-')}</code></div>
-              </div>
-            </details>
             {/if}
           </section>
         {/if}

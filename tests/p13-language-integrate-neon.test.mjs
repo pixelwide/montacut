@@ -34,7 +34,7 @@ test('p14 new strings have KO/EN dictionaries with identical key sets and Englis
   assert.doesNotMatch(enMatch[1], /[\uac00-\ud7a3]/, 'English dictionary must not contain Hangul');
   for (const literal of [
     '클립 없음', '출력 준비 완료', '표준 품질 (medium)',
-    '타임라인에 클립이 없어 출력할 수 없습니다', 'QA 상세 로그',
+    '타임라인에 클립이 없어 출력할 수 없습니다', '고급 옵션',
   ]) {
     assert.ok(modal.includes(literal), `missing p14 string ${literal}`);
   }
@@ -66,7 +66,7 @@ test('I-01: bright blue/lime/teal/cyan accents are consolidated into Neon tokens
 test('I-02: topbar status strings drop debug fields and duplicate rev/project text', () => {
   const shell = read('src/components/editor/EditorShell.svelte');
   assert.ok(shell.includes("statusBanner = '로드 완료';"));
-  assert.ok(shell.includes("statusBanner = '커밋 완료';"));
+  assert.ok(shell.includes("statusBanner = tr('편집 완료', 'Edit applied', '編集完了');"));
   assert.ok(shell.includes("statusBanner = '실행 취소';"));
   assert.ok(shell.includes("statusBanner = '다시 실행';"));
   assert.ok(shell.includes("statusBanner = '저장 완료';"));
