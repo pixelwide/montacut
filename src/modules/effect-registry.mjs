@@ -26,6 +26,9 @@ export function validateEffectDefinition(d) {
   if (!['video', 'audio'].includes(d.kind)) e.push(err('INVALID_KIND', 'kind', 'Kind must be video or audio'));
   if (d.kind === 'audio') e.push(err('UNSUPPORTED_KIND', 'kind', 'Audio declarative operations are not in the first slice'));
   if (!labelsOk(d.name)) e.push(err('INVALID_LABELS', 'name', 'Name requires ko, en, and ja'));
+  if (d.description !== undefined && !labelsOk(d.description)) e.push(err('INVALID_LABELS', 'description', 'Description requires ko, en, and ja'));
+  if (d.category !== undefined && (typeof d.category !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(d.category))) e.push(err('INVALID_CATEGORY', 'category', 'Category must be a lowercase slug'));
+  if (d.tier !== undefined && !['free', 'paid'].includes(d.tier)) e.push(err('INVALID_TIER', 'tier', 'Tier must be free or paid'));
   if (!object(d.parameters)) e.push(err('INVALID_PARAMETERS', 'parameters', 'Parameters must be an object'));
   for (const [id, p] of Object.entries(object(d.parameters) ? d.parameters : {})) {
     const path = 'parameters.' + id;
@@ -154,19 +157,43 @@ export function effectDefinitionToLayers(instance) {
 
 export class EffectRegistry {
   #definitions = new Map();
-  async register(definition, { source = 'builtin' } = {}) {
+  #verifyLicense;
+  /**
+   * The license verifier is configured once by the application that owns
+   * the registry; per-call options cannot grant paid registration.
+   * Without a verifier, paid definitions are always denied.
+   */
+  constructor({ verifyLicense } = {}) {
+    this.#verifyLicense = typeof verifyLicense === 'function' ? verifyLicense : null;
+  }
+  get hasLicenseVerifier() { return this.#verifyLicense !== null; }
+  async register(definition, options = {}) {
+    const { source = 'builtin' } = options;
     const errors = validateEffectDefinition(definition);
     if (errors.length) throw new EffectRegistryError('INVALID_DEFINITION', 'Definition failed validation', { errors });
+    // Paid definitions require approval from the registry owner's
+    // configured verifier; callers cannot self-grant at registration time.
+    if (definition.tier === 'paid') {
+      let approved = false;
+      try {
+        approved = this.#verifyLicense !== null
+          && Boolean(await this.#verifyLicense({ definition, pack: options.pack ?? null, source }));
+      } catch { approved = false; }
+      if (!approved) {
+        throw new EffectRegistryError('LICENSE_REQUIRED', 'Paid effect definitions require license verification');
+      }
+    }
     if (this.#definitions.has(definition.id)) throw new EffectRegistryError('DUPLICATE_ID', 'Effect is already registered');
     const registered = { definition: copy(definition), source, definitionHash: await sha256(definition) };
     this.#definitions.set(definition.id, registered); return copy(registered);
   }
   #get(id) { const found = this.#definitions.get(id); if (!found) throw new EffectRegistryError('NOT_FOUND', 'Effect is not registered: ' + id); return found; }
+  unregister(id) { return this.#definitions.delete(id); }
   /** @param {{ locale?: string, kind?: string }} options */
-  list({ locale = 'ko', kind } = {}) { return [...this.#definitions.values()].filter((x) => !kind || x.definition.kind === kind).map((x) => ({ id: x.definition.id, version: x.definition.version, kind: x.definition.kind, name: labelFor(x.definition.name, locale), source: x.source, definitionHash: x.definitionHash })); }
+  list({ locale = 'ko', kind } = {}) { return [...this.#definitions.values()].filter((x) => !kind || x.definition.kind === kind).map((x) => ({ id: x.definition.id, version: x.definition.version, kind: x.definition.kind, name: labelFor(x.definition.name, locale), description: x.definition.description ? labelFor(x.definition.description, locale) : '', category: x.definition.category ?? '', tier: x.definition.tier ?? 'free', source: x.source, definitionHash: x.definitionHash })); }
   describe(id, locale = 'ko') {
     const r = this.#get(id); const d = r.definition;
-    return { id: d.id, version: d.version, kind: d.kind, name: labelFor(d.name, locale), source: r.source, definitionHash: r.definitionHash,
+    return { id: d.id, version: d.version, kind: d.kind, name: labelFor(d.name, locale), description: d.description ? labelFor(d.description, locale) : '', category: d.category ?? '', tier: d.tier ?? 'free', source: r.source, definitionHash: r.definitionHash,
       parameters: Object.fromEntries(Object.entries(d.parameters).map(([k, p]) => [k, { ...copy(p), label: labelFor(p.label, locale), ...(p.options ? { options: p.options.map((o) => ({ value: o.value, label: labelFor(o.label, locale) })) } : {}) }])), operations: copy(d.operations) };
   }
   validate(id, parameters) { try { return { ok: true, parameters: normalizeParams(this.#get(id).definition, parameters), errors: [] }; } catch (e) { return { ok: false, errors: e.details.errors || [{ code: e.code, message: e.message }] }; } }
@@ -314,8 +341,8 @@ export const BUILTIN_EFFECT_DEFINITIONS = Object.freeze([
   },
 ]);
 
-export async function createEffectRegistry(localDefinitions = []) {
-  const registry = new EffectRegistry();
+export async function createEffectRegistry(localDefinitions = [], options = {}) {
+  const registry = new EffectRegistry(options);
   for (const definition of BUILTIN_EFFECT_DEFINITIONS) await registry.register(definition, { source: 'builtin' });
   for (const definition of localDefinitions) await registry.register(definition, { source: 'local' });
   return registry;

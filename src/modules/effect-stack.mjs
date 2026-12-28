@@ -876,6 +876,17 @@ export function effectStackCssFilter(stack) {
       const bw = String(p.mode ?? '').toLowerCase() === 'bw';
       if (bw) parts.push(`grayscale(${f3(mix)})`);
       parts.push(`contrast(${f3(1 + (bw ? 0.06 : 0.08) * mix)})`, `saturate(${f3(Math.max(0, bw ? 1 - mix : 1 - 0.06 * mix))})`);
+    } else if (layer.type === 'liftGammaGain') {
+      const { lift, gamma, gain } = liftGammaGainValues(p);
+      const avg = (a) => (a[0] + a[1] + a[2]) / 3;
+      parts.push(`brightness(${f3(1 + avg(lift) * 0.5 + (avg(gain) - 1) * 0.3)})`,
+        `contrast(${f3(1 + (avg(gain) - 1) * 0.4 + (avg(gamma) - 1) * 0.2)})`);
+    } else if (layer.type === 'glow' || layer.type === 'halation') {
+      const s = clamp(num(p.strength, 0.35), 0, 1);
+      if (s > 0) parts.push(`brightness(${f3(1 + 0.1 * s)})`, `saturate(${f3(1 + 0.08 * s)})`);
+    } else if (layer.type === 'sharpen') {
+      const a = clamp(num(p.amount ?? p.strength, 0.4), 0, 5);
+      if (a > 0) parts.push(`contrast(${f3(1 + 0.03 * a)})`);
     } else if (layer.type === 'grain') {
       // CSS grain is rendered as an overlay; preview keeps the same strength value.
     } else if (layer.type === 'vignette') {

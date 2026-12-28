@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "id": "montacut.preset.shorts-pop",
+  "version": "1.0.0",
+  "kind": "video",
+  "name": {
+    "ko": "쇼츠 팝",
+    "en": "Shorts Pop",
+    "ja": "ショーツポップ"
+  },
+  "description": {
+    "ko": "채도와 선명도를 끌어올려 세로 쇼츠에서 눈에 띄는 룩",
+    "en": "Boosted saturation and sharpness that pops in vertical shorts",
+    "ja": "彩度とシャープさを上げて縦型ショーツで目立つルック"
+  },
+  "category": "shorts",
+  "tier": "free",
+  "parameters": {
+    "intensity": {
+      "type": "number",
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "default": 0.8,
+      "label": {
+        "ko": "강도",
+        "en": "Intensity",
+        "ja": "強度"
+      }
+    }
+  },
+  "operations": [
+    {
+      "op": "color",
+      "params": {
+        "brightness": {
+          "param": "intensity",
+          "scale": 0.03
+        },
+        "contrast": {
+          "param": "intensity",
+          "scale": 0.12
+        },
+        "saturation": {
+          "param": "intensity",
+          "scale": 0.35
+        },
+        "temperature": {
+          "param": "intensity",
+          "scale": -0.05
+        },
+        "tint": {
+          "param": "intensity",
+          "scale": 0
+        }
+      }
+    },
+    {
+      "op": "sharpen",
+      "params": {
+        "amount": {
+          "param": "intensity",
+          "scale": 0.9
+        }
+      }
+    },
+    {
+      "op": "glow",
+      "params": {
+        "threshold": 0.65,
+        "radius": 8,
+        "strength": {
+          "param": "intensity",
+          "scale": 0.15
+        }
+      }
+    }
+  ]
+}

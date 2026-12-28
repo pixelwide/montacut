@@ -1147,6 +1147,25 @@ export function setClipEffects(clipId: string, effects: EffectLayer[]): Promise<
   return postJson('/api/effects/set', { clip_id: clipId, effects });
 }
 
+/**
+ * Apply a registered effect preset through the same registry command path
+ * the editor UI uses, then persist the compiled layers via the effects API.
+ * MCP recipes and saved projects carry the same compiled layers, with the
+ * preset identity preserved in each layer's __fx01 metadata.
+ */
+export function applyEffectPreset(
+  registry: { command: (input: Record<string, unknown>) => { command: { SetClipEffects: { effects: EffectLayer[] } } } },
+  clipId: string,
+  effectId: string,
+  currentStack: EffectLayer[],
+  parameters?: Record<string, unknown>,
+): Promise<import('./types').EditOutcomeResp> {
+  const applied = registry.command({
+    type: 'effects.apply', clipId, effectId, parameters, currentStack,
+  });
+  return setClipEffects(clipId, applied.command.SetClipEffects.effects);
+}
+
 export function addClipEffect(
   clipId: string,
   effect: EffectLayer,

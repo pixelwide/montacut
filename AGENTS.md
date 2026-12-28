@@ -24,3 +24,17 @@ When release.yaml exists, use the workspace Factory release-mobile command for b
 ## Server feature default
 
 When this product needs server features, use the Factory-managed Oracle capsule system by default. Read `docs/server-system.md` before adding a backend or selecting hosting. Keep the product independently runnable and preserve its own service, DB, credentials, networks and backups. New public deployment requires product-specific authorization.
+
+## Public classification gate
+
+Before any commit/push to the public repository, classify every new content
+file as public / paid-candidate / internal / rights-unconfirmed. Only
+public-classified files may enter the public tree; unclassified files block
+the commit. Verify redistribution rights and asset provenance (fonts,
+external assets, customer material), and inspect review evidence, test
+fixtures, project saves, build outputs, and every intermediate commit in the
+push. Paid-candidate preset JSON, professional LUT originals or regeneration
+values, professional design originals, and genre direction tables / product
+AI recipes must never be committed publicly. Editing capability (core,
+primitives, registry, AI/API/MCP/recipes) stays free; paid offerings are
+professional result content and services only.

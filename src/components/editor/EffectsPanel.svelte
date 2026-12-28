@@ -100,7 +100,7 @@
   let stackNote = $state('');
   let effectClipboard = $state<EffectLayer[]>([]);
   let openParamId = $state<string | null>(null);
-  const localEffectDefinitionLoaders = Object.values(import.meta.glob('../../effects/local/*.effect.json', { import: 'default' }));
+  const localEffectDefinitionLoaders = Object.values(import.meta.glob(['../../effects/presets/*.effect.json', '../../effects/local/*.effect.json'], { import: 'default' }));
   let effectRegistry = $state<any>(null);
   let registeredEffects = $state<any[]>([]);
   let registeredEffectId = $state('');
@@ -119,7 +119,7 @@
     })().then((registry) => {
       if (cancelled) return;
       effectRegistry = registry;
-      registeredEffects = registry.list({ locale: 'ko', kind: 'video' });
+      registeredEffects = registry.list({ locale: language, kind: 'video' });
       registeredEffectId = registeredEffects[0]?.id ?? '';
     }).catch((error) => { if (!cancelled) stackNote = `효과 레지스트리 오류: ${error.message}`; });
     return () => { cancelled = true; };
@@ -349,6 +349,9 @@
           </select>
           <button type="button" class="btn primary" data-testid="effect-registry-apply" disabled={!effectRegistry || !registeredEffectId} onclick={addRegisteredEffect}>JSON 효과 적용</button>
         </div>
+        {#if registeredEffects.find((item) => item.id === registeredEffectId)?.description}
+          <p class="hint" data-testid="effect-registry-description">{registeredEffects.find((item) => item.id === registeredEffectId)?.description}</p>
+        {/if}
       {/if}
       {#if effectStack.length === 0}
         <div class="empty" data-testid="effect-stack-empty">효과 레이어 없음 (원본 그대로)</div>
@@ -431,6 +434,7 @@
                               {#each row.schema.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
                             </select>
                           {:else}
+                            <input type="range" min={row.schema.min} max={row.schema.max} step={row.schema.step ?? 1} value={row.value} data-testid={`effect-registry-param-${row.id}`} oninput={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.valueAsNumber)} />
                             <input type="number" min={row.schema.min} max={row.schema.max} step={row.schema.step ?? 1} value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.valueAsNumber)} />
                           {/if}
                         </label>
