@@ -11,6 +11,9 @@
   import {
     getLutCubeText, getLutFileName, getLutHash, getLutStrength, lockLut, lutLabels,
   } from '../../modules/lut-cube.mjs';
+  import {
+    fx03Schema, normalizeCurvePoints, normalizeHexColor, normalizeFx03Param, formatCurveCoord,
+  } from '../../modules/fx03-primitives.mjs';
   import type { Language } from '../../lib/i18n';
   import type { EffectLayer, JsonClip, JsonProject } from '../../lib/editor/types';
 
@@ -127,8 +130,38 @@
   const typeChoices = $derived(newKind === 'audio' ? AUDIO_EFFECT_TYPES : VIDEO_EFFECT_TYPES);
 
   function templateLabel(type: string): string {
+    const schema = fx03Schema(type);
+    if (schema?.label) return (schema.label as Record<string, string>)[language] || schema.label.ko;
     const templates = EFFECT_TEMPLATES as unknown as Record<string, { label?: string }>;
     return templates[type]?.label ?? type;
+  }
+  function schemaRows(layer: EffectLayer) {
+    const schema: any = fx03Schema(layer.type);
+    if (!schema) return [];
+    return Object.entries(schema.params as Record<string, any>).map(([id, spec]) => {
+      let value: any = (layer.params as any)?.[id];
+      if (value === undefined && layer.type === 'vignette' && id === 'amount') value = (layer.params as any)?.angle ?? (layer.params as any)?.strength;
+      if (value === undefined && layer.type === 'grain' && id === 'seed') {
+        const metaSeed = Number((layer.params as any)?.__fx01?.seed);
+        value = Number.isFinite(metaSeed) && metaSeed !== 0 ? metaSeed : spec.default;
+      }
+      if (value === undefined) value = spec.default;
+      return { id, schema: spec, label: spec.label?.[language] || spec.label?.ko || id, value };
+    });
+  }
+  function pointsText(value: unknown): string {
+    return (Array.isArray(value) ? value : []).map((pt: any) => `${formatCurveCoord(pt?.[0] ?? 0)}/${formatCurveCoord(pt?.[1] ?? 0)}`).join(' ');
+  }
+  function parsePointsText(text: string) {
+    return String(text).trim().split(/\s+/).filter(Boolean).map((tok) => tok.split('/').map(Number)).filter((pt) => pt.length === 2 && pt.every(Number.isFinite));
+  }
+  function updateSchemaParam(layer: EffectLayer, key: string, spec: any, raw: string | number) {
+    if (!clip) return;
+    let value: any = raw;
+    if (spec.type === 'points') value = normalizeCurvePoints(parsePointsText(String(raw)), spec.default);
+    else if (spec.type === 'color') value = normalizeHexColor(String(raw), spec.default);
+    else if (spec.type === 'integer' || spec.type === 'number') value = normalizeFx03Param(layer.type, key, Number(raw));
+    updateStackParam(layer, key, value);
   }
   function addStackEffect() {
     if (!clip) return;
@@ -151,7 +184,7 @@
       suffix += 1;
       instanceId = `fx-${registeredEffectId.replace(/[^a-zA-Z0-9_-]/g, '-')}-${suffix}`;
     }
-    const applied = effectRegistry.command({ type: 'effects.apply', clipId: clip.clip_id, effectId: registeredEffectId, seed: 0, instanceId, currentStack: effectStack });
+    const applied = effectRegistry.command({ type: 'effects.apply', clipId: clip.clip_id, effectId: registeredEffectId, instanceId, currentStack: effectStack });
     onCommand(applied.command);
     stackNote = `JSON 효과 추가: ${registered?.name ?? registeredEffectId} (${registered?.version ?? ''})`;
   }
@@ -202,7 +235,14 @@
     if (!clip || !effectRegistry) return;
     const meta: any = layer.params?.__fx01;
     if (!meta) return;
-    const currentInstance = effectRegistry.apply(meta.effectId, meta.parameters, { instanceId: meta.instanceId, seed: meta.seed });
+    const storedParams = { ...(meta.parameters ?? {}) };
+    let rawParams: Record<string, unknown> = storedParams;
+    if (Array.isArray(meta.providedParameters)) {
+      rawParams = Object.fromEntries(meta.providedParameters.filter((id: string) => Object.hasOwn(storedParams, id)).map((id: string) => [id, storedParams[id]]));
+    } else if (meta.effectId === 'montacut.primitive.grain' && Number(storedParams.seed) === 0 && Number(meta.seed) !== 0) {
+      delete storedParams.seed;
+    }
+    const currentInstance = effectRegistry.apply(meta.effectId, rawParams, { instanceId: meta.instanceId, seed: meta.seed });
     const result = effectRegistry.command({
       type: 'effects.update', clipId: clip.clip_id, effectId: meta.effectId,
       parameters: { [key]: value }, currentStack: effectStack,
@@ -392,6 +432,25 @@
                             </select>
                           {:else}
                             <input type="number" min={row.schema.min} max={row.schema.max} step={row.schema.step ?? 1} value={row.value} onchange={(e) => updateRegisteredParam(layer, row.id, e.currentTarget.valueAsNumber)} />
+                          {/if}
+                        </label>
+                      {/each}
+                    {:else if schemaRows(layer).length > 0}
+                      {#each schemaRows(layer) as row (row.id)}
+                        <label class="fx-param">
+                          <span>{row.label}</span>
+                          {#if row.schema.type === 'boolean'}
+                            <input type="checkbox" checked={Boolean(row.value)} data-testid={`fx03-param-${layer.id}-${row.id}`} onchange={(e) => updateSchemaParam(layer, row.id, row.schema, e.currentTarget.checked ? 1 : 0)} />
+                          {:else if row.schema.type === 'enum'}
+                            <select value={row.value} data-testid={`fx03-param-${layer.id}-${row.id}`} onchange={(e) => updateSchemaParam(layer, row.id, row.schema, e.currentTarget.value)}>
+                              {#each row.schema.options as option (option.value)}<option value={option.value}>{option.label?.[language] || option.label?.ko || option.value}</option>{/each}
+                            </select>
+                          {:else if row.schema.type === 'color'}
+                            <input type="color" value={normalizeHexColor(row.value, row.schema.default)} data-testid={`fx03-param-${layer.id}-${row.id}`} onchange={(e) => updateSchemaParam(layer, row.id, row.schema, e.currentTarget.value)} />
+                          {:else if row.schema.type === 'points'}
+                            <input type="text" value={pointsText(row.value)} placeholder="0/0 0.5/0.5 1/1" data-testid={`fx03-param-${layer.id}-${row.id}`} onchange={(e) => updateSchemaParam(layer, row.id, row.schema, e.currentTarget.value)} />
+                          {:else}
+                            <input type="number" min={row.schema.min} max={row.schema.max} step={row.schema.step ?? 1} value={row.value} data-testid={`fx03-param-${layer.id}-${row.id}`} onchange={(e) => updateSchemaParam(layer, row.id, row.schema, e.currentTarget.valueAsNumber)} />
                           {/if}
                         </label>
                       {/each}

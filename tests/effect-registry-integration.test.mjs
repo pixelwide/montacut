@@ -73,7 +73,7 @@ test('registry commands preserve MV01 beat punch and legacy/FX02 LUT layers when
   assert.ok(filters.some((filter) => filter.startsWith("zoompan=z='")));
   assert.ok(filters.includes('lut3d=file=look.cube'));
   assert.ok(filters.some((filter) => new RegExp(`^lut3d=file=${lockedParams.hash}-s[0-9a-f]{16}\\.cube:interp=trilinear$`).test(filter)));
-  assert.ok(filters.includes('noise=alls=30:allf=t'));
+  assert.ok(filters.some((filter) => filter.startsWith('geq=r=') && filter.includes('+11*0.017')));
   const projectRoundtrip = JSON.parse(JSON.stringify({ timeline: { clips: [{ clip_id: 'c1', effects: merged }] } }));
   assert.deepEqual(projectRoundtrip.timeline.clips[0].effects[2].params, lockedParams);
   assert.deepEqual(effectStackVideoFilters(projectRoundtrip.timeline.clips[0].effects), filters);

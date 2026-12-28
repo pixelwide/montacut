@@ -11,6 +11,7 @@ pub mod codec_profile;
 pub mod effect_render;
 pub mod fade;
 pub mod font_resolve;
+pub mod fx03;
 pub mod lut;
 pub mod path_escape;
 pub mod probe;

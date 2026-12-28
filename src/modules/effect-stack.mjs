@@ -9,6 +9,7 @@
  */
 
 import { lutLayerFilters } from './lut-cube.mjs';
+import { FX03_PRIMITIVE_SCHEMAS, FX03_DEFAULT_CURVE, FX03_IDENTITY_CURVE, normalizeCurvePoints, normalizeHexColor, parseHexColor, normalizeFx03Param, fx03DefaultParams, formatCurveCoord } from './fx03-primitives.mjs';
 
 export const EFFECT_STACK_VERSION = 1;
 
@@ -24,6 +25,11 @@ export const VIDEO_EFFECT_TYPES = Object.freeze([
   'blur',
   'noiseReduce',
   'vignette',
+  'grain',
+  'liftGammaGain',
+  'curves',
+  'halation',
+  'glow',
   'text',
   'sticker',
 ]);
@@ -53,7 +59,12 @@ export const EFFECT_TEMPLATES = Object.freeze({
   sharpen: { label: '샤픈', kind: 'video', params: { amount: 0.4 } },
   blur: { label: '블러', kind: 'video', params: { radius: 5 } },
   noiseReduce: { label: '노이즈 제거', kind: 'video', params: { strength: 0.3 } },
-  vignette: { label: '비네트', kind: 'video', params: { angle: 0.5 } },
+  vignette: { label: '비네트', kind: 'video', params: fx03DefaultParams('vignette') },
+  grain: { label: '그레인', kind: 'video', params: fx03DefaultParams('grain') },
+  liftGammaGain: { label: '리프트·감마·게인', kind: 'video', params: fx03DefaultParams('liftGammaGain') },
+  curves: { label: '커브', kind: 'video', params: fx03DefaultParams('curves') },
+  halation: { label: '할레이션', kind: 'video', params: fx03DefaultParams('halation') },
+  glow: { label: '글로우', kind: 'video', params: fx03DefaultParams('glow') },
   text: { label: '텍스트', kind: 'video', params: { text: '텍스트', xPct: 50, yPct: 82, sizePx: 42, color: '#ffffff', font: 'sans-serif' } },
   sticker: { label: '스티커', kind: 'video', params: { label: '⭐', xPct: 82, yPct: 16, scale: 1, rotation: 0, opacity: 1 } },
   gain: { label: '게인', kind: 'audio', params: { gainDb: -6 } },
@@ -401,6 +412,163 @@ function styleFilters(style, strength) {
   }
 }
 
+
+const fx6 = (v) => Number(v).toFixed(6);
+const hasOwn = (o, k) => o !== null && o !== undefined && Object.prototype.hasOwnProperty.call(o, k);
+
+const GRAIN_SEED_DEFAULT = FX03_PRIMITIVE_SCHEMAS.grain.params.seed.default;
+const VIGNETTE_AMOUNT_DEFAULT = FX03_PRIMITIVE_SCHEMAS.vignette.params.amount.default;
+
+function toU32Seed(raw, fallback = GRAIN_SEED_DEFAULT) {
+  const n = Math.round(num(raw, fallback));
+  return Number.isFinite(n) ? (n >>> 0) : fallback;
+}
+
+function layerSeed(layer, p) {
+  if (p && hasOwn(p, 'seed') && p.seed !== undefined && p.seed !== null) return toU32Seed(p.seed);
+  if (layer && layer.seed !== undefined && layer.seed !== null) return toU32Seed(layer.seed);
+  const metaSeed = p?.__fx01?.seed;
+  if (metaSeed !== undefined && metaSeed !== null) {
+    const n = Math.round(num(metaSeed, 0));
+    if (Number.isFinite(n) && n !== 0) return n >>> 0;
+  }
+  return GRAIN_SEED_DEFAULT;
+}
+
+function curveParam(p, key) {
+  const aliases = {
+    master: ['master', 'masterPoints', 'master_curve'],
+    red: ['red', 'redPoints', 'r'],
+    green: ['green', 'greenPoints', 'g'],
+    blue: ['blue', 'bluePoints', 'b'],
+  }[key] ?? [key];
+  for (const alias of aliases) {
+    if (p && hasOwn(p, alias)) return normalizeCurvePoints(p[alias], key === 'master' ? FX03_DEFAULT_CURVE : FX03_IDENTITY_CURVE);
+  }
+  return (key === 'master' ? FX03_DEFAULT_CURVE : FX03_IDENTITY_CURVE).map((pt) => [...pt]);
+}
+
+function curvePointsString(points) {
+  return points.map(([x, y]) => `${formatCurveCoord(x)}/${formatCurveCoord(y)}`).join(' ');
+}
+
+function curvesFilter(p) {
+  const master = curveParam(p, 'master');
+  const red = curveParam(p, 'red');
+  const green = curveParam(p, 'green');
+  const blue = curveParam(p, 'blue');
+  return `curves=master='${curvePointsString(master)}':red='${curvePointsString(red)}':green='${curvePointsString(green)}':blue='${curvePointsString(blue)}':interp=pchip`;
+}
+
+function liftGammaGainValues(p) {
+  const readTriple = (base, scalarDefault, arrayKey) => {
+    const arr = Array.isArray(p?.[arrayKey]) ? p[arrayKey] : null;
+    const scalar = num(p?.[base] ?? p?.[`${base}_master`], scalarDefault);
+    return ['R', 'G', 'B'].map((ch, i) => {
+      if (arr && arr[i] !== undefined) return num(arr[i], scalar);
+      const flat = p?.[`${base}${ch}`] ?? p?.[`${base}_${ch.toLowerCase()}`];
+      if (flat !== undefined) return num(flat, scalar);
+      return scalar;
+    });
+  };
+  const lift = readTriple('lift', 0, 'lift').map((v) => clamp(v, -1, 1));
+  const gamma = readTriple('gamma', 1, 'gamma').map((v) => clamp(v, 0.1, 3));
+  const gain = readTriple('gain', 1, 'gain').map((v) => clamp(v, 0, 3));
+  return { lift, gamma, gain };
+}
+
+function liftGammaGainFilter(p) {
+  const { lift, gamma, gain } = liftGammaGainValues(p);
+  const mid = gamma.map((v) => clamp(v - 1, -1, 1));
+  const high = gain.map((v) => clamp(v - 1, -1, 1));
+  return `colorbalance=rs=${f3(lift[0])}:gs=${f3(lift[1])}:bs=${f3(lift[2])}:rm=${f3(mid[0])}:gm=${f3(mid[1])}:bm=${f3(mid[2])}:rh=${f3(high[0])}:gh=${f3(high[1])}:bh=${f3(high[2])}`;
+}
+
+function glowLikeFilter(kind, p) {
+  const threshold = clamp(num(p?.threshold, kind === 'halation' ? 0.65 : 0.6), 0, 0.99);
+  const radius = clamp(num(p?.radius, kind === 'halation' ? 12 : 16), 0, 100);
+  const strength = clamp(num(p?.strength, kind === 'halation' ? 0.35 : 0.4), 0, 1);
+  if (strength <= 0) return null;
+  const tint = kind === 'halation' ? parseHexColor(normalizeHexColor(p?.color, '#ff5a2e')) : [1, 1, 1];
+  const denom = Math.max(1e-6, 1 - threshold);
+  const expr = (ch, k) => `clip((val-${fx6(threshold * 255)})/${fx6(denom * 255)},0,1)*${fx6(tint[k] * 255)}`;
+  const lut = `lutrgb=r='${expr('r', 0)}':g='${expr('g', 1)}':b='${expr('b', 2)}'`;
+  return `format=gbrp,split=2[fx3_a][fx3_b];[fx3_b]${lut},gblur=sigma=${fx6(radius)}[fx3_g];[fx3_a][fx3_g]blend=all_mode=screen:all_opacity=${fx6(strength)}[fx3_out]`;
+}
+
+function grainNoiseExpr(cell, seed, phase) {
+  const gx = cell === 1 ? 'X' : `floor(X/${cell})`;
+  const gy = cell === 1 ? 'Y' : `floor(Y/${cell})`;
+  return `mod(abs(sin((${gx}+${seed}*0.017+${phase}*7.13)*12.9898+(${gy}+${seed}*0.013+N*0.371)*78.233)*43758.5453),1)*2-1`;
+}
+
+function grainShapedExpr(cell, seed, phase, roughness, slot) {
+  const n = grainNoiseExpr(cell, seed, phase);
+  return `st(${slot},${n})*(1+${fx6(roughness)}*(abs(ld(${slot}))-0.5))`;
+}
+
+function grainFilters(layer) {
+  const p = layer.params ?? {};
+  const preset = String(p.preset ?? '');
+  // FX03 schema default strength (0.2) applies when no preset is set; an
+  // explicit preset (including 'off') without strength stays off.
+  const defaultStrength = preset === 'editorial' ? 0.34
+    : preset === 'subtle' ? 0.18
+    : hasOwn(p, 'preset') ? 0
+    : FX03_PRIMITIVE_SCHEMAS.grain.params.strength.default;
+  const strength = clamp(num(p.strength ?? p.amount, defaultStrength), 0, 1);
+  const extended = ['size', 'roughness', 'luma', 'chroma', 'seed'].some((k) => hasOwn(p, k)) || layer.seed !== undefined;
+  if (!extended) {
+    if (strength <= 0) return [];
+    return [`noise=alls=${Math.round(strength * 60)}:allf=t`];
+  }
+  const size = clamp(num(p.size, 0.35), 0, 1);
+  const roughness = clamp(num(p.roughness, 0.5), 0, 1);
+  const luma = clamp(num(p.luma, 1), 0, 1);
+  const chroma = clamp(num(p.chroma, 0), 0, 1);
+  const seed = layerSeed(layer, p);
+  const amp = strength * 60;
+  const lumaAmp = amp * luma;
+  const chromaAmp = amp * chroma;
+  if (amp <= 0 || (lumaAmp <= 0 && chromaAmp <= 0)) return [];
+  const cell = Math.max(1, Math.min(4, Math.round(size * 4)));
+  const shaped = (phase, slot) => grainShapedExpr(cell, seed, phase, roughness, slot);
+  const lumaTerm = lumaAmp > 0 ? `${fx6(lumaAmp)}*${shaped(0, 0)}` : '';
+  const redChroma = chromaAmp > 0 ? `${fx6(chromaAmp * 0.5)}*${shaped(1, 1)}` : '';
+  const blueChroma = chromaAmp > 0 ? `${fx6(chromaAmp * 0.5)}*${shaped(2, 1)}` : '';
+  const greenChroma = chromaAmp > 0
+    ? `-${fx6(chromaAmp * 0.5)}*(${shaped(1, 1)}+${shaped(2, 2)})`
+    : '';
+  const join = (...terms) => terms.filter(Boolean).join('+').replace(/\+-/g, '-');
+  const rExpr = `clip(r(X,Y)+${join(lumaTerm, redChroma)},0,255)`;
+  const gExpr = `clip(g(X,Y)+${join(lumaTerm, greenChroma)},0,255)`;
+  const bExpr = `clip(b(X,Y)+${join(lumaTerm, blueChroma)},0,255)`;
+  return [`geq=r='${rExpr}':g='${gExpr}':b='${bExpr}'`];
+}
+
+function vignetteFilter(p) {
+  const extended = ['amount', 'midpoint', 'roundness', 'feather'].some((k) => hasOwn(p, k));
+  if (!extended) {
+    return [`vignette=angle=${f3(clamp(num(p.angle ?? p.strength, VIGNETTE_AMOUNT_DEFAULT), 0, 1.5))}`];
+  }
+  const amount = clamp(num(p.amount ?? p.angle ?? p.strength, VIGNETTE_AMOUNT_DEFAULT), 0, 1.5);
+  if (amount <= 0) return [];
+  const midpoint = clamp(num(p.midpoint, 0.5), 0, 1);
+  const roundness = clamp(num(p.roundness, 0), -1, 1);
+  const feather = clamp(num(p.feather, 0.5), 0, 1);
+  const exponent = 2 - roundness;
+  const inner = midpoint * 0.9;
+  const span = Math.max(0.001, (1 - inner) * feather);
+  const k = amount * 0.55;
+  const nx = '(2*X/W-1)';
+  const ny = '(2*Y/H-1)';
+  const d = `pow((pow(abs(${nx}),${fx6(exponent)})+pow(abs(${ny}),${fx6(exponent)}))/2,${fx6(1 / exponent)})`;
+  const t = `st(0,clip((${d}-${fx6(inner)})/${fx6(span)},0,1))`;
+  const factor = `(1-${fx6(k)}*(${t}*ld(0)*(3-2*ld(0))))`;
+  const ch = (c) => `clip(${c}(X,Y)*${factor},0,255)`;
+  return [`geq=r='${ch('r')}':g='${ch('g')}':b='${ch('b')}'`];
+}
+
 export function effectStackVideoFilters(stack, context = {}) {
   const out = [];
   for (const layer of effectiveEffectLayers(stack)) {
@@ -455,8 +623,16 @@ export function effectStackVideoFilters(stack, context = {}) {
         break;
       }
       case 'grain': {
-        const strength = clamp(num(p.strength ?? (String(p.preset ?? '') === 'editorial' ? 0.34 : String(p.preset ?? '') === 'subtle' ? 0.18 : 0), 0), 0, 1);
-        if (strength > 0) out.push(`noise=alls=${Math.round(strength * 60)}:allf=t`);
+        out.push(...grainFilters(layer));
+        break;
+      }
+      case 'liftGammaGain':
+      case 'liftGammaGainCurves': out.push(liftGammaGainFilter(p)); break;
+      case 'curves': out.push(curvesFilter(p)); break;
+      case 'halation':
+      case 'glow': {
+        const filter = glowLikeFilter(layer.type, p);
+        if (filter) out.push(filter);
         break;
       }
       case 'style':
@@ -500,7 +676,7 @@ export function effectStackVideoFilters(stack, context = {}) {
         out.push(`hqdn3d=${f3(1 + s * 4)}:${f3(1 + s * 3)}:${f3(2 + s * 6)}:${f3(2 + s * 5)}`);
         break;
       }
-      case 'vignette': out.push(`vignette=angle=${f3(clamp(num(p.angle ?? p.strength, 0.5), 0, 1.5))}`); break;
+      case 'vignette': out.push(...vignetteFilter(p)); break;
       default: break;
     }
   }

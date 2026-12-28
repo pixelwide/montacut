@@ -106,6 +106,126 @@ fn effect_param_bool(params: &std::collections::BTreeMap<String, serde_json::Val
     default
 }
 
+
+fn effect_param_has_any(params: &std::collections::BTreeMap<String, serde_json::Value>, keys: &[&str]) -> bool {
+    keys.iter().any(|k| params.contains_key(*k))
+}
+
+fn effect_param_seed(params: &std::collections::BTreeMap<String, serde_json::Value>) -> u32 {
+    let read = |v: &serde_json::Value| -> Option<u32> {
+        if let Some(n) = v.as_f64() {
+            if n.is_finite() && n >= 0.0 { return Some(n.round() as u32); }
+        }
+        v.as_str().and_then(|s| s.trim().parse::<f64>().ok()).and_then(|n| if n.is_finite() && n >= 0.0 { Some(n.round() as u32) } else { None })
+    };
+    let meta = params.get("__fx01").and_then(|m| m.get("seed")).and_then(read);
+    let direct = params.get("seed").and_then(read);
+    match (direct, meta) {
+        (Some(0), Some(m)) if m != 0 => m,
+        (Some(d), _) => d,
+        (None, Some(m)) => m,
+        _ => 0,
+    }
+}
+
+fn parse_curve_value(v: &serde_json::Value, fallback: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut pts: Vec<(f64, f64)> = Vec::new();
+    let coord = |v: &serde_json::Value| -> Option<f64> {
+        if let Some(n) = v.as_f64() {
+            return Some(n);
+        }
+        v.as_str().and_then(|s| s.trim().parse::<f64>().ok())
+    };
+    match v {
+        serde_json::Value::String(s) => {
+            for tok in s.split_whitespace() {
+                let mut it = tok.split('/');
+                let x = it.next().and_then(|v| v.parse::<f64>().ok());
+                let y = it.next().and_then(|v| v.parse::<f64>().ok());
+                if let (Some(x), Some(y)) = (x, y) {
+                    if x.is_finite() && y.is_finite() { pts.push((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))); }
+                }
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                let pair = match item {
+                    serde_json::Value::Array(a) => {
+                        let x = a.first().and_then(coord);
+                        let y = a.get(1).and_then(coord);
+                        match (x, y) { (Some(x), Some(y)) => Some((x, y)), _ => None }
+                    }
+                    serde_json::Value::Object(o) => {
+                        let x = o.get("x").and_then(coord);
+                        let y = o.get("y").and_then(coord);
+                        match (x, y) { (Some(x), Some(y)) => Some((x, y)), _ => None }
+                    }
+                    _ => None,
+                };
+                if let Some((x, y)) = pair {
+                    if x.is_finite() && y.is_finite() { pts.push((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0))); }
+                }
+            }
+        }
+        _ => {}
+    }
+    pts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let mut dedup: Vec<(f64, f64)> = Vec::new();
+    for p in pts {
+        if let Some(last) = dedup.last_mut() {
+            if (last.0 - p.0).abs() < 1e-9 { *last = p; continue; }
+        }
+        dedup.push(p);
+    }
+    if dedup.is_empty() { fallback.to_vec() } else { dedup }
+}
+
+fn curve_from_params(params: &std::collections::BTreeMap<String, serde_json::Value>, key: &str) -> Vec<(f64, f64)> {
+    let aliases: &[&str] = match key {
+        "master" => &["master", "masterPoints", "master_curve"],
+        "red" => &["red", "redPoints", "r"],
+        "green" => &["green", "greenPoints", "g"],
+        "blue" => &["blue", "bluePoints", "b"],
+        _ => &[key],
+    };
+    let fallback: &[(f64, f64)] = if key == "master" { &[(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)] } else { &[(0.0, 0.0), (1.0, 1.0)] };
+    for alias in aliases {
+        if let Some(v) = params.get(*alias) {
+            return parse_curve_value(v, fallback);
+        }
+    }
+    fallback.to_vec()
+}
+
+fn lift_gamma_gain_from_params(params: &std::collections::BTreeMap<String, serde_json::Value>) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let read_triple = |base: &str, scalar_default: f64, array_key: &str| -> [f64; 3] {
+        let arr = params.get(array_key).and_then(|v| v.as_array());
+        let scalar = effect_param_f64(params, &[base, &format!("{base}_master")], scalar_default);
+        let mut out = [scalar; 3];
+        for (i, ch) in ["R", "G", "B"].iter().enumerate() {
+            let mut found = false;
+            if let Some(a) = arr {
+                if let Some(n) = a.get(i).and_then(|v| v.as_f64()) { out[i] = n; found = true; }
+            }
+            if !found {
+                let flat_upper = format!("{base}{ch}");
+                let flat_lower = format!("{base}_{}", ch.to_ascii_lowercase());
+                for key in [flat_upper.as_str(), flat_lower.as_str()] {
+                    if params.contains_key(key) {
+                        out[i] = effect_param_f64(params, &[key], scalar);
+                        break;
+                    }
+                }
+            }
+        }
+        out
+    };
+    let lift = read_triple("lift", 0.0, "lift").map(|v| v.clamp(-1.0, 1.0));
+    let gamma = read_triple("gamma", 1.0, "gamma").map(|v| v.clamp(0.1, 3.0));
+    let gain = read_triple("gain", 1.0, "gain").map(|v| v.clamp(0.0, 3.0));
+    (lift, gamma, gain)
+}
+
 fn apply_color_layer(rgb: &mut [u8], brightness: f64, contrast: f64, saturation: f64, temperature: f64, tint: f64) {
     let brightness = brightness.clamp(-1.0, 1.0);
     let contrast = (1.0 + contrast.clamp(-1.0, 1.0)).max(0.0);
@@ -397,18 +517,68 @@ fn apply_preview_video_effect_stack(
                 apply_preview_skin_guard_layer(rgb, enabled, &level, strength);
             }
             "grain" => {
-                let preset = effect_param_str(p, &["preset"], "off");
+                // FX03 schema default strength is 0.2; an explicit preset
+                // (including "off") without strength stays off.
+                let preset = effect_param_str(p, &["preset"], "");
                 let default_strength = match preset.as_str() {
                     "editorial" => 0.34,
                     "subtle" => 0.18,
+                    "" if !effect_param_has_any(p, &["preset"]) => 0.2,
                     _ => 0.0,
                 };
-                let strength = effect_param_f64(p, &["strength"], default_strength);
-                apply_preview_grain_layer(rgb, strength, local_frame);
+                let strength = effect_param_f64(p, &["strength", "amount"], default_strength);
+                if effect_param_has_any(p, &["size", "roughness", "luma", "chroma", "seed"]) {
+                    let size = effect_param_f64(p, &["size"], 0.35);
+                    let roughness = effect_param_f64(p, &["roughness"], 0.5);
+                    let luma = effect_param_f64(p, &["luma"], 1.0);
+                    let chroma = effect_param_f64(p, &["chroma"], 0.0);
+                    let seed = effect_param_seed(p);
+                    montacut_media::fx03::apply_grain_ext_rgb(
+                        rgb, width as usize, height as usize, strength, size, roughness, luma, chroma, seed, local_frame,
+                    );
+                } else {
+                    apply_preview_grain_layer(rgb, strength, local_frame);
+                }
             }
             "vignette" => {
-                let angle = effect_param_f64(p, &["angle", "strength"], 0.5);
-                apply_preview_vignette_layer(rgb, angle, width, height);
+                if effect_param_has_any(p, &["amount", "midpoint", "roundness", "feather"]) {
+                    let amount = effect_param_f64(p, &["amount", "angle", "strength"], 0.5);
+                    let midpoint = effect_param_f64(p, &["midpoint"], 0.5);
+                    let roundness = effect_param_f64(p, &["roundness"], 0.0);
+                    let feather = effect_param_f64(p, &["feather"], 0.5);
+                    montacut_media::fx03::apply_vignette_ext_rgb(rgb, width, height, amount, midpoint, roundness, feather);
+                } else {
+                    let angle = effect_param_f64(p, &["angle", "strength"], 0.5);
+                    apply_preview_vignette_layer(rgb, angle, width, height);
+                }
+            }
+            "liftGammaGain" | "liftGammaGainCurves" => {
+                let (lift, gamma, gain) = lift_gamma_gain_from_params(p);
+                montacut_media::fx03::apply_lift_gamma_gain_rgb(rgb, lift, gamma, gain);
+            }
+            "curves" => {
+                let master = curve_from_params(p, "master");
+                let red = curve_from_params(p, "red");
+                let green = curve_from_params(p, "green");
+                let blue = curve_from_params(p, "blue");
+                montacut_media::fx03::apply_curves_rgb(rgb, &master, &red, &green, &blue);
+            }
+            "halation" => {
+                let threshold = effect_param_f64(p, &["threshold"], 0.65);
+                let radius = effect_param_f64(p, &["radius"], 12.0);
+                let strength = effect_param_f64(p, &["strength"], 0.35);
+                let color = effect_param_str(p, &["color"], "#ff5a2e");
+                montacut_media::fx03::apply_halation_glow_rgb(
+                    rgb, width as usize, height as usize, threshold, radius, strength, Some(&color),
+                );
+            }
+            "glow" => {
+                let threshold = effect_param_f64(p, &["threshold"], 0.6);
+                let radius = effect_param_f64(p, &["radius"], 16.0);
+                let strength = effect_param_f64(p, &["strength"], 0.4);
+                montacut_media::fx03::apply_halation_glow_rgb(
+                    rgb, width as usize, height as usize, threshold, radius, strength, None,
+                );
             }
             "mvBeatPunch" => {
                 apply_preview_beat_punch_layer(rgb, p, local_frame, width, height);
@@ -3292,6 +3462,187 @@ mod tests {
         let attack_diff: u64 = attack.iter().zip(original.iter())
             .map(|(a, b)| (*a as i32 - *b as i32).unsigned_abs() as u64).sum();
         assert!(peak_diff > attack_diff, "peak zoom must exceed attack ramp: {peak_diff} vs {attack_diff}");
+    }
+
+    #[test]
+    fn preview_fx03_primitives_are_deterministic_and_seeded() {
+        use montacut_ir::model::{EffectKind, EffectLayer};
+        let (w, h) = (32u32, 24u32);
+        let base: Vec<u8> = (0..(w * h) as usize)
+            .flat_map(|i| {
+                let x = (i as u32 % w) as f64 / (w - 1) as f64;
+                let y = (i as u32 / w) as f64 / (h - 1) as f64;
+                [
+                    (20.0 + x * 220.0) as u8,
+                    (30.0 + y * 200.0) as u8,
+                    (220.0 - x * 180.0) as u8,
+                ]
+            })
+            .collect();
+        let layer = |ty: &str, params: serde_json::Value| EffectLayer {
+            id: format!("fx-{ty}"),
+            kind: EffectKind::Video,
+            effect_type: ty.to_string(),
+            enabled: true,
+            bypass: false,
+            params: serde_json::from_value(params).unwrap(),
+        };
+        let apply = |layer: &EffectLayer, frame: i64, base: &[u8]| -> Vec<u8> {
+            let mut rgb = base.to_vec();
+            apply_preview_video_effect_stack(&mut rgb, &[layer.clone()], frame, 1, 30.0, w, h, None).unwrap();
+            rgb
+        };
+        let cases = vec![
+            layer("liftGammaGain", serde_json::json!({
+                "liftR": 0.1, "gammaG": 1.2, "gainB": 0.9
+            })),
+            layer("curves", serde_json::json!({
+                "master": [[0,0],[0.5,0.62],[1,1]], "red": [[0,0],[1,1]], "green": [[0,0],[1,1]], "blue": [[0,0],[1,1]]
+            })),
+            layer("halation", serde_json::json!({
+                "threshold": 0.55, "radius": 5.0, "strength": 0.5, "color": "#ff5a2e"
+            })),
+            layer("glow", serde_json::json!({
+                "threshold": 0.5, "radius": 6.0, "strength": 0.45
+            })),
+            layer("vignette", serde_json::json!({
+                "amount": 0.7, "midpoint": 0.4, "roundness": 0.3, "feather": 0.6
+            })),
+        ];
+        for case in &cases {
+            let out = apply(case, 0, &base);
+            assert_ne!(out, base, "preview must change pixels for {}", case.effect_type);
+            assert_eq!(out, apply(case, 0, &base), "preview must be deterministic for {}", case.effect_type);
+        }
+        let grain_a = layer("grain", serde_json::json!({
+            "strength": 0.5, "size": 0.35, "roughness": 0.5, "luma": 1.0, "chroma": 0.25, "seed": 7
+        }));
+        let out_a = apply(&grain_a, 3, &base);
+        assert_eq!(out_a, apply(&grain_a, 3, &base), "same seed+frame reproduces");
+        assert_ne!(out_a, apply(&grain_a, 4, &base), "frame changes temporal grain");
+        let grain_b = layer("grain", serde_json::json!({
+            "strength": 0.5, "size": 0.35, "roughness": 0.5, "luma": 1.0, "chroma": 0.25, "seed": 8
+        }));
+        assert_ne!(out_a, apply(&grain_b, 3, &base), "seed changes grain");
+    }
+
+    #[test]
+    fn parse_curve_value_accepts_string_elements_like_numbers_and_falls_back() {
+        let fallback = [(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)];
+        let numeric = serde_json::json!([[0, 0], [0.333333333333, 0.123456789012], [1, 1]]);
+        let strings = serde_json::json!([["0", "0"], ["0.333333333333", "0.123456789012"], ["1", "1"]]);
+        let objects = serde_json::json!([
+            {"x": "0", "y": "0"},
+            {"x": "0.333333333333", "y": "0.123456789012"},
+            {"x": "1", "y": "1"}
+        ]);
+        let from_num = super::parse_curve_value(&numeric, &fallback);
+        let from_str = super::parse_curve_value(&strings, &fallback);
+        assert_eq!(from_num, from_str, "string array must match numeric array");
+        assert_eq!(from_str[1], (0.333333333333, 0.123456789012), "micro precision must be preserved");
+        assert_eq!(super::parse_curve_value(&objects, &fallback), from_num, "string object coords must match");
+
+        let invalid = serde_json::json!([["bogus", "0.5"], ["0.5", "oops"]]);
+        assert_eq!(super::parse_curve_value(&invalid, &fallback), fallback.to_vec(), "invalid strings keep fallback");
+        let mixed = serde_json::json!([["0", "0"], ["bogus", "0.5"], ["1", "1"]]);
+        assert_eq!(super::parse_curve_value(&mixed, &fallback), vec![(0.0, 0.0), (1.0, 1.0)]);
+    }
+
+    #[test]
+    fn preview_curves_string_array_matches_numeric_and_export_filter() {
+        use montacut_ir::model::{EffectKind, EffectLayer};
+        use montacut_media::effect_render::{build_effect_render_plan, EffectRecipeInput, ExportSettingsInput};
+        let (w, h) = (64u32, 48u32);
+        let base: Vec<u8> = (0..(w * h) as usize)
+            .flat_map(|i| {
+                let x = (i as u32 % w) as f64 / (w - 1) as f64;
+                let y = (i as u32 / w) as f64 / (h - 1) as f64;
+                [
+                    (20.0 + x * 210.0) as u8,
+                    (30.0 + y * 180.0) as u8,
+                    (40.0 + (1.0 - x) * 170.0) as u8,
+                ]
+            })
+            .collect();
+        let params = serde_json::json!({
+            "master": [[0, 0], [0.25, 0.18], [0.75, 0.82], [1, 1]],
+            "red": [[0, 0], [0.5, 0.55], [1, 1]],
+            "green": [[0, 0], [1, 1]],
+            "blue": [[0, 0], [0.5, 0.45], [1, 1]]
+        });
+        let raw_layer = |params: &serde_json::Value| EffectLayer {
+            id: "fx-curves".into(),
+            kind: EffectKind::Video,
+            effect_type: "curves".into(),
+            enabled: true,
+            bypass: false,
+            params: params.as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+        };
+        let string_params: serde_json::Value = params
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(k, v)| (k.clone(), serde_json::json!(v.as_array().unwrap().iter().map(|p| {
+                serde_json::json!([p[0].to_string(), p[1].to_string()])
+            }).collect::<Vec<_>>())))
+            .collect::<serde_json::Map<_, _>>()
+            .into();
+        let normalized: EffectLayer = serde_json::from_value(serde_json::json!({
+            "id": "fx-curves", "kind": "video", "type": "curves", "enabled": true,
+            "params": params
+        }))
+        .unwrap();
+        let apply = |layer: &EffectLayer| -> Vec<u8> {
+            let mut rgb = base.clone();
+            super::apply_preview_video_effect_stack(&mut rgb, &[layer.clone()], 0, 1, 30.0, w, h, None).unwrap();
+            rgb
+        };
+        let numeric_preview = apply(&raw_layer(&params));
+        let string_preview = apply(&raw_layer(&string_params));
+        let normalized_preview = apply(&normalized);
+        assert_ne!(numeric_preview, base, "numeric curves must change preview");
+        assert_eq!(numeric_preview, string_preview, "string arrays must match numeric arrays in preview");
+        assert_eq!(numeric_preview, normalized_preview, "normalized EffectLayer params must match raw numeric preview");
+
+        let recipe: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "effectStack": [{
+                "id": "fx-curves", "kind": "video", "type": "curves", "enabled": true,
+                "params": params
+            }]
+        }))
+        .unwrap();
+        let settings = ExportSettingsInput {
+            format: "mp4".into(), aspect: None, width: w, height: h, fps: 30,
+            fps_num: Some(30), fps_den: Some(1), bitrate_mbps: 8.0,
+        };
+        let plan = build_effect_render_plan(48_000, &settings, &[recipe]).expect("plan");
+        let curves_filter = plan.clip_filters[0].filters.iter()
+            .find(|f| f.starts_with("curves="))
+            .expect("curves export filter");
+        assert!(curves_filter.contains("master='0/0 0.25/0.18 0.75/0.82 1/1'"), "{curves_filter}");
+
+        let root = std::env::temp_dir().join(format!("desktop-curves-parity-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let in_path = root.join("in.rgb");
+        let out_path = root.join("out.rgb");
+        std::fs::write(&in_path, &base).unwrap();
+        let graph = format!("[0:v]format=gbrp,{curves_filter},format=rgb24[out]");
+        let output = Command::new(resolve_tool_bin("ffmpeg"))
+            .args(["-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s"])
+            .arg(format!("{w}x{h}"))
+            .arg("-i").arg(&in_path)
+            .args(["-filter_complex", &graph, "-map", "[out]", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24"])
+            .arg(&out_path)
+            .output()
+            .expect("spawn ffmpeg");
+        assert!(output.status.success(), "ffmpeg failed: {}", String::from_utf8_lossy(&output.stderr));
+        let exported = std::fs::read(&out_path).unwrap();
+        let _ = std::fs::remove_dir_all(&root);
+        let max = exported.iter().zip(normalized_preview.iter())
+            .map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap_or(0);
+        let mean = mean_abs_diff(&exported, &normalized_preview);
+        assert!(max <= 2 && mean <= 0.8, "preview/export curves parity max={max} mean={mean:.3}");
     }
 
 }

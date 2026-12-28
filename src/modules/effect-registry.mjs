@@ -1,8 +1,9 @@
 // @ts-nocheck
 /** Data-only definitions compiled to existing effect-stack primitives. */
+import { normalizeCurvePoints, normalizeHexColor, FX03_PRIMITIVE_SCHEMAS } from './fx03-primitives.mjs';
 export const EFFECT_DEFINITION_SCHEMA_VERSION = 1;
-const OPS = new Set(['color', 'grain', 'style', 'lut', 'vignette', 'blur', 'sharpen']);
-const TYPES = new Set(['number', 'integer', 'boolean', 'enum']);
+const OPS = new Set(['color', 'grain', 'style', 'lut', 'vignette', 'blur', 'sharpen', 'liftGammaGain', 'curves', 'halation', 'glow']);
+const TYPES = new Set(['number', 'integer', 'boolean', 'enum', 'points', 'color']);
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const copy = (v) => structuredClone(v);
 const canonical = (v) => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']'
@@ -34,10 +35,32 @@ export function validateEffectDefinition(d) {
       if (!Number.isFinite(p.min) || !Number.isFinite(p.max) || p.min > p.max || (p.type === 'integer' && (!Number.isInteger(p.min) || !Number.isInteger(p.max)))) e.push(err('INVALID_RANGE', path, 'Range is invalid'));
       if (p.step !== undefined && (!Number.isFinite(p.step) || p.step <= 0)) e.push(err('INVALID_STEP', path + '.step', 'Step must be positive'));
     }
+    if (p.type === 'points') {
+      const lo = p.min ?? 0;
+      const hi = p.max ?? 1;
+      if (!Number.isFinite(lo) || !Number.isFinite(hi) || lo > hi) e.push(err('INVALID_RANGE', path, 'Range is invalid'));
+    }
+    if (p.type === 'color' && typeof p.default === 'string' && !/^#[0-9a-fA-F]{6}$/.test(p.default)) e.push(err('INVALID_DEFAULT', path + '.default', 'Color must be #rrggbb'));
     if (p.type === 'enum' && (!Array.isArray(p.values) || p.values.length === 0 || !Array.isArray(p.options) || p.options.length !== p.values.length || p.options.some((o) => !p.values.includes(o?.value) || !labelsOk(o?.label)))) e.push(err('INVALID_OPTIONS', path, 'Enum options need values and localized labels'));
+    const validPoints = (v, spec) => {
+      const lo = spec.min ?? 0; const hi = spec.max ?? 1;
+      if (!Array.isArray(v) || v.length < 1) return false;
+      let prev = -Infinity;
+      for (const pt of v) {
+        const pair = Array.isArray(pt) ? pt : [pt?.x, pt?.y];
+        if (!Array.isArray(pair) || pair.length < 2) return false;
+        const x = Number(pair[0]); const y = Number(pair[1]);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < lo || x > hi || y < lo || y > hi || x <= prev) return false;
+        prev = x;
+      }
+      return true;
+    };
     const valid = p.type === 'number' ? Number.isFinite(p.default) && p.default >= p.min && p.default <= p.max
       : p.type === 'integer' ? Number.isInteger(p.default) && p.default >= p.min && p.default <= p.max
-        : p.type === 'boolean' ? typeof p.default === 'boolean' : Array.isArray(p.values) && p.values.includes(p.default);
+        : p.type === 'boolean' ? typeof p.default === 'boolean'
+          : p.type === 'points' ? validPoints(p.default, p)
+            : p.type === 'color' ? typeof p.default === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.default)
+              : Array.isArray(p.values) && p.values.includes(p.default);
     if (!valid) e.push(err('INVALID_DEFAULT', path + '.default', 'Default must match the parameter constraints'));
   }
   if (!Array.isArray(d.operations) || d.operations.length < 1 || d.operations.length > 32) e.push(err('INVALID_OPERATIONS', 'operations', 'Use 1 to 32 operations'));
@@ -72,6 +95,16 @@ function normalizeParams(definition, values = {}) {
     else if (p.type === 'integer' && (!Number.isInteger(v) || v < p.min || v > p.max)) errors.push(err(Number.isFinite(v) ? 'OUT_OF_RANGE' : 'INVALID_TYPE', key, 'Expected integer from ' + p.min + ' to ' + p.max));
     else if (p.type === 'boolean' && typeof v !== 'boolean') errors.push(err('INVALID_TYPE', key, 'Expected boolean'));
     else if (p.type === 'enum' && !p.values.includes(v)) errors.push(err('INVALID_OPTION', key, 'Value is not allowed'));
+    else if (p.type === 'points') {
+      const lo = p.min ?? 0; const hi = p.max ?? 1;
+      const normalized = normalizeCurvePoints(v, p.default);
+      const ok = Array.isArray(v) && v.length >= 1 && normalized.length === v.length && normalized.every(([x, y]) => x >= lo && x <= hi && y >= lo && y <= hi);
+      if (!ok) errors.push(err('INVALID_TYPE', key, 'Expected ordered curve control points'));
+      else result[key] = normalized;
+    } else if (p.type === 'color') {
+      if (typeof v !== 'string' || !/^#?[0-9a-fA-F]{6}$/.test(v.trim())) errors.push(err('INVALID_TYPE', key, 'Expected #rrggbb color'));
+      else result[key] = normalizeHexColor(v);
+    }
   }
   if (errors.length) throw new EffectRegistryError('INVALID_PARAMETERS', 'Invalid effect parameters', { errors });
   return result;
@@ -84,19 +117,37 @@ export function createEffectInstance(registered, parameters = {}, { instanceId, 
   if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffffffff) throw new EffectRegistryError('INVALID_SEED', 'Seed must be unsigned 32-bit');
   const id = instanceId ?? 'fx-' + registered.definition.id.replace(/[^a-z0-9_-]/g, '-') + '-' + seed;
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new EffectRegistryError('INVALID_INSTANCE_ID', 'Invalid instance id');
-  return { instanceId: id, effectId: registered.definition.id, version: registered.definition.version, definitionHash: registered.definitionHash, seed, parameters: normalizeParams(registered.definition, parameters) };
+  const normalized = normalizeParams(registered.definition, parameters);
+  const providedParameters = object(parameters) ? Object.keys(parameters).filter((key) => parameters[key] !== undefined) : [];
+  return { instanceId: id, effectId: registered.definition.id, version: registered.definition.version, definitionHash: registered.definitionHash, seed, parameters: normalized, providedParameters };
 }
 
 export function effectDefinitionToLayers(instance) {
   if (!object(instance?.definition) || !Array.isArray(instance.definition.operations)) throw new EffectRegistryError('INVALID_INSTANCE', 'Instance must include its definition');
   const params = normalizeParams(instance.definition, instance.parameters);
+  const legacyInstance = !Array.isArray(instance.providedParameters);
+  const providedList = legacyInstance ? Object.keys(instance.parameters ?? {}) : [...instance.providedParameters];
+  const provided = new Set(providedList);
   return instance.definition.operations.map((op, i) => {
     const values = Object.fromEntries(Object.entries(op.params).map(([k, v]) => [k, resolve(v, params)]));
+    if (op.op === 'grain' && Object.hasOwn(values, 'seed')) {
+      const binding = op.params?.seed;
+      const paramId = object(binding) && Object.hasOwn(binding, 'param') ? binding.param : null;
+      let explicit = paramId ? provided.has(paramId) : true;
+      if (legacyInstance && paramId === 'seed' && Number(params.seed) === 0 && Number(instance.seed) !== 0) explicit = false;
+      if (!explicit) {
+        const metaSeed = Math.round(Number(instance.seed));
+        values.seed = Number.isFinite(metaSeed) && metaSeed !== 0
+          ? (metaSeed >>> 0)
+          : FX03_PRIMITIVE_SCHEMAS.grain.params.seed.default;
+      }
+      if (paramId) params[paramId] = values.seed;
+    }
     const enabled = values.enabled !== false;
     delete values.enabled;
     return {
       id: instance.instanceId + '-' + (i + 1), kind: instance.definition.kind, type: op.op, enabled,
-      params: { ...values, __fx01: { effectId: instance.definition.id, version: instance.definition.version, definitionHash: instance.definitionHash, seed: instance.seed, instanceId: instance.instanceId, parameters: copy(params) } },
+      params: { ...values, __fx01: { effectId: instance.definition.id, version: instance.definition.version, definitionHash: instance.definitionHash, seed: instance.seed, instanceId: instance.instanceId, parameters: copy(params), providedParameters: copy(providedList) } },
     };
   });
 }
@@ -134,7 +185,21 @@ export class EffectRegistry {
       const base = currentInstance || input.currentInstance;
       if (!base || (input.effectId && input.effectId !== base.effectId)) throw new EffectRegistryError('NOT_FOUND', 'Matching effect instance required');
       if (!Array.isArray(input.currentStack)) throw new EffectRegistryError('INVALID_STACK', 'Current stack is required for an atomic update');
-      const next = this.apply(base.effectId, { ...base.parameters, ...input.parameters }, { instanceId: base.instanceId, seed: base.seed });
+      const inputParams = object(input.parameters) ? input.parameters : {};
+      const merged = { ...base.parameters, ...inputParams };
+      const legacySeedSentinel = !Array.isArray(base.providedParameters)
+        && base.effectId === 'montacut.primitive.grain'
+        && Number(base.parameters?.seed) === 0 && Number(base.seed) !== 0;
+      const baseProvided = Array.isArray(base.providedParameters) ? base.providedParameters : Object.keys(base.parameters ?? {});
+      const rawParams = {};
+      for (const key of baseProvided) {
+        if (legacySeedSentinel && key === 'seed') continue;
+        if (Object.hasOwn(merged, key)) rawParams[key] = merged[key];
+      }
+      for (const key of Object.keys(inputParams)) {
+        if (Object.hasOwn(merged, key)) rawParams[key] = merged[key];
+      }
+      const next = this.apply(base.effectId, rawParams, { instanceId: base.instanceId, seed: base.seed });
       const before = effectDefinitionToLayers(base), after = effectDefinitionToLayers(next);
       if (before.length !== after.length) throw new EffectRegistryError('INCOMPATIBLE_UPDATE', 'Operation count changed');
       const effects = [];
@@ -160,12 +225,60 @@ export class EffectRegistry {
   }
 }
 
+const fx03RegistryParameters = (type) => Object.fromEntries(
+  Object.entries(FX03_PRIMITIVE_SCHEMAS[type].params).map(([key, spec]) => [key, {
+    type: spec.type,
+    ...(spec.min !== undefined ? { min: spec.min } : {}),
+    ...(spec.max !== undefined ? { max: spec.max } : {}),
+    ...(spec.step !== undefined ? { step: spec.step } : {}),
+    default: spec.type === 'points' ? spec.default.map((p) => [...p]) : spec.default,
+    label: { ...spec.label },
+  }]),
+);
+
 export const BUILTIN_EFFECT_DEFINITIONS = Object.freeze([
   {
     schemaVersion: 1, id: 'montacut.primitive.grain', version: '1.0.0', kind: 'video',
     name: { ko: '그레인', en: 'Grain', ja: '粒子' },
-    parameters: { strength: { type: 'number', min: 0, max: 1, step: 0.01, default: 0.2, label: { ko: '강도', en: 'Strength', ja: '強度' } } },
-    operations: [{ op: 'grain', params: { strength: { param: 'strength' } } }],
+    parameters: fx03RegistryParameters('grain'),
+    operations: [{ op: 'grain', params: {
+      strength: { param: 'strength' }, size: { param: 'size' }, roughness: { param: 'roughness' },
+      luma: { param: 'luma' }, chroma: { param: 'chroma' }, seed: { param: 'seed' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.lift-gamma-gain', version: '1.0.0', kind: 'video',
+    name: { ko: '리프트·감마·게인', en: 'Lift / Gamma / Gain', ja: 'リフト・ガンマ・ゲイン' },
+    parameters: fx03RegistryParameters('liftGammaGain'),
+    operations: [{ op: 'liftGammaGain', params: {
+      liftR: { param: 'liftR' }, liftG: { param: 'liftG' }, liftB: { param: 'liftB' },
+      gammaR: { param: 'gammaR' }, gammaG: { param: 'gammaG' }, gammaB: { param: 'gammaB' },
+      gainR: { param: 'gainR' }, gainG: { param: 'gainG' }, gainB: { param: 'gainB' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.curves', version: '1.0.0', kind: 'video',
+    name: { ko: '커브', en: 'Curves', ja: 'カーブ' },
+    parameters: fx03RegistryParameters('curves'),
+    operations: [{ op: 'curves', params: {
+      master: { param: 'master' }, red: { param: 'red' }, green: { param: 'green' }, blue: { param: 'blue' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.halation', version: '1.0.0', kind: 'video',
+    name: { ko: '할레이션', en: 'Halation', ja: 'ハレーション' },
+    parameters: fx03RegistryParameters('halation'),
+    operations: [{ op: 'halation', params: {
+      threshold: { param: 'threshold' }, radius: { param: 'radius' }, strength: { param: 'strength' }, color: { param: 'color' },
+    } }],
+  },
+  {
+    schemaVersion: 1, id: 'montacut.primitive.glow', version: '1.0.0', kind: 'video',
+    name: { ko: '글로우', en: 'Glow', ja: 'グロー' },
+    parameters: fx03RegistryParameters('glow'),
+    operations: [{ op: 'glow', params: {
+      threshold: { param: 'threshold' }, radius: { param: 'radius' }, strength: { param: 'strength' },
+    } }],
   },
   {
     schemaVersion: 1, id: 'montacut.primitive.film-style', version: '1.0.0', kind: 'video',
@@ -182,8 +295,10 @@ export const BUILTIN_EFFECT_DEFINITIONS = Object.freeze([
   {
     schemaVersion: 1, id: 'montacut.primitive.vignette', version: '1.0.0', kind: 'video',
     name: { ko: '비네트', en: 'Vignette', ja: 'ビネット' },
-    parameters: { amount: { type: 'number', min: 0, max: 1.5, step: 0.01, default: 0.45, label: { ko: '강도', en: 'Amount', ja: '強度' } } },
-    operations: [{ op: 'vignette', params: { angle: { param: 'amount' } } }],
+    parameters: fx03RegistryParameters('vignette'),
+    operations: [{ op: 'vignette', params: {
+      amount: { param: 'amount' }, midpoint: { param: 'midpoint' }, roundness: { param: 'roundness' }, feather: { param: 'feather' },
+    } }],
   },
   {
     schemaVersion: 1, id: 'montacut.primitive.blur', version: '1.0.0', kind: 'video',

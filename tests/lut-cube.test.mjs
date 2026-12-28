@@ -203,7 +203,8 @@ test('FX01 registry stack operations preserve FX02 locked LUT and share project 
   const filters = FX.effectStackVideoFilters(merged);
   assert.equal(filters.length, 2);
   assert.match(filters[0], new RegExp(`^lut3d=file=${locked.hash}-s[0-9a-f]{16}\\.cube:interp=trilinear$`));
-  assert.equal(filters[1], 'noise=alls=30:allf=t');
+  assert.match(filters[1], /^geq=r=/);
+  assert.ok(filters[1].includes('+9*0.017'));
   const reopened = JSON.parse(JSON.stringify({ clips: [{ clip_id: 'c1', effects: merged }] }));
   assert.deepEqual(FX.effectStackVideoFilters(reopened.clips[0].effects), filters);
   const removed = registry.command({

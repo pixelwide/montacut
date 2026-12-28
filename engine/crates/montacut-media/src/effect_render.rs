@@ -539,6 +539,282 @@ pub fn base_recipe_filters(r: &EffectRecipeInput) -> Vec<String> {
     plan
 }
 
+
+fn fmt_fixed(v: f64, digits: usize) -> String {
+    let v = if v == 0.0 { 0.0 } else { v };
+    format!("{:.*}", digits, v)
+}
+
+fn value_u32(v: &Value) -> Option<u32> {
+    if let Some(n) = v.as_f64() {
+        if n.is_finite() && n >= 0.0 { return Some(n.round() as u32); }
+    }
+    if let Some(s) = v.as_str() {
+        if let Ok(n) = s.trim().parse::<f64>() {
+            if n.is_finite() && n >= 0.0 { return Some(n.round() as u32); }
+        }
+    }
+    None
+}
+
+const DEFAULT_GRAIN_SEED: u32 = 1;
+
+fn layer_seed(params: &BTreeMap<String, Value>) -> u32 {
+    if let Some(v) = params.get("seed") {
+        if let Some(d) = value_u32(v) { return d; }
+    }
+    if let Some(meta) = params.get("__fx01").and_then(|m| m.get("seed")).and_then(value_u32) {
+        if meta != 0 { return meta; }
+    }
+    DEFAULT_GRAIN_SEED
+}
+
+fn normalize_curve_points(raw: &Value, fallback: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut pts: Vec<(f64, f64)> = Vec::new();
+    match raw {
+        Value::String(s) => {
+            for tok in s.split_whitespace() {
+                let mut it = tok.split('/');
+                let x = it.next().and_then(|v| v.parse::<f64>().ok());
+                let y = it.next().and_then(|v| v.parse::<f64>().ok());
+                if let (Some(x), Some(y)) = (x, y) {
+                    if x.is_finite() && y.is_finite() {
+                        pts.push((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+                    }
+                }
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                let pair = match item {
+                    Value::Array(a) => {
+                        let x = a.first().and_then(value_f64);
+                        let y = a.get(1).and_then(value_f64);
+                        match (x, y) { (Some(x), Some(y)) => Some((x, y)), _ => None }
+                    }
+                    Value::Object(o) => {
+                        let x = o.get("x").and_then(value_f64);
+                        let y = o.get("y").and_then(value_f64);
+                        match (x, y) { (Some(x), Some(y)) => Some((x, y)), _ => None }
+                    }
+                    _ => None,
+                };
+                if let Some((x, y)) = pair {
+                    if x.is_finite() && y.is_finite() {
+                        pts.push((x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+    pts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let mut dedup: Vec<(f64, f64)> = Vec::new();
+    for p in pts {
+        if let Some(last) = dedup.last_mut() {
+            if (last.0 - p.0).abs() < 1e-9 { *last = p; continue; }
+        }
+        dedup.push(p);
+    }
+    if dedup.is_empty() { fallback.to_vec() } else { dedup }
+}
+
+fn curve_param(params: &BTreeMap<String, Value>, key: &str) -> Vec<(f64, f64)> {
+    let aliases: &[&str] = match key {
+        "master" => &["master", "masterPoints", "master_curve"],
+        "red" => &["red", "redPoints", "r"],
+        "green" => &["green", "greenPoints", "g"],
+        "blue" => &["blue", "bluePoints", "b"],
+        _ => &[key],
+    };
+    let fallback: &[(f64, f64)] = if key == "master" { &[(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)] } else { &[(0.0, 0.0), (1.0, 1.0)] };
+    for alias in aliases {
+        if let Some(v) = params.get(*alias) {
+            return normalize_curve_points(v, fallback);
+        }
+    }
+    fallback.to_vec()
+}
+
+fn curve_coord_string(v: f64) -> String {
+    let v = if v == 0.0 { 0.0 } else { v };
+    format!("{}", v)
+}
+
+fn curve_points_string(points: &[(f64, f64)]) -> String {
+    points.iter().map(|(x, y)| format!("{}/{}", curve_coord_string(*x), curve_coord_string(*y))).collect::<Vec<_>>().join(" ")
+}
+
+fn curves_filter(params: &BTreeMap<String, Value>) -> String {
+    let master = curve_param(params, "master");
+    let red = curve_param(params, "red");
+    let green = curve_param(params, "green");
+    let blue = curve_param(params, "blue");
+    format!(
+        "curves=master='{}':red='{}':green='{}':blue='{}':interp=pchip",
+        curve_points_string(&master),
+        curve_points_string(&red),
+        curve_points_string(&green),
+        curve_points_string(&blue)
+    )
+}
+
+fn lift_gamma_gain_values(params: &BTreeMap<String, Value>) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let read_triple = |base: &str, scalar_default: f64, array_key: &str| -> [f64; 3] {
+        let arr = params.get(array_key).and_then(|v| v.as_array());
+        let scalar = param_f64(params, &[base, &format!("{base}_master")], scalar_default);
+        let mut out = [scalar; 3];
+        for (i, ch) in ["R", "G", "B"].iter().enumerate() {
+            let mut found = false;
+            if let Some(a) = arr {
+                if let Some(n) = a.get(i).and_then(value_f64) { out[i] = n; found = true; }
+            }
+            if !found {
+                let flat_keys = [format!("{base}{ch}"), format!("{base}_{}", ch.to_ascii_lowercase())];
+                for k in flat_keys.iter().map(String::as_str) {
+                    if let Some(v) = params.get(k) {
+                        if let Some(n) = value_f64(v) { out[i] = n; break; }
+                    }
+                }
+            }
+        }
+        out
+    };
+    let lift = read_triple("lift", 0.0, "lift").map(|v| clamp(v, -1.0, 1.0));
+    let gamma = read_triple("gamma", 1.0, "gamma").map(|v| clamp(v, 0.1, 3.0));
+    let gain = read_triple("gain", 1.0, "gain").map(|v| clamp(v, 0.0, 3.0));
+    (lift, gamma, gain)
+}
+
+fn lift_gamma_gain_filter(params: &BTreeMap<String, Value>) -> String {
+    let (lift, gamma, gain) = lift_gamma_gain_values(params);
+    let mid = gamma.map(|v| clamp(v - 1.0, -1.0, 1.0));
+    let high = gain.map(|v| clamp(v - 1.0, -1.0, 1.0));
+    format!(
+        "colorbalance=rs={}:gs={}:bs={}:rm={}:gm={}:bm={}:rh={}:gh={}:bh={}",
+        f3(lift[0]), f3(lift[1]), f3(lift[2]),
+        f3(mid[0]), f3(mid[1]), f3(mid[2]),
+        f3(high[0]), f3(high[1]), f3(high[2])
+    )
+}
+
+fn normalize_hex_rgb(raw: &str, fallback: [f64; 3]) -> [f64; 3] {
+    let s = raw.trim().trim_start_matches('#');
+    if s.len() != 6 || !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return fallback;
+    }
+    let n = u32::from_str_radix(s, 16).unwrap_or(0);
+    [((n >> 16) & 255) as f64, ((n >> 8) & 255) as f64, (n & 255) as f64]
+}
+
+fn glow_like_filter(kind: &str, params: &BTreeMap<String, Value>) -> Option<String> {
+    let (def_thr, def_radius, def_strength) = if kind == "halation" { (0.65, 12.0, 0.35) } else { (0.6, 16.0, 0.4) };
+    let threshold = clamp(param_f64(params, &["threshold"], def_thr), 0.0, 0.99);
+    let radius = clamp(param_f64(params, &["radius"], def_radius), 0.0, 100.0);
+    let strength = clamp(param_f64(params, &["strength"], def_strength), 0.0, 1.0);
+    if strength <= 0.0 { return None; }
+    let tint = if kind == "halation" {
+        normalize_hex_rgb(&param_str(params, &["color"], "#ff5a2e"), [255.0, 90.0, 46.0])
+    } else {
+        [255.0, 255.0, 255.0]
+    };
+    let denom = ((1.0 - threshold) * 255.0).max(1e-6);
+    let thr255 = threshold * 255.0;
+    let expr = |k: usize| -> String {
+        format!("clip((val-{})/{},0,1)*{}", fmt_fixed(thr255, 6), fmt_fixed(denom, 6), fmt_fixed(tint[k], 6))
+    };
+    Some(format!(
+        "format=gbrp,split=2[fx3_a][fx3_b];[fx3_b]lutrgb=r='{}':g='{}':b='{}',gblur=sigma={}[fx3_g];[fx3_a][fx3_g]blend=all_mode=screen:all_opacity={}[fx3_out]",
+        expr(0), expr(1), expr(2), fmt_fixed(radius, 6), fmt_fixed(strength, 6)
+    ))
+}
+
+fn grain_noise_expr(cell: usize, seed: u32, phase: usize) -> String {
+    let gx = if cell == 1 { "X".to_string() } else { format!("floor(X/{cell})") };
+    let gy = if cell == 1 { "Y".to_string() } else { format!("floor(Y/{cell})") };
+    format!(
+        "mod(abs(sin(({}+{}*0.017+{}*7.13)*12.9898+({}+{}*0.013+N*0.371)*78.233)*43758.5453),1)*2-1",
+        gx, seed, phase, gy, seed
+    )
+}
+
+fn grain_shaped_expr(cell: usize, seed: u32, phase: usize, roughness: f64, slot: usize) -> String {
+    let n = grain_noise_expr(cell, seed, phase);
+    format!("st({},{})*(1+{}*(abs(ld({}))-0.5))", slot, n, fmt_fixed(roughness, 6), slot)
+}
+
+fn join_grain_terms(terms: &[String]) -> String {
+    let joined = terms.iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join("+");
+    joined.replace("+-", "-")
+}
+
+fn grain_filters(params: &BTreeMap<String, Value>) -> Vec<String> {
+    // FX03 schema default strength is 0.2 (fx03-primitives.mjs). A legacy
+    // preset layer keeps its preset strength, and an explicit preset
+    // (including "off") without strength stays off.
+    let preset = param_str(params, &["preset"], "");
+    let default_strength = match preset.as_str() {
+        "editorial" => 0.34,
+        "subtle" => 0.18,
+        "" if !params.contains_key("preset") => 0.2,
+        _ => 0.0,
+    };
+    let strength = clamp(param_f64(params, &["strength", "amount"], default_strength), 0.0, 1.0);
+    let extended = ["size", "roughness", "luma", "chroma", "seed"].iter().any(|k| params.contains_key(*k));
+    if !extended {
+        if strength <= 0.0 { return Vec::new(); }
+        return vec![format!("noise=alls={}:allf=t", (strength * 60.0).round() as i64)];
+    }
+    let size = clamp(param_f64(params, &["size"], 0.35), 0.0, 1.0);
+    let roughness = clamp(param_f64(params, &["roughness"], 0.5), 0.0, 1.0);
+    let luma = clamp(param_f64(params, &["luma"], 1.0), 0.0, 1.0);
+    let chroma = clamp(param_f64(params, &["chroma"], 0.0), 0.0, 1.0);
+    let seed = layer_seed(params);
+    let amp = strength * 60.0;
+    let luma_amp = amp * luma;
+    let chroma_amp = amp * chroma;
+    if amp <= 0.0 || (luma_amp <= 0.0 && chroma_amp <= 0.0) { return Vec::new(); }
+    let cell = (size * 4.0).round().clamp(1.0, 4.0) as usize;
+    let shaped = |phase: usize, slot: usize| grain_shaped_expr(cell, seed, phase, roughness, slot);
+    let luma_term = if luma_amp > 0.0 { format!("{}*{}", fmt_fixed(luma_amp, 6), shaped(0, 0)) } else { String::new() };
+    let red_chroma = if chroma_amp > 0.0 { format!("{}*{}", fmt_fixed(chroma_amp * 0.5, 6), shaped(1, 1)) } else { String::new() };
+    let blue_chroma = if chroma_amp > 0.0 { format!("{}*{}", fmt_fixed(chroma_amp * 0.5, 6), shaped(2, 1)) } else { String::new() };
+    let green_chroma = if chroma_amp > 0.0 {
+        format!("-{}*({}+{})", fmt_fixed(chroma_amp * 0.5, 6), shaped(1, 1), shaped(2, 2))
+    } else { String::new() };
+    let r_expr = format!("clip(r(X,Y)+{},0,255)", join_grain_terms(&[luma_term.clone(), red_chroma]));
+    let g_expr = format!("clip(g(X,Y)+{},0,255)", join_grain_terms(&[luma_term.clone(), green_chroma]));
+    let b_expr = format!("clip(b(X,Y)+{},0,255)", join_grain_terms(&[luma_term, blue_chroma]));
+    vec![format!("geq=r='{r_expr}':g='{g_expr}':b='{b_expr}'")]
+}
+
+fn vignette_filters(params: &BTreeMap<String, Value>) -> Vec<String> {
+    let extended = ["amount", "midpoint", "roundness", "feather"].iter().any(|k| params.contains_key(*k));
+    if !extended {
+        let angle = clamp(param_f64(params, &["angle", "strength"], 0.5), 0.0, 1.5);
+        return vec![format!("vignette=angle={}", f3(angle))];
+    }
+    let amount = clamp(param_f64(params, &["amount", "angle", "strength"], 0.5), 0.0, 1.5);
+    if amount <= 0.0 { return Vec::new(); }
+    let midpoint = clamp(param_f64(params, &["midpoint"], 0.5), 0.0, 1.0);
+    let roundness = clamp(param_f64(params, &["roundness"], 0.0), -1.0, 1.0);
+    let feather = clamp(param_f64(params, &["feather"], 0.5), 0.0, 1.0);
+    let exponent = 2.0 - roundness;
+    let inner = midpoint * 0.9;
+    let span = ((1.0 - inner) * feather).max(0.001);
+    let k = amount * 0.55;
+    let nx = "(2*X/W-1)";
+    let ny = "(2*Y/H-1)";
+    let d = format!(
+        "pow((pow(abs({}),{})+pow(abs({}),{}))/2,{})",
+        nx, fmt_fixed(exponent, 6), ny, fmt_fixed(exponent, 6), fmt_fixed(1.0 / exponent, 6)
+    );
+    let t = format!("st(0,clip(({}-{})/{},0,1))", d, fmt_fixed(inner, 6), fmt_fixed(span, 6));
+    let factor = format!("(1-{}*({}*ld(0)*(3-2*ld(0))))", fmt_fixed(k, 6), t);
+    let expr = |c: &str| format!("clip({}(X,Y)*{},0,255)", c, factor);
+    vec![format!("geq=r='{}':g='{}':b='{}'", expr("r"), expr("g"), expr("b"))]
+}
+
 fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: f64) -> Result<Vec<String>, String> {
     if layer_kind_is_audio(layer) || !layer_active(layer) {
         return Ok(Vec::new());
@@ -580,20 +856,10 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
                 Vec::new()
             }
         }
-        "grain" => {
-            let preset = param_str(p, &["preset"], "off");
-            let default_strength = match preset.as_str() {
-                "editorial" => 0.34,
-                "subtle" => 0.18,
-                _ => 0.0,
-            };
-            let strength = clamp(param_f64(p, &["strength"], default_strength), 0.0, 1.0);
-            if strength > 0.0 {
-                vec![format!("noise=alls={}:allf=t:all_seed=0", (strength * 60.0).round() as i64)]
-            } else {
-                Vec::new()
-            }
-        }
+        "grain" => grain_filters(p),
+        "liftGammaGain" | "liftGammaGainCurves" => vec![lift_gamma_gain_filter(p)],
+        "curves" => vec![curves_filter(p)],
+        "halation" | "glow" => glow_like_filter(ty, p).into_iter().collect(),
         "style" | "look" => {
             let style = param_str(p, &["style", "name", "look"], "");
             let strength = param_f64(p, &["strength", "styleStrength", "style_strength"], 1.0);
@@ -637,10 +903,7 @@ fn stack_video_layer_filters(layer: &EffectLayerInput, clip_frames: usize, fps: 
                 f3(2.0 + strength * 5.0)
             )]
         }
-        "vignette" => {
-            let angle = clamp(param_f64(p, &["angle", "strength"], 0.5), 0.0, 1.5);
-            vec![format!("vignette=angle={}", f3(angle))]
-        }
+        "vignette" => vignette_filters(p),
         "mvBeatPunch" => {
             // Stable zoom envelope: one zoompan output frame for each input
             // frame. The persisted clip-local event plan is shared by preview
@@ -1790,6 +2053,111 @@ mod tests {
         })).unwrap();
         let empty_plan = build_effect_render_plan(48_000, &settings(), &[empty_beat]).unwrap();
         assert!(!empty_plan.clip_filters[0].filters.join(",").contains("zoompan"));
+    }
+
+    #[test]
+    fn fx03_p0a_layers_generate_expected_filters_and_seeded_plan_hash() {
+        let recipe = |seed: u32| -> EffectRecipeInput {
+            serde_json::from_value(serde_json::json!({
+                "clipId": "c1",
+                "effectStack": [
+                    {"id": "fx-grain", "kind": "video", "type": "grain", "enabled": true,
+                     "params": {"strength": 0.5, "size": 0.35, "roughness": 0.5, "luma": 1, "chroma": 0.25, "seed": seed}},
+                    {"id": "fx-lgg", "kind": "video", "type": "liftGammaGain", "enabled": true,
+                     "params": {"liftR": 0.1, "gammaG": 1.2, "gainB": 0.9}},
+                    {"id": "fx-curves", "kind": "video", "type": "curves", "enabled": true,
+                     "params": {"master": [[0,0],[0.5,0.6],[1,1]], "red": [[0,0],[1,1]], "green": [[0,0],[1,1]], "blue": [[0,0],[1,1]]}},
+                    {"id": "fx-hal", "kind": "video", "type": "halation", "enabled": true,
+                     "params": {"threshold": 0.6, "radius": 6, "strength": 0.5, "color": "#ff5a2e"}},
+                    {"id": "fx-glow", "kind": "video", "type": "glow", "enabled": true,
+                     "params": {"threshold": 0.5, "radius": 8, "strength": 0.4}},
+                    {"id": "fx-vig", "kind": "video", "type": "vignette", "enabled": true,
+                     "params": {"amount": 0.7, "midpoint": 0.4, "roundness": 0.3, "feather": 0.6}}
+                ]
+            })).unwrap()
+        };
+        let plan = build_effect_render_plan(48_000, &settings(), &[recipe(9)]).unwrap();
+        let joined = plan.clip_filters[0].filters.join(",");
+        assert!(joined.contains("geq=r='clip(r(X,Y)+30.000000*st(0,mod(abs(sin((X+9*0.017"), "{joined}"); // size 0.35 is per-pixel grain
+        assert!(joined.contains("colorbalance=rs=0.100:gs=0.000:bs=0.000:rm=0.000:gm=0.200:bm=0.000:rh=0.000:gh=0.000:bh=-0.100"), "{joined}");
+        assert!(joined.contains("curves=master='0/0 0.5/0.6 1/1'"), "{joined}");
+        assert!(joined.contains("format=gbrp,split=2[fx3_a][fx3_b]"), "{joined}");
+        assert!(joined.contains("blend=all_mode=screen:all_opacity=0.500000"), "{joined}");
+        assert!(joined.contains("blend=all_mode=screen:all_opacity=0.400000"), "{joined}");
+        assert!(joined.contains("vignette") || joined.contains("pow((pow(abs((2*X/W-1))"), "{joined}");
+        let plan_other = build_effect_render_plan(48_000, &settings(), &[recipe(10)]).unwrap();
+        assert_ne!(plan.plan_hash, plan_other.plan_hash, "grain seed must affect the plan hash");
+    }
+
+    #[test]
+    fn fx03_grain_seed_and_vignette_defaults_match_shared_schema() {
+        let filters_for = |layer: serde_json::Value| -> Vec<String> {
+            let recipe: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+                "clipId": "c1",
+                "effectStack": [layer]
+            })).unwrap();
+            let plan = build_effect_render_plan(48_000, &settings(), &[recipe]).unwrap();
+            plan.clip_filters[0]
+                .filters
+                .iter()
+                .filter(|f| f.as_str() != "eq=brightness=0.000:contrast=1.000:saturation=1.000")
+                .cloned()
+                .collect()
+        };
+        let grain_filters = |params: serde_json::Value| -> Vec<String> {
+            filters_for(serde_json::json!({
+                "id": "fx-grain", "kind": "video", "type": "grain", "enabled": true, "params": params
+            }))
+        };
+        let default_grain = grain_filters(serde_json::json!({"strength": 0.5, "size": 0.35}));
+        assert!(default_grain.iter().any(|f| f.contains("+1*0.017")), "{:?}", default_grain);
+        let zero_grain = grain_filters(serde_json::json!({"strength": 0.5, "size": 0.35, "seed": 0}));
+        assert!(zero_grain.iter().any(|f| f.contains("+0*0.017")), "{:?}", zero_grain);
+        let meta_grain = grain_filters(serde_json::json!({"strength": 0.5, "size": 0.35, "__fx01": {"seed": 33}}));
+        assert!(meta_grain.iter().any(|f| f.contains("+33*0.017")), "{:?}", meta_grain);
+        let explicit_zero_grain = grain_filters(serde_json::json!({"strength": 0.5, "size": 0.35, "seed": 0, "__fx01": {"seed": 33}}));
+        assert!(explicit_zero_grain.iter().any(|f| f.contains("+0*0.017")), "{:?}", explicit_zero_grain);
+        // Missing strength without a preset uses the FX03 schema default
+        // (0.2 -> noise amplitude 12); an explicit preset stays in charge.
+        let missing_strength = grain_filters(serde_json::json!({}));
+        assert_eq!(missing_strength, vec!["noise=alls=12:allf=t".to_string()]);
+        let missing_strength_ext = grain_filters(serde_json::json!({"size": 0.35}));
+        assert!(missing_strength_ext.iter().any(|f| f.contains("12.000000*")), "{:?}", missing_strength_ext);
+        assert!(grain_filters(serde_json::json!({"preset": "off"})).is_empty());
+        assert_eq!(
+            grain_filters(serde_json::json!({"preset": "subtle"})),
+            vec!["noise=alls=11:allf=t".to_string()]
+        );
+
+        let vig_filters = |params: serde_json::Value| -> Vec<String> {
+            filters_for(serde_json::json!({
+                "id": "fx-vig", "kind": "video", "type": "vignette", "enabled": true, "params": params
+            }))
+        };
+        let default_vig = vig_filters(serde_json::json!({"midpoint": 0.5}));
+        assert!(default_vig.iter().any(|f| f.contains("(1-0.275000*")), "{:?}", default_vig);
+        let explicit_vig = vig_filters(serde_json::json!({"amount": 0.45, "midpoint": 0.5}));
+        assert!(explicit_vig.iter().any(|f| f.contains("(1-0.247500*")), "{:?}", explicit_vig);
+    }
+
+    #[test]
+    fn fx03_curve_filter_preserves_micro_point_precision() {
+        let recipe: EffectRecipeInput = serde_json::from_value(serde_json::json!({
+            "clipId": "c1",
+            "effectStack": [{
+                "id": "fx-curves", "kind": "video", "type": "curves", "enabled": true,
+                "params": {
+                    "master": [[0, 0], [0.333333333333, 0.123456789012], [1, 1]],
+                    "red": [[0, 0], [1, 1]],
+                    "green": [[0, 0], [1, 1]],
+                    "blue": [[0, 0], [1, 1]]
+                }
+            }]
+        })).unwrap();
+        let plan = build_effect_render_plan(48_000, &settings(), &[recipe]).unwrap();
+        let joined = plan.clip_filters[0].filters.join(",");
+        assert!(joined.contains("curves=master='0/0 0.333333333333/0.123456789012 1/1'"), "{joined}");
+        assert!(!joined.contains("0.3333/0.1235"), "{joined}");
     }
 
     #[test]

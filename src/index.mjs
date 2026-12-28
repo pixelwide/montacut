@@ -346,3 +346,6 @@ export * as previewVisualFrame from './modules/preview-visual-frame.mjs';
 
 // p63 사운드 비주얼라이저(스타일·속도·피크홀드·위치/크기·투명 클립 레시피).
 export * as soundVisualizer from './modules/sound-visualizer.mjs';
+
+// FX03 P0-A color/texture primitive schemas and deterministic parameter helpers.
+export * as fx03Primitives from './modules/fx03-primitives.mjs';

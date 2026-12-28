@@ -190,6 +190,64 @@ fn alpha_overlay_sync_stage(
     )
 }
 
+
+fn clip_effect_chain_lines(
+    prefix_chain: String,
+    filters: &[String],
+    clip_idx: usize,
+    tail: String,
+) -> Vec<String> {
+    let has_complex = filters.iter().any(|f| f.contains(';'));
+    if !has_complex {
+        if filters.is_empty() {
+            return vec![format!("{prefix_chain}{tail}")];
+        }
+        return vec![format!("{prefix_chain},{}{tail}", filters.join(","))];
+    }
+    let mut lines = Vec::new();
+    let mut cur = prefix_chain;
+    let mut label_only = false;
+    let mut pending: Vec<String> = Vec::new();
+    let mut complex_idx = 0usize;
+    let append_piece = |cur: &mut String, label_only: &mut bool, piece: &str, comma_before: bool| {
+        if piece.is_empty() { return; }
+        if *label_only {
+            *cur = format!("{}{}", cur, piece.trim_start_matches(','));
+            *label_only = false;
+        } else if comma_before {
+            cur.push(',');
+            cur.push_str(piece.trim_start_matches(','));
+        } else {
+            cur.push_str(piece);
+        }
+    };
+    for filter in filters {
+        if filter.contains(';') {
+            if !pending.is_empty() {
+                let joined = pending.join(",");
+                append_piece(&mut cur, &mut label_only, &joined, true);
+                pending.clear();
+            }
+            let prefix = format!("fx3_{clip_idx}_{complex_idx}_");
+            let fragment = filter.replace("fx3_", &prefix);
+            append_piece(&mut cur, &mut label_only, &fragment, true);
+            lines.push(cur);
+            cur = format!("[{}out]", prefix);
+            label_only = true;
+            complex_idx += 1;
+        } else {
+            pending.push(filter.clone());
+        }
+    }
+    if !pending.is_empty() {
+        let joined = pending.join(",");
+        append_piece(&mut cur, &mut label_only, &joined, true);
+    }
+    append_piece(&mut cur, &mut label_only, &tail, true);
+    lines.push(cur);
+    lines
+}
+
 fn compile_scripts(
     plan: &RenderPlan,
     media_root: &Path,
@@ -442,10 +500,9 @@ fn compile_scripts(
         };
 
         // Per-clip effect filters (color/style/chroma/sticker/text recipe).
-        let effect_stage = effect_plan
+        let effect_filters: Vec<String> = effect_plan
             .and_then(|ep| ep.filters_for_clip(&seg.clip_id))
-            .filter(|f| !f.is_empty())
-            .map(|f| format!(",{}", f.join(",")))
+            .map(|f| f.to_vec())
             .unwrap_or_default();
         if use_overlap_graph {
             // Incoming clip of an overlap transition fades its alpha over the
@@ -466,14 +523,18 @@ fn compile_scripts(
                 plan.fps.den,
                 plan.fps.num
             );
-            vlines.push(format!(
-                "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}{effect_stage},setsar=1,format=rgba{alpha_stage}{offset_stage}{vlabel}"
-            ));
+            let prefix = format!(
+                "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}"
+            );
+            let tail = format!(",setsar=1,format=rgba{alpha_stage}{offset_stage}{vlabel}");
+            vlines.extend(clip_effect_chain_lines(prefix, &effect_filters, i, tail));
             overlap_stream_labels.push(vlabel);
         } else {
-            vlines.push(format!(
-                "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}{effect_stage},setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}"
-            ));
+            let prefix = format!(
+                "[{idx}:v]{sync_stage}{tpad_stage},trim=start_frame=0:end_frame={expected_seg_frames},setpts=PTS-STARTPTS,{transform_stage}"
+            );
+            let tail = format!(",setsar=1,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv{vlabel}");
+            vlines.extend(clip_effect_chain_lines(prefix, &effect_filters, i, tail));
             concat_labels.push(vlabel);
         }
         tl_cursor = seg.tl_end_frame;
