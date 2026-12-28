@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "montacut.preset.neon-glow",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "kind": "video",
   "name": {
     "ko": "네온 글로우",
@@ -36,7 +36,7 @@
         "style": "네온",
         "strength": {
           "param": "intensity",
-          "scale": 0.45
+          "scale": 0.2
         }
       }
     },
@@ -45,19 +45,19 @@
       "params": {
         "brightness": {
           "param": "intensity",
-          "scale": 0
+          "scale": 0.03
         },
         "contrast": {
           "param": "intensity",
-          "scale": 0.15
+          "scale": 0.08
         },
         "saturation": {
           "param": "intensity",
-          "scale": 0.18
+          "scale": 0.0
         },
         "temperature": {
           "param": "intensity",
-          "scale": -0.3
+          "scale": -0.35
         },
         "tint": {
           "param": "intensity",
@@ -68,22 +68,22 @@
     {
       "op": "glow",
       "params": {
-        "threshold": 0.55,
-        "radius": 22,
+        "threshold": 0.6,
+        "radius": 14,
         "strength": {
           "param": "intensity",
-          "scale": 0.55
+          "scale": 1.1
         }
       }
     },
     {
       "op": "halation",
       "params": {
-        "threshold": 0.45,
+        "threshold": 0.8,
         "radius": 16,
         "strength": {
           "param": "intensity",
-          "scale": 0.25
+          "scale": 0.45
         },
         "color": "#ff2ea6"
       }
@@ -93,7 +93,7 @@
       "params": {
         "amount": {
           "param": "intensity",
-          "scale": 0.4
+          "scale": 0.2
         },
         "midpoint": 0.5,
         "roundness": 0.2,
