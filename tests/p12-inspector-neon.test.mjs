@@ -36,8 +36,8 @@ test('§3 layout stability: fixed tab bar/body geometry and internal scrolling p
   assert.match(inspector, /\.inspector-tab\s*\{[\s\S]*?min-width:\s*max-content/);
   assert.match(inspector, /\.inspector-tabs\s*\{[\s\S]*?height:\s*32px/);
   assert.match(inspector, /\.inspector-tab\s*\{[\s\S]*?height:\s*26px/);
-  assert.match(inspector, /\.inspector-tab-body\s*\{[\s\S]*?flex:\s*1 1 auto;[\s\S]*?min-height:\s*0;[\s\S]*?overflow-y:\s*auto;[\s\S]*?scrollbar-gutter:\s*stable;/);
-  assert.match(inspector, /\.tab-panel\s*\{[\s\S]*?min-height:\s*100%;/);
+  assert.match(inspector, /\.inspector-tab-body\s*\{[\s\S]*?flex:\s*1 1 0%;[\s\S]*?min-height:\s*0;[\s\S]*?overflow-y:\s*scroll;[\s\S]*?scrollbar-gutter:\s*stable;/);
+  assert.match(inspector, /\.tab-panel\s*\{[\s\S]*?min-height:\s*max-content;/);
   assert.match(inspector, /\.inspector\s*\{[\s\S]*?overflow:\s*hidden;/);
 });
 

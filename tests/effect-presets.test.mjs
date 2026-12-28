@@ -89,6 +89,33 @@ test('presets apply, scale by intensity, stay neutral at zero, and remove as one
   }
 });
 
+test('P98 quality recovery keeps fine grain and restrained looks without adding operations', async () => {
+  const presets = Object.fromEntries((await loadPresets()).map((preset) => [preset.id.split('.').at(-1), preset]));
+  const operation = (id, op) => presets[id].operations.find((entry) => entry.op === op)?.params;
+  for (const id of ['wedding-soft', 'vintage-8mm', 'old-tv', 'neon-glow', 'cinematic-teal-orange', 'mv-punch']) {
+    assert.equal(presets[id].version, '1.0.1', id);
+  }
+  assert.ok(!presets['wedding-soft'].operations.some((entry) => entry.op === 'blur'));
+  assert.ok(!presets['vintage-8mm'].operations.some((entry) => entry.op === 'blur'));
+  assert.equal(operation('vintage-8mm', 'grain').size, 0.25); // engine maps this to round(size * 4) = 1 px cells
+  assert.equal(operation('vintage-8mm', 'grain').strength.scale, 0.22);
+  assert.equal(operation('vintage-8mm', 'grain').chroma, 0.15);
+  assert.equal(operation('old-tv', 'blur').radius.scale, 0.4);
+  assert.equal(operation('old-tv', 'grain').strength.scale, 0.18);
+  assert.equal(operation('old-tv', 'grain').chroma, 0.4);
+  assert.equal(operation('old-tv', 'color').saturation.scale, -0.15);
+  assert.equal(operation('neon-glow', 'color').saturation.scale, 0.18);
+  assert.equal(operation('neon-glow', 'style').strength.scale, 0.45);
+  assert.equal(operation('neon-glow', 'glow').threshold, 0.55);
+  assert.equal(operation('neon-glow', 'glow').strength.scale, 0.55);
+  assert.equal(operation('neon-glow', 'halation').strength.scale, 0.25);
+  assert.equal(operation('mv-punch', 'sharpen').amount.scale, 0.8);
+  assert.deepEqual(
+    (await loadPresets()).filter((preset) => ['natural-film', 'mono-classic', 'shorts-pop', 'documentary'].includes(preset.id.split('.').at(-1))).map((preset) => [preset.id, preset.version]),
+    ['documentary', 'mono-classic', 'natural-film', 'shorts-pop'].map((id) => [`montacut.preset.${id}`, '1.0.0']),
+  );
+});
+
 test('paid pack seat denies without a license verifier and registers when approved', async () => {
   const definition = {
     schemaVersion: 1, id: 'example.preset.paid-look', version: '1.0.0', kind: 'video',

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "montacut.preset.vintage-8mm",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "video",
   "name": {
     "ko": "빈티지 8mm",
@@ -66,15 +66,6 @@
       }
     },
     {
-      "op": "blur",
-      "params": {
-        "radius": {
-          "param": "intensity",
-          "scale": 0.8
-        }
-      }
-    },
-    {
       "op": "halation",
       "params": {
         "threshold": 0.6,
@@ -91,12 +82,12 @@
       "params": {
         "strength": {
           "param": "intensity",
-          "scale": 0.45
+          "scale": 0.22
         },
-        "size": 0.7,
+        "size": 0.25,
         "roughness": 0.8,
         "luma": 1,
-        "chroma": 0.5,
+        "chroma": 0.15,
         "seed": 8
       }
     },

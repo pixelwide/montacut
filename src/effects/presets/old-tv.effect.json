@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "montacut.preset.old-tv",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "video",
   "name": {
     "ko": "오래된 TV",
@@ -53,7 +53,7 @@
         },
         "saturation": {
           "param": "intensity",
-          "scale": -0.3
+          "scale": -0.15
         },
         "temperature": {
           "param": "intensity",
@@ -70,7 +70,7 @@
       "params": {
         "radius": {
           "param": "intensity",
-          "scale": 1.5
+          "scale": 0.4
         }
       }
     },
@@ -90,12 +90,12 @@
       "params": {
         "strength": {
           "param": "intensity",
-          "scale": 0.35
+          "scale": 0.18
         },
         "size": 0.15,
         "roughness": 0.7,
         "luma": 0.7,
-        "chroma": 0.8,
+        "chroma": 0.4,
         "seed": 5
       }
     },

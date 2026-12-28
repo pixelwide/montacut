@@ -1305,10 +1305,9 @@
     color: var(--mc-tungsten-amber, #f2a33c);
   }
   .source-inspector {
-    flex: 0 1 200px;
-    min-height: 120px;
-    max-height: 62%;
-    overflow-y: auto;
+    flex: 1 1 200px;
+    min-height: 0;
+    overflow-y: scroll;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     padding-bottom: 8px;

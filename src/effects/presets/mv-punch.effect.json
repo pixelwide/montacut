@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "montacut.preset.mv-punch",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "video",
   "name": {
     "ko": "뮤직비디오 펀치",
@@ -107,7 +107,7 @@
       "params": {
         "amount": {
           "param": "intensity",
-          "scale": 1.4
+          "scale": 0.8
         }
       }
     },

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "montacut.preset.wedding-soft",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "video",
   "name": {
     "ko": "웨딩 소프트",
@@ -103,22 +103,13 @@
       }
     },
     {
-      "op": "blur",
-      "params": {
-        "radius": {
-          "param": "intensity",
-          "scale": 1.2
-        }
-      }
-    },
-    {
       "op": "glow",
       "params": {
         "threshold": 0.55,
         "radius": 18,
         "strength": {
           "param": "intensity",
-          "scale": 0.32
+          "scale": 0.35
         }
       }
     },

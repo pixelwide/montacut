@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "montacut.preset.cinematic-teal-orange",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "video",
   "name": {
     "ko": "시네마틱 티얼 오렌지",
@@ -43,7 +43,7 @@
         },
         "liftB": {
           "param": "intensity",
-          "scale": 0.035
+          "scale": 0.05
         },
         "gammaR": {
           "param": "intensity",
@@ -57,12 +57,12 @@
         },
         "gammaB": {
           "param": "intensity",
-          "scale": 0.040000000000000036,
+          "scale": 0.06,
           "offset": 1
         },
         "gainR": {
           "param": "intensity",
-          "scale": 0.08000000000000007,
+          "scale": 0.05,
           "offset": 1
         },
         "gainG": {

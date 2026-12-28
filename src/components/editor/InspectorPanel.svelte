@@ -1391,9 +1391,9 @@
     border-color: var(--mc-tungsten-amber-border, rgba(242, 163, 60, 0.45));
   }
   .inspector-tab-body {
-    flex: 1 1 auto;
+    flex: 1 1 0%;
     min-height: 0;
-    overflow-y: auto;
+    overflow-y: scroll;
     overflow-x: hidden;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
@@ -1411,7 +1411,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    min-height: 100%;
+    min-height: max-content;
   }
   .tab-panel > :global(*) {
     flex-shrink: 0;

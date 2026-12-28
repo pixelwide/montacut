@@ -42,8 +42,11 @@ test('delivery11: side panels scroll to their bottom items', () => {
   const shell = read('src/components/editor/EditorShell.svelte');
   assert.match(shell, /grid-template-rows:\s*minmax\(290px,\s*52%\)\s*1fr/);
   const inspector = read('src/components/editor/InspectorPanel.svelte');
-  assert.match(inspector, /\.inspector-tab-body[\s\S]*?overflow-y:\s*auto/);
+  assert.match(inspector, /\.inspector-tab-body[\s\S]*?overflow-y:\s*scroll/);
+  assert.match(inspector, /\.inspector-tab-body\s*\{[\s\S]*?flex:\s*1 1 0%[\s\S]*?min-height:\s*0/);
+  assert.match(inspector, /\.tab-panel\s*\{[\s\S]*?min-height:\s*max-content/);
   assert.match(inspector, /\.tab-panel > :global\(\*\) \{\s*flex-shrink:\s*0;/);
   const bin = read('src/components/editor/MediaBin.svelte');
   assert.match(bin, /\.source-inspector > \* \{\s*flex-shrink:\s*0;/);
+  assert.match(bin, /\.source-inspector\s*\{[\s\S]*?flex:\s*1 1 200px[\s\S]*?min-height:\s*0[\s\S]*?overflow-y:\s*scroll/);
 });

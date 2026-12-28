@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "montacut.preset.neon-glow",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "video",
   "name": {
     "ko": "네온 글로우",
@@ -36,7 +36,7 @@
         "style": "네온",
         "strength": {
           "param": "intensity",
-          "scale": 0.8
+          "scale": 0.45
         }
       }
     },
@@ -53,7 +53,7 @@
         },
         "saturation": {
           "param": "intensity",
-          "scale": 0.45
+          "scale": 0.18
         },
         "temperature": {
           "param": "intensity",
@@ -68,7 +68,7 @@
     {
       "op": "glow",
       "params": {
-        "threshold": 0.35,
+        "threshold": 0.55,
         "radius": 22,
         "strength": {
           "param": "intensity",
@@ -83,7 +83,7 @@
         "radius": 16,
         "strength": {
           "param": "intensity",
-          "scale": 0.35
+          "scale": 0.25
         },
         "color": "#ff2ea6"
       }
