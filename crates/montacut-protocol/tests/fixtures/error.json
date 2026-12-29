@@ -1,0 +1,1 @@
+{"code":"REVISION_CONFLICT","currentRevision":"105","details":null,"failedIndex":null,"fieldPath":"baseRevision","message":"Refresh state","messageKey":"revision.conflict","recovery":"REFRESH_AND_REBASE","retryAfterMs":null,"retryable":false,"traceId":"019b0000-0000-7000-8000-000000000021"}

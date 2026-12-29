@@ -1,8 +1,0 @@
-{
-  "oldBinSha256": "87f2735608f28d0ecaeb26a748b9f4302255266815001ded1a679ee38596ba28",
-  "oldBinBuildCommit": "29069ab056e09a8489e7846f53413b3528997e09",
-  "oldBinCommitSource": "env",
-  "buildCommand": "cargo build --release --locked (clean main worktree at oldBinBuildCommit)",
-  "sourceRepoHead": "29069ab056e09a8489e7846f53413b3528997e09",
-  "comparison": "MP4/WAV/preview SHA-256 identical with titleplate sidecar absent"
-}

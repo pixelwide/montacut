@@ -1,0 +1,20 @@
+[package]
+name = "montacut"
+version = "0.4.0"
+edition = "2024"
+
+[dependencies]
+montacut-engine-process = { path = "crates/montacut-engine-process" }
+montacut-protocol = { path = "crates/montacut-protocol" }
+serde_json = "=1.0.157"
+slint = { version = "=1.19.1", default-features = false, features = ["std","backend-winit","renderer-software","compat-1-2"] }
+
+[build-dependencies]
+slint-build = "=1.19.1"
+
+[profile.release]
+opt-level = 1
+
+[workspace]
+members = ["crates/montacut-protocol", "crates/montacut-engine-process"]
+resolver = "3"

@@ -1,0 +1,1 @@
+{"commandId":null,"delta":null,"emittedAtNs":"123","eventKind":"projection.invalidated","fromRevision":"105","invalidations":[],"originClientId":null,"requiresBootstrap":true,"sequence":"42","sessionGeneration":"3","sessionId":"019b0000-0000-7000-8000-00000000000c","toRevision":"106","type":"state.event"}

@@ -68,11 +68,17 @@ under commercial terms, while contributors keep their own copyright.
 ## 5. What is not open source
 
 - Third-party components keep their own licenses; see
-  `THIRD-PARTY-NOTICES.md` and `docs/U13-RIGHTS-AUDIT.md`.
+  `THIRD-PARTY-NOTICES.md`.
 - The names "Montacut", "몬타컷", the logo and other marks are not licensed by
   AGPL v3; see `TRADEMARK.md`.
-- FFmpeg is not bundled. Users install it separately, and its own license
-  terms apply to their builds.
+- FFmpeg is a separate program under its own license terms. The macOS app
+  bundle produced by `build-app.sh` includes FFmpeg/FFprobe binaries and a
+  `THIRD-PARTY-FFMPEG.txt` notice; before redistributing such a bundle,
+  provide the corresponding source (including build scripts) for GPL
+  components and satisfy each dependency license.
+- The user interface is built with Slint (https://slint.dev), used under
+  the Slint Royalty-free License for desktop applications; the required
+  attribution is shown in the app's About dialog (AboutSlint widget).
 
 ## 6. Status and authority
 

@@ -1,2 +1,0 @@
-files_scanned=44
-TOTAL 0

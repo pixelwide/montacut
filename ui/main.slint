@@ -1,0 +1,259 @@
+import { LineEdit, AboutSlint, Palette } from "std-widgets.slint";
+import { Tokens } from "tokens.slint";
+import { EditToolButton, CompactActionButton, LangSegment, DarkCheckBox, StudioPanel, PanelHeader, EmptyStateCard } from "controls.slint";
+
+export struct Block { offset: float, span: float, caption: string }
+export component MainWindow inherits Window {
+    default-font-family: "Hiragino Sans";
+    title: "Montacut";
+    min-width: 1040px;
+    min-height: 700px;
+    preferred-width: 1200px;
+    preferred-height: 780px;
+    background: Tokens.bg-canvas;
+    in property <[string]> words;
+    in property <image> preview;
+    in property <string> status;
+    in property <string> failure;
+    in property <float> progress;
+    in property <string> position: "00:00:00";
+    in property <[Block]> video-blocks;
+    in property <[Block]> audio-blocks;
+    in property <float> tick-seconds: 5;
+    in property <int> step: -1;
+    in-out property <string> source;
+    in-out property <string> sound;
+    in-out property <string> seconds: "0";
+    in-out property <string> output: "output.mp4";
+    in-out property <string> project: "project.json";
+    in property <bool> playing;
+    out property <[float]> centers: [(b0.absolute-position.x + b0.width / 2) / 1px, (b1.absolute-position.x + b1.width / 2) / 1px, (b2.absolute-position.x + b2.width / 2) / 1px, (b3.absolute-position.x + b3.width / 2) / 1px, (b4.absolute-position.x + b4.width / 2) / 1px, (b5.absolute-position.x + b5.width / 2) / 1px, (b6.absolute-position.x + b6.width / 2) / 1px];
+    callback action(int);
+    callback edit(int);
+    callback language(int);
+    in-out property <int> active-lang: 0;
+    private property <bool> show-about: false;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+    // Fixed rows: y=12..50, 58..92, 100..134. Do not pad the toolbar
+    // rectangles: their child layouts must retain the original hit geometry.
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 38px;
+            spacing: 6px;
+            Rectangle {
+                width: 130px;
+                Rectangle {
+                    x: 0px; y: 9px; width: 20px; height: 20px;
+                    border-radius: 5px; background: Tokens.brand-bg;
+                    border-width: 1px; border-color: Tokens.accent;
+                    Rectangle { x: 3px; y: 5px; width: 5px; height: 10px; border-radius: 1px; background: Tokens.text-primary; }
+                    Rectangle { x: 9px; y: 3px; width: 2px; height: 14px; border-radius: 1px; background: Tokens.accent; }
+                    Rectangle { x: 12px; y: 5px; width: 5px; height: 10px; border-radius: 1px; background: Tokens.text-secondary; }
+                }
+                Text { x: 28px; width: 100px; height: parent.height; text: "Montacut"; font-size: Tokens.type-brand; font-weight: 700; color: Tokens.text-bright; vertical-alignment: center; }
+                Rectangle { x: parent.width - 1px; y: 8px; width: 1px; height: 22px; background: Tokens.border-subtle; }
+            }
+            for i in 5: EditToolButton {
+                width: 112px;
+                icon-kind: i;
+                label: root.words[i];
+                enabled: root.step == i;
+                clicked => { root.edit(i); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                width: 116px; height: 38px; vertical-stretch: 0;
+                Rectangle {
+                    x: 0px; y: 4px; width: 116px; height: 30px;
+                    background: Tokens.segment-bg; border-width: 1px;
+                    border-color: Tokens.border-subtle; border-radius: Tokens.radius-md;
+                    HorizontalLayout {
+                        padding: 3px; spacing: 2px;
+                        for name[i] in ["KO","EN","JA"]: LangSegment {
+                            label: name; selected: i == root.active-lang;
+                            clicked => { root.active-lang = i; root.language(i); }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 34px; background: transparent;
+            HorizontalLayout {
+                spacing: 5px;
+                LineEdit { text <=> root.source; placeholder-text: root.words[23]; horizontal-stretch: 1; }
+                CompactActionButton { text: "…"; width: 34px; clicked => { root.action(7); } }
+                b0 := CompactActionButton { text: root.words[15]; clicked => { root.action(0); } }
+                b1 := CompactActionButton { text: root.playing ? root.words[17] : root.words[16]; playing: root.playing; clicked => { root.action(1); } }
+                LineEdit { text <=> root.seconds; width: 72px; }
+                b2 := CompactActionButton { text: root.words[18]; clicked => { root.action(2); } }
+                LineEdit { text <=> root.sound; placeholder-text: root.words[22]; horizontal-stretch: 1; }
+                CompactActionButton { text: "…"; width: 34px; clicked => { root.action(8); } }
+                b3 := CompactActionButton { text: root.words[4]; clicked => { root.action(3); } }
+            }
+        }
+        Rectangle {
+            height: 34px; background: transparent;
+            HorizontalLayout {
+                spacing: 5px;
+                LineEdit { text <=> root.output; horizontal-stretch: 1; }
+                b4 := CompactActionButton { text: root.words[19]; primary: true; clicked => { root.action(4); } }
+                LineEdit { text <=> root.project; horizontal-stretch: 1; }
+                b5 := CompactActionButton { text: root.words[20]; clicked => { root.action(5); } }
+                b6 := CompactActionButton { text: root.words[21]; clicked => { root.action(6); } }
+            }
+        }
+        if show-error.checked || root.failure != "": Rectangle {
+            height: 32px; background: Tokens.danger-bg;
+            border-width: 1px; border-color: Tokens.danger-border;
+            border-radius: Tokens.radius-md; clip: true;
+            Rectangle { x: 0px; width: 3px; height: parent.height; background: Tokens.danger; }
+            HorizontalLayout {
+                padding-left: 12px; padding-right: 12px; spacing: Tokens.space-3;
+                Rectangle {
+                    width: 14px;
+                    Rectangle {
+                        x: 0px; y: (parent.height - 14px) / 2; width: 14px; height: 14px;
+                        border-radius: 7px; background: Tokens.danger;
+                        // Rectangle exclamation mark avoids adding a localized string.
+                        Rectangle { x: 6px; y: 3px; width: 2px; height: 5px; border-radius: 1px; background: Tokens.white; }
+                        Rectangle { x: 6px; y: 10px; width: 2px; height: 2px; border-radius: 1px; background: Tokens.white; }
+                    }
+                }
+                Text { text: root.failure != "" ? root.failure : root.words[13]; font-size: Tokens.type-control; font-weight: 500; color: Tokens.danger-text; vertical-alignment: center; overflow: elide; min-width: 0px; horizontal-stretch: 1; }
+            }
+        }
+        // At 780px: 356px workspace, or 316px with the 32px error + 8px gap.
+        // At the existing 700px minimum: 276px / 236px. Stage inset is 48px.
+        HorizontalLayout {
+            spacing: 8px;
+            vertical-stretch: 1;
+            min-height: 236px;
+            StudioPanel {
+                width: 204px;
+                PanelHeader { x: 0px; y: 0px; width: parent.width; title: root.words[5]; icon-kind: 0; }
+                EmptyStateCard { y: 32px; width: parent.width; height: max(0px, parent.height - 32px); label: root.words[8]; icon-kind: 0; }
+            }
+            StudioPanel {
+                horizontal-stretch: 1;
+                PanelHeader { x: 0px; y: 0px; width: parent.width; title: root.words[6]; icon-kind: 1; }
+                Rectangle {
+                    x: 8px; y: 40px; width: max(0px, parent.width - 16px); height: max(0px, parent.height - 48px);
+                    background: Tokens.bg-stage; border-width: 1px; border-color: Tokens.stage-border;
+                    border-radius: 5px; clip: true;
+                    if root.failure == "": Image { width: parent.width; height: parent.height; source: root.preview; image-fit: contain; }
+                }
+            }
+            StudioPanel {
+                width: 244px;
+                PanelHeader { x: 0px; y: 0px; width: parent.width; title: root.words[7]; icon-kind: 2; }
+                EmptyStateCard { y: 32px; width: parent.width; height: max(0px, parent.height - 32px); label: root.words[8]; icon-kind: 2; }
+            }
+        }
+        timeline := StudioPanel {
+            height: 218px;
+            private property <length> content-width: self.width - 68px;
+            private property <length> playhead-x: 60px + root.progress * self.content-width;
+            PanelHeader {
+                x: 0px; y: 0px; width: parent.width; title: root.words[9]; icon-kind: 3; content-spacing: 10px;
+                Rectangle {
+                    min-width: 82px; preferred-width: 96px;
+                    Rectangle {
+                        x: 0px; y: (parent.height - 22px) / 2; width: parent.width; height: 22px;
+                        background: Tokens.timecode-bg; border-width: 1px;
+                        border-color: Tokens.timecode-border; border-radius: Tokens.radius-sm;
+                        Rectangle { x: 6px; y: 9px; width: 4px; height: 4px; border-radius: 2px; background: Tokens.accent; }
+                        Text { x: 16px; width: parent.width - 20px; height: parent.height; text: root.position; font-family: "Menlo"; font-size: Tokens.type-control; font-weight: 600; color: Tokens.text-bright; vertical-alignment: center; overflow: elide; }
+                    }
+                }
+            }
+            Rectangle {
+                y: 32px; width: parent.width; height: 26px; background: Tokens.ruler-bg;
+                Rectangle { x: 0px; width: 60px; height: parent.height; background: Tokens.ruler-corner; }
+                Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.segment-selected; }
+                Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+                Rectangle {
+                    x: 60px; width: timeline.content-width; height: parent.height;
+                    for j in 20: Rectangle { x: j * parent.width / 20; y: parent.height - 4px; width: 1px; height: 4px; background: Tokens.ruler-minor; }
+                    for i in 10: Rectangle {
+                        x: i * parent.width / 10; width: 1px; height: parent.height;
+                        Rectangle { y: parent.height - 8px; width: 1px; height: 8px; background: Tokens.ruler-major; }
+                        Text { x: 4px; y: 2px; text: (i * root.tick-seconds) + "s"; font-family: "Menlo"; font-size: Tokens.type-micro; color: Tokens.text-label; }
+                    }
+                }
+            }
+            // 32px header + 26px ruler + 6px top + 3*44px + 2*4px + 14px bottom = 218px.
+            for lane[i] in ["V1","V2","A1"]: Rectangle {
+                y: 64px + i * 48px; width: parent.width; height: 44px;
+                background: lane == "A1" ? Tokens.lane-audio-bg : lane == "V2" ? Tokens.lane-video-alt : Tokens.lane-video-bg;
+                border-width: 1px; border-color: Tokens.stage-border;
+                Rectangle {
+                    x: 0px; width: 60px; height: parent.height; background: Tokens.track-bg;
+                    Rectangle { x: 0px; width: 3px; height: parent.height; background: lane == "A1" ? Tokens.audio-strip : Tokens.video-strip; }
+                    Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.segment-selected; }
+                    Text { text: lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: lane == "A1" ? Tokens.audio-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
+                }
+                Rectangle {
+                    x: 60px; width: timeline.content-width; height: parent.height; clip: true;
+                    for n in 10: Rectangle { x: n * parent.width / 10; width: 1px; height: parent.height; background: Tokens.lane-grid; }
+                    for block in (lane == "V1" ? root.video-blocks : lane == "A1" ? root.audio-blocks : []): Rectangle {
+                        x: block.offset * parent.width;
+                        width: block.span * parent.width;
+                        y: 3px; height: parent.height - 6px; border-radius: Tokens.radius-sm; clip: true;
+                        background: lane == "A1" ? Tokens.audio-fill : Tokens.video-fill;
+                        border-width: 1px; border-color: lane == "A1" ? Tokens.audio-border : Tokens.video-border;
+                        Rectangle { x: 0px; y: 0px; width: parent.width; height: 3px; background: lane == "A1" ? Tokens.audio-border : Tokens.video-border; }
+                        Text { x: 8px; y: 4px; width: max(0px, parent.width - 16px); height: parent.height - 6px; text: block.caption; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.clip-text; overflow: elide; vertical-alignment: center; }
+                    }
+                }
+            }
+            Rectangle { x: timeline.playhead-x - 5px; y: 47px; width: 10px; height: 6px; border-radius: Tokens.radius-xs; background: Tokens.accent; }
+            Rectangle { x: timeline.playhead-x - 3px; y: 53px; width: 6px; height: 3px; background: Tokens.accent; }
+            Rectangle { x: timeline.playhead-x - 1px; y: 56px; width: 2px; height: 2px; background: Tokens.accent; }
+            // Continue through A1 (ends at y=204) to the 6px bottom inset.
+            Rectangle { x: timeline.playhead-x - 1px; y: 58px; width: 2px; height: parent.height - 64px; background: Tokens.accent; }
+        }
+        Rectangle {
+            height: 28px; background: Tokens.bg-recessed; border-width: 1px;
+            border-color: Tokens.recessed-border; border-radius: Tokens.radius-md;
+            HorizontalLayout {
+                padding-left: 10px; padding-right: 10px; spacing: Tokens.space-3;
+                Rectangle {
+                    width: 6px;
+                    Rectangle { x: 0px; y: (parent.height - 6px) / 2; width: 6px; height: 6px; border-radius: 3px; background: root.failure != "" ? Tokens.danger : Tokens.audio-border; }
+                }
+                Text { text: root.status == "" ? root.words[11] : root.status; font-size: Tokens.type-meta; color: Tokens.text-muted; vertical-alignment: center; overflow: elide; min-width: 0px; horizontal-stretch: 1; }
+                show-error := DarkCheckBox { checked: false; text: root.words[12]; }
+                Rectangle {
+                    width: 22px;
+                    Rectangle {
+                        x: 0px; y: (parent.height - 22px) / 2; width: 22px; height: 22px;
+                        border-radius: 11px; border-width: 1px; border-color: Tokens.control-border;
+                        background: info-ta.has-hover ? Tokens.control-hover : Tokens.control-bg;
+                        Text { text: "i"; font-size: Tokens.type-meta; font-weight: 700; color: Tokens.text-secondary; horizontal-alignment: center; vertical-alignment: center; width: parent.width; height: parent.height; }
+                        info-ta := TouchArea { clicked => { root.show-about = true; } }
+                    }
+                }
+            }
+        }
+    }
+    // License attribution lives in the About dialog, not on the editing surface.
+    if root.show-about: Rectangle {
+        width: parent.width; height: parent.height; background: #00000099;
+        TouchArea { clicked => { root.show-about = false; } }
+        Rectangle {
+            x: (parent.width - 320px) / 2; y: (parent.height - 240px) / 2;
+            width: 320px; height: 240px; border-radius: Tokens.radius-md;
+            background: Tokens.bg-recessed; border-width: 1px; border-color: Tokens.recessed-border; clip: true;
+            TouchArea { }
+            VerticalLayout {
+                padding: 16px; spacing: 8px;
+                Text { text: "Montacut"; font-size: Tokens.type-brand; font-weight: 700; color: Tokens.text-bright; horizontal-alignment: center; }
+                AboutSlint { vertical-stretch: 1; }
+                CompactActionButton { text: "OK"; clicked => { root.show-about = false; } }
+            }
+        }
+    }
+}

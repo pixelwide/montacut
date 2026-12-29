@@ -29,3 +29,17 @@ and the SBOM summary.
   redistribution.
 - This notice is informational and does not replace each component's own
   license text.
+
+
+## Slint
+
+The native UI uses Slint 1.19.1 (https://slint.dev) under the Slint
+Royalty-free License for desktop applications. Attribution is displayed
+in the app's About dialog via the AboutSlint widget.
+
+## FFmpeg
+
+Media decoding/encoding uses FFmpeg/FFprobe as separate programs. App
+bundles built by `build-app.sh` include them with a
+`THIRD-PARTY-FFMPEG.txt` notice generated at bundle time; their license
+terms (LGPL/GPL depending on build) apply to those binaries.

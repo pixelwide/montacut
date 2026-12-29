@@ -1,0 +1,5 @@
+{"schemaVersion":"0.2.1","projectId":"p","name":"sample","extra":{"private":"hidden-value"},
+ "timeline":{"frameRateNum":30,"frameRateDen":1,"durationFrames":120,"width":1920,"height":1080,"audioSampleRate":48000},
+ "tracks":[{"id":"t"}],"media":[{"id":"m","path":"hidden-value"}],"clips":[{"id":"c","trackId":"t","mediaId":"m"}],
+ "effects":[{"id":"e","clipId":"c","enabled":true}],"subtitles":[{"id":"s","text":"문장"}],"markers":[{"id":"a","frame":10}],
+ "history":{"canUndo":false,"canRedo":false},"playback":{"position":0,"playing":false}}

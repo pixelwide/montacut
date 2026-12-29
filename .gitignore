@@ -1,39 +1,6 @@
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
+/target
+/tmp/*
+!/tmp/.gitkeep
+/.cargo-home
+*.app
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-*.ait
-
-engine/target/
-.montacut-cache/
-spike/u06-surface/dist-spike/
-.build-cache/
-desktop/target
-
-# W4 large synthetic output artifacts (kept locally; report + stills are committed)
-evidence/wedding-w4/run/
-evidence/wedding-w4/output/wedding_w4_final.mp4
-
-# W71 18Mbps output is 322MB each; keep report/frames/verify in Git, MP4 local-only
-evidence/wedding-w71/run-1/output/*.mp4

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>Montacut</string>
+<key>CFBundleIdentifier</key><string>net.pixelwide.montacut</string>
+<key>CFBundleName</key><string>Montacut</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.4.0</string>
+<key>CFBundleVersion</key><string>4</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
