@@ -58,6 +58,22 @@ fn scope(kind: &str) -> Scope {
         _ => Scope::ProjectEdit,
     }
 }
+// Check the whole batch before simulation so no non-owner can stage private paths.
+fn has_media_add(kind: &str, args: &Object) -> bool {
+    kind == "media.add"
+        || (kind == "command.batch"
+            && args
+                .get("commands")
+                .and_then(Value::as_array)
+                .is_some_and(|commands| {
+                    commands.iter().any(|c| {
+                        c["kind"]
+                            .as_str()
+                            .zip(c["args"].as_object())
+                            .is_some_and(|(kind, args)| has_media_add(kind, args))
+                    })
+                }))
+}
 fn replay(mut result: Value, request: &UuidV7, revision: u64) -> Value {
     result["requestId"] = json!(request);
     result["replayed"] = json!(true);
@@ -105,7 +121,9 @@ impl State {
         let cat = category(&c.kind);
         let permitted = scopes.contains(&scope(&c.kind))
             || (cat == Ok(JobCancel) && scopes.contains(&Scope::JobCancelAny));
-        if (matches!(cat, Ok(JobStart | JobCancel)) && role == Role::McpBridge)
+        if ((has_media_add(&c.kind, &c.args) || c.kind == "project.save_as")
+            && role != Role::OwnerUi)
+            || (matches!(cat, Ok(JobStart | JobCancel)) && role == Role::McpBridge)
             || !permitted
             || (cat == Ok(History) && !scopes.contains(&Scope::HistoryWrite))
             || (!owner && self.stats.changes_blocked)
@@ -253,13 +271,27 @@ impl State {
         self.jobs.submit(c, r, doc, any)
     }
     fn commit(&mut self, c: &CommandEnvelope, r: &mut CommandResult) -> Check {
-        if c.kind == "project.save" {
+        if matches!(c.kind.as_str(), "project.save" | "project.save_as") {
             if c.base_revision.is_some_and(|b| b.0 != self.stream.revision) {
                 return Err(RevisionConflict);
             }
-            if !c.args.is_empty() {
-                return Err(InvalidArgument);
-            }
+            let destination = if c.kind == "project.save_as" {
+                if c.args.len() != 1 {
+                    return Err(InvalidArgument);
+                }
+                Some(
+                    c.args
+                        .get("path")
+                        .and_then(Value::as_str)
+                        .filter(|s| s.starts_with('/') && !s.chars().any(char::is_control))
+                        .ok_or(InvalidArgument)?,
+                )
+            } else {
+                if !c.args.is_empty() {
+                    return Err(InvalidArgument);
+                }
+                None
+            };
             {
                 let doc = self.stream.document.as_mut().ok_or(SessionNotOpen)?;
                 if c.expected_media_generation
@@ -267,7 +299,11 @@ impl State {
                 {
                     return Err(RevisionConflict);
                 }
-                doc.save()?;
+                if let Some(path) = destination {
+                    doc.save_as(std::path::Path::new(path))?;
+                } else {
+                    doc.save()?;
+                }
                 std::sync::Arc::make_mut(&mut doc.view).0[0]["dirty"] = json!(false);
             }
             self.stream.publish(&self.identity, "project.saved");

@@ -155,7 +155,7 @@ pub fn exercise(connect: impl Fn(&Access) -> Client, owner: Access) {
     assert_eq!(submit(&mut c, &undo)["changed"], true);
     n += 1;
     r.apply(receive(&mut c)).unwrap();
-    for fault in 0..9 {
+    for fault in 0..17 {
         let before = r.bytes().to_vec();
         toggle(&mut c, n);
         n += 1;
@@ -192,6 +192,41 @@ pub fn exercise(connect: impl Fn(&Access) -> Client, owner: Access) {
             }
             8 => {
                 e.delta.as_mut().unwrap()["history"]["canUndo"] = json!("invalid");
+                assert!(r.apply(e).is_err());
+            }
+            9 => {
+                e.delta.as_mut().unwrap().remove("timeline");
+                assert!(r.apply(e).is_err());
+            }
+            10 => {
+                e.delta.as_mut().unwrap()["timeline"] = Value::Null;
+                assert!(r.apply(e).is_err());
+            }
+            11 => {
+                e.delta.as_mut().unwrap()["timeline"]["kind"] = json!("playback");
+                assert!(r.apply(e).is_err());
+            }
+            12 => {
+                e.delta.as_mut().unwrap()["timeline"]["durationFrames"] = json!("120");
+                assert!(r.apply(e).is_err());
+            }
+            13 => {
+                e.delta.as_mut().unwrap()["timeline"]["width"] = json!(0);
+                assert!(r.apply(e).is_err());
+            }
+            14 => {
+                e.delta.as_mut().unwrap()["timeline"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove("height");
+                assert!(r.apply(e).is_err());
+            }
+            15 => {
+                e.delta.as_mut().unwrap()["timeline"]["extra"] = json!(true);
+                assert!(r.apply(e).is_err());
+            }
+            16 => {
+                e.delta.as_mut().unwrap()["timeline"]["durationFrames"] = json!(0);
                 assert!(r.apply(e).is_err());
             }
             _ => {

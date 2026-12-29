@@ -22,3 +22,6 @@ Save
 Resume
 Audio-path
 Video-path
+Undo
+Redo
+Delete

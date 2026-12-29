@@ -83,3 +83,6 @@ impl Error {
 #[cfg(test)]
 #[path = "../tests/support/media_cases.rs"]
 mod media_cases;
+
+#[cfg(test)]
+mod p0_tests;

@@ -107,12 +107,12 @@ impl Edit {
         self.touch("clipIds", c);
         Ok(i)
     }
-    fn relocate(&mut self, d: &mut Value, a: &Object, max: u64) -> ResultOf {
+    fn relocate(&mut self, d: &mut Value, a: &Object) -> ResultOf {
         exact(a, &["clipId", "startFrame", "trackId"])?;
         let i = self.clip(d, id(a, "clipId")?)?;
         let start = number(a, "startFrame")?;
         let row = &d["clips"][i];
-        bounds(start, frame(row, "durationFrames", 1), max)?;
+        bounds(start, frame(row, "durationFrames", 1), u64::MAX)?;
         if a.contains_key("trackId") {
             let t = id(a, "trackId")?;
             self.track(d, t)?;
@@ -128,6 +128,37 @@ impl Edit {
             .as_u64()
             .ok_or(InvalidArgument)?;
         match k {
+            "media.add" => {
+                exact(
+                    a,
+                    &["mediaId", "name", "type", "durationFrames", "sourcePath"],
+                )?;
+                let m = id(a, "mediaId")?;
+                let name = a
+                    .get("name")
+                    .filter(|v| safe_text(v))
+                    .ok_or_else(|| invalid("name"))?;
+                let ty = a
+                    .get("type")
+                    .and_then(Value::as_str)
+                    .filter(|s| matches!(*s, "video" | "audio"))
+                    .ok_or_else(|| invalid("type"))?;
+                let duration = number(a, "durationFrames")?;
+                require(duration > 0)?;
+                let path = a
+                    .get("sourcePath")
+                    .and_then(Value::as_str)
+                    .filter(|s| s.starts_with('/') && !s.chars().any(char::is_control))
+                    .ok_or_else(|| invalid("sourcePath"))?;
+                self.add(
+                    d,
+                    "media",
+                    "mediaIds",
+                    json!({"id":m,"name":name,"type":ty,
+                    "durationFrames":duration,"available":true,"generation":0,"sourcePath":path,
+                    "frameRateNum":30,"frameRateDen":1}),
+                )?;
+            }
             "track.mute" | "track.solo" | "track.export_enabled" => {
                 let (arg, key) = match k {
                     "track.mute" => ("muted", "mute"),
@@ -181,7 +212,7 @@ impl Edit {
                 find(d, "media", m)?;
                 let start = number(a, "startFrame")?;
                 let len = number(a, "durationFrames")?;
-                bounds(start, len, max)?;
+                bounds(start, len, u64::MAX)?;
                 let lo = if a.contains_key("sourceStart") {
                     number(a, "sourceStart")?
                 } else {
@@ -195,7 +226,7 @@ impl Edit {
                 require(hi >= lo)?;
                 self.add(d,"clips","clipIds",json!({"id":c,"trackId":t,"mediaId":m,"startFrame":start,"durationFrames":len,"sourceStart":lo,"sourceEnd":hi}))?;
             }
-            "clip.move" => self.relocate(d, a, max)?,
+            "clip.move" => self.relocate(d, a)?,
             "clip.move_many" => {
                 exact(a, &["moves"])?;
                 let moves = a
@@ -209,7 +240,7 @@ impl Edit {
                     if !seen.insert(id(m, "clipId")?) {
                         return Err(invalid("moves"));
                     }
-                    self.relocate(d, m, max).map_err(|mut e| {
+                    self.relocate(d, m).map_err(|mut e| {
                         e.1 = e.1.replacen("args", &format!("args.moves[{i}]"), 1);
                         e
                     })?;
@@ -261,7 +292,7 @@ impl Edit {
                         if a.contains_key("startFrame") {
                             row["startFrame"] = json!(number(a, "startFrame")?);
                         }
-                        bounds(frame(&row, "startFrame", 0), len, max)?;
+                        bounds(frame(&row, "startFrame", 0), len, u64::MAX)?;
                         self.add(d, "clips", "clipIds", row)?;
                     }
                     "clip.split" => {
@@ -302,7 +333,7 @@ impl Edit {
                             Some("end") => (start, shift(len)?, lo, shift(hi)?),
                             _ => return Err(invalid("edge")),
                         };
-                        bounds(s, n, max)?;
+                        bounds(s, n, u64::MAX)?;
                         require(l <= h)?;
                         if delta != 0 {
                             self.flash |= n < len && n <= 2;
@@ -386,6 +417,15 @@ impl Edit {
             }
             _ => return Err(Failure(CapabilityUnavailable, "kind".into(), None)),
         }
+        // Editing may extend the timeline, but never shortens its existing extent.
+        let mut duration = max;
+        for clip in rows(d, "clips") {
+            duration = duration.max(end(
+                frame(clip, "startFrame", 0),
+                frame(clip, "durationFrames", 1),
+            )?);
+        }
+        d["timeline"]["durationFrames"] = json!(duration);
         Ok(())
     }
 }

@@ -116,7 +116,8 @@ pub enum Category {
 pub fn category(kind: &str) -> Check<Category> {
     use Category::*;
     Ok(match kind {
-        "clip.insert"
+        "media.add"
+        | "clip.insert"
         | "clip.overwrite"
         | "clip.move"
         | "clip.move_many"

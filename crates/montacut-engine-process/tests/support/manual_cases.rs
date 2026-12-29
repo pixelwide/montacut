@@ -129,6 +129,32 @@ pub fn exercise(connect: impl Fn(&Access) -> Client, owner: Access) {
         &[Scope::ProjectRead, Scope::ProjectEdit, Scope::HistoryWrite],
     );
     let mut limited = grant(&mut c, &[Scope::ProjectRead, Scope::ProjectEdit]);
+    let private_media = json!({"mediaId":"private","name":"private.mp4","type":"video",
+        "durationFrames":30,"sourcePath":"/private/media.mp4"});
+    for (kind, args) in [
+        ("media.add", private_media.clone()),
+        (
+            "command.batch",
+            json!({"commands":[{"kind":"media.add","args":private_media}]}),
+        ),
+    ] {
+        check_error(&send(&mut tool, n, kind, args), PermissionDenied);
+    }
+    let mut saver = grant(&mut c, &[Scope::ProjectRead, Scope::ProjectSave]);
+    let existing = dir.0.join("save-as-existing.json");
+    let absent = dir.0.join("save-as-absent.json");
+    fs::write(&existing, b"must remain unchanged").unwrap();
+    for target in [&existing, &absent] {
+        check_error(
+            &send(&mut saver, n, "project.save_as", json!({"path":target})),
+            PermissionDenied,
+        );
+    }
+    assert_eq!(fs::read(&existing).unwrap(), b"must remain unchanged");
+    assert!(!absent.exists());
+    assert_eq!(fingerprint(), original);
+    flags(&mut c, n, false, false, false);
+
     for k in ["history.undo", "history.redo"] {
         check_error(&send(&mut c, n, k, json!({})), CommandRejected);
     }
@@ -141,7 +167,7 @@ pub fn exercise(connect: impl Fn(&Access) -> Client, owner: Access) {
         ("clip.delete", json!({"clipId":"missing"}), EntityNotFound),
         (
             "clip.move",
-            json!({"clipId":"c","startFrame":117}),
+            json!({"clipId":"c","startFrame":u64::MAX}),
             CommandRejected,
         ),
         ("track.add", json!({"trackId":"t"}), CommandRejected),

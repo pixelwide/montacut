@@ -1,3 +1,4 @@
+mod p0_check;
 mod preview;
 mod render;
 mod speaker;
@@ -58,16 +59,13 @@ fn install_session_edits(
 > {
     let session = std::rc::Rc::new(std::cell::RefCell::new(session));
     let timeline = std::cell::RefCell::new(preview::Timeline::default());
-    window.set_step(0);
     let weak = window.as_weak();
     let held = session.clone();
     let receipt = std::rc::Rc::new(std::cell::RefCell::new(None));
     let callback_receipt = receipt.clone();
     window.on_edit(move |i| {
         let Some(w) = weak.upgrade() else { return };
-        if i != w.get_step() {
-            return;
-        }
+        w.set_failure("".into());
         let Some(command) = commands.get(i as usize) else {
             return;
         };
@@ -113,7 +111,6 @@ fn install_session_edits(
                             return;
                         }
                     }
-                    w.set_step(i + 1);
                 }
                 Err(error) => w.set_failure(error.into()),
             }
@@ -141,7 +138,6 @@ fn install_session_edits(
                         return;
                     }
                 }
-                w.set_step(i + 1);
             }
             Err(error) => w.set_failure(error.into()),
         }
@@ -189,7 +185,7 @@ fn addclip_p99_check(args: &[String]) -> Result<serde_json::Value, String> {
     let ui_before = ui_session.borrow().rows()?;
     let ui_blocks_before = window.get_video_blocks().row_count();
     window.invoke_edit(0);
-    if window.get_step() != 1 || !window.get_failure().is_empty() {
+    if !window.get_failure().is_empty() {
         return Err(format!(
             "UI AddClip callback failed: {}",
             window.get_failure()
@@ -208,7 +204,7 @@ fn addclip_p99_check(args: &[String]) -> Result<serde_json::Value, String> {
     let ui = serde_json::json!({"source":"ui","role":ui_session.borrow().role(),
         "beforeRevision":ui_before[2]["revision"],"afterRevision":ui_after[2]["revision"],
         "blocksBefore":ui_blocks_before,"blocksAfter":ui_blocks_after,
-        "callbackStep":window.get_step(),"request":ui_request,"response":ui_response,
+        "callbackCommitted":ui_response["outcome"] == "Committed","request":ui_request,"response":ui_response,
         "normalized":ui_normalized});
     drop(canvas);
     drop(ui_session);
@@ -398,11 +394,11 @@ fn save_resume_check(args: &[String]) -> Result<serde_json::Value, String> {
 fn main() -> Result<(), slint::PlatformError> {
     if std::env::args().nth(1).as_deref() == Some("--smoke-test") {
         println!(
-            "Montacut M04 | disabled toolbar | media | engine preview offline | inspector | static timeline V1/V2/A1 | status | AboutSlint"
+            "Montacut P0 | free editing toolbar | media | engine preview offline | inspector | static timeline V1/V2/A1 | status | AboutSlint"
         );
         for (lang, table) in ["KO", "EN", "JA"].iter().zip(TABLES) {
             let rows: Vec<_> = table.lines().collect();
-            assert_eq!(rows.len(), 24);
+            assert_eq!(rows.len(), 27);
             assert!(rows.iter().all(|s| !s.trim().is_empty()));
             println!("{lang} {}", rows.join(" / "));
         }
@@ -410,6 +406,13 @@ fn main() -> Result<(), slint::PlatformError> {
         return Ok(());
     }
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if args.first().map(String::as_str) == Some("--p0-check") {
+        match p0_check::run(&args) {
+            Ok(report) => println!("{report}"),
+            Err(error) => { println!("{}", serde_json::json!({"ok":false,"error":error})); std::process::exit(1); }
+        }
+        return Ok(());
+    }
     if args.first().map(String::as_str) == Some("--speaker-latency-check") {
         match speaker::check_json() {
             Ok(report) => println!("{report}"),
@@ -534,19 +537,7 @@ fn main() -> Result<(), slint::PlatformError> {
     if args.first().is_some_and(|s| s == "--surface-offscreen") {
         let mut canvas = render::Canvas::new().expect("canvas");
         let w = canvas.window().clone_strong();
-        let mut state = Surface::default();
-
-        let weak = w.as_weak();
-        w.on_action(move |i| {
-            let w = weak.upgrade().unwrap();
-            if let Err(e) = state.action(&w, i) {
-                w.set_failure(e.clone().into());
-                eprintln!(
-                    "{}",
-                    serde_json::json!({"event":"surface.error","action":i,"error":e})
-                )
-            }
-        });
+        let _state = install_surface(&w);
         canvas.draw().unwrap();
         if std::path::Path::new("gui-surface-evidence-20261229/project.json").is_file() {
             w.set_project("gui-surface-evidence-20261229/project.json".into());
@@ -632,17 +623,24 @@ struct Surface {
     session: Option<preview::AddClipSession>,
     player: Option<preview::engine_media::Player>,
     frame: u64,
+    f0: bool,
     last: Option<i32>,
     playing_hashes: std::collections::HashSet<String>,
     saved: Option<(String, String)>,
+    selected_clip_id: Option<String>,
 }
 
 impl Surface {
     fn show(&mut self, w: &MainWindow) -> Result<(), String> {
         let s = self.session.as_mut().ok_or("Import first")?;
         let count = s.length()?;
-        self.frame = self.frame.min(count - 1);
-        let p = s.media_frame(self.frame, false)?;
+        if count == 0 {
+            self.frame = 0;
+            w.set_preview(slint::Image::default()); w.set_progress(0.); w.set_position("0.00 s".into());
+            return Ok(());
+        }
+        self.frame = self.frame.min(count.saturating_sub(1));
+        let p = s.media_frame(self.frame, self.f0)?;
         apply_preview(w, &p);
         w.set_progress(self.frame as f32 / (w.get_tick_seconds() * 300.));
         w.set_position(format!("{:.2} s", self.frame as f64 / 30.).into());
@@ -680,20 +678,23 @@ impl Surface {
         let source = PathBuf::from(w.get_source().as_str());
         let project = PathBuf::from(w.get_project().as_str());
         let mut detail = serde_json::Value::Null;
-        if i == 0 || i == 6 {
-            let new = if i == 0 {
-                match &self.session {
-                    Some(current) => current.append(&source)?,
-                    None => preview::AddClipSession::import(&source)?,
-                }
+        if i == 0 {
+            if let Some(current) = &mut self.session { current.append(&source)?; }
+            else { self.session = Some(preview::AddClipSession::import(&source)?); }
+            self.frame = 0;
+        } else if i == 6 {
+            if self.session.as_ref().is_some_and(|s| s.is_project_path(&project)) {
+                // Validate first, then hand off our own lock on the same project.
+                preview::AddClipSession::validate_restore(&project)?;
+                if let Some(old) = self.session.take() { old.close()?; }
+                self.session = Some(preview::AddClipSession::restore(&project)?);
             } else {
+                // A failed open (including another engine's lock) preserves current edits/history.
                 let restored = preview::AddClipSession::restore(&project)?;
-                detail = serde_json::json!({"snapshot":montacut_protocol::sha256(&std::fs::read(&project).map_err(|_|"snapshot")?)});
-                restored
-            };
-            if let Some(old) = self.session.replace(new) {
-                old.close()?
+                if let Some(old) = self.session.replace(restored) { old.close()?; }
             }
+            self.selected_clip_id = None;
+            detail = serde_json::json!({"snapshot":montacut_protocol::sha256(&std::fs::read(&project).map_err(|_|"snapshot")?)});
             self.frame = 0;
         }
         let s = self.session.as_mut().ok_or("Import first")?;
@@ -701,15 +702,16 @@ impl Surface {
         match i {
             0 | 6 => (),
             1 | 2 => {
+                if count == 0 { return Err("empty timeline cannot play or seek".into()); }
                 if i == 2 {
                     let seconds = w.get_seconds().parse::<f64>().map_err(|_| "seconds")?;
                     if !(0. ..count as f64 / 30.).contains(&seconds) {
                         return Err("seek range".into());
                     }
-                    self.frame = (seconds * 30.).floor() as u64;
+                    self.frame = (seconds * 30.).round() as u64;
                 }
                 if (i == 1 && !running) || (i == 2 && running) {
-                    if self.frame >= count - 1 {
+                    if self.frame >= count.saturating_sub(1) {
                         self.frame = 0
                     }
                     self.player = Some(s.play(self.frame)?);
@@ -723,17 +725,29 @@ impl Surface {
                 detail["bytes"] = std::fs::metadata(&path).map_err(|_| "MP4")?.len().into();
             }
             5 => detail = serde_json::json!({"appSnapshot":s.save_media(&project)?}),
-            11..=13 => s.surface_edit(i - 10, self.frame)?,
+            11 => self.selected_clip_id = Some(s.split_at(self.frame)?),
+            12 | 24 | 25 => s.trim(self.selected_clip_id.as_deref().ok_or("select a clip")?, "end", if i == 12 { -30 } else if i == 24 { -1 } else { 1 })?,
+            13 | 26 | 27 => {
+                let id = self.selected_clip_id.as_deref().ok_or("select a video clip")?;
+                let rows = s.rows()?;
+                let clips = preview::engine_media::video_rows(&rows);
+                let index = clips.iter().position(|c| c["id"] == id).ok_or("select a video clip")?;
+                let slot = if i == 27 { index.checked_add(1) } else { index.checked_sub(1) }.ok_or("already first slot")?;
+                s.move_to_slot(id, slot)?;
+            }
+            14 | 15 => s.delete(self.selected_clip_id.as_deref().ok_or("select a clip")?, i == 14)?,
+            16 => s.undo()?,
+            17 => s.redo()?,
+            18..=23 => self.frame = match i {
+                18 => self.frame.saturating_sub(1), 19 => self.frame.saturating_add(1).min(count.saturating_sub(1)),
+                20 => self.frame.saturating_sub(30), 21 => self.frame.saturating_add(30).min(count.saturating_sub(1)),
+                22 => 0, _ => count.saturating_sub(1),
+            },
             _ => return Err("unknown action".into()),
         }
-        s.bind_media_window(w)?;
-        w.set_step(match i {
-            11 => 2,
-            12 => 3,
-            13 if w.get_audio_blocks().row_count() == 0 => 4,
-            0 | 3 | 6 | 13 => 1,
-            _ => w.get_step(),
-        });
+        if self.selected_clip_id.as_ref().is_some_and(|id| !s.rows().unwrap_or_default().iter()
+            .any(|r| r["kind"] == "clips" && r["id"] == *id)) { self.selected_clip_id = None; }
+        s.bind_media_window(w, self.selected_clip_id.as_deref())?;
         let event = serde_json::json!({"event":"surface.callback","action":i,"revision":s.rows()?[2]["revision"],"timelineHash":s.hash()?,"frame":self.frame,"audioBlocks":w.get_audio_blocks().row_count(),"detail":detail});
         self.show(w)?;
         if i == 5 {
@@ -776,12 +790,82 @@ impl Surface {
     }
 }
 
+fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
+    use std::{cell::RefCell, rc::Rc};
+    let state = Rc::new(RefCell::new(Surface::default()));
+    let weak = w.as_weak(); let held = state.clone();
+    w.on_action(move |i| {
+        if let Some(w) = weak.upgrade() {
+            if let Err(e) = held.borrow_mut().action(&w, i) { w.set_failure(e.into()); }
+        }
+    });
+    let weak = w.as_weak();
+    w.on_edit(move |i| { if let Some(w) = weak.upgrade() {
+        w.invoke_action(match i { 0 => 0, 4 => 3, _ => i + 10 });
+    }});
+    let weak = w.as_weak(); let held = state.clone();
+    w.on_select_clip(move |id| { if let Some(w) = weak.upgrade() {
+        let mut st = held.borrow_mut();
+        let result = (|| -> Result<(), String> {
+            let s = st.session.as_ref().ok_or("Import first")?;
+            if !s.rows()?.iter().any(|r| r["kind"] == "clips" && r["id"] == id.as_str()) { return Err("unknown selected clip".into()); }
+            st.selected_clip_id = Some(id.to_string());
+            st.session.as_ref().unwrap().bind_media_selection(&w, st.selected_clip_id.as_deref())
+        })();
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+    }});
+    let weak = w.as_weak(); let held = state.clone();
+    w.on_seek_fraction(move |fraction| { if let Some(w) = weak.upgrade() {
+        let mut st = held.borrow_mut();
+        let result = (|| -> Result<(), String> {
+            if !fraction.is_finite() || !(0. ..=1.).contains(&fraction) { return Err("seek fraction outside timeline".into()); }
+            let count = st.session.as_ref().ok_or("Import first")?.length()?;
+            st.player = None; w.set_playing(false);
+            st.frame = ((fraction as f64 * w.get_tick_seconds() as f64 * 300.).round() as u64).min(count.saturating_sub(1));
+            st.show(&w)
+        })();
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+    }});
+    let weak = w.as_weak(); let held = state.clone();
+    w.on_move_clip(move |id, fraction| { if let Some(w) = weak.upgrade() {
+        let mut st = held.borrow_mut();
+        let result = (|| -> Result<(), String> {
+            let delta = fraction_frames(&w, fraction)?;
+            let selected = st.selected_clip_id.clone();
+            let s = st.session.as_mut().ok_or("Import first")?;
+            s.drag(id.as_str(), delta)?;
+            s.bind_media_window(&w, selected.as_deref())?;
+            st.show(&w)
+        })();
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+    }});
+    let weak = w.as_weak(); let held = state.clone();
+    w.on_trim_clip(move |id, edge, fraction| { if let Some(w) = weak.upgrade() {
+        let mut st = held.borrow_mut();
+        let result = (|| -> Result<(), String> {
+            let delta = fraction_frames(&w, fraction)?;
+            let selected = st.selected_clip_id.clone();
+            let s = st.session.as_mut().ok_or("Import first")?;
+            s.trim(id.as_str(), edge.as_str(), delta)?;
+            s.bind_media_window(&w, selected.as_deref())?;
+            st.show(&w)
+        })();
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+    }});
+    state
+}
+fn fraction_frames(w: &MainWindow, fraction: f32) -> Result<i64, String> {
+    let frames = fraction as f64 * w.get_tick_seconds() as f64 * 300.;
+    if !frames.is_finite() || frames.abs() > i64::MAX as f64 { return Err("drag frame overflow".into()); }
+    Ok(frames.round() as i64)
+}
+
 fn surface(
     w: &MainWindow,
     check: bool,
     run: Option<Vec<String>>,
 ) -> Result<(), slint::PlatformError> {
-    use std::{cell::RefCell, rc::Rc, time::Duration};
+    use std::{rc::Rc, time::Duration};
     if !check && run.is_none() {
         if let Some(dir) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
             w.set_output(
@@ -798,26 +882,7 @@ fn surface(
             );
         }
     }
-    let state = Rc::new(RefCell::new(Surface::default()));
-    let weak = w.as_weak();
-    let held = state.clone();
-    w.on_action(move |i| {
-        if let Some(w) = weak.upgrade() {
-            if let Err(e) = held.borrow_mut().action(&w, i) {
-                eprintln!(
-                    "{}",
-                    serde_json::json!({"event":"surface.error","action":i,"error":e})
-                );
-                w.set_failure(e.into());
-            }
-        }
-    });
-    let weak = w.as_weak();
-    w.on_edit(move |i| {
-        if let Some(w) = weak.upgrade() {
-            w.invoke_action(if i == 4 { 3 } else { i + 10 })
-        }
-    });
+    let state = install_surface(w);
     let weak = w.as_weak();
     let tick = slint::Timer::default();
     let held = state.clone();
@@ -863,12 +928,18 @@ fn surface(
                 eprintln!("{}",serde_json::json!({"event":"surface.end","distinctFrames":held.borrow().playing_hashes.len(),"screenCapture":false,"input":"Slint WindowEvent"}));
                 let _=w.hide();return
             };
-            if i==11 && held.borrow().last==Some(6) && w.get_step()!=1 {
-                w.set_failure("resume split disabled".into());
-                let _=w.hide();return
-            }
             if i==2{w.set_seconds("1".into())}
-
+            if i==11 {
+                let st = held.borrow();
+                if let Some(s) = st.session.as_ref() {
+                    let rows = s.rows().unwrap();
+                    let clips = preview::engine_media::video_rows(&rows);
+                    let c = clips.last().unwrap();
+                    let frame = c["startFrame"].as_u64().unwrap() + c["durationFrames"].as_u64().unwrap()/2;
+                    drop(st);
+                    w.invoke_seek_fraction(frame as f32 / (w.get_tick_seconds()*300.));
+                }
+            }
             expected=Some(i);
             held.borrow_mut().last=None;
             pointer(&w,i);
@@ -920,6 +991,13 @@ fn surface(
                 if action == 0 { w.set_source(args[step+1].as_str().into()); }
                 if action == 2 { w.set_seconds(if step == 5 {"12"} else {"3"}.into()); }
                 if action == 1 && !w.get_playing() { state.borrow_mut().playing_hashes.clear(); }
+                if action == 11 {
+                    let rows = state.borrow().session.as_ref().ok_or("resume session")?.rows()?;
+                    let clips = preview::engine_media::video_rows(&rows);
+                    let c = clips.last().ok_or("split clip")?;
+                    let frame = c["startFrame"].as_u64().ok_or("start")? + c["durationFrames"].as_u64().ok_or("duration")?/2;
+                    w.invoke_seek_fraction(frame as f32 / (w.get_tick_seconds()*300.));
+                }
                 state.borrow_mut().last = None;
                 w.invoke_action(action);
                 let st = state.borrow();

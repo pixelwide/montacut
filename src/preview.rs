@@ -147,6 +147,7 @@ struct Scratch(PathBuf);
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_file(self.0.join("fixture.json"));
+        let _ = fs::remove_file(self.0.join("engine-input.json"));
         let _ = fs::remove_file(self.0.join("mix.wav"));
         let _ = fs::remove_dir(&self.0);
     }
@@ -1223,6 +1224,7 @@ impl Timeline {
         let scale = (self.duration() / 10.).ceil().max(1.);
         w.set_tick_seconds(scale as f32);
         let block = |c: &Clip| crate::Block {
+            id: if c.id == 1 { "c".into() } else { format!("c{}", c.id).into() }, selected: false,
             offset: (c.at / (10. * scale)) as f32,
             span: (c.duration() / (10. * scale)) as f32,
             caption: format!("{}  {}–{}s", c.file, c.start, c.end).into(),
@@ -1909,7 +1911,8 @@ pub struct AddClipSession {
     name: String,
     frames: u64,
     document: Value,
-    saved_snapshot: Option<String>,
+    media_bindings: std::collections::BTreeMap<String, Value>,
+    project_path: Option<PathBuf>,
     selected_media: String,
 }
 
@@ -1925,6 +1928,10 @@ impl AddClipSession {
     }
 
     pub(crate) fn open_document(document: Value, source: Source) -> Result<Self> {
+        Self::open_document_at(document, source, None)
+    }
+
+    fn open_document_at(document: Value, source: Source, project_path: Option<PathBuf>) -> Result<Self> {
         let name = document["media"][0]["name"]
             .as_str()
             .ok_or("media name")?
@@ -1946,7 +1953,7 @@ impl AddClipSession {
             .map_err(|e| format!("owner {e:?}"))?;
         let opened = owner
             .request(json!({"type":"project.open","requestId":id()?,
-            "path":input.to_str().ok_or("input path")?}))
+            "path":project_path.as_ref().unwrap_or(&input).to_str().ok_or("input path")?}))
             .map_err(|e| format!("project open {e:?}"))?;
         if opened["type"] != "project.opened" {
             return Err("project open reply".into());
@@ -2005,19 +2012,17 @@ impl AddClipSession {
             source,
             name,
             frames,
+            media_bindings: document["media"].as_array().ok_or("media bindings")?.iter()
+                .map(|m| Ok((m["id"].as_str().ok_or("media id")?.to_owned(), m.clone())))
+                .collect::<Result<_>>()?,
+            project_path,
             document,
-            saved_snapshot: None,
             selected_media: "m".into(),
         })
     }
 
     pub fn rows(&self) -> Result<Vec<Value>> {
-        let mut rows = addclip_rows(&self.replica)?;
-        if let Some(saved) = &self.saved_snapshot {
-            let project = rows.iter_mut().find(|row| row["kind"] == "project").ok_or("project row")?;
-            project["dirty"] = json!(&self.snapshot_hash()? != saved);
-        }
-        Ok(rows)
+        addclip_rows(&self.replica)
     }
 
     pub fn submit(
@@ -2065,45 +2070,27 @@ impl AddClipSession {
 
     pub fn timeline(&self) -> Result<Timeline> {
         let timeline = self.media_projection(&self.rows()?)?;
-        timeline.validate()?;
+        // Engine media rendering supports gaps, overlaps, sparse IDs and an empty track.
+        // The legacy concat/export fixture keeps its separate contiguous validator.
+        if timeline.video.iter().any(|c| !c.valid())
+            || timeline.audio.as_ref().is_some_and(|c| !c.valid()) {
+            return Err("invalid engine timeline".into());
+        }
         Ok(timeline)
     }
 
     // Engine edits can leave gaps or overlaps that the contiguous preview model rejects.
     pub(crate) fn media_projection(&self, rows: &[Value]) -> Result<Timeline> {
         let mut t = projected_video_timeline(rows)?;
-        if let Some(c) = rows
-            .iter()
-            .find(|r| r["kind"] == "clips" && r["id"] == "music")
-        {
+        if let Some(c) = rows.iter().find(|r| r["kind"] == "clips"
+            && engine_media::reference(r, "tracks") == Some("a")) {
             let time = |k: &str| c[k].as_u64().map(|n| n as f64 / 30.).ok_or("audio time");
-            let link = |kind: &str, id: &str| {
-                c["refs"]
-                    .as_array()
-                    .is_some_and(|a| a.iter().any(|r| r["kind"] == kind && r["id"] == id))
-            };
-            if !link("tracks", "a")
-                || !link("media", "sound")
-                || !rows
-                    .iter()
-                    .any(|r| r["kind"] == "tracks" && r["id"] == "a" && r["type"] == "audio")
-            {
-                return Err("audio projection".into());
-            }
+            let media = engine_media::reference(c, "media").ok_or("audio media")?;
             t.audio = Some(Clip {
                 id: 1,
-                file: self.document["media"]
-                    .as_array()
-                    .ok_or("media")?
-                    .iter()
-                    .find(|m| m["id"] == "sound")
-                    .ok_or("sound binding")?["name"]
-                    .as_str()
-                    .ok_or("audio name")?
-                    .into(),
-                at: time("startFrame")?,
-                start: time("sourceStart")?,
-                end: time("sourceEnd")?,
+                file: self.media_bindings.get(media).ok_or("audio binding")?["name"]
+                    .as_str().ok_or("audio name")?.into(),
+                at: time("startFrame")?, start: time("sourceStart")?, end: time("sourceEnd")?,
             });
         }
         Ok(t)

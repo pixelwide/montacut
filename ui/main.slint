@@ -2,7 +2,7 @@ import { LineEdit, AboutSlint, Palette } from "std-widgets.slint";
 import { Tokens } from "tokens.slint";
 import { EditToolButton, CompactActionButton, LangSegment, DarkCheckBox, StudioPanel, PanelHeader, EmptyStateCard } from "controls.slint";
 
-export struct Block { offset: float, span: float, caption: string }
+export struct Block { id: string, selected: bool, offset: float, span: float, caption: string }
 export component MainWindow inherits Window {
     default-font-family: "Hiragino Sans";
     title: "Montacut";
@@ -20,7 +20,7 @@ export component MainWindow inherits Window {
     in property <[Block]> video-blocks;
     in property <[Block]> audio-blocks;
     in property <float> tick-seconds: 5;
-    in property <int> step: -1;
+    in property <string> selected-caption;
     in-out property <string> source;
     in-out property <string> sound;
     in-out property <string> seconds: "0";
@@ -28,14 +28,45 @@ export component MainWindow inherits Window {
     in-out property <string> project: "project.json";
     in property <bool> playing;
     out property <[float]> centers: [(b0.absolute-position.x + b0.width / 2) / 1px, (b1.absolute-position.x + b1.width / 2) / 1px, (b2.absolute-position.x + b2.width / 2) / 1px, (b3.absolute-position.x + b3.width / 2) / 1px, (b4.absolute-position.x + b4.width / 2) / 1px, (b5.absolute-position.x + b5.width / 2) / 1px, (b6.absolute-position.x + b6.width / 2) / 1px];
+    out property <[float]> timeline-geometry: [(timeline.absolute-position.x + 60px) / 1px, (timeline.absolute-position.y + 64px) / 1px, timeline.content-width / 1px];
     callback action(int);
     callback edit(int);
     callback language(int);
+    callback select-clip(string);
+    callback seek-fraction(float);
+    callback move-clip(string, float);
+    callback trim-clip(string, string, float);
+    callback focus-editor();
+    focus-editor => { editor.focus(); }
     in-out property <int> active-lang: 0;
     private property <bool> show-about: false;
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    init => { Palette.color-scheme = ColorScheme.dark; editor.focus(); }
     // Fixed rows: y=12..50, 58..92, 100..134. Do not pad the toolbar
     // rectangles: their child layouts must retain the original hit geometry.
+    editor := FocusScope {
+        key-pressed(event) => {
+            // Rejected input events bubble from LineEdit. Never turn those into editor commands.
+            if source-input.has-focus || sound-input.has-focus || seconds-input.has-focus
+                || output-input.has-focus || project-input.has-focus { return reject; }
+            if event.modifiers.control || event.modifiers.meta {
+                if event.text == "z" || event.text == "Z" { root.action(event.modifiers.shift ? 17 : 16); return accept; }
+                if event.text == "y" || event.text == "Y" { root.action(17); return accept; }
+                if event.text == "s" || event.text == "S" { root.action(5); return accept; }
+                return reject;
+            }
+            if event.text == " " { root.action(1); return accept; }
+            if event.text == "s" || event.text == "S" { root.action(11); return accept; }
+            if event.text == Key.Delete || event.text == Key.Backspace { root.action(event.modifiers.shift ? 15 : 14); return accept; }
+            if event.text == Key.LeftArrow { root.action(event.modifiers.shift ? 20 : 18); return accept; }
+            if event.text == Key.RightArrow { root.action(event.modifiers.shift ? 21 : 19); return accept; }
+            if event.text == Key.Home { root.action(22); return accept; }
+            if event.text == Key.End { root.action(23); return accept; }
+            if event.text == "[" { root.action(24); return accept; }
+            if event.text == "]" { root.action(25); return accept; }
+            if event.text == "," { root.action(26); return accept; }
+            if event.text == "." { root.action(27); return accept; }
+            return reject;
+        }
     VerticalLayout {
         padding: 12px;
         spacing: 8px;
@@ -59,8 +90,8 @@ export component MainWindow inherits Window {
                 width: 112px;
                 icon-kind: i;
                 label: root.words[i];
-                enabled: root.step == i;
-                clicked => { root.edit(i); }
+                enabled: true;
+                clicked => { editor.focus(); root.edit(i); }
             }
             Rectangle { horizontal-stretch: 1; }
             Rectangle {
@@ -83,13 +114,13 @@ export component MainWindow inherits Window {
             height: 34px; background: transparent;
             HorizontalLayout {
                 spacing: 5px;
-                LineEdit { text <=> root.source; placeholder-text: root.words[23]; horizontal-stretch: 1; }
+                source-input := LineEdit { text <=> root.source; placeholder-text: root.words[23]; horizontal-stretch: 1; }
                 CompactActionButton { text: "…"; width: 34px; clicked => { root.action(7); } }
                 b0 := CompactActionButton { text: root.words[15]; clicked => { root.action(0); } }
                 b1 := CompactActionButton { text: root.playing ? root.words[17] : root.words[16]; playing: root.playing; clicked => { root.action(1); } }
-                LineEdit { text <=> root.seconds; width: 72px; }
+                seconds-input := LineEdit { text <=> root.seconds; width: 72px; }
                 b2 := CompactActionButton { text: root.words[18]; clicked => { root.action(2); } }
-                LineEdit { text <=> root.sound; placeholder-text: root.words[22]; horizontal-stretch: 1; }
+                sound-input := LineEdit { text <=> root.sound; placeholder-text: root.words[22]; horizontal-stretch: 1; }
                 CompactActionButton { text: "…"; width: 34px; clicked => { root.action(8); } }
                 b3 := CompactActionButton { text: root.words[4]; clicked => { root.action(3); } }
             }
@@ -98,9 +129,9 @@ export component MainWindow inherits Window {
             height: 34px; background: transparent;
             HorizontalLayout {
                 spacing: 5px;
-                LineEdit { text <=> root.output; horizontal-stretch: 1; }
+                output-input := LineEdit { text <=> root.output; horizontal-stretch: 1; }
                 b4 := CompactActionButton { text: root.words[19]; primary: true; clicked => { root.action(4); } }
-                LineEdit { text <=> root.project; horizontal-stretch: 1; }
+                project-input := LineEdit { text <=> root.project; horizontal-stretch: 1; }
                 b5 := CompactActionButton { text: root.words[20]; clicked => { root.action(5); } }
                 b6 := CompactActionButton { text: root.words[21]; clicked => { root.action(6); } }
             }
@@ -149,7 +180,7 @@ export component MainWindow inherits Window {
             StudioPanel {
                 width: 244px;
                 PanelHeader { x: 0px; y: 0px; width: parent.width; title: root.words[7]; icon-kind: 2; }
-                EmptyStateCard { y: 32px; width: parent.width; height: max(0px, parent.height - 32px); label: root.words[8]; icon-kind: 2; }
+                EmptyStateCard { y: 32px; width: parent.width; height: max(0px, parent.height - 32px); label: root.selected-caption != "" ? root.selected-caption : root.words[8]; icon-kind: 2; }
             }
         }
         timeline := StudioPanel {
@@ -158,6 +189,9 @@ export component MainWindow inherits Window {
             private property <length> playhead-x: 60px + root.progress * self.content-width;
             PanelHeader {
                 x: 0px; y: 0px; width: parent.width; title: root.words[9]; icon-kind: 3; content-spacing: 10px;
+                CompactActionButton { text: root.words[24]; clicked => { editor.focus(); root.action(16); } }
+                CompactActionButton { text: root.words[25]; clicked => { editor.focus(); root.action(17); } }
+                CompactActionButton { text: root.words[26]; clicked => { editor.focus(); root.action(14); } }
                 Rectangle {
                     min-width: 82px; preferred-width: 96px;
                     Rectangle {
@@ -176,6 +210,7 @@ export component MainWindow inherits Window {
                 Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
                 Rectangle {
                     x: 60px; width: timeline.content-width; height: parent.height;
+                    TouchArea { clicked => { editor.focus(); root.seek-fraction(self.mouse-x / self.width); } }
                     for j in 20: Rectangle { x: j * parent.width / 20; y: parent.height - 4px; width: 1px; height: 4px; background: Tokens.ruler-minor; }
                     for i in 10: Rectangle {
                         x: i * parent.width / 10; width: 1px; height: parent.height;
@@ -197,15 +232,31 @@ export component MainWindow inherits Window {
                 }
                 Rectangle {
                     x: 60px; width: timeline.content-width; height: parent.height; clip: true;
+                    TouchArea { clicked => { editor.focus(); root.seek-fraction(self.mouse-x / self.width); } }
                     for n in 10: Rectangle { x: n * parent.width / 10; width: 1px; height: parent.height; background: Tokens.lane-grid; }
                     for block in (lane == "V1" ? root.video-blocks : lane == "A1" ? root.audio-blocks : []): Rectangle {
                         x: block.offset * parent.width;
                         width: block.span * parent.width;
                         y: 3px; height: parent.height - 6px; border-radius: Tokens.radius-sm; clip: true;
-                        background: lane == "A1" ? Tokens.audio-fill : Tokens.video-fill;
-                        border-width: 1px; border-color: lane == "A1" ? Tokens.audio-border : Tokens.video-border;
+                        background: block.selected ? Tokens.accent-fill : lane == "A1" ? Tokens.audio-fill : Tokens.video-fill;
+                        border-width: block.selected ? 2px : 1px; border-color: block.selected ? Tokens.accent : lane == "A1" ? Tokens.audio-border : Tokens.video-border;
                         Rectangle { x: 0px; y: 0px; width: parent.width; height: 3px; background: lane == "A1" ? Tokens.audio-border : Tokens.video-border; }
                         Text { x: 8px; y: 4px; width: max(0px, parent.width - 16px); height: parent.height - 6px; text: block.caption; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.clip-text; overflow: elide; vertical-alignment: center; }
+                        TouchArea {
+                            private property <int> edge;
+                            pointer-event(event) => {
+                                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                                    editor.focus(); root.select-clip(block.id);
+                                    self.edge = self.mouse-x < 8px ? -1 : self.mouse-x >= self.width - 8px ? 1 : 0;
+                                }
+                                if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
+                                    if abs(self.mouse-x - self.pressed-x) >= 1px {
+                                        if self.edge == 0 { root.move-clip(block.id, (self.mouse-x - self.pressed-x) / timeline.content-width); }
+                                        else { root.trim-clip(block.id, self.edge < 0 ? "start" : "end", (self.mouse-x - self.pressed-x) / timeline.content-width); }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -238,6 +289,7 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
     }
     // License attribution lives in the About dialog, not on the editing surface.
     if root.show-about: Rectangle {

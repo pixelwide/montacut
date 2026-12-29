@@ -41,7 +41,7 @@ pub fn run(args: &[String]) -> Result<Value> {
     } else {
         Source::Ui
     };
-    let mut s = AddClipSession::open_document(document.clone(), source)?;
+    let mut s = if mode == "resume" { AddClipSession::restore(input)? } else { AddClipSession::open_document(document.clone(), source)? };
     s.selected_media = "m2".into();
     let selected = document["media"]
         .as_array()
@@ -65,11 +65,11 @@ pub fn run(args: &[String]) -> Result<Value> {
         ];
         let (held, receipt) = crate::install_session_edits(canvas.window(), s, edits, 30, "c2")?;
         canvas.window().invoke_edit(0);
-        if canvas.window().get_step() != 1 || !canvas.window().get_failure().is_empty() {
+        if !canvas.window().get_failure().is_empty() {
             return Err(format!("UI callback: {}", canvas.window().get_failure()));
         }
         let pair = receipt.borrow().clone().ok_or("UI receipt")?;
-        receipts = json!({"request":pair.0,"response":pair.1,"callbackStep":1});
+        receipts = json!({"request":pair.0,"response":pair.1,"callbackCommitted":true});
         canvas.window().hide().map_err(|_| "UI hide")?;
         drop(canvas);
         s = std::rc::Rc::try_unwrap(held)

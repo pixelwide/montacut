@@ -68,7 +68,8 @@ pub fn diff(old: &Projection, new: &Projection, affected: &Object, history: Valu
             indexes.push(json!({"kind":k,"ids":next}));
         }
     }
-    json!({"upserts":upserts,"removes":removes,"replaceIndex":indexes,"affected":affected,"history":history,"dirty":new.0.first().and_then(|row|row["dirty"].as_bool()).unwrap_or(true)})
+    let timeline = new.0.iter().find(|row| row["kind"] == "timeline");
+    json!({"upserts":upserts,"removes":removes,"replaceIndex":indexes,"affected":affected,"history":history,"dirty":new.0.first().and_then(|row|row["dirty"].as_bool()).unwrap_or(true),"timeline":timeline})
 }
 
 // Reuse the engine allowlist and reference checks by reconstructing the input
@@ -147,11 +148,12 @@ pub fn apply(bytes: &[u8], e: &StateEvent) -> Check<Vec<u8>> {
     let up = array("upserts")?;
     let del = array("removes")?;
     let index = array("replaceIndex")?;
-    if d.len() != 6
+    if d.len() != 7
         || up.len() + del.len() > LIMIT
         || index.len() > KINDS.len()
         || !d.get("dirty").is_some_and(Value::is_boolean)
         || !d.get("affected").is_some_and(Value::is_object)
+        || !d.get("timeline").is_some_and(Value::is_object)
     {
         return Err(InvalidArgument);
     }
@@ -216,6 +218,9 @@ pub fn apply(bytes: &[u8], e: &StateEvent) -> Check<Vec<u8>> {
         .ok_or(InvalidArgument)?;
     rows.splice(5..tail, ordered);
     rows[3]["dirty"] = d["dirty"].clone();
+    // Replace the complete timeline before validating clip bounds. Inserts,
+    // moves and trims may grow it; undo may restore a shorter duration.
+    rows[4] = d["timeline"].clone();
     let history = rows.iter_mut().find(|r| r["kind"] == "history").unwrap();
     *history = Value::Object(d["history"].as_object().ok_or(InvalidArgument)?.clone());
     if history.as_object().unwrap().len() != 2 {

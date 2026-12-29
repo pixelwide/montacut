@@ -1,0 +1,299 @@
+//! Frame-accurate edits derived from authenticated engine rows.
+use super::*;
+
+// A drag changes only this clip's timeline origin. Reject underflow rather than
+// silently snapping a negative requested start to zero.
+fn drag_args(rows: &[Value], id: &str, delta: i64) -> Result<Option<Value>> {
+    let clip = rows
+        .iter()
+        .find(|r| r["kind"] == "clips" && r["id"] == id)
+        .ok_or("select a clip")?;
+    let target = field(clip, "startFrame")?
+        .checked_add_signed(delta)
+        .ok_or("drag start outside timeline range")?;
+    Ok((delta != 0).then(|| json!({"clipId":id,"startFrame":target})))
+}
+
+fn trim_commands(rows: &[Value], id: &str, edge: &str, delta: i64) -> Result<Vec<Value>> {
+    if delta == 0 {
+        return Err("trim requires a nonzero frame delta".into());
+    }
+    let clip = rows
+        .iter()
+        .find(|r| r["kind"] == "clips" && r["id"] == id)
+        .ok_or("select a clip")?;
+    let start = field(clip, "startFrame")?;
+    let old_len = field(clip, "durationFrames")?;
+    let lo = field(clip, "sourceStart")?;
+    let hi = field(clip, "sourceEnd")?;
+    let (new_lo, new_hi, change) = match edge {
+        "start" => (
+            lo.checked_add_signed(delta).ok_or("trim source start")?,
+            hi,
+            delta.checked_neg().ok_or("trim overflow")?,
+        ),
+        "end" => (
+            lo,
+            hi.checked_add_signed(delta).ok_or("trim source end")?,
+            delta,
+        ),
+        _ => return Err("trim edge must be start or end".into()),
+    };
+    let new_len = old_len
+        .checked_add_signed(change)
+        .filter(|n| *n > 0)
+        .ok_or("clip must retain one frame")?;
+    let media = reference(clip, "media").ok_or("clip media")?;
+    let limit = rows
+        .iter()
+        .find(|r| r["kind"] == "media" && r["id"] == media)
+        .and_then(|r| r["durationFrames"].as_u64())
+        .ok_or("media duration")?;
+    if new_hi > limit || new_hi.checked_sub(new_lo) != Some(new_len) {
+        return Err("trim exceeds source media".into());
+    }
+    // For start trims the engine moves the left edge; ripple keeps this slot's start.
+    let mut commands = vec![];
+    if edge == "start" && start.checked_add_signed(delta).is_none() {
+        let temporary = start
+            .checked_add(delta.unsigned_abs())
+            .ok_or("trim timeline overflow")?;
+        commands.push(json!({"kind":"clip.move","args":{"clipId":id,"startFrame":temporary}}));
+    }
+    commands.push(json!({"kind":"clip.trim_edge","args":{"clipId":id,"edge":edge,"deltaFrames":delta.to_string()}}));
+    if edge == "start" {
+        commands.push(json!({"kind":"clip.move","args":{"clipId":id,"startFrame":start}}));
+    }
+    let old_end = start.checked_add(old_len).ok_or("clip end overflow")?;
+    for c in rows.iter().filter(|r| {
+        r["kind"] == "clips" && r["id"] != id && reference(r, "tracks") == reference(clip, "tracks")
+    }) {
+        let at = field(c, "startFrame")?;
+        if at >= old_end {
+            let at = at.checked_add_signed(change).ok_or("ripple range")?;
+            commands.push(json!({"kind":"clip.move","args":{"clipId":c["id"],"startFrame":at}}));
+        }
+    }
+    Ok(commands)
+}
+
+impl AddClipSession {
+    pub fn drag(&mut self, id: &str, delta: i64) -> Result<()> {
+        if let Some(args) = drag_args(&self.rows()?, id, delta)? {
+            self.command("clip.move", args)?;
+        }
+        Ok(())
+    }
+
+    pub fn unique_id(&self, kind: &str, prefix: &str) -> Result<String> {
+        let rows = self.rows()?;
+        for n in 1..=rows.len() + self.media_bindings.len() + 1 {
+            let id = if n == 1 {
+                prefix.into()
+            } else {
+                format!("{prefix}{n}")
+            };
+            if !rows.iter().any(|r| r["kind"] == kind && r["id"] == id)
+                && (kind != "media" || !self.media_bindings.contains_key(&id))
+            {
+                return Ok(id);
+            }
+        }
+        Err("unique id exhausted".into())
+    }
+    pub fn split_at(&mut self, frame: u64) -> Result<String> {
+        let rows = self.rows()?;
+        let clips = video_rows(&rows);
+        let inside = clips
+            .iter()
+            .filter(|c| {
+                frame > field(c, "startFrame").unwrap_or(u64::MAX)
+                    && frame
+                        < field(c, "startFrame")
+                            .unwrap_or(0)
+                            .saturating_add(field(c, "durationFrames").unwrap_or(0))
+            })
+            .collect::<Vec<_>>();
+        if inside.len() != 1 {
+            return Err("split requires playhead strictly inside one video clip".into());
+        }
+        let id = self.unique_id("clips", "c")?;
+        self.command(
+            "command.batch",
+            json!({"commands":[{"kind":"clip.split","args":{
+            "clipId":inside[0]["id"],"newClipId":id,"atFrame":frame}}]}),
+        )?;
+        Ok(id)
+    }
+    pub fn trim(&mut self, id: &str, edge: &str, delta: i64) -> Result<()> {
+        let commands = trim_commands(&self.rows()?, id, edge, delta)?;
+        self.command("command.batch", json!({"commands":commands}))?;
+        Ok(())
+    }
+    pub fn move_to_slot(&mut self, id: &str, slot: usize) -> Result<()> {
+        let rows = self.rows()?;
+        let mut clips = video_rows(&rows);
+        let index = clips
+            .iter()
+            .position(|c| c["id"] == id)
+            .ok_or("select a video clip")?;
+        if slot >= clips.len() || slot == index {
+            return Err("clip already at slot or slot outside track".into());
+        }
+        let c = clips.remove(index);
+        clips.insert(slot, c);
+        let mut at = 0u64;
+        let mut commands = vec![];
+        for c in clips {
+            if field(c, "startFrame")? != at {
+                commands
+                    .push(json!({"kind":"clip.move","args":{"clipId":c["id"],"startFrame":at}}));
+            }
+            at = at
+                .checked_add(field(c, "durationFrames")?)
+                .ok_or("move overflow")?;
+        }
+        self.command("command.batch", json!({"commands":commands}))?;
+        Ok(())
+    }
+    pub fn delete(&mut self, id: &str, ripple: bool) -> Result<()> {
+        let rows = self.rows()?;
+        let clip = rows
+            .iter()
+            .find(|r| r["kind"] == "clips" && r["id"] == id)
+            .ok_or("select a clip")?;
+        let len = field(clip, "durationFrames")?;
+        let end = field(clip, "startFrame")?
+            .checked_add(len)
+            .ok_or("clip end overflow")?;
+        let mut commands = vec![json!({"kind":"clip.delete","args":{"clipId":id}})];
+        if ripple {
+            for c in rows.iter().filter(|r| {
+                r["kind"] == "clips" && reference(r, "tracks") == reference(clip, "tracks")
+            }) {
+                let start = field(c, "startFrame")?;
+                if start >= end {
+                    commands.push(json!({"kind":"clip.move","args":{"clipId":c["id"],"startFrame":start-len}}));
+                }
+            }
+        }
+        self.command("command.batch", json!({"commands":commands}))?;
+        Ok(())
+    }
+    pub fn undo(&mut self) -> Result<()> {
+        self.history(false)
+    }
+    pub fn redo(&mut self) -> Result<()> {
+        self.history(true)
+    }
+    fn history(&mut self, redo: bool) -> Result<()> {
+        let rows = self.rows()?;
+        let key = if redo { "canRedo" } else { "canUndo" };
+        if rows
+            .iter()
+            .find(|r| r["kind"] == "history")
+            .ok_or("history")?[key]
+            != true
+        {
+            return Err(if redo {
+                "Nothing to redo"
+            } else {
+                "Nothing to undo"
+            }
+            .into());
+        }
+        self.command(
+            if redo { "history.redo" } else { "history.undo" },
+            json!({}),
+        )?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn audio_trim_ripples_only_followers_on_its_track() {
+        let clip = |id: &str, track: &str, start: u64| {
+            json!({
+                "kind":"clips","id":id,"startFrame":start,"durationFrames":20,
+                "sourceStart":10,"sourceEnd":30,
+                "refs":[{"kind":"tracks","id":track},{"kind":"media","id":"m"}]
+            })
+        };
+        let rows = vec![
+            json!({"kind":"media","id":"m","durationFrames":100}),
+            clip("audio", "a", 30),
+            clip("audio-before", "a", 0),
+            clip("audio-overlap", "a", 45),
+            clip("audio-after", "a", 57),
+            clip("video-after", "t", 57),
+            clip("other-audio", "a2", 57),
+        ];
+        for (edge, delta, follower_start) in [
+            ("start", 2, 55),
+            ("start", -2, 59),
+            ("end", -2, 55),
+            ("end", 2, 59),
+        ] {
+            let commands = trim_commands(&rows, "audio", edge, delta).unwrap();
+            let trimmed = commands
+                .iter()
+                .filter(|c| c["kind"] == "clip.trim_edge")
+                .collect::<Vec<_>>();
+            assert_eq!(trimmed.len(), 1);
+            assert_eq!(
+                trimmed[0]["args"],
+                json!({"clipId":"audio","edge":edge,"deltaFrames":delta.to_string()})
+            );
+            let followers = commands
+                .iter()
+                .filter(|c| c["args"]["clipId"] != "audio")
+                .collect::<Vec<_>>();
+            assert_eq!(
+                followers.len(),
+                1,
+                "other tracks and earlier/overlapping clips must stay fixed"
+            );
+            assert_eq!(
+                followers[0],
+                &json!({"kind":"clip.move","args":{"clipId":"audio-after","startFrame":follower_start}})
+            );
+            let reset = commands
+                .iter()
+                .find(|c| c["kind"] == "clip.move" && c["args"]["clipId"] == "audio");
+            if edge == "start" {
+                assert_eq!(reset.unwrap()["args"]["startFrame"], 30);
+            } else {
+                assert!(reset.is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn drag_targets_exact_frames_for_video_and_audio() {
+        let rows = vec![
+            json!({"kind":"clips","id":"video","startFrame":20}),
+            json!({"kind":"clips","id":"audio","startFrame":75}),
+        ];
+        // Small moves within the same ordering, gap moves and overlaps all use
+        // the requested frame, without any slot or track filtering.
+        for (id, delta, target) in [("video", 1, 21), ("audio", -6, 69), ("audio", -55, 20)] {
+            assert_eq!(
+                drag_args(&rows, id, delta).unwrap(),
+                Some(json!({"clipId":id,"startFrame":target}))
+            );
+        }
+        assert_eq!(drag_args(&rows, "audio", 0).unwrap(), None);
+        assert!(drag_args(&rows, "video", -21).is_err());
+        assert_eq!(
+            drag_args(&rows, "video", -20).unwrap(),
+            Some(json!({"clipId":"video","startFrame":0}))
+        );
+        assert!(drag_args(&rows, "missing", 0).is_err());
+        let overflow = vec![json!({"kind":"clips","id":"video","startFrame":u64::MAX})];
+        assert!(drag_args(&overflow, "video", 1).is_err());
+    }
+}

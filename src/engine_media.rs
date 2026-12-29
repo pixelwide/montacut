@@ -1,5 +1,7 @@
 use super::*;
 use std::process::{Command, Stdio};
+#[path = "engine_edits.rs"]
+mod edits;
 
 fn clip_id(id: usize) -> String {
     if id == 1 {
@@ -143,16 +145,13 @@ impl AddClipSession {
         })
     }
 
-    pub fn bind_media_window(&self, window: &crate::MainWindow) -> Result<()> {
+    pub fn bind_media_window(&self, window: &crate::MainWindow, selected: Option<&str>) -> Result<()> {
         let rows = self.rows()?;
-        let duration = self.document["timeline"]["durationFrames"]
-            .as_u64()
-            .ok_or("timeline duration")? as f64
-            / 30.;
+        let duration = self.clip_extent()? as f64 / 30.;
         let scale = (duration / 10.).ceil().max(1.);
         let mut clips = rows
             .iter()
-            .filter(|r| r["kind"] == "clips" && r["id"] != "music")
+            .filter(|r| r["kind"] == "clips" && reference(r, "tracks") != Some("a"))
             .collect::<Vec<_>>();
         clips.sort_by_key(|r| r["startFrame"].as_u64().unwrap_or(0));
         let timeline = self.media_projection(&rows)?;
@@ -163,6 +162,8 @@ impl AddClipSession {
                 let at = row["startFrame"].as_u64().ok_or("clip start")? as f64 / 30.;
                 let duration = row["durationFrames"].as_u64().ok_or("clip duration")? as f64 / 30.;
                 Ok(crate::Block {
+                    id: row["id"].as_str().ok_or("clip id")?.into(),
+                    selected: row["id"].as_str() == selected,
                     offset: (at / (10. * scale)) as f32,
                     span: (duration / (10. * scale)) as f32,
                     caption: format!(
@@ -175,10 +176,14 @@ impl AddClipSession {
             .collect::<Result<Vec<_>>>()?;
         window.set_tick_seconds(scale as f32);
         window.set_video_blocks(slint::ModelRc::from(blocks.as_slice()));
+        window.set_selected_caption(clips_caption(&rows, selected, &self.media_bindings).into());
+        let audio_id = rows.iter().find(|r| r["kind"] == "clips" && reference(r, "tracks") == Some("a"))
+            .and_then(|r| r["id"].as_str()).unwrap_or("");
         let audio = timeline.audio;
         let audio = audio
             .into_iter()
             .map(|c| crate::Block {
+                id: audio_id.into(), selected: selected == Some(audio_id),
                 offset: (c.at / (10. * scale)) as f32,
                 span: (c.duration() / (10. * scale)) as f32,
                 caption: c.file.into(),
@@ -188,29 +193,35 @@ impl AddClipSession {
         Ok(())
     }
 
-    // Persist the authenticated projection plus the original private source bindings.
-    // The engine session opens an isolated temporary input, so app saves use this snapshot.
-    pub(super) fn snapshot_hash(&self) -> Result<String> {
-        Ok(sha256(&montacut_protocol::canonical(&self.snapshot()?)
-            .map_err(|e| format!("snapshot hash {e:?}"))?))
+    pub fn bind_media_selection(&self, window: &crate::MainWindow, selected: Option<&str>) -> Result<()> {
+        let rows = self.rows()?;
+        select_blocks(window, selected);
+        window.set_selected_caption(clips_caption(&rows, selected, &self.media_bindings).into());
+        Ok(())
     }
 
+    // Reconstruct only from current rows and private source bindings, including after undo.
     fn snapshot(&self) -> Result<Value> {
-        let rows = addclip_rows(&self.replica)?;
+        let rows = self.rows()?;
         let mut doc = self.document.clone();
-        for kind in ["tracks", "clips", "effects", "subtitles", "markers"] {
+        let timeline = rows.iter().find(|r| r["kind"] == "timeline").ok_or("timeline")?;
+        doc["timeline"] = timeline.clone();
+        doc["timeline"].as_object_mut().unwrap().remove("kind");
+        for kind in ["media", "tracks", "clips", "effects", "subtitles", "markers"] {
             let mut list = Vec::new();
             for row in rows.iter().filter(|r| r["kind"] == kind) {
-                let mut item = row.clone();
+                let mut item = if kind == "media" {
+                    self.media_bindings.get(row["id"].as_str().ok_or("media id")?)
+                        .ok_or("media binding")?.clone()
+                } else { json!({}) };
                 let object = item.as_object_mut().ok_or("row")?;
-                object.remove("kind");
-                let refs = object.remove("refs").unwrap_or(json!([]));
-                for link in refs.as_array().ok_or("refs")? {
+                for (key, value) in row.as_object().ok_or("row")? {
+                    if key != "kind" && key != "refs" { object.insert(key.clone(), value.clone()); }
+                }
+                for link in row["refs"].as_array().ok_or("refs")? {
                     let field = match link["kind"].as_str() {
-                        Some("tracks") => "trackId",
-                        Some("media") => "mediaId",
-                        Some("clips") => "clipId",
-                        _ => return Err("ref kind".into()),
+                        Some("tracks") => "trackId", Some("media") => "mediaId",
+                        Some("clips") => "clipId", _ => return Err("ref kind".into()),
                     };
                     object.insert(field.into(), link["id"].clone());
                 }
@@ -221,63 +232,20 @@ impl AddClipSession {
         Ok(doc)
     }
     pub fn save_media(&mut self, path: &Path) -> Result<String> {
-        let saved = self.snapshot_hash()?;
-        let mut doc = self.snapshot()?;
-        if let Some(parent) = path.parent().and_then(|p| p.canonicalize().ok()) {
-            for media in doc["media"].as_array_mut().ok_or("media")? {
-                if let Some(relative) = media["sourcePath"]
-                    .as_str()
-                    .and_then(|s| Path::new(s).strip_prefix(&parent).ok())
-                    .map(Path::to_owned)
-                {
-                    media["sourcePath"] = json!(relative);
-                }
-            }
+        let path = absolute_destination(path)?;
+        let (kind, args) = if self.project_path.as_ref() == Some(&path) {
+            ("project.save", json!({}))
+        } else { ("project.save_as", json!({"path":path})) };
+        let (_, reply) = engine_command(&mut self.client, &mut self.replica, self.source, kind, args)?;
+        if reply["outcome"] != "Committed" || reply["changed"] != false {
+            return Err(format!("engine save refused: {}", reply["error"]["code"]));
         }
-        let bytes = montacut_protocol::canonical(&doc)
-            .map_err(|e| format!("save media canonical {e:?}"))?;
-        let parent = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let name = path
-            .file_name()
-            .ok_or("save media filename")?
-            .to_string_lossy();
-        let mut temporary = None;
-        for attempt in 0..32u32 {
-            let candidate = parent.join(format!(
-                ".{name}.montacut-save-{}-{attempt}",
-                std::process::id()
-            ));
-            match fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&candidate)
-            {
-                Ok(mut file) => {
-                    if let Err(error) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
-                        drop(file);
-                        let _ = fs::remove_file(&candidate);
-                        return Err(format!("save media write {error}"));
-                    }
-                    temporary = Some(candidate);
-                    break;
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                Err(error) => return Err(format!("save media create {error}")),
-            }
+        let rows = self.refresh()?;
+        if rows.iter().find(|r| r["kind"] == "project").ok_or("project")?["dirty"] != false {
+            return Err("engine save remained dirty".into());
         }
-        let temporary = temporary.ok_or("save media temp collision")?;
-        if let Err(error) = fs::rename(&temporary, path) {
-            let _ = fs::remove_file(&temporary);
-            return Err(format!("save media rename {error}"));
-        }
-        fs::File::open(parent)
-            .and_then(|directory| directory.sync_all())
-            .map_err(|e| format!("save media directory sync {e}"))?;
-        self.saved_snapshot = Some(saved);
-        Ok(sha256(&bytes))
+        self.project_path = Some(path.clone());
+        Ok(sha256(&fs::read(path).map_err(|_| "saved file read")?))
     }
 
     pub fn mix(&self, out: &Path, count: u64, offset: u64) -> Result<()> {
@@ -343,51 +311,49 @@ impl AddClipSession {
         Ok(())
     }
     pub fn place(&mut self, path: &Path, at: u64) -> Result<()> {
-        let mut doc = self.snapshot()?;
+        let length = self.length()?;
+        if at >= length { return Err("audio start must be before timeline end".into()); }
         if probe(path, &["-select_streams", "a:0", "-show_streams"])?["streams"]
-            .as_array()
-            .is_none_or(Vec::is_empty)
-        {
-            return Err("audio stream".into());
-        }
+            .as_array().is_none_or(Vec::is_empty) { return Err("audio stream".into()); }
         let duration = number(&probe(path, &["-show_format"])?["format"]["duration"])?;
-        let frames = ((duration * 30.).floor() as u64).min(self.length()?.saturating_sub(at));
-        if frames == 0 || self.timeline()?.audio.is_some() {
-            return Err("A1 range".into());
+        let full_frames = (duration * 30.).floor() as u64;
+        let frames = full_frames.min(length - at);
+        if frames == 0 { return Err("empty audio range".into()); }
+        let rows = self.rows()?;
+        let media_id = self.unique_id("media", "m")?;
+        let clip_id = self.unique_id("clips", "music")?;
+        let binding = media_binding(&media_id, &filename(path)?, "audio", full_frames, path)?;
+        let mut commands = vec![media_add(&binding)];
+        if !rows.iter().any(|r| r["kind"] == "tracks" && r["id"] == "a") {
+            commands.push(json!({"kind":"track.add","args":{"trackId":"a","name":"A1","type":"audio"}}));
         }
-        let file = filename(path)?;
-        doc["media"].as_array_mut().ok_or("media")?.push(json!({"id":"sound","name":file,"type":"audio","durationFrames":frames,"available":true,"generation":0,"sourcePath":path.canonicalize().map_err(|_|"sound")?,"frameRateNum":30,"frameRateDen":1}));
-        eprintln!(
-            "{}",
-            json!({"event":"app.audio.stage","priorRevision":self.rows()?[2]["revision"],"newSession":true,"reason":"media registered at open"})
-        );
-        let mut staged = Self::open_document(doc, self.source)?;
-        staged.edit(Edit::PlaceAudio(
-            file,
-            at as f64 / 30.,
-            0.,
-            frames as f64 / 30.,
-        ))?;
-        staged.saved_snapshot = self.saved_snapshot.clone();
-        std::mem::swap(self, &mut staged);
-        staged.close()
+        for c in rows.iter().filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some("a")) {
+            commands.push(json!({"kind":"clip.delete","args":{"clipId":c["id"]}}));
+        }
+        commands.push(json!({"kind":"clip.insert","args":{"clipId":clip_id,"trackId":"a","mediaId":media_id,
+            "startFrame":at,"durationFrames":frames,"sourceStart":0,"sourceEnd":frames}}));
+        self.command("command.batch", json!({"commands":commands}))?;
+        self.media_bindings.insert(media_id, binding);
+        Ok(())
     }
     pub fn length(&self) -> Result<u64> {
-        self.rows()?
-            .iter()
-            .filter(|r| r["kind"] == "clips")
-            .map(|r| {
-                r["startFrame"].as_u64().unwrap_or_default()
-                    + r["durationFrames"].as_u64().unwrap_or_default()
-            })
-            .max()
-            .ok_or("empty".into())
+        self.rows()?.iter().find(|r| r["kind"] == "timeline")
+            .and_then(|r| r["durationFrames"].as_u64()).ok_or("timeline duration".into())
+    }
+    fn clip_extent(&self) -> Result<u64> {
+        self.rows()?.iter().filter(|r| r["kind"] == "clips")
+            .map(|r| field(r, "startFrame")?.checked_add(field(r, "durationFrames")?).ok_or("clip end overflow".into()))
+            .collect::<Result<Vec<_>>>().map(|ends| ends.into_iter().max().unwrap_or(0))
+    }
+    pub fn is_project_path(&self, path: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        self.project_path.as_ref().and_then(|p| p.metadata().ok()).zip(path.metadata().ok())
+            .is_some_and(|(a,b)| (a.dev(),a.ino()) == (b.dev(),b.ino()))
     }
     pub fn export_media(&mut self, path: &Path, count: u64) -> Result<Value> {
         let revision = self.rows()?[2]["revision"].clone();
-        let timeline_count = self.document["timeline"]["durationFrames"]
-            .as_u64()
-            .ok_or("duration")?;
+        let timeline_count = self.rows()?.iter().find(|r| r["kind"] == "timeline")
+            .and_then(|r| r["durationFrames"].as_u64()).ok_or("duration")?;
         if count == 0 || count > timeline_count || path.exists() {
             return Err("export bounds/output".into());
         }
@@ -485,7 +451,7 @@ fn mad(a: &[u8], b: &[u8]) -> Result<f64> {
         .sum::<u64>() as f64
         / (a.len() / 4 * 3) as f64)
 }
-fn reference(path: &Path, n: u64) -> Result<Vec<u8>> {
+fn decode_reference(path: &Path, n: u64) -> Result<Vec<u8>> {
     let filter = format!(
         "select=eq(n\\,{n}),scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=rgba"
     );
@@ -540,14 +506,14 @@ pub fn verify(args: &[String]) -> Result<Value> {
         return Err("insert".into());
     }
     let before = s.media_frame(10, false)?;
-    let expected_before = reference(&media, 10)?;
+    let expected_before = decode_reference(&media, 10)?;
     let before_split = s.media_frame(55, false)?;
     let split = s.command(
         "clip.split",
         json!({"clipId":"c","newClipId":"c2","atFrame":45}),
     )?;
     let split_frame = s.media_frame(55, false)?;
-    let split_mad = mad(split_frame.pixels.as_bytes(), &reference(&media, 55)?)?;
+    let split_mad = mad(split_frame.pixels.as_bytes(), &decode_reference(&media, 55)?)?;
     let trim = s.command(
         "clip.trim_edge",
         json!({"clipId":"c2","edge":"start","deltaFrames":"15"}),
@@ -556,33 +522,28 @@ pub fn verify(args: &[String]) -> Result<Value> {
     let control = s.media_frame(10, false)?;
     let moved = s.command("clip.move", json!({"clipId":"c2","startFrame":0}))?;
     let after = s.media_frame(10, false)?;
-    let expected_after = reference(&media, 70)?;
+    let expected_after = decode_reference(&media, 70)?;
     let f0 = s.media_frame(10, true)?;
     let control_export = s.media_frame(35, false)?;
     let black_export = s.media_frame(55, false)?;
     let saved_hash = s.save_media(&out.join("project.json"))?;
-    let export_count = s.document["timeline"]["durationFrames"]
-        .as_u64()
-        .ok_or("export duration")?;
+    let export_count = s.length()?;
     let export = s.export_media(&out.join("output.mp4"), export_count)?;
-    let output = reference(&out.join("output.mp4"), 10)?;
+    let output = decode_reference(&out.join("output.mp4"), 10)?;
     let export_comparisons = json!([
         {"frame":10,"mad":mad(after.pixels.as_bytes(),&output)?},
-        {"frame":35,"mad":mad(control_export.pixels.as_bytes(),&reference(&out.join("output.mp4"),35)?)?},
-        {"frame":55,"mad":mad(black_export.pixels.as_bytes(),&reference(&out.join("output.mp4"),55)?)?}
+        {"frame":35,"mad":mad(control_export.pixels.as_bytes(),&decode_reference(&out.join("output.mp4"),35)?)?},
+        {"frame":55,"mad":mad(black_export.pixels.as_bytes(),&decode_reference(&out.join("output.mp4"),55)?)?}
     ]);
     let changes = json!({"addClipBlackMad":mad(black.pixels.as_bytes(),before.pixels.as_bytes())?,"beforeReferenceMad":mad(before.pixels.as_bytes(),&expected_before)?,"splitReferenceMad":split_mad,"splitBeforeAfterMad":mad(before_split.pixels.as_bytes(),split_frame.pixels.as_bytes())?,"trimBeforeAfterMad":mad(split_frame.pixels.as_bytes(),gap.pixels.as_bytes())?,"trimGapBlackMad":mad(gap.pixels.as_bytes(),black.pixels.as_bytes())?,"unchangedControlMad":mad(control.pixels.as_bytes(),before.pixels.as_bytes())?,"moveReferenceMad":mad(after.pixels.as_bytes(),&expected_after)?,"moveWrongSourceMad":mad(after.pixels.as_bytes(),&expected_before)?,"f0F1Mad":mad(f0.pixels.as_bytes(),after.pixels.as_bytes())?,"previewExportMad":mad(after.pixels.as_bytes(),&output)?});
     fs::write(out.join("before.rgba"), before.pixels.as_bytes()).map_err(|_| "before frame")?;
     fs::write(out.join("after.rgba"), after.pixels.as_bytes()).map_err(|_| "after frame")?;
     let mut canvas = crate::render::Canvas::new()?;
-    s.bind_media_window(canvas.window())?;
+    s.bind_media_window(canvas.window(), None)?;
     canvas.show(&after, 10. / 30., export_count as f64 / 30.)?;
     let canvas_evidence = canvas.png(&out.join("preview.png"))?;
     s.close()?;
-    let doc: Value =
-        serde_json::from_slice(&fs::read(out.join("project.json")).map_err(|_| "saved file")?)
-            .map_err(|_| "saved JSON")?;
-    let mut resumed = AddClipSession::open_document(doc, Source::Ui)?;
+    let mut resumed = AddClipSession::restore(&out.join("project.json"))?;
     let resumed_frame = resumed.media_frame(10, false)?;
     let resume_mad = mad(resumed_frame.pixels.as_bytes(), after.pixels.as_bytes())?;
     resumed.close()?;
@@ -676,84 +637,38 @@ impl AddClipSession {
         }
         Ok(s)
     }
-    pub fn append(&self, path: &Path) -> Result<Self> {
+    pub fn append(&mut self, path: &Path) -> Result<()> {
         let (name, _, _, frames) = addclip_media(path)?;
-        let mut doc = self.snapshot()?;
         let start = self.length()?;
-        let end = start.checked_add(frames).ok_or("timeline overflow")?;
-        let media = doc["media"].as_array_mut().ok_or("media")?;
-        let id = (2..)
-            .map(|n| format!("m{n}"))
-            .find(|id| media.iter().all(|m| m["id"] != *id))
-            .ok_or("media id")?;
-        media.push(json!({"id":id,"name":name,"type":"video","durationFrames":frames,
-            "available":true,"generation":0,"sourcePath":path.canonicalize().map_err(|_|"media path")?,
-            "frameRateNum":30,"frameRateDen":1}));
-        let count = self.timeline()?.video.len();
-        doc["timeline"]["durationFrames"] = json!(end);
-        let mut staged = Self::open_document(doc, self.source)?;
-        staged.command("clip.insert", json!({"trackId":"t","clipId":clip_id(count+1),
-            "mediaId":id,"startFrame":start,"sourceStart":0,"sourceEnd":frames,"durationFrames":frames}))?;
-        if staged.length()? != end || staged.timeline()?.video.len() != count + 1 {
-            return Err("append projection".into());
-        }
-        staged.saved_snapshot = self.saved_snapshot.clone();
-        Ok(staged)
+        start.checked_add(frames).ok_or("timeline overflow")?;
+        let media_id = self.unique_id("media", "m")?;
+        let clip_id = self.unique_id("clips", "c")?;
+        let binding = media_binding(&media_id, &name, "video", frames, path)?;
+        self.command("command.batch", json!({"commands":[media_add(&binding),
+            {"kind":"clip.insert","args":{"trackId":"t","clipId":clip_id,"mediaId":media_id,
+            "startFrame":start,"durationFrames":frames,"sourceStart":0,"sourceEnd":frames}}]}))?;
+        self.media_bindings.insert(media_id, binding);
+        Ok(())
+    }
+    pub fn validate_restore(path: &Path) -> Result<()> {
+        let (_, doc) = restore_document(path)?;
+        let s = Self::open_document(doc, Source::Ui)?;
+        s.timeline()?;
+        s.close()
     }
     pub fn restore(path: &Path) -> Result<Self> {
-        let (path, _) = project(Path::new("."), Some(path))?;
-        let mut doc: Value = serde_json::from_reader(
-            fs::File::open(&path)
-                .map_err(|_| "snapshot")?
-                .take(montacut_protocol::BOOTSTRAP_BYTES as u64 + 1),
-        )
-        .map_err(|_| "snapshot JSON")?;
-        if doc["mediaPipeline"] != "cpu-mp4-v1"
-            || doc["media"][0]["id"] != "m"
-        {
-            return Err("app snapshot required".into());
-        }
-        for m in doc["media"].as_array_mut().ok_or("media")? {
-            let binding = path
-                .parent()
-                .ok_or("project folder")?
-                .join(m["sourcePath"].as_str().ok_or("binding")?);
-            if !binding.is_file() {
-                return Err("missing binding".into());
-            }
-            m["sourcePath"] = json!(binding);
-        }
-        let mut s = Self::open_document(doc, Source::Ui)?;
+        let (path, doc) = restore_document(path)?;
+        let s = Self::open_document_at(doc, Source::Ui, Some(path))?;
         s.timeline()?;
-        s.saved_snapshot = Some(s.snapshot_hash()?);
+        if s.rows()?.iter().find(|r| r["kind"] == "project").ok_or("project")?["dirty"] != false {
+            return Err("restored project must be clean".into());
+        }
         Ok(s)
     }
     pub fn hash(&self) -> Result<String> {
         Ok(self.timeline()?.hash())
     }
-    pub fn surface_edit(&mut self, i: i32, n: u64) -> Result<()> {
-        let t = self.timeline()?;
-        let c = t.video.last().ok_or("clip")?;
-        let edit = match i {
-            1 => {
-                let mut frame = n;
-                if t.audio.is_some() || t.video.len() > 1 {
-                    // Resume resets the playhead to zero, outside the last clip.
-                    let start = exact_frame(c.at)?;
-                    let duration = exact_frame(c.end - c.start)?;
-                    if n <= start || n >= start + duration {
-                        frame = start + duration / 2;
-                    }
-                }
-                Edit::Split(c.id, frame as f64 / 30.)
-            }
-            2 => Edit::Trim(c.id, c.start, c.end - 1.),
-            3 => Edit::Move(c.id, 0),
-            _ => return Err("edit".into()),
-        };
-        self.edit(edit)?;
-        Ok(())
-    }
+
 }
 
 #[test]
@@ -829,3 +744,59 @@ fn mix_peak_and_onset() {
     assert!(peak<=0.99 && peak>0.9 && onset.abs_diff(48000)<10);
 }
 
+
+pub(crate) fn reference<'a>(row: &'a Value, kind: &str) -> Option<&'a str> {
+    row["refs"].as_array()?.iter().find(|r| r["kind"] == kind)?["id"].as_str()
+}
+pub(crate) fn video_rows(rows: &[Value]) -> Vec<&Value> {
+    let mut clips = rows.iter().filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some("t")).collect::<Vec<_>>();
+    clips.sort_by_key(|r| (r["startFrame"].as_u64().unwrap_or(0), r["id"].as_str().unwrap_or("")));
+    clips
+}
+fn field(row: &Value, name: &str) -> Result<u64> { row[name].as_u64().ok_or_else(|| format!("clip {name}")) }
+fn media_binding(id: &str, name: &str, kind: &str, frames: u64, path: &Path) -> Result<Value> {
+    Ok(json!({"id":id,"name":name,"type":kind,"durationFrames":frames,"available":true,"generation":0,
+        "sourcePath":path.canonicalize().map_err(|_| "media path")?,"frameRateNum":30,"frameRateDen":1}))
+}
+fn media_add(m: &Value) -> Value {
+    json!({"kind":"media.add","args":{"mediaId":m["id"],"name":m["name"],"type":m["type"],
+        "durationFrames":m["durationFrames"],"sourcePath":m["sourcePath"]}})
+}
+fn absolute_destination(path: &Path) -> Result<PathBuf> {
+    let path = if path.is_absolute() { path.to_owned() } else { env::current_dir().map_err(|_| "working directory")?.join(path) };
+    let parent = path.parent().ok_or("save parent")?.canonicalize().map_err(|_| "save parent unavailable")?;
+    Ok(parent.join(path.file_name().ok_or("save filename")?))
+}
+fn clips_caption(rows: &[Value], selected: Option<&str>, bindings: &std::collections::BTreeMap<String, Value>) -> String {
+    let Some(c) = rows.iter().find(|r| r["kind"] == "clips" && r["id"].as_str() == selected) else { return String::new() };
+    let name = reference(c, "media").and_then(|id| bindings.get(id)).and_then(|m| m["name"].as_str()).unwrap_or("");
+    format!("{} · {} · {}f · {}–{}", c["id"].as_str().unwrap_or(""), name, c["durationFrames"], c["sourceStart"], c["sourceEnd"])
+}
+
+fn restore_document(path: &Path) -> Result<(PathBuf, Value)> {
+    let (path, _) = project(Path::new("."), Some(path))?;
+    let mut doc: Value = serde_json::from_reader(fs::File::open(&path).map_err(|_| "snapshot")?
+        .take(montacut_protocol::BOOTSTRAP_BYTES as u64 + 1)).map_err(|_| "snapshot JSON")?;
+    if doc["mediaPipeline"] != "cpu-mp4-v1" || doc["media"][0]["id"] != "m" {
+        return Err("app snapshot required".into());
+    }
+    for m in doc["media"].as_array_mut().ok_or("media")? {
+        let binding = path.parent().ok_or("project folder")?.join(m["sourcePath"].as_str().ok_or("binding")?);
+        if !binding.is_file() { return Err("missing binding".into()); }
+        m["sourcePath"] = json!(binding);
+    }
+    Ok((path, doc))
+}
+
+// Keep the model identity and TouchArea press state when selection changes on pointer-down.
+pub(crate) fn select_blocks(window: &crate::MainWindow, selected: Option<&str>) {
+    use slint::Model;
+    for model in [window.get_video_blocks(), window.get_audio_blocks()] {
+        for i in 0..model.row_count() {
+            if let Some(mut block) = model.row_data(i) {
+                let next = selected == Some(block.id.as_str());
+                if block.selected != next { block.selected = next; model.set_row_data(i, block); }
+            }
+        }
+    }
+}
