@@ -135,9 +135,11 @@ fn decoded_audio(path: &Path) -> Result<Vec<i16>> {
         .collect())
 }
 pub fn run(args: &[String]) -> Result<Value> {
-    let opts = options(args, &["--media", "--audio", "--out-dir"])?;
+    let opts = options(args, &["--media", "--audio", "--out-dir", "--media-b", "--media-c"])?;
+    let multi = opts.contains_key("--media-b") && opts.contains_key("--media-c");
     require(
-        opts.len() == 3,
+        ["--media", "--audio", "--out-dir"].iter().all(|key| opts.contains_key(*key))
+            && (opts.len() == 3 || multi),
         "--commercial-check --media MP4 --audio WAV --out-dir FRESH_DIR required",
     )?;
     let media = opts["--media"]
@@ -149,7 +151,19 @@ pub fn run(args: &[String]) -> Result<Value> {
     let out = &opts["--out-dir"];
     fs::create_dir(out).map_err(|_| "fresh output directory required")?;
     let out = out.canonicalize().map_err(|_| "out directory")?;
-    let check_scratch = scratch()?;
+    // Keep nested engine sockets below Darwin's 104-byte sun_path limit.
+    let runtime_path = Path::new("/private/tmp").join(format!(
+        "mc-{:016x}",
+        u64::from_be_bytes(random_bytes()?[..8].try_into().unwrap())
+    ));
+    let longest = runtime_path.join("pffffffff/ffffffffffffffff/control.sock");
+    require(longest.as_os_str().len() < 104, "Darwin socket path too long")?;
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&runtime_path)
+        .map_err(|_| "commercial runtime directory")?;
+
+    let check_scratch = Scratch(runtime_path);
     SCRATCH_ROOT
         .set(check_scratch.0.clone())
         .map_err(|_| "commercial scratch root already configured")?;
@@ -161,22 +175,55 @@ pub fn run(args: &[String]) -> Result<Value> {
     initial.close()?;
     doc["timeline"]["durationFrames"] = json!(5400);
     let mut s = AddClipSession::open_document(doc, Source::Ui)?;
-    let chunk = s.frames.min(5400);
+    let mut sources = vec![("m".to_string(), s.frames)];
+    if multi {
+        let mut paths = vec![media.clone()];
+        for key in ["--media-b", "--media-c"] {
+            let path = opts[key].canonicalize().map_err(|_| "missing video")?;
+            require(!paths.contains(&path), "duplicate video path")?;
+            let (id, _, kind) = s.register_media(&path)?;
+            require(kind == "video" && s.frames >= 150, "five second video required")?;
+            sources.push((id, s.frames));
+            paths.push(path);
+        }
+        require(sources[0].1 >= 150, "short first video")?;
+    }
+    let chunk = sources[0].1.min(150);
+    require(chunk > 0, "empty source")?;
     let mut commands = vec![];
     let mut at = 0;
     let mut index = 0;
     while at < 5400 {
         let length = chunk.min(5400 - at);
+        let (media_id, frames) = &sources[index as usize % sources.len()];
+        let trim = (frames - length).min(((index / sources.len() as u64) % 3) * 15);
         index += 1;
-        commands.push(json!({"kind":"clip.insert","args":{"clipId":if index==1{"c".into()}else{format!("c{index}")},"trackId":"t","mediaId":"m",
-            "startFrame":at,"durationFrames":length,"sourceStart":0,"sourceEnd":length}}));
+        commands.push(json!({"kind":"clip.insert","args":{"clipId":if index==1{"c".into()}else{format!("c{index}")},"trackId":"t","mediaId":media_id,
+            "startFrame":at,"durationFrames":length,"sourceStart":trim,"sourceEnd":trim+length}}));
         at += length;
         if commands.len() == 512 || at == 5400 {
             s.command("command.batch", json!({"commands":commands}))?;
             commands = vec![];
         }
     }
-    s.place(&audio, 0)?;
+    let audio_start = if multi { 0 } else { 30 };
+    if multi {
+        s.mix_track("t", 0., true)?;
+    }
+    s.place(&audio, audio_start)?;
+    let snapshot = s.snapshot()?;
+    let music_clip = snapshot["clips"].as_array().ok_or("clips")?.iter()
+        .find(|clip| clip["trackId"] == "a").ok_or("music clip")?;
+    let step = music_clip["durationFrames"].as_u64().filter(|v| *v > 0).ok_or("audio duration")?;
+    require(!multi || step == 5400, "one continuous 180s audio required")?;
+    let mut start = audio_start + step;
+    while start < 5400 {
+        let count = step.min(5400 - start);
+        s.command("clip.insert", json!({"clipId":format!("music{start}"),"trackId":"a",
+            "mediaId":music_clip["mediaId"],"startFrame":start,"durationFrames":count,
+            "sourceStart":0,"sourceEnd":count}))?;
+        start += count;
+    }
     s.bind_media_window(&w, None)?;
     require(s.length()? == 5400, "three minute timeline extent")?;
     state.borrow_mut().session = Some(s);
@@ -301,8 +348,55 @@ pub fn run(args: &[String]) -> Result<Value> {
         .unwrap()
         .save_media(&project)?;
     let s = state.borrow_mut().session.take().unwrap();
+    let saved_hash = s.hash()?;
+    let saved_clips = s.snapshot()?["clips"].clone();
+    let original = fs::read(&project).map_err(|_| "project read")?;
+    let mut s = s;
+    require(s.save_media(&project.join("invalid.json")).is_err(), "invalid save succeeded")?;
+    require(fs::read(&project).map_err(|_| "project reread")? == original, "failed save changed project")?;
     s.close()?;
 
+    let mut reopened = AddClipSession::restore(&project)?;
+    require(reopened.length()? == 5400, "restored timeline extent")?;
+    require(reopened.hash()? == saved_hash, "restored timeline mismatch")?;
+    require(reopened.snapshot()?["clips"] == saved_clips, "restored cut/trim/audio mismatch")?;
+    fs::write(out.join("restore.json"), json!({"hash":saved_hash,"clips":saved_clips,
+        "projectSha256":sha256(&original),"failedSavePreserved":true}).to_string()).map_err(|_| "restore evidence")?;
+    let full_start = Instant::now();
+    let full = reopened.export_sized(
+        &out.join("three-minute.mp4"),
+        5400,
+        ExportSize::LANDSCAPE,
+        &ExportControl::default(),
+    )?;
+    let full_ms = full_start.elapsed().as_millis();
+    reopened.close()?;
+    fs::write(out.join("export.json"), json!({"fullMs":full_ms,"within540s":full_ms<=540_000,"full":full}).to_string()).map_err(|_| "export evidence")?;
+    for kind in ["video", "audio"] {
+        let duration = full["ffprobe"]["streams"]
+            .as_array()
+            .and_then(|streams| streams.iter().find(|stream| stream["codec_type"] == kind))
+            .and_then(|stream| stream["duration"].as_str())
+            .and_then(|value| value.parse::<f64>().ok())
+            .ok_or("full stream duration missing")?;
+        require((duration - 180.).abs() <= 1. / 30., "full stream duration")?;
+    }
+    let decode = Command::new(ffmpeg())
+        .args(["-nostdin", "-v", "error", "-xerror", "-i"])
+        .arg(out.join("three-minute.mp4"))
+        .args(["-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"])
+        .output()
+        .map_err(|_| "full decode launch")?;
+    require(decode.status.success() && decode.stderr.is_empty(), "full decode failed")?;
+
+    if multi {
+        require(full_ms <= 540_000, "export exceeded 540 seconds")?;
+        let report = json!({"ok":true,"videoSources":sources,"videoClips":index,
+            "timelineFrames":5400,"fullMs":full_ms,"display":"Slint software offscreen",
+            "speakerOutputVerified":false,"continuousPlaybackVerified":false});
+        fs::write(out.join("report.json"), report.to_string()).map_err(|_| "report write")?;
+        return Ok(report);
+    }
     let kick_path = out.join("kick.wav");
     let impulse = 12000;
     write_kick(&kick_path, impulse)?;
@@ -559,7 +653,7 @@ pub fn run(args: &[String]) -> Result<Value> {
             "peakErrorMs":raw_error,"onsetErrorMs":(first-expected) as f64/48.,"aacSkipSamples":delay,"aacDelayCorrection":"ffmpeg MP4 edit-list/skip_samples demux compensation; no fitted offset","correctedPeakErrorMs":raw_error,"savedReopened":true},
         "waveform":{"bucketSamples":waveform::BUCKET,"peakBucket":peaks.maximum_bucket(),"expectedBucket":impulse/waveform::BUCKET,"slintBars":w.get_music_waves().row_count(),"image":waveform_image},
         "markers":{"duplicateFramePolicy":"reject","addRemoveUndo":true,"savedReopened":true,"aiCommonCommandPath":true},"independentSfx":true,
-        "exports":{"landscape":landscape,"portrait":portrait,"cutComparisons":cuts,"frameTransport":export_frame_counters},
+        "exports":{"full":full,"fullMs":full_ms,"landscape":landscape,"portrait":portrait,"cutComparisons":cuts,"frameTransport":export_frame_counters},
         "preservation":{"beforeHash":original_hash,"afterCancelHash":after_cancel,"afterFailureHash":after_failure,"canceledAfterFrames":progress_at_cancel,"cancelError":cancel_result.err(),"failureError":failure.err(),"temporaryFiles":leftovers},"preview":preview});
     fs::write(
         out.join("report.json"),

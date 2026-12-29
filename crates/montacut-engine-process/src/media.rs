@@ -12,6 +12,115 @@ pub(crate) fn enabled(doc: &Value) -> bool {
     doc["mediaPipeline"] == GRAPH
 }
 
+struct Stream {
+    child: std::process::Child,
+    path: std::path::PathBuf,
+    next: u64,
+    size: (u32, u32),
+}
+
+impl Drop for Stream {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+static STREAM: std::sync::Mutex<Option<Stream>> = std::sync::Mutex::new(None);
+
+pub(crate) fn stop_decoder() {
+    STREAM.lock().unwrap_or_else(|error| error.into_inner()).take();
+}
+
+fn sequential(
+    cache: &std::sync::Mutex<Option<Stream>>,
+    path: &std::path::Path,
+    source: u64,
+    width: u32,
+    height: u32,
+    bytes: usize,
+) -> Check<(u32, Vec<u8>)> {
+    use ErrorCode::*;
+    let mut slot = cache.lock().map_err(|_| InternalError)?;
+    let mut stream = match slot.take() {
+        Some(current)
+            if current.path == path
+                && current.next == source
+                && current.size == (width, height) =>
+        {
+            current
+        }
+        previous => {
+            drop(previous);
+            let at = format!("{:.9}", source as f64 / 30.);
+            let filter = format!(
+                "scale={}:{}:force_original_aspect_ratio=decrease,format=rgba,pad={}:{}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1",
+                width, height, width, height
+            );
+            let child = Command::new(ffmpeg())
+                .args([
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-threads",
+                    "1",
+                    "-noautorotate",
+                    "-ss",
+                    &at,
+                    "-i",
+                ])
+                .arg(path)
+                .args([
+                    "-map", "0:v:0", "-an", "-vf", &filter, "-threads", "1", "-pix_fmt", "rgba",
+                    "-f", "rawvideo", "pipe:1",
+                ])
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|_| CapabilityUnavailable)?;
+
+            Stream {
+                child,
+                path: path.into(),
+                next: source,
+                size: (width, height),
+            }
+        }
+    };
+    let stdout = stream.child.stdout.as_mut().ok_or(InternalError)?;
+    use std::os::fd::AsRawFd;
+    let fd = stdout.as_raw_fd();
+    let mut data = vec![0; bytes];
+    let mut filled = 0;
+    let start = Instant::now();
+    while filled < bytes {
+        let mut descriptor = libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let remaining = Duration::from_secs(5).saturating_sub(start.elapsed());
+        // The child pipe has one reader and remains owned throughout poll.
+        if remaining.is_zero()
+            || unsafe { libc::poll(&mut descriptor, 1, remaining.as_millis() as i32) } <= 0
+        {
+            return Err(Timeout);
+        }
+        let count = stdout
+            .read(&mut data[filled..])
+            .map_err(|_| InternalError)?;
+        if count == 0 {
+            return Err(InternalError);
+        }
+        filled += count;
+    }
+    stream.next = source + 1;
+    let pid = stream.child.id();
+    *slot = Some(stream);
+    Ok((pid, data))
+}
+
 pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
     use ErrorCode::*;
     if !enabled(doc)
@@ -86,78 +195,8 @@ pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
             if !path.is_absolute() || !path.is_file() {
                 return Err(EntityNotFound);
             }
-            let at = format!("{:.9}", source as f64 / 30.);
-            let filter = format!(
-                "scale={}:{}:force_original_aspect_ratio=decrease,format=rgba,pad={}:{}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1",
-                r.width, r.height, r.width, r.height
-            );
-            let mut child = Command::new(ffmpeg())
-                .args([
-                    "-nostdin",
-                    "-v",
-                    "error",
-                    "-threads",
-                    "1",
-                    "-noautorotate",
-                    "-ss",
-                    &at,
-                    "-i",
-                ])
-                .arg(path)
-                .args([
-                    "-map",
-                    "0:v:0",
-                    "-an",
-                    "-vf",
-                    &filter,
-                    "-frames:v",
-                    "1",
-                    "-threads",
-                    "1",
-                    "-pix_fmt",
-                    "rgba",
-                    "-f",
-                    "rawvideo",
-                    "pipe:1",
-                ])
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .spawn()
-                .map_err(|_| CapabilityUnavailable)?;
-            let decoder_pid = child.id();
-            let mut stdout = child.stdout.take().ok_or(InternalError)?;
-            let reader = std::thread::spawn(move || {
-                let mut data = Vec::new();
-                let result = (&mut stdout).take(bytes as u64 + 1).read_to_end(&mut data);
-                (result, data)
-            });
             let begin = Instant::now();
-            let result = loop {
-                match child.try_wait() {
-                    Ok(Some(status)) => {
-                        break if status.success() {
-                            Ok(())
-                        } else {
-                            Err(InternalError)
-                        };
-                    }
-                    Ok(None) if begin.elapsed() < Duration::from_secs(5) => {
-                        std::thread::sleep(Duration::from_millis(1))
-                    }
-                    _ => {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break Err(Timeout);
-                    }
-                }
-            };
-            let (read, data) = reader.join().map_err(|_| InternalError)?;
-            result?;
-            read.map_err(|_| InternalError)?;
-            if data.len() != bytes {
-                return Err(InternalError);
-            }
+            let (decoder_pid, data) = sequential(&STREAM, path, source, r.width, r.height, bytes)?;
             over(&mut composed, &data);
             decoded += 1;
             eprintln!(
@@ -254,6 +293,32 @@ mod tests {
         assert_eq!(p,[10,20,30,255]);
         over(&mut p,&[210,120,230,128]);
         assert_eq!(p,[110,70,130,255]);
+    }
+
+    #[test]
+    #[ignore = "requires local astra117 clip-a.mp4"]
+    fn sequential_seek_matches_fresh_decode() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../astra117/data/clip-a.mp4");
+        let cache = std::sync::Mutex::new(None);
+        assert!(path.is_file(), "astra117 clip-a fixture required");
+        let (first, _) = sequential(&cache, &path, 15, 320, 180, 320*180*4).unwrap();
+        let (second, next) = sequential(&cache, &path, 16, 320, 180, 320*180*4).unwrap();
+        assert_eq!(first, second);
+        let (fresh, reference) = sequential(&cache, &path, 16, 320, 180, 320*180*4).unwrap();
+        assert_ne!(fresh, second);
+        assert_eq!(next, reference);
+        let other = path.with_file_name("clip-b.mp4");
+        let (switched, frame) = sequential(&cache, &other, 17, 320, 180, 320*180*4).unwrap();
+        assert_ne!(fresh, switched);
+        let independent = std::sync::Mutex::new(None);
+        assert_eq!(frame, sequential(&independent, &other, 17, 320, 180, 320*180*4).unwrap().1);
+        let broken = std::env::temp_dir().join(format!("broken-{:?}.mp4", Access::fresh_id()));
+        std::fs::write(&broken, b"invalid").unwrap();
+        assert!(sequential(&cache, &broken, 18, 320, 180, 320*180*4).is_err());
+        std::fs::remove_file(broken).unwrap();
+        assert!(cache.lock().unwrap().is_none());
+        assert_eq!(reference, sequential(&cache, &path, 16, 320, 180, 320*180*4).unwrap().1);
+
     }
 
     #[test]

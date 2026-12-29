@@ -32,6 +32,7 @@ pub unsafe fn run() -> Result<()> {
     launch.policy.validate()?;
     let mut dir = Runtime::attach(launch.runtime_dir.clone())?;
     let result = serve(&mut dir, channel, launch, fds, end);
+    crate::media::stop_decoder();
     dir.cleanup(false)?;
     result
 }
