@@ -637,6 +637,17 @@ mod tests {
         assert!(!j.error.to_string().contains(dir.0.to_str().unwrap()));
     }
     #[test]
+    fn journal_lock_does_not_leak_into_child_encoder() {
+        let dir=Fixture::new();let mut j=job(&dir,512);let t=j.last;j.advance(t);j.advance(t);
+        let mut child=std::process::Command::new("/bin/sleep").arg("1").spawn().unwrap();
+        j.output.take().unwrap().simulate_crash();
+        let recovered=Registry::recover(&dir.0);
+        let _=child.kill();let _=child.wait();
+        assert_eq!(recovered.entries.len(),1,"encoder must not retain the parent's journal lock");
+        assert_eq!(recovered.entries[0].phase,Interrupted);
+    }
+
+    #[test]
     fn recovery_skips_live_locks_and_preserves_foreign_files() {
         let dir = Fixture::new();
         let mut j = job(&dir, 512);

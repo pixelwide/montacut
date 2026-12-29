@@ -84,14 +84,14 @@ pub fn run(args: &[String]) -> Result<Value> {
     } else if mode == "ai" {
         // Owner starts the existing loopback adapter, then gives only an AgentAi ticket.
         let endpoint = s
-            .client
+            .client.lock().map_err(|_|"control lock")?
             .enable_http(
                 montacut_engine_process::http_adapter::OptIn::new("127.0.0.1:0".parse().unwrap())
                     .map_err(|e| format!("HTTP opt {e:?}"))?,
             )
             .map_err(|e| format!("HTTP enable {e:?}"))?;
         let access = s
-            .client
+            .client.lock().map_err(|_|"control lock")?
             .grant(
                 Access::fresh_id(),
                 Role::AgentAi,
@@ -185,7 +185,7 @@ pub fn run(args: &[String]) -> Result<Value> {
                 }
                 // Keep both authenticated control channels alive and drain their pushes.
                 if let Err(error) = s
-                    .client
+                    .client.lock().map_err(|_|"control lock")?
                     .request(json!({"type":"ping"}))
                     .and_then(|_| ai.request(json!({"type":"ping"})))
                 {

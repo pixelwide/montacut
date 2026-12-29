@@ -2,6 +2,8 @@ mod p0_check;
 mod preview;
 mod render;
 mod speaker;
+mod audio_queue;
+mod surface_checks;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 slint::include_modules!();
 
@@ -398,7 +400,7 @@ fn main() -> Result<(), slint::PlatformError> {
         );
         for (lang, table) in ["KO", "EN", "JA"].iter().zip(TABLES) {
             let rows: Vec<_> = table.lines().collect();
-            assert_eq!(rows.len(), 27);
+            assert_eq!(rows.len(), 42);
             assert!(rows.iter().all(|s| !s.trim().is_empty()));
             println!("{lang} {}", rows.join(" / "));
         }
@@ -406,6 +408,15 @@ fn main() -> Result<(), slint::PlatformError> {
         return Ok(());
     }
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if matches!(args.first().map(String::as_str),Some("--surface-check"|"--run-through-check"|"--run-through-resume")) {
+        match surface_checks::run(&args){Ok(report)=>println!("{report}"),Err(error)=>{println!("{}",serde_json::json!({"ok":false,"error":error}));std::process::exit(1);}}
+        return Ok(());
+    }
+    if args.first().map(String::as_str)==Some("--commercial-check") {
+        match preview::engine_media::commercial_check::run(&args[1..]) {
+            Ok(report)=>println!("{report}"),Err(error)=>{println!("{}",serde_json::json!({"ok":false,"error":error}));std::process::exit(1);}
+        }return Ok(());
+    }
     if args.first().map(String::as_str) == Some("--p0-check") {
         match p0_check::run(&args) {
             Ok(report) => println!("{report}"),
@@ -623,6 +634,13 @@ struct Surface {
     session: Option<preview::AddClipSession>,
     player: Option<preview::engine_media::Player>,
     frame: u64,
+    displayed_frame: Option<u64>,
+    frame_pending: Option<u64>,
+    export: Option<preview::engine_media::ExportJob>,
+    export_count: u64,
+    last_export: Option<serde_json::Value>,
+    wave_worker: preview::engine_media::waveform::WaveWorker,
+    wave_cache: std::collections::BTreeMap<String,preview::engine_media::waveform::Peaks>,
     f0: bool,
     last: Option<i32>,
     playing_hashes: std::collections::HashSet<String>,
@@ -631,33 +649,72 @@ struct Surface {
 }
 
 impl Surface {
-    fn show(&mut self, w: &MainWindow) -> Result<(), String> {
-        let s = self.session.as_mut().ok_or("Import first")?;
-        let count = s.length()?;
-        if count == 0 {
-            self.frame = 0;
-            w.set_preview(slint::Image::default()); w.set_progress(0.); w.set_position("0.00 s".into());
-            return Ok(());
-        }
-        self.frame = self.frame.min(count.saturating_sub(1));
-        let p = s.media_frame(self.frame, self.f0)?;
-        apply_preview(w, &p);
-        w.set_progress(self.frame as f32 / (w.get_tick_seconds() * 300.));
-        w.set_position(format!("{:.2} s", self.frame as f64 / 30.).into());
-        if self.player.is_some() {
-            if let Some(hash) = p.evidence["sha256"].as_str() {
-                self.playing_hashes.insert(hash.to_owned());
+    fn show(&mut self,w:&MainWindow)->Result<(),String> {
+        let s=self.session.as_ref().ok_or("Import first")?;let count=s.length()?;
+        if count==0 {self.frame=0;s.cancel_frames();self.frame_pending=None;w.set_preview_pending(false);w.set_preview(slint::Image::default());w.set_progress(0.);w.set_position("0.00 s".into());return Ok(());}
+        self.frame=self.frame.min(count.saturating_sub(1));
+        let generation=s.request_media_frame(self.frame,self.f0,960,540)?;w.set_requested_generation(generation as i32);
+        self.frame_pending=Some(self.frame);w.set_preview_pending(true);Ok(())
+    }
+    fn bind_waves(&self,w:&MainWindow)->Result<(),String>{
+        let Some(s)=self.session.as_ref()else{return Ok(())};let visible=w.get_tick_seconds() as f64*10.*48000.;
+        w.set_music_waves(ModelRc::from(s.wave_bars("a",&self.wave_cache,visible)?.as_slice()));
+        w.set_sfx_waves(ModelRc::from(s.wave_bars("sfx",&self.wave_cache,visible)?.as_slice()));Ok(())
+    }
+    fn poll(&mut self,w:&MainWindow)->Result<(),String>{
+        if let Some(s)=self.session.as_ref(){
+            if let Some(decoded)=s.poll_media_frame(){
+                let n=decoded.frame;let generation=decoded.generation;let latency=decoded.requested.elapsed().as_secs_f64()*1000.;
+                let p=decoded.preview()?;apply_preview(w,&p);self.displayed_frame=Some(n);self.frame_pending=None;
+                w.set_preview_pending(false);w.set_preview_frame(n as i32);w.set_displayed_generation(generation as i32);
+                w.set_progress(n as f32/(w.get_tick_seconds()*300.));w.set_position(format!("{:.3} s",n as f64/30.).into());
+                if self.player.is_some(){if let Some(hash)=p.evidence["sha256"].as_str(){self.playing_hashes.insert(hash.to_owned());}}
+                eprintln!("{}",serde_json::json!({"event":"preview.applied","frame":n,"latencyMs":latency,"evidence":p.evidence}));
             }
-            eprintln!(
-                "{}",
-                serde_json::json!({"event":"playing","frame":self.frame,"sha256":p.evidence["sha256"],"progress":w.get_progress()})
-            )
         }
+        if let Some(results)=self.wave_worker.poll(){
+            for (id,result) in results{match result{Ok(peaks)=>{self.wave_cache.insert(id,peaks);},Err(e)=>eprintln!("{}",serde_json::json!({"event":"waveform.error","error":e}))}}
+            self.bind_waves(w)?;
+        }
+        if let Some(job)=self.export.as_mut(){
+            w.set_export_percent(((job.control.completed.load(std::sync::atomic::Ordering::Acquire)*100)/self.export_count.max(1)) as i32);
+            if let Some(result)=job.poll(){
+                self.export=None;w.set_export_busy(false);
+                match result {
+                    Ok(report)=>{
+                        w.set_status(format!("{} · {}",w.get_words().row_data(41).unwrap_or_default(),report["outputPath"].as_str().unwrap_or("")).into());
+                        eprintln!("{}",serde_json::json!({"event":"export.complete","detail":report}));self.last_export=Some(report);self.last=Some(4);},
+                    Err(e) if e=="export canceled"=>{w.set_status(w.get_words().row_data(40).unwrap_or_default());},
+                    Err(e)=>return Err(e),
+                }
+            }
+        }
+        Ok(())
+    }
+    fn tick(&mut self,w:&MainWindow)->Result<(),String>{
+        self.poll(w)?;
+        let Some(p)=self.player.as_ref()else{return Ok(())};
+        if let Err(error)=p.ready(){
+            self.player=None;w.set_playing(false);
+            if let Some(s)=self.session.as_ref(){s.cancel_frames();}
+            self.frame_pending=None;w.set_preview_pending(false);
+            return Err(error);
+        }
+        let n=p.position_frame();let count=self.session.as_ref().ok_or("session")?.length()?;
+        let range=if w.get_loop_markers(){Some(self.session.as_ref().unwrap().marker_loop(self.frame)?)}else{None};
+        if range.is_some_and(|(_,end)|n>=end){
+            let start=range.unwrap().0;self.player=None;self.frame=start;
+            self.player=Some(self.session.as_ref().unwrap().play(start)?);self.show(w)?;
+        }else if n>=count{
+            self.player=None;w.set_playing(false);self.frame=count.saturating_sub(1);self.show(w)?;
+        }else if n!=self.frame && self.frame_pending.is_none(){self.frame=n;self.show(w)?;}
         Ok(())
     }
     fn action(&mut self, w: &MainWindow, i: i32) -> Result<(), String> {
         use std::path::PathBuf;
-        if i == 7 || i == 8 {
+        if i==35 {if let Some(job)=self.export.as_ref(){job.control.cancel();}return Ok(());}
+        if i==34 {w.set_snapping(!w.get_snapping());return Ok(());}
+        if i == 7 || i == 8 || i==36 {
             let chosen = std::process::Command::new("/usr/bin/osascript")
                 .args(["-e", "POSIX path of (choose file)"])
                 .output()
@@ -667,7 +724,15 @@ impl Surface {
                 if i == 7 {
                     w.set_source(path.trim_end().into())
                 } else {
-                    w.set_sound(path.trim_end().into())
+                    w.set_sound(path.trim_end().into());
+                    if i==36 {
+                        self.player=None;w.set_playing(false);
+                        let selected=self.selected_clip_id.clone();
+                        let session=self.session.as_mut().ok_or("Import first")?;
+                        session.place_on(std::path::Path::new(path.trim_end()),self.frame,"sfx",false)?;
+                        session.bind_media_window(w,selected.as_deref())?;
+                        self.wave_worker.request(session.waveform_sources()?);self.show(w)?;
+                    }
                 }
             }
             return Ok(());
@@ -714,6 +779,7 @@ impl Surface {
                     if self.frame >= count.saturating_sub(1) {
                         self.frame = 0
                     }
+                    if w.get_loop_markers(){self.frame=s.marker_loop(self.frame)?.0;}
                     self.player = Some(s.play(self.frame)?);
                     w.set_playing(true);
                 }
@@ -721,8 +787,10 @@ impl Surface {
             3 => s.place(std::path::Path::new(w.get_sound().as_str()), self.frame)?,
             4 => {
                 let path = PathBuf::from(w.get_output().as_str());
-                detail = s.export_media(&path, count)?;
-                detail["bytes"] = std::fs::metadata(&path).map_err(|_| "MP4")?.len().into();
+                if self.export.is_some(){return Err("export already running".into());}
+                let size=if w.get_portrait(){preview::engine_media::ExportSize::PORTRAIT}else{preview::engine_media::ExportSize::LANDSCAPE};
+                self.export=Some(s.start_export(path,count,size)?);self.export_count=count;self.last_export=None;
+                w.set_export_busy(true);w.set_export_percent(0);
             }
             5 => detail = serde_json::json!({"appSnapshot":s.save_media(&project)?}),
             11 => self.selected_clip_id = Some(s.split_at(self.frame)?),
@@ -730,10 +798,14 @@ impl Surface {
             13 | 26 | 27 => {
                 let id = self.selected_clip_id.as_deref().ok_or("select a video clip")?;
                 let rows = s.rows()?;
+                if i!=13 && rows.iter().find(|r|r["kind"]=="clips"&&r["id"]==id).is_some_and(|r|preview::engine_media::reference(r,"tracks")!=Some("t")) {
+                    s.drag(id,if i==26{-1}else{1})?;
+                }else{
                 let clips = preview::engine_media::video_rows(&rows);
                 let index = clips.iter().position(|c| c["id"] == id).ok_or("select a video clip")?;
                 let slot = if i == 27 { index.checked_add(1) } else { index.checked_sub(1) }.ok_or("already first slot")?;
                 s.move_to_slot(id, slot)?;
+                }
             }
             14 | 15 => s.delete(self.selected_clip_id.as_deref().ok_or("select a clip")?, i == 14)?,
             16 => s.undo()?,
@@ -743,11 +815,18 @@ impl Surface {
                 20 => self.frame.saturating_sub(30), 21 => self.frame.saturating_add(30).min(count.saturating_sub(1)),
                 22 => 0, _ => count.saturating_sub(1),
             },
+            28..=31 => s.nudge_samples(self.selected_clip_id.as_deref().ok_or("select an audio clip")?,match i{28=>-480,29=>480,30=>-48,_=>48})?,
+            32 => {s.marker_add(self.frame,w.get_words().row_data(39).unwrap_or_default().as_str())?;},
+            33 => s.marker_remove_at(self.frame)?,
+            40..=48 => {let group=(i-40)/3;let slot=(i-40)%3;let track=match group{0=>"t",1=>"a",_=>"sfx"};s.mix_track(track,if slot==0{-1.}else{1.},slot==2)?;},
             _ => return Err("unknown action".into()),
         }
         if self.selected_clip_id.as_ref().is_some_and(|id| !s.rows().unwrap_or_default().iter()
             .any(|r| r["kind"] == "clips" && r["id"] == *id)) { self.selected_clip_id = None; }
         s.bind_media_window(w, self.selected_clip_id.as_deref())?;
+        self.wave_worker.request(s.waveform_sources()?);
+        self.bind_waves(w)?;
+        let s=self.session.as_ref().unwrap();
         let event = serde_json::json!({"event":"surface.callback","action":i,"revision":s.rows()?[2]["revision"],"timelineHash":s.hash()?,"frame":self.frame,"audioBlocks":w.get_audio_blocks().row_count(),"detail":detail});
         self.show(w)?;
         if i == 5 {
@@ -771,9 +850,7 @@ impl Surface {
                 serde_json::json!({"event":"app.resume","matchesLastSave":matches,"snapshot":detail["snapshot"],"timelineHash":event["timelineHash"]})
             );
         }
-        if i == 4 {
-            w.set_status(format!("MP4 · {} · {} bytes", w.get_output(), detail["bytes"]).into())
-        }
+
         if i == 5 || i == 6 {
             w.set_status(
                 format!(
@@ -793,6 +870,12 @@ impl Surface {
 fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
     use std::{cell::RefCell, rc::Rc};
     let state = Rc::new(RefCell::new(Surface::default()));
+    let weak=w.as_weak();let held=state.clone();
+    w.on_poll_workers(move||{if let Some(w)=weak.upgrade(){if let Err(e)=held.borrow_mut().tick(&w){w.set_preview_pending(false);w.set_failure(e.into());}}});
+    let weak=w.as_weak();let held=state.clone();
+    w.on_delete_marker(move|frame|{if let Some(w)=weak.upgrade(){let mut st=held.borrow_mut();let result=(||{
+        st.player=None;w.set_playing(false);let selected=st.selected_clip_id.clone();let s=st.session.as_mut().ok_or("session")?;s.marker_remove_at(frame as u64)?;s.bind_media_window(&w,selected.as_deref())
+    })();if let Err(e)=result{w.set_failure(e.into());}}});
     let weak = w.as_weak(); let held = state.clone();
     w.on_action(move |i| {
         if let Some(w) = weak.upgrade() {
@@ -832,9 +915,14 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
         let result = (|| -> Result<(), String> {
             let delta = fraction_frames(&w, fraction)?;
             let selected = st.selected_clip_id.clone();
-            let s = st.session.as_mut().ok_or("Import first")?;
-            s.drag(id.as_str(), delta)?;
+            st.player=None;w.set_playing(false);
+            let playhead=st.frame;
+            let s=st.session.as_mut().ok_or("Import first")?;
+            let audio=s.rows()?.iter().find(|r|r["kind"]=="clips"&&r["id"]==id.as_str()).is_some_and(|r|preview::engine_media::reference(r,"tracks")!=Some("t"));
+            if audio {s.drag_samples_snapped(id.as_str(),(fraction as f64*w.get_tick_seconds() as f64*480000.).round() as i64,playhead,w.get_snapping())?;}
+            else {s.drag_snapped(id.as_str(),delta,playhead,w.get_snapping())?;}
             s.bind_media_window(&w, selected.as_deref())?;
+            st.bind_waves(&w)?;
             st.show(&w)
         })();
         match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
@@ -845,9 +933,11 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
         let result = (|| -> Result<(), String> {
             let delta = fraction_frames(&w, fraction)?;
             let selected = st.selected_clip_id.clone();
+            st.player=None;w.set_playing(false);
             let s = st.session.as_mut().ok_or("Import first")?;
             s.trim(id.as_str(), edge.as_str(), delta)?;
             s.bind_media_window(&w, selected.as_deref())?;
+            st.bind_waves(&w)?;
             st.show(&w)
         })();
         match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
@@ -892,21 +982,7 @@ fn surface(
         move || {
             let Some(w) = weak.upgrade() else { return };
             let mut st = held.borrow_mut();
-            let Some(p) = &st.player else { return };
-            let n = p.offset + (p.started.elapsed().as_secs_f64() * 30.) as u64;
-            if n == st.frame {
-                return;
-            }
-            st.frame = n;
-            if n >= st.session.as_ref().unwrap().length().unwrap_or(0) {
-                st.player = None;
-                w.set_playing(false)
-            }
-            if let Err(e) = st.show(&w) {
-                st.player = None;
-                w.set_playing(false);
-                w.set_failure(e.into())
-            }
+            if let Err(e)=st.tick(&w){st.player=None;w.set_playing(false);w.set_preview_pending(false);w.set_failure(e.into());}
         },
     );
     let driver = slint::Timer::default();

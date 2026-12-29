@@ -49,7 +49,13 @@ fn dirty(st: &State) -> Result<bool> {
         .and_then(|r| r["dirty"].as_bool())
         .ok_or("dirty".into())
 }
-fn okay(w: &MainWindow) -> Result<()> {
+pub(crate) fn okay(w: &MainWindow) -> Result<()> {
+    let begin=std::time::Instant::now();let generation=w.get_requested_generation();
+    while (w.get_displayed_generation()<generation || w.get_export_busy()) && w.get_failure().is_empty(){
+        w.invoke_poll_workers();slint::platform::update_timers_and_animations();
+        if begin.elapsed()>std::time::Duration::from_secs(150){return Err("async surface completion timeout".into());}
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
     require(
         w.get_failure().is_empty(),
         &format!("callback failed: {}", w.get_failure()),

@@ -131,6 +131,8 @@ pub fn category(kind: &str) -> Check<Category> {
         | "track.mute"
         | "track.solo"
         | "track.export_enabled"
+        | "marker.add"
+        | "marker.remove"
         | "clip.audio_mix"
         | "subtitle.update"
         | "review.apply"

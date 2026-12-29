@@ -127,23 +127,36 @@ fn binary() -> Result<PathBuf> {
         return fs::canonicalize(path).map_err(|_| "engine override".into());
     }
     let exe = env::current_exe().map_err(|_| "app location")?;
-    let beside = exe.with_file_name("montacut-engine");
-    if beside.is_file() {
-        return Ok(beside);
-    }
     let profile = if cfg!(debug_assertions) {
         "debug"
     } else {
         "release"
     };
-    Path::new("target")
-        .join(profile)
-        .join("montacut-engine")
+    binary_from(
+        &exe,
+        &Path::new("target").join(profile).join("montacut-engine"),
+    )
+}
+
+fn binary_from(exe: &Path, fallback: &Path) -> Result<PathBuf> {
+    let beside = exe.with_file_name("montacut-engine");
+    if beside.is_file() {
+        return Ok(beside);
+    }
+    // Cargo test executables live in {profile}/deps; the engine lives in {profile}.
+    // Limit the extra search to this directory; do not walk ancestors or search PATH.
+    if let Some(parent) = exe.parent().and_then(Path::parent) {
+        let above = parent.join("montacut-engine");
+        if above.is_file() {
+            return Ok(above);
+        }
+    }
+    fallback
         .canonicalize()
         .map_err(|_| "engine missing".into())
 }
 
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(pub(crate) PathBuf);
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_file(self.0.join("fixture.json"));
@@ -152,7 +165,9 @@ impl Drop for Scratch {
         let _ = fs::remove_dir(&self.0);
     }
 }
+pub(crate) static SCRATCH_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 fn output_dir() -> Result<PathBuf> {
+    if let Some(root)=SCRATCH_ROOT.get(){return Ok(root.clone());}
     // LaunchServices can start the bundle with / as its working directory.
     let exe = env::current_exe().map_err(|_| "app location")?;
     let tmp = exe
@@ -606,6 +621,71 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn binary_fixture() -> (Scratch, PathBuf, PathBuf) {
+        let dir = scratch().unwrap();
+        let exe = dir.0.join("release/deps/montacut-test");
+        let fallback = dir.0.join("target/release/montacut-engine");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::create_dir_all(fallback.parent().unwrap()).unwrap();
+        (dir, exe, fallback)
+    }
+
+    #[test]
+    fn engine_binary_prefers_beside_then_parent_then_legacy_fallback() {
+        let (dir, exe, fallback) = binary_fixture();
+        let beside = exe.with_file_name("montacut-engine");
+        let above = exe
+            .parent()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("montacut-engine");
+        for path in [&beside, &above, &fallback] {
+            fs::write(path, b"fixture only; never executed").unwrap();
+        }
+        assert_eq!(binary_from(&exe, &fallback).unwrap(), beside);
+        fs::remove_file(&beside).unwrap();
+        assert_eq!(binary_from(&exe, &fallback).unwrap(), above);
+        fs::remove_file(&above).unwrap();
+        assert_eq!(
+            binary_from(&exe, &fallback).unwrap(),
+            fallback.canonicalize().unwrap()
+        );
+        fs::remove_file(&fallback).unwrap();
+        assert_eq!(binary_from(&exe, &fallback).unwrap_err(), "engine missing");
+        fs::remove_dir_all(&dir.0).unwrap();
+    }
+
+    #[test]
+    fn engine_binary_finds_packaged_sibling_without_fallback() {
+        let (dir, _, fallback) = binary_fixture();
+        let exe = dir.0.join("Montacut.app/Contents/MacOS/montacut");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        let beside = exe.with_file_name("montacut-engine");
+        fs::write(&beside, b"fixture only; never executed").unwrap();
+        assert_eq!(binary_from(&exe, &fallback).unwrap(), beside);
+        fs::remove_dir_all(&dir.0).unwrap();
+    }
+
+    #[test]
+    fn engine_binary_skips_directories_and_does_not_search_more_ancestors() {
+        let (dir, exe, fallback) = binary_fixture();
+        fs::create_dir(exe.with_file_name("montacut-engine")).unwrap();
+        fs::create_dir(
+            exe.parent()
+                .unwrap()
+                .parent()
+                .unwrap()
+                .join("montacut-engine"),
+        )
+        .unwrap();
+        // A binary another level up must not be discovered.
+        fs::write(dir.0.join("montacut-engine"), b"fixture only; never executed").unwrap();
+        assert_eq!(binary_from(&exe, &fallback).unwrap_err(), "engine missing");
+        fs::remove_dir_all(&dir.0).unwrap();
+    }
+
     #[test]
     fn playback_options() {
         let parse_args = |s: &str| parse(s.split_whitespace().map(str::to_owned));
@@ -1339,7 +1419,7 @@ pub fn steps(media: &Path, audio: &Path) -> Result<[Edit; 5]> {
     ])
 }
 
-fn options(
+pub(crate) fn options(
     args: &[String],
     allowed: &[&str],
 ) -> Result<std::collections::HashMap<String, PathBuf>> {
@@ -1905,7 +1985,8 @@ pub struct AddClipSession {
     _runtime_dir: Scratch,
     engine: EngineProcess,
     _owner: Option<Client>,
-    client: Client,
+    client: std::sync::Arc<std::sync::Mutex<Client>>,
+    frame_io: engine_media::frame_worker::FrameWorker,
     replica: montacut_engine_process::client::Replica,
     source: Source,
     name: String,
@@ -2002,12 +2083,15 @@ impl AddClipSession {
         }) {
             return Err("unexpected initial engine state".into());
         }
+        let client = std::sync::Arc::new(std::sync::Mutex::new(client));
+        let frame_io = engine_media::frame_worker::FrameWorker::new(client.clone());
         Ok(Self {
             _input_dir: input_dir,
             _runtime_dir: runtime_dir,
             engine,
             _owner: owner_guard,
             client,
+            frame_io,
             replica,
             source,
             name,
@@ -2033,7 +2117,7 @@ impl AddClipSession {
         timeline_start: u64,
     ) -> Result<(Value, Value)> {
         submit_addclip(
-            &mut self.client,
+            &mut *self.client.lock().map_err(|_| "control lock")?,
             &mut self.replica,
             self.source,
             clip_id,
@@ -2047,13 +2131,13 @@ impl AddClipSession {
 
     pub fn refresh(&mut self) -> Result<Vec<Value>> {
         self.replica
-            .refresh(&mut self.client)
+            .refresh(&mut *self.client.lock().map_err(|_| "control lock")?)
             .map_err(|e| format!("bootstrap {e:?}"))?;
         self.rows()
     }
 
     pub fn role(&self) -> Role {
-        self.client.hello.role
+        self.client.lock().unwrap().hello.role
     }
 
     pub fn mark_pending_for_status_check(&mut self, command_id: UuidV7) -> Result<()> {
@@ -2064,7 +2148,7 @@ impl AddClipSession {
 
     pub fn resolve_pending(&mut self) -> Result<Value> {
         self.replica
-            .resolve_pending(&mut self.client)
+            .resolve_pending(&mut *self.client.lock().map_err(|_| "control lock")?)
             .map_err(|e| format!("pending status {e:?}"))
     }
 

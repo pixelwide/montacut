@@ -82,6 +82,7 @@ export component CompactActionButton inherits Rectangle {
     in property <string> text;
     in property <bool> playing;
     in property <bool> primary;
+    in property <bool> enabled: true;
     callback clicked();
     // Preserve the standard Fluent Button's text-based minimum width. The
     // invisible default-font probe is independent of the new 12px label.
@@ -96,7 +97,8 @@ export component CompactActionButton inherits Rectangle {
     border-color: root.playing ? Tokens.accent : root.primary ? Tokens.primary-border : Tokens.control-border;
     accessible-role: button;
     accessible-label: root.text;
-    accessible-action-default => { root.clicked(); }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled {root.clicked();} }
     legacy-label := Text { text: root.text; opacity: 0; }
     if root.playing: Rectangle {
         x: 7px; y: (parent.height - 6px) / 2; width: 6px; height: 6px;
@@ -111,7 +113,7 @@ export component CompactActionButton inherits Rectangle {
             overflow: elide; min-width: 0px;
         }
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component LangSegment inherits Rectangle {

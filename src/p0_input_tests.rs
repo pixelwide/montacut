@@ -155,6 +155,15 @@ fn offscreen_timeline_input_contract() {
         key(&w, text, control, shift);
         assert_eq!(actions.borrow().as_slice(), &[expected]);
     }
+    for (text,shift,expected) in [(Key::LeftArrow,false,28),(Key::RightArrow,false,29),(Key::LeftArrow,true,30),(Key::RightArrow,true,31)] {
+        actions.borrow_mut().clear();w.invoke_focus_editor();
+        w.window().dispatch_event(WindowEvent::KeyPressed{text:Key::Alt.into()});
+        key(&w,text.into(),false,shift);
+        w.window().dispatch_event(WindowEvent::KeyReleased{text:Key::Alt.into()});
+        assert_eq!(actions.borrow().as_slice(),&[expected]);
+    }
+    for (shift,expected) in [(false,32),(true,33)]{actions.borrow_mut().clear();key(&w,"m".into(),false,shift);assert_eq!(actions.borrow().as_slice(),&[expected]);}
+    actions.borrow_mut().clear();key(&w,"n".into(),false,false);assert_eq!(actions.borrow().as_slice(),&[34]);
     actions.borrow_mut().clear();
     w.set_source("clip.mp4".into());
     pointer(&w, 45., 74., 45.);
@@ -163,4 +172,75 @@ fn offscreen_timeline_input_contract() {
     dispatch(&w, Key::Backspace.into());
     assert!(actions.borrow().is_empty());
     assert_ne!(w.get_source(), "clip.mp4");
+}
+
+#[test]
+fn offscreen_move_and_trim_callbacks_rebind_wave_positions_and_length() {
+    let mut canvas = render::Canvas::new().unwrap();
+    let w = canvas.window().clone_strong();
+    let state = install_surface(&w);
+    let (dir, mut session) = preview::engine_media::review_fixture();
+    let audio = dir.0.join("wave.wav");
+    preview::engine_media::commercial_check::write_kick(&audio, 12000).unwrap();
+    session.place(&audio, 0).unwrap();
+    let mut cache = std::collections::BTreeMap::new();
+    let peaks = preview::engine_media::waveform::decode(&audio).unwrap();
+    let id = session.waveform_sources().unwrap()[0].0.clone();
+    cache.insert(id, peaks);
+    session.bind_media_window(&w, None).unwrap();
+    {
+        let mut st = state.borrow_mut();
+        st.session = Some(session); st.wave_cache = cache; st.bind_waves(&w).unwrap();
+    }
+    w.set_snapping(false);
+    let before = w.get_music_waves();
+    let before_x = before.row_data(0).unwrap().offset;
+    let before_end = before.row_data(before.row_count()-1).unwrap();
+    w.invoke_move_clip("music".into(), 0.05); // 15 frames at the default scale.
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    let moved = w.get_music_waves();
+    assert!((moved.row_data(0).unwrap().offset - before_x - 0.05).abs() < 1e-6);
+    let moved_end = moved.row_data(moved.row_count()-1).unwrap();
+    assert!((moved_end.offset + moved_end.span - before_end.offset - before_end.span - 0.05).abs() < 1e-6);
+    w.invoke_trim_clip("music".into(), "end".into(), -0.01); // Remove 3 frames.
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    let trimmed = w.get_music_waves();
+    assert!(trimmed.row_count() < moved.row_count());
+    let end = trimmed.row_data(trimmed.row_count()-1).unwrap();
+    assert!((end.offset + end.span - moved_end.offset - moved_end.span + 0.01).abs() < 1e-6);
+    canvas.draw().unwrap();
+    state.borrow_mut().session.take().unwrap().close().unwrap();
+}
+
+#[test]
+fn decoder_failure_and_short_successful_eof_reach_ui_and_stop_playback() {
+    let canvas = render::Canvas::new().unwrap();
+    let w = canvas.window().clone_strong();
+    let state = install_surface(&w);
+    let (dir, session) = preview::engine_media::review_fixture();
+    state.borrow_mut().session = Some(session);
+    let invalid = dir.0.join("invalid.wav");
+    std::fs::write(&invalid, b"not an audio stream").unwrap();
+    for short_success in [false, true] {
+        let mut command = std::process::Command::new(preview::ffmpeg());
+        command.args(["-nostdin", "-v", "error"]);
+        if short_success {
+            command.args(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "0.02"]);
+        } else { command.arg("-i").arg(&invalid); }
+        state.borrow_mut().player = Some(preview::engine_media::Player::decoder_for_test(command, 1).unwrap());
+        w.set_playing(true); w.set_failure("".into());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            w.invoke_poll_workers();
+            if !w.get_failure().is_empty() { break; }
+            assert!(std::time::Instant::now() < deadline, "decoder failure was treated as EOF");
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(w.get_failure().contains("PCM decoder failed"), "{}", w.get_failure());
+        if short_success { assert!(w.get_failure().contains("samples=960, expected=1600"), "{}", w.get_failure()); }
+        assert!(!w.get_playing());
+        assert!(state.borrow().player.is_none());
+        assert!(!w.get_preview_pending());
+    }
+    state.borrow_mut().session.take().unwrap().close().unwrap();
 }

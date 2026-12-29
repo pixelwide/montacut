@@ -59,6 +59,7 @@ impl Projection {
                 &[
                     "name",
                     "startFrame",
+                    "startOffsetSamples",
                     "durationFrames",
                     "sourceStart",
                     "sourceEnd",
@@ -99,6 +100,7 @@ impl Projection {
                             | "enabled" => x.is_boolean(),
                             "order" | "durationFrames" | "generation" | "startFrame"
                             | "sourceStart" | "sourceEnd" | "endFrame" | "frame" => x.is_u64(),
+                            "startOffsetSamples" => x.as_i64().is_some_and(|n| (-48000..=48000).contains(&n)),
                             "audioGain" => x.as_f64().is_some_and(|g| (-60.0..=12.0).contains(&g)),
                             "value" => x.is_number() || x.is_boolean() || x.is_string(),
                             _ => x.is_string(),
@@ -123,7 +125,8 @@ impl Projection {
                 }
                 if let (Some(start), Some(length)) =
                     (row["startFrame"].as_u64(), row["durationFrames"].as_u64())
-                    && start.checked_add(length).is_none_or(|end| end > duration)
+                    && clip_end_frame(start, row["startOffsetSamples"].as_i64().unwrap_or(0), length)
+                        .map_or(true, |end| end > duration)
                 {
                     return Err(InvalidArgument);
                 }

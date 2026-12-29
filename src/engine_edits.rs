@@ -107,11 +107,15 @@ impl AddClipSession {
         let inside = clips
             .iter()
             .filter(|c| {
-                frame > field(c, "startFrame").unwrap_or(u64::MAX)
-                    && frame
-                        < field(c, "startFrame")
-                            .unwrap_or(0)
-                            .saturating_add(field(c, "durationFrames").unwrap_or(0))
+                let origin = montacut_protocol::clip_start_samples(
+                    field(c, "startFrame").unwrap_or(u64::MAX),
+                    c["startOffsetSamples"].as_i64().unwrap_or(0),
+                );
+                origin.is_ok_and(|origin| {
+                    let sample = i128::from(frame) * 1600;
+                    sample > i128::from(origin)
+                        && sample < i128::from(origin) + i128::from(field(c, "durationFrames").unwrap_or(0)) * 1600
+                })
             })
             .collect::<Vec<_>>();
         if inside.len() != 1 {
@@ -296,4 +300,25 @@ mod tests {
         let overflow = vec![json!({"kind":"clips","id":"video","startFrame":u64::MAX})];
         assert!(drag_args(&overflow, "video", 1).is_err());
     }
+}
+
+#[test]
+fn split_selection_uses_offset_bounds_including_extended_tail() {
+    let (_dir, mut session) = review_fixture();
+    session.command("clip.trim_edge", json!({"clipId":"c","edge":"end","deltaFrames":"-30"})).unwrap();
+    session.command("clip.move", json!({"clipId":"c","startFrame":10,"offsetSamples":4800})).unwrap();
+    let before = session.snapshot().unwrap();
+    assert!(session.split_at(11).unwrap_err().contains("strictly inside"));
+    assert_eq!(session.snapshot().unwrap(), before);
+    let right_id = session.split_at(41).unwrap();
+    let doc = session.snapshot().unwrap();
+    let right = doc["clips"].as_array().unwrap().iter().find(|c| c["id"]==right_id).unwrap();
+    assert_eq!(right["sourceStart"], 28);
+    assert_eq!(right["durationFrames"], 2);
+    assert_eq!(montacut_protocol::clip_start_samples(right["startFrame"].as_u64().unwrap(), right["startOffsetSamples"].as_i64().unwrap()).unwrap(), 41*1600);
+    session.command("clip.move", json!({"clipId":right_id,"startFrame":41,"offsetSamples":480})).unwrap();
+    let before = session.snapshot().unwrap();
+    assert!(session.split_at(42).unwrap_err().contains("INVALID_TIME"));
+    assert_eq!(session.snapshot().unwrap(), before);
+    session.close().unwrap();
 }

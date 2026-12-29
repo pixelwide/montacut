@@ -40,3 +40,32 @@ impl RationalTime {
         self.convert(num, den, true)
     }
 }
+
+/// Timeline audio origin at 48 kHz and 30 fps; old documents imply zero offset.
+pub fn clip_start_samples(frame: u64, offset: i64) -> Check<i64> {
+    if !(-48_000..=48_000).contains(&offset) { return Err(ErrorCode::InvalidTime); }
+    i64::try_from(i128::from(frame) * 1600 + i128::from(offset))
+        .map_err(|_| ErrorCode::InvalidTime)
+}
+#[test]
+fn sample_origin_supports_subframes_negative_offsets_and_overflow() {
+    assert_eq!(clip_start_samples(28, 480), Ok(45_280));
+    assert_eq!(clip_start_samples(0, -480), Ok(-480));
+    assert!(clip_start_samples(0, 48_001).is_err());
+    assert!(clip_start_samples(u64::MAX, 0).is_err());
+}
+
+/// Exclusive clip end rounded up to a complete 30 fps frame.
+pub fn clip_end_frame(frame: u64, offset: i64, length: u64) -> Check<u64> {
+    let origin = clip_start_samples(frame, offset)?;
+    let end = i128::from(origin) + i128::from(length) * 1600;
+    u64::try_from((end + 1599).div_euclid(1600).max(0))
+        .map_err(|_| ErrorCode::InvalidTime)
+}
+#[test]
+fn clip_end_rounds_positive_offset_up_and_handles_negative_origins() {
+    assert_eq!(clip_end_frame(0, 480, 30), Ok(31));
+    assert_eq!(clip_end_frame(10, 4800, 30), Ok(43));
+    assert_eq!(clip_end_frame(0, -480, 30), Ok(30));
+    assert!(clip_end_frame(u64::MAX, 0, 1).is_err());
+}

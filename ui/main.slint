@@ -3,6 +3,8 @@ import { Tokens } from "tokens.slint";
 import { EditToolButton, CompactActionButton, LangSegment, DarkCheckBox, StudioPanel, PanelHeader, EmptyStateCard } from "controls.slint";
 
 export struct Block { id: string, selected: bool, offset: float, span: float, caption: string }
+export struct WaveBar { offset:float, span:float, amplitude:float }
+export struct MarkerView {offset:float,label:string,frame:int}
 export component MainWindow inherits Window {
     default-font-family: "Hiragino Sans";
     title: "Montacut";
@@ -19,6 +21,27 @@ export component MainWindow inherits Window {
     in property <string> position: "00:00:00";
     in property <[Block]> video-blocks;
     in property <[Block]> audio-blocks;
+    in property <[Block]> sfx-blocks;
+    in property <[WaveBar]> music-waves;
+    in property <[WaveBar]> sfx-waves;
+    in property <[MarkerView]> markers;
+    in property <string> original-gain: "0 dB";
+    in property <string> music-gain: "0 dB";
+    in property <string> sfx-gain: "0 dB";
+    in property <bool> original-muted;
+    in property <bool> music-muted;
+    in property <bool> sfx-muted;
+    in-out property <bool> snapping: true;
+    in-out property <bool> loop-markers: false;
+    in-out property <bool> portrait: false;
+    in property <bool> export-busy;
+    in property <int> export-percent;
+    in property <bool> preview-pending;
+    in property <int> preview-frame: -1;
+    in property <int> requested-generation;
+    in property <int> displayed-generation;
+    callback poll-workers();
+    callback delete-marker(int);
     in property <float> tick-seconds: 5;
     in property <string> selected-caption;
     in-out property <string> source;
@@ -57,6 +80,10 @@ export component MainWindow inherits Window {
             if event.text == " " { root.action(1); return accept; }
             if event.text == "s" || event.text == "S" { root.action(11); return accept; }
             if event.text == Key.Delete || event.text == Key.Backspace { root.action(event.modifiers.shift ? 15 : 14); return accept; }
+            if event.modifiers.alt && event.text == Key.LeftArrow { root.action(event.modifiers.shift ? 30 : 28); return accept; }
+            if event.modifiers.alt && event.text == Key.RightArrow { root.action(event.modifiers.shift ? 31 : 29); return accept; }
+            if event.text == "m" || event.text == "M" { root.action(event.modifiers.shift ? 33 : 32); return accept; }
+            if event.text == "n" || event.text == "N" { root.action(34); return accept; }
             if event.text == Key.LeftArrow { root.action(event.modifiers.shift ? 20 : 18); return accept; }
             if event.text == Key.RightArrow { root.action(event.modifiers.shift ? 21 : 19); return accept; }
             if event.text == Key.Home { root.action(22); return accept; }
@@ -130,7 +157,9 @@ export component MainWindow inherits Window {
             HorizontalLayout {
                 spacing: 5px;
                 output-input := LineEdit { text <=> root.output; horizontal-stretch: 1; }
-                b4 := CompactActionButton { text: root.words[19]; primary: true; clicked => { root.action(4); } }
+                b4 := CompactActionButton { text: root.export-busy ? root.export-percent + "%" : root.words[19]; enabled: !root.export-busy; primary: true; clicked => { root.action(4); } }
+                CompactActionButton { text: root.portrait ? root.words[28] : root.words[27]; clicked => { root.portrait = !root.portrait; } }
+                if root.export-busy: CompactActionButton { text: root.words[29]; clicked => { root.action(35); } }
                 project-input := LineEdit { text <=> root.project; horizontal-stretch: 1; }
                 b5 := CompactActionButton { text: root.words[20]; clicked => { root.action(5); } }
                 b6 := CompactActionButton { text: root.words[21]; clicked => { root.action(6); } }
@@ -180,7 +209,28 @@ export component MainWindow inherits Window {
             StudioPanel {
                 width: 244px;
                 PanelHeader { x: 0px; y: 0px; width: parent.width; title: root.words[7]; icon-kind: 2; }
-                EmptyStateCard { y: 32px; width: parent.width; height: max(0px, parent.height - 32px); label: root.selected-caption != "" ? root.selected-caption : root.words[8]; icon-kind: 2; }
+                VerticalLayout {
+                    y: 36px; x: 8px; width: parent.width - 16px; height: parent.height - 44px; spacing: 4px;
+                    Text {text: root.selected-caption; color: Tokens.text-secondary; font-size: Tokens.type-meta; overflow: elide; min-height: 20px;}
+                    for label[i] in [root.words[30],root.words[31],root.words[32]]: Rectangle {
+                        height: 48px;
+                        Text {text: label; color: Tokens.text-secondary; font-size: Tokens.type-meta; height: 18px;}
+                        HorizontalLayout {y: 20px; height: 28px; spacing: 3px;
+                            CompactActionButton {text: "−"; width: 30px; clicked => {editor.focus();root.action(40+i*3);}}
+                            Text {text: i==0 ? root.original-gain : i==1 ? root.music-gain : root.sfx-gain; color: Tokens.text-secondary; font-size: Tokens.type-meta; vertical-alignment: center; horizontal-stretch: 1;}
+                            CompactActionButton {text: "+"; width: 30px; clicked => {editor.focus();root.action(41+i*3);}}
+                            CompactActionButton {text: root.words[33]; playing: i==0 ? root.original-muted : i==1 ? root.music-muted : root.sfx-muted; clicked => {editor.focus();root.action(42+i*3);}}
+                        }
+                    }
+                    CompactActionButton {text: root.words[34]; clicked => {editor.focus();root.action(36);}}
+                    DarkCheckBox {text: root.words[35]; checked <=> root.snapping;}
+                    DarkCheckBox {text: root.words[36]; checked <=> root.loop-markers;}
+                    HorizontalLayout {height:28px;spacing:3px;
+                        CompactActionButton {text: root.words[37]; clicked => {editor.focus();root.action(32);}}
+                        CompactActionButton {text: root.words[38]; clicked => {editor.focus();root.action(33);}}
+                    }
+                    Rectangle {vertical-stretch:1;}
+                }
             }
         }
         timeline := StudioPanel {
@@ -220,27 +270,27 @@ export component MainWindow inherits Window {
                 }
             }
             // 32px header + 26px ruler + 6px top + 3*44px + 2*4px + 14px bottom = 218px.
-            for lane[i] in ["V1","V2","A1"]: Rectangle {
+            for lane[i] in ["V1","SFX","A1"]: Rectangle {
                 y: 64px + i * 48px; width: parent.width; height: 44px;
-                background: lane == "A1" ? Tokens.lane-audio-bg : lane == "V2" ? Tokens.lane-video-alt : Tokens.lane-video-bg;
+                background: lane != "V1" ? Tokens.lane-audio-bg : lane == "SFX" ? Tokens.lane-video-alt : Tokens.lane-video-bg;
                 border-width: 1px; border-color: Tokens.stage-border;
                 Rectangle {
                     x: 0px; width: 60px; height: parent.height; background: Tokens.track-bg;
-                    Rectangle { x: 0px; width: 3px; height: parent.height; background: lane == "A1" ? Tokens.audio-strip : Tokens.video-strip; }
+                    Rectangle { x: 0px; width: 3px; height: parent.height; background: lane != "V1" ? Tokens.audio-strip : Tokens.video-strip; }
                     Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.segment-selected; }
-                    Text { text: lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: lane == "A1" ? Tokens.audio-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: lane != "V1" ? Tokens.audio-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
                 }
                 Rectangle {
                     x: 60px; width: timeline.content-width; height: parent.height; clip: true;
                     TouchArea { clicked => { editor.focus(); root.seek-fraction(self.mouse-x / self.width); } }
                     for n in 10: Rectangle { x: n * parent.width / 10; width: 1px; height: parent.height; background: Tokens.lane-grid; }
-                    for block in (lane == "V1" ? root.video-blocks : lane == "A1" ? root.audio-blocks : []): Rectangle {
+                    for block in (lane == "V1" ? root.video-blocks : lane == "A1" ? root.audio-blocks : root.sfx-blocks): Rectangle {
                         x: block.offset * parent.width;
                         width: block.span * parent.width;
                         y: 3px; height: parent.height - 6px; border-radius: Tokens.radius-sm; clip: true;
-                        background: block.selected ? Tokens.accent-fill : lane == "A1" ? Tokens.audio-fill : Tokens.video-fill;
-                        border-width: block.selected ? 2px : 1px; border-color: block.selected ? Tokens.accent : lane == "A1" ? Tokens.audio-border : Tokens.video-border;
-                        Rectangle { x: 0px; y: 0px; width: parent.width; height: 3px; background: lane == "A1" ? Tokens.audio-border : Tokens.video-border; }
+                        background: block.selected ? Tokens.accent-fill : lane != "V1" ? Tokens.audio-fill : Tokens.video-fill;
+                        border-width: block.selected ? 2px : 1px; border-color: block.selected ? Tokens.accent : lane != "V1" ? Tokens.audio-border : Tokens.video-border;
+                        Rectangle { x: 0px; y: 0px; width: parent.width; height: 3px; background: lane != "V1" ? Tokens.audio-border : Tokens.video-border; }
                         Text { x: 8px; y: 4px; width: max(0px, parent.width - 16px); height: parent.height - 6px; text: block.caption; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.clip-text; overflow: elide; vertical-alignment: center; }
                         TouchArea {
                             private property <int> edge;
@@ -259,6 +309,21 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
+            }
+            for bar in root.music-waves: Rectangle {
+                x: 60px + bar.offset * timeline.content-width; y: 181px - bar.amplitude * 10px;
+                width: max(1px,bar.span * timeline.content-width - 1px); height: max(1px,bar.amplitude * 20px);
+                background: Tokens.audio-border;
+            }
+            for bar in root.sfx-waves: Rectangle {
+                x: 60px + bar.offset * timeline.content-width; y: 133px - bar.amplitude * 10px;
+                width: max(1px,bar.span * timeline.content-width - 1px); height: max(1px,bar.amplitude * 20px);
+                background: Tokens.audio-border;
+            }
+            for marker in root.markers: Rectangle {
+                x: 60px + marker.offset * timeline.content-width; y: 32px; width: 2px; height: 26px; background: Tokens.audio-border;
+                Text {x:3px; y:1px; text:marker.label;color:Tokens.text-secondary;font-size:Tokens.type-micro;}
+                TouchArea {width:8px;double-clicked => {editor.focus();root.delete-marker(marker.frame);}}
             }
             Rectangle { x: timeline.playhead-x - 5px; y: 47px; width: 10px; height: 6px; border-radius: Tokens.radius-xs; background: Tokens.accent; }
             Rectangle { x: timeline.playhead-x - 3px; y: 53px; width: 6px; height: 3px; background: Tokens.accent; }

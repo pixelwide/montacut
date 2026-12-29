@@ -17,6 +17,7 @@ use std::{
 pub(crate) struct Pools {
     active: Option<Pool>,
     draining: Option<Pool>,
+    cached: Vec<Pool>,
     generation: u64,
     pub rights: Vec<OwnedFd>,
     render: Option<Render>,
@@ -261,7 +262,12 @@ impl Pools {
             }
             self.draining = self.active.take();
         }
-        self.active = None;
+        if let Some(previous) = self.active.take() {
+            if previous.until.is_none() && !previous.busy() {
+                if self.cached.len() == 2 { self.cached.remove(0); }
+                self.cached.push(previous);
+            }
+        }
         self.rights.clear();
         let total = layout.allocation_bytes.0 * 3
             + PAGE as u64
@@ -269,6 +275,7 @@ impl Pools {
                 .draining
                 .as_ref()
                 .map_or(0, |p| p.offer.layout.allocation_bytes.0 * 3 + PAGE as u64);
+        let total = total + self.cached.iter().map(|p| p.offer.layout.allocation_bytes.0 * 3 + PAGE as u64).sum::<u64>();
         if total > 256 * 1024 * 1024 {
             return Err(Busy);
         }
@@ -337,6 +344,14 @@ impl Pools {
             }
             Some("frame.request") => {
                 let (r, d) = frame_channel::validate(state, a, v)?;
+                if let Some(index) = self.cached.iter().position(|p| r.pool_id.as_ref() == Some(&p.offer.pool_id)
+                    && r.pool_generation == Some(p.offer.pool_generation)) {
+                    if self.active.as_ref().is_some_and(Pool::busy) { return Err(Busy); }
+                    let restored = self.cached.remove(index);
+                    if let Some(previous) = self.active.replace(restored) {
+                        if previous.until.is_none() { self.cached.push(previous); }
+                    }
+                }
                 let mut render = self
                     .active
                     .as_mut()

@@ -379,3 +379,76 @@ fn project_save_scope_allows_save_but_not_save_as() {
         false
     );
 }
+
+#[test]
+fn sample_offsets_survive_edit_history_projection_and_save() {
+    let mut s=Session::new();
+    s.commit("clip.insert",json!({"clipId":"offset","trackId":"t","mediaId":"m","startFrame":20,"durationFrames":30,"sourceStart":0,"sourceEnd":30}));
+    for offset in [-48000,480,48000] {
+        s.commit("clip.move",json!({"clipId":"offset","startFrame":30,"offsetSamples":offset}));
+        let raw=s.raw();assert_eq!(raw["clips"].as_array().unwrap().iter().find(|c|c["id"]=="offset").unwrap()["startOffsetSamples"],offset);
+        let projection=crate::projection::Projection::new(&raw).unwrap();
+        assert!(projection.0.iter().any(|r|r["id"]=="offset"&&r["startOffsetSamples"]==offset));
+    }
+    let before=s.raw();
+    for offset in [json!(48001),json!(-48001),json!(0.5),json!("480")] {
+        assert_eq!(s.run("clip.move",json!({"clipId":"offset","startFrame":30,"offsetSamples":offset}))["outcome"],"Rejected");assert_eq!(s.raw(),before);
+    }
+    s.commit("clip.split",json!({"clipId":"offset","newClipId":"right","atFrame":75}));
+    s.commit("clip.trim_edge",json!({"clipId":"right","edge":"start","deltaFrames":"1"}));
+    s.commit("clip.duplicate",json!({"clipId":"right","newClipId":"copy","startFrame":70}));
+    for id in ["offset","right","copy"]{assert_eq!(s.raw()["clips"].as_array().unwrap().iter().find(|c|c["id"]==id).unwrap()["startOffsetSamples"],48000);}
+    s.commit("history.undo",json!({}));s.commit("history.redo",json!({}));
+    let path=s.fixture.0.join("samples.json");s.commit("project.save_as",json!({"path":path}));
+    let saved:Value=serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(saved["clips"],s.raw()["clips"]);
+}
+
+#[test]
+fn markers_validate_duplicate_frame_reject_and_undo_save() {
+    let mut s=Session::new();let before=s.raw();
+    s.commit("marker.add",json!({"markerId":"beat","frame":12,"label":"Kick"}));
+    assert_eq!(s.run("marker.add",json!({"markerId":"same-frame","frame":12,"label":"Other"}))["outcome"],"Rejected");
+    for args in [json!({"markerId":"bad","frame":-1,"label":"x"}),json!({"markerId":"bad","frame":120,"label":"x"}),json!({"markerId":"bad","frame":1,"label":""}),json!({"markerId":"bad","frame":1,"label":"\n"})]{assert_eq!(s.run("marker.add",args)["outcome"],"Rejected");}
+    let added=s.raw();s.commit("marker.remove",json!({"markerId":"beat"}));assert_eq!(s.raw()["markers"],before["markers"]);
+    s.commit("history.undo",json!({}));assert_eq!(s.raw()["markers"],added["markers"]);
+    s.commit("history.redo",json!({}));assert_eq!(s.raw()["markers"],before["markers"]);
+    s.commit("history.undo",json!({}));
+    let path=s.fixture.0.join("markers.json");s.commit("project.save_as",json!({"path":path}));
+    let saved:Value=serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();assert_eq!(saved["markers"],added["markers"]);
+}
+
+#[test]
+fn offset_split_uses_sample_origin_and_rejects_unrepresentable_cut_atomically() {
+    let mut s = Session::new();
+    s.commit("clip.insert", json!({"clipId":"offset","trackId":"t","mediaId":"m","startFrame":10,"durationFrames":30,"sourceStart":0,"sourceEnd":30}));
+    s.commit("clip.move", json!({"clipId":"offset","startFrame":10,"offsetSamples":4800}));
+    s.commit("clip.split", json!({"clipId":"offset","newClipId":"right","atFrame":20}));
+    let raw = s.raw();
+    let left = raw["clips"].as_array().unwrap().iter().find(|c| c["id"]=="offset").unwrap();
+    let right = raw["clips"].as_array().unwrap().iter().find(|c| c["id"]=="right").unwrap();
+    assert_eq!((left["durationFrames"].as_u64(), left["sourceEnd"].as_u64()), (Some(7), Some(7)));
+    assert_eq!((right["sourceStart"].as_u64(), right["durationFrames"].as_u64()), (Some(7), Some(23)));
+    assert_eq!(clip_start_samples(right["startFrame"].as_u64().unwrap(), right["startOffsetSamples"].as_i64().unwrap()).unwrap(), 20*1600);
+    s.commit("clip.move", json!({"clipId":"right","startFrame":20,"offsetSamples":480}));
+    let before = s.raw();
+    let revision = s.state.lock().unwrap().stream.revision;
+    let refused = s.run("clip.split", json!({"clipId":"right","newClipId":"bad","atFrame":25}));
+    assert_eq!(refused["outcome"], "Rejected");
+    assert_eq!(refused["error"]["code"], "INVALID_TIME");
+    assert_eq!(s.raw(), before);
+    assert_eq!(s.state.lock().unwrap().stream.revision, revision);
+}
+
+#[test]
+fn moving_last_clip_by_480_samples_extends_timeline_by_one_frame() {
+    let mut s = Session::new();
+    s.commit("clip.insert", json!({"clipId":"tail","trackId":"t","mediaId":"m","startFrame":90,"durationFrames":30,"sourceStart":0,"sourceEnd":30}));
+    s.commit("clip.move", json!({"clipId":"tail","startFrame":90,"offsetSamples":480}));
+    assert_eq!(s.raw()["timeline"]["durationFrames"], 121);
+    assert!(crate::projection::Projection::new(&s.raw()).is_ok());
+    s.commit("history.undo", json!({}));
+    assert_eq!(s.raw()["timeline"]["durationFrames"], 120);
+    s.commit("history.redo", json!({}));
+    assert_eq!(s.raw()["timeline"]["durationFrames"], 121);
+}

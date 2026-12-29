@@ -2,6 +2,20 @@ use super::*;
 use std::process::{Command, Stdio};
 #[path = "engine_edits.rs"]
 mod edits;
+#[path = "frame_worker.rs"]
+pub mod frame_worker;
+#[path = "streaming_audio.rs"]
+mod streaming_audio;
+pub use streaming_audio::Player;
+#[path = "export_job.rs"]
+pub mod export_job;
+#[path = "waveform.rs"]
+pub mod waveform;
+#[path = "audio_timeline.rs"]
+pub mod audio_timeline;
+#[path = "commercial_check.rs"]
+pub mod commercial_check;
+pub use export_job::{ExportJob,ExportSize,ExportControl};
 
 fn clip_id(id: usize) -> String {
     if id == 1 {
@@ -20,8 +34,9 @@ fn exact_frame(seconds: f64) -> Result<u64> {
 
 impl AddClipSession {
     pub fn command(&mut self, kind: &str, args: Value) -> Result<Value> {
+        self.cancel_frames();
         let (request, reply) =
-            engine_command(&mut self.client, &mut self.replica, self.source, kind, args)?;
+            engine_command(&mut *self.client.lock().map_err(|_|"control lock")?, &mut self.replica, self.source, kind, args)?;
         if reply["outcome"] != "Committed" || reply["changed"] != true {
             return Err(format!("engine command refused: {reply}"));
         }
@@ -76,121 +91,56 @@ impl AddClipSession {
         Ok(projected)
     }
 
-    pub fn media_frame(&mut self, n: u64, f0: bool) -> Result<Preview> {
-        // Only the owner can negotiate the shared-memory pool.
-        let f0 = f0 || self.client.hello.role != Role::OwnerUi;
-        let rows = self.rows()?;
-        let timeline = rows
-            .iter()
-            .find(|r| r["kind"] == "timeline")
-            .ok_or("timeline")?;
-        let opened = json!({"sessionId":self.client.hello.session_id,"sessionGeneration":self.client.hello.session_generation,"revision":rows[2]["revision"]});
-        let mut channel = self
-            .client
-            .ticket()
-            .and_then(|t| t.connect())
-            .map_err(|e| format!("media ticket {e:?}"))?;
-        let mut req = request(channel.hello.connection_generation, &opened, timeline, n)?;
-        let mut consumer;
-        let begin = std::time::Instant::now();
-        let (pixels, graph) = if f0 {
-            consumer = FrameConsumer::new(req.clone());
-            let (header, png) = channel
-                .frame_request(&req)
-                .map_err(|e| format!("engine media F0 {e:?}"))?;
-            let frame = consumer
-                .inspect(&header, &png, 0)
-                .map_err(|e| format!("media inspect {e:?}"))?;
-            consumer
-                .submit(&frame, 0)
-                .map_err(|e| format!("media submit {e:?}"))?;
-            (
-                buffer(frame.pixels(), W, H)?,
-                header["renderGraphVersion"].clone(),
-            )
-        } else {
-            let pool = channel
-                .negotiate_pool(W, H)
-                .map_err(|e| format!("media pool {e:?}"))?;
-            pool.bind(&mut req);
-            consumer = FrameConsumer::new(req.clone());
-            let pending = pool
-                .receive(&mut channel, &req)
-                .map_err(|e| format!("media F1 {e:?}"))?;
-            let graph = json!(pending.header().render_graph_version);
-            let frame = pool
-                .copy(&mut channel, pending, &consumer, 0)
-                .map_err(|e| format!("media copy {e:?}"))?
-                .map_err(|e| format!("media discard {e:?}"))?;
-            consumer
-                .submit(&frame, 0)
-                .map_err(|e| format!("media submit {e:?}"))?;
-            (buffer(frame.pixels(), W, H)?, graph)
-        };
-        if graph != "cpu-mp4-v1" {
-            return Err("real engine compositor required".into());
-        }
-        let evidence = json!({"engineMedia":true,"graph":graph,"frame":n,"revision":rows[2]["revision"],"sha256":sha256(pixels.as_bytes()),"transport":if f0 {"F0"} else {"F1"},"fallbackCount":0,"requestMs":begin.elapsed().as_secs_f64()*1000.});
-        eprintln!(
-            "{}",
-            json!({"event":"engine.media.received","evidence":evidence})
-        );
-        Ok(Preview {
-            pixels,
-            evidence,
-            status: format!(
-                "Engine media · cpu-mp4-v1 · #{n} · rev {}",
-                rows[2]["revision"]
-            ),
-        })
+    pub fn request_media_frame(&self,n:u64,f0:bool,width:u32,height:u32)->Result<u64> {
+        let rows=self.rows()?;
+        let timeline=rows.iter().find(|r|r["kind"]=="timeline").ok_or("timeline")?.clone();
+        let hello=self.client.lock().map_err(|_|"control lock")?.hello.clone();
+        let opened=json!({"sessionId":hello.session_id,"sessionGeneration":hello.session_generation,"revision":rows[2]["revision"]});
+        self.frame_io.request(n,width,height,f0 || hello.role!=Role::OwnerUi,opened,timeline)
+    }
+    pub fn poll_media_frame(&self)->Option<frame_worker::Decoded> {self.frame_io.poll()}
+    pub fn cancel_frames(&self) {self.frame_io.cancel();}
+    pub fn frame_counters(&self)->Value {
+        use std::sync::atomic::Ordering::Relaxed;
+        let c=&self.frame_io.counters;
+        json!({"connectionCreations":c.connections.load(Relaxed),"poolNegotiations":c.negotiations.load(Relaxed),
+            "staleDiscarded":c.discarded.load(Relaxed),"reconnects":c.reconnects.load(Relaxed)})
+    }
+    pub fn media_frame(&mut self,n:u64,f0:bool)->Result<Preview> {self.media_frame_size(n,f0,W,H)}
+    pub fn media_frame_size(&mut self,n:u64,f0:bool,width:u32,height:u32)->Result<Preview> {
+        let generation=self.request_media_frame(n,f0,width,height)?;
+        self.frame_io.wait(generation)?.preview()
     }
 
-    pub fn bind_media_window(&self, window: &crate::MainWindow, selected: Option<&str>) -> Result<()> {
-        let rows = self.rows()?;
-        let duration = self.clip_extent()? as f64 / 30.;
-        let scale = (duration / 10.).ceil().max(1.);
-        let mut clips = rows
-            .iter()
-            .filter(|r| r["kind"] == "clips" && reference(r, "tracks") != Some("a"))
-            .collect::<Vec<_>>();
-        clips.sort_by_key(|r| r["startFrame"].as_u64().unwrap_or(0));
-        let timeline = self.media_projection(&rows)?;
-        let blocks = clips
-            .into_iter()
-            .zip(&timeline.video)
-            .map(|(row, clip)| -> Result<crate::Block> {
-                let at = row["startFrame"].as_u64().ok_or("clip start")? as f64 / 30.;
-                let duration = row["durationFrames"].as_u64().ok_or("clip duration")? as f64 / 30.;
-                Ok(crate::Block {
-                    id: row["id"].as_str().ok_or("clip id")?.into(),
-                    selected: row["id"].as_str() == selected,
-                    offset: (at / (10. * scale)) as f32,
-                    span: (duration / (10. * scale)) as f32,
-                    caption: format!(
-                        "{} · {}–{}",
-                        clip.file, row["sourceStart"], row["sourceEnd"]
-                    )
-                    .into(),
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
+    pub fn bind_media_window(&self,window:&crate::MainWindow,selected:Option<&str>)->Result<()> {
+        let rows=self.rows()?;let duration=self.clip_extent()? as f64/30.;let scale=(duration/10.).ceil().max(1.);
+        let blocks=|track:&str|->Result<Vec<crate::Block>> {
+            rows.iter().filter(|r|r["kind"]=="clips"&&reference(r,"tracks")==Some(track)).map(|row|{
+                let origin=montacut_protocol::clip_start_samples(field(row,"startFrame")?,row["startOffsetSamples"].as_i64().unwrap_or(0)).map_err(|_|"block origin")?;
+                let media=reference(row,"media").ok_or("clip media")?;
+                let name=self.media_bindings.get(media).ok_or("media binding")?["name"].as_str().ok_or("media name")?;
+                Ok(crate::Block{id:row["id"].as_str().ok_or("clip id")?.into(),selected:row["id"].as_str()==selected,
+                    offset:(origin as f64/(48000.*10.*scale)) as f32,span:(field(row,"durationFrames")? as f64/(300.*scale)) as f32,
+                    caption:format!("{} · {}–{}",name,row["sourceStart"],row["sourceEnd"]).into()})
+            }).collect()
+        };
         window.set_tick_seconds(scale as f32);
-        window.set_video_blocks(slint::ModelRc::from(blocks.as_slice()));
-        window.set_selected_caption(clips_caption(&rows, selected, &self.media_bindings).into());
-        let audio_id = rows.iter().find(|r| r["kind"] == "clips" && reference(r, "tracks") == Some("a"))
-            .and_then(|r| r["id"].as_str()).unwrap_or("");
-        let audio = timeline.audio;
-        let audio = audio
-            .into_iter()
-            .map(|c| crate::Block {
-                id: audio_id.into(), selected: selected == Some(audio_id),
-                offset: (c.at / (10. * scale)) as f32,
-                span: (c.duration() / (10. * scale)) as f32,
-                caption: c.file.into(),
-            })
-            .collect::<Vec<_>>();
-        window.set_audio_blocks(slint::ModelRc::from(audio.as_slice()));
-        Ok(())
+        window.set_video_blocks(slint::ModelRc::from(blocks("t")?.as_slice()));
+        window.set_audio_blocks(slint::ModelRc::from(blocks("a")?.as_slice()));
+        window.set_sfx_blocks(slint::ModelRc::from(blocks("sfx")?.as_slice()));
+        let markers=rows.iter().filter(|r|r["kind"]=="markers").map(|r|crate::MarkerView{
+            offset:(r["frame"].as_u64().unwrap_or(0) as f64/(300.*scale)) as f32,
+            label:r["label"].as_str().unwrap_or("").into(),frame:r["frame"].as_u64().unwrap_or(0) as i32}).collect::<Vec<_>>();
+        window.set_markers(slint::ModelRc::from(markers.as_slice()));
+        for (track,index) in [("t",0),("a",1),("sfx",2)] {
+            let muted=if track=="t"{let clips=rows.iter().filter(|r|r["kind"]=="clips"&&reference(r,"tracks")==Some(track)).collect::<Vec<_>>();
+                !clips.is_empty()&&clips.iter().all(|r|r["audioMuted"]==true)
+            }else{rows.iter().find(|r|r["kind"]=="tracks"&&r["id"]==track).is_some_and(|r|r["mute"]==true)};
+            let gains=rows.iter().filter(|r|r["kind"]=="clips"&&reference(r,"tracks")==Some(track)).map(|c|c["audioGain"].as_f64().unwrap_or(0.)).collect::<Vec<_>>();
+            let text=if gains.is_empty(){"0 dB".to_string()}else if gains.iter().all(|g|*g==gains[0]){format!("{:.0} dB",gains[0])}else{"± dB".into()};
+            match index {0=>{window.set_original_gain(text.into());window.set_original_muted(muted);},1=>{window.set_music_gain(text.into());window.set_music_muted(muted);},_=>{window.set_sfx_gain(text.into());window.set_sfx_muted(muted);}}
+        }
+        window.set_selected_caption(clips_caption(&rows,selected,&self.media_bindings).into());Ok(())
     }
 
     pub fn bind_media_selection(&self, window: &crate::MainWindow, selected: Option<&str>) -> Result<()> {
@@ -201,7 +151,7 @@ impl AddClipSession {
     }
 
     // Reconstruct only from current rows and private source bindings, including after undo.
-    fn snapshot(&self) -> Result<Value> {
+    pub(crate) fn snapshot(&self) -> Result<Value> {
         let rows = self.rows()?;
         let mut doc = self.document.clone();
         let timeline = rows.iter().find(|r| r["kind"] == "timeline").ok_or("timeline")?;
@@ -236,7 +186,7 @@ impl AddClipSession {
         let (kind, args) = if self.project_path.as_ref() == Some(&path) {
             ("project.save", json!({}))
         } else { ("project.save_as", json!({"path":path})) };
-        let (_, reply) = engine_command(&mut self.client, &mut self.replica, self.source, kind, args)?;
+        let (_, reply) = engine_command(&mut *self.client.lock().map_err(|_|"control lock")?, &mut self.replica, self.source, kind, args)?;
         if reply["outcome"] != "Committed" || reply["changed"] != false {
             return Err(format!("engine save refused: {}", reply["error"]["code"]));
         }
@@ -248,69 +198,14 @@ impl AddClipSession {
         Ok(sha256(&fs::read(path).map_err(|_| "saved file read")?))
     }
 
-    pub fn mix(&self, out: &Path, count: u64, offset: u64) -> Result<()> {
-        Self::render_mix(&self.snapshot()?, out, count, offset)
-    }
-    fn render_mix(doc: &Value, out: &Path, count: u64, offset: u64) -> Result<()> {
-        let mut cmd = Command::new(ffmpeg());
-        cmd.args([
-            "-nostdin",
-            "-v",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            "anullsrc=r=48000:cl=stereo",
-        ]);
-        let mut graph = String::new();
-        let mut inputs = String::from("[0:a]");
-        let mut n = 1;
-        let tracks = doc["tracks"].as_array().ok_or("tracks")?;
-        let media = doc["media"].as_array().ok_or("media")?;
-        let solo = tracks.iter().any(|track| track["solo"] == true);
-        let samples = |frame: u64| frame.checked_mul(1600).ok_or("sample overflow");
-        for clip in doc["clips"].as_array().ok_or("clips")? {
-            let track = tracks.iter().find(|t| t["id"] == clip["trackId"]).ok_or("track")?;
-            if track["mute"] == true || track["output"] == false
-                || (solo && track["solo"] != true) || clip["audioMuted"] == true
-            {
-                continue;
-            }
-            let item = media.iter().find(|m| m["id"] == clip["mediaId"]).ok_or("media reference")?;
-            let path = Path::new(item["sourcePath"].as_str().ok_or("source")?);
-            if probe(path, &["-select_streams", "a:0", "-show_streams"])?["streams"]
-                .as_array()
-                .is_none_or(Vec::is_empty)
-            {
-                if track["type"] == "audio" {
-                    return Err("missing audio".into());
-                }
-                continue;
-            }
-            let start = samples(clip["sourceStart"].as_u64().unwrap_or(0))?;
-            let end = samples(clip["sourceEnd"].as_u64().ok_or("source end")?)?;
-            let delay = samples(clip["startFrame"].as_u64().ok_or("clip start")?)?;
-            let gain = clip["gain"].as_f64().unwrap_or(1.0);
-            cmd.arg("-i").arg(path);
-            graph.push_str(&format!(
-                "[{n}:a:0]aresample=48000,atrim=start_sample={start}:end_sample={end},\
-                 asetpts=PTS-STARTPTS,volume={gain},adelay={delay}S:all=1[s{n}];"
-            ));
-            inputs.push_str(&format!("[s{n}]"));
-            n += 1;
-        }
-        graph.push_str(&format!("{inputs}amix=inputs={n}:normalize=0:dropout_transition=0,atrim=start_sample={}:end_sample={},asetpts=PTS-STARTPTS,alimiter=limit=0.98:level=0:latency=1",samples(offset)?,samples(count)?));
-        if !cmd
-            .args(["-filter_complex", &graph, "-f", "wav", "-n"])
-            .arg(out)
-            .status()
-            .is_ok_and(|s| s.success())
-        {
-            return Err("audio mix".into());
-        }
+    #[cfg(test)]
+    fn render_mix(doc:&Value,out:&Path,count:u64,offset:u64)->Result<()> {
+        let mut cmd=mix_command(doc,count,offset)?;
+        if !cmd.args(["-f","wav","-n"]).arg(out).status().is_ok_and(|s|s.success()) {return Err("audio mix".into());}
         Ok(())
     }
-    pub fn place(&mut self, path: &Path, at: u64) -> Result<()> {
+    pub fn place(&mut self,path:&Path,at:u64)->Result<()> {self.place_on(path,at,"a",true)}
+    pub fn place_on(&mut self, path: &Path, at: u64, track:&str, replace:bool) -> Result<()> {
         let length = self.length()?;
         if at >= length { return Err("audio start must be before timeline end".into()); }
         if probe(path, &["-select_streams", "a:0", "-show_streams"])?["streams"]
@@ -324,13 +219,13 @@ impl AddClipSession {
         let clip_id = self.unique_id("clips", "music")?;
         let binding = media_binding(&media_id, &filename(path)?, "audio", full_frames, path)?;
         let mut commands = vec![media_add(&binding)];
-        if !rows.iter().any(|r| r["kind"] == "tracks" && r["id"] == "a") {
-            commands.push(json!({"kind":"track.add","args":{"trackId":"a","name":"A1","type":"audio"}}));
+        if !rows.iter().any(|r| r["kind"] == "tracks" && r["id"] == track) {
+            commands.push(json!({"kind":"track.add","args":{"trackId":track,"name":if track=="a" {"A1"}else{"SFX"},"type":"audio"}}));
         }
-        for c in rows.iter().filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some("a")) {
+        for c in rows.iter().filter(|r| r["kind"] == "clips" && replace && reference(r, "tracks") == Some(track)) {
             commands.push(json!({"kind":"clip.delete","args":{"clipId":c["id"]}}));
         }
-        commands.push(json!({"kind":"clip.insert","args":{"clipId":clip_id,"trackId":"a","mediaId":media_id,
+        commands.push(json!({"kind":"clip.insert","args":{"clipId":clip_id,"trackId":track,"mediaId":media_id,
             "startFrame":at,"durationFrames":frames,"sourceStart":0,"sourceEnd":frames}}));
         self.command("command.batch", json!({"commands":commands}))?;
         self.media_bindings.insert(media_id, binding);
@@ -342,7 +237,7 @@ impl AddClipSession {
     }
     fn clip_extent(&self) -> Result<u64> {
         self.rows()?.iter().filter(|r| r["kind"] == "clips")
-            .map(|r| field(r, "startFrame")?.checked_add(field(r, "durationFrames")?).ok_or("clip end overflow".into()))
+            .map(|r| montacut_protocol::clip_end_frame(field(r, "startFrame")?, r["startOffsetSamples"].as_i64().unwrap_or(0), field(r, "durationFrames")?).map_err(|_| "clip end overflow".into()))
             .collect::<Result<Vec<_>>>().map(|ends| ends.into_iter().max().unwrap_or(0))
     }
     pub fn is_project_path(&self, path: &Path) -> bool {
@@ -350,93 +245,7 @@ impl AddClipSession {
         self.project_path.as_ref().and_then(|p| p.metadata().ok()).zip(path.metadata().ok())
             .is_some_and(|(a,b)| (a.dev(),a.ino()) == (b.dev(),b.ino()))
     }
-    pub fn export_media(&mut self, path: &Path, count: u64) -> Result<Value> {
-        let revision = self.rows()?[2]["revision"].clone();
-        let timeline_count = self.rows()?.iter().find(|r| r["kind"] == "timeline")
-            .and_then(|r| r["durationFrames"].as_u64()).ok_or("duration")?;
-        if count == 0 || count > timeline_count || path.exists() {
-            return Err("export bounds/output".into());
-        }
-        let scratch = scratch()?;
-        let wav = scratch.0.join("mix.wav");
-        self.mix(&wav, count, 0)?;
-        let mut child = Command::new(ffmpeg())
-            .args([
-                "-nostdin",
-                "-v",
-                "error",
-                "-f",
-                "rawvideo",
-                "-pix_fmt",
-                "rgba",
-                "-s",
-                &format!("{W}x{H}"),
-                "-r",
-                "30",
-                "-i",
-                "pipe:0",
-                "-i",
-                wav.to_str().ok_or("mix path")?,
-                "-c:a",
-                "aac",
-                "-c:v",
-                "libx264",
-                "-threads",
-                "2",
-                "-preset",
-                "ultrafast",
-                "-crf",
-                "16",
-                "-pix_fmt",
-                "yuv420p",
-                "-n",
-            ])
-            .arg(path)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|_| "MP4 encoder")?;
-        let result = (|| {
-            let mut input = child.stdin.take().ok_or("encoder stdin")?;
-            for n in 0..count {
-                let frame = self.media_frame(n, false)?;
-                if frame.evidence["revision"] != revision {
-                    return Err("export revision changed".into());
-                }
-                input
-                    .write_all(frame.pixels.as_bytes())
-                    .map_err(|_| "encoder pipe")?;
-            }
-            Ok::<_, String>(())
-        })();
-        if result.is_err() {
-            let _ = child.kill();
-        }
-        let status = child.wait().map_err(|_| "encoder wait")?;
-        result?;
-        if !status.success() {
-            return Err("MP4 encode failed".into());
-        }
-        let streams = probe(
-            path,
-            &[
-                "-show_entries",
-                "stream=codec_type,codec_name,nb_frames,duration",
-            ],
-        )?;
-        let list = streams["streams"].as_array().ok_or("export streams")?;
-        if !list.iter().any(|x| x["codec_name"] == "aac")
-            || !list
-                .iter()
-                .any(|x| x["codec_name"] == "h264" && x["nb_frames"] == count.to_string())
-        {
-            return Err("MP4 stream verification".into());
-        }
-        Ok(
-            json!({"engineMedia":true,"revision":revision,"ffprobe":streams,"frames":count,"fps":30,"fallbackCount":0,"file":filename(path)?}),
-        )
-    }
+
 }
 
 fn mad(a: &[u8], b: &[u8]) -> Result<f64> {
@@ -577,52 +386,8 @@ pub fn verify(args: &[String]) -> Result<Value> {
     Ok(report)
 }
 
-pub struct Player {
-    child: std::process::Child,
-    _dir: Scratch,
-    pub started: std::time::Instant,
-    pub offset: u64,
-}
-impl Drop for Player {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
 impl AddClipSession {
-    pub fn play(&self, offset: u64) -> Result<Player> {
-        let dir = scratch()?;
-        let wav = dir.0.join("mix.wav");
-        self.mix(&wav, self.length()?, offset)?;
-        let spawn_instant = std::time::Instant::now();
-        let mut child = Command::new("/usr/bin/afplay")
-            .args(["-v", "0.1"])
-            .arg(wav)
-            .spawn()
-            .map_err(|_| "afplay")?;
-        let spawn_ms = spawn_instant.elapsed().as_secs_f64() * 1000.0;
-        let latency = crate::speaker::device_latency();
-        std::thread::sleep(Duration::from_millis(35));
-        if child.try_wait().map_err(|_| "afplay status")?.is_some() {
-            return Err("afplay stopped".into());
-        }
-        eprintln!(
-            "{}",
-            json!({"speakerOutput":true,"pid":child.id(),"offset":offset,"afplaySpawnMs":spawn_ms,
-                "deviceLatencyFrames":latency.latency_frames,
-                "safetyOffsetFrames":latency.safety_offset_frames,
-                "bufferFrames":latency.buffer_frames,"sampleRate":latency.sample_rate,
-                "estimatedLatencyMs":latency.total_latency_ms,
-                "deviceQueryAvailable":latency.available})
-        );
-        Ok(Player {
-            child,
-            _dir: dir,
-            started: spawn_instant
-                + std::time::Duration::from_secs_f64(latency.total_latency_ms / 1000.0),
-            offset,
-        })
-    }
+    pub fn play(&self,offset:u64)->Result<Player> {Player::start(self.snapshot()?,offset,self.length()?)}
     pub fn import(path: &Path) -> Result<Self> {
         let mut s = Self::open(path, Source::Ui)?;
         let (_, reply) = s.submit("c", 0, s.frames, 0)?;
@@ -791,7 +556,7 @@ fn restore_document(path: &Path) -> Result<(PathBuf, Value)> {
 // Keep the model identity and TouchArea press state when selection changes on pointer-down.
 pub(crate) fn select_blocks(window: &crate::MainWindow, selected: Option<&str>) {
     use slint::Model;
-    for model in [window.get_video_blocks(), window.get_audio_blocks()] {
+    for model in [window.get_video_blocks(), window.get_audio_blocks(),window.get_sfx_blocks()] {
         for i in 0..model.row_count() {
             if let Some(mut block) = model.row_data(i) {
                 let next = selected == Some(block.id.as_str());
@@ -799,4 +564,123 @@ pub(crate) fn select_blocks(window: &crate::MainWindow, selected: Option<&str>) 
             }
         }
     }
+}
+
+/// One graph builder for PCM streaming, check WAVs and export audio. Origins are samples, not rounded frames.
+fn mix_command(doc:&Value,count:u64,offset:u64)->Result<Command> {
+    let begin=i64::try_from(offset.checked_mul(1600).ok_or("sample overflow")?).map_err(|_|"sample overflow")?;
+    let finish=i64::try_from(count.checked_mul(1600).ok_or("sample overflow")?).map_err(|_|"sample overflow")?;
+    if finish<=begin{return Err("empty mix interval".into());}
+    let mut cmd=Command::new(ffmpeg());
+    cmd.args(["-nostdin","-v","error","-filter_complex_threads","1","-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]);
+    let tracks=doc["tracks"].as_array().ok_or("tracks")?;
+    let media=doc["media"].as_array().ok_or("media")?;
+    let solo=tracks.iter().any(|t|t["solo"]==true);
+    struct Segment {path:PathBuf,second:u64,residual:u64,length:u64,delay:i64,gain:f64}
+    let mut segments=Vec::new();
+    let mut audio_streams=std::collections::BTreeMap::new();
+    for clip in doc["clips"].as_array().ok_or("clips")? {
+        let track=tracks.iter().find(|t|t["id"]==clip["trackId"]).ok_or("track")?;
+        if track["mute"]==true || track["output"]==false || (solo&&track["solo"]!=true) || clip["audioMuted"]==true{continue;}
+        let origin=montacut_protocol::clip_start_samples(clip["startFrame"].as_u64().ok_or("clip start")?,clip["startOffsetSamples"].as_i64().unwrap_or(0)).map_err(|_|"sample origin")?;
+        let lo=clip["sourceStart"].as_u64().unwrap_or(0).checked_mul(1600).ok_or("source samples")?;
+        let hi=clip["sourceEnd"].as_u64().ok_or("source end")?.checked_mul(1600).ok_or("source samples")?;
+        let duration=i64::try_from(hi.checked_sub(lo).ok_or("source bounds")?).map_err(|_|"sample duration")?;
+        let end=origin.checked_add(duration).ok_or("sample end")?;
+        if end<=begin || origin>=finish {continue;}
+        let item=media.iter().find(|m|m["id"]==clip["mediaId"]).ok_or("media reference")?;
+        let path=Path::new(item["sourcePath"].as_str().ok_or("source path")?);
+        let has_audio=if let Some(known)=audio_streams.get(path){*known}else{
+            let present=probe(path,&["-select_streams","a:0","-show_streams"])?["streams"].as_array().is_some_and(|s|!s.is_empty());
+            audio_streams.insert(path.to_owned(),present);present
+        };
+        if !has_audio{
+            if track["type"]=="audio" {return Err("missing audio".into());}continue;
+        }
+        let skip=(begin-origin).max(0) as u64;
+        let start=lo.checked_add(skip).ok_or("source start")?;
+        let length=(end.min(finish)-origin.max(begin)) as u64;
+        let delay=(origin-begin).max(0);
+        // Input seek starts at the requested region. Residual samples remain exact at 48 kHz.
+        let seconds=start/48000;let residual=start%48000;
+
+        let db=clip["audioGain"].as_f64().unwrap_or(0.);
+        let gain=10f64.powf(db/20.);
+        segments.push(Segment{path:path.to_owned(),second:seconds,residual,length,delay,gain});
+    }
+    // Repeated clips share one decoder per source/seek-second; split PCM in the filter graph.
+    let mut groups=std::collections::BTreeMap::<(PathBuf,u64),Vec<usize>>::new();
+    for (index,segment) in segments.iter().enumerate(){groups.entry((segment.path.clone(),segment.second)).or_default().push(index);}
+    let mut graph=String::new();
+    for (input,((path,second),indices)) in groups.iter().enumerate(){
+        cmd.args(["-ss",&second.to_string(),"-threads","1","-i"]).arg(path);
+        let labels=indices.iter().map(|n|format!("[decoded{n}]")).collect::<String>();
+        graph.push_str(&format!("[{}:a:0]aresample=48000,aformat=channel_layouts=stereo,asplit={}{labels};",input+1,indices.len()));
+    }
+    let mut inputs=String::from("[0:a]");
+    for (index,segment) in segments.iter().enumerate(){
+        let Segment{residual,length,gain,delay,..}=segment;
+        graph.push_str(&format!("[decoded{index}]atrim=start_sample={residual}:end_sample={},asetpts=PTS-STARTPTS,volume={gain},adelay={delay}S:all=1[s{index}];",residual+length));
+        inputs.push_str(&format!("[s{index}]"));
+    }
+    let n=segments.len()+1;
+    graph.push_str(&format!("{inputs}amix=inputs={n}:normalize=0:dropout_transition=0,atrim=end_sample={},asetpts=PTS-STARTPTS,alimiter=limit=0.98:level=0:latency=1",finish-begin));
+    cmd.args(["-filter_complex",&graph]);Ok(cmd)
+}
+
+#[test]
+fn shared_graph_sample_offset_gain_mute_and_solo() {
+    let dir=scratch().unwrap();let path=dir.0.join("kick.wav");commercial_check::write_kick(&path,12000).unwrap();
+    let mut doc=json!({"tracks":[{"id":"a","type":"audio"},{"id":"sfx","type":"audio"}],
+        "media":[{"id":"m","sourcePath":path}],"clips":[{"id":"music","trackId":"a","mediaId":"m","startFrame":10,
+        "startOffsetSamples":480,"sourceStart":3,"sourceEnd":30,"durationFrames":27,"audioGain":0.0}]});
+    let out=dir.0.join("mix.wav");
+    let mut peak_values=vec![];
+    for phase in 0..5 {
+        if phase==1 {doc["clips"][0]["audioGain"]=json!(-6.0);}
+        if phase==2 {doc["tracks"][0]["mute"]=json!(true);}
+        if phase==3 {doc["tracks"][0]["mute"]=json!(false);doc["tracks"][1]["solo"]=json!(true);}
+        if phase==4 {doc["tracks"][1]["solo"]=json!(false);doc["clips"][0]["audioMuted"]=json!(true);}
+        AddClipSession::render_mix(&doc,&out,60,0).unwrap();
+        let raw=Command::new(ffmpeg()).args(["-v","error","-i"]).arg(&out).args(["-ac","1","-ar","48000","-f","s16le","pipe:1"]).output().unwrap();
+        assert!(raw.status.success());let samples=raw.stdout.chunks_exact(2).map(|b|i16::from_le_bytes([b[0],b[1]])).collect::<Vec<_>>();
+        let (at,peak)=samples.iter().enumerate().max_by_key(|(_,v)|v.unsigned_abs()).unwrap();
+        if phase<=1 {assert_eq!(at,10*1600+480+12000-3*1600);if phase==1{assert!((peak.unsigned_abs() as f64/peak_values[0] as f64-0.501187).abs()<0.001);}}else{assert_eq!(*peak,0);}
+        peak_values.push(peak.unsigned_abs());fs::remove_file(&out).unwrap();
+    }
+    assert!(peak_values[0]>0);fs::remove_file(path).unwrap();
+}
+
+#[cfg(test)]
+pub(crate) fn review_fixture() -> (Scratch, AddClipSession) {
+    let dir = scratch().unwrap();
+    let media = dir.0.join("video.mp4");
+    assert!(Command::new(ffmpeg()).args(["-nostdin", "-v", "error", "-f", "lavfi", "-i",
+        "color=c=black:s=64x64:r=30:d=2", "-c:v", "libx264", "-threads", "1", "-pix_fmt", "yuv420p"])
+        .arg(&media).status().unwrap().success());
+    let session = AddClipSession::import(&media).unwrap();
+    (dir, session)
+}
+
+#[test]
+fn last_offset_clip_keeps_final_sample_in_playback_and_export_mix() {
+    let (dir, mut session) = review_fixture();
+    let audio = dir.0.join("tail.wav");
+    commercial_check::write_kick(&audio, 95999).unwrap();
+    session.place(&audio, 0).unwrap();
+    session.command("clip.move", json!({"clipId":"music","startFrame":0,"offsetSamples":480})).unwrap();
+    assert_eq!(session.length().unwrap(), 61);
+    assert_eq!(session.clip_extent().unwrap(), 61);
+    // The export graph and the playback graph (seek into the formerly clipped tail).
+    for (offset, expected_length, peak) in [(0, 97600, 96479), (60, 1600, 479)] {
+        let result = mix_command(&session.snapshot().unwrap(), session.length().unwrap(), offset).unwrap()
+            .args(["-f","s16le","-acodec","pcm_s16le","-ar","48000","-ac","1","pipe:1"])
+            .output().unwrap();
+        assert!(result.status.success());
+        let pcm = result.stdout.chunks_exact(2).map(|b|i16::from_le_bytes([b[0],b[1]])).collect::<Vec<_>>();
+        assert_eq!(pcm.len(), expected_length);
+        assert_eq!(pcm.iter().enumerate().max_by_key(|(_,v)|v.unsigned_abs()).unwrap().0, peak);
+        assert!(pcm[peak].unsigned_abs() > 1000);
+    }
+    session.close().unwrap();
 }

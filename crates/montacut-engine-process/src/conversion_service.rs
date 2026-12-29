@@ -83,7 +83,7 @@ pub(crate) fn open_at(dir: &File, n: &CStr, flags: i32) -> Check<File> {
         libc::openat(
             dir.as_raw_fd(),
             n.as_ptr(),
-            flags | libc::O_NOFOLLOW | libc::O_NONBLOCK,
+            flags | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC,
             0o600 as libc::c_int,
         )
     };

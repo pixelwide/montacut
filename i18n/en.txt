@@ -25,3 +25,18 @@ Video-path
 Undo
 Redo
 Delete
+FHD landscape
+FHD portrait
+Cancel
+Original audio
+Music
+Sound effects
+Mute
+Add sound effect
+Snap
+Loop markers
+Add marker
+Delete marker
+Marker
+Canceled
+Export complete

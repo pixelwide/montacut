@@ -1,0 +1,287 @@
+//! One decode worker and one authenticated frame connection per session.
+//! Pixels cross the worker boundary as owned bytes; Slint objects stay on the UI thread.
+use super::*;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicU64, Ordering},
+    mpsc,
+};
+use std::time::Instant;
+
+static NEXT_GENERATION: AtomicU64 = AtomicU64::new(0);
+#[derive(Default)]
+pub struct Counters {
+    pub connections: AtomicU64,
+    pub negotiations: AtomicU64,
+    pub discarded: AtomicU64,
+    pub reconnects: AtomicU64,
+}
+pub struct Decoded {
+    pub generation: u64,
+    pub frame: u64,
+    pub width: u32,
+    pub height: u32,
+    pub requested: Instant,
+    pub result: Result<(Vec<u8>, Value)>,
+}
+impl Decoded {
+    pub fn preview(self) -> Result<Preview> {
+        let (rgba, evidence) = self.result?;
+        Ok(Preview {
+            pixels: buffer(&rgba, self.width, self.height)?,
+            status: format!(
+                "Engine media · cpu-mp4-v1 · #{} · rev {}",
+                self.frame, evidence["revision"]
+            ),
+            evidence,
+        })
+    }
+}
+struct Job {
+    generation: u64,
+    frame: u64,
+    width: u32,
+    height: u32,
+    f0: bool,
+    opened: Value,
+    timeline: Value,
+    requested: Instant,
+}
+pub struct FrameWorker {
+    jobs: Option<mpsc::Sender<Job>>,
+    results: mpsc::Receiver<Decoded>,
+    latest: Arc<AtomicU64>,
+    pub counters: Arc<Counters>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+impl FrameWorker {
+    pub fn new(control: Arc<Mutex<Client>>) -> Self {
+        let (tx, rx) = mpsc::channel::<Job>();
+        let (done, results) = mpsc::channel();
+        let latest = Arc::new(AtomicU64::new(0));
+        let counters = Arc::new(Counters::default());
+        let epoch = latest.clone();
+        let metrics = counters.clone();
+        let thread = std::thread::spawn(move || {
+            // Mappings are created, read and dropped on this worker only.
+            let mut channel: Option<Client> = None;
+            let mut pools = std::collections::BTreeMap::<(u32, u32), ReadPool>::new();
+            while let Ok(job) = rx.recv() {
+                if job.generation != epoch.load(Ordering::Acquire) {
+                    metrics.discarded.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                let result = (|| {
+                    let mut last = String::new();
+                    for attempt in 0..2 {
+                        let attempt_result = (|| {
+                            if channel.is_none() {
+                                let ticket = control
+                                    .lock()
+                                    .map_err(|_| "control lock")?
+                                    .ticket()
+                                    .map_err(|e| format!("frame ticket {e:?}"))?;
+                                metrics.connections.fetch_add(1, Ordering::Relaxed);
+                                channel = Some(
+                                    ticket
+                                        .connect()
+                                        .map_err(|e| format!("frame connect {e:?}"))?,
+                                );
+                            }
+                            let c = channel.as_mut().unwrap();
+                            let mut req = request(
+                                c.hello.connection_generation,
+                                &job.opened,
+                                &job.timeline,
+                                job.frame,
+                            )?;
+                            req.width = job.width;
+                            req.height = job.height;
+                            req.seek_generation = montacut_protocol::Generation(job.generation);
+                            let mut consumer;
+                            let (pixels, graph) = if job.f0 {
+                                consumer = FrameConsumer::new(req.clone());
+                                let (header, png) = c
+                                    .frame_request(&req)
+                                    .map_err(|e| format!("frame F0 {e:?}"))?;
+                                let verified = consumer
+                                    .inspect(&header, &png, 0)
+                                    .map_err(|e| format!("frame inspect {e:?}"))?;
+                                consumer
+                                    .submit(&verified, 0)
+                                    .map_err(|e| format!("frame submit {e:?}"))?;
+                                (
+                                    verified.pixels().to_vec(),
+                                    header["renderGraphVersion"].clone(),
+                                )
+                            } else {
+                                let size = (job.width, job.height);
+                                if !pools.contains_key(&size) {
+                                    // Engine retains three idle sizes under its 256 MiB budget.
+                                    if pools.len() == 3 {
+                                        return Err("frame size cache limit".into());
+                                    }
+                                    let pool = c
+                                        .negotiate_pool(size.0, size.1)
+                                        .map_err(|e| format!("frame pool {e:?}"))?;
+                                    metrics.negotiations.fetch_add(1, Ordering::Relaxed);
+                                    pools.insert(size, pool);
+                                }
+                                let pool = &pools[&size];
+                                pool.bind(&mut req);
+                                consumer = FrameConsumer::new(req.clone());
+                                let pending = pool
+                                    .receive(c, &req)
+                                    .map_err(|e| format!("frame receive {e:?}"))?;
+                                let graph = json!(pending.header().render_graph_version);
+                                let verified = pool
+                                    .copy(c, pending, &consumer, 0)
+                                    .map_err(|e| format!("frame copy {e:?}"))?
+                                    .map_err(|e| format!("frame discard {e:?}"))?;
+                                consumer
+                                    .submit(&verified, 0)
+                                    .map_err(|e| format!("frame submit {e:?}"))?;
+                                (verified.pixels().to_vec(), graph)
+                            };
+                            if graph != "cpu-mp4-v1" {
+                                return Err("real engine compositor required".into());
+                            }
+                            let evidence = json!({"engineMedia":true,"graph":graph,"frame":job.frame,
+                                "revision":job.opened["revision"],"sha256":sha256(&pixels),"width":job.width,"height":job.height,
+                                "generation":job.generation,"transport":if job.f0 {"F0"}else{"F1"},"fallbackCount":0,
+                                "connectionCreations":metrics.connections.load(Ordering::Relaxed),
+                                "poolNegotiations":metrics.negotiations.load(Ordering::Relaxed),
+                                "staleDiscarded":metrics.discarded.load(Ordering::Relaxed),
+                                "requestMs":job.requested.elapsed().as_secs_f64()*1000.});
+                            Ok((pixels, evidence))
+                        })();
+                        match attempt_result {
+                            Ok(frame) => return Ok(frame),
+                            Err(error) => {
+                                if job.generation != epoch.load(Ordering::Acquire) {
+                                    return Err("superseded frame".into());
+                                }
+                                last = error;
+                                channel = None;
+                                pools.clear();
+                                if attempt == 0 {
+                                    metrics.reconnects.fetch_add(1, Ordering::Relaxed);
+                                }
+                            }
+                        }
+                    }
+                    Err(format!("frame failed after one reconnect: {last}"))
+                })();
+                if job.generation != epoch.load(Ordering::Acquire) {
+                    metrics.discarded.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                }
+                if done
+                    .send(Decoded {
+                        generation: job.generation,
+                        frame: job.frame,
+                        width: job.width,
+                        height: job.height,
+                        requested: job.requested,
+                        result,
+                    })
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+        Self {
+            jobs: Some(tx),
+            results,
+            latest,
+            counters,
+            thread: Some(thread),
+        }
+    }
+    pub fn request(
+        &self,
+        frame: u64,
+        width: u32,
+        height: u32,
+        f0: bool,
+        opened: Value,
+        timeline: Value,
+    ) -> Result<u64> {
+        let generation = NEXT_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
+        self.latest.store(generation, Ordering::Release);
+        self.jobs
+            .as_ref()
+            .ok_or("frame worker stopped")?
+            .send(Job {
+                generation,
+                frame,
+                width,
+                height,
+                f0,
+                opened,
+                timeline,
+                requested: Instant::now(),
+            })
+            .map_err(|_| "frame worker stopped")?;
+        Ok(generation)
+    }
+    pub fn cancel(&self) {
+        self.latest.store(0, Ordering::Release);
+    }
+    pub fn poll(&self) -> Option<Decoded> {
+        while let Ok(frame) = self.results.try_recv() {
+            if frame.generation == self.latest.load(Ordering::Acquire) {
+                return Some(frame);
+            }
+            self.counters.discarded.fetch_add(1, Ordering::Relaxed);
+        }
+        None
+    }
+    pub fn wait(&self, generation: u64) -> Result<Decoded> {
+        loop {
+            let frame = self
+                .results
+                .recv_timeout(Duration::from_secs(35))
+                .map_err(|_| "frame worker timeout")?;
+            if frame.generation == generation && generation == self.latest.load(Ordering::Acquire) {
+                return Ok(frame);
+            }
+            self.counters.discarded.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+}
+impl Drop for FrameWorker {
+    fn drop(&mut self) {
+        self.cancel();
+        self.jobs.take();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+#[test]
+fn stale_generation_never_applies() {
+    let (tx, results) = mpsc::channel();
+    let worker = FrameWorker {
+        jobs: None,
+        results,
+        latest: Arc::new(AtomicU64::new(3)),
+        counters: Arc::new(Counters::default()),
+        thread: None,
+    };
+    for generation in [1, 3, 2] {
+        tx.send(Decoded {
+            generation,
+            frame: generation,
+            width: 1,
+            height: 1,
+            requested: Instant::now(),
+            result: Ok((vec![0; 4], json!({}))),
+        })
+        .unwrap();
+    }
+    assert_eq!(worker.poll().unwrap().frame, 3);
+    assert!(worker.poll().is_none());
+    assert_eq!(worker.counters.discarded.load(Ordering::Relaxed), 2);
+}

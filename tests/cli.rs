@@ -30,6 +30,6 @@ fn smoke_validates_all_language_tables_without_engine_or_window() {
             .lines()
             .find(|s| s.starts_with(&format!("{language} ")))
             .unwrap();
-        assert_eq!(line.split(" / ").count(), 27);
+        assert_eq!(line.split(" / ").count(), 42);
     }
 }

@@ -108,9 +108,15 @@ impl Edit {
         Ok(i)
     }
     fn relocate(&mut self, d: &mut Value, a: &Object) -> ResultOf {
-        exact(a, &["clipId", "startFrame", "trackId"])?;
+        exact(a, &["clipId", "startFrame", "trackId", "offsetSamples"])?;
         let i = self.clip(d, id(a, "clipId")?)?;
         let start = number(a, "startFrame")?;
+        if let Some(value) = a.get("offsetSamples") {
+            let offset = value.as_i64().filter(|n| (-48000..=48000).contains(n))
+                .ok_or_else(|| invalid("offsetSamples"))?;
+            clip_start_samples(start, offset)?;
+            d["clips"][i]["startOffsetSamples"] = json!(offset);
+        }
         let row = &d["clips"][i];
         bounds(start, frame(row, "durationFrames", 1), u64::MAX)?;
         if a.contains_key("trackId") {
@@ -298,8 +304,14 @@ impl Edit {
                     "clip.split" => {
                         exact(a, &["clipId", "newClipId", "atFrame"])?;
                         let at = number(a, "atFrame")?;
-                        require(at > start && at < end(start, len)?)?;
-                        let offset = at - start;
+                        let origin = clip_start_samples(start, row["startOffsetSamples"].as_i64().unwrap_or(0))?;
+                        let relative = i128::from(at) * 1600 - i128::from(origin);
+                        // Source trims are frame based. A subframe source cut is not representable.
+                        require(relative > 0 && relative < i128::from(len) * 1600)?;
+                        if relative % 1600 != 0 {
+                            return Err(Failure(InvalidTime, "args.atFrame".into(), None));
+                        }
+                        let offset = u64::try_from(relative / 1600).map_err(|_| InvalidTime)?;
                         let cut = end(lo, offset)?;
                         require(
                             cut <= row["sourceEnd"].as_u64().map_or_else(|| end(lo, len), Ok)?,
@@ -307,7 +319,7 @@ impl Edit {
                         d["clips"][i]["durationFrames"] = json!(offset);
                         d["clips"][i]["sourceEnd"] = json!(cut);
                         row["id"] = json!(id(a, "newClipId")?);
-                        row["startFrame"] = json!(at);
+                        row["startFrame"] = json!(end(start, offset)?);
                         row["sourceStart"] = json!(cut);
                         row["durationFrames"] = json!(len - offset);
                         self.add(d, "clips", "clipIds", row)?;
@@ -345,6 +357,24 @@ impl Edit {
                         }
                     }
                 }
+            }
+            "marker.add" => {
+                exact(a, &["markerId", "frame", "label"])?;
+                let marker = id(a, "markerId")?;
+                let at = number(a, "frame")?;
+                let label = a.get("label").and_then(Value::as_str)
+                    .filter(|s| !s.trim().is_empty() && s.chars().count() <= 120
+                        && !s.chars().any(char::is_control) && !s.starts_with('/') && !s.starts_with("file:"))
+                    .ok_or_else(|| invalid("label"))?;
+                require(at < max && !rows(d, "markers").iter().any(|m| m["frame"] == at))?;
+                self.add(d, "markers", "markerIds", json!({"id":marker,"frame":at,"label":label}))?;
+            }
+            "marker.remove" => {
+                exact(a, &["markerId"])?;
+                let marker = id(a, "markerId")?;
+                let i = find(d, "markers", marker)?;
+                self.touch("markerIds", marker);
+                list(d, "markers").remove(i);
             }
             "subtitle.update" => {
                 exact(a, &["subtitleId", "text", "startFrame", "endFrame"])?;
@@ -420,8 +450,9 @@ impl Edit {
         // Editing may extend the timeline, but never shortens its existing extent.
         let mut duration = max;
         for clip in rows(d, "clips") {
-            duration = duration.max(end(
+            duration = duration.max(clip_end_frame(
                 frame(clip, "startFrame", 0),
+                clip["startOffsetSamples"].as_i64().unwrap_or(0),
                 frame(clip, "durationFrames", 1),
             )?);
         }
@@ -501,6 +532,7 @@ pub fn restore_defaults(before: &Value, after: &mut Value) {
                 ("audioMuted", json!(false)),
                 ("audioGain", json!(0)),
                 ("startFrame", json!(0)),
+                ("startOffsetSamples", json!(0)),
             ][..],
         ),
     ] {

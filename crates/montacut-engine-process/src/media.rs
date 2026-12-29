@@ -56,16 +56,17 @@ pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
             }
             let start = clip["startFrame"].as_u64().ok_or(InvalidTime)?;
             let length = clip["durationFrames"].as_u64().ok_or(InvalidTime)?;
-            if n < start || n >= start.checked_add(length).ok_or(InvalidTime)? {
-                continue;
-            }
+            let origin=clip_start_samples(start,clip["startOffsetSamples"].as_i64().unwrap_or(0))?;
+            let relative=i128::from(n)*1600-i128::from(origin);
+            if relative<0 || relative>=i128::from(length)*1600 {continue;}
+            let relative_frame=u64::try_from(relative/1600).map_err(|_|InvalidTime)?;
             let m = media
                 .iter()
                 .find(|m| m["id"] == clip["mediaId"])
                 .ok_or(EntityNotFound)?;
             let lo = clip["sourceStart"].as_u64().unwrap_or(0);
             let hi = clip["sourceEnd"].as_u64().ok_or(InvalidTime)?;
-            let source = lo.checked_add(n - start).ok_or(InvalidTime)?;
+            let source = lo.checked_add(relative_frame).ok_or(InvalidTime)?;
             if hi.checked_sub(lo) != Some(length)
                 || hi > m["durationFrames"].as_u64().ok_or(InvalidTime)?
                 || source >= hi
