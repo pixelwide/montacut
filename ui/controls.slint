@@ -1,83 +1,5 @@
 import { Tokens } from "tokens.slint";
 
-// All icon primitives are Rectangles: software-renderer-path is unavailable.
-component ToolIcon inherits Rectangle {
-    in property <int> kind;
-    in property <color> ink;
-    in property <color> blade;
-    width: 14px;
-    height: 14px;
-    if root.kind == 0: Rectangle {
-        x: 2px; y: 6px; width: 10px; height: 2px; border-radius: 1px; background: root.ink;
-    }
-    if root.kind == 0: Rectangle {
-        x: 6px; y: 2px; width: 2px; height: 10px; border-radius: 1px; background: root.ink;
-    }
-    if root.kind == 1: Rectangle { x: 1px; y: 3px; width: 4px; height: 8px; border-radius: 1px; background: root.ink; }
-    if root.kind == 1: Rectangle { x: 6px; y: 1px; width: 2px; height: 12px; border-radius: 1px; background: root.blade; }
-    if root.kind == 1: Rectangle { x: 9px; y: 3px; width: 4px; height: 8px; border-radius: 1px; background: root.ink; }
-    if root.kind == 2: Rectangle { x: 1px; y: 2px; width: 2px; height: 10px; border-radius: 1px; background: root.ink; }
-    if root.kind == 2: Rectangle { x: 4px; y: 4px; width: 6px; height: 6px; border-radius: 1px; background: root.ink; opacity: 0.65; }
-    if root.kind == 2: Rectangle { x: 11px; y: 2px; width: 2px; height: 10px; border-radius: 1px; background: root.ink; }
-    if root.kind == 3: Rectangle { x: 1px; y: 2px; width: 8px; height: 4px; border-radius: 1px; background: root.ink; }
-    if root.kind == 3: Rectangle { x: 11px; y: 3px; width: 2px; height: 2px; background: root.ink; }
-    if root.kind == 3: Rectangle { x: 5px; y: 8px; width: 8px; height: 4px; border-radius: 1px; background: root.ink; }
-    if root.kind == 3: Rectangle { x: 1px; y: 9px; width: 2px; height: 2px; background: root.ink; }
-    if root.kind == 4: Rectangle {
-        for h[i] in [4, 10, 12, 7, 4]: Rectangle {
-            x: (1 + 3 * i) * 1px; y: (14 - h) * 0.5px;
-            width: 2px; height: h * 1px; border-radius: 1px; background: root.ink;
-        }
-    }
-}
-
-export component EditToolButton inherits Rectangle {
-    in property <int> icon-kind;
-    in property <string> label;
-    in property <bool> enabled;
-    callback clicked();
-    width: 112px;
-    height: 38px;
-    vertical-stretch: 0;
-    background: transparent;
-    accessible-role: button;
-    accessible-label: root.label;
-    accessible-enabled: root.enabled;
-    accessible-action-default => { if root.enabled { root.clicked(); } }
-    Rectangle {
-        x: 0px; y: 2px; width: 112px; height: 34px;
-        border-radius: Tokens.radius-md;
-        border-width: 1px;
-        background: !root.enabled ? Tokens.tool-bg : ta.pressed ? Tokens.accent-pressed : ta.has-hover ? Tokens.accent-hover : Tokens.accent-fill;
-        border-color: !root.enabled ? Tokens.border-subtle : ta.pressed ? Tokens.accent-hover : ta.has-hover ? Tokens.accent-hover-border : Tokens.accent-border;
-        HorizontalLayout {
-            padding-left: 8px; padding-right: 8px; spacing: 5px;
-            alignment: center;
-            Rectangle {
-                width: 14px;
-                ToolIcon {
-                    x: 0px; y: (parent.height - 14px) / 2;
-                    kind: root.icon-kind;
-                    ink: root.enabled ? Tokens.white : Tokens.tool-icon;
-                    blade: root.enabled ? Tokens.white : Tokens.accent;
-                }
-            }
-            Text {
-                text: root.label; font-size: Tokens.type-control;
-                font-weight: root.enabled ? 600 : 500;
-                color: root.enabled ? Tokens.white : Tokens.tool-text;
-                vertical-alignment: center; overflow: elide; min-width: 0px;
-            }
-        }
-        ta := TouchArea {
-            x: 0px; y: 0px; width: parent.width; height: parent.height;
-            enabled: root.enabled;
-            mouse-cursor: root.enabled ? pointer : default;
-            clicked => { root.clicked(); }
-        }
-    }
-}
-
 export component CompactActionButton inherits Rectangle {
     in property <string> text;
     in property <bool> playing;
@@ -93,8 +15,9 @@ export component CompactActionButton inherits Rectangle {
     vertical-stretch: 0;
     border-radius: 5px;
     border-width: 1px;
-    background: ta.pressed ? Tokens.control-pressed : ta.has-hover ? Tokens.control-hover : root.playing ? Tokens.accent-soft : root.primary ? Tokens.primary-bg : Tokens.control-bg;
-    border-color: root.playing ? Tokens.accent : root.primary ? Tokens.primary-border : Tokens.control-border;
+    background: !root.enabled ? Tokens.bg-recessed : ta.pressed ? Tokens.control-pressed : ta.has-hover ? Tokens.control-hover : root.playing ? Tokens.accent-soft : root.primary ? Tokens.primary-bg : Tokens.control-bg;
+    border-color: !root.enabled ? Tokens.border-subtle : root.playing ? Tokens.accent : root.primary ? Tokens.primary-border : Tokens.control-border;
+    opacity: root.enabled ? 1 : 0.55;
     accessible-role: button;
     accessible-label: root.text;
     accessible-enabled: root.enabled;
@@ -108,12 +31,12 @@ export component CompactActionButton inherits Rectangle {
         padding-left: root.playing ? 17px : 10px; padding-right: 10px;
         Text {
             text: root.text; font-size: Tokens.type-control; font-weight: 500;
-            color: root.playing ? Tokens.accent-text : root.primary ? Tokens.primary-text : Tokens.control-text;
+            color: !root.enabled ? Tokens.text-muted : root.playing ? Tokens.accent-text : root.primary ? Tokens.primary-text : Tokens.control-text;
             horizontal-alignment: center; vertical-alignment: center;
             overflow: elide; min-width: 0px;
         }
     }
-    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default; clicked => { root.clicked(); } }
 }
 
 export component LangSegment inherits Rectangle {
@@ -249,5 +172,60 @@ export component EmptyStateCard inherits Rectangle {
             color: Tokens.text-label; horizontal-alignment: center; overflow: elide;
         }
         Rectangle { x: (parent.width - 32px) / 2; y: min(94px, parent.height - 6px); width: 32px; height: 2px; border-radius: 1px; background: Tokens.empty-rule; }
+    }
+}
+
+export component MediaAssetRow inherits Rectangle {
+    in property <string> name;
+    in property <string> meta;
+    in property <bool> audio;
+    in property <bool> selected;
+    in property <bool> offline;
+    callback clicked();
+    callback double-clicked();
+    height: 44px;
+    border-radius: Tokens.radius-md;
+    border-width: 1px;
+    background: root.selected ? Tokens.accent-soft : ta.has-hover ? Tokens.control-hover : Tokens.control-bg;
+    border-color: root.selected ? Tokens.accent : Tokens.control-border;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: 0px; y: 0px; width: 3px; height: parent.height;
+        background: root.offline ? Tokens.danger : root.audio ? Tokens.audio-strip : Tokens.video-strip;
+    }
+    Rectangle {
+        x: 10px; y: (parent.height - 22px) / 2; width: 22px; height: 22px;
+        border-radius: Tokens.radius-sm;
+        background: root.audio ? Tokens.audio-fill : Tokens.video-fill;
+        border-width: 1px;
+        border-color: root.audio ? Tokens.audio-border : Tokens.video-border;
+        Text {
+            text: root.audio ? "A" : "V";
+            font-size: Tokens.type-meta; font-weight: 700;
+            color: root.audio ? Tokens.audio-text : Tokens.video-text;
+            horizontal-alignment: center; vertical-alignment: center;
+            width: parent.width; height: parent.height;
+        }
+    }
+    VerticalLayout {
+        x: 40px; y: 5px; width: max(0px, parent.width - 48px); height: parent.height - 10px;
+        spacing: 2px;
+        Text {
+            text: root.name; font-size: Tokens.type-control; font-weight: 600;
+            color: root.offline ? Tokens.text-muted : Tokens.text-primary; overflow: elide; min-width: 0px;
+        }
+        Text {
+            text: root.meta; font-size: Tokens.type-micro;
+            color: root.offline ? Tokens.danger-text : Tokens.text-muted; overflow: elide; min-width: 0px;
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        double-clicked => { root.double-clicked(); }
     }
 }

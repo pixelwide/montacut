@@ -261,7 +261,6 @@ pub fn run(args: &[String]) -> Result<Value> {
     st.borrow_mut().f0 = true;
     canvas.draw()?;
     w.set_source(inputs[0].to_string_lossy().as_ref().into());
-    w.set_sound(inputs[3].to_string_lossy().as_ref().into());
     w.set_project(destinations[0].to_string_lossy().as_ref().into());
     action(&w, 0)?;
     let imported = clips(&st)?;
@@ -292,7 +291,9 @@ pub fn run(args: &[String]) -> Result<Value> {
     w.set_source(inputs[1].to_string_lossy().as_ref().into());
     action(&w, 0)?;
     let appended = clips(&st)?;
+    w.set_sound(inputs[3].to_string_lossy().as_ref().into());
     action(&w, 3)?;
+    require(w.get_sound().is_empty(), "sound input not cleared after use")?;
     let audio = clips(&st)?;
     require(audio.len() == 4, "audio added")?;
     require(
@@ -550,12 +551,13 @@ pub fn run(args: &[String]) -> Result<Value> {
     hotkey(&w, "z", false)?;
     require(clips(&st)? == before, "lift undo")?;
     phases.push(checkpoint(&st, "free-edit-complete")?);
-    // Clicking a LineEdit and typing S/Space/Delete must not edit the timeline.
+    // Clicking the seek-seconds LineEdit (the only text input; there are no
+    // path fields anymore) and typing S/Space/Delete must not edit.
     canvas.draw()?;
     let before = rows(&st)?;
     use slint::{LogicalPosition, platform::PointerEventButton};
     for pressed in [true, false] {
-        let position = LogicalPosition::new(45., 74.);
+        let position = LogicalPosition::new(w.get_seconds_center(), w.get_seconds_center_y());
         w.window().dispatch_event(if pressed {
             WindowEvent::PointerPressed {
                 position,
@@ -568,12 +570,12 @@ pub fn run(args: &[String]) -> Result<Value> {
             }
         });
     }
-    let input_before = w.get_source();
+    let input_before = w.get_seconds();
     dispatch(&w, "s".into());
     dispatch(&w, " ".into());
     dispatch(&w, Key::Backspace.into());
     require(
-        rows(&st)? == before && w.get_source() != input_before,
+        rows(&st)? == before && w.get_seconds() != input_before,
         "LineEdit input triggered editor shortcut",
     )?;
     require(

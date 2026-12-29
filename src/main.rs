@@ -22,8 +22,109 @@ fn labels(index: usize) -> ModelRc<SharedString> {
 }
 
 fn apply_preview(window: &MainWindow, p: &preview::Preview) {
+    // Preview frames never overwrite the status line or clear on error;
+    // engine state lives in engine-status, actions own status/failure.
     window.set_preview(slint::Image::from_rgba8(p.pixels.clone()));
-    window.set_status(p.status.as_str().into());
+}
+
+fn word(window: &MainWindow, index: usize) -> String {
+    window.get_words().row_data(index).unwrap_or_default().to_string()
+}
+
+/// The single position format used by the viewer timecode everywhere.
+fn format_position(frame: u64) -> String {
+    let ms = frame * 1000 / 30;
+    format!("{:02}:{:02}:{:02}.{:03}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000)
+}
+
+/// Core engine/dialog errors are raised as stable English keys; the UI
+/// shows them in the active language. Unknown errors pass through.
+fn localize_error(window: &MainWindow, error: &str) -> String {
+    match error {
+        "media file unavailable" | "media file needs relinking" => word(window, 66),
+        "select a clip" | "select a video clip" | "select an audio clip"
+        | "select a media asset" => word(window, 67),
+        "select an audio asset" => word(window, 70),
+        "seek range" | "seconds" => word(window, 68),
+        _ if error.starts_with("file dialog") => {
+            let detail = error.trim_start_matches("file dialog").trim_start_matches(':').trim();
+            if detail.is_empty() { word(window, 69) } else { format!("{} · {detail}", word(window, 69)) }
+        }
+        _ => error.to_owned(),
+    }
+}
+
+/// Native macOS file dialogs via osascript (the same mechanism the surface
+/// already used). Cancellation is distinct from failure and changes nothing.
+enum Dialog {
+    Cancelled,
+    Paths(Vec<std::path::PathBuf>),
+    Failed(String),
+}
+
+fn osascript(script: &str) -> Dialog {
+    let output = match std::process::Command::new("/usr/bin/osascript")
+        .args(["-e", script])
+        .output()
+    {
+        Ok(output) => output,
+        Err(error) => return Dialog::Failed(format!("file dialog: {error}")),
+    };
+    if output.status.success() {
+        let text = String::from_utf8_lossy(&output.stdout);
+        return Dialog::Paths(
+            text.lines()
+                .map(str::trim)
+                .filter(|line| !line.is_empty())
+                .map(std::path::PathBuf::from)
+                .collect(),
+        );
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if stderr.contains("-128") || stderr.contains("User canceled") {
+        Dialog::Cancelled
+    } else {
+        Dialog::Failed(format!("file dialog: {}", stderr.trim()))
+    }
+}
+
+fn quoted(text: &str) -> String {
+    format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
+}
+
+fn choose_files(prompt: &str, multiple: bool) -> Dialog {
+    let multiple = if multiple { " with multiple selections allowed" } else { "" };
+    osascript(&format!(
+        "set chosen to choose file with prompt {}{multiple}\n\
+         set out to \"\"\n\
+         if class of chosen is list then\n\
+         repeat with f in chosen\n\
+         set out to out & POSIX path of f & linefeed\n\
+         end repeat\n\
+         else\n\
+         set out to POSIX path of chosen & linefeed\n\
+         end if\n\
+         return out",
+        quoted(prompt)
+    ))
+}
+
+fn choose_save(prompt: &str, default_name: &str, extension: &str) -> Dialog {
+    match osascript(&format!(
+        "POSIX path of (choose file name with prompt {} default name {})",
+        quoted(prompt),
+        quoted(default_name)
+    )) {
+        Dialog::Paths(mut paths) => {
+            if let Some(path) = paths.first_mut() {
+                if path.extension().is_none_or(|ext| ext != extension) {
+                    path.set_extension(extension);
+                }
+            }
+            Dialog::Paths(paths)
+        }
+        other => other,
+    }
 }
 
 fn install_window_edits(
@@ -400,7 +501,7 @@ fn main() -> Result<(), slint::PlatformError> {
         );
         for (lang, table) in ["KO", "EN", "JA"].iter().zip(TABLES) {
             let rows: Vec<_> = table.lines().collect();
-            assert_eq!(rows.len(), 42);
+            assert_eq!(rows.len(), 71);
             assert!(rows.iter().all(|s| !s.trim().is_empty()));
             println!("{lang} {}", rows.join(" / "));
         }
@@ -552,10 +653,13 @@ fn main() -> Result<(), slint::PlatformError> {
         canvas.draw().unwrap();
         if std::path::Path::new("gui-surface-evidence-20261229/project.json").is_file() {
             w.set_project("gui-surface-evidence-20261229/project.json".into());
-            pointer(&w, 6);
-        } else {
+            w.invoke_action(6);
+        } else if std::path::Path::new("gui-surface-evidence-20261229/input.mp4").is_file() {
+            w.set_source("gui-surface-evidence-20261229/input.mp4".into());
             pointer(&w, 0);
         }
+        // Otherwise capture the clean empty state: connected engine, empty
+        // bin, no error banner.
         let failed = !w.get_failure().is_empty();
         canvas.draw().unwrap();
         let evidence = canvas
@@ -646,13 +750,71 @@ struct Surface {
     playing_hashes: std::collections::HashSet<String>,
     saved: Option<(String, String)>,
     selected_clip_id: Option<String>,
+    engine_error: Option<String>,
+    /// Committed project/output paths. Dialog choices and automation
+    /// inputs only replace these after the operation succeeds, so a
+    /// failed open/save/export never retargets the next save.
+    project_path: Option<std::path::PathBuf>,
+    output_path: Option<std::path::PathBuf>,
+    pending_output: Option<std::path::PathBuf>,
+    pending_confirm: Option<Pending>,
+}
+
+/// A destructive navigation waiting on the unsaved-changes confirm.
+enum Pending {
+    New,
+    OpenDialog,
+    OpenPath(std::path::PathBuf),
 }
 
 impl Surface {
+    fn ensure_session(&mut self,w:&MainWindow)->Result<(),String> {
+        if self.session.is_some() { return Ok(()); }
+        match preview::AddClipSession::empty() {
+            Ok(session) => {
+                self.session=Some(session);
+                self.engine_error=None;
+                let selected=self.selected_clip_id.clone();
+                self.session.as_ref().unwrap().bind_media_window(w,selected.as_deref())?;
+                self.refresh_chrome(w);
+                Ok(())
+            }
+            Err(error) => {
+                self.engine_error=Some(error.clone());
+                w.set_engine_connected(false);
+                w.set_engine_status(word(w,10).into());
+                Err(format!("{}: {error}",word(w,10)))
+            }
+        }
+    }
+    fn sync(&mut self,w:&MainWindow)->Result<(),String> {
+        let selected=self.selected_clip_id.clone();
+        let Some(session)=self.session.as_ref() else { return Ok(()); };
+        session.bind_media_window(w,selected.as_deref())?;
+        self.refresh_chrome(w);
+        self.wave_worker.request(session.waveform_sources()?);
+        self.bind_waves(w)
+    }
+    /// Unsaved = engine dirty, or content that was never saved to a file.
+    fn is_dirty(&self) -> bool {
+        let Some(session) = self.session.as_ref() else { return false };
+        session.dirty().unwrap_or(false)
+            || (self.project_path.is_none() && session.has_content().unwrap_or(false))
+    }
+    fn refresh_chrome(&self, w: &MainWindow) {
+        let dirty = self.is_dirty();
+        w.set_dirty(dirty);
+        let name = self.project_path.as_ref()
+            .and_then(|path| path.file_name()).and_then(|name| name.to_str())
+            .map(str::to_owned).unwrap_or_else(|| word(w, 56));
+        w.set_project_label(if dirty { format!("{name} \u{2022}") } else { name }.into());
+    }
     fn show(&mut self,w:&MainWindow)->Result<(),String> {
-        let s=self.session.as_ref().ok_or("Import first")?;let count=s.length()?;
-        if count==0 {self.frame=0;s.cancel_frames();self.frame_pending=None;w.set_preview_pending(false);w.set_preview(slint::Image::default());w.set_progress(0.);w.set_position("0.00 s".into());return Ok(());}
+        let s=self.session.as_ref().ok_or_else(|| word(w,51))?;let count=s.length()?;
+        if count==0 {self.frame=0;s.cancel_frames();self.frame_pending=None;w.set_preview_pending(false);w.set_preview(slint::Image::default());w.set_progress(0.);w.set_position(format_position(0).into());return Ok(());}
         self.frame=self.frame.min(count.saturating_sub(1));
+        w.set_progress(self.frame as f32/(w.get_tick_seconds()*300.));
+        w.set_position(format_position(self.frame).into());
         let generation=s.request_media_frame(self.frame,self.f0,960,540)?;w.set_requested_generation(generation as i32);
         self.frame_pending=Some(self.frame);w.set_preview_pending(true);Ok(())
     }
@@ -667,7 +829,14 @@ impl Surface {
                 let n=decoded.frame;let generation=decoded.generation;let latency=decoded.requested.elapsed().as_secs_f64()*1000.;
                 let p=decoded.preview()?;apply_preview(w,&p);self.displayed_frame=Some(n);self.frame_pending=None;
                 w.set_preview_pending(false);w.set_preview_frame(n as i32);w.set_displayed_generation(generation as i32);
-                w.set_progress(n as f32/(w.get_tick_seconds()*300.));w.set_position(format!("{:.3} s",n as f64/30.).into());
+                w.set_progress(n as f32/(w.get_tick_seconds()*300.));w.set_position(format_position(n).into());
+                if self.player.is_some() {
+                    let seconds=n as f64/30.;
+                    let span=w.get_tick_seconds() as f64*10./w.get_zoom() as f64;
+                    if seconds < w.get_view_start() as f64 || seconds >= w.get_view_start() as f64+span {
+                        w.set_view_start(seconds as f32);
+                    }
+                }
                 if self.player.is_some(){if let Some(hash)=p.evidence["sha256"].as_str(){self.playing_hashes.insert(hash.to_owned());}}
                 eprintln!("{}",serde_json::json!({"event":"preview.applied","frame":n,"latencyMs":latency,"evidence":p.evidence}));
             }
@@ -682,10 +851,12 @@ impl Surface {
                 self.export=None;w.set_export_busy(false);
                 match result {
                     Ok(report)=>{
+                        // Commit the output path only on export completion.
+                        if let Some(path)=self.pending_output.take(){self.output_path=Some(path.clone());w.set_output(path.to_string_lossy().as_ref().into());}
                         w.set_status(format!("{} · {}",w.get_words().row_data(41).unwrap_or_default(),report["outputPath"].as_str().unwrap_or("")).into());
                         eprintln!("{}",serde_json::json!({"event":"export.complete","detail":report}));self.last_export=Some(report);self.last=Some(4);},
-                    Err(e) if e=="export canceled"=>{w.set_status(w.get_words().row_data(40).unwrap_or_default());},
-                    Err(e)=>return Err(e),
+                    Err(e) if e=="export canceled"=>{self.pending_output=None;w.set_output(self.output_path.as_ref().map(|p|p.to_string_lossy().into_owned()).unwrap_or_default().into());w.set_status(w.get_words().row_data(40).unwrap_or_default());},
+                    Err(e)=>{self.pending_output=None;w.set_output(self.output_path.as_ref().map(|p|p.to_string_lossy().into_owned()).unwrap_or_default().into());return Err(e)},
                 }
             }
         }
@@ -710,64 +881,350 @@ impl Surface {
         }else if n!=self.frame && self.frame_pending.is_none(){self.frame=n;self.show(w)?;}
         Ok(())
     }
-    fn action(&mut self, w: &MainWindow, i: i32) -> Result<(), String> {
+    fn action(&mut self, w: &MainWindow, requested: i32) -> Result<(), String> {
+        self.action_inner(w, requested, false, None)
+    }
+
+    /// Dialog import shared by the media/audio entry points: registers
+    /// assets in the Media Bin only. Ok(None) means the user cancelled.
+    fn dialog_import(
+        &mut self,
+        w: &MainWindow,
+        prompt_word: usize,
+    ) -> Result<Option<(serde_json::Value, Option<String>, Option<String>)>, String> {
         use std::path::PathBuf;
-        if i==35 {if let Some(job)=self.export.as_ref(){job.control.cancel();}return Ok(());}
-        if i==34 {w.set_snapping(!w.get_snapping());return Ok(());}
-        if i == 7 || i == 8 || i==36 {
-            let chosen = std::process::Command::new("/usr/bin/osascript")
-                .args(["-e", "POSIX path of (choose file)"])
-                .output()
-                .map_err(|_| "choose file")?;
-            if chosen.status.success() {
-                let path = String::from_utf8(chosen.stdout).map_err(|_| "file name")?;
-                if i == 7 {
-                    w.set_source(path.trim_end().into())
-                } else {
-                    w.set_sound(path.trim_end().into());
-                    if i==36 {
-                        self.player=None;w.set_playing(false);
-                        let selected=self.selected_clip_id.clone();
-                        let session=self.session.as_mut().ok_or("Import first")?;
-                        session.place_on(std::path::Path::new(path.trim_end()),self.frame,"sfx",false)?;
-                        session.bind_media_window(w,selected.as_deref())?;
-                        self.wave_worker.request(session.waveform_sources()?);self.show(w)?;
+        let paths: Vec<PathBuf> = match choose_files(&word(w, prompt_word), true) {
+            Dialog::Cancelled => return Ok(None),
+            Dialog::Failed(error) => return Err(error),
+            Dialog::Paths(paths) => paths,
+        };
+        self.ensure_session(w)?;
+        let report = self.session.as_mut().unwrap().import_paths(&paths);
+        if let Some((id, _, _)) = report.added.first() {
+            w.set_selected_media(id.as_str().into());
+        }
+        let detail = serde_json::json!({"imported":report.added.len(),
+            "failed":report.failures.len()});
+        let status_note = (!report.added.is_empty())
+            .then(|| format!("{} · {}", word(w, 44), report.added.len()));
+        let failure_note = (!report.failures.is_empty()).then(|| {
+            let reasons = report.failures.iter().take(3)
+                .map(|(name, reason)| format!("{name} ({})", localize_error(w, reason)))
+                .collect::<Vec<_>>().join("; ");
+            format!("{} · {}: {}", word(w, 45), report.failures.len(), reasons)
+        });
+        Ok(Some((detail, status_note, failure_note)))
+    }
+
+    fn do_new(&mut self, w: &MainWindow) -> Result<(), String> {
+        // Build the empty session first; only then drop the current one.
+        let session = preview::AddClipSession::empty()?;
+        self.player = None;
+        w.set_playing(false);
+        w.set_failure("".into());
+        if let Some(old) = self.session.replace(session) { old.close()?; }
+        self.engine_error = None;
+        self.frame = 0;
+        self.selected_clip_id = None;
+        self.saved = None;
+        self.project_path = None;
+        self.output_path = None;
+        self.wave_cache.clear();
+        w.set_selected_media("".into());
+        w.set_project("".into());
+        w.set_output("".into());
+        w.set_zoom(1.);
+        w.set_view_start(0.);
+        self.sync(w)?;
+        self.show(w)?;
+        w.set_status(word(w, 61).into());
+        self.last = Some(58);
+        Ok(())
+    }
+
+    fn action_inner(
+        &mut self,
+        w: &MainWindow,
+        requested: i32,
+        bypass_dirty: bool,
+        open_override: Option<std::path::PathBuf>,
+    ) -> Result<(), String> {
+        use std::path::PathBuf;
+        if requested == 35 {
+            if let Some(job) = self.export.as_ref() { job.control.cancel(); }
+            return Ok(());
+        }
+        if requested == 34 { w.set_snapping(!w.get_snapping()); return Ok(()); }
+        if requested == 62 {
+            // Confirm discarding unsaved changes, then run the pending
+            // navigation with the dirty gate bypassed exactly once.
+            w.set_confirm_discard(false);
+            return match self.pending_confirm.take() {
+                Some(Pending::New) => self.action_inner(w, 58, true, None),
+                Some(Pending::OpenDialog) => self.action_inner(w, 51, true, None),
+                Some(Pending::OpenPath(path)) => self.action_inner(w, 6, true, Some(path)),
+                None => Ok(()),
+            };
+        }
+        if requested == 63 {
+            self.pending_confirm = None;
+            w.set_confirm_discard(false);
+            w.set_status(word(w, 40).into());
+            self.last = Some(63);
+            return Ok(());
+        }
+        // Timeline view transforms need no engine round-trip.
+        if (54..=57).contains(&requested) {
+            let span = w.get_tick_seconds() as f64 * 10. / w.get_zoom() as f64;
+            match requested {
+                54 => w.set_zoom((w.get_zoom() * 2.).min(16.)),
+                55 => w.set_zoom((w.get_zoom() / 2.).max(0.5)),
+                56 => w.set_view_start((w.get_view_start() as f64 - span / 2.).max(0.) as f32),
+                _ => w.set_view_start((w.get_view_start() as f64 + span / 2.) as f32),
+            }
+            if requested == 54 || requested == 55 {
+                let seconds = self.frame as f64 / 30.;
+                let span = w.get_tick_seconds() as f64 * 10. / w.get_zoom() as f64;
+                if seconds < w.get_view_start() as f64
+                    || seconds >= w.get_view_start() as f64 + span
+                {
+                    w.set_view_start((seconds - span / 2.).max(0.) as f32);
+                }
+            }
+            self.last = Some(requested);
+            return Ok(());
+        }
+        // Unsaved-changes gate for destructive navigation (new/open).
+        // Playback and edits stay untouched until the user confirms.
+        let gate = |surface: &mut Self, pending: Pending| -> bool {
+            if !bypass_dirty && surface.is_dirty() {
+                surface.pending_confirm = Some(pending);
+                w.set_confirm_discard(true);
+                w.set_status(word(w, 62).into());
+                surface.last = Some(requested);
+                true
+            } else {
+                false
+            }
+        };
+        if requested == 58 {
+            if gate(self, Pending::New) { return Ok(()); }
+            return self.do_new(w);
+        }
+
+        // Dialog-driven entry points resolve before playback is touched, so
+        // cancelling a dialog leaves the project and transport unchanged.
+        // Interactive import registers assets in the Media Bin only;
+        // placement is the explicit bin action (60/61) or double-click.
+        // The set_source/set_sound test contract keeps its legacy
+        // register-and-place semantics, consumed and cleared per use.
+        // File paths are transactional: dialog/automation targets live in
+        // locals and only commit to project_path/output_path (and the
+        // window properties) after the operation succeeds.
+        let mut i = requested;
+        let mut detail = serde_json::Value::Null;
+        let mut status_note: Option<String> = None;
+        let mut failure_note: Option<String> = None;
+        let mut dialog_import = false;
+        let mut open_target: Option<PathBuf> = open_override;
+        let mut save_target: Option<PathBuf> = None;
+        let mut output_target: Option<PathBuf> = None;
+        let cancelled = |surface: &mut Self, w: &MainWindow| {
+            w.set_status(word(w, 40).into());
+            surface.last = Some(requested);
+        };
+        // Consume the test-only inputs for the actions that use them, so a
+        // stale source/sound can never change a later click's meaning.
+        let source_input = if matches!(requested, 0) {
+            let value = w.get_source().to_string();
+            w.set_source("".into());
+            value
+        } else { String::new() };
+        let sound_input = if matches!(requested, 3 | 36) {
+            let value = w.get_sound().to_string();
+            w.set_sound("".into());
+            value
+        } else { String::new() };
+        match requested {
+            0 | 7 if requested == 7 || source_input.is_empty() => {
+                match self.dialog_import(w, 15)? {
+                    None => { cancelled(self, w); return Ok(()); }
+                    Some((d, status, failure)) => {
+                        detail = d; status_note = status; failure_note = failure;
+                        dialog_import = true; i = 0;
                     }
                 }
             }
-            return Ok(());
+            3 | 8 if requested == 8 || sound_input.is_empty() => {
+                match self.dialog_import(w, 4)? {
+                    None => { cancelled(self, w); return Ok(()); }
+                    Some((d, status, failure)) => {
+                        detail = d; status_note = status; failure_note = failure;
+                        dialog_import = true; i = 3;
+                    }
+                }
+            }
+            51 => {
+                if gate(self, Pending::OpenDialog) { return Ok(()); }
+                match choose_files(&word(w, 48), false) {
+                    Dialog::Cancelled => { cancelled(self, w); return Ok(()); }
+                    Dialog::Failed(error) => return Err(error),
+                    Dialog::Paths(paths) => {
+                        let Some(path) = paths.into_iter().next() else {
+                            cancelled(self, w); return Ok(());
+                        };
+                        open_target = Some(path);
+                        i = 6;
+                    }
+                }
+            }
+            6 => {
+                if open_target.is_none() && !w.get_project().is_empty() {
+                    open_target = Some(PathBuf::from(w.get_project().as_str()));
+                }
+                match open_target.clone() {
+                    Some(path) => {
+                        if gate(self, Pending::OpenPath(path)) { return Ok(()); }
+                    }
+                    None => {
+                        if gate(self, Pending::OpenDialog) { return Ok(()); }
+                        match choose_files(&word(w, 48), false) {
+                            Dialog::Cancelled => { cancelled(self, w); return Ok(()); }
+                            Dialog::Failed(error) => return Err(error),
+                            Dialog::Paths(paths) => {
+                                let Some(path) = paths.into_iter().next() else {
+                                    cancelled(self, w); return Ok(());
+                                };
+                                open_target = Some(path);
+                            }
+                        }
+                    }
+                }
+            }
+            52 => match choose_save(&word(w, 49), "Montacut.json", "json") {
+                Dialog::Cancelled => { cancelled(self, w); return Ok(()); }
+                Dialog::Failed(error) => return Err(error),
+                Dialog::Paths(paths) => {
+                    let Some(path) = paths.into_iter().next() else {
+                        cancelled(self, w); return Ok(());
+                    };
+                    save_target = Some(path);
+                    i = 5;
+                }
+            },
+            53 => match choose_save(&word(w, 50), "Montacut.mp4", "mp4") {
+                Dialog::Cancelled => { cancelled(self, w); return Ok(()); }
+                Dialog::Failed(error) => return Err(error),
+                Dialog::Paths(paths) => {
+                    let Some(path) = paths.into_iter().next() else {
+                        cancelled(self, w); return Ok(());
+                    };
+                    output_target = Some(path);
+                    i = 4;
+                }
+            },
+            5 => {
+                save_target = if !w.get_project().is_empty() {
+                    Some(PathBuf::from(w.get_project().as_str()))
+                } else {
+                    self.project_path.clone()
+                };
+                if save_target.is_none() {
+                    match choose_save(&word(w, 49), "Montacut.json", "json") {
+                        Dialog::Cancelled => { cancelled(self, w); return Ok(()); }
+                        Dialog::Failed(error) => return Err(error),
+                        Dialog::Paths(paths) => {
+                            let Some(path) = paths.into_iter().next() else {
+                                cancelled(self, w); return Ok(());
+                            };
+                            save_target = Some(path);
+                        }
+                    }
+                }
+            }
+            4 => {
+                output_target = if !w.get_output().is_empty() {
+                    Some(PathBuf::from(w.get_output().as_str()))
+                } else {
+                    self.output_path.clone()
+                };
+                if output_target.is_none() {
+                    match choose_save(&word(w, 50), "Montacut.mp4", "mp4") {
+                        Dialog::Cancelled => { cancelled(self, w); return Ok(()); }
+                        Dialog::Failed(error) => return Err(error),
+                        Dialog::Paths(paths) => {
+                            let Some(path) = paths.into_iter().next() else {
+                                cancelled(self, w); return Ok(());
+                            };
+                            output_target = Some(path);
+                        }
+                    }
+                }
+            }
+            _ => {}
         }
+
         let running = self.player.take().is_some();
         w.set_playing(false);
         w.set_failure("".into());
-        let source = PathBuf::from(w.get_source().as_str());
-        let project = PathBuf::from(w.get_project().as_str());
-        let mut detail = serde_json::Value::Null;
-        if i == 0 {
-            if let Some(current) = &mut self.session { current.append(&source)?; }
-            else { self.session = Some(preview::AddClipSession::import(&source)?); }
+        self.ensure_session(w)?;
+        if i == 0 && !dialog_import {
+            // Legacy test contract: set_source + action(0) registers and
+            // appends atomically (see AddClipSession::append).
+            self.session.as_mut().unwrap().append(std::path::Path::new(&source_input))?;
+            if let Some(id) = self.session.as_ref().unwrap().rows()?.iter()
+                .filter(|row| row["kind"] == "media")
+                .last().and_then(|row| row["id"].as_str())
+            {
+                w.set_selected_media(id.into());
+            }
             self.frame = 0;
         } else if i == 6 {
-            if self.session.as_ref().is_some_and(|s| s.is_project_path(&project)) {
-                // Validate first, then hand off our own lock on the same project.
-                preview::AddClipSession::validate_restore(&project)?;
-                if let Some(old) = self.session.take() { old.close()?; }
-                self.session = Some(preview::AddClipSession::restore(&project)?);
-            } else {
-                // A failed open (including another engine's lock) preserves current edits/history.
-                let restored = preview::AddClipSession::restore(&project)?;
-                if let Some(old) = self.session.replace(restored) { old.close()?; }
+            let project = open_target.clone().ok_or("open target")?;
+            let attempt = (|| -> Result<serde_json::Value, String> {
+                if self.session.as_ref().is_some_and(|s| s.is_project_path(&project)) {
+                    // Validate first, then hand off our own lock on the same project.
+                    preview::AddClipSession::validate_restore(&project)?;
+                    if let Some(old) = self.session.take() { old.close()?; }
+                    self.session = Some(preview::AddClipSession::restore(&project)?);
+                } else {
+                    // A failed open (including another engine's lock) preserves current edits/history.
+                    let restored = preview::AddClipSession::restore(&project)?;
+                    if let Some(old) = self.session.replace(restored) { old.close()?; }
+                }
+                Ok(serde_json::json!({"snapshot":montacut_protocol::sha256(&std::fs::read(&project).map_err(|_|"snapshot")?)}))
+            })();
+            match attempt {
+                Ok(opened) => {
+                    detail = opened;
+                    // Commit the path only now that the open succeeded.
+                    self.project_path = Some(project.clone());
+                    w.set_project(project.to_string_lossy().as_ref().into());
+                    self.selected_clip_id = None;
+                    w.set_selected_media("".into());
+                    w.set_zoom(1.);
+                    w.set_view_start(0.);
+                    self.frame = 0;
+                }
+                Err(error) => {
+                    // A failed open must not retarget the next save onto
+                    // the file we merely tried to open.
+                    w.set_project(self.project_path.as_ref()
+                        .map(|path| path.to_string_lossy().into_owned())
+                        .unwrap_or_default().into());
+                    let _ = self.sync(w);
+                    return Err(error);
+                }
             }
-            self.selected_clip_id = None;
-            detail = serde_json::json!({"snapshot":montacut_protocol::sha256(&std::fs::read(&project).map_err(|_|"snapshot")?)});
-            self.frame = 0;
         }
-        let s = self.session.as_mut().ok_or("Import first")?;
+        let frame = self.frame;
+        let s = self.session.as_mut().unwrap();
         let count = s.length()?;
         match i {
             0 | 6 => (),
+            3 if dialog_import => (),
             1 | 2 => {
-                if count == 0 { return Err("empty timeline cannot play or seek".into()); }
+                if count == 0 { return Err(word(w, 51)); }
                 if i == 2 {
                     let seconds = w.get_seconds().parse::<f64>().map_err(|_| "seconds")?;
                     if !(0. ..count as f64 / 30.).contains(&seconds) {
@@ -784,16 +1241,49 @@ impl Surface {
                     w.set_playing(true);
                 }
             }
-            3 => s.place(std::path::Path::new(w.get_sound().as_str()), self.frame)?,
+            3 => {
+                if count == 0 { return Err(word(w, 51)); }
+                // Legacy placement shifts existing A1 clips; never deletes.
+                s.place(std::path::Path::new(&sound_input), frame)?
+            }
             4 => {
-                let path = PathBuf::from(w.get_output().as_str());
+                if count == 0 { return Err(word(w, 51)); }
+                let path = output_target.clone().ok_or("output target")?;
                 if self.export.is_some(){return Err("export already running".into());}
                 let size=if w.get_portrait(){preview::engine_media::ExportSize::PORTRAIT}else{preview::engine_media::ExportSize::LANDSCAPE};
-                self.export=Some(s.start_export(path,count,size)?);self.export_count=count;self.last_export=None;
-                w.set_export_busy(true);w.set_export_percent(0);
+                match s.start_export(path.clone(),count,size) {
+                    Ok(job) => {
+                        self.export=Some(job);self.export_count=count;self.last_export=None;
+                        w.set_export_busy(true);w.set_export_percent(0);
+                        // Pending until the export completes (see poll).
+                        self.pending_output = Some(path);
+                    }
+                    Err(error) => {
+                        w.set_output(self.output_path.as_ref()
+                            .map(|path| path.to_string_lossy().into_owned())
+                            .unwrap_or_default().into());
+                        return Err(error);
+                    }
+                }
             }
-            5 => detail = serde_json::json!({"appSnapshot":s.save_media(&project)?}),
-            11 => self.selected_clip_id = Some(s.split_at(self.frame)?),
+            5 => {
+                let path = save_target.clone().ok_or("save target")?;
+                match s.save_media(&path) {
+                    Ok(hash) => {
+                        detail = serde_json::json!({"appSnapshot":hash});
+                        // Commit the project path only after a successful save.
+                        self.project_path = Some(path.clone());
+                        w.set_project(path.to_string_lossy().as_ref().into());
+                    }
+                    Err(error) => {
+                        w.set_project(self.project_path.as_ref()
+                            .map(|path| path.to_string_lossy().into_owned())
+                            .unwrap_or_default().into());
+                        return Err(error);
+                    }
+                }
+            }
+            11 => self.selected_clip_id = Some(s.split_at(frame)?),
             12 | 24 | 25 => s.trim(self.selected_clip_id.as_deref().ok_or("select a clip")?, "end", if i == 12 { -30 } else if i == 24 { -1 } else { 1 })?,
             13 | 26 | 27 => {
                 let id = self.selected_clip_id.as_deref().ok_or("select a video clip")?;
@@ -811,23 +1301,50 @@ impl Surface {
             16 => s.undo()?,
             17 => s.redo()?,
             18..=23 => self.frame = match i {
-                18 => self.frame.saturating_sub(1), 19 => self.frame.saturating_add(1).min(count.saturating_sub(1)),
-                20 => self.frame.saturating_sub(30), 21 => self.frame.saturating_add(30).min(count.saturating_sub(1)),
+                18 => frame.saturating_sub(1), 19 => frame.saturating_add(1).min(count.saturating_sub(1)),
+                20 => frame.saturating_sub(30), 21 => frame.saturating_add(30).min(count.saturating_sub(1)),
                 22 => 0, _ => count.saturating_sub(1),
             },
             28..=31 => s.nudge_samples(self.selected_clip_id.as_deref().ok_or("select an audio clip")?,match i{28=>-480,29=>480,30=>-48,_=>48})?,
-            32 => {s.marker_add(self.frame,w.get_words().row_data(39).unwrap_or_default().as_str())?;},
-            33 => s.marker_remove_at(self.frame)?,
+            32 => {s.marker_add(frame,word(w,39).as_str())?;},
+            33 => s.marker_remove_at(frame)?,
+            36 => {
+                if count == 0 { return Err(word(w, 51)); }
+                // SFX follows the bin rule: place the selected registered
+                // audio asset. The legacy sound input registers first,
+                // then places that asset; no separate dialog path.
+                let media = if !sound_input.is_empty() {
+                    let (id, _, _) = s.register_media(std::path::Path::new(&sound_input))?;
+                    w.set_selected_media(id.as_str().into());
+                    id
+                } else {
+                    let media = w.get_selected_media().to_string();
+                    if media.is_empty() { return Err(word(w, 70)); }
+                    media
+                };
+                self.selected_clip_id = Some(s.place_asset_track(&media, Some("sfx"), false, frame)?);
+            }
             40..=48 => {let group=(i-40)/3;let slot=(i-40)%3;let track=match group{0=>"t",1=>"a",_=>"sfx"};s.mix_track(track,if slot==0{-1.}else{1.},slot==2)?;},
+            60 | 61 => {
+                let media = w.get_selected_media().to_string();
+                if media.is_empty() { return Err(word(w, 51)); }
+                self.selected_clip_id = Some(s.place_asset(&media, i == 60, frame)?);
+            }
             _ => return Err("unknown action".into()),
         }
         if self.selected_clip_id.as_ref().is_some_and(|id| !s.rows().unwrap_or_default().iter()
             .any(|r| r["kind"] == "clips" && r["id"] == *id)) { self.selected_clip_id = None; }
-        s.bind_media_window(w, self.selected_clip_id.as_deref())?;
-        self.wave_worker.request(s.waveform_sources()?);
-        self.bind_waves(w)?;
+        // Keep the Media Bin highlight on the selected clip's asset.
+        if let Some(media) = self.selected_clip_id.as_deref().and_then(|id| {
+            s.rows().ok()?.into_iter()
+                .find(|row| row["kind"] == "clips" && row["id"] == id)
+                .and_then(|clip| preview::engine_media::reference(&clip, "media").map(str::to_owned))
+        }) {
+            w.set_selected_media(media.into());
+        }
+        self.sync(w)?;
         let s=self.session.as_ref().unwrap();
-        let event = serde_json::json!({"event":"surface.callback","action":i,"revision":s.rows()?[2]["revision"],"timelineHash":s.hash()?,"frame":self.frame,"audioBlocks":w.get_audio_blocks().row_count(),"detail":detail});
+        let event = serde_json::json!({"event":"surface.callback","action":requested,"revision":s.rows()?[2]["revision"],"timelineHash":s.hash()?, "frame":self.frame,"audioBlocks":w.get_audio_blocks().row_count(),"mediaAssets":w.get_media_assets().row_count(),"detail":detail});
         self.show(w)?;
         if i == 5 {
             self.saved = Some((
@@ -850,39 +1367,98 @@ impl Surface {
                 serde_json::json!({"event":"app.resume","matchesLastSave":matches,"snapshot":detail["snapshot"],"timelineHash":event["timelineHash"]})
             );
         }
-
         if i == 5 || i == 6 {
             w.set_status(
                 format!(
-                    "{} · app snapshot · {}",
-                    w.get_words().row_data(i as usize + 15).unwrap_or_default(),
-                    w.get_project()
+                    "{} · {}",
+                    word(w, if i == 5 { 20 } else { 48 }),
+                    w.get_project_label()
                 )
                 .into(),
             )
         }
+        if let Some(note) = status_note { w.set_status(note.into()); }
+        if let Some(note) = failure_note { w.set_failure(note.into()); }
         eprintln!("{event}");
-        self.last = Some(i);
+        self.last = Some(requested);
         Ok(())
     }
 }
 
 fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
     use std::{cell::RefCell, rc::Rc};
+    w.set_words(labels(0));
+    w.set_position(format_position(0).into());
     let state = Rc::new(RefCell::new(Surface::default()));
+    // Connect to the engine immediately with an empty project so the status
+    // line, Media Bin and timeline reflect a real session from the start.
+    // A connection failure is shown honestly instead of a fake "connecting".
+    {
+        let mut st = state.borrow_mut();
+        if let Err(error) = st.ensure_session(w) {
+            w.set_failure(localize_error(w, &error).into());
+        }
+    }
     let weak=w.as_weak();let held=state.clone();
-    w.on_poll_workers(move||{if let Some(w)=weak.upgrade(){if let Err(e)=held.borrow_mut().tick(&w){w.set_preview_pending(false);w.set_failure(e.into());}}});
+    w.on_language(move |index| {
+        if let Some(w) = weak.upgrade() {
+            w.set_words(labels(index as usize));
+            let st = held.borrow();
+            if st.session.is_some() {
+                let selected = st.selected_clip_id.clone();
+                if let Some(session) = st.session.as_ref() {
+                    let _ = session.bind_media_window(&w, selected.as_deref());
+                }
+                st.refresh_chrome(&w);
+            } else {
+                w.set_engine_status(word(&w, 10).into());
+                st.refresh_chrome(&w);
+            }
+        }
+    });
     let weak=w.as_weak();let held=state.clone();
-    w.on_delete_marker(move|frame|{if let Some(w)=weak.upgrade(){let mut st=held.borrow_mut();let result=(||{
-        st.player=None;w.set_playing(false);let selected=st.selected_clip_id.clone();let s=st.session.as_mut().ok_or("session")?;s.marker_remove_at(frame as u64)?;s.bind_media_window(&w,selected.as_deref())
-    })();if let Err(e)=result{w.set_failure(e.into());}}});
+    w.on_poll_workers(move||{if let Some(w)=weak.upgrade(){if let Err(e)=held.borrow_mut().tick(&w){w.set_preview_pending(false);w.set_failure(localize_error(&w, &e).into());}}});
+    let weak=w.as_weak();let held=state.clone();
+    w.on_delete_marker(move|frame|{if let Some(w)=weak.upgrade(){let mut st=held.borrow_mut();let result=(|| -> Result<(),String> {
+        st.player=None;w.set_playing(false);let selected=st.selected_clip_id.clone();let s=st.session.as_mut().ok_or_else(|| "session".to_string())?;s.marker_remove_at(frame as u64)?;s.bind_media_window(&w,selected.as_deref())?;st.refresh_chrome(&w);Ok(())
+    })();if let Err(e)=result{w.set_failure(localize_error(&w, &e).into());}}});
     let weak = w.as_weak(); let held = state.clone();
     w.on_action(move |i| {
         if let Some(w) = weak.upgrade() {
-            if let Err(e) = held.borrow_mut().action(&w, i) { w.set_failure(e.into()); }
+            let mut st = held.borrow_mut();
+            if let Err(e) = st.action(&w, i) {
+                // Resync bin/timeline/status from the engine even after a
+                // partial failure, then surface the error. The preview
+                // image is left untouched.
+                let _ = st.sync(&w);
+                w.set_failure(localize_error(&w, &e).into());
+            }
         }
     });
+    let weak = w.as_weak(); let held = state.clone();
+    w.on_select_media(move |id| { if let Some(w) = weak.upgrade() {
+        let st = held.borrow();
+        let result = (|| -> Result<(), String> {
+            let s = st.session.as_ref().ok_or_else(|| word(&w, 51))?;
+            if !s.rows()?.iter().any(|r| r["kind"] == "media" && r["id"] == id.as_str()) {
+                return Err("unknown media asset".into());
+            }
+            w.set_selected_media(id.clone());
+            let assets = w.get_media_assets();
+            let caption = (0..assets.row_count())
+                .filter_map(|index| assets.row_data(index))
+                .find(|asset| asset.id == id)
+                .map(|asset| format!("{} · {}", asset.name, asset.meta))
+                .unwrap_or_default();
+            w.set_asset_caption(caption.into());
+            st.session.as_ref().unwrap()
+                .bind_media_selection(&w, st.selected_clip_id.as_deref())
+        })();
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(localize_error(&w, &e).into()) }
+    }});
     let weak = w.as_weak();
+    // Test-only legacy edit mapping; the product UI invokes action()
+    // directly from the panel that owns each command.
     w.on_edit(move |i| { if let Some(w) = weak.upgrade() {
         w.invoke_action(match i { 0 => 0, 4 => 3, _ => i + 10 });
     }});
@@ -890,24 +1466,32 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
     w.on_select_clip(move |id| { if let Some(w) = weak.upgrade() {
         let mut st = held.borrow_mut();
         let result = (|| -> Result<(), String> {
-            let s = st.session.as_ref().ok_or("Import first")?;
-            if !s.rows()?.iter().any(|r| r["kind"] == "clips" && r["id"] == id.as_str()) { return Err("unknown selected clip".into()); }
+            let s = st.session.as_ref().ok_or_else(|| word(&w, 51))?;
+            let rows = s.rows()?;
+            let clip = rows.iter().find(|r| r["kind"] == "clips" && r["id"] == id.as_str())
+                .ok_or("unknown selected clip")?;
+            if let Some(media) = preview::engine_media::reference(clip, "media") {
+                w.set_selected_media(media.into());
+            }
             st.selected_clip_id = Some(id.to_string());
             st.session.as_ref().unwrap().bind_media_selection(&w, st.selected_clip_id.as_deref())
         })();
-        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(localize_error(&w, &e).into()) }
     }});
     let weak = w.as_weak(); let held = state.clone();
     w.on_seek_fraction(move |fraction| { if let Some(w) = weak.upgrade() {
         let mut st = held.borrow_mut();
         let result = (|| -> Result<(), String> {
             if !fraction.is_finite() || !(0. ..=1.).contains(&fraction) { return Err("seek fraction outside timeline".into()); }
-            let count = st.session.as_ref().ok_or("Import first")?.length()?;
+            let count = st.session.as_ref().ok_or_else(|| word(&w, 51))?.length()?;
+            if count == 0 { return Err(word(&w, 51)); }
             st.player = None; w.set_playing(false);
-            st.frame = ((fraction as f64 * w.get_tick_seconds() as f64 * 300.).round() as u64).min(count.saturating_sub(1));
+            let seconds = w.get_view_start() as f64
+                + fraction as f64 * w.get_tick_seconds() as f64 * 10. / w.get_zoom() as f64;
+            st.frame = ((seconds * 30.).round() as u64).min(count.saturating_sub(1));
             st.show(&w)
         })();
-        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(localize_error(&w, &e).into()) }
     }});
     let weak = w.as_weak(); let held = state.clone();
     w.on_move_clip(move |id, fraction| { if let Some(w) = weak.upgrade() {
@@ -917,15 +1501,16 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
             let selected = st.selected_clip_id.clone();
             st.player=None;w.set_playing(false);
             let playhead=st.frame;
-            let s=st.session.as_mut().ok_or("Import first")?;
+            let s=st.session.as_mut().ok_or_else(|| word(&w, 51))?;
             let audio=s.rows()?.iter().find(|r|r["kind"]=="clips"&&r["id"]==id.as_str()).is_some_and(|r|preview::engine_media::reference(r,"tracks")!=Some("t"));
-            if audio {s.drag_samples_snapped(id.as_str(),(fraction as f64*w.get_tick_seconds() as f64*480000.).round() as i64,playhead,w.get_snapping())?;}
+            if audio {s.drag_samples_snapped(id.as_str(),(fraction as f64*w.get_tick_seconds() as f64*480000./w.get_zoom() as f64).round() as i64,playhead,w.get_snapping())?;}
             else {s.drag_snapped(id.as_str(),delta,playhead,w.get_snapping())?;}
             s.bind_media_window(&w, selected.as_deref())?;
+            st.refresh_chrome(&w);
             st.bind_waves(&w)?;
             st.show(&w)
         })();
-        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(localize_error(&w, &e).into()) }
     }});
     let weak = w.as_weak(); let held = state.clone();
     w.on_trim_clip(move |id, edge, fraction| { if let Some(w) = weak.upgrade() {
@@ -934,18 +1519,19 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
             let delta = fraction_frames(&w, fraction)?;
             let selected = st.selected_clip_id.clone();
             st.player=None;w.set_playing(false);
-            let s = st.session.as_mut().ok_or("Import first")?;
+            let s = st.session.as_mut().ok_or_else(|| word(&w, 51))?;
             s.trim(id.as_str(), edge.as_str(), delta)?;
             s.bind_media_window(&w, selected.as_deref())?;
+            st.refresh_chrome(&w);
             st.bind_waves(&w)?;
             st.show(&w)
         })();
-        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(e.into()) }
+        match result { Ok(()) => w.set_failure("".into()), Err(e) => w.set_failure(localize_error(&w, &e).into()) }
     }});
     state
 }
 fn fraction_frames(w: &MainWindow, fraction: f32) -> Result<i64, String> {
-    let frames = fraction as f64 * w.get_tick_seconds() as f64 * 300.;
+    let frames = fraction as f64 * w.get_tick_seconds() as f64 * 300. / w.get_zoom() as f64;
     if !frames.is_finite() || frames.abs() > i64::MAX as f64 { return Err("drag frame overflow".into()); }
     Ok(frames.round() as i64)
 }
@@ -956,22 +1542,6 @@ fn surface(
     run: Option<Vec<String>>,
 ) -> Result<(), slint::PlatformError> {
     use std::{rc::Rc, time::Duration};
-    if !check && run.is_none() {
-        if let Some(dir) = std::env::var_os("HOME").map(std::path::PathBuf::from) {
-            w.set_output(
-                dir.join("Movies/Montacut.mp4")
-                    .to_string_lossy()
-                    .as_ref()
-                    .into(),
-            );
-            w.set_project(
-                dir.join("Documents/Montacut.json")
-                    .to_string_lossy()
-                    .as_ref()
-                    .into(),
-            );
-        }
-    }
     let state = install_surface(w);
     let weak = w.as_weak();
     let tick = slint::Timer::default();
@@ -982,7 +1552,7 @@ fn surface(
         move || {
             let Some(w) = weak.upgrade() else { return };
             let mut st = held.borrow_mut();
-            if let Err(e)=st.tick(&w){st.player=None;w.set_playing(false);w.set_preview_pending(false);w.set_failure(e.into());}
+            if let Err(e)=st.tick(&w){st.player=None;w.set_playing(false);w.set_preview_pending(false);w.set_failure(localize_error(&w, &e).into());}
         },
     );
     let driver = slint::Timer::default();
@@ -1004,6 +1574,8 @@ fn surface(
                 eprintln!("{}",serde_json::json!({"event":"surface.end","distinctFrames":held.borrow().playing_hashes.len(),"screenCapture":false,"input":"Slint WindowEvent"}));
                 let _=w.hide();return
             };
+            if i==0{w.set_source("gui-surface-evidence-20261229/input.mp4".into())}
+            if i==3{w.set_sound("gui-surface-evidence-20261229/onset.wav".into())}
             if i==2{w.set_seconds("1".into())}
             if i==11 {
                 let st = held.borrow();
@@ -1018,7 +1590,7 @@ fn surface(
             }
             expected=Some(i);
             held.borrow_mut().last=None;
-            pointer(&w,i);
+            if i==6 || i==3 { w.invoke_action(i); } else { pointer(&w,i); }
             if i==11 && steps.len()==0 && w.get_video_blocks().row_count()!=3 {
                 w.set_failure("resume split clip count".into())
             }
@@ -1046,8 +1618,6 @@ fn surface(
         w.set_project(args[if resume { 1 } else { 5 }].as_str().into());
         if resume {
             w.set_output(args[2].as_str().into());
-        } else {
-            w.set_sound(args[4].as_str().into());
         }
         let actions: &[i32] = if resume {
             &[6, 11, 5, 4]
@@ -1065,6 +1635,7 @@ fn surface(
                 if done.get() { return Ok(()); }
                 let action = actions[step];
                 if action == 0 { w.set_source(args[step+1].as_str().into()); }
+                if action == 3 { w.set_sound(args[4].as_str().into()); }
                 if action == 2 { w.set_seconds(if step == 5 {"12"} else {"3"}.into()); }
                 if action == 1 && !w.get_playing() { state.borrow_mut().playing_hashes.clear(); }
                 if action == 11 {
@@ -1136,53 +1707,21 @@ fn surface(
 }
 
 fn pointer(w: &MainWindow, i: i32) {
+    // Slot order is documented on centers-x in ui/main.slint. Legacy
+    // audio placement (3) has no product button; callers invoke it
+    // through the test contract instead of clicking.
+    let slot = match i {
+        0 => 0, 1 => 1, 2 => 2, 5 => 3, 4 => 4, 51 => 5, 58 => 6,
+        52 => 7, 53 => 8, 11 => 9, 12 => 10, 13 => 11,
+        _ => panic!("no pointer slot for action {i}"),
+    };
     let loc = w.window().position();
     let size = w.window().size();
     let scale = w.window().scale_factor();
-    let pos = if i == 0 || i == 3 {
-        let (column, path) = if i == 0 {
-            (7, "gui-surface-evidence-20261229/input.mp4")
-        } else {
-            (8, "gui-surface-evidence-20261229/onset.wav")
-        };
-        pointer(w, column);
-        for c in path.chars() {
-            let text = slint::SharedString::from(c.to_string());
-            w.window()
-                .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
-            w.window()
-                .dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
-        }
-        let typed = if i == 0 {
-            w.get_source()
-        } else {
-            w.get_sound()
-        };
-        eprintln!(
-            "{}",
-            serde_json::json!({"event":"field.input","action":i,"matched":typed==path})
-        );
-        if typed != path {
-            w.set_failure("typing mismatch".into());
-            return;
-        }
-        slint::LogicalPosition::new(w.get_centers().row_data(i as usize).unwrap(), 75.)
-    } else if i >= 10 {
-        slint::LogicalPosition::new(148. + 56. + 118. * (i - 10) as f32, 31.)
-    } else if i == 7 || i == 8 {
-        let size = w.window().size();
-        let x = if i == 7 {
-            50.
-        } else {
-            size.width as f32 / scale - 240.
-        };
-        slint::LogicalPosition::new(x, 75.)
-    } else {
-        slint::LogicalPosition::new(
-            w.get_centers().row_data(i as usize).unwrap(),
-            if i < 4 { 75. } else { 117. },
-        )
-    };
+    let pos = slint::LogicalPosition::new(
+        w.get_centers_x().row_data(slot).unwrap(),
+        w.get_centers_y().row_data(slot).unwrap(),
+    );
     eprintln!(
         "{}",
         serde_json::json!({"event":"pointer","action":i,"origin":[loc.x,loc.y],"size":[size.width,size.height],"scale":scale,"local":[pos.x,pos.y]})

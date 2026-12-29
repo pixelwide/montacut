@@ -226,6 +226,8 @@ fn project(dir: &Path, provided: Option<&Path>) -> Result<(PathBuf, Value)> {
 pub struct Preview {
     pub pixels: Pixels,
     pub evidence: Value,
+    // Internal transport description for evidence; never shown as UI status.
+    #[allow(dead_code)]
     pub status: String,
 }
 
@@ -2013,13 +2015,21 @@ impl AddClipSession {
     }
 
     fn open_document_at(document: Value, source: Source, project_path: Option<PathBuf>) -> Result<Self> {
-        let name = document["media"][0]["name"]
-            .as_str()
-            .ok_or("media name")?
+        // An empty project (no media yet) is a first-class document: the app
+        // connects to the engine before the first import. name/frames then
+        // describe no asset and submit() refuses until media exists.
+        let first_media = document["media"].as_array().and_then(|media| media.first());
+        let name = first_media
+            .and_then(|media| media["name"].as_str())
+            .unwrap_or_default()
             .to_owned();
-        let frames = document["media"][0]["durationFrames"]
-            .as_u64()
-            .ok_or("media frames")?;
+        let frames = first_media
+            .and_then(|media| media["durationFrames"].as_u64())
+            .unwrap_or(0);
+        let selected_media = first_media
+            .and_then(|media| media["id"].as_str())
+            .unwrap_or_default()
+            .to_owned();
         let input_dir = scratch()?;
         let input = input_dir.0.join("engine-input.json");
         fs::File::create_new(&input)
@@ -2078,9 +2088,19 @@ impl AddClipSession {
             .refresh(&mut client)
             .map_err(|e| format!("bootstrap {e:?}"))?;
         let rows = addclip_rows(&replica)?;
-        if !rows.iter().any(|row| {
-            row["kind"] == "media" && row["id"] == "m" && row["durationFrames"] == frames
-        }) {
+        // Every document asset must appear in the engine projection with its
+        // confirmed duration; an empty project must project no media/clips.
+        let document_media = document["media"].as_array().ok_or("media bindings")?;
+        let projected_media = rows.iter().filter(|row| row["kind"] == "media").count();
+        if projected_media != document_media.len()
+            || document_media.iter().any(|media| {
+                !rows.iter().any(|row| {
+                    row["kind"] == "media"
+                        && row["id"] == media["id"]
+                        && row["durationFrames"] == media["durationFrames"]
+                })
+            })
+        {
             return Err("unexpected initial engine state".into());
         }
         let client = std::sync::Arc::new(std::sync::Mutex::new(client));
@@ -2101,7 +2121,7 @@ impl AddClipSession {
                 .collect::<Result<_>>()?,
             project_path,
             document,
-            selected_media: "m".into(),
+            selected_media,
         })
     }
 

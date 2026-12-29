@@ -164,14 +164,18 @@ fn offscreen_timeline_input_contract() {
     }
     for (shift,expected) in [(false,32),(true,33)]{actions.borrow_mut().clear();key(&w,"m".into(),false,shift);assert_eq!(actions.borrow().as_slice(),&[expected]);}
     actions.borrow_mut().clear();key(&w,"n".into(),false,false);assert_eq!(actions.borrow().as_slice(),&[34]);
+    // The only text input left is the seek-seconds field; typing there must
+    // not leak into editor shortcuts. There are no path inputs anymore.
     actions.borrow_mut().clear();
-    w.set_source("clip.mp4".into());
-    pointer(&w, 45., 74., 45.);
+    w.set_seconds("0".into());
+    w.set_has_clips(true);
+    canvas.draw().unwrap();
+    pointer(&w, w.get_seconds_center(), w.get_seconds_center_y(), w.get_seconds_center());
     dispatch(&w, "s".into());
     dispatch(&w, " ".into());
     dispatch(&w, Key::Backspace.into());
     assert!(actions.borrow().is_empty());
-    assert_ne!(w.get_source(), "clip.mp4");
+    assert_ne!(w.get_seconds(), "0");
 }
 
 #[test]
@@ -242,5 +246,112 @@ fn decoder_failure_and_short_successful_eof_reach_ui_and_stop_playback() {
         assert!(state.borrow().player.is_none());
         assert!(!w.get_preview_pending());
     }
+    state.borrow_mut().session.take().unwrap().close().unwrap();
+}
+
+#[test]
+fn transactional_paths_dirty_confirm_and_new_project() {
+    let mut canvas = render::Canvas::new().unwrap();
+    let w = canvas.window().clone_strong();
+    let state = install_surface(&w);
+    // Clean empty state: connected, no banner, unified position format.
+    assert!(w.get_engine_connected());
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(!w.get_dirty());
+    assert_eq!(w.get_position().as_str(), "00:00:00.000");
+    canvas.draw().unwrap();
+    assert!(w.get_failure().is_empty(), "empty capture banner: {}", w.get_failure());
+
+    let (dir, _fixture) = preview::engine_media::review_fixture();
+    let video = dir.0.join("video.mp4");
+    w.set_source(video.to_string_lossy().as_ref().into());
+    w.invoke_action(0);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(w.get_source().is_empty(), "source not cleared after use");
+    assert_eq!(w.get_video_blocks().row_count(), 1);
+    assert!(w.get_dirty(), "unsaved content must be dirty");
+    assert!(w.get_project_label().contains('\u{2022}'), "dirty dot: {}", w.get_project_label());
+
+    // Legacy audio placement consumes and clears the sound input.
+    let audio = dir.0.join("music.wav");
+    preview::engine_media::commercial_check::write_kick(&audio, 12000).unwrap();
+    w.set_sound(audio.to_string_lossy().as_ref().into());
+    w.invoke_action(3);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(w.get_sound().is_empty(), "sound not cleared after use");
+    assert_eq!(w.get_audio_blocks().row_count(), 1);
+
+    // Save commits the project path and clears dirty.
+    let project = dir.0.join("project.json");
+    w.set_project(project.to_string_lossy().as_ref().into());
+    w.invoke_action(5);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(!w.get_dirty());
+    assert_eq!(state.borrow().project_path.as_deref(), Some(project.as_path()));
+    let saved_bytes = std::fs::read(&project).unwrap();
+
+    // A failed open must not retarget the next save onto the attempted file.
+    let bogus = dir.0.join("bogus.json");
+    std::fs::write(&bogus, b"{}").unwrap();
+    w.set_project(bogus.to_string_lossy().as_ref().into());
+    w.invoke_action(6);
+    assert!(!w.get_failure().is_empty(), "bogus open should fail");
+    assert_eq!(w.get_project().as_str(), project.to_string_lossy().as_ref());
+    assert_eq!(state.borrow().project_path.as_deref(), Some(project.as_path()));
+    // Edit, then save: the committed file changes, the bogus file does not.
+    w.invoke_seek_fraction(0.05);
+    w.invoke_action(11);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(w.get_dirty());
+    w.invoke_action(5);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(!w.get_dirty());
+    assert_eq!(std::fs::read(&bogus).unwrap(), b"{}");
+    assert_ne!(std::fs::read(&project).unwrap(), saved_bytes);
+
+    // A failed save keeps the committed path, the original file hash and
+    // the unsaved edits; saving again writes to the committed project.
+    w.invoke_seek_fraction(0.02);
+    w.invoke_action(11);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(w.get_dirty());
+    let committed_hash = montacut_protocol::sha256(&std::fs::read(&project).unwrap());
+    let missing = dir.0.join("missing-dir").join("project.json");
+    w.set_project(missing.to_string_lossy().as_ref().into());
+    w.invoke_action(5);
+    assert!(!w.get_failure().is_empty(), "save to missing folder should fail");
+    assert_eq!(w.get_project().as_str(), project.to_string_lossy().as_ref());
+    assert_eq!(state.borrow().project_path.as_deref(), Some(project.as_path()));
+    assert_eq!(montacut_protocol::sha256(&std::fs::read(&project).unwrap()), committed_hash);
+    assert!(w.get_dirty(), "failed save must keep unsaved state");
+    w.invoke_action(5);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(!w.get_dirty());
+    assert_ne!(montacut_protocol::sha256(&std::fs::read(&project).unwrap()), committed_hash);
+
+    // Dirty navigation asks first; cancelling keeps every clip.
+    w.invoke_seek_fraction(0.01);
+    w.invoke_action(11);
+    assert!(w.get_dirty());
+    let clips = w.get_video_blocks().row_count();
+    w.invoke_action(58);
+    assert!(w.get_confirm_discard(), "new project must confirm while dirty");
+    assert_eq!(w.get_video_blocks().row_count(), clips);
+    w.invoke_action(63);
+    assert!(!w.get_confirm_discard());
+    assert_eq!(w.get_video_blocks().row_count(), clips);
+    // Confirming discards into a clean empty project.
+    w.invoke_action(58);
+    assert!(w.get_confirm_discard());
+    w.invoke_action(62);
+    assert!(w.get_failure().is_empty(), "{}", w.get_failure());
+    assert!(!w.get_confirm_discard());
+    assert_eq!(w.get_video_blocks().row_count(), 0);
+    assert_eq!(w.get_media_assets().row_count(), 0);
+    assert!(!w.get_dirty());
+    assert!(w.get_project().is_empty());
+    assert!(state.borrow().project_path.is_none());
+    canvas.draw().unwrap();
+    assert!(w.get_failure().is_empty());
     state.borrow_mut().session.take().unwrap().close().unwrap();
 }

@@ -1,8 +1,8 @@
-Add clip
+Import media
 Split
 Trim
 Move
-Place audio
+Import audio
 Media
 Preview
 Inspector
@@ -40,3 +40,32 @@ Delete marker
 Marker
 Canceled
 Export complete
+Engine connected
+clips
+Import complete
+Some files failed to import
+Append to timeline
+Place at playhead
+Open project
+Save as
+Export to
+Import media first
+unused
+Video
+Audio
+Imported media appears here
+No project
+First
+Prev
+Next
+Last
+New project
+Unsaved changes
+Discard unsaved changes?
+Discard
+Offline
+Media file unavailable
+Select a clip
+Seek position out of range
+Could not open the file dialog
+Select an audio asset

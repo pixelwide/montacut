@@ -34,6 +34,19 @@ pub fn run(args: &[String]) -> Check<Value> {
     let mut canvas = render::Canvas::new()?;
     let w = canvas.window().clone_strong();
     let state = install_surface(&w);
+    // The surface must start connected to a real empty engine project:
+    // no import has happened, yet the session, status and bin are live.
+    require(state.borrow().session.is_some(), "engine session not connected at startup")?;
+    require(w.get_engine_connected(), "engine status not connected at startup")?;
+    require(w.get_media_assets().row_count() == 0, "media bin not empty at startup")?;
+    require(w.get_failure().is_empty(), "error banner at clean startup")?;
+    require(!w.get_dirty(), "empty project dirty at startup")?;
+    require(w.get_position().as_str() == "00:00:00.000", "position format at startup")?;
+    require(!w.get_has_clips(), "transport enabled with no clips at startup")?;
+    require(
+        w.get_engine_status().contains(w.get_words().row_data(42).unwrap_or_default().as_str()),
+        "engine status line does not report the connection",
+    )?;
     let mut inputs = Vec::new();
     let mut screenshot = None;
     if surface {
@@ -45,8 +58,7 @@ pub fn run(args: &[String]) -> Check<Value> {
         let out = opts["--out-dir"].clone();
         std::fs::create_dir(&out).map_err(|_| "fresh surface output directory required")?;
         inputs.push(opts["--media"].clone());
-        w.set_source(inputs[0].to_string_lossy().as_ref().into());
-        w.set_sound(opts["--audio"].to_string_lossy().as_ref().into());
+        inputs.push(opts["--audio"].clone());
         w.set_project(out.join("project.json").to_string_lossy().as_ref().into());
         w.set_output(out.join("output.mp4").to_string_lossy().as_ref().into());
         screenshot = Some(out.join("surface.png"));
@@ -63,7 +75,7 @@ pub fn run(args: &[String]) -> Check<Value> {
             "usage: --run-through-check A B C AUDIO PROJECT",
         )?;
         inputs = args[1..4].iter().map(PathBuf::from).collect();
-        w.set_sound(args[4].as_str().into());
+        inputs.push(PathBuf::from(&args[4]));
         w.set_project(args[5].as_str().into());
     }
     let actions: &[i32] = if surface {
@@ -87,6 +99,10 @@ pub fn run(args: &[String]) -> Check<Value> {
         if action == 0 {
             w.set_source(inputs[imports].to_string_lossy().as_ref().into());
             imports += 1;
+        }
+        if action == 3 {
+            // Test-only legacy input, set right before its single use.
+            w.set_sound(inputs[inputs.len() - 1].to_string_lossy().as_ref().into());
         }
         if action == 2 {
             w.set_seconds(
@@ -125,6 +141,10 @@ pub fn run(args: &[String]) -> Check<Value> {
             state.borrow().last == Some(action),
             "surface callback missing",
         )?;
+        require(
+            w.get_source().is_empty() && w.get_sound().is_empty(),
+            "test inputs not cleared after use",
+        )?;
         if action == 1 {
             require(w.get_playing() != was_playing, "play/pause toggle failed")?;
             if w.get_playing() {
@@ -140,7 +160,10 @@ pub fn run(args: &[String]) -> Check<Value> {
         let hash = session.hash()?;
         let clips = w.get_video_blocks().row_count();
         match action {
-            0 => require(clips == imports, "import clip count")?,
+            0 => require(
+                clips == imports && w.get_media_assets().row_count() == imports,
+                "import clip/media-bin count",
+            )?,
             2 => require(
                 st.frame
                     == if surface {
@@ -152,7 +175,11 @@ pub fn run(args: &[String]) -> Check<Value> {
                     },
                 "seek frame mismatch",
             )?,
-            3 => require(w.get_audio_blocks().row_count() == 1, "music placement")?,
+            3 => require(
+                w.get_audio_blocks().row_count() == 1
+                    && w.get_media_assets().row_count() == imports + 1,
+                "music placement/media-bin count",
+            )?,
             11 => require(
                 dirty && clips == initial_clips + 1,
                 "split after import/resume",
@@ -169,8 +196,9 @@ pub fn run(args: &[String]) -> Check<Value> {
                 }
             }
             6 => require(
-                !dirty && saved_hash.as_ref() == Some(&hash),
-                "resume saved timeline mismatch",
+                !dirty && saved_hash.as_ref() == Some(&hash)
+                    && w.get_media_assets().row_count() >= 1,
+                "resume saved timeline/media-bin mismatch",
             )?,
             4 => require(
                 st.last_export.as_ref().is_some_and(|r| {
@@ -187,6 +215,36 @@ pub fn run(args: &[String]) -> Check<Value> {
     }
     canvas.draw()?;
     let image = screenshot.map(|p| canvas.png(&p)).transpose()?;
+    // Register-only import probe: a bogus file fails with a reason, the good
+    // file lands in the Media Bin, and the timeline does not change until
+    // the explicit bin placement action runs.
+    let probe = if surface {
+        let before_assets = w.get_media_assets().row_count();
+        let before_clips = w.get_video_blocks().row_count();
+        let bogus = Path::new(w.get_project().as_str())
+            .parent().ok_or("probe dir")?.join("bogus.txt");
+        std::fs::write(&bogus, b"not media").map_err(|_| "probe file")?;
+        let report = state.borrow_mut().session.as_mut().ok_or("probe session")?
+            .import_paths(&[bogus, inputs[0].clone()]);
+        require(report.added.len() == 1 && report.failures.len() == 1,
+            "partial import report mismatch")?;
+        state.borrow_mut().sync(&w)?;
+        require(w.get_media_assets().row_count() == before_assets + 1,
+            "bin did not gain the registered asset")?;
+        require(w.get_video_blocks().row_count() == before_clips,
+            "register-only import changed the timeline")?;
+        w.set_selected_media(report.added[0].0.as_str().into());
+        w.invoke_action(60);
+        wait(&w)?;
+        require(w.get_video_blocks().row_count() == before_clips + 1,
+            "bin append did not place the asset")?;
+        require(w.get_media_assets().row_count() == before_assets + 1,
+            "placement duplicated the asset")?;
+        Some(json!({"added":report.added.len(),"failed":report.failures.len(),
+            "failure":report.failures[0].1,"placedClips":w.get_video_blocks().row_count()}))
+    } else {
+        None
+    };
     let mut st = state.borrow_mut();
     st.player = None;
     let connections = st.session.as_ref().ok_or("session")?.frame_counters();
@@ -194,6 +252,6 @@ pub fn run(args: &[String]) -> Check<Value> {
         session.close()?;
     }
     Ok(
-        json!({"ok":true,"mode":mode,"steps":evidence,"frameTransport":connections,"image":image,"screenCapture":false,"display":"Slint software offscreen"}),
+        json!({"ok":true,"mode":mode,"engineConnected":w.get_engine_connected(),"mediaAssets":w.get_media_assets().row_count(),"importProbe":probe,"steps":evidence,"frameTransport":connections,"image":image,"screenCapture":false,"display":"Slint software offscreen"}),
     )
 }

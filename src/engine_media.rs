@@ -32,6 +32,14 @@ fn exact_frame(seconds: f64) -> Result<u64> {
     Ok(n.round() as u64)
 }
 
+/// Outcome of a multi-file Media Bin import: (media id, name, kind) for
+/// successes and (file name, reason) for failures.
+#[derive(Debug, Default)]
+pub struct ImportReport {
+    pub added: Vec<(String, String, String)>,
+    pub failures: Vec<(String, String)>,
+}
+
 impl AddClipSession {
     pub fn command(&mut self, kind: &str, args: Value) -> Result<Value> {
         self.cancel_frames();
@@ -121,7 +129,7 @@ impl AddClipSession {
                 let name=self.media_bindings.get(media).ok_or("media binding")?["name"].as_str().ok_or("media name")?;
                 Ok(crate::Block{id:row["id"].as_str().ok_or("clip id")?.into(),selected:row["id"].as_str()==selected,
                     offset:(origin as f64/(48000.*10.*scale)) as f32,span:(field(row,"durationFrames")? as f64/(300.*scale)) as f32,
-                    caption:format!("{} · {}–{}",name,row["sourceStart"],row["sourceEnd"]).into()})
+                    caption:name.into()})
             }).collect()
         };
         window.set_tick_seconds(scale as f32);
@@ -140,12 +148,66 @@ impl AddClipSession {
             let text=if gains.is_empty(){"0 dB".to_string()}else if gains.iter().all(|g|*g==gains[0]){format!("{:.0} dB",gains[0])}else{"± dB".into()};
             match index {0=>{window.set_original_gain(text.into());window.set_original_muted(muted);},1=>{window.set_music_gain(text.into());window.set_music_muted(muted);},_=>{window.set_sfx_gain(text.into());window.set_sfx_muted(muted);}}
         }
+        // Media Bin and the engine status line are projections of the same
+        // rows, so every bind (import, edit, undo, restore, language switch)
+        // keeps the asset pool, timeline and status in agreement.
+        use slint::Model as _;
+        let words = window.get_words();
+        let word = |index: usize| words.row_data(index).unwrap_or_default().to_string();
+        let assets = media_bin_assets(&rows, &self.media_bindings, &word, window.get_selected_media().as_str());
+        if !window.get_selected_media().is_empty()
+            && !assets.iter().any(|asset| asset.id == window.get_selected_media())
+        {
+            window.set_selected_media("".into());
+        }
+        window.set_asset_caption(assets.iter()
+            .find(|asset| asset.id == window.get_selected_media())
+            .map(|asset| format!("{} · {}", asset.name, asset.meta))
+            .unwrap_or_default().into());
+        window.set_media_assets(slint::ModelRc::from(assets.as_slice()));
+        let revision = rows.iter().find_map(|row| match &row["revision"] {
+            Value::String(text) => Some(text.clone()),
+            Value::Number(number) => Some(number.to_string()),
+            _ => None,
+        }).unwrap_or_else(|| "?".into());
+        let clips = rows.iter().filter(|row| row["kind"] == "clips").count();
+        window.set_engine_connected(true);
+        window.set_engine_status(format!(
+            "{} · {} {} · {} {} · rev {}",
+            word(42), word(5), assets.len(), clips, word(43), revision
+        ).into());
+        let dirty = rows.iter().find(|r| r["kind"] == "project")
+            .is_some_and(|r| r["dirty"] == true);
+        window.set_dirty(dirty);
+        window.set_has_clips(clips > 0);
+        window.set_has_selection(selected.is_some_and(|id|
+            rows.iter().any(|r| r["kind"] == "clips" && r["id"] == id)));
+        let project = window.get_project();
+        let project_name = std::path::Path::new(project.as_str())
+            .file_name().and_then(|name| name.to_str()).unwrap_or("");
+        let label = if project_name.is_empty() { word(56) } else { project_name.to_owned() };
+        window.set_project_label(if dirty { format!("{label} \u{2022}") } else { label }.into());
         window.set_selected_caption(clips_caption(&rows,selected,&self.media_bindings).into());Ok(())
     }
 
     pub fn bind_media_selection(&self, window: &crate::MainWindow, selected: Option<&str>) -> Result<()> {
         let rows = self.rows()?;
+        window.set_has_selection(selected.is_some_and(|id|
+            rows.iter().any(|r| r["kind"] == "clips" && r["id"] == id)));
         select_blocks(window, selected);
+        // Keep the Media Bin highlight on the selected clip's asset without
+        // rebuilding the bin model under the pointer.
+        use slint::Model as _;
+        let assets = window.get_media_assets();
+        for index in 0..assets.row_count() {
+            if let Some(mut asset) = assets.row_data(index) {
+                let next = asset.id == window.get_selected_media();
+                if asset.selected != next {
+                    asset.selected = next;
+                    assets.set_row_data(index, asset);
+                }
+            }
+        }
         window.set_selected_caption(clips_caption(&rows, selected, &self.media_bindings).into());
         Ok(())
     }
@@ -204,15 +266,21 @@ impl AddClipSession {
         if !cmd.args(["-f","wav","-n"]).arg(out).status().is_ok_and(|s|s.success()) {return Err("audio mix".into());}
         Ok(())
     }
-    pub fn place(&mut self,path:&Path,at:u64)->Result<()> {self.place_on(path,at,"a",true)}
+    pub fn place(&mut self,path:&Path,at:u64)->Result<()> {self.place_on(path,at,"a",false)}
     pub fn place_on(&mut self, path: &Path, at: u64, track:&str, replace:bool) -> Result<()> {
+        self.place_on_inner(path, at, track, replace, true)
+    }
+    // clip_to_timeline trims music to the existing timeline (the place-audio
+    // workflow). Importing audio into a project with no video yet must keep
+    // the full asset instead of failing on an empty timeline.
+    fn place_on_inner(&mut self, path: &Path, at: u64, track:&str, replace:bool, clip_to_timeline:bool) -> Result<()> {
         let length = self.length()?;
-        if at >= length { return Err("audio start must be before timeline end".into()); }
+        if clip_to_timeline && at >= length { return Err("audio start must be before timeline end".into()); }
         if probe(path, &["-select_streams", "a:0", "-show_streams"])?["streams"]
             .as_array().is_none_or(Vec::is_empty) { return Err("audio stream".into()); }
         let duration = number(&probe(path, &["-show_format"])?["format"]["duration"])?;
         let full_frames = (duration * 30.).floor() as u64;
-        let frames = full_frames.min(length - at);
+        let frames = if clip_to_timeline { full_frames.min(length - at) } else { full_frames };
         if frames == 0 { return Err("empty audio range".into()); }
         let rows = self.rows()?;
         let media_id = self.unique_id("media", "m")?;
@@ -222,8 +290,14 @@ impl AddClipSession {
         if !rows.iter().any(|r| r["kind"] == "tracks" && r["id"] == track) {
             commands.push(json!({"kind":"track.add","args":{"trackId":track,"name":if track=="a" {"A1"}else{"SFX"},"type":"audio"}}));
         }
-        for c in rows.iter().filter(|r| r["kind"] == "clips" && replace && reference(r, "tracks") == Some(track)) {
-            commands.push(json!({"kind":"clip.delete","args":{"clipId":c["id"]}}));
+        if replace {
+            for c in rows.iter().filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some(track)) {
+                commands.push(json!({"kind":"clip.delete","args":{"clipId":c["id"]}}));
+            }
+        } else {
+            // Inserting audio shifts later clips on the track (splitting a
+            // clip the insertion point sits inside); nothing is deleted.
+            commands.extend(shift_commands(&rows, track, at, frames, &clip_id)?);
         }
         commands.push(json!({"kind":"clip.insert","args":{"clipId":clip_id,"trackId":track,"mediaId":media_id,
             "startFrame":at,"durationFrames":frames,"sourceStart":0,"sourceEnd":frames}}));
@@ -239,6 +313,13 @@ impl AddClipSession {
         self.rows()?.iter().filter(|r| r["kind"] == "clips")
             .map(|r| montacut_protocol::clip_end_frame(field(r, "startFrame")?, r["startOffsetSamples"].as_i64().unwrap_or(0), field(r, "durationFrames")?).map_err(|_| "clip end overflow".into()))
             .collect::<Result<Vec<_>>>().map(|ends| ends.into_iter().max().unwrap_or(0))
+    }
+    pub fn dirty(&self) -> Result<bool> {
+        Ok(self.rows()?.iter().find(|r| r["kind"] == "project")
+            .is_some_and(|r| r["dirty"] == true))
+    }
+    pub fn has_content(&self) -> Result<bool> {
+        Ok(self.rows()?.iter().any(|r| r["kind"] == "media" || r["kind"] == "clips"))
     }
     pub fn is_project_path(&self, path: &Path) -> bool {
         use std::os::unix::fs::MetadataExt;
@@ -402,9 +483,134 @@ impl AddClipSession {
         }
         Ok(s)
     }
+    /// Empty project connected to a live engine session, before any import.
+    pub fn empty() -> Result<Self> {
+        let mut document = json!({"schemaVersion":"0.2.1","projectId":"p","name":"untitled",
+            "timeline":{"frameRateNum":30,"frameRateDen":1,"durationFrames":0,"width":1920,"height":1080,"audioSampleRate":48000},
+            "tracks":[{"id":"t","name":"Video","type":"video"}],
+            "media":[],"clips":[],"effects":[],"subtitles":[],"markers":[],
+            "history":{"canUndo":false,"canRedo":false},"playback":{"position":0,"playing":false}});
+        document["mediaPipeline"] = json!("cpu-mp4-v1");
+        Self::open_document(document, Source::Ui)
+    }
+    fn track_extent(&self, track: &str) -> Result<u64> {
+        Ok(self.rows()?.iter()
+            .filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some(track))
+            .map(|r| field(r, "startFrame").unwrap_or(0) + field(r, "durationFrames").unwrap_or(0))
+            .max().unwrap_or(0))
+    }
+    /// Register one file in the Media Bin (asset pool) without placing it on
+    /// the timeline. Registration is a single engine command, so a failure
+    /// leaves neither a media row nor a binding behind.
+    pub fn register_media(&mut self, path: &Path) -> Result<(String, String, String)> {
+        if !path.is_file() {
+            return Err("media file unavailable".into());
+        }
+        let streams = probe(path, &["-show_entries", "stream=codec_type"])?["streams"]
+            .as_array().cloned().unwrap_or_default();
+        let has = |kind: &str| streams.iter().any(|s| s["codec_type"] == kind);
+        let (name, kind, frames) = if has("video") {
+            let (name, _, _, frames) = addclip_media(path)?;
+            (name, "video", frames)
+        } else if has("audio") {
+            let duration = number(&probe(path, &["-show_format"])?["format"]["duration"])?;
+            let frames = (duration * 30.).floor() as u64;
+            if frames == 0 {
+                return Err("empty audio range".into());
+            }
+            (filename(path)?, "audio", frames)
+        } else {
+            return Err("no video or audio stream".into());
+        };
+        let media_id = self.unique_id("media", "m")?;
+        let binding = media_binding(&media_id, &name, kind, frames, path)?;
+        self.command("command.batch", json!({"commands":[media_add(&binding)]}))?;
+        self.media_bindings.insert(media_id.clone(), binding);
+        self.selected_media = media_id.clone();
+        self.name = name.clone();
+        self.frames = frames;
+        Ok((media_id, name, kind.into()))
+    }
+    /// Register several files, continuing past individual failures. The
+    /// report separates successes from failures with reasons; the engine
+    /// projection only ever contains the successes.
+    pub fn import_paths(&mut self, paths: &[PathBuf]) -> ImportReport {
+        let mut report = ImportReport::default();
+        for path in paths {
+            match self.register_media(path) {
+                Ok(added) => report.added.push(added),
+                Err(reason) => report.failures.push((
+                    path.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_owned(),
+                    reason,
+                )),
+            }
+        }
+        report
+    }
+    /// Explicit Media Bin placement: append at the end of the asset's track,
+    /// or insert at the playhead shifting later clips on that track (splitting
+    /// a clip the playhead sits inside). Existing clips are never deleted.
+    pub fn place_asset(&mut self, media_id: &str, append: bool, frame: u64) -> Result<String> {
+        self.place_asset_track(media_id, None, append, frame)
+    }
+    /// Place a registered bin asset on an explicit track (e.g. an audio
+    /// asset onto SFX). Same bin rules as place_asset: the asset must be
+    /// registered and online, and existing clips shift instead of deleting.
+    pub fn place_asset_track(&mut self, media_id: &str, track: Option<&str>, append: bool, frame: u64) -> Result<String> {
+        let rows = self.rows()?;
+        let media = rows.iter()
+            .find(|r| r["kind"] == "media" && r["id"] == media_id)
+            .ok_or("select a media asset")?;
+        let binding = self.media_bindings.get(media_id)
+            .ok_or("media file unavailable")?;
+        if binding["available"] == false
+            || binding["sourcePath"].as_str().is_none_or(|path| !Path::new(path).is_file())
+        {
+            return Err("media file unavailable".into());
+        }
+        let audio = media["type"] == "audio" || binding["type"] == "audio";
+        let track = match track {
+            Some(track) => {
+                if track == "sfx" && !audio {
+                    return Err("select an audio asset".into());
+                }
+                track
+            }
+            None => if audio { "a" } else { "t" },
+        };
+        let duration = field(media, "durationFrames")?;
+        if duration == 0 {
+            return Err("empty media asset".into());
+        }
+        let clip_id = self.unique_id("clips", if audio { "music" } else { "c" })?;
+        let mut commands = Vec::new();
+        if !rows.iter().any(|r| r["kind"] == "tracks" && r["id"] == track) {
+            commands.push(json!({"kind":"track.add","args":{"trackId":track,
+                "name":match track {"a" => "A1", "sfx" => "SFX", _ => "Video"},
+                "type":if track == "t" {"video"} else {"audio"}}}));
+        }
+        let start = if append {
+            self.track_extent(track)?
+        } else {
+            if frame > self.length()? {
+                return Err("playhead is past the timeline end".into());
+            }
+            commands.extend(shift_commands(&rows, track, frame, duration, &clip_id)?);
+            frame
+        };
+        start.checked_add(duration).ok_or("timeline overflow")?;
+        commands.push(json!({"kind":"clip.insert","args":{"trackId":track,"clipId":clip_id,
+            "mediaId":media_id,"startFrame":start,"durationFrames":duration,
+            "sourceStart":0,"sourceEnd":duration}}));
+        self.command("command.batch", json!({"commands":commands}))?;
+        Ok(clip_id)
+    }
+    /// Legacy automation path (set_source + action 0): register and append in
+    /// one atomic batch, preserving the harness clip-count contract. The
+    /// interactive import dialog uses register-only import_paths instead.
     pub fn append(&mut self, path: &Path) -> Result<()> {
         let (name, _, _, frames) = addclip_media(path)?;
-        let start = self.length()?;
+        let start = self.track_extent("t")?;
         start.checked_add(frames).ok_or("timeline overflow")?;
         let media_id = self.unique_id("media", "m")?;
         let clip_id = self.unique_id("clips", "c")?;
@@ -510,6 +716,48 @@ fn mix_peak_and_onset() {
 }
 
 
+/// Commands that make room at `frame` on `track`: split a clip the point
+/// sits strictly inside, then shift every clip starting at or after it by
+/// `duration`, latest first. Existing clips are never deleted.
+fn shift_commands(rows: &[Value], track: &str, frame: u64, duration: u64, new_clip_id: &str) -> Result<Vec<Value>> {
+    let mut commands = Vec::new();
+    let inside = rows.iter().find(|r| {
+        r["kind"] == "clips" && reference(r, "tracks") == Some(track)
+            && field(r, "startFrame").unwrap_or(u64::MAX) < frame
+            && frame < field(r, "startFrame").unwrap_or(0)
+                + field(r, "durationFrames").unwrap_or(0)
+    });
+    let mut shifted: Vec<(String, u64)> = rows.iter()
+        .filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some(track)
+            && field(r, "startFrame").unwrap_or(0) >= frame)
+        .map(|r| (r["id"].as_str().unwrap_or("").to_owned(),
+                  field(r, "startFrame").unwrap_or(0)))
+        .collect();
+    if let Some(clip) = inside {
+        let split_id = {
+            let mut n = 1;
+            loop {
+                let candidate = if n == 1 { "c".to_owned() } else { format!("c{n}") };
+                if candidate != new_clip_id
+                    && !rows.iter().any(|r| r["kind"] == "clips" && r["id"] == candidate)
+                {
+                    break candidate;
+                }
+                n += 1;
+            }
+        };
+        commands.push(json!({"kind":"clip.split","args":{
+            "clipId":clip["id"],"newClipId":split_id,"atFrame":frame}}));
+        shifted.push((split_id, frame));
+    }
+    shifted.sort_by_key(|(_, start)| std::cmp::Reverse(*start));
+    for (id, start) in shifted {
+        commands.push(json!({"kind":"clip.move","args":{
+            "clipId":id,"startFrame":start.checked_add(duration).ok_or("timeline overflow")?}}));
+    }
+    Ok(commands)
+}
+
 pub(crate) fn reference<'a>(row: &'a Value, kind: &str) -> Option<&'a str> {
     row["refs"].as_array()?.iter().find(|r| r["kind"] == kind)?["id"].as_str()
 }
@@ -532,22 +780,83 @@ fn absolute_destination(path: &Path) -> Result<PathBuf> {
     let parent = path.parent().ok_or("save parent")?.canonicalize().map_err(|_| "save parent unavailable")?;
     Ok(parent.join(path.file_name().ok_or("save filename")?))
 }
+/// Media Bin rows projected from engine media rows: the asset pool is
+/// distinct from timeline placement, and usage counts the clips that
+/// reference each asset. Assets whose binding is missing stay visible
+/// (marked by their row name) instead of silently disappearing.
+pub(crate) fn media_bin_assets(
+    rows: &[Value],
+    bindings: &std::collections::BTreeMap<String, Value>,
+    word: &dyn Fn(usize) -> String,
+    selected_media: &str,
+) -> Vec<crate::MediaAsset> {
+    let mut media = rows.iter().filter(|row| row["kind"] == "media").collect::<Vec<_>>();
+    // Numeric-aware id order (m, m2, ..., m10) matches import order.
+    media.sort_by_key(|row| {
+        let id = row["id"].as_str().unwrap_or("");
+        let split = id.find(|c: char| c.is_ascii_digit()).unwrap_or(id.len());
+        (id[..split].to_owned(), id[split..].parse::<u64>().unwrap_or(1))
+    });
+    media.iter().map(|row| {
+        let id = row["id"].as_str().unwrap_or("");
+        let binding = bindings.get(id);
+        let name = binding.and_then(|m| m["name"].as_str())
+            .or_else(|| row["name"].as_str()).unwrap_or(id);
+        let audio = row["type"] == "audio"
+            || binding.is_some_and(|m| m["type"] == "audio");
+        let frames = row["durationFrames"].as_u64().unwrap_or(0);
+        let seconds = frames as f64 / 30.;
+        let duration = format!("{:02}:{:04.1}", (seconds / 60.) as u64, seconds % 60.);
+        let usage = rows.iter()
+            .filter(|clip| clip["kind"] == "clips" && reference(clip, "media") == Some(id))
+            .count();
+        let usage_label = if usage == 0 {
+            word(52)
+        } else {
+            format!("{usage} {}", word(43))
+        };
+        let offline = binding.is_none_or(|m| m["available"] == false
+            || m["sourcePath"].as_str().is_none_or(|path| !Path::new(path).is_file()));
+        let meta = if offline {
+            format!("{} · {} · {} · {}", word(if audio { 54 } else { 53 }), duration, usage_label, word(65))
+        } else {
+            format!("{} · {} · {}", word(if audio { 54 } else { 53 }), duration, usage_label)
+        };
+        crate::MediaAsset {
+            id: id.into(),
+            name: name.into(),
+            meta: meta.into(),
+            audio,
+            selected: id == selected_media,
+            offline,
+        }
+    }).collect()
+}
+
 fn clips_caption(rows: &[Value], selected: Option<&str>, bindings: &std::collections::BTreeMap<String, Value>) -> String {
     let Some(c) = rows.iter().find(|r| r["kind"] == "clips" && r["id"].as_str() == selected) else { return String::new() };
     let name = reference(c, "media").and_then(|id| bindings.get(id)).and_then(|m| m["name"].as_str()).unwrap_or("");
-    format!("{} · {} · {}f · {}–{}", c["id"].as_str().unwrap_or(""), name, c["durationFrames"], c["sourceStart"], c["sourceEnd"])
+    let mmss = |frames: u64| {
+        let seconds = frames as f64 / 30.;
+        format!("{:02}:{:04.1}", (seconds / 60.) as u64, seconds % 60.)
+    };
+    format!("{} · {} · {}", name,
+        mmss(c["durationFrames"].as_u64().unwrap_or(0)),
+        mmss(c["startFrame"].as_u64().unwrap_or(0)))
 }
 
 fn restore_document(path: &Path) -> Result<(PathBuf, Value)> {
     let (path, _) = project(Path::new("."), Some(path))?;
     let mut doc: Value = serde_json::from_reader(fs::File::open(&path).map_err(|_| "snapshot")?
         .take(montacut_protocol::BOOTSTRAP_BYTES as u64 + 1)).map_err(|_| "snapshot JSON")?;
-    if doc["mediaPipeline"] != "cpu-mp4-v1" || doc["media"][0]["id"] != "m" {
+    // Empty and Media-Bin-only projects are valid snapshots; asset ids are
+    // whatever registration assigned (undo/redo can move past "m").
+    if doc["mediaPipeline"] != "cpu-mp4-v1" || !doc["media"].is_array() {
         return Err("app snapshot required".into());
     }
     for m in doc["media"].as_array_mut().ok_or("media")? {
         let binding = path.parent().ok_or("project folder")?.join(m["sourcePath"].as_str().ok_or("binding")?);
-        if !binding.is_file() { return Err("missing binding".into()); }
+        m["available"] = json!(binding.is_file());
         m["sourcePath"] = json!(binding);
     }
     Ok((path, doc))
@@ -682,5 +991,227 @@ fn last_offset_clip_keeps_final_sample_in_playback_and_export_mix() {
         assert_eq!(pcm.iter().enumerate().max_by_key(|(_,v)|v.unsigned_abs()).unwrap().0, peak);
         assert!(pcm[peak].unsigned_abs() > 1000);
     }
+    session.close().unwrap();
+}
+
+#[cfg(test)]
+fn fixture_video(dir: &Path, name: &str, seconds: u32) -> PathBuf {
+    let media = dir.join(name);
+    assert!(Command::new(ffmpeg()).args(["-nostdin", "-v", "error", "-f", "lavfi", "-i",
+        &format!("color=c=black:s=64x64:r=30:d={seconds}"), "-c:v", "libx264",
+        "-threads", "1", "-pix_fmt", "yuv420p"])
+        .arg(&media).status().unwrap().success());
+    media
+}
+
+#[cfg(test)]
+fn fixture_audio(dir: &Path, name: &str, seconds: u32) -> PathBuf {
+    let media = dir.join(name);
+    assert!(Command::new(ffmpeg()).args(["-nostdin", "-v", "error", "-f", "lavfi", "-i",
+        &format!("sine=frequency=440:duration={seconds}"), "-c:a", "pcm_s16le"])
+        .arg(&media).status().unwrap().success());
+    media
+}
+
+#[cfg(test)]
+fn kind_count(session: &AddClipSession, kind: &str) -> usize {
+    session.rows().unwrap().iter().filter(|row| row["kind"] == kind).count()
+}
+
+#[test]
+fn empty_project_connects_saves_and_restores() {
+    let dir = scratch().unwrap();
+    let mut session = AddClipSession::empty().unwrap();
+    assert_eq!(kind_count(&session, "media"), 0);
+    assert_eq!(kind_count(&session, "clips"), 0);
+    assert_eq!(session.length().unwrap(), 0);
+    let word = |index: usize| format!("w{index}");
+    assert!(media_bin_assets(&session.rows().unwrap(), &session.media_bindings, &word, "").is_empty());
+    let project = dir.0.join("empty.json");
+    session.save_media(&project).unwrap();
+    session.close().unwrap();
+    let restored = AddClipSession::restore(&project).unwrap();
+    assert_eq!(kind_count(&restored, "media"), 0);
+    assert_eq!(restored.length().unwrap(), 0);
+    restored.close().unwrap();
+}
+
+#[test]
+fn import_registers_to_bin_without_placing_and_reports_partial_failure() {
+    let dir = scratch().unwrap();
+    let video = fixture_video(&dir.0, "clip.mp4", 1);
+    let audio = fixture_audio(&dir.0, "music.wav", 1);
+    let bogus = dir.0.join("notes.txt");
+    fs::write(&bogus, b"not media").unwrap();
+    let mut session = AddClipSession::empty().unwrap();
+    let revision = session.rows().unwrap()[2]["revision"].clone();
+    // Cancelling (no paths) and a lone failure both leave state untouched.
+    let cancelled = session.import_paths(&[]);
+    assert!(cancelled.added.is_empty() && cancelled.failures.is_empty());
+    let failed = session.import_paths(std::slice::from_ref(&bogus));
+    assert_eq!(failed.failures.len(), 1);
+    assert_eq!(kind_count(&session, "media"), 0);
+    assert_eq!(session.rows().unwrap()[2]["revision"], revision);
+
+    let report = session.import_paths(&[video, bogus, audio]);
+    assert_eq!(report.added.len(), 2, "{report:?}");
+    assert_eq!(report.failures.len(), 1);
+    assert_eq!(report.failures[0].0, "notes.txt");
+    // Registered in the bin, not placed on the timeline.
+    assert_eq!(kind_count(&session, "media"), 2);
+    assert_eq!(kind_count(&session, "clips"), 0);
+    assert_eq!(session.length().unwrap(), 0);
+    let word = |index: usize| format!("w{index}");
+    let assets = media_bin_assets(&session.rows().unwrap(), &session.media_bindings, &word, &report.added[0].0);
+    assert_eq!(assets.len(), 2);
+    assert!(assets[0].selected && !assets[0].audio);
+    assert!(assets[1].audio);
+    assert!(assets.iter().all(|asset| asset.meta.contains("w52")), "unused marker");
+
+    // Explicit placement: append twice reuses the same asset.
+    let video_id = report.added[0].0.clone();
+    session.place_asset(&video_id, true, 0).unwrap();
+    session.place_asset(&video_id, true, 0).unwrap();
+    assert_eq!(kind_count(&session, "media"), 2);
+    assert_eq!(kind_count(&session, "clips"), 2);
+    let assets = media_bin_assets(&session.rows().unwrap(), &session.media_bindings, &word, "");
+    assert!(assets[0].meta.contains("2 w43"), "usage count: {}", assets[0].meta);
+
+    // Insert at the playhead inside the first clip splits and shifts,
+    // keeping a contiguous timeline with nothing deleted.
+    session.place_asset(&video_id, false, 15).unwrap();
+    let rows = session.rows().unwrap();
+    let mut starts = video_rows(&rows).iter()
+        .map(|clip| (clip["startFrame"].as_u64().unwrap(), clip["durationFrames"].as_u64().unwrap()))
+        .collect::<Vec<_>>();
+    starts.sort();
+    assert_eq!(starts, vec![(0, 15), (15, 30), (45, 15), (60, 30)]);
+
+    // Audio insertion at the playhead shifts existing A1 clips instead of
+    // deleting them.
+    let audio_id = report.added[1].0.clone();
+    session.place_asset(&audio_id, false, 0).unwrap();
+    session.place_asset(&audio_id, false, 0).unwrap();
+    let audio_clips = session.rows().unwrap().iter()
+        .filter(|row| row["kind"] == "clips" && reference(row, "tracks") == Some("a"))
+        .count();
+    assert_eq!(audio_clips, 2);
+    session.close().unwrap();
+}
+
+#[test]
+fn audio_first_project_places_saves_and_restores() {
+    let dir = scratch().unwrap();
+    let audio = fixture_audio(&dir.0, "music.wav", 2);
+    let video = fixture_video(&dir.0, "clip.mp4", 1);
+    let mut session = AddClipSession::empty().unwrap();
+    let report = session.import_paths(&[audio, video]);
+    assert_eq!(report.added.len(), 2, "{report:?}");
+    session.place_asset(&report.added[0].0, true, 0).unwrap();
+    session.place_asset(&report.added[1].0, true, 0).unwrap();
+    assert_eq!(kind_count(&session, "clips"), 2);
+    assert_eq!(session.length().unwrap(), 60);
+    let project = dir.0.join("audio-first.json");
+    session.save_media(&project).unwrap();
+    session.close().unwrap();
+    let restored = AddClipSession::restore(&project).unwrap();
+    assert_eq!(kind_count(&restored, "media"), 2);
+    assert_eq!(kind_count(&restored, "clips"), 2);
+    restored.close().unwrap();
+}
+
+#[test]
+fn bin_only_project_saves_restores_and_missing_unused_asset_opens_offline() {
+    let dir = scratch().unwrap();
+    let video = fixture_video(&dir.0, "clip.mp4", 1);
+    let audio = fixture_audio(&dir.0, "music.wav", 1);
+    let mut session = AddClipSession::empty().unwrap();
+    let report = session.import_paths(&[video.clone(), audio]);
+    assert_eq!(report.added.len(), 2, "{report:?}");
+    // Registered only: nothing on the timeline.
+    assert_eq!(kind_count(&session, "clips"), 0);
+    let project = dir.0.join("bin-only.json");
+    session.save_media(&project).unwrap();
+    session.close().unwrap();
+
+    let restored = AddClipSession::restore(&project).unwrap();
+    assert_eq!(kind_count(&restored, "media"), 2);
+    assert_eq!(kind_count(&restored, "clips"), 0);
+    let word = |index: usize| format!("w{index}");
+    let assets = media_bin_assets(&restored.rows().unwrap(), &restored.media_bindings, &word, "");
+    assert!(assets.iter().all(|a| !a.offline && a.meta.contains("w52")), "unused online bin");
+    restored.close().unwrap();
+
+    // Deleting an unused asset's file must not fail the whole open: the
+    // asset stays in the bin, marked offline, and refuses placement.
+    fs::remove_file(&video).unwrap();
+    let mut reopened = AddClipSession::restore(&project).unwrap();
+    assert_eq!(kind_count(&reopened, "media"), 2);
+    assert_eq!(kind_count(&reopened, "clips"), 0);
+    let assets = media_bin_assets(&reopened.rows().unwrap(), &reopened.media_bindings, &word, "");
+    let offline: Vec<_> = assets.iter().filter(|a| a.offline).collect();
+    assert_eq!(offline.len(), 1, "exactly the missing asset is offline");
+    assert!(offline[0].meta.contains("w65"), "offline marker: {}", offline[0].meta);
+    assert_eq!(
+        reopened.place_asset(&offline[0].id, true, 0).unwrap_err(),
+        "media file unavailable"
+    );
+    // The online asset still places normally.
+    let online = assets.iter().find(|a| !a.offline).unwrap();
+    reopened.place_asset(&online.id, true, 0).unwrap();
+    assert_eq!(kind_count(&reopened, "clips"), 1);
+    // Saving with an offline asset, then losing the used asset's file,
+    // still opens: the clip remains and its asset is marked offline.
+    reopened.save_media(&project).unwrap();
+    reopened.close().unwrap();
+    fs::remove_file(dir.0.join("music.wav")).unwrap();
+    let used_offline = AddClipSession::restore(&project).unwrap();
+    assert_eq!(kind_count(&used_offline, "clips"), 1);
+    let assets = media_bin_assets(&used_offline.rows().unwrap(), &used_offline.media_bindings, &word, "");
+    assert!(assets.iter().all(|a| a.offline), "both assets offline: {:?}", assets.iter().map(|a| &a.meta).collect::<Vec<_>>());
+    used_offline.close().unwrap();
+}
+
+#[test]
+fn legacy_audio_place_shifts_instead_of_deleting_existing_a1() {
+    let dir = scratch().unwrap();
+    let video = fixture_video(&dir.0, "clip.mp4", 2);
+    let first = fixture_audio(&dir.0, "first.wav", 1);
+    let second = fixture_audio(&dir.0, "second.wav", 1);
+    let mut session = AddClipSession::import(&video).unwrap();
+    session.place(&first, 0).unwrap();
+    session.place(&second, 0).unwrap();
+    let rows = session.rows().unwrap();
+    let mut starts: Vec<u64> = rows.iter()
+        .filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some("a"))
+        .map(|r| r["startFrame"].as_u64().unwrap())
+        .collect();
+    starts.sort();
+    assert_eq!(starts, vec![0, 30], "both A1 clips survive, second shifts first");
+    session.close().unwrap();
+}
+
+#[test]
+fn sfx_placement_uses_bin_asset_and_rejects_video() {
+    let dir = scratch().unwrap();
+    let video = fixture_video(&dir.0, "clip.mp4", 2);
+    let audio = fixture_audio(&dir.0, "hit.wav", 1);
+    let mut session = AddClipSession::empty().unwrap();
+    let report = session.import_paths(&[video, audio]);
+    assert_eq!(report.added.len(), 2, "{report:?}");
+    let (video_id, audio_id) = (report.added[0].0.clone(), report.added[1].0.clone());
+    session.place_asset(&video_id, true, 0).unwrap();
+    assert_eq!(
+        session.place_asset_track(&video_id, Some("sfx"), false, 0).unwrap_err(),
+        "select an audio asset"
+    );
+    session.place_asset_track(&audio_id, Some("sfx"), false, 0).unwrap();
+    session.place_asset_track(&audio_id, Some("sfx"), false, 0).unwrap();
+    let sfx = session.rows().unwrap().iter()
+        .filter(|r| r["kind"] == "clips" && reference(r, "tracks") == Some("sfx"))
+        .count();
+    assert_eq!(sfx, 2, "repeated SFX placement shifts, never deletes");
+    // Bin still holds exactly the two registered assets.
+    assert_eq!(kind_count(&session, "media"), 2);
     session.close().unwrap();
 }
