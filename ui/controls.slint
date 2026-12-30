@@ -6,34 +6,73 @@ export component CompactActionButton inherits Rectangle {
     in property <bool> primary;
     in property <bool> enabled: true;
     callback clicked();
-    // Preserve the standard Fluent Button's text-based minimum width. The
-    // invisible default-font probe is independent of the new 12px label.
-    // 24px is the old total horizontal inset; idle visible padding is 10px.
-    width: max(32px, legacy-label.preferred-width + (root.playing ? 34px : 24px));
-    horizontal-stretch: 0;
-    height: 34px;
+    in property <bool> ghost;
+    in property <bool> muted-active;
+    in property <bool> compact;
+    in property <bool> fill-width;
+    preferred-width: max(root.compact ? 24px : 28px, label.preferred-width + (root.compact ? 16px : 20px));
+    horizontal-stretch: root.fill-width ? 1 : 0;
+    height: root.compact ? Tokens.ctrl-sm : Tokens.ctrl-md;
     vertical-stretch: 0;
-    border-radius: 5px;
+    border-radius: Tokens.radius-sm;
     border-width: 1px;
-    background: !root.enabled ? Tokens.bg-recessed : ta.pressed ? Tokens.control-pressed : ta.has-hover ? Tokens.control-hover : root.playing ? Tokens.accent-soft : root.primary ? Tokens.primary-bg : Tokens.control-bg;
-    border-color: !root.enabled ? Tokens.border-subtle : root.playing ? Tokens.accent : root.primary ? Tokens.primary-border : Tokens.control-border;
-    opacity: root.enabled ? 1 : 0.55;
+    background: !root.enabled ? (root.ghost ? transparent : Tokens.control-disabled-bg)
+        : root.primary ? (ta.pressed ? Tokens.accent-pressed : ta.has-hover ? Tokens.accent-hover : Tokens.accent)
+        : root.muted-active ? Tokens.danger-bg : root.playing ? Tokens.accent-soft
+        : ta.pressed ? Tokens.control-pressed : ta.has-hover ? Tokens.control-hover : root.ghost ? transparent : Tokens.control-bg;
+    border-color: !root.enabled ? (root.ghost ? transparent : Tokens.control-disabled-border)
+        : root.primary ? Tokens.accent-border : root.muted-active ? Tokens.danger : root.playing ? Tokens.accent
+        : root.ghost ? (ta.has-hover ? Tokens.border-subtle : transparent) : Tokens.control-border;
     accessible-role: button;
     accessible-label: root.text;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled {root.clicked();} }
-    legacy-label := Text { text: root.text; opacity: 0; }
-    if root.playing: Rectangle {
-        x: 7px; y: (parent.height - 6px) / 2; width: 6px; height: 6px;
-        border-radius: 3px; background: Tokens.accent;
+    if root.playing: Rectangle { x: 6px; width: 6px; height: 6px; border-radius: 3px; background: Tokens.accent; }
+    label := Text {
+        x: root.playing ? 16px : root.width <= 28px ? 0px : root.compact ? 8px : 10px;
+        width: max(0px, parent.width - self.x - (root.width <= 28px ? 0px : root.compact ? 8px : 10px));
+        height: parent.height;
+        text: root.text; font-size: Tokens.type-control; font-weight: root.primary ? 700 : 500;
+        color: !root.enabled ? Tokens.text-disabled : root.primary ? Tokens.on-accent
+            : root.muted-active ? Tokens.danger-text : root.playing ? Tokens.accent-text
+            : root.ghost ? (ta.has-hover ? Tokens.text-primary : Tokens.text-secondary) : Tokens.control-text;
+        horizontal-alignment: center; vertical-alignment: center;
     }
-    HorizontalLayout {
-        padding-left: root.playing ? 17px : 10px; padding-right: 10px;
-        Text {
-            text: root.text; font-size: Tokens.type-control; font-weight: 500;
-            color: !root.enabled ? Tokens.text-muted : root.playing ? Tokens.accent-text : root.primary ? Tokens.primary-text : Tokens.control-text;
-            horizontal-alignment: center; vertical-alignment: center;
-            overflow: elide; min-width: 0px;
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default; clicked => { root.clicked(); } }
+}
+
+export component TransportIconButton inherits Rectangle {
+    in property <int> icon-kind;
+    in property <string> label;
+    in property <bool> playing;
+    in property <bool> prominent;
+    in property <bool> enabled: true;
+    callback clicked();
+    width: root.prominent ? 36px : 28px;
+    height: Tokens.ctrl-md;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    border-radius: Tokens.radius-sm;
+    border-width: 1px;
+    border-color: !root.enabled ? (root.prominent ? Tokens.control-disabled-border : transparent) : root.prominent ? Tokens.border-strong : transparent;
+    background: !root.enabled ? (root.prominent ? Tokens.control-disabled-bg : transparent) : root.playing ? Tokens.accent : ta.pressed ? Tokens.control-pressed : ta.has-hover && root.enabled ? Tokens.control-hover : root.prominent ? Tokens.control-bg : transparent;
+    private property <color> ink: !root.enabled ? Tokens.text-disabled : root.prominent ? Tokens.text-bright : Tokens.text-primary;
+    Rectangle {
+        width: 12px; height: 12px;
+        x: (parent.width - 12px) / 2;
+        y: (parent.height - 12px) / 2;
+        if !root.playing: Path {
+            x: root.icon-kind == 0 ? 4px : root.icon-kind == 4 ? 0px : 2px;
+            y: 1px; width: 8px; height: 10px; fill: root.ink;
+            commands: root.icon-kind < 2 ? "M 8 0 L 0 5 L 8 10 Z" : "M 0 0 L 8 5 L 0 10 Z";
+        }
+        if root.icon-kind == 0 || root.icon-kind == 4: Rectangle {
+            x: root.icon-kind == 0 ? 0px : 10px; y: 1px; width: 2px; height: 10px; background: root.ink;
+        }
+        if root.playing: Rectangle {
+            for i in 2: Rectangle { x: 1px + i * 7px; y: 1px; width: 3px; height: 10px; background: root.enabled ? Tokens.on-accent : Tokens.text-disabled; }
         }
     }
     ta := TouchArea { enabled: root.enabled; mouse-cursor: root.enabled ? pointer : default; clicked => { root.clicked(); } }
@@ -69,25 +108,22 @@ export component LangSegment inherits Rectangle {
 export component DarkCheckBox inherits Rectangle {
     in property <string> text;
     in-out property <bool> checked: false;
-    horizontal-stretch: 0;
-    width: check-label.preferred-width + 20px;
+    height: Tokens.ctrl-md; vertical-stretch: 0; horizontal-stretch: 1;
     accessible-role: checkbox;
     accessible-label: root.text;
     accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-action-default => { root.checked = !root.checked; }
-    Rectangle {
-        x: 0px; y: (parent.height - 14px) / 2; width: 14px; height: 14px;
-        border-radius: 3px; border-width: 1px;
-        background: root.checked ? Tokens.danger : Tokens.check-bg;
-        border-color: root.checked ? Tokens.check-active-border : Tokens.check-border;
-        if root.checked: Rectangle { x: 4px; y: 4px; width: 6px; height: 6px; border-radius: 1.5px; background: Tokens.white; }
-    }
-    check-label := Text {
-        x: 20px; width: max(0px, parent.width - 20px); height: parent.height;
+    Text {
+        x: 0px; width: parent.width - 40px; height: parent.height;
         text: root.text; font-size: Tokens.type-meta; font-weight: 500;
-        color: root.checked ? Tokens.danger-text : Tokens.check-text;
-        vertical-alignment: center;
+        color: root.checked ? Tokens.text-primary : Tokens.text-secondary; vertical-alignment: center;
+    }
+    Rectangle {
+        x: parent.width - 32px; width: 32px; height: 18px; border-radius: 9px;
+        background: root.checked ? Tokens.accent : Tokens.bg-recessed;
+        border-width: 1px; border-color: root.checked ? Tokens.accent-border : Tokens.control-border;
+        Rectangle { x: root.checked ? 17px : 3px; y: 3px; width: 12px; height: 12px; border-radius: 6px; background: root.checked ? Tokens.on-accent : Tokens.text-secondary; }
     }
     TouchArea { mouse-cursor: pointer; clicked => { root.checked = !root.checked; } }
 }
@@ -95,7 +131,7 @@ export component DarkCheckBox inherits Rectangle {
 export component StudioPanel inherits Rectangle {
     background: Tokens.bg-surface;
     border-width: 1px; border-color: Tokens.border-subtle;
-    border-radius: Tokens.radius-lg; clip: true;
+    border-radius: Tokens.radius-md; clip: true;
 }
 
 component PanelIcon inherits Rectangle {
@@ -126,17 +162,18 @@ component PanelIcon inherits Rectangle {
 export component PanelHeader inherits Rectangle {
     in property <string> title;
     in property <int> icon-kind;
-    in property <length> content-spacing: 7px;
-    height: 32px;
+    in property <bool> has-spacer;
+    height: Tokens.header-h;
     background: Tokens.bg-surface-2;
     HorizontalLayout {
-        padding-left: 10px; padding-right: 10px; spacing: root.content-spacing; alignment: start;
+        padding-top: 4px; padding-bottom: 4px; padding-left: 12px; padding-right: 8px; spacing: 8px;
         Rectangle {
             width: 12px;
             PanelIcon { x: 0px; y: (parent.height - 12px) / 2; kind: root.icon-kind; }
         }
-        Text { text: root.title; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.text-title; vertical-alignment: center; }
+        Text { horizontal-stretch: 0; text: root.title; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.text-title; vertical-alignment: center; }
         @children
+        if !root.has-spacer: Rectangle { horizontal-stretch: 1; }
     }
     Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
 }
@@ -167,11 +204,10 @@ export component EmptyStateCard inherits Rectangle {
             }
         }
         Text {
-            x: 4px; y: min(64px, parent.height - 28px); width: max(0px, parent.width - 8px); height: 18px;
-            text: root.label; font-size: Tokens.type-control; font-weight: 500;
-            color: Tokens.text-label; horizontal-alignment: center; overflow: elide;
+            x: 12px; y: 56px; width: parent.width - 24px; height: 48px; wrap: word-wrap; vertical-alignment: center;
+            text: root.label; font-size: Tokens.type-meta; font-weight: 500;
+            color: Tokens.text-muted; horizontal-alignment: center;
         }
-        Rectangle { x: (parent.width - 32px) / 2; y: min(94px, parent.height - 6px); width: 32px; height: 2px; border-radius: 1px; background: Tokens.empty-rule; }
     }
 }
 
@@ -183,8 +219,8 @@ export component MediaAssetRow inherits Rectangle {
     in property <bool> offline;
     callback clicked();
     callback double-clicked();
-    height: 44px;
-    border-radius: Tokens.radius-md;
+    height: 44px; clip: true;
+    border-radius: Tokens.radius-sm;
     border-width: 1px;
     background: root.selected ? Tokens.accent-soft : ta.has-hover ? Tokens.control-hover : Tokens.control-bg;
     border-color: root.selected ? Tokens.accent : Tokens.control-border;
@@ -195,7 +231,7 @@ export component MediaAssetRow inherits Rectangle {
     accessible-action-default => { root.clicked(); }
     Rectangle {
         x: 0px; y: 0px; width: 3px; height: parent.height;
-        background: root.offline ? Tokens.danger : root.audio ? Tokens.audio-strip : Tokens.video-strip;
+        background: root.offline ? Tokens.danger : root.selected ? Tokens.accent : root.audio ? Tokens.audio-strip : Tokens.video-strip;
     }
     Rectangle {
         x: 10px; y: (parent.height - 22px) / 2; width: 22px; height: 22px;

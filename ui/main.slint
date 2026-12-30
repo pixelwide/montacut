@@ -1,6 +1,6 @@
 import { LineEdit, AboutSlint, Palette, ScrollView } from "std-widgets.slint";
 import { Tokens } from "tokens.slint";
-import { CompactActionButton, LangSegment, DarkCheckBox, StudioPanel, PanelHeader, EmptyStateCard, MediaAssetRow } from "controls.slint";
+import { TransportIconButton, CompactActionButton, LangSegment, DarkCheckBox, StudioPanel, PanelHeader, EmptyStateCard, MediaAssetRow } from "controls.slint";
 
 export struct Block { id: string, selected: bool, offset: float, span: float, caption: string }
 export struct WaveBar { offset:float, span:float, amplitude:float }
@@ -118,44 +118,57 @@ export component MainWindow inherits Window {
             return reject;
         }
     VerticalLayout {
-        padding: 12px;
-        spacing: 8px;
-        HorizontalLayout {
-            height: 38px;
-            spacing: 6px;
+        padding: 0px; spacing: 0px;
+        Rectangle {
+            height: Tokens.topbar-h; background: Tokens.bg-topbar;
+            Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
+            HorizontalLayout {
+            padding-top: 8px; padding-bottom: 8px; padding-left: 12px; padding-right: 12px; spacing: 4px;
             Rectangle {
-                width: 130px;
+                width: 120px;
                 Rectangle {
-                    x: 0px; y: 9px; width: 20px; height: 20px;
+                    x: 0px; y: 4px; width: 20px; height: 20px;
                     border-radius: 5px; background: Tokens.brand-bg;
                     border-width: 1px; border-color: Tokens.accent;
                     Rectangle { x: 3px; y: 5px; width: 5px; height: 10px; border-radius: 1px; background: Tokens.text-primary; }
                     Rectangle { x: 9px; y: 3px; width: 2px; height: 14px; border-radius: 1px; background: Tokens.accent; }
                     Rectangle { x: 12px; y: 5px; width: 5px; height: 10px; border-radius: 1px; background: Tokens.text-secondary; }
                 }
-                Text { x: 28px; width: 100px; height: parent.height; text: "Montacut"; font-size: Tokens.type-brand; font-weight: 700; color: Tokens.text-bright; vertical-alignment: center; }
-                Rectangle { x: parent.width - 1px; y: 8px; width: 1px; height: 22px; background: Tokens.border-subtle; }
+                Text { x: 28px; width: 92px; height: parent.height; text: "Montacut"; font-size: Tokens.type-brand; font-weight: 700; color: Tokens.text-bright; vertical-alignment: center; }
+                Rectangle { x: parent.width - 1px; y: 4px; width: 1px; height: 20px; background: Tokens.border-subtle; }
             }
             // Top toolbar = project/file role only. Import lives in the
             // Media panel, transport in the viewer, edit ops in the timeline.
-            btn-new := CompactActionButton { text: root.words[61]; clicked => { editor.focus(); root.action(58); } }
-            btn-open := CompactActionButton { text: root.words[48]; clicked => { editor.focus(); root.action(51); } }
-            btn-save := CompactActionButton { text: root.words[20]; clicked => { editor.focus(); root.action(5); } }
-            btn-save-as := CompactActionButton { text: root.words[49]; clicked => { editor.focus(); root.action(52); } }
-            Rectangle { width: 1px; background: Tokens.border-subtle; }
+            btn-new := CompactActionButton { ghost: true; text: root.words[61]; clicked => { editor.focus(); root.action(58); } }
+            btn-open := CompactActionButton { ghost: true; text: root.words[48]; clicked => { editor.focus(); root.action(51); } }
+            btn-save := CompactActionButton { ghost: true; text: root.words[20]; clicked => { editor.focus(); root.action(5); } }
+            btn-save-as := CompactActionButton { ghost: true; text: root.words[49]; clicked => { editor.focus(); root.action(52); } }
+            Rectangle { width: 9px; Rectangle { x: 4px; y: 4px; width: 1px; height: 20px; background: Tokens.border-subtle; } }
             btn-export := CompactActionButton { text: root.export-busy ? root.export-percent + "%" : root.words[19]; enabled: !root.export-busy && root.has-clips; primary: true; clicked => { editor.focus(); root.action(4); } }
             btn-export-to := CompactActionButton { text: root.words[50]; enabled: !root.export-busy && root.has-clips; clicked => { editor.focus(); root.action(53); } }
             if root.export-busy: CompactActionButton { text: root.words[29]; clicked => { root.action(35); } }
             Rectangle { horizontal-stretch: 1; }
-            Text { text: root.project-label; font-size: Tokens.type-meta; font-weight: root.dirty ? 700 : 400; color: root.dirty ? Tokens.accent-text : Tokens.text-muted; vertical-alignment: center; overflow: elide; min-width: 0px; }
             Rectangle {
-                width: 116px; height: 38px; vertical-stretch: 0;
+                width: min(160px, project-text.preferred-width + 16px); height: 28px;
                 Rectangle {
-                    x: 0px; y: 4px; width: 116px; height: 30px;
+                    y: 2px; width: parent.width; height: 24px;
+                    border-radius: Tokens.radius-sm; background: root.dirty ? Tokens.accent-soft : Tokens.bg-recessed;
+                    border-width: 1px; border-color: root.dirty ? Tokens.accent-border : Tokens.border-subtle;
+                    project-text := Text {
+                        x: 8px; width: parent.width - 16px; height: parent.height;
+                        text: root.project-label; font-size: Tokens.type-meta; font-weight: root.dirty ? 600 : 400;
+                        color: root.dirty ? Tokens.accent-text : Tokens.text-muted; vertical-alignment: center; overflow: elide;
+                    }
+                }
+            }
+            Rectangle {
+                width: 108px; height: 28px;
+                Rectangle {
+                    width: parent.width; height: parent.height;
                     background: Tokens.segment-bg; border-width: 1px;
-                    border-color: Tokens.border-subtle; border-radius: Tokens.radius-md;
+                    border-color: Tokens.border-subtle; border-radius: Tokens.radius-sm;
                     HorizontalLayout {
-                        padding: 3px; spacing: 2px;
+                        padding: 2px; spacing: 2px;
                         for name[i] in ["KO","EN","JA"]: LangSegment {
                             label: name; selected: i == root.active-lang;
                             clicked => { root.active-lang = i; root.language(i); }
@@ -164,10 +177,15 @@ export component MainWindow inherits Window {
                 }
             }
         }
+        }
+        Rectangle {
+            vertical-stretch: 1; background: Tokens.bg-canvas;
+            VerticalLayout {
+            padding: 8px; spacing: 8px;
         if root.failure != "": Rectangle {
             height: 32px; background: Tokens.danger-bg;
             border-width: 1px; border-color: Tokens.danger-border;
-            border-radius: Tokens.radius-md; clip: true;
+            border-radius: Tokens.radius-sm; clip: true;
             Rectangle { x: 0px; width: 3px; height: parent.height; background: Tokens.danger; }
             HorizontalLayout {
                 padding-left: 12px; padding-right: 12px; spacing: Tokens.space-3;
@@ -192,19 +210,19 @@ export component MainWindow inherits Window {
             StudioPanel {
                 width: 232px;
                 PanelHeader {
-                    x: 0px; y: 0px; width: parent.width; title: root.words[5]; icon-kind: 0;
+                    x: 0px; y: 0px; width: parent.width; title: root.words[5]; icon-kind: 0; has-spacer: true;
                     Rectangle { horizontal-stretch: 1; }
-                    btn-import := CompactActionButton { text: root.words[15]; primary: true; clicked => { editor.focus(); root.action(0); } }
+                    btn-import := CompactActionButton { text: root.words[15]; primary: root.media-assets.length == 0; compact: true; clicked => { editor.focus(); root.action(0); } }
                 }
                 if root.media-assets.length == 0: EmptyStateCard {
                     y: 32px; width: parent.width; height: max(0px, parent.height - 32px - 76px);
                     label: root.words[55]; icon-kind: 0;
                 }
                 if root.media-assets.length > 0: ScrollView {
-                    x: 4px; y: 36px; width: parent.width - 8px;
-                    height: max(0px, parent.height - 36px - 76px);
+                    x: 8px; y: 40px; width: parent.width - 16px;
+                    height: max(0px, parent.height - 120px);
                     VerticalLayout {
-                        spacing: 3px;
+                        spacing: 4px;
                         for asset in root.media-assets: MediaAssetRow {
                             name: asset.name;
                             meta: asset.meta;
@@ -216,113 +234,156 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
-                VerticalLayout {
-                    x: 8px; y: parent.height - 72px; width: parent.width - 16px; height: 68px; spacing: 4px;
+                Rectangle {
+                    y: parent.height - 76px; width: parent.width; height: 76px; background: Tokens.bg-surface-2;
+                    Rectangle { y: 0px; height: 1px; width: parent.width; background: Tokens.border-subtle; }
+                    VerticalLayout { padding: 8px; spacing: 4px;
                     CompactActionButton {
-                        width: parent.width;
+                        fill-width: true;
                         text: root.words[46];
                         enabled: root.selected-media != "";
                         clicked => { editor.focus(); root.action(60); }
                     }
                     CompactActionButton {
-                        width: parent.width;
+                        fill-width: true;
                         text: root.words[47];
                         enabled: root.selected-media != "";
                         clicked => { editor.focus(); root.action(61); }
                     }
                 }
             }
+            }
             StudioPanel {
                 horizontal-stretch: 1;
                 PanelHeader { x: 0px; y: 0px; width: parent.width; title: root.words[6]; icon-kind: 1; }
                 Rectangle {
-                    x: 0px; y: 32px; width: parent.width; height: 40px;
-                    HorizontalLayout {
-                        padding-left: 8px; padding-right: 8px; spacing: 5px; alignment: center;
-                        CompactActionButton { text: root.words[57]; enabled: root.has-clips; clicked => { editor.focus(); root.action(22); } }
-                        CompactActionButton { text: root.words[58]; enabled: root.has-clips; clicked => { editor.focus(); root.action(18); } }
-                        btn-play := CompactActionButton { text: root.playing ? root.words[17] : root.words[16]; playing: root.playing; enabled: root.has-clips; clicked => { editor.focus(); root.action(1); } }
-                        CompactActionButton { text: root.words[59]; enabled: root.has-clips; clicked => { editor.focus(); root.action(19); } }
-                        CompactActionButton { text: root.words[60]; enabled: root.has-clips; clicked => { editor.focus(); root.action(23); } }
-                        Rectangle { width: 1px; background: Tokens.border-subtle; }
-                        seconds-input := LineEdit { text <=> root.seconds; width: 64px; enabled: root.has-clips; }
-                        btn-seek := CompactActionButton { text: root.words[18]; enabled: root.has-clips; clicked => { editor.focus(); root.action(2); } }
+                    x: 8px; y: 40px; width: max(0px, parent.width - 16px); height: max(0px, parent.height - 88px);
+                    background: Tokens.bg-stage; border-width: 1px; border-color: Tokens.stage-border;
+                    border-radius: Tokens.radius-sm; clip: true;
+                    Image { width: parent.width; height: parent.height; source: root.preview; image-fit: contain; }
+                    if !root.has-clips: Rectangle {
+                        width: min(parent.width, root.portrait ? 112px : 256px);
+                        height: min(parent.height, root.portrait ? 200px : 144px);
+                        for i in 4: Rectangle {
+                            width: 12px; height: 12px;
+                            x: mod(i, 2) == 0 ? 0px : parent.width - 12px;
+                            y: i < 2 ? 0px : parent.height - 12px;
+                            Rectangle { y: i < 2 ? 0px : 10px; width: 12px; height: 2px; background: Tokens.border-strong; }
+                            Rectangle { x: mod(i, 2) == 0 ? 0px : 10px; width: 2px; height: 12px; background: Tokens.border-strong; }
+                        }
                         Rectangle {
-                            width: 132px;
-                            Rectangle {
-                                x: 0px; y: (parent.height - 24px) / 2; width: parent.width; height: 24px;
-                                background: Tokens.timecode-bg; border-width: 1px;
-                                border-color: Tokens.timecode-border; border-radius: Tokens.radius-sm;
-                                Rectangle { x: 6px; y: 10px; width: 4px; height: 4px; border-radius: 2px; background: Tokens.accent; }
-                                Text { x: 16px; width: parent.width - 20px; height: parent.height; text: root.position; font-family: "Menlo"; font-size: Tokens.type-control; font-weight: 600; color: Tokens.text-bright; vertical-alignment: center; overflow: elide; }
-                            }
+                            width: 32px; height: 24px; border-width: 2px; border-color: Tokens.empty-icon; border-radius: 4px;
+                            Rectangle { y: 26px; width: 16px; height: 2px; background: Tokens.empty-icon; }
                         }
                     }
                 }
                 Rectangle {
-                    x: 8px; y: 80px; width: max(0px, parent.width - 16px); height: max(0px, parent.height - 88px);
-                    background: Tokens.bg-stage; border-width: 1px; border-color: Tokens.stage-border;
-                    border-radius: 5px; clip: true;
-                    Image { width: parent.width; height: parent.height; source: root.preview; image-fit: contain; }
+                    y: parent.height - 44px; width: parent.width; height: 44px; background: Tokens.bg-surface-2;
+                    Rectangle { y: 0px; height: 1px; width: parent.width; background: Tokens.border-subtle; }
+                    HorizontalLayout {
+                        padding-top: 8px; padding-bottom: 8px; padding-left: 12px; padding-right: 12px; spacing: 8px;
+                        Rectangle {
+                            width: 148px; height: 28px; background: Tokens.timecode-bg;
+                            border-width: 1px; border-color: Tokens.timecode-border; border-radius: Tokens.radius-sm;
+                            Rectangle { x: 8px; width: 6px; height: 6px; border-radius: 3px; background: root.playing ? Tokens.playhead : Tokens.accent; }
+                            Text { x: 20px; width: parent.width - 24px; height: parent.height; text: root.position; font-family: "Menlo"; font-size: Tokens.type-control; font-weight: 600; color: Tokens.text-bright; vertical-alignment: center; overflow: elide; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        HorizontalLayout {
+                            horizontal-stretch: 0; spacing: 4px;
+                            TransportIconButton { icon-kind: 0; label: root.words[57]; enabled: root.has-clips; clicked => { editor.focus(); root.action(22); } }
+                            TransportIconButton { icon-kind: 1; label: root.words[58]; enabled: root.has-clips; clicked => { editor.focus(); root.action(18); } }
+                            btn-play := TransportIconButton { icon-kind: 2; prominent: true; label: root.playing ? root.words[17] : root.words[16]; playing: root.playing; enabled: root.has-clips; clicked => { editor.focus(); root.action(1); } }
+                            TransportIconButton { icon-kind: 3; label: root.words[59]; enabled: root.has-clips; clicked => { editor.focus(); root.action(19); } }
+                            TransportIconButton { icon-kind: 4; label: root.words[60]; enabled: root.has-clips; clicked => { editor.focus(); root.action(23); } }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        HorizontalLayout {
+                            min-width: 148px; alignment: end; horizontal-stretch: 0; spacing: 4px;
+                            seconds-input := LineEdit { text <=> root.seconds; width: 56px; height: 28px; enabled: root.has-clips; }
+                            btn-seek := CompactActionButton { text: root.words[18]; enabled: root.has-clips; clicked => { editor.focus(); root.action(2); } }
+                        }
+                    }
                 }
             }
             StudioPanel {
-                width: 244px;
+                width: 256px;
                 PanelHeader { x: 0px; y: 0px; width: parent.width; title: root.words[7]; icon-kind: 2; }
-                ScrollView {
-                    x: 4px; y: 36px; width: parent.width - 8px; height: max(0px, parent.height - 44px);
+                inspector-scroll := ScrollView {
+                    x: 0px; y: 32px; width: parent.width; height: max(0px, parent.height - 32px);
                 VerticalLayout {
-                    x: 4px; width: 212px; spacing: 3px;
-                    Text {text: root.asset-caption; color: Tokens.text-primary; font-size: Tokens.type-meta; font-weight: 600; overflow: elide; min-height: 16px;}
-                    Text {text: root.selected-caption; color: Tokens.text-secondary; font-size: Tokens.type-meta; overflow: elide; min-height: 16px;}
-                    for label[i] in [root.words[30],root.words[31],root.words[32]]: Rectangle {
-                        height: 42px;
-                        Text {text: label; color: Tokens.text-secondary; font-size: Tokens.type-meta; height: 15px;}
-                        HorizontalLayout {y: 16px; height: 26px; spacing: 3px;
-                            CompactActionButton {text: "−"; width: 30px; enabled: root.has-clips; clicked => {editor.focus();root.action(40+i*3);}}
-                            Text {text: i==0 ? root.original-gain : i==1 ? root.music-gain : root.sfx-gain; color: Tokens.text-secondary; font-size: Tokens.type-meta; vertical-alignment: center; horizontal-stretch: 1;}
-                            CompactActionButton {text: "+"; width: 30px; enabled: root.has-clips; clicked => {editor.focus();root.action(41+i*3);}}
-                            CompactActionButton {text: root.words[33]; enabled: root.has-clips; playing: i==0 ? root.original-muted : i==1 ? root.music-muted : root.sfx-muted; clicked => {editor.focus();root.action(42+i*3);}}
+                    width: inspector-scroll.visible-width;
+                    padding-top: 8px; padding-bottom: 8px; padding-left: 12px; padding-right: 12px;
+                    spacing: 8px; vertical-stretch: 0;
+                    if root.asset-caption != "" || root.selected-caption != "": Rectangle {
+                        height: 48px; background: Tokens.bg-recessed; border-width: 1px;
+                        border-color: Tokens.border-subtle; border-radius: Tokens.radius-sm;
+                        VerticalLayout {
+                            padding: 8px;
+                            Text { text: root.asset-caption; color: Tokens.text-primary; font-size: Tokens.type-control; font-weight: 600; overflow: elide; height: 16px; horizontal-alignment: left; }
+                            Text { text: root.selected-caption; color: Tokens.text-secondary; font-size: Tokens.type-meta; overflow: elide; height: 16px; horizontal-alignment: left; }
                         }
                     }
-                    CompactActionButton {text: root.words[34]; enabled: root.selected-media != "" && root.has-clips; clicked => {editor.focus();root.action(36);}}
-                    CompactActionButton {text: root.portrait ? root.words[28] : root.words[27]; clicked => {root.portrait = !root.portrait;}}
+                    VerticalLayout {
+                        spacing: 8px; vertical-stretch: 0;
+                        for label[i] in [root.words[30],root.words[31],root.words[32]]: VerticalLayout {
+                            height: 48px; spacing: 4px;
+                            Text { text: label; color: Tokens.text-secondary; font-size: Tokens.type-meta; font-weight: 600; height: 16px; horizontal-alignment: left; vertical-alignment: center; }
+                            HorizontalLayout { height: 28px; spacing: 4px;
+                            CompactActionButton {text: "−"; width: 28px; enabled: root.has-clips; clicked => {editor.focus();root.action(40+i*3);}}
+                            Rectangle {
+                                horizontal-stretch: 1; height: 28px; background: Tokens.bg-recessed;
+                                border-width: 1px; border-color: Tokens.border-subtle; border-radius: Tokens.radius-sm;
+                                Text { text: i==0 ? root.original-gain : i==1 ? root.music-gain : root.sfx-gain; font-family: "Menlo"; font-size: Tokens.type-meta; font-weight: 600; color: root.has-clips ? Tokens.text-primary : Tokens.text-disabled; horizontal-alignment: center; vertical-alignment: center; width: parent.width; height: parent.height; }
+                            }
+                            CompactActionButton {text: "+"; width: 28px; enabled: root.has-clips; clicked => {editor.focus();root.action(41+i*3);}}
+                            CompactActionButton {text: root.words[33]; enabled: root.has-clips; muted-active: i==0 ? root.original-muted : i==1 ? root.music-muted : root.sfx-muted; clicked => {editor.focus();root.action(42+i*3);}}
+                        }
+                    }
+                    CompactActionButton {fill-width: true; text: root.words[34]; enabled: root.selected-media != "" && root.has-clips; clicked => {editor.focus();root.action(36);}}
+                    }
+                    Rectangle { height: 1px; background: Tokens.border-subtle; }
+                    VerticalLayout { spacing: 4px; vertical-stretch: 0;
+                    CompactActionButton {fill-width: true; text: root.portrait ? root.words[28] : root.words[27]; clicked => {root.portrait = !root.portrait;}}
                     DarkCheckBox {text: root.words[35]; checked <=> root.snapping;}
                     DarkCheckBox {text: root.words[36]; checked <=> root.loop-markers;}
-                    HorizontalLayout {height:28px;spacing:3px;
-                        CompactActionButton {text: root.words[37]; enabled: root.has-clips; clicked => {editor.focus();root.action(32);}}
-                        CompactActionButton {text: root.words[38]; enabled: root.has-clips; clicked => {editor.focus();root.action(33);}}
+                    }
+                    Rectangle { height: 1px; background: Tokens.border-subtle; }
+                    HorizontalLayout {height:28px;spacing:8px;
+                        CompactActionButton {fill-width: true; text: root.words[37]; enabled: root.has-clips; clicked => {editor.focus();root.action(32);}}
+                        CompactActionButton {fill-width: true; text: root.words[38]; enabled: root.has-clips; clicked => {editor.focus();root.action(33);}}
                     }
                 }
                 }
             }
         }
         timeline := StudioPanel {
-            height: 218px;
+            height: Tokens.timeline-h;
             private property <length> content-width: self.width - 68px;
             // Block offsets are fractions of the unzoomed 10-tick window;
             // zoom/scroll are pure view transforms over that projection.
             private property <float> view-shift: root.view-start * root.zoom / (10 * root.tick-seconds);
             private property <length> playhead-x: 60px + (root.progress * root.zoom - self.view-shift) * self.content-width;
             PanelHeader {
-                x: 0px; y: 0px; width: parent.width; title: root.words[9]; icon-kind: 3; content-spacing: 6px;
-                btn-split := CompactActionButton { text: root.words[1]; enabled: root.has-clips; clicked => { editor.focus(); root.action(11); } }
-                btn-trim := CompactActionButton { text: root.words[2]; enabled: root.has-selection; clicked => { editor.focus(); root.action(12); } }
-                btn-move := CompactActionButton { text: root.words[3]; enabled: root.has-selection; clicked => { editor.focus(); root.action(13); } }
-                Rectangle { width: 1px; background: Tokens.border-subtle; }
-                CompactActionButton { text: root.words[24]; clicked => { editor.focus(); root.action(16); } }
-                CompactActionButton { text: root.words[25]; clicked => { editor.focus(); root.action(17); } }
-                CompactActionButton { text: root.words[26]; enabled: root.has-selection; clicked => { editor.focus(); root.action(14); } }
+                x: 0px; y: 0px; width: parent.width; title: root.words[9]; icon-kind: 3; has-spacer: true;
+                Rectangle { width: 1px; height: 24px; Rectangle { y: 4px; width: 1px; height: 16px; background: Tokens.border-subtle; } }
+                btn-split := CompactActionButton { compact: true; text: root.words[1]; enabled: root.has-clips; clicked => { editor.focus(); root.action(11); } }
+                btn-trim := CompactActionButton { compact: true; text: root.words[2]; enabled: root.has-selection; clicked => { editor.focus(); root.action(12); } }
+                btn-move := CompactActionButton { compact: true; text: root.words[3]; enabled: root.has-selection; clicked => { editor.focus(); root.action(13); } }
+                Rectangle { width: 1px; height: 24px; Rectangle { y: 4px; width: 1px; height: 16px; background: Tokens.border-subtle; } }
+                CompactActionButton { compact: true; ghost: true; text: root.words[24]; clicked => { editor.focus(); root.action(16); } }
+                CompactActionButton { compact: true; ghost: true; text: root.words[25]; clicked => { editor.focus(); root.action(17); } }
+                CompactActionButton { compact: true; ghost: true; text: root.words[26]; enabled: root.has-selection; clicked => { editor.focus(); root.action(14); } }
                 Rectangle { horizontal-stretch: 1; }
-                CompactActionButton { text: "‹"; width: 30px; clicked => { editor.focus(); root.action(56); } }
-                CompactActionButton { text: "›"; width: 30px; clicked => { editor.focus(); root.action(57); } }
-                CompactActionButton { text: "−"; width: 30px; clicked => { editor.focus(); root.action(55); } }
-                CompactActionButton { text: "+"; width: 30px; clicked => { editor.focus(); root.action(54); } }
+                CompactActionButton { compact: true; ghost: true; text: "‹"; width: 24px; clicked => { editor.focus(); root.action(56); } }
+                CompactActionButton { compact: true; ghost: true; text: "›"; width: 24px; clicked => { editor.focus(); root.action(57); } }
+                CompactActionButton { compact: true; ghost: true; text: "−"; width: 24px; clicked => { editor.focus(); root.action(55); } }
+                CompactActionButton { compact: true; ghost: true; text: "+"; width: 24px; clicked => { editor.focus(); root.action(54); } }
             }
             Rectangle {
-                y: 32px; width: parent.width; height: 26px; background: Tokens.ruler-bg;
+                y: 32px; width: parent.width; height: 28px; background: Tokens.ruler-bg;
                 Rectangle { x: 0px; width: 60px; height: parent.height; background: Tokens.ruler-corner; }
-                Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.segment-selected; }
+                Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.border-strong; }
                 Rectangle { y: parent.height - 1px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
                 Rectangle {
                     x: 60px; width: timeline.content-width; height: parent.height;
@@ -331,20 +392,19 @@ export component MainWindow inherits Window {
                     for i in 10: Rectangle {
                         x: i * parent.width / 10; width: 1px; height: parent.height;
                         Rectangle { y: parent.height - 8px; width: 1px; height: 8px; background: Tokens.ruler-major; }
-                        Text { x: 4px; y: 2px; text: (root.view-start + i * root.tick-seconds / root.zoom) + "s"; font-family: "Menlo"; font-size: Tokens.type-micro; color: Tokens.text-label; }
+                        Text { x: 4px; y: 2px; text: (root.view-start + i * root.tick-seconds / root.zoom) + "s"; font-family: "Menlo"; font-size: Tokens.type-micro; color: Tokens.text-secondary; }
                     }
                 }
             }
-            // 32px header + 26px ruler + 6px top + 3*44px + 2*4px + 14px bottom = 218px.
             for lane[i] in ["V1","SFX","A1"]: Rectangle {
                 y: 64px + i * 48px; width: parent.width; height: 44px;
-                background: lane != "V1" ? Tokens.lane-audio-bg : lane == "SFX" ? Tokens.lane-video-alt : Tokens.lane-video-bg;
+                background: i == 2 ? Tokens.lane-audio-bg : i == 1 ? Tokens.lane-sfx-bg : Tokens.lane-video-bg;
                 border-width: 1px; border-color: Tokens.stage-border;
                 Rectangle {
                     x: 0px; width: 60px; height: parent.height; background: Tokens.track-bg;
-                    Rectangle { x: 0px; width: 3px; height: parent.height; background: lane != "V1" ? Tokens.audio-strip : Tokens.video-strip; }
-                    Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.segment-selected; }
-                    Text { text: lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: lane != "V1" ? Tokens.audio-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
+                    Rectangle { x: 0px; width: 3px; height: parent.height; background: i == 2 ? Tokens.audio-strip : i == 1 ? Tokens.sfx-strip : Tokens.video-strip; }
+                    Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.border-strong; }
+                    Text { text: lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: i == 2 ? Tokens.audio-text : i == 1 ? Tokens.sfx-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
                 }
                 Rectangle {
                     x: 60px; width: timeline.content-width; height: parent.height; clip: true;
@@ -358,11 +418,14 @@ export component MainWindow inherits Window {
                         // outline below shows the drop target instead.
                         x: (block.offset * root.zoom - timeline.view-shift) * parent.width;
                         width: max(2px, block.span * root.zoom * parent.width);
-                        y: 3px; height: parent.height - 6px; border-radius: Tokens.radius-sm;
-                        background: block.selected ? Tokens.accent-fill : lane != "V1" ? Tokens.audio-fill : Tokens.video-fill;
-                        border-width: block.selected ? 2px : 1px; border-color: block.selected ? Tokens.accent : lane != "V1" ? Tokens.audio-border : Tokens.video-border;
-                        Rectangle { x: 0px; y: 0px; width: parent.width; height: 3px; background: lane != "V1" ? Tokens.audio-border : Tokens.video-border; }
-                        Text { x: 8px; y: 4px; width: max(0px, parent.width - 16px); height: parent.height - 6px; text: block.caption; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.clip-text; overflow: elide; vertical-alignment: center; }
+                        y: 4px; height: 36px; border-radius: Tokens.radius-sm; clip: true;
+                        background: block.selected ? (i == 0 ? Tokens.video-fill-selected : i == 1 ? Tokens.sfx-fill-selected : Tokens.audio-fill-selected) : i == 2 ? Tokens.audio-fill : i == 1 ? Tokens.sfx-fill : Tokens.video-fill;
+                        border-width: block.selected ? 2px : 1px; border-color: block.selected ? Tokens.accent : i == 2 ? Tokens.audio-border : i == 1 ? Tokens.sfx-border : Tokens.video-border;
+                        Rectangle { x: 0px; y: 0px; width: parent.width; height: 2px; background: block.selected ? Tokens.accent : i == 2 ? Tokens.audio-strip : i == 1 ? Tokens.sfx-strip : Tokens.video-strip; }
+                        if block.selected: Rectangle {
+                            for side in 2: Rectangle { x: side == 0 ? 3px : parent.width - 5px; y: 11px; width: 2px; height: 14px; border-radius: 1px; background: Tokens.accent-text; }
+                        }
+                        Text { x: 8px; y: 4px; width: max(0px, parent.width - 16px); height: 14px; text: block.caption; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.clip-text; overflow: elide; vertical-alignment: center; }
                         if block-rect.drag-dx != 0px: Rectangle {
                             x: block-rect.drag-edge <= 0 ? block-rect.drag-dx : 0px;
                             width: max(2px, parent.width + (block-rect.drag-edge == 1 ? block-rect.drag-dx : block-rect.drag-edge == -1 ? -block-rect.drag-dx : 0px));
@@ -397,44 +460,43 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            for bar in root.music-waves: Rectangle {
-                x: 60px + (bar.offset * root.zoom - timeline.view-shift) * timeline.content-width; y: 181px - bar.amplitude * 10px;
-                width: max(1px,bar.span * root.zoom * timeline.content-width - 1px); height: max(1px,bar.amplitude * 20px);
-                background: Tokens.audio-border;
-            }
-            for bar in root.sfx-waves: Rectangle {
-                x: 60px + (bar.offset * root.zoom - timeline.view-shift) * timeline.content-width; y: 133px - bar.amplitude * 10px;
-                width: max(1px,bar.span * root.zoom * timeline.content-width - 1px); height: max(1px,bar.amplitude * 20px);
-                background: Tokens.audio-border;
+            for index in 2: Rectangle {
+                x: 60px; y: 112px + index * 48px; width: timeline.content-width; height: 44px; clip: true;
+                for bar in (index == 0 ? root.sfx-waves : root.music-waves): Rectangle {
+                    x: (bar.offset * root.zoom - timeline.view-shift) * timeline.content-width;
+                    y: 28px - bar.amplitude * 7px;
+                    width: max(1px, bar.span * root.zoom * timeline.content-width - 1px);
+                    height: max(1px, bar.amplitude * 14px);
+                    background: index == 0 ? Tokens.sfx-wave : Tokens.audio-wave;
+                }
             }
             for marker in root.markers: Rectangle {
-                x: 60px + (marker.offset * root.zoom - timeline.view-shift) * timeline.content-width; y: 32px; width: 2px; height: 26px; background: Tokens.audio-border;
+                x: 60px + (marker.offset * root.zoom - timeline.view-shift) * timeline.content-width; y: 32px; width: 2px; height: 28px; background: Tokens.audio-border;
                 Text {x:3px; y:1px; text:marker.label;color:Tokens.text-secondary;font-size:Tokens.type-micro;}
                 TouchArea {width:8px;double-clicked => {editor.focus();root.delete-marker(marker.frame);}}
             }
-            Rectangle { x: timeline.playhead-x - 5px; y: 47px; width: 10px; height: 6px; border-radius: Tokens.radius-xs; background: Tokens.accent; }
-            Rectangle { x: timeline.playhead-x - 3px; y: 53px; width: 6px; height: 3px; background: Tokens.accent; }
-            Rectangle { x: timeline.playhead-x - 1px; y: 56px; width: 2px; height: 2px; background: Tokens.accent; }
-            // Continue through A1 (ends at y=204) to the 6px bottom inset.
-            Rectangle { x: timeline.playhead-x - 1px; y: 58px; width: 2px; height: parent.height - 64px; background: Tokens.accent; }
+            Path { x: timeline.playhead-x - 5px; y: 46px; width: 10px; height: 12px; fill: Tokens.playhead; commands: "M 1 0 L 9 0 L 10 1 L 10 7 L 5 12 L 0 7 L 0 1 Z"; }
+            Rectangle { x: timeline.playhead-x - 1px; y: 58px; width: 2px; height: parent.height - 66px; background: Tokens.playhead; }
+        }
+        }
         }
         Rectangle {
-            height: 28px; background: Tokens.bg-recessed; border-width: 1px;
-            border-color: Tokens.recessed-border; border-radius: Tokens.radius-md;
+            height: Tokens.statusbar-h; background: Tokens.bg-recessed;
+            Rectangle { y: 0px; width: parent.width; height: 1px; background: Tokens.border-subtle; }
             HorizontalLayout {
-                padding-left: 10px; padding-right: 10px; spacing: Tokens.space-3;
+                padding-left: 12px; padding-right: 12px; spacing: 8px;
                 Rectangle {
                     width: 6px;
-                    Rectangle { x: 0px; y: (parent.height - 6px) / 2; width: 6px; height: 6px; border-radius: 3px; background: !root.engine-connected ? Tokens.danger : Tokens.audio-border; }
+                    Rectangle { x: 0px; y: (parent.height - 6px) / 2; width: 6px; height: 6px; border-radius: 3px; background: !root.engine-connected ? Tokens.danger : Tokens.status-ok; }
                 }
                 Text { text: root.engine-status == "" ? root.words[10] : root.engine-status; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.text-secondary; vertical-alignment: center; overflow: elide; }
                 Text { text: root.status; font-size: Tokens.type-meta; color: Tokens.text-muted; vertical-alignment: center; overflow: elide; min-width: 0px; horizontal-stretch: 1; }
                 Rectangle {
-                    width: 22px;
+                    width: 20px;
                     Rectangle {
-                        x: 0px; y: (parent.height - 22px) / 2; width: 22px; height: 22px;
-                        border-radius: 11px; border-width: 1px; border-color: Tokens.control-border;
-                        background: info-ta.has-hover ? Tokens.control-hover : Tokens.control-bg;
+                        x: 0px; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
+                        border-radius: 10px; border-width: 1px; border-color: Tokens.border-subtle;
+                        background: info-ta.has-hover ? Tokens.control-hover : transparent;
                         Text { text: "i"; font-size: Tokens.type-meta; font-weight: 700; color: Tokens.text-secondary; horizontal-alignment: center; vertical-alignment: center; width: parent.width; height: parent.height; }
                         info-ta := TouchArea { clicked => { root.show-about = true; } }
                     }
@@ -449,9 +511,9 @@ export component MainWindow inherits Window {
         Rectangle {
             x: (parent.width - 340px) / 2; y: (parent.height - 180px) / 2;
             width: 340px; height: 180px; border-radius: Tokens.radius-md;
-            background: Tokens.bg-recessed; border-width: 1px; border-color: Tokens.recessed-border; clip: true;
+            background: Tokens.bg-elevated; border-width: 1px; border-color: Tokens.border-strong; clip: true;
             VerticalLayout {
-                padding: 16px; spacing: 10px;
+                padding: 16px; spacing: 12px;
                 Text { text: root.words[62]; font-size: Tokens.type-brand; font-weight: 700; color: Tokens.text-bright; }
                 Text { text: root.words[63]; font-size: Tokens.type-control; color: Tokens.text-secondary; wrap: word-wrap; vertical-stretch: 1; }
                 HorizontalLayout {
@@ -469,10 +531,10 @@ export component MainWindow inherits Window {
         Rectangle {
             x: (parent.width - 320px) / 2; y: (parent.height - 240px) / 2;
             width: 320px; height: 240px; border-radius: Tokens.radius-md;
-            background: Tokens.bg-recessed; border-width: 1px; border-color: Tokens.recessed-border; clip: true;
+            background: Tokens.bg-elevated; border-width: 1px; border-color: Tokens.border-strong; clip: true;
             TouchArea { }
             VerticalLayout {
-                padding: 16px; spacing: 8px;
+                padding: 16px; spacing: 12px;
                 Text { text: "Montacut"; font-size: Tokens.type-brand; font-weight: 700; color: Tokens.text-bright; horizontal-alignment: center; }
                 AboutSlint { vertical-stretch: 1; }
                 CompactActionButton { text: "OK"; clicked => { root.show-about = false; } }
