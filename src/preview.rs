@@ -178,10 +178,32 @@ fn output_dir() -> Result<PathBuf> {
         .join("tmp");
     Ok(tmp)
 }
+// Runtime scratch (engine state, mix files, fixtures) must not live under
+// the install path: a bundle on an external volume or in a read-only
+// location can stall or fail directory creation before the first window
+// appears, the same failure class the engine socket allocation fixed by
+// moving to the OS temporary directory. Explicit evidence/report
+// directories (output_dir) keep their caller-chosen location.
+fn scratch_root() -> Result<PathBuf> {
+    if let Some(root) = SCRATCH_ROOT.get() {
+        return Ok(root.clone());
+    }
+    let root = env::temp_dir().join("montacut-runtime");
+    match fs::DirBuilder::new().mode(0o700).create(&root) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let meta = fs::symlink_metadata(&root).map_err(|_| "runtime directory")?;
+            if !meta.is_dir() || meta.file_type().is_symlink() {
+                return Err("runtime directory".into());
+            }
+        }
+        Err(_) => return Err("runtime directory".into()),
+    }
+    root.canonicalize().map_err(|_| "runtime directory".into())
+}
 fn scratch() -> Result<Scratch> {
-    let tmp = output_dir()?;
-    fs::create_dir_all(&tmp).map_err(|_| "tmp")?;
-    let base = tmp.canonicalize().map_err(|_| "tmp")?.join(format!(
+    let tmp = scratch_root()?;
+    let base = tmp.join(format!(
         "p{:08x}",
         u32::from_be_bytes(random_bytes()?[..4].try_into().unwrap())
     ));
@@ -631,6 +653,29 @@ mod tests {
         fs::create_dir_all(exe.parent().unwrap()).unwrap();
         fs::create_dir_all(fallback.parent().unwrap()).unwrap();
         (dir, exe, fallback)
+    }
+
+    #[test]
+    fn scratch_is_allocated_in_os_temp_not_install_path() {
+        // Regression: launching the bundle from an external volume stalled
+        // the main thread in mkdir under the install path, so no window
+        // ever appeared. Runtime scratch belongs in the OS temp area.
+        if SCRATCH_ROOT.get().is_some() {
+            return;
+        }
+        let dir = scratch().unwrap();
+        let temp = env::temp_dir().canonicalize().unwrap();
+        assert!(
+            dir.0.starts_with(&temp),
+            "scratch {} not under OS temp {}",
+            dir.0.display(),
+            temp.display()
+        );
+        assert_eq!(
+            dir.0.parent().unwrap().file_name().unwrap(),
+            "montacut-runtime"
+        );
+        fs::remove_dir_all(&dir.0).unwrap();
     }
 
     #[test]
