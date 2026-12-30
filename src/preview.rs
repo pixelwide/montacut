@@ -1925,6 +1925,51 @@ fn engine_command(
     Err("command event sequence not received".into())
 }
 
+/// Timeline length (30 fps frames) for a probed video stream, from
+/// container metadata only. Import must never decode the file: counting
+/// frames with ffprobe -count_frames took ~34s on a 171s clip before
+/// rejecting it for not being 30/1. Any source rate (24, 29.97, 60, VFR)
+/// is accepted; the engine decoder normalizes to the 30 fps timeline by
+/// timestamp, so only the duration matters here.
+fn timeline_frames(stream: &Value, format_duration: Option<f64>) -> Result<u64> {
+    let counted = stream["nb_frames"]
+        .as_str()
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|n| *n > 0);
+    let sane = |key: &str| {
+        stream[key]
+            .as_str()
+            .and_then(fps)
+            .filter(|rate| (1.0..=480.0).contains(rate))
+    };
+    let avg_rate = sane("avg_frame_rate");
+    // Exact 30/1 sources keep their counted frames bit-for-bit.
+    if avg_rate == Some(30.) || sane("r_frame_rate") == Some(30.) && avg_rate.is_none() {
+        if let Some(frames) = counted {
+            return Ok(frames);
+        }
+    }
+    // Counted frames over the average rate is the precise video length;
+    // container durations can run past the last frame (audio tail).
+    let duration = match (counted, avg_rate) {
+        (Some(frames), Some(rate)) => Some(frames as f64 / rate),
+        _ => number(&stream["duration"])
+            .ok()
+            .filter(|d| *d > 0.)
+            .or_else(|| match (counted, sane("r_frame_rate")) {
+                (Some(frames), Some(rate)) => Some(frames as f64 / rate),
+                _ => None,
+            })
+            .or_else(|| format_duration.filter(|d| *d > 0.)),
+    }
+    .ok_or("unconfirmed source duration")?;
+    let frames = (duration * 30.).round();
+    if !frames.is_finite() || frames < 1. || frames > u64::MAX as f64 {
+        return Err("unconfirmed source duration".into());
+    }
+    Ok(frames as u64)
+}
+
 fn addclip_media(path: &Path) -> Result<(String, u32, u32, u64)> {
     if !path.is_file() {
         return Err("media file unavailable".into());
@@ -1932,30 +1977,17 @@ fn addclip_media(path: &Path) -> Result<(String, u32, u32, u64)> {
     let meta = probe(
         path,
         &[
-            "-count_frames",
             "-select_streams",
             "v:0",
             "-show_entries",
-            "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames,nb_read_frames",
+            "stream=width,height,avg_frame_rate,r_frame_rate,nb_frames,duration:format=duration",
         ],
     )?;
-    let stream = &meta["streams"][0];
-    // A missing nb_frames is not a duration estimate. Refuse before any document exists.
-    let frames = stream["nb_frames"]
-        .as_str()
-        .and_then(|s| s.parse::<u64>().ok())
-        .filter(|n| *n > 0)
-        .ok_or("unconfirmed source frame count")?;
-    let counted = stream["nb_read_frames"]
-        .as_str()
-        .and_then(|s| s.parse::<u64>().ok())
-        .ok_or("unconfirmed decoded frame count")?;
-    if counted != frames {
-        return Err("media frame count mismatch".into());
-    }
-    if stream["avg_frame_rate"] != "30/1" || stream["r_frame_rate"] != "30/1" {
-        return Err("source must have confirmed 30/1 frame rate".into());
-    }
+    let stream = meta["streams"]
+        .as_array()
+        .and_then(|streams| streams.first())
+        .ok_or("no video stream")?;
+    let frames = timeline_frames(stream, number(&meta["format"]["duration"]).ok())?;
     let width = stream["width"]
         .as_u64()
         .and_then(|n| u32::try_from(n).ok())
@@ -2466,6 +2498,31 @@ mod edit_tests {
         doc["timeline"]["audio"]["timelineStart"] = json!(1.);
         assert!(Timeline::restore(doc.to_string().as_bytes()).is_err());
         assert!(Timeline::restore(b"{").is_err());
+    }
+
+    #[test]
+    fn timeline_frames_accepts_any_source_rate_from_metadata() {
+        // The reported wedding file: 24/1 HEVC, 4098 frames, 170.75s.
+        let stream = json!({"avg_frame_rate":"24/1","r_frame_rate":"24/1",
+            "nb_frames":"4098","duration":"170.750000"});
+        assert_eq!(timeline_frames(&stream, Some(170.75)).unwrap(), 5123);
+        // 29.97 and 60 fps convert by duration, not by counted frames.
+        let stream = json!({"avg_frame_rate":"30000/1001","r_frame_rate":"30000/1001",
+            "nb_frames":"300","duration":"10.010000"});
+        assert_eq!(timeline_frames(&stream, None).unwrap(), 300);
+        let stream = json!({"avg_frame_rate":"60/1","r_frame_rate":"60/1",
+            "nb_frames":"120","duration":"2.000000"});
+        assert_eq!(timeline_frames(&stream, None).unwrap(), 60);
+        // Exact 30/1 keeps counted frames even if container duration drifts.
+        let stream = json!({"avg_frame_rate":"30/1","r_frame_rate":"30/1",
+            "nb_frames":"90","duration":"3.040000"});
+        assert_eq!(timeline_frames(&stream, Some(3.04)).unwrap(), 90);
+        // No nb_frames (e.g. Matroska): stream/format duration is enough.
+        let stream = json!({"avg_frame_rate":"25/1","r_frame_rate":"25/1"});
+        assert_eq!(timeline_frames(&stream, Some(4.0)).unwrap(), 120);
+        // Nothing usable is still refused.
+        let stream = json!({"avg_frame_rate":"0/0","r_frame_rate":"0/0"});
+        assert!(timeline_frames(&stream, None).is_err());
     }
 
     #[test]

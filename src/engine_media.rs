@@ -342,8 +342,10 @@ fn mad(a: &[u8], b: &[u8]) -> Result<f64> {
         / (a.len() / 4 * 3) as f64)
 }
 fn decode_reference(path: &Path, n: u64) -> Result<Vec<u8>> {
+    // Timeline frame n is a timestamp (n/30 s), whatever the source rate.
+    let at = format!("{:.9}", n as f64 / 30.);
     let filter = format!(
-        "select=eq(n\\,{n}),scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=rgba"
+        "scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=rgba"
     );
     let output = Command::new(ffmpeg())
         .args([
@@ -353,6 +355,8 @@ fn decode_reference(path: &Path, n: u64) -> Result<Vec<u8>> {
             "-threads",
             "1",
             "-noautorotate",
+            "-ss",
+            &at,
             "-i",
         ])
         .arg(path)
@@ -506,14 +510,21 @@ impl AddClipSession {
         if !path.is_file() {
             return Err("media file unavailable".into());
         }
-        let streams = probe(path, &["-show_entries", "stream=codec_type"])?["streams"]
-            .as_array().cloned().unwrap_or_default();
-        let has = |kind: &str| streams.iter().any(|s| s["codec_type"] == kind);
-        let (name, kind, frames) = if has("video") {
-            let (name, _, _, frames) = addclip_media(path)?;
-            (name, "video", frames)
-        } else if has("audio") {
-            let duration = number(&probe(path, &["-show_format"])?["format"]["duration"])?;
+        // One metadata probe for the whole import: no frame counting, no
+        // second ffprobe for audio. Long files register in milliseconds.
+        let meta = probe(path, &["-show_entries",
+            "stream=codec_type,width,height,avg_frame_rate,r_frame_rate,nb_frames,duration:format=duration"])?;
+        let streams = meta["streams"].as_array().cloned().unwrap_or_default();
+        let format_duration = number(&meta["format"]["duration"]).ok();
+        let stream = |kind: &str| streams.iter().find(|s| s["codec_type"] == kind);
+        let (name, kind, frames) = if let Some(video) = stream("video") {
+            let frames = timeline_frames(video, format_duration)?;
+            (filename(path)?, "video", frames)
+        } else if let Some(audio) = stream("audio") {
+            let duration = number(&audio["duration"]).ok()
+                .filter(|d| *d > 0.)
+                .or(format_duration)
+                .ok_or("unconfirmed source duration")?;
             let frames = (duration * 30.).floor() as u64;
             if frames == 0 {
                 return Err("empty audio range".into());
@@ -1034,6 +1045,39 @@ fn empty_project_connects_saves_and_restores() {
     assert_eq!(kind_count(&restored, "media"), 0);
     assert_eq!(restored.length().unwrap(), 0);
     restored.close().unwrap();
+}
+
+#[cfg(test)]
+fn fixture_video_rated(dir: &Path, name: &str, rate: &str, seconds: u32) -> PathBuf {
+    let media = dir.join(name);
+    assert!(Command::new(ffmpeg()).args(["-nostdin", "-v", "error", "-f", "lavfi", "-i",
+        &format!("testsrc2=size=64x64:rate={rate}:duration={seconds}"), "-c:v", "libx264",
+        "-threads", "1", "-pix_fmt", "yuv420p"])
+        .arg(&media).status().unwrap().success());
+    media
+}
+
+#[test]
+fn import_accepts_non_30fps_video_and_places_on_30fps_timeline() {
+    let dir = scratch().unwrap();
+    let clip24 = fixture_video_rated(&dir.0, "clip24.mp4", "24", 2);
+    let clip60 = fixture_video_rated(&dir.0, "clip60.mp4", "60", 2);
+    let mut session = AddClipSession::empty().unwrap();
+    let report = session.import_paths(&[clip24, clip60]);
+    assert_eq!(report.added.len(), 2, "{report:?}");
+    assert!(report.failures.is_empty(), "{report:?}");
+    session.place_asset(&report.added[0].0, true, 0).unwrap();
+    session.place_asset(&report.added[1].0, true, 0).unwrap();
+    // 2s at any source rate is 60 timeline frames.
+    assert_eq!(session.length().unwrap(), 120);
+    // Frames decode across both clips, including the 24 fps second second
+    // and the 60 fps clip, and the picture actually advances.
+    let first = session.media_frame(0, false).unwrap();
+    let second = session.media_frame(30, false).unwrap();
+    let third = session.media_frame(90, false).unwrap();
+    assert_ne!(first.pixels.as_bytes(), second.pixels.as_bytes());
+    assert_ne!(second.pixels.as_bytes(), third.pixels.as_bytes());
+    session.close().unwrap();
 }
 
 #[test]

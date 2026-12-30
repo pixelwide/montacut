@@ -53,8 +53,11 @@ fn sequential(
         previous => {
             drop(previous);
             let at = format!("{:.9}", source as f64 / 30.);
+            // fps=30 converts any source rate (24, 29.97, 60, VFR) to the
+            // 30 fps timeline by timestamp, so sequential output frames
+            // stay 1:1 with timeline frames after a time seek.
             let filter = format!(
-                "scale={}:{}:force_original_aspect_ratio=decrease,format=rgba,pad={}:{}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1",
+                "fps=30,scale={}:{}:force_original_aspect_ratio=decrease,format=rgba,pad={}:{}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1",
                 width, height, width, height
             );
             let child = Command::new(ffmpeg())
@@ -183,7 +186,8 @@ pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
             {
                 return Err(InvalidTime);
             }
-            // This first implementation accepts counted constant-rate 30/1 originals only.
+            // Media rows are timeline-normalized: frameRate 30/1 is the
+            // timeline rate, whatever the source file rate was.
             if m["frameRateNum"] != 30
                 || m["frameRateDen"] != 1
                 || doc["timeline"]["frameRateNum"] != 30
@@ -319,6 +323,43 @@ mod tests {
         assert!(cache.lock().unwrap().is_none());
         assert_eq!(reference, sequential(&cache, &path, 16, 320, 180, 320*180*4).unwrap().1);
 
+    }
+
+    #[test]
+    fn sequential_normalizes_non_30fps_source_by_timestamp() {
+        let dir = std::env::temp_dir().join(format!("fps24-{:?}", Access::fresh_id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("clip24.mp4");
+        assert!(Command::new(ffmpeg()).args(["-v","error","-f","lavfi","-i",
+            "testsrc2=size=64x64:rate=24:duration=3","-c:v","libx264","-pix_fmt","yuv420p"])
+            .arg(&path).status().unwrap().success());
+        // Walk the timeline sequentially to frame 30 (t=1s); the fps=30
+        // conversion must land on the source picture at t=1s, not on
+        // source frame 30 (t=1.25s).
+        let cache = std::sync::Mutex::new(None);
+        let mut frame30 = Vec::new();
+        for n in 0..=30 {
+            frame30 = sequential(&cache, &path, n, 64, 64, 64*64*4).unwrap().1;
+        }
+        let reference = Command::new(ffmpeg()).args(["-v","error","-i"])
+            .arg(&path)
+            .args(["-ss","1.0","-map","0:v:0","-an","-vf",
+                "scale=64:64:force_original_aspect_ratio=decrease,format=rgba,pad=64:64:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1",
+                "-frames:v","1","-pix_fmt","rgba","-f","rawvideo","pipe:1"])
+            .output().unwrap();
+        assert!(reference.status.success());
+        assert_eq!(frame30, reference.stdout);
+        // A fresh seek to timeline frame 60 (t=2s) matches too.
+        let seek60 = sequential(&cache, &path, 60, 64, 64, 64*64*4).unwrap().1;
+        let reference = Command::new(ffmpeg()).args(["-v","error","-i"])
+            .arg(&path)
+            .args(["-ss","2.0","-map","0:v:0","-an","-vf",
+                "scale=64:64:force_original_aspect_ratio=decrease,format=rgba,pad=64:64:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1",
+                "-frames:v","1","-pix_fmt","rgba","-f","rawvideo","pipe:1"])
+            .output().unwrap();
+        assert!(reference.status.success());
+        assert_eq!(seek60, reference.stdout);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
