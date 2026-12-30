@@ -34,6 +34,7 @@ pub fn run(args: &[String]) -> Check<Value> {
     let mut canvas = render::Canvas::new()?;
     let w = canvas.window().clone_strong();
     let state = install_surface(&w);
+    state.borrow_mut().capture_frames = true;
     // The surface must start connected to a real empty engine project:
     // no import has happened, yet the session, status and bin are live.
     require(state.borrow().session.is_some(), "engine session not connected at startup")?;

@@ -7,7 +7,7 @@ edition = "2024"
 montacut-engine-process = { path = "crates/montacut-engine-process" }
 montacut-protocol = { path = "crates/montacut-protocol" }
 serde_json = "=1.0.157"
-slint = { version = "=1.19.1", default-features = false, features = ["std","backend-winit","renderer-software","compat-1-2"] }
+slint = { version = "=1.19.1", default-features = false, features = ["std","backend-winit","unstable-winit-030","renderer-software","compat-1-2"] }
 
 [build-dependencies]
 slint-build = "=1.19.1"

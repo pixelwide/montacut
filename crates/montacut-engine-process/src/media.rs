@@ -298,6 +298,7 @@ pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
         .collect();
     tracks.sort_by_key(|(i, t)| t["order"].as_u64().unwrap_or(*i as u64));
     let solo = tracks.iter().any(|(_, t)| t["solo"] == true);
+    let evidence = std::env::var_os("MONTACUT_FRAME_EVIDENCE").is_some();
     let mut decoded = 0;
     for (_, track) in tracks {
         if track["type"] != "video"
@@ -348,16 +349,20 @@ pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
             let (decoder_pid, data) = sequential(&STREAMS, path, source, r.width, r.height, bytes, tick)?;
             over(&mut composed, &data);
             decoded += 1;
-            eprintln!(
-                "{}",
-                json!({"event":"engine.media.decode","pid":std::process::id(),"decoder":"ffmpeg-cpu-original","decoderPid":decoder_pid,"clipId":clip["id"],"mediaId":m["id"],"sourceFrame":source,"timelineFrame":n,"revision":r.revision,"bytes":bytes,"decodeMs":begin.elapsed().as_secs_f64()*1000.})
-            );
+            if evidence {
+                eprintln!(
+                    "{}",
+                    json!({"event":"engine.media.decode","pid":std::process::id(),"decoder":"ffmpeg-cpu-original","decoderPid":decoder_pid,"clipId":clip["id"],"mediaId":m["id"],"sourceFrame":source,"timelineFrame":n,"revision":r.revision,"bytes":bytes,"decodeMs":begin.elapsed().as_secs_f64()*1000.})
+                );
+            }
         }
     }
-    eprintln!(
-        "{}",
-        json!({"event":"engine.media.compose","pid":std::process::id(),"graph":GRAPH,"revision":r.revision,"timelineFrame":n,"layers":decoded,"sha256":sha256(&composed),"fallbackCount":0})
-    );
+    if evidence {
+        eprintln!(
+            "{}",
+            json!({"event":"engine.media.compose","pid":std::process::id(),"graph":GRAPH,"revision":r.revision,"timelineFrame":n,"layers":decoded,"sha256":sha256(&composed),"fallbackCount":0})
+        );
+    }
     Ok(composed)
 }
 

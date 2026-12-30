@@ -100,12 +100,20 @@ impl AddClipSession {
     }
 
     pub fn request_media_frame(&self,n:u64,f0:bool,width:u32,height:u32)->Result<u64> {
+        self.request_range(n,f0,width,height,None,true)
+    }
+    pub fn request_range(&self,n:u64,f0:bool,width:u32,height:u32,end:Option<u64>,evidence:bool)->Result<u64> {
         let rows=self.rows()?;
         let timeline=rows.iter().find(|r|r["kind"]=="timeline").ok_or("timeline")?.clone();
         let hello=self.client.lock().map_err(|_|"control lock")?.hello.clone();
         let opened=json!({"sessionId":hello.session_id,"sessionGeneration":hello.session_generation,"revision":rows[2]["revision"]});
-        self.frame_io.request(n,width,height,f0 || hello.role!=Role::OwnerUi,opened,timeline)
+        let fallback=f0 || hello.role!=Role::OwnerUi;
+        match end {
+            Some(end)=>self.frame_io.stream(n,width,height,fallback,opened,timeline,end,evidence),
+            None=>self.frame_io.request(n,width,height,fallback,opened,timeline),
+        }
     }
+    pub fn due_frame(&self,clock:u64)->Option<frame_worker::Decoded> {self.frame_io.due(clock)}
     pub fn poll_media_frame(&self)->Option<frame_worker::Decoded> {self.frame_io.poll()}
     pub fn cancel_frames(&self) {self.frame_io.cancel();}
     pub fn frame_counters(&self)->Value {

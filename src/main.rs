@@ -6,6 +6,7 @@ mod audio_queue;
 mod surface_checks;
 use slint::{ComponentHandle, Model, ModelRc, SharedString};
 slint::include_modules!();
+mod shortcuts;
 
 const TABLES: [&str; 3] = [
     include_str!("../i18n/ko.txt"),
@@ -739,7 +740,13 @@ struct Surface {
     player: Option<preview::engine_media::Player>,
     frame: u64,
     displayed_frame: Option<u64>,
+    #[cfg(test)] bench_latency: f64,
+    #[cfg(test)] bench_service: f64,
     frame_pending: Option<u64>,
+    playback_count: u64,
+    playback_loop: Option<(u64,u64)>,
+    playback_resync_frame: u64,
+    capture_frames: bool,
     export: Option<preview::engine_media::ExportJob>,
     export_count: u64,
     last_export: Option<serde_json::Value>,
@@ -815,7 +822,12 @@ impl Surface {
         self.frame=self.frame.min(count.saturating_sub(1));
         w.set_progress(self.frame as f32/(w.get_tick_seconds()*300.));
         w.set_position(format_position(self.frame).into());
-        let generation=s.request_media_frame(self.frame,self.f0,960,540)?;w.set_requested_generation(generation as i32);
+        self.playback_count=count;
+        self.playback_loop=if self.player.is_some() && w.get_loop_markers() {
+            Some(s.marker_loop(self.frame)?)
+        } else {None};
+        let end=self.player.as_ref().map(|_|self.playback_loop.map_or(count,|(_,end)|end.min(count)));
+        let generation=s.request_range(self.frame,self.f0,960,540,end,self.capture_frames)?;w.set_requested_generation(generation as i32);
         self.frame_pending=Some(self.frame);w.set_preview_pending(true);Ok(())
     }
     fn bind_waves(&self,w:&MainWindow)->Result<(),String>{
@@ -825,8 +837,14 @@ impl Surface {
     }
     fn poll(&mut self,w:&MainWindow)->Result<(),String>{
         if let Some(s)=self.session.as_ref(){
-            if let Some(decoded)=s.poll_media_frame(){
+            let decoded=match &self.player {
+                Some(player)=>s.due_frame(player.position_frame()),
+                None if self.frame_pending.is_some()=>s.poll_media_frame(),
+                None=>None,
+            };
+            if let Some(decoded)=decoded{
                 let n=decoded.frame;let generation=decoded.generation;let latency=decoded.requested.elapsed().as_secs_f64()*1000.;
+                #[cfg(test)] {self.bench_latency=latency;self.bench_service=decoded.service_ms;}
                 let p=decoded.preview()?;apply_preview(w,&p);self.displayed_frame=Some(n);self.frame_pending=None;
                 w.set_preview_pending(false);w.set_preview_frame(n as i32);w.set_displayed_generation(generation as i32);
                 w.set_progress(n as f32/(w.get_tick_seconds()*300.));w.set_position(format_position(n).into());
@@ -838,7 +856,7 @@ impl Surface {
                     }
                 }
                 if self.player.is_some(){if let Some(hash)=p.evidence["sha256"].as_str(){self.playing_hashes.insert(hash.to_owned());}}
-                eprintln!("{}",serde_json::json!({"event":"preview.applied","frame":n,"latencyMs":latency,"evidence":p.evidence}));
+                if self.capture_frames {eprintln!("{}",serde_json::json!({"event":"preview.applied","frame":n,"latencyMs":latency,"evidence":p.evidence}));}
             }
         }
         if let Some(results)=self.wave_worker.poll(){
@@ -871,14 +889,24 @@ impl Surface {
             self.frame_pending=None;w.set_preview_pending(false);
             return Err(error);
         }
-        let n=p.position_frame();let count=self.session.as_ref().ok_or("session")?.length()?;
-        let range=if w.get_loop_markers(){Some(self.session.as_ref().unwrap().marker_loop(self.frame)?)}else{None};
+        let n=p.position_frame();let count=self.playback_count;
+        if count==0 || w.get_loop_markers()!=self.playback_loop.is_some() {
+            self.frame=n;
+            return self.show(w);
+        }
+        let range=self.playback_loop;
         if range.is_some_and(|(_,end)|n>=end){
             let start=range.unwrap().0;self.player=None;self.frame=start;
             self.player=Some(self.session.as_ref().unwrap().play(start)?);self.show(w)?;
         }else if n>=count{
             self.player=None;w.set_playing(false);self.frame=count.saturating_sub(1);self.show(w)?;
-        }else if n!=self.frame && self.frame_pending.is_none(){self.frame=n;self.show(w)?;}
+        }else if should_resync_playback(self.displayed_frame,n,self.playback_resync_frame) {
+            // Decode slower than realtime must not accumulate unbounded
+            // A/V lag: restart the sequential range at the audio clock.
+            // Throttled by clock frames so a slow seek cannot churn
+            // generations every tick.
+            self.playback_resync_frame=n;self.frame=n;self.show(w)?;
+        }else {self.frame=n;}
         Ok(())
     }
     fn action(&mut self, w: &MainWindow, requested: i32) -> Result<(), String> {
@@ -1420,7 +1448,7 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
     w.on_poll_workers(move||{if let Some(w)=weak.upgrade(){if let Err(e)=held.borrow_mut().tick(&w){w.set_preview_pending(false);w.set_failure(localize_error(&w, &e).into());}}});
     let weak=w.as_weak();let held=state.clone();
     w.on_delete_marker(move|frame|{if let Some(w)=weak.upgrade(){let mut st=held.borrow_mut();let result=(|| -> Result<(),String> {
-        st.player=None;w.set_playing(false);let selected=st.selected_clip_id.clone();let s=st.session.as_mut().ok_or_else(|| "session".to_string())?;s.marker_remove_at(frame as u64)?;s.bind_media_window(&w,selected.as_deref())?;st.refresh_chrome(&w);Ok(())
+        st.player=None;w.set_playing(false);if let Some(s)=&st.session{s.cancel_frames();}let selected=st.selected_clip_id.clone();let s=st.session.as_mut().ok_or_else(|| "session".to_string())?;s.marker_remove_at(frame as u64)?;s.bind_media_window(&w,selected.as_deref())?;st.refresh_chrome(&w);Ok(())
     })();if let Err(e)=result{w.set_failure(localize_error(&w, &e).into());}}});
     let weak = w.as_weak(); let held = state.clone();
     w.on_action(move |i| {
@@ -1433,6 +1461,7 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
                 let _ = st.sync(&w);
                 w.set_failure(localize_error(&w, &e).into());
             }
+            w.invoke_focus_editor();
         }
     });
     let weak = w.as_weak(); let held = state.clone();
@@ -1536,19 +1565,23 @@ fn fraction_frames(w: &MainWindow, fraction: f32) -> Result<i64, String> {
     Ok(frames.round() as i64)
 }
 
+const PLAYBACK_POLL: std::time::Duration = std::time::Duration::from_millis(8);
+
 fn surface(
     w: &MainWindow,
     check: bool,
     run: Option<Vec<String>>,
 ) -> Result<(), slint::PlatformError> {
     use std::{rc::Rc, time::Duration};
+    shortcuts::install(w);
     let state = install_surface(w);
+    state.borrow_mut().capture_frames=check || run.is_some();
     let weak = w.as_weak();
     let tick = slint::Timer::default();
     let held = state.clone();
     tick.start(
         slint::TimerMode::Repeated,
-        Duration::from_millis(33),
+        PLAYBACK_POLL,
         move || {
             let Some(w) = weak.upgrade() else { return };
             let mut st = held.borrow_mut();
@@ -1738,4 +1771,64 @@ fn pointer(w: &MainWindow, i: i32) {
         position,
         button: PointerEventButton::Left,
     });
+}
+
+/// Lag bound for playback resync: 15 frames = 0.5s at 30fps. Prefetch
+/// normally keeps displayed == clock; only sustained sub-realtime decode
+/// crosses this, and resyncs are at most one per bound interval.
+fn should_resync_playback(displayed: Option<u64>, clock: u64, last_resync: u64) -> bool {
+    const MAX_LAG_FRAMES: u64 = 15;
+    displayed.is_some_and(|d| clock > d + MAX_LAG_FRAMES)
+        && clock >= last_resync + MAX_LAG_FRAMES
+}
+#[test]
+fn playback_resync_bounds_lag_without_churn() {
+    assert!(!should_resync_playback(None, 100, 0));
+    assert!(!should_resync_playback(Some(90), 100, 0));
+    assert!(should_resync_playback(Some(80), 100, 0));
+    // Immediately after a resync at 100, no churn until clock advances
+    // another bound interval, even if display has not caught up yet.
+    assert!(!should_resync_playback(Some(80), 110, 100));
+    assert!(should_resync_playback(Some(80), 115, 100));
+    // Display ahead of clock (prefetch) never resyncs.
+    assert!(!should_resync_playback(Some(120), 100, 0));
+}
+#[test]
+#[ignore = "requires 13s FHD fixture and release engine"]
+fn playback_benchmark() {
+    use std::time::Instant;
+    let path=std::env::var("MONTACUT_BENCH_MEDIA").unwrap();
+    let canvas=render::Canvas::new().unwrap();
+    let w=canvas.window();
+    let s=preview::AddClipSession::import(std::path::Path::new(&path)).unwrap();
+    assert!(s.length().unwrap()>=360);
+    let mut st=Surface::default();
+    st.f0=std::env::var_os("MONTACUT_BENCH_F0").is_some();
+    st.player=Some(s.play(0).unwrap());
+    st.session=Some(s);
+    st.show(w).unwrap();
+    let start=Instant::now();
+    let mut latency=Vec::new();
+    let mut service=Vec::new();
+    let mut sync=Vec::new();
+    let mut last=None;
+    loop {
+        assert!(start.elapsed().as_secs()<25);
+        st.tick(w).unwrap();
+        let n=st.player.as_ref().unwrap().position_frame();
+        if n>=330 {break}
+        if n>=30 {
+            sync.push(n.abs_diff(st.displayed_frame.unwrap_or(0)));
+            if last!=st.displayed_frame {latency.push(st.bench_latency.round() as u64);service.push(st.bench_service.round() as u64);}
+        }
+        last=st.displayed_frame;
+        std::thread::sleep(PLAYBACK_POLL);
+    }
+    latency.sort();sync.sort();service.sort();
+    let displayed=latency.len();
+    assert!(displayed>0);
+    eprintln!("service_ms={:?}",[displayed/2,displayed*95/100,displayed-1].map(|i|service[i]));
+    eprintln!("fps={} missing={} latency_ms={:?} sync_frames={:?}",displayed as f64/10.,300-displayed,
+        [displayed/2,displayed*95/100,displayed-1].map(|i|latency[i]),
+        [sync.len()*95/100,sync.len()-1].map(|i|sync[i]));
 }

@@ -79,7 +79,6 @@ fn dispatch(w: &MainWindow, text: SharedString) {
     w.window().dispatch_event(WindowEvent::KeyReleased { text });
 }
 fn key(w: &MainWindow, text: SharedString, control: bool, shift: bool) {
-    w.invoke_focus_editor();
     if control {
         w.window().dispatch_event(WindowEvent::KeyPressed {
             text: Key::Control.into(),

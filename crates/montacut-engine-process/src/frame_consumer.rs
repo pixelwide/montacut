@@ -38,6 +38,9 @@ impl Verified {
     pub fn copied_ns(&self) -> u64 {
         self.copied_ns
     }
+    pub fn into_pixels(self) -> Vec<u8> {
+        self.rgba
+    }
     pub fn pixels(&self) -> &[u8] {
         &self.rgba
     }

@@ -168,6 +168,11 @@ impl EngineProcess {
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // The editor normally pays no per-frame trace cost. Only forward this
+        // boolean opt-in, keeping the engine environment otherwise isolated.
+        if std::env::var_os("MONTACUT_FRAME_EVIDENCE").is_some() {
+            cmd.env("MONTACUT_FRAME_EVIDENCE", "1");
+        }
         sys::inherit(&mut cmd, &child)?;
         self.child = Some(cmd.spawn()?);
         drop(child);

@@ -156,7 +156,7 @@ fn offscreen_timeline_input_contract() {
         assert_eq!(actions.borrow().as_slice(), &[expected]);
     }
     for (text,shift,expected) in [(Key::LeftArrow,false,28),(Key::RightArrow,false,29),(Key::LeftArrow,true,30),(Key::RightArrow,true,31)] {
-        actions.borrow_mut().clear();w.invoke_focus_editor();
+        actions.borrow_mut().clear();
         w.window().dispatch_event(WindowEvent::KeyPressed{text:Key::Alt.into()});
         key(&w,text.into(),false,shift);
         w.window().dispatch_event(WindowEvent::KeyReleased{text:Key::Alt.into()});
@@ -176,6 +176,77 @@ fn offscreen_timeline_input_contract() {
     dispatch(&w, Key::Backspace.into());
     assert!(actions.borrow().is_empty());
     assert_ne!(w.get_seconds(), "0");
+    dispatch(&w, Key::Return.into());
+    dispatch(&w, " ".into());
+    assert_eq!(actions.borrow().as_slice(), &[1]);
+    let edit = || {
+        let x = w.get_seconds_center();
+        pointer(&w, x, w.get_seconds_center_y(), x);
+        assert!(w.get_editing_seconds());
+        actions.borrow_mut().clear();
+    };
+    let play = || {
+        actions.borrow_mut().clear();
+        dispatch(&w, " ".into());
+        assert_eq!(actions.borrow().as_slice(), &[1]);
+    };
+    edit();
+    for text in ["ㄴ", "ㅎ", "ᄉ", " ", "z"] {
+        dispatch(&w, text.into());
+    }
+    key(&w, "s".into(), true, false);
+    dispatch(&w, Key::Home.into());
+    dispatch(&w, Key::Delete.into());
+    assert!(actions.borrow().is_empty());
+    dispatch(&w, Key::Escape.into());
+    play();
+
+    for (cx, cy) in [(120., 150.), (600., 160.), (w.get_portrait_x(), w.get_portrait_y()),
+                     (w.get_centers_x().row_data(1).unwrap(), w.get_centers_y().row_data(1).unwrap()),
+                     (x + width * 0.5, y + 20.)] {
+        edit();
+        pointer(&w, cx, cy, cx);
+        assert!(!w.get_editing_seconds(), "click at {cx},{cy}");
+        play();
+    }
+    for (text, command, shift, expected) in [
+        ("ㄴ", false, false, 11), ("ᄂ", true, false, 5),
+        ("ㅡ", false, false, 32), ("ㅎ", false, true, 33),
+        ("ㅜ", false, false, 34), ("ᄉ", false, false, 34),
+        ("ㅋ", true, false, 16), ("ᆷ", true, true, 17),
+        ("ㅛ", true, false, 17), ("ㄹ", true, false, 17),
+    ] {
+        actions.borrow_mut().clear();
+        key(&w, text.into(), command, shift);
+        assert_eq!(actions.borrow().as_slice(), &[expected], "{text}");
+    }
+    for (letter, id) in [("z", 16), ("y", 17), ("s", 5)] {
+        actions.borrow_mut().clear();
+        w.window().dispatch_event(WindowEvent::KeyPressed { text: Key::Meta.into() });
+        dispatch(&w, letter.into());
+        w.window().dispatch_event(WindowEvent::KeyReleased { text: Key::Meta.into() });
+        assert_eq!(actions.borrow().as_slice(), &[id]);
+    }
+    edit();
+    w.set_confirm_discard(true);
+    canvas.draw().unwrap();
+    dispatch(&w, " ".into());
+    assert!(actions.borrow().is_empty());
+    w.set_confirm_discard(false);
+    canvas.draw().unwrap();
+    play();
+    edit();
+    w.set_show_about(true);
+    canvas.draw().unwrap();
+    dispatch(&w, "s".into());
+    assert!(actions.borrow().is_empty());
+    pointer(&w, 20., 20., 20.);
+    canvas.draw().unwrap();
+    assert!(!w.get_show_about());
+    play();
+    w.window().dispatch_event(WindowEvent::WindowActiveChanged(false));
+    w.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
+    play();
 }
 
 #[test]
