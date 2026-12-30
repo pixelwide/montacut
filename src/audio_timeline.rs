@@ -1,19 +1,48 @@
 use super::*;
-/// Nearest playhead, other clip edge or marker, deterministic lower-sample tie break.
-#[cfg(test)]
-pub fn snap_sample(target: i64, anchors: &[i64], threshold: i64, enabled: bool) -> i64 {
-    snap_candidate(target, anchors, threshold, enabled).unwrap_or(target)
-}
-fn snap_candidate(target: i64, anchors: &[i64], threshold: i64, enabled: bool) -> Option<i64> {
-    if !enabled {
-        return None;
+/// Rank both edges in start-sample coordinates. An end anchor before the
+/// clip length cannot place the clip on the timeline, even if it is closest.
+fn snapped_start(target: i64, length: i64, anchors: &[i64], threshold: u64, snap: bool) -> i64 {
+    let fallback = target.max(0);
+    if !snap {
+        return fallback;
     }
     anchors
         .iter()
-        .copied()
-        .filter(|n| n.abs_diff(target) <= threshold.max(0) as u64)
-        .min_by_key(|n| (n.abs_diff(target), *n))
+        .flat_map(|&anchor| [Some(anchor), anchor.checked_sub(length)])
+        .flatten()
+        .filter(|&start| start >= 0 && start.abs_diff(target) <= threshold)
+        .min_by_key(|&start| (start.abs_diff(target), start))
+        .unwrap_or(fallback)
 }
+
+#[test]
+fn snap_off_negative_target_stops_at_zero() {
+    assert_eq!(snapped_start(-1, 48000, &[100], 1600, false), 0);
+}
+
+#[test]
+fn snap_negative_target_without_anchors_stops_at_zero() {
+    assert_eq!(snapped_start(-3200, 48000, &[], 1600, true), 0);
+}
+
+#[test]
+fn snap_near_zero_keeps_a_legal_drag() {
+    // A playhead one frame before the end would move the start before zero.
+    assert_eq!(snapped_start(0, 48000, &[46400], 1600, true), 0);
+}
+#[test]
+fn snap_near_zero_uses_next_legal_end() {
+    // The closest end implies -48 samples. The next one starts at +480.
+    assert_eq!(snapped_start(48, 48000, &[47952, 48480], 1600, true), 480);
+}
+#[test]
+fn snap_preserves_edge_ties_and_sample_precision() {
+    let anchors = [-48, 480, 48160];
+    assert_eq!(snapped_start(320, 48000, &anchors, 1600, true), 160);
+    assert_eq!(snapped_start(320, 48000, &anchors, 1600, false), 320);
+    assert_eq!(snapped_start(0, 48000, &[-48, 480], 1600, true), 480);
+}
+
 impl AddClipSession {
     pub fn nudge_samples(&mut self, id: &str, delta: i64) -> Result<()> {
         let rows = self.rows()?;
@@ -77,17 +106,7 @@ impl AddClipSession {
             anchors.retain(|anchor| anchor % 1600 == 0);
         }
         let length = field(clip, "durationFrames")? as i64 * 1600;
-        let snapped = [
-            snap_candidate(target, &anchors, 1600, snap),
-            snap_candidate(target + length, &anchors, 1600, snap).map(|n| n - length),
-        ]
-        .into_iter()
-        .flatten()
-        .min_by_key(|n| (n.abs_diff(target), *n))
-        .unwrap_or(target);
-        if snapped < 0 {
-            return Err("snap before timeline".into());
-        }
+        let snapped = snapped_start(target, length, &anchors, 1600, snap);
         if snapped == origin {
             return Ok(());
         }
@@ -161,10 +180,10 @@ impl AddClipSession {
 #[test]
 fn snap_toggle_edges_markers_and_ties() {
     let anchors = [0, 1600, 3200, 4800];
-    assert_eq!(snap_sample(1700, &anchors, 150, true), 1600);
-    assert_eq!(snap_sample(1700, &anchors, 150, false), 1700);
-    assert_eq!(snap_sample(2000, &anchors, 150, true), 2000);
-    assert_eq!(snap_sample(2400, &anchors, 800, true), 1600);
+    assert_eq!(snapped_start(1700, 48000, &anchors, 150, true), 1600);
+    assert_eq!(snapped_start(1700, 48000, &anchors, 150, false), 1700);
+    assert_eq!(snapped_start(2000, 48000, &anchors, 150, true), 2000);
+    assert_eq!(snapped_start(2400, 48000, &anchors, 800, true), 1600);
 }
 
 #[test]
@@ -224,4 +243,19 @@ fn video_drag_ignores_subframe_audio_anchor() {
     session.undo().unwrap();
     let rows = session.rows().unwrap();
     assert_eq!(rows.iter().find(|r| r["id"] == "c").unwrap()["startFrame"], 0);
+}
+
+#[test]
+fn drag_back_to_zero_with_playhead_before_clip_end_is_undoable() {
+    let (_dir, mut session) = review_fixture();
+    session.drag_snapped("c", 10, 16000, 0, false).unwrap();
+    session.drag_snapped("c", -10, -16000, 59, true).unwrap();
+    let start = |session: &AddClipSession| {
+        let rows = session.rows().unwrap();
+        field(rows.iter().find(|r| r["id"] == "c").unwrap(), "startFrame").unwrap()
+    };
+    assert_eq!(start(&session), 0);
+    session.undo().unwrap();
+    assert_eq!(start(&session), 10);
+    session.close().unwrap();
 }
