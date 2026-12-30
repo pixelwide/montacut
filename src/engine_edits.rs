@@ -14,6 +14,42 @@ fn drag_args(rows: &[Value], id: &str, delta: i64) -> Result<Option<Value>> {
     Ok((delta != 0).then(|| json!({"clipId":id,"startFrame":target})))
 }
 
+fn ripple_moves(rows: &[Value], clip: &Value, change: i64) -> Result<Vec<Value>> {
+    let old_len = field(clip, "durationFrames")?;
+    let shift = change.checked_mul(1600).ok_or("ripple shift overflow")?;
+    let mut commands = Vec::new();
+    let origin = |row: &Value| {
+        montacut_protocol::clip_start_samples(
+            field(row, "startFrame")?,
+            row["startOffsetSamples"].as_i64().unwrap_or(0),
+        ).map_err(|_| "ripple origin".to_string())
+    };
+    let duration = i64::try_from(old_len).ok().and_then(|n| n.checked_mul(1600))
+        .ok_or("clip duration overflow")?;
+    let old_end = origin(clip)?.checked_add(duration).ok_or("clip end overflow")?;
+    for c in rows.iter().filter(|r| {
+        r["kind"] == "clips" && r["id"] != clip["id"] && reference(r, "tracks") == reference(clip, "tracks")
+    }) {
+        let current = origin(c)?;
+        if current < old_end {
+            continue;
+        }
+        let target = current.checked_add(shift).ok_or("ripple range")?;
+        // Preserve existing sample offsets when the shifted frame anchor fits.
+        // Otherwise rebase the same audible position onto a representable frame.
+        let args = if let Some(frame) = field(c, "startFrame")?.checked_add_signed(change) {
+            json!({"clipId":c["id"],"startFrame":frame})
+        } else {
+            let frame = target.max(0) / 1600;
+            let offset = target - frame * 1600;
+            montacut_protocol::clip_start_samples(frame as u64, offset).map_err(|_| "ripple range")?;
+            json!({"clipId":c["id"],"startFrame":frame,"offsetSamples":offset})
+        };
+        commands.push(json!({"kind":"clip.move","args":args}));
+    }
+    Ok(commands)
+}
+
 fn trim_commands(rows: &[Value], id: &str, edge: &str, delta: i64) -> Result<Vec<Value>> {
     if delta == 0 {
         return Err("trim requires a nonzero frame delta".into());
@@ -64,16 +100,7 @@ fn trim_commands(rows: &[Value], id: &str, edge: &str, delta: i64) -> Result<Vec
     if edge == "start" {
         commands.push(json!({"kind":"clip.move","args":{"clipId":id,"startFrame":start}}));
     }
-    let old_end = start.checked_add(old_len).ok_or("clip end overflow")?;
-    for c in rows.iter().filter(|r| {
-        r["kind"] == "clips" && r["id"] != id && reference(r, "tracks") == reference(clip, "tracks")
-    }) {
-        let at = field(c, "startFrame")?;
-        if at >= old_end {
-            let at = at.checked_add_signed(change).ok_or("ripple range")?;
-            commands.push(json!({"kind":"clip.move","args":{"clipId":c["id"],"startFrame":at}}));
-        }
-    }
+    commands.extend(ripple_moves(rows, clip, change)?);
     Ok(commands)
 }
 
@@ -167,19 +194,10 @@ impl AddClipSession {
             .find(|r| r["kind"] == "clips" && r["id"] == id)
             .ok_or("select a clip")?;
         let len = field(clip, "durationFrames")?;
-        let end = field(clip, "startFrame")?
-            .checked_add(len)
-            .ok_or("clip end overflow")?;
         let mut commands = vec![json!({"kind":"clip.delete","args":{"clipId":id}})];
         if ripple {
-            for c in rows.iter().filter(|r| {
-                r["kind"] == "clips" && reference(r, "tracks") == reference(clip, "tracks")
-            }) {
-                let start = field(c, "startFrame")?;
-                if start >= end {
-                    commands.push(json!({"kind":"clip.move","args":{"clipId":c["id"],"startFrame":start-len}}));
-                }
-            }
+            let change = -i64::try_from(len).map_err(|_| "ripple length")?;
+            commands.extend(ripple_moves(&rows, clip, change)?);
         }
         self.command("command.batch", json!({"commands":commands}))?;
         Ok(())
@@ -274,6 +292,41 @@ mod tests {
                 assert!(reset.is_none());
             }
         }
+    }
+
+    #[test]
+    fn ripple_classifies_followers_by_audible_start() {
+        let clip = |id: &str, start: u64, offset: i64| json!({
+            "kind":"clips","id":id,"startFrame":start,"startOffsetSamples":offset,
+            "durationFrames":20,"sourceStart":10,"sourceEnd":30,
+            "refs":[{"kind":"tracks","id":"a"},{"kind":"media","id":"m"}]
+        });
+        let rows = vec![
+            json!({"kind":"media","id":"m","durationFrames":100}),
+            clip("edited", 30, 800),
+            clip("overlap", 50, 0),
+            clip("follower", 49, 3200),
+        ];
+        let commands = trim_commands(&rows, "edited", "end", -2).unwrap();
+        assert_eq!(commands.len(), 2);
+        assert_eq!(commands[1]["args"]["clipId"], "follower");
+        assert_eq!(commands[1]["args"]["startFrame"], 47);
+    }
+
+    #[test]
+    fn ripple_follower_can_cross_frame_zero_with_positive_offset() {
+        let rows = vec![
+            json!({"kind":"media","id":"m","durationFrames":100}),
+            json!({"kind":"clips","id":"edited","startFrame":0,"durationFrames":2,
+                   "sourceStart":0,"sourceEnd":2,
+                   "refs":[{"kind":"tracks","id":"a"},{"kind":"media","id":"m"}]}),
+            json!({"kind":"clips","id":"after","startFrame":0,"startOffsetSamples":3200,
+                   "refs":[{"kind":"tracks","id":"a"}]}),
+        ];
+        let commands = trim_commands(&rows, "edited", "end", -1).unwrap();
+        assert_eq!(commands[1]["args"], json!({"clipId":"after","startFrame":1,"offsetSamples":0}));
+        let deletion = ripple_moves(&rows, &rows[1], -2).unwrap();
+        assert_eq!(deletion[0]["args"], json!({"clipId":"after","startFrame":0,"offsetSamples":0}));
     }
 
     #[test]

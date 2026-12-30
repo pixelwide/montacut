@@ -23,37 +23,15 @@ impl AddClipSession {
             .ok_or("select a clip")?;
         let start = field(clip, "startFrame")?;
         let offset = clip["startOffsetSamples"].as_i64().unwrap_or(0);
-        let origin =
-            montacut_protocol::clip_start_samples(start, offset).map_err(|_| "sample origin")?;
-        let target = origin.checked_add(delta).ok_or("sample nudge overflow")?;
-        if target < 0 {
-            return Err("audio start before timeline".into());
-        }
-        // Preserve the frame anchor while the offset fits; normalize only across the +/- 1 s bound.
-        let changed = offset.checked_add(delta).ok_or("sample offset overflow")?;
-        let (frame, offset) = if (-48000..=48000).contains(&changed) {
-            (start, changed)
-        } else {
-            (target as u64 / 1600, target % 1600)
-        };
-        self.command(
-            "clip.move",
-            json!({"clipId":id,"startFrame":frame,"offsetSamples":offset}),
-        )?;
+        let args = montacut_protocol::sample_nudge_args(id, start, offset, delta)?;
+        self.command("clip.move", args)?;
         Ok(())
     }
-    pub fn drag_snapped(&mut self, id: &str, delta: i64, playhead: u64, snap: bool) -> Result<()> {
-        self.drag_samples_snapped(
-            id,
-            delta.checked_mul(1600).ok_or("drag overflow")?,
-            playhead,
-            snap,
-        )
-    }
-    pub fn drag_samples_snapped(
+    pub fn drag_snapped(
         &mut self,
         id: &str,
-        delta: i64,
+        frames: i64,
+        samples: i64,
         playhead: u64,
         snap: bool,
     ) -> Result<()> {
@@ -62,6 +40,12 @@ impl AddClipSession {
             .iter()
             .find(|r| r["kind"] == "clips" && r["id"] == id)
             .ok_or("clip")?;
+        let video = reference(clip, "tracks") == Some("t");
+        let delta = if video {
+            frames.checked_mul(1600).ok_or("drag overflow")?
+        } else {
+            samples
+        };
         let origin = montacut_protocol::clip_start_samples(
             field(clip, "startFrame")?,
             clip["startOffsetSamples"].as_i64().unwrap_or(0),
@@ -87,6 +71,10 @@ impl AddClipSession {
                 anchors.push(start);
                 anchors.push(start + field(row, "durationFrames")? as i64 * 1600);
             }
+        }
+        // Video moves must stay on the frame grid even near sample-accurate audio.
+        if video {
+            anchors.retain(|anchor| anchor % 1600 == 0);
         }
         let length = field(clip, "durationFrames")? as i64 * 1600;
         let snapped = [
@@ -181,16 +169,22 @@ fn snap_toggle_edges_markers_and_ties() {
 
 #[test]
 fn start_only_snap_candidate_is_not_beaten_by_unmatched_end() {
-    let (_dir, mut session) = review_fixture();
+    let (dir, mut session) = review_fixture();
+    let audio = dir.0.join("snap.wav");
+    commercial_check::write_kick(&audio, 12000).unwrap();
+    session.place(&audio, 0).unwrap();
+    let rows = session.rows().unwrap();
+    let clip = rows.iter().find(|r| r["kind"] == "clips" && reference(r, "tracks") != Some("t")).unwrap();
+    let id = clip["id"].as_str().unwrap();
     // Start approaches frame 10 by 100 samples; the end is far from every anchor.
     session
-        .drag_samples_snapped("c", 10 * 1600 + 100, 10, true)
+        .drag_snapped(id, 10, 10 * 1600 + 100, 10, true)
         .unwrap();
     let row = session
         .rows()
         .unwrap()
         .into_iter()
-        .find(|r| r["kind"] == "clips")
+        .find(|r| r["kind"] == "clips" && r["id"] == id)
         .unwrap();
     assert_eq!(
         montacut_protocol::clip_start_samples(
@@ -200,12 +194,12 @@ fn start_only_snap_candidate_is_not_beaten_by_unmatched_end() {
         .unwrap(),
         16000
     );
-    session.drag_samples_snapped("c", 100, 10, false).unwrap();
+    session.drag_snapped(id, 0, 100, 10, false).unwrap();
     let row = session
         .rows()
         .unwrap()
         .into_iter()
-        .find(|r| r["kind"] == "clips")
+        .find(|r| r["kind"] == "clips" && r["id"] == id)
         .unwrap();
     assert_eq!(
         montacut_protocol::clip_start_samples(
@@ -216,4 +210,18 @@ fn start_only_snap_candidate_is_not_beaten_by_unmatched_end() {
         16100
     );
     session.close().unwrap();
+}
+
+#[test]
+fn video_drag_ignores_subframe_audio_anchor() {
+    let (_dir, mut session) = review_fixture();
+    session.command("clip.duplicate", json!({"clipId":"c","newClipId":"neighbor","startFrame":70})).unwrap();
+    session.nudge_samples("neighbor", 480).unwrap();
+    session.drag_snapped("c", 10, 16000, 0, true).unwrap();
+    let rows = session.rows().unwrap();
+    let clip = rows.iter().find(|r| r["kind"] == "clips" && r["id"] == "c").unwrap();
+    assert_eq!(clip["startOffsetSamples"].as_i64().unwrap_or(0), 0);
+    session.undo().unwrap();
+    let rows = session.rows().unwrap();
+    assert_eq!(rows.iter().find(|r| r["id"] == "c").unwrap()["startFrame"], 0);
 }

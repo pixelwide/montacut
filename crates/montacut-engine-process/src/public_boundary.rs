@@ -32,6 +32,8 @@ pub const KINDS: &[&str] = &[
     "track.solo",
     "track.export_enabled",
     "track.add",
+    "marker.add",
+    "marker.remove",
     "clip.insert",
     "clip.move",
     "clip.move_many",

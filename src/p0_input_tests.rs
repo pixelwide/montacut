@@ -80,6 +80,26 @@ fn offscreen_timeline_input_contract() {
     assert_eq!(got[1][0], "trim");
     assert_eq!(got[1][2], "end");
     assert!((got[1][3].as_f64().unwrap() + 10. / width as f64).abs() < 1e-5);
+    // Fixed 8px handles used to consume the whole body below 17px.
+    w.set_video_blocks(ModelRc::from([crate::Block {
+        id: "short".into(),
+        selected: false,
+        offset: 0.1,
+        span: 12. / width,
+        caption: "short".into(),
+    }].as_slice()));
+    canvas.draw().unwrap();
+    for (dx, action, edge) in [(2., "trim", "start"), (6., "move", ""), (10., "trim", "end")] {
+        events.borrow_mut().clear();
+        let at = x + width * 0.1 + dx;
+        pointer(&w, at, y + 20., at + 20.);
+        let got = events.borrow();
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert_eq!(got[1][0], action);
+        if action == "trim" {
+            assert_eq!(got[1][2], edge);
+        }
+    }
     w.set_audio_blocks(ModelRc::from(
         [crate::Block {
             id: "audio-clip".into(),

@@ -1531,9 +1531,9 @@ fn install_surface(w: &MainWindow) -> std::rc::Rc<std::cell::RefCell<Surface>> {
             st.player=None;w.set_playing(false);
             let playhead=st.frame;
             let s=st.session.as_mut().ok_or_else(|| word(&w, 51))?;
-            let audio=s.rows()?.iter().find(|r|r["kind"]=="clips"&&r["id"]==id.as_str()).is_some_and(|r|preview::engine_media::reference(r,"tracks")!=Some("t"));
-            if audio {s.drag_samples_snapped(id.as_str(),(fraction as f64*w.get_tick_seconds() as f64*480000./w.get_zoom() as f64).round() as i64,playhead,w.get_snapping())?;}
-            else {s.drag_snapped(id.as_str(),delta,playhead,w.get_snapping())?;}
+            let samples = (fraction as f64 * w.get_tick_seconds() as f64 * 480000.
+                / w.get_zoom() as f64).round() as i64;
+            s.drag_snapped(id.as_str(), delta, samples, playhead, w.get_snapping())?;
             s.bind_media_window(&w, selected.as_deref())?;
             st.refresh_chrome(&w);
             st.bind_waves(&w)?;

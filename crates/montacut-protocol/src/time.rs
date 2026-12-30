@@ -69,3 +69,26 @@ fn clip_end_rounds_positive_offset_up_and_handles_negative_origins() {
     assert_eq!(clip_end_frame(0, -480, 30), Ok(30));
     assert!(clip_end_frame(u64::MAX, 0, 1).is_err());
 }
+
+/// Resolve a relative audio edit once. Persist the absolute clip.move arguments
+/// in recipes so replay never depends on a selection or a second read.
+pub fn sample_nudge_args(
+    id: &str,
+    start: u64,
+    offset: i64,
+    delta: i64,
+) -> Result<serde_json::Value, String> {
+    let origin = clip_start_samples(start, offset).map_err(|_| "sample origin")?;
+    let target = origin.checked_add(delta).ok_or("sample nudge overflow")?;
+    if target < 0 {
+        return Err("audio start before timeline".into());
+    }
+    // Preserve the frame anchor while the offset fits; normalize only across the +/- 1 s bound.
+    let changed = offset.checked_add(delta).ok_or("sample offset overflow")?;
+    let (frame, offset) = if (-48000..=48000).contains(&changed) {
+        (start, changed)
+    } else {
+        (target as u64 / 1600, target % 1600)
+    };
+    Ok(serde_json::json!({"clipId":id,"startFrame":frame,"offsetSamples":offset}))
+}

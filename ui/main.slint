@@ -430,13 +430,14 @@ export component MainWindow inherits Window {
                     Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.border-strong; }
                     Text { text: lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: i == 2 ? Tokens.audio-text : i == 1 ? Tokens.sfx-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
                 }
-                Rectangle {
+                lane-content := Rectangle {
                     x: 60px; width: timeline.content-width; height: parent.height; clip: true;
                     TouchArea { clicked => { editor.focus(); root.seek-fraction(self.mouse-x / self.width); } }
                     for n in 10: Rectangle { x: n * parent.width / 10; width: 1px; height: parent.height; background: Tokens.lane-grid; }
+                    private property <length> ghost-x;
+                    private property <length> ghost-width;
                     for block in (lane == "V1" ? root.video-blocks : lane == "A1" ? root.audio-blocks : root.sfx-blocks): block-rect := Rectangle {
                         private property <length> drag-dx;
-                        private property <int> drag-edge;
                         // The block itself stays put while dragging (moving it
                         // would corrupt the relative pointer delta); a ghost
                         // outline below shows the drop target instead.
@@ -450,26 +451,24 @@ export component MainWindow inherits Window {
                             for side in 2: Rectangle { x: side == 0 ? 3px : parent.width - 5px; y: 11px; width: 2px; height: 14px; border-radius: 1px; background: Tokens.accent-text; }
                         }
                         Text { x: 8px; y: 4px; width: max(0px, parent.width - 16px); height: 14px; text: block.caption; font-size: Tokens.type-meta; font-weight: 600; color: Tokens.clip-text; overflow: elide; vertical-alignment: center; }
-                        if block-rect.drag-dx != 0px: Rectangle {
-                            x: block-rect.drag-edge <= 0 ? block-rect.drag-dx : 0px;
-                            width: max(2px, parent.width + (block-rect.drag-edge == 1 ? block-rect.drag-dx : block-rect.drag-edge == -1 ? -block-rect.drag-dx : 0px));
-                            y: 0px; height: parent.height;
-                            border-radius: Tokens.radius-sm;
-                            border-width: 2px; border-color: Tokens.accent;
-                            background: transparent;
-                        }
                         TouchArea {
                             private property <int> edge;
                             mouse-cursor: self.edge != 0 ? ew-resize : pointer;
                             moved => {
-                                if self.pressed { block-rect.drag-dx = self.mouse-x - self.pressed-x; }
+                                if self.pressed {
+                                    block-rect.drag-dx = self.mouse-x - self.pressed-x;
+                                    lane-content.ghost-x = block-rect.x + (self.edge == 0 ? block-rect.drag-dx : 0px);
+                                    lane-content.ghost-width = max(2px, block-rect.width + self.edge * block-rect.drag-dx);
+                                }
                             }
                             pointer-event(event) => {
                                 if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
                                     editor.focus(); root.select-clip(block.id);
-                                    self.edge = self.mouse-x < 8px ? -1 : self.mouse-x >= self.width - 8px ? 1 : 0;
-                                    block-rect.drag-edge = self.edge;
+                                    self.edge = self.mouse-x < min(8px, self.width / 3) ? -1 : self.mouse-x >= self.width - min(8px, self.width / 3) ? 1 : 0;
                                     block-rect.drag-dx = 0px;
+                                }
+                                if event.kind == PointerEventKind.cancel || event.kind == PointerEventKind.up {
+                                    lane-content.ghost-width = 0px;
                                 }
                                 if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
                                     if abs(self.mouse-x - self.pressed-x) >= 1px {
@@ -477,10 +476,15 @@ export component MainWindow inherits Window {
                                         else { root.trim-clip(block.id, self.edge < 0 ? "start" : "end", (self.mouse-x - self.pressed-x) / timeline.content-width); }
                                     }
                                     block-rect.drag-dx = 0px;
-                                    block-rect.drag-edge = 0;
                                 }
                             }
                         }
+                    }
+                    if lane-content.ghost-width > 0px: Rectangle {
+                        x: lane-content.ghost-x; width: lane-content.ghost-width;
+                        y: 4px; height: 36px; border-radius: Tokens.radius-sm;
+                        border-width: 2px; border-color: Tokens.accent;
+                        background: transparent;
                     }
                 }
             }

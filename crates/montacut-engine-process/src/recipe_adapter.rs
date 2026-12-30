@@ -115,6 +115,51 @@ mod tests {
         assert_eq!(s.stream.revision, 0);
     }
     #[test]
+    fn independent_marker_and_sample_edits_match() {
+        let mut baseline = None;
+        for path_index in 0..4 {
+            let (access, state) = setup();
+            let mut s = state.lock().unwrap();
+            let (mut a, _) = s.login(access.hello()).unwrap();
+            let dir = Fixture::new();
+            let path = dir.0.join("test");
+            let mut data = document();
+            data["clips"][0]["durationFrames"] = json!(4);
+            std::fs::write(&path, canonical(&data).unwrap()).unwrap();
+            s.command(&mut a, open(&path)).unwrap();
+            let session = s.identity.session_id.clone();
+            let cmd = |n: u64, kind: &str, args: Value| json!({"type":"command.execute","protocolVersion":PROTOCOL_VERSION,"requestId":access.hello().request_id,"commandId":access.hello().request_id,"sessionId":session,"sessionGeneration":"2","clientId":access.client_id,"source":"ui","baseRevision":Revision(n),"kind":kind,"args":args});
+            let edits = [
+                ("marker.add", json!({"markerId":"beat","frame":12,"label":"Kick"})),
+                ("clip.move", sample_nudge_args("c", 0, 0, 480).unwrap()),
+                ("marker.remove", json!({"markerId":"beat"})),
+            ];
+            let mut states = Vec::new();
+            for (index, (kind, args)) in edits.into_iter().enumerate() {
+                let v = cmd(index as u64, kind, args);
+                let result = match path_index {
+                    0 => s.command(&mut a, v.clone()).unwrap(),
+                    1 => route(&mut s, &a, "/api/command/execute", v.clone()).unwrap(),
+                    2 => rpc(&mut s, &a, &v),
+                    _ => {
+                        let p = plan(&s, &a, &v).unwrap();
+                        assert_eq!(p, plan(&s, &a, &v).unwrap());
+                        apply(&mut s, &a, p).unwrap()
+                    }
+                };
+                assert_eq!(result["outcome"], "Committed", "{result}");
+                assert_eq!(s.stream.revision, index as u64 + 1);
+                let raw = &s.stream.document.as_ref().unwrap().raw;
+                if index == 1 {
+                    assert_eq!(raw["clips"][0]["startOffsetSamples"], 480);
+                }
+                states.push(canonical(raw).unwrap());
+            }
+            assert_eq!(baseline.get_or_insert(states.clone()), &states);
+        }
+    }
+
+    #[test]
     fn equivalent_paths() {
         for first in 0..4 {
             let (access, state) = setup();
