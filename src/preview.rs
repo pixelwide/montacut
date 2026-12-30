@@ -1515,6 +1515,36 @@ pub fn window_steps(args: &[String]) -> Result<(String, [Edit; 5])> {
     ))
 }
 
+fn video_profile(info: &Value) -> Result<(u64, u64, f64)> {
+    let video = info["streams"].as_array()
+        .and_then(|streams| streams.iter().find(|s| s["codec_type"] == "video"))
+        .ok_or("missing video stream")?;
+    let width = video["width"].as_u64().filter(|&n| n > 0).ok_or("video width")?;
+    let height = video["height"].as_u64().filter(|&n| n > 0).ok_or("video height")?;
+    let rate = video["avg_frame_rate"].as_str().and_then(fps).ok_or("video rate")?;
+    Ok((width, height, rate))
+}
+
+fn export_profile_matches(expected: (u64, u64, f64), info: &Value) -> Result<bool> {
+    Ok(video_profile(info)? == expected)
+}
+
+#[test]
+fn export_profile_verification_rejects_mismatched_output() {
+    let source = json!({"streams":[{"codec_type":"audio"},
+        {"codec_type":"video","width":1280,"height":732,"avg_frame_rate":"24/1"}]});
+    let expected = video_profile(&source).unwrap();
+    assert_eq!(expected, (1280, 732, 24.));
+    assert!(export_profile_matches(expected, &source).unwrap());
+    for (width, height, rate) in [(1344, 732, "24/1"), (1280, 768, "24/1"), (1280, 732, "30/1")] {
+        let output = json!({"streams":[{"codec_type":"video","width":width,
+            "height":height,"avg_frame_rate":rate}]});
+        assert!(!export_profile_matches(expected, &output).unwrap());
+    }
+    let audio_only = json!({"streams":[{"codec_type":"audio"}]});
+    assert!(export_profile_matches(expected, &audio_only).is_err());
+}
+
 fn export(t: &Timeline, media: &[&Path], audio: &Path, out: &Path) -> Result<Value> {
     legacy_media_guard()?;
     let a = t.audio.as_ref().ok_or("missing audio")?;
@@ -1530,6 +1560,14 @@ fn export(t: &Timeline, media: &[&Path], audio: &Path, out: &Path) -> Result<Val
     {
         return Err("invalid export inputs".into());
     }
+    let first = t.video.first().ok_or("missing video clip")?;
+    let first_input = names
+        .iter()
+        .position(|name| name == &first.file)
+        .ok_or("unresolved clip media")?;
+    let expected = video_profile(&probe(media[first_input], &[
+        "-show_entries", "stream=codec_type,width,height,avg_frame_rate",
+    ])?)?;
     let mut graph = String::new();
     let mut inputs = String::new();
     for (i, c) in t.video.iter().enumerate() {
@@ -1603,9 +1641,7 @@ fn export(t: &Timeline, media: &[&Path], audio: &Path, out: &Path) -> Result<Val
     let sound = &streams[1];
     if (duration - t.duration()).abs() > 0.15
         || video["codec_name"] != "h264"
-        || video["width"] != 1344
-        || video["height"] != 768
-        || video["avg_frame_rate"].as_str().and_then(fps) != Some(24.)
+        || !export_profile_matches(expected, &info)?
         || sound["codec_name"] != "aac"
         || sound["sample_rate"] != "48000"
     {
@@ -1854,9 +1890,21 @@ pub fn repeat_check(args: &[String]) -> Result<Value> {
     Ok(report)
 }
 
+#[test]
+fn audio_alignment_includes_one_measurement_bin() {
+    let mut sound = json!({"requested":2.5,"measured":2.6,"rms0to2_4":0.,"rms2_6to8_4":0.05});
+    assert!(audio_aligned(&sound).unwrap());
+    sound["measured"] = json!(2.7);
+    assert!(!audio_aligned(&sound).unwrap());
+}
+
 fn audio_aligned(sound: &Value) -> Result<bool> {
+    let timestamp = |key: &str| {
+        let seconds = sound[key].as_f64().ok_or("missing audio timestamp")?;
+        std::time::Duration::try_from_secs_f64(seconds).map_err(|_| "invalid audio timestamp")
+    };
     Ok(
-        sound["delta"].as_f64().ok_or("audio measurement")?.abs() <= 0.1
+        timestamp("measured")?.abs_diff(timestamp("requested")?) <= std::time::Duration::from_millis(100)
             && sound["rms0to2_4"].as_f64().ok_or("silence")? < 0.001
             && sound["rms2_6to8_4"].as_f64().ok_or("signal")? > 0.001,
     )

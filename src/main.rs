@@ -423,6 +423,19 @@ fn check_split(rows: &[serde_json::Value], last: bool) -> Result<preview::Edit, 
     Ok(preview::Edit::Split(id, ((start + end) / 2) as f64 / 30.0))
 }
 
+#[test]
+fn resume_evidence_is_unique_per_project() {
+    let project = std::path::Path::new("/tmp/song.json");
+    assert_ne!(resume_evidence(project), project);
+    assert_ne!(resume_evidence(project), resume_evidence(&project.with_extension("mcut")));
+}
+
+fn resume_evidence(project: &std::path::Path) -> std::path::PathBuf {
+    let mut name = project.as_os_str().to_owned();
+    name.push(".resume-check.json");
+    name.into()
+}
+
 fn save_resume_check(args: &[String]) -> Result<serde_json::Value, String> {
     if args.len() != 4 || args[0] != "--save-resume-check" {
         return Err("usage: --save-resume-check MEDIA PROJECT.json save|resume".into());
@@ -433,15 +446,16 @@ fn save_resume_check(args: &[String]) -> Result<serde_json::Value, String> {
     if !project.is_absolute() || !project.parent().is_some_and(std::path::Path::is_dir) {
         return Err("project path must be absolute with existing parent".into());
     }
-    let marker = project.with_extension("resume-check.json");
+    let marker = resume_evidence(project);
     if phase == "save" {
         let mut session = preview::AddClipSession::import(media)?;
         let split = check_split(&session.rows()?, false)?;
         session.edit(split)?;
+        let marker_id = session.marker_add(0, "HEVC check")?;
         let saved_hash = session.hash()?;
         let before_save_dirty = session.rows()?[3]["dirty"].clone();
         let file_hash = session.save_media(project)?;
-        let marker_value = serde_json::json!({"timelineHash":saved_hash,"fileHash":file_hash});
+        let marker_value = serde_json::json!({"timelineHash":saved_hash,"fileHash":file_hash,"markerId":marker_id});
         std::fs::write(&marker, marker_value.to_string())
             .map_err(|e| format!("marker write {e}"))?;
         let report = serde_json::json!({"phase":"save","timelineHash":saved_hash,
@@ -453,9 +467,13 @@ fn save_resume_check(args: &[String]) -> Result<serde_json::Value, String> {
     if phase != "resume" {
         return Err("phase must be save or resume".into());
     }
+    // Evidence written before the unique-path fix used with_extension and
+    // has no markerId; resume must still accept that save.
+    let evidence = std::fs::read(&marker)
+        .or_else(|_| std::fs::read(project.with_extension("resume-check.json")))
+        .map_err(|e| format!("resume marker {e}"))?;
     let expected: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&marker).map_err(|e| format!("resume marker {e}"))?)
-            .map_err(|e| format!("resume marker JSON {e}"))?;
+        serde_json::from_slice(&evidence).map_err(|e| format!("resume marker JSON {e}"))?;
     let mut session = preview::AddClipSession::restore(project)?;
     let resumed_hash = session.hash()?;
     let resumed_dirty = session.rows()?[3]["dirty"].clone();
@@ -464,6 +482,25 @@ fn save_resume_check(args: &[String]) -> Result<serde_json::Value, String> {
             "resume timeline hash mismatch expected={} actual={resumed_hash}",
             expected["timelineHash"]
         ));
+    }
+    let marker_id = expected["markerId"].as_str();
+    let verify_marker = |session: &preview::AddClipSession| -> Result<(), String> {
+        if let Some(marker_id) = marker_id {
+            if !session.rows()?.iter().any(|r| r["kind"] == "markers"
+                && r["id"] == marker_id && r["frame"] == 0 && r["label"] == "HEVC check") {
+                return Err("saved marker mismatch".into());
+            }
+        }
+        Ok(())
+    };
+    verify_marker(&session)?;
+    if marker_id.is_some() {
+        session.marker_remove_at(0)?;
+        session.undo()?;
+        verify_marker(&session)?;
+        if session.rows()?[3]["dirty"] != false {
+            return Err("marker undo remained dirty".into());
+        }
     }
     let split = check_split(&session.rows()?, true)?;
     session.edit(split)?;
@@ -477,7 +514,8 @@ fn save_resume_check(args: &[String]) -> Result<serde_json::Value, String> {
     {
         return Err("failed save lost original or unsaved changes".into());
     }
-    session.command("history.undo", serde_json::json!({}))?;
+    session.undo()?;
+    verify_marker(&session)?;
     let undo_dirty = session.rows()?[3]["dirty"].clone();
     if session.hash()? != resumed_hash || undo_dirty != false || edited_dirty != true {
         return Err("undo did not return to clean save point".into());
