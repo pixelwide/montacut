@@ -22,8 +22,9 @@ struct Base(PathBuf);
 impl Base {
     fn new() -> Self {
         // SAFETY: arc4random requires no arguments or writable buffers.
-        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tmp")
+        // Fixtures double as engine runtime bases, so they must satisfy
+        // the socket-path limit regardless of checkout path length.
+        let base = std::env::temp_dir()
             .canonicalize()
             .unwrap()
             .join(format!("t{:08x}", unsafe { libc::arc4random() }));
@@ -32,7 +33,7 @@ impl Base {
         Self(base)
     }
     fn start(&self) -> EngineProcess {
-        EngineProcess::start(Path::new(BIN), &self.0, Options::default()).unwrap()
+        EngineProcess::start_in(Path::new(BIN), &self.0, Options::default()).unwrap()
     }
     fn empty(&self) {
         assert_eq!(fs::read_dir(&self.0).unwrap().count(), 0)
@@ -57,7 +58,7 @@ fn a01() {
     let mut ids = HashSet::new();
     let mut failures = Vec::new();
     for _ in 0..20 {
-        let mut p = match EngineProcess::start(Path::new(BIN), &base.0, Options::default()) {
+        let mut p = match EngineProcess::start_in(Path::new(BIN), &base.0, Options::default()) {
             Ok(p) => p,
             Err(e) => {
                 failures.push(e);
@@ -194,7 +195,7 @@ fn paths() {
         ..Options::default()
     };
     assert_eq!(
-        EngineProcess::start(Path::new(BIN), &base.0, opts).err(),
+        EngineProcess::start_in(Path::new(BIN), &base.0, opts).err(),
         Some(Error::Collision)
     );
     assert_eq!(fs::read(&target).unwrap(), b"kept");
@@ -205,10 +206,21 @@ fn paths() {
     fs::create_dir(&long).unwrap();
     for path in [&alias, &long] {
         assert_eq!(
-            EngineProcess::start(Path::new("/missing"), path, Options::default()).err(),
+            EngineProcess::start_in(Path::new("/missing"), path, Options::default()).err(),
             Some(Error::UnsafePath)
         )
     }
+    // A startup duration that overflows the deadline is rejected before
+    // allocating a runtime directory, leaving the base empty.
+    let opts = Options {
+        startup: Duration::MAX,
+        ..Options::default()
+    };
+    assert_eq!(
+        EngineProcess::start_in(Path::new(BIN), &base.0, opts).err(),
+        Some(Error::Timeout)
+    );
+    assert_eq!(fs::read_dir(&base.0).unwrap().count(), 3);
     for path in [alias, link, target] {
         fs::remove_file(path).unwrap()
     }
@@ -248,7 +260,7 @@ fn failure(base: &Base, body: &str, expected: Error) {
         grace: Duration::from_millis(100),
         ..Options::default()
     };
-    let err = EngineProcess::start(&script, &base.0, opts).err().unwrap();
+    let err = EngineProcess::start_in(&script, &base.0, opts).err().unwrap();
     assert_eq!(err, expected);
     let pidfile = script.with_extension("pid");
     gone(fs::read_to_string(&pidfile).unwrap().parse().unwrap());

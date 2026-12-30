@@ -24,7 +24,7 @@ mod dispatch_cases;
 mod frame_cases;
 use dispatch_cases::{beat, edit};
 fn launch(dir: &cases::Fixture) -> (EngineProcess, Client) {
-    let mut p = EngineProcess::start(
+    let mut p = EngineProcess::start_with_state(
         Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),

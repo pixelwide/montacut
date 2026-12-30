@@ -14,7 +14,7 @@ mod dispatch_cases;
 #[test]
 fn process_conversion() {
     let base = cases::Fixture::new();
-    let mut engine = EngineProcess::start(
+    let mut engine = EngineProcess::start_with_state(
         std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &base.0,
         Options::default(),
@@ -31,7 +31,7 @@ fn conversion_restart_requires_fresh_approval() {
     use serde_json::json;
     let dir = cases::Fixture::new();
     let launch = || {
-        EngineProcess::start(
+        EngineProcess::start_with_state(
             std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
             &dir.0,
             Options::default(),

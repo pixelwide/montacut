@@ -144,10 +144,10 @@ pub(crate) struct Registry {
 impl Default for Registry {
     fn default() -> Self {
         Self {
-            root: Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../tmp")
-                .canonicalize()
-                .unwrap_or_default(),
+            // The journal root is the engine-owned runtime base, never a
+            // path baked in at build time: the build machine's checkout
+            // location must not decide where a shipped app writes.
+            root: crate::runtime_dir::default_base().unwrap_or_default(),
             entries: Default::default(),
             listeners: Default::default(),
             next: Instant::now(),
@@ -159,14 +159,16 @@ impl Default for Registry {
 impl Registry {
     pub fn recover(root: &Path) -> Self {
         let mut reg = Self::default();
+        // Validate the path as supplied, before canonicalizing: a symlink
+        // must not redirect journal recovery and writes elsewhere.
+        if !crate::runtime_dir::is_private_dir(root) {
+            reg.root.clear();
+            return reg;
+        }
         let Ok(root) = root.canonicalize() else {
             reg.root.clear();
             return reg;
         };
-        if !root.starts_with(&reg.root) || reg.root.as_os_str().is_empty() {
-            reg.root.clear();
-            return reg;
-        }
         reg.root = root;
         let now = Instant::now();
         for (id, clean, revision, total) in render_job::recover(&reg.root) {
@@ -648,6 +650,16 @@ mod tests {
     }
 
     #[test]
+    fn recovery_rejects_symlinked_state_dir() {
+        let dir = Fixture::new();
+        let link = dir.0.with_extension("link");
+        symlink(&dir.0, &link).unwrap();
+        assert!(Registry::recover(&link).root.as_os_str().is_empty());
+        fs::remove_file(&link).unwrap();
+        assert_eq!(Registry::recover(&dir.0).root, dir.0);
+    }
+
+    #[test]
     fn recovery_skips_live_locks_and_preserves_foreign_files() {
         let dir = Fixture::new();
         let mut j = job(&dir, 512);
@@ -696,6 +708,7 @@ mod tests {
         ];
         owner.sign(&mut h);
         let (mut a, _) = s.login(h).unwrap();
+        s.jobs = Registry::recover(&dir.0);
         let path = dir.0.join("input");
         let mut data = document();
         data["clips"][0]["durationFrames"] = json!(4);
@@ -822,6 +835,7 @@ mod tests {
         let (owner, state) = setup();
         let mut s = state.lock().unwrap();
         let (mut a, _) = s.login(owner.hello()).unwrap();
+        s.jobs = Registry::recover(&dir.0);
         let path = dir.0.join("empty");
         let mut raw = document();
         raw["timeline"]["durationFrames"] = json!(0);

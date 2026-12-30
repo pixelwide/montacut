@@ -4,7 +4,7 @@ use std::{
     ffi::{CStr, CString},
     fs::{self, File},
     os::unix::{
-        fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
+        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt},
         net::UnixListener,
     },
     path::{Path, PathBuf},
@@ -48,7 +48,7 @@ pub fn paths(path: &Path) -> Result<[PathBuf; 2]> {
     let paths = NAMES.map(|s| path.join(s.to_str().unwrap()));
     if paths
         .iter()
-        .any(|p| p.as_os_str().len() >= 104 || p.to_str().is_none())
+        .any(|p| p.as_os_str().len() >= SOCKET_PATH_LIMIT || p.to_str().is_none())
     {
         return Err(Error::UnsafePath);
     }
@@ -62,7 +62,66 @@ pub struct Runtime {
     id: Identity,
     pub sockets: [Option<Identity>; 2],
 }
+/// Longest socket path macOS accepts in `sun_path`, including the NUL.
+const SOCKET_PATH_LIMIT: usize = 104;
+
+/// A base directory is usable for sockets only if every socket path built
+/// under it fits the OS limit. This is an invariant of the runtime
+/// directory itself, so it is checked here rather than left to callers:
+/// an app installed under a long path must not change whether the engine
+/// can start.
+fn fits_socket_limit(base: &Path) -> bool {
+    // Worst case name is the 16-hex-digit random directory name.
+    paths(&base.join("0123456789abcdef")).is_ok()
+}
+
+/// The per-user directory the engine allocates its runtime directory in.
+///
+/// Socket paths have a hard OS length limit and must live in a private,
+/// canonical, user-owned directory. Deriving that location from the app
+/// bundle or the caller's working directory makes engine startup depend
+/// on the install path length, so the engine owns this choice instead:
+/// the OS per-user temporary directory when it satisfies the invariants,
+/// otherwise a private directory under `/private/tmp`.
+pub(crate) fn default_base() -> Result<PathBuf> {
+    let tmp = std::env::temp_dir();
+    if let Ok(canonical) = tmp.canonicalize() {
+        if fits_socket_limit(&canonical) && open(&canonical, false).is_ok() {
+            return Ok(canonical);
+        }
+    }
+    let base = PathBuf::from(format!("/private/tmp/montacut-{}", sys::uid()));
+    match fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&base)
+    {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e.into()),
+    }
+    // Reject a pre-existing entry we do not own or that is not private:
+    // `open` enforces ownership, mode, and canonical form.
+    open(&base, true)?;
+    if !fits_socket_limit(&base) {
+        return Err(Error::UnsafePath);
+    }
+    Ok(base)
+}
+
+/// Whether `path` is a private (0700), user-owned, canonical directory.
+/// This is the trust boundary for directories the engine writes into.
+pub(crate) fn is_private_dir(path: &Path) -> bool {
+    open(path, true).is_ok()
+}
+
 impl Runtime {
+    /// Allocate a runtime directory in the engine-owned default location.
+    /// Production callers use this so startup never depends on where the
+    /// app happens to be installed or launched from.
+    pub fn create_default(fixed: Option<&str>) -> Result<Self> {
+        Self::create(&default_base()?, fixed)
+    }
+
     pub fn create(base: &Path, fixed: Option<&str>) -> Result<Self> {
         let parent = open(base, false)?;
         for _ in 0..16 {
@@ -191,10 +250,7 @@ mod tests {
     use super::*;
     #[test]
     fn held_directory_and_unexpected_entry() {
-        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tmp")
-            .canonicalize()
-            .unwrap();
+        let base = std::env::temp_dir().canonicalize().unwrap();
         let mut runtime = Runtime::create(&base, None).unwrap();
         let old = runtime.path.clone();
         let moved = old.with_extension("held");
@@ -211,5 +267,33 @@ mod tests {
         fs::remove_file(extra).unwrap();
         runtime.cleanup(true).unwrap();
         assert!(!old.exists());
+    }
+
+    #[test]
+    fn default_base_always_fits_socket_limit() {
+        // Regression: engine startup used to derive the runtime directory
+        // from the app install path, so a long install path pushed socket
+        // paths past the OS limit and startup failed with UnsafePath.
+        let base = default_base().unwrap();
+        assert!(fits_socket_limit(&base));
+        let mut runtime = Runtime::create_default(None).unwrap();
+        for path in paths(&runtime.path).unwrap() {
+            assert!(path.as_os_str().len() < SOCKET_PATH_LIMIT);
+        }
+        runtime.cleanup(true).unwrap();
+    }
+
+    #[test]
+    fn long_explicit_base_is_still_rejected() {
+        let base = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join("x".repeat(80));
+        fs::create_dir(&base).unwrap();
+        assert_eq!(
+            Runtime::create(&base, None).err(),
+            Some(Error::UnsafePath)
+        );
+        fs::remove_dir(&base).unwrap();
     }
 }

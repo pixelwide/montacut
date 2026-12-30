@@ -18,7 +18,7 @@ mod frame_cases;
 #[test]
 fn authenticated_png_channel() {
     let dir = cases::Fixture::new();
-    let mut p = EngineProcess::start(
+    let mut p = EngineProcess::start_with_state(
         std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),
@@ -41,7 +41,7 @@ fn frame_prefix_and_authority() {
     let dir = cases::Fixture::new();
     let mut options = Options::default();
     options.policy.ticket = std::time::Duration::from_millis(250);
-    let mut p = EngineProcess::start(
+    let mut p = EngineProcess::start_with_state(
         std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         options,

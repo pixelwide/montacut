@@ -12,7 +12,7 @@ mod cases;
 #[path = "support/dispatch_cases.rs"]
 mod dispatch_cases;
 fn start(dir: &cases::Fixture) -> EngineProcess {
-    EngineProcess::start(
+    EngineProcess::start_with_state(
         Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),

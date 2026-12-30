@@ -21,7 +21,7 @@ mod frame_cases;
 #[test]
 fn authenticated_shared_channel() {
     let dir = cases::Fixture::new();
-    let mut p = EngineProcess::start(
+    let mut p = EngineProcess::start_with_state(
         std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),

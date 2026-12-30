@@ -748,6 +748,7 @@ mod dispatch_tests {
     fn unread_job_acknowledgement() {
         let (owner, state) = setup();
         let dir = Fixture::new();
+        state.lock().unwrap().jobs = crate::job_registry::Registry::recover(&dir.0);
         let connect = |a: &Access| {
             let mut h = a.hello();
             h.optional_capabilities = vec![

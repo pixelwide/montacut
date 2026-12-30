@@ -9,7 +9,7 @@ use std::{
     io::Read,
     net::Shutdown,
     os::unix::net::UnixStream,
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -60,13 +60,76 @@ fn drain(mut pipe: impl Read + Send + 'static) -> Result<JoinHandle<Vec<u8>>> {
         saved
     })?)
 }
+/// Startup deadline, computed before any allocation so a rejected
+/// duration cannot leak a runtime directory.
+fn deadline(startup: Duration) -> Result<Instant> {
+    Instant::now()
+        .checked_add(startup)
+        .ok_or(Error::Timeout)
+}
+
 impl EngineProcess {
-    pub fn start(binary: &Path, base: &Path, options: Options) -> Result<Self> {
+    /// Start the engine with a runtime directory allocated by the engine
+    /// itself. This is the production entry point: socket-path limits and
+    /// directory privacy are engine invariants, so callers must not supply
+    /// a location derived from the install path or working directory.
+    pub fn start(binary: &Path, options: Options) -> Result<Self> {
+        // Validate before allocating anything: a rejected policy must
+        // leave no runtime directory behind.
         options.policy.validate()?;
-        let end = Instant::now()
-            .checked_add(options.startup)
-            .ok_or(Error::Timeout)?;
-        let runtime = Runtime::create(base, options.fixed_name.as_deref())?;
+        let end = deadline(options.startup)?;
+        Self::start_with(
+            binary,
+            Runtime::create_default(options.fixed_name.as_deref())?,
+            None,
+            end,
+            options,
+        )
+    }
+
+    /// Start with sockets allocated by the engine and engine state (job
+    /// journals) kept in the caller's workspace directory. The state
+    /// directory may be arbitrarily deep; only socket paths are
+    /// length-limited, and those never derive from it.
+    pub fn start_with_state(binary: &Path, state_dir: &Path, options: Options) -> Result<Self> {
+        // Validate before allocating anything: a rejected policy must
+        // leave no runtime directory behind.
+        options.policy.validate()?;
+        let end = deadline(options.startup)?;
+        Self::start_with(
+            binary,
+            Runtime::create_default(options.fixed_name.as_deref())?,
+            Some(state_dir.to_path_buf()),
+            end,
+            options,
+        )
+    }
+
+    /// Start the engine in a caller-supplied base directory. Reserved for
+    /// tests and recovery tooling that need to observe or pre-populate the
+    /// runtime location; the base must already satisfy the socket-path
+    /// and privacy invariants or startup fails with `UnsafePath`.
+    pub fn start_in(binary: &Path, base: &Path, options: Options) -> Result<Self> {
+        // Validate before allocating anything: a rejected policy must
+        // leave no runtime directory behind.
+        options.policy.validate()?;
+        let end = deadline(options.startup)?;
+        Self::start_with(
+            binary,
+            Runtime::create(base, options.fixed_name.as_deref())?,
+            Some(base.to_path_buf()),
+            end,
+            options,
+        )
+    }
+
+    fn start_with(
+        binary: &Path,
+        runtime: Runtime,
+        state_dir: Option<PathBuf>,
+        end: Instant,
+        options: Options,
+    ) -> Result<Self> {
         let mut engine = Self {
             owner: None,
             exit_code: None,
@@ -80,7 +143,7 @@ impl EngineProcess {
             fds: vec![],
             diagnostics: vec![],
         };
-        if let Err(error) = engine.launch(binary, end, options.policy) {
+        if let Err(error) = engine.launch(binary, end, state_dir, options.policy) {
             engine.finish(false)?;
             if error == Error::EarlyExit && engine.exit_code == Some(77) {
                 return Err(Error::BindDenied);
@@ -89,7 +152,13 @@ impl EngineProcess {
         }
         Ok(engine)
     }
-    fn launch(&mut self, binary: &Path, end: Instant, policy: crate::Policy) -> Result<()> {
+    fn launch(
+        &mut self,
+        binary: &Path,
+        end: Instant,
+        state_dir: Option<PathBuf>,
+        policy: crate::Policy,
+    ) -> Result<()> {
         let paths = runtime_dir::paths(&self.runtime.path)?;
         let (parent, child) = UnixStream::pair()?;
         parent.set_nonblocking(true)?;
@@ -109,7 +178,7 @@ impl EngineProcess {
             .push(drain(process.stderr.take().unwrap())?);
         self.channel = Some(Channel(parent));
         let channel = self.channel.as_ref().unwrap();
-        let mut packet = Launch::new(self.runtime.path.clone(), paths.clone());
+        let mut packet = Launch::new(self.runtime.path.clone(), state_dir, paths.clone());
         packet.policy = policy;
         let request = Message::Launch(packet);
         channel.send(&request, end)?;

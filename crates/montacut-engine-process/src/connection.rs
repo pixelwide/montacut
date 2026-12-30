@@ -1388,6 +1388,7 @@ fn job_control_pairs() {
     for run in [0, 1, 2, 3, 4] {
         let (owner, state) = tests::setup();
         let fixture = cases::Fixture::new();
+        state.lock().unwrap().jobs = crate::job_registry::Registry::recover(&fixture.0);
         let connect = |a: &crate::client::Access| {
             let mut h = a.hello();
             h.optional_capabilities = vec![

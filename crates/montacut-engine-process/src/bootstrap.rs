@@ -35,6 +35,11 @@ impl Drop for Buffer {
 pub struct Launch {
     pub protocol_version: ProtocolVersion,
     pub runtime_dir: PathBuf,
+    /// Directory for engine state (job journals). Kept separate from the
+    /// socket runtime directory: sockets are length-limited by the OS and
+    /// allocated by the engine, state belongs to the caller's workspace.
+    #[serde(default)]
+    pub state_dir: Option<PathBuf>,
     pub control: PathBuf,
     pub frame: PathBuf,
     #[serde(default)]
@@ -43,10 +48,15 @@ pub struct Launch {
     pub secret: Secret,
 }
 impl Launch {
-    pub fn new(runtime_dir: PathBuf, [control, frame]: [PathBuf; 2]) -> Self {
+    pub fn new(
+        runtime_dir: PathBuf,
+        state_dir: Option<PathBuf>,
+        [control, frame]: [PathBuf; 2],
+    ) -> Self {
         Self {
             protocol_version: PROTOCOL_VERSION,
             runtime_dir,
+            state_dir,
             control,
             frame,
             policy: Default::default(),
@@ -274,7 +284,7 @@ mod tests {
     #[test]
     fn direction_freshness_and_identity_binding() {
         let path = PathBuf::from("/private/runtime");
-        let new = || Launch::new(path.clone(), crate::runtime_dir::paths(&path).unwrap());
+        let new = || Launch::new(path.clone(), None, crate::runtime_dir::paths(&path).unwrap());
         let a = new();
         let b = new();
         assert!(!std::hint::black_box(a.secret.0 == b.secret.0));
@@ -303,6 +313,7 @@ mod tests {
         let path = PathBuf::from("/private/runtime");
         let packet = Message::Launch(Launch::new(
             path.clone(),
+            None,
             crate::runtime_dir::paths(&path).unwrap(),
         ));
         a.send(&packet, end).unwrap();

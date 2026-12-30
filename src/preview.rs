@@ -585,7 +585,7 @@ pub fn run(args: Args) -> Result<Preview> {
     {
         return Err("project overlaps evidence".into());
     }
-    let mut engine = EngineProcess::start(&binary()?, &dir.0, Options::default())
+    let mut engine = EngineProcess::start_with_state(&binary()?, &dir.0, Options::default())
         .map_err(|e| format!("engine start {e:?}"))?;
     let result = session(&engine, &path, &timeline, &args);
     let shutdown = engine.shutdown().map_err(|e| format!("shutdown {e:?}"));
@@ -2016,7 +2016,6 @@ fn addclip_document(name: &str, width: u32, height: u32, frames: u64) -> Value {
 
 pub struct AddClipSession {
     _input_dir: Scratch,
-    _runtime_dir: Scratch,
     engine: EngineProcess,
     _owner: Option<Client>,
     client: std::sync::Arc<std::sync::Mutex<Client>>,
@@ -2067,8 +2066,7 @@ impl AddClipSession {
         fs::File::create_new(&input)
             .and_then(|mut f| f.write_all(document.to_string().as_bytes()))
             .map_err(|_| "isolated input document")?;
-        let runtime_dir = scratch()?;
-        let engine = EngineProcess::start(&binary()?, &runtime_dir.0, Options::default())
+        let engine = EngineProcess::start_with_state(&binary()?, &input_dir.0, Options::default())
             .map_err(|e| format!("engine start {e:?}"))?;
         let mut owner = engine
             .owner()
@@ -2139,7 +2137,6 @@ impl AddClipSession {
         let frame_io = engine_media::frame_worker::FrameWorker::new(client.clone());
         Ok(Self {
             _input_dir: input_dir,
-            _runtime_dir: runtime_dir,
             engine,
             _owner: owner_guard,
             client,
@@ -2337,7 +2334,7 @@ pub fn addclip_check(args: &[String]) -> Result<Value> {
         .and_then(|mut f| f.write_all(doc.to_string().as_bytes()))
         .map_err(|_| "isolated input document")?;
     let dir = scratch()?;
-    let mut engine = EngineProcess::start(&binary()?, &dir.0, Options::default())
+    let mut engine = EngineProcess::start_with_state(&binary()?, &dir.0, Options::default())
         .map_err(|e| format!("engine start {e:?}"))?;
     let run = (|| -> Result<Value> {
         let mut client = engine

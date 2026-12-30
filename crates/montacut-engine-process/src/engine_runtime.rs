@@ -69,9 +69,18 @@ fn serve(
         launch.policy,
     );
     drop(signed);
-    state.jobs = crate::job_registry::Registry::recover(
-        launch.runtime_dir.parent().ok_or(Error::UnsafePath)?,
-    );
+    // Job journals live in the state directory, not beside the sockets:
+    // the socket directory is engine-allocated and length-limited, the
+    // state directory is the caller's workspace.
+    let state_dir = match &launch.state_dir {
+        Some(dir) => dir.clone(),
+        None => launch
+            .runtime_dir
+            .parent()
+            .ok_or(Error::UnsafePath)?
+            .to_path_buf(),
+    };
+    state.jobs = crate::job_registry::Registry::recover(&state_dir);
     drop(launch);
     let mut connections = crate::connection::Connections::default();
     let mut status = Status {

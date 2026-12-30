@@ -15,7 +15,7 @@ mod recovery_cases;
 #[test]
 fn authenticated_recovery() {
     let dir = cases::Fixture::new();
-    let mut p = EngineProcess::start(
+    let mut p = EngineProcess::start_with_state(
         std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),
@@ -28,7 +28,7 @@ fn authenticated_recovery() {
 #[test]
 fn authenticated_slow() {
     let dir = cases::Fixture::new();
-    let mut p = EngineProcess::start(
+    let mut p = EngineProcess::start_with_state(
         std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),
@@ -41,7 +41,7 @@ fn authenticated_slow() {
 #[test]
 fn authenticated_window() {
     let dir = cases::Fixture::new();
-    let mut p = EngineProcess::start(
+    let mut p = EngineProcess::start_with_state(
         std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),
@@ -57,7 +57,7 @@ fn fresh_engine_rejects_old_view_and_event() {
     use montacut_protocol::*;
     let dir = cases::Fixture::new();
     let start = || {
-        EngineProcess::start(
+        EngineProcess::start_with_state(
             std::path::Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
             &dir.0,
             Options::default(),

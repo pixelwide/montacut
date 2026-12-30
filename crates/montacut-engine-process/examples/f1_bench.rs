@@ -31,7 +31,7 @@ fn main() {
         .unwrap()
         .join("montacut-engine");
     let root = cases::Fixture::new();
-    let mut engine = EngineProcess::start(&bin, &root.0, Options::default()).expect("engine start");
+    let mut engine = EngineProcess::start_with_state(&bin, &root.0, Options::default()).expect("engine start");
     let mut c = engine.owner().connect().unwrap();
     let path = measure::open(&mut c);
     let f = c.ticket().unwrap().connect().unwrap();

@@ -23,8 +23,9 @@ struct Base(PathBuf);
 impl Base {
     fn new() -> Self {
         // SAFETY: arc4random requires no arguments or writable buffers.
-        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../tmp")
+        // Fixtures double as engine runtime bases, so they must satisfy
+        // the socket-path limit regardless of checkout path length.
+        let base = std::env::temp_dir()
             .canonicalize()
             .unwrap()
             .join(format!("t{:08x}", unsafe { libc::arc4random() }));
@@ -33,7 +34,7 @@ impl Base {
         Self(base)
     }
     fn launch(&self, policy: Policy) -> EngineProcess {
-        EngineProcess::start(
+        EngineProcess::start_in(
             Path::new(BIN),
             &self.0,
             Options {
@@ -628,7 +629,7 @@ fn policy_rejected_before_spawn() {
         },
     ] {
         assert_eq!(
-            EngineProcess::start(
+            EngineProcess::start_in(
                 Path::new(BIN),
                 &base.0,
                 Options {

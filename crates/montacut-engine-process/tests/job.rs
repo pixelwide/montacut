@@ -15,7 +15,7 @@ mod dispatch_cases;
 mod job_cases;
 use job_cases::*;
 fn launch(dir: &cases::Fixture) -> EngineProcess {
-    EngineProcess::start(
+    EngineProcess::start_with_state(
         Path::new(env!("CARGO_BIN_EXE_montacut-engine")),
         &dir.0,
         Options::default(),
