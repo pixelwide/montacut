@@ -763,11 +763,21 @@ mod tests {
 
     #[test]
     fn seek_frames() {
-        assert_eq!(
-            [5., 18., 33.].map(|t| target_frame(t, 24.)),
-            [120, 432, 792]
-        );
-        assert_eq!(target_frame(5., 30000. / 1001.), 150);
+        let pts: Vec<_> = (0..=792).map(|i| i as f64 / 24.).collect();
+        assert_eq!([5., 18., 33.].map(|t| target_frame(t, &pts)), [120, 432, 792]);
+        let ntsc: Vec<_> = (0..=151).map(|i| i as f64 * 1001. / 30000.).collect();
+        assert_eq!(target_frame(5., &ntsc), 150);
+    }
+
+    #[test]
+    fn seek_uses_local_timestamps_even_when_average_rate_drifts() {
+        let pts = [0., 32.958333, 33., 33.041667, 33.125];
+        assert_eq!(target_frame(33., &pts), 2);
+        assert_eq!(target_frame(33.01, &pts), 2);
+        assert_eq!(target_frame(33.04, &pts), 3);
+        assert_eq!(target_frame(0., &pts), 0);
+        assert_eq!(target_frame(34., &pts), 4);
+        assert_eq!(target_frame(0.5, &[0., 1.]), 1);
     }
 
     #[test]
@@ -883,8 +893,14 @@ fn missing_rate(expected: usize, displayed: usize) -> f64 {
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-fn target_frame(seconds: f64, rate: f64) -> usize {
-    (seconds * rate).round() as usize
+// The caller validates a nonempty, strictly increasing presentation timeline.
+fn target_frame(seconds: f64, pts: &[f64]) -> usize {
+    let next = pts.partition_point(|&t| t < seconds);
+    if next > 0 && (next == pts.len() || seconds - pts[next - 1] < pts[next] - seconds) {
+        next - 1
+    } else {
+        next
+    }
 }
 
 fn pacing(pts: f64, elapsed: f64, rate: f64) -> (Duration, bool) {
@@ -1086,7 +1102,7 @@ pub fn playback(args: Args) -> Result<Value> {
     let mut seek_latencies_ms = Vec::new();
     let mut hashes = std::collections::HashSet::new();
     for second in [5, 18, 33] {
-        let n = target_frame(second as f64, rate);
+        let n = target_frame(second as f64, &pts);
         if n >= count || (pts[n] - second as f64).abs() > 0.5 / rate {
             return Err("seek target mismatch".into());
         }
