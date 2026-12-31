@@ -317,21 +317,27 @@ impl AddClipSession {
         control.advance(ExportProgress::Writing(0));
         let result = (|| {
             let mut input = child.stdin.take().ok_or("encoder stdin")?;
-            for n in 0..count {
-                control.check()?;
-                let generation = self.request_media_frame(n, false, size.width, size.height)?;
-                let frame = self.frame_io.wait(generation)?.result?;
-                let bytes = size.encoder_bytes(&frame, &revision)?;
-                control.check()?;
-                input
-                    .write_all(bytes)
-                    .map_err(|_| "encoder pipe")?;
-                control.advance(ExportProgress::Writing(n + 1));
-                control.completed.store(n + 1, Ordering::Release);
-            }
-            Ok::<_, String>(())
+            // One generation keeps the worker decoding while the pipe drains.
+            // Evidence carries the revision checked before each write.
+            write_export_frames(
+                count,
+                control,
+                |start, end| {
+                    self.request_range(start, false, size.width, size.height, Some(end), true)
+                },
+                |generation| {
+                    let decoded = self.frame_io.wait(generation)?;
+                    Ok((decoded.frame, decoded.result?))
+                },
+                |frame| {
+                    let bytes = size.encoder_bytes(&frame, &revision)?;
+                    control.check()?;
+                    input.write_all(bytes).map_err(|_| "encoder pipe".into())
+                },
+            )
         })();
         if result.is_err() {
+            self.cancel_frames();
             let _ = child.kill();
         }
         control.advance(ExportProgress::Finalizing);
@@ -361,6 +367,29 @@ impl AddClipSession {
         )
     }
 }
+fn write_export_frames<T>(
+    count: u64,
+    control: &ExportControl,
+    mut request: impl FnMut(u64, u64) -> Result<u64>,
+    mut wait: impl FnMut(u64) -> Result<(u64, T)>,
+    mut write: impl FnMut(T) -> Result<()>,
+) -> Result<()> {
+    control.check()?;
+    let generation = request(0, count)?;
+    for n in 0..count {
+        control.check()?;
+        let (index, frame) = wait(generation)?;
+        if index != n {
+            return Err("export frame out of order".into());
+        }
+        control.check()?;
+        write(frame)?;
+        control.advance(ExportProgress::Writing(n + 1));
+        control.completed.store(n + 1, Ordering::Release);
+    }
+    Ok(())
+}
+
 // Stream one field per decoded frame and retain only the stream summary.
 fn verify_streams(path: &Path, control: &ExportControl) -> Result<Value> {
     use std::io::{BufRead, BufReader};
@@ -410,6 +439,77 @@ fn verify_streams(path: &Path, control: &ExportControl) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn export_prefetch_orders_one_range_and_bounds_lookahead() {
+        let control = ExportControl::default();
+        let mut requests = vec![];
+        let mut writes = vec![];
+        write_export_frames(
+            12,
+            &control,
+            |start, end| {
+                requests.push((start, end));
+                Ok(7)
+            },
+            |generation| {
+                assert_eq!(generation, 7);
+                let n = control.completed.load(Ordering::Acquire);
+                Ok((n, n))
+            },
+            |frame| {
+                assert_eq!(control.completed.load(Ordering::Acquire), frame);
+                writes.push(frame);
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(requests, [(0, 12)]);
+        assert_eq!(writes, (0..12).collect::<Vec<_>>());
+        assert_eq!(control.progress(), ExportProgress::Writing(12));
+        assert_eq!(frame_worker::RESULT_CAPACITY, 4);
+    }
+
+    #[test]
+    fn export_prefetch_stops_before_invalid_write() {
+        for error in ["cancel", "order", "decode", "pipe", "request"] {
+            let control = ExportControl::default();
+            let mut writes = 0;
+            let result = write_export_frames(
+                3,
+                &control,
+                |_, _| {
+                    if error == "request" {
+                        return Err("request".into());
+                    }
+                    Ok(1)
+                },
+                |_| {
+                    match error {
+                        "cancel" => control.cancel(),
+                        "order" => return Ok((1, ())),
+                        "decode" => return Err("decode".into()),
+                        _ => {}
+                    }
+                    Ok((0, ()))
+                },
+                |_| {
+                    writes += 1;
+                    Err("pipe".into())
+                },
+            );
+            assert_eq!(
+                result.unwrap_err(),
+                match error {
+                    "cancel" => "export canceled",
+                    "order" => "export frame out of order",
+                    other => other,
+                }
+            );
+            assert_eq!(writes, usize::from(error == "pipe"));
+            assert_eq!(control.completed.load(Ordering::Acquire), 0);
+        }
+    }
+
     #[test]
     fn mix_only_advances_when_output_grows() {
         let dir = scratch().unwrap();

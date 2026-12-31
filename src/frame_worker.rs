@@ -56,6 +56,8 @@ impl Job {
         self.frame..self.end
     }
 }
+pub(super) const RESULT_CAPACITY: usize = 4;
+
 pub struct FrameWorker {
     jobs: Option<mpsc::Sender<Job>>,
     results: Option<mpsc::Receiver<Decoded>>,
@@ -69,7 +71,7 @@ impl FrameWorker {
         let (tx, rx) = mpsc::channel::<Job>();
         // Four queued frames, one held for its clock deadline and one producer
         // blocked on send. Drop disconnects the receiver before joining.
-        let (done, results) = mpsc::sync_channel(4);
+        let (done, results) = mpsc::sync_channel(RESULT_CAPACITY);
         let latest = Arc::new(AtomicU64::new(0));
         let counters = Arc::new(Counters::default());
         let epoch = latest.clone();
@@ -351,7 +353,7 @@ fn stale_generation_never_applies() {
 
 #[test]
 fn due_keeps_future_and_drops_obsolete_frames() {
-    let (tx, results) = mpsc::sync_channel(4);
+    let (tx, results) = mpsc::sync_channel(RESULT_CAPACITY);
     let worker = FrameWorker {
         jobs: None,
         results: Some(results),
