@@ -365,14 +365,22 @@ fn resolve_sources(raw: &mut Value, project: &Path) -> Check {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+const RENAME_SWAP: u32 = libc::RENAME_EXCHANGE;
+#[cfg(target_os = "linux")]
+const RENAME_EXCL: u32 = libc::RENAME_NOREPLACE;
+#[cfg(target_os = "macos")]
 const RENAME_SWAP: u32 = 0x0000_0002;
+#[cfg(target_os = "macos")]
 const RENAME_EXCL: u32 = 0x0000_0004;
 
 fn rename_exchange(from: &Path, to: &Path, flags: u32) -> std::io::Result<()> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
+    #[cfg(target_os = "macos")]
     unsafe extern "C" {
-        fn renameatx_np(
+        #[link_name = "renameatx_np"]
+        fn rename_atomic(
             fromfd: libc::c_int,
             from: *const libc::c_char,
             tofd: libc::c_int,
@@ -385,7 +393,9 @@ fn rename_exchange(from: &Path, to: &Path, flags: u32) -> std::io::Result<()> {
     let to = CString::new(to.as_os_str().as_bytes()).map_err(|_| invalid())?;
     // SAFETY: both paths are NUL-terminated C strings for the call.
     let rc = unsafe {
-        renameatx_np(
+        #[cfg(target_os = "linux")]
+        use libc::renameat2 as rename_atomic;
+        rename_atomic(
             libc::AT_FDCWD,
             from.as_ptr(),
             libc::AT_FDCWD,

@@ -1,4 +1,4 @@
-//! Darwin system calls. The runtime runs only in the dedicated, single-threaded child.
+//! Unix system calls. The runtime runs only in the dedicated, single-threaded child.
 use crate::{Error, Result};
 use std::{
     ffi::CStr,
@@ -13,8 +13,24 @@ use std::{
 
 pub fn random<const N: usize>() -> [u8; N] {
     let mut bytes = [0; N];
+    #[cfg(target_os = "macos")]
     // SAFETY: the entire output array is writable for N bytes.
-    unsafe { libc::arc4random_buf(bytes.as_mut_ptr().cast(), N) };
+    unsafe {
+        libc::arc4random_buf(bytes.as_mut_ptr().cast(), N)
+    };
+    #[cfg(target_os = "linux")]
+    {
+        let mut remaining = &mut bytes[..];
+        while !remaining.is_empty() {
+            // SAFETY: the slice is writable for the requested length.
+            let n = unsafe { libc::getrandom(remaining.as_mut_ptr().cast(), remaining.len(), 0) };
+            if n < 0 && io::Error::last_os_error().kind() == io::ErrorKind::Interrupted {
+                continue;
+            }
+            assert!(n > 0, "kernel entropy unavailable");
+            remaining = &mut remaining[n as usize..];
+        }
+    }
     bytes
 }
 pub fn wipe(bytes: &mut [u8]) {
@@ -27,6 +43,31 @@ pub fn uid() -> u32 {
     // SAFETY: getuid has no arguments or preconditions.
     unsafe { libc::getuid() }
 }
+#[cfg(target_os = "linux")]
+pub fn peer(stream: &UnixStream) -> Result<u32> {
+    let mut cred = std::mem::MaybeUninit::<libc::ucred>::uninit();
+    let mut len = size_of::<libc::ucred>() as libc::socklen_t;
+    // SAFETY: require a complete kernel credential before reading the output.
+    unsafe {
+        if libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            cred.as_mut_ptr().cast(),
+            &mut len,
+        ) != 0
+            || len as usize != size_of::<libc::ucred>()
+        {
+            return Err(Error::Io);
+        }
+        let peer = cred.assume_init();
+        if peer.pid <= 0 || peer.uid == u32::MAX {
+            return Err(Error::Io);
+        }
+        Ok(peer.uid)
+    }
+}
+#[cfg(target_os = "macos")]
 pub fn peer(stream: &UnixStream) -> Result<u32> {
     let (mut user, mut group) = (0, 0);
     // SAFETY: live socket and two writable outputs.
@@ -35,6 +76,7 @@ pub fn peer(stream: &UnixStream) -> Result<u32> {
     }
     Ok(user)
 }
+#[cfg(target_os = "macos")]
 fn fd_limit() -> Result<i32> {
     let mut n = 0i32;
     let mut size = size_of::<i32>();
@@ -56,6 +98,7 @@ fn fd_limit() -> Result<i32> {
 }
 pub fn inherit(command: &mut Command, end: &UnixStream) -> Result<()> {
     let fd = end.as_raw_fd();
+    #[cfg(target_os = "macos")]
     let limit = fd_limit()?;
     // SAFETY: end lives through spawn. Only async-signal-safe calls after fork.
     // Keep Rust's exec-error pipe usable until exec, when CLOEXEC closes it too.
@@ -64,6 +107,18 @@ pub fn inherit(command: &mut Command, end: &UnixStream) -> Result<()> {
             if libc::dup2(fd, 3) < 0 || libc::fcntl(3, libc::F_SETFD, 0) < 0 {
                 return Err(io::Error::last_os_error());
             }
+            // Cover even descriptors above a subsequently lowered RLIMIT_NOFILE.
+            #[cfg(target_os = "linux")]
+            if libc::syscall(
+                libc::SYS_close_range,
+                4u32,
+                u32::MAX,
+                libc::CLOSE_RANGE_CLOEXEC,
+            ) != 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+            #[cfg(target_os = "macos")]
             for i in 4..limit {
                 if libc::fcntl(i, libc::F_SETFD, libc::FD_CLOEXEC) < 0
                     && *libc::__error() != libc::EBADF
@@ -78,6 +133,65 @@ pub fn inherit(command: &mut Command, end: &UnixStream) -> Result<()> {
 }
 pub fn inherited() -> Result<(UnixStream, Vec<i32>)> {
     let mut fds = Vec::new();
+    #[cfg(target_os = "linux")]
+    {
+        // ReadDir does not expose its descriptor. Keep the DIR handle until
+        // all names have been copied, then close it before probing any fd.
+        // SAFETY: the path is terminated. This thread exclusively owns entries
+        // and reads each d_name before the next readdir call.
+        unsafe {
+            let entries = libc::opendir(c"/proc/self/fd".as_ptr());
+            if entries.is_null() {
+                return Err(io::Error::last_os_error().into());
+            }
+            let enumeration_fd = libc::dirfd(entries);
+            let collected = (|| -> Result<()> {
+                if enumeration_fd < 0 {
+                    return Err(io::Error::last_os_error().into());
+                }
+                // Four inherited descriptors plus the directory itself.
+                const MAX_ENTRIES: usize = 5;
+                fds.try_reserve_exact(MAX_ENTRIES)
+                    .map_err(|_| io::Error::from(io::ErrorKind::OutOfMemory))?;
+                loop {
+                    *libc::__errno_location() = 0;
+                    let entry = libc::readdir(entries);
+                    if entry.is_null() {
+                        if *libc::__errno_location() != 0 {
+                            return Err(io::Error::last_os_error().into());
+                        }
+                        return Ok(());
+                    }
+                    let name = CStr::from_ptr((*entry).d_name.as_ptr());
+                    if name == c"." || name == c".." {
+                        continue;
+                    }
+                    let fd = name
+                        .to_str()
+                        .ok()
+                        .and_then(|s| s.parse::<i32>().ok())
+                        .ok_or(Error::InvalidMessage)?;
+                    if fds.len() >= MAX_ENTRIES {
+                        return Err(Error::InvalidMessage);
+                    }
+                    fds.push(fd);
+                }
+            })();
+            if libc::closedir(entries) != 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+            collected?;
+            fds.retain(|&fd| fd != enumeration_fd);
+        }
+        for &fd in &fds {
+            // SAFETY: F_GETFD only queries the descriptor number.
+            if unsafe { libc::fcntl(fd, libc::F_GETFD) } < 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+        }
+        fds.sort_unstable();
+    }
+    #[cfg(target_os = "macos")]
     for i in 0..fd_limit()? {
         // SAFETY: F_GETFD only queries the descriptor number.
         if unsafe { libc::fcntl(i, libc::F_GETFD) } >= 0 {

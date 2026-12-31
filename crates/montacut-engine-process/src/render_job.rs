@@ -36,6 +36,45 @@ fn locked(file: &File) -> bool {
     // SAFETY: nonblocking advisory lock on an owned descriptor.
     unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) == 0 }
 }
+// Publish only a locked inode. Closing an unpublished descriptor reclaims it
+// even on lock failure, without ever unlinking a competing creator's record.
+#[cfg(target_os = "linux")]
+fn create_journal(dir: &File, record: &CString, acquire: impl FnOnce(&File) -> bool) -> Check<File> {
+    use std::os::fd::FromRawFd;
+
+    // SAFETY: the directory is held and O_TMPFILE receives a creation mode.
+    let fd = unsafe {
+        libc::openat(
+            dir.as_raw_fd(),
+            c".".as_ptr(),
+            libc::O_TMPFILE | libc::O_RDWR | libc::O_CLOEXEC,
+            0o600 as libc::mode_t,
+        )
+    };
+    if fd < 0 {
+        return Err(SaveFailed);
+    }
+    // SAFETY: openat returned a fresh owned descriptor.
+    let file = unsafe { File::from_raw_fd(fd) };
+    if !acquire(&file) {
+        return Err(SaveFailed);
+    }
+    let source = CString::new(format!("/proc/self/fd/{fd}")).unwrap();
+    // SAFETY: both descriptors and names remain live. linkat never replaces a record.
+    if unsafe {
+        libc::linkat(
+            libc::AT_FDCWD,
+            source.as_ptr(),
+            dir.as_raw_fd(),
+            record.as_ptr(),
+            libc::AT_SYMLINK_FOLLOW,
+        )
+    } != 0 {
+        return Err(SaveFailed);
+    }
+    Ok(file)
+}
+
 fn remove_owned(dir: &File, n: &CString, id: Identity) -> Check {
     let st = crate::sys::stat(dir, n).map_err(|_| SaveFailed)?;
     if (st.st_dev as u64, st.st_ino) != id || st.st_mode & libc::S_IFMT != libc::S_IFREG {
@@ -89,11 +128,14 @@ impl Output {
         let tag = json!(id);
         let tag = tag.as_str().unwrap();
         let record = CString::new(format!(".m06-{tag}.journal")).unwrap();
+        #[cfg(target_os = "macos")]
         let journal = open_at(
             &root,
             &record,
             libc::O_CREAT | libc::O_EXCL | libc::O_RDWR | libc::O_EXLOCK,
         )?;
+        #[cfg(target_os = "linux")]
+        let journal = create_journal(&root, &record, locked)?;
         let mut out = Self {
             snapshot: None,
             worker: None,
@@ -326,4 +368,34 @@ pub fn recover(root: &Path) -> Vec<(Uuid, bool, u64, u64)> {
         found.push((id, cleanup().is_ok(), rev, frames));
     }
     found
+}
+
+#[cfg(all(test, target_os = "linux"))]
+#[test]
+fn journal_contention_leaves_no_orphan_or_replacement() {
+    use std::os::unix::fs::MetadataExt;
+
+    let path = std::env::temp_dir().join(format!("montacut-lock-{}", std::process::id()));
+    std::fs::create_dir(&path).unwrap();
+    let dir = File::open(&path).unwrap();
+    let record = CString::new("test.journal").unwrap();
+    let result = create_journal(&dir, &record, |file| {
+        let rival = File::open(format!("/proc/self/fd/{}", file.as_raw_fd())).unwrap();
+        assert!(locked(&rival));
+        assert!(!locked(file));
+        assert_eq!(file.metadata().unwrap().nlink(), 0);
+        false
+    });
+    assert!(result.is_err());
+    assert_eq!(path.read_dir().unwrap().count(), 0);
+
+    let owner = create_journal(&dir, &record, locked).unwrap();
+    assert!(create_journal(&dir, &record, locked).is_err());
+    let existing = open_at(&dir, &record, libc::O_RDWR).unwrap();
+    assert_eq!(identity(&owner).unwrap(), identity(&existing).unwrap());
+    assert!(!locked(&existing));
+    drop(owner);
+    assert!(locked(&existing));
+    std::fs::remove_file(path.join("test.journal")).unwrap();
+    std::fs::remove_dir(path).unwrap();
 }

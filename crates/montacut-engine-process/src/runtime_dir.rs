@@ -13,7 +13,7 @@ use std::{
 pub const NAMES: [&CStr; 2] = [c"control.sock", c"frame.sock"];
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Identity(pub u64, pub u64);
-fn inspect(dir: &File, name: &CStr, kind: u16) -> Result<Identity> {
+fn inspect(dir: &File, name: &CStr, kind: libc::mode_t) -> Result<Identity> {
     let s = sys::stat(dir, name)?;
     if s.st_mode & libc::S_IFMT != kind || s.st_uid != sys::uid() {
         return Err(Error::UnsafePath);
