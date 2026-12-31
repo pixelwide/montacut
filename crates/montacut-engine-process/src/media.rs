@@ -268,24 +268,34 @@ fn sequential(
 
 pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
     use ErrorCode::*;
+    if r.branch_id.is_some() || r.source_mode != SourceMode::Original {
+        return Err(ErrorCode::CapabilityUnavailable);
+    }
+    compose(doc, r.revision, u64::try_from(r.timeline_frame.0).map_err(|_| InvalidTime)?, r.width, r.height)
+}
+
+pub(crate) fn supported(doc: &Value) -> Check {
     if !enabled(doc)
-        || r.branch_id.is_some()
-        || r.source_mode != SourceMode::Original
         || doc["effects"].as_array().is_none_or(|v| !v.is_empty())
         || doc["subtitles"].as_array().is_none_or(|v| !v.is_empty())
     {
-        return Err(CapabilityUnavailable);
+        return Err(ErrorCode::CapabilityUnavailable);
     }
-    let bytes = (r.width as usize)
-        .checked_mul(r.height as usize)
+    Ok(())
+}
+
+pub(crate) fn compose(doc: &Value, revision: Revision, n: u64, width: u32, height: u32) -> Check<Vec<u8>> {
+    use ErrorCode::*;
+    supported(doc)?;
+    let bytes = (width as usize)
+        .checked_mul(height as usize)
         .and_then(|v| v.checked_mul(4))
         .ok_or(InvalidArgument)?;
-    layout(r.width, r.height)?;
+    layout(width, height)?;
     let mut composed = vec![0; bytes];
     for p in composed.chunks_exact_mut(4) {
         p[3] = 255;
     }
-    let n = u64::try_from(r.timeline_frame.0).map_err(|_| InvalidTime)?;
     let tick = RENDER_TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
     begin_tick(&STREAMS, tick);
     let _tick_guard = TickGuard(tick);
@@ -346,13 +356,13 @@ pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
                 return Err(EntityNotFound);
             }
             let begin = Instant::now();
-            let (decoder_pid, data) = sequential(&STREAMS, path, source, r.width, r.height, bytes, tick)?;
+            let (decoder_pid, data) = sequential(&STREAMS, path, source, width, height, bytes, tick)?;
             over(&mut composed, &data);
             decoded += 1;
             if evidence {
                 eprintln!(
                     "{}",
-                    json!({"event":"engine.media.decode","pid":std::process::id(),"decoder":"ffmpeg-cpu-original","decoderPid":decoder_pid,"clipId":clip["id"],"mediaId":m["id"],"sourceFrame":source,"timelineFrame":n,"revision":r.revision,"bytes":bytes,"decodeMs":begin.elapsed().as_secs_f64()*1000.})
+                    json!({"event":"engine.media.decode","pid":std::process::id(),"decoder":"ffmpeg-cpu-original","decoderPid":decoder_pid,"clipId":clip["id"],"mediaId":m["id"],"sourceFrame":source,"timelineFrame":n,"revision":revision,"bytes":bytes,"decodeMs":begin.elapsed().as_secs_f64()*1000.})
                 );
             }
         }
@@ -360,7 +370,7 @@ pub(crate) fn render(doc: &Value, r: &FrameRequest) -> Check<Vec<u8>> {
     if evidence {
         eprintln!(
             "{}",
-            json!({"event":"engine.media.compose","pid":std::process::id(),"graph":GRAPH,"revision":r.revision,"timelineFrame":n,"layers":decoded,"sha256":sha256(&composed),"fallbackCount":0})
+            json!({"event":"engine.media.compose","pid":std::process::id(),"graph":GRAPH,"revision":revision,"timelineFrame":n,"layers":decoded,"sha256":sha256(&composed),"fallbackCount":0})
         );
     }
     Ok(composed)
@@ -405,7 +415,7 @@ pub(crate) fn validate_document(doc: &Value) -> Check {
     Ok(())
 }
 
-fn ffmpeg() -> std::path::PathBuf {
+pub(crate) fn ffmpeg() -> std::path::PathBuf {
     use std::{env, path::PathBuf};
     env::var_os("MONTACUT_FFMPEG")
         .or_else(|| env::var_os("FFMPEG_BIN"))

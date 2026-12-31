@@ -32,7 +32,14 @@ pub(crate) fn call(s: &mut State, a: &Active, v: &Value) -> Value {
     }
     let result = match v["method"].as_str().unwrap() {
         "tools/list" if v.get("params").is_none() || params == &json!({}) => {
-            json!({"tools":TOOLS.iter().filter(|t|allowed(t.1)).map(|t|json!({"name":t.0,"inputSchema":{"type":"object","required":["type"]}})).collect::<Vec<_>>()})
+            let can_submit_job = a.jobs_enabled
+                && [Scope::RenderStart, Scope::JobCancelOwn, Scope::JobCancelAny]
+                    .into_iter()
+                    .any(allowed);
+            let tools = TOOLS.iter().filter(|(name,scope)| allowed(*scope) || (*name == "command.execute" && can_submit_job))
+                .map(|(name,_)| json!({"name":name,"inputSchema":{"type":"object","required":["type"]}}))
+                .collect::<Vec<_>>();
+            json!({"tools":tools})
         }
         "tools/list" => return error(-32602, "Invalid params"),
         "tools/call" => {
@@ -69,6 +76,76 @@ mod tests {
         connection::tests::{pair, setup},
     };
     use std::time::Duration;
+
+    #[test]
+    fn negotiated_render_and_cancel_enforce_principal_and_scope() {
+        use crate::{
+            connection::{cases::Fixture, job_cases},
+            job_registry::Registry,
+        };
+        let (owner, state) = setup();
+        let dir = Fixture::new();
+        state.lock().unwrap().jobs = Registry::recover(&dir.0);
+        let login = |access: &Access| {
+            let mut h = access.hello();
+            h.optional_capabilities = vec![
+                "job.progress.v1".parse().unwrap(),
+                "job.cancel.v1".parse().unwrap(),
+            ];
+            h.resume_generation = None;
+            access.sign(&mut h);
+            access.handshake(pair(&state, false), h).unwrap()
+        };
+        let mut c = login(&owner);
+        job_cases::open(&mut c, &dir, 12);
+        let rpc = |client: &mut crate::client::Client, args: Value| {
+            let result = client.request(json!({"type":"adapter.mcp","request":{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"command.execute","arguments":args}}})).unwrap();
+            result["result"]["result"]["structuredContent"].clone()
+        };
+        for (role, source) in [(Role::McpBridge, "mcp"), (Role::AgentAi, "ai")] {
+            let access = c
+                .grant(
+                    Access::fresh_id(),
+                    role,
+                    &[Scope::ProjectRead, Scope::RenderStart, Scope::JobCancelOwn],
+                    Duration::from_secs(30),
+                )
+                .unwrap();
+            let mut peer = login(&access);
+            let target = dir.0.join(format!("{source}.mp4"));
+            let mut cmd = job_cases::start(&peer, &target);
+            assert_eq!(
+                rpc(&mut peer, cmd.clone())["error"]["code"],
+                json!(ErrorCode::PermissionDenied)
+            );
+            cmd["source"] = json!(source);
+            let job = rpc(&mut peer, cmd)["jobId"].clone();
+            assert!(job.is_string());
+            let mut stop = job_cases::cancel(&peer, &job);
+            stop["source"] = json!(source);
+            assert_eq!(
+                rpc(&mut peer, stop)["affected"]["jobState"],
+                "CANCEL_REQUESTED"
+            );
+            job_cases::wait(&mut c, &job, "CANCELLED");
+            assert!(!target.exists());
+            let mut retry = job_cases::start(&peer, &target);
+            retry["source"] = json!(source);
+            let job = rpc(&mut peer, retry.clone())["jobId"].clone();
+            let summary = job_cases::wait(&mut c, &job, "SUCCEEDED");
+            assert_eq!(
+                summary["resultRef"]["digest"],
+                sha256(&std::fs::read(&target).unwrap())
+            );
+            let status = json!({"type":"command.status","requestId":crate::connection::dispatch_cases::id(),
+                "commandId":retry["commandId"],"sessionId":retry["sessionId"],"sessionGeneration":retry["sessionGeneration"]});
+            let result = peer.request(json!({"type":"adapter.mcp","request":{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"command.status","arguments":status}}})).unwrap();
+            assert_eq!(
+                result["result"]["result"]["structuredContent"]["affected"]["jobState"],
+                "SUCCEEDED"
+            );
+        }
+    }
 
     #[test]
     fn authenticated_bridge_and_scope_filter() {

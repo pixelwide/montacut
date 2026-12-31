@@ -73,6 +73,11 @@ impl Job {
         {
             return None;
         }
+        if phase == Cancelling
+            && let Some(output) = &self.output
+        {
+            output.cancel();
+        }
         self.phase = phase;
         self.last = now;
         self.seq += 1;
@@ -105,18 +110,16 @@ impl Job {
             return self.event(now, Running);
         }
         let out = self.output.as_mut()?;
-        let n = (self.total - self.done).min(render_job::CHUNK);
-        let step = match out.prepare() {
-            Ok(false) => return None,
-            Err(code) => Err(code),
-            Ok(true) if n > 0 => out.write_chunk(n).map(|_| None),
-            Ok(true) => out.publish().map(Some),
-        };
-        match step {
-            Ok(None) => {
-                self.done += n;
-                self.event(now, Running)
+        let step = out.prepare();
+        self.done = out.completed();
+        match step.and_then(|ready| {
+            if ready {
+                out.publish().map(Some)
+            } else {
+                Ok(None)
             }
+        }) {
+            Ok(None) => self.event(now, Running),
             Ok(Some(r)) => {
                 self.result = r;
                 self.event(now, Succeeded)
@@ -267,6 +270,30 @@ impl Registry {
             .iter()
             .any(|j| args.get("jobId") == Some(&json!(j.id)) && j.owner.as_ref() != Some(user))
     }
+    fn render_args<'a>(c: &'a CommandEnvelope, doc: &Document) -> Check<(&'a str, u64)> {
+        if c.args.len() != 1 {
+            return Err(InvalidArgument);
+        }
+        let dest = c
+            .args
+            .get("destinationRef")
+            .and_then(Value::as_str)
+            .ok_or(InvalidArgument)?;
+        let total = doc.raw["timeline"]["durationFrames"]
+            .as_u64()
+            .ok_or(InvalidArgument)?;
+        Ok((dest, total))
+    }
+    pub fn plan_render(&self, c: &CommandEnvelope, doc: &Document) -> Check<Object> {
+        let (dest, total) = Self::render_args(c, doc)?;
+        Output::destination(&self.root, dest, total, None)?;
+        crate::media::supported(&doc.raw)?;
+        crate::media::validate_document(&doc.raw)?;
+        Ok(Object::from_iter([(
+            "totalUnits".into(),
+            json!(Unsigned(total)),
+        )]))
+    }
     pub fn submit(
         &mut self,
         c: &CommandEnvelope,
@@ -280,18 +307,7 @@ impl Registry {
         }
         let (id, state) = match c.kind.as_str() {
             "render.start" => {
-                if self.root.as_os_str().is_empty() {
-                    return Err(PermissionDenied);
-                }
-                let dest = c
-                    .args
-                    .get("destinationRef")
-                    .and_then(Value::as_str)
-                    .ok_or(InvalidArgument)?;
-                let total = doc.raw["timeline"]["durationFrames"]
-                    .as_u64()
-                    .ok_or(InvalidArgument)?
-                    .max(1);
+                let (dest, total) = Self::render_args(c, doc)?;
                 if self.entries.iter().filter(|j| j.phase.active()).count() >= 5 {
                     return Err(Busy);
                 }
@@ -301,7 +317,7 @@ impl Registry {
                 }
                 let id = uuid();
                 let mut output = Output::bind(&self.root, &id, dest, total, rev, None)?;
-                output.freeze(Revision(rev), doc.view.clone());
+                output.freeze(Revision(rev), &doc.raw)?;
                 self.entries.push_back(Job {
                     id: id.clone(),
                     owner: Some(c.client_id.clone()),
@@ -439,7 +455,8 @@ mod tests {
         )
         .unwrap();
         let mut output = output;
-        output.fixture_seed();
+        let doc = json!({"mediaPipeline":"cpu-mp4-v1","timeline":{"frameRateNum":30,"frameRateDen":1,"durationFrames":frames,"width":1920,"height":1080},"media":[],"tracks":[],"clips":[],"effects":[],"subtitles":[]});
+        output.freeze(Revision(104), &doc).unwrap();
         Job {
             id,
             owner: Some(uuid()),
@@ -456,6 +473,15 @@ mod tests {
             ended: None,
         }
     }
+    fn ready(j: &mut Job) {
+        let output = j.output.as_mut().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !output.prepare().unwrap() {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        j.done = output.completed();
+    }
     #[test]
     fn progress_clock_and_terminal_retention() {
         let dir = Fixture::new();
@@ -463,10 +489,13 @@ mod tests {
         let t = j.last;
         assert_eq!(j.advance(t).unwrap()["state"], "RUNNING");
         for i in 1..4 {
-            assert!(j.advance(t + Duration::from_millis(25 * i)).is_none())
+            assert!(
+                j.event(t + Duration::from_millis(25 * i), Running)
+                    .is_none()
+            )
         }
         assert_eq!(
-            j.advance(t + Duration::from_millis(100)).unwrap()["jobSequence"],
+            j.event(t + Duration::from_millis(100), Running).unwrap()["jobSequence"],
             "3"
         );
         assert!(
@@ -508,7 +537,7 @@ mod tests {
             let user = j.owner.clone().unwrap();
             let t = Instant::now();
             j.advance(t);
-            j.advance(t);
+            ready(&mut j);
             assert_eq!(j.done, 1);
             let dest = dir.0.join("result");
             assert!(!dest.exists());
@@ -524,7 +553,7 @@ mod tests {
             assert_eq!(dest.exists(), j.phase == Succeeded);
             assert!(j.advance(t).is_none());
             if dest.exists() {
-                assert_eq!(fs::read(&dest).unwrap(), [17; 32]);
+                assert_eq!(&fs::read(&dest).unwrap()[4..8], b"ftyp");
                 fs::remove_file(dest).unwrap()
             }
         }
@@ -538,7 +567,7 @@ mod tests {
             let mut item = job(&dir, 1);
             let t = Instant::now();
             item.advance(t);
-            item.advance(t);
+            ready(&mut item);
             let id = item.id.clone();
             let owner = item.owner.clone().unwrap();
             let connection = uuid();
@@ -620,7 +649,11 @@ mod tests {
             None,
         )
         .unwrap();
-        o.write_chunk(1).unwrap();
+        let doc = json!({"mediaPipeline":"cpu-mp4-v1","timeline":{"frameRateNum":30,"frameRateDen":1,"durationFrames":1},"media":[],"tracks":[],"clips":[],"effects":[],"subtitles":[]});
+        o.freeze(Revision(0), &doc).unwrap();
+        while !o.prepare().unwrap() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
         fs::rename(&p, dir.0.join("old")).unwrap();
         fs::create_dir(&p).unwrap();
         assert!(o.publish().is_err());
@@ -631,7 +664,7 @@ mod tests {
         let mut j = job(&dir, 1);
         let t = j.last;
         j.advance(t);
-        j.advance(t);
+        ready(&mut j);
         let dest = dir.0.join("result");
         fs::write(&dest, b"other").unwrap();
         assert_eq!(j.advance(t).unwrap()["state"], "FAILED");
@@ -640,13 +673,25 @@ mod tests {
     }
     #[test]
     fn journal_lock_does_not_leak_into_child_encoder() {
-        let dir=Fixture::new();let mut j=job(&dir,512);let t=j.last;j.advance(t);j.advance(t);
-        let mut child=std::process::Command::new("/bin/sleep").arg("1").spawn().unwrap();
+        let dir = Fixture::new();
+        let mut j = job(&dir, 512);
+        let t = j.last;
+        j.advance(t);
+        j.advance(t);
+        let mut child = std::process::Command::new("/bin/sleep")
+            .arg("1")
+            .spawn()
+            .unwrap();
         j.output.take().unwrap().simulate_crash();
-        let recovered=Registry::recover(&dir.0);
-        let _=child.kill();let _=child.wait();
-        assert_eq!(recovered.entries.len(),1,"encoder must not retain the parent's journal lock");
-        assert_eq!(recovered.entries[0].phase,Interrupted);
+        let recovered = Registry::recover(&dir.0);
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(
+            recovered.entries.len(),
+            1,
+            "encoder must not retain the parent's journal lock"
+        );
+        assert_eq!(recovered.entries[0].phase, Interrupted);
     }
 
     #[test]
@@ -697,7 +742,7 @@ mod tests {
         assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
     }
     #[test]
-    fn ledger_after_eviction_and_adapter_denials() {
+    fn ledger_after_eviction_and_adapter_parity() {
         let dir = Fixture::new();
         let (owner, state) = setup();
         let mut s = state.lock().unwrap();
@@ -710,8 +755,7 @@ mod tests {
         let (mut a, _) = s.login(h).unwrap();
         s.jobs = Registry::recover(&dir.0);
         let path = dir.0.join("input");
-        let mut data = document();
-        data["clips"][0]["durationFrames"] = json!(4);
+        let data = crate::connection::job_cases::render_document(&dir, 5);
         fs::write(&path, canonical(&data).unwrap()).unwrap();
         s.command(&mut a, open(&path)).unwrap();
         let command = |k: &str, args: Value| {
@@ -722,8 +766,6 @@ mod tests {
         let dest = dir.0.join("target");
         let cmd = command("render.start", json!({"destinationRef":dest}));
         for k in [
-            "render.start",
-            "job.cancel",
             "analysis.sound_alignment",
             "proxy.start",
             "job.get",
@@ -761,21 +803,56 @@ mod tests {
         }
         assert_eq!(s.stream.revision, 0);
         assert!(s.jobs.entries.is_empty());
-        let r = s.dispatch(&a, &cmd);
+        for kind in ["render.start", "job.cancel"] {
+            let batch = command(
+                "command.batch",
+                json!({"commands":[{"kind":kind,"args":cmd["args"]}]}),
+            );
+            assert_eq!(s.dispatch(&a, &batch)["outcome"], "Rejected");
+        }
+        for field in ["effects", "subtitles"] {
+            s.stream.document.as_mut().unwrap().raw[field] = json!([{"id":"unsupported"}]);
+            let bad = command("render.start", cmd["args"].clone());
+            assert_eq!(
+                crate::recipe_adapter::plan(&s, &a, &bad),
+                Err(CapabilityUnavailable)
+            );
+            assert_eq!(
+                s.dispatch(&a, &bad)["error"]["code"],
+                json!(CapabilityUnavailable)
+            );
+            s.stream.document.as_mut().unwrap().raw[field] = json!([]);
+            assert!(s.jobs.entries.is_empty() && !dest.exists());
+        }
+        let plan = crate::recipe_adapter::plan(&s, &a, &cmd).unwrap();
+        assert!(s.jobs.entries.is_empty() && !dest.exists());
+        let r = crate::recipe_adapter::apply(&mut s, &a, plan).unwrap();
+        let replay =
+            crate::http_adapter::route(&mut s, &a, "/api/command/execute", cmd.clone()).unwrap();
+        assert_eq!(replay["jobId"], r["jobId"]);
+        assert_eq!(replay["replayed"], true);
+        let rpc = crate::mcp_adapter::call(
+            &mut s,
+            &a,
+            &json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"command.execute","arguments":cmd}}),
+        );
+        assert_eq!(rpc["result"]["structuredContent"]["jobId"], r["jobId"]);
+        assert_eq!(s.jobs.entries.len(), 1);
         assert!(r["jobId"].is_string(), "{r}");
         let start = Instant::now();
         s.tick(start);
         s.tick(start + Duration::from_millis(30));
-        let until = Instant::now() + Duration::from_secs(5);
-        while s.jobs.entries[0].done == 0 {
+        let until = Instant::now() + Duration::from_secs(15);
+        // No further tick can publish until the competing file is present.
+        assert!(s.jobs.entries[0].output.as_ref().unwrap().started());
+        fs::write(&dest, b"occupied").unwrap();
+        s.jobs.limit = 0;
+        while !s.jobs.entries.is_empty() {
             assert!(Instant::now() < until);
             s.jobs.next = start;
             s.tick(start);
-            std::thread::yield_now();
+            std::thread::sleep(Duration::from_millis(3));
         }
-        fs::write(&dest, b"occupied").unwrap();
-        s.jobs.limit = 0;
-        s.tick(start + Duration::from_millis(60));
         assert!(s.jobs.entries.is_empty());
         let old = s.dispatch(&a, &cmd);
         assert_eq!(old["jobId"], r["jobId"]);
@@ -783,12 +860,16 @@ mod tests {
         assert_eq!(fs::read(&dest).unwrap(), b"occupied");
         fs::remove_file(&dest).unwrap();
         let retry = command("render.start", cmd["args"].clone());
-        assert_ne!(s.dispatch(&a, &retry)["jobId"], r["jobId"]);
+        assert_ne!(
+            crate::http_adapter::route(&mut s, &a, "/api/command/execute", retry.clone()).unwrap()
+                ["jobId"],
+            r["jobId"]
+        );
         while !s.jobs.entries.is_empty() {
             assert!(Instant::now() < until);
             s.jobs.next = start;
             s.tick(start);
-            std::thread::yield_now();
+            std::thread::sleep(Duration::from_millis(3));
         }
         assert_eq!(s.dispatch(&a, &retry)["affected"]["jobState"], "SUCCEEDED");
         assert!(dest.exists());
@@ -804,6 +885,54 @@ mod tests {
             Err(JobNotFound)
         );
         assert_eq!(stored["replayed"], true);
+    }
+
+    #[test]
+    fn cancel_after_real_encoder_writes_stops_before_publication() {
+        let dir = Fixture::new();
+        let mut j = job(&dir, 120);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while j.done == 0 {
+            assert!(Instant::now() < deadline && j.phase.active());
+            j.advance(Instant::now());
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        assert!(j.done < j.total);
+        j.event(Instant::now(), Cancelling).unwrap();
+        while j.phase.active() {
+            assert!(Instant::now() < deadline);
+            j.advance(Instant::now());
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        assert_eq!(j.phase, Cancelled);
+        assert!(j.result.is_null());
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(),0);
+    }
+
+    #[test]
+    fn unavailable_source_never_publishes_a_placeholder() {
+        let dir = Fixture::new();
+        let mut job = job(&dir, 4);
+        let mut doc = crate::connection::job_cases::render_document(&dir, 4);
+        let output = job.output.as_mut().unwrap();
+        doc["mediaPipeline"] = Value::Null;
+        assert_eq!(
+            output.freeze(Revision(104), &doc),
+            Err(CapabilityUnavailable)
+        );
+        doc["mediaPipeline"] = json!("cpu-mp4-v1");
+        output.freeze(Revision(104), &doc).unwrap();
+        fs::remove_file(dir.0.join("source.mp4")).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while job.phase.active() {
+            assert!(Instant::now() < deadline);
+            job.advance(Instant::now());
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(job.phase, Failed);
+        assert!(job.result.is_null());
+        assert!(!job.summary().to_string().contains(dir.0.to_str().unwrap()));
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
     }
 
     #[test]
@@ -856,8 +985,11 @@ mod tests {
         a.jobs_enabled = true;
         let mut fresh = body;
         fresh["commandId"] = json!(owner.hello().request_id);
-        assert!(s.dispatch(&a, &fresh)["jobId"].is_string());
-        assert_eq!(s.jobs.entries[0].total, 1);
+        assert_eq!(
+            s.dispatch(&a, &fresh)["error"]["code"],
+            json!(InvalidArgument)
+        );
+        assert!(s.jobs.entries.is_empty());
     }
     #[test]
     fn no_space_and_foreign_scope() {

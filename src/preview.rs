@@ -734,6 +734,16 @@ mod tests {
     }
 
     #[test]
+    fn playback_stream_boundaries() {
+        assert_eq!(playback_offset_ms(181.128, 181.012, 0., true), None);
+        assert_eq!(playback_offset_ms(1., 1., 0., true), None);
+        assert_eq!(playback_offset_ms(1., 1.125, 0., true), Some(125.));
+        assert_eq!(playback_offset_ms(1., 0.875, 0., false), Some(-125.));
+        assert_eq!(playback_offset_ms(0., 0., -0.125, false), None);
+        assert_eq!(playback_offset_ms(0.875, 1., 0.125, true), None);
+    }
+
+    #[test]
     fn playback_options() {
         let parse_args = |s: &str| parse(s.split_whitespace().map(str::to_owned));
         assert!(
@@ -884,6 +894,15 @@ mod tests {
         assert_eq!(timeline["durationFrames"], 120);
         assert_eq!(timeline["frameRateNum"], 30);
     }
+}
+
+// PCM coverage is half-open. Only a confirmed EOF can end sync sampling.
+fn playback_offset_ms(t: f64, pcm: f64, offset: f64, eof: bool) -> Option<f64> {
+    let audio_time = t + offset;
+    if audio_time < 0. || (eof && audio_time >= pcm) {
+        return None;
+    }
+    Some((pcm - t - offset) * 1000.)
 }
 
 fn missing_rate(expected: usize, displayed: usize) -> f64 {
@@ -1147,6 +1166,7 @@ pub fn playback(args: Args) -> Result<Value> {
     let mut last_frame = 0;
     let mut next_second = 1;
     let mut offsets = Vec::new();
+    let mut video_only_tail = 0usize;
     let mut playing_hashes = std::collections::HashSet::new();
     let mut audio_ended = false;
     let mut decode_read_ms = Vec::with_capacity(count);
@@ -1193,14 +1213,19 @@ pub fn playback(args: Args) -> Result<Value> {
         let timing = canvas.show(&view, t, duration)?;
         image_copy_ms.push(timing.slint_image_copy_ms);
         compose_display_ms.push(timing.slint_compose_display_ms);
-        let sync_ms = (consumed as f64 / sample_rate as f64 - t - offset) * 1000.;
-        offsets.push(sync_ms);
+        let pcm_time = consumed as f64 / sample_rate as f64;
+        let sync_ms = playback_offset_ms(t, pcm_time, offset, audio_ended);
+        if let Some(value) = sync_ms {
+            offsets.push(value);
+        } else if audio_ended && t + offset >= pcm_time {
+            video_only_tail += 1;
+        }
         displayed += 1;
         let now = elapsed();
         late += usize::from(pacing(t, now, rate).1);
-        if t + 0.000001 >= next_second as f64 {
+        if n == 0 || n + 1 == count || t + 0.000001 >= next_second as f64 {
             let mut event = json!({"event":"play","elapsed":now,"pts":t,"frame":n,"displayed":displayed,"late":late,"fps":(n-last_frame) as f64/(now-last_log)});
-            if next_second % 5 == 0 {
+            if n == 0 || n + 1 == count || next_second % 5 == 0 {
                 let hash = prefix(view.pixels.as_bytes());
                 playing_hashes.insert(hash.clone());
                 event["sha256Prefix"] = hash.into();
@@ -1210,7 +1235,9 @@ pub fn playback(args: Args) -> Result<Value> {
             println!("{event}");
             last_log = now;
             last_frame = n;
-            next_second += 1;
+            if n != 0 {
+                next_second += 1;
+            }
         }
         if t + 0.000001 >= 30. && paused.is_zero() {
             let hold = Instant::now();
@@ -1231,9 +1258,22 @@ pub fn playback(args: Args) -> Result<Value> {
         }
     }
     video.finish()?;
+    // Continue pacing audio-only material after the last video presentation.
+    let bytes = channels as usize * 2;
+    while !audio_ended {
+        let (read, ended) = audio.read_pcm(&mut pcm)?;
+        if read % bytes != 0 {
+            return Err("PCM ended inside a sample frame".into());
+        }
+        consumed += (read / bytes) as u64;
+        audio_ended = ended;
+        let delay = consumed as f64 / sample_rate as f64 - offset
+            - (start.elapsed() - paused).as_secs_f64();
+        if delay > 0. {
+            std::thread::sleep(Duration::from_secs_f64(delay));
+        }
+    }
     let elapsed = (start.elapsed() - paused).as_secs_f64();
-    let tail = std::io::copy(audio.0.stdout.as_mut().unwrap(), &mut std::io::sink())
-        .map_err(|_| "audio tail")?;
     audio.finish()?;
     if playing_hashes.len() < 2 || paused.is_zero() {
         return Err("insufficient playback evidence".into());
@@ -1257,7 +1297,7 @@ pub fn playback(args: Args) -> Result<Value> {
             .min(sorted.len().saturating_sub(1))]
     };
     Ok(
-        json!({"event":"summary","ok":true,"playSeconds":elapsed,"wallSeconds":start.elapsed().as_secs_f64(),"displayed":displayed,"avgFps":displayed as f64/elapsed,"late":late,"missing":count-displayed,"missingRate":missing_rate(count,displayed),"audioOffsetMinMs":offsets.iter().copied().reduce(f64::min),"audioOffsetMaxMs":offsets.iter().copied().reduce(f64::max),"audioOffsetMaxAbsMs":max_abs_sync_ms,"pcmSamples":consumed+tail/(channels*2),"distinct":playing_hashes.len(),"decodeThreads":"FFmpeg default","speakerOutput":false,"screenCapture":false,"engineMedia":false,
+        json!({"event":"summary","ok":true,"playSeconds":elapsed,"wallSeconds":start.elapsed().as_secs_f64(),"displayed":displayed,"avgFps":displayed as f64/elapsed,"late":late,"missing":count-displayed,"missingRate":missing_rate(count,displayed),"audioOffsetMinMs":offsets.iter().copied().reduce(f64::min),"audioOffsetMaxMs":offsets.iter().copied().reduce(f64::max),"audioOffsetMaxAbsMs":max_abs_sync_ms,"pcmSamples":consumed,"audioOffsetSamples":offsets.len(),"videoOnlyTailFrames":video_only_tail,"audioEndSeconds":consumed as f64 / sample_rate as f64 - offset,"lastVideoPts":pts[count-1],"distinct":playing_hashes.len(),"decodeThreads":"FFmpeg default","speakerOutput":false,"screenCapture":false,"engineMedia":false,
             "seekFirstFrameMs":{"samples":seek_latencies_ms.len(),"p95":seek_p95_ms,"raw":seek_latencies_ms},
             "phaseMs":{"decodePipeRead":stats(&decode_read_ms),"audioPcmRead":stats(&audio_read_ms),"audioDeadlineWait":stats(&audio_wait_ms),"presentationWait":stats(&presentation_wait_ms),"slintImageCopy":stats(&image_copy_ms),"slintComposeDisplay":stats(&compose_display_ms),"mediaComposition":{"avg":0,"status":"not implemented: single-frame media path; no timeline layer composite"}},
             "measurementLimits":{"speakerClock":"unavailable; PCM is decoded and paced without speaker output","display":"Slint software offscreen render; not a live GUI presentation"}}),

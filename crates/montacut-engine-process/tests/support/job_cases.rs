@@ -12,12 +12,59 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub fn open(c: &mut Client, dir: &Fixture, n: u64) {
-    let p = dir.0.join("input");
+fn ffmpeg() -> std::process::Command {
+    let homebrew = Path::new("/opt/homebrew/bin/ffmpeg");
+    let exe = std::env::var_os("MONTACUT_FFMPEG")
+        .or_else(|| std::env::var_os("FFMPEG_BIN"))
+        .or_else(|| homebrew.is_file().then(|| homebrew.as_os_str().to_owned()))
+        .unwrap_or_else(|| "ffmpeg".into());
+    std::process::Command::new(exe)
+}
+
+pub fn render_document(dir: &Fixture, n: u64) -> Value {
+    let source = dir.0.join("source.mp4");
+    assert!(
+        ffmpeg()
+            .args([
+                "-nostdin",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=red:s=64x64:r=30",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:sample_rate=48000",
+                "-t",
+                "0.2",
+                "-c:v",
+                "libx264",
+                "-threads",
+                "1",
+                "-c:a",
+                "aac"
+            ])
+            .arg(&source)
+            .status()
+            .unwrap()
+            .success()
+    );
     let mut doc = cases::document();
     doc["timeline"]["durationFrames"] = json!(n);
-    doc["clips"][0]["durationFrames"] = json!(4);
-    doc["media"][0]["generation"] = json!(7);
+    doc["mediaPipeline"] = json!("cpu-mp4-v1");
+    doc["tracks"][0]["type"] = json!("video");
+    doc["media"][0] = json!({"id":"m","available":true,"sourcePath":source,"durationFrames":6,"frameRateNum":30,"frameRateDen":1,"generation":7});
+    doc["clips"][0] = json!({"id":"c","trackId":"t","mediaId":"m","startFrame":0,"sourceStart":0,"sourceEnd":4,"durationFrames":4});
+    for key in ["effects", "subtitles", "markers"] {
+        doc[key] = json!([]);
+    }
+    doc
+}
+pub fn open(c: &mut Client, dir: &Fixture, n: u64) {
+    let p = dir.0.join("input");
+    let doc = render_document(dir, n);
     fs::write(&p, canonical(&doc).unwrap()).unwrap();
     c.request(cases::open(&p)).unwrap();
 }
@@ -73,16 +120,8 @@ pub fn clean(dir: &Fixture) {
 }
 pub fn vector21(connect: impl Fn(&Access) -> Client, owner: Access, dir: &Fixture) {
     let mut c = connect(&owner);
-    open(&mut c, dir, 2048);
-    let path = dir.0.join("sample.bin");
-    let (_, parts, _, _) = cases::snapshot(&mut c);
-    let mut rows: Vec<_> = parts
-        .into_iter()
-        .flat_map(|p| p.data)
-        .map(Value::Object)
-        .collect();
-    rows.drain(..3);
-    let expected = sha256_bytes(&canonical(&(Revision(0), rows)).unwrap()).repeat(2048);
+    open(&mut c, dir, 12);
+    let path = dir.0.join("sample.mp4");
     let cmd = start(&c, &path);
     let access = c.access();
     let before = Instant::now();
@@ -113,7 +152,42 @@ pub fn vector21(connect: impl Fn(&Access) -> Client, owner: Access, dir: &Fixtur
     let v = wait(&mut c, job, "SUCCEEDED");
     assert_eq!(v["sourceRevision"], "0");
     assert_eq!(v["resultRef"]["digest"], sha256(&fs::read(&path).unwrap()));
-    assert_eq!(fs::read(&path).unwrap(), expected);
+    // The first frame must still be red despite the later mute edit.
+    let decoded = ffmpeg()
+        .args(["-v", "error", "-i"])
+        .arg(&path)
+        .args([
+            "-frames:v",
+            "1",
+            "-vf",
+            "scale=1:1",
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ])
+        .output()
+        .unwrap();
+    assert!(decoded.status.success());
+    assert!(decoded.stdout[0] > 150 && decoded.stdout[1] < 30 && decoded.stdout[2] < 30);
+    let audio = ffmpeg()
+        .args(["-v", "error", "-i"])
+        .arg(&path)
+        .args(["-map", "0:a:0", "-ac", "1", "-f", "s16le", "pipe:1"])
+        .output()
+        .unwrap();
+    assert!(audio.status.success());
+    assert!(
+        audio
+            .stdout
+            .chunks_exact(2)
+            .any(|sample| i16::from_le_bytes([sample[0], sample[1]]).unsigned_abs() > 500)
+    );
+    assert_eq!(
+        v["resultRef"]["size"],
+        fs::metadata(&path).unwrap().len().to_string()
+    );
     assert_eq!(list(&mut c).len(), 1);
     assert_eq!(query(&mut c, &cmd)["affected"]["jobState"], "SUCCEEDED");
     let mut seq = 0;
@@ -136,7 +210,7 @@ pub fn vector21(connect: impl Fn(&Access) -> Client, owner: Access, dir: &Fixtur
 }
 pub fn vector22(connect: impl Fn(&Access) -> Client, owner: Access, dir: &Fixture) {
     let mut c = connect(&owner);
-    open(&mut c, dir, 2048);
+    open(&mut c, dir, 16);
     let a = start(&c, &dir.0.join("a"));
     let b = start(&c, &dir.0.join("b"));
     let first = submit(&mut c, &a)["jobId"].clone();
@@ -173,7 +247,7 @@ pub fn vector22(connect: impl Fn(&Access) -> Client, owner: Access, dir: &Fixtur
     clean(dir)
 }
 pub fn queue(c: &mut Client, dir: &Fixture) {
-    open(c, dir, 1536);
+    open(c, dir, 8);
     let mut ids = vec![];
     for i in 0..5 {
         let cmd = start(c, &dir.0.join(format!("out{i}")));
@@ -281,7 +355,7 @@ pub fn privacy(connect: impl Fn(&Access) -> Client, owner: Access, dir: &Fixture
 }
 
 pub fn failure_and_retry(c: &mut Client, dir: &Fixture) {
-    open(c, dir, 1024);
+    open(c, dir, 8);
     let dest = dir.0.join("claimed");
     for bad in [
         json!({}),

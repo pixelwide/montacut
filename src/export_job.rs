@@ -1,82 +1,9 @@
 use super::*;
-use std::sync::{
-    Arc, Mutex,
-    atomic::{AtomicBool, AtomicU64, Ordering},
-    mpsc,
-};
-#[derive(Clone, Copy, Debug)]
-pub struct ExportSize {
-    pub width: u32,
-    pub height: u32,
-}
-impl ExportSize {
-    // The encoder consumes the worker's RGBA bytes directly. Preserve the
-    // bounds and revision checks without constructing a Slint preview.
-    fn encoder_bytes<'a>(self, frame: &'a (Vec<u8>, Value), revision: &Value) -> Result<&'a [u8]> {
-        if frame.0.len() != frame_bytes(self.width, self.height)? {
-            return Err("RGBA size".into());
-        }
-        if frame.1["revision"] != *revision {
-            return Err("export revision changed".into());
-        }
-        Ok(&frame.0)
-    }
-
-    pub const LANDSCAPE: Self = Self {
-        width: 1920,
-        height: 1080,
-    };
-    pub const PORTRAIT: Self = Self {
-        width: 1080,
-        height: 1920,
-    };
-}
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum ExportProgress {
-    #[default]
-    Preparing,
-    Mixing(u64),
-    Writing(u64),
-    Finalizing,
-    Verifying(u64),
-    Committing,
-}
-
-#[derive(Default)]
-pub struct ExportControl {
-    progress: Mutex<ExportProgress>,
-    cancel: AtomicBool,
-    pub completed: AtomicU64,
-    commit: Mutex<()>,
-}
-impl ExportControl {
-    pub(crate) fn progress(&self) -> ExportProgress {
-        *self.progress.lock().unwrap()
-    }
-    fn advance(&self, next: ExportProgress) {
-        let mut current = self.progress.lock().unwrap();
-        *current = (*current).max(next);
-    }
-    fn observe_mix(&self, wav: &Path) {
-        if let Ok(metadata) = wav.metadata() {
-            self.advance(ExportProgress::Mixing(metadata.len()));
-        }
-    }
-    pub fn cancel(&self) {
-        let _guard = self.commit.lock().unwrap();
-        self.cancel.store(true, Ordering::Release);
-    }
-    pub fn canceled(&self) -> bool {
-        self.cancel.load(Ordering::Acquire)
-    }
-    fn check(&self) -> Result<()> {
-        if self.canceled() {
-            Err("export canceled".into())
-        } else {
-            Ok(())
-        }
-    }
-}
+use std::sync::{Arc, atomic::Ordering, mpsc};
+pub use montacut_engine_process::render_job::{ExportControl, ExportProgress, ExportSize};
+use montacut_engine_process::render_job::encode_mp4;
+#[cfg(test)]
+use montacut_engine_process::render_job::{MP4_OUTPUT_ARGS, validate_mp4, verify_streams, verify_mp4};
 #[derive(Default)]
 struct OutputProtection {
     // Keep both original identity and live path: save-as/replacement must not erase protection.
@@ -116,6 +43,7 @@ impl OutputProtection {
     }
 }
 struct AtomicOutput {
+    file: fs::File,
     temporary: PathBuf,
     target: PathBuf,
     committed: bool,
@@ -124,36 +52,35 @@ impl AtomicOutput {
     fn new(target: &Path) -> Result<Self> {
         let target = absolute_destination(target)?;
         let temporary = target.with_file_name(format!(".montacut-{:?}.mp4", Access::fresh_id()));
-        fs::OpenOptions::new()
+        use std::os::unix::fs::OpenOptionsExt;
+        let file = fs::OpenOptions::new()
+            .mode(0o600)
+            .read(true)
             .write(true)
             .create_new(true)
             .open(&temporary)
             .map_err(|e| format!("export temp {e}"))?;
         Ok(Self {
+            file,
             temporary,
             target,
             committed: false,
         })
     }
-    fn verify_and_commit(
-        &mut self,
-        control: &ExportControl,
-        protection: &OutputProtection,
-        count: u64,
-        size: ExportSize,
-    ) -> Result<Value> {
-        let summary = verify_streams(&self.temporary, control)?;
-        validate_mp4(&summary, count, size)?;
-        control.advance(ExportProgress::Committing);
-        self.commit(control, protection)?;
-        Ok(summary)
+    fn owns_temporary(&self) -> bool {
+        use std::os::unix::fs::MetadataExt;
+        let (Ok(held), Ok(live)) = (self.file.metadata(), self.temporary.symlink_metadata()) else {
+            return false;
+        };
+        live.is_file() && (held.dev(), held.ino()) == (live.dev(), live.ino())
     }
 
     fn commit(&mut self, control: &ExportControl, protection: &OutputProtection) -> Result<()> {
-        let _guard = control.commit.lock().map_err(|_| "export commit lock")?;
-        control.check()?;
-        fs::File::open(&self.temporary)
-            .and_then(|f| f.sync_all())
+        let _guard = control.commit_guard()?;
+        if !self.owns_temporary() {
+            return Err("export temporary changed".into());
+        }
+        self.file.sync_all()
             .map_err(|e| format!("export sync {e}"))?;
         protection.validate(&self.target)?;
         fs::rename(&self.temporary, &self.target)
@@ -164,7 +91,7 @@ impl AtomicOutput {
 }
 impl Drop for AtomicOutput {
     fn drop(&mut self) {
-        if !self.committed {
+        if !self.committed && self.owns_temporary() {
             let _ = fs::remove_file(&self.temporary);
         }
     }
@@ -257,66 +184,7 @@ impl AddClipSession {
         let mut output = AtomicOutput::new(path)?;
         let scratch = scratch()?;
         let wav = scratch.0.join("mix.wav");
-        // Mix encoding is bounded by this export's interval; playback never uses this file path.
-        let mut mix = mix_command(&self.snapshot()?, count, 0)?;
-        let mut mixer = mix
-            .args(["-f", "wav", "-n"])
-            .arg(&wav)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| format!("export mix {e}"))?;
-        control.advance(ExportProgress::Mixing(0));
-        let mix_result = loop {
-            control.observe_mix(&wav);
-            if control.canceled() {
-                let _ = mixer.kill();
-                let _ = mixer.wait();
-                break Err("export canceled".into());
-            }
-            match mixer.try_wait() {
-                Ok(Some(status)) => {
-                    break if status.success() {
-                        Ok(())
-                    } else {
-                        Err("export audio mix".into())
-                    };
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(3)),
-                Err(e) => break Err(format!("export mixer wait {e}")),
-            }
-        };
-        mix_result?;
-        control.check()?;
-        let mut child = Command::new(ffmpeg())
-            .args([
-                "-nostdin",
-                "-v",
-                "error",
-                "-f",
-                "rawvideo",
-                "-pix_fmt",
-                "rgba",
-                "-s",
-                &format!("{}x{}", size.width, size.height),
-                "-r",
-                "30",
-                "-i",
-                "pipe:0",
-                "-i",
-            ])
-            .arg(&wav)
-            .args(MP4_OUTPUT_ARGS)
-            .arg(&output.temporary)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|e| format!("MP4 encoder {e}"))?;
-        control.advance(ExportProgress::Writing(0));
-        let result = (|| {
-            let mut input = child.stdin.take().ok_or("encoder stdin")?;
+        let streams = encode_mp4(&self.snapshot()?, count, size, control, &output.file, &wav, |input| {
             // One generation keeps the worker decoding while the pipe drains.
             // Evidence carries the revision checked before each write.
             write_export_frames(
@@ -338,19 +206,9 @@ impl AddClipSession {
                     input.write_all(bytes).map_err(|_| "encoder pipe".into())
                 },
             )
-        })();
-        if result.is_err() {
-            self.cancel_frames();
-            let _ = child.kill();
-        }
-        control.advance(ExportProgress::Finalizing);
-        let status = child.wait().map_err(|e| format!("encoder wait {e}"))?;
-        result?;
-        if !status.success() {
-            return Err("MP4 encode failed".into());
-        }
-        control.check()?;
-        let streams = output.verify_and_commit(control, protection, count, size)?;
+        }).inspect_err(|_| self.cancel_frames())?;
+        control.advance(ExportProgress::Committing);
+        output.commit(control, protection)?;
         Ok(
             json!({"engineMedia":true,"revision":revision,"ffprobe":streams,"frames":count,"fps":30,"width":size.width,"height":size.height,
             "fallbackCount":0,"file":filename(path)?,"atomicReplace":true,"outputPath":output.target,"bytes":fs::metadata(&output.target).map_err(|_|"export stat")?.len(),"frameTransport":self.frame_counters()}),
@@ -378,110 +236,6 @@ fn write_export_frames<T>(
         control.completed.store(n + 1, Ordering::Release);
     }
     Ok(())
-}
-
-// Represent every 30 fps boundary exactly in the MP4 edit list.
-const MP4_OUTPUT_ARGS: &[&str] = &[
-    "-c:a", "aac", "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", "-crf", "16",
-    "-pix_fmt", "yuv420p", "-movie_timescale", "48000", "-y",
-];
-
-// Compare presentation intervals in integer ticks. Decoded AAC may include
-// padding in the final 1024-sample block, so it cannot define the endpoint.
-fn validate_mp4(summary: &Value, count: u64, size: ExportSize) -> Result<()> {
-    let streams = summary["streams"].as_array().ok_or("export streams")?;
-    if streams.len() != 2 || count == 0 {
-        return Err("MP4 expected one video and one audio stream".into());
-    }
-    let video = streams
-        .iter()
-        .find(|s| s["codec_type"] == "video")
-        .ok_or("MP4 missing video")?;
-    let audio = streams
-        .iter()
-        .find(|s| s["codec_type"] == "audio")
-        .ok_or("MP4 missing audio")?;
-    if video["codec_name"] != "h264"
-        || video["nb_read_frames"] != count.to_string()
-        || video["width"] != size.width
-        || video["height"] != size.height
-    {
-        return Err("MP4 H.264 dimensions or decoded frame count".into());
-    }
-    let scale = video["time_base"]
-        .as_str()
-        .and_then(|v| v.strip_prefix("1/"))
-        .and_then(|v| v.parse::<u64>().ok())
-        .filter(|v| *v > 0)
-        .ok_or("MP4 video time base")?;
-    let ticks = video["duration_ts"].as_u64().ok_or("MP4 video duration")?;
-    if video["start_pts"] != 0 || u128::from(ticks) * 30 != u128::from(count) * u128::from(scale) {
-        return Err(format!("MP4 video interval expected 0..{count} at 30 fps"));
-    }
-    if audio["codec_name"] != "aac"
-        || audio["sample_rate"] != "48000"
-        || audio["channels"] != 2
-        || audio["time_base"] != "1/48000"
-    {
-        return Err("MP4 expected AAC 48000 Hz stereo".into());
-    }
-    let samples = count.checked_mul(1600).ok_or("MP4 sample overflow")?;
-    if audio["start_pts"] != 0 || audio["duration_ts"] != samples {
-        return Err(format!(
-            "MP4 AAC expected 0..{samples} samples, start={} duration={}",
-            audio["start_pts"], audio["duration_ts"]
-        ));
-    }
-    if audio["nb_read_frames"] != samples.div_ceil(1024).to_string() {
-        return Err("MP4 AAC decoded block count".into());
-    }
-    Ok(())
-}
-
-// Stream one field per decoded frame and retain only the stream summary.
-fn verify_streams(path: &Path, control: &ExportControl) -> Result<Value> {
-    use std::io::{BufRead, BufReader};
-    control.advance(ExportProgress::Verifying(0));
-    let mut child = Command::new(ffprobe())
-        .args(["-v", "error", "-of", "flat", "-count_frames", "-show_frames", "-show_entries",
-            "frame=media_type:stream=codec_type,codec_name,width,height,nb_frames,nb_read_frames,duration,sample_rate,channels,time_base,start_pts,duration_ts"])
-        .arg(path)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| format!("ffprobe launch {e}"))?;
-    let reader = BufReader::new(child.stdout.take().unwrap());
-    let result = (|| {
-        let mut streams = Vec::new();
-        let mut decoded = 0;
-        for line in reader.lines() {
-            control.check()?;
-            let line = line.map_err(|e| format!("ffprobe read {e}"))?;
-            let Some((key, value)) = line.split_once('=') else { continue };
-            if key.starts_with("frames.frame.") && key.ends_with(".media_type") {
-                decoded += 1;
-                control.advance(ExportProgress::Verifying(decoded));
-            } else if let Some(field) = key.strip_prefix("streams.stream.") {
-                let (index, name) = field.split_once('.').ok_or("ffprobe stream field")?;
-                let index = index.parse::<usize>().map_err(|_| "ffprobe stream index")?;
-                if index == streams.len() {
-                    streams.push(json!({}));
-                }
-                let stream = streams.get_mut(index).ok_or("ffprobe stream order")?;
-                stream[name] = serde_json::from_str(value).map_err(|_| "ffprobe stream value")?;
-            }
-        }
-        Ok::<_, String>(json!({"streams": streams}))
-    })();
-    if result.is_err() {
-        let _ = child.kill();
-    }
-    let status = child.wait().map_err(|e| format!("ffprobe wait {e}"))?;
-    let streams = result?;
-    if !status.success() {
-        return Err("ffprobe failed".into());
-    }
-    Ok(streams)
 }
 
 #[cfg(test)]
@@ -580,7 +334,7 @@ mod tests {
                 "-frames:v", "5", "-c:v", "libx264"])
             .arg(&path).status().unwrap().success());
         let control = ExportControl::default();
-        let summary = verify_streams(&path, &control).unwrap();
+        let summary = verify_streams(fs::File::open(&path).unwrap(), &control).unwrap();
         assert_eq!(control.progress(), ExportProgress::Verifying(5));
         assert_eq!(summary["streams"][0]["nb_read_frames"], "5");
         assert_eq!(summary["streams"][0]["width"], 32);
@@ -623,12 +377,11 @@ mod tests {
                     .unwrap()
                     .success()
             );
-            let result = output.verify_and_commit(
-                &ExportControl::default(),
-                &OutputProtection::default(),
-                5,
-                size,
-            );
+            let control = ExportControl::default();
+            let result = verify_mp4(&output.file, &control, 5, size).and_then(|summary| {
+                output.commit(&control, &OutputProtection::default())?;
+                Ok(summary)
+            });
             drop(output);
             assert!(!temp.exists());
             if samples != 8000 {
@@ -670,6 +423,43 @@ mod tests {
         frame.1 = json!({"revision":"7"});
         frame.0.pop();
         assert!(size.encoder_bytes(&frame, &json!("7")).is_err());
+    }
+
+    #[test]
+    fn shared_encoder_verifies_portrait_before_atomic_replace() {
+        let dir = scratch().unwrap();
+        let path = dir.0.join("existing.mp4");
+        fs::write(&path, b"original").unwrap();
+        let mut output = AtomicOutput::new(&path).unwrap();
+        let control = ExportControl::default();
+        let size = ExportSize::PORTRAIT;
+        let summary = encode_mp4(
+            &json!({"tracks":[],"media":[],"clips":[]}),
+            1, size, &control, &output.file, &dir.0.join("mix.wav"),
+            |input| input.write_all(&vec![127; 1080*1920*4]).map_err(|_| "pipe".into()),
+        ).unwrap();
+        assert_eq!(summary["streams"][0]["width"], 1080);
+        assert_eq!(summary["streams"][1]["duration_ts"], 1600);
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+        output.commit(&control, &OutputProtection::default()).unwrap();
+        assert_eq!(&fs::read(&path).unwrap()[4..8], b"ftyp");
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn replaced_temporary_is_neither_published_nor_deleted() {
+        let dir = scratch().unwrap();
+        let path = dir.0.join("existing.mp4");
+        fs::write(&path, b"original").unwrap();
+        let mut output = AtomicOutput::new(&path).unwrap();
+        let temp = output.temporary.clone();
+        fs::rename(&temp, dir.0.join("held")).unwrap();
+        fs::write(&temp, b"foreign").unwrap();
+        assert!(output.commit(&ExportControl::default(), &OutputProtection::default()).is_err());
+        drop(output);
+        assert_eq!(fs::read(&temp).unwrap(), b"foreign");
+        assert_eq!(fs::read(&path).unwrap(), b"original");
+        for file in [temp, path, dir.0.join("held")] {fs::remove_file(file).unwrap();}
     }
 
     #[test]

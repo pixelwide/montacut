@@ -123,7 +123,7 @@ impl State {
             || (cat == Ok(JobCancel) && scopes.contains(&Scope::JobCancelAny));
         if ((has_media_add(&c.kind, &c.args) || c.kind == "project.save_as")
             && role != Role::OwnerUi)
-            || (matches!(cat, Ok(JobStart | JobCancel)) && role == Role::McpBridge)
+            || (cat == Ok(JobStart) && role == Role::McpBridge && c.kind != "render.start")
             || !permitted
             || (cat == Ok(History) && !scopes.contains(&Scope::HistoryWrite))
             || (!owner && self.stats.changes_blocked)

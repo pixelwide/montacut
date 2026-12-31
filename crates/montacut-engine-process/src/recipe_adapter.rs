@@ -3,12 +3,10 @@ use ErrorCode::*;
 use montacut_protocol::*;
 use serde_json::{Value, json};
 
-// Adapter registries share the edit surface. Jobs stay on the control channel.
+// Only public command kinds reach the authenticated dispatcher.
 fn supported(v: &Value) -> bool {
     let kind = v["kind"].as_str().unwrap_or("");
-    v["type"] == "command.execute"
-        && crate::public_boundary::KINDS.contains(&kind)
-        && !matches!(category(kind), Ok(Category::JobStart | Category::JobCancel))
+    v["type"] == "command.execute" && crate::public_boundary::KINDS.contains(&kind)
 }
 pub(crate) fn execute(s: &mut State, a: &Active, v: &Value) -> Check<Value> {
     if !supported(v) {
@@ -24,7 +22,8 @@ pub(crate) fn plan(s: &State, a: &Active, v: &Value) -> Check<Value> {
     if !s.authority(a).1.contains(&Scope::ProjectRead) {
         return Err(PermissionDenied);
     }
-    if !matches!(category(&c.kind)?, Category::Mutation | Category::Batch)
+    if c.kind != "render.start"
+        && !matches!(category(&c.kind)?, Category::Mutation | Category::Batch)
         || c.kind == "review.apply"
     {
         return Err(InvalidArgument);
@@ -42,12 +41,20 @@ pub(crate) fn plan(s: &State, a: &Active, v: &Value) -> Check<Value> {
     if !s.current(a) {
         return Err(AuthFailed);
     }
-    let mut candidate = doc.raw.clone();
-    let edit = crate::manual::simulate(&mut candidate, &c).map_err(|e| e.0)?;
-    crate::manual::restore_defaults(&doc.raw, &mut candidate);
-    crate::projection::Projection::new(&candidate)?;
-    MessageKind::Snapshot.check(canonical(&candidate)?.len())?;
-    let mut p = json!({"projectId":doc.id(),"mediaGeneration":doc.media_generation(),"sessionGeneration":s.identity.session_generation,"baseRevision":c.base_revision,"command":v,"affected":edit.affected});
+    let affected = if c.kind == "render.start" {
+        if !a.jobs_enabled {
+            return Err(CapabilityUnavailable);
+        }
+        s.jobs.plan_render(&c, doc)?
+    } else {
+        let mut candidate = doc.raw.clone();
+        let edit = crate::manual::simulate(&mut candidate, &c).map_err(|e| e.0)?;
+        crate::manual::restore_defaults(&doc.raw, &mut candidate);
+        crate::projection::Projection::new(&candidate)?;
+        MessageKind::Snapshot.check(canonical(&candidate)?.len())?;
+        edit.affected
+    };
+    let mut p = json!({"projectId":doc.id(),"mediaGeneration":doc.media_generation(),"sessionGeneration":s.identity.session_generation,"baseRevision":c.base_revision,"command":v,"affected":affected});
     p["binding"] = json!(s.recipe_key.mac("recipe", (&a.connection, &p)));
     Ok(p)
 }
@@ -130,7 +137,10 @@ mod tests {
             let session = s.identity.session_id.clone();
             let cmd = |n: u64, kind: &str, args: Value| json!({"type":"command.execute","protocolVersion":PROTOCOL_VERSION,"requestId":access.hello().request_id,"commandId":access.hello().request_id,"sessionId":session,"sessionGeneration":"2","clientId":access.client_id,"source":"ui","baseRevision":Revision(n),"kind":kind,"args":args});
             let edits = [
-                ("marker.add", json!({"markerId":"beat","frame":12,"label":"Kick"})),
+                (
+                    "marker.add",
+                    json!({"markerId":"beat","frame":12,"label":"Kick"}),
+                ),
                 ("clip.move", sample_nudge_args("c", 0, 0, 480).unwrap()),
                 ("marker.remove", json!({"markerId":"beat"})),
             ];

@@ -894,67 +894,7 @@ pub(crate) fn select_blocks(window: &crate::MainWindow, selected: Option<&str>) 
     }
 }
 
-/// One graph builder for PCM streaming, check WAVs and export audio. Origins are samples, not rounded frames.
-fn mix_command(doc:&Value,count:u64,offset:u64)->Result<Command> {
-    let begin=i64::try_from(offset.checked_mul(1600).ok_or("sample overflow")?).map_err(|_|"sample overflow")?;
-    let finish=i64::try_from(count.checked_mul(1600).ok_or("sample overflow")?).map_err(|_|"sample overflow")?;
-    if finish<=begin{return Err("empty mix interval".into());}
-    let mut cmd=Command::new(ffmpeg());
-    cmd.args(["-nostdin","-v","error","-filter_complex_threads","1","-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]);
-    let tracks=doc["tracks"].as_array().ok_or("tracks")?;
-    let media=doc["media"].as_array().ok_or("media")?;
-    let solo=tracks.iter().any(|t|t["solo"]==true);
-    struct Segment {path:PathBuf,second:u64,residual:u64,length:u64,delay:i64,gain:f64}
-    let mut segments=Vec::new();
-    let mut audio_streams=std::collections::BTreeMap::new();
-    for clip in doc["clips"].as_array().ok_or("clips")? {
-        let track=tracks.iter().find(|t|t["id"]==clip["trackId"]).ok_or("track")?;
-        if track["mute"]==true || track["output"]==false || (solo&&track["solo"]!=true) || clip["audioMuted"]==true{continue;}
-        let origin=montacut_protocol::clip_start_samples(clip["startFrame"].as_u64().ok_or("clip start")?,clip["startOffsetSamples"].as_i64().unwrap_or(0)).map_err(|_|"sample origin")?;
-        let lo=clip["sourceStart"].as_u64().unwrap_or(0).checked_mul(1600).ok_or("source samples")?;
-        let hi=clip["sourceEnd"].as_u64().ok_or("source end")?.checked_mul(1600).ok_or("source samples")?;
-        let duration=i64::try_from(hi.checked_sub(lo).ok_or("source bounds")?).map_err(|_|"sample duration")?;
-        let end=origin.checked_add(duration).ok_or("sample end")?;
-        if end<=begin || origin>=finish {continue;}
-        let item=media.iter().find(|m|m["id"]==clip["mediaId"]).ok_or("media reference")?;
-        let path=Path::new(item["sourcePath"].as_str().ok_or("source path")?);
-        let has_audio=if let Some(known)=audio_streams.get(path){*known}else{
-            let present=probe(path,&["-select_streams","a:0","-show_streams"])?["streams"].as_array().is_some_and(|s|!s.is_empty());
-            audio_streams.insert(path.to_owned(),present);present
-        };
-        if !has_audio{
-            if track["type"]=="audio" {return Err("missing audio".into());}continue;
-        }
-        let skip=(begin-origin).max(0) as u64;
-        let start=lo.checked_add(skip).ok_or("source start")?;
-        let length=(end.min(finish)-origin.max(begin)) as u64;
-        let delay=(origin-begin).max(0);
-        // Input seek starts at the requested region. Residual samples remain exact at 48 kHz.
-        let seconds=start/48000;let residual=start%48000;
-
-        let db=clip["audioGain"].as_f64().unwrap_or(0.);
-        let gain=10f64.powf(db/20.);
-        segments.push(Segment{path:path.to_owned(),second:seconds,residual,length,delay,gain});
-    }
-    // Repeated clips share one decoder per source/seek-second; split PCM in the filter graph.
-    let mut groups=std::collections::BTreeMap::<(PathBuf,u64),Vec<usize>>::new();
-    for (index,segment) in segments.iter().enumerate(){groups.entry((segment.path.clone(),segment.second)).or_default().push(index);}
-    let mut graph=String::new();
-    for (input,((path,second),indices)) in groups.iter().enumerate(){
-        cmd.args(["-ss",&second.to_string(),"-threads","1","-i"]).arg(path);
-        let labels=indices.iter().map(|n|format!("[decoded{n}]")).collect::<String>();
-        graph.push_str(&format!("[{}:a:0]aresample=48000,aformat=channel_layouts=stereo,asplit={}{labels};",input+1,indices.len()));
-    }
-    let mut inputs=String::from("[0:a]");
-    for (index,segment) in segments.iter().enumerate(){
-        let Segment{residual,length,gain,delay,..}=segment;
-        graph.push_str(&format!("[decoded{index}]atrim=start_sample={residual}:end_sample={},asetpts=PTS-STARTPTS,volume={gain},adelay={delay}S:all=1[s{index}];",residual+length));
-        inputs.push_str(&format!("[s{index}]"));
-    }
-    let n=segments.len()+1;
-    graph.push_str(&format!("{inputs}amix=inputs={n}:normalize=0:dropout_transition=0,atrim=end_sample={},asetpts=PTS-STARTPTS,alimiter=limit=0.98:level=0:latency=1",finish-begin));
-    cmd.args(["-filter_complex",&graph]);Ok(cmd)
-}
+use montacut_engine_process::render_job::mix_command;
 
 #[test]
 fn shared_graph_sample_offset_gain_mute_and_solo() {

@@ -23,7 +23,7 @@ mod project_session;
 mod projection;
 pub mod public_boundary;
 mod recipe_adapter;
-mod render_job;
+pub mod render_job;
 mod review;
 mod shared_memory;
 pub mod sync;
