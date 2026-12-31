@@ -135,6 +135,20 @@ impl AtomicOutput {
             committed: false,
         })
     }
+    fn verify_and_commit(
+        &mut self,
+        control: &ExportControl,
+        protection: &OutputProtection,
+        count: u64,
+        size: ExportSize,
+    ) -> Result<Value> {
+        let summary = verify_streams(&self.temporary, control)?;
+        validate_mp4(&summary, count, size)?;
+        control.advance(ExportProgress::Committing);
+        self.commit(control, protection)?;
+        Ok(summary)
+    }
+
     fn commit(&mut self, control: &ExportControl, protection: &OutputProtection) -> Result<()> {
         let _guard = control.commit.lock().map_err(|_| "export commit lock")?;
         control.check()?;
@@ -293,21 +307,7 @@ impl AddClipSession {
                 "-i",
             ])
             .arg(&wav)
-            .args([
-                "-c:a",
-                "aac",
-                "-c:v",
-                "libx264",
-                "-threads",
-                "2",
-                "-preset",
-                "ultrafast",
-                "-crf",
-                "16",
-                "-pix_fmt",
-                "yuv420p",
-                "-y",
-            ])
+            .args(MP4_OUTPUT_ARGS)
             .arg(&output.temporary)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
@@ -347,20 +347,7 @@ impl AddClipSession {
             return Err("MP4 encode failed".into());
         }
         control.check()?;
-        let streams = verify_streams(&output.temporary, control)?;
-        let list = streams["streams"].as_array().ok_or("export streams")?;
-        if !list.iter().any(|x| x["codec_name"] == "aac")
-            || !list.iter().any(|x| {
-                x["codec_name"] == "h264"
-                    && x["nb_read_frames"] == count.to_string()
-                    && x["width"] == size.width
-                    && x["height"] == size.height
-            })
-        {
-            return Err("MP4 stream verification".into());
-        }
-        control.advance(ExportProgress::Committing);
-        output.commit(control, protection)?;
+        let streams = output.verify_and_commit(control, protection, count, size)?;
         Ok(
             json!({"engineMedia":true,"revision":revision,"ffprobe":streams,"frames":count,"fps":30,"width":size.width,"height":size.height,
             "fallbackCount":0,"file":filename(path)?,"atomicReplace":true,"outputPath":output.target,"bytes":fs::metadata(&output.target).map_err(|_|"export stat")?.len(),"frameTransport":self.frame_counters()}),
@@ -390,13 +377,71 @@ fn write_export_frames<T>(
     Ok(())
 }
 
+// Represent every 30 fps boundary exactly in the MP4 edit list.
+const MP4_OUTPUT_ARGS: &[&str] = &[
+    "-c:a", "aac", "-c:v", "libx264", "-threads", "2", "-preset", "ultrafast", "-crf", "16",
+    "-pix_fmt", "yuv420p", "-movie_timescale", "48000", "-y",
+];
+
+// Compare presentation intervals in integer ticks. Decoded AAC may include
+// padding in the final 1024-sample block, so it cannot define the endpoint.
+fn validate_mp4(summary: &Value, count: u64, size: ExportSize) -> Result<()> {
+    let streams = summary["streams"].as_array().ok_or("export streams")?;
+    if streams.len() != 2 || count == 0 {
+        return Err("MP4 expected one video and one audio stream".into());
+    }
+    let video = streams
+        .iter()
+        .find(|s| s["codec_type"] == "video")
+        .ok_or("MP4 missing video")?;
+    let audio = streams
+        .iter()
+        .find(|s| s["codec_type"] == "audio")
+        .ok_or("MP4 missing audio")?;
+    if video["codec_name"] != "h264"
+        || video["nb_read_frames"] != count.to_string()
+        || video["width"] != size.width
+        || video["height"] != size.height
+    {
+        return Err("MP4 H.264 dimensions or decoded frame count".into());
+    }
+    let scale = video["time_base"]
+        .as_str()
+        .and_then(|v| v.strip_prefix("1/"))
+        .and_then(|v| v.parse::<u64>().ok())
+        .filter(|v| *v > 0)
+        .ok_or("MP4 video time base")?;
+    let ticks = video["duration_ts"].as_u64().ok_or("MP4 video duration")?;
+    if video["start_pts"] != 0 || u128::from(ticks) * 30 != u128::from(count) * u128::from(scale) {
+        return Err(format!("MP4 video interval expected 0..{count} at 30 fps"));
+    }
+    if audio["codec_name"] != "aac"
+        || audio["sample_rate"] != "48000"
+        || audio["channels"] != 2
+        || audio["time_base"] != "1/48000"
+    {
+        return Err("MP4 expected AAC 48000 Hz stereo".into());
+    }
+    let samples = count.checked_mul(1600).ok_or("MP4 sample overflow")?;
+    if audio["start_pts"] != 0 || audio["duration_ts"] != samples {
+        return Err(format!(
+            "MP4 AAC expected 0..{samples} samples, start={} duration={}",
+            audio["start_pts"], audio["duration_ts"]
+        ));
+    }
+    if audio["nb_read_frames"] != samples.div_ceil(1024).to_string() {
+        return Err("MP4 AAC decoded block count".into());
+    }
+    Ok(())
+}
+
 // Stream one field per decoded frame and retain only the stream summary.
 fn verify_streams(path: &Path, control: &ExportControl) -> Result<Value> {
     use std::io::{BufRead, BufReader};
     control.advance(ExportProgress::Verifying(0));
     let mut child = Command::new(ffprobe())
         .args(["-v", "error", "-of", "flat", "-count_frames", "-show_frames", "-show_entries",
-            "frame=media_type:stream=codec_type,codec_name,width,height,nb_frames,nb_read_frames,duration"])
+            "frame=media_type:stream=codec_type,codec_name,width,height,nb_frames,nb_read_frames,duration,sample_rate,channels,time_base,start_pts,duration_ts"])
         .arg(path)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -536,6 +581,77 @@ mod tests {
         assert_eq!(control.progress(), ExportProgress::Verifying(5));
         assert_eq!(summary["streams"][0]["nb_read_frames"], "5");
         assert_eq!(summary["streams"][0]["width"], 32);
+    }
+
+    #[test]
+    fn mp4_verifies_both_intervals_before_replacing_existing_output() {
+        let dir = scratch().unwrap();
+        let path = dir.0.join("existing.mp4");
+        fs::write(&path, b"original").unwrap();
+        let size = ExportSize {
+            width: 32,
+            height: 32,
+        };
+        // One sample short or long still decodes to the same eight AAC blocks.
+        for samples in [7999, 8001, 8000] {
+            let mut output = AtomicOutput::new(&path).unwrap();
+            let temp = output.temporary.clone();
+            assert!(
+                Command::new(ffmpeg())
+                    .args([
+                        "-v",
+                        "error",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        "color=s=32x32:r=30",
+                        "-f",
+                        "lavfi",
+                        "-i",
+                        "anullsrc=r=48000:cl=stereo",
+                        "-vf",
+                        "trim=end_frame=5",
+                        "-af",
+                        &format!("atrim=end_sample={samples}")
+                    ])
+                    .args(MP4_OUTPUT_ARGS)
+                    .arg(&temp)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+            let result = output.verify_and_commit(
+                &ExportControl::default(),
+                &OutputProtection::default(),
+                5,
+                size,
+            );
+            drop(output);
+            assert!(!temp.exists());
+            if samples != 8000 {
+                assert!(result.unwrap_err().contains("AAC expected 0..8000"));
+                assert_eq!(fs::read(&path).unwrap(), b"original");
+                continue;
+            }
+            let summary = result.unwrap();
+            assert!(fs::metadata(&path).unwrap().len() > 8);
+            for (index, field, bad) in [
+                (0, "start_pts", json!(1)),
+                (0, "duration_ts", json!(2559)),
+                (0, "time_base", json!("1/0")),
+                (0, "nb_read_frames", json!("4")),
+                (1, "sample_rate", json!("44100")),
+                (1, "channels", json!(1)),
+                (1, "time_base", json!("1/44100")),
+                (1, "start_pts", json!(-1)),
+                (1, "duration_ts", Value::Null),
+                (1, "nb_read_frames", json!("7")),
+            ] {
+                let mut broken = summary.clone();
+                broken["streams"][index][field] = bad;
+                assert!(validate_mp4(&broken, 5, size).is_err(), "{index} {field}");
+            }
+        }
     }
 
     #[test]
