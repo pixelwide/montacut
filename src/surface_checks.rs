@@ -9,6 +9,58 @@ type Check<T> = Result<T, String>;
 fn require(ok: bool, message: &str) -> Check<()> {
     if ok { Ok(()) } else { Err(message.into()) }
 }
+fn marker_path(project: &Path) -> PathBuf {
+    let mut name = project.as_os_str().to_owned();
+    name.push(".run-through.json");
+    name.into()
+}
+
+// Publish the pair together, including after edits made in a resumed session.
+fn write_save_marker(project: &Path, snapshot: &str, timeline: &str) -> Check<()> {
+    use std::{fs, io::Write};
+    let path = marker_path(project);
+    let temporary = path.with_extension(format!("{}.tmp", std::process::id()));
+    let mut file = fs::File::create_new(&temporary).map_err(|e| format!("marker create {e}"))?;
+    let data = json!({"snapshot": snapshot, "timelineHash": timeline}).to_string();
+    file.write_all(data.as_bytes())
+        .and_then(|_| file.sync_all())
+        .and_then(|_| fs::rename(&temporary, path))
+        .map_err(|e| {
+            let _ = fs::remove_file(temporary);
+            format!("marker publish {e}")
+        })
+}
+
+fn read_save_marker(project: &Path) -> Check<(Option<String>, String)> {
+    use std::{fs, io::ErrorKind};
+    let (snapshot, hash) = match fs::read(marker_path(project)) {
+        Ok(bytes) => {
+            let data: Value = serde_json::from_slice(&bytes).map_err(|e| format!("marker JSON {e}"))?;
+            let snapshot = data["snapshot"].as_str().ok_or("missing snapshot")?;
+            let timeline = data["timelineHash"].as_str().ok_or("missing timeline hash")?;
+            (Some(snapshot.to_owned()), timeline.to_owned())
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            // Pre-watch130 runs only recorded the timeline. Never downgrade
+            // malformed or unreadable evidence to this legacy check.
+            let hash = fs::read_to_string(project.with_extension("run-through.sha256"))
+                .map_err(|e| format!("saved run-through marker {e}"))?;
+            let snapshot = match fs::read_to_string(project.with_extension("run-through.snapshot")) {
+                Ok(value) => Some(value),
+                Err(e) if e.kind() == ErrorKind::NotFound => None,
+                Err(e) => return Err(format!("saved snapshot {e}")),
+            };
+            (snapshot, hash)
+        }
+        Err(e) => return Err(format!("saved run-through marker {e}")),
+    };
+    if let Some(expected) = &snapshot {
+        let bytes = fs::read(project).map_err(|e| format!("resume project {e}"))?;
+        require(montacut_protocol::sha256(&bytes) == *expected, "resume snapshot mismatch")?;
+    }
+    Ok((snapshot, hash))
+}
+
 fn wait(w: &MainWindow) -> Check<()> {
     p0_check::okay(w)
 }
@@ -89,12 +141,12 @@ pub fn run(args: &[String]) -> Check<Value> {
     let mut evidence = vec![];
     let mut imports = 0;
     let mut initial_clips = 0;
+    let project = PathBuf::from(w.get_project().as_str());
     let mut saved_hash = None;
     if resume {
-        let marker = Path::new(w.get_project().as_str()).with_extension("run-through.sha256");
-        saved_hash = Some(
-            std::fs::read_to_string(marker).map_err(|e| format!("saved run-through marker {e}"))?,
-        );
+        let (snapshot, hash) = read_save_marker(&project)?;
+        state.borrow_mut().saved = snapshot.map(|file| (file, hash.clone()));
+        saved_hash = Some(hash);
     }
     for (step, action) in actions.iter().copied().enumerate() {
         if action == 0 {
@@ -137,7 +189,9 @@ pub fn run(args: &[String]) -> Check<Value> {
         }
         let was_playing = w.get_playing();
         w.invoke_action(action);
-        wait(&w)?;
+        p0_check::wait_for_surface(&w, || {
+            state.borrow().export.as_ref().map(|job| job.control.progress()).unwrap_or_default()
+        })?;
         require(
             state.borrow().last == Some(action),
             "surface callback missing",
@@ -188,12 +242,10 @@ pub fn run(args: &[String]) -> Check<Value> {
             5 => {
                 require(!dirty, "save stayed dirty")?;
                 saved_hash = Some(hash.clone());
-                if !surface && !resume {
-                    std::fs::write(
-                        Path::new(w.get_project().as_str()).with_extension("run-through.sha256"),
-                        &hash,
-                    )
-                    .map_err(|_| "run-through save marker")?;
+                if !surface {
+                    let (snapshot, timeline) = st.saved.as_ref().ok_or("missing save evidence")?;
+                    require(timeline == &hash, "save timeline mismatch")?;
+                    write_save_marker(&project, snapshot, timeline)?;
                 }
             }
             6 => require(
@@ -255,4 +307,29 @@ pub fn run(args: &[String]) -> Check<Value> {
     Ok(
         json!({"ok":true,"mode":mode,"engineConnected":w.get_engine_connected(),"mediaAssets":w.get_media_assets().row_count(),"importProbe":probe,"steps":evidence,"frameTransport":connections,"image":image,"screenCapture":false,"display":"Slint software offscreen"}),
     )
+}
+
+#[test]
+fn resume_marker_rejects_snapshot_drift_and_tracks_resaves() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("montacut-marker-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let project = dir.join("edit.json");
+    assert_ne!(marker_path(&project), marker_path(&dir.join("edit.mcut")));
+    let legacy = project.with_extension("run-through.sha256");
+    fs::write(&legacy, "old").unwrap();
+    assert_eq!(read_save_marker(&project).unwrap(), (None, "old".into()));
+    fs::write(&project, b"first").unwrap();
+    let first = montacut_protocol::sha256(b"first");
+    fs::write(project.with_extension("run-through.snapshot"), &first).unwrap();
+    assert_eq!(read_save_marker(&project).unwrap(), (Some(first.clone()), "old".into()));
+    write_save_marker(&project, &first, "one").unwrap();
+    fs::write(&project, b"second").unwrap();
+    assert_eq!(read_save_marker(&project).unwrap_err(), "resume snapshot mismatch");
+    let second = montacut_protocol::sha256(b"second");
+    write_save_marker(&project, &second, "two").unwrap();
+    assert_eq!(read_save_marker(&project).unwrap(), (Some(second), "two".into()));
+    fs::write(marker_path(&project), "{}").unwrap();
+    assert!(read_save_marker(&project).is_err());
+    fs::remove_dir_all(dir).unwrap();
 }

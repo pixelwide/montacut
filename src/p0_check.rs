@@ -1,4 +1,5 @@
 //! Offscreen acceptance using the same Surface handlers as the editing window.
+use crate::preview::engine_media::export_job::ExportProgress;
 use crate::{MainWindow, Surface, install_surface, preview, render};
 use serde_json::{Value, json};
 use slint::{
@@ -50,11 +51,31 @@ fn dirty(st: &State) -> Result<bool> {
         .ok_or("dirty".into())
 }
 pub(crate) fn okay(w: &MainWindow) -> Result<()> {
-    let begin=std::time::Instant::now();let generation=w.get_requested_generation();
-    while (w.get_displayed_generation()<generation || w.get_export_busy()) && w.get_failure().is_empty(){
-        w.invoke_poll_workers();slint::platform::update_timers_and_animations();
-        if begin.elapsed()>std::time::Duration::from_secs(150){return Err("async surface completion timeout".into());}
-        std::thread::sleep(std::time::Duration::from_millis(2));
+    wait_for_surface(w, ExportProgress::default)
+}
+
+pub(crate) fn wait_for_surface(w: &MainWindow, progress: impl Fn() -> ExportProgress) -> Result<()> {
+    use std::time::{Duration, Instant};
+    let begin = Instant::now();
+    let generation = w.get_requested_generation();
+    let mut last = ExportProgress::default();
+    let mut since = Duration::ZERO;
+    let pending = || {
+        w.get_failure().is_empty()
+            && (w.get_displayed_generation() < generation || w.get_export_busy())
+    };
+    while pending() {
+        w.invoke_poll_workers();
+        slint::platform::update_timers_and_animations();
+        if !pending() {
+            break;
+        }
+        let elapsed = begin.elapsed();
+        if surface_stalled(elapsed, progress(), &mut last, &mut since) {
+            return Err(format!("async surface stalled: progress={last:?}, busy={}, generation={}/{generation}",
+                w.get_export_busy(), w.get_displayed_generation()));
+        }
+        std::thread::sleep(Duration::from_millis(2));
     }
     require(
         w.get_failure().is_empty(),
@@ -595,3 +616,50 @@ pub fn run(args: &[String]) -> Result<Value> {
 #[cfg(test)]
 #[path = "p0_input_tests.rs"]
 mod tests;
+
+#[test]
+fn export_progress_renews_idle_deadline_but_stalls_expire() {
+    use std::time::Duration;
+    let mut last = ExportProgress::default();
+    let mut since = Duration::ZERO;
+    for (seconds, frames) in [(1, 1), (100, 2), (151, 3), (250, 4), (390, 0)] {
+        assert!(!surface_stalled(Duration::from_secs(seconds), ExportProgress::Writing(frames), &mut last, &mut since));
+    }
+    assert!(surface_stalled(Duration::from_secs(401), ExportProgress::Writing(4), &mut last, &mut since));
+    assert_eq!(last, ExportProgress::Writing(4));
+}
+
+#[test]
+fn surface_without_any_progress_expires() {
+    use std::time::Duration;
+    let mut last = ExportProgress::default();
+    let mut since = Duration::ZERO;
+    assert!(surface_stalled(Duration::from_secs(151), ExportProgress::Preparing, &mut last, &mut since));
+}
+
+fn surface_stalled(
+    elapsed: std::time::Duration,
+    completed: ExportProgress,
+    last: &mut ExportProgress,
+    since: &mut std::time::Duration,
+) -> bool {
+    if completed > *last {
+        *last = completed;
+        *since = elapsed;
+    }
+    elapsed - *since > std::time::Duration::from_secs(150)
+}
+
+#[test]
+fn long_mix_and_verification_require_real_progress() {
+    use ExportProgress::*;
+    use std::time::Duration;
+    let mut last = Preparing;
+    let mut since = Duration::ZERO;
+    for (seconds, progress) in [(100, Mixing(0)), (200, Mixing(4096)), (300, Mixing(8192)),
+        (400, Writing(1)), (500, Finalizing), (600, Verifying(0)),
+        (700, Verifying(1)), (800, Verifying(2))] {
+        assert!(!surface_stalled(Duration::from_secs(seconds), progress, &mut last, &mut since));
+        assert!(surface_stalled(Duration::from_secs(seconds + 151), progress, &mut last.clone(), &mut since.clone()));
+    }
+}

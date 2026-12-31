@@ -10,6 +10,18 @@ pub struct ExportSize {
     pub height: u32,
 }
 impl ExportSize {
+    // The encoder consumes the worker's RGBA bytes directly. Preserve the
+    // bounds and revision checks without constructing a Slint preview.
+    fn encoder_bytes<'a>(self, frame: &'a (Vec<u8>, Value), revision: &Value) -> Result<&'a [u8]> {
+        if frame.0.len() != frame_bytes(self.width, self.height)? {
+            return Err("RGBA size".into());
+        }
+        if frame.1["revision"] != *revision {
+            return Err("export revision changed".into());
+        }
+        Ok(&frame.0)
+    }
+
     pub const LANDSCAPE: Self = Self {
         width: 1920,
         height: 1080,
@@ -19,13 +31,37 @@ impl ExportSize {
         height: 1920,
     };
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum ExportProgress {
+    #[default]
+    Preparing,
+    Mixing(u64),
+    Writing(u64),
+    Finalizing,
+    Verifying(u64),
+    Committing,
+}
+
 #[derive(Default)]
 pub struct ExportControl {
+    progress: Mutex<ExportProgress>,
     cancel: AtomicBool,
     pub completed: AtomicU64,
     commit: Mutex<()>,
 }
 impl ExportControl {
+    pub(crate) fn progress(&self) -> ExportProgress {
+        *self.progress.lock().unwrap()
+    }
+    fn advance(&self, next: ExportProgress) {
+        let mut current = self.progress.lock().unwrap();
+        *current = (*current).max(next);
+    }
+    fn observe_mix(&self, wav: &Path) {
+        if let Ok(metadata) = wav.metadata() {
+            self.advance(ExportProgress::Mixing(metadata.len()));
+        }
+    }
     pub fn cancel(&self) {
         let _guard = self.commit.lock().unwrap();
         self.cancel.store(true, Ordering::Release);
@@ -217,7 +253,9 @@ impl AddClipSession {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("export mix {e}"))?;
+        control.advance(ExportProgress::Mixing(0));
         let mix_result = loop {
+            control.observe_mix(&wav);
             if control.canceled() {
                 let _ = mixer.kill();
                 let _ = mixer.wait();
@@ -276,18 +314,19 @@ impl AddClipSession {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("MP4 encoder {e}"))?;
+        control.advance(ExportProgress::Writing(0));
         let result = (|| {
             let mut input = child.stdin.take().ok_or("encoder stdin")?;
             for n in 0..count {
                 control.check()?;
-                let frame = self.media_frame_size(n, false, size.width, size.height)?;
-                if frame.evidence["revision"] != revision {
-                    return Err("export revision changed".into());
-                }
+                let generation = self.request_media_frame(n, false, size.width, size.height)?;
+                let frame = self.frame_io.wait(generation)?.result?;
+                let bytes = size.encoder_bytes(&frame, &revision)?;
                 control.check()?;
                 input
-                    .write_all(frame.pixels.as_bytes())
+                    .write_all(bytes)
                     .map_err(|_| "encoder pipe")?;
+                control.advance(ExportProgress::Writing(n + 1));
                 control.completed.store(n + 1, Ordering::Release);
             }
             Ok::<_, String>(())
@@ -295,20 +334,14 @@ impl AddClipSession {
         if result.is_err() {
             let _ = child.kill();
         }
+        control.advance(ExportProgress::Finalizing);
         let status = child.wait().map_err(|e| format!("encoder wait {e}"))?;
         result?;
         if !status.success() {
             return Err("MP4 encode failed".into());
         }
         control.check()?;
-        let streams = probe(
-            &output.temporary,
-            &[
-                "-count_frames",
-                "-show_entries",
-                "stream=codec_type,codec_name,width,height,nb_frames,nb_read_frames,duration",
-            ],
-        )?;
+        let streams = verify_streams(&output.temporary, control)?;
         let list = streams["streams"].as_array().ok_or("export streams")?;
         if !list.iter().any(|x| x["codec_name"] == "aac")
             || !list.iter().any(|x| {
@@ -320,6 +353,7 @@ impl AddClipSession {
         {
             return Err("MP4 stream verification".into());
         }
+        control.advance(ExportProgress::Committing);
         output.commit(control, protection)?;
         Ok(
             json!({"engineMedia":true,"revision":revision,"ffprobe":streams,"frames":count,"fps":30,"width":size.width,"height":size.height,
@@ -327,9 +361,95 @@ impl AddClipSession {
         )
     }
 }
+// Stream one field per decoded frame and retain only the stream summary.
+fn verify_streams(path: &Path, control: &ExportControl) -> Result<Value> {
+    use std::io::{BufRead, BufReader};
+    control.advance(ExportProgress::Verifying(0));
+    let mut child = Command::new(ffprobe())
+        .args(["-v", "error", "-of", "flat", "-count_frames", "-show_frames", "-show_entries",
+            "frame=media_type:stream=codec_type,codec_name,width,height,nb_frames,nb_read_frames,duration"])
+        .arg(path)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("ffprobe launch {e}"))?;
+    let reader = BufReader::new(child.stdout.take().unwrap());
+    let result = (|| {
+        let mut streams = Vec::new();
+        let mut decoded = 0;
+        for line in reader.lines() {
+            control.check()?;
+            let line = line.map_err(|e| format!("ffprobe read {e}"))?;
+            let Some((key, value)) = line.split_once('=') else { continue };
+            if key.starts_with("frames.frame.") && key.ends_with(".media_type") {
+                decoded += 1;
+                control.advance(ExportProgress::Verifying(decoded));
+            } else if let Some(field) = key.strip_prefix("streams.stream.") {
+                let (index, name) = field.split_once('.').ok_or("ffprobe stream field")?;
+                let index = index.parse::<usize>().map_err(|_| "ffprobe stream index")?;
+                if index == streams.len() {
+                    streams.push(json!({}));
+                }
+                let stream = streams.get_mut(index).ok_or("ffprobe stream order")?;
+                stream[name] = serde_json::from_str(value).map_err(|_| "ffprobe stream value")?;
+            }
+        }
+        Ok::<_, String>(json!({"streams": streams}))
+    })();
+    if result.is_err() {
+        let _ = child.kill();
+    }
+    let status = child.wait().map_err(|e| format!("ffprobe wait {e}"))?;
+    let streams = result?;
+    if !status.success() {
+        return Err("ffprobe failed".into());
+    }
+    Ok(streams)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mix_only_advances_when_output_grows() {
+        let dir = scratch().unwrap();
+        let path = dir.0.join("mix.wav");
+        let control = ExportControl::default();
+        control.advance(ExportProgress::Mixing(0));
+        for (size, expected) in [(16, 16), (16, 16), (8, 16), (32, 32)] {
+            fs::write(&path, vec![0u8; size]).unwrap();
+            control.observe_mix(&path);
+            assert_eq!(control.progress(), ExportProgress::Mixing(expected));
+        }
+    }
+
+    #[test]
+    fn verification_counts_decoded_frames_and_preserves_summary() {
+        let dir = scratch().unwrap();
+        let path = dir.0.join("verify.mp4");
+        assert!(Command::new(ffmpeg())
+            .args(["-v", "error", "-f", "lavfi", "-i", "color=s=32x32:r=30",
+                "-frames:v", "5", "-c:v", "libx264"])
+            .arg(&path).status().unwrap().success());
+        let control = ExportControl::default();
+        let summary = verify_streams(&path, &control).unwrap();
+        assert_eq!(control.progress(), ExportProgress::Verifying(5));
+        assert_eq!(summary["streams"][0]["nb_read_frames"], "5");
+        assert_eq!(summary["streams"][0]["width"], 32);
+    }
+
+    #[test]
+    fn encoder_rgba_matches_preview_and_rejects_bad_frames() {
+        let size = ExportSize { width: 2, height: 1 };
+        let mut frame = (vec![3, 7, 11, 255, 17, 19, 23, 0], json!({"revision":"7"}));
+        let bytes = size.encoder_bytes(&frame, &json!("7")).unwrap();
+        assert_eq!(bytes.as_ptr(), frame.0.as_ptr());
+        assert_eq!(bytes, buffer(&frame.0, 2, 1).unwrap().as_bytes());
+        assert!(size.encoder_bytes(&frame, &json!("8")).is_err());
+        frame.0.pop();
+        assert!(size.encoder_bytes(&frame, &json!("7")).is_err());
+    }
+
     #[test]
     fn atomic_output_failure_cancel_and_success() {
         let dir = scratch().unwrap();
