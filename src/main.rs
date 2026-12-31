@@ -865,7 +865,9 @@ impl Surface {
             Some(s.marker_loop(self.frame)?)
         } else {None};
         let end=self.player.as_ref().map(|_|self.playback_loop.map_or(count,|(_,end)|end.min(count)));
-        let generation=s.request_range(self.frame,self.f0,960,540,end,self.capture_frames)?;w.set_requested_generation(generation as i32);
+        use preview::engine_media::frame_worker::Evidence;
+        let evidence = if self.capture_frames { Evidence::Full } else { Evidence::None };
+        let generation=s.request_range(self.frame,self.f0,960,540,end,evidence)?;w.set_requested_generation(generation as i32);
         self.frame_pending=Some(self.frame);w.set_preview_pending(true);Ok(())
     }
     fn bind_waves(&self,w:&MainWindow)->Result<(),String>{

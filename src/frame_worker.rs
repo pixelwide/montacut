@@ -39,6 +39,13 @@ impl Decoded {
         })
     }
 }
+#[derive(Clone, Copy)]
+pub enum Evidence {
+    None,
+    Revision,
+    Full,
+}
+
 struct Job {
     generation: u64,
     frame: u64,
@@ -46,7 +53,7 @@ struct Job {
     height: u32,
     f0: bool,
     end: u64,
-    evidence: bool,
+    evidence: Evidence,
     opened: Value,
     timeline: Value,
     requested: Instant,
@@ -162,8 +169,13 @@ impl FrameWorker {
                                 if graph != "cpu-mp4-v1" {
                                     return Err("real engine compositor required".into());
                                 }
-                                if !job.evidence {
-                                    return Ok((pixels, Value::Null));
+                                match job.evidence {
+                                    Evidence::None => return Ok((pixels, Value::Null)),
+                                    // Export checks revision, but never consumes a pixel digest.
+                                    Evidence::Revision => {
+                                        return Ok((pixels, json!({"revision":job.opened["revision"]})));
+                                    }
+                                    Evidence::Full => {}
                                 }
                                 let evidence = json!({"engineMedia":true,"graph":graph,"frame":job.frame,
                                 "revision":job.opened["revision"],"sha256":sha256(&pixels),"width":job.width,"height":job.height,
@@ -235,7 +247,7 @@ impl FrameWorker {
         opened: Value,
         timeline: Value,
     ) -> Result<u64> {
-        self.stream(frame, width, height, f0, opened, timeline, frame + 1, true)
+        self.stream(frame, width, height, f0, opened, timeline, frame + 1, Evidence::Full)
     }
     pub fn stream(
         &self,
@@ -246,7 +258,7 @@ impl FrameWorker {
         opened: Value,
         timeline: Value,
         end: u64,
-        evidence: bool,
+        evidence: Evidence,
     ) -> Result<u64> {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
         self.latest.store(generation, Ordering::Release);
@@ -399,7 +411,7 @@ fn sequential_requests_do_not_follow_ui_skips() {
         thread: None,
     };
     let generation = worker
-        .stream(30, 960, 540, false, Value::Null, Value::Null, 35, false)
+        .stream(30, 960, 540, false, Value::Null, Value::Null, 35, Evidence::None)
         .unwrap();
     let job = rx.recv().unwrap();
     assert_eq!(job.generation, generation);

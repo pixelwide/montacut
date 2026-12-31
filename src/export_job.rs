@@ -323,7 +323,10 @@ impl AddClipSession {
                 count,
                 control,
                 |start, end| {
-                    self.request_range(start, false, size.width, size.height, Some(end), true)
+                    self.request_range(
+                        start, false, size.width, size.height, Some(end),
+                        frame_worker::Evidence::Revision,
+                    )
                 },
                 |generation| {
                     let decoded = self.frame_io.wait(generation)?;
@@ -662,6 +665,9 @@ mod tests {
         assert_eq!(bytes.as_ptr(), frame.0.as_ptr());
         assert_eq!(bytes, buffer(&frame.0, 2, 1).unwrap().as_bytes());
         assert!(size.encoder_bytes(&frame, &json!("8")).is_err());
+        frame.1 = Value::Null;
+        assert!(size.encoder_bytes(&frame, &json!("7")).is_err());
+        frame.1 = json!({"revision":"7"});
         frame.0.pop();
         assert!(size.encoder_bytes(&frame, &json!("7")).is_err());
     }

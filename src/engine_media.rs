@@ -100,9 +100,9 @@ impl AddClipSession {
     }
 
     pub fn request_media_frame(&self,n:u64,f0:bool,width:u32,height:u32)->Result<u64> {
-        self.request_range(n,f0,width,height,None,true)
+        self.request_range(n,f0,width,height,None,frame_worker::Evidence::Full)
     }
-    pub fn request_range(&self,n:u64,f0:bool,width:u32,height:u32,end:Option<u64>,evidence:bool)->Result<u64> {
+    pub fn request_range(&self,n:u64,f0:bool,width:u32,height:u32,end:Option<u64>,evidence:frame_worker::Evidence)->Result<u64> {
         let rows=self.rows()?;
         let timeline=rows.iter().find(|r|r["kind"]=="timeline").ok_or("timeline")?.clone();
         let hello=self.client.lock().map_err(|_|"control lock")?.hello.clone();
