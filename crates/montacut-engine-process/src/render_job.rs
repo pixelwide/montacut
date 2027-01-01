@@ -390,6 +390,9 @@ pub const MP4_OUTPUT_ARGS: &[&str] = &[
     "ultrafast",
     "-crf",
     "16",
+    // Raw RGBA frames carry no pixel aspect ratio. The canvas uses square pixels.
+    "-vf",
+    "setsar=1/1",
     "-pix_fmt",
     "yuv420p",
     "-movie_timescale",
@@ -418,6 +421,9 @@ pub fn validate_mp4(summary: &Value, count: u64, size: ExportSize) -> Result<()>
         || video["height"] != size.height
     {
         return Err("MP4 H.264 dimensions or decoded frame count".into());
+    }
+    if video["sample_aspect_ratio"] != "1:1" {
+        return Err("MP4 expected square pixels".into());
     }
     let scale = video["time_base"]
         .as_str()
@@ -456,7 +462,7 @@ pub fn verify_streams(mut file: File, control: &ExportControl) -> Result<Value> 
     file.rewind().map_err(|_| "export rewind")?;
     let mut child = Command::new(ffprobe())
         .args(["-v", "error", "-of", "flat", "-count_frames", "-show_frames", "-show_entries",
-            "frame=media_type:stream=codec_type,codec_name,width,height,nb_frames,nb_read_frames,duration,sample_rate,channels,time_base,start_pts,duration_ts"])
+            "frame=media_type:stream=codec_type,codec_name,width,height,sample_aspect_ratio,nb_frames,nb_read_frames,duration,sample_rate,channels,time_base,start_pts,duration_ts"])
         .arg("fd:").stdin(file)
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
