@@ -196,8 +196,10 @@ impl AddClipSession {
                         frame_worker::Evidence::Revision,
                     )
                 },
-                |generation| {
-                    let decoded = self.frame_io.wait(generation)?;
+                |generation, frame| {
+                    let decoded = self.frame_io.wait_for_frame(
+                        generation, Some(frame), std::time::Duration::from_secs(35),
+                    )?;
                     Ok((decoded.frame, decoded.result?))
                 },
                 |frame| {
@@ -219,14 +221,14 @@ fn write_export_frames<T>(
     count: u64,
     control: &ExportControl,
     mut request: impl FnMut(u64, u64) -> Result<u64>,
-    mut wait: impl FnMut(u64) -> Result<(u64, T)>,
+    mut wait: impl FnMut(u64, u64) -> Result<(u64, T)>,
     mut write: impl FnMut(T) -> Result<()>,
 ) -> Result<()> {
     control.check()?;
     let generation = request(0, count)?;
     for n in 0..count {
         control.check()?;
-        let (index, frame) = wait(generation)?;
+        let (index, frame) = wait(generation, n)?;
         if index != n {
             return Err("export frame out of order".into());
         }
@@ -253,7 +255,7 @@ mod tests {
                 requests.push((start, end));
                 Ok(7)
             },
-            |generation| {
+            |generation, _| {
                 assert_eq!(generation, 7);
                 let n = control.completed.load(Ordering::Acquire);
                 Ok((n, n))
@@ -285,7 +287,7 @@ mod tests {
                     }
                     Ok(1)
                 },
-                |_| {
+                |_, _| {
                     match error {
                         "cancel" => control.cancel(),
                         "order" => return Ok((1, ())),
@@ -460,6 +462,42 @@ mod tests {
         assert_eq!(fs::read(&temp).unwrap(), b"foreign");
         assert_eq!(fs::read(&path).unwrap(), b"original");
         for file in [temp, path, dir.0.join("held")] {fs::remove_file(file).unwrap();}
+    }
+
+    #[test]
+    fn timeout_after_partial_write_preserves_target() {
+        let dir = scratch().unwrap();
+        let path = dir.0.join("existing.mp4");
+        fs::write(&path, b"complete").unwrap();
+        let control = ExportControl::default();
+        let (worker, _sender) = frame_worker::idle_worker(7);
+        let temp;
+        let error = {
+            let output = AtomicOutput::new(&path).unwrap();
+            temp = output.temporary.clone();
+            write_export_frames(
+                2,
+                &control,
+                |_, _| Ok(7),
+                |generation, frame| {
+                    if frame == 0 {
+                        return Ok((0, ()));
+                    }
+                    let decoded = worker.wait_for_frame(
+                        generation, Some(frame), std::time::Duration::from_millis(5),
+                    )?;
+                    Ok((decoded.frame, ()))
+                },
+                |_| fs::write(&temp, b"partial").map_err(|e| e.to_string()),
+            ).unwrap_err()
+        };
+        let elapsed = error.strip_prefix(
+            "frame worker timeout stage=export_wait_frame frame=1 generation=7 elapsed_ms=",
+        ).unwrap();
+        assert!(elapsed.parse::<u128>().unwrap() >= 5);
+        assert_eq!(control.completed.load(Ordering::Acquire), 1);
+        assert!(!temp.exists());
+        assert_eq!(fs::read(path).unwrap(), b"complete");
     }
 
     #[test]

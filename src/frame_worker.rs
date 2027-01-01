@@ -311,13 +311,30 @@ impl FrameWorker {
         due
     }
     pub fn wait(&self, generation: u64) -> Result<Decoded> {
+        self.wait_for_frame(generation, None, Duration::from_secs(35))
+    }
+
+    pub(super) fn wait_for_frame(
+        &self,
+        generation: u64,
+        export_frame: Option<u64>,
+        limit: Duration,
+    ) -> Result<Decoded> {
         loop {
-            let frame = self
-                .results
-                .as_ref()
-                .unwrap()
-                .recv_timeout(Duration::from_secs(35))
-                .map_err(|_| "frame worker timeout")?;
+            let started = Instant::now();
+            let frame = self.results.as_ref().unwrap().recv_timeout(limit).map_err(|error| {
+                let Some(frame) = export_frame else {
+                    return "frame worker timeout".to_owned();
+                };
+                let reason = match error {
+                    mpsc::RecvTimeoutError::Timeout => "frame worker timeout",
+                    mpsc::RecvTimeoutError::Disconnected => "frame worker stopped",
+                };
+                format!(
+                    "{reason} stage=export_wait_frame frame={frame} generation={generation} elapsed_ms={}",
+                    started.elapsed().as_millis()
+                )
+            })?;
             if frame.generation == generation && generation == self.latest.load(Ordering::Acquire) {
                 return Ok(frame);
             }
@@ -335,17 +352,30 @@ impl Drop for FrameWorker {
         }
     }
 }
-#[test]
-fn stale_generation_never_applies() {
+#[cfg(test)]
+pub(super) fn idle_worker(generation: u64) -> (FrameWorker, mpsc::Sender<Decoded>) {
     let (tx, results) = mpsc::channel();
     let worker = FrameWorker {
         jobs: None,
         results: Some(results),
         future: Default::default(),
-        latest: Arc::new(AtomicU64::new(3)),
+        latest: Arc::new(AtomicU64::new(generation)),
         counters: Arc::new(Counters::default()),
         thread: None,
     };
+    (worker, tx)
+}
+
+#[test]
+fn cancel_invalidates_generation() {
+    let (worker, _sender) = idle_worker(3);
+    worker.cancel();
+    assert_eq!(worker.latest.load(Ordering::Acquire), 0);
+}
+
+#[test]
+fn stale_generation_never_applies() {
+    let (worker, tx) = idle_worker(3);
     for generation in [1, 3, 2] {
         tx.send(Decoded {
             generation,
