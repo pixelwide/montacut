@@ -30,6 +30,17 @@ fn vector_21() {
     let dir = cases::Fixture::new();
     let mut p = launch(&dir);
     vector21(connect, p.owner(), &dir);
+    use montacut_engine_process::render_job::{ExportControl, ExportSize, validate_mp4, verify_streams};
+    let mut summary = verify_streams(
+        fs::File::open(dir.0.join("sample.mp4")).unwrap(),
+        &ExportControl::default(),
+    ).unwrap();
+    let size = ExportSize::LANDSCAPE;
+    validate_mp4(&summary, 12, size).unwrap();
+    for sar in [json!("4:3"), serde_json::Value::Null] {
+        summary["streams"][0]["sample_aspect_ratio"] = sar;
+        assert_eq!(validate_mp4(&summary, 12, size).unwrap_err(), "MP4 expected square pixels");
+    }
     p.shutdown().unwrap()
 }
 #[test]
