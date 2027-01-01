@@ -73,10 +73,13 @@ fn osascript(script: &str) -> Dialog {
         Err(error) => return Dialog::Failed(format!("file dialog: {error}")),
     };
     if output.status.success() {
-        let text = String::from_utf8_lossy(&output.stdout);
+        // osascript appends one newline. POSIX paths can contain newlines
+        // and trailing whitespace, but never NUL.
+        let Ok(text) = std::str::from_utf8(&output.stdout) else {
+            return Dialog::Failed("file dialog: invalid UTF-8".into());
+        };
         return Dialog::Paths(
-            text.lines()
-                .map(str::trim)
+            text.strip_suffix('\n').unwrap_or(text).split('\0')
                 .filter(|line| !line.is_empty())
                 .map(std::path::PathBuf::from)
                 .collect(),
@@ -101,10 +104,10 @@ fn choose_files(prompt: &str, multiple: bool) -> Dialog {
          set out to \"\"\n\
          if class of chosen is list then\n\
          repeat with f in chosen\n\
-         set out to out & POSIX path of f & linefeed\n\
+         set out to out & POSIX path of f & (character id 0)\n\
          end repeat\n\
          else\n\
-         set out to POSIX path of chosen & linefeed\n\
+         set out to POSIX path of chosen & (character id 0)\n\
          end if\n\
          return out",
         quoted(prompt)
@@ -1889,4 +1892,13 @@ fn playback_benchmark() {
     eprintln!("fps={} missing={} latency_ms={:?} sync_frames={:?}",displayed as f64/10.,300-displayed,
         [displayed/2,displayed*95/100,displayed-1].map(|i|latency[i]),
         [sync.len()*95/100,sync.len()-1].map(|i|sync[i]));
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn dialog_preserves_exact_multiple_paths() {
+    let Dialog::Paths(paths) = osascript(r#"return "/tmp/clip" & linefeed & "1.mov" & (character id 0) & "/tmp/music.wav " & (character id 0)"#) else {
+        panic!("expected paths");
+    };
+    assert_eq!(paths, [std::path::PathBuf::from("/tmp/clip\n1.mov"), std::path::PathBuf::from("/tmp/music.wav ")]);
 }
