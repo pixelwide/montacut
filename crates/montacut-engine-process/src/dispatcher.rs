@@ -229,13 +229,14 @@ impl State {
             self.commands.cancel(&c.command_id);
             return Err(code);
         }
-        let result = if matches!(
-            category(&c.kind),
-            Ok(Category::JobStart | Category::JobCancel)
-        ) {
-            self.submit_job(a, c, r)
-        } else {
-            self.commit(c, r)
+        let result = match category(&c.kind) {
+            Ok(Category::JobStart | Category::JobCancel) => self.submit_job(a, c, r),
+            // Reserved batch kinds must pass the same availability check as
+            // the adapters before we evaluate document preconditions.
+            Ok(Category::Batch) if !crate::public_boundary::KINDS.contains(&c.kind.as_str()) => {
+                Err(CapabilityUnavailable)
+            }
+            _ => self.commit(c, r),
         };
         if let Err(code) = result {
             r.affected.clear();

@@ -122,6 +122,144 @@ mod tests {
         assert_eq!(s.stream.revision, 0);
     }
     #[test]
+    fn unavailable_sound_alignment_precedes_revision_checks_on_owner_paths() {
+        let (owner, state) = setup();
+        let mut s = state.lock().unwrap();
+        let (mut a, _) = s.login(owner.hello()).unwrap();
+        let dir = Fixture::new();
+        let path = dir.0.join("input");
+        std::fs::write(&path, canonical(&document()).unwrap()).unwrap();
+        s.command(&mut a, open(&path)).unwrap();
+        let session = s.identity.session_id.clone();
+        let command = |kind: &str, args: Value, revision: u64| {
+            json!({"type":"command.execute","protocolVersion":PROTOCOL_VERSION,
+                "requestId":owner.hello().request_id,"commandId":owner.hello().request_id,
+                "sessionId":session,"sessionGeneration":"2","clientId":owner.client_id,
+                "source":"ui","baseRevision":Revision(revision),"kind":kind,"args":args})
+        };
+        let edit = command("track.mute", json!({"trackId":"t","muted":true}), 0);
+        // Model a previously issued plan. The current planner excludes alignment.
+        let mut stale = plan(&s, &a, &edit).unwrap();
+        stale.as_object_mut().unwrap().remove("binding");
+        stale["command"] = command("alignment.apply", json!({}), 0);
+        stale["binding"] = json!(s.recipe_key.mac("recipe", (&a.connection, &stale)));
+        assert_eq!(s.command(&mut a, edit).unwrap()["changed"], true);
+        let before = canonical(&s.stream.document.as_ref().unwrap().raw).unwrap();
+        assert_eq!(s.stream.revision, 1);
+        assert_eq!(
+            route(&mut s, &a, "/api/recipe/apply", stale),
+            Err(CapabilityUnavailable)
+        );
+        assert_eq!(s.stream.revision, 1);
+        assert_eq!(
+            canonical(&s.stream.document.as_ref().unwrap().raw).unwrap(),
+            before
+        );
+        for kind in ["analysis.sound_alignment", "alignment.apply"] {
+            for revision in [1, 0] {
+                let v = command(kind, json!({}), revision);
+                assert_eq!(plan(&s, &a, &v), Err(CapabilityUnavailable));
+                assert_eq!(
+                    route(&mut s, &a, "/api/command/execute", v.clone()),
+                    Err(CapabilityUnavailable)
+                );
+                assert_eq!(
+                    rpc(&mut s, &a, &v)["error"]["code"],
+                    json!(CapabilityUnavailable)
+                );
+                let result = s.command(&mut a, v.clone()).unwrap();
+                assert_eq!(
+                    result["error"]["code"],
+                    json!(CapabilityUnavailable),
+                    "{kind} at {revision}"
+                );
+                assert_eq!(s.command(&mut a, v).unwrap()["replayed"], true);
+                assert_eq!(s.stream.revision, 1);
+                assert_eq!(
+                    canonical(&s.stream.document.as_ref().unwrap().raw).unwrap(),
+                    before
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn delegated_alignment_checks_public_support_and_direct_authority() {
+        use crate::{
+            client::Access,
+            connection::{dispatch_cases::edit, tests::pair},
+        };
+        let (owner, state) = setup();
+        let mut ui = owner.handshake(pair(&state, false), owner.hello()).unwrap();
+        let dir = Fixture::new();
+        let path = dir.0.join("input");
+        std::fs::write(&path, canonical(&document()).unwrap()).unwrap();
+        ui.request(open(&path)).unwrap();
+        assert_eq!(ui.request(edit(&ui, 0)).unwrap()["changed"], true);
+        let before = {
+            let s = state.lock().unwrap();
+            assert_eq!(s.stream.revision, 1);
+            canonical(&s.stream.document.as_ref().unwrap().raw).unwrap()
+        };
+        for (role, source) in [(Role::AgentAi, "ai"), (Role::McpBridge, "mcp")] {
+            let access = ui
+                .grant(
+                    Access::fresh_id(),
+                    role,
+                    &[Scope::ProjectRead, Scope::ProjectEdit, Scope::AnalysisRun],
+                    std::time::Duration::from_secs(30),
+                )
+                .unwrap();
+            let mut h = access.hello();
+            h.resume_generation = None;
+            access.sign(&mut h);
+            let mut peer = access.handshake(pair(&state, false), h).unwrap();
+            for kind in ["analysis.sound_alignment", "alignment.apply"] {
+                // Direct commands check role permissions before availability.
+                let direct = match (role, kind) {
+                    (Role::McpBridge, "analysis.sound_alignment") => PermissionDenied,
+                    _ => CapabilityUnavailable,
+                };
+                for revision in [1, 0] {
+                    let mut v = edit(&peer, revision);
+                    v["requestId"] = json!(access.hello().request_id);
+                    v["commandId"] = json!(access.hello().request_id);
+                    v["source"] = json!(source);
+                    v["kind"] = json!(kind);
+                    v["args"] = json!({});
+                    // Public MCP filters unsupported kinds before dispatch.
+                    let reply = peer
+                        .request(json!({"type":"adapter.mcp","request":{
+                            "jsonrpc":"2.0","id":access.hello().request_id,"method":"tools/call",
+                            "params":{"name":"command.execute","arguments":v}}}))
+                        .unwrap();
+                    assert_eq!(
+                        reply["result"]["result"]["structuredContent"]["error"]["code"],
+                        json!(CapabilityUnavailable),
+                        "MCP {source} {kind} at {revision}"
+                    );
+                    assert!(!access.contains_secret(&canonical(&reply).unwrap()));
+                    v["requestId"] = json!(access.hello().request_id);
+                    v["commandId"] = json!(access.hello().request_id);
+                    let result = peer.request_raw(v).unwrap();
+                    assert_eq!(
+                        result["error"]["code"],
+                        json!(direct),
+                        "direct {source} {kind} at {revision}"
+                    );
+                    assert!(!access.contains_secret(&canonical(&result).unwrap()));
+                    let s = state.lock().unwrap();
+                    assert_eq!(s.stream.revision, 1);
+                    assert_eq!(
+                        canonical(&s.stream.document.as_ref().unwrap().raw).unwrap(),
+                        before
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn independent_marker_and_sample_edits_match() {
         let mut baseline = None;
         for path_index in 0..4 {
