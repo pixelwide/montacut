@@ -2,7 +2,7 @@
 set -euo pipefail
 app=${1:?app path required}
 python3 - "$app" <<'PY'
-import pathlib, subprocess, shutil, sys
+import hashlib, pathlib, re, shlex, subprocess, shutil, sys
 Path = pathlib.Path
 contents = Path(sys.argv[1]).resolve() / 'Contents'
 frameworks = contents / 'Frameworks'
@@ -47,21 +47,52 @@ def install(source, dest):
     if len(args)>1:
         run(*args, dest)
 
-for name in ['ffmpeg','ffprobe']:
-    install(Path('/opt/homebrew/bin') / name, contents / 'MacOS' / name)
+tools = {name: (Path('/opt/homebrew/bin') / name).resolve(strict=True)
+         for name in ('ffmpeg', 'ffprobe')}
+root = tools['ffmpeg'].parent.parent
+if tools['ffprobe'].parent.parent != root:
+    raise RuntimeError('FFmpeg tools must come from the same installation')
+texts = ['LICENSE.md', 'COPYING.GPLv2', 'COPYING.GPLv3',
+         'COPYING.LGPLv2.1', 'COPYING.LGPLv3']
+for name in texts:
+    if not (root / name).is_file() or not (root / name).stat().st_size:
+        raise RuntimeError(f'missing FFmpeg license material: {name}')
+
+def inspect_tool(path):
+    version = output(path, '-hide_banner', '-version').splitlines()
+    config = next(line for line in version if line.startswith('configuration:'))
+    options = shlex.split(config.partition(':')[2])
+    info = output(path, '-hide_banner', '-L')
+    if '--enable-nonfree' in options or 'nonfree' in info.lower():
+        raise RuntimeError('refusing nonfree FFmpeg build')
+    if 'General Public License' not in info:
+        raise RuntimeError('unrecognized FFmpeg license output')
+    # Omit local prefixes and compiler flags from the packaged configuration.
+    flags = sorted(x for x in options if re.fullmatch(r'--(?:enable|disable)-[a-zA-Z0-9_-]+', x))
+    return version[0], ' '.join(flags), info
+
+for name, source in tools.items():
+    inspect_tool(source)
+    install(source, contents / 'MacOS' / name)
 for dest in sources:
     if '/opt/homebrew' in output('otool','-L',dest):
         raise RuntimeError(f'Homebrew dependency in {dest}')
     run('codesign','--force','--sign','-',dest)
-print(f'Checked {len(sources)} Mach-O files, Homebrew references = 0')
-ff = contents / 'MacOS/ffmpeg'
+if set(frameworks.glob('*.dylib')) != {p for p in sources if p.parent == frameworks}:
+    raise RuntimeError('unexpected libraries, build into a fresh app directory')
+
+licenses = resources / 'Licenses' / 'FFmpeg'
+licenses.mkdir(parents=True, exist_ok=True)
+for name in texts:
+    shutil.copyfile(root / name, licenses / name)
 notice = resources / 'THIRD-PARTY-FFMPEG.txt'
-with notice.open('w') as f:
-    f.write('FFmpeg and FFprobe, copyright the FFmpeg developers.\n')
-    f.write(output(ff,'-version'))
-    f.write(output(ff,'-L'))
-    f.write('Bundled libraries (upstream Homebrew paths)\n')
-    for dest, source in sources.items():
-        f.write(f'{dest.name} {source}\n')
-    f.write('Before redistribution provide corresponding source including build scripts for GPL components (including x264 where enabled), and satisfy each dependency license. https://ffmpeg.org/legal.html\n')
+with notice.open('w', encoding='utf-8') as f:
+    print('Local build only. Corresponding source has not been supplied by this script.', file=f)
+    print('See THIRD-PARTY-NOTICES.md and Licenses/FFmpeg. https://ffmpeg.org/legal.html', file=f)
+    for name in tools:
+        print(*inspect_tool(contents / 'MacOS' / name), sep='\n', file=f)
+    print('Bundled media tools and libraries (SHA-256 after relinking and ad hoc signing)', file=f)
+    for dest in sorted(sources):
+        print(hashlib.sha256(dest.read_bytes()).hexdigest(), dest.relative_to(contents), file=f)
+print(f'Checked {len(sources)} Mach-O files, Homebrew references = 0')
 PY

@@ -37,7 +37,8 @@ cargo build --release
 cargo run --release
 ```
 
-Build the app bundle (bundles FFmpeg into the app):
+Build a local macOS test bundle with FFmpeg, FFprobe and their libraries.
+Read the [redistribution checklist](THIRD-PARTY-NOTICES.md#ffmpeg) before sharing a build.
 
 ```sh
 ./build-app.sh   # produces Montacut.app
