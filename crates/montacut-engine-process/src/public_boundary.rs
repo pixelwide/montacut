@@ -50,6 +50,8 @@ pub const KINDS: &[&str] = &[
     "history.undo",
     "history.redo",
     "review.apply",
+    "analysis.sound_alignment",
+    "alignment.apply",
     "render.start",
     "job.cancel",
 ];
@@ -130,6 +132,8 @@ pub fn gate(s: &Surface) -> bool {
                 "schema.convert_copy.v1",
                 "job.progress.v1",
                 "job.cancel.v1",
+                "analysis.sound_alignment.v1",
+                "command.sound_alignment.v1",
             ]
         && s.disabled.iter().all(|(name, _)| {
             !s.tools.contains(name)

@@ -41,7 +41,7 @@ fn launch(dir: &cases::Fixture) -> (EngineProcess, Client) {
     let mut c = owner.connect_with(hello).unwrap();
     assert_eq!(p.status().unwrap().auth.http_listeners, 0);
     assert!(c.http_ticket().is_err());
-    assert_eq!(c.hello.capabilities.len(), 12);
+    assert_eq!(c.hello.capabilities.len(), 14);
     for name in ["render.mp4.v1"] {
         assert!(!c.hello.capabilities.contains(&name.parse().unwrap()));
     }

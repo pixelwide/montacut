@@ -51,6 +51,7 @@ struct Job {
     seq: u64,
     phase: Phase,
     output: Option<Output>,
+    analysis: Option<crate::sound_alignment::Worker>,
     result: Value,
     error: Value,
     last: Instant,
@@ -58,7 +59,7 @@ struct Job {
 }
 impl Job {
     fn summary(&self) -> Value {
-        json!({"type":"job.progress","jobId":self.id,"jobSequence":Unsigned(self.seq),"jobKind":"render.start",
+        json!({"type":"job.progress","jobId":self.id,"jobSequence":Unsigned(self.seq),"jobKind":if self.analysis.is_some() {"analysis.sound_alignment"} else {"render.start"},
             "state":self.phase.wire(),"stage":self.phase.wire(),"completedUnits":Unsigned(self.done),
             "totalUnits":Unsigned(self.total),"progress":if self.total==0{None}else{Some(self.done as f64/self.total as f64)},
             "sourceRevision":Revision(self.revision),"cancellable":matches!(self.phase,Queued|Running),
@@ -77,6 +78,11 @@ impl Job {
             && let Some(output) = &self.output
         {
             output.cancel();
+        }
+        if phase == Cancelling
+            && let Some(worker) = &mut self.analysis
+        {
+            worker.cancel();
         }
         self.phase = phase;
         self.last = now;
@@ -101,6 +107,13 @@ impl Job {
             return None;
         }
         if self.phase == Cancelling {
+            if self
+                .analysis
+                .as_ref()
+                .is_some_and(|worker| worker.running())
+            {
+                return None;
+            }
             if self.output.as_ref().is_some_and(|o| o.preparing()) {
                 return None;
             }
@@ -108,6 +121,20 @@ impl Job {
         }
         if self.phase == Queued {
             return self.event(now, Running);
+        }
+        if let Some(worker) = &mut self.analysis {
+            return match worker.poll() {
+                Ok(None) => None,
+                Ok(Some(result)) => {
+                    self.result = result;
+                    self.done = self.total;
+                    self.event(now, Succeeded)
+                }
+                Err(code) => {
+                    self.error = json!(StructuredError::for_code(code, uuid()));
+                    self.event(now, Failed)
+                }
+            };
         }
         let out = self.output.as_mut()?;
         let step = out.prepare();
@@ -184,6 +211,7 @@ impl Registry {
                 done: 0,
                 seq: 1,
                 phase: Interrupted,
+                analysis: None,
                 output: None,
                 result: Value::Null,
                 error: json!({"code":"INTERRUPTED","temporaryCleaned":clean}),
@@ -294,6 +322,40 @@ impl Registry {
             json!(Unsigned(total)),
         )]))
     }
+    pub fn simulate(
+        &self,
+        doc: &mut Value,
+        c: &CommandEnvelope,
+    ) -> Result<crate::manual::Edit, crate::manual::Failure> {
+        if c.kind != "alignment.apply" {
+            return crate::manual::simulate(doc, c);
+        }
+        if c.args.len() != 1 {
+            return Err(InvalidArgument.into());
+        }
+        let id: Uuid = serde_json::from_value(c.args.get("jobId").ok_or(InvalidArgument)?.clone())
+            .map_err(|_| InvalidArgument)?;
+        let job = self
+            .entries
+            .iter()
+            .find(|j| j.id == id && j.owner.as_ref() == Some(&c.client_id) && j.analysis.is_some())
+            .ok_or(JobNotFound)?;
+        if Some(Revision(job.revision)) != c.base_revision {
+            return Err(RevisionConflict.into());
+        }
+        if job.phase != Succeeded {
+            return Err(CommandRejected.into());
+        }
+        let mut batch = c.clone();
+        batch.kind = "command.batch".into();
+        let key = json!(id);
+        batch.args = crate::sound_alignment::commands(
+            doc,
+            &job.result,
+            key.as_str().ok_or(InvalidArgument)?,
+        )?;
+        crate::manual::simulate(doc, &batch)
+    }
     pub fn submit(
         &mut self,
         c: &CommandEnvelope,
@@ -302,12 +364,11 @@ impl Registry {
         any: bool,
     ) -> Check {
         let now = Instant::now();
-        if c.args.len() != 1 {
+        if c.kind == "job.cancel" && c.args.len() != 1 {
             return Err(InvalidArgument);
         }
         let (id, state) = match c.kind.as_str() {
-            "render.start" => {
-                let (dest, total) = Self::render_args(c, doc)?;
+            "render.start" | "analysis.sound_alignment" => {
                 if self.entries.iter().filter(|j| j.phase.active()).count() >= 5 {
                     return Err(Busy);
                 }
@@ -316,8 +377,15 @@ impl Registry {
                     return Err(Busy);
                 }
                 let id = uuid();
-                let mut output = Output::bind(&self.root, &id, dest, total, rev, None)?;
-                output.freeze(Revision(rev), &doc.raw)?;
+                let (output, analysis, total) = if c.kind == "analysis.sound_alignment" {
+                    let plan = crate::sound_alignment::Plan::new(&doc.raw, &c.args)?;
+                    (None, Some(crate::sound_alignment::Worker::new(plan)), 1)
+                } else {
+                    let (dest, total) = Self::render_args(c, doc)?;
+                    let mut output = Output::bind(&self.root, &id, dest, total, rev, None)?;
+                    output.freeze(Revision(rev), &doc.raw)?;
+                    (Some(output), None, total)
+                };
                 self.entries.push_back(Job {
                     id: id.clone(),
                     owner: Some(c.client_id.clone()),
@@ -327,7 +395,8 @@ impl Registry {
                     done: 0,
                     seq: 1,
                     phase: Queued,
-                    output: Some(output),
+                    analysis,
+                    output,
                     result: Value::Null,
                     error: Value::Null,
                     last: now,
@@ -401,6 +470,7 @@ impl Registry {
                 continue;
             }
             taken |= j.phase != Cancelling
+                || j.analysis.as_ref().is_some_and(|worker| worker.running())
                 || j.output
                     .as_ref()
                     .is_some_and(|o| o.started() || o.preparing());
@@ -466,6 +536,7 @@ mod tests {
             done: 0,
             seq: 1,
             phase: Queued,
+            analysis: None,
             output: Some(output),
             result: Value::Null,
             error: Value::Null,
@@ -765,12 +836,7 @@ mod tests {
         };
         let dest = dir.0.join("target");
         let cmd = command("render.start", json!({"destinationRef":dest}));
-        for k in [
-            "analysis.sound_alignment",
-            "proxy.start",
-            "job.get",
-            "job.list",
-        ] {
+        for k in ["proxy.start", "job.get", "job.list"] {
             let mut bad = cmd.clone();
             bad["commandId"] = json!(owner.hello().request_id);
             bad["kind"] = json!(k);
@@ -794,7 +860,7 @@ mod tests {
                 json!({"commands":[{"kind":"track.mute","args":{"trackId":"t","muted":true}},{"kind":k,"args":{}}]}),
             );
             assert_eq!(s.dispatch(&a, &batch)["outcome"], "Rejected");
-            if matches!(k, "analysis.sound_alignment" | "proxy.start") {
+            if k == "proxy.start" {
                 assert_eq!(
                     s.dispatch(&a, &bad)["error"]["code"],
                     json!(CapabilityUnavailable)
@@ -906,7 +972,7 @@ mod tests {
         }
         assert_eq!(j.phase, Cancelled);
         assert!(j.result.is_null());
-        assert_eq!(fs::read_dir(&dir.0).unwrap().count(),0);
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
     }
 
     #[test]

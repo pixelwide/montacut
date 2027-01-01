@@ -2164,6 +2164,8 @@ fn addclip_document(name: &str, width: u32, height: u32, frames: u64) -> Value {
 }
 
 pub struct AddClipSession {
+    pub(crate) alignment_reference: Option<String>,
+    pending_alignment: Option<(Value, std::time::Instant)>,
     _input_dir: Scratch,
     engine: EngineProcess,
     _owner: Option<Client>,
@@ -2285,6 +2287,8 @@ impl AddClipSession {
         let client = std::sync::Arc::new(std::sync::Mutex::new(client));
         let frame_io = engine_media::frame_worker::FrameWorker::new(client.clone());
         Ok(Self {
+            alignment_reference: None,
+            pending_alignment: None,
             _input_dir: input_dir,
             engine,
             _owner: owner_guard,

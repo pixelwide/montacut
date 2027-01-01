@@ -8,7 +8,7 @@ use ErrorCode::*;
 use montacut_protocol::*;
 use serde_json::{Value, json};
 
-pub(crate) const ENABLED: [&str; 12] = [
+pub(crate) const ENABLED: [&str; 14] = [
     "session.bootstrap.v1",
     "project.save.v1",
     "session.events.v1",
@@ -21,6 +21,8 @@ pub(crate) const ENABLED: [&str; 12] = [
     "schema.convert_copy.v1",
     "job.progress.v1",
     "job.cancel.v1",
+    "analysis.sound_alignment.v1",
+    "command.sound_alignment.v1",
 ];
 
 fn problem(
@@ -123,7 +125,9 @@ impl State {
             || (cat == Ok(JobCancel) && scopes.contains(&Scope::JobCancelAny));
         if ((has_media_add(&c.kind, &c.args) || c.kind == "project.save_as")
             && role != Role::OwnerUi)
-            || (cat == Ok(JobStart) && role == Role::McpBridge && c.kind != "render.start")
+            || (cat == Ok(JobStart)
+                && role == Role::McpBridge
+                && !matches!(c.kind.as_str(), "render.start" | "analysis.sound_alignment"))
             || !permitted
             || (cat == Ok(History) && !scopes.contains(&Scope::HistoryWrite))
             || (!owner && self.stats.changes_blocked)
@@ -255,14 +259,17 @@ impl State {
         Ok(None)
     }
     fn submit_job(&mut self, a: &Active, c: &CommandEnvelope, r: &mut CommandResult) -> Check {
-        if !matches!(c.kind.as_str(), "render.start" | "job.cancel") {
+        if !matches!(
+            c.kind.as_str(),
+            "render.start" | "analysis.sound_alignment" | "job.cancel"
+        ) {
             return Err(CapabilityUnavailable);
         }
         if !a.jobs_enabled {
             return Err(CapabilityUnavailable);
         }
         let doc = self.stream.document.as_ref().ok_or(SessionNotOpen)?;
-        if c.kind == "render.start" && c.base_revision != r.current_revision
+        if c.kind != "job.cancel" && c.base_revision != r.current_revision
             || c.expected_media_generation
                 .is_some_and(|g| g != doc.media_generation())
         {
@@ -364,7 +371,7 @@ impl State {
                 c
             };
             let mut candidate = doc.raw.clone();
-            let edit = match manual::simulate(&mut candidate, plan) {
+            let edit = match self.jobs.simulate(&mut candidate, plan) {
                 Ok(edit) => edit,
                 Err(manual::Failure(code, path, index)) => {
                     let mut e = problem(code, r.current_revision, scope(&c.kind), Some(&path));
@@ -398,6 +405,9 @@ impl State {
                 return pending;
             }
             next = candidate;
+            if c.kind == "alignment.apply" {
+                history.ensure_undoable(&doc.raw, &next)?;
+            }
             history.record(&mut doc.raw, &next, r)?;
             r.created_ids = edit.created;
             if let Some(i) = approved {

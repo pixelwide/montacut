@@ -93,7 +93,7 @@ pub fn exercise(connect: impl Fn(&Access) -> Client, owner: Access) {
         .iter()
         .find(|r| r["kind"] == "capabilities")
         .unwrap();
-    assert_eq!(caps["enabled"].as_array().unwrap().len(), 12);
+    assert_eq!(caps["enabled"].as_array().unwrap().len(), 14);
     assert!(
         caps["enabled"]
             .as_array()

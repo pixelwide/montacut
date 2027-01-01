@@ -3,6 +3,7 @@ import { Tokens } from "tokens.slint";
 import { TransportIconButton, CompactActionButton, LangSegment, DarkCheckBox, StudioPanel, PanelHeader, EmptyStateCard, MediaAssetRow } from "controls.slint";
 
 export struct Block { id: string, selected: bool, offset: float, span: float, caption: string }
+export struct ExtraTrack { label: string, blocks: [Block] }
 export struct WaveBar { offset:float, span:float, amplitude:float }
 export struct MarkerView {offset:float,label:string,frame:int}
 export struct MediaAsset { id: string, name: string, meta: string, audio: bool, selected: bool, offline: bool }
@@ -23,6 +24,7 @@ export component MainWindow inherits Window {
     in property <[Block]> video-blocks;
     in property <[Block]> audio-blocks;
     in property <[Block]> sfx-blocks;
+    in property <[ExtraTrack]> extra-tracks;
     in property <[WaveBar]> music-waves;
     in property <[WaveBar]> sfx-waves;
     in property <[MarkerView]> markers;
@@ -364,6 +366,8 @@ export component MainWindow inherits Window {
                             CompactActionButton {text: root.words[33]; enabled: root.has-clips; muted-active: i==0 ? root.original-muted : i==1 ? root.music-muted : root.sfx-muted; clicked => {editor.focus();root.action(42+i*3);}}
                         }
                     }
+                    CompactActionButton {fill-width: true; text: root.words[71]; enabled: root.has-selection; clicked => {editor.focus();root.action(64);}}
+                    CompactActionButton {fill-width: true; text: root.words[72]; enabled: root.has-selection; clicked => {editor.focus();root.action(65);}}
                     CompactActionButton {fill-width: true; text: root.words[34]; enabled: root.selected-media != "" && root.has-clips; clicked => {editor.focus();root.action(36);}}
                     }
                     Rectangle { height: 1px; background: Tokens.border-subtle; }
@@ -420,15 +424,20 @@ export component MainWindow inherits Window {
                     }
                 }
             }
-            for lane[i] in ["V1","SFX","A1"]: Rectangle {
-                y: 64px + i * 48px; width: parent.width; height: 44px;
+            ScrollView {
+                y: 60px; width: parent.width; height: parent.height - 60px;
+                content-height: (3 + root.extra-tracks.length) * 48px;
+                horizontal-scrollbar-policy: always-off;
+            for i in (3 + root.extra-tracks.length): track-row := Rectangle {
+                private property <string> lane: i == 0 ? "V1" : i == 1 ? "SFX" : i == 2 ? "A1" : root.extra-tracks[i - 3].label;
+                y: 4px + i * 48px; width: parent.width; height: 44px;
                 background: i == 2 ? Tokens.lane-audio-bg : i == 1 ? Tokens.lane-sfx-bg : Tokens.lane-video-bg;
                 border-width: 1px; border-color: Tokens.stage-border;
                 Rectangle {
                     x: 0px; width: 60px; height: parent.height; background: Tokens.track-bg;
                     Rectangle { x: 0px; width: 3px; height: parent.height; background: i == 2 ? Tokens.audio-strip : i == 1 ? Tokens.sfx-strip : Tokens.video-strip; }
                     Rectangle { x: 59px; width: 1px; height: parent.height; background: Tokens.border-strong; }
-                    Text { text: lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: i == 2 ? Tokens.audio-text : i == 1 ? Tokens.sfx-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
+                    Text { text: track-row.lane; width: parent.width; height: parent.height; font-size: Tokens.type-meta; font-weight: 700; color: i == 2 ? Tokens.audio-text : i == 1 ? Tokens.sfx-text : Tokens.video-text; horizontal-alignment: center; vertical-alignment: center; }
                 }
                 lane-content := Rectangle {
                     x: 60px; width: timeline.content-width; height: parent.height; clip: true;
@@ -436,7 +445,7 @@ export component MainWindow inherits Window {
                     for n in 10: Rectangle { x: n * parent.width / 10; width: 1px; height: parent.height; background: Tokens.lane-grid; }
                     private property <length> ghost-x;
                     private property <length> ghost-width;
-                    for block in (lane == "V1" ? root.video-blocks : lane == "A1" ? root.audio-blocks : root.sfx-blocks): block-rect := Rectangle {
+                    for block in (i == 0 ? root.video-blocks : i == 2 ? root.audio-blocks : i == 1 ? root.sfx-blocks : root.extra-tracks[i - 3].blocks): block-rect := Rectangle {
                         private property <length> drag-dx;
                         // The block itself stays put while dragging (moving it
                         // would corrupt the relative pointer delta); a ghost
@@ -489,7 +498,7 @@ export component MainWindow inherits Window {
                 }
             }
             for index in 2: Rectangle {
-                x: 60px; y: 112px + index * 48px; width: timeline.content-width; height: 44px; clip: true;
+                x: 60px; y: 52px + index * 48px; width: timeline.content-width; height: 44px; clip: true;
                 for bar in (index == 0 ? root.sfx-waves : root.music-waves): Rectangle {
                     x: (bar.offset * root.zoom - timeline.view-shift) * timeline.content-width;
                     y: 28px - bar.amplitude * 7px;
@@ -497,6 +506,7 @@ export component MainWindow inherits Window {
                     height: max(1px, bar.amplitude * 14px);
                     background: index == 0 ? Tokens.sfx-wave : Tokens.audio-wave;
                 }
+            }
             }
             for marker in root.markers: Rectangle {
                 x: 60px + (marker.offset * root.zoom - timeline.view-shift) * timeline.content-width; y: 32px; width: 2px; height: 28px; background: Tokens.audio-border;

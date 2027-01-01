@@ -45,6 +45,7 @@ fn localize_error(window: &MainWindow, error: &str) -> String {
         "media file unavailable" | "media file needs relinking" => word(window, 66),
         "select a clip" | "select a video clip" | "select an audio clip"
         | "select a media asset" => word(window, 67),
+        "sound alignment" => word(window, 76),
         "select an audio asset" => word(window, 70),
         "seek range" | "seconds" => word(window, 68),
         _ if error.starts_with("file dialog") => {
@@ -540,7 +541,7 @@ fn main() -> Result<(), slint::PlatformError> {
         );
         for (lang, table) in ["KO", "EN", "JA"].iter().zip(TABLES) {
             let rows: Vec<_> = table.lines().collect();
-            assert_eq!(rows.len(), 71);
+            assert_eq!(rows.len(), 77);
             assert!(rows.iter().all(|s| !s.trim().is_empty()));
             println!("{lang} {}", rows.join(" / "));
         }
@@ -922,6 +923,15 @@ impl Surface {
     }
     fn tick(&mut self,w:&MainWindow)->Result<(),String>{
         self.poll(w)?;
+        if let Some(s) = self.session.as_mut() {
+            if s.poll_alignment()? {
+                self.player = None;
+                w.set_playing(false);
+                self.sync(w)?;
+                w.set_status(word(w, 75).into());
+                return self.show(w);
+            }
+        }
         let Some(p)=self.player.as_ref()else{return Ok(())};
         if let Err(error)=p.ready(){
             self.player=None;w.set_playing(false);
@@ -1374,6 +1384,14 @@ impl Surface {
                 22 => 0, _ => count.saturating_sub(1),
             },
             28..=31 => s.nudge_samples(self.selected_clip_id.as_deref().ok_or("select an audio clip")?,match i{28=>-480,29=>480,30=>-48,_=>48})?,
+            64 => {
+                s.alignment_reference = Some(self.selected_clip_id.clone().ok_or("select a clip")?);
+                status_note = Some(word(w, 73));
+            }
+            65 => {
+                s.begin_alignment(self.selected_clip_id.as_deref().ok_or("select a clip")?)?;
+                status_note = Some(word(w, 74));
+            }
             32 => {s.marker_add(frame,word(w,39).as_str())?;},
             33 => s.marker_remove_at(frame)?,
             36 => {

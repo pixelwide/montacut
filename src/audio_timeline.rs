@@ -44,6 +44,50 @@ fn snap_preserves_edge_ties_and_sample_precision() {
 }
 
 impl AddClipSession {
+    pub fn begin_alignment(&mut self, target: &str) -> Result<()> {
+        let reference = self.alignment_reference.as_deref().ok_or("sound alignment")?;
+        if reference == target || self.pending_alignment.is_some() {
+            return Err("sound alignment".into());
+        }
+        let (_, reply) = engine_command(
+            &mut *self.client.lock().map_err(|_| "control lock")?,
+            &mut self.replica, self.source, "analysis.sound_alignment",
+            json!({"referenceClipId":reference,"clipIds":[target]}),
+        )?;
+        if !reply["jobId"].is_string() { return Err("sound alignment".into()); }
+        self.pending_alignment = Some((reply["jobId"].clone(), std::time::Instant::now()));
+        Ok(())
+    }
+
+    pub fn poll_alignment(&mut self) -> Result<bool> {
+        let Some((job, next)) = self.pending_alignment.as_ref() else { return Ok(false) };
+        if std::time::Instant::now() < *next { return Ok(false); }
+        let job = job.clone();
+        self.pending_alignment = None;
+        let reply = self.client.lock().map_err(|_| "control lock")?
+            .request(json!({"type":"job.get", "jobId":job, "requestId":id()?}))
+            .map_err(|_| "sound alignment")?;
+        match reply["job"]["state"].as_str() {
+            Some("QUEUED" | "RUNNING") => {
+                self.pending_alignment = Some((job, std::time::Instant::now() + std::time::Duration::from_millis(125)));
+                Ok(false)
+            }
+            Some("SUCCEEDED") => {
+                self.cancel_frames();
+                let (_, result) = engine_command(
+                    &mut *self.client.lock().map_err(|_| "control lock")?,
+                    &mut self.replica, self.source, "alignment.apply", json!({"jobId":job}),
+                )?;
+                if result["outcome"] != "Committed" { return Err("sound alignment".into()); }
+                if result["changed"] == true && self.refresh()?[2]["revision"] != result["newRevision"] {
+                    return Err("engine revision mismatch".into());
+                }
+                Ok(true)
+            }
+            _ => Err("sound alignment".into()),
+        }
+    }
+
     pub fn nudge_samples(&mut self, id: &str, delta: i64) -> Result<()> {
         let rows = self.rows()?;
         let clip = rows

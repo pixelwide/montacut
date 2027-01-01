@@ -63,6 +63,7 @@ impl Projection {
                     "durationFrames",
                     "sourceStart",
                     "sourceEnd",
+                    "locked",
                     "audioMuted",
                     "audioGain",
                 ][..],

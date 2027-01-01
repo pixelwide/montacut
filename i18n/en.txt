@@ -69,3 +69,9 @@ Select a clip
 Seek position out of range
 Could not open the file dialog
 Select an audio asset
+Set audio reference
+Align selected clip
+Reference set. Select the clip to align.
+Matching audio…
+Audio aligned.
+Cannot align audio. Check the reference, target, locks and source range.

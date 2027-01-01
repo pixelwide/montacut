@@ -188,7 +188,13 @@ ID는 공백 외 문자가 있는 1~256바이트 문자열입니다. 슬래시, 
 | effect.add | effectId, clipId, type, 선택 enabled(기본 true)·value. type은 비어 있지 않은 문자열입니다. |
 | effect.update, effect.remove | effectId와 업데이트할 enabled·value 중 하나 이상을 받습니다. 삭제는 effectId만 받습니다. |
 
-clip.overwrite, clip.roll, timeline.range_delete, alignment.apply 및 저장·분석·작업·수명주기 명령의 command.execute 요청은 CAPABILITY_UNAVAILABLE로 확정합니다. 조회·미리보기·세션 제어·미등록 명령은 원장 진입 전에 거부합니다. 과거 ID는 기존 확정 결과를 재응답합니다.
+clip.overwrite, clip.roll, timeline.range_delete, proxy.start 등 미지원 명령의 command.execute 요청은 CAPABILITY_UNAVAILABLE로 확정합니다. 조회·미리보기·세션 제어·미등록 명령은 원장 진입 전에 거부합니다. 과거 ID는 기존 확정 결과를 재응답합니다.
+
+### 사운드 위치 정렬
+
+`analysis.sound_alignment`는 `analysis.run`과 작업 협상이 필요합니다. 인수는 `referenceClipId`와 중복 없는 `clipIds` 1~8개입니다. 30 fps 프로젝트에서 각 클립의 소스 구간을 모노 PCM으로 읽습니다. 각 구간은 0.5~600초이며 대상 전체가 기준 구간 안에 들어가야 합니다. 잠긴 대상과 잠긴 트랙은 제외합니다. 남은 대상 중 하나라도 신뢰도가 낮으면 작업 전체를 거절합니다. 완료된 작업의 `resultRef.matches`에 기준 구간 내 위치 `offsetSamples`, 타임라인 위치 `startSamples`(각각 48 kHz 단위), 상관계수 `confidence`가 들어갑니다.
+
+`alignment.apply`는 `project.edit` 권한으로 같은 클라이언트의 성공한 분석 `jobId`만 받습니다. 현재 리비전, 분석 리비전, baseRevision이 같아야 합니다. 이동할 클립을 제외하고 충돌을 검사한 뒤 필요한 트랙을 생성합니다. 모든 변경을 한 번에 취소할 수 있습니다. HTTP와 MCP는 command.status의 affected.jobState가 SUCCEEDED가 된 뒤 적용합니다. 레시피는 분석과 적용을 각각 계획합니다.
 
 ### 원자성 및 이력
 
@@ -576,7 +582,7 @@ job.progress 통지, 목록 원소와 단건 요약은 같은 구조입니다.
 
 | 필드 | 형식 |
 |---|---|
-| type, jobId, jobKind | job.progress, UUID, render.start |
+| type, jobId, jobKind | job.progress, UUID, render.start 또는 analysis.sound_alignment |
 | jobSequence, completedUnits, totalUnits, sourceRevision | 부호 없는 십진 문자열 |
 | state, stage, cancellable | 위 상태명, 현재 단계명, 취소 가능 여부 |
 | progress, estimatedRemainingMs | 완료 비율 0~1 또는 null, 추정 시간 null |

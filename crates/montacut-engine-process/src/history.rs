@@ -32,6 +32,12 @@ impl History {
     pub fn flags(&self) -> Value {
         json!({"canUndo":!self.undo.is_empty(),"canRedo":!self.redo.is_empty()})
     }
+    pub fn ensure_undoable(&self, before: &Value, after: &Value) -> Check {
+        if self.count == 0 || canonical(before)?.len() + canonical(after)?.len() > self.bytes {
+            return Err(ErrorCode::CommandRejected);
+        }
+        Ok(())
+    }
     pub fn record(&mut self, current: &mut Value, after: &Value, r: &mut CommandResult) -> Check {
         let size = canonical(current)?.len() + canonical(after)?.len();
         let before = std::mem::take(current);

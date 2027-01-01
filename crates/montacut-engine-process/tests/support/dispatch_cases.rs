@@ -251,7 +251,9 @@ pub fn exercise_commands(connect: impl Fn(&Access) -> Client, owner: Access) {
             "preview.shm_rgba8.v1",
             "schema.convert_copy.v1",
             "job.progress.v1",
-            "job.cancel.v1"
+            "job.cancel.v1",
+            "analysis.sound_alignment.v1",
+            "command.sound_alignment.v1"
         ])
     );
     assert_eq!(query(&mut c, &cmd)["replayed"], true);
@@ -316,7 +318,7 @@ pub fn exercise_commands(connect: impl Fn(&Access) -> Client, owner: Access) {
         ("command.batch", json!({}), InvalidArgument),
         ("history.undo", json!({"extra":true}), InvalidArgument),
         ("project.open", json!({}), CapabilityUnavailable),
-        ("analysis.sound_alignment", json!({}), CapabilityUnavailable),
+        ("analysis.sound_alignment", json!({}), InvalidArgument),
         ("render.start", json!({}), InvalidArgument),
         ("proxy.start", json!({}), CapabilityUnavailable),
         ("job.cancel", json!({}), InvalidArgument),

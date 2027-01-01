@@ -194,6 +194,8 @@ impl Access {
         h.optional_capabilities = vec![
             "job.progress.v1".parse().unwrap(),
             "job.cancel.v1".parse().unwrap(),
+            "analysis.sound_alignment.v1".parse().unwrap(),
+            "command.sound_alignment.v1".parse().unwrap(),
         ];
         // A fresh connection always obtains the authoritative generation.
         h.resume_generation = None;

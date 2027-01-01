@@ -33,9 +33,14 @@ pub(crate) fn call(s: &mut State, a: &Active, v: &Value) -> Value {
     let result = match v["method"].as_str().unwrap() {
         "tools/list" if v.get("params").is_none() || params == &json!({}) => {
             let can_submit_job = a.jobs_enabled
-                && [Scope::RenderStart, Scope::JobCancelOwn, Scope::JobCancelAny]
-                    .into_iter()
-                    .any(allowed);
+                && [
+                    Scope::AnalysisRun,
+                    Scope::RenderStart,
+                    Scope::JobCancelOwn,
+                    Scope::JobCancelAny,
+                ]
+                .into_iter()
+                .any(allowed);
             let tools = TOOLS.iter().filter(|(name,scope)| allowed(*scope) || (*name == "command.execute" && can_submit_job))
                 .map(|(name,_)| json!({"name":name,"inputSchema":{"type":"object","required":["type"]}}))
                 .collect::<Vec<_>>();

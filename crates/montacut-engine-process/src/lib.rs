@@ -26,6 +26,7 @@ mod recipe_adapter;
 pub mod render_job;
 mod review;
 mod shared_memory;
+mod sound_alignment;
 pub mod sync;
 pub use auth::Policy;
 mod engine_process;

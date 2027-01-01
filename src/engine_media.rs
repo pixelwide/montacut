@@ -144,6 +144,17 @@ impl AddClipSession {
         window.set_video_blocks(slint::ModelRc::from(blocks("t")?.as_slice()));
         window.set_audio_blocks(slint::ModelRc::from(blocks("a")?.as_slice()));
         window.set_sfx_blocks(slint::ModelRc::from(blocks("sfx")?.as_slice()));
+        let mut extra = Vec::new();
+        for track in rows.iter().filter(|r| r["kind"] == "tracks") {
+            let key = track["id"].as_str().ok_or("track id")?;
+            if matches!(key, "t" | "a" | "sfx") { continue; }
+            let prefix = if track["type"] == "audio" { "A" } else { "V" };
+            extra.push(crate::ExtraTrack {
+                label: format!("{prefix}{}", extra.len() + 2).into(),
+                blocks: slint::ModelRc::from(blocks(key)?.as_slice()),
+            });
+        }
+        window.set_extra_tracks(slint::ModelRc::from(extra.as_slice()));
         let markers=rows.iter().filter(|r|r["kind"]=="markers").map(|r|crate::MarkerView{
             offset:(r["frame"].as_u64().unwrap_or(0) as f64/(300.*scale)) as f32,
             label:r["label"].as_str().unwrap_or("").into(),frame:r["frame"].as_u64().unwrap_or(0) as i32}).collect::<Vec<_>>();
@@ -884,7 +895,8 @@ fn restore_document(path: &Path) -> Result<(PathBuf, Value)> {
 // Keep the model identity and TouchArea press state when selection changes on pointer-down.
 pub(crate) fn select_blocks(window: &crate::MainWindow, selected: Option<&str>) {
     use slint::Model;
-    for model in [window.get_video_blocks(), window.get_audio_blocks(),window.get_sfx_blocks()] {
+    for model in [window.get_video_blocks(), window.get_audio_blocks(),window.get_sfx_blocks()]
+        .into_iter().chain(window.get_extra_tracks().iter().map(|track| track.blocks)) {
         for i in 0..model.row_count() {
             if let Some(mut block) = model.row_data(i) {
                 let next = selected == Some(block.id.as_str());
