@@ -540,6 +540,19 @@ mod tests {
         "timelineFrame":"0","pts":{"value":"0","rateNum":30,"rateDen":1},"presentAtNs":null,"width":128,"height":96,
         "quality":"full","sourceMode":"original","renderMode":"still","displayOptionsHash":sha256(b"default"),"transport":"f0","poolId":null,"poolGeneration":null})).unwrap();
         let frame=render(&doc,&request).unwrap();
+        let mut preview: FrameRequest = request.clone();
+        preview.width = 960;
+        preview.height = 540;
+        for (field, row) in [
+            ("effects", json!({"id":"fx","clipId":0,"type":"level","enabled":true,"value":2})),
+            ("subtitles", json!({"id":"sub","startFrame":0,"durationFrames":1,"text":"test"})),
+        ] {
+            let mut blocked = doc.clone();
+            blocked[field] = json!([row]);
+            assert_eq!(supported(&blocked), Err(ErrorCode::CapabilityUnavailable));
+            assert_eq!(render(&blocked, &preview), Err(ErrorCode::CapabilityUnavailable));
+            assert_eq!(compose(&blocked, request.revision, 0, 1920, 1080), Err(ErrorCode::CapabilityUnavailable));
+        }
         doc["tracks"][1]["mute"]=json!(true);
         let base=render(&doc,&request).unwrap();
         let mad=|data:&[u8], layered:bool| data.chunks_exact(4).enumerate().map(|(i,p)|{
