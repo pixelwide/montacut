@@ -462,8 +462,10 @@ mod tests {
         std::fs::write(&path, canonical(&document()).unwrap()).unwrap();
         let mut doc = Document::open(path.to_str().unwrap(), None).unwrap().unwrap();
         doc.raw["markers"][0] = json!({"id":"a","frame":17,"label":"입장"});
+        doc.raw["tracks"][0]["locked"] = json!(true);
+        doc.raw["tracks"][0]["mute"] = json!(true);
         doc.raw["clips"][0] = json!({"id":"c","trackId":"t","mediaId":"m",
-            "startFrame":12,"startOffsetSamples":-240,"sourceStart":7,
+            "audioGain":-3.5,"audioMuted":true,"startFrame":12,"startOffsetSamples":-240,"sourceStart":7,
             "sourceEnd":37,"durationFrames":30});
         doc.rebuild().unwrap();
         doc.save().unwrap();
@@ -640,11 +642,13 @@ mod tests {
     fn relative_sources_open_clean_and_round_trip_without_hash_drift() {
         let dir = Fixture::new();
         let source = dir.0.join("original.json");
-        let target = dir.0.join("copy.json");
+        let folder = dir.0.join(" copy ");
+        std::fs::create_dir(&folder).unwrap();
+        let target = folder.join(" copy.json ");
         let mut raw = document();
         raw["mediaPipeline"] = json!("cpu-mp4-v1");
         raw["media"][0] = json!({"id":"m","name":"movie.mp4","type":"video",
-            "durationFrames":90,"sourcePath":"video/movie.mp4","frameRateNum":30,"frameRateDen":1});
+            "durationFrames":90,"sourcePath":"video/ movie.mp4\n","frameRateNum":30,"frameRateDen":1});
         raw["clips"][0] = json!({"id":"c","trackId":"t","mediaId":"m","startFrame":0,
             "durationFrames":60,"sourceStart":0,"sourceEnd":60});
         let original = canonical(&raw).unwrap();
@@ -654,15 +658,19 @@ mod tests {
             .unwrap();
         assert_eq!(
             doc.raw["media"][0]["sourcePath"],
-            json!(dir.0.join("video/movie.mp4"))
+            json!(dir.0.join("video/ movie.mp4\n"))
         );
         assert!(!doc.is_dirty(&doc.raw).unwrap());
         assert_eq!(doc.view.0[0]["dirty"], false);
         let saved = doc.raw.clone();
+        let rejected = folder.join(" copy.json\n");
+        assert_eq!(doc.save_as(&rejected), Err(InvalidArgument));
+        assert!(!rejected.exists());
+        assert_eq!(doc.raw, saved);
         doc.save_as(&target).unwrap();
         assert_eq!(std::fs::read(&source).unwrap(), original);
         let disk: Value = serde_json::from_slice(&std::fs::read(&target).unwrap()).unwrap();
-        assert_eq!(disk["media"][0]["sourcePath"], "video/movie.mp4");
+        assert_eq!(disk["media"][0]["sourcePath"], saved["media"][0]["sourcePath"]);
         assert!(!doc.is_dirty(&doc.raw).unwrap());
         doc.raw["clips"][0]["durationFrames"] = json!(30);
         doc.raw["clips"][0]["sourceEnd"] = json!(30);

@@ -892,6 +892,30 @@ fn restore_document(path: &Path) -> Result<(PathBuf, Value)> {
     Ok((path, doc))
 }
 
+#[test]
+fn restore_rechecks_exact_media_paths_after_file_changes() {
+    let dir = scratch().unwrap();
+    let project = dir.0.join(" edit.json\n");
+    let relative = " take.mp4\n";
+    let source = dir.0.join(relative);
+    let other = dir.0.join("take.mp4");
+    fs::write(&other, b"other").unwrap();
+    let doc = json!({"mediaPipeline":"cpu-mp4-v1","media":[
+        {"id":"m","sourcePath":relative,"available":true},
+        {"id":"other","sourcePath":other,"available":false}]});
+    fs::write(&project, doc.to_string()).unwrap();
+    for present in [false, true] {
+        if present {
+            fs::write(&source, b"original").unwrap();
+        }
+        let (_, restored) = restore_document(&project).unwrap();
+        assert_eq!(restored["media"][0]["sourcePath"], json!(source));
+        assert_eq!(restored["media"][0]["available"], present);
+        assert_eq!(restored["media"][1]["sourcePath"], json!(other));
+        assert_eq!(restored["media"][1]["available"], true);
+    }
+}
+
 // Keep the model identity and TouchArea press state when selection changes on pointer-down.
 pub(crate) fn select_blocks(window: &crate::MainWindow, selected: Option<&str>) {
     use slint::Model;

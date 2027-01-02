@@ -51,6 +51,8 @@ struct AtomicOutput {
 impl AtomicOutput {
     fn new(target: &Path) -> Result<Self> {
         let target = absolute_destination(target)?;
+        // The completion report must be able to represent the full published path.
+        target.to_str().ok_or("invalid export path")?;
         let temporary = target.with_file_name(format!(".montacut-{:?}.mp4", Access::fresh_id()));
         use std::os::unix::fs::OpenOptionsExt;
         let file = fs::OpenOptions::new()
@@ -103,7 +105,12 @@ pub struct ExportJob {
 }
 impl ExportJob {
     pub fn poll(&mut self) -> Option<Result<Value>> {
-        let result = self.result.try_recv().ok()?;
+        self.worker.as_ref()?;
+        let result = match self.result.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Empty) => return None,
+            Err(mpsc::TryRecvError::Disconnected) => Err("export worker disconnected".into()),
+        };
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
         }
@@ -118,6 +125,19 @@ impl Drop for ExportJob {
         }
     }
 }
+fn finish_export(
+    tx: mpsc::Sender<Result<Value>>,
+    report: Result<Value>,
+    close: impl FnOnce() -> Result<()>,
+) {
+    // Shutdown cannot undo a published output. Queue the report before cleanup.
+    let _ = tx.send(report);
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(close)) {
+        Ok(Ok(())) => {},
+        Ok(Err(error)) => eprintln!("{}", json!({"event":"export.shutdown.error","error":error})),
+        Err(_) => eprintln!("{}", json!({"event":"export.shutdown.panic"})),
+    }
+}
 impl AddClipSession {
     pub fn start_export(&self, path: PathBuf, count: u64, size: ExportSize) -> Result<ExportJob> {
         let protection = OutputProtection::capture(self)?;
@@ -128,17 +148,16 @@ impl AddClipSession {
         let held = control.clone();
         let (tx, result) = mpsc::channel();
         let worker = std::thread::spawn(move || {
-            let run = (|| {
-                let mut session = Self::open_document(doc, Source::Ui)?;
-                session.project_path = project_path;
-                let result = session.export_protected(&path, count, size, &held, &protection);
-                let close = session.close();
-                match (result, close) {
-                    (Ok(report), Ok(())) => Ok(report),
-                    (Err(e), _) | (_, Err(e)) => Err(e),
+            let mut session = match Self::open_document(doc, Source::Ui) {
+                Ok(session) => session,
+                Err(error) => {
+                    let _ = tx.send(Err(error));
+                    return;
                 }
-            })();
-            let _ = tx.send(run);
+            };
+            session.project_path = project_path;
+            let report = session.export_protected(&path, count, size, &held, &protection);
+            finish_export(tx, report, || session.close());
         });
         Ok(ExportJob {
             control,
@@ -210,11 +229,11 @@ impl AddClipSession {
             )
         }).inspect_err(|_| self.cancel_frames())?;
         control.advance(ExportProgress::Committing);
+        let bytes = output.file.metadata().map_err(|_| "export stat")?.len();
+        let report = json!({"engineMedia":true,"revision":revision,"ffprobe":streams,"frames":count,"fps":30,"width":size.width,"height":size.height,
+            "fallbackCount":0,"file":filename(path)?,"atomicReplace":true,"outputPath":output.target,"bytes":bytes,"frameTransport":self.frame_counters()});
         output.commit(control, protection)?;
-        Ok(
-            json!({"engineMedia":true,"revision":revision,"ffprobe":streams,"frames":count,"fps":30,"width":size.width,"height":size.height,
-            "fallbackCount":0,"file":filename(path)?,"atomicReplace":true,"outputPath":output.target,"bytes":fs::metadata(&output.target).map_err(|_|"export stat")?.len(),"frameTransport":self.frame_counters()}),
-        )
+        Ok(report)
     }
 }
 fn write_export_frames<T>(
@@ -243,6 +262,78 @@ fn write_export_frames<T>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn export_poll_distinguishes_pending_disconnect_and_completion() {
+        for panic_worker in [false, true] {
+            let (tx, result) = mpsc::channel();
+            let (release, start) = mpsc::channel();
+            let worker = std::thread::spawn(move || {
+                start.recv().unwrap();
+                if panic_worker {
+                    panic!("simulated export panic");
+                }
+                tx.send(Ok(json!(42))).unwrap();
+            });
+            let mut job = ExportJob {
+                control: Arc::default(),
+                result,
+                worker: Some(worker),
+            };
+            assert_eq!(job.poll(), None);
+            release.send(()).unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            let result = loop {
+                if let Some(result) = job.poll() {
+                    break result;
+                }
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::yield_now();
+            };
+            if panic_worker {
+                assert_eq!(result.unwrap_err(), "export worker disconnected");
+            } else {
+                assert_eq!(result.unwrap(), json!(42));
+            }
+            assert!(job.worker.is_none());
+            assert_eq!(job.poll(), None);
+        }
+    }
+
+    #[test]
+    fn published_export_survives_cleanup_panic() {
+        let dir = scratch().unwrap();
+        let path = dir.0.join("published.mp4");
+        let mut output = AtomicOutput::new(&path).unwrap();
+        fs::write(&output.temporary, b"complete").unwrap();
+        let report = json!({"path": path});
+        let expected = report.clone();
+        let (tx, result) = mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            output.commit(&ExportControl::default(), &OutputProtection::default()).unwrap();
+            finish_export(tx, Ok(report), || panic!("simulated shutdown panic"));
+        });
+        while !worker.is_finished() {
+            std::thread::yield_now();
+        }
+        let mut job = ExportJob {
+            control: Arc::default(),
+            result,
+            worker: Some(worker),
+        };
+        assert_eq!(job.poll(), Some(Ok(expected)));
+        assert_eq!(job.poll(), None);
+        assert_eq!(fs::read(path).unwrap(), b"complete");
+    }
+
+    #[test]
+    fn export_rejects_unreportable_target_before_replacement() {
+        use std::os::unix::ffi::OsStrExt;
+        let dir = scratch().unwrap();
+        let path = dir.0.join(std::ffi::OsStr::from_bytes(b"bad-\xff.mp4"));
+        assert!(matches!(AtomicOutput::new(&path), Err(e) if e == "invalid export path"));
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
+    }
+
     #[test]
     fn export_prefetch_orders_one_range_and_bounds_lookahead() {
         let control = ExportControl::default();
